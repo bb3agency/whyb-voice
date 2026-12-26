@@ -1,21 +1,22 @@
-"""Draft one agent's call outcomes ONCE, from the business's details and the agent's job (D-836).
+"""Draft how one job's calls can end ONCE, from the business's details and the job (D-836, D-1226).
 
 Founder, 20 Oct 2026: outcomes must follow the business and the kind of call, not a fixed list.
 The system-fact outcomes (missed, hung up early, call back booked, transferred, needs you) stay
 universal and are never drafted; this writes what a call can come to FOR THIS BUSINESS, each
 with how far it moves the lead.
 
-Queued through the outbox by `agents/call_outcomes.queue_draft` (at publish, or at the first
-call of an agent published before D-836), or by `request_draft` when the owner presses "Write
+A job is a campaign or an Inbound line. Queued through the outbox by
+`agents/call_outcomes.queue_draft` (when its script is saved, or at the first call of one saved
+before D-1226), or by `request_draft` when the owner presses "Write
 them for me" after a draft that never ran, failed, was skipped or died running (D-841). A run
 killed mid-way leaves `running`; `call_outcomes.DRAFT_STALE_MINUTES` later the screen reports
 it failed and it may be asked for again. One run:
 
 1. **Claim** `business_outcomes_draft` from `queued` to `running` (compare-and-swap).
-2. **Kept own**: an agent whose owner saved a list in the meantime is left alone, unspent.
+2. **Kept own**: a job whose owner saved a list in the meantime is left alone, unspent.
 3. **May it spend?** A trial account's draft is ours (`..._ABSORBED`); every other account's
    counts against its AI allowance, the D-827 rule (`require_ai_assist`). Used up, or the
-   platform brake on: `skipped`, and the agent keeps reading the starting set.
+   platform brake on: `skipped`, and its calls keep reading the starting set.
 4. **Ask once** on the dashboard AI ladder (`script_assist.ask_json`) over the business's own
    words, redacted (D-127 G-1/G-2). No caller, lead or transcript is read.
 5. **Meter and store together**, writing only where `business_outcomes` is still NULL: a list
@@ -59,14 +60,14 @@ from apps.api.billing.models import (
     ASSIST_FEATURE_BUSINESS_OUTCOMES_ABSORBED,
 )
 from apps.api.billing.trials import trial_billing_active
+from apps.api.campaigns.job_ref import Job, JobKind, job_table
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.crm import assist as crm_assist
 from apps.api.db.session import tenant_session
 from apps.api.tenancy.business_copy import Capabilities, capabilities_for
-from apps.workers.agent_jobs import BOTH_WAYS, DIRECTION_WORDS, agent_jobs, script_outline
+from apps.workers.agent_jobs import job_brief, script_outline
 from apps.workers.lead_fields_draft import business_context
-from apps.workers.pipeline import load_moments_brief
 from apps.workers.redaction import redact
 from apps.workers.script_assist import JsonAnswer, UnusableAnswerError, ask_json
 
@@ -290,40 +291,44 @@ def _salvaged(raw: dict[str, Any]) -> list[BusinessOutcome] | None:
     return outcomes_from_model(raw) or None
 
 
-async def agent_context(tenant_id: UUID, agent_id: UUID, *, name: str, direction: str) -> str:
-    """The business's own description plus what this agent is for, on its campaigns and lines
-    as well as in any script of its own, redacted."""
+def _ids(tenant_id: UUID, job: Job) -> dict[str, str]:
+    return {"tenant_id": str(tenant_id), "job_kind": job.kind, "job_id": str(job.id)}
+
+
+async def job_context(tenant_id: UUID, job: Job) -> str:
+    """The business's own description plus what this campaign or line is for, redacted. Only
+    this job: another one in the same voice may call for something else (D-1226)."""
     description, _vertical = await business_context(tenant_id)
-    brief = await load_moments_brief(tenant_id, agent_id)
     async with tenant_session(tenant_id) as session:
-        jobs = await agent_jobs(session, agent_id)
-    lines = [f"This agent: '{name}', which {DIRECTION_WORDS.get(direction, BOTH_WAYS)}."]
-    if brief.business_line:
-        lines.append(f"What the business is, in its script: {brief.business_line}")
-    if brief.agent_goal:
-        lines.append(f"What the agent is for: {brief.agent_goal}")
-    if brief.script_steps:
-        lines.append("The agent's steps: " + "; ".join(brief.script_steps))
-    for job in jobs:
-        if told := job.brief():
+        found = await job_brief(session, job)
+    lines = [
+        "These calls are placed by the business."
+        if job.kind == "campaign"
+        else "These calls are answered for the business."
+    ]
+    if found is not None:
+        if told := found.brief():
             lines.append(told)
-        outline = script_outline(job.script)
+        outline = script_outline(found.script)
+        if outline.business_line:
+            lines.append(f"What the business is, in its script: {outline.business_line}")
         if outline.goal:
-            lines.append(f"What '{job.name}' is for, in its script: {outline.goal}")
+            lines.append(f"What the calls are for, in their script: {outline.goal}")
         if outline.steps:
-            lines.append(f"The steps of '{job.name}': " + "; ".join(outline.steps))
-    agent_part = redact("\n".join(" ".join(line.split()) for line in lines)).text
-    return f"{description}\n{agent_part}"[:MAX_CONTEXT_CHARS]
+            lines.append("The steps of the calls: " + "; ".join(outline.steps))
+    job_part = redact("\n".join(" ".join(line.split()) for line in lines)).text
+    return f"{description}\n{job_part}"[:MAX_CONTEXT_CHARS]
 
 
-async def _set_state(tenant_id: UUID, agent_id: UUID, state: str) -> None:
+async def _set_state(tenant_id: UUID, job: Job, state: str) -> None:
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text(
-                "UPDATE agents SET business_outcomes_draft = :state, updated_at = now() "
-                "WHERE id = :aid AND business_outcomes_draft = 'running'"
+                f"UPDATE {job_table(job.kind)} SET business_outcomes_draft = :state, "
+                "business_outcomes_draft_at = now() "
+                "WHERE id = :jid AND business_outcomes_draft = 'running'"
             ),
-            {"state": state, "aid": agent_id},
+            {"state": state, "jid": job.id},
         )
 
 
@@ -341,7 +346,7 @@ async def _blocked(tenant_id: UUID, *, absorbed: bool) -> bool:
 
 
 async def _store(
-    tenant_id: UUID, agent_id: UUID, answer: JsonAnswer[list[BusinessOutcome]], *, feature: str
+    tenant_id: UUID, job: Job, answer: JsonAnswer[list[BusinessOutcome]], *, feature: str
 ) -> bool:
     """Meter the answer and store the outcomes in ONE transaction. False when the owner's own
     list got there first; the spend is on the ledger either way."""
@@ -360,34 +365,35 @@ async def _store(
         stored = (
             await session.execute(
                 text(
-                    "UPDATE agents SET business_outcomes = CAST(:outcomes AS jsonb), "
-                    "business_outcomes_draft = 'done', updated_at = now() "
-                    "WHERE id = :aid AND business_outcomes IS NULL RETURNING id"
+                    f"UPDATE {job_table(job.kind)} SET "
+                    "business_outcomes = CAST(:outcomes AS jsonb), "
+                    "business_outcomes_draft = 'done', business_outcomes_draft_at = now() "
+                    "WHERE id = :jid AND business_outcomes IS NULL RETURNING id"
                 ),
-                {"aid": agent_id, "outcomes": dump_outcomes(answer.value)},
+                {"jid": job.id, "outcomes": dump_outcomes(answer.value)},
             )
         ).first()
         if stored is None:
             await session.execute(
                 text(
-                    "UPDATE agents SET business_outcomes_draft = 'done', updated_at = now() "
-                    "WHERE id = :aid"
+                    f"UPDATE {job_table(job.kind)} SET business_outcomes_draft = 'done', "
+                    "business_outcomes_draft_at = now() WHERE id = :jid"
                 ),
-                {"aid": agent_id},
+                {"jid": job.id},
             )
     return stored is not None
 
 
-async def _run(tenant_id: UUID, agent_id: UUID, *, name: str, direction: str) -> str:
+async def _run(tenant_id: UUID, job: Job) -> str:
     async with tenant_session(tenant_id) as session:
         absorbed = await trial_billing_active(session, tenant_id=tenant_id)
     if await _blocked(tenant_id, absorbed=absorbed):
-        await _set_state(tenant_id, agent_id, "skipped")
+        await _set_state(tenant_id, job, "skipped")
         return "skipped"
     feature = (
         ASSIST_FEATURE_BUSINESS_OUTCOMES_ABSORBED if absorbed else ASSIST_FEATURE_BUSINESS_OUTCOMES
     )
-    description = await agent_context(tenant_id, agent_id, name=name, direction=direction)
+    description = await job_context(tenant_id, job)
     async with tenant_session(tenant_id) as session:
         tenant_leg = await account_assist_leg(session)
         caps = await capabilities_for(session, tenant_id)
@@ -416,52 +422,55 @@ async def _run(tenant_id: UUID, agent_id: UUID, *, name: str, direction: str) ->
             await crm_assist.meter_refusal(
                 session, tenant_id=tenant_id, refusal=refused, feature=feature
             )
-        await _set_state(tenant_id, agent_id, "failed")
+        await _set_state(tenant_id, job, "failed")
         log.warning(
             "business_outcomes_draft_failed",
-            extra={"tenant_id": str(tenant_id), "agent_id": str(agent_id), "code": refused.code},
+            extra={**_ids(tenant_id, job), "code": refused.code},
         )
         return "failed"
-    stored = await _store(tenant_id, agent_id, answer, feature=feature)
+    stored = await _store(tenant_id, job, answer, feature=feature)
     return "stored" if stored else "kept_own"
 
 
 async def draft_business_outcomes(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
-    """Claim the agent's queued draft, ask the model once, store what came back."""
+    """Claim the job's queued draft, ask the model once, store what came back."""
     del ctx
     tenant_id = UUID(str(payload["tenant_id"]))
-    agent_id = UUID(str(payload["agent_id"]))
+    if "job_id" not in payload:
+        # Queued by the release before D-1226, for an agent, whose jobs queue their own.
+        return "not_queued"
+    kind: JobKind = "campaign" if payload["kind"] == "campaign" else "line"
+    job = Job(kind, UUID(str(payload["job_id"])))
     async with tenant_session(tenant_id) as session:
         claimed = (
             await session.execute(
                 text(
-                    "UPDATE agents SET business_outcomes_draft = 'running', updated_at = now() "
-                    "WHERE id = :aid AND business_outcomes_draft = 'queued' "
-                    "AND deleted_at IS NULL RETURNING name, direction, business_outcomes"
+                    f"UPDATE {job_table(job.kind)} SET business_outcomes_draft = 'running', "
+                    "business_outcomes_draft_at = now() "
+                    "WHERE id = :jid AND business_outcomes_draft = 'queued' "
+                    "AND archived_at IS NULL RETURNING business_outcomes"
                 ),
-                {"aid": agent_id},
+                {"jid": job.id},
             )
         ).first()
     if claimed is None:
         outcome = "not_queued"
-    elif claimed[2] is not None:
-        await _set_state(tenant_id, agent_id, "done")
+    elif claimed[0] is not None:
+        await _set_state(tenant_id, job, "done")
         outcome = "kept_own"
     else:
         try:
-            outcome = await _run(
-                tenant_id, agent_id, name=str(claimed[0]), direction=str(claimed[1])
-            )
+            outcome = await _run(tenant_id, job)
         except Exception:
             log.exception(
                 "business_outcomes_draft_crashed",
-                extra={"tenant_id": str(tenant_id), "agent_id": str(agent_id)},
+                extra=_ids(tenant_id, job),
             )
-            await _set_state(tenant_id, agent_id, "failed")
+            await _set_state(tenant_id, job, "failed")
             outcome = "failed"
     log.info(
         "business_outcomes_draft_run",
-        extra={"tenant_id": str(tenant_id), "agent_id": str(agent_id), "outcome": outcome},
+        extra={**_ids(tenant_id, job), "outcome": outcome},
     )
     return outcome
 
@@ -469,9 +478,9 @@ async def draft_business_outcomes(ctx: dict[str, Any], payload: dict[str, Any]) 
 __all__ = [
     "JOB_NAME",
     "SYSTEM_PROMPT",
-    "agent_context",
     "draft_business_outcomes",
     "draft_outcomes",
+    "job_context",
     "outcomes_from_model",
     "system_prompt",
 ]

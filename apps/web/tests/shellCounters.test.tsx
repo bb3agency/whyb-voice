@@ -314,11 +314,12 @@ describe("the client shell's notification bell", () => {
   });
 });
 
-describe("the client shell's announcement strip", () => {
+describe("the client shell's announcement", () => {
   const ANNOUNCED = {
     items: [
       {
         id: "a1",
+        headline: null,
         message: "Calls may be slow tonight from 11pm",
         tone: "critical",
         link_url: "/billing",
@@ -328,6 +329,7 @@ describe("the client shell's announcement strip", () => {
       },
       {
         id: "a2",
+        headline: null,
         message: "A quieter note",
         tone: "info",
         link_url: null,
@@ -343,7 +345,7 @@ describe("the client shell's announcement strip", () => {
       "/v1/announcements": ANNOUNCED,
       "POST /v1/announcements/a1/dismiss": noContent(),
     });
-    const strip = (await screen.findByText("Calls may be slow tonight from 11pm")).closest("[role=alert]") as HTMLElement;
+    const strip = (await screen.findAllByText("Calls may be slow tonight from 11pm"))[0]!.closest("[role=alert]") as HTMLElement;
     expect(strip.textContent).toContain("Calls may be slow tonight from 11pm");
     expect(strip.textContent).not.toContain("A quieter note");
     expect(within(strip).getByRole("link", { name: "Check your credit" }).getAttribute("href")).toBe(

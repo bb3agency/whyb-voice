@@ -9,26 +9,160 @@
  * `callHandlingRows`) is a pressable value, and its editor opens under the sentence, across its whole
  * width. The same setting outside one is the row it always was, which the operator's console and the
  * account's defaults use.
+ *
+ * A page of settings and things to do is a `SentenceList` of `SentenceRow`s (D-1229): an icon, one
+ * sentence, and at most one word at the end. What a value or that word opens stands under its row
+ * (`OpenUnder`).
  */
 
 import { ChevronDown, type LucideIcon } from "lucide-react";
-import { createContext, useState, type ReactNode, type Ref } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
+import { createPortal } from "react-dom";
 
+import { Panel } from "@/components/console/panel";
+import { TEXT_ACTION } from "@/components/console/section";
 import type { Place } from "@/lib/places";
 
 /** Where the open editor of a sentence goes; null outside one, and before its place is drawn. */
 export const SentenceSlot = createContext<{ slot: HTMLElement | null } | null>(null);
 
-export function SettingLine({ children, className = "" }: { children: ReactNode; className?: string }) {
+export function SettingLine({
+  children,
+  className = "",
+  before,
+  end,
+}: {
+  children: ReactNode;
+  className?: string;
+  /** Stand beside the sentence, over what it opens: a row's icon, and the word at its end. */
+  before?: ReactNode;
+  end?: ReactNode;
+}) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const line = <div className={`leading-9 text-ink touch:leading-[3.25rem] ${className}`}>{children}</div>;
   return (
     <>
       <SentenceSlot.Provider value={{ slot }}>
-        <div className={`leading-9 text-ink touch:leading-[3.25rem] ${className}`}>{children}</div>
+        {before || end ? (
+          <div className="flex items-center gap-3 sm:gap-3.5">
+            {before}
+            <div className="min-w-0 flex-1">{line}</div>
+            {end ? <div className="shrink-0">{end}</div> : null}
+          </div>
+        ) : (
+          line
+        )}
       </SentenceSlot.Provider>
-      <div ref={setSlot} className="mt-2 basis-full space-y-4 rounded-card bg-app p-4 empty:hidden [&_form]:pb-0" />
+      {/* Gone while nothing in it is open: what was opened once stays, hidden, with its typing. */}
+      <div ref={setSlot} className="mt-2 basis-full space-y-4 rounded-card bg-app p-4 not-has-[>:not([hidden])]:hidden [&_form]:pb-0" />
     </>
   );
+}
+
+/** A card of rows, each one sentence. */
+export function SentenceList({ children }: { children: ReactNode }) {
+  return (
+    <Panel className="py-1! empty:hidden">
+      <ul className="divide-y divide-line">{children}</ul>
+    </Panel>
+  );
+}
+
+/**
+ * On a phone a value in a row keeps the height of its line, so a sentence of two lines reads as one,
+ * and takes a finger's 44px from the room above and below it.
+ */
+const TIGHT_ON_TOUCH =
+  "touch:leading-9.5! touch:[&_[data-chip]]:relative touch:[&_[data-chip]]:min-h-0! touch:[&_[data-chip]]:px-2 touch:[&_[data-chip]]:after:absolute touch:[&_[data-chip]]:after:-inset-y-2 touch:[&_[data-chip]]:after:inset-x-0 touch:[&_[data-chip]]:after:content-['']";
+
+/** One row: its icon on its place's colour, its sentence, and a word or a button at its end. */
+export function SentenceRow({
+  ref,
+  id,
+  icon: Icon,
+  place,
+  plain = false,
+  end,
+  children,
+}: {
+  ref?: Ref<HTMLLIElement>;
+  /** For a link that lands on the row. */
+  id?: string;
+  icon: LucideIcon;
+  place: Place;
+  /** The sentence holds no value to press, so its lines stand as close as any other text's. */
+  plain?: boolean;
+  end?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <li ref={ref} id={id} className="scroll-mt-24 py-3">
+      <SettingLine
+        className={plain ? "leading-snug! [overflow-wrap:anywhere]" : TIGHT_ON_TOUCH}
+        before={
+          <span
+            aria-hidden
+            data-place={place}
+            className="flex size-9 shrink-0 items-center justify-center rounded-[0.6875rem] bg-(--place-tint) text-(--place)"
+          >
+            <Icon className="size-4.5" />
+          </span>
+        }
+        end={end}
+      >
+        {children}
+      </SettingLine>
+    </li>
+  );
+}
+
+/** The word at a row's end that opens what the row is about, and closes it again. */
+export function RowOpener({
+  label,
+  about,
+  open,
+  onPress,
+}: {
+  label: string;
+  /** Heard after the label: a card has several of these. */
+  about: string;
+  open: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <button type="button" aria-expanded={open} onClick={onPress} className={`${TEXT_ACTION} mx-0 -mr-2`}>
+      {open ? "Close" : label}
+      <span className="sr-only">: {about}</span>
+    </button>
+  );
+}
+
+/** What a value or a `RowOpener` opens, under its row. Made at the first opening and kept after it, so
+ *  closing it loses nothing typed there. */
+export function OpenUnder({ open, children }: { open: boolean; children: ReactNode }) {
+  const sentence = useContext(SentenceSlot);
+  const [made, setMade] = useState(open);
+  if (open && !made) setMade(true);
+  if (!made || !sentence?.slot) return null;
+  return createPortal(<div hidden={!open}>{children}</div>, sentence.slot);
+}
+
+/** Whether a row stands open, which a link that names it (`#who-hears`) also says. */
+export function useOpenRow<E extends HTMLElement = HTMLLIElement>(id: string): [boolean, (next: boolean) => void, RefObject<E | null>] {
+  const [open, setOpen] = useState(false);
+  const row = useRef<E>(null);
+  useEffect(() => {
+    // The page draws the row after its data, when the browser's own jump has found no target.
+    const named = () => {
+      if (window.location.hash.slice(1) !== id) return;
+      setOpen(true);
+      row.current?.scrollIntoView?.({ block: "start" });
+    };
+    named();
+    window.addEventListener("hashchange", named);
+    return () => window.removeEventListener("hashchange", named);
+  }, [id]);
+  return [open, setOpen, row];
 }
 
 /** One moment of a call: its icon, when it is, and the sentences of what the agent does then. */
@@ -64,17 +198,20 @@ export function CallMoment({
 export function ValueChip({
   ref,
   name,
+  verb = "Change",
   open,
-  saved,
+  saved = false,
   onPress,
   children,
 }: {
   ref?: Ref<HTMLButtonElement>;
   /** What the value is of: a sentence has up to three of these buttons. */
   name: string;
+  /** What pressing it does, where that is not changing it. */
+  verb?: "Change" | "Open";
   open: boolean;
   /** It was just saved. */
-  saved: boolean;
+  saved?: boolean;
   /** Left out for a reader who may not change it. */
   onPress?: () => void;
   children: ReactNode;
@@ -85,9 +222,10 @@ export function ValueChip({
       <button
         ref={ref}
         type="button"
+        data-chip=""
         onClick={onPress}
         aria-expanded={open}
-        aria-label={`${open ? "Close" : "Change"}: ${name}`}
+        aria-label={`${open ? "Close" : verb}: ${name}`}
         className={`press mx-0.5 first:ml-0 inline-flex max-w-full items-center gap-1.5 rounded-[0.5625rem] px-2.5 py-1 align-middle text-body leading-snug font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:min-h-11 ${
           open ? "bg-brand-strong text-white" : "bg-brand-soft text-brand-strong hover:bg-brand-soft/70"
         }`}

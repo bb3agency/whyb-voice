@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript
 
 from apps.api.actions.jobs import follow_agent
+from apps.api.agents import call_outcomes
 from apps.api.agents.field_suggestions import queue_job
 from apps.api.campaigns import agent_move, script_history, step_outcomes
 from apps.api.campaigns.job_ref import Job
@@ -270,6 +271,8 @@ async def create_line(
         )
     await queue_job(session, "line", line_id)
     await step_outcomes.queue_after_save(session, "line", line_id, script)
+    if script is not None:
+        await call_outcomes.queue_draft(session, tenant_id=tenant_id, job=Job("line", line_id))
     # A new line rings its missed callers back unless the owner switches it off (W4.2).
     from apps.api.follow_ups.starters import default_line_call_back
 
@@ -437,6 +440,9 @@ async def save_script(
     await script_heal.queue_after_save(session, "line", line_id, script)
     await teach_questions.queue_likely(session, "line", line_id, script)
     await step_outcomes.queue_after_save(session, "line", line_id, script)
+    await call_outcomes.queue_draft(
+        session, tenant_id=UUID(str(row.tenant_id)), job=Job("line", line_id)
+    )
     return int(version)
 
 

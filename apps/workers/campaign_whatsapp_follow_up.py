@@ -184,7 +184,7 @@ async def _read(tenant_id: UUID, campaign_id: UUID) -> Campaign | str:
                 text(
                     "SELECT c.name, c.main_task, c.purpose, c.goal, c.classification, "
                     "coalesce(c.settings_overrides->>'language_primary', a.language_primary), "
-                    "a.business_outcomes FROM campaigns c JOIN agents a ON a.id = c.agent_id "
+                    "c.business_outcomes FROM campaigns c JOIN agents a ON a.id = c.agent_id "
                     "WHERE c.id = :cid AND c.archived_at IS NULL"
                 ),
                 {"cid": campaign_id},

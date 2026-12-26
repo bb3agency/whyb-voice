@@ -536,7 +536,7 @@ def test_every_named_withheld_act_is_actually_guarded_somewhere() -> None:
 #: the route accepts. Some routes look for the row first, so each is driven with a real one.
 _RUNS_ON_THE_ALLOWANCE: tuple[tuple[str, dict[str, Any] | None], ...] = (
     ("/v1/calls/{call_id}/translation", None),
-    ("/v1/agents/{agent_id}/call-outcomes/draft", None),
+    ("/v1/call-outcomes/line/{line_id}/draft", None),
     ("/v1/agents/{agent_id}/script/tests", None),
     ("/v1/agents/{agent_id}/try-chat", {"message": "Hello"}),
     ("/v1/campaigns/{campaign_id}/rehearse", {"message": "Hello"}),

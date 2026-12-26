@@ -38,13 +38,14 @@ BROWSING = {
 
 async def give_agent_outcomes(tenant_id: UUID, outcomes: list[dict[str, str]]) -> None:
     async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text(
-                "UPDATE agents SET business_outcomes = CAST(:o AS jsonb), "
-                "business_outcomes_draft = 'done' WHERE tenant_id = :t"
-            ),
-            {"o": json.dumps(outcomes), "t": tenant_id},
-        )
+        for table in ("agents", "inbound_lines"):
+            await session.execute(
+                text(
+                    f"UPDATE {table} SET business_outcomes = CAST(:o AS jsonb), "
+                    "business_outcomes_draft = 'done' WHERE tenant_id = :t"
+                ),
+                {"o": json.dumps(outcomes), "t": tenant_id},
+            )
 
 
 def reads_as(monkeypatch: pytest.MonkeyPatch, key: str | None) -> None:
@@ -64,14 +65,16 @@ def reads_as(monkeypatch: pytest.MonkeyPatch, key: str | None) -> None:
 
 async def on_a_line(tenant_id: UUID, call_id: UUID) -> None:
     """Put the call on an inbound line of its agent: after-call alerts follow the call's job
-    (D-1040), so a call with no campaign or line alerts nobody."""
+    (D-1040), so a call with no campaign or line alerts nobody. The line ends its calls the ways
+    `give_agent_outcomes` gave the agent."""
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text(
                 "WITH line AS (INSERT INTO inbound_lines (id, tenant_id, agent_id, name, "
-                "extraction_fields, created_at, updated_at) SELECT gen_random_uuid(), "
-                "c.tenant_id, c.agent_id, 'Front desk', '[]'::jsonb, now(), now() "
-                "FROM calls c WHERE c.id = :c RETURNING id) "
+                "extraction_fields, business_outcomes, created_at, updated_at) SELECT "
+                "gen_random_uuid(), c.tenant_id, c.agent_id, 'Front desk', '[]'::jsonb, "
+                "a.business_outcomes, now(), now() FROM calls c JOIN agents a "
+                "ON a.id = c.agent_id WHERE c.id = :c RETURNING id) "
                 "UPDATE calls SET inbound_line_id = line.id FROM line WHERE calls.id = :c"
             ),
             {"c": call_id},

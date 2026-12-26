@@ -105,6 +105,7 @@ import { useTaskBox } from "../campaigns/taskBox";
 import { JobNotes, lineNotesTakeEffect } from "../campaigns/CampaignNotes";
 import { AnswersBeforeStart } from "../campaigns/AnswersBeforeStart";
 import { FoldGroup, FoldSection, NOT_LOADED, openFold } from "../campaigns/FoldSection";
+import { JobCallOutcomes } from "@/components/leadFields/CallOutcomesView";
 import { JobAlerts } from "../campaigns/JobAlerts";
 import { JobIntegrations } from "../campaigns/JobIntegrations";
 import { TestCallRows } from "../campaigns/TestCallList";
@@ -313,6 +314,7 @@ export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: stri
             takeEffect={lineNotesTakeEffect}
             aside={suggested > 0 ? (suggested === 1 ? "1 suggestion" : `${suggested} suggestions`) : undefined}
           />
+          <JobCallOutcomes kind="line" jobId={data.id} canWrite={write.allowed} />
           <JobIntegrations kind="line" jobId={data.id} jobName={data.name} />
           <JobAlerts kind="line" jobId={data.id} />
           <OutsideHoursSection slug={slug} lineId={data.id} />

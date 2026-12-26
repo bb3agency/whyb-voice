@@ -156,7 +156,8 @@ async def erase_account_words(session: AsyncSession, *, tenant_id: UUID) -> Eras
             "script = NULL, script_proposal = NULL, script_before_pip = NULL, "
             "script_request = NULL, script_heal_fixed = '{}'::jsonb, opening_b = NULL, "
             "opening_test_result = NULL, extraction_fields = '[]'::jsonb, "
-            "retired_fields = '[]'::jsonb, field_suggestions = NULL, "
+            "retired_fields = '[]'::jsonb, business_outcomes = NULL, "
+            "business_outcomes_draft = NULL, field_suggestions = NULL, "
             "field_suggestions_dismissed = '[]'::jsonb, step_outcomes_pip = NULL, "
             "settings_overrides = NULL, team_alert_rule = NULL, updated_at = now()"
         ),

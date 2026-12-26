@@ -475,7 +475,7 @@ lives at real addresses: `/c/{slug}/campaigns` (paged list, status filter, searc
   no answer, busy, voicemail, failed, do not call, calling, not called), with tries used and
   the next try. A call-back booked on a campaign call belongs to that campaign (D-905).
   The breakdowns count PEOPLE, not calls (D-913, `campaigns/results._LATEST_ANSWERED_SQL`):
-  each campaign contact once, by their latest answered call, for the agent's own outcomes,
+  each campaign contact once, by their latest answered call, for the campaign's own outcomes,
   outcome tags, sentiment and each choice field (read through that call's lead, so an
   owner's correction counts), plus `people_answered`; opt-outs count people. Calls,
   connected calls, talk time, average call and the credit spent stay totals over every
@@ -547,14 +547,14 @@ once more, and `call_language_pass_exhausted` is an `attention` row, never a mai
 decided from facts (`crm/outcomes.derive_outcome`: missed, call_back_booked, transferred,
 needs_you, hung_up_early, else the model's hint, usually answered) and is the same for every
 business. `calls.business_outcome` (+ its label) is the extraction model's pick from THAT
-agent's own outcomes, listed in the same extraction request (`build_extraction_prompt(...,
+campaign's or line's own outcomes (D-1226), listed in the same extraction request (`build_extraction_prompt(...,
 outcomes=)`, still the first pass on Sarvam): a shop's "Wants to buy", a garage's "Wants a
 pickup booked". Each own outcome moves the lead up the after-call ladder to its
 `lead_status` (contacted, interested or hot; never won or lost) through the same CAS as the
 rules (`pipeline.after_call_status`). Screens show the fact first, the agent's outcome when
 the fact is only "answered" or unknown, and the agent's outcome beside a fact on the call
-page. An agent's outcomes are drafted ONCE by AI from the business details and its script
-(`workers/business_outcomes_draft`, queued at publish or by its first call after D-836, on the
+page. A job's outcomes are drafted ONCE by AI from the business details and its script
+(`workers/business_outcomes_draft`, queued when its script is saved or by its next call, on the
 AI allowance or absorbed for a trial) and edited by the owner on Settings, Lead details; until
 then the neutral starting set is offered.
 **A failed reading is read again (D-841).** A provider failure in the extraction is
@@ -586,7 +586,7 @@ information.
 owner (email to the account email, always; WhatsApp once they opt in) and the team addresses,
 each verified once by a code. Which calls alert after they end is each campaign's and Inbound
 line's own rule (`campaigns.team_alert_rule`, `inbound_lines.team_alert_rule`, D-1040): its
-agent's outcomes and its own "What it notes" answers, exactly as ticked, every positive outcome
+job's own outcomes and "What it notes" answers, exactly as ticked, every positive outcome
 until the owner saves; a call with no job alerts only when the team was told during it.
 Telling the team during the call is the agent's switch (`team_alert_rules.in_call`), carried by
 every engine agent its campaigns and lines hold. Every trigger (post-call step 6, the in-call `tell_the_team` action,

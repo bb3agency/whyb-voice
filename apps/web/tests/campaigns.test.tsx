@@ -120,15 +120,16 @@ function newRoutes(extra: Routes = {}): Routes {
   };
 }
 
-/** The agent's own outcomes: the two that move a lead up are offered as goals. */
+/** An earlier campaign's own endings: the two that move a lead up are offered as goals. */
 const OUTCOMES: CallOutcomes = {
   max_outcomes: 8,
-  agents: [
+  jobs: [
     {
-      id: AGENT_ID,
-      name: "Outbound follow-up",
-      direction: "outbound",
-      status: "live",
+      kind: "campaign",
+      id: "c-earlier",
+      name: "Diwali offer",
+      agent_id: AGENT_ID,
+      agent_name: "Outbound follow-up",
       starting: false,
       digest: "o1",
       draft: "done",

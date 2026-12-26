@@ -229,7 +229,6 @@ describe("settings that keep their forms through a failed read", () => {
   it("keeps a stage name being typed on Lead details", async () => {
     const table: Record<string, unknown> = {
       "/v1/me": OWNER,
-      "/v1/call-outcomes": { max_outcomes: 8, agents: [] },
       "/v1/lead-fields": {
         business_type: "custom",
         business_type_label: "Something else",

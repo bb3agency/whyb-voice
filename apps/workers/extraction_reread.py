@@ -69,7 +69,7 @@ from apps.workers.fleet_walk import WalkBudget, resumed_walk
 from apps.workers.pipeline import (
     PIPELINE_STALL_AFTER,
     RETRY_BACKOFF_S,
-    _agent_business_outcomes,
+    _call_business_outcomes,
     _extract_stage,
     _load_call_context,
     _maybe_notify_hot_lead,
@@ -417,7 +417,7 @@ async def reread_extraction(tenant_id: UUID, call_id: UUID, *, reuse: bool = Tru
     spec, schema_version, agent_id, direction, _disclosure, _notice = await _load_call_context(
         tenant_id, call_id
     )
-    business_outcomes = await _agent_business_outcomes(tenant_id, agent_id)
+    business_outcomes = await _call_business_outcomes(tenant_id, call_id)
     opt_out = detect_opt_out(snapshot.transcript) if snapshot.transcript else None
     facts = await _step_facts(tenant_id, call_id, snapshot, spec, business_outcomes)
     extraction = await _extract_stage(
