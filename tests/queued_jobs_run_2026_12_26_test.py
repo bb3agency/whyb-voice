@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import json
 import uuid
+from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import Any
 from uuid import UUID
 
@@ -14,11 +16,15 @@ from apps.api.campaigns import finish, improve
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.forwarding import testing
+from apps.api.ops.service_told import Told
+from apps.api.reliability.service import claim_inbox_event
 from apps.workers import (
+    balances,
     business_copy,
     campaign_script,
     client_actions,
     notifications,
+    razorpay_jobs,
 )
 from apps.workers.settings import FUNCTIONS
 from sqlalchemy import text
@@ -191,3 +197,105 @@ async def test_an_action_left_to_the_background_runs_as_the_call_asked(
     assert told == ["client_action_not_completed"]
     gone = {**payload, "tool_id": str(uuid.uuid4())}
     assert await _run(in_call.CLIENT_ACTION_JOB, gone) == "tool_gone" and len(ran) == 2
+
+
+async def test_an_action_that_ran_is_written_down_with_what_became_of_it() -> None:
+    tenant_id, _slug, _token = await _make_tenant()
+    tool_id = uuid.uuid4()
+    async with tenant_session(tenant_id) as session:
+        agent_id = await session.scalar(text("SELECT id FROM agents LIMIT 1"))
+        await session.execute(
+            text(
+                "INSERT INTO action_tools (id, tenant_id, agent_id, kind, name, description, "
+                "enabled, trigger, config, params) VALUES (:i, :t, :a, 'custom_api', 'save_it', "
+                "'when asked', true, 'during_call', '{}', '[]')"
+            ),
+            {"i": tool_id, "t": tenant_id, "a": agent_id},
+        )
+    # As `execution.execute_action` queues it.
+    payload = {
+        "tenant_id": str(tenant_id),
+        "agent_id": str(agent_id),
+        "tool_id": str(tool_id),
+        "kind": "custom_api",
+        "provider": "",
+        "status": "http_503",
+        "source": "in_call",
+        "call_ref": "a-call",
+        "credential_id": None,
+        "duration_ms": 812,
+    }
+
+    async def written() -> tuple[list[Any], int]:
+        async with tenant_session(tenant_id) as session:
+            runs = await session.execute(
+                text("SELECT status, duration_ms, call_ref FROM action_invocations")
+            )
+            audited = await session.scalar(
+                text(
+                    "SELECT count(*) FROM audit_log WHERE tenant_id = :t "
+                    "AND action = 'action_tool.invoked'"
+                ),
+                {"t": tenant_id},
+            )
+            return [tuple(row) for row in runs], int(audited or 0)
+
+    await _run(execution.ACTION_AUDIT_JOB, payload)
+    assert await written() == ([("http_503", 812, "a-call")], 1)
+    # Deleted since: the record of what was done stands, and there is no log to add to.
+    await _run(execution.ACTION_AUDIT_JOB, {**payload, "tool_id": str(uuid.uuid4())})
+    assert await written() == ([("http_503", 812, "a-call")], 2)
+
+
+async def test_a_services_own_word_settles_the_delivery_that_brought_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    states: list[str] = []
+
+    async def work_out(service: Any, *, told: Any = None) -> str:
+        states.append(service.key)
+        return "out"
+
+    monkeypatch.setattr(balances, "work_out", work_out)
+    async with untenanted_session() as session:
+        claim = await claim_inbox_event(
+            session,
+            provider="pipecat-cloud",
+            event_key=uuid.uuid4().hex,
+            payload_hash="h",
+            event_name="out",
+        )
+    told = Told(service="pipecat_cloud", state="out", at=datetime.now(UTC).isoformat(), text="")
+    payload = {"told": told.kept(), "inbox_id": str(claim.row_id)}
+    for _delivery in range(2):
+        assert await _run("take_service_word", payload) == "out"
+    async with untenanted_session() as session:
+        settled = await session.scalar(
+            text("SELECT status FROM webhook_inbox_events WHERE id = :i"), {"i": claim.row_id}
+        )
+    assert settled == "processed" and states == ["pipecat_cloud"] * 2
+
+
+async def test_a_reconciliation_asked_for_by_a_delivery_reports_what_it_found(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def reconcile() -> Any:
+        return SimpleNamespace(
+            payments_seen=3,
+            refunds_seen=1,
+            credited_late=["p"],
+            disputes_recorded_late=[],
+            unexplained=[],
+        )
+
+    monkeypatch.setattr(razorpay_jobs, "reconcile", reconcile)
+    monkeypatch.setattr(
+        razorpay_jobs, "payment_capability", lambda: SimpleNamespace(creates_orders=True)
+    )
+    assert await _run("reconcile_razorpay", {}) == {
+        "payments": 3,
+        "refunds": 1,
+        "credited_late": 1,
+        "disputes_late": 0,
+        "unexplained": 0,
+    }
