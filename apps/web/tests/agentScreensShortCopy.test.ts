@@ -47,7 +47,6 @@ const FILES = [
   "[agentId]/sections/agentCalls.tsx",
   "[agentId]/sections/voiceTab.tsx",
   "[agentId]/sections/agentJobsList.tsx",
-  "[agentId]/sections/notesTab.tsx",
   "[agentId]/sections/settingsTab.tsx",
   "[agentId]/sections/deliverySections.tsx",
   "panels/publishing.tsx",

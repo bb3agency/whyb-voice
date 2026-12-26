@@ -8,7 +8,8 @@ and what came of it, and proposes a rule to accept.
 
 Nobody has to close it: it closes once nothing is left to decide, because calls stopped showing the
 mistake, a repair went in, or a person decided. An item a person closed opens again only for calls
-after that.
+after that. Every operator is then told by email, and the founder by WhatsApp where it is set up
+(`workers/mistake_notices`).
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ from apps.api.core.logging import get_logger
 from apps.api.db.session import admin_session, untenanted_session
 from apps.api.healer import incidents, ledger
 from apps.api.healer.playbooks import may_run
+from apps.workers.mistake_notices import tell_operators
 
 log = get_logger(__name__)
 
@@ -167,6 +169,8 @@ async def watch_call_mistakes(ctx: dict[str, Any]) -> str:
     async with admin_session() as session:
         cases, asks = await repair_cases.read_asks(session, now=datetime.now(UTC))
     tally = await sync_items(cases, asks)
+    # Also what the script healer handed over since the last hour, and what nobody could be told.
+    await tell_operators()
     log.info("call_mistake_watch", extra={"opened": tally["opened"], "closed": tally["closed"]})
     return f"opened={tally['opened']} closed={tally['closed']}"
 

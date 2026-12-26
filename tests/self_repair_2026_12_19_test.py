@@ -9,6 +9,7 @@ The language model is a fake throughout; the rest is the loop as it runs.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import uuid
 from collections.abc import AsyncIterator, Callable, Sequence
@@ -37,7 +38,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.api.engine.pipecat import PipecatEngine
-from apps.workers import call_mistake_watch, repair_replay
+from apps.workers import call_mistake_watch, mistake_notices, repair_replay
 from apps.workers import speech_heal as worker
 from apps.workers.chat import ChatOutcome, TokenUsage
 from apps.workers.repair_replay import Arm, CannotReplayError
@@ -342,6 +343,13 @@ async def _forget() -> None:
             )
         )
         await session.execute(text("DELETE FROM platform_call_rules"))
+        # One still waiting for every agent would take in the next test's own.
+        await session.execute(
+            text(
+                "UPDATE live_apply_runs SET status = 'done', finished_at = now() "
+                "WHERE finished_at IS NULL"
+            )
+        )
 
 
 async def _agent(**more: Any) -> Place:
@@ -1029,7 +1037,8 @@ async def test_the_founders_agent_ends_with_every_mistake_in_somebodys_hands(
     assert (await _cases(place)) == dict.fromkeys(live, "testing")
 
     # One step takes the fifteen-day-old block out and settles every one of them.
-    assert await _heal(place) == "applied=3 not_judged=1 retired=1 spent=1"
+    # The step no replay could judge gets the first ready rule on trial instead of a person.
+    assert await _heal(place) == "applied=3 not_judged=1 on_trial=1 retired=1 spent=1"
 
     cases = await _cases(place)
     assert set(cases) == live
@@ -1038,7 +1047,7 @@ async def test_the_founders_agent_ends_with_every_mistake_in_somebodys_hands(
         "several_actions": "watching",
         "formal_words": "watching",
         "asked_done_too_soon": "person",
-        "moved_on_unconfirmed": "person",
+        "moved_on_unconfirmed": "watching",
     }
     rows = await _rows(place)
     assert ("same_closing", "retired", "engine_changed", None) in rows
@@ -1063,10 +1072,9 @@ async def test_the_founders_agent_ends_with_every_mistake_in_somebodys_hands(
         ).all()
     assert {str(k): s for k, s in items} == {
         "call_mistake_reaching:asked_done_too_soon": "escalated",
-        "call_mistake_reaching:moved_on_unconfirmed": "escalated",
     }
     by_kind = {a.kind: a for a in asks}
-    assert set(by_kind) == {"asked_done_too_soon", "moved_on_unconfirmed"}
+    assert set(by_kind) == {"asked_done_too_soon"}
     for ask in asks:
         assert ask.proposal is not None
         assert all(case.tries for case in ask.cases)
@@ -1078,7 +1086,7 @@ async def test_the_founders_agent_ends_with_every_mistake_in_somebodys_hands(
         "several_actions": "agent_watching",
         "formal_words": "agent_watching",
         "asked_done_too_soon": "with_team",
-        "moved_on_unconfirmed": "with_team",
+        "moved_on_unconfirmed": "agent_watching",
     }
     assert {states[k] for k in OLD_SEEN if k not in live} == {"earlier"}
     # Another hour of nothing new changes nothing and writes one ledger row, not one an hour.
@@ -1096,3 +1104,118 @@ async def test_the_founders_agent_ends_with_every_mistake_in_somebodys_hands(
         ).scalar_one()
     assert said == 1
     assert uuid.UUID(str(place.agent))
+
+
+# --- the rule on trial, and who is told (D-1224) -------------------------------------------------
+
+
+@pytest.mark.rls
+async def test_a_mistake_no_replay_can_judge_gets_a_rule_on_trial_and_a_person_only_when_it_fails(
+    loop: Brain, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def judged(_purse: Any, _moment: Any, _kind: str, replies: Sequence[str]) -> list[bool]:
+        return [False] * len(replies)
+
+    monkeypatch.setattr(repair_replay, "judge_replies", judged)
+    monkeypatch.setattr(get_settings(), "speech_heal_max_tries", 2)
+    place = await _agent()
+    kind = "moved_on_unconfirmed"
+    await _call(place, "several_actions", shows=[kind])
+    assert await _heal(place) == "not_judged=1 on_trial=1"
+    first = ready_rules(kind)[0]
+    async with tenant_session(place.tenant) as session:
+        assert first in await speech_heal.live_block(session, agent_id=place.agent)
+    assert (await _cases(place)) == {kind: "watching"}
+    assert await call_mistake_watch.watch_call_mistakes({}) == "opened=0 closed=0"
+    # Nothing goes in twice while it waits for calls.
+    assert await _heal(place) == "watching"
+
+    await _published(place)
+    for n in range(2):
+        await _call(
+            place,
+            "several_actions",
+            shows=[kind],
+            at=datetime.now(UTC) + timedelta(seconds=n + 1),
+        )
+    assert "came_back=1" in await _heal(place)
+    assert [r[1:] for r in await _rows(place)][:2] == [
+        ("unproven", "not_judged", "none"),
+        ("rolled_back", "came_back", "trial:ready:1"),
+    ]
+    assert (await _cases(place)) == {kind: "person"}
+    async with admin_session() as session:
+        _all, asks = await repair_cases.read_asks(session)
+    (ask,) = asks
+    assert ask.proposal is not None and ask.proposal.rule == ready_rules(kind)[1], (
+        "a person is not offered the rule that just failed"
+    )
+
+
+def test_what_goes_on_trial() -> None:
+    def tried(rule: str, ended: str, before: int, after: int, *, hours: float) -> Heal:
+        return dataclasses.replace(
+            _try("unproven", ended, hours_ago=hours, kind="restated", rule=rule),
+            proof={
+                "before": {"made": before, "replies": 10},
+                "after": {"made": after, "replies": 10},
+            },
+        )
+
+    better = tried("Say it once.", "no_win", 9, 6, hours=3)
+    best = tried("Give the next step.", "no_win", 9, 5, hours=2)
+    worse = tried("Say nothing new.", "worse", 9, 1, hours=1)
+    none = tried("Listen first.", "no_win", 9, 9, hours=4)
+    picked = speech_heal.rule_on_trial("restated", [worse, best, better, none], [], in_force="")
+    assert picked is not None and picked.text == best.rule
+    assert picked.key == f"trial:{best.rule_key}"
+    # Every replay said nothing helps: a person, not a rule known to do nothing.
+    assert speech_heal.rule_on_trial("restated", [none], [], in_force="") is None
+    # Nothing could be replayed: the first rule we ship, unless a person took it out.
+    unjudged = _try("unproven", "not_judged", hours_ago=1, kind="restated", rule="none tried")
+    first = speech_heal.rule_on_trial("restated", [unjudged], [], in_force="")
+    assert first is not None and first.text == ready_rules("restated")[0]
+
+
+@dataclass
+class _Mailbox:
+    name: str = "test"
+    refuses: bool = False
+    sent: list[dict[str, str]] = field(default_factory=list)
+
+    def send(self, **mail: str) -> bool:
+        if not self.refuses:
+            self.sent.append(mail)
+        return not self.refuses
+
+
+@pytest.mark.rls
+async def test_operators_are_emailed_once_and_the_bell_shows_it_until_it_is_decided(
+    loop: Brain, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mailbox = _Mailbox(refuses=True)
+    monkeypatch.setattr(mistake_notices, "get_transport", lambda _purpose=None: mailbox)
+    raised: list[str] = []
+    monkeypatch.setattr(mistake_notices, "alert", lambda _stage, code, **_kw: raised.append(code))
+    monkeypatch.setattr(get_settings(), "speech_heal_max_tries", 1)
+    place = await _agent()
+    await _call(place, "several_actions")
+    await _heal(place)
+    _admin_id, admin = await _operator()
+    async with _http() as http:
+        await call_mistake_watch.watch_call_mistakes({})
+        # Nobody was reached, so it is said on the board and tried again the next hour.
+        assert raised == ["call_mistake_notice_undelivered"] and mailbox.sent == []
+        mailbox.refuses = False
+        await call_mistake_watch.watch_call_mistakes({})
+        told = len(mailbox.sent)
+        await call_mistake_watch.watch_call_mistakes({})
+        assert told and len(mailbox.sent) == told, "one email each, not one an hour"
+        mail = mailbox.sent[0]
+        assert LESSONS["several_actions"].label in mail["subject"]
+        assert "/admin/ops/call-mistakes" in mail["body"]
+        waiting = (await http.get(f"{BOARD}/waiting", headers=admin)).json()
+        assert [(w["kind"], w["where"]) for w in waiting] == [("several_actions", "decide")]
+        done = await http.post(f"{BOARD}/several_actions/repair/dismiss", headers=admin)
+        assert done.status_code == 200
+        assert (await http.get(f"{BOARD}/waiting", headers=admin)).json() == []

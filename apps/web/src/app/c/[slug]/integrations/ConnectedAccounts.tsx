@@ -124,6 +124,7 @@ export function ConnectedAccounts({
   canWrite,
   canConnect = canWrite,
   onBroken,
+  boxes,
   children,
   after,
 }: {
@@ -134,6 +135,8 @@ export function ConnectedAccounts({
   canConnect?: boolean;
   /** Told when an account here needs reconnecting, whose filled button is then the page's one. */
   onBroken?: (broken: boolean) => void;
+  /** More services, after the accounts and before "Need another?". */
+  boxes?: ReactNode;
   /** The rows before WhatsApp's, whose set-up is long: what is used on calls, and where results go. */
   children?: ReactNode;
   /** The rows after the keys. */
@@ -504,6 +507,7 @@ export function ConnectedAccounts({
                 </ServiceBox>
               );
             })}
+            {boxes}
             <ServiceBox
               icon={Plus}
               name="Need another?"

@@ -15485,6 +15485,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/call-mistakes/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The mistakes the healer could not settle, oldest first (D-1224)
+         * @description Read on every admin page, so off the healer's open items alone, never the calls.
+         */
+        get: operations["list_waiting_mistakes_v1_ops_call_mistakes_waiting_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ops/call-mistakes/{kind}/fixed": {
         parameters: {
             query?: never;
@@ -49645,6 +49665,30 @@ export interface components {
              */
             tenant_id: string;
         };
+        /** WaitingMistakeOut */
+        WaitingMistakeOut: {
+            /** Client Name */
+            client_name: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /**
+             * Where
+             * @enum {string}
+             */
+            where: "decide" | "script";
+        };
         /** WaiverIn */
         WaiverIn: {
             /** Reason */
@@ -79800,6 +79844,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RepairDecisionOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_waiting_mistakes_v1_ops_call_mistakes_waiting_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitingMistakeOut"][];
                 };
             };
             /** @description RFC-9457 problem+json */

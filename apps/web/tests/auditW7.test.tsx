@@ -57,7 +57,7 @@ describe("where results are sent, in the owner's words", () => {
 
   it("calls an empty list destinations, never endpoints", async () => {
     const { container } = await renderClientPage(<IntegrationsPage />, integrationRoutes());
-    expect(await screen.findByText("No destinations yet.")).toBeTruthy();
+    expect(await screen.findByText("Send your leads and call results to:")).toBeTruthy();
     expect(container.textContent).not.toMatch(/endpoint/i);
   });
 

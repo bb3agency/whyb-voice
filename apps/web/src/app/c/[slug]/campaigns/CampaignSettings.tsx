@@ -6,7 +6,7 @@ import { Pencil } from "lucide-react";
 
 import { TEXT_ACTION } from "@/components/console/section";
 import { FIELD, ProblemNotice, formatCount, formatIST, formatPhone } from "@/components/ui";
-import { useMyCallLines, type MyCallLines } from "@/lib/api/callLines";
+import { callsAtOnce, useMyCallLines, type MyCallLines } from "@/lib/api/callLines";
 import { useUpdateCampaign, type CampaignProgress } from "@/lib/api/campaigns";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { useWriteAccess } from "@/lib/api/hooks";
@@ -198,7 +198,7 @@ function HeldBelowSetting({
  * trial has one line until it pays, and an account already at the most gets no offer.
  */
 function MoreLines({ lines, phoneHref }: { lines: MyCallLines; phoneHref: string }) {
-  if (lines.on_trial) return <> Trial: one line. More once you pay.</>;
+  if (lines.on_trial) return <> Trial: {callsAtOnce(lines.call_lines)}. More once you pay.</>;
   if (lines.call_lines >= lines.max_lines) return null;
   return (
     <>

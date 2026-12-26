@@ -113,6 +113,11 @@ def available_provider() -> ProviderCapability:
         # would let a deployment mark its own clients verified — the forged verification
         # the signature check exists to prevent, arriving through the config instead.
         return ProviderCapability(None, PROVIDER_NOT_LICENSED)
+    if name == "cashfree" and (
+        settings.app_env == "prod" and settings.kyc_verification_environment != "production"
+    ):
+        # Its sandbox verifies made-up people, so live it would mark a real client verified.
+        return ProviderCapability(None, PROVIDER_NOT_LICENSED)
     try:
         built = _build(name)
     except ProviderContractUnverifiedError:

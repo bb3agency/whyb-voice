@@ -17,6 +17,7 @@ import { useHeldTenants, usePlatformState } from "@/lib/api/admin";
 import { DEFAULT_WINDOW_DAYS, openCounts, useAlerts } from "@/lib/api/alerts";
 import { useBalances } from "@/lib/api/balances";
 import { callLinesPagePath, useOpenCallLineRequests } from "@/lib/api/callLines";
+import { useWaitingMistakes, waitingMistakePath } from "@/lib/api/callMistakes";
 import { waitBand } from "@/lib/api/holds";
 import { useKycReviewQueue } from "@/lib/api/kycReview";
 
@@ -265,8 +266,9 @@ function NewClientButton() {
 /**
  * The header's bell: everything waiting on an operator, one number, one list.
  *
- * Three queues feed it: held accounts (`admin/holds.py`), clients asking for more calls at
- * once (`tenancy/call_line_requests`, one row per client, linking to its control), and
+ * Four queues feed it: held accounts (`admin/holds.py`), clients asking for more calls at
+ * once (`tenancy/call_line_requests`, one row per client, linking to its control), call mistakes the
+ * healer could not settle (`agents/mistakes_waiting`, one row each, D-1224), and
  * identity checks waiting for a reviewer (`compliance/kyc_admin_routes.kyc_review_queue`).
  * All are things nobody opens unprompted, which is why they belong in shell chrome rather
  * than only in the sidebar.
@@ -283,6 +285,8 @@ function AttentionBell() {
   const held = useHeldTenants();
   const reviews = useKycReviewQueue({ enabled: mayReview });
   const lineRequests = useOpenCallLineRequests();
+  const mayOps = adminAccess(me, "ops:manage", "decide about call mistakes").allowed;
+  const mistakes = useWaitingMistakes(mayOps);
 
   const queues: AttentionQueue[] = [
     {
@@ -298,6 +302,16 @@ function AttentionBell() {
       count: lineRequests.data?.length,
       failed: lineRequests.error != null,
     },
+    ...(mayOps
+      ? [
+          {
+            label: "Call mistakes to decide",
+            href: "/admin/ops/call-mistakes",
+            count: mistakes.data?.length,
+            failed: mistakes.error != null,
+          },
+        ]
+      : []),
     ...(mayReview
       ? [
           {
@@ -333,6 +347,7 @@ function AttentionBell() {
       onRetry={() => {
         void held.refetch();
         void lineRequests.refetch();
+        if (mayOps) void mistakes.refetch();
         if (mayReview) void reviews.refetch();
       }}
       partial={failed && !allFailed}
@@ -348,7 +363,19 @@ function AttentionBell() {
               tone: isLate(ask.created_at) ? "danger" : "warn",
               at: ask.created_at,
             }))
-          : [
+          : queue.href === "/admin/ops/call-mistakes" && mistakes.data && mistakes.data.length > 0
+            ? mistakes.data.map((mistake) => ({
+                id: `call-mistake:${mistake.id}`,
+                title: `“${mistake.label}” is not fixed`,
+                detail:
+                  mistake.where === "decide"
+                    ? "Every automatic fix was tried. Decide what to do."
+                    : `Its opening causes it${mistake.client_name ? `, at ${mistake.client_name}` : ""}.`,
+                href: waitingMistakePath(mistake),
+                tone: "warn",
+                at: mistake.since,
+              }))
+            : [
               {
                 id: queue.href ?? queue.label,
                 title: queue.label,

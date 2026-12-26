@@ -5,8 +5,6 @@ import { Webhook } from "lucide-react";
 import { ActionButton } from "@/components/arc/feedback";
 import { RowMenu } from "@/components/arc/menu";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
-import { EmptySketch } from "@/components/console/emptySketch";
-import { EmptyState } from "@/components/console/emptyState";
 import { IconTile } from "@/components/console/iconTile";
 import { InfoTip } from "@/components/console/infoTip";
 import { SavedTick } from "@/components/console/savedTick";
@@ -27,6 +25,7 @@ import { StatusPill } from "@/components/console/statusPill";
 
 import { namesOf } from "../agents/actions/sharing";
 import { INTEGRATION_ACCOUNTS } from "./anchors";
+import { automationOf } from "./automations";
 import { destinationName } from "./destinationName";
 
 /** On a phone the rest of a row stands under its name, past the icon. */
@@ -40,6 +39,9 @@ export const unlinked = (endpoint: Endpoint) =>
  *  attached for a sheet or a CRM. */
 function Connection({ endpoint }: { endpoint: Endpoint }) {
   if (!endpoint.active) return null;
+  const app = automationOf(endpoint.url);
+  // What it does with them is chosen over there, not here.
+  if (app) return <p className="text-meta font-normal text-ink-muted">What happens next is set in {app.name}</p>;
   const line =
     endpoint.kind === LEADSQUARED_KIND
       ? endpoint.secret_fingerprint
@@ -115,12 +117,17 @@ export function EndpointList({
           tabIndex={endpoint.id === fresh ? -1 : undefined}
           className="flex min-w-0 items-start gap-3 sm:min-w-60"
         >
-          <IconTile service={endpoint.kind === SHEET_KIND ? "google_sheets" : null} icon={Webhook} />
+          <IconTile
+            service={endpoint.kind === SHEET_KIND ? "google_sheets" : (automationOf(endpoint.url)?.kind ?? null)}
+            icon={Webhook}
+          />
           <div className="min-w-0 space-y-1">
             {endpoint.kind === SHEET_KIND && endpoint.url ? (
               <p className="text-body [overflow-wrap:anywhere]">
                 <SheetLink id={endpoint.url} name={endpoint.name ?? "Google Sheet"} />
               </p>
+            ) : automationOf(endpoint.url) ? (
+              <p className="text-body font-semibold text-ink">{destinationName(endpoint)}</p>
             ) : (
               <p className="font-mono text-meta text-ink">
                 {endpoint.url ? <WrapAddress kind="web">{endpoint.url}</WrapAddress> : destinationName(endpoint)}
@@ -248,12 +255,7 @@ export function EndpointList({
           getRowId={(e) => e.id}
           rowClassName={(e) => (e.id === lit ? "bg-brand-soft" : "")}
         />
-      ) : (
-        <EmptyState
-          illustration={<EmptySketch kind="deliveries" />}
-          message="No destinations yet."
-        />
-      )}
+      ) : null}
     </div>
   );
 }

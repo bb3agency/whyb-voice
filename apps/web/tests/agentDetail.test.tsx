@@ -55,12 +55,13 @@ import { noneReady } from "./fixtures/actions";
  * (`rowFor`).
  */
 const nav = vi.hoisted(() => ({ params: new URLSearchParams(), push: vi.fn() }));
+const { routerReplace } = vi.hoisted(() => ({ routerReplace: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => nav.params,
   usePathname: () => "/c/acme/agents/agent-1",
   useRouter: () => ({
     push: nav.push,
-    replace: vi.fn(),
+    replace: routerReplace,
     refresh: vi.fn(),
     back: vi.fn(),
     forward: vi.fn(),
@@ -402,11 +403,6 @@ const GUIDE_UPLOAD = {
     { section: "If he says he is busy", text: "Ask when to call back." },
     { section: "How the agent should speak", text: "Say who you are and ask whether now is a good time." },
   ],
-};
-
-/** What it notes' reads for an agent with no job and only the shared outcomes. */
-const NOTES_READS = {
-  "/v1/call-outcomes": { max_outcomes: 8, agents: [] },
 };
 
 const JOB_NOTES = {
@@ -1181,7 +1177,7 @@ describe("the order of the page (founder, 26 Dec 2026)", () => {
     await renderClientPage(page, routes());
 
     const jobs = await screen.findByRole("heading", { name: "Its jobs" });
-    const rows = ["Opening", "Voice", "What it knows", "Actions", "What it notes", "Hand over to", "Settings"].map((name) =>
+    const rows = ["Opening", "Voice", "What it knows", "Actions", "Hand over to", "Settings"].map((name) =>
       screen.getByRole("heading", { level: 2, name }),
     );
     const setUp = screen.getByRole("heading", { name: "Set up" });
@@ -2571,14 +2567,13 @@ describe("progressive disclosure defaults", () => {
     ["training", "What it knows"],
     ["test", "What it knows"],
     ["knowledge", "What it knows"],
-    ["captured", "What it notes"],
     ["voice", "Voice"],
     ["calls", "Settings"],
     ["model", "Settings"],
     ["advanced", "Settings"],
   ])("opens the row that holds an old ?section=%s, and no other", async (old, title) => {
     openSection(old);
-    await renderClientPage(page, routes({ ...TRAINING_READS, ...NOTES_READS }));
+    await renderClientPage(page, routes({ ...TRAINING_READS }));
     await waitFor(() => expect(isOpen(title)).toBe(true));
     expect(Object.values(AGENT_TABS).filter(isOpen)).toEqual([title]);
   });
@@ -2601,7 +2596,7 @@ describe("progressive disclosure defaults", () => {
       landed.push(this.id);
     };
     try {
-      await renderClientPage(page, routes({ ...TRAINING_READS, ...NOTES_READS }));
+      await renderClientPage(page, routes({ ...TRAINING_READS }));
       await waitFor(() => expect(isOpen(title)).toBe(true));
       await waitFor(() => expect(landed).toContain(anchor));
       expect(document.getElementById(anchor)?.closest("section[data-fold-row]")).toBe(row(title));
@@ -2610,49 +2605,11 @@ describe("progressive disclosure defaults", () => {
     }
   });
 
-  it("shows what each job notes and how its calls end, and sends edits to Lead details", async () => {
-    openSection("notes");
-    await renderClientPage(
-      page,
-      routes({
-        "/v1/agents/agent-1/jobs": agentJobs("agent-1", [
-          { kind: "inbound_line", id: "line-1", name: "Main number", status: "draft" },
-        ]),
-        "/v1/inbound-lines/line-1/notes": {
-          agent_id: "agent-1",
-          agent_name: "Reception",
-          applied_now: false,
-          digest: "d1",
-          core_fields: [{ key: "name", label: "Name", type: "text", required: false, reason: "" }],
-          fields: [{ key: "visit_day", label: "Visit day", type: "date", required: false, reason: "" }],
-        },
-        "/v1/call-outcomes": {
-          max_outcomes: 8,
-          agents: [
-            {
-              id: "agent-1",
-              name: "Reception",
-              direction: "inbound",
-              status: "live",
-              draft: null,
-              starting: false,
-              outcomes: [
-                { key: "booked", label: "Booked a visit", meaning: "A day was agreed.", lead_status: "hot" },
-              ],
-            },
-          ],
-        },
-      }),
-    );
-    expect(await screen.findByText("Visit day")).toBeTruthy();
-    expect(screen.getByText("Name")).toBeTruthy();
-    expect(await screen.findByText("Booked a visit")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Change on What is noted" }).getAttribute("href")).toBe(
-      "/c/acme/settings/lead-details",
-    );
-    expect(screen.getByRole("link", { name: "Open the line" }).getAttribute("href")).toBe("/c/acme/inbound/line-1");
-    // Read-only: one editor per list, and it is on Lead details (D-1029).
-    expect(screen.queryByRole("button", { name: /Save/ })).toBeNull();
+  it("sends an old link to what it notes on to What is noted: the list is each job's own", async () => {
+    openSection("captured");
+    await renderClientPage(page, routes());
+    await waitFor(() => expect(routerReplace).toHaveBeenCalledWith("/c/acme/settings/lead-details"));
+    expect(screen.queryByRole("heading", { name: "What it notes" })).toBeNull();
   });
 
   it("lists each job with the first thing it says and a link to change it", async () => {

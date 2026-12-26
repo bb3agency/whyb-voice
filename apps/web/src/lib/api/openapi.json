@@ -86687,6 +86687,58 @@
         "title": "WaitingClientOut",
         "type": "object"
       },
+      "WaitingMistakeOut": {
+        "additionalProperties": false,
+        "properties": {
+          "client_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Name"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "where": {
+            "enum": [
+              "decide",
+              "script"
+            ],
+            "title": "Where",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "label",
+          "where",
+          "since",
+          "client_name"
+        ],
+        "title": "WaitingMistakeOut",
+        "type": "object"
+      },
       "WaiverIn": {
         "additionalProperties": false,
         "properties": {
@@ -132299,6 +132351,39 @@
           }
         },
         "summary": "Take one rule out of one agent (D-1156)",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/call-mistakes/waiting": {
+      "get": {
+        "description": "Read on every admin page, so off the healer's open items alone, never the calls.",
+        "operationId": "list_waiting_mistakes_v1_ops_call_mistakes_waiting_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WaitingMistakeOut"
+                  },
+                  "title": "Response List Waiting Mistakes V1 Ops Call Mistakes Waiting Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The mistakes the healer could not settle, oldest first (D-1224)",
         "tags": [
           "ops"
         ],

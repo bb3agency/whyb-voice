@@ -25,9 +25,12 @@ QUESTION Where the agent said what its facts do not hold because a caller asked,
 REPAIR   Each mistake still heard, with no rule in force, no script repair under way and tries
          left (`speech_heal.standing`) is replayed (`workers/repair_replay`): the present rules
          first, then one rule after another until one clearly wins, which goes in, or the tries are
-         spent, and a person has it (`workers/call_mistake_watch`). Nothing is paid for where the
+         spent. Nothing is paid for where the
          agent's rules are full and all still being watched, or where the line or campaign whose
          calls showed it has ended: the next call that shows it begins the repair.
+TRIAL    A mistake whose tries are spent gets the best rule there is, once
+         (`speech_heal.rule_on_trial`), and its next calls judge it like any other. Only when that
+         fails too, or no rule helps, a person has it (`workers/call_mistake_watch`).
 
 Every write is a CAS or behind the one-rule-per-mistake index, so a redelivery finds nothing to do.
 Ids, kinds and counts are logged and ledgered, never a phrase (hard rule 6), and a step that
@@ -56,9 +59,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import jittered_delay_s
 from whyb_shared.calling_window import IST
 
-from apps.api.agents import mistake_fixes, speech_habits, speech_heal
+from apps.api.agents import mistake_fixes, repair_cases, speech_habits, speech_heal
 from apps.api.agents.call_mistakes import LESSONS, WINDOW_DAYS
-from apps.api.agents.mistake_states import Sighting, agent_calls, live_handles
+from apps.api.agents.mistake_states import CheckedCalls, Sighting, agent_calls, live_handles
 from apps.api.agents.models import SpeechHealEnding
 from apps.api.agents.own_stack_chat import chat_engine
 from apps.api.agents.repair_map import REPAIRS, RULE_MAX_CHARS, SUPERSEDED
@@ -216,6 +219,8 @@ class _Agent:
     heals: list[Heal]
     #: The calls on the engine in use that showed each mistake, oldest first.
     seen: dict[str, list[Sighting]]
+    #: Every checked call on that engine, which says whether a mistake has stopped since.
+    calls: CheckedCalls
     #: The rules every client's agents carry.
     platform: dict[str, PlatformRule]
     #: What the engine should hold of its rules, before this step changes any: as they are written
@@ -277,6 +282,7 @@ async def read_agent(tenant_id: UUID, agent_id: UUID, now: datetime) -> _Agent |
             now=now,
             heals=await speech_heal.heals_of(session, agent_id, since=_since(now)),
             seen={k: s for k, s in calls.seen.items() if k in LESSONS},
+            calls=calls,
             platform=await speech_heal.platform_rules(session),
         )
         old = next((h for h in agent.heals if h.engine is None and h.state in IN_FORCE), None)
@@ -685,6 +691,70 @@ async def _repair(agent: _Agent, kind: str, purse: Purse, clock: _Clock) -> str:
     return "spent"
 
 
+def _still_heard(agent: _Agent, kind: str) -> bool:
+    enough = get_settings().call_mistake_enough_calls
+    run = agent.calls.run(kind, seen_before=False, enough=enough)
+    return run is not None and run.clean < enough
+
+
+async def _trials(agent: _Agent) -> int:
+    """Put the best rule in, once, against each mistake whose replays are spent. Costs nothing: its
+    calls judge it. Not one whose caller asked what the owner has still to answer: no rule knows
+    the answer."""
+    settings = get_settings()
+    spent = [
+        kind
+        for kind, sightings in agent.seen.items()
+        if not speech_heal.was_on_trial(agent.tries(kind))
+        and _still_heard(agent, kind)
+        and speech_heal.standing(
+            kind,
+            agent.heals,
+            last_seen=sightings[-1].started_at,
+            max_tries=settings.speech_heal_max_tries,
+            since=agent.decided_at(kind),
+        )
+        == "spent"
+    ]
+    if not spent:
+        return 0
+    held = await _in_script(agent, spent)
+    async with tenant_session(agent.tenant_id) as session:
+        held |= await repair_cases.asked_questions(
+            session,
+            {
+                kind: [(s.call_id, s.turn_idx) for s in agent.seen[kind]]
+                for kind in spent
+                if "owner" in REPAIRS[kind].places
+            },
+        )
+    begun = 0
+    for kind in sorted((k for k in spent if k not in held), key=lambda k: -len(agent.seen[k])):
+        rule = speech_heal.rule_on_trial(
+            kind,
+            agent.tries(kind),
+            speech_heal.taken_out(agent.heals, kind),
+            in_force=agent.present,
+        )
+        if rule is None:
+            continue
+        try:
+            making_room = speech_heal.room_for(
+                rule.text, agent.heals, agent.shared, settings.speech_heal_block_max_chars
+            )
+        except ValueError:
+            continue
+        tried = next((h.proof for h in agent.tries(kind) if h.rule == rule.text), None)
+        if in_shadow(PLAYBOOK) or not await _put_in(
+            agent, kind, rule, making_room, dict(tried or {})
+        ):
+            continue
+        begun += 1
+        await _record(agent, step="act", outcome="ok", detail=f"kind={kind} rule={rule.key}")
+        await _again(agent)
+    return begun
+
+
 async def show_repair(agent: _Agent, kind: str, purse: Purse) -> str:
     """Replay one mistake on the agent's present rules and on the next one against it, changing
     nothing (`scripts/replay_repairs`). In numbers and codes, never a word of a call."""
@@ -773,6 +843,9 @@ async def heal_agent(tenant_id: UUID, agent_id: UUID, *, now: datetime | None = 
     if questions := await _ask_owner(agent):
         done["questions"] = questions
     done += await _repairs(agent, Purse(tenant_id))
+    await _again(agent)
+    if on_trial := await _trials(agent):
+        done["on_trial"] = on_trial
     waiting = sum(h.state == "watching" for h in speech_heal.rules_in_force(agent.heals))
     if not done:
         return "watching" if waiting else "nothing_due"

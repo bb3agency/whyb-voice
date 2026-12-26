@@ -98,6 +98,7 @@ company's support desk.
 | O7 | A service is running out, has run out or is fine again | `ops/service_changes` owes it | every admin with email on | `workers/service_warnings.py` |
 | O4 | Backup alarms | the host's backup checks fail | `/etc/whyb/alerts.env` | `scripts/backup/`, not the app transport |
 | O5 | Erasure request to a voice platform: Data deletion request: {n} calls / agents | an erasure reaches calls or agents Bolna holds, which it deletes only on a written request; at most once per task, its own ids only | Bolna's support address (`processor_erasure.MANUAL_ERASURE_ADDRESSES`) | `workers/engine_erasure_requests.py` |
+| O8 | Call mistakes the healer could not settle (D-1224) | an item opens on Call mistakes, or a script's opening causes one; one email for all that are new that hour | every super admin and admin | `workers/mistake_notices.py` |
 | O6 | A client asks for more calls at once | a client asks from its Numbers page | every super admin and admin | `workers/call_line_requests.py` |
 
 ### Not sent

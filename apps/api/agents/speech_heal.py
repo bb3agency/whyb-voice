@@ -4,9 +4,11 @@ Most mistakes on real calls are how the agent talks, not a line of any script. T
 rule against one mistake, and this module owns the rules of one agent: what each says, which are
 in force, how each is judged, and whose turn it is when one does not help.
 
-A row of `agent_speech_heals` is one TRY: one rule against one mistake. It goes in only after a
+A row of `agent_speech_heals` is one TRY: one rule against one mistake. It goes in after a
 replay showed that it helps (`workers/repair_replay`); one the replay did not favour is kept as
-`unproven`, so the next try is a different rule and a person can read what was tried. The rules in
+`unproven`, so the next try is a different rule and a person can read what was tried. Once those are
+spent the best of them goes in once ON TRIAL (`rule_on_trial`), because some mistakes no replay can
+judge, and its calls decide: a person is asked only when it comes back. The rules in
 force are the rows watching or fixed, so taking one out is settling its row, and one mistake's
 rule never decides another's. Together they stay inside `speech_heal_block_max_chars`: a new one
 that does not fit takes the place of the oldest that held (`room_for`).
@@ -462,6 +464,58 @@ def counted[T: Try](heals: Sequence[T], kind: str, *, since: datetime | None = N
         and not _calls_gone(h)
         and (since is None or h.last_at > since)
     ]
+
+
+#: The key of a rule put in once the replays were spent, before the key it was tried under.
+ON_TRIAL: Final = "trial:"
+
+
+def was_on_trial(tries: Iterable[Try]) -> bool:
+    return any((h.rule_key or "").startswith(ON_TRIAL) for h in tries)
+
+
+def failed_rules(tries: Iterable[Heal | FleetHeal]) -> frozenset[str]:
+    """The rules callers heard the mistake after, or that made another one likelier."""
+    return frozenset(h.rule for h in tries if h.rule and h.ended_because in ("came_back", "worse"))
+
+
+def _made(heal: Try, arm: str) -> float | None:
+    """The share of a try's replayed replies that made the mistake; None where none was replayed."""
+    counts = (heal.proof or {}).get(arm) or {}
+    replies = int(counts.get("replies") or 0)
+    return int(counts.get("made") or 0) / replies if replies else None
+
+
+def rule_on_trial(
+    kind: str, tries: Sequence[Heal], refused: Sequence[Heal], *, in_force: str
+) -> Rule | None:
+    """The rule a mistake gets once its replays are spent (`counted` tries). Of the ones replayed,
+    the one that made it rarer by most without spoiling another reply. Where no replay could judge
+    any, the first rule we ship against it. None where every replay said it does not help."""
+    out = {h.rule for h in refused} | failed_rules(tries)
+    helped: list[tuple[float, Heal]] = []
+    judged = False
+    for heal in tries:
+        after, before = _made(heal, "after"), _made(heal, "before")
+        if after is None or before is None:
+            continue
+        judged = True
+        if heal.ended_because == "no_win" and after < before and heal.rule not in out:
+            helped.append((after, heal))
+    if helped:
+        _share, best = min(helped, key=lambda found: found[0])
+        assert best.source is not None
+        return Rule(best.rule, best.source, f"{ON_TRIAL}{best.rule_key}", best.habits)
+    if judged:
+        return None
+    return next(
+        (
+            Rule(rule, "ready", f"{ON_TRIAL}ready:{n}")
+            for n, rule in enumerate(ready_rules(kind), 1)
+            if rule not in out and rule not in in_force
+        ),
+        None,
+    )
 
 
 def _calls_gone(heal: Try) -> bool:

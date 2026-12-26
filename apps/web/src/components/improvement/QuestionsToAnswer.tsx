@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Phone } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Section, TEXT_ACTION_SM } from "@/components/console/section";
@@ -12,6 +12,7 @@ import { useEnterClass } from "@/components/live/arrivals";
 import {
   FIELD,
   FIELD_HINT,
+  FIELD_LABEL,
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON_SM,
@@ -112,6 +113,7 @@ export function QuestionsToAnswer({
       title={title}
       headingLevel={headingLevel}
       className={className}
+      description={items.length > 0 ? "Answer once, and every agent knows it from the next call." : undefined}
       action={
         counted && open_count > 0 ? (
           <StatusPill tone="warn" className="tabular-nums">
@@ -284,22 +286,20 @@ export function QuestionRow({
           <RowHeading className="text-body font-semibold text-ink [overflow-wrap:anywhere]">
             <span lang={scriptLang(question.question)}>{question.question}</span>
           </RowHeading>
-          {question.example && question.example !== question.question ? (
-            <p className="mt-0.5 text-meta text-ink-muted [overflow-wrap:anywhere]">
-              Caller: “<span lang={scriptLang(question.example)}>{question.example}</span>”
-            </p>
-          ) : null}
           {/* A flex row, not a " · " in running text: on a phone the link wraps to its own
               line and a trailing dot was left hanging after the reason. */}
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-meta text-ink-muted">
-            <span>{whyLine(question)}</span>
+          <p className="mt-1 flex flex-wrap items-center gap-x-3 text-meta text-ink-muted">
+            <span className="inline-flex items-center gap-1.5">
+              {question.why === "callers" ? <Phone aria-hidden className="h-3.5 w-3.5 text-ink-faint" /> : null}
+              {whyLine(question)}
+            </span>
             {question.latest_call_id ? (
               <Link
                 href={href(`/c/${session.orgSlug}/calls/${question.latest_call_id}`)}
                 // Its padding hangs out, so on a line of its own its words start with the rest.
                 className={`${TEXT_ACTION_SM} -mx-2 -my-2 touch:-my-3`}
               >
-                Latest call
+                Open the call
               </Link>
             ) : null}
           </p>
@@ -323,7 +323,12 @@ export function QuestionRow({
       </div>
       {/* Opened, it stays through a moment when the permission could not be re-read. */}
       {open && (canWrite || opened) ? (
-        <div id={panelId}>
+        <div id={panelId} className="mt-3 rounded-card bg-surface-muted p-3.5 sm:p-4">
+          {question.example && question.example !== question.question ? (
+            <p className="mb-3 text-meta text-ink-muted [overflow-wrap:anywhere]">
+              The caller said: “<span lang={scriptLang(question.example)}>{question.example}</span>”
+            </p>
+          ) : null}
           <AnswerForm
             question={question}
             canWrite={canWrite}
@@ -408,7 +413,7 @@ function AnswerForm({
   const keepsDraft = question.draft !== null && text.trim() === question.draft;
 
   return (
-    <div className="mt-3">
+    <div>
       {/* One form at a time: the reason takes the answer's place, and what was typed is kept. */}
       <form
         noValidate
@@ -419,6 +424,10 @@ function AnswerForm({
         <label htmlFor={inputId} className="sr-only">
           Your answer to: {question.question}
         </label>
+        {/* The label names the question, for whoever cannot see it above. */}
+        <p aria-hidden className={FIELD_LABEL}>
+          {keepsDraft ? "Is this right?" : "What should your agents say?"}
+        </p>
         <textarea
           {...field}
           required
@@ -435,7 +444,7 @@ function AnswerForm({
           placeholder="The facts, in your own words"
           aria-describedby={`${inputId}-how`}
           // Grows with its words, so a drafted answer is read whole before it is kept.
-          className={`${FIELD} field-sizing-content min-h-20 mt-0`}
+          className={`${FIELD} field-sizing-content min-h-20 mt-0 bg-surface`}
         />
         {valid.error("answer")}
         <p id={`${inputId}-how`} className={FIELD_HINT}>
@@ -465,7 +474,7 @@ function AnswerForm({
             successLabel="Saved"
             disabled={busy || !canWrite || text.trim() === ""}
           >
-            {keepsDraft ? "Keep this answer" : "Save answer"}
+            {keepsDraft ? "Yes, use this" : "Save answer"}
           </ActionButton>
           <VoiceButton
             small
@@ -479,12 +488,14 @@ function AnswerForm({
               <span className="text-shimmer">Listening…</span>
             </span>
           ) : null}
-          <ActionButton variant="secondary-sm" onClick={() => setDismissing(true)} disabled={busy}>
-            Not something we answer
-          </ActionButton>
-          <ActionButton variant="secondary-sm" onClick={onClose} disabled={busy}>
-            Cancel
-          </ActionButton>
+          <span className="flex flex-wrap items-center gap-x-5 sm:ml-auto">
+            <ActionButton variant="text" onClick={() => setDismissing(true)} disabled={busy}>
+              Not something we answer
+            </ActionButton>
+            <ActionButton variant="text" onClick={onClose} disabled={busy}>
+              Cancel
+            </ActionButton>
+          </span>
         </div>
         {answer.error ? <ProblemNotice error={answer.error} /> : null}
       </form>

@@ -144,7 +144,7 @@ describe("the QA sampling queue", () => {
     expect(container.textContent).toContain("1 call, week of 3 Aug 2026.");
     // The draw's rule, behind the (i): what makes 5% a claim somebody can check.
     fireEvent.click(screen.getByRole("button", { name: /How calls are picked/ }));
-    expect(await screen.findByText(/we pick about 5% of every client/)).toBeTruthy();
+    expect(await screen.findByText(/we pick a share of every client/)).toBeTruthy();
   });
 
   it("names the client on each of its calls, with that client's count in the client filter", async () => {

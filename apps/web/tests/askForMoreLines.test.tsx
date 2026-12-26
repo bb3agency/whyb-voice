@@ -143,7 +143,7 @@ describe("asking for more calls at once", () => {
 
   it("keeps the trial's sentence and offers no button", async () => {
     await renderClientPage(<Tile />, { "/v1/me": OWNER, "/v1/call-lines": lines({ call_lines: 1, on_trial: true }) });
-    await screen.findByText("Trial: one line. More once you pay.");
+    await screen.findByText("Trial: 1 call at once. More once you pay.");
     expect(screen.queryByRole("button")).toBeNull();
   });
 

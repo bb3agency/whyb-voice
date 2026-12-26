@@ -7,7 +7,9 @@ with gaps: here is the business, here are the topics it already has, file each q
 one of them or name a new one in the owner's terms, and say in one plain sentence what the owner
 must answer. A caller's own line is often no question ("there is some fee on it, isn't there"),
 so that sentence is what the list asks (`teach/questions.store_wording`), with the caller's
-words beside it. The gaps are then re-filed
+words beside it. A line that asks nothing at all, such as a farmer's "what would I do with it, why
+bother?", is dropped: turned into a question it had an owner answer one no caller asked (D-1223).
+The gaps are then re-filed
 (`insights.service.rename_call_topics`), merged where two questions are one topic.
 
 Queued by `insights.service.record_call_gaps` in the transaction that wrote the gaps.
@@ -25,6 +27,7 @@ Queued by `insights.service.record_call_gaps` in the transaction that wrote the 
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 from uuid import UUID
@@ -64,17 +67,23 @@ _MAX_KEY_WORDS_CHARS: Final = 60
 
 SYSTEM_PROMPT: Final = (
     f"The phone agent of {BUSINESS_FRAME} could not answer what some callers asked or "
-    "doubted. File each numbered question under the topic this business's owner would put it "
+    "doubted. You see each caller's line with what was said just before it and the agent's reply. "
+    "asks: false when the caller asked nothing the owner could answer with a fact: they were "
+    "refusing, brushing the call off, thinking aloud, talking to somebody else, could not be made "
+    "out, or got their answer in the agent's reply; else true. File each "
+    "numbered question under the topic this business's owner would put it "
     "under on their list of questions to answer. When one of the known topics fits, give its key. "
     "Otherwise name a new topic: 1 to 4 plain English words, a heading, in this business's "
     "own terms. The questions may be in any language or script; a topic name is always "
     "English. Questions about the same thing get the same topic. Never put a name, a number "
     "or a price in a topic name. question: what the owner must tell the agent so it can "
-    "answer next time, as one short plain English question to the owner, such as 'Is there "
-    "a fee to use the app?', even when the caller said it as a statement; never a name, a "
+    "answer next time, as the caller would ask it: ten words or fewer of everyday English, such "
+    "as 'Is there a fee to use the app?' or 'Can I use it without internet?', even when the caller "
+    "said it as a statement. Ask exactly what this caller wanted to know, never a wider question, "
+    "and never in the words of a survey or a textbook; never a name, a "
     "number or anything else that shows who asked. "
-    'Return ONLY JSON: {"topics": [{"n": the question number, "key": a known key or null, '
-    '"name": the topic name, "question": the question to the owner}]}.'
+    'Return ONLY JSON: {"topics": [{"n": the question number, "asks": true or false, '
+    '"key": a known key or null, "name": the topic name, "question": the question to the owner}]}.'
 )
 
 _SCHEMA: Final = {
@@ -86,11 +95,12 @@ _SCHEMA: Final = {
                 "type": "object",
                 "properties": {
                     "n": {"type": "integer"},
+                    "asks": {"type": "boolean"},
                     "key": {"anyOf": [{"type": "string"}, {"type": "null"}]},
                     "name": {"type": "string"},
                     "question": {"type": "string"},
                 },
-                "required": ["n", "key", "name", "question"],
+                "required": ["n", "asks", "key", "name", "question"],
                 "additionalProperties": False,
             },
         }
@@ -102,9 +112,10 @@ _SCHEMA: Final = {
 
 @dataclass(frozen=True, slots=True)
 class Named:
-    """One (key, label) per gap, and the plain question the owner is asked for each."""
+    """One (key, label) per gap, None where the caller asked nothing, and the plain question the
+    owner is asked for each."""
 
-    topics: list[tuple[str, str]]
+    topics: list[tuple[str, str] | None]
     questions: list[str | None]
 
 
@@ -128,19 +139,23 @@ def named_topic(name: object, known: dict[str, str]) -> tuple[str, str] | None:
 
 def parse_topics(
     raw: dict[str, Any], count: int, known: dict[str, str]
-) -> list[tuple[str, str]] | None:
-    """One (key, label) per question, in question order; None for an answer that does not
-    file every question exactly once, so the ladder's repair gets its chance."""
+) -> list[tuple[str, str] | None] | None:
+    """One (key, label) per question, in question order, None for a line that asks nothing; None
+    for an answer that does not file every question exactly once, so the ladder's repair gets its
+    chance."""
     items = raw.get("topics")
     if not isinstance(items, list):
         return None
-    filed: dict[int, tuple[str, str]] = {}
+    filed: dict[int, tuple[str, str] | None] = {}
     for item in items:
         if not isinstance(item, dict):
             return None
         n = item.get("n")
         if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= count or n in filed:
             return None
+        if item.get("asks") is False:
+            filed[n] = None
+            continue
         key = item.get("key")
         topic = (
             (key, known[key])
@@ -155,12 +170,25 @@ def parse_topics(
     return [filed[n] for n in range(1, count + 1)]
 
 
-def prompt_for(description: str, known: dict[str, str], gaps: list[detection.DetectedGap]) -> str:
+def prompt_for(
+    description: str,
+    known: dict[str, str],
+    gaps: list[detection.DetectedGap],
+    before: Sequence[Sequence[str]] = (),
+) -> str:
+    """`before` holds, per gap, what was said just before the caller's line."""
+    lead = [list(lines) for lines in before] or [[] for _ in gaps]
     topics = "\n".join(f"- {key}: {label}" for key, label in known.items()) or "(none yet)"
     asked = "\n".join(
-        f"{n}. Caller: {' '.join(gap.question_redacted.split())}\n"
-        f"   Agent: {' '.join(gap.answer_redacted.split())}"
-        for n, gap in enumerate(gaps, start=1)
+        "\n".join(
+            [
+                f"{n}. Just before:",
+                *(f"   {line}" for line in said or ["(nothing)"]),
+                f"   Caller's line: {' '.join(gap.question_redacted.split())}",
+                f"   Agent's reply: {' '.join(gap.answer_redacted.split())}",
+            ]
+        )
+        for n, (gap, said) in enumerate(zip(gaps, lead, strict=True), start=1)
     )
     return f"The business:\n{description}\n\nKnown topics:\n{topics}\n\nQuestions:\n{asked}"
 
@@ -197,6 +225,39 @@ async def known_topics(tenant_id: UUID) -> dict[str, str]:
         if not key.startswith("q_") and key not in withheld:
             known.setdefault(key, label)
     return known
+
+
+#: Lines read before a caller's: enough to tell a shrug at the agent's offer from a question.
+LINES_BEFORE: Final = 4
+_MAX_LINE_CHARS: Final = 240
+
+
+async def said_before(
+    tenant_id: UUID, call_id: UUID, gaps: Sequence[detection.DetectedGap]
+) -> list[list[str]]:
+    """For each gap, the redacted lines just before the caller's; none where the transcript no
+    longer holds it."""
+    async with tenant_session(tenant_id) as session:
+        rows = await session.execute(
+            text(
+                "SELECT speaker, text_redacted FROM transcript_turns WHERE call_id = :c "
+                "ORDER BY idx"
+            ),
+            {"c": call_id},
+        )
+        turns = [(str(r[0]), " ".join(str(r[1] or "").split())) for r in rows]
+    found: list[list[str]] = []
+    for gap in gaps:
+        line = " ".join(gap.question_redacted.split())
+        at = next((i for i, (who, said) in enumerate(turns) if who == "caller" and said == line), 0)
+        found.append(
+            [
+                f"{'Caller' if who == 'caller' else 'Agent'}: {said[:_MAX_LINE_CHARS]}"
+                for who, said in turns[max(0, at - LINES_BEFORE) : at]
+                if said
+            ]
+        )
+    return found
 
 
 async def name_gap_topics(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
@@ -237,6 +298,7 @@ async def _name(tenant_id: UUID, agent_id: UUID, call_id: UUID) -> str:
         return "no_model"
     known = await known_topics(tenant_id)
     description, _vertical = await business_context(tenant_id)
+    before = await said_before(tenant_id, call_id, gaps)
 
     def parse(raw: dict[str, Any]) -> Named | None:
         topics = parse_topics(raw, len(gaps), known)
@@ -244,7 +306,7 @@ async def _name(tenant_id: UUID, agent_id: UUID, call_id: UUID) -> str:
 
     try:
         answer: JsonAnswer[Named] = await ask_json(
-            prompt_for(description, known, gaps),
+            prompt_for(description, known, gaps, before),
             SYSTEM_PROMPT,
             parse=parse,
             azure_format={
@@ -283,7 +345,10 @@ async def _name(tenant_id: UUID, agent_id: UUID, call_id: UUID) -> str:
         named=[(g.topic_key, topic) for g, topic in zip(gaps, answer.value.topics, strict=True)],
     )
     if renamed:
-        for (key, label), wording in zip(answer.value.topics, answer.value.questions, strict=True):
+        for topic, wording in zip(answer.value.topics, answer.value.questions, strict=True):
+            if topic is None:
+                continue
+            key, label = topic
             # One row a transaction: another caller's erasure clears several of these at once, and
             # holding one while waiting for the next could deadlock with it.
             async with tenant_session(tenant_id) as session:
@@ -304,4 +369,5 @@ __all__ = [
     "parse_topics",
     "parse_wording",
     "prompt_for",
+    "said_before",
 ]

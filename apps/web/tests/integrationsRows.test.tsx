@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { rowState } from "@/app/c/[slug]/integrations/whatsapp/steps";
+import { automationOf } from "@/app/c/[slug]/integrations/automations";
 import IntegrationsPage from "@/app/c/[slug]/integrations/page";
 
 import { ACCOUNT, WHATSAPP_OFF_ROUTES } from "./fixtures/whatsapp";
@@ -137,5 +138,67 @@ describe("what the folded WhatsApp row says", () => {
     expect(word({ token_state: "expiring" })).toBe("Reconnect soon");
     expect(word({ last_send_error: "131049", last_send_error_at: "2026-12-10T09:00:00Z", last_delivered_at: null })).toBe("Last message failed");
     expect(word({ profile_error: "whatsapp_profile_refused" })).toBe("Details not saved");
+  });
+});
+
+describe("Zapier, Make and Pabbly (D-1222)", () => {
+  const LINK = "https://hooks.zapier.com/hooks/catch/123456/abcde/";
+
+  it("connects Zapier from its own box with the link it gives, and offers a test", async () => {
+    const { calls } = await render({
+      "/v1/integrations/endpoints": [],
+      "/v1/integrations/events": { events: ["lead.created", "call.completed"], sheets_delivery_available: true },
+      "POST /v1/integrations/endpoints": { id: "ep-9", secret: "whsec_x", secret_fingerprint: "ab", url: LINK },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Connect Zapier" }));
+    const drawer = await screen.findByRole("dialog", { name: "Connect Zapier" });
+    // The box already said which place, so nothing asks again.
+    expect(within(drawer).queryByRole("radio", { name: /Make/ })).toBeNull();
+    expect(within(drawer).getByText("Start a Zap with “Webhooks by Zapier”.")).toBeTruthy();
+    const box = within(drawer).getByLabelText("Your Zapier link");
+    const connect = within(drawer).getByRole("button", { name: "Connect Zapier" });
+
+    // Another service's address is said to be one, and nothing is sent.
+    fireEvent.change(box, { target: { value: "https://crm.example.com/hook" } });
+    fireEvent.click(connect);
+    expect((await within(drawer).findByRole("alert")).textContent).toContain("This is not a link from Zapier.");
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+
+    fireEvent.change(box, { target: { value: LINK } });
+    fireEvent.click(connect);
+    expect(await screen.findByText("Zapier is connected")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send a test" })).toBeTruthy();
+    // Zapier checks no signature, so nobody is asked to save a secret for it.
+    expect(screen.queryByText("Your signing secret")).toBeNull();
+    const sent = calls.find((c) => c.method === "POST" && c.path === "/v1/integrations/endpoints");
+    expect(JSON.parse(sent!.body!)).toMatchObject({ url: LINK, events: ["lead.created", "call.completed"] });
+  });
+
+  it("names a connected one in its box, in the list and on the folded row", async () => {
+    await render({ "/v1/integrations/endpoints": [{ ...ENDPOINT, url: LINK }] });
+    const manage = await screen.findByRole("link", { name: "Manage Zapier" });
+    expect(manage.getAttribute("href")).toBe("#send-results");
+    expect(screen.queryByRole("button", { name: "Connect Zapier" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Connect Make" })).toBeTruthy();
+    const { button, line } = await row("Results go to");
+    expect(line.textContent).toContain("Zapier");
+    fireEvent.click(button);
+    expect(screen.getByRole("table", { name: "Your destinations" }).textContent).toContain("What happens next is set in Zapier");
+  });
+
+  it("tells a link's service by its host alone", () => {
+    expect(automationOf("https://hook.eu1.make.com/abc")?.kind).toBe("make");
+    expect(automationOf("https://connect.pabbly.com/x")?.kind).toBe("pabbly");
+    expect(automationOf("https://notzapier.com/x")).toBeNull();
+    expect(automationOf("https://crm.example.com/?to=zapier.com")).toBeNull();
+    expect(automationOf("not a link")).toBeNull();
+  });
+
+  it("offers every place results can go while there is none yet", async () => {
+    await render({ "/v1/integrations/endpoints": [] });
+    expect(await screen.findByText("Send your leads and call results to:")).toBeTruthy();
+    for (const name of ["Google Sheet", "Zapier", "Make", "Pabbly Connect", "LeadSquared", "Your own system"]) {
+      expect(screen.getByRole("button", { name, hidden: true })).toBeTruthy();
+    }
   });
 });

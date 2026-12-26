@@ -93,7 +93,7 @@ describe("the questions to answer", () => {
     const rows = within(list).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
     expect(rows[0]!.textContent).toContain("3 callers asked");
-    expect(within(rows[0]!).getByRole("link", { name: "Latest call" }).getAttribute("href")).toBe(
+    expect(within(rows[0]!).getByRole("link", { name: "Open the call" }).getAttribute("href")).toBe(
       "/c/acme/calls/call-9",
     );
     expect(rows[1]!.textContent).toContain("Your setup leaves this open");
@@ -122,7 +122,7 @@ describe("the questions to answer", () => {
     const box = screen.getByLabelText("Your answer to: Do you deliver, and where?") as HTMLTextAreaElement;
     expect(box.value).toBe("We deliver across Hyderabad within two days.");
     expect(screen.getByText(/drafted this from Your business profile/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Keep this answer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, use this" }));
     await waitFor(() =>
       expect(calls.some((c) => c.method === "POST" && c.path === "/v1/teach/questions/delivery/answer")).toBe(true),
     );
@@ -351,7 +351,11 @@ describe("what callers will ask, before a script is live", () => {
     const rows = within(list).getAllByRole("listitem");
     expect(rows).toHaveLength(3);
     expect(rows[0]?.textContent).toContain("3 callers asked");
-    expect(rows[0]?.textContent).toContain("Caller: “Delivery Kukatpally ki undha?”");
+    // What the caller said is there once the question is opened, not on every closed row.
+    expect(rows[0]?.textContent).not.toContain("Delivery Kukatpally ki undha?");
+    fireEvent.click(within(rows[0]!).getByRole("button", { name: /^Answer: / }));
+    expect(rows[0]?.textContent).toContain("The caller said: “Delivery Kukatpally ki undha?”");
+    fireEvent.click(within(rows[0]!).getByRole("button", { name: "Cancel" }));
     expect(rows[1]?.textContent).toContain("Does the app cost anything to use?");
     expect(rows[1]?.textContent).toContain("Callers are likely to ask this");
     expect(within(list).getAllByRole("button", { name: /^Answer: / })).toHaveLength(3);

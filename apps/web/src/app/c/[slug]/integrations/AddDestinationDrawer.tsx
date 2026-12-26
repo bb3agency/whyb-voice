@@ -12,6 +12,7 @@ import type { EndpointOptions } from "@/lib/api/integrations";
 import { ChoiceCards } from "@/components/console/choiceCards";
 import { CopyRow } from "../lead-sources/IssuedSecretNotice";
 import { FootedDrawer, useFormBusy } from "@/components/formFoot";
+import { AUTOMATIONS } from "./automations";
 import { DestinationAdded, type AddedDestination } from "./DestinationAdded";
 import { LeadSquaredForm } from "./LeadSquaredForm";
 import { OnceDrawer } from "./OnceDrawer";
@@ -19,13 +20,15 @@ import { SheetsForm, SheetsUnavailable } from "./SheetsForm";
 import { WebhookForm } from "./WebhookForm";
 
 const KINDS = [
-  { value: "webhook", label: "Your own system", hint: "Your CRM or any web address." },
-  { value: "sheet", label: "A Google Sheet", hint: "A row per call or lead." },
-  { value: "leadsquared", label: "LeadSquared", hint: "New leads and call results." },
+  { value: "sheet", label: "A Google Sheet", hint: "A row per call or lead.", logo: "google_sheets" },
+  ...AUTOMATIONS.map((app) => ({ value: app.kind, label: app.name, hint: "On to any app you use there.", logo: app.kind })),
+  { value: "leadsquared", label: "LeadSquared", hint: "New leads and call results.", logo: null },
+  { value: "webhook", label: "Your own system", hint: "Your CRM or any web address.", logo: null },
 ] as const;
 
 /**
- * ADD A DESTINATION: your own system (a signed webhook), a Google Sheet or LeadSquared. This
+ * ADD A DESTINATION: a Google Sheet, Zapier, Make or Pabbly (a link of theirs, D-1222), LeadSquared or
+ * your own system (a signed webhook). This
  * is the one place call results leave for a client's own tools; an agent action no longer
  * writes them after the call.
  *
@@ -35,6 +38,15 @@ const KINDS = [
  * webhook's success step is the one moment its signing secret exists in plaintext.
  */
 export type DestinationKind = (typeof KINDS)[number]["value"];
+
+const TITLES: Record<DestinationKind, string> = {
+  sheet: "Send results to a Google Sheet",
+  zapier: "Connect Zapier",
+  make: "Connect Make",
+  pabbly: "Connect Pabbly Connect",
+  leadsquared: "Connect LeadSquared",
+  webhook: "Send results to your own system",
+};
 
 /** Held while a form is being saved: another kind would take the form away, and with it the
  *  signing secret in the answer. */
@@ -59,8 +71,8 @@ function KindChoice({
         value: option.value,
         label: (
           <span className="flex items-center gap-2">
-            {option.value === "sheet" ? (
-              <ServiceLogo service="google_sheets" className="h-5 w-5" />
+            {option.logo ? (
+              <ServiceLogo service={option.logo} className="h-5 w-5" />
             ) : (
               <Webhook aria-hidden className="h-5 w-5 text-ink-muted" />
             )}
@@ -77,6 +89,7 @@ function KindChoice({
 export function AddDestinationDrawer({
   open,
   startWith = "webhook",
+  choose = true,
   onClose,
   session,
   options,
@@ -85,6 +98,8 @@ export function AddDestinationDrawer({
   open: boolean;
   /** The kind the drawer opens on. */
   startWith?: DestinationKind;
+  /** Ask which place first. False where the press already said it. */
+  choose?: boolean;
   /** Closed: with the id of the destination added this time, if one was. */
   onClose: (addedId?: string) => void;
   session: Session;
@@ -119,6 +134,7 @@ export function AddDestinationDrawer({
       </OnceDrawer>
     );
   }
+  const app = AUTOMATIONS.find((each) => each.kind === kind);
   const close = () => {
     setAdded(null);
     onClose(added?.id);
@@ -126,19 +142,43 @@ export function AddDestinationDrawer({
   if (added) {
     return (
       // Its own key: the drawer that held the form or the secret asks nothing when this one closes.
-      <FootedDrawer key="added" open={open} onClose={close} title="Add a destination" width="md">
+      <FootedDrawer key="added" open={open} onClose={close} title={choose ? "Send results somewhere" : TITLES[kind]} width="md">
         <DestinationAdded session={session} added={added} onDone={close} />
       </FootedDrawer>
     );
   }
   return (
-    <FootedDrawer open={open} onClose={close} title="Add a destination" width="md">
+    <FootedDrawer open={open} onClose={close} title={choose ? "Send results somewhere" : TITLES[kind]} width="md">
         <div className="space-y-5">
-          <KindChoice name={name} value={kind} onChange={setKind} />
+          {choose ? <KindChoice name={name} value={kind} onChange={setKind} /> : null}
           {kind === "leadsquared" ? (
             <LeadSquaredForm session={session} write={write} onAdded={setAdded} onClose={close} />
+          ) : app ? (
+            // Another service's link needs no secret from us, so there is none to copy.
+            <WebhookForm
+              key={app.kind}
+              app={app}
+              session={session}
+              catalogue={options.events}
+              write={write}
+              onSecret={(made) =>
+                setAdded({
+                  id: made.id,
+                  title: `${app.name} is connected`,
+                  now: (
+                    <>
+                      <p>Send a test, so {app.name} sees what arrives.</p>
+                      <p>Then choose there what to do with it.</p>
+                    </>
+                  ),
+                  testable: true,
+                })
+              }
+              onClose={close}
+            />
           ) : kind === "webhook" ? (
             <WebhookForm
+              key="webhook"
               session={session}
               catalogue={options.events}
               write={write}

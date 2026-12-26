@@ -8,6 +8,7 @@
     GET  /v1/ops/call-mistakes/fixes             script fixes, one row per agent and kind (D-985)
     GET  /v1/ops/call-mistakes/speech-heals      every rule tried against a mistake (D-1156)
     GET  /v1/ops/call-mistakes/repairs           the healer's results, and what a person decides
+    GET  /v1/ops/call-mistakes/waiting           only what waits for a person, for the bell
     POST /v1/ops/call-mistakes/{kind}/repair/accept    put the proposed rule in
     POST /v1/ops/call-mistakes/{kind}/repair/dismiss   leave it; begin again if it is heard again
     POST /v1/ops/call-mistakes/{kind}/repair/take-back take a rule every agent carries out again
@@ -37,6 +38,7 @@ from apps.api.agents import (
     mistake_board,
     mistake_fixes,
     mistake_states,
+    mistakes_waiting,
     repair_cases,
     speech_heal,
 )
@@ -767,6 +769,36 @@ async def list_repairs(session: AdminSession, _: Operator) -> RepairsOut:
         spent_today_inr=spent,
         daily_limit_inr=get_settings().speech_heal_platform_daily_inr,
     )
+
+
+class WaitingMistakeOut(Strict):
+    id: UUID
+    kind: str
+    label: str
+    where: mistakes_waiting.WaitingKind
+    since: datetime
+    client_name: str | None
+
+
+@ops_router.get(
+    "/waiting",
+    response_model=list[WaitingMistakeOut],
+    openapi_extra=permission_meta("ops:manage"),
+    summary="The mistakes the healer could not settle, oldest first (D-1224)",
+)
+async def list_waiting_mistakes(session: AdminSession, _: Operator) -> list[WaitingMistakeOut]:
+    """Read on every admin page, so off the healer's open items alone, never the calls."""
+    return [
+        WaitingMistakeOut(
+            id=w.incident_id,
+            kind=w.kind,
+            label=w.label,
+            where=w.where,
+            since=w.since,
+            client_name=w.client_name,
+        )
+        for w in await mistakes_waiting.read_waiting(session)
+    ]
 
 
 class RepairDecisionIn(Strict):
