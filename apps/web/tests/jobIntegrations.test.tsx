@@ -112,6 +112,15 @@ const render = (over: RouteTable = {}) =>
 const sent = (calls: { method: string; path: string; body?: string | null }[]) =>
   calls.filter((c) => c.method !== "GET").map((c) => [c.method, c.path, JSON.parse(c.body || "null")]);
 
+describe("the closed row", () => {
+  it("names what is on as its rows do, never by the name the agent calls it by", async () => {
+    const { container } = await render({ [JOB]: page({ actions: [half("check"), half("book"), ORDER] }) });
+    await screen.findByText("After the call");
+    expect(container.textContent).not.toMatch(/find_free_times|book_the_time|look_up_an_order/);
+    expect(screen.getAllByText(/, Look up an order$/i).length).toBe(1);
+  });
+});
+
 describe("during the call", () => {
   it("moves only the pressed switch while it saves, and leaves the others free", async () => {
     await render({

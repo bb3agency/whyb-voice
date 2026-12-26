@@ -32,6 +32,7 @@ import {
 } from "@/lib/api/jobIntegrations";
 import { useClientRealm } from "@/lib/api/session";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
+import type { VerticalExamples } from "@/lib/verticalExamples";
 
 import { AccountFixes } from "../agents/actions/AccountFixes";
 import { ActionRow } from "../agents/actions/ActionRow";
@@ -66,6 +67,7 @@ export function JobIntegrations({ kind, jobId, jobName }: { kind: JobRef["kind"]
   const { session } = useClientRealm();
   const job: JobRef = { kind, id: jobId };
   const page = useJobIntegrations(session, job);
+  const eg = useVerticalExamples();
   return (
     <FoldSection
       id={jobIntegrationsAnchor(kind)}
@@ -73,7 +75,7 @@ export function JobIntegrations({ kind, jobId, jobName }: { kind: JobRef["kind"]
       tone="generate"
       hint="What it uses on calls, and where its results go."
       info={`Changes here are for this ${kind === "campaign" ? "campaign" : "line"} alone.`}
-      value={page.data ? inUse(page.data) : page.error ? NOT_LOADED : undefined}
+      value={page.data ? inUse(page.data, eg) : page.error ? NOT_LOADED : undefined}
     >
       {page.data ? (
         <div className="space-y-8">
@@ -90,10 +92,13 @@ export function JobIntegrations({ kind, jobId, jobName }: { kind: JobRef["kind"]
   );
 }
 
-/** What is switched on here, by name; one tool's halves share a name and are said once. */
-function inUse(page: Page): string {
-  const names = page.actions.filter((action) => action.allowed && action.enabled).map((action) => action.name);
-  return [...new Set(names)].join(", ") || "None on";
+const integrationsOf = (page: Page) => asIntegrations<Part>(page.actions.map((a) => ({ ...a, id: a.tool_id })));
+
+/** What is switched on here, by the names its rows have: an action's own name is the one its agent
+ *  calls it by ("find_free_times"). */
+function inUse(page: Page, eg: VerticalExamples): string {
+  const on = integrationsOf(page).filter((parts) => parts.every((part) => part.allowed && part.enabled));
+  return on.map((parts) => integrationTitle(parts, eg)).join(", ") || "None on";
 }
 
 interface PartProps {
@@ -114,7 +119,7 @@ function DuringCalls({ page, job, jobName, session }: PartProps) {
   useActionFeedback(change, { errorDisplay: "inline", successToast: `Saved ${onlyHere}` });
   const [customising, setCustomising] = useState<string | null>(null);
 
-  const rows = asIntegrations<Part>(page.actions.map((a) => ({ ...a, id: a.tool_id })));
+  const rows = integrationsOf(page);
   const usable = rows.filter((parts) => parts.every((p) => p.allowed));
   const offForAgent = rows.filter((parts) => !parts.every((p) => p.allowed));
   const agentPage = href(`/c/${session.orgSlug}/agents/${page.agent_id}?section=actions`);
