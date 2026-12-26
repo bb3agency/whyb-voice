@@ -615,7 +615,7 @@ async def search_store(
     Published documents and notes through the retrieval port at t3 (`retrieval.service.
     look_up`, pgvector over `kb_chunks` — no second index); not-yet-live versions, and
     everything when no search store serves this deployment, by full-text search over
-    `kb_documents`; facts, the profile and waiting rules, which are short, by shared words.
+    `kb_documents`; facts and the profile, which are short, by shared words.
     """
     from apps.api.retrieval.service import look_up
 

@@ -24,6 +24,8 @@ THE THREE SHAPES, each reconstructed from a state that actually shipped here:
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from apps.workers.settings import CRON_JOBS, WALK_SHAPES
 from scripts import check_job_wiring
@@ -454,3 +456,43 @@ def test_the_exempt_crons_are_the_ones_that_actually_run_in_seconds() -> None:
             f"seconds, but it is registered on second={job.second!r} — that argument no "
             "longer holds, so it needs a real `max_tries` instead"
         )
+
+
+# --- what a job is handed ------------------------------------------------------
+
+
+def _handed(tmp_path: Path, source: str) -> list[str]:
+    (tmp_path / "producer.py").write_text(source, encoding="utf-8")
+    signatures = {"send_it": (1, 1, {"tenant_id", "call_id"}), "tick": (0, 1, set[str]())}
+    return check_job_wiring.misshapen_payloads(check_job_wiring.handed_payloads([tmp_path]), signatures)
+
+
+def test_a_payload_without_a_key_its_job_reads_is_caught(tmp_path: Path) -> None:
+    offenders = _handed(
+        tmp_path,
+        'JOB = "send_it"\n'
+        "async def a(s):\n"
+        '    await enqueue_outbox(s, job=JOB, payload={"tenant_id": "t"})\n'
+        '    await enqueue_outbox(s, job=JOB, payload={"tenant_id": "t", "call_id": "c"})\n',
+    )
+    assert len(offenders) == 1
+    assert "without call_id" in offenders[0]
+
+
+def test_a_job_handed_more_or_less_than_it_takes_is_caught(tmp_path: Path) -> None:
+    offenders = _handed(
+        tmp_path,
+        "async def a():\n"
+        '    await enqueue("send_it")\n'
+        '    await enqueue("tick")\n'
+        '    await enqueue("tick", {}, "twice")\n',
+    )
+    assert len(offenders) == 2
+
+
+def test_the_payload_scan_reads_this_repository() -> None:
+    """A scan that stopped finding payloads, or the keys jobs read, would agree with anything."""
+    assert sum(p.keys is not None for p in check_job_wiring.handed_payloads()) > 100
+    signatures = check_job_wiring.job_signatures()
+    assert signatures["run_post_call_pipeline"][2] >= {"tenant_id", "call_id"}
+    assert sum(bool(keys) for _, _, keys in signatures.values()) > 60

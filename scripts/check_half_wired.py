@@ -382,7 +382,34 @@ _SETTINGS_DECLARATION_SITES = (
     "packages/shared/src/whyb_shared/config.py",
     "apps/api/core/platform_config.py",
     "apps/api/core/settings.py",
+    # The console's words about a setting, and which ones it can edit: they name every one.
+    "apps/api/ops/config_catalog.py",
+    "apps/api/ops/config_controls.py",
 )
+
+
+def _read_beside_its_declaration(path: Path) -> set[str]:
+    """What `config.py` itself reads: `self.<field>` in a property, `settings.<field>` in a
+    helper, a field named by a string in a table (`EMAIL_SENDER_FIELDS`). The declarations are
+    left out, or every field would be its own reader."""
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    declared = {
+        id(node)
+        for owner in ast.walk(tree)
+        if isinstance(owner, ast.ClassDef)
+        for statement in owner.body
+        if isinstance(statement, ast.AnnAssign)
+        for node in ast.walk(statement)
+    } | _docstring_nodes(tree)
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if id(node) in declared:
+            continue
+        if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Load):
+            names.add(node.attr)
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            names.add(node.value)
+    return names
 
 
 def settings_fields() -> dict[str, int]:
@@ -406,11 +433,17 @@ def unconsumed_settings(fields: dict[str, int] | None = None) -> list[str]:
     """Settings fields no code outside the declaration sites ever names."""
     declared = settings_fields() if fields is None else fields
     consumers: dict[str, set[str]] = {}
-    for path in _every_python_file((*SCAN_ROOTS, *TEST_ROOTS)):
-        relative = _display(path)
-        if relative in _SETTINGS_DECLARATION_SITES:
+    for path in _every_python_file(SCAN_ROOTS):
+        # A setting only a test reads changes nothing an operator can see.
+        if path.name.endswith("_test.py"):
             continue
-        _, read = _positions_in(path)
+        relative = _display(path)
+        if relative == _SETTINGS_DECLARATION_SITES[0]:
+            read = _read_beside_its_declaration(path)
+        elif relative in _SETTINGS_DECLARATION_SITES:
+            continue
+        else:
+            _, read = _positions_in(path)
         for name in declared:
             if name in read:
                 consumers.setdefault(name, set()).add(relative)

@@ -393,3 +393,14 @@ def test_a_summary_for_a_code_that_does_not_mail_fails(sandbox: Any, tmp_path: P
 def test_the_real_summaries_cover_every_real_page() -> None:
     """The registry against the live tree: what CI runs, asserted without the sandbox."""
     assert guard.summary_failures() == []
+
+
+def test_a_clear_that_can_close_nothing_is_caught() -> None:
+    stages = {"disk_full": {"WORKER_STALL"}}
+    assert guard.clear_failures(stages, {"disk_full": {"WORKER_STALL"}}) == []
+    assert "UNDER ANOTHER STAGE" in guard.clear_failures(stages, {"disk_full": {"CORE_LOGIC"}})[0]
+    assert "NEVER RAISED" in guard.clear_failures(stages, {"disk_ful": {"WORKER_STALL"}})[0]
+
+
+def test_the_clears_of_this_repository_are_read() -> None:
+    assert len(guard.cleared_codes()) > 15

@@ -190,6 +190,33 @@ def test_a_settings_field_something_reads_passes() -> None:
     assert offenders == []
 
 
+def test_a_setting_only_the_console_and_a_test_name_fails(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The console's catalogue names every setting, and a test may set any: neither is the code
+    that makes it do something."""
+    field = "_".join(["shown", "and", "tested", "only"])
+    (tmp_path / "catalogue.py").write_text(f'META = {{"{field}": "Words"}}\n', encoding="utf-8")
+    (tmp_path / "it_test.py").write_text(f"def t(s):\n    s.{field}\n", encoding="utf-8")
+    monkeypatch.setattr(guard, "SCAN_ROOTS", (tmp_path,))
+    monkeypatch.setattr(
+        guard,
+        "_SETTINGS_DECLARATION_SITES",
+        ("config.py", (tmp_path / "catalogue.py").as_posix()),
+    )
+    assert len(guard.unconsumed_settings({field: 1})) == 1
+
+    (tmp_path / "live.py").write_text(f"def f(s):\n    return s.{field}\n", encoding="utf-8")
+    assert guard.unconsumed_settings({field: 1}) == []
+
+
+def test_a_setting_read_inside_the_settings_file_passes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """By a property of its own class, and by name in a table."""
+    monkeypatch.setattr(guard, "SCAN_ROOTS", (guard.REPO_ROOT / "packages",))
+    fields = {"callback_morning_hour": 1, "sender_billing": 1}
+    assert guard.unconsumed_settings(fields) == []
+
+
 # --- 3. public functions nothing references ------------------------------------
 
 
