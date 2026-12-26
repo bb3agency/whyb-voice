@@ -203,6 +203,11 @@ const lookAgain = () =>
     focusManager.setFocused(true);
   });
 
+/** Opens one sentence's ticks. */
+const openTicks = async (name: string) => fireEvent.click(await screen.findByRole("button", { name: `Change: ${name}` }));
+const ENDINGS = "After a call that ends with";
+const DETAIL = "After a call where Setup progress is";
+
 describe("a campaign's and a line's own alerts", () => {
   afterEach(() => focusManager.setFocused(undefined));
 
@@ -219,14 +224,20 @@ describe("a campaign's and a line's own alerts", () => {
             : jobTeamAlert("campaign", "camp-1"),
       }),
     );
-    const goal = (await screen.findByLabelText(/Ready to buy/)) as HTMLInputElement;
+    // Said as a sentence before anything is opened.
+    expect((await screen.findByRole("button", { name: `Change: ${ENDINGS}` })).textContent).toBe("Ready to buy");
+    expect(screen.queryByRole("button", { name: "Save alerts" })).toBeNull();
+    await openTicks(ENDINGS);
+    const goal = screen.getByLabelText(/Ready to buy/) as HTMLInputElement;
     expect(goal.checked).toBe(true);
-    expect(screen.getByText("Tell me after a call that ends with")).toBeTruthy();
-    expect(screen.getAllByLabelText("Stuck")).toHaveLength(1);
     expect(screen.queryByLabelText(/Message my team while the caller is on the line/)).toBeNull();
     fireEvent.click(goal);
     fireEvent.click(screen.getByLabelText("Booked"));
+    expect(screen.getByRole("button", { name: `Close: ${ENDINGS}` }).textContent).toBe("Booked");
+    await openTicks(DETAIL);
+    expect(screen.getAllByLabelText("Stuck")).toHaveLength(1);
     fireEvent.click(screen.getByLabelText("Stuck"));
+    // One Save for all of them, in whichever row is open.
     fireEvent.click(screen.getByRole("button", { name: "Save alerts" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     const put = calls.find((c) => c.method === "PUT");
@@ -263,7 +274,9 @@ describe("a campaign's and a line's own alerts", () => {
         },
       }),
     );
-    fireEvent.click(await screen.findByLabelText(/Ready to buy/));
+    await openTicks(ENDINGS);
+    fireEvent.click(screen.getByLabelText(/Ready to buy/));
+    await openTicks(DETAIL);
     fireEvent.click(screen.getByLabelText("Stuck"));
     fireEvent.click(screen.getByRole("button", { name: "Save alerts" }));
     expect(await screen.findByText(/Someone else changed these alerts/)).toBeTruthy();
@@ -283,7 +296,7 @@ describe("a campaign's and a line's own alerts", () => {
       expected_digest: "alerts-2",
     });
     // Saved: nothing is left to save.
-    await waitFor(() => expect((screen.getByRole("button", { name: /Save/ }) as HTMLButtonElement).disabled).toBe(true));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Save alerts" })).toBeNull(), { timeout: 5000 });
   });
 
   it("keeps unsaved ticks when a newer list arrives by itself, and takes it when nothing is unsaved", async () => {
@@ -295,11 +308,13 @@ describe("a campaign's and a line's own alerts", () => {
       </FoldGroup>,
       routes({ [path]: () => now }),
     );
-    const booked = (await screen.findByLabelText("Booked")) as HTMLInputElement;
+    await openTicks(ENDINGS);
+    const booked = screen.getByLabelText("Booked") as HTMLInputElement;
     now = { ...now, digest: "alerts-2", on_outcomes: ["booked"] };
     lookAgain();
     await waitFor(() => expect(booked.checked).toBe(true));
 
+    await openTicks(DETAIL);
     fireEvent.click(screen.getByLabelText("Done"));
     now = { ...now, digest: "alerts-3", on_outcomes: [] };
     const reads = () => calls.filter((c) => c.path === path).length;
@@ -319,7 +334,8 @@ describe("a campaign's and a line's own alerts", () => {
       </FoldGroup>,
       routes({ [path]: () => jobTeamAlert("line", "line-1") }),
     );
-    fireEvent.click(await screen.findByLabelText("Done"));
+    await openTicks(DETAIL);
+    fireEvent.click(screen.getByLabelText("Done"));
     fireEvent.click(screen.getByRole("button", { name: "Save alerts" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     expect(calls.find((c) => c.method === "PUT")?.path).toBe(path);

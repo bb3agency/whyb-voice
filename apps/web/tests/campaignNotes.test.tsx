@@ -151,17 +151,34 @@ describe("a campaign's What it notes", () => {
     ]);
   });
 
-  it("links Set alerts as a button to the campaign's own alerts", async () => {
-    await renderClientPage(<CampaignNotes slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, {
+  it("links to the job's own alerts where its page is not the one on screen", async () => {
+    await renderClientPage(<JobNotes bare kind="campaign" jobId={FIXTURE_CAMPAIGN_ID} canWrite takeEffect={(now) => notesTakeEffect(now, "draft")} />, {
       "/v1/me": OWNER_ME,
       "/v1/campaigns": [],
       [notesPath]: notesFixture({ fields: [FIELD] }),
     });
     const link = await screen.findByRole("link", { name: "Set alerts" });
     expect(link.getAttribute("href")).toBe(`/c/acme/campaigns/${FIXTURE_CAMPAIGN_ID}#campaign-alerts`);
-    // A button, so a thumb can hit it: the shared small button grows to 44 px on touch.
+    // A thumb can hit it: a text action grows to 44 px on touch.
     expect(link.className).toContain("touch:min-h-11");
-    await waitFor(() => expect(screen.getByText("From its first call.", { exact: false })).toBeTruthy());
+  });
+
+  it("shows a detail as one line, and Save only once something changed", async () => {
+    const days = { ...FIELD, label: "Preferred day", type: "enum" as const, enum_values: ["Monday", "Tuesday"], required: true };
+    await renderClientPage(<CampaignNotes slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, {
+      "/v1/me": OWNER_ME,
+      "/v1/campaigns": [],
+      [notesPath]: notesFixture({ fields: [days] }),
+    });
+    const change = await screen.findByRole("button", { name: "Change Preferred day" });
+    expect(change.closest("li")?.textContent).toContain("Preferred day one of 2 answers, must ask");
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    fireEvent.click(change);
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Best day" } });
+    expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Change Preferred day" })).toBeTruthy();
   });
 
   it("imports another active campaign's list as an unsaved change, saved only by Save", async () => {
@@ -228,8 +245,9 @@ describe("an inbound line's What it notes", () => {
       },
     );
     expect(await screen.findByText("Visit day")).toBeTruthy();
-    expect(screen.getByText("From its next call.", { exact: false })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Add a detail" }));
+    // Said beside Save, which shows once there is something to save.
+    expect(screen.getByText("Starts from its next call. Old leads keep their values.")).toBeTruthy();
     fireEvent.change(screen.getAllByLabelText(/^Name/).at(-1)!, { target: { value: "Budget" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT" && c.path === linePath)).toBe(true));

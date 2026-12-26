@@ -383,10 +383,12 @@ RULES: tuple[Rule, ...] = (
     # with its read-back (Start is weighted below). Schedule makes none (D-1010).
     Rule("/v1/campaigns/*/settings", "costly", _m("PUT")),
     Rule("/v1/campaigns/*/notes", "costly", _m("PUT")),
-    # A campaign's sources go into Knowledge: a link is resolved and fetched as
+    # A campaign's and a line's sources go into Knowledge: a link is resolved and fetched as
     # `/v1/kb/links` is, and a file is stored as `/v1/kb/uploads` is.
     Rule("/v1/campaigns/*/sources/link", "costly", _m("POST")),
     Rule("/v1/campaigns/*/sources/upload", "upload", _m("POST")),
+    Rule("/v1/inbound-lines/*/sources/link", "costly", _m("POST")),
+    Rule("/v1/inbound-lines/*/sources/upload", "upload", _m("POST")),
     # Clients' WhatsApp (D-784): each makes several Graph calls on the client's own Meta
     # account, and Meta caps template creation at 100 an hour per account.
     Rule("/v1/whatsapp/connect", "costly", _m("POST")),

@@ -10,6 +10,7 @@ import { FoldGroup } from "@/app/c/[slug]/campaigns/FoldSection";
 import { JobIntegrations } from "@/app/c/[slug]/campaigns/JobIntegrations";
 import type { JobAction, JobIntegrations as Page, ResultDestination } from "@/lib/api/jobIntegrations";
 
+import { chooseIn } from "./campaignFixtures";
 import { OWNER_ME } from "./fixtures/sharedReads";
 import { problem, renderClientPage, stillLoading } from "./harness";
 
@@ -161,7 +162,7 @@ describe("during the call", () => {
     });
     const toggle = (await screen.findByRole("switch", { name: "Take bookings" })) as HTMLInputElement;
     expect(toggle.checked).toBe(true);
-    expect(screen.getByText("Shared settings")).toBeTruthy();
+    expect(screen.getByText(/^Shared settings/)).toBeTruthy();
     await waitFor(() => expect(toggle.disabled).toBe(false));
     fireEvent.click(toggle);
     await waitFor(() =>
@@ -185,11 +186,11 @@ describe("during the call", () => {
       [`PUT ${JOB}/actions/tool-check`]: held.write(changed),
       [`PUT ${JOB}/actions/tool-book`]: held.write(changed),
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Customise Take bookings" }));
+    await chooseIn("More actions for Take bookings", "Customise Take bookings");
     const drawer = await screen.findByRole("dialog", { name: "Take bookings, for Diwali offer" });
     fireEvent.change(within(drawer).getByLabelText("Length of each booking"), { target: { value: "60" } });
     fireEvent.click(within(drawer).getByRole("button", { name: "Save for this campaign only" }));
-    expect(await screen.findByText("Changed here: length")).toBeTruthy();
+    expect(await screen.findByText(/^Changed here: length/)).toBeTruthy();
     expect(sent(calls).map(([method, path, body]) => [method, path, body.config.duration_min])).toEqual([
       ["PUT", `${JOB}/actions/tool-check`, 60],
       ["PUT", `${JOB}/actions/tool-book`, 60],
@@ -202,14 +203,13 @@ describe("during the call", () => {
       [JOB]: held.read,
       [`POST ${JOB}/actions/tool-book/use-shared`]: held.write(page()),
     });
-    const back = (await screen.findByRole("button", { name: "Use the shared settings for Take bookings" })) as HTMLButtonElement;
-    await waitFor(() => expect(back.disabled).toBe(false));
-    fireEvent.click(back);
+    await waitFor(() => expect((screen.getByRole("switch", { name: "Take bookings" }) as HTMLInputElement).disabled).toBe(false));
+    await chooseIn("More actions for Take bookings", "Use the shared settings for Take bookings");
     // Its own settings go with the press, so it asks first.
     const ask = await screen.findByRole("dialog", { name: "Use the shared settings for Take bookings?" });
     expect(sent(calls)).toEqual([]);
     fireEvent.click(within(ask).getByRole("button", { name: "Use the shared settings" }));
-    expect(await screen.findByText("Shared settings")).toBeTruthy();
+    expect(await screen.findByText(/^Shared settings/)).toBeTruthy();
     expect(sent(calls).map(([, path]) => path)).toEqual([`${JOB}/actions/tool-book/use-shared`]);
   });
 
@@ -235,7 +235,7 @@ describe("after the call", () => {
   it("says a place switched off here is not used, and always links to where places are kept", async () => {
     await render({ [JOB]: page({ results: [{ ...ALL_CALLS, enabled: false }] }) });
     expect(await screen.findByText("Not used for this campaign")).toBeTruthy();
-    expect(screen.queryByText("Shared by every call")).toBeNull();
+    expect(screen.queryByText("All campaigns and lines")).toBeNull();
     expect(screen.getByRole("link", { name: "Change these on Integrations" }).getAttribute("href")).toContain(
       "/integrations#send-results",
     );
@@ -307,12 +307,12 @@ describe("after the call", () => {
 
   it("says a sheet whose Google account was disconnected is written by nothing", async () => {
     await render({ [JOB]: page({ results: [{ ...ALL_CALLS, credential_id: null }] }) });
-    expect(await screen.findByText("On, but not connected")).toBeTruthy();
+    expect(await screen.findByText("Not connected")).toBeTruthy();
   });
 
-  it("keeps a service's name as it is written when it stopped working", async () => {
+  it("says in its own words what stopped working", async () => {
     await render({ [JOB]: page({ actions: [{ ...ORDER, enabled: true, stopped: "WhatsApp stopped working" }] }) });
-    expect(await screen.findByText("On, but WhatsApp stopped working")).toBeTruthy();
+    expect(await screen.findByText("WhatsApp stopped working")).toBeTruthy();
   });
 
   it("offers no spreadsheet where the deployment cannot write to one", async () => {

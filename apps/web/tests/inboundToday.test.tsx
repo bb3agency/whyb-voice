@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { RetentionLine } from "@/app/c/[slug]/calls/RetentionLine";
 import LineCallersPage from "@/app/c/[slug]/inbound/[lineId]/callers/page";
-import { MissedCallBackSwitch, LineTiles, TodayCounts, averageToday } from "@/app/c/[slug]/inbound/LineToday";
+import { MissedCallBackRow, LineTiles, TodayCounts, averageToday } from "@/app/c/[slug]/inbound/LineToday";
 import InboundPage from "@/app/c/[slug]/inbound/page";
 import type { Me } from "@/lib/api/client";
 import type { InboundLine } from "@/lib/api/inboundLines";
@@ -200,7 +200,7 @@ describe("the call back missed callers switch", () => {
 
   it("switches on and shows the state the server read back", async () => {
     let current: LineCallBack = off;
-    const rendered = await renderClientPage(<MissedCallBackSwitch slug="acme" lineId={LINE_ID} />, {
+    const rendered = await renderClientPage(<MissedCallBackRow slug="acme" lineId={LINE_ID} />, {
       "/v1/me": ME,
       [`/v1/inbound-lines/${LINE_ID}/missed-call-back`]: () => current,
       [`PUT /v1/inbound-lines/${LINE_ID}/missed-call-back`]: () => {
@@ -211,14 +211,14 @@ describe("the call back missed callers switch", () => {
     const toggle = await screen.findByRole("switch", { name: /Call back missed callers/ });
     expect((toggle as HTMLInputElement).checked).toBe(false);
     fireEvent.click(toggle);
-    await waitFor(() => expect(screen.getByText("On. Your agent rings them back once, in calling hours.")).toBeTruthy());
+    await waitFor(() => expect((toggle as HTMLInputElement).checked).toBe(true));
     const put = rendered.calls.find((c) => c.method === "PUT");
     expect(JSON.parse(put?.body ?? "null")).toEqual({ on: true });
-    expect(screen.getByText("It never calls a number on your do-not-call list.")).toBeTruthy();
+    expect(screen.getByText("Never a number on your do-not-call list.")).toBeTruthy();
   });
 
   it("names the account-wide follow-up that already covers the line, and cannot be switched here", async () => {
-    await renderClientPage(<MissedCallBackSwitch slug="acme" lineId={LINE_ID} />, {
+    await renderClientPage(<MissedCallBackRow slug="acme" lineId={LINE_ID} />, {
       "/v1/me": ME,
       [`/v1/inbound-lines/${LINE_ID}/missed-call-back`]: {
         state: "covered",
@@ -236,7 +236,7 @@ describe("the call back missed callers switch", () => {
   });
 
   it("says why it cannot be on when no agent places calls", async () => {
-    await renderClientPage(<MissedCallBackSwitch slug="acme" lineId={LINE_ID} />, {
+    await renderClientPage(<MissedCallBackRow slug="acme" lineId={LINE_ID} />, {
       "/v1/me": ME,
       [`/v1/inbound-lines/${LINE_ID}/missed-call-back`]: { ...off, state: "cannot" },
     });
@@ -245,7 +245,7 @@ describe("the call back missed callers switch", () => {
   });
 
   it("says a finance business can only answer, and does not send it to its agents", async () => {
-    await renderClientPage(<MissedCallBackSwitch slug="acme" lineId={LINE_ID} />, {
+    await renderClientPage(<MissedCallBackRow slug="acme" lineId={LINE_ID} />, {
       "/v1/me": { ...ME, needs_1600_number: true },
       [`/v1/inbound-lines/${LINE_ID}/missed-call-back`]: { ...off, state: "cannot" },
     });

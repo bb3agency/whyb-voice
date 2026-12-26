@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * ADD A FILE OR NOTE from a campaign's Sources fold. What is added goes into What your agents
- * know, the one place that holds them (founder, 16 Nov 2026), and the campaign picks it. A
+ * ADD A FILE OR NOTE from a campaign's or a line's Files. What is added goes into What your agents
+ * know, the one place that holds them (founder, 16 Nov 2026), and the campaign or line picks it. A
  * file already in the knowledge is reused rather than refused as a duplicate.
  */
 
@@ -27,21 +27,19 @@ export const SOURCES_INFO =
 
 const BUTTON_LABEL: Record<Kind, string> = { file: "Upload a file", link: "Add a link", note: "Write a note" };
 
-/** Choose a file, add a link or write a note, then hand the finished item to `onAdd`. */
+/** Choose a file, add a link or write a note, then hand the finished item to `onAdd`. Drawn while it is open. */
 export function AddSourceForm({
-  canWrite,
-  refusal,
   onAdd,
   adding = false,
   addError,
+  onClose,
 }: {
-  canWrite: boolean;
-  refusal?: string;
   onAdd: (item: NewCampaignSource) => Promise<unknown>;
   adding?: boolean;
   addError?: unknown;
+  /** It was added, or the person thought better of it. */
+  onClose: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<Kind>("note");
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
@@ -49,17 +47,7 @@ export function AddSourceForm({
   const [file, setFile] = useState<File | null>(null);
   const [missing, setMissing] = useState<string | null>(null);
 
-  useUnsavedGuard(open && (file !== null || [name, url, note].some((typed) => typed.trim() !== "")));
-
-  const reset = () => {
-    setOpen(false);
-    setMode("note");
-    setName("");
-    setUrl("");
-    setNote("");
-    setFile(null);
-    setMissing(null);
-  };
+  useUnsavedGuard((file !== null || [name, url, note].some((typed) => typed.trim() !== "")));
 
   const submit = async () => {
     setMissing(null);
@@ -80,19 +68,11 @@ export function AddSourceForm({
       // The refusal is on the mutation and is rendered below.
       return;
     }
-    reset();
+    onClose();
   };
 
-  if (!open) {
-    return (
-      <button type="button" className={SECONDARY_BUTTON_SM} disabled={!canWrite} title={refusal} onClick={() => setOpen(true)}>
-        Add a file or note
-      </button>
-    );
-  }
-
   return (
-    <div className="space-y-3 border-l-2 border-line pl-4">
+    <div className="space-y-3 rounded-card bg-app p-4">
       <div className="flex flex-wrap gap-2" role="group" aria-label="What to add">
         {(["note", "file", "link"] as const).map((kind) => (
           <button
@@ -170,7 +150,7 @@ export function AddSourceForm({
         >
           Add
         </ActionButton>
-        <ActionButton variant="secondary-sm" disabled={adding} onClick={reset}>
+        <ActionButton variant="secondary-sm" disabled={adding} onClick={onClose}>
           Cancel
         </ActionButton>
       </div>

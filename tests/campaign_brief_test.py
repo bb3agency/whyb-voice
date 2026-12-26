@@ -11,6 +11,7 @@ import pytest
 from apps.api.campaigns import brief, controls, results
 from apps.api.campaigns import service as campaigns
 from apps.api.db.session import tenant_session
+from apps.api.kb import add_and_pick
 from apps.workers import campaign_dispatch, pipeline
 from apps.workers import extraction as extraction_module
 from apps.workers.extraction import build_response_schema, extract_call
@@ -192,14 +193,17 @@ async def test_a_copy_keeps_the_task_script_settings_and_picked_sources() -> Non
             ),
             {"c": campaign_id, "o": '{"speaking_speed": "0.9"}'},
         )
-        picked = await workspace.add_note(
+        picked = await add_and_pick.add_note(
             session,
-            tenant_id=account.tenant_id,
-            campaign_id=campaign_id,
+            await workspace.adding_to(
+                session,
+                tenant_id=account.tenant_id,
+                campaign_id=campaign_id,
+                by=None,
+                auto_approve=True,
+            ),
             title="Pricing note",
             note="x",
-            created_by=None,
-            auto_approve=True,
         )
         copy_id, _ = await controls.duplicate_campaign(
             session,

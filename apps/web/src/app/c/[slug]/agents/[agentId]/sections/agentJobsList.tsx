@@ -20,7 +20,7 @@ import { useRouter } from "next/navigation";
 import { useId, useState, type ReactNode } from "react";
 import { ChevronRight, Megaphone, Phone, PhoneIncoming, Plus } from "lucide-react";
 
-import { SentenceRow } from "@/components/callSentence";
+import { SentenceCard, SentenceRow } from "@/components/callSentence";
 import { ActionButton, useActionFeedback, useOnePress } from "@/components/arc/feedback";
 import { TEXT_ACTION, TEXT_ACTION_SM } from "@/components/console/section";
 import { ShowAll } from "@/components/showAll";
@@ -35,7 +35,6 @@ import { useClientRealm } from "@/lib/api/session";
 import { CampaignStatusPill } from "../../../campaigns/campaignStatus";
 import { AGENT_PARAM } from "../../../campaigns/NewCampaignScreen";
 import { LineStatusPill } from "../../../inbound/lineStatus";
-import { SentenceCard } from "./agentRows";
 
 /** Jobs before "Show all": each campaign's row reads that campaign for its first words. */
 export const JOBS_SHOWN = 6;

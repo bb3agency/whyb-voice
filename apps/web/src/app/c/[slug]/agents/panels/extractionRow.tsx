@@ -10,7 +10,7 @@
  */
 
 import { useState } from "react";
-import { ChevronDown, ChevronUp, Pencil, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Trash2 } from "lucide-react";
 
 import {
   FIELD,
@@ -19,12 +19,28 @@ import {
   SECONDARY_BUTTON_SM,
   ToggleSwitch,
 } from "@/components/ui";
+import { TEXT_ACTION } from "@/components/console/section";
 import type { FormValidation } from "@/components/formValidation";
 import { hasKey } from "@/lib/lookup";
 
-import { FIELD_TYPE_COPY, type DraftRow, type FieldType } from "./extractionDraft";
+import { FIELD_TYPE_COPY, parseEnumValues, type DraftRow, type FieldType } from "./extractionDraft";
 import type { VerticalExamples } from "@/lib/verticalExamples";
 import { plainWords } from "@/lib/plainWords";
+
+/** What an answer to it is, after its name: "Preferred day one of 7 answers". */
+const ANSWER_WORDS: Record<Exclude<FieldType, "enum">, string> = {
+  text: "in their words",
+  number: "a number",
+  bool: "yes or no",
+  date: "a date",
+};
+function answerWords(row: DraftRow): string {
+  if (row.type === "enum") {
+    const answers = parseEnumValues(row.enumText).length;
+    return answers === 1 ? "one answer" : `one of ${answers} answers`;
+  }
+  return hasKey(ANSWER_WORDS, row.type) ? ANSWER_WORDS[row.type] : plainWords(row.type);
+}
 
 /**
  * One editable variable, as a stacked card so it works on a phone with no sideways scroll.
@@ -79,155 +95,133 @@ export function FieldEditorRow({
   // A saved variable is a one-line row until somebody edits it; a new one opens ready to
   // fill. Five fully-open editors were most of this screen's length.
   const [open, setOpen] = useState(row.isNew);
-  const typeLabel = hasKey(FIELD_TYPE_COPY, row.type) ? FIELD_TYPE_COPY[row.type] : row.type;
-  const controls = (
-    <div className="flex shrink-0 items-center gap-2">
-      {/* One on its own has nowhere to move to. */}
-      {total > 1 && (
-        <>
-          <button
-            type="button"
-            onClick={onMoveUp}
-            disabled={disabled || index === 0}
-            aria-label={`Move ${named} up`}
-            className={SECONDARY_BUTTON_SM}
-          >
-            <ChevronUp aria-hidden className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={onMoveDown}
-            disabled={disabled || index === total - 1}
-            aria-label={`Move ${named} down`}
-            className={SECONDARY_BUTTON_SM}
-          >
-            <ChevronDown aria-hidden className="h-4 w-4" />
-          </button>
-        </>
-      )}
-      <button
-        type="button"
-        onClick={onDelete}
-        disabled={disabled}
-        aria-label={`Delete ${named}`}
-        className={SECONDARY_BUTTON_SM}
-      >
-        <Trash2 aria-hidden className="h-4 w-4" />
-      </button>
-    </div>
-  );
-
   if (!open) {
     return (
-      <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
-        <span className="min-w-0 flex-1">
-          <span className="block break-words text-body font-emphasis text-ink">{named}</span>
-          <span className="block text-meta text-ink-muted">
-            {typeLabel}
-            {row.required ? " · Must ask" : ""}
+      <li className="flex items-center gap-3 py-3">
+        <span className="min-w-0 flex-1 text-body leading-snug [overflow-wrap:anywhere]">
+          <b className="font-semibold text-ink">{named}</b>{" "}
+          <span className="text-ink-muted">
+            {answerWords(row)}
+            {row.required ? ", must ask" : ""}
           </span>
         </span>
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          aria-label={`Edit ${named}`}
-          className={SECONDARY_BUTTON_SM}
-        >
-          <Pencil aria-hidden className="h-3.5 w-3.5" />
-          Edit
+        <button type="button" onClick={() => setOpen(true)} aria-label={`Change ${named}`} className={`${TEXT_ACTION} mx-0 -mr-2 shrink-0`}>
+          Change
         </button>
-        {controls}
       </li>
     );
   }
 
   return (
-    <li className="settings-enter py-4">
-      <div className="flex items-center justify-between gap-2">
+    <li className="py-3">
+      <div className="flex min-h-8 items-center justify-between gap-3">
         <h4 className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">
           {row.isNew ? `New ${noun}` : named}
         </h4>
-        <div className="flex shrink-0 items-center gap-2">
-          {!row.isNew && (
-            <button type="button" onClick={() => setOpen(false)} className={SECONDARY_BUTTON_SM}>
-              Done
-            </button>
-          )}
-          {controls}
-        </div>
+        {!row.isNew && (
+          <button type="button" onClick={() => setOpen(false)} aria-label={`Close ${named}`} className={`${TEXT_ACTION} mx-0 -mr-2 shrink-0`}>
+            Close
+          </button>
+        )}
       </div>
 
-      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div>
+      <div className="settings-enter mt-2 rounded-card bg-app p-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label className="block">
+              <span className={FIELD_LABEL}>Name</span>
+              <input
+                {...validation.field(`label-${row.uid}`, `Give this ${noun} a name.`)}
+                required
+                maxLength={80}
+                value={row.label}
+                disabled={disabled}
+                onChange={(event) => onChange({ label: event.target.value })}
+                placeholder={eg.extractionLabel}
+                className={FIELD}
+              />
+            </label>
+            {validation.error(`label-${row.uid}`)}
+          </div>
           <label className="block">
-            <span className={FIELD_LABEL}>Name</span>
-            <input
-              {...validation.field(`label-${row.uid}`, `Give this ${noun} a name.`)}
-              required
-              maxLength={80}
-              value={row.label}
+            <span className={FIELD_LABEL}>Type</span>
+            <select
+              value={row.type}
               disabled={disabled}
-              onChange={(event) => onChange({ label: event.target.value })}
-              placeholder={eg.extractionLabel}
+              onChange={(event) => onChange({ type: event.target.value as FieldType })}
               className={FIELD}
-            />
+            >
+              {/* An unrecognised stored type (a value this build's union does not name) is
+                  offered as itself, so opening the editor never silently retypes a column. */}
+              {!hasKey(FIELD_TYPE_COPY, row.type) && <option value={row.type}>{plainWords(row.type)}</option>}
+              {Object.entries(FIELD_TYPE_COPY).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
           </label>
-          {validation.error(`label-${row.uid}`)}
         </div>
-        <label className="block">
-          <span className={FIELD_LABEL}>Type</span>
-          <select
-            value={row.type}
-            disabled={disabled}
-            onChange={(event) => onChange({ type: event.target.value as FieldType })}
-            className={FIELD}
-          >
-            {/* An unrecognised stored type (a value this build's union does not name) is
-                offered as itself, so opening the editor never silently retypes a column. */}
-            {!hasKey(FIELD_TYPE_COPY, row.type) && <option value={row.type}>{plainWords(row.type)}</option>}
-            {Object.entries(FIELD_TYPE_COPY).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
 
-      {row.type === "enum" && (
+        {row.type === "enum" && (
+          <label className="mt-3 block">
+            <span className={FIELD_LABEL}>Options</span>
+            <textarea
+              rows={3}
+              value={row.enumText}
+              disabled={disabled}
+              onChange={(event) => onChange({ enumText: event.target.value })}
+              placeholder={`One per line, or separated by commas\nFor example: ${eg.extractionOptions}`}
+              className={`${FIELD} py-2`}
+            />
+            <span className={FIELD_HINT}>The agent must pick one of these for the column.</span>
+          </label>
+        )}
+
         <label className="mt-3 block">
-          <span className={FIELD_LABEL}>Options</span>
-          <textarea
-            rows={3}
-            value={row.enumText}
+          <span className={FIELD_LABEL}>Why you need it (optional)</span>
+          <input
+            maxLength={200}
+            value={row.reason}
             disabled={disabled}
-            onChange={(event) => onChange({ enumText: event.target.value })}
-            placeholder={`One per line, or separated by commas\nFor example: ${eg.extractionOptions}`}
-            className={`${FIELD} py-2`}
+            onChange={(event) => onChange({ reason: event.target.value })}
+            placeholder={eg.extractionReason}
+            className={FIELD}
           />
-          <span className={FIELD_HINT}>The agent must pick one of these for the column.</span>
         </label>
-      )}
 
-      <label className="mt-3 block">
-        <span className={FIELD_LABEL}>Why you need it (optional)</span>
-        <input
-          maxLength={200}
-          value={row.reason}
+        <ToggleSwitch
+          className="mt-3"
+          label="The agent must ask this"
+          checked={row.required}
           disabled={disabled}
-          onChange={(event) => onChange({ reason: event.target.value })}
-          placeholder={eg.extractionReason}
-          className={FIELD}
+          onChange={(next) => onChange({ required: next })}
         />
-      </label>
 
-      <ToggleSwitch
-        className="mt-3"
-        label="The agent must ask this"
-        checked={row.required}
-        disabled={disabled}
-        onChange={(next) => onChange({ required: next })}
-      />
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {/* One on its own has nowhere to move to. */}
+          {total > 1 && (
+            <>
+              <button type="button" onClick={onMoveUp} disabled={disabled || index === 0} aria-label={`Move ${named} up`} className={SECONDARY_BUTTON_SM}>
+                <ChevronUp aria-hidden className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={onMoveDown}
+                disabled={disabled || index === total - 1}
+                aria-label={`Move ${named} down`}
+                className={SECONDARY_BUTTON_SM}
+              >
+                <ChevronDown aria-hidden className="h-4 w-4" />
+              </button>
+            </>
+          )}
+          <button type="button" onClick={onDelete} disabled={disabled} aria-label={`Delete ${named}`} className={SECONDARY_BUTTON_SM}>
+            <Trash2 aria-hidden className="h-4 w-4" />
+            Delete
+          </button>
+        </div>
+      </div>
     </li>
   );
 }

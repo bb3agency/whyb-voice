@@ -15,13 +15,14 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
-import { Archive, Clock, ListOrdered, Phone, TextCursorInput } from "lucide-react";
+import { Fragment, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { Archive, CalendarDays, Clock, ListOrdered, Phone, TextCursorInput } from "lucide-react";
 
 import { ActionButton, problemToast, useActionFeedback } from "@/components/arc/feedback";
 import { ExpandableText } from "@/components/arc/expandable-text";
 import { InlineEdit } from "@/components/arc/inline-edit";
 import { RowMenu } from "@/components/arc/menu";
+import { RowCards, SentenceList, SentenceRow } from "@/components/callSentence";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { AgentName } from "@/components/console/agentMark";
 import { PageTop } from "@/components/console/pageTop";
@@ -52,6 +53,7 @@ import { useCampaignNumbers } from "@/lib/api/campaigns";
 import { useAiWithheld, useWriteAccess } from "@/lib/api/hooks";
 import {
   isSavedNotLive,
+  useAddLineSource,
   useArchiveInboundLine,
   useAssignLineNumber,
   useClearLineProposal,
@@ -116,7 +118,7 @@ import { ScriptVersions, restoredToast } from "../campaigns/ScriptVersions";
 import { SourcePicker, useChosenNames } from "../campaigns/SourcePicker";
 
 import { NeedsYouMark } from "../calls/callColumns";
-import { CallBackButton, LineTiles, MissedCallBackSwitch } from "./LineToday";
+import { CallBackButton, LineTiles, MissedCallBackRow } from "./LineToday";
 import { lineFacts } from "./lineFacts";
 import { LineStatusPill, lineState } from "./lineStatus";
 import { MAIN_TASK_MAX_CHARS } from "@/lib/textLimits";
@@ -151,7 +153,8 @@ const NAME_MAX = 80;
 
 export const VOICE_INFO = "The agent gives the line its voice. Changing it updates a live line at once.";
 export const MAIN_TASK_INFO = "Write it in your own words, as much as you like. Pip writes the script from it.";
-export const SOURCES_INFO = "Pick from Knowledge. Pip reads them when it writes the script.";
+export const SOURCES_INFO =
+  "Pip reads them when it writes the script. Anything you add here goes to Knowledge too, so every agent can use it.";
 export const SCRIPT_INFO = "Pip writes it from what this line is for and its files and notes. Saving puts it live on this line.";
 const SCRIPT_LOCKED = "You cannot change this line's script.";
 export const NUMBERS_INFO = "A number answers with one line. Adding it here moves it from its old line.";
@@ -517,7 +520,9 @@ function MainTaskSection({ line, canWrite, refusal }: Props) {
 function SourcesSection({ line, canWrite, refusal }: Props) {
   const { session } = useClientRealm();
   const save = useSetLineSources(session, line.id);
+  const add = useAddLineSource(session, line.id);
   useActionFeedback(save, { errorDisplay: "inline", successToast: "Files and notes saved" });
+  useActionFeedback(add, { errorDisplay: "inline", successToast: "Added and picked" });
   const names = useChosenNames(line.source_ids);
 
   return (
@@ -530,13 +535,16 @@ function SourcesSection({ line, canWrite, refusal }: Props) {
       value={names === null ? undefined : names.length > 0 ? names.join(", ") : "None picked"}
       done={names !== null && names.length > 0}
     >
-      <SourcePicker
-        saved={line.source_ids}
-        legend="Files and notes for this line"
-        canWrite={canWrite}
-        refusal={refusal}
-        save={save}
-      />
+      <RowCards>
+        <SourcePicker
+          saved={line.source_ids}
+          legend="Files and notes for this line"
+          canWrite={canWrite}
+          refusal={refusal}
+          save={save}
+          add={add}
+        />
+      </RowCards>
     </FoldSection>
   );
 }
@@ -855,11 +863,58 @@ function LineCallBack({ slug, lineId }: { slug: string; lineId: string }) {
   return line ? <CallBackButton slug={slug} lineId={lineId} waiting={line.waiting} /> : null;
 }
 
+type DayHours = NonNullable<ReturnType<typeof useBusinessProfile>["data"]>["hours"][number];
+
+/** "Monday to Saturday", "Monday and Friday", from days in week order. */
+function daysWords(days: readonly (typeof DAYS)[number][]): string {
+  const at = days.map((day) => DAYS.indexOf(day));
+  const names = days.map((day) => DAY_LABELS[day]);
+  if (days.length > 2 && at.every((n, i) => i === 0 || n === at[i - 1]! + 1)) return `${names[0]} to ${names.at(-1)}`;
+  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
+
+/** The week in a sentence: the days that keep the same hours together, then those closed or not set. */
+export function OpeningHours({ hours }: { hours: readonly DayHours[] }) {
+  if (hours.length === 0) return <>No opening hours set yet</>;
+  const byDay = new Map(hours.map((day) => [day.day, day]));
+  const open = new Map<string, (typeof DAYS)[number][]>();
+  const closed: (typeof DAYS)[number][] = [];
+  const unset: (typeof DAYS)[number][] = [];
+  for (const day of DAYS) {
+    const entry = byDay.get(day);
+    if (!entry) unset.push(day);
+    else if (entry.closed) closed.push(day);
+    else {
+      const when = clockRange(entry.opens ?? "?", entry.closes ?? "?");
+      open.set(when, [...(open.get(when) ?? []), day]);
+    }
+  }
+  const isOrAre = (days: readonly unknown[]) => (days.length === 1 ? "is" : "are");
+  return (
+    <>
+      {open.size === 0 ? "Closed on every day set" : "Open "}
+      {[...open].map(([when, days], index) => (
+        <Fragment key={when}>
+          {index > 0 ? "; " : null}
+          <b className="font-semibold">{`${daysWords(days)}, ${when}`}</b>
+        </Fragment>
+      ))}
+      {closed.length > 0 && open.size > 0 ? (
+        <span className="mt-0.5 block text-meta text-ink-muted">{`${daysWords(closed)} ${isOrAre(closed)} closed`}</span>
+      ) : null}
+      {unset.length > 0 ? (
+        <span className="mt-0.5 block text-meta text-ink-muted">
+          {unset.length > 3 ? "Other days are not set" : `${daysWords(unset)} ${isOrAre(unset)} not set`}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 function OutsideHoursSection({ slug, lineId }: { slug: string; lineId: string }) {
   const { session, href } = useClientRealm();
   const profile = useBusinessProfile(session);
   const hours = profile.data?.hours ?? [];
-  const byDay = new Map(hours.map((day) => [day.day, day]));
   const callBack = useLineCallBack(session, lineId).data;
   const rings = callBack && (callBack.state === "on" || callBack.state === "covered");
   return (
@@ -872,39 +927,30 @@ function OutsideHoursSection({ slug, lineId }: { slug: string; lineId: string })
       value={callBack ? (rings ? "Missed callers are called back" : "Missed callers are not called back") : undefined}
       done={rings === true}
     >
-      {profile.isLoading ? (
-        <Skeleton rows={1} label="Loading your opening hours" />
-      ) : !profile.data ? (
-        <ProblemNotice what="Your opening hours did not load." error={profile.error ?? new Error("Your opening hours did not load.")} onRetry={() => profile.refetch()} />
-      ) : (
-        <div className="space-y-3">
-          {hours.length === 0 ? (
-            <p className="text-body text-ink-muted">No opening hours set yet.</p>
-          ) : (
-            <dl className="grid max-w-md grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-body">
-              {DAYS.filter((day) => byDay.has(day)).map((day) => {
-                const entry = byDay.get(day);
-                const text = entry?.closed ? "Closed" : clockRange(entry?.opens ?? "?", entry?.closes ?? "?");
-                return (
-                  <div key={day} className="contents">
-                    <dt className="text-ink-muted">{DAY_LABELS[day]}</dt>
-                    <dd className="tabular-nums text-ink">{text}</dd>
-                  </div>
-                );
-              })}
-            </dl>
-          )}
-          {hours.length > 0 && byDay.size < DAYS.length ? (
-            <p className="text-body text-ink-muted">Other days are not set.</p>
-          ) : null}
-          <Link href={href(`/c/${slug}/settings/business`)} className={SECONDARY_BUTTON_SM}>
-            Change opening hours
-          </Link>
-        </div>
-      )}
-      <div className="mt-5 border-t border-line pt-4">
-        <MissedCallBackSwitch slug={slug} lineId={lineId} />
-      </div>
+      <RowCards>
+        <SentenceList label="Outside hours">
+          <SentenceRow
+            icon={CalendarDays}
+            place="evening"
+            plain
+            end={
+              <Link href={href(`/c/${slug}/settings/business`)} className={`${TEXT_ACTION} mx-0 -mr-2`}>
+                {hours.length === 0 && profile.data ? "Set them" : "Change"}
+                <span className="sr-only">: opening hours</span>
+              </Link>
+            }
+          >
+            {profile.isLoading ? (
+              <Skeleton rows={1} label="Loading your opening hours" />
+            ) : !profile.data ? (
+              <ProblemNotice what="Your opening hours did not load." error={profile.error ?? new Error("Your opening hours did not load.")} onRetry={() => profile.refetch()} />
+            ) : (
+              <OpeningHours hours={hours} />
+            )}
+          </SentenceRow>
+          <MissedCallBackRow slug={slug} lineId={lineId} />
+        </SentenceList>
+      </RowCards>
     </FoldSection>
   );
 }
@@ -1161,19 +1207,23 @@ function TestCallSection({
       info={TEST_CALL_INFO}
       value={line.script ? "Hear it on your phone" : "Write the script first"}
     >
-      {line.script ? (
-        <TestCallForm
-          slug={slug}
-          call={call}
-          saved={saved}
-          canWrite={canWrite}
-          refusal={refusal}
-          ringsFrom={{ agentId: line.agent_id, lineId: line.id }}
-        />
-      ) : (
-        <p className="text-body text-ink-muted">Write the script first, then hear it here.</p>
-      )}
-      <TestCallRows slug={slug} calls={calls} canWrite={canWrite} refusal={refusal} />
+      <RowCards>
+        {line.script ? (
+          <TestCallForm
+            slug={slug}
+            call={call}
+            saved={saved}
+            canWrite={canWrite}
+            refusal={refusal}
+            ringsFrom={{ agentId: line.agent_id, lineId: line.id }}
+          />
+        ) : (
+          <Panel>
+            <p className="text-body text-ink-muted">Write the script first, then hear it here.</p>
+          </Panel>
+        )}
+        <TestCallRows slug={slug} calls={calls} canWrite={canWrite} refusal={refusal} />
+      </RowCards>
     </FoldSection>
   );
 }

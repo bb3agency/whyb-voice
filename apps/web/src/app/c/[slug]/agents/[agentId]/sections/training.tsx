@@ -22,7 +22,15 @@ import { useEffect, useState } from "react";
 import { BookOpen, ListChecks, Pin } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
-import { OpenUnder, RowOpener, SentenceRow, ValueChip, useOpenRow } from "@/components/callSentence";
+import {
+  OpenUnder,
+  RowCards,
+  RowOpener,
+  SentenceCard,
+  SentenceRow,
+  useOpenRow,
+  ValueChip,
+} from "@/components/callSentence";
 import { PanelSections } from "@/components/console/panel";
 import { TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
@@ -49,7 +57,6 @@ import { countsOf, lastRunScore } from "../test/testCopy";
 import { TestSection } from "../test/TestSection";
 import { KnownFactsPanel } from "./knownFacts";
 import { useRowSurface } from "../../rowSurface";
-import { RowCards, SentenceCard } from "./agentRows";
 import { BUSINESS, TryRow, type TryPart } from "./tryOn";
 
 /** Pinned facts shown before "and N more"; the full list is on the Knowledge page. */

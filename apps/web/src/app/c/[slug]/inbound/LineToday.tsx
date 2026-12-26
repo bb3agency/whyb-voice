@@ -16,6 +16,7 @@ import Link from "next/link";
 import { PhoneOutgoing } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
+import { OpenUnder, RowInfo, SentenceRow } from "@/components/callSentence";
 import { Metric } from "@/components/console/metric";
 import { TEXT_ACTION_SM } from "@/components/console/section";
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, ToggleSwitch, formatCount, formatDuration } from "@/components/ui";
@@ -166,55 +167,74 @@ export function CallBackButton({ slug, lineId, line, waiting }: { slug: string; 
   );
 }
 
+/** What stands under the switch's sentence: why it is held, or the one thing it never does. */
 function switchWords(data: LineCallBack, answersOnly: boolean): string {
   switch (data.state) {
-    case "on":
-      return "On. Your agent rings them back once, in calling hours.";
     case "covered":
       return "On for every line, from your Follow-ups.";
     case "cannot":
       return answersOnly ? `${NEEDS_1600_COPY.title}.` : "None of your agents can place calls yet.";
     default:
-      return "Off. Missed callers are not rung back.";
+      return "Never a number on your do-not-call list.";
   }
 }
 
-export function MissedCallBackSwitch({ slug, lineId }: { slug: string; lineId: string }) {
+/** The row, inside a `SentenceList`. */
+export function MissedCallBackRow({ slug, lineId }: { slug: string; lineId: string }) {
   const { session, href } = useClientRealm();
   const read = useLineCallBack(session, lineId);
   const save = useSetLineCallBack(session, lineId);
   const write = useWriteAccess(session, "leads:dispatch", "change call-backs");
   const feedback = useActionFeedback(save, { errorDisplay: "inline" });
   const needs1600 = useAnswersOnly();
-  if (read.isLoading) return <Skeleton rows={1} label="Reading whether missed callers are called back" />;
-  if (!read.data) return <ProblemNotice what="The call-back setting did not load." error={read.error} onRetry={() => read.refetch()} />;
   const data = read.data;
+  if (!data) {
+    return (
+      <SentenceRow icon={PhoneOutgoing} place="green" plain>
+        {read.isLoading ? (
+          <Skeleton rows={1} label="Reading whether missed callers are called back" />
+        ) : (
+          <ProblemNotice what="The call-back setting did not load." error={read.error} onRetry={() => read.refetch()} />
+        )}
+      </SentenceRow>
+    );
+  }
   const answersOnly = needs1600 === true;
   const fixed = data.state === "covered" || data.state === "cannot";
   return (
-    <div className="space-y-2">
-      <ToggleSwitch
-        label="Call back missed callers"
-        hint={switchWords(data, answersOnly)}
-        checked={data.state === "on" || data.state === "covered"}
-        disabled={!write.allowed || fixed}
-        status={feedback.status}
-        onChange={(on) => save.mutate(on)}
-      />
-      <p className="text-meta text-ink-muted">It never calls a number on your do-not-call list.</p>
-      {data.state === "covered" && data.covered_by && (
+    <SentenceRow
+      icon={PhoneOutgoing}
+      place="green"
+      plain
+      end={
+        <ToggleSwitch
+          label={<span className="sr-only">Call back missed callers</span>}
+          checked={data.state === "on" || data.state === "covered"}
+          disabled={!write.allowed || fixed}
+          status={feedback.status}
+          onChange={(on) => save.mutate(on)}
+        />
+      }
+    >
+      Rings missed callers back once, in calling hours
+      <RowInfo about="calling back missed callers">
+        <p>Your agent makes the call, checked like any other.</p>
+      </RowInfo>
+      <span className="mt-0.5 block text-meta text-ink-muted">{switchWords(data, answersOnly)}</span>
+      {data.state === "covered" && data.covered_by ? (
         <Link href={href(`/c/${slug}/follow-ups/${data.covered_by}`)} className={`${TEXT_ACTION_SM} -ml-2`}>
           Open {data.covered_by_name || "the follow-up"}
         </Link>
-      )}
-      {data.state === "cannot" && !answersOnly && (
+      ) : null}
+      {data.state === "cannot" && !answersOnly ? (
         <Link href={href(`/c/${slug}/agents`)} className={`${TEXT_ACTION_SM} -ml-2`}>
           Open Agents
         </Link>
-      )}
-      {!write.allowed && write.reason && <p className="text-meta text-ink-muted">{write.reason}</p>}
-      {save.error != null && <ProblemNotice error={save.error} />}
-    </div>
+      ) : null}
+      {!write.allowed && write.reason ? <span className="block text-meta text-ink-muted">{write.reason}</span> : null}
+      <OpenUnder open={save.error != null}>
+        <ProblemNotice error={save.error} />
+      </OpenUnder>
+    </SentenceRow>
   );
 }
-

@@ -213,6 +213,7 @@ export function FoldSection({
   value,
   done = false,
   action,
+  actionWhileShut = false,
   defaultOpen,
   id,
   icon,
@@ -240,6 +241,8 @@ export function FoldSection({
   done?: boolean;
   /** In rows: the section's one button, in reach while it is folded. */
   action?: ReactNode;
+  /** The open section holds that button itself, so the head's is for the folded row alone. */
+  actionWhileShut?: boolean;
   /** Open where nobody has folded it yet; a row starts folded unless this says otherwise. */
   defaultOpen?: boolean;
   /** The card's element id, for a link or a scroll to land on. */
@@ -266,6 +269,7 @@ export function FoldSection({
   // a remembered fold. The page drew it only after its data loaded, so the browser's own
   // jump found no target: scroll to it here.
   const sectionRef = useRef<HTMLElement>(null);
+  const head = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const openNamed = () => {
       if (id == null || window.location.hash.slice(1) !== id) return false;
@@ -332,6 +336,7 @@ export function FoldSection({
           <h2 className="min-w-33 shrink sm:min-w-36.5 sm:shrink-0">
             {/* As in the card below: the button holds the name alone and its ::after is the whole row. */}
             <button
+              ref={head}
               type="button"
               aria-expanded={open}
               aria-controls={bodyId}
@@ -359,7 +364,15 @@ export function FoldSection({
               {aside}
             </span>
           ) : null}
-          {action ? <span className="relative shrink-0">{action}</span> : null}
+          {action && !(open && actionWhileShut) ? (
+            <span
+              className="relative shrink-0"
+              // Pressing it can open the row, which takes the button away: the keyboard stays on the row.
+              onClick={actionWhileShut ? () => head.current?.focus({ preventScroll: true }) : undefined}
+            >
+              {action}
+            </span>
+          ) : null}
           {about && open ? (
             <span className="relative flex shrink-0">
               <InfoTip label={title.toLowerCase()} align="end">

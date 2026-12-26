@@ -16,7 +16,7 @@
  */
 
 import { ChevronDown, Info, type LucideIcon } from "lucide-react";
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
 import { Panel } from "@/components/console/panel";
@@ -25,6 +25,9 @@ import type { Place } from "@/lib/places";
 
 /** Where the open editor of a sentence goes; null outside one, and before its place is drawn. */
 export const SentenceSlot = createContext<{ slot: HTMLElement | null } | null>(null);
+
+/** What a value or an (i) opens, on the page's colour. */
+const OPENED = "space-y-4 rounded-card bg-app p-4 not-has-[>:not([hidden])]:hidden [&_form]:pb-0";
 
 export function SettingLine({
   children,
@@ -57,7 +60,7 @@ export function SettingLine({
         )}
       </SentenceSlot.Provider>
       {/* Gone while nothing in it is open: what was opened once stays, hidden, with its typing. */}
-      <div ref={setSlot} className="mt-2 basis-full space-y-4 rounded-card bg-app p-4 not-has-[>:not([hidden])]:hidden [&_form]:pb-0" />
+      <div ref={setSlot} className={`mt-2 basis-full ${OPENED}`} />
     </>
   );
 }
@@ -67,20 +70,88 @@ export function SentenceList({
   id,
   label,
   foot,
+  bare = false,
   children,
 }: {
   id?: string;
   label?: string;
   /** Under the last row: the rest of a long list. */
   foot?: ReactNode;
+  /** The rows alone, where the place they stand in is a card already. */
+  bare?: boolean;
   children: ReactNode;
 }) {
-  return (
-    <Panel className="py-1! empty:hidden">
+  const rows = (
+    <>
       <ul id={id} aria-label={label} className="divide-y divide-line">
         {children}
       </ul>
       {foot}
+    </>
+  );
+  return bare ? <div>{rows}</div> : <Panel className="py-1! empty:hidden">{rows}</Panel>;
+}
+
+/** The parts of one row as cards of their own: the row's room is the page's colour, so they stand apart. */
+export function RowCards({ children }: { children: ReactNode }) {
+  return <div className="-mx-(--panel-x) -my-(--panel-y) space-y-3 rounded-b-[inherit] bg-app p-3 sm:p-4">{children}</div>;
+}
+
+/** A card of sentences, with the name a screen reader finds it by: its rows say what it holds. */
+export function SentenceCard({
+  id,
+  title,
+  listId,
+  foot,
+  children,
+}: {
+  id?: string;
+  title: string;
+  listId?: string;
+  foot?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section id={id} className="scroll-mt-24">
+      <h3 className="sr-only">{title}</h3>
+      <SentenceList id={listId} label={title} foot={foot}>
+        {children}
+      </SentenceList>
+    </section>
+  );
+}
+
+/** A card of rows under a name of its own, with what it does behind an (i) and one word at its end. */
+export function ListCard({
+  title,
+  info,
+  end,
+  children,
+}: {
+  title: ReactNode;
+  info?: ReactNode;
+  end?: ReactNode;
+  children: ReactNode;
+}) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const id = useId();
+  return (
+    <Panel className="py-1!">
+      <section aria-labelledby={id}>
+        <SentenceSlot.Provider value={{ slot }}>
+          <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 border-b border-line py-2">
+            <div className="flex items-center">
+              <h3 id={id} className="text-body font-semibold text-ink">
+                {title}
+              </h3>
+              {info ? <RowInfo about={typeof title === "string" ? title.toLowerCase() : "this"}>{info}</RowInfo> : null}
+            </div>
+            {end}
+          </div>
+        </SentenceSlot.Provider>
+        <div ref={setSlot} className={`my-2 ${OPENED}`} />
+        {children}
+      </section>
     </Panel>
   );
 }

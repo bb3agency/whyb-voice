@@ -34,6 +34,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { AudioLines, BookOpen, PhoneForwarded, Speech, Zap } from "lucide-react";
 
+import { RowCards } from "@/components/callSentence";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { PRIMARY_BUTTON, ProblemNotice, Skeleton, formatCountOf } from "@/components/ui";
 import { EmptyState } from "@/components/console/emptyState";
@@ -63,7 +64,7 @@ import { PAGE_HOLDS, ROW_ABOUT } from "./sections/aboutRows";
 import { AgentCalls } from "./sections/agentCalls";
 import { AgentCallsLink, AgentHeader } from "./sections/agentHeader";
 import { JobOpenings, JobRows } from "./sections/agentJobsList";
-import { RowBody, RowCards, useRowAddress } from "./sections/agentRows";
+import { RowBody, useRowAddress } from "./sections/agentRows";
 import { AGENT_TABS, NOTED_SECTIONS, ROW_ID, type AgentRow } from "./sections/agentSections";
 import { useActionsLine, useKnowsChip, voiceWords } from "./sections/rowWords";
 import { SetUp } from "./sections/setUp";

@@ -21,11 +21,12 @@ import { useRef } from "react";
 
 import { cancelDraftPath, keepLivePath } from "@/lib/scriptDraft/stream";
 
-import { PIP_POLL_MS, type CampaignProposal } from "./campaignWorkspace";
+import { PIP_POLL_MS, addSource, type CampaignProposal, type NewCampaignSource } from "./campaignWorkspace";
 import { ApiProblem, apiRequest, type Session } from "./client";
 import { useHeldKeys } from "./heldKeys";
 import { goneIsDone } from "./gone";
 import { untilRefused } from "./queryRetry";
+import { invalidateKnowledgeLists } from "./kb";
 import type { components } from "./schema";
 import type { CallScript } from "./script";
 import { restoreRequest, type ScriptRestore } from "./scriptVersions";
@@ -186,6 +187,17 @@ export function useSetLineSources(session: Session, lineId: string) {
   return useLineMutation(session, lineId, (sourceIds: string[]) =>
     apiRequest<InboundLine>(session, `${linePath(lineId)}/sources`, { method: "PUT", body: { source_ids: sourceIds } }),
   );
+}
+
+/** Adds a file, a link or a note to Knowledge and picks it for this line. */
+export function useAddLineSource(session: Session, lineId: string) {
+  const client = useQueryClient();
+  return useLineMutation(session, lineId, async (item: NewCampaignSource) => {
+    const line = await addSource<InboundLine>(session, linePath(lineId), item);
+    // The new item is in Knowledge now, so the pick list shows it.
+    invalidateKnowledgeLists(client, session);
+    return line;
+  });
 }
 
 /**

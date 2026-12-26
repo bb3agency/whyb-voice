@@ -522,8 +522,10 @@ describe("one inbound line", () => {
     // Before Calls taken, as on a campaign's page.
     const headings = screen.getAllByRole("heading").map((h) => h.textContent);
     expect(headings.indexOf("Test call")).toBeLessThan(headings.indexOf("Calls taken"));
-    const box = (await within(fold).findByRole("textbox", { name: /Number to call/ })) as HTMLInputElement;
-    await waitFor(() => expect(box.value).toBe("+91 98765 43210"));
+    const number = await within(fold).findByRole("button", { name: "Change: Number to call" });
+    await waitFor(() => expect(number.textContent).toBe("+91 98765 43210"));
+    fireEvent.click(number);
+    expect((within(fold).getByRole("textbox", { name: /Number to call/ }) as HTMLInputElement).value).toBe("+91 98765 43210");
     // The saved numbers are the account's, kept by the campaigns; a line only uses them.
     expect(within(fold).queryByRole("button", { name: /Remove/ })).toBeNull();
     // Vouching for the number is the owner's own tick (D-855): never assumed, and required,

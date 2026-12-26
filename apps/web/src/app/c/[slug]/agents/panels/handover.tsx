@@ -45,7 +45,15 @@ import { History, Plus, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
-import { OpenUnder, PickChip, RowInfo, SentenceRow, ValueChip } from "@/components/callSentence";
+import {
+  OpenUnder,
+  PickChip,
+  RowCards,
+  RowInfo,
+  SentenceCard,
+  SentenceRow,
+  ValueChip,
+} from "@/components/callSentence";
 import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
@@ -73,7 +81,6 @@ import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
-import { RowCards, SentenceCard } from "../[agentId]/sections/agentRows";
 import { move, ontoLatest, toDraft, type HandoverDraft } from "./handoverDraft";
 import { HandoverRow } from "./handoverRow";
 

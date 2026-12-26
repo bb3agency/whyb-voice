@@ -17,6 +17,7 @@ from apps.api.campaigns import workspace
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
+from apps.api.kb import add_and_pick
 
 pytestmark = pytest.mark.rls
 
@@ -44,14 +45,13 @@ async def _campaign() -> tuple[uuid.UUID, uuid.UUID]:
 
 async def _note(tenant: uuid.UUID, campaign: uuid.UUID, title: str, words: str) -> uuid.UUID:
     async with tenant_session(tenant) as session:
-        return await workspace.add_note(
+        return await add_and_pick.add_note(
             session,
-            tenant_id=tenant,
-            campaign_id=campaign,
+            await workspace.adding_to(
+                session, tenant_id=tenant, campaign_id=campaign, by=None, auto_approve=True
+            ),
             title=title,
             note=words,
-            created_by=None,
-            auto_approve=True,
         )
 
 
@@ -128,14 +128,13 @@ async def test_main_task_is_kept_and_an_empty_note_is_refused() -> None:
             session, campaign, "  Help them install the app.  "
         ) == ("Help them install the app.")
         with pytest.raises(ProblemError) as refused:
-            await workspace.add_note(
+            await add_and_pick.add_note(
                 session,
-                tenant_id=tenant,
-                campaign_id=campaign,
+                await workspace.adding_to(
+                    session, tenant_id=tenant, campaign_id=campaign, by=None, auto_approve=True
+                ),
                 title="Empty",
                 note="   ",
-                created_by=None,
-                auto_approve=True,
             )
     assert refused.value.code == "note_required"
 

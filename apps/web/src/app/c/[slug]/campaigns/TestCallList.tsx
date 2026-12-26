@@ -16,7 +16,11 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 
 import { CallAudioPlayer } from "@/components/callAudioPlayer";
+import { ListCard } from "@/components/callSentence";
 import { ConfirmDialog } from "@/components/confirmDialog";
+import { TEXT_ACTION } from "@/components/console/section";
+import { RowMenu } from "@/components/arc/menu";
+import { COMPACT_BUTTON } from "@/components/voicePreviewButton";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ProblemNotice, SECONDARY_BUTTON_SM, formatIST } from "@/components/ui";
 import {
@@ -96,9 +100,8 @@ export function TestCallRows({
   const items = calls.data;
   if (items.length === 0) return null;
   return (
-    <div className="mt-5 border-t border-line pt-4">
-      <h3 className="text-body font-semibold text-ink">Your test calls</h3>
-      <ul className="mt-2 divide-y divide-line">
+    <ListCard title="Your test calls">
+      <ul className="divide-y divide-line">
         {items.map((call) => (
           <TestCallRow
             key={call.call_id}
@@ -111,7 +114,7 @@ export function TestCallRows({
           />
         ))}
       </ul>
-    </div>
+    </ListCard>
   );
 }
 
@@ -155,52 +158,55 @@ function TestCallRow({
   const ending = mine && end?.isPending === true;
   const live = end != null && call.can_end && !(mine && end.isSuccess);
   const words = wordsFor(STATUS_WORDS, call.status);
+  const when = formatIST(call.placed_at);
 
   return (
-    <li className="py-3 last:pb-0">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <span className="text-body text-ink">{formatIST(call.placed_at)}</span>
-        <span className="text-meta text-ink-muted">
-          {words}
-          {call.duration_s ? ` · ${length(call.duration_s)}` : ""}
-        </span>
-        <span className="grid w-full grid-cols-2 gap-2 *:justify-center sm:ml-auto sm:flex sm:w-auto sm:flex-wrap sm:items-center">
-          {call.has_recording && !recording && (
-            <ActionButton
-              variant="secondary-sm"
-              status={link.isPending ? "pending" : "idle"}
-              pendingLabel="Opening…"
-              disabled={!listen.allowed}
-              title={listen.reason ?? undefined}
-              aria-label={`Play recording: test call of ${formatIST(call.placed_at)}`}
-              onClick={() => link.mutate()}
-            >
-              <Play aria-hidden className="h-3.5 w-3.5" />
-              Play recording
-            </ActionButton>
-          )}
-          {live && (
-            <button
-              type="button"
-              className={`${SECONDARY_BUTTON_SM} border-danger! text-danger!`}
-              disabled={!canWrite || ending}
-              title={refusal}
-              onClick={() => end.mutate(call.call_id)}
-              aria-label={`End call: test call of ${formatIST(call.placed_at)}`}
-            >
-              <PhoneOff aria-hidden className="h-3.5 w-3.5" />
-              {ending ? "Ending…" : "End call"}
-            </button>
-          )}
-          <Link
-            href={href(`/c/${slug}/calls/${call.call_id}`)}
-            aria-label={`Open the call: test call of ${formatIST(call.placed_at)}`}
-            className={SECONDARY_BUTTON_SM}
+    <li className="py-2.5">
+      <div className="flex items-center gap-x-3 gap-y-2 max-sm:flex-wrap">
+        <p className="min-w-0 flex-1 text-body text-ink">
+          <b className="font-semibold">{when}</b>{" "}
+          <span className="text-ink-muted tabular-nums">
+            {call.status === "completed" && call.duration_s ? (
+              <>
+                <span className="sr-only">{words}, </span>
+                {length(call.duration_s)}
+              </>
+            ) : (
+              [words, length(call.duration_s)].filter(Boolean).join(", ")
+            )}
+          </span>
+        </p>
+        {live && (
+          <button
+            type="button"
+            className={`${SECONDARY_BUTTON_SM} shrink-0 border-danger! text-danger!`}
+            disabled={!canWrite || ending}
+            title={refusal}
+            onClick={() => end.mutate(call.call_id)}
+            aria-label={`End call: test call of ${when}`}
           >
-            Open the call
-          </Link>
-          {remove ? <RemoveTestCall call={call} remove={remove} canWrite={canWrite} refusal={refusal} /> : null}
-        </span>
+            <PhoneOff aria-hidden className="h-3.5 w-3.5" />
+            {ending ? "Ending…" : "End call"}
+          </button>
+        )}
+        {call.has_recording && !recording && (
+          <ActionButton
+            variant="secondary-sm"
+            className={COMPACT_BUTTON}
+            status={link.isPending ? "pending" : "idle"}
+            pendingLabel=""
+            disabled={!listen.allowed}
+            title={listen.reason ?? "Play recording"}
+            aria-label={`Play recording: test call of ${when}`}
+            onClick={() => link.mutate()}
+          >
+            <Play aria-hidden className="h-3.5 w-3.5 fill-current text-brand-strong" />
+          </ActionButton>
+        )}
+        <Link href={href(`/c/${slug}/calls/${call.call_id}`)} aria-label={`Open the call: test call of ${when}`} className={`${TEXT_ACTION} mx-0 shrink-0 last:-mr-2`}>
+          Open
+        </Link>
+        {remove ? <RemoveTestCall call={call} remove={remove} canWrite={canWrite} refusal={refusal} /> : null}
       </div>
       {link.error != null && (
         <div className="mt-2">
@@ -237,19 +243,24 @@ function RemoveTestCall({
     successToast: (_data, id) => (id === call.call_id ? "Test call deleted" : null),
   });
   const [confirming, setConfirming] = useState(false);
+  const when = formatIST(call.placed_at);
   return (
     <>
-      <button
-        type="button"
-        className={SECONDARY_BUTTON_SM}
-        disabled={!canWrite}
-        title={refusal}
-        onClick={() => setConfirming(true)}
-        aria-label={`Delete the test call of ${formatIST(call.placed_at)}`}
-      >
-        <Trash2 aria-hidden className="h-3.5 w-3.5" />
-        Delete
-      </button>
+      <RowMenu
+        label={`the test call of ${when}`}
+        items={[
+          {
+            id: "delete",
+            label: "Delete",
+            ariaLabel: `Delete the test call of ${when}`,
+            tone: "danger",
+            icon: <Trash2 className="h-3.5 w-3.5" />,
+            disabled: !canWrite,
+            hint: canWrite ? undefined : refusal,
+            onSelect: () => setConfirming(true),
+          },
+        ]}
+      />
       {confirming && (
         <ConfirmDialog
           title="Delete this test call?"

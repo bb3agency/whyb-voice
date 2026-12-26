@@ -12660,6 +12660,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/inbound-lines/{line_id}/sources/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a web page to Knowledge and pick it for this line */
+        post: operations["add_link_v1_inbound_lines__line_id__sources_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/inbound-lines/{line_id}/sources/note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Write a note into Knowledge and pick it for this line */
+        post: operations["add_note_v1_inbound_lines__line_id__sources_note_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/inbound-lines/{line_id}/sources/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload a file into Knowledge and pick it; a copy there is reused */
+        post: operations["upload_source_v1_inbound_lines__line_id__sources_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/inbound-lines/{line_id}/team-alert": {
         parameters: {
             query?: never;
@@ -14211,7 +14262,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Every lead stage, by the name this business reads it */
+        /**
+         * Every lead stage, by the name this business reads it
+         * @description In a view-as session too: every screen names a stage by these, and refused, an operator
+         *     read "Goal reached" where the client on the phone reads their own word.
+         */
         get: operations["get_stages_v1_lead_stages_get"];
         /**
          * Name the lead stages in the business's own words
@@ -22088,6 +22143,11 @@ export interface components {
         };
         /** Body_upload_source_v1_campaigns__campaign_id__sources_upload_post */
         Body_upload_source_v1_campaigns__campaign_id__sources_upload_post: {
+            /** File */
+            file: string;
+        };
+        /** Body_upload_source_v1_inbound_lines__line_id__sources_upload_post */
+        Body_upload_source_v1_inbound_lines__line_id__sources_upload_post: {
             /** File */
             file: string;
         };
@@ -74606,6 +74666,111 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboundLineOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    add_link_v1_inbound_lines__line_id__sources_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                line_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampaignLinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboundLineOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    add_note_v1_inbound_lines__line_id__sources_note_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                line_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampaignNoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboundLineOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    upload_source_v1_inbound_lines__line_id__sources_upload_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                line_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_source_v1_inbound_lines__line_id__sources_upload_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

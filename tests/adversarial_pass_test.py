@@ -821,6 +821,9 @@ _MULTIPART_ROUTES: dict[str, dict[str, tuple[str, bytes, str]]] = {
     "POST /v1/campaigns/{campaign_id}/sources/upload": {
         "file": ("idor-sweep.txt", b"idor sweep", "text/plain"),
     },
+    "POST /v1/inbound-lines/{line_id}/sources/upload": {
+        "file": ("idor-sweep.txt", b"idor sweep", "text/plain"),
+    },
 }
 
 #: (method, template, body, headers). The body is the SMALLEST one that passes validation,
@@ -1000,6 +1003,14 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     ("GET", "/v1/inbound-lines/{line_id}", {}, {}),
     ("PATCH", "/v1/inbound-lines/{line_id}", {"name": "Taken"}, {}),
     ("PUT", "/v1/inbound-lines/{line_id}/sources", {"source_ids": []}, {}),
+    ("POST", "/v1/inbound-lines/{line_id}/sources/note", {"note": "idor sweep"}, {}),
+    (
+        "POST",
+        "/v1/inbound-lines/{line_id}/sources/link",
+        {"url": "https://example.com/idor-sweep"},
+        {},
+    ),
+    ("POST", "/v1/inbound-lines/{line_id}/sources/upload", {}, {}),
     # D-1178: a job's own integrations, as a line's (`_JOB_PATHS`). The campaign or line is
     # read under RLS first.
     ("GET", "/v1/job-integrations/{kind}/{job_id}", {}, {}),

@@ -2,22 +2,26 @@
 
 /**
  * PICK FROM WHAT YOUR AGENTS KNOW (founder, 16 Nov 2026: one place to add things). The one
- * pick list a campaign's and an inbound line's Sources fold both show: the account's typed
- * notes, files and links, each by its source id, ticked for the ones Pip writes from, with
- * search once the list is long. Saving replaces the last choice.
+ * pick list a campaign's and an inbound line's Files both show: the account's typed notes,
+ * files and links, each by its source id and pressed to pick it for Pip to write from, with
+ * search once there are many. The last one adds something new, which is picked at once. Save
+ * shows once a pick changed, and replaces the last choice.
  */
 
 import type { UseMutationResult } from "@tanstack/react-query";
-import Link from "next/link";
+import { Check, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { SearchField } from "@/components/arc/search-field";
 import { ActionButton } from "@/components/arc/feedback";
-import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
+import { Panel } from "@/components/console/panel";
+import { ProblemNotice, Skeleton } from "@/components/ui";
+import type { NewCampaignSource } from "@/lib/api/campaignWorkspace";
 import { useKbNotes, useKbUploads } from "@/lib/api/kb";
 import { useClientRealm } from "@/lib/api/session";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
+import { AddSourceForm } from "./AddSource";
 import { matchesWords } from "./matchWords";
 
 type SourceChoice = { id: string; name: string; kind: string };
@@ -72,13 +76,17 @@ function useSourceChoices() {
   };
 }
 
+/** A file or note as one press: tinted with a tick once it is picked. */
+const PILL =
+  "inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-[0.625rem] border px-3 py-1.5 text-body leading-snug has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand touch:min-h-11";
+
 export function SourcePicker<TData, TError, TContext>({
   saved,
   legend,
   canWrite,
   refusal,
   save,
-  emptyAction = true,
+  add,
 }: {
   /** The source ids picked now. */
   saved: string[];
@@ -87,10 +95,10 @@ export function SourcePicker<TData, TError, TContext>({
   canWrite: boolean;
   refusal?: string;
   save: UseMutationResult<TData, TError, string[], TContext>;
-  /** With nothing to pick, offer a way to Knowledge. */
-  emptyAction?: boolean;
+  /** Puts a new file, link or note into Knowledge and picks it. */
+  add: Pick<UseMutationResult<unknown, Error, NewCampaignSource>, "mutateAsync" | "isPending" | "error" | "reset">;
 }) {
-  const { session, href } = useClientRealm();
+  const [adding, setAdding] = useState(false);
   const sources = useSourceChoices();
   const [picked, setPicked] = useState<string[] | null>(null);
   const [query, setQuery] = useState("");
@@ -137,77 +145,83 @@ export function SourcePicker<TData, TError, TContext>({
         </ActionButton>
       </div>
     ) : null;
-  const actions = (
-    <div className="flex flex-wrap gap-2">
-      <ActionButton
-        variant="primary-sm"
-        status={save.isPending ? "pending" : "idle"}
-        pendingLabel="Saving…"
-        disabled={!canWrite || !dirty}
-        title={refusal}
-        onClick={() => save.mutate(chosen, { onSuccess: () => setPicked(null) })}
-      >
-        Save files and notes
-      </ActionButton>
-      {dirty && (
-        <ActionButton variant="secondary-sm" disabled={save.isPending} onClick={() => setPicked(null)}>
-          Cancel
-        </ActionButton>
-      )}
-    </div>
-  );
-  if (sources.choices.length === 0) {
-    return (
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="text-body text-ink-muted">Nothing added to Knowledge yet.</p>
-          {emptyAction && (
-            <Link href={href(`/c/${session.orgSlug}/knowledge`)} className={SECONDARY_BUTTON_SM}>
-              Add knowledge
-            </Link>
-          )}
-        </div>
-        {(removed || dirty) && (
-          <>
-            {removed}
-            {actions}
-            {save.error != null && <ProblemNotice error={save.error} />}
-          </>
-        )}
-      </div>
-    );
-  }
   return (
-    <div className="space-y-3">
+    <Panel className="space-y-3">
       {removed}
       {sources.choices.length >= SEARCH_FROM && (
         <SearchField label="Search files and notes" hideLabel value={query} onValueChange={setQuery} placeholder="Search files and notes" />
       )}
-      <fieldset>
-        <legend className="sr-only">{legend}</legend>
-        <ul className="divide-y divide-line border-b border-line [&>li:first-child>label]:pt-0">
-          {shown.map((choice) => (
-            <li key={choice.id}>
-              <label className="flex cursor-pointer items-start gap-3 py-3 touch:min-h-11">
+      {sources.choices.length === 0 && <p className="text-body text-ink-muted">Nothing added to Knowledge yet.</p>}
+      <div className="flex flex-wrap gap-2">
+        {shown.length > 0 && (
+          <fieldset className="contents">
+            <legend className="sr-only">{legend}</legend>
+            {shown.map((choice) => (
+              <label
+                key={choice.id}
+                title={choice.kind}
+                className={`${PILL} cursor-pointer border-(--button-line) bg-surface text-ink hover:bg-ink/[0.03] has-checked:border-transparent has-checked:bg-brand-soft has-checked:font-semibold has-checked:text-brand-strong has-disabled:cursor-not-allowed has-disabled:opacity-60`}
+              >
                 <input
                   type="checkbox"
-                  className="mt-1 h-4 w-4 shrink-0 accent-brand-strong touch:mt-0.5 touch:h-5 touch:w-5"
+                  className="peer sr-only"
                   checked={chosen.includes(choice.id)}
                   disabled={!canWrite || save.isPending}
                   onChange={() => toggle(choice.id)}
                 />
-                <span className="min-w-0">
-                  <span className="block text-body text-ink [overflow-wrap:anywhere]">{choice.name}</span>
-                  <span className="block text-meta text-ink-muted">{choice.kind}</span>
-                </span>
+                <Check aria-hidden className="hidden h-3.5 w-3.5 shrink-0 peer-checked:block" strokeWidth={2.5} />
+                <span className="min-w-0 [overflow-wrap:anywhere]">{choice.name}</span>
+                <span className="sr-only">, {choice.kind}</span>
               </label>
-            </li>
-          ))}
-          {shown.length === 0 && <li className="py-3 text-meta text-ink-muted">Nothing matches “{query}”.</li>}
-        </ul>
-      </fieldset>
-      {actions}
+            ))}
+          </fieldset>
+        )}
+        {adding ? null : (
+          <button
+            type="button"
+            disabled={!canWrite}
+            title={refusal}
+            onClick={() => setAdding(true)}
+            className={`press ${PILL} border-dashed border-(--button-line) font-semibold text-brand-strong hover:bg-brand/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:text-ink-faint`}
+          >
+            <Plus aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} />
+            Add a file or note
+          </button>
+        )}
+      </div>
+      {sources.choices.length > 0 && shown.length === 0 && <p className="text-meta text-ink-muted">Nothing matches “{query}”.</p>}
+      {adding ? (
+        <AddSourceForm
+          onAdd={(item) => {
+            add.reset();
+            return add.mutateAsync(item);
+          }}
+          adding={add.isPending}
+          addError={add.error}
+          onClose={() => {
+            add.reset();
+            setAdding(false);
+          }}
+        />
+      ) : null}
+      {(dirty || save.isPending) && (
+        <div className="flex flex-wrap gap-2">
+          <ActionButton
+            variant="primary-sm"
+            status={save.isPending ? "pending" : "idle"}
+            pendingLabel="Saving…"
+            disabled={!canWrite}
+            title={refusal}
+            onClick={() => save.mutate(chosen, { onSuccess: () => setPicked(null) })}
+          >
+            Save files and notes
+          </ActionButton>
+          <ActionButton variant="secondary-sm" disabled={save.isPending} onClick={() => setPicked(null)}>
+            Cancel
+          </ActionButton>
+        </div>
+      )}
       {save.error != null && <ProblemNotice error={save.error} />}
-    </div>
+    </Panel>
   );
 }

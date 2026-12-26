@@ -165,19 +165,20 @@ export type NewCampaignSource =
   | { kind: "link"; url: string; name?: string }
   | { kind: "note"; note: string; title?: string };
 
-function addSource(session: Session, campaignId: string, item: NewCampaignSource): Promise<CampaignWorkspace> {
+/** Adds one at `<work>/sources/…`: a campaign and a line have the same three doors. */
+export function addSource<T>(session: Session, work: string, item: NewCampaignSource): Promise<T> {
   if (item.kind === "file") {
     const form = new FormData();
     form.set("file", item.file);
-    return apiUpload<CampaignWorkspace>(session, `${base(campaignId)}/sources/upload`, form);
+    return apiUpload<T>(session, `${work}/sources/upload`, form);
   }
   if (item.kind === "link") {
-    return apiRequest<CampaignWorkspace>(session, `${base(campaignId)}/sources/link`, {
+    return apiRequest<T>(session, `${work}/sources/link`, {
       method: "POST",
       body: { url: item.url, ...(item.name ? { name: item.name } : {}) },
     });
   }
-  return apiRequest<CampaignWorkspace>(session, `${base(campaignId)}/sources/note`, {
+  return apiRequest<T>(session, `${work}/sources/note`, {
     method: "POST",
     body: { note: item.note, ...(item.title ? { title: item.title } : {}) },
   });
@@ -186,7 +187,7 @@ function addSource(session: Session, campaignId: string, item: NewCampaignSource
 export function useAddCampaignSource(session: Session, campaignId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (item: NewCampaignSource) => addSource(session, campaignId, item),
+    mutationFn: (item: NewCampaignSource) => addSource<CampaignWorkspace>(session, base(campaignId), item),
     onSuccess: (out) => {
       client.setQueryData(workspaceKey(session.orgSlug, campaignId), out);
       // The new item is in Knowledge now, so the pick list shows it.

@@ -17,7 +17,7 @@ from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, File, Request, UploadFile
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
@@ -43,6 +43,8 @@ from apps.api.campaigns.workspace_routes import (
     OWN_LINE_SQL,
     SCRIPT_CHANGED_RESPONSES,
     TEST_CALLS_SHOWN,
+    CampaignLinkIn,
+    CampaignNoteIn,
     CampaignProposalIn,
     CampaignProposalOut,
     CampaignTestCallIn,
@@ -57,9 +59,12 @@ from apps.api.campaigns.workspace_routes import (
     TestNumbersOut,
     asked_summary,
     example_limits_out,
+    file_into_knowledge,
     holder_diagnosis,
     holder_give_time_out,
     job_notes_out,
+    link_into_knowledge,
+    note_into_knowledge,
     part_focus,
     platform_line_digits,
     remember_test_number,
@@ -78,14 +83,19 @@ from apps.api.engine.answering import saved_goes_live_later
 from apps.api.follow_ups import starters
 from apps.api.inbound import lines, today
 from apps.api.inbound.publish import put_line_live, route_numbers
+from apps.api.kb import add_and_pick
+from apps.api.kb import uploads as kb_uploads
+from apps.api.kb.curation import goes_live_without_review, requires_kb_curation
 from apps.api.reliability.once import make_once
 from apps.api.reliability.service import require_idempotency_key
+from apps.api.teach.routes import read_bounded_upload
 from apps.workers.engine_outage import engine_unavailable
 
 router = APIRouter(prefix="/v1/inbound-lines", tags=["inbound"])
 Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("agents:read"))]
 Writer = Annotated[Principal, Depends(requires("org:manage"))]
+KbWriter = Annotated[Principal, Depends(requires_kb_curation())]
 #: A test call rings a phone, as a campaign's does: the same permissions as its routes.
 Dispatcher = Annotated[Principal, Depends(requires("leads:dispatch"))]
 TestReader = Annotated[Principal, Depends(requires("leads:read"))]
@@ -393,6 +403,104 @@ async def set_sources(
             created_by=principal.user_id,
         )
     return await _read(tenant_id, line_id)
+
+
+async def _adding(session: AsyncSession, principal: Principal, line_id: UUID) -> add_and_pick.Work:
+    return await lines.adding_to(
+        session,
+        tenant_id=_tenant(principal),
+        line_id=line_id,
+        by=principal.user_id,
+        auto_approve=goes_live_without_review(
+            realm=principal.realm, impersonating=principal.impersonating
+        ),
+    )
+
+
+# Adding asks for both permissions: it writes to Knowledge, and changes what Pip reads for the line.
+@router.post(
+    "/{line_id}/sources/note",
+    response_model=InboundLineOut,
+    status_code=201,
+    openapi_extra=permission_meta("org:manage"),
+    summary="Write a note into Knowledge and pick it for this line",
+)
+async def add_note(
+    line_id: UUID,
+    payload: CampaignNoteIn,
+    session: Session,
+    request: Request,
+    _: Writer,
+    principal: KbWriter,
+) -> InboundLineOut:
+    await note_into_knowledge(
+        session,
+        principal,
+        request,
+        await _adding(session, principal, line_id),
+        title=payload.title,
+        note=payload.note,
+        via="line_note",
+        of={"inbound_line_id": str(line_id)},
+    )
+    return _out(await lines.read_line(session, line_id))
+
+
+@router.post(
+    "/{line_id}/sources/link",
+    response_model=InboundLineOut,
+    status_code=201,
+    openapi_extra=permission_meta("org:manage"),
+    summary="Add a web page to Knowledge and pick it for this line",
+)
+async def add_link(
+    line_id: UUID,
+    payload: CampaignLinkIn,
+    session: Session,
+    request: Request,
+    _: Writer,
+    principal: KbWriter,
+) -> InboundLineOut:
+    await link_into_knowledge(
+        session,
+        principal,
+        request,
+        await _adding(session, principal, line_id),
+        url=payload.url,
+        name=payload.name,
+        via="line_source",
+    )
+    return _out(await lines.read_line(session, line_id))
+
+
+@router.post(
+    "/{line_id}/sources/upload",
+    response_model=InboundLineOut,
+    status_code=201,
+    openapi_extra=permission_meta("org:manage"),
+    summary="Upload a file into Knowledge and pick it; a copy there is reused",
+)
+async def upload_source(
+    line_id: UUID,
+    session: Session,
+    request: Request,
+    file: Annotated[UploadFile, File()],
+    _: Writer,
+    principal: KbWriter,
+) -> InboundLineOut:
+    await lines.read_line(session, line_id)
+    # Read whole before the line is locked: a slow upload would hold the lock.
+    data = await read_bounded_upload(file, kb_uploads.MAX_UPLOAD_BYTES)
+    await file_into_knowledge(
+        session,
+        principal,
+        request,
+        await _adding(session, principal, line_id),
+        file=file,
+        data=data,
+        via="line_source",
+    )
+    return _out(await lines.read_line(session, line_id))
 
 
 async def _line_notes_out(session: AsyncSession, line_id: UUID) -> JobNotesOut:

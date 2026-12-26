@@ -41,6 +41,7 @@ from apps.api.campaigns.workspace import (
 )
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
+from apps.api.kb import add_and_pick
 from apps.api.kb.picks import LINE_PICKS, read_picks, replace_picks
 from apps.api.reliability.service import enqueue_outbox
 
@@ -386,6 +387,21 @@ async def set_sources(
         holder_id=line_id,
         kb_source_ids=kb_source_ids,
         created_by=created_by,
+    )
+
+
+async def adding_to(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    line_id: UUID,
+    by: UUID | None,
+    auto_approve: bool,
+) -> add_and_pick.Work:
+    """The line, locked, as the one that picks what is added from its page."""
+    await _lock(session, line_id)
+    return add_and_pick.Work(
+        picks=LINE_PICKS, tenant_id=tenant_id, holder_id=line_id, by=by, auto_approve=auto_approve
     )
 
 

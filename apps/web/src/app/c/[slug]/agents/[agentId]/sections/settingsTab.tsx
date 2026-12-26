@@ -14,7 +14,7 @@ import Link from "next/link";
 import { Brain } from "lucide-react";
 
 import { OneEditorOpen } from "@/components/callHandlingRows";
-import { OpenUnder, SentenceRow, ValueChip, useOpenRow } from "@/components/callSentence";
+import { OpenUnder, RowCards, SentenceCard, SentenceRow, useOpenRow, ValueChip } from "@/components/callSentence";
 import { TEXT_ACTION, TEXT_ACTION_SM } from "@/components/console/section";
 import { movesFor } from "@/lib/agentState";
 import type { Agent } from "@/lib/api/agents";
@@ -28,7 +28,6 @@ import { CALLING_HOURS_ANCHOR } from "../../../lead-sources/callingHours";
 import { CallerScreen } from "../../panels/callerScreen";
 import { CallerContinuity } from "../../panels/callerContinuity";
 import { TeamAlertsPanel } from "../../panels/teamAlerts";
-import { RowCards, SentenceCard } from "./agentRows";
 import { CALL_HANDLING_ANCHOR, WHAT_IT_IS_ANCHOR } from "./agentSections";
 import { CallHandlingSection } from "./deliverySections";
 

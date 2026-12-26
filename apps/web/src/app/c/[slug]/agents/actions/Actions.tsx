@@ -19,7 +19,7 @@ import { useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
-import { SentenceRow } from "@/components/callSentence";
+import { RowCards, SentenceCard, SentenceRow } from "@/components/callSentence";
 import { Panel } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { NoticeBox, ProblemNotice, RestrictionNote, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
@@ -30,7 +30,6 @@ import { useClientRealm } from "@/lib/api/session";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
 import { noFill } from "@/lib/copilot/types";
 
-import { RowCards, SentenceCard } from "../[agentId]/sections/agentRows";
 import { useRowSurface } from "../rowSurface";
 import { INTEGRATIONS_ON_CALLS, SEND_RESULTS } from "../../integrations/anchors";
 import { AccountFixes } from "./AccountFixes";

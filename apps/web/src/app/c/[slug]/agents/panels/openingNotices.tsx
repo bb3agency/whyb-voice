@@ -17,13 +17,12 @@ import Link from "next/link";
 
 import { ShieldCheck } from "lucide-react";
 
-import { SentenceRow } from "@/components/callSentence";
+import { SentenceCard, SentenceRow } from "@/components/callSentence";
 import { TEXT_ACTION } from "@/components/console/section";
 import type { Agent } from "@/lib/api/agents";
 import { useClientRealm } from "@/lib/api/session";
 import { splitPromise } from "@/lib/truthfulAnswer";
 
-import { SentenceCard } from "../[agentId]/sections/agentRows";
 
 export function OpeningNotices({ agent }: { agent: Agent }) {
   const { session, href } = useClientRealm();

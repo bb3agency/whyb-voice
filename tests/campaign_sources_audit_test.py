@@ -15,7 +15,7 @@ from apps.api.campaigns import workspace
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
-from apps.api.kb import picks
+from apps.api.kb import add_and_pick, picks
 from apps.workers.company_training_draft import knowledge_words
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -112,18 +112,20 @@ async def test_one_pick_past_the_bound_is_refused_and_a_repeat_is_not(
             await _source(session, tenant_id, name=f"Note {n}") for n in range(3)
         ]
         for source_id in (first, second, second):
-            await workspace.pick_source(
+            await picks.add_pick(
                 session,
+                picks.CAMPAIGN_PICKS,
                 tenant_id=tenant_id,
-                campaign_id=campaign_id,
+                holder_id=campaign_id,
                 kb_source_id=source_id,
                 created_by=None,
             )
         with pytest.raises(ProblemError) as refused:
-            await workspace.pick_source(
+            await picks.add_pick(
                 session,
+                picks.CAMPAIGN_PICKS,
                 tenant_id=tenant_id,
-                campaign_id=campaign_id,
+                holder_id=campaign_id,
                 kb_source_id=third,
                 created_by=None,
             )
@@ -181,14 +183,13 @@ async def test_a_link_named_like_an_item_already_known_is_its_own_item() -> None
     tenant_id, campaign_id = await _campaign()
     async with tenant_session(tenant_id) as session:
         price_list = await _source(session, tenant_id, name="Price list", kind="file")
-        source_id, _upload_id = await workspace.add_link(
+        source_id, _upload_id = await add_and_pick.add_link(
             session,
-            tenant_id=tenant_id,
-            campaign_id=campaign_id,
+            await workspace.adding_to(
+                session, tenant_id=tenant_id, campaign_id=campaign_id, by=None, auto_approve=True
+            ),
             url="https://example.com/prices",
             name="Price list",
-            created_by=None,
-            auto_approve=True,
         )
         row = (
             await session.execute(

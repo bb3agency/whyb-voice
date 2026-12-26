@@ -10,10 +10,11 @@
  * messaging the team during a call is the agent's own switch.
  */
 
-import { Bell } from "lucide-react";
-import { useState } from "react";
+import { Bell, ListChecks, Phone, Users } from "lucide-react";
+import { useState, type ReactNode } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { OpenUnder, RowCards, SentenceList, SentenceRow, ValueChip } from "@/components/callSentence";
 import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
 import { ProblemNotice, Skeleton } from "@/components/ui";
 import { useWriteAccess } from "@/lib/api/hooks";
@@ -21,7 +22,7 @@ import { useClientRealm } from "@/lib/api/session";
 import { useJobTeamAlert, useSaveJobTeamAlert, type AlertJobKind, type JobTeamAlert } from "@/lib/api/teamAlerts";
 import { rowsOntoLatest } from "@/lib/ontoLatest";
 
-import { Group, Tick, WhoHears, jobAlertsAnchor } from "../agents/panels/teamAlerts";
+import { Tick, WhoHears, jobAlertsAnchor } from "../agents/panels/teamAlerts";
 import { FoldSection, NOT_LOADED } from "./FoldSection";
 
 const NOUN: Record<AlertJobKind, string> = { campaign: "campaign", line: "line" };
@@ -40,24 +41,28 @@ export function JobAlerts({ kind, jobId }: { kind: AlertJobKind; jobId: string }
       info={`Only this ${NOUN[kind]}'s calls. Who hears is set once, on Settings, Alerts.`}
       value={chosen === undefined ? (read.error ? NOT_LOADED : undefined) : chosen > 0 ? `${chosen} on` : "None on"}
     >
-      <JobAlertsBody kind={kind} jobId={jobId} />
+      <RowCards>
+        <JobAlertsBody kind={kind} jobId={jobId} />
+      </RowCards>
     </FoldSection>
   );
 }
 
 /**
- * The rule itself, without the fold: the campaign and line pages put it in their Alerts
- * fold, and Settings, Alerts lists every campaign's and line's under one heading (D-1048,
- * W5.3) so the owner can set "tell me when an answer is X" in one place.
+ * The rule itself, without the fold, one sentence for each thing a call can end or answer with:
+ * the campaign and line pages put it in their Alerts fold, and Settings, Alerts lists every
+ * campaign's and line's under one heading (D-1048, W5.3) so the owner can set "tell me when an
+ * answer is X" in one place.
  */
 export function JobAlertsBody({
   kind,
   jobId,
-  showWhoHears = true,
+  inList = false,
 }: {
   kind: AlertJobKind;
   jobId: string;
-  showWhoHears?: boolean;
+  /** In Settings' list, which is a card already and says who hears over it. */
+  inList?: boolean;
 }) {
   const { session } = useClientRealm();
   const rule = useJobTeamAlert(session, kind, jobId);
@@ -67,21 +72,19 @@ export function JobAlertsBody({
       {rule.error != null && <ProblemNotice what="These alerts did not load." error={rule.error} onRetry={() => void rule.refetch()} />}
       {!rule.data && rule.error == null && <Skeleton rows={3} label="Loading alerts" />}
       {rule.data && (
-        <div className="space-y-6">
-          {showWhoHears ? <WhoHears team={rule.data.team_addresses} /> : null}
-          <AlertsForm
-            kind={kind}
-            jobId={jobId}
-            rule={rule.data}
-            canWrite={write.allowed}
-            reason={write.reason}
-            reload={async () => {
-              const latest = await rule.refetch();
-              if (latest.data === undefined || latest.error != null) throw latest.error;
-              return latest.data;
-            }}
-          />
-        </div>
+        <AlertsForm
+          kind={kind}
+          jobId={jobId}
+          rule={rule.data}
+          inList={inList}
+          canWrite={write.allowed}
+          reason={write.reason}
+          reload={async () => {
+            const latest = await rule.refetch();
+            if (latest.data === undefined || latest.error != null) throw latest.error;
+            return latest.data;
+          }}
+        />
       )}
     </>
   );
@@ -104,10 +107,21 @@ const settled = (keys: string[], values: Record<string, string[]>) =>
 /** Ticks made here, put onto a newer list: what was ticked or cleared here wins, the rest is the newer list's. */
 const ticksOnto = (base: string[], mine: string[], latest: string[]) => rowsOntoLatest(base, mine, latest, (value) => value);
 
+/** What is ticked, as the end of its sentence: "Ready to buy, Booked or 2 more". */
+function chosenWords(labels: string[]): string {
+  if (labels.length === 0) return "not used";
+  const said = labels.length > 3 ? [...labels.slice(0, 2), `${labels.length - 2} more`] : labels;
+  return said.length === 1 ? said[0]! : `${said.slice(0, -1).join(", ")} or ${said.at(-1)}`;
+}
+
+const ENDINGS = "endings";
+const TEAM = "team";
+
 function AlertsForm({
   kind,
   jobId,
   rule,
+  inList,
   canWrite,
   reason,
   reload,
@@ -115,6 +129,7 @@ function AlertsForm({
   kind: AlertJobKind;
   jobId: string;
   rule: JobTeamAlert;
+  inList: boolean;
   canWrite: boolean;
   reason: string | null;
   /** Read the rule again now. Rejects when it cannot. */
@@ -154,15 +169,63 @@ function AlertsForm({
   };
   const toggle = (list: string[], value: string, on: boolean) =>
     on ? [...list.filter((v) => v !== value), value] : list.filter((v) => v !== value);
-  const us = rule.team_addresses === 0 ? "me" : "us";
+  // One at a time: the row that is open holds the one Save for all of them.
+  const [open, setOpen] = useState<string | null>(null);
+  const flip = (key: string) => setOpen(open === key ? null : key);
+  const team = rule.team_addresses;
 
-  if (rule.outcomes.length === 0 && rule.fields.length === 0) {
-    return <p className="text-sm text-ink-muted">Nothing to choose yet. Add outcomes or details first.</p>;
-  }
+  const nothing = rule.outcomes.length === 0 && rule.fields.length === 0;
+  const saveBar =
+    changed || feedback.status !== "idle" || save.error ? (
+      <div className="space-y-3">
+        {save.error ? <ProblemNotice error={save.error} /> : null}
+        {isChangedElsewhere(save.error) ? <LoadTheLatest onLoad={loadLatest} /> : null}
+        <div className="flex flex-wrap items-center gap-2">
+          <ActionButton
+            type="submit"
+            variant="primary-sm"
+            status={feedback.status}
+            pendingLabel="Saving…"
+            successLabel="Saved"
+            disabled={!canWrite || !changed}
+            title={reason ?? undefined}
+          >
+            Save alerts
+          </ActionButton>
+          {changed && !save.isPending ? (
+            <ActionButton
+              variant="secondary-sm"
+              onClick={() => {
+                save.reset();
+                startFrom(rule);
+              }}
+            >
+              Cancel
+            </ActionButton>
+          ) : null}
+        </div>
+      </div>
+    ) : null;
+  /** A row's value and, under the row, the ticks it is made of. */
+  const picks = (key: string, name: string, words: string, ticks: ReactNode) => (
+    <>
+      <ValueChip name={name} verb={canWrite ? "Change" : "Open"} open={open === key} onPress={() => flip(key)}>
+        {words}
+      </ValueChip>
+      <OpenUnder open={open === key}>
+        <div className="space-y-3">
+          <fieldset className="min-w-0 [overflow-wrap:anywhere]">
+            <legend className="sr-only">{name}</legend>
+            {ticks}
+          </fieldset>
+          {open === key ? saveBar : null}
+        </div>
+      </OpenUnder>
+    </>
+  );
   return (
     <form
       noValidate
-      className="space-y-6"
       onSubmit={(event) => {
         event.preventDefault();
         save.mutate({
@@ -174,54 +237,70 @@ function AlertsForm({
         }, { onSuccess: setBegan });
       }}
     >
-      {rule.outcomes.length > 0 ? (
-        <Group legend={`Tell ${us} after a call that ends with`}>
-          {rule.outcomes.map((o) => (
-            <Tick
-              key={o.key}
-              disabled={!canWrite}
-              checked={outcomes.includes(o.key)}
-              onChange={(on) => setOutcomes(toggle(outcomes, o.key, on))}
-            >
-              {o.label}
-              {o.goal ? <span className="ml-2 text-meta leading-none text-ink-faint">Goal</span> : null}
-            </Tick>
-          ))}
-        </Group>
-      ) : null}
-
-      {rule.fields.map((field) => (
-        <Group key={field.key} legend={<>Tell {us} after a call where &ldquo;{field.label}&rdquo; is</>}>
-          {field.values.map((value) => (
-            <Tick
-              key={value}
-              disabled={!canWrite}
-              checked={(fields[field.key] ?? []).includes(value)}
-              onChange={(on) => setFields({ ...fields, [field.key]: toggle(fields[field.key] ?? [], value, on) })}
-            >
-              {value}
-            </Tick>
-          ))}
-        </Group>
-      ))}
-
-      {save.error ? <ProblemNotice error={save.error} /> : null}
-      {isChangedElsewhere(save.error) ? <LoadTheLatest onLoad={loadLatest} /> : null}
-      {/* In its own box: the button is followed by its spoken state, so the form's spacing would
-          be added under it. */}
-      <div>
-      <ActionButton
-        type="submit"
-        variant="primary-sm"
-        status={feedback.status}
-        pendingLabel="Saving…"
-        successLabel="Saved"
-        disabled={!canWrite || !changed}
-        title={reason ?? undefined}
+      <SentenceList
+        bare={inList}
+        label="Which calls tell you"
+        foot={open === null || open === TEAM ? (saveBar ? <div className="border-t border-line py-3">{saveBar}</div> : null) : null}
       >
-        Save alerts
-      </ActionButton>
-      </div>
+        {inList ? null : (
+          <SentenceRow icon={Users} place="sunrise">
+            Tell{" "}
+            <ValueChip name="Who hears" verb="Open" open={open === TEAM} onPress={() => flip(TEAM)}>
+              {team === 0 ? "only you" : `you and ${team} ${team === 1 ? "other" : "others"}`}
+            </ValueChip>
+            <OpenUnder open={open === TEAM}>
+              <WhoHears team={team} />
+            </OpenUnder>
+          </SentenceRow>
+        )}
+        {rule.outcomes.length > 0 ? (
+          <SentenceRow icon={Phone} place="green">
+            After a call that ends with{" "}
+            {picks(
+              ENDINGS,
+              "After a call that ends with",
+              chosenWords(rule.outcomes.filter((o) => outcomes.includes(o.key)).map((o) => o.label)),
+              rule.outcomes.map((o) => (
+                <Tick
+                  key={o.key}
+                  disabled={!canWrite}
+                  checked={outcomes.includes(o.key)}
+                  onChange={(on) => setOutcomes(toggle(outcomes, o.key, on))}
+                >
+                  {o.label}
+                  {o.goal ? <span className="ml-2 text-meta leading-none text-ink-faint">Goal</span> : null}
+                </Tick>
+              )),
+            )}
+          </SentenceRow>
+        ) : null}
+        {rule.fields.map((field) => {
+          const chosen = fields[field.key] ?? [];
+          return (
+            <SentenceRow key={field.key} icon={ListChecks} place="festival">
+              After a call where <b className="font-semibold">{field.label}</b> is{" "}
+              {picks(
+                `field:${field.key}`,
+                `After a call where ${field.label} is`,
+                chosenWords(field.values.filter((value) => chosen.includes(value))),
+                field.values.map((value) => (
+                  <Tick
+                    key={value}
+                    disabled={!canWrite}
+                    checked={chosen.includes(value)}
+                    onChange={(on) => setFields({ ...fields, [field.key]: toggle(chosen, value, on) })}
+                  >
+                    {value}
+                  </Tick>
+                )),
+              )}
+            </SentenceRow>
+          );
+        })}
+        {nothing ? (
+          <li className="py-3 text-body text-ink-muted">Nothing to choose yet. Add outcomes or details first.</li>
+        ) : null}
+      </SentenceList>
     </form>
   );
 }

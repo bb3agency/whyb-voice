@@ -37,13 +37,12 @@ from apps.api.campaigns import script_history, step_outcomes
 from apps.api.campaigns.job_ref import Job
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
+from apps.api.kb import add_and_pick
 from apps.api.kb.picks import CAMPAIGN_PICKS, add_pick, read_picks, replace_picks
 from apps.api.reliability.service import enqueue_outbox
 from apps.workers.script_assist import LeftOut
 
 MAIN_TASK_MAX: Final = 4_000
-NOTE_MAX: Final = 4_000
-TITLE_MAX: Final = 200
 #: The job that writes a campaign's script (`workers/campaign_script.py`).
 CAMPAIGN_SCRIPT_JOB: Final = "draft_campaign_script"
 #: A draft still "drafting" after this long is shown as failed: the job died without writing.
@@ -321,117 +320,23 @@ async def set_sources(
     )
 
 
-async def pick_source(
+async def adding_to(
     session: AsyncSession,
     *,
     tenant_id: UUID,
     campaign_id: UUID,
-    kb_source_id: UUID,
-    created_by: UUID | None,
-) -> None:
-    """Pick one more source, keeping the others: a file or link added from the campaign page
-    goes into Knowledge and is picked here."""
+    by: UUID | None,
+    auto_approve: bool,
+) -> add_and_pick.Work:
+    """The campaign, locked, as the one that picks what is added from its page."""
     await _campaign_row(session, campaign_id, lock=True)
-    await add_pick(
-        session,
-        CAMPAIGN_PICKS,
+    return add_and_pick.Work(
+        picks=CAMPAIGN_PICKS,
         tenant_id=tenant_id,
         holder_id=campaign_id,
-        kb_source_id=kb_source_id,
-        created_by=created_by,
-    )
-
-
-async def add_note(
-    session: AsyncSession,
-    *,
-    tenant_id: UUID,
-    campaign_id: UUID,
-    title: str | None,
-    note: str,
-    created_by: UUID | None,
-    auto_approve: bool,
-) -> UUID:
-    """A note written on the campaign page, or an answer to a question its calls raised, goes
-    into Knowledge as a typed note and the campaign picks it. Answers its id.
-
-    The name is made free ("Name (2)") rather than taken as given: a note sharing a name with
-    an item already there would be that item's next version and replace it, which nobody
-    writing on a campaign page means."""
-    from apps.api.kb.service import submit_source
-    from apps.api.kb.uploads import name_for_new_item
-
-    await _campaign_row(session, campaign_id, lock=True)
-    body = _clean(note, limit=NOTE_MAX, field="note")
-    if not body:
-        raise _invalid("note_required", "The note is empty", "Write the note.")
-    given = _clean(title or "", limit=TITLE_MAX, field="title")
-    name = await name_for_new_item(
-        session, tenant_id=tenant_id, given=None, fallback=given or body[:60]
-    )
-    made = await submit_source(
-        session,
-        tenant_id=tenant_id,
-        name=name,
-        body=body,
-        submitted_by=created_by,
+        by=by,
         auto_approve=auto_approve,
     )
-    source_id = UUID(str(made["id"]))
-    await add_pick(
-        session,
-        CAMPAIGN_PICKS,
-        tenant_id=tenant_id,
-        holder_id=campaign_id,
-        kb_source_id=source_id,
-        created_by=created_by,
-    )
-    return source_id
-
-
-async def add_link(
-    session: AsyncSession,
-    *,
-    tenant_id: UUID,
-    campaign_id: UUID,
-    url: str,
-    name: str | None,
-    created_by: UUID | None,
-    auto_approve: bool,
-) -> tuple[UUID, UUID]:
-    """A web page added on the campaign page goes into Knowledge exactly as
-    `POST /v1/kb/links` puts it, and the campaign picks it. Answers its source and upload ids.
-
-    A name it is given is made free, as `add_note`'s is: taken as given, a name another item
-    already has would make the link that item's next version, and publishing it would
-    archive the item and take it off every agent."""
-    from apps.api.kb.uploads import create_link, name_for_new_item
-
-    await _campaign_row(session, campaign_id, lock=True)
-    given = (name or "").strip()
-    free = (
-        await name_for_new_item(session, tenant_id=tenant_id, given=None, fallback=given)
-        if given
-        else None
-    )
-    made = await create_link(
-        session,
-        tenant_id=tenant_id,
-        name=free,
-        url=url.strip(),
-        submitted_by=created_by,
-        auto_approve=auto_approve,
-    )
-    source_id = UUID(str(made["source_id"]))
-    await add_pick(
-        session,
-        CAMPAIGN_PICKS,
-        tenant_id=tenant_id,
-        holder_id=campaign_id,
-        kb_source_id=source_id,
-        created_by=created_by,
-    )
-    return source_id, UUID(str(made["id"]))
 
 
 async def request_proposal(
@@ -798,8 +703,7 @@ __all__ = [
     "CopySource",
     "CopySourceKind",
     "Workspace",
-    "add_link",
-    "add_note",
+    "adding_to",
     "clear_proposal",
     "copy_sources",
     "for_a_new_job",
@@ -807,7 +711,6 @@ __all__ = [
     "offer_script",
     "offered_copy",
     "opened_as_placed",
-    "pick_source",
     "read_call_script",
     "read_copy_source",
     "read_script_proposal",

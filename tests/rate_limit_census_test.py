@@ -166,6 +166,8 @@ def test_every_rule_names_a_profile_that_exists() -> None:
         ("/v1/campaigns/{campaign_id}/notes", "GET", "client_api"),
         ("/v1/campaigns/{campaign_id}/sources/link", "POST", "costly"),
         ("/v1/campaigns/{campaign_id}/sources/upload", "POST", "upload"),
+        ("/v1/inbound-lines/{line_id}/sources/link", "POST", "costly"),
+        ("/v1/inbound-lines/{line_id}/sources/upload", "POST", "upload"),
         ("/v1/first-run/agent", "PUT", "costly"),
         ("/v1/first-run/work", "POST", "costly"),
         ("/v1/integrations/credentials/{credential_id}/test", "POST", "costly"),

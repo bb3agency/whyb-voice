@@ -15,7 +15,7 @@ import { Languages } from "lucide-react";
 import { languageLabel } from "@/lib/languageNames";
 
 import { OneEditorOpen } from "@/components/callHandlingRows";
-import { SentenceRow } from "@/components/callSentence";
+import { RowCards, SentenceCard, SentenceRow } from "@/components/callSentence";
 import { TEXT_ACTION } from "@/components/console/section";
 import type { Agent } from "@/lib/api/agents";
 import { useClientRealm } from "@/lib/api/session";
@@ -24,7 +24,6 @@ import { languagesSaid } from "../../AgentIdentity";
 import { BackgroundSound } from "../../panels/delivery";
 import { AgentVoiceNotes } from "../../panels/voiceNotes";
 import { ClientVoiceTuning } from "../../panels/voiceTuning";
-import { RowCards, SentenceCard } from "./agentRows";
 import { VoiceSection } from "./deliverySections";
 import { WHAT_IT_IS_ANCHOR } from "./agentSections";
 

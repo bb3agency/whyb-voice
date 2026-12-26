@@ -9500,6 +9500,20 @@
         "title": "Body_upload_source_v1_campaigns__campaign_id__sources_upload_post",
         "type": "object"
       },
+      "Body_upload_source_v1_inbound_lines__line_id__sources_upload_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_source_v1_inbound_lines__line_id__sources_upload_post",
+        "type": "object"
+      },
       "BootstrapConfirmIn": {
         "additionalProperties": false,
         "properties": {
@@ -125337,6 +125351,156 @@
         "x-whyb-permission": "org:manage"
       }
     },
+    "/v1/inbound-lines/{line_id}/sources/link": {
+      "post": {
+        "operationId": "add_link_v1_inbound_lines__line_id__sources_link_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Line Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignLinkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboundLineOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Add a web page to Knowledge and pick it for this line",
+        "tags": [
+          "inbound"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/inbound-lines/{line_id}/sources/note": {
+      "post": {
+        "operationId": "add_note_v1_inbound_lines__line_id__sources_note_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Line Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignNoteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboundLineOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Write a note into Knowledge and pick it for this line",
+        "tags": [
+          "inbound"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/inbound-lines/{line_id}/sources/upload": {
+      "post": {
+        "operationId": "upload_source_v1_inbound_lines__line_id__sources_upload_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Line Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_source_v1_inbound_lines__line_id__sources_upload_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboundLineOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Upload a file into Knowledge and pick it; a copy there is reused",
+        "tags": [
+          "inbound"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
     "/v1/inbound-lines/{line_id}/team-alert": {
       "get": {
         "operationId": "get_line_team_alert_v1_inbound_lines__line_id__team_alert_get",
@@ -129482,6 +129646,7 @@
     },
     "/v1/lead-stages": {
       "get": {
+        "description": "In a view-as session too: every screen names a stage by these, and refused, an operator\nread \"Goal reached\" where the client on the phone reads their own word.",
         "operationId": "get_stages_v1_lead_stages_get",
         "responses": {
           "200": {

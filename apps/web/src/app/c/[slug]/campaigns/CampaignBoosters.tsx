@@ -17,6 +17,7 @@ import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
 
 import { ActionButton, problemToast, useActionFeedback, useOnePress } from "@/components/arc/feedback";
+import { OpenUnder, RowCards, SentenceList, SentenceRow, ValueChip } from "@/components/callSentence";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { TEXT_ACTION } from "@/components/console/section";
 import { BestHoursCard } from "@/components/improve/BestHoursCard";
@@ -57,11 +58,10 @@ import {
 import { useActAccess } from "@/lib/api/hooks";
 import { TEST_CALLS_PAUSED } from "@/lib/api/phoneService";
 import { useClientRealm } from "@/lib/api/session";
-import { useTestRingsFrom } from "@/lib/api/trialCalls";
+import { useTestRingsFrom, type RingsFrom } from "@/lib/api/trialCalls";
 import { whatsappConnectPath } from "@/lib/api/whatsapp";
 
 import { FirstWordsPlayer } from "../agents/first/FirstWordsPlayer";
-import { RingsFromNote } from "../TestCallStatus";
 import { AgentName } from "@/components/console/agentMark";
 import { FoldSection, NOT_LOADED } from "./FoldSection";
 import { agentSectionId } from "./campaignSections";
@@ -115,13 +115,13 @@ export function ImproveTab(props: Common & { status?: string | null }) {
         refusal={props.refusal}
       />
       <Card title="Test call" hint="The chosen agent rings your phone.">
-        <HearItFirst {...props} />
+        <HearItFirst {...props} bare />
       </Card>
     </div>
   );
 }
 
-function HearItFirst({ slug, campaignId, canWrite, refusal, agentId, press }: Common & { press?: number }) {
+function HearItFirst({ slug, campaignId, canWrite, refusal, agentId, press, bare }: Common & { press?: number; bare?: boolean }) {
   const { session } = useClientRealm();
   const call = useCampaignTestCall(session, campaignId);
   useActionFeedback(call, { errorDisplay: "inline" });
@@ -138,6 +138,7 @@ function HearItFirst({ slug, campaignId, canWrite, refusal, agentId, press }: Co
       refusal={refusal}
       ringsFrom={{ agentId, campaignId }}
       press={press}
+      bare={bare}
     />
   );
 }
@@ -156,8 +157,9 @@ type TestCallAnswer = {
 };
 
 /**
- * THE TEST CALL FORM, shared by a campaign and an inbound line: the saved numbers to pick
- * from, the number box, "This number is mine", and Call me. The account's saved numbers are
+ * THE TEST CALL FORM, shared by a campaign and an inbound line, as one sentence: which number
+ * it rings, which it rings from, "This number is mine", and Call me. The number opens the saved
+ * ones to pick from and the box for another. The account's saved numbers are
  * one list; only a screen that can change it passes `saveNumbers`. The screen that makes
  * `call` gives it its feedback (`useActionFeedback`), as it does every mutation it starts.
  */
@@ -170,8 +172,11 @@ export function TestCallForm({
   refusal,
   ringsFrom,
   press = 0,
+  bare = false,
 }: {
   slug: string;
+  /** The rows alone, where the place they stand in is a card already. */
+  bare?: boolean;
   /** Each new value is a press of a Call me outside the form (the section's folded row). */
   press?: number;
   call: UseMutationResult<
@@ -194,12 +199,12 @@ export function TestCallForm({
   const loaded = saved.data !== undefined;
   const numbers = saved.data?.numbers ?? [];
   const [number, setNumber] = useState("");
+  const [choosing, setChoosing] = useState(false);
   // Spaced as every other number on the page is, except while it is being typed.
   const [typing, setTyping] = useState(false);
   // The owner's own word (D-855), required: a test call rings only their own phone. It clears
   // when the number changes, unless this account already said the new number is its own.
   const { mine, setMine } = useOwnNumberTick(number);
-  const choose = (value: string) => setNumber(value);
   // A second press before the button shows it is calling would be refused, over the first's call.
   const onePress = useOnePress();
   const result = call.data;
@@ -213,9 +218,11 @@ export function TestCallForm({
   // The first saved number is ready to call, so a test is one press.
   useEffect(() => {
     if (number === "" && numbers.length > 0) setNumber(numbers[0]);
+    // With none to ring there is a number to type before anything else.
+    if (saved.error != null || (saved.data && numbers.length === 0)) setChoosing(true);
     // Only when the list first arrives; a cleared box stays cleared.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [saved.data]);
+  }, [saved.data, saved.error]);
   const callMe = () => onePress((release) => call.mutate({ number, numberIsMine: mine }, { onSettled: release }));
   const canCall = canWrite && typed && !from.data?.unavailable;
   // Only a number this person has already said is their own is rung from outside the form; any other
@@ -231,163 +238,206 @@ export function TestCallForm({
     : ringsFrom?.campaignId
       ? { kind: "campaign" as const, id: ringsFrom.campaignId }
       : null;
+  const answer = (call.error != null && !errorIsPause) || result !== undefined || (errorIsPause && !paused);
   return (
-    <div>
-      {ringsFrom?.agentId && hearWork ? (
-        <div className="mb-3 empty:hidden">
-          <FirstWordsPlayer session={session} agentId={ringsFrom.agentId} work={hearWork} version={null} />
-        </div>
-      ) : null}
-      {saved.error != null && !loaded && (
-        <div className="mb-3">
-          <ProblemNotice
-            what="Your saved numbers did not load."
-            error={saved.error}
-            onRetry={() => void saved.refetch()}
-          />
-        </div>
-      )}
-      {numbers.length > 0 && (
-        <div className="mb-3">
-          <p className={FIELD_LABEL}>Saved numbers</p>
-          <div className="mt-1.5 flex flex-wrap gap-2">
-            {numbers.map((n) => {
-              const chosen =
-                n.replace(/\D/g, "").endsWith(digits.slice(-10)) && typed;
-              return (
-                <span
-                  key={n}
-                  className={`inline-flex items-center rounded-full border text-meta ${
-                    chosen
-                      ? "border-transparent bg-brand-soft text-brand-strong"
-                      : "border-line bg-surface text-ink"
-                  }`}
-                >
-                  <button
-                    type="button"
-                    aria-pressed={chosen}
-                    className={`py-1 tabular-nums touch:min-h-11 ${saveNumbers ? "pl-3 pr-1" : "px-3"}`}
-                    onClick={() => choose(n)}
-                  >
-                    {formatPhone(n)}
-                  </button>
-                  {saveNumbers ? (
-                    <ActionButton
-                      variant="text"
-                      status={removing(n) ? "pending" : "idle"}
-                      pendingLabel=""
-                      aria-label={`Remove ${formatPhone(n)} from saved numbers`}
-                      title="Remove"
-                      disabled={!canWrite || !loaded || (saveNumbers.isPending && !removing(n))}
-                      className="mx-0! size-7 min-h-0! shrink-0 rounded-full! p-0! text-current! opacity-70 hover:opacity-100 focus-visible:ring-inset focus-visible:ring-current touch:size-11"
-                      onClick={() => saveNumbers.mutate(numbers.filter((x) => x !== n))}
-                    >
-                      <X aria-hidden className="h-3.5 w-3.5" />
-                    </ActionButton>
-                  ) : null}
-                </span>
-              );
-            })}
+    <SentenceList
+      bare={bare}
+      label="Test call"
+      foot={
+        ringsFrom?.agentId && hearWork ? (
+          <div className="border-t border-line py-3 empty:hidden">
+            <FirstWordsPlayer session={session} agentId={ringsFrom.agentId} work={hearWork} version={null} />
           </div>
-        </div>
-      )}
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="min-w-0 grow basis-48 max-sm:basis-full">
-          <span className={FIELD_LABEL}>{numbers.length > 0 ? "Number to call" : "Your number"}</span>
-          <input
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            className={`${FIELD} mt-1 w-full`}
-            placeholder="98765 43210"
-            value={typing ? number : formatPhone(number)}
-            onFocus={() => setTyping(true)}
-            onBlur={() => setTyping(false)}
-            onChange={(e) => choose(e.target.value)}
-          />
-        </label>
-        {saveNumbers ? (
-          <ActionButton
-            variant="secondary"
-            status={
-              saveNumbers.isPending && (saveNumbers.variables?.length ?? 0) > numbers.length ? "pending" : "idle"
-            }
-            pendingLabel="Saving…"
-            disabled={
-              !canWrite ||
-              !loaded ||
-              !typed ||
-              isSaved ||
-              numbers.length >= 10 ||
-              (saveNumbers.isPending && (saveNumbers.variables?.length ?? 0) <= numbers.length)
-            }
-            title={
-              isSaved
-                ? "Already saved"
-                : numbers.length >= 10
-                  ? "Up to 10 saved numbers"
-                  : refusal
-            }
-            onClick={() => saveNumbers.mutate([...numbers, number])}
-          >
-            {isSaved ? "Saved" : "Save"}
-          </ActionButton>
-        ) : null}
-      </div>
-      {/* What the button waits for stands before it, on every width. */}
-      <div className="mt-2">
-        <OwnNumberTick mine={mine} onChange={setMine} />
-      </div>
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <ActionButton
-          variant="secondary"
-          status={call.isPending ? "pending" : "idle"}
-          pendingLabel="Calling…"
-          // A press the server would refuse whatever is typed (no line to ring from) is not
-          // offered; the note under the box says why, in the server's words (W1.7).
-          disabled={!canCall}
-          title={refusal}
-          waitingFor={paused ? TEST_CALLS_PAUSED : typed && !mine ? OWN_NUMBER_WAIT : null}
-          onClick={callMe}
-        >
-          Call me
-        </ActionButton>
-      </div>
-      {errorIsPause && !paused && <TestCallsPausedNote />}
-      <p className="mt-3 text-meta text-ink-muted">
-        A number you call is saved for next time. Up to 10.
-      </p>
-      <RingsFromNote from={from.data} />
-      {saveNumbers?.error != null && (
-        <p role="alert" className="mt-2 text-meta text-danger">
-          {errorText(saveNumbers.error, "Could not save the number")}
-        </p>
-      )}
-      {call.error != null && !errorIsPause && (
-        <p role="alert" className="mt-2 text-meta text-danger">
-          {errorText(call.error, "Could not start the test call")}
-        </p>
-      )}
-      {result?.status === "queued" && (
-        <p role="status" className="mt-2 text-meta text-ink">
-          Calling you now.{" "}
-          {result.call_id && (
-            <Link
-              className="inline-flex items-center text-brand-strong underline touch:min-h-11"
-              href={href(`/c/${slug}/calls/${result.call_id}`)}
+        ) : null
+      }
+    >
+      <SentenceRow
+        icon={PhoneCall}
+        place="rose"
+        endBelow
+        end={
+          <div className="flex flex-col items-start gap-1 sm:max-w-44 sm:items-end sm:text-right">
+            <ActionButton
+              variant="primary-sm"
+              status={call.isPending ? "pending" : "idle"}
+              pendingLabel="Calling…"
+              // A press the server would refuse whatever is typed (no line to ring from) is not
+              // offered; the words under the number say why, in the server's words (W1.7).
+              disabled={!canCall}
+              title={refusal}
+              waitingFor={paused ? TEST_CALLS_PAUSED : typed && !mine ? OWN_NUMBER_WAIT : null}
+              onClick={callMe}
             >
-              Open the call
-            </Link>
+              Call me
+            </ActionButton>
+          </div>
+        }
+      >
+        Ring{" "}
+        <ValueChip name="Number to call" open={choosing} onPress={() => setChoosing(!choosing)}>
+          {typed ? formatPhone(number) : "your phone"}
+        </ValueChip>
+        <RingsFromWords from={from.data} />
+        <OwnNumberTick mine={mine} onChange={setMine} brief />
+        <OpenUnder open={choosing}>
+          <div className="space-y-3">
+            {saved.error != null && !loaded && (
+              <ProblemNotice
+                what="Your saved numbers did not load."
+                error={saved.error}
+                onRetry={() => void saved.refetch()}
+              />
+            )}
+            {numbers.length > 0 && (
+              <div>
+                <p className={FIELD_LABEL}>Saved numbers</p>
+                <div className="mt-1.5 flex flex-wrap gap-2">
+                  {numbers.map((n) => {
+                    const chosen =
+                      n.replace(/\D/g, "").endsWith(digits.slice(-10)) && typed;
+                    return (
+                      <span
+                        key={n}
+                        className={`inline-flex items-center rounded-full border text-meta ${
+                          chosen
+                            ? "border-transparent bg-brand-soft text-brand-strong"
+                            : "border-line bg-surface text-ink"
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          aria-pressed={chosen}
+                          className={`py-1 tabular-nums touch:min-h-11 ${saveNumbers ? "pl-3 pr-1" : "px-3"}`}
+                          onClick={() => {
+                            setNumber(n);
+                            setChoosing(false);
+                          }}
+                        >
+                          {formatPhone(n)}
+                        </button>
+                        {saveNumbers ? (
+                          <ActionButton
+                            variant="text"
+                            status={removing(n) ? "pending" : "idle"}
+                            pendingLabel=""
+                            aria-label={`Remove ${formatPhone(n)} from saved numbers`}
+                            title="Remove"
+                            disabled={!canWrite || !loaded || (saveNumbers.isPending && !removing(n))}
+                            className="mx-0! size-7 min-h-0! shrink-0 rounded-full! p-0! text-current! opacity-70 hover:opacity-100 focus-visible:ring-inset focus-visible:ring-current touch:size-11"
+                            onClick={() => saveNumbers.mutate(numbers.filter((x) => x !== n))}
+                          >
+                            <X aria-hidden className="h-3.5 w-3.5" />
+                          </ActionButton>
+                        ) : null}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="min-w-0 grow basis-48 max-sm:basis-full">
+                <span className={FIELD_LABEL}>{numbers.length > 0 ? "Number to call" : "Your number"}</span>
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  className={`${FIELD} mt-1 w-full`}
+                  placeholder="98765 43210"
+                  value={typing ? number : formatPhone(number)}
+                  onFocus={() => setTyping(true)}
+                  onBlur={() => setTyping(false)}
+                  onChange={(e) => setNumber(e.target.value)}
+                />
+              </label>
+              {saveNumbers ? (
+                <ActionButton
+                  variant="secondary"
+                  status={
+                    saveNumbers.isPending && (saveNumbers.variables?.length ?? 0) > numbers.length ? "pending" : "idle"
+                  }
+                  pendingLabel="Saving…"
+                  disabled={
+                    !canWrite ||
+                    !loaded ||
+                    !typed ||
+                    isSaved ||
+                    numbers.length >= 10 ||
+                    (saveNumbers.isPending && (saveNumbers.variables?.length ?? 0) <= numbers.length)
+                  }
+                  title={
+                    isSaved
+                      ? "Already saved"
+                      : numbers.length >= 10
+                        ? "Up to 10 saved numbers"
+                        : refusal
+                  }
+                  onClick={() => saveNumbers.mutate([...numbers, number])}
+                >
+                  {isSaved ? "Saved" : "Save"}
+                </ActionButton>
+              ) : null}
+            </div>
+            <p className="text-meta text-ink-muted">A number you call is saved for next time. Up to 10.</p>
+            {saveNumbers?.error != null && (
+              <p role="alert" className="text-meta text-danger">
+                {errorText(saveNumbers.error, "Could not save the number")}
+              </p>
+            )}
+          </div>
+        </OpenUnder>
+        <OpenUnder open={answer}>
+          {errorIsPause && !paused && <TestCallsPausedNote className="" />}
+          {call.error != null && !errorIsPause && (
+            <p role="alert" className="text-meta text-danger">
+              {errorText(call.error, "Could not start the test call")}
+            </p>
           )}
-        </p>
+          {result?.status === "queued" && (
+            <p role="status" className="text-meta text-ink">
+              Calling you now.{" "}
+              {result.call_id && (
+                <Link
+                  className="inline-flex items-center text-brand-strong underline touch:min-h-11"
+                  href={href(`/c/${slug}/calls/${result.call_id}`)}
+                >
+                  Open the call
+                </Link>
+              )}
+            </p>
+          )}
+          {result?.status === "blocked" && (
+            <p role="alert" className="text-meta text-warn">
+              {result.blocked_reason ??
+                "The test call could not be placed right now."}
+            </p>
+          )}
+        </OpenUnder>
+      </SentenceRow>
+    </SentenceList>
+  );
+}
+
+/** Where the call rings from, under the number it rings: nothing until the server has said. */
+function RingsFromWords({ from }: { from: RingsFrom | undefined }) {
+  if (from === undefined) return null;
+  if (from.unavailable) {
+    return (
+      <span role="status" className="block text-meta leading-snug text-warn">
+        {from.unavailable}
+      </span>
+    );
+  }
+  return (
+    <span className="block text-meta leading-snug text-ink-muted">
+      {from.own_number ? (
+        <>
+          From your number <span className="whitespace-nowrap">{formatPhone(from.own_number)}</span>. Billed like any call.
+        </>
+      ) : (
+        "From our test number."
       )}
-      {result?.status === "blocked" && (
-        <p role="alert" className="mt-2 text-meta text-warn">
-          {result.blocked_reason ??
-            "The test call could not be placed right now."}
-        </p>
-      )}
-    </div>
+    </span>
   );
 }
 
@@ -736,6 +786,7 @@ export function TestCallSection(props: Common) {
       info="It rings with this campaign's own script and settings, so you hear exactly what people will hear. The agent's own script is not changed."
       value={first ? formatPhone(first) : saved.error ? NOT_LOADED : "Hear it on your phone"}
       reveal={press}
+      actionWhileShut
       action={
         <button
           type="button"
@@ -750,8 +801,10 @@ export function TestCallSection(props: Common) {
         </button>
       }
     >
-      <HearItFirst {...props} press={press} />
-      <TestCallList {...props} />
+      <RowCards>
+        <HearItFirst {...props} press={press} />
+        <TestCallList {...props} />
+      </RowCards>
     </FoldSection>
   );
 }

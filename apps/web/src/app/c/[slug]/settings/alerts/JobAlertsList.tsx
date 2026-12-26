@@ -85,7 +85,7 @@ function JobRow({ kind, id, name }: { kind: AlertJobKind; id: string; name: stri
       subtitle={kind === "line" ? "Inbound line" : "Campaign"}
       onToggle={setOpen}
     >
-      {open ? <JobAlertsBody kind={kind} jobId={id} showWhoHears={false} /> : null}
+      {open ? <JobAlertsBody kind={kind} jobId={id} inList /> : null}
     </Disclosure>
   );
 }

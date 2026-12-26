@@ -29,6 +29,8 @@ const afterBut = (problem: string) =>
 
 export function ActionRow({
   title,
+  about,
+  label = title,
   summary,
   logo,
   icon,
@@ -39,10 +41,13 @@ export function ActionRow({
   fix = null,
   open,
   menu,
-  holdOpen = false,
   answer,
 }: {
   title: string;
+  /** Which one it is, after its name and quieter than it. */
+  about?: string | null;
+  /** What its switch is called, where its name alone would name two rows. */
+  label?: string;
   summary?: string | null;
   logo: string | null;
   icon: Icon;
@@ -58,8 +63,6 @@ export function ActionRow({
   open?: { label: string; onClick: () => void };
   /** What else can be done with it, behind a ⋯ at the row's end: the agent's own page. */
   menu?: MenuItem[];
-  /** Keep that place empty although no row of this list opens: a list beside it has one. */
-  holdOpen?: boolean;
   /** What came of the last press on this row: a refusal, or the next thing to do. */
   answer?: ReactNode;
 }) {
@@ -71,7 +74,10 @@ export function ActionRow({
         <IconTile service={logo} icon={icon} />
         <div className="contents sm:block sm:min-w-0 sm:flex-1">
           <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-body font-semibold text-ink">
-            <span className="[overflow-wrap:anywhere]">{title}</span>
+            <span className="[overflow-wrap:anywhere]">
+              {title}
+              {about ? <span className="font-normal text-ink-muted"> {about}</span> : null}
+            </span>
             {toggle?.status === "pending" || toggle?.status === "success" ? (
               <span aria-hidden className="text-meta font-normal text-ink-muted">
                 {toggle.status === "pending" ? "Saving…" : "Saved"}
@@ -101,7 +107,7 @@ export function ActionRow({
           <ToggleSwitch
             // Its own words would push the switch along the row; the title carries them instead.
             className="col-start-3 row-start-1 max-sm:justify-self-end [&>label]:gap-0 [&_[role=status]]:sr-only"
-            label={<span className="sr-only">{title}</span>}
+            label={<span className="sr-only">{label}</span>}
             checked={toggle.on}
             disabled={toggle.disabled}
             status={toggle.status}
@@ -130,7 +136,7 @@ export function ActionRow({
           </button>
         ) : (
           // With the margin the button there has, so the two take the same room.
-          <span aria-hidden className={`-mx-2 hidden ${holdOpen ? "sm:block" : "sm:[ul:has([data-open])_&]:block"} -mx-2 ${OPEN_PLACE}`} />
+          <span aria-hidden className={`-mx-2 hidden sm:[ul:has([data-open])_&]:block ${OPEN_PLACE}`} />
         )}
       </div>
       {answer ? <div className="mt-3">{answer}</div> : null}

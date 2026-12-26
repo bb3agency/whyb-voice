@@ -60,6 +60,7 @@ from apps.api.engine import engine_for
 from apps.api.engine.hang_up import EndsSomeCalls, HangsUpCalls, can_end
 from apps.api.engine.number_shapes import brought_to_bolna_sql, digits
 from apps.api.ingest.service import normalize_phone
+from apps.api.kb import add_and_pick
 from apps.api.kb import uploads as kb_uploads
 from apps.api.kb.curation import goes_live_without_review, requires_kb_curation
 from apps.api.kb.picks import MAX_PICKS
@@ -740,41 +741,99 @@ async def set_sources(
 class CampaignNoteIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     #: Optional: without one the note is named after its first words.
-    title: str | None = Field(default=None, max_length=workspace.TITLE_MAX)
-    note: str = Field(min_length=1, max_length=workspace.NOTE_MAX)
+    title: str | None = Field(default=None, max_length=add_and_pick.TITLE_MAX)
+    note: str = Field(min_length=1, max_length=add_and_pick.NOTE_MAX)
 
 
-async def _note_added(
-    session: AsyncSession,
-    principal: Principal,
-    request: Request,
-    *,
-    campaign_id: UUID,
-    title: str | None,
-    note: str,
-    via: str,
-) -> None:
+async def _adding(
+    session: AsyncSession, principal: Principal, campaign_id: UUID
+) -> add_and_pick.Work:
     assert principal.tenant_id is not None
-    source_id = await workspace.add_note(
+    return await workspace.adding_to(
         session,
         tenant_id=principal.tenant_id,
         campaign_id=campaign_id,
-        title=title,
-        note=note,
-        created_by=principal.user_id,
+        by=principal.user_id,
         auto_approve=goes_live_without_review(
             realm=principal.realm, impersonating=principal.impersonating
         ),
     )
+
+
+async def note_into_knowledge(
+    session: AsyncSession,
+    principal: Principal,
+    request: Request,
+    work: add_and_pick.Work,
+    *,
+    title: str | None,
+    note: str,
+    via: str,
+    of: dict[str, str],
+) -> None:
+    """Add a typed note for `work` and audit it. `of` names the campaign or line it is for."""
+    source_id = await add_and_pick.add_note(session, work, title=title, note=note)
     await write_audit(
         session,
         action="kb.submitted",
         actor=principal,
-        tenant_id=principal.tenant_id,
+        tenant_id=work.tenant_id,
         object_type="kb_source",
         object_id=str(source_id),
         ip=client_request_ip(request),
-        summary={"campaign_id": str(campaign_id), "via": via},
+        summary={**of, "via": via},
+    )
+
+
+async def link_into_knowledge(
+    session: AsyncSession,
+    principal: Principal,
+    request: Request,
+    work: add_and_pick.Work,
+    *,
+    url: str,
+    name: str | None,
+    via: str,
+) -> None:
+    """Add a web page for `work` and audit it."""
+    source_id, upload_id = await add_and_pick.add_link(session, work, url=url, name=name)
+    await write_audit(
+        session,
+        action="kb.link_added",
+        actor=principal,
+        tenant_id=work.tenant_id,
+        object_type="kb_source",
+        object_id=str(source_id),
+        ip=client_request_ip(request),
+        summary={"upload_id": str(upload_id), "via": via},
+    )
+
+
+async def file_into_knowledge(
+    session: AsyncSession,
+    principal: Principal,
+    request: Request,
+    work: add_and_pick.Work,
+    *,
+    file: UploadFile,
+    data: bytes,
+    via: str,
+) -> None:
+    """Add a file for `work` and audit it, where it was not in Knowledge already."""
+    added = await add_and_pick.add_file(
+        session, work, filename=file.filename, content_type=file.content_type, data=data
+    )
+    if not added.new:
+        return
+    await write_audit(
+        session,
+        action="kb.uploaded",
+        actor=principal,
+        tenant_id=work.tenant_id,
+        object_type="kb_source",
+        object_id=str(added.source_id),
+        ip=client_request_ip(request),
+        summary={"upload_id": str(added.upload_id), "via": via},
     )
 
 
@@ -792,14 +851,15 @@ async def add_note(
     request: Request,
     principal: KbWriter,
 ) -> WorkspaceOut:
-    await _note_added(
+    await note_into_knowledge(
         session,
         principal,
         request,
-        campaign_id=campaign_id,
+        await _adding(session, principal, campaign_id),
         title=payload.title,
         note=payload.note,
         via="campaign_note",
+        of={"campaign_id": str(campaign_id)},
     )
     return await _workspace_out(session, campaign_id)
 
@@ -807,7 +867,7 @@ async def add_note(
 class CampaignLinkIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     url: str = Field(min_length=1, max_length=2_000)
-    name: str | None = Field(default=None, max_length=workspace.TITLE_MAX)
+    name: str | None = Field(default=None, max_length=add_and_pick.TITLE_MAX)
 
 
 @router.post(
@@ -825,27 +885,14 @@ async def add_link(
     principal: KbWriter,
 ) -> WorkspaceOut:
     """The link goes into the client's knowledge exactly as `POST /v1/kb/links` puts it."""
-    assert principal.tenant_id is not None
-    source_id, upload_id = await workspace.add_link(
+    await link_into_knowledge(
         session,
-        tenant_id=principal.tenant_id,
-        campaign_id=campaign_id,
+        principal,
+        request,
+        await _adding(session, principal, campaign_id),
         url=payload.url,
         name=payload.name,
-        created_by=principal.user_id,
-        auto_approve=goes_live_without_review(
-            realm=principal.realm, impersonating=principal.impersonating
-        ),
-    )
-    await write_audit(
-        session,
-        action="kb.link_added",
-        actor=principal,
-        tenant_id=principal.tenant_id,
-        object_type="kb_source",
-        object_id=str(source_id),
-        ip=client_request_ip(request),
-        summary={"upload_id": str(upload_id), "via": "campaign_source"},
+        via="campaign_source",
     )
     return await _workspace_out(session, campaign_id)
 
@@ -1019,8 +1066,8 @@ async def campaign_questions(
 
 class CampaignAnswerIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    topic: str = Field(min_length=1, max_length=workspace.TITLE_MAX)
-    answer: str = Field(min_length=1, max_length=workspace.NOTE_MAX)
+    topic: str = Field(min_length=1, max_length=add_and_pick.TITLE_MAX)
+    answer: str = Field(min_length=1, max_length=add_and_pick.NOTE_MAX)
 
 
 @router.post(
@@ -1041,14 +1088,15 @@ async def answer_question(
     campaign picks it, so the next script Pip writes works it in; the owner updates the
     script to put it on calls. The question leaves Knowledge's own list too."""
     teach_questions.refuse_holding(payload.answer)
-    await _note_added(
+    await note_into_knowledge(
         session,
         principal,
         request,
-        campaign_id=campaign_id,
+        await _adding(session, principal, campaign_id),
         title=payload.topic,
         note=payload.answer,
         via="campaign_question",
+        of={"campaign_id": str(campaign_id)},
     )
     await teach_questions.close_topic(
         session, label=payload.topic, answer=payload.answer, by=principal.client_user_id
@@ -1690,47 +1738,17 @@ async def upload_source(
     """The file goes into the client's knowledge exactly as `POST /v1/kb/uploads` puts it,
     unless these exact bytes are already live there: then that upload is attached instead of
     being refused as a duplicate, because the campaign only needs to pick it."""
-    assert principal.tenant_id is not None
     await workspace.read_workspace(session, campaign_id)
+    # Read whole before the campaign is locked: a slow upload would hold the lock.
     data = await read_bounded_upload(file, kb_uploads.MAX_UPLOAD_BYTES)
-    upload_id = await kb_uploads.live_duplicate_of(
-        session, tenant_id=principal.tenant_id, data=data
-    )
-    if upload_id is None:
-        made = await kb_uploads.create_upload(
-            session,
-            tenant_id=principal.tenant_id,
-            name=None,
-            filename=file.filename or "document",
-            content_type=file.content_type,
-            data=data,
-            submitted_by=principal.user_id,
-            auto_approve=goes_live_without_review(
-                realm=principal.realm, impersonating=principal.impersonating
-            ),
-        )
-        upload_id = UUID(str(made["id"]))
-        await write_audit(
-            session,
-            action="kb.uploaded",
-            actor=principal,
-            tenant_id=principal.tenant_id,
-            object_type="kb_source",
-            object_id=str(made["source_id"]),
-            ip=client_request_ip(request),
-            summary={"upload_id": str(upload_id), "via": "campaign_source"},
-        )
-    source_id = (
-        await session.execute(
-            text("SELECT source_id FROM kb_uploads WHERE id = :u"), {"u": upload_id}
-        )
-    ).scalar_one()
-    await workspace.pick_source(
+    await file_into_knowledge(
         session,
-        tenant_id=principal.tenant_id,
-        campaign_id=campaign_id,
-        kb_source_id=source_id,
-        created_by=principal.user_id,
+        principal,
+        request,
+        await _adding(session, principal, campaign_id),
+        file=file,
+        data=data,
+        via="campaign_source",
     )
     return await _workspace_out(session, campaign_id)
 

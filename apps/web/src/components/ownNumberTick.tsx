@@ -62,20 +62,29 @@ export function useOwnNumberTick(number: string): { mine: boolean; setMine: (on:
 }
 
 /** The box itself, with the reason it is required beside it. */
-export function OwnNumberTick({ mine, onChange }: { mine: boolean; onChange: (on: boolean) => void }) {
+export function OwnNumberTick({
+  mine,
+  onChange,
+  brief = false,
+}: {
+  mine: boolean;
+  onChange: (on: boolean) => void;
+  /** Under a sentence that has the call's button beside it: the reason goes once it is ticked. */
+  brief?: boolean;
+}) {
   return (
-    <label className="flex w-fit items-start gap-2 text-sm text-ink touch:min-h-11 touch:py-2.5">
+    <label className={`flex w-fit items-start gap-2 text-ink touch:min-h-11 touch:py-2.5 ${brief ? "mt-1 text-body leading-snug" : "text-sm"}`}>
       <input
         type="checkbox"
         name="number-is-mine"
         required
         checked={mine}
         onChange={(event) => onChange(event.target.checked)}
-        className="mt-0.5"
+        className={brief ? "touch:-mt-0.5" : "mt-0.5"}
       />
       <span>
         <span className="block">{OWN_NUMBER_LABEL}</span>
-        <span className="block text-meta text-ink-muted">{OWN_NUMBER_REASON}</span>
+        {brief && mine ? null : <span className="block text-meta text-ink-muted">{OWN_NUMBER_REASON}</span>}
       </span>
     </label>
   );

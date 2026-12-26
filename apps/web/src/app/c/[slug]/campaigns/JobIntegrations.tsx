@@ -2,20 +2,22 @@
 
 /**
  * A CAMPAIGN'S OR INBOUND LINE'S INTEGRATIONS (D-1178): which of its agent's integrations run on
- * its calls, and where its results go. Everything starts as the business set it up; "Customise"
+ * its calls, and where its results go. Everything starts as the business set it up; a row's ⋯
  * changes it for this one alone, each changed row says what differs, and one press puts it back.
  */
 
 import Link from "next/link";
 import { useState, type ComponentProps } from "react";
-import { FileSpreadsheet, Webhook } from "lucide-react";
+import { Globe, Plug } from "lucide-react";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { useActionFeedback } from "@/components/arc/feedback";
+import type { MenuItem } from "@/components/arc/menu";
+import { ListCard, RowCards } from "@/components/callSentence";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { TEXT_ACTION } from "@/components/console/section";
 import { FootedDrawer } from "@/components/formFoot";
 import { SheetLink } from "@/components/spreadsheetField";
-import { ANY_LENGTH_LABEL, Disclosure, ProblemNotice, RestrictionNote, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
+import { ANY_LENGTH_LABEL, Disclosure, ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
 import { useCredentials, type JobRef } from "@/lib/api/actions";
 import type { Session } from "@/lib/api/client";
 import { useActAccess, useWriteAccess } from "@/lib/api/hooks";
@@ -73,16 +75,17 @@ export function JobIntegrations({ kind, jobId, jobName }: { kind: JobRef["kind"]
       id={jobIntegrationsAnchor(kind)}
       title="Integrations"
       tone="generate"
+      icon={Plug}
       hint="What it uses on calls, and where its results go."
       info={`Changes here are for this ${kind === "campaign" ? "campaign" : "line"} alone.`}
       value={page.data ? inUse(page.data, eg) : page.error ? NOT_LOADED : undefined}
     >
       {page.data ? (
-        <div className="space-y-8">
+        <RowCards>
           {page.error ? <ProblemNotice what="Its integrations did not load." error={page.error} onRetry={() => void page.refetch()} /> : null}
           <DuringCalls page={page.data} job={job} jobName={jobName} session={session} />
           <AfterCalls page={page.data} job={job} jobName={jobName} session={session} />
-        </div>
+        </RowCards>
       ) : page.error ? (
         <ProblemNotice what="Its integrations did not load." error={page.error} onRetry={() => void page.refetch()} />
       ) : (
@@ -125,23 +128,32 @@ function DuringCalls({ page, job, jobName, session }: PartProps) {
   const agentPage = href(`/c/${session.orgSlug}/agents/${page.agent_id}?section=actions`);
   const opened = usable.find((parts) => parts.some((p) => p.id === customising));
 
+  const noun = job.kind === "campaign" ? "campaign" : "line";
+
   return (
-    <section className="space-y-3">
-      <h3 className="text-body font-semibold text-ink">During the call</h3>
-      <RestrictionNote reason={write.reason ?? onWithheld} />
+    <ListCard
+      title="During the call"
+      info={
+        <>
+          <p>Each one starts with the settings your other calls share.</p>
+          <p>{`What you change here is for this ${noun} alone.`}</p>
+        </>
+      }
+      end={
+        <Link href={agentPage} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
+          {usable.length === 0 ? `Choose what ${page.agent_name} may use` : `Change what ${page.agent_name} may use`}
+        </Link>
+      }
+    >
+      <div className="py-3 empty:hidden">
+        <RestrictionNote reason={write.reason ?? onWithheld} />
+      </div>
       {usable.length === 0 ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="min-w-0 text-body text-ink-muted [overflow-wrap:anywhere]">
-            {page.agent_name} may not use any integration yet.
-          </p>
-          <Link href={agentPage} className={SECONDARY_BUTTON_SM}>
-            Choose what {page.agent_name} may use
-          </Link>
-        </div>
+        <p className="py-3 text-body text-ink-muted [overflow-wrap:anywhere]">{page.agent_name} may not use any integration yet.</p>
       ) : (
         <AccountFixes session={session} accounts={accounts}>
           {(fixFor) => (
-            <ul className="divide-y divide-line border-t border-line">
+            <ul className="divide-y divide-line">
               {usable.map((parts) => {
                 const id = parts[0]!.id;
                 return (
@@ -162,17 +174,10 @@ function DuringCalls({ page, job, jobName, session }: PartProps) {
           )}
         </AccountFixes>
       )}
-      {usable.length > 0 ? (
-        <div className="text-meta text-ink-muted [overflow-wrap:anywhere]">
-          {offForAgent.length > 0 ? (
-            <p>
-              Switched off for {page.agent_name}: {namesOf(offForAgent.map((parts) => integrationTitle(parts, eg)))}.
-            </p>
-          ) : null}
-          <Link href={agentPage} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL} text-meta`}>
-            Change what {page.agent_name} may use
-          </Link>
-        </div>
+      {usable.length > 0 && offForAgent.length > 0 ? (
+        <p className="border-t border-line py-3 text-meta text-ink-muted [overflow-wrap:anywhere]">
+          Switched off for {page.agent_name}: {namesOf(offForAgent.map((parts) => integrationTitle(parts, eg)))}.
+        </p>
       ) : null}
 
       {opened && hasForm(opened[0]!.kind) ? (
@@ -203,7 +208,7 @@ function DuringCalls({ page, job, jobName, session }: PartProps) {
           </div>
         </FootedDrawer>
       ) : null}
-    </section>
+    </ListCard>
   );
 }
 
@@ -247,32 +252,39 @@ function DuringRow({
   const changed = parts.flatMap((p) => p.changed_here);
   const broken = parts.find((p) => p.stopped) ?? first;
   const refusal = flip.error;
+  const menu: MenuItem[] = [
+    ...(hasForm(first.kind)
+      ? [{ id: "customise", label: `Change for this ${noun}`, ariaLabel: `Customise ${title}`, disabled: !allowed, onSelect: onCustomise }]
+      : []),
+    ...(changed.length > 0
+      ? [
+          {
+            id: "shared",
+            label: "Use the shared settings",
+            ariaLabel: `Use the shared settings for ${title}`,
+            disabled: !allowed,
+            onSelect: () => {
+              putBack.reset();
+              setAsking(true);
+            },
+          },
+        ]
+      : []),
+  ];
   return (
     <ActionRow
       title={title}
-      summary={integrationSummary(parts, accounts)}
       logo={integrationLogo(parts)}
       icon={JOB_ICONS[jobOf(first).id]}
       // What is off here breaks nothing here.
       problem={on ? integrationProblem(parts, accounts) : null}
-      on={on}
       note={
-        changed.length > 0 ? (
-          <>
-            <span className="font-emphasis text-ink">{changedHere(changed, first.kind)}</span>
-            <ActionButton
-              variant="text"
-              // Its press area reaches over the lines beside it, so the row is no taller for it.
-              className={`-mx-2 min-h-8 text-left text-meta touch:-my-2.5 ${ANY_LENGTH_LABEL}`}
-              disabled={!allowed}
-              aria-label={`Use the shared settings for ${title}`}
-              onClick={() => {
-                putBack.reset();
-                setAsking(true);
-              }}
-            >
-              Use the shared settings
-            </ActionButton>
+        <>
+          <span>
+            {[changed.length > 0 ? changedHere(changed, first.kind) : "Shared settings", integrationSummary(parts, accounts)]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
             {asking ? (
               <ConfirmDialog
                 title={`Use the shared settings for ${title}?`}
@@ -296,10 +308,7 @@ function DuringRow({
                 <p>What you changed for this {noun} is lost.</p>
               </ConfirmDialog>
             ) : null}
-          </>
-        ) : (
-          "Shared settings"
-        )
+        </>
       }
       fix={on && allowed ? fixFor(broken, title, onCustomise) : null}
       toggle={{
@@ -311,7 +320,7 @@ function DuringRow({
           flip.mutate({ toolIds: parts.map((p) => p.id), enabled: next });
         },
       }}
-      open={allowed && hasForm(first.kind) ? { label: "Customise", onClick: onCustomise } : undefined}
+      menu={menu.length > 0 ? menu : undefined}
       answer={refusal ? <ProblemNotice error={refusal} /> : undefined}
     />
   );
@@ -330,15 +339,12 @@ function AfterRow({
   session,
   noun,
   allowed,
-  holdOpen,
 }: {
   one: ResultDestination;
   job: JobRef;
   session: Session;
   noun: string;
   allowed: boolean;
-  /** The rows for during the call end in "Customise", so these keep its place. */
-  holdOpen: boolean;
 }) {
   const title = destinationTitle(one);
   const choose = useJobResult(session, job);
@@ -350,22 +356,22 @@ function AfterRow({
   const whereUsed = !on
     ? `Not used for this ${noun}`
     : one.every_call
-      ? "Shared by every call"
+      ? "All campaigns and lines"
       : one.shared
         ? "Other campaigns or lines use it too"
         : `Only this ${noun}`;
   return (
     <ActionRow
-      title={title}
-      summary={one.kind === SHEET_KIND ? undefined : one.url}
+      title={destinationName(one)}
+      about={destinationAbout(one)}
+      label={title}
       logo={one.kind === SHEET_KIND ? "google_sheets" : null}
-      icon={Webhook}
-      on={on}
+      icon={Globe}
       problem={on && one.kind === SHEET_KIND && !one.credential_id ? "Not connected" : null}
       note={
         <>
-          {one.kind === SHEET_KIND && one.url ? <SheetLink id={one.url} name="Open the sheet" /> : null}
           <span>{whereUsed}</span>
+          {one.kind === SHEET_KIND && one.url ? <SheetLink id={one.url} name="Open the sheet" /> : null}
         </>
       }
       toggle={{
@@ -374,7 +380,6 @@ function AfterRow({
         disabled: !allowed || choose.isPending,
         onChange: (enabled) => choose.mutate({ endpointId: one.id, enabled }),
       }}
-      holdOpen={holdOpen}
       answer={choose.error ? <ProblemNotice error={choose.error} /> : undefined}
     />
   );
@@ -396,46 +401,59 @@ function AfterCalls({ page, job, jobName, session }: PartProps) {
   const [adding, setAdding] = useState(false);
   const noun = job.kind === "campaign" ? "campaign" : "line";
   const sheets = options.data?.sheets_delivery_available;
+  const where = page.results.length === 0 ? "Choose where" : "Change these";
 
   return (
-    <section className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-body font-semibold text-ink">After the call</h3>
-        {sheets ? (
-          <button type="button" className={SECONDARY_BUTTON_SM} disabled={!owner.allowed} onClick={() => setAdding(true)}>
-            <FileSpreadsheet aria-hidden className="h-4 w-4 max-sm:hidden" />
-            Give this {noun} its own spreadsheet
-          </button>
-        ) : null}
+    <ListCard
+      title="After the call"
+      end={
+        <Link href={href(`/c/${session.orgSlug}/integrations#${SEND_RESULTS}`)} className={TEXT_ACTION} aria-label={`${where} on Integrations`}>
+          {where}
+        </Link>
+      }
+    >
+      <div className="py-3 empty:hidden">
+        <RestrictionNote reason={owner.reason} />
       </div>
-      <RestrictionNote reason={owner.reason} />
       {page.results.length === 0 ? (
-        <p className="text-body text-ink-muted">Its results go nowhere yet.</p>
+        <p className="py-3 text-body text-ink-muted">Its results go nowhere yet.</p>
       ) : (
-        <ul className="divide-y divide-line border-t border-line">
+        <ul className="divide-y divide-line">
           {page.results.map((one) => (
-            <AfterRow key={one.id} one={one} job={job} session={session} noun={noun} allowed={owner.allowed} holdOpen={page.actions.some((a) => a.allowed && hasForm(a.kind))} />
+            <AfterRow key={one.id} one={one} job={job} session={session} noun={noun} allowed={owner.allowed} />
           ))}
         </ul>
       )}
-      <Link
-        href={href(`/c/${session.orgSlug}/integrations#${SEND_RESULTS}`)}
-        // Its press area hangs into the foot, so this section ends where the others do.
-        className={`${TEXT_ACTION} -mb-1.5 text-meta touch:-mb-3`}
-      >
-        {page.results.length === 0 ? "Choose where on Integrations" : "Change these on Integrations"}
-      </Link>
+      {sheets ? (
+        <div className="border-t border-line py-1.5">
+          <button type="button" className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`} disabled={!owner.allowed} onClick={() => setAdding(true)}>
+            Give this {noun} its own spreadsheet
+          </button>
+        </div>
+      ) : null}
       {options.isError ? <ProblemNotice what="Where results can go did not load." error={options.error} onRetry={() => void options.refetch()} /> : null}
       {adding ? (
         <JobSheetDrawer page={page} job={job} jobName={jobName} session={session} onClose={() => setAdding(false)} />
       ) : null}
-    </section>
+    </ListCard>
   );
+}
+
+/** The place's own name, or its kind where it has none. */
+function destinationName(one: Pick<ResultDestination, "kind" | "name">): string {
+  if (one.kind === LEADSQUARED_KIND) return "LeadSquared";
+  if (one.kind !== SHEET_KIND) return "Your own system";
+  return one.name ?? "Google Sheet";
+}
+
+/** Which one it is, after its name: a sheet's tab, or an address without its "https://". */
+function destinationAbout(one: Pick<ResultDestination, "kind" | "name" | "worksheet" | "url">): string | null {
+  if (one.kind !== SHEET_KIND) return one.url?.replace(/^https?:\/\//, "") || null;
+  return [one.name ? "Sheet" : null, one.worksheet ? `${one.worksheet} tab` : null].filter(Boolean).join(", ") || null;
 }
 
 /** "Diwali bookings, Calls tab", or the kind where it has no name of its own. */
 export function destinationTitle(one: Pick<ResultDestination, "kind" | "name" | "worksheet">): string {
-  if (one.kind === LEADSQUARED_KIND) return "LeadSquared";
-  if (one.kind !== SHEET_KIND) return "Your own system";
-  return [one.name ?? "Google Sheet", one.worksheet ? `${one.worksheet} tab` : null].filter(Boolean).join(", ");
+  const tab = one.kind === SHEET_KIND && one.worksheet ? `${one.worksheet} tab` : null;
+  return [destinationName(one), tab].filter(Boolean).join(", ");
 }

@@ -30,6 +30,7 @@ from apps.api.engine.bolna import name_tag
 from apps.api.inbound import lines
 from apps.api.inbound.publish import put_line_live
 from apps.api.main import app
+from apps.workers import storage
 from apps.workers.pipeline import _STAMP_LINE_SQL
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
@@ -100,6 +101,35 @@ async def test_lines_and_their_sources_are_invisible_across_tenants() -> None:
             )
         ).one()
     assert tuple(counts) == (0, 0)
+
+
+async def test_what_is_added_on_the_line_page_is_in_knowledge_and_picked_beside_the_others(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def kept(**_: object) -> None:
+        return None
+
+    monkeypatch.setattr(storage, "store_kb_object", kept)
+    tenant_id, agent_id, token = await _tenant()
+    line_id = await _line(tenant_id, agent_id, script=False)
+    url = f"/v1/inbound-lines/{line_id}/sources"
+    async with AsyncClient(
+        transport=ASGITransport(app=app),
+        base_url="http://test",
+        headers={"Authorization": f"Bearer {token}"},
+    ) as client:
+        first = await client.post(f"{url}/note", json={"title": "Prices", "note": "Visit: 300."})
+        # The same name again is a second note, never the first one's next version.
+        second = await client.post(f"{url}/note", json={"title": "Prices", "note": "Scan: 900."})
+        upload = {"file": ("timings.txt", b"Open 9 to 6, closed on Sunday.", "text/plain")}
+        filed = await client.post(f"{url}/upload", files=upload)
+        notes = await client.get("/v1/kb/notes")
+    assert (first.status_code, second.status_code, filed.status_code) == (201, 201, 201), filed.text
+    picked = filed.json()["source_ids"]
+    assert len(picked) == 3
+    assert picked[:2] == second.json()["source_ids"]
+    named = {note["id"]: note["name"] for note in notes.json()["notes"]}
+    assert [named[source] for source in picked[:2]] == ["Prices", "Prices (2)"]
 
 
 async def test_a_live_line_answers_its_numbers_on_its_own_engine_agent() -> None:

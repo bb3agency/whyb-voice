@@ -16,15 +16,18 @@
  */
 
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
-import { ChevronDown, Download, ListChecks, Plus } from "lucide-react";
+import { ChevronDown, ListChecks } from "lucide-react";
 import Link from "next/link";
 import type { UseMutationResult, UseQueryResult } from "@tanstack/react-query";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Menu, type MenuItem } from "@/components/arc/menu";
+import { RowCards } from "@/components/callSentence";
+import { Panel } from "@/components/console/panel";
+import { TEXT_ACTION } from "@/components/console/section";
 import { useFormValidation } from "@/components/formValidation";
 import { LeadSuggestions } from "@/components/leadFields/LeadSuggestions";
-import { ProblemNotice, SECONDARY_BUTTON, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
+import { ProblemNotice, SECONDARY_BUTTON, Skeleton } from "@/components/ui";
 import { ApiProblem } from "@/lib/api/client";
 import { useCampaigns } from "@/lib/api/campaigns";
 import {
@@ -66,6 +69,8 @@ export function notesTakeEffect(appliedNow: boolean, status: string | null | und
 export function lineNotesTakeEffect(appliedNow: boolean): string {
   return appliedNow ? "Starts from its next call." : "Starts when you put the line live.";
 }
+
+const lowerFirst = (words: string) => words.charAt(0).toLowerCase() + words.slice(1);
 
 const NOUN: Record<JobKind, string> = { campaign: "campaign", line: "line" };
 
@@ -198,9 +203,14 @@ export function JobNotes(props: JobProps) {
       value={notes.data ? notes.data.fields.map((field) => field.label).join(", ") || "Name and number only" : notes.error ? NOT_LOADED : undefined}
       done={notes.data !== undefined && waiting === 0}
       hint={props.hint ?? "The details its calls write down."}
-      info={`The agent asks for these on this ${noun}'s calls and writes them on the lead.`}
+      info={
+        <>
+          <p>{`The agent asks for these on this ${noun}'s calls and writes them on the lead.`}</p>
+          {notes.data ? <p>{`Saved changes: ${lowerFirst(props.takeEffect(notes.data.applied_now))} Old leads keep their values.`}</p> : null}
+        </>
+      }
     >
-      {body}
+      <RowCards>{body}</RowCards>
     </FoldSection>
   );
 }
@@ -287,7 +297,7 @@ function ImportMenu({
       trigger={
         <button
           type="button"
-          className={SECONDARY_BUTTON_SM}
+          className={`${TEXT_ACTION} mx-0`}
           disabled={disabled}
           title={title}
           onPointerDown={want}
@@ -295,7 +305,6 @@ function ImportMenu({
           onFocus={want}
           onClick={want}
         >
-          <Download aria-hidden className="h-4 w-4" />
           {offered && offered.fields.length > 0 ? "Import" : `Import from another ${noun}`}
           <ChevronDown aria-hidden className="h-4 w-4" />
         </button>
@@ -315,6 +324,7 @@ function NotesEditor({
   refusal,
   takeEffect,
   offered,
+  bare,
 }: JobProps & { latest: Notes; source: JobNotesSource; suggestions: LeadSuggestionsApi; onReload: () => void }) {
   const eg = source.useExamples();
   const save = source.useSave(kind, jobId);
@@ -420,7 +430,7 @@ function NotesEditor({
 
   return (
     <form
-      className="space-y-4"
+      className="space-y-3"
       noValidate
       onSubmit={valid.onSubmit(() => {
         setSavedFrom("save");
@@ -440,87 +450,100 @@ function NotesEditor({
       />
       {savedFrom === "again" && saveRefusal}
       {importError != null && <ProblemNotice error={importError} />}
-      {imported && dirty && (
-        <p role="status" className="text-meta text-ink-muted">
-          Loaded from {imported}. Save to keep it.
-        </p>
-      )}
-      {rows.length === 0 ? (
-        <div>
-          <p className="text-body text-ink">No details yet.</p>
-          <p className="mt-1 text-meta text-ink-muted">Calls still note name, number and a summary.</p>
+      <Panel className="py-1!">
+        {imported && dirty && (
+          <p role="status" className="border-b border-line py-3 text-meta text-ink-muted">
+            Loaded from {imported}. Save to keep it.
+          </p>
+        )}
+        {rows.length === 0 ? (
+          <div className="border-b border-line py-3">
+            <p className="text-body text-ink">No details yet.</p>
+            <p className="text-meta text-ink-muted">Calls still note name, number and a summary.</p>
+          </div>
+        ) : (
+          <ul aria-label="Details its calls note" className="divide-y divide-line border-b border-line">
+            {rows.map((row, index) => (
+              <FieldEditorRow
+                eg={eg}
+                key={row.uid}
+                row={row}
+                index={index}
+                total={rows.length}
+                disabled={disabled}
+                validation={valid}
+                noun="detail"
+                onChange={(patch) => patchRow(row.uid, patch)}
+                onDelete={() => setRows((current) => current.filter((r) => r.uid !== row.uid))}
+                onMoveUp={() => move(index, -1)}
+                onMoveDown={() => move(index, 1)}
+              />
+            ))}
+          </ul>
+        )}
+        <div className="-mx-2 flex flex-wrap items-center py-1.5 sm:gap-x-2">
+          <button
+            type="button"
+            className={`${TEXT_ACTION} mx-0`}
+            disabled={disabled}
+            title={refusal}
+            onClick={() => setRows((current) => [...current, blankRow()])}
+          >
+            Add a detail
+          </button>
+          <ImportMenu
+            kind={kind}
+            jobId={jobId}
+            disabled={disabled || importing}
+            title={refusal}
+            offered={offered}
+            source={source}
+            onImport={(choice) => void importFrom(choice)}
+          />
+          {/* On the job's own page its Alerts row is right there. */}
+          {bare && data.fields.length > 0 && alertsHref ? (
+            <Link className={`${TEXT_ACTION} mx-0`} href={alertsHref}>
+              Set alerts
+            </Link>
+          ) : null}
         </div>
-      ) : (
-        <ul className="divide-y divide-line border-y border-line">
-          {rows.map((row, index) => (
-            <FieldEditorRow
-              eg={eg}
-              key={row.uid}
-              row={row}
-              index={index}
-              total={rows.length}
-              disabled={disabled}
-              validation={valid}
-              noun="detail"
-              onChange={(patch) => patchRow(row.uid, patch)}
-              onDelete={() => setRows((current) => current.filter((r) => r.uid !== row.uid))}
-              onMoveUp={() => move(index, -1)}
-              onMoveDown={() => move(index, 1)}
-            />
-          ))}
-        </ul>
-      )}
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          className={SECONDARY_BUTTON_SM}
-          disabled={disabled}
-          title={refusal}
-          onClick={() => setRows((current) => [...current, blankRow()])}
-        >
-          <Plus aria-hidden className="h-4 w-4" />
-          Add a detail
-        </button>
-        <ImportMenu
-          kind={kind}
-          jobId={jobId}
-          disabled={disabled || importing}
-          title={refusal}
-          offered={offered}
-          source={source}
-          onImport={(choice) => void importFrom(choice)}
-        />
-      </div>
-      <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
-        <ActionButton
-          type="submit"
-          variant="primary-sm"
-          status={feedback.status}
-          pendingLabel="Saving…"
-          successLabel="Saved"
-          disabled={!canWrite || (feedback.status === "idle" && !dirty && !kept)}
-          title={refusal}
-        >
-          Save
-        </ActionButton>
-        {tried && clientError ? (
-          <span role="alert" className="text-meta text-danger">
-            {clientError}
-          </span>
-        ) : dirty && feedback.status !== "pending" && feedback.status !== "success" ? (
-          <span className="text-xs text-ink-muted">You have unsaved changes.</span>
+        {dirty || kept || feedback.status !== "idle" || saveRefusal ? (
+          <div className="space-y-2 border-t border-line py-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <ActionButton
+                type="submit"
+                variant="primary-sm"
+                status={feedback.status}
+                pendingLabel="Saving…"
+                successLabel="Saved"
+                disabled={!canWrite || (feedback.status === "idle" && !dirty && !kept)}
+                title={refusal}
+              >
+                Save
+              </ActionButton>
+              {dirty && !save.isPending ? (
+                <ActionButton
+                  variant="secondary-sm"
+                  onClick={() => {
+                    save.reset();
+                    setTried(false);
+                    takeLatest();
+                  }}
+                >
+                  Cancel
+                </ActionButton>
+              ) : null}
+              {tried && clientError ? (
+                <span role="alert" className="text-meta text-danger">
+                  {clientError}
+                </span>
+              ) : null}
+              {savedFrom === "save" && saveRefusal}
+            </div>
+            <p className="text-meta text-ink-muted">{takeEffect(data.applied_now)} Old leads keep their values.</p>
+          </div>
         ) : null}
-        {savedFrom === "save" && saveRefusal}
-      </div>
-      <p className="text-xs text-ink-muted">{takeEffect(data.applied_now)} Old leads keep their values.</p>
-      {data.fields.length > 0 && alertsHref && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <p className="text-xs text-ink-muted">Want your team told about an answer?</p>
-          <Link className={SECONDARY_BUTTON_SM} href={alertsHref}>
-            Set alerts
-          </Link>
-        </div>
-      )}
+      </Panel>
     </form>
   );
 }

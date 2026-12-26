@@ -21,6 +21,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ExpandableText } from "@/components/arc/expandable-text";
+import { RowCards } from "@/components/callSentence";
 import { TEXT_ACTION } from "@/components/console/section";
 import { ScriptDraftLive } from "@/components/scriptDraft/ScriptDraftLive";
 import { FIELD, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
@@ -61,7 +62,7 @@ import {
   useScriptChecks,
 } from "@/lib/api/scriptChecks";
 
-import { AddSourceForm, SOURCES_HINT, SOURCES_INFO } from "./AddSource";
+import { SOURCES_HINT, SOURCES_INFO } from "./AddSource";
 import { GENERATE_LABEL, PipGenerateBand } from "./PipGenerateBand";
 import { MAIN_TASK_SECTION, MATERIALS_SECTION, SCRIPT_SECTION } from "./campaignSections";
 import { CopyScript } from "./CopyScript";
@@ -357,26 +358,16 @@ function Sources({ campaignId, space, canWrite, refusal }: Props) {
       value={names === null ? undefined : names.length > 0 ? names.join(", ") : "None picked"}
       done={names !== null && names.length > 0}
     >
-      <div className="space-y-4">
+      <RowCards>
         <SourcePicker
           saved={space.source_ids}
           legend="Files and notes for this campaign"
           canWrite={canWrite}
           refusal={refusal}
           save={save}
-          emptyAction={false}
+          add={add}
         />
-        <AddSourceForm
-          canWrite={canWrite}
-          refusal={refusal}
-          onAdd={(item) => {
-            add.reset();
-            return add.mutateAsync(item);
-          }}
-          adding={add.isPending}
-          addError={add.error}
-        />
-      </div>
+      </RowCards>
     </FoldSection>
   );
 }
