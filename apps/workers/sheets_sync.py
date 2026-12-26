@@ -24,7 +24,7 @@ next to it — and a blocking HTTP call there would stall every other delivery o
 
 **There is no second definition of "delivered".** This module owns the mapping and the
 transport ONLY. The delivery id, the forensic row in `webhook_deliveries`, the dedupe and
-the retry ladder all stay in `outbound_webhooks.py`, shared with the webhook path, because
+the retry schedule all stay in `outbound_webhooks.py`, shared with the webhook path, because
 a client asking "did my lead arrive?" must get an answer built the same way whichever box
 they ticked.
 
@@ -61,6 +61,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Protocol
 from uuid import UUID
+
+import httpx
 
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
@@ -196,7 +198,7 @@ class UnconfiguredSheetsTransport:
     Returning APPENDED would put a green `delivered` on the client's own delivery screen
     for a sheet that stayed empty forever, which is the exact failure
     `transport.NullTransport` exists to prevent on the email side. REJECTED rather than
-    TRANSPORT_FAILED because three retries cannot provision a service account.
+    TRANSPORT_FAILED because no retry can provision a service account.
     """
 
     name = "unconfigured"
@@ -258,6 +260,10 @@ async def _no_token(_http: Any) -> str | None:
     return None
 
 
+class TokenUnavailableError(Exception):
+    """No access token could be had just now, which says nothing about the client's connection."""
+
+
 def client_token_source(tenant_id: UUID, credential_id: UUID) -> TokenSource:
     """Mint an access token from this tenant's Google Sheets connection, inside the tenant.
 
@@ -268,7 +274,8 @@ def client_token_source(tenant_id: UUID, credential_id: UUID) -> TokenSource:
 
     async def source(http: Any) -> str | None:
         from apps.api.actions import credentials as creds
-        from apps.api.actions.execution import access_token_for
+        from apps.api.actions.execution import TokenRefreshUnavailableError, access_token_for
+        from apps.api.core.errors import ProblemError
         from apps.api.db.session import tenant_session
 
         async with tenant_session(tenant_id) as session:
@@ -277,15 +284,21 @@ def client_token_source(tenant_id: UUID, credential_id: UUID) -> TokenSource:
                     session, tenant_id=tenant_id, credential_id=credential_id
                 )
             except creds.CredentialUnusableError:
-                # Raised past here it would leave the delivery job as a non-`Retry`: one
-                # try, no delivery row, no alert. A connection we cannot open is a lapsed
-                # one to the ladder.
+                # Raised past here it would end the delivery job with no delivery row and no
+                # alert. Connecting again mends it, as it does a lapsed connection.
                 log.warning("sheet_connection_unusable", extra={"tenant_id": str(tenant_id)})
                 return None
         if resolved is None or resolved.kind != "google_sheets":
             log.info("sheet_connection_missing", extra={"tenant_id": str(tenant_id)})
             return None
-        return await access_token_for(resolved, credential_id=credential_id, client=http)
+        try:
+            return await access_token_for(
+                resolved, credential_id=credential_id, client=http, raise_unavailable=True
+            )
+        except (httpx.HTTPError, TokenRefreshUnavailableError, ProblemError) as exc:
+            # Google's token endpoint did not answer, or our own sign-in app is not set up.
+            log.warning("sheet_token_unavailable", extra={"error": type(exc).__name__})
+            raise TokenUnavailableError from exc
 
     return source
 
@@ -306,9 +319,8 @@ async def append_event(
     """Turn one normalized event into one row and hand it to the transport.
 
     Returns the SAME `DeliveryResult` the signed POST returns, with `transient` stated
-    explicitly — there is no status code here for the ladder to reason about, so an
-    unstated result would read as a blip and a permanent refusal would be retried three
-    times to reach the same no.
+    explicitly — there is no status code here to reason about, so an unstated result would
+    read as a blip and a permanent refusal would be retried for a day to reach the same no.
 
     `data` arrives with the caller's full number (`service.sends_full_phone`) and with its
     transcript-derived text already redacted. Nothing is masked or un-masked here.
@@ -385,6 +397,7 @@ __all__ = [
     "ConsoleSheetsTransport",
     "SheetAppend",
     "SheetsTransport",
+    "TokenUnavailableError",
     "UnconfiguredSheetsTransport",
     "append_event",
     "client_token_source",

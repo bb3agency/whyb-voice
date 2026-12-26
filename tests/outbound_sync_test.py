@@ -482,31 +482,14 @@ async def test_two_dispatchers_running_at_once_never_claim_the_same_message() ->
 
 
 async def test_the_last_allowed_try_knows_it_is_the_last(monkeypatch) -> None:
-    """Regression from the runbook audit: the worker's exhaustion threshold said 5
-    while ARQ's real budget said 3, so ARQ stopped retrying before the worker ever
-    considered itself exhausted — and the `outbound_webhook_exhausted` alert could
-    not fire. The two numbers must be the same object, not coincidentally equal.
-
-    The earlier version of this test then handed the worker `{"job_try": 3}` directly,
-    which is the one thing it must never do. `job_try` is arq's to write, and injecting
-    it asserted only that an `if` compares two integers — it could not, and did not,
-    notice that arq never retried the job at all, so the branch it was "covering" was
-    unreachable in production. The real ladder is exercised in
-    `tests/reliability_audit_test.py::test_a_raising_job_is_actually_retried_by_a_real_worker`,
-    on a real worker with a real attempt count. What is left here is the part that IS a
-    pure unit question: given that this is the last try, does the job give up loudly?
-    """
+    """A last try that does not know it is the last ends in silence: the client's integration
+    is stale and nobody is told. arq's own budget is pinned beside it, because a worker that
+    stops under a delivery has it run again."""
     from apps.api.core.queue import WORKER_MAX_TRIES
     from apps.workers.settings import WorkerSettings
 
-    assert service.MAX_ATTEMPTS is WORKER_MAX_TRIES, "one budget, one source"
     assert WorkerSettings.max_tries is WORKER_MAX_TRIES
     assert WorkerSettings.retry_jobs is True, "max_tries means nothing without retries on"
-
-    # The budget must leave room for the backoff curve to have a step per retry.
-    from apps.workers.outbound_webhooks import RETRY_BACKOFF_S
-
-    assert len(RETRY_BACKOFF_S) == WORKER_MAX_TRIES - 1, "one wait per retry, none after the last"
 
     tenant_id, endpoint_id = await _tenant_with_endpoint(url="https://down.example/hook")
     fired: list[str] = []

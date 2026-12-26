@@ -34,6 +34,8 @@ import json
 import logging
 import time
 import uuid
+from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import Any
 from urllib.parse import unquote
 from uuid import UUID
@@ -60,7 +62,6 @@ from apps.workers.google_sheets import (
     column_letter,
 )
 from apps.workers.sheets_sync import AppendStatus, SheetAppend
-from arq import Retry
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
 
@@ -195,22 +196,51 @@ async def test_each_append_asks_the_clients_connection_for_its_token() -> None:
     assert len(fake.appends) == 3
 
 
-async def test_a_lapsed_connection_is_transient_and_writes_nothing() -> None:
-    """A revoked Google connection and a blip at Google's token endpoint look the same
-    here; transient, so the shared ladder tries twice more and then alerts."""
+async def test_access_the_client_withdrew_is_told_at_once_and_writes_nothing() -> None:
+    """No retry gives it back, and a day of them would hide it from the client for a day."""
     fake = FakeGoogle()
     result = await _append(fake, source=TokenSource(token=None))
-    assert result.status is AppendStatus.TRANSPORT_FAILED
+    assert result.status is AppendStatus.REJECTED
     assert result.reason == AUTH_FAILED_REASON
     assert fake.appends == [], "nothing may be written with no token"
+
+
+@pytest.mark.parametrize("answer", ["busy", "no answer", "our app is not set up"])
+async def test_a_token_google_cannot_give_just_now_is_asked_for_again(
+    answer: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from apps.api.actions import credentials as creds
+    from apps.api.actions import execution, oauth
+
+    raised: dict[str, Exception] = {
+        "busy": execution.TokenRefreshUnavailableError(503),
+        "no answer": httpx.ConnectError("no route"),
+        "our app is not set up": oauth.unavailable("google_sheets"),
+    }
+
+    async def _held(*_a: Any, **_k: Any) -> Any:
+        return SimpleNamespace(kind="google_sheets")
+
+    async def _token(*_a: Any, **_k: Any) -> tuple[str, dict[str, Any]]:
+        raise raised[answer]
+
+    monkeypatch.setattr(creds, "resolve_credential", _held)
+    monkeypatch.setattr(execution, "_access_token", _token)
+    fake = FakeGoogle()
+    async with fake.client() as client:
+        result = await GoogleSheetsTransport(
+            sheets_sync.client_token_source(uuid7(), uuid7()), client=client
+        ).append(_request())
+    assert result.status is AppendStatus.TRANSPORT_FAILED
+    assert result.reason == google_sheets.UNAVAILABLE_REASON
+    assert fake.appends == []
 
 
 async def test_a_connection_that_cannot_be_opened_yields_no_token_rather_than_raising(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """An exception out of the token source escapes the append and the delivery job as a
-    non-`Retry`, so arq ends the job after one try and no delivery row says what happened.
-    A connection whose secret cannot be unsealed is a lapsed connection to the ladder."""
+    """An exception out of the token source would end the delivery job with no delivery row.
+    A connection whose secret cannot be unsealed is a lapsed one: connecting again mends it."""
     from apps.api.actions import credentials as creds
 
     async def _unusable(*_a: Any, **_k: Any) -> creds.ResolvedCredential:
@@ -635,26 +665,43 @@ async def test_a_sheet_a_client_never_shared_lands_on_their_own_queue(
     assert items[0].href == "/integrations"
 
 
-async def test_google_being_busy_climbs_the_same_ladder_as_a_webhook(
+async def test_google_being_busy_waits_on_the_same_schedule_as_a_webhook(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """A Google that is down for hours loses no row (D-1233)."""
     tenant_id, endpoint_id = await _tenant_with_sheet_endpoint()
     delivery_id = uuid7()
     fake = FakeGoogle()
     fake.append_status = 429
+    alerts: list[str] = []
+    monkeypatch.setattr(outbound_webhooks, "alert", lambda stage, code, **kw: alerts.append(code))
+    payload = _payload(tenant_id, endpoint_id, delivery_id)
 
     async with fake.client() as client:
         _install(monkeypatch, fake, client)
-        with pytest.raises(Retry) as raised:
-            await outbound_webhooks.deliver_outbound_webhook(
-                {"job_try": 1}, _payload(tenant_id, endpoint_id, delivery_id)
+        for attempt, wait in enumerate(service.WEBHOOK_RETRY_SCHEDULE, start=1):
+            before = datetime.now(UTC)
+            outcome = await outbound_webhooks.deliver_outbound_webhook(
+                {"job_try": 1}, {**payload, "attempt": attempt}
             )
-    # The SHARED ladder, not a second backoff loop inside the adapter.
-    step_ms = outbound_webhooks.RETRY_BACKOFF_S[0] * 1000
-    assert raised.value.defer_score is not None
-    assert step_ms / 2 <= raised.value.defer_score <= step_ms, "equal jitter: within the first step"
-    status, attempts, _source, reason = await _delivery_row(tenant_id, delivery_id) or ()
-    assert (status, attempts, reason) == (service.RETRYING, 1, RATE_LIMITED_REASON)
+            assert outcome.startswith(f"retry {attempt + 1} at ")
+            due = datetime.fromisoformat(outcome.removeprefix(f"retry {attempt + 1} at "))
+            assert before + wait <= due <= datetime.now(UTC) + wait
+            row = await _delivery_row(tenant_id, delivery_id) or ()
+            assert (row[0], row[1], row[3]) == (service.RETRYING, attempt, RATE_LIMITED_REASON)
+        assert alerts == [], "still being tried"
+        last = service.WEBHOOK_MAX_ATTEMPTS
+        outcome = await outbound_webhooks.deliver_outbound_webhook(
+            {"job_try": 1}, {**payload, "attempt": last}
+        )
+        assert outcome == f"exhausted after {last}"
+        assert alerts == ["outbound_webhook_exhausted"]
+        # Google is back and the client presses "Send again": one row.
+        fake.append_status = 200
+        await outbound_webhooks.deliver_outbound_webhook(
+            {"job_try": 1}, {**payload, "attempt": last + 1}
+        )
+    assert fake.delivery_column.count(str(delivery_id)) == 1
 
 
 async def test_a_retried_job_probes_the_sheet_before_writing(
@@ -682,7 +729,7 @@ async def test_a_retried_job_probes_the_sheet_before_writing(
             attempt=1,
         )
         assert len(fake.appends) == 1
-        # arq replays it. The delivery log has nothing, so only the probe can save us.
+        # It runs again. The delivery log has nothing, so only the probe can save us.
         outcome = await outbound_webhooks.deliver_outbound_webhook({"job_try": 2}, payload)
 
     assert outcome == "delivered via sheets"
@@ -826,6 +873,12 @@ def test_every_sheets_refusal_has_a_sentence_for_the_client() -> None:
     assert not missing, f"no client-facing sentence for: {sorted(missing)}"
 
 
+def test_no_row_we_gave_up_on_is_said_to_be_tried_again() -> None:
+    """These sentences are shown for a failed delivery only, which nothing sends again."""
+    for reason, said in attention.SHEET_FAILURE_REMEDIES.items():
+        assert "will keep trying" not in said and "will try again" not in said, reason
+
+
 def test_the_delivery_log_is_still_the_one_definition_of_delivered() -> None:
     """A guard against the drift this whole slice is organised to prevent: the sheets
     path must never grow a status vocabulary of its own."""
@@ -847,9 +900,8 @@ async def test_a_google_that_never_finishes_answering_is_cut_off_not_waited_on(
     thing.
 
     The two assertions that matter are that it is BOUNDED and that it comes back as a
-    RESULT. An exception escaping here is not an `arq.Retry`, so the job would finish
-    after one attempt and no delivery row would ever say what happened — the mechanism
-    `outbound_webhooks.py` documents at length.
+    RESULT. An exception escaping here would end the job after one attempt, and no delivery
+    row would ever say what happened.
     """
     monkeypatch.setattr(google_sheets, "APPEND_BUDGET_S", 0.25)
 

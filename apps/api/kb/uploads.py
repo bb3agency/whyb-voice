@@ -897,6 +897,15 @@ _FILED_FOR_LINK_SQL: Final = (
 )
 
 
+async def drop_stored_files(session: AsyncSession, *, tenant_id: UUID, upload_id: UUID) -> None:
+    """Delete every file kept under one upload's folder, once this transaction commits."""
+    await enqueue_outbox(
+        session,
+        job=DELETE_KB_UPLOAD_OBJECTS_JOB,
+        payload={"tenant_id": str(tenant_id), "upload_id": str(upload_id)},
+    )
+
+
 async def remove_upload(session: AsyncSession, *, tenant_id: UUID, upload_id: UUID) -> None:
     """Take an upload off the agents and delete it.
 
@@ -952,11 +961,7 @@ async def remove_upload(session: AsyncSession, *, tenant_id: UUID, upload_id: UU
         await withdraw_source(session, tenant_id=tenant_id, source_id=UUID(str(later_source)))
     for gone, its_upload in [(source_id, upload_id), *filed]:
         await session.execute(text("DELETE FROM kb_sources WHERE id = :sid"), {"sid": gone})
-        await enqueue_outbox(
-            session,
-            job=DELETE_KB_UPLOAD_OBJECTS_JOB,
-            payload={"tenant_id": str(tenant_id), "upload_id": str(its_upload)},
-        )
+        await drop_stored_files(session, tenant_id=tenant_id, upload_id=UUID(str(its_upload)))
     log.info("kb_upload_removed", extra={"upload_id": str(upload_id), "source_id": str(source_id)})
 
 
@@ -972,6 +977,7 @@ __all__ = [
     "confirm_upload",
     "create_link",
     "create_upload",
+    "drop_stored_files",
     "enqueue_ingest",
     "file_extension",
     "get_upload",

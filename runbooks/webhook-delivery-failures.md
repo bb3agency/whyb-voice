@@ -164,11 +164,9 @@ ORDER BY next_attempt_at;`. A due retry whose outbox message was erased or prune
 delivery once more themselves (`POST /v1/integrations/deliveries/{id}/resend`, "Send
 again" on Integrations), under the same delivery id.
 
-**A Google Sheets append** keeps arq's shared ladder: it asks for a retry by raising
-`arq.Retry(defer=...)` — and ONLY that. A plain `raise` is terminal on the first attempt
-under arq 0.28, which is exactly how this alert was unreachable for a while; if you are
-changing this worker, that distinction is the whole ladder. `MAX_ATTEMPTS`
-(= `WORKER_MAX_TRIES`, 3) with waits of `RETRY_BACKOFF_S` = 30s then 120s.
+**A Google Sheets append** and a LeadSquared write wait on the same schedule (D-1233). A Google
+that is busy or down is tried for the whole day; a connection the client withdrew is `failed`
+at once with `google_auth_failed`, because only they can connect it again.
 
 **Two terminal strings, and they mean different things:**
 

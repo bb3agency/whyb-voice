@@ -122,7 +122,7 @@ from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.insights.detection import WORDED_TOPIC_PREFIX
 from apps.api.insights.service import scrub_quotes_for_calls
-from apps.api.kb.uploads import DELETE_KB_UPLOAD_OBJECTS_JOB
+from apps.api.kb.uploads import DELETE_KB_UPLOAD_OBJECTS_JOB, drop_stored_files
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.retrieval.caller_erasure import (
     EXPIRE_CHUNKS_SQL,
@@ -1973,11 +1973,7 @@ async def _sweep_kb_versions(
         ).all()
         for _source_id, upload_id in rows:
             if upload_id is not None:
-                await enqueue_outbox(
-                    session,
-                    job=DELETE_KB_UPLOAD_OBJECTS_JOB,
-                    payload={"tenant_id": str(tenant_id), "upload_id": str(upload_id)},
-                )
+                await drop_stored_files(session, tenant_id=tenant_id, upload_id=upload_id)
         done += len(rows)
         if len(rows) < batch:
             return done, False

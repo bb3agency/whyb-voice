@@ -945,71 +945,6 @@ async def test_a_cold_start_burst_builds_exactly_one_pool(monkeypatch: pytest.Mo
 
 
 @requires_posix_signals
-async def test_a_raising_job_is_actually_retried_by_a_real_worker(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The retry ladder every worker in this repo is written against.
-
-    `WORKER_MAX_TRIES` and `WorkerSettings.max_tries` promise three attempts, and
-    `apps/workers/outbound_webhooks.py` is built on that promise: it raises to ask for a
-    retry and treats `job_try == MAX_ATTEMPTS` as the last one. But arq 0.28 only retries
-    for `arq.Retry`, `RetryJob` or `CancelledError` — a plain exception sets `finish=True`
-    and the job leaves the queue after ONE attempt (`arq/worker.py`, the `else` branch of
-    `run_job`'s handler). So the ladder is imaginary, the last-try branch is unreachable,
-    and `outbound_webhook_exhausted` — the alert that tells us a client's integration has
-    gone stale — can never fire.
-
-    This runs a REAL worker over the REAL job function and counts real attempts. Nothing
-    is injected into `ctx`: the number asserted here is the one arq actually produced.
-    """
-    from apps.api.core.queue import WORKER_MAX_TRIES, redis_settings
-    from apps.api.integrations import service as integrations
-    from apps.workers import outbound_webhooks
-
-    tries: list[int] = []
-
-    async def _endpoint(session: Any, endpoint_id: uuid.UUID) -> dict[str, Any]:
-        # A Sheets append: the kind still on arq's shared ladder. A signed webhook waits
-        # out its own schedule as a row (`integrations.WEBHOOK_RETRY_SCHEDULE`).
-        return {"url": None, "secret": "s", "mapping": {}, "kind": "google_sheets"}
-
-    async def _refuse(**kwargs: Any) -> integrations.DeliveryResult:
-        return integrations.DeliveryResult(delivered=False, status_code=503, error="HTTP 503")
-
-    async def _record(session: Any, **kwargs: Any) -> None:
-        tries.append(int(kwargs["attempts"]))
-
-    monkeypatch.setattr(integrations, "load_endpoint", _endpoint)
-    monkeypatch.setattr(
-        outbound_webhooks, "_deliver_to_endpoint", lambda **kwargs: _refuse(**kwargs)
-    )
-    monkeypatch.setattr(integrations, "record_delivery", _record)
-    # Real backoff is minutes; the ladder's SHAPE is what is under test, not its pace.
-    monkeypatch.setattr(outbound_webhooks, "RETRY_BACKOFF_S", (0.02, 0.02))
-    monkeypatch.setattr(outbound_webhooks, "alert", lambda *a, **k: None)
-
-    attempts = await _run_one_job_to_exhaustion(
-        outbound_webhooks.deliver_outbound_webhook,
-        {
-            "tenant_id": str(uuid7()),
-            "endpoint_id": str(uuid7()),
-            "event": "lead.created",
-            "data": {"lead_id": str(uuid7())},
-            "delivery_id": str(uuid7()),
-        },
-        max_tries=WORKER_MAX_TRIES,
-        settings=redis_settings(),
-    )
-
-    assert attempts == WORKER_MAX_TRIES, (
-        f"a transient 503 must be retried up to the budget; the worker ran it {attempts} time(s)"
-    )
-    assert tries == list(range(1, WORKER_MAX_TRIES + 1)), (
-        f"and every attempt records its real try number, got {tries}"
-    )
-
-
-@requires_posix_signals
 async def test_a_permanent_rejection_is_not_retried(monkeypatch: pytest.MonkeyPatch) -> None:
     """The other half of a retry policy: knowing what NOT to retry.
 
@@ -1036,7 +971,6 @@ async def test_a_permanent_rejection_is_not_retried(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(integrations, "load_endpoint", _endpoint)
     monkeypatch.setattr(integrations, "deliver", _reject)
     monkeypatch.setattr(integrations, "record_delivery", _record)
-    monkeypatch.setattr(outbound_webhooks, "RETRY_BACKOFF_S", (0.02, 0.02))
     monkeypatch.setattr(outbound_webhooks, "alert", lambda stage, code, **kw: fired.append(code))
 
     attempts = await _run_one_job_to_exhaustion(

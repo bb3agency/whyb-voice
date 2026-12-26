@@ -32,7 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
-from apps.api.kb.uploads import DELETE_KB_UPLOAD_OBJECTS_JOB
+from apps.api.kb.uploads import drop_stored_files
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.teach import facts as fact_store
 from apps.api.teach import pinned as pinned_store
@@ -198,11 +198,7 @@ _OPEN_STATUSES: Final = ("queued", "sorting", "ready")
 async def drop_voice_note(session: AsyncSession, *, tenant_id: UUID, teaching_id: UUID) -> None:
     """Delete the sound of a teaching nobody will hear again, once this commits. Its object lies
     in the knowledge folder under the teaching's own id (`teach/routes.teach_upload`)."""
-    await enqueue_outbox(
-        session,
-        job=DELETE_KB_UPLOAD_OBJECTS_JOB,
-        payload={"tenant_id": str(tenant_id), "upload_id": str(teaching_id)},
-    )
+    await drop_stored_files(session, tenant_id=tenant_id, upload_id=teaching_id)
 
 
 async def open_teaching(session: AsyncSession, *, requested_by: UUID | None) -> Teaching | None:

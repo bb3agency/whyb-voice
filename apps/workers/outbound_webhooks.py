@@ -2,34 +2,23 @@
 
 The outbox has already guaranteed the event is real and committed. This job's only
 question is whether the client's endpoint accepted it, and its only outputs are a
-delivery row and — on a retryable failure — the next attempt: for a signed webhook or a
-LeadSquared write a `retrying` row with `next_attempt_at` on
-`service.WEBHOOK_RETRY_SCHEDULE` (about a day, waited out in the database and re-enqueued by
-`retry_outbound_deliveries`), for a Sheets append an `arq.Retry` that the shared ladder walks.
+delivery row and — on a retryable failure — the next attempt: a `retrying` row with
+`next_attempt_at` on `service.WEBHOOK_RETRY_SCHEDULE` (about a day, waited out in the database
+and re-enqueued by `retry_outbound_deliveries`).
 
 **Both D-23 endpoint kinds land here.** A signed POST (`kind='webhook'`) and a Google
 Sheets append (`kind='google_sheets'`) differ only in the transport at the end: the
-delivery id, the forensic row, the dedupe and the ladder below are shared. That is
-deliberate — a second worker would mean a second definition of "we delivered a lead",
-two delivery logs to reconcile when a client asks why a row is missing, and two ladders
-to keep in step with `WORKER_MAX_TRIES`. The sheets transport and its row mapping live
-in `apps/workers/sheets_sync.py`; everything about DELIVERY lives here.
+delivery id, the forensic row, the dedupe and the schedule are shared. That is
+deliberate: a second worker would mean a second definition of "we delivered a lead" and two
+delivery logs to reconcile when a client asks why a row is missing. The sheets transport and
+its row mapping live in `apps/workers/sheets_sync.py`; everything about DELIVERY lives here.
 
 The job keeps its name (`deliver_outbound_webhook`) because that name is arq's
 registration key and the string every queued outbox row already carries; renaming it
 would DLQ every message in flight for a wording improvement.
 
-**`arq.Retry`, not a bare `raise`.** This is not a style choice. arq 0.28 retries a job
-only for `Retry`, `RetryJob` or `CancelledError`; every other exception sets
-`finish=True` and the job leaves the queue after ONE attempt (`arq/worker.py`, the
-`else` branch in `run_job`'s handler). This module used to signal "try again later" by
-raising `RuntimeError`, so `max_tries = 3` was decorative, the `attempt >= MAX_ATTEMPTS`
-branch below was unreachable, and `outbound_webhook_exhausted` — the alert whose entire
-job is to notice that a client's integration has gone stale — could never fire in
-production. Anything raised from here that is NOT a `Retry` is a permanent stop.
-
 **Not every failure deserves a retry.** A 5xx, a timeout or a refused connection is a
-blip and gets the ladder. A 4xx (bar 408/425/429) or a redirect is the client's endpoint
+blip and gets the schedule. A 4xx (bar 408/425/429) or a redirect is the client's endpoint
 telling us the request itself is wrong: the same signed body will be rejected identically
 in two minutes, so retrying only delays the verdict on the delivery row and triples the
 load on a host that is already unhappy. We stop, record `failed`, and alert — the client
@@ -50,13 +39,11 @@ no longer exists would be noise forever.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
-from arq import Retry
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.compliance.deletion import was_emptied
 from apps.api.core.alerting import alert
@@ -75,13 +62,6 @@ log = get_logger(__name__)
 #: OUTBOUND_WEBHOOK_JOB` is the same string for the fan-out; the registration guard keeps
 #: both answering to `settings.FUNCTIONS`).
 JOB_NAME = "deliver_outbound_webhook"
-
-# Seconds to wait before each retry, indexed by the attempt that just failed. One entry
-# shorter than the budget, because the last attempt has nothing after it. Real backoff
-# (not a flat re-poll): a receiver that is restarting wants half a minute, and a
-# receiver that is genuinely down should not be re-hit every few seconds for the sake
-# of a curve that looks busy.
-RETRY_BACKOFF_S: tuple[float, ...] = (30.0, 120.0)
 
 # 4xx that ARE worth another go: the request is fine, the receiver is not ready for it.
 TRANSIENT_CLIENT_STATUS = frozenset({408, 425, 429})
@@ -290,8 +270,8 @@ async def deliver_outbound_webhook(ctx: dict[str, Any], payload: dict[str, Any])
     # one per attempt — and so a receiver deduplicating on it sees a retry as a retry.
     delivery_id = UUID(str(payload["delivery_id"])) if payload.get("delivery_id") else uuid7()
     arq_try = job_try(ctx)
-    # A scheduled retry or a "Send again" (`retry_outbound_deliveries`) names its attempt;
-    # the outbox's own run, and arq's retries of a Sheets append, count with arq.
+    # A scheduled retry or a "Send again" (`retry_outbound_deliveries`) names its attempt; the
+    # outbox's own run counts with arq, which runs a job again when a worker stopped under it.
     attempt = int(payload.get("attempt") or 1) + arq_try - 1
     # The outbox message holding this body, recorded so a later retry can re-read it.
     # None for a sweep-run attempt, whose row already names it.
@@ -384,7 +364,7 @@ async def deliver_outbound_webhook(ctx: dict[str, Any], payload: dict[str, Any])
         # A sheet cannot deduplicate for us and a duplicate row in a document a human is
         # reading cannot be un-seen, so the delivery log — the same row the forensic
         # screen shows, not a second bespoke mechanism — is the guard. Only `delivered`
-        # blocks: a recorded ATTEMPT must not, or the ladder below would be decorative.
+        # blocks: a recorded ATTEMPT must not, or nothing would ever be tried again.
         # Not applied to the webhook path, which is documented at-least-once and whose
         # receivers dedupe on the envelope id (WEBHOOKS §1.5).
         #
@@ -394,7 +374,8 @@ async def deliver_outbound_webhook(ctx: dict[str, Any], payload: dict[str, Any])
         # duplicate saw `pending` under the old shape too — the row was uncommitted for
         # the whole ten seconds of the append. What actually keeps a retry from appending
         # twice is that arq runs one attempt at a time under one job id, and this guard
-        # catches the retry AFTER the previous attempt committed.
+        # catches the retry AFTER the previous attempt committed. A scheduled retry is
+        # enqueued only once that attempt has recorded `retrying`.
         log.info("outbound_delivery_duplicate", extra={"delivery_id": str(delivery_id)})
         return "duplicate"
 
@@ -449,30 +430,17 @@ async def deliver_outbound_webhook(ctx: dict[str, Any], payload: dict[str, Any])
         result=result,
     )
 
-    # A signed webhook and a LeadSquared write wait for their next attempt as a row (`service.
-    # WEBHOOK_RETRY_SCHEDULE`); a Sheets append keeps arq's shared ladder below.
-    kind = _kind_of(endpoint)
     transient = not result.delivered and _is_transient(result)
-    scheduled = kind != service.SHEET_KIND and transient and attempt < service.WEBHOOK_MAX_ATTEMPTS
-    arq_retry = transient and kind == service.SHEET_KIND and arq_try < service.MAX_ATTEMPTS
+    scheduled = transient and attempt < service.WEBHOOK_MAX_ATTEMPTS
     next_attempt_at = (
         datetime.now(UTC) + service.WEBHOOK_RETRY_SCHEDULE[attempt - 1] if scheduled else None
     )
-    retry_delay_s = ladder_delay_s(RETRY_BACKOFF_S, arq_try) if arq_retry else 0.0
-    if arq_retry:
-        # Still being retried by arq, so `retrying` rather than `failed`: a failed row is on
-        # the Needs-attention queue and offers "Send again", which would start a second
-        # append beside the queued one. The time is the sweep's backstop for a retry the
-        # queue lost, one claim lease after arq's own; the next attempt overwrites it.
-        next_attempt_at = (
-            datetime.now(UTC) + timedelta(seconds=retry_delay_s) + service.RETRY_CLAIM_LEASE
-        )
     skipped = result.error in leadsquared.SKIPPED_REASONS
     if result.delivered:
         status = "delivered"
     elif skipped:
         status = "skipped"
-    elif scheduled or arq_retry:
+    elif scheduled:
         status = service.RETRYING
     else:
         status = "failed"
@@ -530,11 +498,6 @@ async def deliver_outbound_webhook(ctx: dict[str, Any], payload: dict[str, Any])
     if scheduled:
         assert next_attempt_at is not None
         return f"retry {attempt + 1} at {next_attempt_at.isoformat()}"
-    if arq_retry:
-        # The one exception type arq treats as "not finished". The delivery row is
-        # already committed — the session closed above — so the retry starts from a
-        # recorded attempt, not from nothing.
-        raise Retry(defer=retry_delay_s)
 
     # Give up loudly, whether the budget ran out or the endpoint rejected the request
     # outright. The client's integration is broken and someone has to know; a silent

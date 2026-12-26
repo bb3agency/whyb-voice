@@ -368,20 +368,20 @@ SHEET_FAILURE_REMEDIES: dict[str, str] = {
         "Google Sheets on the Integrations page and connect it again."
     ),
     "google_rate_limited": (
-        "Google was busy and would not take the row. We will keep trying; no action "
-        "needed unless this repeats for hours."
+        "Google was busy and would not take the row, so it is not in your sheet. Press "
+        "Send again on the Integrations page."
     ),
     "google_unavailable": (
-        "Google Sheets was unavailable. We will keep trying; no action needed unless "
-        "this repeats for hours."
+        "Google Sheets could not be reached, so the row is not in your sheet. Press Send "
+        "again on the Integrations page."
     ),
     "google_deadline_exceeded": (
-        "Google took too long to accept the row, so we stopped waiting rather than hold "
-        "up your other leads. We will keep trying; no action needed unless this repeats."
+        "Google took too long to accept the row. Check your sheet for it, and press Send "
+        "again on the Integrations page if it is missing."
     ),
     "dedupe_probe_failed": (
-        "We could not check your sheet before writing, so we did not write — that is "
-        "deliberate, it prevents a duplicate row. We will try again."
+        "Google would not let us check whether this row is already in your sheet, so we did "
+        "not write it. Press Send again on the Integrations page."
     ),
     "dev_sink_refused_outside_local": (
         "Google Sheets delivery is misconfigured on our side — nothing for you to do. "

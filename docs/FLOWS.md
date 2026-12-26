@@ -575,14 +575,12 @@ for every call, or only for those that chose it, and either may be switched for 
 
 `embed_if_resolved(call corpus)` is M3, NOT in the shipped pipeline
 (`apps/workers/pipeline.py` stops at outbound sync).
-Retry budget: **3 attempts** — one number, `WORKER_MAX_TRIES` in
-`apps/api/core/queue.py`, read by the ARQ worker and by the delivery worker's
-exhaustion check. Outbound webhook deliveries wait **30s then 120s**
-(`RETRY_BACKOFF_S` in `apps/workers/outbound_webhooks.py`), and the ingest job — the one
-that copies the recording — waits on the **same 30s/120s ladder** (`RETRY_BACKOFF_S` in
+Retry budget of a job: **3 attempts**, `WORKER_MAX_TRIES` in `apps/api/core/queue.py`. The
+ingest job, the one that copies the recording, waits **30s then 120s** (`RETRY_BACKOFF_S` in
 `apps/workers/pipeline.py`, one entry shorter than the budget because the last attempt has
-nothing after it). So the outside edge of "not yet definitely lost" is 150s of backoff plus
-three attempts, not 60s. **Not everything is retried**: transport failures, 5xx, 408, 425 and
+nothing after it). A delivery to a client's own system (webhook, LeadSquared, Google Sheet) has
+its own schedule: 8 attempts over about 27½ hours (`integrations/service.WEBHOOK_RETRY_SCHEDULE`).
+**Not everything is retried**: transport failures, 5xx, 408, 425 and
 429 get the ladder, while any other 4xx is a verdict on the request — it stops on the
 first attempt and is recorded `rejected {code}`, because retrying a 400 three times
 only delays the verdict and triples load on an unhappy host. DLQ + Sentry alert on

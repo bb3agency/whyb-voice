@@ -436,6 +436,16 @@ git -C /var/www/whyb ls-tree --name-only <previous-sha> apps/api/integrations/se
 If you are already on one that is too old, deploy a newer release again. A delivery refused meanwhile
 (401, 403) is not tried again by itself: it stands as failed, and the client sends it again from its list.
 
+### 4d. Going back past `c9e2b7f4a1d6` (26 Dec 2026): campaigns of a reopened account
+
+A release without that migration does not know why such a campaign is paused, and the campaign screens of
+that account show an error. Clear the reason right after the rollback; the campaigns stay paused and their
+owner starts them again:
+
+```
+sudo -u postgres psql -d whyb -v ON_ERROR_STOP=1 -c "UPDATE campaigns SET auto_pause_reason = NULL WHERE auto_pause_reason = 'account_reopened' RETURNING id"
+```
+
 ## 5. Failed at `deploy web` or the nginx steps
 
 Containers are already swapped and healthy; this is the tail of the deploy.

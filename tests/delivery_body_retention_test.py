@@ -310,23 +310,19 @@ async def test_a_retry_that_cannot_store_does_not_wipe_the_body_it_already_had(
 ) -> None:
     """`COALESCE` on the reference. Best-effort storage may only ever GAIN a reference.
 
-    Both attempts run at the LAST rung of the ladder (`MAX_ATTEMPTS`), so the job records
-    and returns instead of raising `arq.Retry` — the ladder itself is
-    `outbound_sync_test`'s subject, not this file's.
+    The schedule itself is `webhook_retry_schedule_test`'s subject, not this file's.
     """
     tenant_id, endpoint_id = await _tenant_with_endpoint()
     _receiver(monkeypatch, status_code=500)
     delivery_id = uuid7()
 
-    await _run_delivery(
-        tenant_id, endpoint_id, delivery_id=delivery_id, attempt=service.MAX_ATTEMPTS
-    )
+    await _run_delivery(tenant_id, endpoint_id, delivery_id=delivery_id, attempt=3)
     first = await _payload_ref(tenant_id, delivery_id)
     assert first is not None
 
     s3.fail = True
     await deliver_outbound_webhook(
-        {"job_try": service.MAX_ATTEMPTS},
+        {"job_try": 3},
         {
             "tenant_id": str(tenant_id),
             "endpoint_id": str(endpoint_id),

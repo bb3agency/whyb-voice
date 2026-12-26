@@ -98,7 +98,6 @@ from whyb_shared.calling_window import IST
 from apps.api.compliance.audit import write_audit
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger, redact_mapping
-from apps.api.core.queue import WORKER_MAX_TRIES
 from apps.api.core.spreadsheet_safety import disarm_for_sheets
 from apps.api.crm.turn_times import TimedLine, line_times, stored_timeline
 from apps.api.db.base import uuid7
@@ -274,20 +273,15 @@ DELIVERY_HEADER = "X-Whyb-Delivery"
 LEGACY_HEADER_PREFIX = "X-Calevate-"
 
 # Receivers are third-party endpoints on Indian SMB infrastructure; slow is normal,
-# hanging is not. The retry ladder is ARQ's, so the exhaustion threshold MUST be
-# ARQ's budget — a local number larger than the real one means the last try does not
-# know it is the last, and the exhausted alert never fires (found by the runbook
-# audit, pinned by a test).
+# hanging is not.
 DELIVERY_TIMEOUT_S = 10.0
-MAX_ATTEMPTS = WORKER_MAX_TRIES
 
-#: The retry schedule of a signed webhook and of a LeadSquared write: the wait before each retry,
+#: The retry schedule of every delivery, whatever its destination (D-1233): the wait before each,
 #: indexed by the attempt that just failed: eight attempts over about 27.6 hours. The first six
 #: waits are the Standard Webhooks recommended schedule (5s, 5m, 30m, 2h, 5h, 10h; spec/standard-
 #: webhooks.md "Retry schedule", read 26 Oct 2026), which then goes on to 14h, 20h and 24h;
 #: we stop after one more 10h, so a receiver down for a day still gets every lead and a
-#: dead one is reported the next day rather than the third. The
-#: Sheets append keeps the shared `MAX_ATTEMPTS` ladder. The waits are rows, not arq
+#: dead one is reported the next day rather than the third. The waits are rows, not arq
 #: deferrals: `webhook_deliveries.next_attempt_at`, swept by
 #: `workers/outbound_webhooks.retry_outbound_deliveries`, so a redeploy or a Redis restart
 #: loses none of them.
@@ -345,7 +339,7 @@ class DeliveryResult:
     # from the HTTP status" — the webhook path's rules, which are the only ones a status
     # code can express. A transport with no status codes (the sheets append) MUST say,
     # because "no status" would otherwise read as a transport blip and a permanent
-    # refusal would climb the ladder three times to reach the same no.
+    # refusal would be tried again for a day to reach the same no.
     transient: bool | None = None
     # EXACTLY what went on the wire, for the delivery-body retention (D-23). Reported by
     # the transport rather than rebuilt by the caller, because a body rebuilt from the
@@ -1519,7 +1513,7 @@ RETRY_SWEEP_BATCH: Final = 200
 #: pushes `next_attempt_at` this far ahead rather than clearing it (a visibility timeout,
 #: the SQS pattern): the attempt's own `record_delivery` overwrites it with the next
 #: scheduled time or NULL, so only an attempt that never recorded an outcome — a job that
-#: raised something other than `arq.Retry`, or hit `job_timeout` — is re-claimed. Clearing
+#: raised, or hit `job_timeout` — is re-claimed. Clearing
 #: it left such a row `retrying` with no next attempt, which no sweep reads and "Send
 #: again" refuses (it needs `failed`). Longer than the worker's `job_timeout` (300 s) and
 #: than the job's result window (`OUTBOX_RESULT_WINDOW_S`, 5 min), so a live attempt is
@@ -2326,7 +2320,6 @@ __all__ = [
     "HELD_SECRET_SQL",
     "INBOUND_REFUSAL_ALERTS",
     "LEGACY_HEADER_PREFIX",
-    "MAX_ATTEMPTS",
     "MAX_LIVE_ENDPOINTS",
     "ONCE_PER_CALL_EVENTS",
     "RAW_TRANSCRIPT_INCLUDED_ACTION",

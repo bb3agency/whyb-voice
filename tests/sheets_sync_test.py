@@ -7,8 +7,7 @@ it to the SAME definition of "we delivered a lead" rather than a second, diverge
 1. **One delivery log.** A sheets append lands in `webhook_deliveries(direction='out')`
    with the tenant's `endpoint_id`, exactly like a POST, so the delivery screen answers
    "did it reach my sheet?" without a support ticket.
-2. **One retry ladder.** `arq.Retry`, the same `RETRY_BACKOFF_S`, the same
-   `WORKER_MAX_TRIES`, the same exhausted alert.
+2. **One retry schedule.** `service.WEBHOOK_RETRY_SCHEDULE` and the same exhausted alert.
 3. **Idempotency comes from that log, not from a second mechanism.** A duplicate row in
    a document a human is reading cannot be un-seen; the delivery row is what prevents it.
 4. **A missing credential REFUSES rather than pretending.** There is no Google service
@@ -37,7 +36,6 @@ from uuid import UUID
 
 import pytest
 from apps.api.core.logging import JsonFormatter
-from apps.api.core.queue import WORKER_MAX_TRIES
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
@@ -53,7 +51,6 @@ from apps.workers.sheets_sync import (
     UnconfiguredSheetsTransport,
     get_sheets_transport,
 )
-from arq import Retry
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
 
@@ -587,21 +584,21 @@ async def test_the_same_delivery_is_never_appended_twice(
 async def test_a_failed_append_is_retried_and_the_retry_really_appends(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The trap in any dedupe: if a recorded ATTEMPT counted as delivered, the ladder
-    would be decorative. Only `delivered` blocks the retry."""
+    """The trap in any dedupe: if a recorded ATTEMPT counted as delivered, no retry would
+    ever write. Only `delivered` blocks it."""
     tenant_id, endpoint_id = await _tenant_with_sheet()
     _use(monkeypatch, _Recorder(AppendResult(AppendStatus.TRANSPORT_FAILED, "sheets_unavailable")))
     _capture_alerts(monkeypatch)
     payload = _job_payload(tenant_id, endpoint_id)
 
-    with pytest.raises(Retry):
-        await deliver_outbound_webhook({"job_try": 1}, payload)
+    assert (await deliver_outbound_webhook({"job_try": 1}, payload)).startswith("retry 2 at ")
 
     row = await _delivery(tenant_id, UUID(payload["delivery_id"]))
     assert row is not None and row[0] == service.RETRYING
 
     succeeding = _use(monkeypatch)
-    assert await deliver_outbound_webhook({"job_try": 2}, payload) == "delivered via sheets"
+    again = {**payload, "attempt": 2}
+    assert await deliver_outbound_webhook({"job_try": 1}, again) == "delivered via sheets"
     assert len(succeeding.appends) == 1, "the retry must reach the sheet again"
 
     row = await _delivery(tenant_id, UUID(payload["delivery_id"]))
@@ -611,11 +608,8 @@ async def test_a_failed_append_is_retried_and_the_retry_really_appends(
 async def test_an_append_waiting_for_its_retry_is_not_shown_as_failed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Between arq's tries the delivery is still going: it is not on the Needs-attention
-    queue as "did not reach your spreadsheet", "Send again" does not start a second job
-    beside the queued retry, and the sweep only takes it after the retry had its chance."""
-    from datetime import UTC, datetime
-
+    """Between tries the delivery is still going: it is not on the Needs-attention queue as
+    "did not reach your spreadsheet", and "Send again" does not start a second one beside it."""
     from apps.api.core.errors import ProblemError
     from apps.api.crm.attention import failed_deliveries
 
@@ -625,9 +619,7 @@ async def test_an_append_waiting_for_its_retry_is_not_shown_as_failed(
     payload = _job_payload(tenant_id, endpoint_id)
     delivery_id = UUID(payload["delivery_id"])
 
-    before = datetime.now(UTC)
-    with pytest.raises(Retry):
-        await deliver_outbound_webhook({"job_try": 1}, payload)
+    assert (await deliver_outbound_webhook({"job_try": 1}, payload)).startswith("retry 2 at ")
 
     async with tenant_session(tenant_id) as session:
         queue = await failed_deliveries(session)
@@ -635,13 +627,6 @@ async def test_an_append_waiting_for_its_retry_is_not_shown_as_failed(
         with pytest.raises(ProblemError) as refused:
             await service.resend_delivery(session, delivery_id=delivery_id)
         assert refused.value.code == "delivery_not_failed"
-        next_at = (
-            await session.execute(
-                text("SELECT next_attempt_at FROM webhook_deliveries WHERE id = :id"),
-                {"id": delivery_id},
-            )
-        ).scalar_one()
-    assert next_at > before + service.RETRY_CLAIM_LEASE
 
 
 async def test_the_last_try_gives_up_loudly(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -650,9 +635,10 @@ async def test_the_last_try_gives_up_loudly(monkeypatch: pytest.MonkeyPatch) -> 
     fired = _capture_alerts(monkeypatch)
     payload = _job_payload(tenant_id, endpoint_id)
 
-    outcome = await deliver_outbound_webhook({"job_try": WORKER_MAX_TRIES}, payload)
+    last = service.WEBHOOK_MAX_ATTEMPTS
+    outcome = await deliver_outbound_webhook({"job_try": 1}, {**payload, "attempt": last})
 
-    assert outcome == f"exhausted after {WORKER_MAX_TRIES}"
+    assert outcome == f"exhausted after {last}"
     assert [(stage, code) for stage, code, _ in fired] == [
         ("WORKER_DELIVERY", "outbound_webhook_exhausted")
     ]
@@ -665,7 +651,7 @@ async def test_a_sheet_with_no_credential_reference_refuses_visibly(
     """The honest state of this feature. `secret_ref` holds a secrets-manager reference
     and nothing else; without one there is no way to reach the client's sheet, so the
     delivery is REFUSED — recorded `failed` on their own delivery screen and alerted —
-    rather than retried three times or, worse, dropped in silence."""
+    rather than retried for a day or, worse, dropped in silence."""
     tenant_id, endpoint_id = await _tenant_with_sheet(secret_ref=None)
     sink = _use(monkeypatch)
     fired = _capture_alerts(monkeypatch)

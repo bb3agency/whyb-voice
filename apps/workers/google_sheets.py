@@ -68,7 +68,7 @@ from this environment, so those figures are recorded here as documentation-sourc
 still owed a live confirmation, exactly like the vendor claims in OPERATIONS §2).
 
 We do NOT implement a second backoff loop here. 429 and 5xx are reported transient and
-the SHARED ladder in `outbound_webhooks.RETRY_BACKOFF_S` (30s, 120s, then a loud
+the SHARED schedule (`service.WEBHOOK_RETRY_SCHEDULE`, about a day, then a loud
 exhaustion alert) walks them, because a client asking why their lead is late must not
 get an answer that depends on which transport carried it. What this module DOES do is
 mint at most one token per hour per process and read only on retries, so the steady
@@ -96,6 +96,7 @@ from apps.workers.sheets_sync import (
     AppendResult,
     AppendStatus,
     SheetAppend,
+    TokenUnavailableError,
 )
 
 # The import goes ONE way: this module depends on the seam, never the reverse at module
@@ -136,8 +137,7 @@ APPEND_DEADLINE_REASON = "google_deadline_exceeded"
 # the attempt is missing from the client's delivery screen rather than failed on it.
 #
 # 30 seconds = three `DELIVERY_TIMEOUT_S` round trips, which is the steady state plus one.
-# It sits well inside `job_timeout` and inside the shared ladder's 30s first backoff, so
-# an attempt that hits this deadline still leaves room for the two that follow it.
+# It sits well inside `job_timeout`.
 APPEND_BUDGET_S = 3 * service.DELIVERY_TIMEOUT_S
 
 # HTTP statuses that mean "the request was fine, the moment was not".
@@ -224,19 +224,20 @@ class GoogleSheetsTransport:
             # has no whole-request deadline at all, so without this an append is four
             # round trips each of which a stalled response can hold indefinitely.
             async with asyncio.timeout(APPEND_BUDGET_S):
-                token = await self._token_source(http)
+                try:
+                    token = await self._token_source(http)
+                except TokenUnavailableError:
+                    return AppendResult(AppendStatus.TRANSPORT_FAILED, reason=UNAVAILABLE_REASON)
                 if token is None:
-                    # A revoked connection or a blip at Google's token endpoint; they cannot
-                    # be told apart here. Transient, so the shared ladder tries twice more
-                    # and then alerts, and the client sees the failure on their screen.
-                    return AppendResult(AppendStatus.TRANSPORT_FAILED, reason=AUTH_FAILED_REASON)
+                    # The client withdrew our access. No retry gives it back, and a day of them
+                    # would keep it from the client for a day.
+                    return AppendResult(AppendStatus.REJECTED, reason=AUTH_FAILED_REASON)
                 return await self._append_with_token(http, token, request)
         except TimeoutError:
             # Reported like any other transport failure, and TRANSIENT: a deadline says
             # Google was slow, not that this row may never be written. Crucially it must
-            # NOT be allowed to escape — an exception out of here is not a `Retry`, so arq
-            # would finish the job after one attempt and no delivery row would ever say
-            # what happened (`outbound_webhooks.py` documents that mechanism at length).
+            # NOT be allowed to escape: arq ends a job that raises after one attempt, and no
+            # delivery row would ever say what happened.
             log.warning("sheet_append_deadline", extra={"worksheet": request.worksheet})
             return AppendResult(AppendStatus.TRANSPORT_FAILED, reason=APPEND_DEADLINE_REASON)
         finally:
@@ -422,7 +423,7 @@ def _classify(status: int) -> AppendResult:
         #
         # Deliberately NOT guessed either way. Telling a quota-limited client to re-share
         # a document they already shared is a wrong instruction; classifying a genuine
-        # permission failure as transient buries it under three silent retries and an
+        # permission failure as transient buries it under a day of silent retries and an
         # `google_unavailable` that nobody can act on. Closing this needs one reading of
         # the live API — the `error.status`/`errors[].reason` a real 403 carries — which
         # is the same operator errand as the other Google claims here.
