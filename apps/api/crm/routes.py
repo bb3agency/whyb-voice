@@ -1993,12 +1993,15 @@ async def attention(
     # Validated here rather than clamped in the service: an out-of-range limit is a bad
     # request, and `min(limit, 100)` turns a negative one into a silently short queue.
     limit: int = Query(50, ge=1, le=100),
-    _: Principal = Depends(requires("leads:read")),
+    principal: Principal = Depends(requires("leads:read")),
 ) -> AttentionOut:
     """`leads:read`, not an owner permission: staff work this queue — it is the daily
     operational surface, and gating it on billing-grade permissions would put the work
     on the one person least likely to be doing it."""
-    return AttentionOut.model_validate(await attention_queue(session, limit=min(limit, 100)))
+    owner = principal.role is not None and role_has(principal.role, "org:manage")
+    return AttentionOut.model_validate(
+        await attention_queue(session, limit=min(limit, 100), sends_papers=owner)
+    )
 
 
 @router.get(

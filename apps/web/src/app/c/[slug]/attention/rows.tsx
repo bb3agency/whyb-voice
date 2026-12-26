@@ -50,6 +50,8 @@ export const KIND_COPY: Record<AttentionKind, { label: string; tone: NoticeTone;
   save_number_charged: { label: "Good to know", tone: "neutral", action: "See it", rank: 8 },
   // The owner's WhatsApp, or a message switched on in it, stopped sending; `RULE_ACTION` names the fix.
   whatsapp_stopped: { label: "WhatsApp stopped", tone: "stop", action: "See what's wrong", rank: 2 },
+  // Our review turned the business papers down. The server gives it to owners only.
+  papers_refused: { label: "Papers not accepted", tone: "stop", action: "Send them again", rank: 2 },
   // D-943: a customer's data request near or past its 90-day deadline.
   rights_request_due: { label: "Customer data request due", tone: "warn", action: "Answer it", rank: 2 },
 };

@@ -67,7 +67,11 @@ async def get_feed(
 ) -> NotificationFeedOut:
     assert principal.tenant_id is not None
     return await service.feed(
-        session, tenant_id=principal.tenant_id, user_id=principal.client_user_id, limit=limit
+        session,
+        tenant_id=principal.tenant_id,
+        user_id=principal.client_user_id,
+        limit=limit,
+        sends_papers=_may_manage(principal),
     )
 
 

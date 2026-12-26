@@ -80,6 +80,7 @@ _ATTENTION_TONE: Final[dict[str, Tone]] = {
     "save_number_stopped": "warning",
     "save_number_charged": "info",
     "whatsapp_stopped": "warning",
+    "papers_refused": "warning",
 }
 
 #: A "needs you" call, told apart (W4.3): what it becomes on the bell and the end of its title.
@@ -248,10 +249,15 @@ async def _client_request_notices(
 
 
 async def feed(
-    session: AsyncSession, *, tenant_id: UUID, user_id: UUID | None, limit: int
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    user_id: UUID | None,
+    limit: int,
+    sends_papers: bool = False,
 ) -> NotificationFeedOut:
     mark = await read_mark(session, user_id=user_id)
-    queue = await attention_queue(session, limit=limit)
+    queue = await attention_queue(session, limit=limit, sends_papers=sends_papers)
     shown = await announcements.active_for(
         session, tenant_id=tenant_id, limit=announcements.MAX_ACTIVE
     )
