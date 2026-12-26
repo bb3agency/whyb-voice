@@ -34,6 +34,7 @@ from apps.workers import notifications, owner_digest
 from arq import Retry
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
+from tests.lead_dial_routes_test import _member_of
 
 
 def _client() -> httpx.AsyncClient:
@@ -176,6 +177,45 @@ async def test_only_the_governing_owner_changes_the_account_cells() -> None:
                 payload=preferences.AlertPreferencesIn(off=["hot_lead:email"]),
             )
     assert getattr(refused.value, "code", None) == "alert_owner_only"
+
+
+async def test_a_teammate_changes_their_own_bell_whatever_the_owner_set_for_the_account() -> None:
+    """The screen sends the whole setting back, the owner's part of it as it was shown.
+
+    FAILS IF: once the owner switches quiet hours on, or an email off, no teammate can change
+    their own bell any more: "Only the owner can change this"."""
+    tenant_id, slug, token = await _make_tenant()
+    await _save(tenant_id, quiet_enabled=True, off=["hot_lead:email"], daily_cap=5)
+    mate = await _member_of(tenant_id, slug, "staff")
+    path = "/v1/notifications/preferences"
+    async with _client() as http:
+        shown = (await http.get(path, headers=mate)).json()
+        off = [
+            f"{kind['key']}:{channel}"
+            for kind in shown["kinds"]
+            for channel, state in kind["cells"].items()
+            if state == "off"
+        ]
+        assert off == ["hot_lead:email"]
+        same = {
+            k: shown[k]
+            for k in ("quiet_enabled", "quiet_start_hour", "quiet_end_hour", "daily_cap")
+        }
+        saved = await http.put(path, headers=mate, json={**same, "off": [*off, "milestone:bell"]})
+        assert saved.status_code == 200, saved.text
+        refused = await http.put(path, headers=mate, json={**same, "off": off, "daily_cap": 50})
+        assert refused.status_code == 403
+        owner = (await http.get(path, headers={"Authorization": f"Bearer {token}"})).json()
+    cells = {k["key"]: k["cells"] for k in saved.json()["kinds"]}
+    assert cells["milestone"]["bell"] == "off" and cells["hot_lead"]["email"] == "off"
+    assert owner["daily_cap"] == 5 and owner["quiet_enabled"] is True
+    async with tenant_session(tenant_id) as session:
+        kept = (
+            await session.execute(
+                text("SELECT off, quiet_enabled FROM notification_preferences WHERE daily_cap = 12")
+            )
+        ).one()
+    assert tuple(kept) == (["milestone:bell"], False), "the account's part is not copied to them"
 
 
 async def test_a_hot_lead_at_23_ist_is_held_and_released_at_08(
