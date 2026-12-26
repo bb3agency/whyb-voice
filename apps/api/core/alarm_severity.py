@@ -674,6 +674,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "retention_below_trai_floor": "page",
     "retention_sweep_truncated": "attention",
     "retention_sweep_incomplete": "attention",
+    "retention_objects_refused": "attention",
     "copilot_distil_worklist_failed": "attention",
     "weekly_summary_worklist_failed": "attention",
     "weekly_summary_sweep_incomplete": "attention",
