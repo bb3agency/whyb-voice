@@ -458,7 +458,7 @@ async def clear(session: AsyncSession, *, realm: Realm, owner_id: UUID) -> int:
 
 def suggested(title: str, summary: str) -> str:
     """What a turn that was only a card keeps. The card is gone once the panel is opened again, and
-    the bare title ("Halt all outgoing calls.") then read as a thing Pip had done, whether the person
+    the bare title ("Halt all outgoing calls.") then read as done, whether the person
     confirmed it, put it away or never answered; what came of it is on Pip's page."""
     return f"I suggested this, for you to confirm: {title}. {summary}".strip()
 
