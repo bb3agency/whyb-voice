@@ -35,7 +35,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.engine.acting import handle_pattern
-from apps.api.engine.number_shapes import listed_handle
+from apps.api.engine.number_shapes import renting_carrier
 from apps.api.ops.config_service import current_revision, set_value
 from apps.api.reliability.service import enqueue_outbox
 
@@ -157,7 +157,7 @@ async def _numbers_we_still_rent(engine: EngineName) -> int:
     for tenant_id in await _accounts():
         async with tenant_session(tenant_id) as session:
             handles = (await session.scalars(_OUR_CARRIERS, {"provider": provider})).all()
-        count += sum(listed_handle(str(h)) != h for h in handles if h)
+        count += sum(renting_carrier(str(h)) is not None for h in handles if h)
     return count
 
 
