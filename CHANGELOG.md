@@ -17,6 +17,9 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 - **Calls, Leads and Call-backs read evenly on a phone.** Every row is the same height: who and when,
   then what came of it, on a tile in the result's colour, with one button that calls them. A pull to the
   right still calls and a pull to the left still opens the rest; pressing a call-back opens all of it.
+- **Incoming calls have a box of their own on the home page.** The number people ring, who answers it, today's
+  answered, missed and waiting callers, and the offer to keep a number the business already has. The box where a
+  question is answered says that facts in English are enough.
 - **Pip leaves the phone's bars in place.** It opens between the top bar and the bottom one, and pressing
   Pip again closes it. The section you are in stands out in the bottom bar, Call-backs under Calls too, and
   a call's row on a phone gives its room to the number and the result.
