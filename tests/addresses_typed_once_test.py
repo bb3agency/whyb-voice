@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 from apps.api.actions.whatsapp import META_GRAPH_VERSION
 from apps.api.authn import google as google_sign_in
-from apps.api.core.console_links import DOMAIN
+from apps.api.core.console_links import CONSOLE_BASE, DOMAIN
 from apps.api.engine import koyal_voices, mayna_recordings
 from apps.api.engine.carriers import PlivoCarrier
 from apps.api.integrations.egress_guard import VENDOR_KEEPALIVE_S
@@ -175,6 +175,13 @@ def test_the_kept_open_hosts_are_ones_we_call() -> None:
 def test_our_mailbox_is_on_our_domain() -> None:
     for field in ("notifications_from", "notifications_reply_to"):
         assert setting_default(field) == f"support@{DOMAIN}"
+
+
+def test_whatsapp_buttons_open_our_console() -> None:
+    """Meta keeps each template's button address as we submitted it, so the file states it."""
+    path = REPO / "apps/api/notifications/owner_whatsapp_templates.json"
+    addresses = set(re.findall(r'"url": "([^"]+)"', path.read_text(encoding="utf-8")))
+    assert addresses == {CONSOLE_BASE}
 
 
 def test_whatsapp_s_api_version_is_one_figure() -> None:

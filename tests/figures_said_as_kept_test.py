@@ -101,6 +101,7 @@ SENTENCES: tuple[tuple[str, str], ...] = (
     ("apps/api/crm/lead_dial.py", f"between {OPENS} am and {PM} pm"),
     ("apps/api/crm/service.py", f"({OPENS} am to {PM} pm)"),
     ("apps/api/crm/attention.py", f"Outside {OPENS}am to {PM}pm"),
+    ("apps/api/campaigns/waiting_words.json", f"({OPENS}am to {PM}pm India time)"),
     ("apps/api/ingest/lead_policy.py", f"inside {OPENS} AM to {PM} PM"),
     ("apps/api/ingest/policy_routes.py", f"between {OPENS} AM and {PM} PM"),
     ("apps/api/copilot/account_actions.py", f"{OPENS} AM-{PM} PM"),
@@ -242,8 +243,12 @@ SENTENCES: tuple[tuple[str, str], ...] = (
 
 @cache
 def _sentences(rel: str) -> str:
-    """Every string the file holds, comments and docstrings aside, an f-string's pieces joined."""
-    tree = ast.parse((REPO / rel).read_text(encoding="utf-8"))
+    """Every string the file holds, comments and docstrings aside, an f-string's pieces joined;
+    a data file whole."""
+    source = (REPO / rel).read_text(encoding="utf-8")
+    if rel.endswith(".json"):
+        return source
+    tree = ast.parse(source)
     prose = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr)}
     held: list[str] = []
     for node in ast.walk(tree):
