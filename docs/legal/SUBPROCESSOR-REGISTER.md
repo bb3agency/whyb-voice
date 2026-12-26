@@ -36,7 +36,7 @@ are comma-separated keys; aliases are comma-separated words that would identify 
 | Bolna | Backup hosted voice platform (D-1125): runs the call on our own speech, model and voice keys only while calls are switched to it (`ENGINE=bolna`); configured, not enabled | telephony, voice-platform | no | Bolna |
 | Daily.co | Pipecat Cloud, region `ap-south` (Mumbai), which can host our own call program (`ENGINE=pipecat`); configured, not enabled until calls are moved onto it | voice-platform | no | Daily.co, Pipecat |
 | Plivo | Phone carrier of our own call program (D-1125), and of Bolna when our account is connected there; rents the numbers in the client business's name and streams each call's sound to our program | telephony | no | Plivo |
-| Plivo (Mayna and Koyal) | Hears callers on every call our own program runs, both voice qualities, and speaks some Clear voices, on a sub-account used only for speech (D-1151, D-1173) | voice-platform, text-to-speech | no | Mayna, Koyal |
+| Plivo | Mayna and Koyal, its speech services: hears callers on every call our own program runs, both voice qualities, and speaks some Clear voices, on a sub-account used only for speech (D-1151, D-1173) | voice-platform, text-to-speech | no | Mayna, Koyal |
 | Exotel | The second phone carrier our own call program or Bolna can use (D-1097); configured, not enabled | telephony | no | Exotel |
 | Sarvam | Speaks most Clear voices, hears a caller when Plivo cannot (D-1173), and does both on Bolna while switched to it (D-1097, D-1125) | voice-platform, text-to-speech | no | Sarvam, Saaras, Bulbul |
 | Google | Gemini API: answers the caller on every call, on our own model key (D-764, D-1097) | voice-platform, language-models | no | Gemini, Vertex |
