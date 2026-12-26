@@ -15,8 +15,8 @@ import { publicPageMetadata } from "@/lib/seo/metadata";
  *
  * THE REWARD IS THE FOUNDER'S FIGURE AND THIS PAGE TYPES NONE. It is read at request time
  * from `GET /v1/public/partner-terms`, which carries `Settings.partner_referral_reward_inr`
- * (no default). Null, or unreadable, and the page says the reward is being finalised and
- * prints no amount anywhere; `tests/partnersPage.test.tsx` holds both directions.
+ * (no default). Null, and the page says the reward is being finalised; unreadable, that it could not
+ * be loaded. Neither prints an amount anywhere; `tests/estatePages.test.tsx` holds both directions.
  *
  * Every rule below is what the code does: attribution only at signup
  * (`tenancy/signup.create_self_serve_tenant`), one reward per referred business on its first
@@ -34,7 +34,7 @@ export const metadata: Metadata = publicPageMetadata({
     "link works, what counts, and the programme’s terms.",
 });
 
-/** The reward: the API's figure with what it is for, or the sentence for when there is none. */
+/** The reward: the API's figure with what it is for, or the sentence for when there is none or none could be read. */
 function Reward({ terms }: { terms: PartnerTerms | null }) {
   if (terms?.reward_inr) {
     return (
@@ -44,6 +44,13 @@ function Reward({ terms }: { terms: PartnerTerms | null }) {
         </span>{" "}
         of calling credit on your account for each business you refer, when it makes its first
         payment.
+      </p>
+    );
+  }
+  if (terms === null) {
+    return (
+      <p role="status" className={`mt-6 max-w-2xl ${HOME.body} text-pretty text-ink`}>
+        The reward could not be loaded just now. Reload in a moment.
       </p>
     );
   }

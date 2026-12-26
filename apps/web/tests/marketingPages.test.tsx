@@ -484,6 +484,13 @@ describe("the pricing page", () => {
     );
   });
 
+  it("does not say there is no platform fee when the card that states it was not read", async () => {
+    stubApi({ "/v1/public/rate-card": noReply() });
+    const { container } = render(await PricingPage());
+    expect(container.querySelector("#platform-fee")?.textContent).toMatch(/could not be loaded/);
+    expect(bodyText(container)).not.toMatch(/no (monthly )?platform fee/i);
+  });
+
   it("quotes the monthly platform fee only from the live card, and none while it is off", async () => {
     stubApi(RATE_CARD_ROUTES);
     const off = render(await PricingPage());
