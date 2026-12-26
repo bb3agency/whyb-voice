@@ -467,9 +467,8 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         route="/c/{slug}/settings",
         name="Settings",
         group=SETTINGS,
-        summary="A row for each page below, and the billing address: where invoices, receipts and "
-        "account emails go. An owner changes it there with a code sent to the new address.",
-        aliases=("preferences", "billing address", "billing email", "invoice email"),
+        summary="A row for each page below.",
+        aliases=("preferences",),
     ),
     Screen(
         route="/c/{slug}/settings/team",
