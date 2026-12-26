@@ -52,6 +52,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+from collections.abc import Sequence
 from typing import Any, Final
 from uuid import UUID
 
@@ -734,7 +735,9 @@ FROM kb_uploads u JOIN kb_sources s ON s.id = u.source_id
 async def list_uploads(
     session: AsyncSession, *, limit: int = MAX_UPLOADS_PAGE
 ) -> list[dict[str, Any]]:
-    """Every upload and link this tenant has, newest first. RLS does the scoping.
+    """Every upload and link this tenant has, newest first, replaced versions after the
+    rest: a page that reads differently every day leaves one a day, and newest first alone
+    would let them push the files in use past `limit`. RLS does the scoping.
 
     The JOIN to `kb_sources` is not decoration: the review state, the live flag and the
     NAME live there and are deliberately not duplicated here, so a screen that shows an
@@ -742,7 +745,8 @@ async def list_uploads(
     """
     rows = (
         await session.execute(
-            text(f"{_LIST_SQL} ORDER BY u.created_at DESC LIMIT :limit"), {"limit": limit}
+            text(f"{_LIST_SQL} ORDER BY s.status = 'archived', u.created_at DESC LIMIT :limit"),
+            {"limit": limit},
         )
     ).all()
     return [_row_out(row) for row in rows]
@@ -897,6 +901,16 @@ _FILED_FOR_LINK_SQL: Final = (
 )
 
 
+#: The versions a file or link replaced, each with its upload. They are on no list, so once the
+#: item is removed nobody could remove them, and they would hold its name.
+_REPLACED_BY_SQL: Final = (
+    "SELECT o.id, ou.id FROM kb_sources s "
+    "JOIN kb_sources o ON o.tenant_id = s.tenant_id AND o.name = s.name AND o.version < s.version "
+    "JOIN kb_uploads ou ON ou.source_id = o.id "
+    "WHERE s.id = :sid AND s.tenant_id = :tid AND o.status = 'archived' ORDER BY o.version"
+)
+
+
 async def drop_stored_files(session: AsyncSession, *, tenant_id: UUID, upload_id: UUID) -> None:
     """Delete every file kept under one upload's folder, once this transaction commits."""
     await enqueue_outbox(
@@ -907,7 +921,8 @@ async def drop_stored_files(session: AsyncSession, *, tenant_id: UUID, upload_id
 
 
 async def remove_upload(session: AsyncSession, *, tenant_id: UUID, upload_id: UUID) -> None:
-    """Take an upload off the agents and delete it.
+    """Take an upload off the agents and delete it, with the versions it replaced: the screen
+    says our copy is deleted. Removing a version that was itself replaced takes only that one.
 
     `withdraw_source` runs first, under the same lock a publish takes, so the agents' T0
     block and search stop answering from it before our rows go.
@@ -949,17 +964,16 @@ async def remove_upload(session: AsyncSession, *, tenant_id: UUID, upload_id: UU
         )
     ).scalar()
     await withdraw_source(session, tenant_id=tenant_id, source_id=source_id)
-    # A changed page we read for this link is the same link, waiting for its publish.
-    filed = (
-        []
-        if superseded
-        else (
-            await session.execute(text(_FILED_FOR_LINK_SQL), {"sid": source_id, "tid": tenant_id})
-        ).all()
-    )
+    filed: Sequence[Any] = []
+    replaced: Sequence[Any] = []
+    if not superseded:
+        params = {"sid": source_id, "tid": tenant_id}
+        # A changed page we read for this link is the same link, waiting for its publish.
+        filed = (await session.execute(text(_FILED_FOR_LINK_SQL), params)).all()
+        replaced = (await session.execute(text(_REPLACED_BY_SQL), params)).all()
     for later_source, _later_upload in filed:
         await withdraw_source(session, tenant_id=tenant_id, source_id=UUID(str(later_source)))
-    for gone, its_upload in [(source_id, upload_id), *filed]:
+    for gone, its_upload in [(source_id, upload_id), *filed, *replaced]:
         await session.execute(text("DELETE FROM kb_sources WHERE id = :sid"), {"sid": gone})
         await drop_stored_files(session, tenant_id=tenant_id, upload_id=UUID(str(its_upload)))
     log.info("kb_upload_removed", extra={"upload_id": str(upload_id), "source_id": str(source_id)})

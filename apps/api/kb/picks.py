@@ -4,7 +4,8 @@ one writer for both, so a line and a campaign resolve a pick the same way.
 
 A pick names a `kb_sources` row. A typed note gets a new row on every edit, so a picked note
 is read as its newest version (by name); a file or link keeps its row until Replace file
-archives it, and is then read as the live version of that name.
+archives it, and is then read as the live version of that name. A picked note that was removed is
+left out until it is put back: named alone it would leave its work written from no knowledge.
 """
 
 from __future__ import annotations
@@ -61,7 +62,9 @@ async def read_picks(
             text(
                 # Only a picked typed note follows its name: a file or link picked keeps
                 # its own row even when a typed note happens to share its name.
-                f"SELECT p.{_holder_of(picks)}, COALESCE((SELECT n.id FROM kb_sources n "
+                "SELECT found.holder, found.source FROM ("
+                f"SELECT p.{_holder_of(picks)} AS holder, p.created_at, p.id, "
+                "COALESCE((SELECT n.id FROM kb_sources n "
                 "WHERE s.kind = 'text' AND NOT EXISTS "
                 "(SELECT 1 FROM kb_uploads w WHERE w.source_id = s.id) "
                 "AND n.name = s.name AND n.kind = 'text' AND NOT EXISTS "
@@ -74,9 +77,11 @@ async def read_picks(
                 "(SELECT n.id FROM kb_sources n WHERE s.kind IN ('file', 'url') "
                 "AND s.status = 'archived' AND n.name = s.name AND n.kind = s.kind "
                 "AND n.is_active ORDER BY n.version DESC, n.id DESC LIMIT 1), "
-                "p.kb_source_id) "
+                "p.kb_source_id) AS source "
                 f"FROM {_table_of(picks)} p JOIN kb_sources s ON s.id = p.kb_source_id "
-                f"WHERE p.{_holder_of(picks)} = ANY(:ids) ORDER BY p.created_at, p.id"
+                f"WHERE p.{_holder_of(picks)} = ANY(:ids)) found "
+                "JOIN kb_sources now ON now.id = found.source AND now.status <> 'archived' "
+                "ORDER BY found.created_at, found.id"
             ),
             {"ids": holder_ids},
         )
