@@ -6256,6 +6256,7 @@ async def dispatch_call(
     owner_test: OwnerTestDial | None = None,
     rings_at_any_hour: bool = False,
     contact_details: dict[str, str] | None = None,
+    details_from_lead: bool = False,
     opening_line: str | None = None,
     line_test: LineTestDial | None = None,
     campaign: CampaignDial | None = None,
@@ -6366,6 +6367,8 @@ async def dispatch_call(
     `contact_details` is the person's row of the client's list (`campaign_contacts.custom`,
     D-905), which the engine hands the agent as call variables; without one, a dial for a
     known lead carries the lead's stored details (`campaigns/contact_details.lead_details`).
+    `details_from_lead` says that what a caller passes holds the lead's own details
+    (`CallContext.details_from_lead`).
     """
     if rings_at_any_hour and trial is None and owner_test is None:
         # Only a test call can be exempt from the window; a campaign, callback or lead dial
@@ -6582,6 +6585,7 @@ async def dispatch_call(
         details = dict(contact_details or {})
         if not details and lead_id is not None:
             details = await lead_details(session, lead_id=lead_id)
+            details_from_lead = True
 
         engine = get_engine()
         # Who the person is, by the owner's own records first: the name the dial brought (the
@@ -6637,6 +6641,7 @@ async def dispatch_call(
                 lead_name=person,
                 fields=prefill.variables,
                 contact_details=details,
+                details_from_lead=details_from_lead,
                 context_note=context_note,
                 earlier_calls=recalled,
                 # The per-call prompt with `{{ }}` merge fields resolved from THIS lead's

@@ -45,6 +45,7 @@ from whyb_shared.engine import (
     contact_call_variables,
     person_name_value,
     phone_value,
+    reads_as_a_detail,
     said_first_values,
     today_value,
     without_this_call,
@@ -395,7 +396,13 @@ def call_variables(to: str, ctx: CallContext, *, opening: str) -> dict[str, str]
     placeholder visible, so a field with nothing in it is sent empty. The platform's own
     values win a name, then the client's caller lookup, then the person's list columns.
     """
-    columns = contact_call_variables(dict(ctx.contact_details))
+    columns = contact_call_variables(
+        {
+            label: value
+            for label, value in ctx.contact_details.items()
+            if not ctx.details_from_lead or reads_as_a_detail(value)
+        }
+    )
     named = {key: call_variable_value(value) for key, value in ctx.fields.items()}
     platform = {
         PHONE_VARIABLE: phone_value(to),

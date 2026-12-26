@@ -4013,8 +4013,8 @@ _NAME_MARKS: Final = frozenset(" .'\N{RIGHT SINGLE QUOTATION MARK}-&\u200c\u200d
 def person_name_value(raw: str) -> str:
     """A person's name as the opening line says it, or empty: the line then greets nobody.
 
-    Anybody can fill in a client's web form with somebody else's number, and the name is the one
-    thing in it an agent says word for word. So it is said only while it reads as a name: no
+    Anybody can fill in a client's web form with somebody else's number, and an
+    agent says the name word for word. So it is said only while it reads as a name: no
     figures, no address, and no sentence for a stranger to put in our agent's mouth."""
     kept = "".join(
         ch if ch in _NAME_MARKS or unicodedata.category(ch)[0] in ("L", "M") else " " for ch in raw
@@ -4022,6 +4022,27 @@ def person_name_value(raw: str) -> str:
     name = _one_line(kept)
     too_long = len(name) > _NAME_MAX_CHARS or len(name.split()) > _NAME_MAX_WORDS
     return "" if too_long or not any(ch.isalpha() for ch in name) else name
+
+
+#: The longest a detail of a lead is said word for word: more is a message, not a detail.
+_DETAIL_MAX_CHARS: Final = 60
+_DETAIL_MAX_WORDS: Final = 8
+_ISO_DATE: Final = re.compile(r"\d{4}-\d{2}-\d{2}")
+#: Somewhere to ring or to go: ten figures together, a mail address or a link.
+_REACHES_SOMEBODY: Final = re.compile(r"(?:\d[\s.\-]*){10}|@|https?:|www\.", re.I)
+
+
+def reads_as_a_detail(value: object) -> bool:
+    """Whether a lead's detail may be said word for word (`CallContext.details_from_lead`).
+
+    As for a name (`person_name_value`): anybody can type it into a client's web form beside
+    somebody else's number."""
+    said = _one_line(value)
+    return (
+        len(said) <= _DETAIL_MAX_CHARS
+        and len(said.split()) <= _DETAIL_MAX_WORDS
+        and _REACHES_SOMEBODY.search(_ISO_DATE.sub("", said)) is None
+    )
 
 
 def said_first_values(opening: str) -> dict[str, str]:
@@ -5825,6 +5846,11 @@ class CallContext(BaseModel):
     #: renders it with `contact_call_variables` and `call_details_value`. Client data about
     #: a person: dumped into vendor request bodies, never into a log line (hard rule 6).
     contact_details: dict[str, str] = Field(default_factory=dict)
+    #: The details are a lead's own, which a stranger may have typed into a web form, and not a
+    #: row of the client's list. One that does not read as a short detail (`reads_as_a_detail`)
+    #: fills no `{{placeholder}}`, whose words the agent says as they are; the model still reads
+    #: it in the details line.
+    details_from_lead: bool = False
     #: THE NUMBER THIS DIAL MUST PRESENT TO THE CALLEE — the client's own DLT-registered
     #: header, resolved from the `phone_numbers` row bound to the agent (D-420).
     #:
@@ -7277,6 +7303,7 @@ __all__ = [
     "platform_rules_preamble",
     "platform_text",
     "quoted_client_words",
+    "reads_as_a_detail",
     "role_sentence",
     "said_as_taught",
     "said_first_values",

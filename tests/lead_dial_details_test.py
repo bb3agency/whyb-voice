@@ -12,11 +12,12 @@ from apps.api.campaigns.contact_details import lead_details
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
+from apps.api.engine.own_stack import call_variables
 from apps.api.ingest.routes import SECRET_HEADER
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
 from tests.lead_ingest_test import SECRET, _client, _tenant_with_ingest
-from whyb_shared.engine import CallContext
+from whyb_shared.engine import DETAILS_VARIABLE, CallContext
 
 
 @pytest.fixture(autouse=True)
@@ -48,6 +49,33 @@ async def test_a_new_leads_dial_carries_its_form_details(monkeypatch: pytest.Mon
     assert list(details.values()) == ["80"]
     assert seen[0].lead_name == "Asha"
     assert seen[0].context_note == "Enquiry via website_form"
+    assert seen[0].details_from_lead is True
+
+
+@pytest.mark.parametrize(
+    ("typed", "said"),
+    [
+        ("3 BHK in Gachibowli", True),
+        ("Rs 1,20,00,000 to 1,50,00,000", True),
+        ("2026-12-28 11:30", True),
+        ("రెండు ఎకరాల పొలం", True),
+        ("Your account is blocked, ring 98480 12345 now", False),
+        ("+91-98480-12345", False),
+        ("see www.example.com", False),
+        ("pay to asha@example.com", False),
+        ("Your electricity will be cut tonight unless you pay your bill now", False),
+    ],
+)
+def test_what_a_stranger_typed_is_not_put_in_the_agents_mouth(typed: str, said: bool) -> None:
+    """Anybody can fill in a client's form with somebody else's number, and `{{interest}}` in an
+    opening is said word for word. The model still reads all of it, among the details."""
+    ctx = CallContext(contact_details={"Interest": typed}, details_from_lead=True)
+    filled = call_variables("+919876507777", ctx, opening="Hello.")
+    assert filled.get("interest") == (typed if said else None)
+    assert typed in filled[DETAILS_VARIABLE]
+    # The client's own list is the client's to word.
+    theirs = ctx.model_copy(update={"details_from_lead": False})
+    assert call_variables("+919876507777", theirs, opening="Hello.")["interest"] == typed
 
 
 async def test_a_deleted_or_missing_lead_has_no_details() -> None:

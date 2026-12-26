@@ -209,6 +209,7 @@ async def place_lead_call(
             lead_name=name,
             context_note=context_note,
             contact_details=contact,
+            details_from_lead=True,
             on_reserved=reserved,
             campaign=through.campaign,
             number_id=through.number_id,
