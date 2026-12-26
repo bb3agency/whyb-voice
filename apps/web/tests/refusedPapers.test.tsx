@@ -8,18 +8,19 @@ import { KYC_PATH, type KycRecord } from "@/lib/api/kyc";
 import { OWN_NUMBERS_PATHS } from "@/lib/api/ownNumbers";
 import { PLEDGE_PATH } from "@/lib/api/verifyBusiness";
 
-import { DLT_NOT_RECORDED, OWNER_ME } from "./fixtures/sharedReads";
+import { DLT_NOT_RECORDED, KYC_NOT_STARTED, OWNER_ME } from "./fixtures/sharedReads";
 import { renderClientPage } from "./harness";
 
 /** Papers we turned down: the page repeats what we said and marks only the paper it names. */
 
 const refused = (reason: string, over: Partial<KycRecord> = {}): KycRecord =>
   ({
+    ...KYC_NOT_STARTED,
     recorded: true,
     status: "rejected",
     is_verified: false,
     rejection_reason: reason,
-    entity_type: "sole_proprietor",
+    entity_type: "sole_proprietorship",
     legal_business_name: "Asha Flowers",
     gst_registered: false,
     submitted_at: "2026-12-26T06:00:00Z",
@@ -39,7 +40,7 @@ const refused = (reason: string, over: Partial<KycRecord> = {}): KycRecord =>
       },
     ],
     ...over,
-  }) as unknown as KycRecord;
+  });
 
 const words = (record: KycRecord) =>
   Object.fromEntries(stepStatuses(record, undefined).map((step) => [step.id, [step.state, step.word]]));
