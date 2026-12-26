@@ -6,10 +6,10 @@ import { Lock } from "lucide-react";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { useToast } from "@/components/arc/toast";
 import { ConfirmDialog } from "@/components/confirmDialog";
-import { DataTable, type DataColumn } from "@/components/console/dataTable";
+import { ListCard, PickChip, SentenceList, ThingRow } from "@/components/callSentence";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
-import { Section, TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
+import { TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
 import {
   MonoValue,
   ProblemNotice,
@@ -39,6 +39,25 @@ const PLAIN_ROWS = [
   { title: "xxxxxxxxxxxxxxx", meta: "xxxxxxxxxxxxxxxxx" },
   { title: "xxxxxxxxxxxxxxx", meta: "xxxxxxxxxxxx" },
 ];
+
+/** Rows drawn before "Show all": the list can hold 500, and one number is checked above, not found here. */
+const FIRST = 25;
+
+/** Why the number is on the list. Fails VISIBLE: a source this build cannot name still shows its raw value. */
+function reasonOf(entry: DncEntry): string {
+  return lookup(SOURCE_COPY, entry.source)?.label ?? (entry.source ? plainWords(entry.source) : COPY.unknownReason);
+}
+
+const newestFirst = (a: DncEntry, b: DncEntry) => b.added_at.localeCompare(a.added_at);
+
+const ORDERS = {
+  newest: { label: "Newest first", compare: newestFirst },
+  oldest: { label: "Oldest first", compare: (a: DncEntry, b: DncEntry) => newestFirst(b, a) },
+  number: { label: "By number", compare: (a: DncEntry, b: DncEntry) => a.phone_e164.localeCompare(b.phone_e164) },
+  reason: { label: "By reason", compare: (a: DncEntry, b: DncEntry) => reasonOf(a).localeCompare(reasonOf(b)) || newestFirst(a, b) },
+} as const;
+type Order = keyof typeof ORDERS;
+const ORDER_OPTIONS = (Object.keys(ORDERS) as Order[]).map((value) => ({ value, label: ORDERS[value].label }));
 
 /**
  * Every number this account will not dial, and the one control that takes one off.
@@ -138,110 +157,103 @@ export const SuppressedList = memo(function SuppressedList({
      limit), so the header says which of the two it is showing. */
   const truncated = rows !== undefined && rows.length >= DNC_LIST_LIMIT;
 
-  const columns: DataColumn<DncEntry>[] = [
-    {
-      id: "number",
-      header: "Number",
-      sort: { value: (entry) => entry.phone_e164 },
-      cell: (entry) => (
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          {/* IN FULL (D-436): a list a client cannot read back is one they cannot check
-              against the caller complaining that we rang them again. */}
-          <MonoValue className="tabular-nums text-ink">{formatPhone(entry.phone_e164)}</MonoValue>
-          {entry.scope === "global" && (
-            // Shown, never removable: it is not this account's entry, and hiding it would
-            // leave a client wondering why a number they can't find is never dialled.
-            <span className="text-meta font-normal text-ink-muted">{COPY.platformWide}</span>
-          )}
-        </span>
-      ),
-    },
-    {
-      id: "reason",
-      header: "Reason",
-      // Fails VISIBLE: a source this build cannot name still shows its raw value.
-      sort: { value: (entry) => lookup(SOURCE_COPY, entry.source)?.label ?? entry.source ?? "" },
-      cell: (entry) => (
-        <span className="text-ink-muted">
-          {lookup(SOURCE_COPY, entry.source)?.label ?? (entry.source ? plainWords(entry.source) : COPY.unknownReason)}
-        </span>
-      ),
-    },
-    {
-      id: "added",
-      header: "Added",
-      sort: { value: (entry) => entry.added_at, kind: "time", first: "desc" },
-      cell: (entry) => <span className="whitespace-nowrap text-ink-faint">{formatIST(entry.added_at, { year: true })}</span>,
-    },
-    // Only while a row has something to say there: for someone who may not change the list it
-    // would be an empty column.
-    ...(canSuppress || rows?.some((entry) => !entry.removable)
-      ? [
-          {
-            id: "action",
-            header: "Action",
-            align: "right",
-            card: "block",
-            cell: (entry) => (
-              <RowAction
-                entry={entry}
-                canSuppress={canSuppress}
-                canRestore={restoreAccess.allowed}
-                removing={removeFeedback.status === "pending" && remove.variables === entry.id}
-                onRemove={() => setUnsuppressing(entry)}
-                onRestore={() => setRestoring(entry)}
-              />
-            ),
-          } satisfies DataColumn<DncEntry>,
-        ]
-      : []),
-  ];
+  const [order, setOrder] = useState<Order>("newest");
+  const [all, setAll] = useState(false);
+  const sorted = rows ? [...rows].sort(ORDERS[order].compare) : [];
+  const shown = all ? sorted : sorted.slice(0, FIRST);
 
   return (
     <>
       {/* No count until the server has sent one: "0 entries" while the first request is in
           flight is a statement about the client's compliance posture. */}
-      <Section
-        panel
-        title={COPY.listHeading}
-        description={rows && rows.length > 10 ? COPY.listFind : undefined}
-        action={
-          rows && (
-            <span className="text-meta text-ink-muted">
-              {truncated
-                ? showingLatest(formatCount(DNC_LIST_LIMIT))
-                : entriesLabel(rows.length, formatCount(rows.length))}
-            </span>
-          )
+      <ListCard
+        info={rows && rows.length > 10 ? <p>{COPY.listFind}</p> : undefined}
+        title={rows && rows.length > 0 && !truncated ? `${entriesLabel(rows.length, formatCount(rows.length))} on your list` : COPY.listHeading}
+        end={
+          rows && rows.length > 1 ? (
+            <PickChip
+              label="Order of the list"
+              value={order}
+              options={ORDER_OPTIONS}
+              onChange={(next) => setOrder(ORDER_OPTIONS.find((option) => option.value === next)?.value ?? "newest")}
+            />
+          ) : null
         }
       >
         {/* While the dialog is open the refusal belongs INSIDE it, where the decision is
             being made. */}
-        {remove.error != null && unsuppressing == null && <ProblemNotice error={remove.error} />}
-        {entries.error != null && <ProblemNotice error={entries.error} what="Your do-not-call list did not load." onRetry={() => entries.refetch()} />}
+        {(remove.error != null && unsuppressing == null) || entries.error != null ? (
+          <div className="space-y-3 py-3">
+            {remove.error != null && unsuppressing == null && <ProblemNotice error={remove.error} />}
+            {entries.error != null && <ProblemNotice error={entries.error} what="Your do-not-call list did not load." onRetry={() => entries.refetch()} />}
+          </div>
+        ) : null}
 
         {/* Loading is a skeleton, failure is the notice above and NOTHING ELSE, and the empty
             state is reached only through rows the server actually sent: "Nobody is
             suppressed yet" under a failed request would be a compliance claim made on no
             evidence. */}
         {entries.isLoading ? (
-          <Skeleton rows={5} />
+          <div className="py-3">
+            <Skeleton rows={5} />
+          </div>
         ) : !rows ? null : rows.length ? (
-          <DataTable
-            rows={rows}
-            columns={columns}
-            getRowId={(entry) => entry.id}
-            label="Numbers on your list"
-            partialNote={truncated ? `Sorted within the ${formatCount(DNC_LIST_LIMIT)} most recently added.` : undefined}
-          />
+          <SentenceList
+            bare
+            label={COPY.listHeading}
+            foot={
+              truncated || rows.length > shown.length ? (
+                <div className="flex flex-wrap items-center gap-x-4 border-t border-line py-1.5">
+                  {rows.length > shown.length ? (
+                    <button type="button" className={TEXT_ACTION} onClick={() => setAll(true)}>
+                      Show all {formatCount(rows.length)}
+                    </button>
+                  ) : null}
+                  {truncated ? (
+                    <p className="py-1 text-meta text-ink-muted">{showingLatest(formatCount(DNC_LIST_LIMIT))}</p>
+                  ) : null}
+                </div>
+              ) : null
+            }
+          >
+            {shown.map((entry) => (
+              <ThingRow
+                key={entry.id}
+                end={
+                  <RowAction
+                    entry={entry}
+                    canSuppress={canSuppress}
+                    canRestore={restoreAccess.allowed}
+                    removing={removeFeedback.status === "pending" && remove.variables === entry.id}
+                    onRemove={() => setUnsuppressing(entry)}
+                    onRestore={() => setRestoring(entry)}
+                  />
+                }
+              >
+                {/* IN FULL (D-436): a list a client cannot read back is one they cannot check
+                    against the caller complaining that we rang them again. */}
+                <span className="font-semibold whitespace-nowrap tabular-nums">{formatPhone(entry.phone_e164)}</span>
+                <span className="mt-0.5 block text-meta text-ink-muted">
+                  {reasonOf(entry)}, {formatIST(entry.added_at, { year: true })}
+                </span>
+                {entry.scope === "global" && (
+                  // Shown, never removable: it is not this account's entry, and hiding it would
+                  // leave a client wondering why a number they can't find is never dialled.
+                  <span className="mt-0.5 block text-meta text-ink-muted">{COPY.platformWide}</span>
+                )}
+              </ThingRow>
+            ))}
+          </SentenceList>
         ) : (
-          <EmptyState
-            illustration={<EmptySketch rows={PLAIN_ROWS} />}
-            message={COPY.emptyTitle}
-            action={<p className="max-w-md text-meta text-ink-muted">{COPY.emptyHint}</p>}
-          />
+          <div className="py-3">
+            <EmptyState
+              illustration={<EmptySketch rows={PLAIN_ROWS} />}
+              message={COPY.emptyTitle}
+              action={<p className="max-w-md text-meta text-ink-muted">{COPY.emptyHint}</p>}
+            />
+          </div>
         )}
-      </Section>
+      </ListCard>
 
       {/* The consequence, not a restatement of the command (NN/g, *Preventing User
           Errors*, read 25 Aug 2026). Closes only on success: a failed removal leaves the
@@ -325,7 +337,7 @@ function RowAction({
         type="button"
         onClick={onRestore}
         aria-label={`Restore ${formatPhone(entry.phone_e164)} — check why it was added first`}
-        className={TEXT_ACTION}
+        className={`${TEXT_ACTION} mx-0 -mr-2`}
       >
         {COPY.restore}
       </button>
@@ -347,7 +359,7 @@ function RowAction({
       onClick={onRemove}
       // Named for the row: forty buttons called "Remove" are forty identical announcements.
       aria-label={`Remove ${formatPhone(entry.phone_e164)} from the do-not-call list`}
-      className={TEXT_ACTION_DANGER}
+      className={`${TEXT_ACTION_DANGER} mx-0 -mr-2`}
     >
       {removing ? COPY.removing : COPY.remove}
     </button>

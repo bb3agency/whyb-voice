@@ -6,7 +6,7 @@ import { useActionFeedback } from "@/components/arc/feedback";
 import { useToast } from "@/components/arc/toast";
 import { FootedDrawer } from "@/components/formFoot";
 import { PageTop } from "@/components/console/pageTop";
-import { InOrder, PageColumns, PageStack } from "@/components/console/panel";
+import { PageStack } from "@/components/console/panel";
 import { NoticeBox, PRIMARY_BUTTON, RestrictionNote, SECONDARY_BUTTON } from "@/components/ui";
 import { useDeletionRequests } from "@/lib/api/dataRights";
 import { useLogRightsRequest, useRightsDesk } from "@/lib/api/compliancePack";
@@ -117,7 +117,7 @@ export default function DataRightsPage() {
   return (
     <PageStack>
       <PageTop
-        summaryPending={desk.isLoading && "2 open · 1 due soon · 0 overdue"}
+        summaryPending={desk.isLoading && DESK_COPY.counts(2, 1, 0)}
         summary={
           // Only counts the server sent: "0 overdue" over a failed read is a legal claim.
           desk.data && desk.data.items.length > 0 ? (
@@ -169,32 +169,20 @@ export default function DataRightsPage() {
         }
       />
 
-      <PageColumns
-        mixed
-        side={
-          <InOrder place={2}>
-            <RememberedCallers session={session} />
-          </InOrder>
-        }
-      >
-        <InOrder place={1}>
-          <RightsDesk
-            session={session}
-            canWrite={deskAccess.allowed}
-            writeReason={deskAccess.reason}
-            onExport={(code) => setTask({ kind: "export", code })}
-            onErase={(code) => setTask({ kind: "erase", code })}
-          />
-        </InOrder>
-        <InOrder place={3}>
-          {other !== null ? (
-            <NoticeBox tone="warn" title={COPY.otherNumberTitle} className="mb-(--panel-gap)">
-              <p role="alert">{otherNumber(other)}</p>
-            </NoticeBox>
-          ) : null}
-          <Register session={session} filed={filed} />
-        </InOrder>
-      </PageColumns>
+      <RightsDesk
+        session={session}
+        canWrite={deskAccess.allowed}
+        writeReason={deskAccess.reason}
+        onExport={(code) => setTask({ kind: "export", code })}
+        onErase={(code) => setTask({ kind: "erase", code })}
+      />
+      {other !== null ? (
+        <NoticeBox tone="warn" title={COPY.otherNumberTitle}>
+          <p role="alert">{otherNumber(other)}</p>
+        </NoticeBox>
+      ) : null}
+      <Register session={session} filed={filed} />
+      <RememberedCallers session={session} />
 
       <FootedDrawer open={logging} onClose={() => setLogging(false)} title={DESK_COPY.log} width="md">
         <LogForm log={log} rows={desk.data?.items} onDone={() => setLogging(false)} onLanded={landed} />

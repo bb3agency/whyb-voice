@@ -93,7 +93,7 @@ export const DATA_RIGHTS_KEPT = {
 } as const;
 
 export const filedLine = (filed: string, completed: string | null): string =>
-  completed ? `Filed ${filed} · done ${completed}` : `Filed ${filed}`;
+  completed ? `Filed ${filed}, done ${completed}` : `Filed ${filed}`;
 
 export const erasedOn = (day: string): string => `Erased on ${day}, so the counts are low.`;
 

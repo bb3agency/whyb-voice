@@ -108,14 +108,13 @@ export function NumberField({
   };
 
   return (
-    // The live-check line is the compliance notice (it binds a running campaign too), so it is
-    // always in view, in its own words.
-    <Section panel title={COPY.fieldHeading} info={COPY.fieldTip} description={KEPT.liveCheck} descriptionOnPhone>
+    <Section panel title={COPY.fieldHeading} info={COPY.fieldTip}>
       <div className="space-y-3">
-        <div className="max-w-xl">
-          <label htmlFor={fieldId} className={FIELD_LABEL}>
+        <div>
+          <label htmlFor={fieldId} className="sr-only">
             {COPY.fieldLabel}
           </label>
+          <div className="flex max-w-xl items-start gap-2 [&>textarea]:mt-0!">
           <textarea
             ref={box}
             id={fieldId}
@@ -144,8 +143,16 @@ export function NumberField({
             }}
             className={`${FIELD} max-h-60 resize-none tabular-nums field-sizing-content touch:min-h-11`}
           />
+          {!many && (
+            <ActionButton onClick={runCheck} status={checkFeedback.status} disabled={adding} successLabel={COPY.checked} className="shrink-0">
+              {COPY.check}
+            </ActionButton>
+          )}
+          </div>
+          {/* The live-check line is the compliance notice (it binds a running campaign too), so it
+              is always in view, in its own words. */}
           <p id={`${fieldId}-hint`} className={FIELD_HINT}>
-            {many ? manyNumbers(formatCount(parsed.length)) : COPY.fieldHint}
+            {many ? manyNumbers(formatCount(parsed.length)) : COPY.fieldHint} {KEPT.liveCheck}
           </p>
           {empty && <FieldMessage id={`${fieldId}-error`}>{COPY.enterNumber}</FieldMessage>}
         </div>
@@ -181,25 +188,19 @@ export function NumberField({
           </p>
         )}
 
-        <div className="flex flex-wrap items-center gap-2 max-sm:[&>*]:flex-1 max-sm:[&>*]:justify-center">
-          {!many && (
-            <ActionButton onClick={runCheck} status={checkFeedback.status} disabled={adding} successLabel={COPY.checked}>
-              {COPY.check}
-            </ActionButton>
-          )}
-          {canAdd && parsed.length > 0 && !listed && (
-            <ActionButton
-              ref={addButton}
-              onClick={runAdd}
-              status={addFeedback.status}
-              disabled={tooMany}
-              variant={many ? "primary" : "secondary"}
-              successLabel={COPY.added}
-            >
-              {addLabel(parsed.length, formatCount(parsed.length))}
-            </ActionButton>
-          )}
-        </div>
+        {canAdd && parsed.length > 0 && !listed && (
+          <ActionButton
+            ref={addButton}
+            onClick={runAdd}
+            status={addFeedback.status}
+            disabled={tooMany}
+            variant={many ? "primary" : "secondary"}
+            successLabel={COPY.added}
+            className="max-sm:w-full"
+          >
+            {addLabel(parsed.length, formatCount(parsed.length))}
+          </ActionButton>
+        )}
 
         {check.error != null && <ProblemNotice error={check.error} />}
         {add.error != null && <ProblemNotice error={add.error} />}

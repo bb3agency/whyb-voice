@@ -1,10 +1,12 @@
 "use client";
 
+import { Check, Clock, Minus, X, type LucideIcon } from "lucide-react";
 import { type ReactNode } from "react";
 
-import { StatusPill } from "@/components/console/statusPill";
-import { MonoValue, formatIST, type NoticeTone } from "@/components/ui";
+import { SentenceList, SentenceRow } from "@/components/callSentence";
+import { MonoValue, formatIST } from "@/components/ui";
 import { lookup } from "@/lib/lookup";
+import type { Place } from "@/lib/places";
 import { CONSENT_SOURCES, type MessagingConsent } from "@/lib/api/messagingConsent";
 
 import { CONSENT_COPY as COPY, lapsedOn } from "./copy";
@@ -17,11 +19,11 @@ import { CONSENT_COPY as COPY, lapsedOn } from "./copy";
  * worker will refuse it and the client needs to know why before they wonder where
  * their follow-ups went.
  */
-export function Verdict({ state }: { state: MessagingConsent }) {
+export function Verdict({ state, end }: { state: MessagingConsent; /** What can be done next with the number. */ end?: ReactNode }) {
   if (state.messageable) {
     return (
-      <Box tone="ok" state={COPY.chipYes}>
-        <p className="font-semibold">{COPY.yes}</p>
+      <Box tone="ok" end={end} state={COPY.chipYes}>
+        <span>{COPY.yes}</span>
         <Lines lines={[describeCapture(state), `${COPY.until} ${formatIST(state.expires_at)}.`]} />
       </Box>
     );
@@ -29,8 +31,8 @@ export function Verdict({ state }: { state: MessagingConsent }) {
 
   if (state.status === "granted") {
     return (
-      <Box tone="warn" state={COPY.chipExpired}>
-        <p className="font-semibold">{COPY.expired}</p>
+      <Box tone="warn" end={end} state={COPY.chipExpired}>
+        <span>{COPY.expired}</span>
         <Lines lines={[describeCapture(state), lapsedOn(formatIST(state.expires_at)), COPY.askAgain]} />
       </Box>
     );
@@ -38,10 +40,10 @@ export function Verdict({ state }: { state: MessagingConsent }) {
 
   if (state.status === "declined" || state.status === "withdrawn") {
     return (
-      <Box tone="stop" state={COPY.chipNo}>
-        <p className="font-semibold">
+      <Box tone="stop" end={end} state={COPY.chipNo}>
+        <span>
           {state.status === "withdrawn" ? COPY.stopped : COPY.declined}
-        </p>
+        </span>
         <Lines lines={[describeCapture(state)]} />
       </Box>
     );
@@ -52,8 +54,8 @@ export function Verdict({ state }: { state: MessagingConsent }) {
   // so it is neutral in tone and still a no.
   if (state.status === "none") {
     return (
-      <Box tone="neutral" state={COPY.chipNone}>
-        <p className="font-semibold">{COPY.none}</p>
+      <Box tone="neutral" end={end} state={COPY.chipNone}>
+        <span>{COPY.none}</span>
         <Lines lines={[COPY.noneSkip, COPY.noneHow]} />
       </Box>
     );
@@ -66,12 +68,12 @@ export function Verdict({ state }: { state: MessagingConsent }) {
      here); what changes is that the screen stops explaining a record it does not
      understand, and shows the value so support can. */
   return (
-    <Box tone="neutral" state={COPY.chipUnknown}>
-      <p className="font-semibold">{COPY.unknown}</p>
-      <p className="mt-1">
+    <Box tone="neutral" end={end} state={COPY.chipUnknown}>
+      <span>{COPY.unknown}</span>
+      <span className="mt-0.5 block text-meta text-ink-muted">
         {COPY.unknownQuote} <MonoValue className="text-xs">{state.status}</MonoValue>{" "}
         {COPY.unknownTail}
-      </p>
+      </span>
     </Box>
   );
 }
@@ -99,30 +101,33 @@ function Lines({ lines }: { lines: string[] }) {
   const shown = lines.filter((line) => line.trim() !== "");
   if (shown.length === 0) return null;
   return (
-    <div className="mt-1 space-y-0.5 text-ink-muted">
+    <>
       {shown.map((line) => (
-        <p key={line}>{line}</p>
+        <span key={line} className="mt-0.5 block text-meta text-ink-muted">
+          {line}
+        </span>
       ))}
-    </div>
+    </>
   );
 }
 
-/**
- * The verdict: its answer as a chip, then the sentence that says what it means in ink.
- */
-function Box({
-  tone,
-  state,
-  children,
-}: {
-  tone: NoticeTone;
-  state: string;
-  children: ReactNode;
-}) {
+type Tone = "ok" | "warn" | "stop" | "neutral";
+
+/** A mark and a colour for each answer; the word beside it says the same. */
+const MARK: Record<Tone, { icon: LucideIcon; place: Place }> = {
+  ok: { icon: Check, place: "green" },
+  warn: { icon: Clock, place: "festival" },
+  stop: { icon: X, place: "rose" },
+  neutral: { icon: Minus, place: "sea" },
+};
+
+/** The verdict: its answer in a word, then the sentence that says what it means. */
+function Box({ tone, state, end, children }: { tone: Tone; state: string; end?: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-start gap-x-3 gap-y-1.5 text-body text-ink">
-      <StatusPill tone={tone}>{state}</StatusPill>
-      <div className="min-w-0 flex-1 basis-60">{children}</div>
-    </div>
+    <SentenceList bare label="Answer">
+      <SentenceRow icon={MARK[tone].icon} place={MARK[tone].place} plain end={end} endBelow>
+        <span className="font-semibold">{state}.</span> {children}
+      </SentenceRow>
+    </SentenceList>
   );
 }

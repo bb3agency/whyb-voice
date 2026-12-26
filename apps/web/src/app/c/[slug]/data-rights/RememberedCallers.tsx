@@ -11,10 +11,11 @@
 import { useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
-import { Section } from "@/components/console/section";
+import { ListCard, SentenceList, ThingRow } from "@/components/callSentence";
+import { TEXT_ACTION_DANGER } from "@/components/console/section";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { TypedConfirmation } from "@/components/typedConfirmation";
-import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCountOf, formatISTDate } from "@/components/ui";
+import { ProblemNotice, Skeleton, formatCountOf, formatISTDate } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { useActAccess } from "@/lib/api/hooks";
 import { useForgetCaller, useRememberedCallers, type RememberedCaller } from "@/lib/api/rememberedCallers";
@@ -58,54 +59,60 @@ export function RememberedCallers({ session }: { session: Session }) {
   const [typed, setTyped] = useState("");
 
   return (
-    <Section
-      panel
+    <ListCard
       title={REMEMBER_COPY.title}
-      description={REMEMBER_COPY.description}
-      info={<p>{REMEMBER_COPY.why}</p>}
+      info={
+        <>
+          <p>{REMEMBER_COPY.description}</p>
+          <p>{REMEMBER_COPY.why}</p>
+        </>
+      }
     >
       {list.isLoading ? (
-        <Skeleton rows={3} label="Loading the callers your agents may remember" />
+        <div className="py-3">
+          <Skeleton rows={3} label="Loading the callers your agents may remember" />
+        </div>
       ) : !list.data ? (
-        <ProblemNotice error={list.error ?? new Error("The list did not load.")} what="What your agents remember did not load." onRetry={() => void list.refetch()} />
+        <div className="py-3">
+          <ProblemNotice error={list.error ?? new Error("The list did not load.")} what="What your agents remember did not load." onRetry={() => void list.refetch()} />
+        </div>
       ) : list.data.callers.length === 0 ? (
-        <p className="text-body text-ink-muted">{list.data.memory_on ? REMEMBER_COPY.empty : REMEMBER_COPY.off}</p>
+        <p className="py-3 text-body text-ink-muted">{list.data.memory_on ? REMEMBER_COPY.empty : REMEMBER_COPY.off}</p>
       ) : (
         <>
-          {list.data.memory_on ? null : <p className="mb-2 text-body text-ink-muted">{REMEMBER_COPY.offWithPeople}</p>}
-          <ul className="divide-y divide-line">
+          {list.data.memory_on ? null : <p className="border-b border-line py-3 text-body text-ink-muted">{REMEMBER_COPY.offWithPeople}</p>}
+          <SentenceList bare label={REMEMBER_COPY.title}>
             {list.data.callers.map((caller) => {
               const outcome = outcomeLabel(caller.last_outcome);
               return (
-                <li key={`${caller.call_id}`} className="flex items-center gap-x-3 py-3 first:pt-0 last:pb-0">
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-semibold text-ink [overflow-wrap:anywhere]">{callerName(caller)}</span>
-                    <span className="block text-meta text-ink-muted">
-                      {formatCountOf(caller.calls, "call")}, last {formatISTDate(caller.last_call_at)}
-                    </span>
-                    <span className="block text-meta text-ink-muted">
-                      {caller.agent_name}
-                      {outcome ? ` · ${outcome}` : ""}
-                    </span>
+                <ThingRow
+                  key={caller.call_id}
+                  end={
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTyped("");
+                        setAsking(caller);
+                      }}
+                      disabled={!access.allowed}
+                      title={access.reason ?? undefined}
+                      aria-label={`${REMEMBER_COPY.forget} ${callerName(caller)}`}
+                      className={`${TEXT_ACTION_DANGER} mx-0 -mr-2`}
+                    >
+                      {REMEMBER_COPY.forget}
+                    </button>
+                  }
+                >
+                  <span className="font-semibold">{callerName(caller)}</span>
+                  <span className="mt-0.5 block text-meta text-ink-muted">
+                    {formatCountOf(caller.calls, "call")}, last {formatISTDate(caller.last_call_at)}. {caller.agent_name}
+                    {outcome ? `, ${outcome.charAt(0).toLowerCase()}${outcome.slice(1)}` : ""}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTyped("");
-                      setAsking(caller);
-                    }}
-                    disabled={!access.allowed}
-                    title={access.reason ?? undefined}
-                    aria-label={`${REMEMBER_COPY.forget} ${callerName(caller)}`}
-                    className={`${SECONDARY_BUTTON_SM} shrink-0 enabled:text-danger`}
-                  >
-                    {REMEMBER_COPY.forget}
-                  </button>
-                </li>
+                </ThingRow>
               );
             })}
-          </ul>
-          {list.data.more ? <p className="mt-2 text-meta text-ink-muted">{REMEMBER_COPY.more}</p> : null}
+          </SentenceList>
+          {list.data.more ? <p className="border-t border-line py-3 text-meta text-ink-muted">{REMEMBER_COPY.more}</p> : null}
         </>
       )}
       {asking ? (
@@ -132,6 +139,6 @@ export function RememberedCallers({ session }: { session: Session }) {
           </div>
         </ConfirmDialog>
       ) : null}
-    </Section>
+    </ListCard>
   );
 }

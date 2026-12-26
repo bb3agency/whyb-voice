@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type Ref } from "react";
 import { Download } from "lucide-react";
 
 import { InfoTip } from "@/components/console/infoTip";
-import { Section } from "@/components/console/section";
-import { StatusPill } from "@/components/console/statusPill";
+import { ListCard, OpenUnder, SentenceList, ThingRow } from "@/components/callSentence";
+import { TEXT_ACTION } from "@/components/console/section";
 import {
   MonoValue,
   NoticeBox,
@@ -74,15 +74,18 @@ export function Register({
     );
 
   return (
-    <Section
-      panel
+    <ListCard
       title={COPY.registerHeading}
       info={<p>{COPY.registerTip}</p>}
     >
-      {requests.isPending && <Skeleton rows={3} />}
+      {requests.isPending && (
+        <div className="py-3">
+          <Skeleton rows={3} />
+        </div>
+      )}
 
       {requests.isError && (
-        <div className="mb-3 last:mb-0">
+        <div className="py-3">
           <ProblemNotice error={requests.error} what="Your erasure requests did not load." onRetry={() => void requests.refetch()} />
         </div>
       )}
@@ -91,37 +94,33 @@ export function Register({
           only by a read that came back. */}
       {requests.data &&
         (requests.data.length === 0 ? (
-          requests.isError ? null : <p className="text-body text-ink-muted">{COPY.registerEmpty}</p>
+          requests.isError ? null : <p className="py-3 text-body text-ink-muted">{COPY.registerEmpty}</p>
         ) : (
           <>
-            <ul className="divide-y divide-line">
+            <SentenceList bare label={COPY.registerHeading}>
               {requests.data.map((request) => (
-                <li
+                <RegisterRow
                   key={request.request_id}
-                  className="py-3 first:pt-0 last:pb-0"
                   // Filed from a drawer over the page: the row that answers it comes into view.
                   ref={request.request_id === filed ? bringIntoView : undefined}
-                >
-                  <RegisterRow
-                    session={session}
-                    request={request}
-                    open={opened.includes(request.request_id)}
-                    onToggle={() => toggle(request.request_id)}
-                  />
-                </li>
+                  session={session}
+                  request={request}
+                  open={opened.includes(request.request_id)}
+                  onToggle={() => toggle(request.request_id)}
+                />
               ))}
-            </ul>
+            </SentenceList>
             {requests.data.length === DELETION_REQUEST_LIST_LIMIT && (
               // A count about our query, presented as one about the client's obligations,
               // is the defect the leads table already fixed once. Say which this is.
-              <p className="mt-3 border-t border-line pt-3 text-meta text-ink-muted">
+              <p className="border-t border-line py-3 text-meta text-ink-muted">
                 Showing the {formatCount(DELETION_REQUEST_LIST_LIMIT)} most recent
                 requests. There may be older ones.
               </p>
             )}
           </>
         ))}
-    </Section>
+    </ListCard>
   );
 }
 
@@ -131,11 +130,13 @@ function bringIntoView(row: HTMLLIElement | null) {
 }
 
 function RegisterRow({
+  ref,
   session,
   request,
   open,
   onToggle,
 }: {
+  ref?: Ref<HTMLLIElement>;
   session: Session;
   request: DeletionRequestSummary;
   open: boolean;
@@ -145,31 +146,37 @@ function RegisterRow({
   const missingProof = done && !request.has_certificate;
   const panelId = `erasure-${request.request_id}`;
 
+  const filedAt = formatIST(request.requested_at, { year: true });
+  const label = open ? COPY.hide : done ? COPY.showCertificate : COPY.showDetails;
+
   return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          <p className="text-meta text-ink-muted">
-            {filedLine(formatIST(request.requested_at, { year: true }), done ? formatIST(request.completed_at, { year: true }) : null)}
-          </p>
-          <StatusPill wrap tone={missingProof ? "warn" : done ? "ok" : "info"}>
-            {missingProof ? COPY.statusNoProof : done ? COPY.statusDone : COPY.statusWaiting}
-          </StatusPill>
-        </div>
+    <ThingRow
+      ref={ref}
+      mark={<span aria-hidden className={`size-2 shrink-0 rounded-full ${done && !missingProof ? "bg-brand" : "bg-warn"}`} />}
+      endBelow={done}
+      endInset="max-sm:pl-5"
+      end={
         <button
           type="button"
           onClick={onToggle}
           aria-expanded={open}
           aria-controls={open ? panelId : undefined}
-          aria-label={`${open ? COPY.hide : done ? COPY.showCertificate : COPY.showDetails}: ${formatIST(request.requested_at, { year: true })}`}
-          className={SECONDARY_BUTTON_SM}
+          aria-label={`${label}: ${filedAt}`}
+          className={`${TEXT_ACTION} mx-0 ${done ? "max-sm:-ml-2 sm:-mr-2" : "-mr-2"}`}
         >
-          {open ? COPY.hide : done ? COPY.showCertificate : COPY.showDetails}
+          {label}
         </button>
-      </div>
+      }
+    >
+      <span className="font-semibold">
+        {missingProof ? COPY.statusNoProof : done ? COPY.statusDone : COPY.statusWaiting}
+      </span>
+      <span className="mt-0.5 block text-meta text-ink-muted">
+        {filedLine(filedAt, done ? formatIST(request.completed_at, { year: true }) : null)}
+      </span>
 
-      {open && (
-        <div id={panelId} className="mt-3">
+      <OpenUnder open={open}>
+        <div id={panelId}>
           {/* The two handles a client needs when they come back to this: the request id
               they can quote to us, and the subject hash that tells one row from another
               without naming anybody. Inside the opened row, so the closed list stays one
@@ -195,8 +202,8 @@ function RegisterRow({
           </dl>
           <RequestPanel session={session} requestId={request.request_id} />
         </div>
-      )}
-    </div>
+      </OpenUnder>
+    </ThingRow>
   );
 }
 

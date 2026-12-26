@@ -36,12 +36,12 @@ export function AcceptPanel({ readiness, onAccepted }: { readiness: LegalReadine
   );
 
   if (outstanding.length === 0) {
-    return <p className="mt-4 border-t border-line pt-3 text-meta text-ink-muted">{COPY.askAgain}</p>;
+    return <p className="border-t border-line py-3 text-meta text-ink-muted">{COPY.askAgain}</p>;
   }
 
   if (!readiness.can_accept) {
     return (
-      <div className="mt-4">
+      <div className="border-t border-line py-3">
         <RestrictionNote reason={readiness.can_accept_reason} />
       </div>
     );
@@ -85,16 +85,16 @@ export function AcceptPanel({ readiness, onAccepted }: { readiness: LegalReadine
   return (
     <form
       noValidate
-      className="mt-4 border-t border-line pt-4"
+      className="border-t border-line py-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (ticked && !accept.isPending) void submit();
       }}
     >
-      <h3 className="text-body font-semibold text-ink">{COPY.agreeHeading}</h3>
+      <h4 className="sr-only">{COPY.agreeHeading}</h4>
       {/* The statement is legal text: shown whole, word for word, never shortened. The
           whole sentence is the tap target, not the small box beside it. */}
-      <label className="mt-2 flex max-w-[80ch] cursor-pointer items-start gap-3 text-body leading-relaxed text-ink">
+      <label className="flex max-w-[80ch] cursor-pointer items-start gap-3 text-body leading-relaxed text-ink">
         <input
           type="checkbox"
           checked={ticked}
@@ -114,7 +114,7 @@ export function AcceptPanel({ readiness, onAccepted }: { readiness: LegalReadine
           )}
         </div>
       ) : null}
-      <div className="mt-4 space-y-2">
+      <div className="mt-4 space-y-2 sm:pl-7">
         <ActionButton
           type="submit"
           // A changed agreement is read and ticked again: the button keeps its own name for that.

@@ -1,16 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { TriangleAlert } from "lucide-react";
+import { MessageCircle, Mic, ShieldCheck, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 
 import { useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { PageTop } from "@/components/console/pageTop";
-import { PageColumns, PageStack, Panel } from "@/components/console/panel";
-import { Section } from "@/components/console/section";
+import { PageStack, Panel } from "@/components/console/panel";
+import { OpenUnder, RowInfo, SentenceCard, SentenceRow } from "@/components/callSentence";
 import {
   ANY_LENGTH_LABEL,
-  Disclosure,
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON_SM,
@@ -22,6 +21,7 @@ import { problemOf } from "@/lib/api/client";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { Term } from "@/lib/glossary";
+import type { Place } from "@/lib/places";
 import { splitPromise } from "@/lib/truthfulAnswer";
 
 import { IntroducedOpeningFix, OPENING_INTRODUCES } from "../../agents/panels/openingLineFix";
@@ -38,7 +38,7 @@ import { IntroducedOpeningFix, OPENING_INTRODUCES } from "../../agents/panels/op
  * `org:manage` is the owner's; an operator in "view as client" can flip them too (D-587),
  * and every flip is audited. With a switch on, each opening says the notice in its own words
  * (D-971), so no sentence is quoted. "Off" never makes the agent lie: the server's
- * truthful-answer promise is drawn above the switches in its own words.
+ * truthful-answer promise is the row above the switches, in its own words.
  *
  * A refusal names the one agent whose opening already says who is calling, with a button
  * to it, so the owner has one thing to fix rather than a paragraph to read.
@@ -77,102 +77,89 @@ export function CallNoticesScreen() {
       <ProblemNotice error={save.error} />
     );
 
+  const promise = notices.data ? splitPromise(notices.data.truthful_answer_rule) : null;
+
   return (
     <PageStack>
-      <PageTop
-        summary={
-          <>
-            What every call says first, answered or placed.
-            {notices.data ? <b> {inForce(notices.data.ai_disclosure_enabled, notices.data.recording_notice_enabled)}</b> : null}
-          </>
-        }
-        summaryPending={notices.isLoading && inForce(true, true)}
-      />
+      <PageTop />
       <RestrictionNote reason={write.reason} />
-      <PageColumns
-        side={
-          notices.data ? (
-            <Panel>
-              <Disclosure variant="row" title="How these work">
-                {/* The reasoning, behind a tap; never a control. */}
-                <div className="max-w-prose space-y-2 text-sm text-ink-muted">
-                  {splitPromise(notices.data.truthful_answer_rule).rest && (
-                    <p>{splitPromise(notices.data.truthful_answer_rule).rest}</p>
-                  )}
-                  <p>
-                    Each call says a notice that is on in its opening, in its own words: a call
-                    your agent answers and a call it makes each say it their own way. When you
-                    switch one, Pip rewrites the openings. Until then a short set sentence is said
-                    with the opening, so no call goes out without it.
-                  </p>
-                  <p>
-                    Calls are still recorded — the recording switch only stops the announcement.
-                    Telling callers is still your duty under the{" "}
-                    <Term id="dpdp" term="DPDP Act" />; with this off, your own privacy notice has
-                    to cover it.
-                  </p>
-                  <p>One setting for all your agents, lines and campaigns. Changes take effect on the next call.</p>
-                </div>
-              </Disclosure>
-            </Panel>
-          ) : null
-        }
-      >
-        <Section panel title="Said at the start of a call">
+      {notices.error || !notices.data ? (
+        <Panel>
           {notices.error ? (
-            <div className="mb-3 last:mb-0">
-              <ProblemNotice error={notices.error} what="Your call notices did not load." onRetry={() => void notices.refetch()} />
-            </div>
-          ) : null}
-          {!notices.data ? (
-            notices.error ? null : <Skeleton rows={2} label="Checking your call notices" />
+            <ProblemNotice error={notices.error} what="Your call notices did not load." onRetry={() => void notices.refetch()} />
           ) : (
-            <>
-              {/* Above the switches, so two "off" positions are never read as "it may pass
-                  for human". Quiet on purpose: a guarantee, not an alert. */}
-              <p className="text-meta text-ink-muted">{splitPromise(notices.data.truthful_answer_rule).lead}</p>
-              <div className="mt-2 divide-y divide-line border-t border-line">
-                <NoticeToggle
-                  label="Say it is an AI assistant"
-                  checked={notices.data.ai_disclosure_enabled}
-                  locked={!write.allowed}
-                  held={save.isPending}
-                  status={statusOf("ai")}
-                  refusal={pressed === "ai" ? refusal : null}
-                  onLine="Every call says so when it starts."
-                  offLine="Calls won't bring it up, but always say so if asked."
-                  onChange={(next) => flip({ ai_disclosure_enabled: next }, next)}
-                />
-                <NoticeToggle
-                  label="Say the call is being recorded"
-                  checked={notices.data.recording_notice_enabled}
-                  locked={!write.allowed}
-                  held={save.isPending}
-                  status={statusOf("recording")}
-                  refusal={pressed === "recording" ? refusal : null}
-                  onLine={
-                    notices.data.calls_recorded
-                      ? "Every call says so when it starts."
-                      : "Calls are not recorded now, so nothing is said."
-                  }
-                  offLine="Calls are still recorded. Tell callers another way."
-                  offIsWarning={notices.data.calls_recorded}
-                  onChange={(next) => flip({ recording_notice_enabled: next }, next)}
-                />
-              </div>
-            </>
+            <Skeleton rows={3} label="Checking your call notices" />
           )}
-        </Section>
-      </PageColumns>
+        </Panel>
+      ) : null}
+      {notices.data && promise ? (
+        <SentenceCard title="Said at the start of a call">
+          {/* Above the switches, so two "off" positions are never read as "it may pass for human". */}
+          <SentenceRow icon={ShieldCheck} place="green" plain>
+            <span>{promise.lead}</span>
+            {promise.rest ? (
+              <RowInfo about="the truthful answers">
+                <p>{promise.rest}</p>
+              </RowInfo>
+            ) : null}
+            <span className={UNDER}>This cannot be switched off.</span>
+          </SentenceRow>
+          <NoticeRow
+            icon={MessageCircle}
+            place="evening"
+            label="Say it is an AI assistant"
+            checked={notices.data.ai_disclosure_enabled}
+            locked={!write.allowed}
+            held={save.isPending}
+            status={statusOf("ai")}
+            refusal={pressed === "ai" ? refusal : null}
+            onLine="Every call says so when it starts."
+            offLine="Calls won't bring it up, but always say so if asked."
+            onChange={(next) => flip({ ai_disclosure_enabled: next }, next)}
+          >
+            <RowInfo about="saying it is an AI assistant">
+              <p>
+                Each call says a notice that is on in its opening, in its own words: a call your agent answers and a call it
+                makes each say it their own way. When you switch one, Pip rewrites the openings. Until then a short set
+                sentence is said with the opening, so no call goes out without it.
+              </p>
+              <p>One setting for all your agents, lines and campaigns. Changes take effect on the next call.</p>
+            </RowInfo>
+          </NoticeRow>
+          <NoticeRow
+            icon={Mic}
+            place="sea"
+            label="Say the call is being recorded"
+            checked={notices.data.recording_notice_enabled}
+            locked={!write.allowed}
+            held={save.isPending}
+            status={statusOf("recording")}
+            refusal={pressed === "recording" ? refusal : null}
+            onLine={
+              notices.data.calls_recorded
+                ? "Every call says so when it starts."
+                : "Calls are not recorded now, so nothing is said."
+            }
+            offLine="Calls are still recorded. Tell callers another way."
+            offIsWarning={notices.data.calls_recorded}
+            onChange={(next) => flip({ recording_notice_enabled: next }, next)}
+          >
+            <RowInfo about="saying the call is recorded">
+              <p>
+                Calls are still recorded — the recording switch only stops the announcement. Telling callers is still your
+                duty under the <Term id="dpdp" term="DPDP Act" />; with this off, your own privacy notice has to cover it.
+              </p>
+              <p>One setting for all your agents, lines and campaigns. Changes take effect on the next call.</p>
+            </RowInfo>
+          </NoticeRow>
+        </SentenceCard>
+      ) : null}
     </PageStack>
   );
 }
 
-/** Both switches in one sentence, so their state is read before the page is. */
-function inForce(ai: boolean, recording: boolean): string {
-  if (ai === recording) return `Both notices are ${ai ? "on" : "off"}.`;
-  return `AI notice ${ai ? "on" : "off"}, recording notice ${recording ? "on" : "off"}.`;
-}
+/** A second line of a row, under its sentence. */
+const UNDER = "mt-0.5 block text-meta text-ink-muted";
 
 /**
  * A switch refused because one agent's opening line already says who is calling: that
@@ -216,7 +203,9 @@ function BlockedAgent({
  * While either is saving, neither takes a press: the two write one row, and a second click
  * before the first response would race it. What refused it opens under it, never above.
  */
-function NoticeToggle({
+function NoticeRow({
+  icon,
+  place,
   label,
   checked,
   locked,
@@ -227,7 +216,10 @@ function NoticeToggle({
   offLine,
   offIsWarning = false,
   onChange,
+  children,
 }: {
+  icon: LucideIcon;
+  place: Place;
   label: string;
   checked: boolean;
   locked: boolean;
@@ -239,34 +231,39 @@ function NoticeToggle({
   /** Off leaves a duty the owner must meet elsewhere, so the off line is a warning. */
   offIsWarning?: boolean;
   onChange: (next: boolean) => void;
+  /** Its (i): what the switch does and does not do. */
+  children: ReactNode;
 }) {
   const lineId = useId();
   const warn = !checked && offIsWarning;
   return (
-    <ToggleSwitch
-      label={label}
-      checked={checked}
-      disabled={locked}
-      held={held}
-      status={status === "success" ? "idle" : status}
-      onChange={onChange}
-      describedBy={lineId}
-      className="pb-1.5 pt-3 last:-mb-6.5"
+    <SentenceRow
+      icon={icon}
+      place={place}
+      plain
+      end={
+        <ToggleSwitch
+          label={<span className="sr-only">{label}</span>}
+          checked={checked}
+          disabled={locked}
+          held={held}
+          status={status}
+          onChange={onChange}
+          describedBy={lineId}
+        />
+      }
     >
-      {/* `pl-12`: the switch (w-9) and its gap (gap-3), so the line sits under the label. */}
-      <p
+      <span aria-hidden>{label}</span>
+      {children}
+      <span
         id={lineId}
         data-notice={warn ? "warn" : undefined}
-        className={`mt-0.5 flex items-start gap-1.5 pl-12 text-meta ${warn ? "text-ink" : "text-ink-muted"}`}
+        className={`mt-0.5 flex items-start gap-1.5 text-meta ${warn ? "text-ink" : "text-ink-muted"}`}
       >
         {warn && <TriangleAlert aria-hidden className="mt-[3px] h-3.5 w-3.5 shrink-0 text-warn" />}
         <span>{checked ? onLine : offLine}</span>
-      </p>
-      {/* On a line kept for it (the room under the switch), so saying it moves nothing. */}
-      <p role="status" className="min-h-(--text-meta--line-height) pl-12 text-meta text-ink-muted">
-        {status === "success" ? "Saved. The next call uses this." : ""}
-      </p>
-      {refusal ? <div className="mt-3 sm:pl-12">{refusal}</div> : null}
-    </ToggleSwitch>
+      </span>
+      <OpenUnder open={refusal !== null}>{refusal}</OpenUnder>
+    </SentenceRow>
   );
 }

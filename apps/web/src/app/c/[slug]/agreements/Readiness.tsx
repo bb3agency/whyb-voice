@@ -1,16 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, FileText, ListChecks, Phone, ShieldCheck, type LucideIcon } from "lucide-react";
 
-import { InfoTip } from "@/components/console/infoTip";
+import { ListCard, RowInfo, SentenceList, SentenceRow } from "@/components/callSentence";
 import { PageTop } from "@/components/console/pageTop";
-import { InOrder, PageColumns, PageStack } from "@/components/console/panel";
-import { Section, TEXT_ACTION } from "@/components/console/section";
+import { PageStack } from "@/components/console/panel";
+import { TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
-import { NoticeBox, PRIMARY_BUTTON, SECONDARY_BUTTON, type NoticeTone } from "@/components/ui";
+import { NoticeBox, PRIMARY_BUTTON, type NoticeTone } from "@/components/ui";
 import { needsAction, type LegalReadiness, type ReadinessBlocker } from "@/lib/api/agreements";
 import { useClientRealm } from "@/lib/api/session";
+import type { Place } from "@/lib/places";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
 import { useFromHere, useWayBack } from "@/lib/useWayBack";
 
@@ -39,14 +40,22 @@ const CALLING_NUMBER_RULES = new Set([
   "a2p_number_undeclared",
 ]);
 
-type NextAction = { href: string; label: string; internal: boolean };
+/** Each blocker's mark: what it is about. */
+function markOf(rule: string): { icon: LucideIcon; place: Place } {
+  if (rule === AGREEMENTS_RULE) return { icon: FileText, place: "festival" };
+  if (VERIFY_BUSINESS_RULES.has(rule)) return { icon: ShieldCheck, place: "sea" };
+  if (CALLING_NUMBER_RULES.has(rule)) return { icon: Phone, place: "garden" };
+  return { icon: ListChecks, place: "evening" };
+}
+
+type NextAction = { href: string; label: string };
 
 /**
  * The whole screen, over an answer that has already arrived.
  *
- * Top: a status chip, the server's verdict and the first thing the owner can do. Beside the
- * agreements, while anything is left, a short "Before calls can start" list: one row per
- * blocker with whose move it is, the server's reason behind its ⓘ, and the owner's way to it.
+ * Top: a status chip, the server's verdict and the first thing the owner can do elsewhere. Then,
+ * while anything is left, a short "Before calls can start" list: one row per blocker with the
+ * server's reason behind its ⓘ, and the owner's way to it or whose move it is.
  * With nothing left the list is not drawn: the head already says so.
  *
  * Inbound is said once, under the list, in one line: it is the reassurance a blocked owner
@@ -66,18 +75,15 @@ export function Readiness({ readiness }: { readiness: LegalReadiness }) {
   const from = useFromHere();
 
   const actionFor = (row: ReadinessBlocker): NextAction | null => {
-    if (row.actor !== "client") return null;
-    if (row.rule === AGREEMENTS_RULE) {
-      return { href: "#accept", label: COPY.reviewAndAccept, internal: true };
-    }
+    // The agreements themselves stand right under the list, so their row needs no way to them.
+    if (row.actor !== "client" || row.rule === AGREEMENTS_RULE) return null;
     if (VERIFY_BUSINESS_RULES.has(row.rule)) {
-      return { href: from(href(`/c/${session.orgSlug}/verify-business`)), label: COPY.verifyBusiness, internal: false };
+      return { href: from(href(`/c/${session.orgSlug}/verify-business`)), label: COPY.verifyBusiness };
     }
     if (PLEDGE_RULES.has(row.rule)) {
       return {
         href: from(`${href(`/c/${session.orgSlug}/verify-business`)}#step-pledge`),
         label: COPY.acceptPledge,
-        internal: false,
       };
     }
     if (CALLING_NUMBER_RULES.has(row.rule) && row.rule !== "a2p_declaration_not_yet_effective") {
@@ -85,7 +91,6 @@ export function Readiness({ readiness }: { readiness: LegalReadiness }) {
         // The fragment after the realm query, so a view-as session keeps both.
         href: from(`${href(`/c/${session.orgSlug}/verify-business`)}#calling-numbers`),
         label: COPY.confirmNumbers,
-        internal: false,
       };
     }
     return null;
@@ -120,84 +125,66 @@ export function Readiness({ readiness }: { readiness: LegalReadiness }) {
             <Link href={wayBack.href} className={PRIMARY_BUTTON}>
               {wayBack.onward}
             </Link>
-          ) : primary && (readiness.can_accept || !primary.internal) ? (
-            <ActionLink
-              action={primary}
-              // Beside each other the agreements are already in view, so the jump goes.
-              className={primary.internal ? `${SECONDARY_BUTTON} page-lg:hidden` : outstanding ? SECONDARY_BUTTON : PRIMARY_BUTTON}
-            />
+          ) : primary && !outstanding ? (
+            <ActionLink action={primary} className={PRIMARY_BUTTON} />
           ) : undefined
         }
       />
 
-      <PageColumns
-        mixed
-        // What stops calls is read before the documents, as it stands first on a phone.
-        sideFirst
-        side={
-          <>
-            {left.length + readiness.upcoming.length > 0 && (
-              <InOrder place={1}>
-                <Section panel title={COPY.todoHeading}>
-                  <ul className="divide-y divide-line">
-                    {rows(left, false)}
-                    {rows(readiness.upcoming, true)}
-                  </ul>
-                  {!readiness.may_operate && (
-                    <p className="mt-2 border-t border-line pt-3 text-meta text-ink-muted">{COPY.inboundFine}</p>
-                  )}
-                </Section>
-              </InOrder>
-            )}
-            {readable.length > 0 && (
-              <InOrder place={3}>
-                <Section panel title={COPY.alsoTitle} description={COPY.alsoNote}>
-                  <DocumentRows docs={readable} />
-                </Section>
-              </InOrder>
-            )}
-          </>
-        }
-      >
-        <InOrder place={2}>
-          {/* The jump target of "Review and accept". */}
-          <div
-            ref={agreementsPanel}
-            id="accept"
-            tabIndex={-1}
-            role="group"
-            aria-label={sectionTitle}
-            className="scroll-mt-4 focus:outline-none"
+      {/* What stops calls is read before the documents. */}
+      {left.length + readiness.upcoming.length > 0 && (
+        <ListCard title={COPY.todoHeading}>
+          <SentenceList
+            bare
+            label={COPY.todoHeading}
+            foot={
+              readiness.may_operate ? null : (
+                <p className="border-t border-line py-3 text-meta text-ink-muted">{COPY.inboundFine}</p>
+              )
+            }
           >
-            <Section
-              panel
-              title={sectionTitle}
-            >
-              {/* In the open rather than as the panel's description, which a phone folds away. */}
-              {(!outstanding || readiness.can_accept) && (
-                <p className="mb-3 text-body text-ink-muted">
-                  {outstanding ? COPY.sectionAccept : COPY.sectionReadAgain}
-                </p>
-              )}
-              {readiness.provisional_notice && (
-                <NoticeBox tone="warn" className="mb-4">
-                  {readiness.provisional_notice}
-                </NoticeBox>
-              )}
-              <DocumentRows docs={blocking} />
-              <AcceptPanel readiness={readiness} onAccepted={arrive} />
-              {readiness.may_operate && <p className="mt-1 text-meta text-ink-muted">{COPY.campaignChecks}</p>}
-            </Section>
-          </div>
-        </InOrder>
-      </PageColumns>
+            {rows(left, false)}
+            {rows(readiness.upcoming, true)}
+          </SentenceList>
+        </ListCard>
+      )}
+
+      {/* What other pages link to, and where the focus lands after accepting. */}
+      <div
+        ref={agreementsPanel}
+        id="accept"
+        tabIndex={-1}
+        role="group"
+        aria-label={sectionTitle}
+        className="scroll-mt-4 focus:outline-none"
+      >
+        <ListCard
+          title={sectionTitle}
+          info={outstanding && !readiness.can_accept ? undefined : <p>{outstanding ? COPY.sectionAccept : COPY.sectionReadAgain}</p>}
+        >
+          {readiness.provisional_notice && (
+            <NoticeBox tone="warn" className="my-3">
+              {readiness.provisional_notice}
+            </NoticeBox>
+          )}
+          <DocumentRows docs={blocking} label={sectionTitle} />
+          <AcceptPanel readiness={readiness} onAccepted={arrive} />
+          {readiness.may_operate && <p className="-mt-2 pb-3 text-meta text-ink-muted">{COPY.campaignChecks}</p>}
+        </ListCard>
+      </div>
+
+      {readable.length > 0 && (
+        <ListCard title={COPY.alsoTitle} info={<p>{COPY.alsoNote}</p>}>
+          <DocumentRows docs={readable} label={COPY.alsoTitle} />
+        </ListCard>
+      )}
     </PageStack>
   );
 }
 
 /**
- * What it is on the left, whose move on the right, and the way to it underneath when it is the
- * owner's. The ⓘ holds the server's two sentences, the reason first; the step is dropped when
+ * What it is, and at its end the way to it when it is the owner's move and elsewhere, or else whose
+ * move it is: the agreements themselves stand right under the list. The ⓘ holds the server's two sentences, the reason first; the step is dropped when
  * the server sent the same sentence twice, so the tip never repeats itself.
  */
 function BlockerRow({
@@ -220,32 +207,38 @@ function BlockerRow({
       ? { label: COPY.ownersMove, tone: "neutral" as const }
       : ACTOR_STATUS[row.actor];
   const step = row.next_step.trim() === row.reason.trim() ? null : row.next_step;
+  const mark = markOf(row.rule);
   return (
-    <li className="py-1">
-      <div className="flex min-h-11 items-center justify-between gap-3">
-        <span className="flex min-w-0 items-center gap-0.5">
-          <span className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">{row.title}</span>
-          <InfoTip label={row.title} className="shrink-0">
-            <p>{row.reason}</p>
-            {step && <p className="mt-1 text-ink">{step}</p>}
-          </InfoTip>
-        </span>
-        <StatusPill tone={status.tone}>{status.label}</StatusPill>
-      </div>
-      {action && canAct ? (
-        // In one column the same jump is the page's own button, just above.
-        <ActionLink action={action} className={`${TEXT_ACTION} -mt-1.5 ${action.internal ? "max-lg:hidden" : ""}`} />
+    <SentenceRow
+      icon={mark.icon}
+      place={mark.place}
+      plain
+      endBelow={action !== null && canAct}
+      end={
+        action && canAct ? (
+          <ActionLink action={action} className={`${TEXT_ACTION} mx-0 max-sm:-ml-2 sm:-mr-2`} />
+        ) : (
+          <StatusPill tone={status.tone}>{status.label}</StatusPill>
+        )
+      }
+    >
+      {row.title}
+      {/* With a way to it at the end, only its title says that it does not stop calls yet. */}
+      {upcoming && action && canAct ? (
+        <StatusPill tone="neutral" className="ml-2.5 align-middle">
+          {status.label}
+        </StatusPill>
       ) : null}
-    </li>
+      <RowInfo about={row.title}>
+        <p>{row.reason}</p>
+        {step && <p className="text-ink">{step}</p>}
+      </RowInfo>
+    </SentenceRow>
   );
 }
 
 function ActionLink({ action, className }: { action: NextAction; className: string }) {
-  return action.internal ? (
-    <a href={action.href} className={className}>
-      {action.label}
-    </a>
-  ) : (
+  return (
     <Link href={action.href} className={className}>
       {action.label}
       <ArrowRight aria-hidden className="h-4 w-4 shrink-0" />

@@ -83,9 +83,10 @@ describe("the account's call notices (D-1021)", () => {
     });
 
     const promise = await screen.findByText("The agent never claims to be human.");
-    expect(promise.closest("details")).toBeNull();
-    expect(screen.getByText("Ask it and it says so.").closest("details")?.open).toBe(false);
-    expect(container.textContent).toContain("Ask it and it says so.");
+    expect(screen.getByText("This cannot be switched off.")).toBeTruthy();
+    expect(container.textContent).not.toContain("Ask it and it says so.");
+    fireEvent.click(screen.getByRole("button", { name: "About the truthful answers" }));
+    expect(screen.getByText("Ask it and it says so.")).toBeTruthy();
     expect(promise.compareDocumentPosition(aiSwitch()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -123,10 +124,9 @@ describe("the account's call notices (D-1021)", () => {
     expect(patched?.path).toBe("/v1/organization/call-notices");
     expect(JSON.parse(patched?.body ?? "{}")).toEqual({ ai_disclosure_enabled: true });
     // Said beside the switch that was pressed, and only there.
-    const saved = await screen.findByText("Saved. The next call uses this.");
+    const saved = await screen.findByText("Saved");
     expect(saved.getAttribute("role")).toBe("status");
-    const line = document.getElementById(aiSwitch().getAttribute("aria-describedby") ?? "");
-    expect(line?.nextElementSibling).toBe(saved);
+    expect(saved.closest("label")?.contains(aiSwitch())).toBe(true);
   });
 
   it("does not hand staff switches the route refuses", async () => {

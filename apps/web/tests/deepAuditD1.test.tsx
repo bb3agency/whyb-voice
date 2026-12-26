@@ -95,7 +95,7 @@ describe("D1-01 the rights desk answers an erasure request when the erasure comp
       [`/v1/compliance/deletion-requests/${pending.request_id}`]: { ...pending, proof: null },
     });
     const row = (await screen.findByText("Erase their data", { selector: "span" })).closest("li")!;
-    fireEvent.click(within(row).getByRole("button", { name: "Erase their data" }));
+    fireEvent.click(within(row).getByRole("button", { name: /^Erase their data: Code/ }));
     const drawer = await screen.findByRole("dialog", { name: "Erase someone's data" });
     fireEvent.change(within(drawer).getByLabelText(/Number to erase permanently/), {
       target: { value: "+919876543210" },

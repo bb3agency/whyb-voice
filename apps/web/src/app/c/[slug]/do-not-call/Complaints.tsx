@@ -1,10 +1,9 @@
 "use client";
 
 import { Panel } from "@/components/console/panel";
-import { Section } from "@/components/console/section";
+import { ListCard, SentenceList, ThingRow } from "@/components/callSentence";
 import { StatusPill } from "@/components/console/statusPill";
 import {
-  MonoValue,
   type NoticeTone,
   ProblemNotice,
   SECONDARY_BUTTON_SM,
@@ -58,8 +57,7 @@ export function Complaints({ session }: { session: Session }) {
   const phone = support.data?.available ? support.data.phone : null;
 
   return (
-    <Section
-      panel
+    <ListCard
       title="Complaints about your calls"
       info={
         <p>
@@ -68,33 +66,32 @@ export function Complaints({ session }: { session: Session }) {
         </p>
       }
     >
-      <ul aria-label="Complaints" className="divide-y divide-line">
+      <SentenceList bare label="Complaints">
         {complaints.data.map((c) => {
           const status = lookup(STATUS, c.status) ?? { label: plainWords(c.status), tone: "neutral" as const };
           const due = formatISTDate(c.proof_due_at);
           return (
-            <li key={c.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0">
-              <div className="flex min-w-0 flex-1 basis-48 flex-wrap items-center gap-x-2 gap-y-1">
-                <MonoValue className="tabular-nums text-ink">{formatPhone(c.to_number)}</MonoValue>
+            <ThingRow
+              key={c.id}
+              end={
+                AWAITING_PROOF.has(c.status) && !support.isLoading ? (
+                  <a href={proofHref(phone, c.id)} target="_blank" rel="noopener noreferrer" className={SECONDARY_BUTTON_SM}>
+                    Send proof
+                  </a>
+                ) : null
+              }
+            >
+              <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <span className="font-semibold whitespace-nowrap tabular-nums">{formatPhone(c.to_number)}</span>
                 <StatusPill tone={status.tone}>{status.label}</StatusPill>
-                {AWAITING_PROOF.has(c.status) && due && (
-                  <span className="text-meta text-ink-muted">{`By ${due}`}</span>
-                )}
-              </div>
-              {AWAITING_PROOF.has(c.status) && !support.isLoading && (
-                <a
-                  href={proofHref(phone, c.id)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={SECONDARY_BUTTON_SM}
-                >
-                  Send proof
-                </a>
-              )}
-            </li>
+              </span>
+              {AWAITING_PROOF.has(c.status) && due ? (
+                <span className="mt-0.5 block text-meta text-ink-muted">Send it by {due}</span>
+              ) : null}
+            </ThingRow>
           );
         })}
-      </ul>
-    </Section>
+      </SentenceList>
+    </ListCard>
   );
 }
