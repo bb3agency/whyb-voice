@@ -14,6 +14,7 @@ from apps.api.billing.credit_routes import (
     record_payment_confirmation,
 )
 from apps.api.billing.service import find_topup
+from apps.api.billing.wallet import read_attempts, record_attempt, settle_attempt
 from apps.api.billing.wallet_routes import read_payment_receipt
 from apps.api.core.errors import ProblemError
 from apps.api.core.stepup import StepUp
@@ -84,3 +85,40 @@ async def test_a_receipt_for_an_online_payment_is_what_the_client_paid() -> None
     await _correct(tenant_id, paid.entry_id, "300.00")
     receipt = await read_payment_receipt(payment_id, _principal(tenant_id))
     assert receipt.amount_inr == Decimal("1000.00")
+
+
+async def test_a_payment_that_failed_leaves_the_list_once_a_later_one_went_through() -> None:
+    """Billing went on saying "Unfinished payments: did not go through, try again" beside the credit
+    the client had since added, with nothing that took it away. One that fails after it stays."""
+    tenant_id = await _tenant()
+
+    async def attempt(receipt: str, outcome: str) -> None:
+        async with tenant_session(tenant_id) as session:
+            await record_attempt(
+                session,
+                tenant_id=tenant_id,
+                receipt=receipt,
+                amount_inr=Decimal("2000"),
+                provider_order_id=f"order_{receipt}_{tenant_id.hex[:8]}",
+                pack_id=None,
+            )
+        async with tenant_session(tenant_id) as session:
+            await settle_attempt(
+                session,
+                tenant_id=tenant_id,
+                order_id=f"order_{receipt}_{tenant_id.hex[:8]}",
+                payment_id=_id("pay"),
+                status=outcome,
+            )
+
+    async def listed() -> list[tuple[str, str]]:
+        async with tenant_session(tenant_id) as session:
+            rows = await read_attempts(session, tenant_id=tenant_id)
+        return [(row.receipt, row.outcome) for row in rows]
+
+    await attempt("first", "failed")
+    assert await listed() == [("first", "failed")]
+    await attempt("second", "captured")
+    assert await listed() == [("second", "captured")]
+    await attempt("third", "failed")
+    assert await listed() == [("third", "failed"), ("second", "captured")]
