@@ -38,7 +38,6 @@ import { FIELD_HINT, ProblemNotice, ToggleSwitch } from "@/components/ui";
 import {
   PAUSE_PRESETS,
   REASK_NEVER,
-  STANDARD_OPENING_WAIT_MS,
   formatPause,
   pauseLabel,
   reaskLabel,
@@ -687,11 +686,9 @@ export function HangUpRow(row: RowProps<boolean>) {
   );
 }
 
-/** The row's one plain line (D-871), with the silence it waits through (D-901). */
-export function openingWaitsLine(waitMs: number = STANDARD_OPENING_WAIT_MS): string {
-  return (
-    `The agent speaks after their hello, or after ${formatPause(waitMs)}.`
-  );
+/** The row's one plain line (D-871), with the silence it waits through (D-901) where it is known. */
+export function openingWaitsLine(waitMs?: number): string {
+  return `The agent speaks after their hello, or after ${waitMs === undefined ? "a short wait" : formatPause(waitMs)}.`;
 }
 const OPENING_SPEAKS_LINE = "The agent speaks as soon as the call connects.";
 
@@ -715,7 +712,7 @@ export function OpeningWaitsRow({
   onSave,
 }: {
   on: boolean;
-  /** The silence it waits through before opening anyway; our call loop's two seconds if unset. */
+  /** The silence it waits through before opening anyway, where the server knows it. */
   waitMs?: number;
   canChange: boolean;
   /** This row's save, from the caller's `useActionFeedback`. */
@@ -850,9 +847,18 @@ const OPENING_WAIT_INFO =
  * hello" while that is on and the platform offers the setting. Inherits like the pause: the
  * agent's own, the value the agents share, or WHYB Voice's.
  */
-export function OpeningWaitRow(props: RowProps<number> & { minMs: number; maxMs: number; stepMs: number }) {
+export function OpeningWaitRow({
+  effective,
+  ...props
+}: Omit<RowProps<number>, "effective"> & {
+  effective: number | undefined;
+  minMs: number;
+  maxMs: number;
+  stepMs: number;
+}) {
+  if (effective === undefined) return null;
   return (
-    <DurationRow {...props} idSuffix="opening-wait" label="How long to wait for hello" info={OPENING_WAIT_INFO} />
+    <DurationRow {...props} effective={effective} idSuffix="opening-wait" label="How long to wait for hello" info={OPENING_WAIT_INFO} />
   );
 }
 

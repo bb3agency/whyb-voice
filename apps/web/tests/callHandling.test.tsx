@@ -320,7 +320,8 @@ describe("one agent's call handling", () => {
       [AGENT_PATH]: agent({ opening_waits_for_caller: true }),
     });
     await screen.findAllByText("Wait for them to say hello");
-    expect(screen.getByText(/after their hello, or after 2 seconds\./)).toBeTruthy();
+    // The server is not saying how long, and the length is a console setting: no figure is guessed.
+    expect(screen.getByText("The agent speaks after their hello, or after a short wait.")).toBeTruthy();
     expect(screen.queryByText("How long to wait for hello")).toBeNull();
   });
 
