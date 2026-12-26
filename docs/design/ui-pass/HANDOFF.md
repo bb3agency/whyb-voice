@@ -13,6 +13,7 @@ For any other session that works on this repository. Written by the cloud sessio
   `pnpm-workspace.yaml`, when Next.js moves to a version that has the fix (16.5.3 has it, 15.5.31 does not).
 - Beside the web app these releases changed small server parts the founder asked for (call-back names, the undo of a dismissed question, the forwarding sentence, page names in messages) and one
   query, `_SERIES_SQL` in `apps/api/billing/history.py`.
+- The backend has had its own audit since, five waves on 25 and 26 December: `docs/evidence/backend-audit-2026-12-26.md` lists every fix.
 - The three audit waves are finished: `audit/wave1`, `audit/wave2`, `audit/wave3`. Their small leftovers were fixed the same night; what stays has its reason beside it.
 
 ## What was done
