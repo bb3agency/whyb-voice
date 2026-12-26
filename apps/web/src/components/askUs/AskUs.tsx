@@ -17,7 +17,7 @@ import {
   type RequestKind,
 } from "@/lib/api/clientRequests";
 import type { Session } from "@/lib/api/client";
-import { useWriteAccess } from "@/lib/api/hooks";
+import { useOwnAccess } from "@/lib/api/hooks";
 
 /** What the last request of this kind came to, in the words the place that asked shows. */
 export function requestLine(request: ClientRequest): string {
@@ -30,7 +30,8 @@ export function requestLine(request: ClientRequest): string {
 /**
  * EVERY "ASK US" THAT A YES CAN ANSWER (D-1225): a link in the sentence, or a button, that asks a
  * yes or no question and files a request. While it waits, the same place says when it was asked; once
- * answered, what we said. What we opened shows itself, so its caller draws the thing and not this.
+ * answered, what we said. What we opened shows itself, so its caller draws the thing and not this;
+ * where the opened thing still falls short, there is nothing more to ask for.
  *
  * A person who may not ask sees who can. A failed read of earlier requests leaves the link: asking
  * twice is answered with the request already open.
@@ -56,7 +57,7 @@ export function AskUs({
   className?: string;
 }) {
   const asked = useClientRequests(session);
-  const write = useWriteAccess(session, "org:manage", "ask us for this");
+  const write = useOwnAccess(session, "org:manage", "ask us for this");
   const [open, setOpen] = useState(false);
   const reasonId = useId();
   const request = requestFor(asked.data, kind, subject);
@@ -66,6 +67,9 @@ export function AskUs({
         {requestLine(request)}
       </span>
     );
+  }
+  if (request?.status === "done" && REQUEST_WORDS[kind].once) {
+    return <span className={className}>{requestLine(request)}</span>;
   }
   return (
     <span className={className}>
@@ -83,7 +87,7 @@ export function AskUs({
       </button>
       {!write.allowed && write.reason ? (
         <span id={reasonId} className="ml-1 text-meta text-ink-muted">
-          {write.unknown ? write.reason : "Only an owner can ask."}
+          {write.unknown || session.impersonateOrg ? write.reason : "Only an owner can ask."}
         </span>
       ) : null}
       {open ? <AskBox session={session} kind={kind} subject={subject} onClose={() => setOpen(false)} /> : null}

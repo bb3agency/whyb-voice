@@ -8,8 +8,10 @@ transaction; a no carries its reason to the client's bell; and no client sees an
 from __future__ import annotations
 
 import asyncio
+import re
 import uuid
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from apps.api.billing.wallet_routes import router as wallet_router
@@ -75,6 +77,16 @@ async def _approved(tenant_id: uuid.UUID, owner: dict[str, str], body: dict[str,
             json={},
         )
     assert yes.status_code == 200, yes.text
+
+
+async def _audited(tenant_id: uuid.UUID, action: str, object_id: str) -> list[str]:
+    """Who the trail of the thing that changed names, beside the request's own."""
+    async with tenant_session(tenant_id) as session:
+        found = await session.execute(
+            text("SELECT actor_type FROM audit_log WHERE action = :action AND object_id = :oid"),
+            {"action": action, "oid": object_id},
+        )
+        return list(found.scalars())
 
 
 async def _bell(tenant_id: uuid.UUID) -> bell.NotificationOut:
@@ -305,6 +317,7 @@ async def test_a_yes_sends_full_numbers_to_that_destination_only() -> None:
     assert yes.status_code == 200, yes.text
     assert await _sends_full_numbers(tenant_id, wanted)
     assert not await _sends_full_numbers(tenant_id, other)
+    assert await _audited(tenant_id, "integration_endpoint.updated", wanted) == ["admin"]
 
 
 async def test_a_change_that_cannot_be_made_leaves_the_request_waiting() -> None:
@@ -365,6 +378,9 @@ async def test_a_finance_check_needs_what_was_checked_and_keeps_it_from_the_clie
             )
         ).one()
     assert tuple(row) == (False, "No RBI registration")
+    assert await _audited(tenant_id, "organization.regulated_caller_set", str(tenant_id)) == [
+        "admin"
+    ]
 
 
 async def test_a_yes_sends_to_a_blocked_address_of_the_accounts_own() -> None:
@@ -418,6 +434,7 @@ async def test_a_no_carries_its_reason_and_holds_the_next_ask_for_a_day() -> Non
     assert no.json()["status"] == "declined"
     assert twice.json()["type"].endswith("/client_request_not_open")
     assert again.json()["type"].endswith("/client_request_too_soon")
+    assert "Reload" not in again.json()["remediation"], "a reload changes nothing for a day"
     assert another.status_code == 201, "only the same thing waits a day"
     declined = next(r for r in mine.json()["requests"] if r["subject"] == "pro")
     assert declined["answer"] == "Not before January."
@@ -503,6 +520,16 @@ async def test_a_kind_this_version_no_longer_offers_can_only_be_declined() -> No
 
 
 @pytest.mark.parametrize("key", sorted(KINDS))
+def test_the_console_offers_a_second_ask_only_where_it_can_be_answered(key: str) -> None:
+    """A yes to an `opens` kind is for good, and asking again is refused; `once` in the console's
+    words is what takes the button away."""
+    source = Path("apps/web/src/lib/api/clientRequests.ts").read_text()
+    words = re.search(rf"^  {key}: \{{(.*?)^  \}},", source, re.S | re.M)
+    assert words is not None
+    assert ("once: true" in words[1]) == (KINDS[key].how == "opens")  # type: ignore[index]
+
+
+@pytest.mark.parametrize("key", list(KINDS))
 def test_every_kind_says_what_a_yes_does(key: str) -> None:
     kind = next(spec for name, spec in KINDS.items() if name == key)
     assert (kind.apply is not None) == (kind.how == "applies")

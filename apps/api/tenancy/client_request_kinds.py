@@ -196,6 +196,9 @@ class Kind:
     guarded: bool = False
     subject: Subject | None = None
     apply: Apply | None = None
+    #: The audit row this change leaves when it is made on its own screen, as (action, object
+    #: type): that trail is where somebody looks for who changed it, so a yes writes it too.
+    audited_as: tuple[str, str] | None = None
 
 
 KINDS: Final[dict[RequestKind, Kind]] = {
@@ -233,6 +236,7 @@ KINDS: Final[dict[RequestKind, Kind]] = {
         guarded=True,
         subject=_endpoint,
         apply=_send_full_numbers,
+        audited_as=("integration_endpoint.updated", "outbound_webhook"),
     ),
     "not_finance": Kind(
         "applies",
@@ -247,6 +251,7 @@ KINDS: Final[dict[RequestKind, Kind]] = {
         answer_required=True,
         guarded=True,
         apply=_lift_finance_rule,
+        audited_as=("organization.regulated_caller_set", "organization"),
     ),
     "email_block": Kind(
         "applies",
@@ -271,7 +276,7 @@ KINDS: Final[dict[RequestKind, Kind]] = {
     "model_tier": Kind(
         "work",
         "An AI model switched on",
-        "Switch the model on in Settings, then mark this done.",
+        "Switch the model on in Platform configuration, then mark this done.",
         "The AI model you asked for is on.",
         "We could not switch that model on.",
         "/settings/models",

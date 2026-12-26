@@ -11,7 +11,7 @@ import {
 import { useActionFeedback } from "@/components/arc/feedback";
 import { AcceptChargeDialog, ExtraUnavailable } from "@/components/aiExtraDialog";
 import { useBuyAiExtra, type AiQuota } from "@/lib/api/aiQuota";
-import { useWriteAccess } from "@/lib/api/hooks";
+import { useOwnAccess } from "@/lib/api/hooks";
 import type { Session } from "@/lib/api/client";
 import { formatBillingMonth } from "@/lib/billingMonth";
 
@@ -84,10 +84,9 @@ function CeilingReached({ quota, session, buy }: { quota: AiQuota; session: Sess
   const [asking, setAsking] = useState(false);
   // The dialog shows a failure beside its button, and success closes it onto the "Added" notice.
   const buyFeedback = useActionFeedback(buy, { errorDisplay: "inline" });
-  // `POST /v1/billing/ai-quota/extra` requires `org:manage` — a MUTATING permission, so
-  // `staff` does not hold it and an impersonating operator is refused it (D-22).
-  // Disabled with the reason beside it, rather than a 403 after the click.
-  const write = useWriteAccess(session, "org:manage", "add more AI help");
+  // It spends the client's money, so staff and an operator viewing the account are refused it:
+  // disabled with the reason beside it, rather than a 403 after the click.
+  const write = useOwnAccess(session, "org:manage", "add more AI help");
 
   return (
     <>

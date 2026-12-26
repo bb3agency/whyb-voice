@@ -29,7 +29,6 @@ _RETIRED_PARTS = {
     "Spend page": "Money board",
 }
 #: Held for the change that owns the file.
-_WAITING = {("apps/workers/team_alerts.py", "Tell my team screen")}
 
 
 def _retired() -> dict[str, str]:
@@ -73,7 +72,7 @@ def test_no_sentence_names_a_place_by_a_name_it_lost() -> None:
         if not path.name.endswith("_test.py")
         for line, text in _sentences(path.read_text(encoding="utf-8"))
         for old, new in retired.items()
-        if _sent_to(text, old) and (path.relative_to(ROOT).as_posix(), old) not in _WAITING
+        if _sent_to(text, old)
     ]
     assert not found, "\n".join(found)
 

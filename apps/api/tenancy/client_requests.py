@@ -235,11 +235,13 @@ async def ask(
         raise ProblemError.conflict(
             "client_request_too_soon",
             "We have just answered this. You can ask again a day after our answer.",
+            remediation="If something has changed, contact us.",
         )
     if waiting >= MAX_OPEN:
         raise ProblemError.conflict(
             "client_request_too_many",
-            f"You have {waiting} requests waiting on us. Ask again once we have answered some.",
+            f"You have {waiting} requests waiting on us.",
+            remediation="Ask again once we have answered some.",
         )
     row = (
         await session.execute(

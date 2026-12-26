@@ -131,6 +131,23 @@ describe("asking us", () => {
     expect((screen.getByRole("button", { name: "Ask us for older ones" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("offers nothing more once we opened it, where asking again would be refused", async () => {
+    await renderClientPage(<Older />, {
+      "/v1/me": OWNER,
+      "/v1/client-requests": { requests: [asked({ status: "done", resolved_at: "2026-12-27T06:30:00Z" })] },
+    });
+    expect(await screen.findByText("Done on 27 Dec.")).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("is not offered to an operator viewing the account, who would be asking themselves", async () => {
+    window.history.replaceState(null, "", "/c/acme/billing?view=admin");
+    await renderClientPage(<Older />, { "/v1/me": { ...OWNER, impersonating: true, withheld_acts: [] } });
+    expect(await screen.findByText(/^This stays with the client/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Ask us for older ones" }) as HTMLButtonElement).disabled).toBe(true);
+    window.history.replaceState(null, "", "/");
+  });
+
   it("asks a question in every box, with a yes or no answer", () => {
     for (const words of Object.values(REQUEST_WORDS)) {
       expect(words.title.endsWith("?")).toBe(true);

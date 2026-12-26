@@ -42,7 +42,7 @@ import { leavesDoubt } from "@/lib/api/afterWrite";
 import { useAgents } from "@/lib/api/agents";
 import { useCampaignNumbers } from "@/lib/api/campaigns";
 import { ApiProblem } from "@/lib/api/client";
-import { useWriteAccess } from "@/lib/api/hooks";
+import { useOwnAccess } from "@/lib/api/hooks";
 import { useInboundLine } from "@/lib/api/inboundLines";
 import { codeOf } from "@/lib/authn/problems";
 import {
@@ -291,7 +291,7 @@ export function OwnNumbersJourney({ status, children }: { status: OwnNumbersStat
 
 function Journey({ status, children }: { status: OwnNumbersStatus; children?: ReactNode }) {
   const { session, href } = useClientRealm();
-  const write = useWriteAccess(session, "org:manage", "get a phone number");
+  const write = useOwnAccess(session, "org:manage", "get a phone number");
   const from = useFromHere();
   const verifyHref = from(href(`/c/${session.orgSlug}/verify-business`));
 
