@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from apps.api.agents import script_edits, script_lint
 from apps.api.db.session import tenant_session
 from apps.workers import campaign_script, script_assist, script_writer
 from apps.workers import script_sim_gate as gate
@@ -27,7 +28,7 @@ from tests.ai_rails_w3_c1_test import (
     _labels,
 )
 from tests.first_run_test import _client, _owner
-from whyb_shared.call_script import CallScript
+from whyb_shared.call_script import END_OF_CALL, CallScript, stage_steps
 
 #: A model with an attested price, whichever vendor serves it: metering needs no other.
 PRICED = "gpt-4o-mini"
@@ -113,7 +114,8 @@ async def _spent(tenant_id: uuid.UUID) -> dict[str, int]:
         rows = await session.execute(
             text(
                 "SELECT COALESCE(meta->>'unused_for', 'used') AS f, sum(qty) * 1000 "
-                "FROM usage_events WHERE tenant_id = :t AND unit_type LIKE 'ai_assist_ktok%' GROUP BY 1"
+                "FROM usage_events WHERE tenant_id = :t AND unit_type LIKE 'ai_assist_ktok%' "
+                "GROUP BY 1"
             ),
             {"t": tenant_id},
         )
@@ -259,3 +261,92 @@ async def test_a_draft_that_breaks_while_it_is_written_records_what_it_cost(
     assert leg.asked == 2
     assert await _spent(tenant_id) == {"script_draft": 740}
     assert (await _draft(tenant_id, campaign_id))["reason"] == "crashed"
+
+
+# --- what the script checks call wrong ------------------------------------------------------
+
+
+def test_a_two_word_agent_may_say_its_name() -> None:
+    """The name was read one word long, so "This is Lakshmi Devi" was called another agent's
+    name and Pip rewrote a right opening."""
+    line = "Hello, this is Lakshmi Devi from Sai Clinic."
+    names = {"agent_name": "Lakshmi Devi", "business_name": "Sai Clinic"}
+    assert script_lint.other_persona(line, **names) is None
+    assert script_lint.other_persona("My name is Ravi.", **names) == "Ravi"
+
+
+@pytest.mark.parametrize(
+    ("facts", "said"),
+    [
+        ("Call us on 98765 43210.", "Our number is 9876543210."),
+        ("Call us on 9876543210.", "Our number is 98765-43210."),
+        ("We are in Hyderabad 500 034.", "The PIN code is 500034."),
+        ("Open 10.30 to 6.", "We open at 10:30 and close at 6."),
+        ("We open at 10 am.", "We open at 10:00."),
+        ("A cleaning is Rs. 500.00.", "A cleaning is ₹500."),
+        ("ధర ౫౦౦ రూపాయలు.", "It is 500 rupees."),
+    ],
+)
+def test_the_owners_figure_written_another_way_is_not_an_unknown_one(facts: str, said: str) -> None:
+    assert script_lint.unknown_figure(said, facts) is None
+
+
+@pytest.mark.parametrize(
+    ("facts", "said"),
+    [
+        ("Call us on 98765 43210.", "Our number is 9876543211."),
+        ("Open 10.30 to 6.", "We open at 10:45."),
+        ("A cleaning is Rs. 500.00.", "A cleaning is ₹50000."),
+        ("Half plate 120, full plate 200.", "A plate is 120200."),
+        ("Plates at 60 and 80.", "They are 60-85 rupees."),
+        ("We open at 9 am.", "We open at 10:00."),
+    ],
+)
+def test_a_figure_the_owner_never_gave_is_still_one(facts: str, said: str) -> None:
+    assert script_lint.unknown_figure(said, facts)
+
+
+def _call(*numbers: int | None) -> CallScript:
+    names = ("Ask", "Install", "Close")
+    return CallScript.model_validate(
+        {
+            "schema_version": 2,
+            "stages": [
+                {
+                    "id": name.lower(),
+                    "name": name,
+                    "instruction": f"{name} it with them.",
+                    "step": number,
+                    "otherwise": {"Ask": "install", "Install": "close", "Close": END_OF_CALL}[name],
+                }
+                for name, number in zip(names, numbers, strict=True)
+            ],
+            "step_outcomes": [
+                {"step": 1, "outcome": "They said if they have the app."},
+                {"step": 2, "outcome": "The app is installed."},
+                {"step": 3, "outcome": "They were thanked."},
+            ],
+        }
+    )
+
+
+@pytest.mark.parametrize("numbers", [(None, None, None), (1, 2, 3)])
+def test_a_step_a_practice_fix_adds_is_reached_and_keeps_each_steps_outcome(
+    numbers: tuple[int | None, ...],
+) -> None:
+    """The new step was never reached, since the step before it still led past it, and every
+    outcome behind it stayed at its old number: the new step had to reach "installed"."""
+    edit = script_edits.ScriptEdit(
+        id="e", op="add_step", step_id="ask", name="Phone", text="Ask which phone they have."
+    )
+    fixed = script_edits.apply_edit(_call(*numbers), edit)
+    assert [s.name for s in fixed.stages] == ["Ask", "Phone", "Install", "Close"]
+    assert script_lint.unreached_steps(fixed) == []
+    assert [s.otherwise for s in fixed.stages] == ["s4", "install", "close", END_OF_CALL]
+    names = dict(zip(stage_steps(fixed.stages), [s.name for s in fixed.stages], strict=True))
+    assert {names[o.step]: o.outcome for o in fixed.step_outcomes} == {
+        "Ask": "They said if they have the app.",
+        "Install": "The app is installed.",
+        "Close": "They were thanked.",
+    }
+    assert not script_lint.step_numbers_broken(fixed)
