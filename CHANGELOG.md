@@ -17,6 +17,10 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 - **Calls, Leads and Call-backs read evenly on a phone.** Every row is the same height: who and when,
   then what came of it, on a tile in the result's colour, with one button that calls them. A pull to the
   right still calls and a pull to the left still opens the rest; pressing a call-back opens all of it.
+- **A campaign says when it will finish, and calls faster when it can.** Every account has 2 calls at
+  once that are always its own, and up to 10 when lines are free, calls in and out together. A campaign
+  shows how many it has now, why not more, and between which times it will most likely end, worked out
+  from the calls already made. Before it starts it says how long it would take (D-1210).
 - **A campaign held by old consent can go on.** Its notice leads to one short form where you confirm
   the day you asked those people again, so the list need not be made twice. Archiving a campaign says
   how many promised call-backs are called off.

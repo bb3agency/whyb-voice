@@ -36,6 +36,7 @@ from sqlalchemy import (
     Integer,
     LargeBinary,
     Numeric,
+    SmallInteger,
     Text,
     func,
     text,
@@ -239,6 +240,46 @@ class PlatformEngineState(Base):
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     #: Our route template (`/calls/{id}`), never a filled URL.
     last_route: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class CallCapacity(Base):
+    """One row: what we have measured of the lines every client shares (`engine/line_capacity`).
+    The numbers an operator sets are settings; these are what came back."""
+
+    __tablename__ = "call_capacity"
+    __table_args__ = (
+        CheckConstraint("id = 1", name="one_row"),
+        CheckConstraint("carrier_working IS NULL OR carrier_working >= 1", name="working_positive"),
+    )
+
+    id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, autoincrement=False)
+    #: The phone company's lines to work with until then, after it refused calls below our setting.
+    carrier_working: Mapped[int | None] = mapped_column(Integer)
+    carrier_working_until: Mapped[datetime | None]
+    carrier_refused_at: Mapped[datetime | None]
+    #: Refusals since then, below our setting.
+    carrier_refusals: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    carrier_refusals_since: Mapped[datetime | None]
+    #: The phone company's own count of the lines on now, ours beside it, and how many of its
+    #: accounts could not be read.
+    carrier_listed: Mapped[int | None] = mapped_column(Integer)
+    carrier_counted: Mapped[int | None] = mapped_column(Integer)
+    carrier_unread: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    carrier_compared_at: Mapped[datetime | None]
+    #: Lines our busiest hours need for callers, and the calls at once they were worked out from.
+    inbound_lines: Mapped[int | None] = mapped_column(Integer)
+    inbound_busiest: Mapped[Decimal | None] = mapped_column(Numeric(10, 3))
+    inbound_at: Mapped[datetime | None]
+    #: How campaign calls go, as counts by kind of business (`campaigns/finish_inputs`).
+    call_shapes: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    #: How much wider than the simulation's own the range of a finish time is said.
+    finish_widening: Mapped[Decimal] = mapped_column(
+        Numeric(6, 3), nullable=False, server_default="1"
+    )
+    finishes_scored: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    finishes_inside: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    finishes_scored_at: Mapped[datetime | None]
+    updated_at: Mapped[datetime] = mapped_column(nullable=False, server_default=func.now())
 
 
 class PlatformModelPrice(Base):

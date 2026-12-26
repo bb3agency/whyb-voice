@@ -26,6 +26,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
+from apps.api.engine.line_pool import read_pool
 from apps.api.ingest.service import WINDOW_REFUSALS, next_allowed_dial, normalize_phone
 from apps.api.tenancy import call_lines
 from apps.api.worker.in_call_tools import (
@@ -464,11 +465,13 @@ async def test_a_paying_client_is_held_to_its_calls_at_once() -> None:
             tenant_id, agent_id, _fresh_phone(), ago=timedelta(minutes=1), status="in_progress"
         )
     async with tenant_session(tenant_id) as session:
-        await call_lines.hold_account_line(session, tenant_id=tenant_id)
+        shared = await read_pool(session, outbound=10_000, dialling=tenant_id)
+        await call_lines.hold_account_line(session, tenant_id=tenant_id, shared=shared)
     await _call(tenant_id, agent_id, _fresh_phone(), ago=timedelta(minutes=1), status="queued")
     async with tenant_session(tenant_id) as session:
+        shared = await read_pool(session, outbound=10_000, dialling=tenant_id)
         with pytest.raises(ProblemError) as full:
-            await call_lines.hold_account_line(session, tenant_id=tenant_id)
+            await call_lines.hold_account_line(session, tenant_id=tenant_id, shared=shared)
     assert full.value.code == call_lines.CALL_LINES_BUSY_RULE
     assert agents_service.dial_was_not_placed(full.value) is True
 

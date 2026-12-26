@@ -566,6 +566,7 @@ async def _phone_instead(fields: dict[str, Any]) -> tuple[str, str] | None:
 async def _ring_the_phone(
     found: tuple[str, str],
     call_id: str,
+    tasks: BackgroundTasks,
     *,
     picked_up: bool,
     ref: str = "",
@@ -578,6 +579,8 @@ async def _ring_the_phone(
                 await note_phone_rung(call_id)
         except TimeoutError:
             log.warning("phone_rung_unnoted", extra={"error": "TimeoutError"})
+        if not ref:
+            tasks.add_task(_note_relayed, call_id, found[1])
     return plivo_phone_document(
         to=found[0],
         caller_id=found[1],
@@ -587,6 +590,26 @@ async def _ring_the_phone(
         picked_up=picked_up,
         sorry=sorry,
     )
+
+
+async def _note_relayed(call_id: str, number: str) -> None:
+    """This caller is on the line with the business's own phone and no call of ours: two of the
+    phone company's lines that nothing else here would count. Noted after the document has gone,
+    like `_note_person_leg`; lost, `workers/line_truth` finds them in the phone company's own
+    count."""
+    told = {"CallUUID": call_id, "CallStatus": "in-progress", "To": number}
+    try:
+        await _take_in(
+            told,
+            Response(),
+            "plivo",
+            "",
+            kind="relayed",
+            started=time.perf_counter(),
+            meter=_AFTER_THE_DOCUMENT,
+        )
+    except Exception as exc:
+        log.warning("carrier_relay_unnoted", extra={"error": type(exc).__name__})
 
 
 async def _had(call_id: str) -> bool | None:
@@ -605,7 +628,7 @@ async def _was_ours(call_id: str) -> bool:
 
 
 async def _plivo_instead(
-    fields: dict[str, Any], call_id: str, *, why: Untaken | None = None
+    fields: dict[str, Any], call_id: str, tasks: BackgroundTasks, *, why: Untaken | None = None
 ) -> str:
     """For a line that is still ringing."""
     if why is not None:
@@ -613,7 +636,7 @@ async def _plivo_instead(
     found = await _phone_instead(fields)
     log.info("caller_not_taken", extra={"reason": why or "no_address", "rung": found is not None})
     if found is not None:
-        return await _ring_the_phone(found, call_id, picked_up=False)
+        return await _ring_the_phone(found, call_id, tasks, picked_up=False)
     return _HANG_UP
 
 
@@ -635,7 +658,9 @@ async def plivo_answer(request: Request, tasks: BackgroundTasks, ref: _RefParam 
     if call_id and standing != "takes_calls":
         # Somebody we rang is let go at once. Every dial asked the loop first (`engine/pipecat`),
         # so it has gone since.
-        document = _OVER if ours else await _plivo_instead(fields, call_id, why=_WHY[standing])
+        document = (
+            _OVER if ours else await _plivo_instead(fields, call_id, tasks, why=_WHY[standing])
+        )
     elif call_id:
         if not ours and place == "pipecat_cloud":
             # Not our own time to answer, which `_measure` is about.
@@ -653,7 +678,7 @@ async def plivo_answer(request: Request, tasks: BackgroundTasks, ref: _RefParam 
         except ProblemError as exc:
             _not_answerable("plivo", exc)
             if not ours:
-                document = await _plivo_instead(fields, call_id)
+                document = await _plivo_instead(fields, call_id, tasks)
     return _measure(Response(document, media_type=_XML), started)
 
 
@@ -775,7 +800,7 @@ async def _after_stream(
     if lost is not None:
         tasks.add_task(_note_phoned, "plivo", call_id, lost)
     return await _ring_the_phone(
-        found, call_id, picked_up=True, ref=lost.ref if lost is not None else ""
+        found, call_id, tasks, picked_up=True, ref=lost.ref if lost is not None else ""
     )
 
 
@@ -876,7 +901,7 @@ async def plivo_hand_over(
 
 @router.api_route("/plivo/forward", methods=["GET", "POST"], include_in_schema=False)
 async def plivo_forward(
-    request: Request, claim: _RefParam = "", signature: _RefParam = ""
+    request: Request, tasks: BackgroundTasks, claim: _RefParam = "", signature: _RefParam = ""
 ) -> Response:
     """A call to a number held while its agent is broken (`engine/carrier_hold.py`): put through
     to the phone the claim names."""
@@ -887,6 +912,10 @@ async def plivo_forward(
         log.warning("carrier_forward_unsigned")
         return _measure(Response(_HANG_UP, media_type=_XML), started)
     document = plivo_forward_document(to=who.to_number.lstrip("+"))
+    fields = await carrier_fields(request)
+    call_id, number = _word(fields, "CallUUID"), plus(_word(fields, "To"))
+    if call_id and number:
+        tasks.add_task(_note_relayed, call_id, number)
     return _measure(Response(document, media_type=_XML), started)
 
 
@@ -897,7 +926,7 @@ def _trouble_line() -> str:
 
 
 @router.api_route("/plivo/answer-fallback", methods=["GET", "POST"], include_in_schema=False)
-async def plivo_answer_fallback(request: Request) -> Response:
+async def plivo_answer_fallback(request: Request, tasks: BackgroundTasks) -> Response:
     """Plivo asks the application's `fallback_answer_url` when our answer address failed or did not
     answer in time (plivo.com/docs/account/api/application, read 11 Dec 2026), so nothing here
     may depend on the loop or on the address that just failed. A caller whose business gave a
@@ -920,7 +949,7 @@ async def plivo_answer_fallback(request: Request) -> Response:
     log.info("caller_answered_by_fallback", extra={"rung": found is not None})
     if found is not None:
         document = await _ring_the_phone(
-            found, _word(fields, "CallUUID"), picked_up=True, sorry=line
+            found, _word(fields, "CallUUID"), tasks, picked_up=True, sorry=line
         )
     else:
         document = (

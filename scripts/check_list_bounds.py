@@ -2034,6 +2034,10 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         "partial index `uq_call_line_requests_one_open` allows one open request per client — "
         "bounded by the client count, empty once operators have answered."
     ),
+    "GET /v1/ops/call-capacity": BoundedByConstruction(
+        by="the clients waiting for a line now, cut to `WAITING_NAMED` (100) in the route; "
+        "`clients_waiting` beside the list counts them all."
+    ),
     "GET /v1/admin/onboarding/unfinished": BoundedByConstruction(
         by="one row per signed client whose wizard is incomplete — bounded by the client "
         "count, and the whole point of the screen is that nothing is missed."

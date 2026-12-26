@@ -47,13 +47,18 @@ async def _on_trial(tenant_id: uuid.UUID) -> None:
 # --- the value -----------------------------------------------------------------------
 
 
-async def test_the_default_is_two_paying_and_one_on_a_trial() -> None:
+async def test_a_paying_client_may_have_ten_and_a_trial_one() -> None:
     paying, _a, _h = await _tenant()
     trial, _b, _i = await _tenant()
     await _on_trial(trial)
     async with tenant_session(paying) as session:
         lines = await read_call_lines(session, tenant_id=paying)
-    assert (lines.lines, lines.chosen, lines.source, lines.on_trial) == (2, None, "platform", False)
+    assert (lines.lines, lines.chosen, lines.source, lines.on_trial) == (
+        10,
+        None,
+        "platform",
+        False,
+    )
     async with tenant_session(trial) as session:
         lines = await read_call_lines(session, tenant_id=trial)
     assert (lines.lines, lines.on_trial) == (1, True)
@@ -84,8 +89,9 @@ async def test_an_operator_sets_it() -> None:
         assert unconfirmed.json()["type"].endswith("/step_up_required")
         headers = {**headers, "X-Confirm-Action": call_lines_confirmation(tenant_id)}
         assert first.status_code == 200, first.text
-        assert first.json()["call_lines"] == 2 and first.json()["source"] == "platform"
-        assert first.json()["paid_default"] == 2 and first.json()["trial_default"] == 1
+        assert first.json()["call_lines"] == 10 and first.json()["source"] == "platform"
+        assert (first.json()["guaranteed"], first.json()["paid_default"]) == (2, 10)
+        assert first.json()["trial_default"] == 1
 
         set_ = await client.put(
             f"/v1/admin/organizations/{tenant_id}/call-lines",
@@ -100,7 +106,7 @@ async def test_an_operator_sets_it() -> None:
             headers=headers,
             json={"call_lines": None},
         )
-        assert cleared.json()["call_lines"] == 2
+        assert cleared.json()["call_lines"] == 10
 
         bad = await client.put(
             f"/v1/admin/organizations/{tenant_id}/call-lines",

@@ -2074,12 +2074,12 @@ export interface paths {
         };
         /**
          * How many calls one client may have at once
-         * @description How many calls this client may have at once. `null` is WHYB Voice's default: 2 for a paying client, 1 on a free trial; a chosen value is 1-50. Every dial counts the client's calls in progress and refuses one more with `call_lines_busy`. `open_request` is the client's request for more, if one waits; raising the lines above what the client had closes it at once.
+         * @description The most calls this client may have at once. Every client is given `guaranteed` first and more while others leave lines free, up to `paid_default`, or `trial_default` on a free trial. A number of its own, 1-50, is its most instead; `null` clears it. Every dial counts the client's calls in progress and refuses one more with `call_lines_busy`. `open_request` is the client's request for more, if one waits; raising the lines above what the client had closes it at once.
          */
         get: operations["admin_get_call_lines_v1_admin_organizations__org_id__call_lines_get"];
         /**
          * Set how many calls one client may have at once
-         * @description How many calls this client may have at once. `null` is WHYB Voice's default: 2 for a paying client, 1 on a free trial; a chosen value is 1-50. Every dial counts the client's calls in progress and refuses one more with `call_lines_busy`. `open_request` is the client's request for more, if one waits; raising the lines above what the client had closes it at once.
+         * @description The most calls this client may have at once. Every client is given `guaranteed` first and more while others leave lines free, up to `paid_default`, or `trial_default` on a free trial. A number of its own, 1-50, is its most instead; `null` clears it. Every dial counts the client's calls in progress and refuses one more with `call_lines_busy`. `open_request` is the client's request for more, if one waits; raising the lines above what the client had closes it at once.
          */
         put: operations["admin_set_call_lines_v1_admin_organizations__org_id__call_lines_put"];
         post?: never;
@@ -8392,6 +8392,26 @@ export interface paths {
         put?: never;
         /** A new draft from this campaign's settings, optionally with the people it missed */
         post: operations["duplicate_v1_campaigns__campaign_id__duplicate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/finish-estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Work out when this campaign would be over, also before it starts
+         * @description Answers what is known now and has it worked out again; read `finish` on the campaign a few seconds later.
+         */
+        post: operations["ask_for_finish_estimate_v1_campaigns__campaign_id__finish_estimate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15261,6 +15281,23 @@ export interface paths {
         get?: never;
         /** Set one service's own warning levels, or go back to the console's */
         put: operations["set_levels_v1_ops_balances__key__levels_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/call-capacity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The lines every client shares now, and how right finish times have been */
+        get: operations["read_call_capacity_v1_ops_call_capacity_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -22429,6 +22466,41 @@ export interface components {
             /** Worst Case Call Cost Inr */
             worst_case_call_cost_inr: string | null;
         };
+        /** CallCapacityOut */
+        CallCapacityOut: {
+            /** Callers Busiest */
+            callers_busiest: string | null;
+            /** Callers Need */
+            callers_need: number | null;
+            /** Callers Worked Out At */
+            callers_worked_out_at: string | null;
+            /** Calls On */
+            calls_on: number;
+            carrier: components["schemas"]["CarrierLinesOut"] | null;
+            /** Clients Calling */
+            clients_calling: number;
+            /** Clients Short */
+            clients_short: number;
+            /** Clients Waiting */
+            clients_waiting: number;
+            finish_times: components["schemas"]["FinishAccuracyOut"];
+            /** Free For Calls Out */
+            free_for_calls_out: number;
+            /** Guaranteed Per Client */
+            guaranteed_per_client: number;
+            /** Kept For Callers */
+            kept_for_callers: number;
+            /** Lines */
+            lines: number;
+            /** Most Per Client */
+            most_per_client: number;
+            /** Paused */
+            paused: boolean;
+            /** Phone Lines On */
+            phone_lines_on: number;
+            /** Waiting */
+            waiting: components["schemas"]["WaitingClientOut"][];
+        };
         /**
          * CallChargeOut
          * @description One call, and what it added to this month's bill.
@@ -23041,6 +23113,8 @@ export interface components {
             call_lines: number;
             /** Call Lines Chosen */
             call_lines_chosen: number | null;
+            /** Guaranteed */
+            guaranteed: number;
             /** Lines Elsewhere At Most */
             lines_elsewhere_at_most: number;
             /** Max Lines */
@@ -24277,6 +24351,30 @@ export interface components {
             /** Leads */
             leads: number;
         };
+        /**
+         * CampaignFinishOut
+         * @description When it will be over (`campaigns/finish`). Instants; the screen shows them in IST.
+         */
+        CampaignFinishOut: {
+            /** At */
+            at?: string | null;
+            /** Based On */
+            based_on?: ("campaign" | "client" | "similar" | "everyone") | null;
+            /**
+             * Calls Used
+             * @default 0
+             */
+            calls_used: number;
+            /** From */
+            from?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ready" | "learning" | "paused" | "done";
+            /** To */
+            to?: string | null;
+        };
         /** CampaignInsightsOut */
         CampaignInsightsOut: {
             best_hours: components["schemas"]["BestHoursOut"];
@@ -24563,6 +24661,23 @@ export interface components {
         CampaignSourcesIn: {
             /** Source Ids */
             source_ids: string[];
+        };
+        /**
+         * CampaignSpeedOut
+         * @description How many calls at once this campaign has (`campaigns/speed`).
+         */
+        CampaignSpeedOut: {
+            /** Floor */
+            floor: number;
+            /**
+             * Limited By
+             * @enum {string}
+             */
+            limited_by: "campaign_setting" | "client_limit" | "lines_shared" | "people_left" | "not_calling";
+            /** Now */
+            now: number;
+            /** Up To */
+            up_to: number;
         };
         /**
          * CampaignSummaryOut
@@ -24957,6 +25072,28 @@ export interface components {
             note: string | null;
             /** Unconfirmed */
             unconfirmed: components["schemas"]["CodeSetOut"][];
+        };
+        /**
+         * CarrierLinesOut
+         * @description The phone company's lines. Every figure but `setting` is what came back from it.
+         */
+        CarrierLinesOut: {
+            /** Accounts Unread */
+            accounts_unread: number;
+            /** Compared At */
+            compared_at: string | null;
+            /** Counted */
+            counted: number | null;
+            /** Last Refused At */
+            last_refused_at: string | null;
+            /** Listed */
+            listed: number | null;
+            /** Setting */
+            setting: number;
+            /** Working */
+            working: number;
+            /** Working Until */
+            working_until: string | null;
         };
         /**
          * CarrierListPriceOut
@@ -25491,6 +25628,8 @@ export interface components {
             call_lines: number;
             /** Extra Line Inr Per Month */
             extra_line_inr_per_month?: string | null;
+            /** Guaranteed */
+            guaranteed: number;
             /** In Progress */
             in_progress: number;
             /** Max Lines */
@@ -27856,11 +27995,8 @@ export interface components {
              * @enum {string}
              */
             classification: "promotional" | "service";
-            /**
-             * Concurrency
-             * @default 3
-             */
-            concurrency: number;
+            /** Concurrency */
+            concurrency?: number | null;
             consent_provenance?: components["schemas"]["ConsentProvenanceIn"] | null;
             /** Dlt Template Id */
             dlt_template_id?: string | null;
@@ -30778,6 +30914,19 @@ export interface components {
             where: string;
             /** Why */
             why: string;
+        };
+        /** FinishAccuracyOut */
+        FinishAccuracyOut: {
+            /** Campaigns */
+            campaigns: number;
+            /** Inside Range */
+            inside_range: number;
+            /** Scored At */
+            scored_at: string | null;
+            /** Share Inside */
+            share_inside: string | null;
+            /** Widened By */
+            widened_by: string;
         };
         /** FirstRunOut */
         FirstRunOut: {
@@ -39217,6 +39366,7 @@ export interface components {
             dnc_scrubbed_at?: string | null;
             /** Effective Concurrency */
             effective_concurrency: number;
+            finish: components["schemas"]["CampaignFinishOut"];
             /** Goal */
             goal: string | null;
             /**
@@ -39271,6 +39421,7 @@ export interface components {
             scheduled_start_at?: string | null;
             /** Skip Recent Days */
             skip_recent_days?: number | null;
+            speed: components["schemas"]["CampaignSpeedOut"];
             /** Status */
             status: string;
             /**
@@ -49264,6 +49415,20 @@ export interface components {
             summary: string;
             /** Until Field */
             until_field?: string | null;
+        };
+        /** WaitingClientOut */
+        WaitingClientOut: {
+            /** Calls On */
+            calls_on: number;
+            /** Calls Waiting */
+            calls_waiting: number;
+            /** Most */
+            most: number;
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
         };
         /** WaiverIn */
         WaiverIn: {
@@ -66183,6 +66348,37 @@ export interface operations {
             };
         };
     };
+    ask_for_finish_estimate_v1_campaigns__campaign_id__finish_estimate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignFinishOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     campaign_give_time_v1_campaigns__campaign_id__give_callers_time_get: {
         parameters: {
             query?: never;
@@ -79043,6 +79239,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OutsideServiceOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_call_capacity_v1_ops_call_capacity_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallCapacityOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

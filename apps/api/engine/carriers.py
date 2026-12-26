@@ -310,6 +310,15 @@ def lines_were_full(carrier: CarrierName | str | None, cause: str | None) -> boo
     return carrier == "plivo" and (cause or "").strip().lower() in _PLIVO_LINES_FULL_CAUSES
 
 
+def refused_for_account_lines(cause: str | None, ours: str) -> bool:
+    """Was this dial from `ours` dropped for the account's own limit on calls at once? Not for 1020,
+    a limit on dials "to same destination" (the hang-up causes page), nor from a 140 or 1600 series
+    number, which each have lines of their own (`voice/concepts/account-limits`, read 26 Dec
+    2026)."""
+    series = _digits(ours).removeprefix("91")[:3] in ("140", "160")
+    return (cause or "").strip().lower() == "concurrency limit breached" and not series
+
+
 def refused_for_our_account(carrier: CarrierName | str | None, cause: str | None) -> bool:
     """Did the carrier take this dial and then not place it, because of our account there?"""
     return carrier == "plivo" and (cause or "").strip().lower() in _PLIVO_ACCOUNT_CAUSES
@@ -1565,6 +1574,7 @@ __all__ = [
     "read_event",
     "read_plivo_account",
     "read_plivo_charge",
+    "refused_for_account_lines",
     "refused_for_our_account",
     "stranded_carrier",
 ]

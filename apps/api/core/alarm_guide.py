@@ -365,6 +365,10 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "No outbound lines are available",
         "Every client: no campaign can dial.",
     ),
+    "carrier_limit_below_setting": _s(
+        "The phone company allows fewer calls at once than we have set",
+        "Every client: campaigns go slower, and people ringing in at the limit are refused.",
+    ),
     "dispatch_tenant_failed": _s(
         "Some clients were skipped by campaign dialling",
         "The named clients' campaigns and call-backs did not dial on this tick.",

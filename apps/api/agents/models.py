@@ -2012,6 +2012,12 @@ class VoiceCall(TimestampMixin, Base):
             postgresql_where=text("settled_at IS NULL"),
         ),
         Index(
+            "ix_voice_calls_line_open",
+            "tenant_id",
+            "created_at",
+            postgresql_where=text("carrier_over_at IS NULL"),
+        ),
+        Index(
             "uq_voice_calls_carrier_call",
             "carrier_call_id",
             "carrier",
@@ -2052,6 +2058,28 @@ class VoiceCall(TimestampMixin, Base):
     settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     dial_sealed: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     report_sealed: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+
+
+class RelayedCall(PKMixin, TimestampMixin, Base):
+    """A caller the phone company put through to the business's own phone while no call of ours was
+    on it (a number held for its agent, a loop that is down), or after our loop lost them. It is
+    here for the lines it holds (`engine/line_pool`), and names nobody."""
+
+    __tablename__ = "relayed_calls"
+    __table_args__ = (
+        CheckConstraint("legs IN (1, 2)", name="legs_range"),
+        UniqueConstraint("carrier_call_id", "carrier"),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    carrier: Mapped[str] = mapped_column(Text, nullable=False)
+    carrier_call_id: Mapped[str] = mapped_column(Text, nullable=False)
+    #: 2: the caller's line and the phone's. 1: only the phone's, the caller's being a call of ours.
+    legs: Mapped[int] = mapped_column(Integer, nullable=False)
+    began_at: Mapped[datetime] = mapped_column(nullable=False, server_default=func.now())
+    over_at: Mapped[datetime | None]
 
 
 #: The two states an outbound-sender attestation can be in. A withdrawal is a NEW row

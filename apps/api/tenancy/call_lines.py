@@ -1,15 +1,17 @@
-"""How many calls one client may have at once (founder decision F7, 12 Oct 2026).
+"""How many calls one client may have at once (founder decision F7, 12 Oct 2026; D-1210).
 
-An operator sets it per client on the admin client page, and a paying client may raise its own
-to four while the platform's shared ceiling has room (W6.6, `raise_call_lines_self_serve`);
-`organizations.call_lines` NULL is WHYB Voice's default: 2 for a paying client, 1 on a free trial.
+Every client shares one voice-platform account, and WHYB Voice shares out its lines
+(`engine/line_sharing`): each client is given `client_lines_guaranteed` first, and more while
+others leave lines free, up to `client_lines_most`. A free trial has `trial_client_lines`.
 
-Every client shares one voice-platform account, so nothing at the engine holds a client to its
-number: WHYB Voice enforces it. A free trial's calls are counted by the dial gate
-(`compliance/service.check_dispatch`), which refuses one more with `call_lines_busy`; a paying
-client's are counted in each dial's own intent transaction (`hold_account_line`). A raise
-therefore holds the moment it is saved, and closes the client's open request in that
-transaction.
+`organizations.call_lines` is a number of the client's own: the most it may have, whether that is
+fewer than everybody else's or more. NULL is everybody else's. An operator sets it on the admin
+client page. It is a most and never a promise: a client given twenty still takes its turn.
+
+A free trial's calls are counted by the dial gate (`compliance/service.check_dispatch`), which
+refuses one more with `call_lines_busy`; a paying client's in each dial's own intent transaction
+(`hold_account_line`). A change therefore holds the moment it is saved, and a raise closes the
+client's open request in that transaction.
 """
 
 from __future__ import annotations
@@ -29,15 +31,15 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.db.session import untenanted_session
-from apps.api.engine.dial_lines import ENGINE_LINE_HORIZON, engine_concurrency_cap
+from apps.api.engine.dial_lines import (
+    engine_concurrency_cap,
+    lines_busy,
+)
+from apps.api.engine.line_pool import LinePool
 from apps.api.tenancy.call_line_requests import LineRequest, ask_for_more, close_on_raise
 from apps.api.tenancy.models import CALL_LINES_MAX, CALL_LINES_MIN
 
 log = get_logger(__name__)
-
-#: WHYB Voice's defaults (F7): a paying client two calls at once, a free trial one.
-PAID_CALL_LINES_DEFAULT: Final = 2
-TRIAL_CALL_LINES_DEFAULT: Final = 1
 
 CALL_LINES_BUSY_RULE: Final = "call_lines_busy"
 
@@ -47,17 +49,17 @@ _LIVE_STATUSES: Final = ["queued", "ringing", "in_progress"]
 
 @dataclass(frozen=True, slots=True)
 class CallLines:
-    #: The number in force.
+    #: The most calls at once it may have now.
     lines: int
-    #: The operator's choice, or None for WHYB Voice's default.
+    #: The client's own number, or None for what every client has.
     chosen: int | None
     on_trial: bool
     source: Literal["organization", "platform"]
 
 
 async def read_call_lines(session: AsyncSession, *, tenant_id: UUID) -> CallLines:
-    """The client's calls at once, in its tenant session. An organization that does not
-    exist is a 404, never WHYB Voice's default."""
+    """The most calls at once the client may have, in its tenant session. An organization that does
+    not exist is a 404, never WHYB Voice's default."""
     row = (
         await session.execute(
             text("SELECT call_lines FROM organizations WHERE id = :tid"),
@@ -72,7 +74,8 @@ async def read_call_lines(session: AsyncSession, *, tenant_id: UUID) -> CallLine
     if chosen is not None:
         lines = int(chosen)
     else:
-        lines = TRIAL_CALL_LINES_DEFAULT if on_trial else PAID_CALL_LINES_DEFAULT
+        cfg = get_settings()
+        lines = cfg.trial_client_lines if on_trial else cfg.client_lines_most
         source = "platform"
     return CallLines(lines, None if chosen is None else int(chosen), on_trial, source)
 
@@ -80,6 +83,7 @@ async def read_call_lines(session: AsyncSession, *, tenant_id: UUID) -> CallLine
 def refuse_call_lines_out_of_range(lines: int | None) -> None:
     if lines is None or CALL_LINES_MIN <= lines <= CALL_LINES_MAX:
         return
+    cfg = get_settings()
     raise ProblemError(
         kind="validation",
         code="call_lines_out_of_range",
@@ -87,7 +91,7 @@ def refuse_call_lines_out_of_range(lines: int | None) -> None:
         detail=f"A client can have {CALL_LINES_MIN} to {CALL_LINES_MAX} calls at once.",
         remediation=(
             f"Choose {CALL_LINES_MIN}-{CALL_LINES_MAX}, or clear it to use the default "
-            f"({PAID_CALL_LINES_DEFAULT} for a paying client, {TRIAL_CALL_LINES_DEFAULT} on a "
+            f"({cfg.client_lines_most} for a paying client, {cfg.trial_client_lines} on a "
             "free trial)."
         ),
         fields=[
@@ -142,8 +146,8 @@ async def set_call_lines(
     return after, moved, closed
 
 
-#: The most calls at once a paying client may give itself from the Phone number screen
-#: (W6.6, BIZ P-4): one or two above the default, at no fee, while the shared pool has room.
+#: The highest number of its own a paying client may give itself from the Phone number screen
+#: (W6.6, BIZ P-4). It is only of use to a client an operator gave a lower one.
 SELF_SERVE_LINES_MAX: Final = 4
 #: The share of the voice platform's simultaneous-call ceiling past which a raise waits for
 #: an operator instead: every client draws on that one ceiling.
@@ -176,15 +180,17 @@ def pool_has_room(*, committed_elsewhere: int, wanted: int, ceiling: int) -> boo
 
 
 async def committed_call_lines() -> int:
-    """Calls at once every client with a published agent holds (`committed_call_lines`,
-    migration c2d8e4a1f6b9), each organization read under its own policy. Run in a session
+    """Calls at once every client with a published agent may count on: a number of its own, else
+    what every client is guaranteed (`committed_call_lines`, migration c2d8e4a1f6b9), each
+    organization read under its own policy. Run in a session
     with no tenant: the function walks every client's agent routes, which a tenant session
     sees only its own of. Open it BEFORE the caller's tenant session, not inside it."""
     async with untenanted_session() as session:
         return int(
             (
                 await session.execute(
-                    text("SELECT committed_call_lines(:paid)"), {"paid": PAID_CALL_LINES_DEFAULT}
+                    text("SELECT committed_call_lines(:paid)"),
+                    {"paid": get_settings().client_lines_guaranteed},
                 )
             ).scalar_one()
         )
@@ -204,7 +210,8 @@ async def self_serve_room(
             {"tid": tenant_id},
         )
     ).first()
-    elsewhere = committed - (state.lines if counted is not None else 0)
+    own = state.chosen or get_settings().client_lines_guaranteed
+    elsewhere = committed - (own if counted is not None else 0)
     refusal: SelfServeRefusal | None = None
     if state.on_trial:
         refusal = "on_trial"
@@ -218,9 +225,7 @@ async def self_serve_room(
 #: What the client is told when a raise waits for an operator, by refusal.
 SELF_SERVE_REFUSALS: Final[dict[SelfServeRefusal, str]] = {
     "on_trial": "A free trial has one call at a time. Once you pay, you can add more.",
-    "above_self_serve": (
-        f"More than {SELF_SERVE_LINES_MAX} at once is set up by our team. We have asked them."
-    ),
+    "above_self_serve": ("That many at once is set up by our team. We have asked them."),
     "pool_busy": (
         "Lines are busy across our service, so our team will add this one. We have asked them."
     ),
@@ -308,23 +313,28 @@ def call_lines_busy_reason(lines: int) -> str:
     )
 
 
-async def hold_account_line(session: AsyncSession, *, tenant_id: UUID) -> None:
-    """Refuse a paying client's dial past its calls at once. In the dial's intent transaction,
-    after `_hold_engine_line` took the lock every dial takes, so two dials cannot both be the
-    last; from commit the intent row is the hold. The number is calls at once, not calls
-    placed."""
-    lines = (await read_call_lines(session, tenant_id=tenant_id)).lines
-    in_progress = await calls_in_progress(session, tenant_id=tenant_id, horizon=ENGINE_LINE_HORIZON)
-    if in_progress < lines:
-        return
+async def hold_account_line(session: AsyncSession, *, tenant_id: UUID, shared: LinePool) -> None:
+    """Refuse a paying client's dial past the most it may have, or while the free lines are other
+    clients' turn. In the dial's intent transaction, under the lock every dial takes
+    (`agents/service._hold_engine_line`, which read `shared` in it), so two dials cannot both be
+    the last; from commit the intent row is the hold."""
+    own = shared.clients[tenant_id]
+    if own.on < own.most:
+        if shared.dealt(dialling=tenant_id).get(tenant_id):
+            return
+        log.info(
+            "dial_refused_not_its_turn",
+            extra={"tenant_id": str(tenant_id), "in_progress": own.on, "free": shared.free},
+        )
+        raise lines_busy()
     log.info(
         "dial_refused_call_lines_busy",
-        extra={"tenant_id": str(tenant_id), "lines": lines, "in_progress": in_progress},
+        extra={"tenant_id": str(tenant_id), "lines": own.most, "in_progress": own.on},
     )
     # A conflict, not a transient failure: it is the client's own number, so no alarm.
     raise ProblemError.conflict(
         CALL_LINES_BUSY_RULE,
-        call_lines_busy_reason(lines),
+        call_lines_busy_reason(own.most),
         remediation="Try again when a call ends.",
     )
 
@@ -347,11 +357,9 @@ async def call_lines_blocker(session: AsyncSession, *, tenant_id: UUID) -> tuple
 
 __all__ = [
     "CALL_LINES_BUSY_RULE",
-    "PAID_CALL_LINES_DEFAULT",
     "SELF_SERVE_LINES_MAX",
     "SELF_SERVE_POOL_SHARE",
     "SELF_SERVE_REFUSALS",
-    "TRIAL_CALL_LINES_DEFAULT",
     "CallLines",
     "SelfServeOutcome",
     "SelfServeRefusal",

@@ -81,7 +81,7 @@ from typing import Any, Final
 
 from apps.api.copilot.prompt import function_tool
 from apps.api.copilot.schemas import CopilotNavigateEvent
-from apps.api.copilot.screens import CLIENT_SCREENS, Screen, match_route, where_is
+from apps.api.copilot.screens import CLIENT_SCREENS, Screen, match_route, spoken, where_is
 from apps.api.core.rbac import ROLE_PERMISSIONS, role_has
 
 #: The name the tool travels under. One tool, and it is the whole navigation surface.
@@ -160,10 +160,10 @@ def open_screen_tool() -> dict[str, Any]:
 def find_screen(named: str) -> Screen | None:
     """The screen a person means by `named`, or None.
 
-    Our NAME first, then the client's own words (`Screen.aliases`) — the two vocabularies
-    `render_directory` already teaches the model to answer in, so a model that copies the
-    person's word instead of ours ("billing") lands on the right screen rather than on a
-    refusal it has to spend a turn correcting. `screens_test.py` enforces that no two screens
+    Our NAME first, then the client's own words (`Screen.aliases`) and the names it had before —
+    the vocabularies `render_directory` already teaches the model to answer in, so a model that
+    copies the person's word instead of ours ("billing") lands on the right screen rather than on
+    a refusal it has to spend a turn correcting. `screens_test.py` enforces that no two screens
     claim one alias, which is what makes the second lookup single-valued.
 
     Case- and space-insensitive: "calling credit" and " Calling  Credit " are the same
@@ -171,14 +171,14 @@ def find_screen(named: str) -> Screen | None:
     agreed to. Names are checked BEFORE aliases in full, so a name can never lose to another
     screen's alias.
     """
-    key = " ".join(named.split()).casefold()
+    key = spoken(named)
     if key == "":
         return None
     for screen in CLIENT_SCREENS:
-        if screen.name.casefold() == key:
+        if spoken(screen.name) == key:
             return screen
     for screen in CLIENT_SCREENS:
-        if any(alias.casefold() == key for alias in screen.aliases):
+        if any(spoken(one) == key for one in (*screen.aliases, *screen.formerly)):
             return screen
     return None
 

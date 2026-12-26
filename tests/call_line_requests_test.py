@@ -14,6 +14,7 @@ import pytest
 from apps.api.core.console_links import admin_call_lines_link, admin_call_lines_path
 from apps.api.core.errors import install_error_handlers
 from apps.api.core.rbac import assert_policy_registry_complete
+from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.notifications import service as bell
 from apps.api.tenancy.call_line_requests import OPERATOR_NOTICE_JOB, ask_for_more
@@ -37,6 +38,12 @@ def _client() -> AsyncClient:
     application.include_router(router)
     assert_policy_registry_complete(application)
     return AsyncClient(transport=ASGITransport(app=application), base_url="http://api")
+
+
+@pytest.fixture(autouse=True)
+def _two_at_most(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A client asks once it needs more than every client may have; these start from two."""
+    monkeypatch.setattr(get_settings(), "client_lines_most", 2)
 
 
 async def _notices(tenant_id: uuid.UUID) -> list[dict[str, str]]:

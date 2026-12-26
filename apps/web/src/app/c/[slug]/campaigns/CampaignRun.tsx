@@ -12,9 +12,11 @@ import { TaskSteps } from "@/components/interior/task-steps";
 import { SECONDARY_BUTTON_SM, formatCount, formatDuration, formatIST, formatPhone } from "@/components/ui";
 import { useCallingNow, type CampaignProgress, type ContactResult } from "@/lib/api/campaigns";
 import { useClientRealm } from "@/lib/api/session";
+import { lookup } from "@/lib/lookup";
 
 import { AtOnceHint } from "./CampaignSettings";
 import { campaignRun, runSentence } from "./campaignProgress";
+import { BASED_ON, endWords, fastest, rangeWords, SPEED_WORDS } from "./finishTime";
 
 /**
  * THE LIVE PANEL OF A LAUNCHED CAMPAIGN: how far through the list it is, what it is doing this
@@ -34,6 +36,11 @@ export function CampaignRun({ progress, campaignId }: { progress: CampaignProgre
   const live = running || progress.status === "paused";
   const calling = run.hold === undefined && running && run.onCallNow > 0;
   const onCall = running && run.onCallNow > 0;
+  const now = new Date();
+  const finish = progress.finish;
+  // Its end is said only while it calls: a paused or waiting campaign says that instead.
+  const ends = running && run.hold === undefined && finish.state === "ready" && finish.at ? endWords(finish.at, now) : null;
+  const speeding = running && run.hold === undefined && progress.speed.limited_by !== "not_calling";
   const fraction = run.callable > 0 ? Math.min(1, run.called / run.callable) : 0;
 
   return (
@@ -51,10 +58,16 @@ export function CampaignRun({ progress, campaignId }: { progress: CampaignProgre
               of {formatCount(run.callable)} called
             </span>
           </p>
-          <p role="status" className="flex items-center gap-2 text-meta font-semibold text-ink">
-            {calling ? <LiveDot /> : null}
-            {calling ? `${formatCount(run.onCallNow)} on a call` : runSentence(progress, run)}
-          </p>
+          {ends ? (
+            <p className="flex flex-col items-start sm:items-end">
+              <span className="text-meta text-ink-muted">Done by about</span>
+              <span className="text-title font-semibold tabular-nums text-ink">{ends}</span>
+            </p>
+          ) : speeding ? null : (
+            <p role="status" className="flex items-center gap-2 text-meta font-semibold text-ink">
+              {runSentence(progress, run)}
+            </p>
+          )}
         </div>
         <div
           role="progressbar"
@@ -72,12 +85,13 @@ export function CampaignRun({ progress, campaignId }: { progress: CampaignProgre
         </div>
       </div>
 
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-4">
+      {speeding ? <SpeedNow progress={progress} onCallNow={run.onCallNow} calling={calling} now={now} /> : null}
+
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-t border-line pt-4 md:grid-cols-3">
         {live ? (
           <>
             <Fact label="Not called" value={formatCount(run.notCalled)} flash={String(run.notCalled)} />
             <Fact label="Spoke" value={formatCount(run.spoke)} flash={String(run.spoke)} />
-            <LinesInUse progress={progress} onCallNow={run.onCallNow} />
             <Fact
               label="Next try"
               value={run.retriesWaiting > 0 && run.nextRetryAt ? formatIST(run.nextRetryAt) : "None"}
@@ -90,6 +104,7 @@ export function CampaignRun({ progress, campaignId }: { progress: CampaignProgre
             <Fact label="Spoke" value={formatCount(run.spoke)} />
             <Fact label="Never reached" value={formatCount(Math.max(0, run.callable - run.spoke))} />
             <Fact label="Started" value={formatIST(progress.launched_at)} />
+            {finish.at ? <Fact label="Finished" value={formatIST(finish.at)} /> : null}
           </>
         )}
       </dl>
@@ -116,28 +131,77 @@ function Fact({ label, value, hint, flash }: { label: string; value: string; hin
   );
 }
 
+/** The most squares drawn: past it they are too thin to count, and the words say the number. */
+const MOST_SQUARES = 20;
+
 /**
- * Calls going out now against the most this campaign may have at once (`effective_concurrency`:
- * its own setting under the plan's ceiling, the lines kept free for callers and the account's
- * call lines).
+ * How fast it is calling: a square for each call it could have at once, filled for the calls on now,
+ * paler for the lines it has and is about to use. Why it has no more, and between which times it
+ * most likely ends (`campaigns/speed`, `campaigns/finish`; D-1210).
  */
-function LinesInUse({ progress, onCallNow }: { progress: CampaignProgress; onCallNow: number }) {
-  const limited = progress.effective_concurrency < progress.concurrency;
+function SpeedNow({
+  progress,
+  onCallNow,
+  calling,
+  now,
+}: {
+  progress: CampaignProgress;
+  onCallNow: number;
+  calling: boolean;
+  now: Date;
+}) {
+  const { speed, finish } = progress;
+  const most = Math.max(fastest(progress), speed.up_to, onCallNow);
+  const upTo = Math.max(speed.up_to, onCallNow);
+  const words = lookup(SPEED_WORDS, speed.limited_by);
+  const range = finish.state === "ready" && finish.from && finish.to ? rangeWords(finish.from, finish.to, now) : null;
   return (
-    <div className="min-w-0">
-      <dt className="flex items-center gap-1 text-meta text-ink-muted">
-        At once
-        {limited ? (
-          <InfoTip label="Calls at once" align="start" className="-my-1">
-            <AtOnceHint progress={progress} className="block" />
-          </InfoTip>
-        ) : null}
-      </dt>
-      <dd className="text-body font-semibold tabular-nums text-ink">
-        <FlashValue value={String(onCallNow)}>
-          {formatCount(onCallNow)} of {formatCount(Math.max(0, progress.effective_concurrency))}
-        </FlashValue>
-      </dd>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-line pt-4">
+      {most <= MOST_SQUARES ? (
+        <span aria-hidden className="flex gap-1">
+          {Array.from({ length: most }, (_, i) => (
+            <span
+              key={i}
+              className={`h-6 w-2.5 rounded-[3px] transition-colors ${i < onCallNow ? "bg-brand" : i < upTo ? "bg-brand/35" : "bg-ink/10"}`}
+            />
+          ))}
+        </span>
+      ) : null}
+      <div className="min-w-0 flex-1 basis-48">
+        <p role="status" className="flex items-center gap-2 text-body font-semibold tabular-nums text-ink">
+          {calling ? <LiveDot /> : null}
+          <FlashValue value={String(onCallNow)}>
+            {`${formatCount(onCallNow)} of ${formatCount(upTo)} ${upTo === 1 ? "call" : "calls"} at once`}
+          </FlashValue>
+        </p>
+        <p className="text-meta text-ink-muted">
+          {words}
+          {speed.limited_by === "client_limit" ? (
+            <InfoTip label="Calls at once" align="start" afterWords>
+              <AtOnceHint progress={progress} className="block" />
+            </InfoTip>
+          ) : null}
+        </p>
+      </div>
+      <div className="flex min-w-0 items-center gap-3">
+        {range ? (
+          <p className="flex flex-col sm:items-end">
+            <span className="text-meta text-ink-muted">Most likely between</span>
+            <span className="text-body tabular-nums text-ink">{range}</span>
+          </p>
+        ) : (
+          <p className="text-meta text-ink-muted">Finish time after a few more calls</p>
+        )}
+        <InfoTip label="the finish time" align="end">
+          {range && finish.based_on ? (
+            <p>
+              Worked out from {lookup(BASED_ON, finish.based_on) ?? "past calls"}: how many pick up, how long calls last and when people are tried
+              again.
+            </p>
+          ) : null}
+          <p>It changes as our lines fill and free up. India time.</p>
+        </InfoTip>
+      </div>
     </div>
   );
 }

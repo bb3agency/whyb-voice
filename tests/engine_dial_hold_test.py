@@ -48,6 +48,7 @@ from apps.workers import campaign_dispatch
 from apps.workers.campaign_dispatch import ACTIVE_STATUSES, TenantWork
 from sqlalchemy import text
 from tests.dispatch_budget_test import _contacts, _dlt_rows, _launched_campaign, _tenant
+from tests.shared_lines_support import only_these_clients
 from whyb_shared.engine import CallContext
 
 _MINE: list[uuid.UUID] = []
@@ -537,6 +538,7 @@ async def test_a_held_tick_fires_no_schedule_and_spends_no_line(
 
     monkeypatch.setattr(campaign_dispatch, "_tenants_with_work", scan)
     monkeypatch.setattr(campaign_dispatch, "_fire_due_schedules", fire)
+    only_these_clients(monkeypatch, {})
 
     outcome = await campaign_dispatch._dispatch_fleet(5, [])
 

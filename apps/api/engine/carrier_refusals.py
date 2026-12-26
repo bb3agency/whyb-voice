@@ -42,7 +42,7 @@ from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
 from apps.api.db.session import joined_tenant_session, tenant_session
 from apps.api.engine.acting import acting_engine_name
-from apps.api.engine.vendor_http import lines_busy_error
+from apps.api.engine.vendor_http import CarrierFullError
 
 log = get_logger(__name__)
 
@@ -118,7 +118,10 @@ def plivo_dial_refusal(status: int, envelope: dict[str, Any] | None) -> ProblemE
         return None
     words = said.lower()
     if status == 403 and _PLIVO_LINES_PHRASE in words:
-        return lines_busy_error()
+        # "Series Concurrency Limit Breached for 91160": the 140 and 1600 series each have lines of
+        # their own at Plivo, so that says nothing about the account's (`voice/concepts/
+        # account-limits`, read 26 Dec 2026).
+        return CarrierFullError(about_account="series" not in words)
     if status == 400:
         for phrase, code in _PLIVO_400_PHRASES:
             if phrase in words:

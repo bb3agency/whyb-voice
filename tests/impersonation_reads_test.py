@@ -35,6 +35,7 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
     "/v1/admin/numbers/accounts/{engine}/held": (
         "numbers one of those accounts holds and no client has"
     ),
+    "/v1/ops/call-capacity": "the lines every client shares and who waits for one, across clients",
     "/v1/ops/engine-switch": "which engine is in use and how far a switch has got",
     "/v1/ops/engine-switch/preview": "what a switch would move, across every client",
     "/v1/ops/engine-switch/numbers": "numbers still to replace after a switch, across clients",

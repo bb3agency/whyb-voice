@@ -1,13 +1,16 @@
 "use client";
 
-import { ChevronDown, ChevronRight, Clock, IndianRupee, PhoneCall, Play, Repeat, ShieldCheck, Users, type LucideIcon } from "lucide-react";
+import { ChevronDown, ChevronRight, Clock, Hourglass, IndianRupee, PhoneCall, Play, Repeat, ShieldCheck, Users, type LucideIcon } from "lucide-react";
 import { useId, useState } from "react";
 
 import { InfoTip } from "@/components/console/infoTip";
-import { useCostEstimate, type CampaignProgress } from "@/lib/api/campaigns";
+import { useCostEstimate, usePlannedFinish, type CampaignProgress } from "@/lib/api/campaigns";
+import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
+import { lookup } from "@/lib/lookup";
 
 import { CALL_SETTINGS_SECTION, agentSectionId, peopleSectionId, useOpenCampaignSection } from "./campaignSections";
+import { BASED_ON, fastest, plannedFinish } from "./finishTime";
 import { estimateAmount, estimateWords, receiptLines, type ReceiptLine, type ReceiptTarget } from "./campaignSummary";
 
 /** Who calls is not here: the page's own top names the agent and its number, over every tab. */
@@ -40,6 +43,19 @@ export function CampaignReceipt({
   const [shown, setShown] = useState(false);
   const bodyId = useId();
   const estimate = useCostEstimate(session, campaignId);
+  const write = useWriteAccess(session, "leads:dispatch", "see when it would finish");
+  const people = progress.to_call ?? 0;
+  usePlannedFinish(
+    session,
+    campaignId,
+    JSON.stringify([
+      people, progress.concurrency, progress.retry_policy, progress.calling_hours, progress.calling_days,
+      progress.business_hours, progress.scheduled_start_at,
+    ]),
+    write.allowed && people > 0,
+  );
+  const finish = people > 0 ? plannedFinish(progress.finish, progress.status, new Date()) : null;
+  const most = fastest(progress);
   const amount = estimateAmount(estimate.data);
   const cost = estimate.isError
     ? "Cost: could not be worked out just now."
@@ -54,10 +70,25 @@ export function CampaignReceipt({
   const lines = [
     ...receiptLines(progress, startRefused).flatMap((line) => {
       const Icon = ICON[line.key];
-      return Icon ? [{ ...line, Icon }] : [];
+      const row = Icon ? [{ ...line, Icon, strong: false }] : [];
+      // When it ends follows from how many it calls at once, so it stands under that.
+      return line.key === "at_once" && finish
+        ? [
+            ...row,
+            {
+              key: "finish",
+              label: "Finishes",
+              short: finish,
+              target: "settings" as const,
+              problem: false,
+              Icon: Hourglass,
+              strong: progress.finish.state === "ready",
+            },
+          ]
+        : row;
     }),
     // What it costs follows the people on the list, so that is what it opens.
-    ...(cost ? [{ key: "cost", label: "Cost, about", short: cost, target: "people" as const, problem: false, Icon: IndianRupee }] : []),
+    ...(cost ? [{ key: "cost", label: "Cost, about", short: cost, target: "people" as const, problem: false, Icon: IndianRupee, strong: false }] : []),
   ];
   return (
     // Headed like an open section beside it, in the campaigns' own colour.
@@ -74,6 +105,9 @@ export function CampaignReceipt({
             <InfoTip label="before it dials" align="end">
               <p>Nothing is dialled until you start. Times are India time.</p>
               <p>It never calls anyone on your Do-not-call list.</p>
+              {progress.finish.state === "ready" && progress.finish.based_on ? (
+                <p>The finish time updates by itself. It is worked out from {lookup(BASED_ON, progress.finish.based_on) ?? "past calls"}.</p>
+              ) : null}
               {estimate.data?.low_inr ? <p>The cost is worked out from your last {estimate.data.lookback_days} days of calls.</p> : null}
             </InfoTip>
           </span>
@@ -101,12 +135,17 @@ export function CampaignReceipt({
                 className="flex w-full items-start gap-3 px-4 py-1.75 text-left text-body hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand touch:min-h-11 touch:items-center"
               >
                 <line.Icon aria-hidden className="mt-0.75 h-4 w-4 shrink-0 text-ink-muted touch:mt-0" />
-                <span className={`min-w-0 flex-1 break-words ${line.problem ? "text-danger" : "text-ink"}`}>{line.short}</span>
+                <span className={`min-w-0 flex-1 break-words ${line.problem ? "text-danger" : "text-ink"} ${line.strong ? "font-semibold" : ""}`}>{line.short}</span>
                 <ChevronRight aria-hidden className="mt-0.75 h-4 w-4 shrink-0 text-ink-faint touch:mt-0" />
               </button>
             </li>
           ))}
         </ul>
+        {most > progress.speed.floor && progress.speed.floor > 0 ? (
+          <p className="mt-1.5 border-t border-line px-4 pt-3 text-meta text-ink-muted">
+            {`${progress.speed.floor} to ${most} calls at once, as lines free up.`}
+          </p>
+        ) : null}
         <p className="mt-1.5 flex items-center gap-3 border-t border-line px-4 pt-3 pb-1.5 text-meta text-ink-muted">
           <ShieldCheck aria-hidden className="h-4 w-4 shrink-0 text-brand" />
           Do-not-call skipped

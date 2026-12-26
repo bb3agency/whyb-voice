@@ -106,7 +106,7 @@ export function receiptLines(p: ReceiptInput, startRefused: boolean): ReceiptLin
       key: "at_once",
       label: "Calls at once",
       value: `Up to ${p.effective_concurrency}`,
-      short: `${p.effective_concurrency} at once`,
+      short: p.effective_concurrency === 1 ? "1 call at once" : `Up to ${p.effective_concurrency} calls at once`,
       target: "settings",
       problem: false,
     },

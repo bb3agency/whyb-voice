@@ -70,6 +70,7 @@ from apps.api.campaigns import service
 from apps.api.db.base import uuid7
 from apps.api.db.session import admin_session, get_engine, tenant_session, untenanted_session
 from apps.api.engine import reset_engine_cache
+from apps.api.engine.line_pool import read_pool
 from apps.api.tenancy.models import CALL_LINES_MAX
 from apps.workers import callbacks as callback_worker
 from apps.workers import campaign_dispatch
@@ -760,7 +761,9 @@ async def test_a_tenant_holding_a_line_is_counted_without_being_opened(
     assert not scan[idle_holder].has_running_campaign
     ambient = sum(w.active_outbound for t, w in scan.items() if t != idle_holder)
 
-    monkeypatch.setattr(campaign_dispatch, "_outbound_pool", lambda: ambient + held)
+    async with untenanted_session() as session:
+        on_now = (await read_pool(session, outbound=1)).calls_on
+    monkeypatch.setattr(campaign_dispatch, "_outbound_pool", lambda: on_now)
     with _measure(monkeypatch) as visits:
         result = await dispatch_campaign_tick({})
 

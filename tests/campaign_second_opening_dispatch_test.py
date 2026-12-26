@@ -108,8 +108,8 @@ async def test_a_campaign_that_cannot_be_settled_out_of_hours_fails_only_its_ten
     async def _with_work() -> list[TenantWork]:
         return [work]
 
-    async def _plan(_work: TenantWork, _pool: int) -> tuple[int, list[Any], list[_Settling]]:
-        return 0, [], [_Settling(tenant_id, campaign_id, {})]
+    async def _plan(_tenant: uuid.UUID, _shared: Any) -> tuple[list[Any], list[_Settling]]:
+        return [], [_Settling(tenant_id, campaign_id, {})]
 
     async def _settle(*_: Any) -> None:
         raise RuntimeError("settle failed")

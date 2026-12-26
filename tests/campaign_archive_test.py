@@ -249,20 +249,14 @@ async def test_the_dispatch_tick_never_claims_an_archived_campaign() -> None:
             ),
             {"i": uuid7(), "t": tenant_id, "c": campaign_id},
         )
+    from apps.api.engine.line_pool import read_pool
     from apps.workers import campaign_dispatch
 
     async with tenant_session(tenant_id) as session:
-        budget = (
-            await session.execute(
-                campaign_dispatch._TENANT_BUDGET_SQL,
-                {
-                    "tid": tenant_id,
-                    "statuses": list(campaign_dispatch.ACTIVE_STATUSES),
-                    "horizon": campaign_dispatch.ACTIVE_CALL_HORIZON,
-                },
-            )
-        ).first()
-    listed = [c["id"] for c in (budget[1] or [])] if budget else []
+        running = (await session.execute(campaign_dispatch._TENANT_CAMPAIGNS_SQL)).scalar()
+        waiting = await read_pool(session, outbound=10, dialling=tenant_id)
+    listed = [c["id"] for c in running or []]
+    assert waiting.clients[tenant_id].campaigns == ()
     assert str(campaign_id) not in listed
     async with tenant_session(tenant_id) as session:
         blockers = await campaigns_service.launch_blockers(

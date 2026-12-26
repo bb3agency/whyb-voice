@@ -214,6 +214,7 @@ async def test_more_calls_at_once_is_answered_as_the_screen_offers_it() -> None:
         tenant_id, UUID(str((await _one(tenant_id, "SELECT id FROM agents LIMIT 1"))[0]))
     )
     most = call_lines.SELF_SERVE_LINES_MAX
+    await _run(tenant_id, "UPDATE organizations SET call_lines = 2")
     few = await _read("numbers_list", tenant_id)
     assert f"The owner adds a line, up to {most} at once" in few
     assert "Only WHYB Voice changes this" not in few

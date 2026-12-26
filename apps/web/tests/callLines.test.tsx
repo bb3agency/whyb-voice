@@ -17,6 +17,7 @@ const PATH = "/v1/admin/organizations/t1/call-lines";
 function lines(over: Partial<CallLines> = {}): CallLines {
   return {
     call_lines: 2,
+    guaranteed: 2,
     call_lines_chosen: null,
     source: "platform",
     on_trial: false,

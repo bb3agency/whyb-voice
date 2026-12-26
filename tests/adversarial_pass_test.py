@@ -934,6 +934,7 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
         {},
     ),
     ("POST", "/v1/campaigns/{campaign_id}/launch", {}, {}),
+    ("POST", "/v1/campaigns/{campaign_id}/finish-estimate", {}, {}),
     ("GET", "/v1/campaigns/{campaign_id}/landlines", {}, {}),
     ("POST", "/v1/campaigns/{campaign_id}/landlines/leave-out", {}, {}),
     ("GET", "/v1/campaigns/{campaign_id}/launch-check", {}, {}),

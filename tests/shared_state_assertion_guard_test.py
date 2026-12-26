@@ -90,11 +90,6 @@ UNSCOPED_COUNT_REASONS: dict[tuple[str, str], str] = {
         "asserts `== 0` as an RLS-bound owner with no tenant set, the fail-closed answer no "
         "other suite's rows can move; the count is the point, proving the harness is bound."
     ),
-    ("platform_line_count_test.py", "engine_agent_routes"): (
-        "the scoped count is asserted `== 0` for a fresh tenant id that owns no rows, the "
-        "fail-closed direction another suite cannot move, and the platform count only as a "
-        "floor over it; what the test pins is that the tenant setting comes back."
-    ),
     ("admin_security_test.py", "organizations"): (
         "asserted as `orgs >= 1` — a floor. Other suites can only make it larger, and "
         "the property is that the admin realm can enumerate clients at all. The "

@@ -89,6 +89,7 @@ from apps.api.engine.business_places import has_room
 from apps.api.engine.carriers import Carrier, PlivoCarrier, carrier, line_of_number, plus
 from apps.api.engine.clear_companies import COMPANIES, company_of, speaks_language
 from apps.api.engine.health import count_engine_failure
+from apps.api.engine.line_events import ask_for_refill
 from apps.api.engine.loop_check import is_check, note_check
 from apps.api.engine.mayna_calls import MAYNA, can_hear
 from apps.api.engine.own_stack import call_variables
@@ -1174,6 +1175,9 @@ async def record_report(ref: str, report: CallReport) -> None:
             await close_if_whole(session, call_id)
         else:
             await queue_ingest(session, row)
+    if not waiting:
+        # Its place on the loop is free; its phone line is once the phone company says so.
+        await ask_for_refill()
     # The recording of a caller who came back is one file, which this part was to put whole.
     whole = report.recorded if report.part else recorded
     refused = await _note_services(

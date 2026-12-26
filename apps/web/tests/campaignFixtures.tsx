@@ -55,6 +55,8 @@ export function progressFixture(over: Partial<CampaignProgress> = {}): CampaignP
     not_calling: [],
     waiting_for_calling_hours: false,
     effective_concurrency: 3,
+    speed: { now: 0, up_to: 3, floor: 2, limited_by: "campaign_setting" },
+    finish: { state: "learning", calls_used: 0 },
     status: "draft",
     launched_at: null,
     concurrency: 3,
@@ -285,6 +287,8 @@ export function detailRoutes(id: string = FIXTURE_CAMPAIGN_ID): Routes {
       failure: null,
       made: null,
     },
+    // The receipt asks for the finish time once there are people to call.
+    [`POST /v1/campaigns/${id}/finish-estimate`]: { state: "learning", calls_used: 0 },
     // The receipt's cost line: too few calls on this account to estimate.
     [`/v1/campaigns/${id}/cost-estimate`]: {
       people: 0,

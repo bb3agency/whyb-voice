@@ -104,6 +104,7 @@ from tests.own_loop_fakes import (
     plivo_holds_the_test_token,
     sign_as_plivo,
 )
+from tests.shared_lines_support import only_these_clients
 from whyb_shared import spoken_lines, voice_lines
 from whyb_shared.carrier import NOT_TAKEN_MESSAGE
 from whyb_shared.engine import (
@@ -464,7 +465,15 @@ async def test_nobody_is_rung_while_our_loop_would_not_speak_to_them(
             with pytest.raises(ProblemError) as busy:
                 await dial(place, call_id=call_id)
             assert dial_was_not_placed(busy.value) and not await outage.hold_is_on()
-            # The last three of its ten places are for people who ring in.
+            # The last of its ten places is for somebody who rings in; how many more are kept for
+            # them is the line check's to say, before this (`agents/service`).
+            monkeypatch.setattr(get_settings(), "pipecat_max_concurrent_calls", 10)
+            monkeypatch.setattr(pipecat, "loop_reading", loop_says("takes_calls", calls=9))
+            with pytest.raises(ProblemError) as busy:
+                await dial(place, call_id=call_id)
+            assert dial_was_not_placed(busy.value)
+            # A loop smaller than our setting keeps all of its share: three of ten.
+            monkeypatch.setattr(get_settings(), "pipecat_max_concurrent_calls", 20)
             monkeypatch.setattr(pipecat, "loop_reading", loop_says("takes_calls", calls=7))
             with pytest.raises(ProblemError) as busy:
                 await dial(place, call_id=call_id)
@@ -1720,19 +1729,19 @@ async def test_a_line_that_breaks_around_a_transfer_is_one_call_and_one_transfer
     assert snapshot.handoff is not None and snapshot.handoff.outcome == "unreached"
 
 
-async def test_one_business_never_has_every_place_and_its_callers_come_before_its_campaigns(
+async def test_a_campaign_never_uses_up_the_places_of_its_own_businesss_callers(
     place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(get_settings(), "pipecat_max_concurrent_calls", 10)
     monkeypatch.setattr(get_settings(), "own_loop_places_per_business_pct", 40)
-    # Four places, of which two are kept for callers.
-    await dial(place)
-    await dial(place)
+    # Four places for its calls out, and four for its callers.
+    for _ in range(4):
+        await dial(place)
     with pytest.raises(ProblemError) as busy:
         await dial(place)
-    assert busy.value.code == "carrier_lines_busy" and len(carrier.dials) == 2
-    first, second = [await rings(loop, place.e164, caller=f"+9198765002{n:02d}") for n in (1, 2)]
-    assert first["direction"] == second["direction"] == "inbound"
+    assert busy.value.code == "carrier_lines_busy" and len(carrier.dials) == 4
+    first, *more = [await rings(loop, place.e164, caller=f"+9198765002{n:02d}") for n in range(4)]
+    assert {c["direction"] for c in (first, *more)} == {"inbound"}
     call = f"in-{uuid.uuid4()}"
     with alert_scope() as raised:
         over = await rings(loop, place.e164, call=call, caller="+919876500203")
@@ -1757,6 +1766,11 @@ async def test_one_business_never_has_every_place_and_its_callers_come_before_it
     # One that ends gives its place back.
     await report(loop, first["engine_call_id"])
     assert (await rings(loop, place.e164))["direction"] == "inbound"
+    # Both together never pass the most one client may have.
+    monkeypatch.setattr(get_settings(), "client_lines_most", 8)
+    await report(loop, more[0]["engine_call_id"])
+    monkeypatch.setattr(get_settings(), "client_lines_most", 7)
+    assert (await rings(loop, place.e164))["reason"] == "business_full"
 
 
 async def test_a_plan_that_allows_fewer_calls_at_once_counts_for_callers_too(
@@ -3471,6 +3485,7 @@ async def test_a_caller_who_asks_not_to_be_called_is_not_dialled_by_our_loop_nor
     the phone company never asked."""
     monkeypatch.setattr(get_settings(), "engine", "pipecat")
     reset_engine_cache()
+    only_these_clients(monkeypatch, {place.tenant: 0})
     await accept_agreements(place.tenant)
     noon = datetime(2026, 12, 3, 12, 0)
     clock = {"now": noon}

@@ -342,7 +342,13 @@ def test_the_pool_refuses_at_eighty_percent_of_the_ceiling() -> None:
 
 
 @pytest.fixture
-def roomy(monkeypatch: pytest.MonkeyPatch) -> None:
+def two_at_most(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A client gives itself more than the most every client may have; these start from two."""
+    monkeypatch.setattr(get_settings(), "client_lines_most", 2)
+
+
+@pytest.fixture
+def roomy(monkeypatch: pytest.MonkeyPatch, two_at_most: None) -> None:
     monkeypatch.setattr(call_lines, "account_ceiling", lambda settings=None: 100_000)
 
 
@@ -367,7 +373,9 @@ async def test_an_owner_adds_a_line_at_once_while_the_pool_has_room(roomy: None)
     assert above.json()["call_lines"] == 3
 
 
-async def test_a_busy_pool_sends_the_raise_to_our_team(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_a_busy_pool_sends_the_raise_to_our_team(
+    monkeypatch: pytest.MonkeyPatch, two_at_most: None
+) -> None:
     monkeypatch.setattr(call_lines, "account_ceiling", lambda settings=None: 1)
     account = await _account()
     async with tenant_session(account.tenant_id) as session:
@@ -404,7 +412,9 @@ async def test_the_price_of_a_further_line_is_the_console_s(
     assert shown.json()["extra_line_inr_per_month"] == "649.00"
 
 
-async def test_committed_lines_count_every_client_with_an_agent_and_leak_no_rows() -> None:
+async def test_committed_lines_count_every_client_with_an_agent_and_leak_no_rows(
+    two_at_most: None,
+) -> None:
     account = await _account()
     before = await call_lines.committed_call_lines()
     other = await _account()
@@ -422,7 +432,7 @@ async def test_committed_lines_count_every_client_with_an_agent_and_leak_no_rows
             {"t": other.tenant_id},
         )
     after = await call_lines.committed_call_lines()
-    assert after == before + call_lines.PAID_CALL_LINES_DEFAULT
+    assert after == before + get_settings().client_lines_guaranteed
     async with tenant_session(account.tenant_id) as session:
         room = await call_lines.self_serve_room(
             session, tenant_id=account.tenant_id, wanted=3, committed=after

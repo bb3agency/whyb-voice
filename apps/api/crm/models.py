@@ -195,6 +195,13 @@ class Call(PKMixin, TimestampMixin, Base):
         ),
         # An inbound line's Calls taken list (D-997), newest first.
         Index("ix_calls_inbound_line", "inbound_line_id", "started_at"),
+        #: The calls going on now, asked of every client at every dial (`engine/line_pool`).
+        Index(
+            "ix_calls_on_now",
+            "tenant_id",
+            "created_at",
+            postgresql_where=text("status IN ('queued', 'ringing', 'in_progress')"),
+        ),
         # Removing a forwarded line clears it from the calls that tested it.
         Index(
             "ix_calls_forwarding_test",

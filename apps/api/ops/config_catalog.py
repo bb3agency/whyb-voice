@@ -486,10 +486,10 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "own-loop",
         "Most of those calls one client may have",
-        "The rest stay free for other clients. Their plan's limit can make it less.",
+        "For its callers, and again for its calls out. Its plan's limit can make it less.",
         _OWN_LOOP,
         details="A caller over it is rung through to the client's own phone if they gave one, and "
-        "otherwise hears a busy line. Campaigns stop earlier, so the client's callers come first. "
+        "otherwise hears a busy line. A client's calls out never use up its callers' share. "
         "Set 100 while there is only one client.",
     ),
     "hand_over_max_minutes": _m(
@@ -1278,6 +1278,16 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "account; Enterprise accounts have the figure in their contract. Calls in are not "
         "affected.",
     ),
+    "plivo_max_concurrent_calls": _m(
+        "voice-engine",
+        "carrier",
+        "Plivo lines at once",
+        "Every call in and out, ringing ones too, over the whole Plivo account.",
+        _OWN_LOOP,
+        details="50 on an India Professional account (Plivo's account limits page, read 26 Dec "
+        "2026); more on an Enterprise contract. A call put through to a person uses two. Past it "
+        "Plivo refuses calls, callers' too.",
+    ),
     "plivo_balance_warning": _m(
         "voice-engine",
         "carrier",
@@ -1716,6 +1726,27 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Inbound and outbound together, on an engine with no call ceiling of its own.",
         _TEST_ENGINE,
     ),
+    "client_lines_guaranteed": _m(
+        "calling-limits",
+        "limits",
+        "Calls at once every client is given first",
+        "In and out together, before any client is given more.",
+        details="When there are too few lines for this, whoever has waited longest goes next and "
+        "you are told.",
+    ),
+    "client_lines_most": _m(
+        "calling-limits",
+        "limits",
+        "Most calls at once for one client",
+        "In and out together, while other clients leave lines free.",
+        details="A client given a number of its own on its page has that instead.",
+    ),
+    "trial_client_lines": _m(
+        "calling-limits",
+        "limits",
+        "Calls at once on a free trial",
+        "Until the client pays.",
+    ),
     "person_daily_call_cap": _m(
         "calling-limits",
         "limits",
@@ -1930,9 +1961,10 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     "inbound_reserved_lines": _m(
         "calling-limits",
         "limits",
-        "Lines kept free for inbound calls",
-        "Lines outbound calls may not use. Unset: the automatic share below applies.",
-        details="At least one line always stays free.",
+        "Fewest lines kept for people ringing in",
+        "Lines calls out may not use. Unset: the automatic share below applies.",
+        details="Our own busiest hours of the last four weeks can keep more than this, never "
+        "fewer. At least one line always stays free.",
     ),
     "campaign_max_concurrency": _m(
         "calling-limits",
@@ -3575,6 +3607,10 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
         kind="duration", unit="seconds", help="0 to 14. 0 never waits."
     ),
     "plivo_calls_per_second": ControlHint(unit="calls a second", help="1 to 100."),
+    "plivo_max_concurrent_calls": ControlHint(unit="lines"),
+    "client_lines_guaranteed": ControlHint(unit="calls at once", help="1 to 50."),
+    "client_lines_most": ControlHint(unit="calls at once", help="1 to 50."),
+    "trial_client_lines": ControlHint(unit="calls at once", help="1 to 50."),
     "plivo_lookup_keep_days": ControlHint(unit="days", help="7 to 730."),
     "plivo_price_list_currency": _RUPEES_OR_DOLLARS,
     "plivo_price_drift_pct": ControlHint(unit="percent", help="1 to 100."),

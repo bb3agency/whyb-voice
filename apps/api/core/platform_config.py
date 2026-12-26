@@ -460,6 +460,11 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "plivo_auth_token": AppliesRule(LIVE),
     # Read per Plivo dial (`engine/dial_pace`).
     "plivo_calls_per_second": AppliesRule(LIVE),
+    # Read by every dial's line check and once per dispatch pass (`engine/line_pool`).
+    "plivo_max_concurrent_calls": AppliesRule(LIVE),
+    "client_lines_guaranteed": AppliesRule(LIVE),
+    "client_lines_most": AppliesRule(LIVE),
+    "trial_client_lines": AppliesRule(LIVE),
     # Read by each balance reading and each day's charge check (`workers/carrier_balance`,
     # `workers/carrier_charges`) and by the set-up page.
     "plivo_balance_currency": AppliesRule(LIVE),

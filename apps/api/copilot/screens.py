@@ -139,6 +139,19 @@ class Screen:
     #: The permission the screen's own page requires to show anything, or `None` when every
     #: client role may open it. Derived-and-checked: see the module docstring.
     permission: Permission | None = None
+    #: What the menu called it before (D-1205). Found by Find and by Pip's `open_screen`, and not
+    #: in Pip's directory: nobody new learns these words, and its prompt has no room for them.
+    formerly: tuple[str, ...] = ()
+
+    def called(self, words: str) -> bool:
+        """Do `words` (from `spoken`) sit inside a client's word or an earlier name for it?"""
+        return any(words in spoken(one) for one in (*self.aliases, *self.formerly))
+
+
+def spoken(name: str) -> str:
+    """How two spellings of a screen's name are compared: "Credits & billing" is
+    "credits and billing", whatever its case and spaces."""
+    return " ".join(name.replace("&", " and ").split()).casefold()
 
 
 #: THE INVENTORY. Order is the sidebar's, top to bottom, because that is the order a person
@@ -196,6 +209,7 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
             "documents",
             "sources",
         ),
+        formerly=("What your agents know",),
     ),
     Screen(
         route="/c/{slug}/settings/business",
@@ -215,6 +229,7 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
             "prices",
             "escalation contacts",
         ),
+        formerly=("Business profile",),
     ),
     Screen(
         route="/c/{slug}/campaigns",
@@ -258,6 +273,7 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         summary="What happens to callers if an agent cannot take calls, the backup phone "
         "calls go to, and anything that went wrong with a line lately.",
         aliases=("line protection", "backup number", "fallback phone", "line down", "outage"),
+        formerly=("Line protection",),
     ),
     Screen(
         route="/c/{slug}/calls",
@@ -265,6 +281,7 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         group=CALLS,
         summary="Every call, with its recording, transcript and outcome.",
         aliases=("call logs", "call history", "recordings", "transcripts"),
+        formerly=("Call logs",),
     ),
     Screen(
         route="/c/{slug}/callbacks",
@@ -331,6 +348,7 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
             "imports",
             "indiamart",
         ),
+        formerly=("Lead sources & hours", "Leads & hours"),
     ),
     Screen(
         route="/c/{slug}/settings/lead-details",
@@ -347,6 +365,7 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
             "extraction fields",
             "variables",
         ),
+        formerly=("Lead details",),
     ),
     Screen(
         route="/c/{slug}/performance",
@@ -373,6 +392,7 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         group=PERFORMANCE,
         summary="Sampled calls reviewed for how well the agent handled them.",
         aliases=("quality", "qa", "call quality", "reviews", "scoring"),
+        formerly=("Quality",),
     ),
     Screen(
         route="/c/{slug}/integrations",
@@ -432,6 +452,7 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         # away from the screen would take the balance and the runway with it, and the
         # empty wallet is the thing that stops THEM dialling.
         permission="wallet:read",
+        formerly=("Credits & billing",),
     ),
     Screen(
         route="/c/{slug}/ai-assist",
@@ -527,6 +548,7 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         group=SETTINGS,
         summary="Requests from people to see or delete what is held about them.",
         aliases=("data rights", "dpdp", "privacy requests", "deletion", "erasure", "data request"),
+        formerly=("Data rights",),
     ),
     Screen(
         route="/c/{slug}/caller-notice",
@@ -534,6 +556,7 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         group=SETTINGS,
         summary="The privacy notice this business shows its own callers.",
         aliases=("privacy policy", "privacy notice", "caller notice"),
+        formerly=("Your privacy notice",),
     ),
     Screen(
         route="/c/{slug}/breach-playbook",

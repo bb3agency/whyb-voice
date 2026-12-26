@@ -62,6 +62,7 @@ from tests.conftest import (
     verify_kyc_and_pledge_for_tests,
 )
 from tests.national_dnd_test import record_test_scrub
+from tests.shared_lines_support import only_these_clients
 from whyb_shared.engine import CallContext
 
 
@@ -273,6 +274,7 @@ def _pin_scan(monkeypatch: pytest.MonkeyPatch, work: list[TenantWork]) -> None:
         return work
 
     monkeypatch.setattr(campaign_dispatch, "_tenants_with_work", _scan)
+    only_these_clients(monkeypatch, {each.tenant_id: each.active_outbound for each in work})
 
 
 # ------------------------------------------------------- rule 1+2: the shared pool
@@ -374,7 +376,7 @@ async def test_a_finished_campaign_completes_while_no_line_is_free(
         number_id,
         template_id,
         name="Holds the lines",
-        phones=("9876621001",),
+        phones=("9876621001", "9876621011"),
     )
     finished = await _launched_campaign(
         tenant_id,
@@ -428,75 +430,69 @@ async def test_a_finished_campaign_completes_while_no_line_is_free(
     )
 
 
-# ------------------------------------ the spend order does not rotate, and says so
+# ------------------------------------------- whose turn the next line is (D-1210)
 
 
-async def test_a_tenant_that_gets_no_line_before_the_budget_runs_out_is_reported(
+async def test_the_last_line_goes_to_the_client_with_no_call_on(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """**Starvation is indefinite here, so it must not also be invisible.**
-
-    The tick spends `global_budget` down `running` in `dispatch_scan()`'s order, which is
-    `ORDER BY tenant_id` over uuid_v7 — TIME-ORDERED. Nothing rotates, so the tenant at
-    the tail of a saturated pool dials zero on this tick and on every following tick,
-    while the tick's own return string reports a perfectly healthy `dialled=1`.
-
-    The fix here is deliberately NOT rotation (see the comment at the `break` in
-    `_run_tick`: floors-then-proportional-surplus is the durable answer and it is a plan
-    column, and a second ordering mechanism would have to be removed again). What is
-    fixed is that the fact is now recoverable by an operator: a count in the return
-    string and an alarm naming the tenant ids.
-
-    Two tenants, one line left. The first spends it; the second must be REPORTED, not
-    merely skipped.
-    """
+    """Five of six lines are one client's, and both have somebody to call. The order used to be
+    oldest account first on every tick, so the newest client could dial nobody for days."""
     first_id, first_agent = await _tenant()
     second_id, second_agent = await _tenant()
     first_number, first_template = await _dlt_rows(first_id, first_agent)
     second_number, second_template = await _dlt_rows(second_id, second_agent)
+    waits = await _launched_campaign(
+        first_id, first_agent, first_number, first_template, name="Has five", phones=("9876640001",)
+    )
     await _launched_campaign(
-        first_id,
-        first_agent,
-        first_number,
-        first_template,
-        name="Ahead in the order",
-        phones=("9876640001",),
+        second_id, second_agent, second_number, second_template, name="New", phones=("9876640002",)
     )
-    starved_campaign = await _launched_campaign(
-        second_id,
-        second_agent,
-        second_number,
-        second_template,
-        name="Behind in the order",
-        phones=("9876640002",),
-    )
-
     monkeypatch.setattr(campaign_dispatch, "_outbound_pool", lambda: 6)
-    # pool = 6, five lines already busy platform-wide: exactly one dial this tick, and
-    # the tenant holding those five is ahead in the spend order.
     _pin_scan(
         monkeypatch,
         [TenantWork(first_id, 5, True, False, False), TenantWork(second_id, 0, True, False, False)],
+    )
+    fired = _capture_alerts(monkeypatch)
+
+    outcome = await campaign_dispatch._run_tick()
+
+    assert outcome.startswith("dialled=1 "), outcome
+    assert await _calls_placed(second_id) == 1
+    assert await _calls_placed(first_id) == 0
+    assert await _contacts(first_id, waits) == [("pending", 0)], "waiting costs nobody a try"
+    assert fired == [], "both can have their two once the calls on now end, so nobody is told"
+
+
+async def test_an_operator_is_told_when_the_guarantee_does_not_fit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One line and two clients calling: whoever has waited longest goes first, the other goes
+    next, and an operator is told there are too few lines, by ids alone."""
+    first_id, second_id, _campaign = await _two_launched_tenants()
+    async with tenant_session(first_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, status) "
+                "SELECT gen_random_uuid(), tenant_id, id, 'x-' || gen_random_uuid(), 'outbound', "
+                "'no_answer' FROM agents LIMIT 1"
+            )
+        )
+    monkeypatch.setattr(campaign_dispatch, "_outbound_pool", lambda: 1)
+    _pin_scan(
+        monkeypatch,
+        [TenantWork(first_id, 0, True, False, False), TenantWork(second_id, 0, True, False, False)],
     )
     fired = _capture_alert_details(monkeypatch)
 
     outcome = await campaign_dispatch._run_tick()
 
-    assert " starved=1" in outcome, outcome
-    assert outcome.startswith("dialled=1 "), (
-        "the tick looks healthy from its dial count alone — that is the whole problem"
-    )
-    assert [(stage, code) for stage, code, _ in fired] == [
-        ("WORKER_STALL", "dispatch_budget_starved")
-    ], fired
-    detail = fired[0][2]
-    assert str(second_id) in detail, "an alarm that does not name who was starved is a dead end"
-    assert str(first_id) not in detail, "the tenant that DID dial is not starved"
-    assert "9876640002" not in detail, "hard rule 6: ids, never phone numbers"
-    assert await _calls_placed(second_id) == 0
-    assert await _contacts(second_id, starved_campaign) == [("pending", 0)], (
-        "and no attempt burned on the tenant that never got a line"
-    )
+    assert outcome.startswith("dialled=1 "), outcome
+    assert await _calls_placed(second_id) == 1, "never called, so it has waited longest"
+    [(stage, code, detail)] = fired
+    assert (stage, code) == ("WORKER_STALL", "guaranteed_lines_short")
+    assert str(first_id) in detail and str(second_id) in detail
+    assert "98766" not in detail, "hard rule 6: ids, never phone numbers"
 
 
 # ------------------- rule 3 under rules 1+2: a ceiling above the pool is not a ceiling
@@ -545,7 +541,7 @@ async def test_a_ceiling_above_the_pool_does_not_let_one_tenant_claim_lines_that
             number_id,
             template_id,
             name=f"{name} of three",
-            phones=(f"98766{abs(hash(name)) % 100000:05d}",),
+            phones=tuple(f"98766{abs(hash(name)) % 10000:04d}{n}" for n in range(3)),
         )
     monkeypatch.setattr(campaign_dispatch, "_outbound_pool", lambda: 6)
     pool = campaign_dispatch._outbound_pool()
@@ -1115,10 +1111,10 @@ async def test_a_plan_or_callback_step_that_raises_is_isolated_too(
     )
     real_plan = campaign_dispatch._plan_tenant
 
-    async def _plan(work: TenantWork, pool: int) -> Any:
-        if work.tenant_id == first_id:
+    async def _plan(tenant_id: uuid.UUID, shared: Any) -> Any:
+        if tenant_id == first_id:
             raise _PoisonedTenantError
-        return await real_plan(work, pool)
+        return await real_plan(tenant_id, shared)
 
     async def _callbacks(tenant_id: uuid.UUID, slots: int) -> dict[str, int]:
         raise _PoisonedTenantError

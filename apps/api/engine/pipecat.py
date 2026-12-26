@@ -120,6 +120,7 @@ from apps.api.engine.forwarding_probe import (
     TEST_CALL_PURPOSE,
     ForwardingLegReport,
 )
+from apps.api.engine.line_events import lines_refused
 from apps.api.engine.loop_health import loop_reading
 from apps.api.engine.loop_wake import before_a_dial
 from apps.api.engine.opening_promises import have_names_untaught, have_opening_made
@@ -143,6 +144,7 @@ from apps.api.engine.own_stack import (
 from apps.api.engine.recording_source import EngineRecordingSource
 from apps.api.engine.vendor_http import (
     REQUEST_TIMEOUT_S,
+    CarrierFullError,
     DialsQueuedError,
     EngineRateLimitedError,
     EngineRejectedError,
@@ -239,22 +241,29 @@ def _precondition(missing: str, *, detail: str, remediation: str) -> ProblemErro
     )
 
 
-async def _refuse_without_a_loop(ref: str = "") -> None:
+async def _refuse_without_a_loop(ref: str = "", *, counted: bool = True) -> None:
     """Nobody is rung while there is nothing to speak to them, nor while the copy that would speak
     to `ref`'s person is still to be started (`engine/loop_wake`). The phone company accepts a dial
     whatever state our loop is in, so without this a campaign rings its whole list while the loop
-    is down, and everybody who picks up hears silence. The last places are left for people who
-    ring in, whom the count of our own dials (`dial_lines`) does not see."""
+    is down, and everybody who picks up hears silence. The last place is left for somebody who rings
+    in. How many more are kept for them was asked before this, of every call at once
+    (`engine/line_pool`); a loop smaller than our setting for it keeps them all here, and so does a
+    dial nobody `counted` against the rest."""
     # Imported here: `outage` reads the engine in use from this package.
     from apps.api.engine.outage import note_dial_failure, outage_hold_error
 
     cfg = get_settings()
     loop = await loop_reading(cfg)
-    kept = (
-        inbound_line_reserve(loop.max_calls, cfg.inbound_reserved_lines, cfg.inbound_reserve_ratio)
-        if loop.max_calls > 1
-        else 0
-    )
+    kept = 0
+    if loop.max_calls > 1:
+        keep_all = not counted or loop.max_calls < cfg.pipecat_max_concurrent_calls
+        kept = (
+            inbound_line_reserve(
+                loop.max_calls, cfg.inbound_reserved_lines, cfg.inbound_reserve_ratio
+            )
+            if keep_all
+            else 1
+        )
     if loop.standing == "full" or (loop.max_calls and loop.max_calls - loop.calls <= kept):
         raise lines_busy_error()
     if loop.standing == "down":
@@ -1082,7 +1091,9 @@ class PipecatEngine:
         require_call_compliance_floor(engine=self, prompt_on_the_wire=None)
         return await self._dial(ref, to, ctx)
 
-    async def _dial(self, ref: EngineAgentRef, to: E164, ctx: CallContext) -> CallHandle:
+    async def _dial(
+        self, ref: EngineAgentRef, to: E164, ctx: CallContext, *, counted: bool = True
+    ) -> CallHandle:
         """Under the two verbs that ring a phone, each with its own gate above it:
         `start_outbound_call` and `place_forwarding_test_call`."""
         agent = await records.read_agent(ref)
@@ -1127,7 +1138,7 @@ class PipecatEngine:
             movable=movable or not line.moves_on_close,
         )
         handle = records.call_ref(tenant_id, call_id)
-        await _refuse_without_a_loop(handle)
+        await _refuse_without_a_loop(handle, counted=counted)
         # Its own transaction, committed before the dial: the caller's may roll back, and a
         # phone that is ringing must leave a record behind whatever happens here.
         async with tenant_session(tenant_id) as session:
@@ -1164,6 +1175,8 @@ class PipecatEngine:
             if _nobody_rung(exc):
                 await rings_no_more(handle)
                 await _close_unplaced(tenant_id, call_id)
+            if isinstance(exc, CarrierFullError):
+                await lines_refused(about_account=exc.about_account)
             await note_setup_refusal(exc, tenant_id=tenant_id, caller_id=ctx.from_e164)
             # Otherwise the phone may be ringing: its callbacks carry our id, and the settle
             # sweep asks the phone company about a call nothing was heard of.
@@ -1235,6 +1248,8 @@ class PipecatEngine:
                 opening=TEST_CALL_PURPOSE,
                 max_call_seconds=TEST_CALL_MAX_SECONDS,
             ),
+            # Placed past the line check every other dial takes (`agents/service`).
+            counted=False,
         )
 
     async def read_forwarding_leg(self, handle: str) -> ForwardingLegReport:

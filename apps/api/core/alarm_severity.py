@@ -437,6 +437,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # number or record of ours explains was not placed by us: the account's key may be out.
     "plivo_call_from_nowhere": "page",
     "plivo_orphan_call": "attention",
+    "plivo_lines_unexplained": "attention",
     "plivo_call_sweep_unreachable": "attention",
     "plivo_queued_call_cancelled": "attention",
     "plivo_queued_call_unmatched": "attention",
@@ -655,7 +656,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "outbound_pool_empty": "page",
     "dispatch_tick_overrun": "attention",
     "dispatch_tick_overlap": "attention",
-    "dispatch_budget_starved": "attention",
+    "guaranteed_lines_short": "attention",
+    "carrier_limit_below_setting": "page",
     # A tenant whose tick work raised dials nothing until it is fixed: a whole client
     # stopped, which is what `page` is for. The next tick re-raises, so it is one episode.
     "dispatch_tenant_failed": "page",

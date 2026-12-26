@@ -200,6 +200,7 @@ from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import acting_engine_name, get_engine, on_the_jobs_engine, sweeps_every_engine
 from apps.api.engine.acting import handle_pattern
+from apps.api.engine.line_events import ask_for_refill
 from apps.api.engine.recording_source import EngineRecordingSource
 from apps.api.forwarding.save_number import queue_if_booked
 from apps.api.forwarding.testing import (
@@ -807,6 +808,10 @@ async def _upsert_call(
         resolved = await _upsert_call_row(
             tenant_id, agent_id, snapshot, engine_agent_ref, placed_as=placed_as
         )
+        if snapshot.status in TERMINAL_STATUSES:
+            # How a line frees on an engine that tells us nothing sooner. Our own loop's freed
+            # when the phone company said the call was over (`voice_calls.apply_event`).
+            await ask_for_refill()
         set_span_attributes(stage, call_id=str(resolved))
     return resolved
 

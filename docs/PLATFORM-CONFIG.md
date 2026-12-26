@@ -199,7 +199,9 @@ a main account's id is refused, D-1151) and our
 Google key, with the models `own_stack_stt_model`, `own_stack_clear_tts_model` and
 `own_stack_studio_tts_model`. The line SWITCHES `inbound_reserved_lines` and
 `inbound_reserve_ratio` are console-managed and combine with the engine's ceiling in
-`engine/dial_lines.outbound_line_pool`. `engine_actions_base_url` (applies to live agents) is
+`engine/dial_lines.outbound_line_pool`; `plivo_max_concurrent_calls`, `client_lines_guaranteed`,
+`client_lines_most` and `trial_client_lines` say how the lines are shared (`engine/line_pool`,
+D-1210). `engine_actions_base_url` (applies to live agents) is
 the public API origin the engine's in-call actions call; `webhook_base_url` is the voice
 runtime's public origin the engine posts call events to; outside `APP_ENV=local` a non-public
 value fails readiness (`core/settings.is_public_callback_base`).

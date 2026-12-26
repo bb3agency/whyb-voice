@@ -201,6 +201,9 @@ class Campaign(PKMixin, TimestampMixin, Base):
     #: The agent settings this campaign sets for its own calls (D-994), each key present only
     #: when overridden (`campaigns/settings.py`). The agent holds the defaults.
     settings_overrides: Mapped[dict[str, object] | None] = mapped_column(JSONB)
+    #: When it was last given lines and could call nobody, it is not counted as waiting for one
+    #: until then, so it holds none that another campaign could use (`workers/campaign_dispatch`).
+    dial_held_until: Mapped[datetime | None]
     #: RETIRED (D-1003): when this campaign last put its script on its agent, before each
     #: campaign had its own engine agent. Nothing writes it; the deploy sweep reads it once to
     #: give such an agent its own script back (`workers/campaign_engine_agents`). Kept until a

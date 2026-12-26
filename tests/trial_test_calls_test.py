@@ -1087,7 +1087,7 @@ async def test_a_trial_dial_on_a_capped_engine_holds_an_engine_line_and_no_accou
     tenant_id, agent_id = await _trial_tenant()
     held: list[str] = []
 
-    async def _engine_line(_session: Any) -> None:
+    async def _engine_line(_session: Any, **_: Any) -> None:
         held.append("engine")
 
     async def _account_line(_session: Any, **_: Any) -> None:

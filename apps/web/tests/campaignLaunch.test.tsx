@@ -633,7 +633,7 @@ describe("launching", () => {
     expect(ask.getAttribute("href")).toContain("/phone-number");
   });
 
-  it("calls the form's figure the starting setting, and a trial's one line is said as such", async () => {
+  it("says a trial's one line as such", async () => {
     await openLaunchPanel(check(), ME, {
       [`/v1/campaigns/${CAMPAIGN_ID}`]: { ...READY_PROGRESS, concurrency: 3, effective_concurrency: 1 },
       "/v1/call-lines": { call_lines: 1, in_progress: 0, max_lines: 10, on_trial: true, being_applied: false },
@@ -642,7 +642,7 @@ describe("launching", () => {
     await screen.findByRole("button", { name: "Call 120 people" });
     await vi.waitFor(() =>
       expect(otherSettings().textContent).toContain(
-        "Your account's limit. This campaign is set to 3, the starting setting. Trial: one line. More once you pay.",
+        "Your account's limit. This campaign is set to 3. Trial: one line. More once you pay.",
       ),
     );
     expect(within(otherSettings()).queryByRole("link", { name: "Ask for more lines", hidden: true })).toBeNull();

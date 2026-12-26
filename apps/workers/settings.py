@@ -176,6 +176,20 @@ from apps.workers.caller_messages import (
 from apps.workers.campaign_archive_notice import notify_campaign_archived
 from apps.workers.campaign_dispatch import TICK_SECONDS, dispatch_campaign_tick
 from apps.workers.campaign_engine_agents import sweep_campaign_engine_agents
+from apps.workers.campaign_finish import (
+    ESTIMATE_MINUTES as FINISH_ESTIMATE_MINUTES,
+)
+from apps.workers.campaign_finish import (
+    ESTIMATE_SECOND as FINISH_ESTIMATE_SECOND,
+)
+from apps.workers.campaign_finish import (
+    LEARN_MINUTE as FINISH_LEARN_MINUTE,
+)
+from apps.workers.campaign_finish import (
+    estimate_campaign_finish,
+    estimate_campaign_finishes,
+    learn_how_calls_go,
+)
 from apps.workers.campaign_improve import campaign_improve
 from apps.workers.campaign_script import draft_campaign_script, draft_line_script
 from apps.workers.campaign_whatsapp_follow_up import write_campaign_whatsapp_follow_up
@@ -339,6 +353,11 @@ from apps.workers.kyc_notices import (
 from apps.workers.kyc_owner_id_purge import PURGE_HOUR, PURGE_MINUTE, sweep_abandoned_owner_ids
 from apps.workers.lead_fields_draft import draft_lead_fields
 from apps.workers.likely_questions import find_likely_questions
+from apps.workers.line_refill import refill_call_lines
+from apps.workers.line_reserve import RESERVE_MINUTE as LINE_RESERVE_MINUTE
+from apps.workers.line_reserve import work_out_line_reserve
+from apps.workers.line_truth import COMPARE_MINUTES as LINE_COMPARE_MINUTES
+from apps.workers.line_truth import compare_plivo_lines
 from apps.workers.live_apply import (
     apply_live_agent,
     apply_live_settings,
@@ -722,6 +741,11 @@ FUNCTIONS: list[Any] = [
         # voice-runtime's carrier callbacks. Unregistered, every call nobody answered
         # would wait for the sweep.
         settle_carrier_event,
+        # A line freed: the next calls, placed within about a second (`engine/line_events`).
+        # Unregistered, every freed line would wait for the tick.
+        refill_call_lines,
+        # When a campaign will be over, asked for by its page before it starts.
+        estimate_campaign_finish,
         # A complaint the phone company forwarded, queued by voice-runtime's UCC callback.
         # Unregistered, the complainant would stay callable until the daily sweep.
         settle_carrier_complaint,
@@ -977,6 +1001,10 @@ RESULT_WINDOW_S: Final[Mapping[str, int]] = {
     run_post_call_pipeline.__name__: 0,
     ingest_engine_event.__name__: 0,
     settle_carrier_event.__name__: 0,
+    # One id for each second, so a kept result says nothing and there would be thousands.
+    refill_call_lines.__name__: 60,
+    # Its id is the campaign, whose page may ask again as its list grows.
+    estimate_campaign_finish.__name__: 0,
     # For `settle_carrier_event`'s reason: a run that gave up marks the inbox row failed, and
     # the carrier's re-send must be allowed to run.
     settle_carrier_complaint.__name__: 0,
@@ -1300,6 +1328,32 @@ CRON_JOBS = [
         traced_job(sweep_plivo_queued_calls),
         walk=bounded("one vendor listing, usually empty, then a read per queued dial"),
         second={PLIVO_QUEUED_SWEEP_SECOND},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # Plivo's count of the lines on now against ours, which every dial's line check goes by.
+    _cron(
+        traced_job(compare_plivo_lines),
+        walk=bounded("two vendor listings per account, then a read per call of ours not on them"),
+        minute=LINE_COMPARE_MINUTES,
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    _cron(
+        traced_job(work_out_line_reserve),
+        walk=bounded("one function over four weeks of calls in, and one row written"),
+        minute={LINE_RESERVE_MINUTE},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    _cron(
+        traced_job(estimate_campaign_finishes),
+        walk=bounded("one scan, then one session per campaign calling now, under a budget"),
+        minute=FINISH_ESTIMATE_MINUTES,
+        second={FINISH_ESTIMATE_SECOND},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    _cron(
+        traced_job(learn_how_calls_go),
+        walk=bounded("two functions over past campaign calls, and one row written"),
+        minute={FINISH_LEARN_MINUTE},
         max_tries=WORKER_MAX_TRIES,
     ),
     _cron(

@@ -413,23 +413,53 @@ Three rules, all of them consequences of things stated elsewhere in this documen
 outbound together, so one client's campaign must never starve another's inbound
 receptionist, and the reserve is ours to hold (D-663). Bolna's own limit is on outbound calls
 only, but its calls can ride our Plivo or Exotel account, so the reserve is taken there too.
-`apps/workers/campaign_dispatch.py` budgets, in order: (1) the account's lines, the setting
-named after the acting engine, `bolna_max_concurrent_calls` or `pipecat_max_concurrent_calls`
-(`engine/dial_lines.engine_concurrency_cap`; the fake engine uses `carrier_concurrency`;
-checked against each vendor in OPERATIONS §2 gate E-10); (2) minus the inbound reserve,
-`inbound_reserved_lines` lines (unset: `max(1, ceil(lines × inbound_reserve_ratio))`), never
-zero — at 5 lines, three outbound and two kept for callers
-(`engine/dial_lines.outbound_line_pool`); (3) the tenant's plan `concurrency_ceiling`,
-clamped to that pool; (4) the campaign's slider, at most the tenant ceiling. That is the
-BUDGET. The ENFORCEMENT is inside every dial's intent transaction
-(`agents.service.dispatch_call`): one advisory lock counts our own outbound calls holding a
-line — inbound calls are invisible to us until they end, which is what the reserve is for —
-and refuses with `carrier_lines_busy` before the INSERT. That covers the dials the tick does
-not make (the "call this lead" button, lead ingest, call-backs). The call row's status is the
-hold, so nothing has to release a line; a Redis counting semaphore was rejected because a
-lost release leaks a line until a TTL. A `429` from the engine holds every dial off for its
-`Retry-After` (`start_dial_backoff`, at most 15 minutes), account-wide, rather than being
-re-asked once per claimed contact.
+The lines are shared by one rule (D-1210, `engine/line_sharing.deal`), worked out from the calls
+themselves each time (`engine/line_pool.read_pool`):
+
+1. **What there is.** The setting named after the acting engine, `bolna_max_concurrent_calls` or
+   `pipecat_max_concurrent_calls` (the fake engine uses `carrier_concurrency`; OPERATIONS §2 gate
+   E-10), and beside it Plivo's own limit, `plivo_max_concurrent_calls`, each against its own
+   count. Plivo counts phone lines, so a caller put through to a person is two, and so is a caller
+   the business's own phone is rung for (`relayed_calls`).
+2. **What is kept for callers.** `inbound_reserved_lines` (unset: `max(1, ceil(lines ×
+   inbound_reserve_ratio))`), or what our busiest hour of four weeks needs if that is more, up to
+   half of the lines (`workers/line_reserve`), and always one more than the callers on now. A caller
+   is never refused for the sake of anybody's guarantee.
+3. **Who gets the rest.** Every client is given `client_lines_guaranteed` (2) calls at once first,
+   whoever waited longest first; then the lines left go one at a time to whoever has the fewest on,
+   up to `client_lines_most` (10), or the client's own number (`organizations.call_lines`), its
+   plan's `concurrency_ceiling` and its share of our loop. Calls in and out count together. No call
+   is ever cut: a client over its share is given no more until the others catch up.
+4. **Its campaigns.** The oldest first, each up to its slider.
+
+The dispatch pass budgets with it, and every dial asks it again inside its intent transaction
+(`agents.service.dispatch_call`) under one advisory lock, which covers the dials the pass does not
+make (the "call this lead" button, lead ingest, call-backs): `carrier_lines_busy` when no line is
+free or the free ones are others' turn, `call_lines_busy` at the client's own most. The call row's
+status is the hold, so nothing has to release a line; a Redis counting semaphore was rejected
+because a lost release leaks a line until a TTL.
+
+**A line that frees is filled within about a second.** Word that a call is over (`workers/
+voice_calls.apply_event`, our loop's report, the pipeline on another engine, the sweeps) asks for a
+pass (`engine/line_events.ask_for_refill`): one job for each second, the tick's own pass under the
+tick's own lease (`workers/line_refill`). The tick every thirty seconds is the safety net.
+
+**When the phone company says no.** Plivo's 403 at the dial and its hang-up cause 5030 for a dial
+it had queued give the person's try back, free the line and stop every new dial for ten seconds. A
+second refusal within ten minutes below our setting makes the count it refused at the number worked
+to for fifteen minutes, and tells an operator both (`engine/line_capacity`). Every five minutes
+Plivo's own lists of live and queued calls are set beside ours (`workers/line_truth`): a call it no
+longer has is ended the way its callback would have, and lines only it knows of are left free. A
+`429` from the engine holds every dial off for its `Retry-After` (`start_dial_backoff`, at most 15
+minutes), account-wide.
+
+**How fast, and when it ends.** The campaign's page says how many calls at once it has and can have
+now, and why not more (`campaigns/speed`), and when it will be over with a range
+(`campaigns/finish`): a worker runs the rest of the campaign two hundred times from how calls like
+its own have gone (`campaigns/finish_sim`), leaning on the client's, the same kind of business's
+and everybody's calls while its own are few. Too little to go on is said as `learning`. Each first
+estimate is kept with when the campaign really ended, and the range is said as wide as it has to be
+for eight in ten to fall inside it.
 
 **The client's campaign controls, results and reasoned pauses (D-773).** The Campaigns page
 lives at real addresses: `/c/{slug}/campaigns` (paged list, status filter, search),
