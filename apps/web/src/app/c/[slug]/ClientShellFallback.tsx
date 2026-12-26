@@ -61,7 +61,6 @@ export function ClientShellFallback({
 
   return (
     <>
-      <KeptAnnouncement slug={slug} />
       <header className={`max-sm:[--spacing:4px] sticky top-0 z-header flex ${look ? "h-14" : "h-[72px]"} shrink-0 items-center border-b border-line bg-surface`}>
         <HeaderBrand title="WHYB Voice" subtitle="AI agents" />
         <div className="min-w-0 flex-1 px-4 lg:px-8">
@@ -120,6 +119,7 @@ export function ClientShellFallback({
               so its target must exist in every state too (WCAG 2.4.1). */}
           <main id={MAIN_CONTENT_ID} tabIndex={-1} className={SHELL_MAIN_CLASS}>
             <div className={SHELL_RAIL_CLASS}>
+              <KeptAnnouncement slug={slug} />
               {/* The shape `loading.tsx` draws next, so one wait does not look like two. */}
               {look && opensRecord(pathname) ? (
                 <PageLoading at={at} />

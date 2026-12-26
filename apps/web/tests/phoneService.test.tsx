@@ -33,19 +33,22 @@ const UP = { state: "answering", since: null };
 const PROVIDER = /bolna|vendor|engine/i;
 
 describe("the calls-paused banner", () => {
-  it("says calls are paused in one line, with the rest behind Details", async () => {
+  it("says calls are paused in one line, with the rest when it is pressed", async () => {
     const view = await renderClientPage(<PhoneServiceBanner />, { "/v1/phone-service": DOWN });
     const status = await view.findByRole("status");
-    expect(status.textContent).toContain("Calls are paused: our phone service is not answering.");
-    expect(status.textContent).toContain("Your calls resume by themselves.");
-    const details = view.getByRole("button", { name: "Details" });
+    const details = view.getByRole("button", { name: /^Calls are not connecting/ });
+    expect(details.textContent).toContain("We are on it");
+    // Shown only when pressed.
+    const more = () => document.getElementById(details.getAttribute("aria-controls")!);
     expect(details.getAttribute("aria-expanded")).toBe("false");
-    expect(view.getByText(/Callers may not get through to your own numbers/).closest("ul")?.hidden).toBe(true);
+    expect(more()?.hidden).toBe(true);
+    expect(view.getByRole("link", { name: "See status" }).getAttribute("href")).toMatch(/\/status$/);
     fireEvent.click(details);
-    expect(view.getByRole("button", { name: "Hide details" }).getAttribute("aria-expanded")).toBe("true");
-    const list = view.getByText(/Callers may not get through to your own numbers/).closest("ul");
-    expect(list?.hidden).toBe(false);
-    expect(list?.textContent).toContain("Since 26 Nov");
+    expect(details.getAttribute("aria-expanded")).toBe("true");
+    expect(more()?.hidden).toBe(false);
+    expect(more()?.textContent).toContain("Our phone service is not answering.");
+    expect(more()?.textContent).toContain("Callers may not get through to your own numbers");
+    expect(more()?.textContent).toContain("Since 26 Nov");
     expect(status.textContent).not.toMatch(PROVIDER);
   });
 
@@ -182,7 +185,7 @@ describe("accessibility", () => {
     const banner = await renderClientPage(<PhoneServiceBanner />, { "/v1/phone-service": DOWN });
     await banner.findByRole("status");
     await expectNoA11yViolations(banner.container, "phone service banner (closed)");
-    fireEvent.click(banner.getByRole("button", { name: "Details" }));
+    fireEvent.click(banner.getByRole("button", { name: /^Calls are not connecting/ }));
     await expectNoA11yViolations(banner.container, "phone service banner (open)");
     banner.unmount();
 

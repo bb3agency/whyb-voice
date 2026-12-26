@@ -40,9 +40,9 @@ _TONE_RANK_SQL: Final = (
 )
 
 _ADMIN_COLUMNS: Final = (
-    "p.id, p.message, p.link_url, p.link_label, p.tone, p.audience, p.target_tenant_id, "
-    "o.name AS target_tenant_name, p.starts_at, p.ends_at, p.ended_at, p.created_at, "
-    "p.updated_at"
+    "p.id, p.headline, p.message, p.link_url, p.link_label, p.tone, p.audience, "
+    "p.target_tenant_id, o.name AS target_tenant_name, p.starts_at, p.ends_at, p.ended_at, "
+    "p.created_at, p.updated_at"
 )
 _ADMIN_FROM: Final = (
     "FROM platform_announcements p LEFT JOIN organizations o ON o.id = p.target_tenant_id"
@@ -64,6 +64,7 @@ def state_of(
 def _admin_out(row: Any, now: datetime) -> AnnouncementAdminOut:
     return AnnouncementAdminOut(
         id=row.id,
+        headline=row.headline,
         message=row.message,
         link_url=row.link_url,
         link_label=row.link_label,
@@ -135,13 +136,14 @@ async def create(
     new_id = uuid7()
     await session.execute(
         text(
-            "INSERT INTO platform_announcements (id, message, link_url, link_label, tone, "
-            "audience, target_tenant_id, starts_at, ends_at, created_by, updated_by, "
-            "created_at, updated_at) VALUES (:id, :message, :link_url, :link_label, :tone, "
-            ":audience, :target, :starts_at, :ends_at, :by, :by, now(), now())"
+            "INSERT INTO platform_announcements (id, headline, message, link_url, link_label, "
+            "tone, audience, target_tenant_id, starts_at, ends_at, created_by, updated_by, "
+            "created_at, updated_at) VALUES (:id, :headline, :message, :link_url, "
+            ":link_label, :tone, :audience, :target, :starts_at, :ends_at, :by, :by, now(), now())"
         ),
         {
             "id": new_id,
+            "headline": payload.headline,
             "message": payload.message,
             "link_url": payload.link_url,
             "link_label": payload.link_label,
@@ -177,6 +179,7 @@ async def update(
     merged: dict[str, Any] = {
         name: getattr(payload, name) if name in sent else getattr(current, name)
         for name in (
+            "headline",
             "message",
             "link_url",
             "link_label",
@@ -215,14 +218,15 @@ async def update(
         return current, []
     result = await session.execute(
         text(
-            "UPDATE platform_announcements SET message = :message, link_url = :link_url, "
-            "link_label = :link_label, tone = :tone, audience = :audience, "
+            "UPDATE platform_announcements SET headline = :headline, message = :message, "
+            "link_url = :link_url, link_label = :link_label, tone = :tone, audience = :audience, "
             "target_tenant_id = :target, starts_at = :starts_at, ends_at = :ends_at, "
             "updated_by = :by, updated_at = now() "
             "WHERE id = :id AND ended_at IS NULL AND updated_at = :seen"
         ),
         {
             "id": announcement_id,
+            "headline": checked.headline,
             "message": checked.message,
             "link_url": checked.link_url,
             "link_label": checked.link_label,
@@ -270,7 +274,7 @@ _AUDIENCE_SQL: Final = (
     "      WHERE a.tenant_id = :tid AND a.deleted_at IS NULL AND a.direction <> 'inbound')))"
 )
 _ACTIVE_SQL: Final = (
-    "SELECT p.id, p.message, p.link_url, p.link_label, p.tone, p.starts_at, p.ends_at "
+    "SELECT p.id, p.headline, p.message, p.link_url, p.link_label, p.tone, p.starts_at, p.ends_at "
     "FROM platform_announcements p JOIN organizations o ON o.id = :tid "
     "WHERE p.ended_at IS NULL AND p.starts_at <= :now "
     "AND (p.ends_at IS NULL OR p.ends_at > :now) "
@@ -293,6 +297,7 @@ async def active_for(
     return [
         AnnouncementOut(
             id=r.id,
+            headline=r.headline,
             message=r.message,
             link_url=r.link_url,
             link_label=r.link_label,

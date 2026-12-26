@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { Clock } from "lucide-react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { AnnouncementBar } from "@/components/arc/announcement-bar";
 import { releaseCloses, rubberBand } from "@/components/arc/bottom-sheet";
 import { ButtonGroup, SplitButton } from "@/components/arc/button-group";
 import { FilterSelect, FilterToolbar, SelectionBar } from "@/components/arc/filter-toolbar";
@@ -14,6 +14,7 @@ import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { Drawer } from "@/components/console/drawer";
 import { PageHeader } from "@/components/console/pageHeader";
 import { ModalDialog } from "@/components/modalDialog";
+import { NoticePill } from "@/components/noticePill";
 import { pageMemory } from "@/lib/pageMemory";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
@@ -278,53 +279,39 @@ describe("SwipeActions", () => {
   });
 });
 
-describe("AnnouncementBar", () => {
-  it("says its line, links its action, and dismisses once even if pressed twice", () => {
+describe("NoticePill (D-1228)", () => {
+  it("opens the whole words when pressed, links its action, and dismisses once even if pressed twice", () => {
     const onDismiss = vi.fn();
-    const { rerender } = render(
-      <AnnouncementBar title="Calls may connect slowly tonight." detail="Network work 2–3 am." action={{ href: "/status", label: "Read more" }} onDismiss={onDismiss} />,
+    const line = (over: object = {}) => (
+      <NoticePill
+        icon={Clock}
+        tone="look"
+        title="Slower calls"
+        brief="Sunday, 2 to 4 am"
+        details="Calls may connect a little slower on Sunday between 2 and 4 am."
+        action={{ href: "/status", label: "Read more" }}
+        onDismiss={onDismiss}
+        {...over}
+      />
     );
-    expect(screen.getByRole("status").textContent).toContain("Calls may connect slowly tonight.");
+    const { rerender } = render(line());
+    const words = screen.getByRole("button", { name: /^Slower calls/ });
+    expect(words.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(words);
+    expect(words.getAttribute("aria-expanded")).toBe("true");
+    expect(document.getElementById(words.getAttribute("aria-controls")!)?.hidden).toBe(false);
     expect(screen.getByRole("link", { name: "Read more" }).getAttribute("href")).toBe("/status");
     fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(onDismiss).toHaveBeenCalledTimes(1);
-    rerender(<AnnouncementBar title="x" onDismiss={onDismiss} dismissStatus="pending" />);
+    rerender(line({ dismissStatus: "pending" }));
     fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
-  it("draws a dot only for a tone that means something", () => {
-    const { container, rerender } = render(<AnnouncementBar title="Offices close at 6." />);
-    expect(container.querySelector("[aria-hidden]")).toBeNull();
-    rerender(<AnnouncementBar tone="warn" title="Calls may connect slowly." />);
-    expect(container.querySelector("[aria-hidden]")).not.toBeNull();
-  });
-
-  it("has no close button when it cannot be dismissed", () => {
-    render(<AnnouncementBar tone="critical" title="Outbound calling is paused." />);
+  it("has nothing to press when it says all it has and stays until it is over", () => {
+    render(<NoticePill icon={Clock} tone="stop" title="No internet" brief="Your changes will not save" />);
     expect(screen.queryByRole("button")).toBeNull();
-  });
-
-  it("lets a phone read a link label cut to two lines, through the same More (audit 8 Nov W4-13)", () => {
-    // jsdom lays nothing out: give only the long link label the overflow a phone measures.
-    const label = "Read what changes for your account during the maintenance window";
-    const scroll = vi
-      .spyOn(HTMLElement.prototype, "scrollHeight", "get")
-      .mockImplementation(function (this: HTMLElement) {
-        return this.tagName === "SPAN" && this.textContent === label ? 60 : 0;
-      });
-    const client = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(40);
-    try {
-      render(<AnnouncementBar title="Planned maintenance on Sunday." action={{ href: "/billing", label }} />);
-      const more = screen.getByRole("button", { name: "More" });
-      const text = screen.getByText(label);
-      expect(text.className).toContain("line-clamp-2");
-      fireEvent.click(more);
-      expect(text.className).not.toContain("line-clamp-2");
-    } finally {
-      scroll.mockRestore();
-      client.mockRestore();
-    }
+    expect(screen.getByRole("status").textContent).toContain("No internet");
   });
 });
 

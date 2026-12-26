@@ -241,7 +241,7 @@ export function AnnouncementsScreen() {
                 ? `The newest ${formatCount(rows.length)} of ${formatCount(list.data.total)} are shown.`
                 : "Shown across the top of client consoles."}{" "}
               <InfoTip label="announcements">
-                A one-line message shown across the top of client consoles: news, planned work, or something urgent.
+                A one-line notice at the head of every client page: news, planned work, or something urgent.
               </InfoTip>
             </p>
             {list.data.total > rows.length && limit < MAX_ANNOUNCEMENTS ? (
@@ -363,7 +363,7 @@ function AnnouncementRow({
   return (
     <li className={ROW_LINE}>
       <div className={ROW_WORDS}>
-        <p className="min-w-0 break-words text-body font-semibold text-ink max-sm:basis-full sm:flex-1">{row.message}</p>
+        <p className="min-w-0 break-words text-body font-semibold text-ink max-sm:basis-full sm:flex-1">{row.headline ? `${row.headline}: ` : ""}{row.message}</p>
         {/* Who sees it, unless it is everybody. */}
         {everyone ? null : <span className="min-w-0 text-body text-ink-muted [overflow-wrap:anywhere]">{audienceLabel(row)}</span>}
         <StatusPill tone={state.tone}>{state.label}</StatusPill>

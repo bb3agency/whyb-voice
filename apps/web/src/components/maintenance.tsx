@@ -42,7 +42,9 @@
 import type { ReactNode } from "react";
 
 import { Panel } from "@/components/console/panel";
-import { NOTICE_DOT, NoticeBox, SITE_STRIP, formatIST } from "@/components/ui";
+import { Wrench } from "lucide-react";
+import { NoticePill } from "@/components/noticePill";
+import { NoticeBox, formatIST } from "@/components/ui";
 import { maintenanceFromProblem, useMaintenanceBanner, type ClientMaintenance } from "@/lib/api/maintenance";
 import { useClientRealm } from "@/lib/api/session";
 import { useLastAnswer } from "@/lib/lastAnswer";
@@ -86,31 +88,36 @@ export function MaintenanceBanner() {
   const over = window.isPending && Date.parse(shown?.ends_at ?? "") < Date.now();
   if (shown === null || over) return null;
   const { state } = shown;
-  const reason = shown.reason ?? "";
-  return (
-    <div
-      role="status"
-      className={SITE_STRIP}
-    >
-      <span aria-hidden className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${NOTICE_DOT.warn}`} />
-      <p className="min-w-0">
-        {state === "scheduled" ? (
-          <>
-            <span className="font-semibold">
-              Planned maintenance {formatIST(shown.starts_at)} to{" "}
-              {formatIST(shown.ends_at)}.
-            </span>{" "}
-            The dashboard closes. Your phone numbers keep ringing.
-          </>
-        ) : (
-          <>
-            <span className="font-semibold">Maintenance starts soon.</span> Your work is safe.
-            Back by {formatIST(shown.ends_at)}.
-          </>
-        )}{" "}
-        {reason !== "" && <span className="text-ink-muted">{reason}</span>}
-      </p>
-    </div>
+  const reason = shown.reason ? <p>{shown.reason}</p> : null;
+  return state === "scheduled" ? (
+    <NoticePill
+      icon={Wrench}
+      tone="info"
+      title="Maintenance"
+      brief={`${formatIST(shown.starts_at)} to ${formatIST(shown.ends_at)}. Your numbers keep ringing`}
+      details={
+        <>
+          <p>
+            {formatIST(shown.starts_at)} to {formatIST(shown.ends_at)}.
+          </p>
+          <p>The dashboard closes. Your phone numbers keep ringing.</p>
+          {reason}
+        </>
+      }
+    />
+  ) : (
+    <NoticePill
+      icon={Wrench}
+      tone="look"
+      title="Maintenance starts soon"
+      brief={`Back by ${formatIST(shown.ends_at)}`}
+      details={
+        <>
+          <p>Your work is safe. Back by {formatIST(shown.ends_at)}.</p>
+          {reason}
+        </>
+      }
+    />
   );
 }
 

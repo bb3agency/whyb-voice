@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 
-import { AnnouncementBar, platformAnnouncementProps } from "@/components/arc/announcement-bar";
+import { NoticePill, announcementNotice } from "@/components/noticePill";
 import { Combobox } from "@/components/arc/combobox";
 import { Field } from "@/components/arc/field";
 import { SegmentedControl } from "@/components/interior/segmented-control";
@@ -14,6 +14,7 @@ import { useTenants } from "@/lib/api/admin";
 
 import {
   AUDIENCE_OPTIONS,
+  MAX_HEADLINE_CHARS,
   MAX_LINK_LABEL_CHARS,
   MAX_MESSAGE_CHARS,
   TONE_OPTIONS,
@@ -27,7 +28,7 @@ import {
 
 /**
  * The composer's fields and its live preview. The preview is the client's own
- * `AnnouncementBar` fed through `platformAnnouncementProps`, the mapping the client shell
+ * `NoticePill` fed through `announcementNotice`, the mapping the client shell
  * uses, so what is previewed is what is shown. It is `inert`: its link would otherwise take
  * the operator to a client page inside the admin console.
  */
@@ -83,10 +84,11 @@ export function AnnouncementForm({
         <h3 id={`${id}-preview`} className={`${FIELD_LABEL} font-normal`}>
           How clients will see it
         </h3>
-        <div inert className="overflow-hidden rounded-md border border-line">
+        <div inert className="rounded-card bg-app p-3">
           {normaliseMessage(draft.message) ? (
-            <AnnouncementBar
-              {...platformAnnouncementProps({
+            <NoticePill
+              {...announcementNotice({
+                headline: normaliseMessage(draft.headline) || null,
                 message: normaliseMessage(draft.message),
                 tone: draft.tone,
                 link_url: draft.linkUrl.trim() || null,
@@ -97,15 +99,30 @@ export function AnnouncementForm({
               onDismiss={() => undefined}
             />
           ) : (
-            <p className="px-4 py-2.5 text-body text-ink-faint">Your message appears here as you type.</p>
+            <p className="text-body text-ink-faint">It appears here as you type.</p>
           )}
         </div>
         <p className="text-meta text-ink-muted">
-          Shows on every client page until it ends or is closed.
+          Shows on every client page until it ends or is closed. Pressed, it opens the whole message.
         </p>
       </section>
 
-      <Field label="Message" error={shown("message")} hint="One or two plain sentences. No formatting.">
+      <Field label="What it is" error={shown("headline")} hint={`A few words, up to ${MAX_HEADLINE_CHARS} characters.`}>
+        {(control) => (
+          <input
+            {...control}
+            type="text"
+            value={draft.headline}
+            disabled={disabled}
+            placeholder="Slower calls"
+            maxLength={MAX_HEADLINE_CHARS}
+            onChange={(event) => set("headline", event.target.value)}
+            className={FIELD}
+          />
+        )}
+      </Field>
+
+      <Field label="Message" error={shown("message")} hint="Start with when, or how much: the line shows that much. No formatting.">
         {(control) => (
           <div>
             <textarea
