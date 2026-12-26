@@ -81,6 +81,7 @@ function source(over: Partial<KbSource> = {}): KbSource {
     status: "approved",
     version: 3,
     chunks: 12,
+    earlier_versions: 0,
     is_active: false,
     published_at: null,
     ...over,

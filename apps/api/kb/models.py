@@ -34,6 +34,21 @@ from apps.api.kb.gloss import GLOSS_PENDING, GLOSS_STATES
 from apps.api.retrieval.embedding import EMBEDDING_DIMS
 
 KB_KINDS = ("file", "url", "text", "call_corpus")
+
+
+def stands_for_the_name(alias: str) -> str:
+    """ORDER BY for which version of a typed note stands for it: the newest, except an edit
+    archived unapproved, and except the versions an operator went back from
+    (`kb/versions.put_back`), which are archived while an older one is live. `alias` names the
+    `kb_sources` row being ordered."""
+    return (
+        f"({alias}.status = 'archived' AND {alias}.approved_at IS NULL), "
+        f"({alias}.status = 'archived' AND EXISTS (SELECT 1 FROM kb_sources live "
+        f"WHERE live.tenant_id = {alias}.tenant_id AND live.name = {alias}.name "
+        f"AND live.is_active)), {alias}.version DESC"
+    )
+
+
 KB_STATUSES = ("uploaded", "parsed", "pending_approval", "approved", "rejected", "archived")
 
 

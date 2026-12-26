@@ -25,7 +25,6 @@ import { useAdminAccess } from "@/app/admin/access";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 import {
   useKbDecision,
-  useKbPreview,
   useTenantKbQueue,
   type KbSource,
   type TenantSummary,
@@ -34,7 +33,9 @@ import { wordsFor } from "@/lib/plainWords";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { ClientRow, RowParts } from "./clientRows";
+import { EarlierVersions } from "./EarlierVersions";
 import { useKnowledgeWaits } from "./HealthSummary";
+import { SourceWords } from "./SourceWords";
 import { ROW } from "./tenantSections";
 
 /**
@@ -115,7 +116,6 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
   const setRejectReason = (sourceId: string, reason: string) =>
     setRejectReasons((current) => ({ ...current, [sourceId]: reason }));
   useUnsavedGuard(rejectReason.trim() !== "");
-  const preview = useKbPreview(slug, selected);
   const decide = useKbDecision(tenantId);
   // The row leaves with the decision, so what was decided is said in a toast. Its name is held
   // because the list is read again, without it, before the toast is raised.
@@ -318,29 +318,7 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
                   )}
                   {selected === source.id && (
                     <div className="mt-3 space-y-2">
-                      {preview.error ? (
-                        <ProblemNotice what="The preview did not load." error={preview.error} onRetry={() => preview.refetch()} />
-                      ) : preview.isLoading ? (
-                        <Skeleton rows={2} />
-                      ) : !preview.data ? (
-                        /* A paused query (offline) is neither loading nor failed, and
-                           `?? []` below would have shown an operator an EMPTY source and
-                           invited them to approve it on that evidence. */
-                        <ProblemNotice
-                          what="The preview did not load."
-                          error={new Error("No answer came back.")}
-                          onRetry={() => preview.refetch()}
-                        />
-                      ) : (
-                        /* Part by part, because part by part is how it is retrieved and read aloud. */
-                        <ol className="list-decimal space-y-2 border-l-2 border-line pl-8 text-body text-ink marker:text-ink-faint">
-                          {preview.data.map((chunk) => (
-                            <li key={chunk.idx} className="[overflow-wrap:anywhere]">
-                              {chunk.content}
-                            </li>
-                          ))}
-                        </ol>
-                      )}
+                      <SourceWords slug={slug} sourceId={source.id} />
                     </div>
                   )}
                 </li>
@@ -403,6 +381,7 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
             </ul>
           </Section>
         ) : null}
+        <EarlierVersions tenantId={tenantId} slug={slug} live={(approvedQueue.data ?? []).filter((source) => source.is_active)} />
     </RowParts>
   );
 }

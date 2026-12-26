@@ -43676,6 +43676,82 @@
         "title": "KbReviewOut",
         "type": "object"
       },
+      "KbVersionOut": {
+        "additionalProperties": false,
+        "description": "One earlier version of something a client's agents know.",
+        "properties": {
+          "chunks": {
+            "title": "Chunks",
+            "type": "integer"
+          },
+          "live_from": {
+            "format": "date-time",
+            "title": "Live From",
+            "type": "string"
+          },
+          "made_by": {
+            "enum": [
+              "client",
+              "us",
+              "read_again"
+            ],
+            "title": "Made By",
+            "type": "string"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person"
+          },
+          "source_id": {
+            "format": "uuid",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source_id",
+          "version",
+          "live_from",
+          "made_by",
+          "person",
+          "chunks"
+        ],
+        "title": "KbVersionOut",
+        "type": "object"
+      },
+      "KbVersionsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "cut": {
+            "title": "Cut",
+            "type": "boolean"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/KbVersionOut"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "versions",
+          "cut"
+        ],
+        "title": "KbVersionsOut",
+        "type": "object"
+      },
       "KekOut": {
         "additionalProperties": false,
         "description": "The key-management panel's read (\u00a78 panel 4): which KEK is live, and what is\nstill wrapped under something else.\n\n`pending` is the number that decides whether a rotation is FINISHED. While it is\nabove zero the retired KEK must stay in the environment, because removing it would\nmake those rows permanently unreadable \u2014 and that is a decision an operator makes\nfrom this number, so it is published rather than implied.",
@@ -73058,6 +73134,10 @@
             "title": "Chunks",
             "type": "integer"
           },
+          "earlier_versions": {
+            "title": "Earlier Versions",
+            "type": "integer"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -73104,7 +73184,8 @@
           "version",
           "is_active",
           "published_at",
-          "chunks"
+          "chunks",
+          "earlier_versions"
         ],
         "title": "SourceOut",
         "type": "object"
@@ -101923,7 +102004,7 @@
     },
     "/v1/admin/tenants/{tenant_id}/kb/{source_id}/publish": {
       "post": {
-        "description": "Not a step after approval: approving already publishes (D-951). This is the rollback door: republish an earlier version (FLOWS \u00a77).",
+        "description": "Not a step after approval: approving already publishes (D-951). This is the rollback door: republish an earlier version (FLOWS \u00a77). Refused for the facts the client taught (`kb_facts_not_put_back`) and for an item the client removed (`kb_item_removed`).",
         "operationId": "publish_kb_v1_admin_tenants__tenant_id__kb__source_id__publish_post",
         "parameters": [
           {
@@ -102031,6 +102112,57 @@
           "admin"
         ],
         "x-whyb-permission": "agents:write"
+      }
+    },
+    "/v1/admin/tenants/{tenant_id}/kb/{source_id}/versions": {
+      "get": {
+        "description": "Newest first, at most 50; `cut` says there are older ones. Only versions that have been live and still hold their words. Empty for an item that is not live and for the facts the client taught, which are changed one by one on its Knowledge page.",
+        "operationId": "list_kb_versions_v1_admin_tenants__tenant_id__kb__source_id__versions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KbVersionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The earlier versions one live item can go back to",
+        "tags": [
+          "admin"
+        ],
+        "x-whyb-permission": "org:read"
       }
     },
     "/v1/admin/tenants/{tenant_id}/kyc": {

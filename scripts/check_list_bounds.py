@@ -1921,6 +1921,10 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/agents/{agent_id}/pending": BoundedByConstruction(
         by="one entry per publishable ATTRIBUTE of one agent — a fixed list of fields."
     ),
+    "GET /v1/admin/tenants/{tenant_id}/kb/{source_id}/versions": BoundedByConstruction(
+        by="the versions of ONE item, read with `LIMIT` `kb.versions.MAX_VERSIONS` (50); `cut` "
+        "says when there are older ones."
+    ),
     "GET /v1/kb/sources/{source_id}/preview": BoundedByConstruction(
         by="the chunks of ONE source: a typed note is at most `campaigns.workspace.NOTE_MAX` "
         "characters and a file at most `kb.uploads.MAX_UPLOAD_BYTES`, in chunks of "

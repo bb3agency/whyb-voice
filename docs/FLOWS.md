@@ -666,6 +666,11 @@ for a person). The admin publish route stays only as the rollback and repair doo
 Rollback = republish an earlier version (the archived row;
 eligibility is `approved_at IS NOT NULL`, never the current `status`, or the recovery
 path refuses the only rows it exists for).
+An operator does it from the client's page, Knowledge to approve, Earlier versions
+(`kb/versions.py`): the versions that were live and still hold their words, who made each and
+when, and the choice. It is refused for the taught facts, which are changed one by one, and
+for an item the client removed. The version put back stands for the item until the client
+changes it, or a linked page changes again.
 
 **Two steps that are not in it, and why.**
 

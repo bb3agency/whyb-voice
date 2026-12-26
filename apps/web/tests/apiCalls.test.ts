@@ -100,8 +100,6 @@ const UNCALLED: Record<string, string> = {
   "GET /v1/agents/engine-catalogue/preview": PLAYED,
   "GET /v1/ops/voices/hosted/preview": PLAYED,
   "GET /v1/ops/engine-setup/{engine}/voices/sample": PLAYED,
-  "POST /v1/admin/tenants/{tenant_id}/kb/{source_id}/publish":
-    "the way back to an earlier version of a document, which FLOWS §7 promises; the operator's knowledge screen lists no earlier versions yet, and the list it needs is `GET /v1/kb/sources?status=archived`",
   "POST /v1/agents/{agent_id}/script/opening-line/put-back":
     "the Undo of the notice writer (D-971), kept by D-1017 when the agent's own script left the client's screens",
 };

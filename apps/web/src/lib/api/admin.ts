@@ -1341,6 +1341,30 @@ export function useKbPreview(slug: string, sourceId: string | null) {
   });
 }
 
+export type KbVersion = Schemas["KbVersionOut"];
+
+/** The earlier versions one live item can go back to, for an operator. */
+export function useKbVersions(tenantId: string, sourceId: string) {
+  return useQuery({
+    queryKey: ["admin", "kb", tenantId, "versions", sourceId],
+    queryFn: () =>
+      apiRequest<Schemas["KbVersionsOut"]>(adminSession(), `/v1/admin/tenants/${tenantId}/kb/${sourceId}/versions`),
+  });
+}
+
+/** Makes an earlier version the live one again. Settled, not only done: a refusal means the item
+ *  changed since the list was read. */
+export function useKbPutBack(tenantId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (version: KbVersion) =>
+      apiRequest<unknown>(adminSession(), `/v1/admin/tenants/${tenantId}/kb/${version.source_id}/publish`, {
+        method: "POST",
+      }),
+    onSettled: () => client.invalidateQueries({ queryKey: ["admin", "kb"] }),
+  });
+}
+
 export function useKbDecision(tenantId: string) {
   const client = useQueryClient();
   return useMutation({
