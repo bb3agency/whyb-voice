@@ -4,6 +4,7 @@ where nobody hears a difference. The statement is the migration's own."""
 from __future__ import annotations
 
 import importlib.util
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -42,7 +43,7 @@ async def test_an_agent_follows_only_where_it_sounds_the_same(
 
     created: dict[str, Any] = await create_org_with_receptionist(
         name="Studio Voices",
-        slug=f"studio-{held[-1]}-{voice[:4].strip(':')}-{(console or 'none')[-1]}",
+        slug=f"studio-{uuid.uuid4().hex[:8]}",
         vertical_template="clinic",
         billing_email=None,
         language="te-IN",
