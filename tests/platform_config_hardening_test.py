@@ -1160,3 +1160,37 @@ def test_a_reader_already_inside_the_builder_cannot_resurrect_the_old_settings()
         f"{observed!r}. The cache must be keyed on a generation the refresh moves, so a "
         "late insert lands under the key it was computed for."
     )
+
+
+#: Settings of the language legs no call runs on, and the modules that build what an engine is
+#: given. A name of one appearing there means an agent carries it, and it is `live_agents` again.
+_OFF_CALL_KEYS = (
+    "azure_openai_resource",
+    "azure_openai_deployment",
+    "azure_openai_api_key",
+    "openai_api_key",
+)
+
+
+def test_a_model_no_call_runs_on_republishes_no_agent_and_asks_for_no_step() -> None:
+    """The console said that saving the Azure address moves every live agent, and that a new key
+    must be put on the voice platform by hand. Both engines answer on our Google key."""
+    from apps.api.core.platform_config import LIVE, applies_rule
+
+    assert {key: applies_rule(key).applies for key in _OFF_CALL_KEYS} == dict.fromkeys(
+        _OFF_CALL_KEYS, LIVE
+    )
+    root = Path(__file__).resolve().parents[1]
+    builders = [
+        *(root / "apps/api/engine").glob("*.py"),
+        root / "apps/api/agents/service.py",
+        root / "apps/workers/bolna_keys.py",
+    ]
+    carried = {
+        f"{path.name}: {key}"
+        for path in builders
+        if not path.name.endswith("_test.py")
+        for key in _OFF_CALL_KEYS
+        if key in path.read_text(encoding="utf-8")
+    }
+    assert carried == set()

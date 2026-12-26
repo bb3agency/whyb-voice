@@ -97,14 +97,13 @@ from apps.api.reliability.service import enqueue_outbox
 log = get_logger(__name__)
 
 # The one managed key whose value decides WHERE the language leg's traffic is processed.
-# `azure_openai_resource` becomes each agent's LLM endpoint at publish time, and its region
-# is a property of the Azure resource that no automated check in this tree can read from the
-# name (`platform_config.py`'s own AppliesRule: "no automated check here can catch" a
-# wrong-region resource; `scripts/check_model_residency.py` says the same). So a console
-# write of it is gated on a human attestation filed in the repo — the same attestation
-# `scripts/check_model_lifecycle.py` already consumes (OPERATIONS §2 gate 20) — which must
-# NAME the incoming resource. Without that gate, an operator with console access could point
-# the whole product's caller-transcript traffic at a resource in any region, silently.
+# `azure_openai_resource` is the address Pip, the dashboard's writing and the test-call judge
+# fall back to (D-899). Its region is a property of the Azure resource that no automated check
+# in this tree can read from the name (`scripts/check_model_residency.py` says the same). So a
+# console write of it is gated on a human attestation filed in the repo, the one
+# `scripts/check_model_lifecycle.py` already consumes (OPERATIONS §2 gate 20), which must NAME
+# the incoming resource. Without that gate, an operator with console access could point that
+# text at a resource in any region, silently.
 _RESOURCE_KEY = "azure_openai_resource"
 
 # Repo root, so the attestation JSON (`docs/evidence/…`, a committed file) resolves the same

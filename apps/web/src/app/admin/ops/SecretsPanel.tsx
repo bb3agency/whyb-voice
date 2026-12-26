@@ -345,7 +345,7 @@ export function removalConsequence(key: string): string {
     case "gemini_api_key":
       return "Pip, calls our own model answers and anything else on Google stop using it until a new key is added.";
     case "openai_api_key":
-      return "Anything using OpenAI models will stop using OpenAI until a new key is added.";
+      return "Nothing runs on OpenAI today, so nothing stops.";
     default:
       return "Anything on this platform that uses this key stops using it until a new one is saved.";
   }

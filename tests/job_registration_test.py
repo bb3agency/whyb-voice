@@ -464,7 +464,9 @@ def test_the_exempt_crons_are_the_ones_that_actually_run_in_seconds() -> None:
 def _handed(tmp_path: Path, source: str) -> list[str]:
     (tmp_path / "producer.py").write_text(source, encoding="utf-8")
     signatures = {"send_it": (1, 1, {"tenant_id", "call_id"}), "tick": (0, 1, set[str]())}
-    return check_job_wiring.misshapen_payloads(check_job_wiring.handed_payloads([tmp_path]), signatures)
+    return check_job_wiring.misshapen_payloads(
+        check_job_wiring.handed_payloads([tmp_path]), signatures
+    )
 
 
 def test_a_payload_without_a_key_its_job_reads_is_caught(tmp_path: Path) -> None:
