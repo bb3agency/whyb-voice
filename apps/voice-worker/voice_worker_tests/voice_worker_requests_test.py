@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import time
 from dataclasses import replace
 from types import SimpleNamespace
@@ -159,7 +160,11 @@ async def test_a_slow_answer_is_asked_for_again_beside_it(stand: Stand) -> None:
     await phone.hang_up()
     report = await report_of(call)
     assert said_by(report, "agent") == [OPENING, "Nine to six."], "and the late one is never heard"
-    assert len(call.asked) == 2 and call.asked[0]["contents"] == call.asked[1]["contents"]
+    # Each is told the time, and a minute can turn between the two.
+    first, second = (
+        re.sub(r"now \d+:\d\d [AP]M", "now", json.dumps(asked["contents"])) for asked in call.asked
+    )
+    assert first == second
     assert report["timings"][0]["first_token_ms"] < 2000
     assert (report["second_requests"], report["second_requests_won"]) == (1, 1)
     # A request dropped before its first piece is not billed.
