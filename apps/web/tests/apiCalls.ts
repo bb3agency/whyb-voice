@@ -17,6 +17,8 @@ import { WEB_ROOT } from "./copyScan";
 
 export interface ApiCall {
   where: string;
+  /** The hook or component the request is made in, for `openPaths`. */
+  owner: ts.Symbol | undefined;
   methods: string[];
   /** `{}` stands for one segment, or for a query string at the end. */
   paths: string[];
@@ -333,6 +335,7 @@ export function apiCalls(program: ts.Program): ApiCall[] {
     const plain = parts.every((part) => part.flags & (ts.TypeFlags.Object | ts.TypeFlags.Undefined));
     const fields = parts.flatMap((part) => checker.getPropertiesOfType(part).map((property) => property.name));
     found.push({
+      owner: topLevel(call, checker),
       where: `${file.fileName.slice(WEB_ROOT.length + 1)}:${file.getLineAndCharacterOfPosition(call.getStart()).line + 1}`,
       methods: request.methods.length > 0 ? request.methods : ["?"],
       paths: uniq(request.paths.map((path) => path.replace(new RegExp(`${P}[^${P}]*${P}`, "g"), "{}"))),
@@ -380,6 +383,81 @@ export function apiCalls(program: ts.Program): ApiCall[] {
     walk(symbol, read, new Set([symbol]));
   }
   return found;
+}
+
+/** The top-level function, component or const a node stands in. */
+function topLevel(node: ts.Node, checker: ts.TypeChecker): ts.Symbol | undefined {
+  let at = node;
+  while (at.parent && !ts.isSourceFile(at.parent)) at = at.parent;
+  if (ts.isVariableStatement(at)) {
+    const held = at.declarationList.declarations.find((each) => each.pos <= node.pos && node.end <= each.end);
+    return held && checker.getSymbolAtLocation(held.name);
+  }
+  const name = (at as ts.DeclarationStatement).name;
+  return name && checker.getSymbolAtLocation(name);
+}
+
+/** What a component asks before it offers an act, read off its own text. `useActAccess` names an act
+ *  the server withholds from every view-as session, and reading `impersonateOrg` or `impersonating`
+ *  is asking by hand. */
+const HOLDS_AN_OPERATOR = /\buseOwnAccess\(|\buseActAccess\(|\buseOwnsBillingAddress\(|\bimpersonat(?:eOrg|ing)\b/;
+const ASKS_THE_PERMISSION_ALONE = /\buseWriteAccess\(/;
+
+/**
+ * The components through which somebody reaches `owner` with nobody having asked whether this is an
+ * operator viewing the account. Walks up from the hook to whoever uses it, then to whoever draws
+ * that; the first one that asks decides for its branch. A component that asks for the permission
+ * alone, and a page where nobody asked, are both answers.
+ */
+export function openPaths(program: ts.Program): (owner: ts.Symbol) => string[] {
+  const checker = program.getTypeChecker();
+  const src = resolve(WEB_ROOT, "src");
+  const users = new Map<ts.Symbol, Set<ts.Symbol>>();
+  const text = new Map<ts.Symbol, string>();
+  for (const file of program.getSourceFiles()) {
+    if (!file.fileName.startsWith(src) || file.isDeclarationFile) continue;
+    const visit = (node: ts.Node) => {
+      if (ts.isIdentifier(node) && !ts.isImportSpecifier(node.parent) && !ts.isExportSpecifier(node.parent)) {
+        const found = ts.isShorthandPropertyAssignment(node.parent)
+          ? checker.getShorthandAssignmentValueSymbol(node.parent)
+          : checker.getSymbolAtLocation(node);
+        const used = found && found.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(found) : found;
+        const by = topLevel(node, checker);
+        if (used && by && used !== by && used.declarations?.some((each) => each.getSourceFile().fileName.startsWith(src)))
+          users.set(used, (users.get(used) ?? new Set()).add(by));
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(file);
+  }
+  const textOf = (symbol: ts.Symbol) => {
+    const known = text.get(symbol) ?? symbol.declarations?.map((each) => each.getText()).join("\n") ?? "";
+    text.set(symbol, known);
+    return known;
+  };
+  const named = (symbol: ts.Symbol) => {
+    const file = symbol.declarations?.[0]?.getSourceFile().fileName.slice(src.length + 1);
+    return `${file} ${symbol.name}`;
+  };
+  return (owner) => {
+    const open = new Set<string>();
+    const seen = new Set([owner]);
+    const walk = (symbol: ts.Symbol) => {
+      if (HOLDS_AN_OPERATOR.test(textOf(symbol))) return;
+      const drawn = [...(users.get(symbol) ?? [])];
+      if (ASKS_THE_PERMISSION_ALONE.test(textOf(symbol)) || drawn.length === 0) {
+        open.add(named(symbol));
+        return;
+      }
+      for (const each of drawn) {
+        if (seen.has(each)) continue;
+        seen.add(each);
+        walk(each);
+      }
+    };
+    walk(owner);
+    return [...open].sort();
+  };
 }
 
 /** The whole app under the real tsconfig, as `pnpm typecheck` sees it. */

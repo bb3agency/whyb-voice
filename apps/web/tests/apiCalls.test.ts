@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { hasKey } from "@/lib/lookup";
 
-import { apiCalls, appProgram, type ApiCall } from "./apiCalls";
+import { apiCalls, appProgram, openPaths, type ApiCall } from "./apiCalls";
 import { WEB_ROOT } from "./copyScan";
 
 /**
@@ -30,6 +30,8 @@ interface Schema {
   type?: string;
 }
 interface Operation {
+  /** `client`: the route refuses an operator viewing the account (`core/rbac.publish_client_only`). */
+  "x-whyb-realm"?: string;
   requestBody?: { content?: Record<string, { schema?: Schema }> };
 }
 const api = JSON.parse(readFileSync(SNAPSHOT, "utf8")) as {
@@ -94,33 +96,24 @@ const NOT_FOLLOWED: Record<string, string> = {
  * is called again must leave it.
  */
 const PLAYED = "played by the voice preview button, which is handed the address as a prop";
-const API_ONLY = "read by nobody in the console: the list beside it carries the same row";
 const UNCALLED: Record<string, string> = {
   "GET /v1/agents/engine-catalogue/preview": PLAYED,
   "GET /v1/ops/voices/hosted/preview": PLAYED,
   "GET /v1/ops/engine-setup/{engine}/voices/sample": PLAYED,
-  "POST /v1/campaigns/{campaign_id}/stop":
-    "the console's Stop pauses (founder, 16 Nov 2026) and Archive ends a campaign; Pip's `campaign_stop` and the public API end one for good",
   "POST /v1/admin/tenants/{tenant_id}/kb/{source_id}/publish":
-    "the way back to an earlier version of a document (FLOWS §7); approving publishes (D-951), and no screen offers the way back",
+    "the way back to an earlier version of a document, which FLOWS §7 promises; the operator's knowledge screen lists no earlier versions yet, and the list it needs is `GET /v1/kb/sources?status=archived`",
   "POST /v1/agents/{agent_id}/script/opening-line/put-back":
-    "undoes the notice writer on an agent's own opening (D-971, kept by D-1017); the owner puts a line's or a campaign's script back from its versions",
-  "PUT /v1/first-run/name": "the agent is renamed on its own page",
-  "GET /v1/agents/starters": "the steps are written for the business after the agent is made (D-965), so nothing previews them",
-  "PUT /v1/organization/call-handling": "an account's defaults are set with every agent's reset, by `/all-agents`",
-  "GET /v1/admin/tenants/{tenant_id}/agents/{agent_id}/call-handling": "the client's agents are read with a view-as session",
-  "GET /v1/follow-ups/{follow_up_id}/runs/{run_id}": "one lead's steps in a Follow-up; the list shows the last one only",
-  "GET /v1/leads": "the console asks `POST /v1/leads/search`, whose search words may not stand in an address",
-  "GET /v1/leads/facets": "the POST twin takes the search words, which may not stand in an address",
-  "GET /v1/leads/export.csv": "the POST twin takes the search words, which may not stand in an address",
-  "GET /v1/callbacks/{callback_id}": API_ONLY,
-  "GET /v1/copilot/jobs/{job_id}/events": "a job's progress arrives on the account's live stream",
-  "GET /v1/admin/copilot/notes": "the operator's menu counts the clients at risk, so Pip's panel does not repeat it (D-936)",
-  "GET /v1/copilot/uploads/{file_id}/content": "Pip's panel shows an attached file by its name",
-  "GET /v1/admin/copilot/uploads/{file_id}/content": "Pip's panel shows an attached file by its name",
-  "POST /v1/kb/sources": "the console adds knowledge as a file, a link or a note",
-  "DELETE /v1/agents/{agent_id}/actions/{tool_id}": "the console deletes an action for every agent; Pip takes it off one",
-  "GET /v1/admin/tenants/{tenant_id}/erasure/{request_id}": API_ONLY,
+    "the Undo of the notice writer (D-971), kept by D-1017 when the agent's own script left the client's screens",
+};
+
+/**
+ * Where a client-only write is reached with nobody asking whether this is an operator viewing the
+ * account, each with the reason it cannot be pressed by one.
+ */
+const OPEN_BY_DESIGN: Record<string, string> = {
+  "app/admin/assistant/page.tsx default": "the operator's own Pip, which draws none of the client's Pip; a view-as session has no Pip at all",
+  "app/c/[slug]/billing/page.tsx default": "holds the payment for the drawer that starts it, `TopUp`, whose buttons ask `useOwnAccess`",
+  "app/c/[slug]/agreements/page.tsx default": "the button follows the server's own `can_accept`, which is false for an operator",
 };
 
 /** Routes no console calls by design: vendors, our call loop, probes and the public API. */
@@ -130,8 +123,11 @@ const key = (route: Route) => `${route.method} ${route.path}`;
 
 describe("the app's requests against the routes the API serves", () => {
   let calls: ApiCall[] = [];
+  let openTo: ReturnType<typeof openPaths>;
   beforeAll(() => {
-    calls = apiCalls(appProgram());
+    const program = appProgram();
+    calls = apiCalls(program);
+    openTo = openPaths(program);
   }, 180_000);
 
   it("reads the app's requests", () => {
@@ -163,6 +159,26 @@ describe("the app's requests against the routes the API serves", () => {
         wrong.push(`${call.where} ${key(route)}: unknown [${extra.join(", ")}], missing [${missing.join(", ")}]`);
     }
     expect(wrong).toEqual([]);
+  });
+
+  it("offers what only the client may do through a check that holds an operator", () => {
+    const offered = new Set<string>();
+    const explained = new Set<string>();
+    let checked = 0;
+    for (const call of calls) {
+      const routes = routesOf(call).filter(
+        (route) => route.method !== "GET" && api.paths[route.path]![route.method.toLowerCase()]!["x-whyb-realm"] === "client",
+      );
+      if (routes.length === 0 || !call.owner) continue;
+      checked += 1;
+      for (const by of openTo(call.owner)) {
+        if (hasKey(OPEN_BY_DESIGN, by)) explained.add(by);
+        else offered.add(`${key(routes[0]!)} from ${by}`);
+      }
+    }
+    expect(checked).toBeGreaterThan(40);
+    expect([...offered].sort()).toEqual([]);
+    expect(Object.keys(OPEN_BY_DESIGN).filter((by) => !explained.has(by))).toEqual([]);
   });
 
   it("has a caller for every route made for the consoles, or a reason", () => {
