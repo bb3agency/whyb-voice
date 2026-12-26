@@ -229,7 +229,7 @@ class SupportContactOut(BaseModel):
     description="Both are console settings; `available` is false until both are set.",
 )
 async def support_contact(
-    principal: Principal = Depends(requires("org:read", realm="client")),
+    principal: Principal = Depends(requires("org:read", realm="any")),
 ) -> SupportContactOut:
     settings = get_settings()
     phone = settings.support_contact_phone

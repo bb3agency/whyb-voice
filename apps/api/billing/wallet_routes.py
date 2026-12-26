@@ -120,12 +120,13 @@ log = get_logger(__name__)
 
 router = APIRouter(prefix="/v1/billing/wallet", tags=["billing"])
 
-#: A READ, and `wallet:read` is the permission the whole router takes. Annotated rather
-#: than `Depends()` in a default: this file is not `routes.py`, so it is outside the B008
-#: per-file ignore.
-WalletRead = Annotated[Principal, Depends(requires("wallet:read", realm="client"))]
+#: A READ, and `wallet:read` is the permission the whole router takes. `realm="any"`, so an
+#: operator viewing the account sees its credit and why its calls stopped (D-515); buying is
+#: `topups/intent`, which is the client's own. Annotated rather than `Depends()` in a default:
+#: this file is not `routes.py`, so it is outside the B008 per-file ignore.
+WalletRead = Annotated[Principal, Depends(requires("wallet:read", realm="any"))]
 #: The money a call costs while it runs is a billing figure, which staff do not see.
-BillingRead = Annotated[Principal, Depends(requires("billing:read", realm="client"))]
+BillingRead = Annotated[Principal, Depends(requires("billing:read", realm="any"))]
 
 #: The ceiling on the ledger page. Bounded because every list in this repository is
 #: (`scripts/check_list_bounds.py`), and set to the same depth the operator's wallet shows

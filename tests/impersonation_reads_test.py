@@ -17,8 +17,15 @@ GET that repeats it fails here on the day it is written.
 
 from __future__ import annotations
 
-from apps.api.core.rbac import MUTATING_PERMISSIONS, iter_api_routes, withheld_from_view_as
+from apps.api.core.rbac import (
+    MUTATING_PERMISSIONS,
+    iter_api_routes,
+    route_realms,
+    withheld_from_view_as,
+)
 from apps.api.main import app
+from httpx import ASGITransport, AsyncClient
+from tests.impersonation_grant_test import _make_admin, _make_org, view_as_headers
 
 # GETs that legitimately require a mutating permission, each with the reason it is not
 # an instance of the bug. The test asserts these are STILL exempt-worthy by requiring
@@ -488,6 +495,25 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
 }
 
 
+#: GETs declared `realm="client"`, which refuses a view-as session before any permission is
+#: read, each with why an operator viewing the account is not to see it. The same bug by the
+#: other door: Billing opened in view-as as nine boxes that "did not load", because the reads
+#: of the wallet were declared as its purchase is.
+THE_CLIENTS_OWN_READS: dict[str, str] = {
+    "/v1/account-closure": "what closing asks of its owner; the operator closes from the console",
+    "/v1/billing-address": "where the owner's bills go, changed with a code mailed to the owner",
+    "/v1/lead-stages/suggestions": "names to pick while naming the stages, which the owner does",
+    "/v1/announcements": "read against the person's own dismissals, and an operator is no member",
+    "/v1/notifications": "one signed-in person's bell, with what that person has seen",
+    "/v1/notifications/preferences": "one signed-in person's own alert choices",
+    "/v1/notifications/push": "the phones one signed-in person gets alerts on",
+    "/v1/copilot/consent": "whether Pip is on, which only the owner may switch; view-as has no Pip",
+    "/v1/integrations/google-sheets/{credential_id}/spreadsheets/{spreadsheet_id}/tabs": (
+        "opened with the business's own Google sign-in (`integrations.connect`)"
+    ),
+}
+
+
 def _get_routes() -> list[tuple[str, str]]:
     """(path, declared permission) for every GET-only route that declares one."""
     found: list[tuple[str, str]] = []
@@ -531,6 +557,59 @@ def test_every_admin_console_exemption_still_names_a_real_route() -> None:
     live = {path for path, _ in _get_routes()}
     stale = sorted(set(ADMIN_CONSOLE_GETS) - live)
     assert not stale, f"ADMIN_CONSOLE_GETS names routes that no longer exist: {stale}"
+
+
+def test_no_read_is_kept_from_view_as_without_a_reason() -> None:
+    closed = {
+        route.path
+        for route in iter_api_routes(app)
+        if route.methods and "GET" in route.methods and route_realms(route) == {"client"}
+    }
+    assert closed == set(THE_CLIENTS_OWN_READS), (
+        'A GET with realm="client" answers an operator viewing the account with 403, so the '
+        'screen they are helping with shows a failure. Declare it realm="any", or say here '
+        "why an operator is not to see it."
+    )
+
+
+async def test_an_operator_viewing_an_account_reads_its_money_and_its_words() -> None:
+    """D-515: a view-as session sees the client's wallet and can never spend from it."""
+    org = await _make_org()
+    _admin_id, token = await _make_admin()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as http:
+        headers = await view_as_headers(http, token, str(org["slug"]))
+        answers = {
+            path: (await http.get(path, headers=headers)).status_code
+            for path in (
+                "/v1/billing/wallet",
+                "/v1/billing/wallet/live-rate",
+                "/v1/billing/wallet/ledger",
+                "/v1/billing/wallet/lots",
+                "/v1/billing/wallet/topups",
+                "/v1/billing/wallet/refunds",
+                "/v1/billing/topups/capability",
+                "/v1/billing/topups/packs",
+                "/v1/billing/platform-fee",
+                "/v1/billing/auto-recharge",
+                "/v1/billing/auto-recharge/charges",
+                "/v1/billing/ai-quota",
+                "/v1/billing/voice-tiers",
+                "/v1/billing/credit-usage",
+                "/v1/billing/partner-link",
+                "/v1/lead-stages",
+                "/v1/contact-import/columns",
+                "/v1/compliance/remembered-callers",
+                "/v1/help/contact",
+            )
+        }
+        bought = await http.post(
+            "/v1/billing/topups/intent", headers=headers, json={"amount_inr": "5000"}
+        )
+        limited = await http.put(
+            "/v1/billing/wallet/low-balance-alert", headers=headers, json={"threshold_inr": "500"}
+        )
+    assert {path: status for path, status in answers.items() if status != 200} == {}
+    assert [bought.status_code, limited.status_code] == [403, 403]
 
 
 def test_the_views_that_explain_a_refusal_are_readable() -> None:

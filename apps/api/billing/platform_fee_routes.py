@@ -76,7 +76,7 @@ log = get_logger(__name__)
 router = APIRouter(prefix="/v1/billing/platform-fee", tags=["billing"])
 admin_router = APIRouter(prefix="/v1/admin/tenants/{tenant_id}/platform-fee", tags=["admin"])
 
-FeeRead = Annotated[Principal, Depends(requires("billing:read", realm="client"))]
+FeeRead = Annotated[Principal, Depends(requires("billing:read", realm="any"))]
 FeePay = Annotated[Principal, Depends(requires("org:manage", realm="client"))]
 AdminFeeRead = Annotated[Principal, Depends(requires("billing:read", realm="admin"))]
 AdminFeeWrite = Annotated[Principal, Depends(requires("admin:tenants", realm="admin"))]
