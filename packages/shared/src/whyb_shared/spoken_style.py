@@ -124,6 +124,16 @@ class Filler:
 
 
 @dataclass(frozen=True, slots=True)
+class SwapForm:
+    """A swap's formal word with an ending joined to it (`swap_endings` in the file)."""
+
+    written: str
+    said: str
+    #: The swap it is a form of, as the lists hold it.
+    swap: tuple[str, str]
+
+
+@dataclass(frozen=True, slots=True)
 class LanguageStyle:
     tag: str
     register_name: str
@@ -138,6 +148,8 @@ class LanguageStyle:
     #: (`spoken_guard.spoken_swapped`). Code sees a word and not its grammar, so a swap that
     #: needs the rest of the sentence changed stays guidance for a writer.
     speech_swaps: tuple[tuple[str, str], ...] = ()
+    #: Every swap's inflected forms, so a listed word is known with its endings on.
+    swap_forms: tuple[SwapForm, ...] = ()
     #: A starter's greeting in this language, by direction, with `{business}` to fill.
     openings: dict[str, str] | None = None
     #: The swaps short enough and common enough to sit in every agent's prompt.
@@ -195,14 +207,22 @@ class PublishedEntry:
 
 
 def _with_speech_mark(
-    stored: Mapping[str, Any] | None, file_value: Mapping[str, Any] | None
+    stored: Mapping[str, Any] | None, approved: bool, file_value: Mapping[str, Any] | None
 ) -> Mapping[str, Any] | None:
-    """A swap saved before swaps had the `in_speech` mark takes the file's, while it still says
-    what the file says; one with words of its own is not carried out until somebody marks it."""
+    """A swap saved before swaps had the `in_speech` mark takes the file's while it says what the
+    file says, or where the founder approved words of his own that stand in the same place: as
+    many of them, and none an instruction. Without that second case a word he corrected was the
+    one word agents went on saying the textbook way."""
     if stored is None or "formal" not in stored or "in_speech" in stored:
         return stored
-    same = file_value is not None and file_value.get("spoken") == stored.get("spoken")
-    return {**stored, "in_speech": bool(same and file_value and file_value.get("in_speech"))}
+    ours, theirs = str((file_value or {}).get("spoken", "")), str(stored.get("spoken", ""))
+    fits = ours == theirs or (
+        approved
+        and not theirs.startswith("(")
+        and not ours.startswith("(")
+        and len(ours.split()) == len(theirs.split())
+    )
+    return {**stored, "in_speech": bool(fits and file_value and file_value.get("in_speech"))}
 
 
 def in_force(
@@ -212,10 +232,15 @@ def in_force(
     file_value: Mapping[str, Any] | None,
 ) -> tuple[Mapping[str, Any] | None, bool]:
     """(the value in force, whether it is approved) for one revision over the file's entry."""
-    stored = _with_speech_mark(stored, file_value)
+    stored = _with_speech_mark(stored, approved, file_value)
     if not follows_file:
         return stored, approved
-    holds = file_value is not None and stored is not None and dict(stored) == dict(file_value)
+    # He approved the words; whether a prompt also quotes them is ours to change.
+    holds = (
+        file_value is not None
+        and stored is not None
+        and {**stored, "in_prompt": None} == {**file_value, "in_prompt": None}
+    )
     return file_value, approved and holds
 
 
@@ -405,6 +430,38 @@ def merged_entries(tag: str) -> tuple[list[StyleEntry], set[tuple[str, str]]]:
     return list(merged.values()), approved
 
 
+_ENGLISH_WORD: Final = re.compile(r"[A-Za-z]+")
+
+
+def _forms_of(swap: tuple[str, str], groups: Sequence[Mapping[str, Any]]) -> list[SwapForm]:
+    """`swap`'s formal word with each ending of the first of `groups` that fits it.
+
+    A group is the end of the formal word it is for (`formal`) and, for each ending that takes its
+    place, what is said for it (`forms`). `spoken`: the two words must end alike, and that end is
+    replaced on both sides, as in a verb's persons. Without it the ending follows the everyday
+    word, which only a word that never changes can take: one English word, or one named in
+    `also`. `except` names the forms that also mean something else."""
+    formal, spoken = swap
+    if spoken.startswith("("):
+        return []
+    for group in groups:
+        end, said_end = str(group["formal"]), str(group.get("spoken", ""))
+        if not formal.endswith(end) or not spoken.endswith(said_end):
+            continue
+        if not said_end and not (
+            _ENGLISH_WORD.fullmatch(spoken)
+            or (formal in group.get("also", ()) and len(spoken.split()) == 1)
+        ):
+            continue
+        stem, said_stem = formal.removesuffix(end), spoken.removesuffix(said_end)
+        return [
+            SwapForm(stem + str(ending), said_stem + str(said), swap)
+            for ending, said in group["forms"].items()
+            if stem + str(ending) not in group.get("except", ())
+        ]
+    return []
+
+
 def _build(tag: str, row: Mapping[str, Any]) -> LanguageStyle:
     review = row["review"]
     if review not in ("needs_native_review", "native_reviewed"):
@@ -423,6 +480,7 @@ def _build(tag: str, row: Mapping[str, Any]) -> LanguageStyle:
     in_speech = tuple(
         (e.value["formal"], e.value["spoken"]) for e in by_kind["swap"] if e.value["in_speech"]
     )
+    speech_swaps = _swaps.get(tag, in_speech)
     return LanguageStyle(
         tag=tag,
         register_name=str(row["register_name"]),
@@ -436,7 +494,12 @@ def _build(tag: str, row: Mapping[str, Any]) -> LanguageStyle:
             for e in by_kind["example"]
         },
         word_swaps=swaps,
-        speech_swaps=_swaps.get(tag, in_speech),
+        speech_swaps=speech_swaps,
+        swap_forms=tuple(
+            form
+            for swap in dict.fromkeys((*swaps, *speech_swaps))
+            for form in _forms_of(swap, row.get("swap_endings", {}).get("groups", ()))
+        ),
         openings={e.key: e.value["text"] for e in by_kind["opening"]} or None,
         prompt_swaps=tuple(
             (e.value["formal"], e.value["spoken"]) for e in by_kind["swap"] if e.value["in_prompt"]
@@ -1172,6 +1235,7 @@ __all__ = [
     "Speaker",
     "SpokenDates",
     "StyleEntry",
+    "SwapForm",
     "amounts_rule",
     "caller_guidance",
     "candidate_prompt_examples",

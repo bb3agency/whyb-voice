@@ -283,6 +283,9 @@ alone.
 
 The founder's edits on Ops > How agents speak come with each call
 (`VoiceSession.speech_swaps`, `edited_words`); the image holds only the files they ship in.
+How a swap's word carries an ending joined to the textbook one is in the file alone
+(`spoken_style.json`, `swap_endings`, D-1245), so a change to it reaches calls with a release of
+the loop.
 
 ## What it says itself
 

@@ -36,8 +36,10 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript
+from whyb_shared.spoken_guard import spoken_swapped
 
 from apps.api.agents import agent_pass
+from apps.api.agents.mistake_lints import formal_words_problems
 from apps.api.agents.script_heal import (
     CHECKS_VERSION,
     DEBOUNCE_S,
@@ -52,6 +54,7 @@ from apps.api.agents.script_heal import (
     table_of,
     wired_ways_out,
 )
+from apps.api.agents.script_lint import LintContext, agent_lines, line_language
 from apps.api.billing.ai_quota import read_ai_quota
 from apps.api.campaigns import script_history
 from apps.api.campaigns.notes_live import queue_put_live
@@ -73,6 +76,7 @@ from apps.workers.script_writer import (
     WriteRequest,
     meter,
     metered_if_stopped,
+    with_parts,
     write_script,
 )
 
@@ -266,9 +270,9 @@ async def _run(tenant_id: UUID, kind: HolderKind, holder_id: UUID, previous: str
     context = await holder_context(tenant_id, kind, holder_id, asked=False)
     if kind == "line":
         await _read_answered_lines(tenant_id, holder, context)
-    # Structure first, by code: a way out stated only in words becomes a branch (no model, so
-    # no gate), then the model is asked only about the lines.
-    wired = wired_ways_out(holder.script, lint)
+    # What code can mend first (no model, so no gate): a way out stated only in words becomes a
+    # branch, a textbook word its approved swap. The model is asked only about what is left.
+    wired = everyday_lines(wired_ways_out(holder.script, lint), lint)
     findings = heal_findings(wired, lint)
     rewrite = await _rewrite_wanted(tenant_id, kind, holder_id)
     unopened = _unopened(wired)
@@ -389,6 +393,18 @@ async def _ask_rewrite(tenant_id: UUID, kind: HolderKind, holder_id: UUID) -> bo
         )
     log.info("script_rewrite_asked", extra={"kind": kind, "holder_id": str(holder_id)})
     return True
+
+
+def everyday_lines(script: CallScript, lint: LintContext) -> CallScript:
+    """`script` with the approved swaps carried out in each step line `formal_words` faults: only
+    the words approved for any sentence, the rest of the line as it was."""
+    lines = dict(agent_lines(script))
+    swapped = {
+        path: spoken_swapped(line, line_language(path, lint.language))
+        for path in (found.partition(": ")[0] for found in formal_words_problems(script, lint))
+        if (line := lines.get(path))
+    }
+    return with_parts(script, swapped) if swapped else script
 
 
 def _unopened(script: CallScript) -> bool:
