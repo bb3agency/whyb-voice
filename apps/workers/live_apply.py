@@ -70,6 +70,8 @@ MAINTENANCE_DEFER_S: Final = 600
 STALE_AFTER_S: Final = 120
 #: How often `resume_live_apply` runs (`workers/settings.py` registers it on this cadence).
 RESUME_INTERVAL_S: Final = 300
+#: Runs one tick of it re-queues at most.
+MAX_RESUMES_PER_TICK: Final = 50
 
 _CLAIM: Final = text(
     "UPDATE live_apply_runs SET status = 'running', "
@@ -357,7 +359,7 @@ async def apply_live_agent(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
 
 
 async def resume_live_apply(ctx: dict[str, Any]) -> str:
-    """Re-enqueue the walk of every open run that stopped moving. Bounded to 50 runs."""
+    """Re-enqueue the walk of every open run that stopped moving, some a tick."""
     del ctx
     async with untenanted_session() as session:
         stalled = (
@@ -368,9 +370,11 @@ async def resume_live_apply(ctx: dict[str, Any]) -> str:
                         "AND walked_at IS NULL AND (lease_until IS NULL OR lease_until < now()) "
                         "AND CASE status WHEN 'pending' THEN created_at ELSE updated_at END "
                         "< now() - make_interval(secs => :stale) "
-                        "ORDER BY created_at LIMIT 50"
+                        # Never started first, then the one tried longest ago: by age alone, runs
+                        # whose walk dies every time would be the whole read on every tick.
+                        "ORDER BY lease_until NULLS FIRST, created_at LIMIT :limit"
                     ),
-                    {"stale": STALE_AFTER_S},
+                    {"stale": STALE_AFTER_S, "limit": MAX_RESUMES_PER_TICK},
                 )
             )
             .scalars()

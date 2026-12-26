@@ -51,7 +51,7 @@ from apps.api.engine import voice_records as records
 from apps.api.engine.carriers import PlivoCarrier, carrier
 from apps.api.engine.voice_records import CallRow
 from apps.api.reliability.call_claims import plus
-from apps.workers.fleet_walk import WalkBudget
+from apps.workers.fleet_walk import WalkBudget, resumed_walk
 from apps.workers.voice_calls import GIVE_UP_AFTER, SWEEP_CAP
 
 log = get_logger(__name__)
@@ -346,9 +346,7 @@ async def sweep_plivo_live_calls(ctx: dict[str, Any]) -> str:
     hung: Counter[str] = Counter()
     kept: Counter[str] = Counter()
     foreign = 0
-    for call_id in ids:
-        if budget.spent():
-            break
+    async for call_id in resumed_walk("plivo_live", ids, budget):
         try:
             orphan = await judge.judge(call_id, seen.get(call_id, now), listed[call_id])
             if orphan is None:
@@ -499,9 +497,7 @@ async def sweep_plivo_queued_calls(ctx: dict[str, Any]) -> str:
     budget = WalkBudget(SWEEP_BUDGET)
     cancelled: Counter[str] = Counter()
     unmatched = 0
-    for call_id in ids:
-        if budget.spent():
-            break
+    async for call_id in resumed_walk("plivo_queued", ids, budget):
         try:
             row, holder = await _queued_row(listed[call_id], call_id, judge)
             if row is None:

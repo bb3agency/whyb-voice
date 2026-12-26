@@ -124,35 +124,10 @@ DIGEST_HOUR = 12
 #: (`tests/job_registration_test.py::test_no_two_fleet_wide_walks_share_a_firing_minute`).
 DIGEST_MINUTE = 22
 
-#: Agents whose owner gets a digest in one tick. The arithmetic that justifies it: one
-#: bounded SELECT and one SMTP send per agent, at roughly a second each in the worst case,
-#: is under half an hour at this ceiling — comfortably inside a weekly interval, so no
-#: lease and no single-flight is needed.
-#:
-#: A fleet ABOVE the ceiling is not silently truncated: `_sweep` alerts, because a sweep
-#: that skipped work reports fewer sends, which reads exactly like a quiet week.
-#:
-#: **AND THE ARITHMETIC ABOVE IS MEASURED AGAINST THE WRONG BOUND, WHICH IS WHY THE SWEEP
-#: ALSO CARRIES A CLOCK.** "Under half an hour, comfortably inside a weekly interval" is
-#: true and does not save this job: the binding limit is `WorkerSettings.job_timeout`, 300
-#: SECONDS, and at this ceiling the worst case is five times it. Past the timeout arq
-#: cancels the tick — and, read off the installed source rather than assumed, does NOT
-#: retry it (`fleet_walk` cites the lines): the worker sees `TimeoutError`, which is not
-#: one of the three exceptions `retry_jobs` honours, so the sweep is finished on its first
-#: attempt with a log line nothing alerts on. The tail of the fleet simply never gets a
-#: digest, and a half-finished sweep reads exactly like a quiet week.
-#:
-#: The DUPLICATE half is real too and arrives by the other door: a worker cancelled by a
-#: deploy past `job_completion_wait` raises `CancelledError`, which arq DOES retry, and the
-#: sweep then restarts FROM THE TOP of the same ordering — re-mailing every client it had
-#: already reached. That is the one failure this module's own docstring says it must not
-#: have (`_digest_one`: "re-mails every client already reached in this pass"), arrived at
-#: through the clock instead of through an exception.
-#:
-#: So the ceiling bounds the QUERY and `fleet_walk.WalkBudget` bounds the PASS. Both are
-#: needed and they answer different questions: the ceiling keeps one SELECT bounded, the
-#: budget keeps the tick from being killed in the middle of a mailing.
-KB_DIGEST_MAX_AGENTS = 1_500
+# No LIMIT on the agents read below: the read is two ids an agent, and a ceiling on it, in id
+# order, would leave the agents past it without a digest every week. `fleet_walk.WalkBudget`
+# bounds the pass instead, inside arq's `job_timeout`, and the next one goes on after the last
+# agent reached.
 
 #: Live agents, one row per agent however many vendor objects it has. `engine_agent_routes`
 #: is the deliberately-GLOBAL routing table (its own model says so), which is what makes a
@@ -164,7 +139,7 @@ KB_DIGEST_MAX_AGENTS = 1_500
 #: would otherwise be mailed about several times in one tick.
 _LIVE_AGENTS_SQL = (
     "SELECT DISTINCT tenant_id, agent_id FROM engine_agent_routes WHERE active "
-    "ORDER BY tenant_id, agent_id LIMIT :limit"
+    "ORDER BY tenant_id, agent_id"
 )
 
 #: What the digest names: the agent, the business and its web address. Where it goes is
@@ -258,21 +233,14 @@ async def _sweep(now: datetime) -> str:
     since, until = closed_week(now)
 
     async with untenanted_session() as session:
-        rows = (
-            await session.execute(text(_LIVE_AGENTS_SQL), {"limit": KB_DIGEST_MAX_AGENTS + 1})
-        ).all()
-    truncated = len(rows) > KB_DIGEST_MAX_AGENTS
-    targets = [
-        _Target(tenant_id=UUID(str(row[0])), agent_id=UUID(str(row[1])))
-        for row in rows[:KB_DIGEST_MAX_AGENTS]
-    ]
+        rows = (await session.execute(text(_LIVE_AGENTS_SQL))).all()
+    targets = [_Target(tenant_id=UUID(str(row[0])), agent_id=UUID(str(row[1]))) for row in rows]
 
     sent = skipped = failed = 0
     reached = 0
-    # STOPS ITSELF rather than being cancelled by arq mid-mailing — see
-    # `KB_DIGEST_MAX_AGENTS` for why a cancellation here is a duplicate mailing and not
-    # merely a late one. Resumed after the last agent reached, so a truncated week does not
-    # leave the same tail without a digest every week.
+    # Stops itself, and says so below, rather than being killed by arq part way with nobody
+    # told. Resumed after the last agent reached, so a week cut short does not leave the same
+    # agents without a digest every week.
     budget = WalkBudget()
     async for target in resumed_walk(
         "kb_digest", targets, budget, key=lambda target: str(target.agent_id)
@@ -286,23 +254,12 @@ async def _sweep(now: datetime) -> str:
         else:
             skipped += 1
 
-    if failed or truncated or budget.exhausted:
+    if failed or budget.exhausted:
         alert(
             "WORKER_DELIVERY",
             "kb_digest_undelivered",
             detail=(
                 f"{failed} weekly knowledge digest(s) could not be delivered"
-                + (
-                    f"; the fleet exceeds the per-tick ceiling of {KB_DIGEST_MAX_AGENTS} "
-                    "agents, so the tail of the ordering was not reached at all"
-                    if truncated
-                    else ""
-                )
-                # A DIFFERENT truncation from the ceiling's, and the detail says which:
-                # the ceiling means the QUERY did not name every agent, this means the
-                # PASS ran out of wall clock before it reached the ones it did name.
-                # Same remedy family, different diagnosis, and folding them into one
-                # sentence would send an operator to re-check a constant that is fine.
                 + (
                     f"; the pass reached {reached} of {len(targets)} agent(s) inside its "
                     f"{budget.budget} time budget and stopped there, so the tail got no "
@@ -443,7 +400,6 @@ __all__ = [
     "DIGEST_MINUTE",
     "DIGEST_SUBJECT",
     "DIGEST_WEEKDAYS",
-    "KB_DIGEST_MAX_AGENTS",
     "closed_week",
     "compose_digest",
     "send_agent_knowledge_digests",

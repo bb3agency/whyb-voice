@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import date
 from decimal import Decimal
@@ -151,16 +151,19 @@ def _configure(monkeypatch: pytest.MonkeyPatch, vendor: FakeVendor) -> None:
 
 
 async def _publish(
-    tenant_id: uuid.UUID, agent_id: uuid.UUID, *, body: str = _BODY, pip_on: bool = True
+    tenant_id: uuid.UUID,
+    agent_id: uuid.UUID,
+    *,
+    body: str = _BODY,
+    pip_on: bool = True,
+    name: str = "Fees",
 ) -> uuid.UUID:
     """Submit, approve and publish one source through the REAL path. Returns its id. The
     owner turns Pip on first unless `pip_on` is False: box 3 is sent nothing before (D-1011)."""
     if pip_on:
         await turn_pip_on_for_tests(uuid.UUID(str(tenant_id)))
     async with tenant_session(tenant_id) as session:
-        source = await kb_service.submit_source(
-            session, tenant_id=tenant_id, name="Fees", body=body
-        )
+        source = await kb_service.submit_source(session, tenant_id=tenant_id, name=name, body=body)
     async with tenant_session(tenant_id) as session:
         await kb_service.approve_source(session, source_id=source["id"], approved_by=None)
         await kb_service.publish_source(session, tenant_id=tenant_id, source_id=source["id"])
@@ -438,6 +441,65 @@ async def test_box_three_being_down_does_not_fail_a_publish_and_the_sweep_conver
     _configure(monkeypatch, settled)
     await kb_index_sync.sync_knowledge_index({})
     assert settled.ingests == [] and settled.deletes == []
+
+
+async def _two_sources_the_index_does_not_have(monkeypatch: pytest.MonkeyPatch) -> uuid.UUID:
+    """Published while box 3 was down, so both are the sweep's to send. Only this account is
+    swept."""
+    _configure(monkeypatch, FakeVendor(raises=httpx.ConnectError("box 3 is down")))
+    tenant_id, agent_id = await _tenant_with_published_agent()
+    await _publish(tenant_id, agent_id)
+    await _publish(tenant_id, agent_id, body="Parking is free behind the clinic.", name="Parking")
+
+    async def only() -> list[uuid.UUID]:
+        return [tenant_id]
+
+    monkeypatch.setattr(kb_index_sync, "tenants_holding_knowledge", only)
+    return tenant_id
+
+
+class _Refuses(FakeVendor):
+    """Refuses what `refuse` says of a document, with `failure`."""
+
+    def __init__(self, refuse: Callable[[dict[str, Any]], bool], failure: Exception) -> None:
+        super().__init__()
+        self.refuse, self.failure = refuse, failure
+
+    async def post(
+        self, path: str, payload: dict[str, Any], *, timeout_s: float = 8.0
+    ) -> dict[str, Any]:
+        if path == ASSUMED_CONTRACT.ingest_path and self.refuse(payload):
+            raise self.failure
+        return await super().post(path, payload, timeout_s=timeout_s)
+
+
+def _status(code: int) -> httpx.HTTPStatusError:
+    request = httpx.Request("POST", "http://127.0.0.1:8765")
+    return httpx.HTTPStatusError("refused", request=request, response=httpx.Response(code))
+
+
+async def test_a_document_box_three_refuses_does_not_keep_the_others_out(
+    monkeypatch: pytest.MonkeyPatch, priced: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    tenant_id = await _two_sources_the_index_does_not_have(monkeypatch)
+    vendor = _Refuses(lambda body: _BODY in body[ASSUMED_CONTRACT.content_key], _status(422))
+    _configure(monkeypatch, vendor)
+    monkeypatch.setattr(kb_index_sync, "MAX_DOCUMENTS_PER_TICK", 1)
+    caplog.clear()
+    for _tick in range(40):
+        await kb_index_sync.sync_knowledge_index({})
+    assert len(vendor.ingests) == 1 == len(await _ledger(tenant_id))
+    assert any(r.__dict__.get("code") == "supermemory_index_sync_failed" for r in caplog.records)
+
+
+async def test_what_box_three_took_before_it_failed_is_not_bought_again(
+    monkeypatch: pytest.MonkeyPatch, priced: Any
+) -> None:
+    tenant_id = await _two_sources_the_index_does_not_have(monkeypatch)
+    vendor = _Refuses(lambda _body: bool(vendor.ingests), httpx.ConnectError("gone"))
+    _configure(monkeypatch, vendor)
+    await kb_index_sync.sync_knowledge_index({})
+    assert len(vendor.ingests) == 1 == len(await _ledger(tenant_id))
 
 
 async def test_a_source_deleted_by_retention_is_still_withdrawn_from_the_index(

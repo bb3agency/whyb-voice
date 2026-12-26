@@ -290,18 +290,20 @@ async def score_agent_health(ctx: dict[str, Any]) -> str:
     async for tenant_id in resumed_walk("agent_health", tenants, budget):
         try:
             scored = await _score_tenant(tenant_id, latest=latest, now=now, tally=tally)
+            for verdict in scored.verdicts:
+                for engine in scored.broken_engines.get(verdict.agent_id, ()):
+                    broken_tenants.setdefault(engine, set()).add(tenant_id)
+                await _open_for_verdict(tenant_id, verdict, tally)
+            await _act_on_calls(tenant_id, scored, tally)
         except Exception as exc:
+            # What acts on the scores is inside too: the walk goes on from the last account
+            # finished, so one that raised out of it would stop every pass at that account.
             tally["tenant_failed"] += 1
             log.warning(
                 "healer_score_failed",
                 extra={"tenant_id": str(tenant_id), "error": type(exc).__name__},
             )
             continue
-        for verdict in scored.verdicts:
-            for engine in scored.broken_engines.get(verdict.agent_id, ()):
-                broken_tenants.setdefault(engine, set()).add(tenant_id)
-            await _open_for_verdict(tenant_id, verdict, tally)
-        await _act_on_calls(tenant_id, scored, tally)
         fleet.take(tenant_id, scored)
     if budget.exhausted:
         tally["walk_truncated"] += 1
