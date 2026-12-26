@@ -157,7 +157,7 @@ describe("changing an agent's voice is the client's own control (D-586)", () => 
     // Three sentences from THREE different roots, so one root dropping out of the list is
     // caught here rather than by a green suite.
     // `src/app/c` — the client console's own billing explainer.
-    expect(all).toContain("The voice belongs to the agent, not to the account");
+    expect(all).toContain("Each agent has its own voice");
     // `src/app/pricing` — the public page.
     expect(all).toContain("A voice is set per agent, and you choose it yourself");
     // `src/app/resources` — the glossary, and the proof the `+` chains are REASSEMBLED:

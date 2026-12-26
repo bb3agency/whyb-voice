@@ -775,15 +775,10 @@ describe("the top-up panel", () => {
     // What is gone is every per-minute figure, on the cards and in the explainer. The lot
     // panel's rates are excluded: they are frozen on the client's own purchases and arrive
     // on a different read, labelled by it.
-    expect(container.textContent).toContain("Your credit, by purchase");
     const outsideLots = container.cloneNode(true) as HTMLElement;
-    outsideLots
-      .querySelectorAll("section")
-      .forEach((section) => {
-        if (section.querySelector("h3")?.textContent === "Your credit, by purchase" && section.id === "") {
-          section.remove();
-        }
-      });
+    const purchases = outsideLots.querySelector("#credit-by-purchase");
+    expect(purchases?.textContent).toMatch(/left from .*a minute\./);
+    purchases?.remove();
     // The folded row says the oldest purchase's own pair, off the same read.
     outsideLots.querySelector("#rates > [data-place]")?.remove();
     expect(outsideLots.textContent).not.toMatch(/\/min|₹[\d.]+ a minute/);
