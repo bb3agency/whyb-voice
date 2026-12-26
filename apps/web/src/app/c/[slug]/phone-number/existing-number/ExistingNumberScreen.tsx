@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { ExistingNumberGuide } from "@/components/forwarding/ExistingNumberGuide";
-import { dismissExistingNumberPrompt } from "@/components/forwarding/ExistingNumberPrompt";
+import { dismissExistingNumberOffer } from "@/components/forwarding/existingNumberOffer";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
@@ -45,7 +45,7 @@ export function ExistingNumberScreen() {
       router.push(settings);
       return;
     }
-    dismissExistingNumberPrompt(slug);
+    dismissExistingNumberOffer(slug);
     router.push(href(`/c/${slug}`));
   };
 

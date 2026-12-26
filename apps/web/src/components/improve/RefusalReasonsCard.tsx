@@ -13,7 +13,7 @@ import { useState } from "react";
 import { ActionButton, problemToast, useActionFeedback } from "@/components/arc/feedback";
 import { StatusPill } from "@/components/console/statusPill";
 import { TEXT_ACTION_SM } from "@/components/console/section";
-import { FIELD, SECONDARY_BUTTON_SM, formatCount } from "@/components/ui";
+import { FIELD, FIELD_HINT, SECONDARY_BUTTON_SM, formatCount } from "@/components/ui";
 import {
   REFUSAL_REASON_QUESTION,
   REFUSAL_REASON_WORDS,
@@ -25,6 +25,7 @@ import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { useAddFact, useKnows } from "@/lib/api/teach";
 
 import { ImproveCard, WithDiagnosis, type ImproveCardProps } from "./ImproveCard";
+import { ANSWER_HOW } from "@/components/improvement/answerHow";
 
 export const REFUSALS_TITLE = "Why people said no";
 
@@ -127,9 +128,13 @@ function ReasonRow({ slug, reason, calls }: { slug: string; reason: RefusalReaso
             className={`${FIELD} min-h-20 w-full resize-y`}
             maxLength={ANSWER_MAX}
             value={answer}
-            placeholder="What the agent should say"
+            placeholder="The facts, in your own words"
+            aria-describedby={`${fieldId}-how`}
             onChange={(e) => setAnswer(e.target.value)}
           />
+          <p id={`${fieldId}-how`} className={FIELD_HINT}>
+            {ANSWER_HOW}
+          </p>
           <div className="flex flex-wrap gap-2">
             <ActionButton
               type="submit"

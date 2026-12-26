@@ -43,6 +43,7 @@ import { CostPerLead } from "./CostPerLead";
 import { DailySummaryOffer } from "./DailySummaryOffer";
 import { DailyCalls } from "./DailyCalls";
 import { HeldNumberNotice } from "./HeldNumberNotice";
+import { IncomingCalls } from "./IncomingCalls";
 import { ReadFailedRow } from "./homeNotices";
 import { LatestCalls } from "./LatestCalls";
 import { LineNotice } from "./LineNotice";
@@ -55,7 +56,6 @@ import { NextSteps } from "./NextSteps";
 import { WeekActions, WeekRecap, besideTheName, placeActions, recapActions } from "./WeekRecap";
 import { CampaignTop } from "./campaigns/CampaignTop";
 import { FoldGroup } from "./campaigns/FoldSection";
-import { ExistingNumberPrompt } from "@/components/forwarding/ExistingNumberPrompt";
 import { HOME } from "./_ui/copy";
 import { JobStartersCard } from "./JobStartersCard";
 
@@ -446,9 +446,10 @@ export function DashboardScreen({ slug }: { slug: string }) {
 
         <WeekRecap data={data} stats={stats} agents={agents.data} />
 
-        {/* What is offered or noticed, under the figures: none of it is a fault. */}
+        <IncomingCalls slug={slug} />
+
+        {/* What Pip noticed, under the figures: none of it is a fault. */}
         <Panel className="space-y-2 py-3! empty:hidden">
-          <ExistingNumberPrompt session={session} href={href} />
           <PipNotes
             session={session}
             onOpen={({ route }) => {
