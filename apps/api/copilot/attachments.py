@@ -250,14 +250,14 @@ def stored_type_for(file_name: str, declared: str) -> StoredType:
         raise _refusal(
             "copilot_file_type_not_yet",
             f"{ASSISTANT_NAME} can't read .{ext} files yet.",
-            "Attach a picture, a text or CSV file, or a Word, Excel or PowerPoint file.",
+            "Attach a picture, a PDF, a text or CSV file, or a Word, Excel or PowerPoint file.",
         )
     expected = ALLOWED.get(ext)
     if expected is None:
         raise _refusal(
             "copilot_file_type",
-            f"{ASSISTANT_NAME} can read pictures (JPG, PNG, WebP, HEIC), text, Markdown and CSV "
-            "files, and Word, Excel and PowerPoint files.",
+            f"{ASSISTANT_NAME} can read pictures (JPG, PNG, WebP, HEIC), PDF, text, Markdown and "
+            "CSV files, and Word, Excel and PowerPoint files.",
             "Attach one of those, or take a screenshot of what you want to ask about.",
         )
     if declared.split(";", 1)[0].strip().lower() != expected:

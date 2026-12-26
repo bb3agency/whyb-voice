@@ -466,8 +466,11 @@ async def test_the_backup_phone_is_set_and_removed_and_a_landline_is_refused() -
     tenant_id, _slug, token = await _make_tenant()
     with pytest.raises(write_tools.WriteRefusedError):
         await _propose(tenant_id, token, "line_protection_phone", {"phone": "0401234567"})
+    with pytest.raises(write_tools.WriteRefusedError):
+        # Eleven digits: the last ten are a mobile, and somebody else's.
+        await _propose(tenant_id, token, "line_protection_phone", {"phone": "98765432109"})
     proposal = await _propose(tenant_id, token, "line_protection_phone", {"phone": "98765 43210"})
-    planned = await _plan(tenant_id, token, "line_protection_phone", {"phone": "98765 43210"})
+    planned = await _plan(tenant_id, token, "line_protection_phone", {"phone": "98765-43210"})
     assert planned.args == {"phone": "+919876543210"}
     assert "43210" not in proposal.summary
     await _confirm(tenant_id, _user_of(token), proposal.token)
@@ -783,6 +786,14 @@ async def test_the_low_credit_line_runs_at_once_and_undoes() -> None:
     assert (await _one(tenant_id, "SELECT low_balance_alert_inr FROM organizations"))[0] is None
     staff_view = await _read("billing_settings", tenant_id, role="staff")
     assert "permission" in staff_view.lower() or "may not" in staff_view.lower()
+
+
+async def test_the_low_credit_warning_switched_off_reads_as_a_sentence() -> None:
+    tenant_id, _slug, token = await _make_tenant()
+    planned = await _plan(tenant_id, token, "low_balance_alert_set", {"threshold_inr": "0"})
+    assert planned.summary == "You are no longer warned that credit is low, only when it runs out."
+    with pytest.raises(write_tools.WriteRefusedError):
+        await _plan(tenant_id, token, "low_balance_alert_set", {"threshold_inr": "NaN"})
 
 
 async def test_more_ai_help_is_refused_while_the_included_allowance_lasts() -> None:
