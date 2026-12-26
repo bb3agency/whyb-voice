@@ -119,10 +119,16 @@ ROUTE_BODY_PATTERN_LIMITS: tuple[tuple[str, re.Pattern[str], int], ...] = (
         5 * 5 * 1024 * 1024 + _MULTIPART_ROOM,
     ),
     # A campaign's or a line's file goes into Knowledge as `/v1/kb/uploads` does, under the
-    # same `kb/uploads.MAX_UPLOAD_BYTES`.
+    # same `kb/uploads.MAX_UPLOAD_BYTES`. One entry each: nginx has a location for each, and
+    # `tests/edge_route_policy_test.py` holds the two lists to each other pattern by pattern.
     (
         "POST",
-        re.compile(r"/v1/(?:campaigns|inbound-lines)/[^/]+/sources/upload"),
+        re.compile(r"/v1/campaigns/[^/]+/sources/upload"),
+        20 * 1024 * 1024 + _MULTIPART_ROOM,
+    ),
+    (
+        "POST",
+        re.compile(r"/v1/inbound-lines/[^/]+/sources/upload"),
         20 * 1024 * 1024 + _MULTIPART_ROOM,
     ),
     # `engine/carrier_complaints.PROOF_MAX_BYTES`: the proof the phone company takes.
