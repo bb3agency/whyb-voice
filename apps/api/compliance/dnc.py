@@ -453,6 +453,34 @@ def _consumer_optout_refusal() -> ProblemError:
     )
 
 
+#: The account's campaigns still to finish that passed this number over because it was on the list
+#: have it back, waiting. A promotional one does not: its people were settled by the national
+#: do-not-disturb check of that day (`preference_scrub`), which this list knows nothing of. Nor
+#: does anybody with no tries left, who would be sent the message for a person never reached.
+_BACK_ON_CAMPAIGNS_SQL: Final = text(
+    "UPDATE campaign_contacts cc SET status = 'pending', next_attempt_at = NULL, "
+    "waiting_rule = NULL, waiting_reason = NULL, updated_at = now() "
+    "FROM campaigns c WHERE c.id = cc.campaign_id AND cc.phone_e164 = :phone "
+    "AND cc.status = 'dnc_blocked' "
+    "AND c.status IN ('draft', 'scheduled', 'running', 'paused') AND c.archived_at IS NULL "
+    "AND c.classification <> 'promotional' "
+    "AND cc.attempts < coalesce(CAST(c.retry_policy->>'max_attempts' AS integer), :tries)"
+)
+
+
+async def _back_on_campaigns(session: AsyncSession, *, phone_e164: str) -> None:
+    """Taken off the list, the number can be rung again, as its screen says. A campaign settles
+    somebody on the list for good, and the same number uploaded again is a duplicate, so without
+    this no campaign that has them ever would. The gate still asks everything at the dial."""
+    # Imported here: `campaigns.service` reaches this package at import.
+    from apps.api.campaigns.service import DEFAULT_RETRY_POLICY
+
+    await session.execute(
+        _BACK_ON_CAMPAIGNS_SQL,
+        {"phone": phone_e164, "tries": DEFAULT_RETRY_POLICY["max_attempts"]},
+    )
+
+
 async def remove_entry(session: AsyncSession, *, tenant_id: UUID, entry_id: UUID) -> Removal:
     """Delete one hand-added tenant entry. Returns the audit row's payload.
 
@@ -503,6 +531,7 @@ async def remove_entry(session: AsyncSession, *, tenant_id: UUID, entry_id: UUID
             raise _consumer_optout_refusal()
         # RLS refusing the write looks exactly like this. Do not report success.
         raise ProblemError.not_found("Do-not-call entry")
+    await _back_on_campaigns(session, phone_e164=str(row[2]))
     return Removal(source=str(source), subject_ref=subject_ref(row[2]))
 
 
@@ -732,6 +761,7 @@ async def restore_optout(
     if rowcount_of(result) != 1:
         # RLS refusing the write looks exactly like this. Do not report success.
         raise ProblemError.not_found("Do-not-call entry")
+    await _back_on_campaigns(session, phone_e164=phone)
     log.info(
         "dnc_optout_restored",
         extra={"tenant_id": str(tenant_id), "entry_id": str(entry_id), "ground": ground},
