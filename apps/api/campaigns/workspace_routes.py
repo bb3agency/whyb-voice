@@ -588,6 +588,8 @@ async def copy_script(
             detail="This is this campaign's own script.",
         )
     name, script = await workspace.read_copy_source(session, payload.kind, payload.id)
+    if payload.kind == "inbound_line":
+        script = await workspace.opened_as_placed(session, campaign_id, script)
     return await _offer(
         session, request, principal, campaign_id, script, origin=f"Copied from {name}", how="copied"
     )
