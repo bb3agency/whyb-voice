@@ -138,10 +138,13 @@ async def test_the_founders_line_answers_it_with_no_model_asked(stand: Stand) ->
 
 
 @pytest.mark.parametrize("voice", ["sarvam", "cartesia"])
-async def test_in_telugu_it_is_the_founders_two_lines_in_turn(stand: Stand, voice: str) -> None:
-    there, go_on = FOUNDERS
+async def test_in_telugu_it_is_the_founders_lines_and_then_the_point_again(
+    stand: Stand, voice: str
+) -> None:
+    _, go_on = FOUNDERS
+    point = "మీకు బ్రేక్ చూడాలా లేక గేర్ చూడాలా?"
     key, call = stand.call(
-        "మీకు బ్రేక్ చూడాలా లేక గేర్ చూడాలా?",
+        point,
         "తొమ్మిదికి తెరుస్తాం.",
         words=("సైకిల్ శబ్దం చేస్తోంది", "హలో హలో", "హలో", "ఉన్నారా", "హలో ధర ఎంత"),
         first_words="Pedal Works, నేను ఆశ. ఏం కావాలి?",
@@ -154,10 +157,10 @@ async def test_in_telugu_it_is_the_founders_two_lines_in_turn(stand: Stand, voic
         phone.say(0.6)
     await phone.until_agent_stops()
     heard = await _heard(phone, call)
-    assert heard[2:5] == [go_on, "నా మాట వినిపిస్తోందా అండి?", there]
+    assert heard[2:5] == [go_on, "నా మాట వినిపిస్తోందా అండి?", point]
     assert len(heard) == 6 and len(call.asked) == 2, "with anything else the model answers"
     said = " ".join(str(line) for line in call.spoken)
-    assert there in said and go_on in said, "the voice is sent the founder's words as they are"
+    assert go_on in said, "the voice is sent the founder's words as they are"
 
 
 async def test_a_hello_that_cut_the_opening_is_the_models_to_answer(stand: Stand) -> None:

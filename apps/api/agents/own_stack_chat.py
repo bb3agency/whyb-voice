@@ -42,6 +42,7 @@ from whyb_shared.engine import (
     VoiceEngine,
     call_temperature,
     google_openai_compat_base_url,
+    this_call_facts,
 )
 from whyb_shared.events import Speaker
 from whyb_shared.said_aloud import Wording
@@ -186,6 +187,7 @@ class _Reply:
             can_search=loop.can_search,
             can_listen=True,
             placed=loop.placed,
+            facts=this_call_facts(str(messages[0]["content"])),
         )
         watch.catch_up(before)
         watch.line_said(next((s.text for s in reversed(before) if s.speaker == "agent"), ""))

@@ -3651,9 +3651,11 @@ NAME_RULE: Final = (
 #: "Once" and the day-only offer (D-1088): on the call of 1 Dec 2026 the agent asked when the
 #: caller was free three times, then the time on Monday three times. A day alone now gets one
 #: concrete time from the call-back tool (`calling_window.offer_on_day`), asked once.
+#: "By us" (D-1243): "I will call you tomorrow" was answered with "at what time
+#: should we call you?".
 CALL_BACK_TIME_RULE: Final = (
-    "- Later, or a call back? Ask the day and time once; a day only? Book it "
-    "alone and ask the time the tool offers. Book only what they say or agree to."
+    "- Later, or a call back by us? Ask the day and time once; a day only? Book it, ask the time "
+    "the tool offers. Book only what they say or agree to."
 )
 
 #: The business's own questions are ASKED, not only listened for (D-969). On the Rytu Khata
@@ -3794,6 +3796,14 @@ def without_this_call(prompt: str) -> str:
     return head if found else prompt
 
 
+def this_call_facts(prompt: str) -> str | None:
+    """What THIS CALL tells of the person and of why we ring, its labels left out; None for a
+    prompt with no such section. What an agent says of the person is held against it
+    (`speech_stops`)."""
+    _, found, section = prompt.rpartition(f"{THIS_CALL_HEADER}\n")
+    return "\n".join(ln.partition(":")[2].strip() for ln in section.splitlines()) if found else None
+
+
 #: The number being dialled (D-905), so the agent can confirm "the number we have" instead of
 #: asking for it. The national ten digits for an Indian number, which is how its owner says
 #: it. It is in the prompt for that call only: never logged (hard rule 6).
@@ -3816,7 +3826,8 @@ REASON_LINE: Final = f"Why this call: {{{{{REASON_VARIABLE}}}}}"
 
 #: What was said on this person's earlier calls with this agent, where the engine keeps no
 #: memory of its own and we supply it (`AgentConfig.caller_memory_from_our_calls`, D-1098):
-#: `12 Nov 2026: asked ...; 2 Nov 2026: ...`, newest first (`crm/caller_lookup.earlier_calls`).
+#: `3 minutes ago, 2:39 AM: asked ...; 9 days ago, 2 Nov 2026, 4:10 PM: ...`, newest first
+#: (`crm/caller_lookup.earlier_calls`).
 #: Not held to `CALL_VARIABLE_VALUE_MAX` like the other values: a summary of several calls
 #: does not fit in one.
 EARLIER_CALLS_VARIABLE: Final = "earlier_calls"
@@ -7254,6 +7265,7 @@ __all__ = [
     "screen_on_phone",
     "screen_steps_bullet",
     "tenant_of_pipecat_ref",
+    "this_call_facts",
     "today_value",
     "walks_callers_through",
     "with_why",

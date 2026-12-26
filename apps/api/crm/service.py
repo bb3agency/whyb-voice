@@ -3841,6 +3841,7 @@ async def plan_callback(session: AsyncSession, call_id: UUID) -> CallbackPlan:
         )
 
     told = told_of(
+        at=created_at,
         summary=str(summary).strip() if summary else None,
         next_step=next_step,
         next_step_by=next_step_by,
