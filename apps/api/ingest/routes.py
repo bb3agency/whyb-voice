@@ -216,6 +216,7 @@ async def ingest(webhook_id: UUID, request: Request) -> IngestAckOut:
     try:
         payload = await request.json()
     except Exception as exc:
+        await _absorb_unreadable_push(config, await request.body())
         raise ProblemError(
             kind="validation",
             code="ingest_not_json",
@@ -229,19 +230,39 @@ async def ingest(webhook_id: UUID, request: Request) -> IngestAckOut:
     # not ring the customer twice. Same durable dedupe as every other webhook.
     digest = body_hash(payload)
     provider = f"ingest:{webhook_id}"
-    async with tenant_session(config.tenant_id) as session:
-        claim = await claim_inbox_event(
-            session,
-            provider=provider,
-            event_key=await _submission_key(session, provider=provider, digest=digest),
-            payload_hash=digest,
-            event_name=config.source,
-        )
-        if claim.state == "duplicate":
-            return IngestAckOut(status="duplicate")
+    try:
+        async with tenant_session(config.tenant_id) as session:
+            claim = await claim_inbox_event(
+                session,
+                provider=provider,
+                event_key=await _submission_key(session, provider=provider, digest=digest),
+                payload_hash=digest,
+                event_name=config.source,
+            )
+            if claim.state == "duplicate":
+                return IngestAckOut(status="duplicate")
 
-        result = await ingest_lead(session, config=config, payload=payload, received_at=received_at)
-        await mark_inbox_processed(session, row_id=claim.row_id)
+            result = await ingest_lead(
+                session, config=config, payload=payload, received_at=received_at
+            )
+            await mark_inbox_processed(session, row_id=claim.row_id)
+    except ProblemError as exc:
+        if exc.kind not in _NOT_ABOUT_THE_LEAD:
+            # The refusal goes to the client's website, which shows it to nobody. Without a row
+            # the client's delivery log stays empty while its form loses every enquiry. A failed
+            # row is claimed again when the same lead is sent once the cause is mended.
+            async with tenant_session(config.tenant_id) as session:
+                claim = await claim_inbox_event(
+                    session,
+                    provider=provider,
+                    event_key=await _submission_key(session, provider=provider, digest=digest),
+                    payload_hash=digest,
+                    event_name=config.source,
+                )
+                if claim.state != "duplicate":
+                    await mark_inbox_failed(session, row_id=claim.row_id, error=exc.code)
+            log.warning("lead_refused", extra={"webhook_id": str(webhook_id), "reason": exc.code})
+        raise
 
     return IngestAckOut(
         status="accepted",

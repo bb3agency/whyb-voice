@@ -10,12 +10,13 @@ from __future__ import annotations
 import json
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 from apps.api.compliance.service import add_to_dnc
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine, reset_engine_cache
-from apps.api.ingest.routes import SECRET_HEADER
+from apps.api.ingest.routes import SECRET_HEADER, ingest_activity
 from apps.api.ingest.service import normalize_phone
 from apps.api.main import app
 from httpx import ASGITransport, AsyncClient
@@ -339,6 +340,46 @@ async def test_a_payload_with_no_phone_is_a_422_not_a_lead() -> None:
         )
     assert response.status_code == 422
     assert response.json()["type"].endswith("/ingest_no_phone")
+
+
+async def test_a_lead_we_refuse_is_in_the_delivery_log_until_it_is_taken() -> None:
+    """The client's website is told and shows it to nobody: the client's own log is where a wrong
+    field name or an agent that is off is found. Mended, the same lead is taken, not a double."""
+    tenant_id, agent_id, webhook_id = await _tenant_with_ingest(live_agent=False)
+    lead = {"full_name": "Asha", "phone_number": "9876509991"}
+
+    async def log() -> list[tuple[str, str | None]]:
+        async with tenant_session(tenant_id) as session:
+            shown = await ingest_activity(session, limit=50)
+        return [(item.outcome, item.error) for item in shown.items]
+
+    async with _client() as http:
+
+        async def sent(**body: Any) -> Any:
+            return await http.post(
+                f"/hooks/v1/ingest/{webhook_id}", headers={SECRET_HEADER: SECRET}, **body
+            )
+
+        assert (await sent(json={"full_name": "No Phone"})).status_code == 422
+        assert await log() == [("rejected", "ingest_no_phone")]
+        assert (await sent(content=b"full_name=Asha&phone_number=98765")).status_code == 422
+        off = await sent(json=lead)
+        assert off.status_code >= 400, off.text
+        reasons = {error for _, error in await log()}
+        assert reasons == {"ingest_no_phone", "push_not_a_lead", "agent_not_published"}
+
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text(
+                    "UPDATE agents SET status = 'live', direction = 'outbound', engine_agent_ref = "
+                    "(SELECT engine_agent_ref FROM engine_agent_routes WHERE agent_id = :a LIMIT 1) "
+                    "WHERE id = :a"
+                ),
+                {"a": agent_id},
+            )
+        taken = await sent(json=lead)
+        assert taken.json()["status"] == "accepted", taken.text
+    assert ("accepted", None) in await log() and len(await log()) == 3
 
 
 async def test_the_activity_view_shows_accepted_and_deduplicated_honestly() -> None:
