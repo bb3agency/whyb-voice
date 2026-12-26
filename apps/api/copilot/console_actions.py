@@ -1167,8 +1167,8 @@ async def _execute_campaign_create(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Executed:
     """`campaigns_service.create_campaign` — `POST /v1/campaigns`'s call, with the create
-    form's own defaults (three calls at a time, the platform's calling window, no number
-    or template chosen yet)."""
+    form's own defaults (as many calls at once as a campaign may have, the platform's calling
+    window, no number or template chosen yet)."""
     parsed = parse_args(_CampaignCreateArgs, args)
     campaign_id = await campaigns_service.create_campaign(
         session,
@@ -1178,7 +1178,7 @@ async def _execute_campaign_create(
         classification=parsed.classification,
         number_id=None,
         dlt_template_id=None,
-        concurrency=3,
+        concurrency=campaigns_service.max_concurrency(),
         purpose=brief_line(parsed.purpose, goal=False),
         goal=brief_line(parsed.goal, goal=True),
     )

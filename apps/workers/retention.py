@@ -4540,7 +4540,10 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # What our own call loop holds for this client (D-1097): the agents with their
         # scripts and the staff number they hand over to, and its call rows.
         await session.execute(text("DELETE FROM voice_calls"))
+        await session.execute(text("DELETE FROM relayed_calls"))
         await session.execute(text("DELETE FROM pipecat_agents"))
+        # When its campaigns were said to end: times and counts, and the account's own.
+        await session.execute(text("DELETE FROM campaign_finishes"))
         # Plivo's copy of how its names are said is in nobody's books after this, and goes within
         # the hour (`workers/koyal_upkeep`).
         await session.execute(text("DELETE FROM voice_dictionaries"))

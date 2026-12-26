@@ -13,6 +13,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, date, datetime, timedelta
@@ -767,6 +768,33 @@ def _own_dial_pace(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(dial_pace, "KEY_PREFIX", f"{dial_pace.KEY_PREFIX}:t{uuid.uuid4().hex}")
     monkeypatch.setattr(get_settings(), "plivo_calls_per_second", 100)
     yield
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _module_began() -> float:
+    return time.time()
+
+
+@pytest.fixture(autouse=True)
+def _other_modules_calls_hold_no_line(
+    monkeypatch: pytest.MonkeyPatch, _module_began: float
+) -> None:
+    """The lines are one pool for every client in the database (`engine/line_pool`), and each module
+    leaves calls going on and campaigns running that nothing will ever end. Counted, they would
+    hold every line there is, or be dealt the ones a test wants. A client is known by when its id
+    was minted; every one the module made itself is counted, whichever test made it."""
+    from apps.api.engine import line_pool
+
+    real = line_pool._scan
+
+    async def scan(session: Any, only: uuid.UUID | None) -> list[tuple[uuid.UUID, Any]]:
+        return [
+            (client, facts)
+            for client, facts in await real(session, only)
+            if client == only or client.version != 7 or (client.int >> 80) / 1000 >= _module_began
+        ]
+
+    monkeypatch.setattr(line_pool, "_scan", scan)
 
 
 @pytest.fixture(autouse=True)

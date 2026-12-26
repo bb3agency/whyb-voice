@@ -731,7 +731,7 @@ async def _dial(
         classification=parsed.classification,
         number_id=None,
         dlt_template_id=None,
-        concurrency=3,
+        concurrency=campaigns_service.max_concurrency(),
         consent_source=parsed.consent_source,
         consent_collected_at=collected,
         kind="pip",

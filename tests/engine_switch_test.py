@@ -33,9 +33,9 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import acting_engine_name, engine_for, on_every_engine
-from apps.api.engine.dial_lines import ENGINE_LINE_HORIZON
+from apps.api.engine import acting_engine_name, acting_on, engine_for, on_every_engine
 from apps.api.engine.fake import FakeEngine
+from apps.api.engine.line_pool import read_pool
 from apps.api.inbound import lines
 from apps.api.inbound.publish import put_line_live
 from apps.api.ops import engine_gone, engine_switch
@@ -574,14 +574,14 @@ async def test_lines_are_counted_per_engine(
 ) -> None:
     """Calls still running on the old engine take no line from the new one."""
     for name in ("bolna", "pipecat"):
-        async with untenanted_session() as session:
-            # One line free on each, whatever other tests' calls still hold.
-            held = await session.execute(
-                text("SELECT outbound_lines_on_engine(:h, :horizon)"),
-                {"h": f"^{name}:", "horizon": ENGINE_LINE_HORIZON},
-            )
-        monkeypatch.setattr(get_settings(), f"{name}_max_concurrent_calls", held.scalar_one() + 2)
+        with acting_on(name):
+            async with untenanted_session() as session:
+                # One line free on each, whatever other tests' calls still hold.
+                pool = await read_pool(session, outbound=1)
+        monkeypatch.setattr(get_settings(), f"{name}_max_concurrent_calls", pool.calls_on + 2)
     monkeypatch.setattr(get_settings(), "inbound_reserved_lines", 1)
+    # One client's share of so small a loop would be one call, and it has one on the old engine.
+    monkeypatch.setattr(get_settings(), "own_loop_places_per_business_pct", 100)
     await account.dial()
     with pytest.raises(ProblemError) as full:
         await account.dial()

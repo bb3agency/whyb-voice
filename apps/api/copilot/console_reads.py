@@ -622,7 +622,7 @@ async def _forwarding_and_lines(session: AsyncSession, tenant_id: UUID) -> str:
     state = await read_call_lines(session, tenant_id=tenant_id)
     busy = await calls_in_progress(session, tenant_id=tenant_id)
     out.append(
-        f"Calls at once: {state.lines} ({busy} in progress). "
+        f"Calls at once: up to {state.lines} ({busy} in progress), in and out together. "
         + await _more_lines(session, tenant_id, state)
     )
     backup = await fallback_phone(session)
@@ -652,7 +652,7 @@ async def _more_lines(session: AsyncSession, tenant_id: UUID, state: CallLines) 
     )
     return (
         f"To have more, use Calls at once on the Phone numbers screen. {adds}"
-        f"more than {SELF_SERVE_LINES_MAX} is asked for there."
+        f"more than {max(state.lines, SELF_SERVE_LINES_MAX)} is asked for there."
     )
 
 

@@ -26,7 +26,8 @@ export function AddCallLine({ session }: { session: Session }) {
       out.outcome === "raised" ? `Added. You now have ${callsAtOnce(out.call_lines)}.` : null,
   });
   const data = lines.data;
-  if (!data || data.on_trial) return null;
+  // At the most an account can have there is no line to add and none to price.
+  if (!data || data.on_trial || (data.call_lines >= data.max_lines && add.data === undefined)) return null;
 
   const upTo = data.self_serve_up_to;
   const price = data.extra_line_inr_per_month;
@@ -63,10 +64,12 @@ export function AddCallLine({ session }: { session: Session }) {
       ) : (
         add.error != null && <ProblemNotice error={add.error} />
       )}
+      {data.call_lines < data.max_lines && (
       <p className="text-meta text-ink-muted">
         {`More than ${upTo} at once: `}
         {price ? `${formatINRExact(price)} a month for each extra line. Our team sets it up.` : "price not available yet."}
       </p>
+      )}
     </div>
   );
 }

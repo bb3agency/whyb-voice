@@ -324,6 +324,17 @@ async def test_find_screens_follow_the_role() -> None:
         ("AI help", "/c/{slug}/ai-assist"),
         ("AI allowance", "/c/{slug}/ai-assist"),
         ("follow ups", "/c/{slug}/follow-ups"),
+        # The names of before D-1205, with the "&" typed either way.
+        ("Lead sources and hours", "/c/{slug}/lead-sources"),
+        ("Call logs", "/c/{slug}/calls"),
+        ("What your agents know", "/c/{slug}/knowledge"),
+        ("Credits & billing", "/c/{slug}/billing"),
+        ("Business profile", "/c/{slug}/settings/business"),
+        ("Line protection", "/c/{slug}/settings/line-protection"),
+        ("Data rights", "/c/{slug}/data-rights"),
+        ("Your privacy notice", "/c/{slug}/caller-notice"),
+        ("Lead details", "/c/{slug}/settings/lead-details"),
+        ("Quality", "/c/{slug}/quality"),
     ],
 )
 def test_a_renamed_screen_is_still_found_by_its_old_name(typed: str, route: str) -> None:

@@ -427,7 +427,7 @@ describe("creating a campaign", () => {
 });
 
 describe("calls at once on the create page", () => {
-  it("asks for no more calls at once than the account's lines", async () => {
+  it("leaves the calls at once to the server, which starts a campaign at the most", async () => {
     const rendered = await renderClientPage(
       newCampaignPage(),
       newRoutes({
@@ -439,7 +439,7 @@ describe("calls at once on the create page", () => {
       expect(call).toBeDefined();
       return JSON.parse(call!.body ?? "{}");
     });
-    expect(created.concurrency).toBe(2);
+    expect(created).not.toHaveProperty("concurrency");
   });
 
   it("offers the campaign's own bound on Edit and says so when the account's lines could not be read", async () => {

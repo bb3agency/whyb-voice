@@ -37,6 +37,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import enqueue, job_id_for
 from apps.api.core.settings import get_settings
 from apps.api.engine.carriers import PlivoCarrier
+from apps.api.engine.dial_pace import take_dial_slot
 from apps.api.reliability import warm_hand_over as warm
 
 log = get_logger(__name__)
@@ -103,6 +104,9 @@ async def ring_person(
     await line.stop_streams(quote(carrier_call_id, safe=""))
     await _ends_by_itself(name, ref)
     try:
+        # "Add a Participant" starts a call like Make Call does (`voice/concepts/account-limits`,
+        # "Call-initiating APIs"), so it takes its turn with every other dial.
+        await take_dial_slot(line.name, get_settings().plivo_calls_per_second)
         answered = await line.request(
             "POST",
             _room(name) + "Participant/",

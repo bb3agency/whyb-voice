@@ -586,6 +586,10 @@ class Settings(BaseSettings):
     #: Calls a second our dials on Plivo are spaced to (`engine/dial_pace`): the account's plan
     #: CPS, 2 by default on an India Professional account. Above it Plivo queues the dial.
     plivo_calls_per_second: int = Field(default=2, ge=1, le=100)
+    #: Phone lines our Plivo account may hold at once, every leg in and out, ringing ones too, over
+    #: all its sub-accounts: 50 on an India Professional account, and past it Plivo refuses a call
+    #: outright (plivo.com/docs/voice/concepts/account-limits, read 26 Dec 2026).
+    plivo_max_concurrent_calls: int = Field(default=50, ge=1, le=5000)
     #: Whether each newly imported campaign contact is looked up once at Plivo's Lookup API,
     #: which says whether the number is a landline (`apps/workers/plivo_reads`). Off by default:
     #: each lookup is charged, and whether Lookup answers for Indian numbers on our account is
@@ -670,8 +674,8 @@ class Settings(BaseSettings):
     exotel_flow_transfers: bool = False
     #: Simultaneous calls the carrier account may run for our own loop, inbound and outbound.
     pipecat_max_concurrent_calls: int = Field(default=10, ge=1, le=5000)
-    #: The most of those one business may have at once, as a share, its callers and its campaigns
-    #: together (`engine/business_places`). Its plan's own limit can make it less.
+    #: The most of those one business's callers, or its calls out, may have at once, as a share
+    #: (`engine/business_places`). Its plan's own limit can make it less.
     own_loop_places_per_business_pct: int = Field(default=70, ge=10, le=100)
     #: How long a caller and the person they were put through to may talk. The carrier ends
     #: the call there; the agent's own limit has ended the agent's part long before.
@@ -1199,6 +1203,12 @@ class Settings(BaseSettings):
     wallet_low_balance_default_inr: Decimal = Field(
         default=Decimal("200.00"), ge=Decimal("1"), le=Decimal("100000"), decimal_places=2
     )
+    #: Calls at once, in and out together, every paying client is given before any client is given
+    #: more; the most one may have while others leave lines free, unless an operator gave it a
+    #: number of its own; and a free trial's (`tenancy/call_lines`, `engine/line_sharing`).
+    client_lines_guaranteed: int = Field(default=2, ge=1, le=50)
+    client_lines_most: int = Field(default=10, ge=1, le=50)
+    trial_client_lines: int = Field(default=1, ge=1, le=50)
     #: Simultaneous calls on an engine with no call ceiling of its own (the fake engine), inbound
     #: and outbound together. An engine with its own ceiling uses that instead
     #: (`engine/dial_lines.outbound_line_pool`).
@@ -2289,8 +2299,9 @@ class Settings(BaseSettings):
     # every call. Config so an incident can raise it to 1.0 with a restart, not a deploy.
     otel_traces_sample_ratio: float = Field(default=0.1, ge=0.0, le=1.0)
 
-    # How many of the account's simultaneous lines outbound dials may not use, as a count an
-    # operator can read at a glance. Unset keeps `inbound_reserve_ratio` of the lines instead;
+    # The fewest of the account's simultaneous lines kept for people ringing in, as a count an
+    # operator can read at a glance. Our own busiest hours may ask for more
+    # (`workers/line_reserve`). Unset keeps `inbound_reserve_ratio` of the lines instead;
     # either way at least one line always stays open for a caller
     # (`engine/dial_lines.outbound_line_pool`).
     inbound_reserved_lines: int | None = Field(default=None, ge=1, le=10_000)

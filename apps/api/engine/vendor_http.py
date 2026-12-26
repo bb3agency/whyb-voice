@@ -269,6 +269,24 @@ def lines_busy_error() -> ProblemError:
     )
 
 
+class CarrierFullError(ProblemError):
+    """`carrier_lines_busy` as the phone company's own word for it, not our count: it refused the
+    dial for its limit on calls at once, which `engine/line_capacity` learns from.
+    `about_account` is False for a limit of its own that some numbers have."""
+
+    def __init__(self, *, about_account: bool = True) -> None:
+        said = lines_busy_error()
+        super().__init__(
+            kind=said.kind,
+            code=said.code,
+            title=said.title,
+            detail=said.detail,
+            remediation=said.remediation,
+            failure_stage=said.failure_stage,
+        )
+        self.about_account = about_account
+
+
 #: Statuses on which the vendor REFUSED the request rather than PERFORMED it — so the
 #: caller knows nothing was started, and on the dial path knows no line was seized.
 #:

@@ -10880,6 +10880,132 @@
         "title": "CallCapOut",
         "type": "object"
       },
+      "CallCapacityOut": {
+        "additionalProperties": false,
+        "properties": {
+          "callers_busiest": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Callers Busiest"
+          },
+          "callers_need": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Callers Need"
+          },
+          "callers_worked_out_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Callers Worked Out At"
+          },
+          "calls_on": {
+            "title": "Calls On",
+            "type": "integer"
+          },
+          "carrier": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CarrierLinesOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "clients_calling": {
+            "title": "Clients Calling",
+            "type": "integer"
+          },
+          "clients_short": {
+            "title": "Clients Short",
+            "type": "integer"
+          },
+          "clients_waiting": {
+            "title": "Clients Waiting",
+            "type": "integer"
+          },
+          "finish_times": {
+            "$ref": "#/components/schemas/FinishAccuracyOut"
+          },
+          "free_for_calls_out": {
+            "title": "Free For Calls Out",
+            "type": "integer"
+          },
+          "guaranteed_per_client": {
+            "title": "Guaranteed Per Client",
+            "type": "integer"
+          },
+          "kept_for_callers": {
+            "title": "Kept For Callers",
+            "type": "integer"
+          },
+          "lines": {
+            "title": "Lines",
+            "type": "integer"
+          },
+          "most_per_client": {
+            "title": "Most Per Client",
+            "type": "integer"
+          },
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "phone_lines_on": {
+            "title": "Phone Lines On",
+            "type": "integer"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/WaitingClientOut"
+            },
+            "maxItems": 100,
+            "title": "Waiting",
+            "type": "array"
+          }
+        },
+        "required": [
+          "lines",
+          "kept_for_callers",
+          "calls_on",
+          "phone_lines_on",
+          "free_for_calls_out",
+          "paused",
+          "guaranteed_per_client",
+          "most_per_client",
+          "clients_calling",
+          "clients_waiting",
+          "clients_short",
+          "waiting",
+          "callers_need",
+          "callers_busiest",
+          "callers_worked_out_at",
+          "carrier",
+          "finish_times"
+        ],
+        "title": "CallCapacityOut",
+        "type": "object"
+      },
       "CallChargeOut": {
         "additionalProperties": false,
         "description": "One call, and what it added to this month's bill.",
@@ -13013,6 +13139,10 @@
             ],
             "title": "Call Lines Chosen"
           },
+          "guaranteed": {
+            "title": "Guaranteed",
+            "type": "integer"
+          },
           "lines_elsewhere_at_most": {
             "title": "Lines Elsewhere At Most",
             "type": "integer"
@@ -13065,6 +13195,7 @@
           "max_lines",
           "paid_default",
           "trial_default",
+          "guaranteed",
           "account_ceiling",
           "lines_elsewhere_at_most"
         ],
@@ -16565,6 +16696,85 @@
         "title": "CampaignDayOut",
         "type": "object"
       },
+      "CampaignFinishOut": {
+        "additionalProperties": false,
+        "description": "When it will be over (`campaigns/finish`). Instants; the screen shows them in IST.",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "based_on": {
+            "anyOf": [
+              {
+                "enum": [
+                  "campaign",
+                  "client",
+                  "similar",
+                  "everyone"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Based On"
+          },
+          "calls_used": {
+            "default": 0,
+            "title": "Calls Used",
+            "type": "integer"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From"
+          },
+          "state": {
+            "enum": [
+              "ready",
+              "learning",
+              "paused",
+              "done"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "CampaignFinishOut",
+        "type": "object"
+      },
       "CampaignInsightsOut": {
         "additionalProperties": false,
         "properties": {
@@ -17401,6 +17611,43 @@
           "source_ids"
         ],
         "title": "CampaignSourcesIn",
+        "type": "object"
+      },
+      "CampaignSpeedOut": {
+        "additionalProperties": false,
+        "description": "How many calls at once this campaign has (`campaigns/speed`).",
+        "properties": {
+          "floor": {
+            "title": "Floor",
+            "type": "integer"
+          },
+          "limited_by": {
+            "enum": [
+              "campaign_setting",
+              "client_limit",
+              "lines_shared",
+              "people_left",
+              "not_calling"
+            ],
+            "title": "Limited By",
+            "type": "string"
+          },
+          "now": {
+            "title": "Now",
+            "type": "integer"
+          },
+          "up_to": {
+            "title": "Up To",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "now",
+          "up_to",
+          "floor",
+          "limited_by"
+        ],
+        "title": "CampaignSpeedOut",
         "type": "object"
       },
       "CampaignSummaryOut": {
@@ -18469,6 +18716,94 @@
           "note"
         ],
         "title": "CarrierGuideOut",
+        "type": "object"
+      },
+      "CarrierLinesOut": {
+        "additionalProperties": false,
+        "description": "The phone company's lines. Every figure but `setting` is what came back from it.",
+        "properties": {
+          "accounts_unread": {
+            "title": "Accounts Unread",
+            "type": "integer"
+          },
+          "compared_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compared At"
+          },
+          "counted": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counted"
+          },
+          "last_refused_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Refused At"
+          },
+          "listed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listed"
+          },
+          "setting": {
+            "title": "Setting",
+            "type": "integer"
+          },
+          "working": {
+            "title": "Working",
+            "type": "integer"
+          },
+          "working_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Working Until"
+          }
+        },
+        "required": [
+          "setting",
+          "working",
+          "working_until",
+          "last_refused_at",
+          "listed",
+          "counted",
+          "accounts_unread",
+          "compared_at"
+        ],
+        "title": "CarrierLinesOut",
         "type": "object"
       },
       "CarrierListPriceOut": {
@@ -19808,6 +20143,10 @@
             ],
             "title": "Extra Line Inr Per Month"
           },
+          "guaranteed": {
+            "title": "Guaranteed",
+            "type": "integer"
+          },
           "in_progress": {
             "title": "In Progress",
             "type": "integer"
@@ -19854,6 +20193,7 @@
         },
         "required": [
           "call_lines",
+          "guaranteed",
           "in_progress",
           "on_trial",
           "max_lines"
@@ -26287,11 +26627,17 @@
             "type": "string"
           },
           "concurrency": {
-            "default": 3,
-            "maximum": 20.0,
-            "minimum": 1.0,
-            "title": "Concurrency",
-            "type": "integer"
+            "anyOf": [
+              {
+                "maximum": 20.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concurrency"
           },
           "consent_provenance": {
             "anyOf": [
@@ -33998,6 +34344,57 @@
           "why"
         ],
         "title": "FindingOut",
+        "type": "object"
+      },
+      "FinishAccuracyOut": {
+        "additionalProperties": false,
+        "properties": {
+          "campaigns": {
+            "title": "Campaigns",
+            "type": "integer"
+          },
+          "inside_range": {
+            "title": "Inside Range",
+            "type": "integer"
+          },
+          "scored_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scored At"
+          },
+          "share_inside": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share Inside"
+          },
+          "widened_by": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Widened By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "campaigns",
+          "inside_range",
+          "share_inside",
+          "widened_by",
+          "scored_at"
+        ],
+        "title": "FinishAccuracyOut",
         "type": "object"
       },
       "FirstRunOut": {
@@ -58895,6 +59292,9 @@
             "title": "Effective Concurrency",
             "type": "integer"
           },
+          "finish": {
+            "$ref": "#/components/schemas/CampaignFinishOut"
+          },
           "goal": {
             "anyOf": [
               {
@@ -59081,6 +59481,9 @@
             ],
             "title": "Skip Recent Days"
           },
+          "speed": {
+            "$ref": "#/components/schemas/CampaignSpeedOut"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -59123,6 +59526,8 @@
           "not_calling",
           "waiting_for_calling_hours",
           "effective_concurrency",
+          "speed",
+          "finish",
           "status",
           "launched_at",
           "concurrency",
@@ -85959,6 +86364,36 @@
         "title": "WaitStepOut",
         "type": "object"
       },
+      "WaitingClientOut": {
+        "additionalProperties": false,
+        "properties": {
+          "calls_on": {
+            "title": "Calls On",
+            "type": "integer"
+          },
+          "calls_waiting": {
+            "title": "Calls Waiting",
+            "type": "integer"
+          },
+          "most": {
+            "title": "Most",
+            "type": "integer"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "calls_on",
+          "calls_waiting",
+          "most"
+        ],
+        "title": "WaitingClientOut",
+        "type": "object"
+      },
       "WaiverIn": {
         "additionalProperties": false,
         "properties": {
@@ -95371,7 +95806,7 @@
     },
     "/v1/admin/organizations/{org_id}/call-lines": {
       "get": {
-        "description": "How many calls this client may have at once. `null` is WHYB Voice's default: 2 for a paying client, 1 on a free trial; a chosen value is 1-50. Every dial counts the client's calls in progress and refuses one more with `call_lines_busy`. `open_request` is the client's request for more, if one waits; raising the lines above what the client had closes it at once.",
+        "description": "The most calls this client may have at once. Every client is given `guaranteed` first and more while others leave lines free, up to `paid_default`, or `trial_default` on a free trial. A number of its own, 1-50, is its most instead; `null` clears it. Every dial counts the client's calls in progress and refuses one more with `call_lines_busy`. `open_request` is the client's request for more, if one waits; raising the lines above what the client had closes it at once.",
         "operationId": "admin_get_call_lines_v1_admin_organizations__org_id__call_lines_get",
         "parameters": [
           {
@@ -95410,7 +95845,7 @@
         "x-whyb-permission": "admin:tenants"
       },
       "put": {
-        "description": "How many calls this client may have at once. `null` is WHYB Voice's default: 2 for a paying client, 1 on a free trial; a chosen value is 1-50. Every dial counts the client's calls in progress and refuses one more with `call_lines_busy`. `open_request` is the client's request for more, if one waits; raising the lines above what the client had closes it at once.",
+        "description": "The most calls this client may have at once. Every client is given `guaranteed` first and more while others leave lines free, up to `paid_default`, or `trial_default` on a free trial. A number of its own, 1-50, is its most instead; `null` clears it. Every dial counts the client's calls in progress and refuses one more with `call_lines_busy`. `open_request` is the client's request for more, if one waits; raising the lines above what the client had closes it at once.",
         "operationId": "admin_set_call_lines_v1_admin_organizations__org_id__call_lines_put",
         "parameters": [
           {
@@ -113621,6 +114056,47 @@
         "x-whyb-permission": "leads:dispatch"
       }
     },
+    "/v1/campaigns/{campaign_id}/finish-estimate": {
+      "post": {
+        "description": "Answers what is known now and has it worked out again; read `finish` on the campaign a few seconds later.",
+        "operationId": "ask_for_finish_estimate_v1_campaigns__campaign_id__finish_estimate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignFinishOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Work out when this campaign would be over, also before it starts",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
     "/v1/campaigns/{campaign_id}/give-callers-time": {
       "get": {
         "description": "On, a quiet caller is asked whether they are still there after 20 s, up to 3 times, and the call ends after 120 s of silence, so a caller doing what the agent asked on their phone is not hung up on. It covers the call settings the agent and account leave at WHYB Voice's default. Until the owner chooses, it is on when the script asks the caller to act on their phone (`script_asks`); a choice is kept.",
@@ -131084,6 +131560,34 @@
           }
         },
         "summary": "Set one service's own warning levels, or go back to the console's",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/call-capacity": {
+      "get": {
+        "operationId": "read_call_capacity_v1_ops_call_capacity_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallCapacityOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The lines every client shares now, and how right finish times have been",
         "tags": [
           "ops"
         ],

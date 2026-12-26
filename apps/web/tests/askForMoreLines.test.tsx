@@ -19,6 +19,7 @@ const STAFF = { ...OWNER, role: "staff", permissions: ["org:read"] };
 function lines(over: Partial<MyCallLines> = {}): MyCallLines {
   return {
     call_lines: 2,
+    guaranteed: 2,
     in_progress: 0,
     on_trial: false,
     max_lines: 50,

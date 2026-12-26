@@ -13,6 +13,7 @@ from apps.api.authn import models as authn_models
 from apps.api.billing import models as billing_models
 from apps.api.billing import payment_models as billing_payment_models
 from apps.api.callbacks import models as callbacks_models
+from apps.api.campaigns import finish_models as campaigns_finish_models
 from apps.api.campaigns import models as campaigns_models
 from apps.api.campaigns import number_models as campaigns_number_models
 from apps.api.compliance import carrier_complaint_models as compliance_carrier_complaint_models
@@ -60,6 +61,7 @@ __all__ = [
     "billing_models",
     "billing_payment_models",
     "callbacks_models",
+    "campaigns_finish_models",
     "campaigns_models",
     "campaigns_number_models",
     "compliance_carrier_complaint_models",
@@ -128,6 +130,11 @@ TENANT_TABLES = [
     # one row per call, what it says about a person sealed.
     "pipecat_agents",
     "voice_calls",
+    # Callers put through to the business's own phone without a call of ours (D-1210): the lines
+    # they hold, by the phone company's id. FORCE-RLS'd.
+    "relayed_calls",
+    # When a campaign was said to end, and when it did (D-1210). Times and counts. FORCE-RLS'd.
+    "campaign_finishes",
     # D-1174: the client's pronunciation dictionary at Plivo, by id and digests. FORCE-RLS'd.
     "voice_dictionaries",
     # A/B script testing (ROADMAP M3, migration b3c8f27d41ae): the experiment, its two
@@ -813,6 +820,12 @@ RLS_EXEMPT_TENANT_COLUMNS = {
         "platform_settings rather than by any application write. No tenant_id, because "
         "the fact it carries is 'the platform's configuration moved' — there is no "
         "per-tenant version of that. Holds no PII, no credential and no tenant data."
+    ),
+    "call_capacity": (
+        "platform-scoped, admin realm only. One row: the lines every client shares, as measured "
+        "(the phone company's count, its refusals, our busiest hours) and how campaign calls go "
+        "as counts by kind of business. No tenant_id, because there is one pool for the whole "
+        "platform. Holds no PII and names no client."
     ),
     "platform_state": (
         "platform-scoped, admin realm only. The big red switch and the telemarketer "

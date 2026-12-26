@@ -270,12 +270,11 @@ from apps.api.engine import (
     get_engine,
     require_capability,
 )
-from apps.api.engine.acting import handle_pattern, moving_engine, on_engine
+from apps.api.engine.acting import moving_engine, on_engine
 from apps.api.engine.capabilities import DIAL_PRECONDITION_FAILED, ENGINE_COMPLIANCE_FLOOR_ABSENT
 from apps.api.engine.carrier_refusals import SETUP_REFUSAL_CODES
 from apps.api.engine.dial_lines import (
     CARRIER_LINES_LOCK_KEY,
-    ENGINE_LINE_HORIZON,
     LINES_BUSY_RULE,
     dial_backoff_refusal,
     dial_backoff_remaining_s,
@@ -285,6 +284,7 @@ from apps.api.engine.dial_lines import (
     start_dial_backoff,
 )
 from apps.api.engine.hosted_platform import hosted_agent_limits
+from apps.api.engine.line_pool import LinePool, read_pool
 from apps.api.engine.outage import (
     OUTAGE_HOLD_CODE,
     PROBE_INTERVAL_S,
@@ -6532,9 +6532,9 @@ async def dispatch_call(
                     ),
                 )
         if engine_capped:
-            await _hold_engine_line(intent)
+            shared = await _hold_engine_line(intent, tenant_id=tenant_id)
             if trial is None:
-                await hold_account_line(intent, tenant_id=tenant_id)
+                await hold_account_line(intent, tenant_id=tenant_id, shared=shared)
         await intent.execute(
             text(
                 "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, from_e164, "
@@ -6830,62 +6830,32 @@ def _alarm_unconfirmed_bookkeeping(call_id: UUID, *, step: str, exc: BaseExcepti
     )
 
 
-async def _platform_scalar(session: AsyncSession, statement: Any, params: dict[str, Any]) -> int:
-    """A platform-wide count read on a session that may be a TENANT session.
-
-    `dispatch_scan()` enumerates tenants from
-    `engine_agent_routes`, whose policy shows every row only while `app.tenant_id` is
-    unset; inside a tenant session it saw that one tenant, so a dial counted its own
-    account's lines against a platform-wide cap and the cap could be overrun. The setting
-    is cleared for the count and put back, inside the caller's transaction.
-    """
-    entry = (await session.execute(text("SELECT current_setting('app.tenant_id', true)"))).scalar()
-    await session.execute(text("SELECT set_config('app.tenant_id', '', true)"))
-    try:
-        return int((await session.execute(statement, params)).scalar_one())
-    finally:
-        await session.execute(
-            text("SELECT set_config('app.tenant_id', :t, true)"), {"t": entry or ""}
-        )
-
-
-#: Outbound rows holding a line on an engine-capped account, platform-wide: the sum of
-#: `dispatch_scan()`'s per-tenant count (migration d8f31a7c2409), which loops the tenants
-#: under each one's own policies and restores the caller's GUC, read without a migration.
-#: Outbound only: the engine's
-#: inbound calls reach us when they end, which is what the inbound reserve is for.
-_ENGINE_LINES_IN_USE_SQL = text(
-    "SELECT outbound_lines_on_engine(:handles, make_interval(secs => :horizon))"
-)
-_ENGINE_LINE_STATUSES = ["queued", "ringing", "in_progress"]
-
-
-async def _hold_engine_line(session: AsyncSession) -> None:
-    """Refuse the dial unless an outbound line is free under the engine's call ceiling.
+async def _hold_engine_line(session: AsyncSession, *, tenant_id: UUID) -> LinePool:
+    """Refuse the dial unless a line is free for a call out, and answer what every client has on
+    (`engine/line_pool`).
 
     The advisory lock serialises every dial's count-then-insert, so two dials cannot both
     see one free line and both go out; `lines_busy` is a refusal every caller treats as not
     placed. The row's status IS the hold: a call that ends releases it, and a row whose end
-    was never reported ages out at `ENGINE_LINE_HORIZON` (`engine_concurrency_cap`).
+    was never reported ages out at `LIVE_LINE_HORIZON`, or is closed by the sweep of our own
+    loop's calls long before it.
     """
     await session.execute(
         text("SELECT pg_advisory_xact_lock(:key)"), {"key": CARRIER_LINES_LOCK_KEY}
     )
-    in_use = await _platform_scalar(
-        session,
-        _ENGINE_LINES_IN_USE_SQL,
-        {
-            "handles": handle_pattern(acting_engine_name()),
-            "horizon": ENGINE_LINE_HORIZON.total_seconds(),
-        },
-    )
-    pool = outbound_line_pool()
-    if in_use >= pool:
+    shared = await read_pool(session, outbound=outbound_line_pool(), dialling=tenant_id)
+    if shared.free <= 0:
         log.info(
             "dial_refused_lines_busy",
-            extra={"engine": get_engine().name, "lines_in_use": in_use, "outbound_pool": pool},
+            extra={
+                "engine": get_engine().name,
+                "lines_in_use": shared.calls_on,
+                "outbound_pool": shared.outbound_most,
+                "paused": shared.paused,
+            },
         )
         raise lines_busy()
+    return shared
 
 
 #: Serialises every free-trial test call's "is the shared number free?" count with its

@@ -146,7 +146,16 @@ export function CallsAtOnce({ session }: { session: Session }) {
         <SettingRows className="-mt-1.5 -mb-3">
           <SettingRow
             label="Most at one time"
-            hint={<AskForMoreLines session={session} />}
+            hint={
+              <>
+                {lines.data.guaranteed > 0 && lines.data.guaranteed < lines.data.call_lines ? (
+                  <span className="block">
+                    {`${lines.data.guaranteed} are always yours, the rest when lines are free.`}
+                  </span>
+                ) : null}
+                <AskForMoreLines session={session} />
+              </>
+            }
             value={
               <span className="inline-flex items-center gap-2">
                 <b className="font-semibold tabular-nums">{lines.data.call_lines}</b>

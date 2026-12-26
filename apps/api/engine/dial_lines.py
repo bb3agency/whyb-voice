@@ -5,18 +5,16 @@ the line limit is enforced, once per dial, for every caller: the campaign tick, 
 call-back pass, the "call this lead" and "call back" buttons and lead ingest.
 
 LINES (`outbound_line_pool`). The account's simultaneous calls, inbound and outbound
-together, of which `inbound_line_reserve` are kept for callers: outbound may use the rest.
-The count itself is a database question answered inside the dial's intent transaction;
-this module holds the arithmetic and the horizon so the dispatch tick's budget and the dial
-gate agree.
+together, of which `inbound_line_reserve` are kept for callers: outbound may use the rest. This
+module holds what the settings say; what is on, what the phone company allows and whose turn it is
+are `engine/line_pool`'s, asked inside the dial's intent transaction.
 
 AN ENGINE WITH ITS OWN CALL CEILING (`engine_concurrency_cap`: every real engine) uses that
 ceiling as the account's lines, and only calls on that engine count against it: after an
-engine switch, calls still running on the old one hold its lines and none of the new one's.
-Its inbound calls are invisible to us until they end, so
-the pool is counted from our outbound rows, and a `429` holds the engine's dials off for the
-vendor's wait (`start_dial_backoff`) instead of being re-asked once per claimed contact. An
-engine with no ceiling of its own (the fake) uses `Settings.carrier_concurrency`.
+engine switch, calls still running on the old one hold its lines and none of the new one's. A
+`429` holds the engine's dials off for the vendor's wait (`start_dial_backoff`) instead of being
+re-asked once per claimed contact. An engine with no ceiling of its own (the fake) uses
+`Settings.carrier_concurrency`.
 """
 
 from __future__ import annotations

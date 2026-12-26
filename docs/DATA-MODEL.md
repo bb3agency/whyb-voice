@@ -469,6 +469,20 @@ voice_dictionaries(id, tenant_id UNIQUE → organizations RESTRICT, vendor_id, v
   -- not written. FORCEd RLS.
   -- `agent_config_versions` and `agent_config_attestations` (append-only) and
   -- `pipecat_kb_objects` were written only for the loop D-763 removed.
+relayed_calls(id, tenant_id → organizations RESTRICT, carrier, carrier_call_id UQ with carrier,
+  legs 1|2, began_at, over_at)
+  -- a caller the business's own phone was rung for with no call of ours on it: the lines it holds
+  -- (D-1210). Names nobody; rows go after 30 days. FORCE-RLS'd.
+campaign_finishes(id, tenant_id → organizations RESTRICT, campaign_id → campaigns CASCADE, made_at,
+  state ready|learning, finish_at, finish_from, finish_to, raw_from, raw_to, based_on, calls_used,
+  people_left, people_listed, counted, finished_at)
+  -- what was said of when a campaign ends, and when it did (D-1210). The trigger
+  -- `campaign_finish_known` on campaigns writes finished_at, or counted = false when the campaign
+  -- was paused or changed. FORCE-RLS'd.
+call_capacity(id = 1, carrier_working, carrier_working_until, carrier_refused_at, carrier_refusals,
+  carrier_listed, carrier_counted, carrier_compared_at, inbound_lines, inbound_busiest, call_shapes,
+  finish_widening, finishes_scored, finishes_inside, …)
+  -- one row for the platform: what was measured of the shared lines (D-1210). No tenant_id.
 voice_calls(id = calls.id, tenant_id → organizations RESTRICT, engine_agent_ref, direction,
   carrier ENUM[plivo,exotel], carrier_call_id, status, cause, time_limit_s, opened_at,
   answered_at, ended_at, duration_s, prompt_sha256, recorded, handed_over_at,

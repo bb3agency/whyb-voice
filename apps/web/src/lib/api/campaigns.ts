@@ -10,6 +10,8 @@
  * the enforcement.
  */
 
+import { useEffect } from "react";
+
 import { livePoll } from "@/lib/live/liveStatus";
 import {
   useMutation,
@@ -253,6 +255,31 @@ export function useCampaignProgress(session: Session, campaignId: string | null)
         : false;
     }),
   });
+}
+
+/** How long the first look at a finish takes to work out, and the second for a long list. */
+const FINISH_LOOKS_MS = [4_000, 12_000];
+
+/**
+ * Has a campaign not started yet told when it would end (D-1210). The server works it out in the
+ * background, so the campaign is read again a few seconds after each ask. `facts` is what the
+ * answer turns on (people, hours, speed, tries): another ask only when one of them changes.
+ */
+export function usePlannedFinish(session: Session, campaignId: string, facts: string, enabled: boolean): void {
+  const client = useQueryClient();
+  const org = session.orgSlug;
+  const { mutate } = useMutation({
+    mutationFn: () => apiRequest(session, `/v1/campaigns/${campaignId}/finish-estimate`, { method: "POST" }),
+  });
+  useEffect(() => {
+    if (!enabled) return;
+    // A refused or lost ask leaves the page as it was: the box says no finish is known yet.
+    mutate();
+    const looks = FINISH_LOOKS_MS.map((after) =>
+      window.setTimeout(() => void client.invalidateQueries({ queryKey: ["campaign", org, campaignId], exact: true }), after),
+    );
+    return () => looks.forEach((look) => window.clearTimeout(look));
+  }, [client, mutate, org, campaignId, facts, enabled]);
 }
 
 export function useLaunchCampaign(session: Session, campaignId: string | null) {

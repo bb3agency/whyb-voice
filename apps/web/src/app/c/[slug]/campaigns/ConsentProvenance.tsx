@@ -11,6 +11,7 @@ import { FieldMessage } from "@/components/formValidation";
 import { ProblemNotice, RestrictionNote } from "@/components/ui";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientSession } from "@/lib/api/session";
+import { lookup } from "@/lib/lookup";
 import {
   consentCollectedAt,
   useDeclareConsentProvenance,
@@ -151,7 +152,7 @@ export function ConfirmConsentAgain({ campaignId, progress }: { campaignId: stri
   const declare = useDeclareConsentProvenance(session, campaignId);
   const feedback = useActionFeedback(declare, {
     errorDisplay: "inline",
-    successToast: GOES_ON[progress.status] ?? "Confirmed",
+    successToast: lookup(GOES_ON, progress.status) ?? "Confirmed",
   });
   const held = CONSENT_SOURCES.find((choice) => choice.value === progress.consent_source);
   const heldDay = progress.consent_collected_at ? consentDay(progress.consent_collected_at) : "";

@@ -21,18 +21,14 @@ import { PageStack, Panel } from "@/components/console/panel";
 import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
 import { isAssignable } from "@/lib/agentState";
 import { useAgents } from "@/lib/api/agents";
-import { useMyCallLines } from "@/lib/api/callLines";
-import { useCampaignLimits, useCreateCampaign } from "@/lib/api/campaigns";
+import { useCreateCampaign } from "@/lib/api/campaigns";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 
 import { CallingOutNotice, useAnswersOnly } from "../CallingOutNotice";
 import { FROM_LIST } from "./jobBack";
 import { NoAgentYet } from "./NewCampaignSteps";
-import { clampConcurrency, concurrencyCap, nameFromGoal } from "./campaignForm";
-
-/** What a new draft asks for before the account's lines hold it. */
-const DEFAULT_CONCURRENCY = 3;
+import { nameFromGoal } from "./campaignForm";
 
 /** The query parameter naming the agent a new campaign starts with. */
 export const AGENT_PARAM = "agent";
@@ -42,8 +38,6 @@ export function NewCampaignScreen({ slug }: { slug: string }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const agents = useAgents(session);
-  const callLines = useMyCallLines(session);
-  const limits = useCampaignLimits(session);
   const create = useCreateCampaign(session);
   useActionFeedback(create, { errorDisplay: "inline" });
   const write = useWriteAccess(session, "leads:dispatch", "start or run campaigns");
@@ -56,7 +50,7 @@ export function NewCampaignScreen({ slug }: { slug: string }) {
   // A business that can only answer calls gets no draft: it could never start (D-1181). Nor is
   // one made before the server has said whether it is such a business.
   const answersOnly = useAnswersOnly();
-  const canStart = Boolean(agent) && write.allowed && !callLines.isLoading && answersOnly === false;
+  const canStart = Boolean(agent) && write.allowed && answersOnly === false;
 
   const start = () => {
     if (!agent || started.current) return;
@@ -66,11 +60,6 @@ export function NewCampaignScreen({ slug }: { slug: string }) {
         agent_id: agent.id,
         name: nameFromGoal("New campaign"),
         classification: "service",
-        concurrency: clampConcurrency(
-          DEFAULT_CONCURRENCY,
-          concurrencyCap(callLines.data?.call_lines, limits.max_concurrency),
-          limits.max_concurrency,
-        ),
       },
       {
         onSuccess: (made) => {

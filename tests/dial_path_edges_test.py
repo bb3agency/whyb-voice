@@ -202,7 +202,7 @@ class _ThrottledEngine(FakeEngine):
         raise EngineRateLimitedError(retry_after_s=120)
 
 
-async def _a_line_is_free(_session: Any) -> None:
+async def _a_line_is_free(_session: Any, **_: Any) -> None:
     return None
 
 

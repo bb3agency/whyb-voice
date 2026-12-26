@@ -6,9 +6,9 @@ campaign must never starve another's inbound receptionist:
 1. the lines the engine account carries (`engine/dial_lines.engine_concurrency_cap`)
 2. minus the inbound reserve (`engine/dial_lines.inbound_line_reserve`) → the
    OUTBOUND pool (`engine/dial_lines.outbound_line_pool`)
-3. per-tenant `concurrency_ceiling` (plans row), CLAMPED to that outbound pool —
-   a ceiling above the pool is not a ceiling (`campaigns.service.tenant_line_ceiling`)
-4. per-campaign slider ≤ tenant ceiling
+3. what is free of it, dealt between the clients waiting for lines
+   (`engine/line_sharing.deal`), each up to its own most
+4. per-campaign slider ≤ the client's lines
 
 This tick's arithmetic is the BUDGET; the ENFORCEMENT is the line check inside every
 dial's intent transaction (`agents.service.dispatch_call`), which covers the dials this
@@ -106,7 +106,6 @@ from apps.api.agents.service import (
     unconfirmed_engine_call_id,
 )
 from apps.api.agents.where_it_works import engine_of_holder
-from apps.api.billing.plans import NOW_SQL, plan_in_effect_sql
 from apps.api.callbacks import service as callbacks_service
 from apps.api.callbacks.service import DIAL_REFUSED_RULE
 from apps.api.campaigns import cut_short
@@ -132,7 +131,6 @@ from apps.api.campaigns.service import (
     dispatch_blockers,
     holiday_today,
     retry_spread_on,
-    tenant_line_ceiling,
 )
 from apps.api.campaigns.waiting import waiting_reason
 
@@ -173,6 +171,8 @@ from apps.api.engine.dial_lines import (
     dial_backoff_remaining_s,
     outbound_line_pool,
 )
+from apps.api.engine.line_events import ask_for_refill
+from apps.api.engine.line_pool import LinePool, read_pool
 from apps.api.engine.outage import ENGINE_DOWN_CODES, dial_hold_refusal, hold_is_on, resume_budget
 
 # OUR normalized engine error, not a vendor payload shape — hard rule 2 bounds what
@@ -186,7 +186,7 @@ from apps.api.engine.vendor_http import (
 from apps.api.integrations import events as integration_events
 from apps.api.integrations import service as integrations
 from apps.api.notifications import campaign_finished
-from apps.api.tenancy.call_lines import CALL_LINES_BUSY_RULE, read_call_lines
+from apps.api.tenancy.call_lines import CALL_LINES_BUSY_RULE
 
 # The call-back pass this tick runs (D-514). NOT an arq job of its own, and the reason is
 # the shared outbound pool: a call-back and a campaign contact compete for the same
@@ -259,6 +259,25 @@ _TICK_LEASE_KEY = "whyb:campaign_dispatch:tick"
 # shared line pool to a second one, which is the exact failure it exists to prevent.
 # `settings.py` asserts the relationship at import so the two numbers cannot drift.
 TICK_LEASE_TTL_S = 330
+
+#: Lines freed while a pass was going on: the one holding the lease looks once more after it.
+_ANOTHER_PASS_KEY = "whyb:campaign_dispatch:again"
+#: How long a campaign that could call nobody when it had lines is left out of the sharing
+#: (`campaigns.dial_held_until`): two ticks.
+_HELD_FOR_S: Final = 60
+
+
+async def want_another_pass() -> None:
+    await get_redis().set(_ANOTHER_PASS_KEY, "1", px=TICK_LEASE_TTL_S * 1000)
+
+
+async def another_pass_wanted() -> bool:
+    return bool(await get_redis().exists(_ANOTHER_PASS_KEY))
+
+
+async def pass_begins() -> None:
+    """Asked for until now, this pass is the answer; anything asked from here on is not."""
+    await get_redis().delete(_ANOTHER_PASS_KEY)
 
 
 #: Every writer that settles a claimed contact is a CAS on the claim. A contact leaves
@@ -383,7 +402,7 @@ async def _stopped_campaigns_dialing(tenant_id: UUID) -> list[_Settling]:
 
 
 @asynccontextmanager
-async def _tick_lease() -> AsyncIterator[bool]:
+async def _tick_lease(*, kind: str = "tick") -> AsyncIterator[bool]:
     """Single-flight: yields True to the tick that may run, False to one that must not.
 
     **ARQ DOES NOT PREVENT TWO TICKS OVERLAPPING, and this was a live correctness bug.**
@@ -425,7 +444,7 @@ async def _tick_lease() -> AsyncIterator[bool]:
     unpredictability rather than the repo's time-ordered id convention.
     """
     redis = get_redis()
-    token = secrets.token_hex(16)
+    token = f"{kind}:{secrets.token_hex(16)}"
     held = False
     try:
         held = bool(await redis.set(_TICK_LEASE_KEY, token, nx=True, px=TICK_LEASE_TTL_S * 1000))
@@ -444,48 +463,92 @@ async def _tick_lease() -> AsyncIterator[bool]:
                 log.warning("dispatch_tick_lease_release_failed")
 
 
+async def _refill_holds_the_lease() -> bool:
+    """Is it a refill (`workers/line_refill`) that holds it? It does this tick's own work."""
+    try:
+        return str(await get_redis().get(_TICK_LEASE_KEY) or "").startswith("refill:")
+    except Exception as exc:
+        log.warning("dispatch_tick_lease_unavailable", extra={"error": type(exc).__name__})
+        return False
+
+
 def _outbound_pool() -> int:
     """The tick's outbound budget: the dial gate's own pool, read once per tick."""
     return outbound_line_pool()
 
 
-# The tenant's BUDGET read, asked only of tenants `dispatch_scan()` said have a running
-# campaign. Built once at import: `text()` per tenant was measurable client CPU when
-# this ran 12,070 times a tick, and it is a constant either way.
-#
-# The ceiling is a SCALAR SUBQUERY, not a join. `plans` carries
-# effective_from/effective_to, so a tenant that ever changed plan has several rows — and
-# joining campaigns to plans on tenant_id alone multiplies every campaign by the client's
-# billing history, dispatching it once per plan row. The symptom is a campaign dialling
-# twice its slider because the client upgraded last month. Newest row wins, which is the
-# rule invoice.py already uses for the same table.
-#
-# The active-line count that used to be this statement's first column is gone: it now
-# comes from `dispatch_scan()`, which counted it for the platform total in the same
-# breath. Reading it twice would be two observations a few milliseconds apart, and rules
-# 1-3 only add up if the tenant's share and the platform total come from ONE of them.
-_TENANT_BUDGET_SQL = text(
-    # The plan IN EFFECT, not the newest row: a ceiling staged for next month must not
-    # throttle this month's dialling, and one whose window has closed must not keep
-    # granting lines.
-    f"SELECT ({plan_in_effect_sql('concurrency_ceiling', at=NOW_SQL)}), "
-    # Same reason this is a SUBQUERY and not a join to the one above: `campaigns` joined
-    # to `plans` is exactly the multiplication described above. `ORDER BY` inside the
-    # aggregate keeps the oldest-campaign-first rule the tenant budget depends on.
-    "  (SELECT coalesce(json_agg(json_build_object("
-    "       'id', c.id, 'concurrency', c.concurrency, "
-    "       'retry_policy', c.retry_policy, "
-    # Its calls holding a line now, counted as `dispatch_scan()` counts the tenant's: the
-    # slider is calls AT ONCE, so a tick claims only what the calls still on leave of it.
-    "       'on_air', (SELECT count(*) FROM calls k WHERE k.campaign_id = c.id "
-    "         AND k.direction = 'outbound' AND k.status = ANY(CAST(:statuses AS text[])) "
-    "         AND k.updated_at > now() - CAST(:horizon AS interval)), "
+# The tenant's campaigns, asked only of tenants `dispatch_scan()` said have a running one. Built
+# once at import: `text()` per tenant was measurable client CPU when this ran 12,070 times a tick.
+# How many lines each may use is not here: that is dealt across every client (`_shared_lines`).
+_TENANT_CAMPAIGNS_SQL = text(
+    "SELECT coalesce(json_agg(json_build_object('id', c.id, 'retry_policy', c.retry_policy, "
     # Its own hours and days, else the business's (`business_window`).
-    f"       'calling_hours', {effective_hours_sql('c')}"
-    "     ) ORDER BY c.created_at, c.id), '[]'::json) "
+    f"  'calling_hours', {effective_hours_sql('c')}) ORDER BY c.created_at, c.id), '[]'::json) "
     # F-10: an archived campaign is never dialled, whatever its status says.
-    "   FROM campaigns c WHERE c.status = 'running' AND c.archived_at IS NULL)"
+    "FROM campaigns c WHERE c.status = 'running' AND c.archived_at IS NULL"
 )
+
+
+class _Shared(NamedTuple):
+    """The lines of every engine our calls go out on, dealt between the clients waiting for them.
+    One engine but for the days of a switch, when each has its own lines and its own campaigns."""
+
+    pools: tuple[LinePool, ...]
+    given: dict[UUID, int]
+
+    @property
+    def free(self) -> int:
+        return sum(pool.free for pool in self.pools)
+
+    def wants(self, tenant_id: UUID, campaign_id: UUID) -> int:
+        return sum(
+            campaign.wants
+            for pool in self.pools
+            if (client := pool.clients.get(tenant_id)) is not None
+            for campaign in client.campaigns
+            if campaign.id == campaign_id
+        )
+
+    def anyone_waits(self) -> bool:
+        return any(
+            campaign.wants
+            for p in self.pools
+            for c in p.clients.values()
+            for campaign in c.campaigns
+        )
+
+    def short(self) -> list[UUID]:
+        return list(dict.fromkeys(t for pool in self.pools for t in pool.short_of_guarantee()))
+
+
+async def _shared_lines(outbound: int) -> _Shared:
+    pools: list[LinePool] = []
+    given: dict[UUID, int] = {}
+    for index, engine in enumerate(engines_holding_credentials()):
+        if index and not await _dials_out_on(engine.name):
+            continue
+        with acting_on(engine.name):
+            async with untenanted_session() as session:
+                pool = await read_pool(
+                    session, outbound=outbound_line_pool() if index else outbound
+                )
+        pools.append(pool)
+        for client, lines in pool.dealt().items():
+            given[client] = given.get(client, 0) + lines
+    return _Shared(tuple(pools), given)
+
+
+async def _hold_out_of_sharing(tenant_id: UUID, campaign_id: UUID) -> None:
+    """It had lines and called nobody: something about the campaign itself stops it, which every
+    line it is given again would meet."""
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE campaigns SET dial_held_until = now() + make_interval(secs => :held) "
+                "WHERE id = :id AND status = 'running'"
+            ),
+            {"id": campaign_id, "held": _HELD_FOR_S},
+        )
 
 
 async def dispatch_campaign_tick(ctx: dict[str, Any]) -> str:
@@ -501,6 +564,9 @@ async def dispatch_campaign_tick(ctx: dict[str, Any]) -> str:
     """
     started = time.perf_counter()
     async with _tick_lease() as held:
+        if not held and await _refill_holds_the_lease():
+            await want_another_pass()
+            return "handed_to_a_running_refill"
         if not held:
             # NOT a silent skip. A refused lease means the previous tick is STILL RUNNING
             # past its own interval, which is the failure this tick's whole cost shape
@@ -512,7 +578,9 @@ async def dispatch_campaign_tick(ctx: dict[str, Any]) -> str:
                 detail=f"previous tick still running after {TICK_INTERVAL_S}s",
             )
             return "skipped_previous_tick_running"
+        await _begin_quietly()
         outcome = await _run_tick()
+    await _look_again_if_wanted()
 
     elapsed = time.perf_counter() - started
     record_dispatch_tick(elapsed)
@@ -523,6 +591,22 @@ async def dispatch_campaign_tick(ctx: dict[str, Any]) -> str:
             detail=f"tick took {elapsed:.1f}s, interval is {TICK_INTERVAL_S}s",
         )
     return outcome
+
+
+async def _begin_quietly() -> None:
+    try:
+        await pass_begins()
+    except Exception as exc:
+        log.warning("dispatch_again_unread", extra={"error": type(exc).__name__})
+
+
+async def _look_again_if_wanted() -> None:
+    """After the lease is let go, so what was asked meanwhile is never lost between the two."""
+    try:
+        if await another_pass_wanted():
+            await ask_for_refill()
+    except Exception as exc:
+        log.warning("dispatch_again_unread", extra={"error": type(exc).__name__})
 
 
 async def _run_tick() -> str:
@@ -630,27 +714,40 @@ async def _dispatch_fleet(pool: int, failures: list[_TenantFailure]) -> str:
 
     running: list[tuple[UUID, UUID, int, dict[str, Any]]] = []  # (tenant, campaign, slots, retry)
     settling: list[_Settling] = []
-    started = 0
+    # Scheduled starts FIRST, over every client, so a campaign whose start time arrived is in this
+    # pass's sharing like any other. Reached only after the big red switch check at the top of
+    # `_run_tick`, which is what stops a schedule firing into a halted platform.
+    fired: dict[UUID, int] = {}
+    for work in tenants:
+        # A schedule that falls due while every engine is held waits for the hold to lift, inside
+        # its own grace (`scheduling.claim_slot_at_start`).
+        if work.has_due_schedule and not every_engine_held:
+            try:
+                fired[work.tenant_id] = await _fire_due_schedules(work.tenant_id)
+            except Exception as exc:
+                _tenant_failed(failures, work.tenant_id, "plan", exc)
+    started = sum(fired.values())
+
+    # What is free now and who is given it, worked out from the calls on now. Whoever is served
+    # first dials first; a client given nothing is visited after them, to settle.
+    shared = await _shared_lines(pool)
+    turn = {client: place for place, client in enumerate(shared.given)}
+    tenants.sort(key=lambda work: turn.get(work.tenant_id, len(turn)))
     for work in tenants:
         if work.has_stopped_dialing:
             try:
                 settling.extend(await _stopped_campaigns_dialing(work.tenant_id))
             except Exception as exc:
                 _tenant_failed(failures, work.tenant_id, "settle", exc)
-        if every_engine_held:
-            # A schedule that falls due while held waits for the hold to lift, inside its
-            # own grace (`scheduling.claim_slot_at_start`).
-            work = work._replace(has_due_schedule=False)
-        if not (work.has_running_campaign or work.has_due_schedule):
+        if not (work.has_running_campaign or fired.get(work.tenant_id)):
             # Holding lines but nothing to dial. It has already been counted into
             # `total_active`; there is nothing a session could add.
             continue
         try:
-            started_here, planned, closed = await _plan_tenant(work, pool)
+            planned, closed = await _plan_tenant(work.tenant_id, shared)
         except Exception as exc:
             _tenant_failed(failures, work.tenant_id, "plan", exc)
             continue
-        started += started_here
         running.extend(planned)
         settling.extend(closed)
 
@@ -658,11 +755,10 @@ async def _dispatch_fleet(pool: int, failures: list[_TenantFailure]) -> str:
     # dials nobody.
     await _settle_each(settling, failures)
 
-    # Rule 1+2: what is left of the shared pool after the lines already in use. The
-    # engine's account refuses a dial over its ceiling (`429`), so this budget is what keeps
-    # campaigns from eating the receptionist's line; the per-dial check in `dispatch_call`
-    # is what makes it hold for dials this tick does not make.
-    global_budget = max(0, pool - total_active)
+    # Rule 1+2: what is free of the shared pool, callers' lines kept. The per-dial check in
+    # `dispatch_call` is what makes it hold for dials this tick does not make.
+    global_budget = shared.free
+    left = dict(shared.given)
     # An engine that answered a dial with `429` for its own call ceiling is held off for the
     # vendor's `Retry-After` (`dial_lines.start_dial_backoff`). Only the ACCOUNT-wide hold
     # stops the whole tick here; the call-back pass below still runs at zero budget to settle
@@ -695,7 +791,9 @@ async def _dispatch_fleet(pool: int, failures: list[_TenantFailure]) -> str:
         if not work.has_due_callback:
             continue
         try:
-            outcome = await dispatch_due_callbacks(work.tenant_id, max(0, global_budget))
+            outcome = await dispatch_due_callbacks(
+                work.tenant_id, max(0, min(global_budget, left.get(work.tenant_id, 0)))
+            )
         except Exception as exc:
             _tenant_failed(failures, work.tenant_id, "callbacks", exc)
             # How many it dialled before failing is unknown, so the pool is charged the
@@ -705,86 +803,64 @@ async def _dispatch_fleet(pool: int, failures: list[_TenantFailure]) -> str:
             continue
         callbacks_dialled += outcome["dialled"]
         global_budget = max(0, global_budget - outcome["dialled"])
+        left[work.tenant_id] = left.get(work.tenant_id, 0) - outcome["dialled"]
 
-    if not running:
+    if not running and not shared.anyone_waits():
         # `started` is always reported, even as 0: a ternary here would add a branch to
         # the dial path whose only job is to make a log line shorter, and the ratchet
         # would then be policing a cosmetic decision.
         return f"no_running_campaigns started={started} callbacks={callbacks_dialled}"
 
-    if global_budget == 0:
+    if global_budget == 0 or not running:
         # Settled even with no line to dial on, for the call-back loop's reason above: a
         # finished campaign completes and an unanswered dial goes back on the ladder only
         # on a visit, and a saturated pool is when nobody else visits.
         await _settle_each([_Settling(t, c, r) for t, c, _s, r in running], failures)
         return f"pool_saturated active={total_active} callbacks={callbacks_dialled}"
 
-    dialled, blocked, exhausted = 0, 0, 0
-    served: set[UUID] = set()
-    starved: list[UUID] = []
+    dialled, blocked, exhausted, held = 0, 0, 0, 0
     for index, (tenant_id, campaign_id, slots, retry_policy) in enumerate(running):
         if global_budget <= 0:
-            # **THE TAIL OF THIS LIST IS STARVED, AND THE ORDER NEVER ROTATES.** `running`
-            # follows `_tenants_with_work()`, i.e. `dispatch_scan()`'s `ORDER BY
-            # tenant_id`, and `tenant_id` is uuid_v7 — TIME-ORDERED. So under a saturated
-            # pool the dial order is oldest tenant first, on every tick, forever, and the
-            # newest tenant is served last every time. Client #12 can dial zero for a week
-            # while each tick reports a healthy `dialled=N`.
-            #
-            # **WHY THE ORDER IS NOT ROTATED HERE.** The durable fix is the vendor's own
-            # design and it is not a dispatcher change: guaranteed floors first, surplus
-            # shared in proportion to those floors
-            # (`enterprise/concurrency-management.md:51-67`). A floor is a `plans` column,
-            # an admission rule that the sum of floors cannot exceed the pool, and — the
-            # part no code can supply — a commercial promise about how many lines a client
-            # is sold. Rotation would be a second, weaker answer to the same question that
-            # the real fix then has to remove, and one way per problem is this repo's
-            # standard. It would also not be free: it makes "which campaign dials next"
-            # non-deterministic tick to tick, which is the property the oldest-campaign-
-            # first ordering above was chosen for.
-            #
-            # **WHAT IS NOT ACCEPTABLE IS THAT IT IS INVISIBLE**, and that is what this
-            # alarm fixes. `outstanding_probe_budget_exhausted` (reconciliation) is the
-            # same shape — a deliberate truncation of a stable tenant ordering, made
-            # operator-visible rather than removed — so this follows the answer already in
-            # the tree instead of inventing a third one.
-            #
-            # No cross-tick counter is kept: the alert pipeline already distinguishes
-            # "happened once" from "still true, 199 times" through its suppressed counts
-            # (`core/alerting.py`), and a Redis fairness counter would be state to keep
-            # correct for a signal that mechanism already carries.
-            # dict.fromkeys, not a set: the order is the spend order, so the ids in the
-            # alarm read the same way the runbook's query does.
-            starved = list(dict.fromkeys(t for t, _c, _s, _r in running[index:] if t not in served))
             await _settle_each([_Settling(t, c, r) for t, c, _s, r in running[index:]], failures)
             break
-        take = min(slots, global_budget)
+        take = min(slots, global_budget, left.get(tenant_id, slots))
+        if take <= 0:
+            # Its lines went to its own call-backs.
+            await _settle_each([_Settling(tenant_id, campaign_id, retry_policy)], failures)
+            continue
         try:
             results = await _dispatch_for_campaign(tenant_id, campaign_id, take, retry_policy)
         except Exception as exc:
             _tenant_failed(failures, tenant_id, "campaign", exc)
             # Charged the whole slice, for the call-back loop's reason above.
-            served.add(tenant_id)
             global_budget -= take
             continue
-        served.add(tenant_id)
         dialled += results["dialled"]
         blocked += results["blocked"]
         exhausted += results["exhausted"]
         global_budget -= results["dialled"]
+        left[tenant_id] = left.get(tenant_id, slots) - results["dialled"]
+        if not any(results.values()):
+            await _hold_out_of_sharing(tenant_id, campaign_id)
+            held += 1
+    if held:
+        # The lines it did not use are the next client's, now rather than at the next tick.
+        await ask_for_refill()
 
-    if starved:
-        # Tenant ids only — never a number, never a name (hard rule 6). The ids are what
-        # an operator needs to answer "who has been getting nothing", and the runbook
+    short = shared.short()
+    if short:
+        # Tenant ids only — never a number, never a name (hard rule 6). The runbook
         # (`runbooks/campaign-stall.md` §4a) turns them into clients.
         alert(
             "WORKER_STALL",
-            "dispatch_budget_starved",
+            "guaranteed_lines_short",
             detail=(
-                f"{len(starved)} tenant(s) dialled nothing this tick: the shared pool ran "
-                f"out before their turn and the spend order does not rotate. "
-                f"pool={pool} active={total_active} dialled={dialled} "
-                f"tenants={','.join(str(t) for t in starved[:5])}"
+                f"{len(short)} client(s) with calls to make have fewer than the "
+                f"{shared.pools[0].guaranteed} calls at once every client is guaranteed, and there "
+                "are not enough lines for everybody calling now even once the calls on now end. "
+                "Whoever waited longest goes next. More lines are needed, at the phone company and "
+                f"on the call service. outbound_lines={shared.pools[0].outbound_most} "
+                f"on_now={total_active} clients={','.join(str(t) for t in short[:5])}"
             ),
         )
 
@@ -792,7 +868,7 @@ async def _dispatch_fleet(pool: int, failures: list[_TenantFailure]) -> str:
         record_campaign_dials(dialled=dialled, blocked=blocked)
     return (
         f"dialled={dialled} blocked={blocked} exhausted={exhausted} "
-        f"started={started} starved={len(starved)} callbacks={callbacks_dialled}"
+        f"started={started} short={len(short)} callbacks={callbacks_dialled}"
     )
 
 
@@ -874,96 +950,45 @@ async def _settle_each(settling: list[_Settling], failures: list[_TenantFailure]
 
 
 async def _plan_tenant(
-    work: TenantWork, pool: int
-) -> tuple[int, list[tuple[UUID, UUID, int, dict[str, Any]]], list[_Settling]]:
-    """One tenant's schedules fired and campaigns budgeted: `(started, planned slices,
-    campaigns outside their hours)`."""
+    tenant_id: UUID, shared: _Shared
+) -> tuple[list[tuple[UUID, UUID, int, dict[str, Any]]], list[_Settling]]:
+    """The lines a client was given, spent across its campaigns: `(planned slices, campaigns that
+    only settle)`. Oldest campaign first, so which one gets the lines is the same from one pass to
+    the next."""
     planned: list[tuple[UUID, UUID, int, dict[str, Any]]] = []
     settling: list[_Settling] = []
-    # Scheduled starts FIRST, so a campaign whose start time arrived this tick dials
-    # in this tick rather than the next one — the budget read below then sees it as
-    # `running` like any other. The 30 seconds saved are not the point; the point is
-    # that "starts at 10:00" and "first dial at 10:00:30" differ by a tick's worth of
-    # explaining. Reached only after the big red switch check at the top of `_run_tick`,
-    # which is what stops a schedule firing into a halted platform.
-    started_here = await _fire_due_schedules(work.tenant_id) if work.has_due_schedule else 0
-    if not (work.has_running_campaign or started_here):
-        return started_here, planned, settling
-    async with tenant_session(work.tenant_id) as session:
-        row = (
-            await session.execute(
-                _TENANT_BUDGET_SQL,
-                {
-                    "tid": work.tenant_id,
-                    "statuses": list(ACTIVE_STATUSES),
-                    "horizon": ACTIVE_CALL_HORIZON,
-                },
-            )
-        ).first()
-        # Clamped to the pool: rule 3 can only ever narrow rules 1+2, never widen
-        # them. See `tenant_line_ceiling` for why the clamp is not a `plans` constraint.
-        ceiling = tenant_line_ceiling(row[0] if row is not None else None, pool)
-        # The account's own call lines are the hard ceiling (`tenancy/call_lines.py`):
-        # `dispatch_call` refuses any call past them, so budgeting above them only buys
-        # refused dials.
-        ceiling = min(ceiling, (await read_call_lines(session, tenant_id=work.tenant_id)).lines)
+    async with tenant_session(tenant_id) as session:
         # The campaign may have been paused between the scan and this read — that is
         # a race the client WINS, and it costs one session, not a dial.
-        campaigns: list[dict[str, Any]] = list(row[1] or []) if row is not None else []
+        campaigns = (await session.execute(_TENANT_CAMPAIGNS_SQL)).scalar() or []
         if not campaigns:
-            return started_here, planned, settling
-
-        # Rule 3 is a TENANT budget, spent ONCE across that tenant's campaigns.
-        # Computing it per campaign let a tenant with two running campaigns claim
-        # twice its ceiling — and the surplus comes out of the shared pool that
-        # keeps another tenant's receptionist answering (rule 1's whole point).
-        # Oldest campaign first, so which one gets the lines is deterministic
-        # rather than whatever order the planner returned.
-        tenant_budget = max(0, ceiling - work.active_outbound)
-
+            return planned, settling
+        budget = shared.given.get(tenant_id, 0)
         now_ist = compliance_service.ist_now()
         # One holiday list for the business (W6.3): read once, it closes every campaign.
         on_holiday = await holiday_today(session, now_ist)
         for campaign in campaigns:
-            campaign_id = campaign["id"]
-            slider = campaign["concurrency"]
-            retry_policy = campaign["retry_policy"]
-            calling_hours = campaign["calling_hours"]
+            campaign_id = UUID(str(campaign["id"]))
+            retry_policy = campaign["retry_policy"] or {}
             # The calling window, the platform's and the campaign's own narrowing, asked
             # BEFORE claiming: a closed window blocks every contact identically, so
             # claiming them only to refund each one stamps a try on people nobody rang,
             # all night, every tick. The per-dial gate still enforces the platform window
             # on everything claimed. A campaign outside its hours is still VISITED
             # (`_settle_out_of_hours`): its last calls end after the window closes, and
-            # without the visit it would say "running" with nobody left until morning.
-            if on_holiday or not campaign_hours_open(calling_hours, now_ist):
-                settling.append(
-                    _Settling(work.tenant_id, UUID(str(campaign_id)), retry_policy or {})
-                )
+            # without the visit it would say "running" with nobody left until morning. So is one
+            # with nobody due, at its own setting, or waiting for a line: its finished list still
+            # completes and its unanswered dials still go back on the ladder.
+            closed = on_holiday or not campaign_hours_open(campaign["calling_hours"], now_ist)
+            # What it would place now, so a campaign with one person due does not sit on the lines
+            # of the client's next one.
+            slots = 0 if closed else min(budget, shared.wants(tenant_id, campaign_id))
+            if slots <= 0:
+                settling.append(_Settling(tenant_id, campaign_id, retry_policy))
                 continue
-            if tenant_budget <= 0:
-                # Every line in use by this tenant's earlier campaigns: this one waits for
-                # a line, but its finished list still completes and its unanswered dials
-                # still go back on the ladder.
-                settling.append(
-                    _Settling(work.tenant_id, UUID(str(campaign_id)), retry_policy or {})
-                )
-                continue
-            # Rule 4 under rule 3: what the slider leaves after this campaign's calls still
-            # on, bounded by what the tenant has left. The slider is calls at once, not
-            # claims per tick: counted per tick, a campaign set to two rang two more people
-            # every thirty seconds while the first two talked, up to the tenant's ceiling.
-            free = int(slider) - int(campaign["on_air"])
-            if free <= 0:
-                # At its slider: settled like a campaign waiting for a tenant line.
-                settling.append(
-                    _Settling(work.tenant_id, UUID(str(campaign_id)), retry_policy or {})
-                )
-                continue
-            slots = min(free, tenant_budget)
-            tenant_budget -= slots
-            planned.append((work.tenant_id, UUID(str(campaign_id)), slots, retry_policy or {}))
-    return started_here, planned, settling
+            budget -= slots
+            planned.append((tenant_id, campaign_id, slots, retry_policy))
+    return planned, settling
 
 
 async def _fire_due_schedules(tenant_id: UUID) -> int:
@@ -2111,19 +2136,24 @@ async def _settle_unconfirmed_dial(
     await _exhaust_contact(session, contact_id, tenant_id=tenant_id, campaign_id=campaign_id)
 
 
+async def _dials_out_on(engine: str) -> bool:
+    """Is an agent or campaign of ours still on this engine?"""
+    async with untenanted_session() as session:
+        used = await session.execute(
+            text(
+                "SELECT EXISTS (SELECT 1 FROM engine_agent_routes WHERE engine = :engine "
+                "AND active AND left_at IS NULL)"
+            ),
+            {"engine": engine},
+        )
+    return bool(used.scalar())
+
+
 async def _another_engine_dials() -> bool:
     """Is some engine other than the selected one still placing calls: in reach, with an agent
     or campaign of ours not moved off it, and not held?"""
     for engine in engines_holding_credentials()[1:]:
-        async with untenanted_session() as session:
-            used = await session.execute(
-                text(
-                    "SELECT EXISTS (SELECT 1 FROM engine_agent_routes WHERE engine = :engine "
-                    "AND active AND left_at IS NULL)"
-                ),
-                {"engine": engine.name},
-            )
-        if not used.scalar():
+        if not await _dials_out_on(engine.name):
             continue
         with acting_on(engine.name):
             if not await hold_is_on() and await dial_backoff_remaining_s() == 0:

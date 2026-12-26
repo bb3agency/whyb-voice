@@ -14,14 +14,12 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 import pytest
-from apps.api.agents import service as agents_service
 from apps.api.agents.service import unconfirmed_engine_call_id
 from apps.api.crm.service import NOT_PLACED_WORDS, get_call
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
-from apps.api.engine import dial_lines
-from apps.api.engine.acting import handle_pattern
 from apps.api.engine.fake import FakeEngine
+from apps.api.engine.line_pool import read_pool
 from apps.workers import pipeline
 from apps.workers.engine_delivery import FindsPlacedCalls
 from sqlalchemy import text
@@ -106,14 +104,7 @@ async def _sweep(
 
 async def _lines_in_use(tenant_id: uuid.UUID) -> int:
     async with tenant_session(tenant_id) as session:
-        return await agents_service._platform_scalar(
-            session,
-            agents_service._ENGINE_LINES_IN_USE_SQL,
-            {
-                "handles": handle_pattern("fake"),
-                "horizon": dial_lines.ENGINE_LINE_HORIZON.total_seconds(),
-            },
-        )
+        return (await read_pool(session, outbound=1)).calls_on
 
 
 # --- the sweep ---------------------------------------------------------------------------

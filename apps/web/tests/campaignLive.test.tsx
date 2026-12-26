@@ -74,7 +74,7 @@ describe("the live panel of a running campaign", () => {
     );
     // One person listed of the two the count says are on a call: the rest are counted.
     expect(container.textContent).toContain("and 1 more");
-    expect(container.textContent).toContain("2 of 3");
+    expect(container.textContent).toContain("2 of 3 calls at once");
   });
 
   it("keeps who is on a call on screen when one re-read fails", async () => {
@@ -100,13 +100,70 @@ describe("the live panel of a running campaign", () => {
   it("says the account's call lines hold it to fewer calls at once than it asked for", async () => {
     await renderClientPage(
       campaignPage(),
-      routes(progressFixture({ ...LAUNCHED, contacts: { pending: 4 }, total: 4, concurrency: 5, effective_concurrency: 2 }), {
+      routes(progressFixture({
+        ...LAUNCHED,
+        contacts: { pending: 4 },
+        total: 4,
+        concurrency: 5,
+        effective_concurrency: 2,
+        speed: { now: 0, up_to: 2, floor: 2, limited_by: "client_limit" },
+      }), {
         "/v1/call-lines": { call_lines: 2, in_progress: 1, on_trial: false },
       }),
     );
     await openTab("Progress");
     fireEvent.click(await screen.findByRole("button", { name: "About Calls at once" }));
     expect((await screen.findAllByText(/^Your account's limit. This campaign is set to 5./)).length).toBeGreaterThan(0);
+  });
+
+  it("says when it will end, and why it has fewer lines than it could", async () => {
+    vi.setSystemTime(new Date("2026-10-14T05:30:00Z")); // 11:00 am in India
+    const { container } = await renderClientPage(
+      campaignPage(),
+      routes(
+        progressFixture({
+          ...LAUNCHED,
+          contacts: { pending: 345, connected: 655 },
+          total: 1000,
+          concurrency: 10,
+          effective_concurrency: 10,
+          speed: { now: 0, up_to: 4, floor: 2, limited_by: "lines_shared" },
+          finish: {
+            state: "ready",
+            at: "2026-10-14T08:34:00Z",
+            from: "2026-10-14T08:10:00Z",
+            to: "2026-10-14T09:21:00Z",
+            based_on: "campaign",
+            calls_used: 655,
+          },
+        }),
+      ),
+    );
+    await openTab("Progress");
+    expect(await screen.findByText("2:05 pm today")).toBeTruthy();
+    expect(container.textContent).toContain("0 of 4 calls at once");
+    expect(container.textContent).toContain("Lines are busy now. It speeds up when they free.");
+    expect(container.textContent).toContain("1:40 pm and 2:50 pm");
+  });
+
+  it("says no finish while it waits for its hours, and what it waits for", async () => {
+    const { container } = await renderClientPage(
+      campaignPage(),
+      routes(
+        progressFixture({
+          ...LAUNCHED,
+          contacts: { pending: 4 },
+          total: 4,
+          waiting_for_calling_hours: true,
+          speed: { now: 0, up_to: 0, floor: 2, limited_by: "not_calling" },
+          finish: { state: "ready", at: "2026-10-15T08:34:00Z", from: null, to: null, based_on: "campaign", calls_used: 40 },
+        }),
+      ),
+    );
+    await openTab("Progress");
+    expect((await screen.findAllByText(/^Waiting for calling hours/)).length).toBeGreaterThan(0);
+    expect(container.textContent).not.toContain("Done by about");
+    expect(container.textContent).not.toContain("calls at once");
   });
 
   it("asks for nobody on a call while nobody is, and names the next try", async () => {

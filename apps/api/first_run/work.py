@@ -66,8 +66,6 @@ DEFAULT_TASK: Final[dict[FirstWork, str]] = {
 }
 #: The first campaign's name; the owner renames it on its page.
 FIRST_CAMPAIGN_NAME: Final = "Your first calls"
-#: The new-campaign form's own default (`campaigns/routes.CreateCampaignIn.concurrency`).
-FIRST_CAMPAIGN_CONCURRENCY: Final = 3
 #: Why the first run saved a script, shown in its Versions list (`campaigns/script_history`).
 READY_MADE_REASON: Final = "The ready-made script for this job."
 RENAMED_REASON: Final = "The agent's new name was put in the script."
@@ -597,7 +595,7 @@ async def start_work(
             classification="service",
             number_id=None,
             dlt_template_id=None,
-            concurrency=FIRST_CAMPAIGN_CONCURRENCY,
+            concurrency=campaigns_service.max_concurrency(),
             calling_hours=calling_hours_of(row),
         )
         await workspace.save_main_task(session, campaign_id, task)

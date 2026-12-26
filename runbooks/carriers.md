@@ -275,8 +275,9 @@ the phone line alone) makes of the same calls at our 30-second step.
 
 ## Plivo's calls against ours
 
-Three worker jobs compare what Plivo holds with our records (`apps/workers/carrier_reconcile.py`,
-`apps/api/engine/plivo_calls.py`; plivo.com/docs/voice/api/calls, read 11 Dec 2026). They run only while
+Four worker jobs compare what Plivo holds with our records (`apps/workers/carrier_reconcile.py`,
+`apps/workers/line_truth.py`, `apps/api/engine/plivo_calls.py`; plivo.com/docs/voice/api/calls, read
+11 Dec 2026). They run only while
 the Plivo keys are saved, whichever engine is selected.
 
 - **Live calls, every five minutes** (`sweep_plivo_live_calls`). A call Plivo has live holds one of the
@@ -294,6 +295,14 @@ the Plivo keys are saved, whichever engine is selected.
   do-not-call, consent withdrawn), when the calling window is closed (the platform's 9am to 9pm IST,
   narrowed by the campaign's own hours), or when our records already closed its call. The call's reason
   then starts with queue_cancelled and says which. A queued dial that matches no call of ours is reported and left.
+- **Lines on now, every five minutes** (`compare_plivo_lines`). Plivo's live and queued calls, over our
+  account and every client's sub-account, each counted once, beside the lines we count. A call of ours
+  Plivo no longer has is ended as its hang-up callback would have ended it; lines only Plivo knows of are
+  left free by every dial until the next look. Both numbers are on `GET /v1/ops/call-capacity`, and
+  `plivo_lines_unexplained` says when they differ twice running.
+  **To prove on the real account (gate E-10):** that a call put through by `<Dial>` is two in Plivo's live
+  list, that a call at the limit is refused as its page says, and that a dial the call service places is
+  listed under the id the dial was given.
 - **Yesterday's records, each morning** (`reconcile_plivo_calls`, 07:41 to 10:41 IST, each run continuing
   where the last stopped). Every Plivo call record that ended yesterday (IST) is matched to a call of ours.
   A day the morning's runs did not finish is read once more the next morning, after that day's own; Plivo

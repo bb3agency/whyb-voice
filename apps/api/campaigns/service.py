@@ -654,20 +654,17 @@ def tenant_line_ceiling(configured: int | None, pool: int) -> int:
     is allowed the pool. The clamp is here rather than a CHECK on `plans` because the pool
     is computed from live settings, and a plan row selling more lines than exist is a
     commercial promise to correct with a person, not a row to refuse. It is a cap, never a
-    floor; the dispatcher's starvation alarm covers the absence of floors.
-
-    The dispatcher budgets with this, and the campaign screen states the same figure
-    (`effective_concurrency`), so "up to N at once" is the number that dials.
+    floor: the guarantee is the sharing rule's (`engine/line_sharing`).
     """
     ceiling = pool if configured is None else int(configured)
     return max(0, min(ceiling, pool))
 
 
 async def effective_concurrency(session: AsyncSession, *, tenant_id: UUID, slider: int) -> int:
-    """The most calls this campaign can have at once right now: its slider, under the plan's
-    ceiling, under the shared outbound pool, under the account's own call lines (the
-    dispatcher budgets with the same three). Other campaigns of the same account share the
-    lines, so this is the most, not a promise."""
+    """The most calls this campaign can have at once: its slider, under the plan's ceiling, under
+    the shared outbound pool, under the most its account may have. Other campaigns and other
+    accounts share the lines, so this is the most, not a promise; what it can have now is
+    `campaigns/speed`."""
     configured = (
         await session.execute(
             text(f"SELECT ({plan_in_effect_sql('concurrency_ceiling', at=NOW_SQL)})"),
@@ -2496,6 +2493,9 @@ async def campaign_progress(session: AsyncSession, campaign_id: UUID) -> dict[st
         now_ist = compliance_clock.ist_now()
         waiting_for_hours = not campaign_hours_open(campaign[11], now_ist)
     pause_reason = about[10]
+    # Imported here: it reads the lines through modules that read this one.
+    from apps.api.campaigns.pace import pace_of
+
     return {
         "id": about[0],
         "name": about[1],
@@ -2519,6 +2519,16 @@ async def campaign_progress(session: AsyncSession, campaign_id: UUID) -> dict[st
         "waiting_for_calling_hours": waiting_for_hours,
         "effective_concurrency": await effective_concurrency(
             session, tenant_id=tenant_id, slider=int(campaign[2])
+        ),
+        **(
+            await pace_of(
+                session,
+                tenant_id=tenant_id,
+                campaign_id=campaign_id,
+                slider=int(campaign[2]),
+                status=status,
+                hours_open=not waiting_for_hours and not not_calling,
+            )
         ),
         "status": campaign[0],
         "launched_at": campaign[1],

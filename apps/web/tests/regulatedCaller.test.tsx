@@ -89,11 +89,10 @@ describe("where such a business would start a call", () => {
     const page = await renderClientPage(newCampaignPage(), {
       "/v1/me": BOUND,
       "/v1/agents": [AGENT],
-      "/v1/call-lines": { call_lines: 3, in_progress: 0, max_lines: 10, on_trial: false, being_applied: false },
     });
     expect(await screen.findByText(NEEDS_1600_COPY.title)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Contact us" }).getAttribute("href")).toMatch(/^mailto:/);
-    await waitFor(() => expect(page.calls.some((call) => call.path === "/v1/call-lines")).toBe(true));
+    await waitFor(() => expect(page.calls.some((call) => call.path === "/v1/agents")).toBe(true));
     expect(page.calls.filter((call) => call.method === "POST")).toEqual([]);
   });
 

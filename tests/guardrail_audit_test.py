@@ -472,6 +472,8 @@ class TestRlsCoverage:
         the DATABASE rather than the dict.
         """
         assert set(RLS_EXEMPT_TENANT_COLUMNS) == {
+            # D-1210: one row of what was measured of the lines all clients share. No client in it.
+            "call_capacity",
             "audit_log",
             # D-591: one episode of one alarm, for `/admin/ops/alerts`. Platform
             # machinery, not client data — and most alarms (the SIGTERM handler, the

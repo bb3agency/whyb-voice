@@ -141,6 +141,11 @@ WRITE_ONLY_BASELINE: dict[str, str] = {
         "rollback still honours what a line switched off. Closes when the release after D-1178 "
         "stops writing it and the one after that drops the column (hard rule 8)"
     ),
+    "Campaign.dial_held_until": (
+        "read inside the database by `call_line_scan()` (migration d9f4b1c7e263), which every "
+        "dial and every dispatch pass asks and which this scan of Python cannot see. Closes if "
+        "that function's body ever moves into Python"
+    ),
     "HandoffAttempt.leg_cost_reported": (
         "an UNANSWERED VENDOR QUESTION held as a column rather than as a guess (D-533). "
         "The voice platform reports a cost for the transferred leg separately from the "

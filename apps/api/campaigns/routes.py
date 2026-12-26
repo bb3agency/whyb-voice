@@ -22,7 +22,7 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import AfterValidator, Field, StringConstraints, model_validator
+from pydantic import AfterValidator, ConfigDict, Field, StringConstraints, model_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.config import CAMPAIGN_CONCURRENCY_CEILING, CAMPAIGN_RETRY_ATTEMPTS_CEILING
@@ -37,6 +37,7 @@ from apps.api.campaigns import (
     cut_short,
     engine_numbers,
     estimate,
+    finish,
     line_types,
     number_holds,
     own_numbers,
@@ -47,6 +48,9 @@ from apps.api.campaigns import (
 from apps.api.campaigns import engine_agent as campaign_engine_agent
 from apps.api.campaigns import workspace as campaign_workspace
 from apps.api.campaigns.consent_again import ConsentStep, consent_step, record_consent
+from apps.api.campaigns.finish import FinishState
+from apps.api.campaigns.finish_shapes import FinishSource
+from apps.api.campaigns.speed import LimitedBy
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.pacing import RECENT_SKIP_MAX_DAYS, RECENT_SKIP_MIN_DAYS
 from apps.api.core.auth import client_request_ip, requires
@@ -176,8 +180,10 @@ class CreateCampaignIn(Strict):
     main_task: str | None = Field(default=None, max_length=campaign_workspace.MAIN_TASK_MAX)
     number_id: UUID | None = None
     dlt_template_id: UUID | None = None
-    #: Held to the console's `campaign_max_concurrency` (`service.validated_concurrency`).
-    concurrency: int = Field(default=3, ge=1, le=CAMPAIGN_CONCURRENCY_CEILING)
+    #: Held to the console's `campaign_max_concurrency` (`service.validated_concurrency`). Left
+    #: out, it is that most: lines are shared by one rule (D-1210), so a new campaign goes as
+    #: fast as they allow and slows by itself.
+    concurrency: int | None = Field(default=None, ge=1, le=CAMPAIGN_CONCURRENCY_CEILING)
     # None = the business's calling hours (Sources and hours), inside the platform window.
     calling_hours: CallingHoursIn | None = None
     #: None = the business's calling days.
@@ -648,6 +654,36 @@ PauseReason = Literal[
 ]
 
 
+class CampaignSpeedOut(Strict):
+    """How many calls at once this campaign has (`campaigns/speed`)."""
+
+    #: Its calls on now.
+    now: int
+    #: The most it can have now; it moves as other businesses begin and end.
+    up_to: int
+    #: What it is given before any business is given more.
+    floor: int
+    #: Why not more than `up_to`: its own setting, the most the account may have, other businesses
+    #: calling at the same time, fewer people due, or it calls nobody now.
+    limited_by: LimitedBy
+
+
+class CampaignFinishOut(Strict):
+    """When it will be over (`campaigns/finish`). Instants; the screen shows them in IST."""
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    #: `learning`: too few past calls to say, or not worked out yet. `at`, `from` and `to` are set
+    #: while `ready`; `at` alone, when known, once `done`.
+    state: FinishState
+    at: datetime | None = None
+    from_: datetime | None = Field(default=None, alias="from")
+    to: datetime | None = None
+    #: Whose past calls it rests on most, and how many of them.
+    based_on: FinishSource | None = None
+    calls_used: int = 0
+
+
 class ProgressOut(Strict):
     id: UUID
     name: str
@@ -681,6 +717,8 @@ class ProgressOut(Strict):
     #: The most calls at once this campaign can have now: its setting, under the plan's
     #: ceiling and the shared line pool (`service.effective_concurrency`).
     effective_concurrency: int
+    speed: CampaignSpeedOut
+    finish: CampaignFinishOut
     status: str
     launched_at: datetime | None
     concurrency: int
@@ -1078,7 +1116,9 @@ async def create_campaign(
             classification=payload.classification,
             number_id=payload.number_id,
             dlt_template_id=payload.dlt_template_id,
-            concurrency=service.validated_concurrency(payload.concurrency),
+            concurrency=service.validated_concurrency(
+                payload.concurrency or service.max_concurrency()
+            ),
             calling_hours=payload.calling_hours.model_dump() if payload.calling_hours else None,
             calling_days=list(payload.calling_days) if payload.calling_days else None,
             consent_source=(
@@ -2442,6 +2482,34 @@ async def complaint_review(
             object_id=str(campaign_id),
             ip=client_request_ip(request),
         )
+
+
+@router.post(
+    "/{campaign_id}/finish-estimate",
+    status_code=202,
+    response_model=CampaignFinishOut,
+    openapi_extra=permission_meta("leads:dispatch"),
+    summary="Work out when this campaign would be over, also before it starts",
+    description=(
+        "Answers what is known now and has it worked out again; read `finish` on the campaign "
+        "a few seconds later."
+    ),
+)
+async def ask_for_finish_estimate(
+    campaign_id: UUID,
+    session: Session,
+    principal: Principal = Depends(requires("leads:dispatch")),
+) -> CampaignFinishOut:
+    assert principal.tenant_id is not None
+    status = await session.scalar(
+        text("SELECT status FROM campaigns WHERE id = :id"), {"id": campaign_id}
+    )
+    if status is None:
+        raise ProblemError.not_found("Campaign")
+    known = await finish.read_finish(session, campaign_id=campaign_id, status=str(status))
+    if status in ("draft", "scheduled", "running"):
+        await finish.ask_for_finish(tenant_id=principal.tenant_id, campaign_id=campaign_id)
+    return CampaignFinishOut.model_validate(known.as_out())
 
 
 @router.get(

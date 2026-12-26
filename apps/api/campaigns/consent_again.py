@@ -114,8 +114,9 @@ async def record_consent(
         )
     await session.execute(
         text(
+            # What held it back is gone, so it calls at the next tick rather than a minute on.
             "UPDATE campaigns SET consent_source = :source, consent_collected_at = :at, "
-            "updated_at = now() WHERE id = :cid"
+            "dial_held_until = NULL, updated_at = now() WHERE id = :cid"
         ),
         {"source": source, "at": collected_at, "cid": campaign_id},
     )

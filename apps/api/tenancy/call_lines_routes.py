@@ -41,9 +41,7 @@ from apps.api.engine.dial_lines import engine_concurrency_cap
 from apps.api.tenancy import call_line_requests as requests_
 from apps.api.tenancy.call_line_requests import LineRequest, RequestStatus
 from apps.api.tenancy.call_lines import (
-    PAID_CALL_LINES_DEFAULT,
     SELF_SERVE_LINES_MAX,
-    TRIAL_CALL_LINES_DEFAULT,
     CallLines,
     SelfServeRefusal,
     calls_in_progress,
@@ -82,9 +80,9 @@ class CallLineRequestAdminOut(BaseModel):
 class CallLinesOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    #: The number of calls at once in force.
+    #: The most calls at once it may have now.
     call_lines: int
-    #: The operator's choice; `null` is WHYB Voice's default.
+    #: A number of its own; `null` is what every client has.
     call_lines_chosen: int | None
     #: `organization` when an operator chose it, `platform` for the default.
     source: Literal["organization", "platform"]
@@ -92,13 +90,16 @@ class CallLinesOut(BaseModel):
     on_trial: bool
     min_lines: int
     max_lines: int
+    #: The most a paying client may have without a number of its own, and a free trial.
     paid_default: int
     trial_default: int
+    #: The calls at once every client is given before any client is given more.
+    guaranteed: int
     #: The voice platform account's ceiling on calls at once, shared by every client; null on
     #: an engine that holds none of ours.
     account_ceiling: int | None
-    #: Calls at once granted to every other active client, counting a client on the default
-    #: as a paying one (a trial's default is lower), so it is an upper bound.
+    #: Calls at once every other active client may count on: its own number, else what every
+    #: client is guaranteed.
     lines_elsewhere_at_most: int
     #: The client's request for more, while it waits on us.
     open_request: CallLineRequestAdminOut | None = None
@@ -129,7 +130,8 @@ async def lines_elsewhere(directory: AsyncSession, *, tenant_id: UUID) -> int:
     return int(
         (
             await directory.execute(
-                _LINES_ELSEWHERE, {"tid": tenant_id, "paid_default": PAID_CALL_LINES_DEFAULT}
+                _LINES_ELSEWHERE,
+                {"tid": tenant_id, "paid_default": get_settings().client_lines_guaranteed},
             )
         ).scalar_one()
     )
@@ -145,8 +147,9 @@ def _out(
         on_trial=state.on_trial,
         min_lines=CALL_LINES_MIN,
         max_lines=CALL_LINES_MAX,
-        paid_default=PAID_CALL_LINES_DEFAULT,
-        trial_default=TRIAL_CALL_LINES_DEFAULT,
+        paid_default=get_settings().client_lines_most,
+        trial_default=get_settings().trial_client_lines,
+        guaranteed=get_settings().client_lines_guaranteed,
         account_ceiling=engine_concurrency_cap(),
         lines_elsewhere_at_most=elsewhere,
         open_request=open_request,
@@ -170,9 +173,10 @@ async def _admin_request(
 
 
 _DESCRIPTION = (
-    "How many calls this client may have at once. `null` is WHYB Voice's default: "
-    f"{PAID_CALL_LINES_DEFAULT} for a paying client, {TRIAL_CALL_LINES_DEFAULT} on a free "
-    f"trial; a chosen value is {CALL_LINES_MIN}-{CALL_LINES_MAX}. Every dial counts the "
+    "The most calls this client may have at once. Every client is given `guaranteed` first and "
+    "more while others leave lines free, up to `paid_default`, or `trial_default` on a free trial. "
+    f"A number of its own, {CALL_LINES_MIN}-{CALL_LINES_MAX}, is its most instead; `null` clears "
+    "it. Every dial counts the "
     "client's calls in progress and refuses one more with `call_lines_busy`. `open_request` "
     "is the client's request for more, if one waits; raising the lines above what the client "
     "had closes it at once."
@@ -391,7 +395,9 @@ class ClientCallLinesOut(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    #: The most calls at once it may have, and how many it is given before any client gets more.
     call_lines: int
+    guaranteed: int
     in_progress: int
     on_trial: bool
     #: The most an account can have; a request asks for at most this.
@@ -427,6 +433,7 @@ async def get_my_call_lines(principal: ClientReader) -> ClientCallLinesOut:
     price = get_settings().extra_call_line_inr_per_month
     return ClientCallLinesOut(
         call_lines=state.lines,
+        guaranteed=min(state.lines, get_settings().client_lines_guaranteed),
         in_progress=busy,
         on_trial=state.on_trial,
         max_lines=CALL_LINES_MAX,

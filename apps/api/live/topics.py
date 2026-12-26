@@ -168,6 +168,8 @@ TABLE_TOPICS: Final[dict[str, Topic]] = {
     "pipecat_agents": "agents",
     "voice_dictionaries": "agents",
     "voice_calls": "calls",
+    "relayed_calls": "calls",
+    "campaign_finishes": "campaigns",
     "recording_hearings": "calls",
     "extraction_schemas": "agents",
     "action_tools": "agents",
@@ -305,6 +307,10 @@ _PERSONAL = (
 #: Tables whose writes announce nothing, with the reason. A new table goes in one map or
 #: the other; the test refuses a table in neither.
 QUIET_TABLES: Final[dict[str, str]] = {
+    "call_capacity": (
+        "what workers measured of the lines all clients share, one row for the platform; the "
+        "operators' page reads it with the calls on now, which move far oftener"
+    ),
     "api_keys": "an account's API keys, changed only from their own screen, which refetches",
     "carrier_accounts": (
         "each client's sub-account at the phone company, written by workers; "

@@ -3,8 +3,8 @@
 /**
  * CALLS AT ONCE (F7): how many calls this client may have in progress together.
  *
- * WHYB Voice's default is two for a paying client and one on a free trial; an operator may set
- * another. Our dial gate counts, and holds only the calls the client places. A failed
+ * The most, not a share (D-1210): every client is guaranteed a few and gets more while lines are
+ * free, up to this. An operator may set another most. Our dial gate counts, and holds only the calls the client places. A failed
  * read offers no control, so an operator never saves over a value they could not see.
  *
  * When the client has asked for more, the request sits beside the control: who asked, how
@@ -102,10 +102,10 @@ export function CallLinesPanel({ tenantId, canWrite }: { tenantId: string; canWr
                 }
                 info={
                   <p>
-                    How many calls this client can have in progress together. The default is{" "}
+                    The most calls this client can have in progress together, in and out. The default is{" "}
                     {data.paid_default} for a paying client and {data.trial_default} on a free trial.
-                    While that many are on, calls this client places wait. People who ring in are
-                    still answered.
+                    {" "}{data.guaranteed} are always theirs; the rest are shared with every client. While
+                    their lines are busy, calls this client places wait. People who ring in are still answered.
                   </p>
                 }
                 value={callsAtOnce(data.call_lines)}

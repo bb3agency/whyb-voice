@@ -59,13 +59,15 @@ the client's own system.
 
 ## When a campaign starts
 
-Start does not ring everybody. It marks the campaign running; a dialler looks at it every 30 seconds.
+Start does not ring everybody. It marks the campaign running; a dialler looks at it every 30 seconds,
+and again within about a second each time a call ends.
 
 1. **At Start**, the whole campaign is checked once (script, agent, credit, number, people who may be
    called) and everything to fix is shown in one list.
-2. **Every 30 seconds** it works out how many calls it can make. Calls at once are limited (setting, 10
-   on Plivo) and about a third are kept free for people calling in, so about 7 at a time
-   across all clients. It marks the next people, so nobody is rung twice.
+2. **Each look** works out how many calls it can make. Calls at once are limited (10 on our call service,
+   50 on Plivo, both settings) and about a third are kept free for people calling in, so about 7 at a time
+   across all clients. Every client calling gets 2 first, calls in and out together, and the rest is
+   shared evenly up to 10 each. Nobody's call is cut. It marks the next people, so nobody is rung twice.
 3. **Before each call** that person is checked again: do-not-call list, 9 am to 9 pm and the business's own hours, credit.
 4. **The call:** a copy is woken first if none is free, Plivo rings, a mailbox is told from a person (a
    mailbox is hung up on), then her first line with the name filled in. A call back also says
@@ -73,6 +75,9 @@ Start does not ring everybody. It marks the campaign running; a dialler looks at
    that call. A call we place never opens with "how can I help you".
 5. **Afterwards:** busy or no answer is tried again after 30 minutes, then 2 hours, at another time of day, 3
    tries in all unless changed. "Don't call me again" puts them on the do-not-call list at once.
+
+The campaign's page says how many calls at once it can have now and why, and when it should end, as a
+time and a range worked out from how its own calls and others like them have gone.
 
 Started at 10 pm, nothing rings until morning. Paused, no new call starts and talks already on finish.
 

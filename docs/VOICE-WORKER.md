@@ -735,9 +735,10 @@ Gates L-1 to L-5.
   rest of the document runs "only after stream disconnects", so a stream our loop did not take ends
   there too, and not in silence. On Exotel the step after the stream is the flow's Connect step
   (`runbooks/carriers.md`); without it, or without a phone to ring, the call ends.
-- One business has at most `own_loop_places_per_business_pct` of the places (70% unless changed), and
-  never more than its plan's calls at once. Inside that its callers come before its campaigns, and the
-  last places of the whole loop are kept from every campaign.
+- One business's callers have at most `own_loop_places_per_business_pct` of the places (70% unless
+  changed), and so have its calls out; neither uses up the other's, and together they never pass
+  `client_lines_most` (10), or the business's own number when that is higher. The last places of the
+  whole loop are kept from every campaign (FLOWS §5, D-1210).
 - `/healthz` tells anybody `status` and `api`. `calls`, `max_calls` and the rest need
   `Authorization: Bearer` with the loop's own secret.
 - `calls` on `/healthz`, and the room it leaves, count only calls our API has opened. Anybody can open
