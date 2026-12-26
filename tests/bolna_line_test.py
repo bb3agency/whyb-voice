@@ -359,6 +359,21 @@ async def test_a_release_that_died_halfway_finishes_on_the_next_try(plivo: Plivo
     assert plivo.apps == {} and plivo.numbers[NUMBER[1:]]["application"] == BOLNAS_APP
 
 
+async def test_a_hold_after_an_unfinished_release_gives_back_what_the_number_has_now(
+    plivo: PlivoAccount,
+) -> None:
+    await carrier_hold.hold_number(NUMBER, to=OWNER)
+    plivo.refuse = ("DELETE", "/")
+    with pytest.raises(ProblemError):
+        await carrier_hold.release_number(NUMBER)
+    # Its hold is still there, and meanwhile the number was given another application.
+    moved = "/v1/Account/MATEST/Application/777/"
+    plivo.numbers[NUMBER[1:]]["application"] = moved
+    assert await carrier_hold.hold_number(NUMBER, to=OWNER)
+    assert await carrier_hold.release_number(NUMBER)
+    assert plivo.numbers[NUMBER[1:]]["application"] == moved and plivo.apps == {}
+
+
 async def test_a_number_with_no_application_is_given_back_with_none(plivo: PlivoAccount) -> None:
     plivo.numbers[NUMBER[1:]]["application"] = None
     await carrier_hold.hold_number(NUMBER, to=OWNER)

@@ -118,11 +118,19 @@ async def hold_number(e164: E164, *, to: E164) -> bool:
         # A client's number lives in its own sub-account, whose numbers link only to its own
         # applications (D-1126), so the hold is made there.
         held = await plivo.application_named(name, subaccount=owner)
-        if held is None:
-            was = application_id(current)
+        was = application_id(current)
+        if held is None or was != str(held["app_id"]):
+            # Whatever the number answers through now is what it is given back. The hold's own
+            # record is read only while the number points at it: one left by a release that did not
+            # finish remembers what the number had then, which may have been changed since.
             if current is not None and was is None:
                 log.warning("carrier_hold_unknown_answering", extra={"carrier": "plivo"})
                 return False
+        else:
+            was = _was_of(held)
+            if was is None:
+                raise _lost_record()
+        if held is None:
             if owner is not None:
                 # Held on the main account before it was moved here, and pointing elsewhere
                 # since: Plivo keeps one of a name over all accounts (`calls_application`).
@@ -136,11 +144,8 @@ async def hold_number(e164: E164, *, to: E164) -> bool:
                 subaccount=owner,
             )
         else:
-            was = _was_of(held)
-            if was is None:
-                raise _lost_record()
             app_id = await plivo.save_application(
-                name, answer_url=forward_address(to, was=was), app_id=str(held["app_id"])
+                name, answer_url=forward_address(to, was=was or _NONE), app_id=str(held["app_id"])
             )
         await plivo.point_number(e164, app_id)
     log.info("carrier_number_held", extra={"carrier": "plivo"})
