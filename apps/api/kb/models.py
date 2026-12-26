@@ -249,8 +249,8 @@ UPLOAD_NATIVE_KINDS: tuple[str, ...] = ("pdf", "url")
 UPLOAD_KINDS: tuple[str, ...] = (*UPLOAD_NATIVE_KINDS, *sorted(CONVERTIBLE_KINDS))
 
 #: The kinds whose words we read page by page into a copy (`apps/workers/kb_read.py`), with
-#: `read_state`. A PDF's words are what its agents are sent; a link is sent as its address,
-#: so its copy is ours to open and search (D-868, `kb.service.upload_reaches_agents`).
+#: `read_state`. That copy is all an agent has of either: a page we could not open is a page
+#: no call can use (D-868, `kb.service.upload_reaches_agents`).
 READ_COPY_KINDS: tuple[str, ...] = UPLOAD_NATIVE_KINDS
 
 #: `kb_uploads.read_state`, for a `READ_COPY_KINDS` row only.

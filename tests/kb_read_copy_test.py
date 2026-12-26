@@ -369,6 +369,31 @@ async def test_a_links_read_words_are_ours_and_stay_out_of_the_facts_block(
     assert (await _upload_row(tenant_id, row["id"]))["reaches_agents"] is True
 
 
+async def test_a_page_that_did_not_open_is_not_said_to_reach_the_agents(
+    s3: FakeS3, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its words are ours or nobody's: a call searches the copy we read (`kb_chunks`)."""
+
+    async def _shut(url: str) -> None:
+        return None
+
+    monkeypatch.setattr(kb_ingest, "fetch_page", _shut)
+    tenant_id, _agent = await _tenant_with_published_agent()
+    async with tenant_session(tenant_id) as session:
+        row = await uploads.create_link(
+            session,
+            tenant_id=tenant_id,
+            name="Prices page",
+            url="https://shop.example/prices",
+            submitted_by=None,
+            auto_approve=True,
+        )
+    await _ingest(tenant_id, row["source_id"])
+    held = await _upload_row(tenant_id, row["id"])
+    assert held["read_state"] == "failed"
+    assert held["reaches_agents"] is False
+
+
 # --- 3. Pip reads --------------------------------------------------------------------
 
 

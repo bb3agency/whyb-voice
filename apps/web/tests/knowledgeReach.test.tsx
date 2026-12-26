@@ -95,6 +95,15 @@ describe("which kinds reach the agents", () => {
     expect(refused.tone).toBe("stop");
   });
 
+  it("never calls a page in use that we could not open, and says why", () => {
+    const shut = uploadState(
+      upload({ source_kind: "url", is_live: true, read_state: "failed", reaches_agents: false, read_detail: "We could not open that page." }),
+    );
+    expect(shut.label).toBe("Could not be read");
+    expect(shut.meaning).toBe("We could not open that page.");
+    expect(shut.tone).toBe("stop");
+  });
+
   it("says while the words are being read, and when they could not be", () => {
     const reading = upload({ read_state: "reading", is_live: false, ingest_status: "processing" });
     expect(uploadState(reading).label).toBe("Being read");
