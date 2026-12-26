@@ -42,6 +42,9 @@ ADMIN_CONSOLE_BASE = f"https://admin.{DOMAIN}"
 ADMIN_BOOTSTRAP_PATH = "/auth/admin/bootstrap"
 ADMIN_RESET_PASSWORD_PATH = "/auth/admin/reset-password"
 CLIENT_RESET_PASSWORD_PATH = "/auth/reset-password"
+#: Where a person asks for a reset link themselves, one page per realm.
+ADMIN_FORGOT_PASSWORD_PATH = "/auth/admin/forgot-password"
+CLIENT_FORGOT_PASSWORD_PATH = "/auth/forgot-password"
 CLIENT_ACCEPT_INVITE_PATH = "/auth/accept-invitation"
 #: The operator console's alarm board, linked from every alert email.
 ADMIN_OPS_ALERTS_PATH = "/admin/ops/alerts"
@@ -167,6 +170,12 @@ def password_reset_link(realm: str, token: str) -> str:
     return _link(console_base(realm), path, token)
 
 
+def forgot_password_link(realm: str) -> str:
+    """The page that asks for a reset link. No token: it does nothing until its owner asks."""
+    path = ADMIN_FORGOT_PASSWORD_PATH if realm == "admin" else CLIENT_FORGOT_PASSWORD_PATH
+    return f"{console_base(realm)}{path}"
+
+
 def accept_invitation_link(token: str) -> str:
     """The client-console invitation link.
 
@@ -231,6 +240,7 @@ __all__ = [
     "ADMIN_CALL_MISTAKES_PATH",
     "ADMIN_CLIENT_REQUESTS_PATH",
     "ADMIN_CONSOLE_BASE",
+    "ADMIN_FORGOT_PASSWORD_PATH",
     "ADMIN_HEALER_PATH",
     "ADMIN_OPS_ALERTS_PATH",
     "ADMIN_ORIGIN_PREFIXES",
@@ -239,6 +249,7 @@ __all__ = [
     "APEX_CREDENTIALED_PREFIXES",
     "CALL_LINES_FOCUS_QUERY",
     "CLIENT_ACCEPT_INVITE_PATH",
+    "CLIENT_FORGOT_PASSWORD_PATH",
     "CLIENT_RESET_PASSWORD_PATH",
     "CONSOLE_BASE",
     "TOKEN_PARAM",
@@ -253,6 +264,7 @@ __all__ = [
     "admin_healer_link",
     "client_console_redirect",
     "console_base",
+    "forgot_password_link",
     "ops_alerts_link",
     "password_reset_link",
 ]

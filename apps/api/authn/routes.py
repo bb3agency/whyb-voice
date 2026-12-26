@@ -444,6 +444,7 @@ def _realm_router(realm: str) -> APIRouter:
             password=payload.password,
             ip=client_request_ip(request),
         )
+        await service.end_replaced_session(realm=realm, token=read_token(request, realm))
         _set_cookie(response, request, realm, outcome.session)
         return LoginOut(status=outcome.status)
 
@@ -884,6 +885,9 @@ async def accept_invitation_with_password(
         password=payload.password,
         name=payload.name,
         ip=client_request_ip(request),
+    )
+    await service.end_replaced_session(
+        realm=invitations.INVITE_REALM, token=read_token(request, invitations.INVITE_REALM)
     )
     set_session_cookie(
         response,

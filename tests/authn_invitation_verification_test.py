@@ -348,8 +348,12 @@ async def test_an_invitation_to_a_closed_account_writes_no_credential(planted: P
     refused = await _redeem(raw, REDEMPTION_PASSWORD)
 
     assert refused.status_code == 409, refused.text
-    assert refused.json()["type"].endswith("/account_closed")
+    said = refused.json()
+    assert said["type"].endswith("/account_closed")
     assert await _user_id(address) is None
+    # Read by the person invited, who has no client's page to reopen it on.
+    assert "client" not in f"{said['detail']} {said['remediation']}"
+    assert "person who invited you" in said["remediation"]
 
 
 @pytest.mark.asyncio

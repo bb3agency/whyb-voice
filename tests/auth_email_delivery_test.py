@@ -258,6 +258,8 @@ def test_the_route_tree_resolver_can_see_the_app_at_all() -> None:
         ("the operator setup link", console_links.admin_bootstrap_link("tok")),
         ("the client password reset", console_links.password_reset_link("client", "tok")),
         ("the operator password reset", console_links.password_reset_link("admin", "tok")),
+        ("the client page that asks for one", console_links.forgot_password_link("client")),
+        ("the operator page that asks for one", console_links.forgot_password_link("admin")),
         ("the invitation link", console_links.accept_invitation_link("tok")),
         ("the alert mail's Ops > Alerts button", console_links.ops_alerts_link()),
     ],

@@ -32,7 +32,7 @@ from typing import Any
 
 import pytest
 from apps.api.core.queue import DEFAULT_QUEUE, QUEUES
-from apps.workers.email_render import SUBJECTS, render
+from apps.workers.email_render import SUBJECTS, WITHOUT_SECRET, render
 from apps.workers.settings import BulkWorkerSettings, WorkerSettings
 from scripts import dev
 from scripts.dev import _CODE_RE, _LINK_RE, Service, services
@@ -130,7 +130,7 @@ def test_every_kind_that_carries_a_secret_is_one_of_the_two_shapes() -> None:
     `make dev-otp` would have swallowed, on the one flow where the link IS the only copy
     of the secret.
     """
-    assert set(SUBJECTS) == _OTP_KINDS | _LINK_KINDS
+    assert set(SUBJECTS) == _OTP_KINDS | _LINK_KINDS | WITHOUT_SECRET
 
 
 def test_a_six_digit_number_that_is_not_a_code_is_not_printed_as_one() -> None:

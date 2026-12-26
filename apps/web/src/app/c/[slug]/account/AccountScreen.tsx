@@ -7,6 +7,7 @@ import { UserRound } from "lucide-react";
 import { AccountSentences } from "@/components/authn/accountRow";
 import { EmailRow, SessionsSection } from "@/components/authn/accountSections";
 import { MobileNumberRow } from "@/components/authn/mobileNumberRow";
+import { OwnNameRow } from "@/components/authn/ownNameRow";
 import { PasswordRow } from "@/components/authn/passwordRow";
 import { RowInfo, SentenceCard, SentenceRow } from "@/components/callSentence";
 import { PageStack, Panel } from "@/components/console/panel";
@@ -59,8 +60,9 @@ function OwnAccount() {
             verified={login?.email_verified ?? false}
             onVerified={retry}
           />
-          {/* Only once `/v1/me` has answered: before that it would offer "Add" to a person
-              who already has a number. */}
+          {/* These two only once `/v1/me` has answered: before that they would offer "Add" to a
+              person who already has a name and a number. */}
+          {me.data ? <OwnNameRow name={me.data.name ?? null} /> : null}
           {me.data ? <MobileNumberRow phone={me.data.phone ?? null} /> : null}
           {/* The bare call: the client realm has no step-up to answer. */}
           <PasswordRow realm="client" changePassword={(input) => clientAuthn.changePassword(input)} />

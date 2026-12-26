@@ -209,7 +209,7 @@ async def accept_with_password(
         # sessions revoked in their own transaction, and the refusal rolls back only the
         # burn — so an invitation to a closed account stayed redeemable and every replay
         # rewrote a password.
-        await assert_account_open(scoped, tenant_id=tenant_id)
+        await _assert_can_be_joined(scoped, tenant_id)
         # The name typed at acceptance wins; the operator's copy fills a blank one (D-695).
         user_id, created = await _find_or_create_user(
             email=invited_email, name=name or row[2], phone=row[3], at=at
@@ -366,6 +366,21 @@ async def _hold_redemption(scoped: AsyncSession, token_hash: str) -> None:
         raise admin_service.invitation_unusable()
 
 
+async def _assert_can_be_joined(scoped: AsyncSession, tenant_id: UUID) -> None:
+    """`assert_account_open`, in words for the person invited. The shared refusal speaks to an
+    operator: it says to reopen the account on the client's page."""
+    try:
+        await assert_account_open(scoped, tenant_id=tenant_id)
+    except ProblemError as refused:
+        if refused.code != "account_closed":
+            raise
+        raise ProblemError.conflict(
+            "account_closed",
+            "This business has closed its account, so nobody can join it.",
+            remediation="Ask the person who invited you.",
+        ) from refused
+
+
 async def _address_proved(user_id: UUID) -> bool:
     subject = await load_subject(INVITE_REALM, user_id)
     return subject is not None and subject.email_verified_at is not None
@@ -440,7 +455,8 @@ def _existing_password_needed() -> ProblemError:
 
 
 async def invited_address(token: str) -> str | None:
-    """The address a still-redeemable invitation was sent to, or None. Read-only.
+    """The address a still-redeemable invitation was sent to, or None. Read-only. Refuses an
+    invitation to an account that has closed: nothing may be made for somebody who cannot join.
 
     For the Google path, which must decide whether a person with no account may have one
     made BEFORE the invitation is burned: an invitation to the address Google has just
@@ -449,16 +465,21 @@ async def invited_address(token: str) -> str | None:
     """
     token_hash = sha256(token.encode()).hexdigest()
     async with invite_session(token_hash) as lookup:
-        email = (
+        row = (
             await lookup.execute(
                 text(
-                    "SELECT email FROM invitations WHERE token_hash = :hash "
+                    "SELECT email, tenant_id FROM invitations WHERE token_hash = :hash "
                     "AND used_at IS NULL AND expires_at > now()"
                 ),
                 {"hash": token_hash},
             )
-        ).scalar()
-    return str(email).strip() if email is not None else None
+        ).first()
+    if row is None:
+        return None
+    tenant_id = UUID(str(row[1]))
+    async with tenant_session(tenant_id) as scoped:
+        await _assert_can_be_joined(scoped, tenant_id)
+    return str(row[0]).strip()
 
 
 async def accept_for_verified_address(

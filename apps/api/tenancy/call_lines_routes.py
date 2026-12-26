@@ -340,7 +340,8 @@ _OPEN_REQUEST_SCAN = (
     "SELECT scanned_tenant_id, lines_at_request, wanted_lines, created_at "
     "FROM open_call_line_request_scan()"
 )
-_NAMES = "SELECT id, name FROM organizations WHERE id = ANY(:ids)"
+#: A closed account's request waits with the account: nobody there could use the answer.
+_NAMES = "SELECT id, name FROM organizations WHERE id = ANY(:ids) AND status <> 'churned'"
 
 
 @router.get(
