@@ -54883,6 +54883,36 @@
         "title": "OwnAccountClosedOut",
         "type": "object"
       },
+      "OwnNameIn": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "OwnNameIn",
+        "type": "object"
+      },
+      "OwnNameOut": {
+        "additionalProperties": false,
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changed"
+        ],
+        "title": "OwnNameOut",
+        "type": "object"
+      },
       "OwnNumberIn": {
         "additionalProperties": false,
         "properties": {
@@ -109840,6 +109870,44 @@
           }
         },
         "summary": "Add, change or remove the mobile number on your own login",
+        "tags": [
+          "auth-client"
+        ]
+      }
+    },
+    "/v1/auth/client/name": {
+      "post": {
+        "description": "Spaces are tidied. Refused with `own_name_blank` when nothing is left. The change is audited without the name, and shows on every account this login opens.",
+        "operationId": "set_own_name_v1_auth_client_name_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnNameIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnNameOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Set the name your team sees, on your own login",
         "tags": [
           "auth-client"
         ]

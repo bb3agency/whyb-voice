@@ -6471,6 +6471,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/client/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set the name your team sees, on your own login
+         * @description Spaces are tidied. Refused with `own_name_blank` when nothing is left. The change is audited without the name, and shows on every account this login opens.
+         */
+        post: operations["set_own_name_v1_auth_client_name_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/client/otp/request": {
         parameters: {
             query?: never;
@@ -38192,6 +38212,16 @@ export interface components {
              */
             erase_on: string;
         };
+        /** OwnNameIn */
+        OwnNameIn: {
+            /** Name */
+            name: string;
+        };
+        /** OwnNameOut */
+        OwnNameOut: {
+            /** Changed */
+            changed: boolean;
+        };
         /** OwnNumberIn */
         OwnNumberIn: {
             /** Number */
@@ -63080,6 +63110,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MobileNumberOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    set_own_name_v1_auth_client_name_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnNameIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnNameOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
