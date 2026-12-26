@@ -655,7 +655,7 @@ async def test_a_number_we_hold_is_put_in_the_clients_name_when_given(
     assert plivo.numbers[number[1:]]["compliance_application_id"] in plivo.applications
 
 
-async def test_a_number_given_before_its_papers_is_put_in_its_name_once_they_are_accepted(
+async def test_a_number_given_before_its_papers_stays_ours_once_they_are_accepted(
     account: Account,
     engines: dict[str, NamedEngine],
     plivo: PlivoAccount,
@@ -687,8 +687,13 @@ async def test_a_number_given_before_its_papers_is_put_in_its_name_once_they_are
         assert failed.json()["type"].endswith("number_papers_refused")
         assert (await _on_board(ops, account))["in_own_name"] is False
         plivo.numbers[number[1:]] = {"number": number[1:], "voice_enabled": True}
-        assert (await ops.post(check)).json()["in_own_name"] is True
-    assert plivo.numbers[number[1:]]["compliance_application_id"] in plivo.applications
+        checked = (await ops.post(check)).json()
+        # Its papers are taken, and the number is not moved into its account by itself: Plivo
+        # never lets it back out.
+        assert checked["application"]["status"] == "accepted"
+        assert checked["in_own_name"] is False
+    held = plivo.numbers[number[1:]]
+    assert held.get("subaccount") is None and "compliance_application_id" not in held
 
 
 async def test_a_number_another_carrier_holds_does_not_stop_the_papers_being_accepted(

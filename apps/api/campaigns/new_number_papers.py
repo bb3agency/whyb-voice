@@ -633,7 +633,11 @@ async def _link_held(
 ) -> None:
     """Put the numbers this client already has on that account under the application just accepted.
     Before it is recorded as accepted, so one that cannot be linked is tried again at the next
-    reading instead of being called the client's own."""
+    reading instead of being called the client's own.
+
+    One outside the client's sub-account stays under our papers, and is recorded so: the move
+    cannot be undone (founder, 26 Dec 2026), so only a person's press makes it
+    (`put_in_own_name`)."""
     if state.status != "accepted" or state.ref is None or account not in TAKES_PAPERS:
         return
     on = _engine_of(account)
@@ -652,7 +656,14 @@ async def _link_held(
         return
     with acting_on(on):
         for e164 in here:
-            await desk.link(e164, state.ref, account_ref=account_ref)
+            linked = await desk.link(e164, state.ref, account_ref=account_ref)
+            await session.execute(
+                text(
+                    "UPDATE phone_numbers SET in_our_name = :ours, updated_at = now() "
+                    "WHERE e164 = :e AND released_at IS NULL AND in_our_name <> :ours"
+                ),
+                {"ours": not linked, "e": e164},
+            )
 
 
 def _held_by(account: PapersAccount, handle: str | None) -> bool:
@@ -722,7 +733,7 @@ async def put_in_own_name(
     desk = number_papers(account)
     if desk is not None:
         with acting_on(engine):
-            await desk.link(e164, application.ref, account_ref=application.account_ref)
+            await desk.link(e164, application.ref, account_ref=application.account_ref, move=True)
 
 
 __all__ = [

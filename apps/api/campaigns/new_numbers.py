@@ -140,6 +140,8 @@ class HeldNumber:
     #: The client said its callers have their new number after this one came. An earlier word is
     #: about an earlier number.
     callers_have_it: bool
+    #: Rented under our papers and left there (`PhoneNumber.in_our_name`).
+    in_our_name: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -201,7 +203,8 @@ class Journey:
     @property
     def in_own_name(self) -> bool:
         """The number is, or will be, rented under this business's own accepted application."""
-        return self.application is not None and self.application.status == "accepted"
+        accepted = self.application is not None and self.application.status == "accepted"
+        return accepted and not any(n.in_our_name for n in self.new_numbers)
 
 
 _TASK_SQL: Final = (
@@ -224,7 +227,7 @@ _NUMBERS_SQL: Final = (
     f"{number_on_hold_sql('n')}, (l.published_at IS NOT NULL AND "
     "l.engine_agent_ref IS NOT NULL) OR (a.engine_agent_ref IS NOT NULL AND a.status = 'live' "
     "AND a.direction <> 'outbound' AND a.deleted_at IS NULL), "
-    "COALESCE(t.callers_told_at >= n.created_at, false) "
+    "COALESCE(t.callers_told_at >= n.created_at, false), n.in_our_name "
     "FROM phone_numbers n LEFT JOIN agents a ON a.id = n.agent_id "
     "LEFT JOIN new_number_tasks t ON t.tenant_id = n.tenant_id "
     "LEFT JOIN inbound_lines l ON l.id = n.inbound_line_id AND l.archived_at IS NULL "
@@ -287,6 +290,7 @@ async def held_numbers(session: AsyncSession) -> list[HeldNumber]:
             ),
             in_use=bool(row[10]) and not row[9] and row[4] != "outbound",
             callers_have_it=bool(row[11]),
+            in_our_name=bool(row[12]),
         )
         for row in rows
     ]

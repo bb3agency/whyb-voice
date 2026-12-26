@@ -178,9 +178,12 @@ class NumberPapers(Protocol):
         """None when the account holds no such application any more."""
         ...
 
-    async def link(self, e164: str, ref: str, *, account_ref: str | None = None) -> None:
-        """Put a number the account already holds under this business's application, moving it
-        into the business's sub-account first where it is elsewhere."""
+    async def link(
+        self, e164: str, ref: str, *, account_ref: str | None = None, move: bool = False
+    ) -> bool:
+        """Put a number the account already holds under this business's application. One outside
+        the business's sub-account is moved in first when `move`, else left where it is and
+        False: once linked there it can never leave, so only a person asks for that."""
         ...
 
 
@@ -434,9 +437,12 @@ class PlivoPapers:
         row = found.get("compliance")
         return _state(row, "compliance_id") if isinstance(row, dict) else None
 
-    async def link(self, e164: str, ref: str, *, account_ref: str | None = None) -> None:
+    async def link(
+        self, e164: str, ref: str, *, account_ref: str | None = None, move: bool = False
+    ) -> bool:
         """An application filed for a sub-account "can be linked only to that subaccount's
-        numbers" (compliance.md, Bulk Link), so a number elsewhere is moved in first."""
+        numbers" (compliance.md, Bulk Link), and a number linked to one "can't move to another
+        subaccount or back to your main account" (account-phone-numbers.md, Update)."""
         if account_ref is not None:
             number = "".join(ch for ch in e164 if ch.isdigit())
             row = await self._request(
@@ -448,6 +454,8 @@ class PlivoPapers:
                     "Rent it again or record the number Plivo holds, then try again.",
                 )
             if subaccount_of(row) != account_ref:
+                if not move:
+                    return False
                 if self._move is None:
                     raise _refused(
                         "This number is not in the client's own account at the phone company.",
@@ -466,6 +474,7 @@ class PlivoPapers:
                 "Plivo did not put this number in the client's name.",
                 "Check the number and the client's application in Plivo's console, then try again.",
             )
+        return True
 
 
 class BolnaPapers:
@@ -581,8 +590,11 @@ class BolnaPapers:
         found = next((a for a in await self._engine.number_applications() if a.ref == ref), None)
         return _bolna_state(found) if found is not None else None
 
-    async def link(self, e164: str, ref: str, *, account_ref: str | None = None) -> None:
+    async def link(
+        self, e164: str, ref: str, *, account_ref: str | None = None, move: bool = False
+    ) -> bool:
         """Bolna documents no way to move a number it already rented to another application."""
+        return True
 
 
 #: Which of a business's applications speaks for it.

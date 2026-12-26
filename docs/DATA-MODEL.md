@@ -507,7 +507,11 @@ phone_numbers(id, tenant_id, agent_id, e164 UNIQUE WHERE released_at IS NULL, se
   monthly_rental_usd NUMERIC(12,4), released_at TIMESTAMPTZ,
   direction ENUM[inbound,outbound,both] NOT NULL DEFAULT 'inbound',
   activated_at TIMESTAMPTZ, client_inr_per_month NUMERIC(12,2),
-  rental_charged_from DATE, replaces_number_id → phone_numbers SET NULL)
+  rental_charged_from DATE, replaces_number_id → phone_numbers SET NULL,
+  in_our_name BOOL NOT NULL DEFAULT false)
+  -- `in_our_name` (migration c5d8f1a2b6e4, D-1126): on our main account under our own papers though
+  -- its business has accepted ones; Plivo's move into a sub-account cannot be undone, so nothing
+  -- makes it but a person's press.
   -- `replaces_number_id` (migration e7b2c9d4f1a6, D-1117): the number on a platform being left that
   -- this one was given for. The client pays one rent for the pair
   -- (`billing/number_rental.covered_by_old_number`).

@@ -1499,6 +1499,9 @@ class PhoneNumber(PKMixin, TimestampMixin, Base):
     replaces_number_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("phone_numbers.id", ondelete="SET NULL")
     )
+    #: Rented under OUR papers on our main account though its business has accepted ones of its
+    #: own: the move into the business's sub-account cannot be undone, so only a person makes it.
+    in_our_name: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
 
 
 #: Why a client's rented number is held (D-860): the account was closed, or its wallet has

@@ -126,8 +126,10 @@ The steps only a person can take are gathered in `plivo-founder-checklist.md`.
       keeps one of a name over the main account and all its sub-accounts together.
     - Once a number is in a client's sub-account under that client's papers it can never move to another
       client or back to the main account; giving it to someone else means releasing it and renting
-      another (plivo.com/docs/numbers/account-phone-numbers, Update). A number of our main account given
-      to a client is moved into the client's sub-account when it is put in the client's name.
+      another (plivo.com/docs/numbers/account-phone-numbers, Update). So nothing makes that move
+      by itself: a number of our main account a client already has stays there under our papers when the
+      client's are accepted ("not in its own name yet" on New numbers), and moves only when an operator
+      gives it to the client after that.
     - Every morning (04:31) each one is checked: one switched off in Plivo's console is switched back on
       and pages `carrier_account_disabled`; one deleted there pages `carrier_account_missing` and the
       client's next filing makes another. **Do not switch a client off at Plivo**: close its account here.

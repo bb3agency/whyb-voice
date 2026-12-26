@@ -391,7 +391,10 @@ async def test_a_number_our_main_account_holds_moves_into_the_client_before_it_i
     assert desk is not None
     # The main account answers through its own already, as the live one did.
     await PlivoCarrier(plivo.client())._application()
-    await desk.link(f"+{plivo.sold}", ref, account_ref=sub)
+    # Nobody asked for the move, which cannot be undone: it stays where it is.
+    assert await desk.link(f"+{plivo.sold}", ref, account_ref=sub) is False
+    assert plivo.numbers[plivo.sold]["subaccount"] is None
+    assert await desk.link(f"+{plivo.sold}", ref, account_ref=sub, move=True) is True
     held = plivo.numbers[plivo.sold]
     assert held["subaccount"] == sub and held["compliance_application_id"] == ref
     # Linked where it already is: nothing moves.
@@ -399,7 +402,7 @@ async def test_a_number_our_main_account_holds_moves_into_the_client_before_it_i
     # A number tied to another business's papers does not move, and says why.
     other = plivo.make_subaccount("whyb-y")
     with pytest.raises(ProblemError) as refused:
-        await desk.link(f"+{plivo.sold}", ref, account_ref=other)
+        await desk.link(f"+{plivo.sold}", ref, account_ref=other, move=True)
     assert refused.value.code == "carrier_number_tied_to_account"
 
 
@@ -410,7 +413,9 @@ async def test_a_desk_that_cannot_move_a_number_says_so() -> None:
         return {"number": "918000000000", "subaccount": None}
 
     with pytest.raises(ProblemError) as refused:
-        await PlivoPapers(request).link("+918000000000", "x", account_ref="SA2025RK4E639VJFZAMM")
+        await PlivoPapers(request).link(
+            "+918000000000", "x", account_ref="SA2025RK4E639VJFZAMM", move=True
+        )
     assert refused.value.code == "number_papers_refused"
 
 
