@@ -31,6 +31,7 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import untenanted_session
 from apps.api.reliability import service as rel
 from apps.api.team_alerts.service import CODE_JOB
+from apps.api.tenancy.billing_address import CODE_JOB as BILLING_CODE_JOB
 from apps.workers import dispatcher
 from sqlalchemy import text
 
@@ -116,7 +117,7 @@ async def _read(message_id: UUID) -> dict[str, Any]:
 
 
 def test_the_credential_jobs_are_named_by_their_producers() -> None:
-    assert {AUTH_EMAIL_JOB, CODE_JOB} == rel.SCRUB_AT_PUBLISH_JOBS
+    assert {AUTH_EMAIL_JOB, CODE_JOB, BILLING_CODE_JOB} == rel.SCRUB_AT_PUBLISH_JOBS
 
 
 async def test_a_published_message_keeps_its_payload_until_its_run_succeeds() -> None:

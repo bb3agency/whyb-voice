@@ -88,13 +88,10 @@ from apps.api.db.transition import transition_status
 from apps.api.engine import reachable_among
 from apps.api.kb import service as kb_service
 from apps.api.kb import uploads as kb_uploads
+from apps.api.tenancy.billing_address import tell_about_change
 from apps.api.tenancy.signup import clean_business_name
 from apps.api.tenancy.signup_blocks import assert_may_be_invited_as_owner
-from apps.workers.account_closure import (
-    NOTICE_JOB,
-    enqueue_notice_address_changed,
-    enqueue_suspension_notice,
-)
+from apps.workers.account_closure import enqueue_suspension_notice
 
 log = get_logger(__name__)
 
@@ -469,36 +466,6 @@ def notice_address_confirmation(tenant_id: UUID) -> str:
     return f"change_notice_address:{tenant_id}"
 
 
-async def _pending_account_notices(session: AsyncSession, *, tenant_id: UUID) -> int:
-    """How many of this account's notices are queued and not yet published.
-
-    Counts `outbox_messages` rows for the account-notice job that are still `pending` AND
-    carry no explicit recipient — those are exactly the rows that will resolve their
-    address at delivery time from the column this edit just moved. A row that already
-    carries `to` (the address-change notice itself) is not retargeted by anything and is
-    not counted.
-
-    `outbox_messages` has no tenant policy and deliberately cannot have one — the
-    dispatcher scans across every tenant to order the queue by age (`db/registry.py`
-    records the whole argument) — so the tenant is matched inside the payload, which is
-    where the producers put it.
-    """
-    return int(
-        (
-            await session.execute(
-                text(
-                    "SELECT count(*) FROM outbox_messages "
-                    "WHERE job = :job AND status = 'pending' "
-                    "  AND payload ->> 'tenant_id' = :tid "
-                    "  AND coalesce(payload ->> 'to', '') = ''"
-                ),
-                {"job": NOTICE_JOB, "tid": str(tenant_id)},
-            )
-        ).scalar()
-        or 0
-    )
-
-
 class EditTenantIn(BaseModel):
     """The client's OWN details, and nothing else on the row.
 
@@ -721,26 +688,13 @@ async def edit_tenant(
                 requested_by=principal.user_id,
             )
         if any(edit.field == "billing_email" for edit in edits):
-            retargeted = await _pending_account_notices(scoped, tenant_id=tenant_id)
-            if retargeted:
-                # A SECOND, SEPARATE ROW, because it is a second fact: "the address moved"
-                # and "N notices we had already promised this client will now go to the new
-                # one" are answers to different questions, and burying the count inside the
-                # first row's summary would put it where nobody queries for it.
-                await write_audit(
-                    scoped,
-                    action="organization.queued_notices_retargeted",
-                    actor=principal,
-                    tenant_id=tenant_id,
-                    object_type="organization",
-                    object_id=str(tenant_id),
-                    ip=client_request_ip(request),
-                    summary={"pending": retargeted},
-                )
-            if previous_notice_address:
-                await enqueue_notice_address_changed(
-                    scoped, tenant_id=tenant_id, to=str(previous_notice_address)
-                )
+            retargeted = await tell_about_change(
+                scoped,
+                tenant_id=tenant_id,
+                previous=str(previous_notice_address) if previous_notice_address else None,
+                actor=principal,
+                ip=client_request_ip(request),
+            )
     return EditTenantOut(
         tenant_id=tenant_id,
         changed=[edit.field for edit in edits],

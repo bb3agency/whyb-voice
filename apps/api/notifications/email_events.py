@@ -25,7 +25,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from email.utils import parseaddr
-from typing import Any, Final
+from typing import Any, Final, Literal
 from uuid import UUID
 
 from sqlalchemy import text
@@ -38,6 +38,7 @@ from apps.api.core.email_suppression import (
     SOFT_STATES,
     normalize_address,
 )
+from apps.api.core.errors import ProblemError
 from apps.api.core.transport import SENDER_NAMES
 from apps.api.db.base import uuid7
 
@@ -282,6 +283,14 @@ async def apply_outcome(session: AsyncSession, outcome: Outcome) -> Applied:
     return Applied(before=before, after=after, newly_blocked=newly_blocked)
 
 
+#: Our words for the provider's states; the client never sees a provider's vocabulary.
+REASONS: Final[dict[str, Literal["bounced", "spam", "blocked"]]] = {
+    "hard_bounce": "bounced",
+    "complaint": "spam",
+    "suppressed": "blocked",
+}
+
+
 @dataclass(frozen=True, slots=True)
 class BlockedAddress:
     address: str
@@ -326,20 +335,31 @@ async def account_addresses(session: AsyncSession, tenant_id: UUID) -> set[str]:
     return {str(a) for a in rows.scalars()}
 
 
+#: The audit action beside a billing address change whose new mailbox entered our code
+#: (`tenancy/billing_address`).
+BILLING_ADDRESS_PROVED: Final = "organization.billing_email_proved"
+
 #: The addresses of one account whose reader has shown it is theirs: people who sign in with it,
-#: and a team address confirmed by a code. An invitation, a team address still waiting for its
-#: code and the billing address are what somebody typed, and can be anybody's.
+#: a team address confirmed by a code, and a billing address confirmed by one since it was last
+#: changed. An invitation, a team address still waiting for its code and any other billing address
+#: are what somebody typed, and can be anybody's.
 _CONFIRMED_ADDRESSES: Final = (
     "SELECT lower(btrim(u.email)) FROM memberships m JOIN users u ON u.id = m.user_id "
     "WHERE m.tenant_id = :tid AND u.email IS NOT NULL AND u.deactivated_at IS NULL "
     "UNION SELECT lower(btrim(c.address)) FROM team_alert_contacts c "
     "WHERE c.tenant_id = :tid AND c.channel = 'email' AND c.verified_at IS NOT NULL "
-    "AND c.removed_at IS NULL"
+    "AND c.removed_at IS NULL "
+    "UNION SELECT lower(btrim(o.billing_email)) FROM organizations o JOIN audit_log p "
+    "ON p.tenant_id = o.id AND p.action = :proved "
+    "WHERE o.id = :tid AND o.billing_email IS NOT NULL AND NOT EXISTS (SELECT 1 FROM audit_log c "
+    "WHERE c.tenant_id = o.id AND c.action = 'organization.billing_email_changed' AND c.at > p.at)"
 )
 
 
 async def confirmed_addresses(session: AsyncSession, tenant_id: UUID) -> set[str]:
-    rows = await session.execute(text(_CONFIRMED_ADDRESSES), {"tid": tenant_id})
+    rows = await session.execute(
+        text(_CONFIRMED_ADDRESSES), {"tid": tenant_id, "proved": BILLING_ADDRESS_PROVED}
+    )
     return {str(a) for a in rows.scalars()}
 
 
@@ -367,10 +387,31 @@ async def clear_by_owner(session: AsyncSession, address: str) -> bool:
     return row is not None
 
 
+async def send_again(session: AsyncSession, *, tenant_id: UUID, address: str) -> bool:
+    """An owner says this address works: send to it again. False if nothing had stopped us.
+
+    A bounce is a fact about a mailbox and may be over. The other two say that its reader, or our
+    email service for them, wants no email from us: for every account, so an account that only
+    typed the address cannot undo it.
+    """
+    held = await blocked_among(session, [address])
+    if any(b.state != "hard_bounce" for b in held) and normalize_address(address) not in (
+        await confirmed_addresses(session, tenant_id)
+    ):
+        raise ProblemError.business_rule(
+            "email_address_not_confirmed",
+            "Our emails to this address were stopped, and nobody here has confirmed it is theirs.",
+            remediation="Use another address, or ask us to look at this one.",
+        )
+    return await clear_by_owner(session, address)
+
+
 __all__ = [
     "ACCOUNT_ADDRESSES",
     "ADDRESS_EVENTS",
+    "BILLING_ADDRESS_PROVED",
     "HANDLED_EVENTS",
+    "REASONS",
     "SUBSCRIBE_TO",
     "Applied",
     "BlockedAddress",
@@ -382,6 +423,7 @@ __all__ = [
     "confirmed_addresses",
     "outcomes",
     "purpose_of",
+    "send_again",
     "slim",
     "transition",
 ]

@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 import pytest
 from apps.api.core import brand
 from apps.workers import (
+    billing_address_code,
     campaign_archive_notice,
     email_render,
     kb_aggregation,
@@ -78,6 +79,7 @@ def _emails() -> list[tuple[str, Email]]:
             ),
         ),
         ("team_code", team_alerts.compose_code("Ravi Dental", "482913")),
+        ("billing_code", billing_address_code.compose_code("Ravi Dental", "482913")),
     ]
     return rendered
 

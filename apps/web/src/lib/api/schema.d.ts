@@ -6865,6 +6865,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/billing-address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where this account's billing goes, and any change waiting for its code (owner only) */
+        get: operations["read_billing_address_v1_billing_address_get"];
+        put?: never;
+        /**
+         * Email a code to a new billing address (owner only, after an emailed code)
+         * @description Nothing changes until the code is entered at `/confirm`, within 30 minutes. Needs a code emailed to the owner's own login, entered for `X-Confirm-Action: change_billing_address:<org slug>`. Refused for an address our emails were stopped to (`email_address_not_confirmed`), within a minute of the last code (`billing_code_just_sent`) and after five in an hour (`billing_codes_too_many`).
+         */
+        post: operations["ask_billing_address_v1_billing_address_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing-address/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use the new billing address, once its code is entered (owner only)
+         * @description From then on invoices, receipts and account emails use it; an invoice already issued keeps the address it was issued with. The replaced address is told.
+         */
+        post: operations["confirm_billing_address_v1_billing_address_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing-address/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Email the waiting billing address another code (owner only) */
+        post: operations["resend_billing_address_code_v1_billing_address_resend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/billing/ai-quota": {
         parameters: {
             query?: never;
@@ -21830,6 +21888,29 @@ export interface components {
              * @enum {string}
              */
             state: "empty" | "too_few" | "measuring" | "actionable";
+        };
+        /** BillingAddressCodeIn */
+        BillingAddressCodeIn: {
+            /** Code */
+            code: string;
+        };
+        /** BillingAddressIn */
+        BillingAddressIn: {
+            /**
+             * Address
+             * Format: email
+             */
+            address: string;
+        };
+        /** BillingAddressOut */
+        BillingAddressOut: {
+            /** Address */
+            address: string | null;
+            /** Left The Team */
+            left_the_team: boolean;
+            pending: components["schemas"]["PendingBillingAddressOut"] | null;
+            /** Problem */
+            problem: ("bounced" | "spam" | "blocked") | null;
         };
         /** BlockOut */
         BlockOut: {
@@ -38032,6 +38113,21 @@ export interface components {
             whyb_tm_active: boolean;
             /** Whyb Tm Id */
             whyb_tm_id: string | null;
+        };
+        /** PendingBillingAddressOut */
+        PendingBillingAddressOut: {
+            /** Address */
+            address: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Sent At
+             * Format: date-time
+             */
+            sent_at: string;
         };
         /**
          * PendingCardOut
@@ -63141,6 +63237,132 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SlugAvailabilityOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_billing_address_v1_billing_address_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingAddressOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    ask_billing_address_v1_billing_address_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillingAddressIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingAddressOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    confirm_billing_address_v1_billing_address_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillingAddressCodeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingAddressOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    resend_billing_address_code_v1_billing_address_resend_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingAddressOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
