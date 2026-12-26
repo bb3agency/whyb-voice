@@ -1229,6 +1229,15 @@ IN_CALL_MODEL_DEFAULT: Final[GoogleDirectModel] = "gemini-3.1-flash-lite"
 
 
 @dataclass(frozen=True, slots=True)
+class AnnouncedPrice:
+    """A list price a vendor has published with the day it takes over."""
+
+    starts_on: date
+    input_usd_per_mtok: Decimal
+    output_usd_per_mtok: Decimal
+
+
+@dataclass(frozen=True, slots=True)
 class LlmPrice:
     """One model's published list price, in **USD per MILLION tokens**, with its evidence.
 
@@ -1272,6 +1281,14 @@ class LlmPrice:
     input_usd_per_mtok: Decimal
     output_usd_per_mtok: Decimal
     evidence: Evidence
+    #: The next price the vendor has already announced, and the day it starts.
+    announced: AnnouncedPrice | None = None
+
+    def listed_on(self, day: date) -> tuple[Decimal, Decimal]:
+        """The vendor's list price on `day`: input, output."""
+        if self.announced is not None and day >= self.announced.starts_on:
+            return self.announced.input_usd_per_mtok, self.announced.output_usd_per_mtok
+        return self.input_usd_per_mtok, self.output_usd_per_mtok
 
 
 @dataclass(frozen=True, slots=True)
@@ -1654,6 +1671,13 @@ LLM_MODELS: Final[dict[str, LlmModelSpec]] = {
             input_usd_per_mtok=Decimal("0.75"),
             output_usd_per_mtok=Decimal("3.75"),
             evidence=_GOOGLE_PRICE_EVIDENCE_2026_10,
+            # "Through December 31, 2026" the prices above, "from January 1, 2027" these
+            # (aistudio.google.com/docs/models/gemini-3.8-flash, as searched 26 Dec 2026).
+            announced=AnnouncedPrice(
+                starts_on=date(2027, 1, 1),
+                input_usd_per_mtok=Decimal("1.50"),
+                output_usd_per_mtok=Decimal("7.50"),
+            ),
         ),
         traps=(THINKING_TOKENS_SHARE_THE_REPLY_BUDGET, TEMPERATURE_KEEP_DEFAULT),
         selectable=False,
@@ -7159,6 +7183,7 @@ __all__ = [
     "AgentConfig",
     "AgentHosting",
     "AgentSnapshot",
+    "AnnouncedPrice",
     "AvailableNumber",
     "ByokVoiceTuning",
     "CallContext",

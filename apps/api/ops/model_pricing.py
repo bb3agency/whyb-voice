@@ -42,6 +42,7 @@ from typing import Final, Literal, cast, get_args
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import IST
 from whyb_shared.engine import EMBEDDING_MODELS, LLM_MODELS, LlmProvider
 
 from apps.api.billing import rates
@@ -746,11 +747,13 @@ def reference_price(model: str) -> tuple[Decimal, Decimal, bool]:
     "unverified — confirm against your vendor invoice" when `verified` is False — never as
     the authoritative value. For Azure's two models the catalogue price IS verified (D-410's
     own reading), so the console can say so; for the OpenAI/Google legs it is REPORTED, which
-    is precisely why an attestation is needed. Raises for an unknown model, like every other
-    reader here."""
+    is precisely why an attestation is needed. A price the vendor has dated ahead is the one
+    shown from its day, so nobody is offered last month's figure to record. Raises for an unknown
+    model, like every other reader here."""
     _require_known_model(model)
     price = LLM_MODELS[model].price
-    return price.input_usd_per_mtok, price.output_usd_per_mtok, price.evidence.verified
+    listed_in, listed_out = price.listed_on(datetime.now(IST).date())
+    return listed_in, listed_out, price.evidence.verified
 
 
 # --- the ENCODER leg: the same act, on a price with one side (D-608) ----------------
