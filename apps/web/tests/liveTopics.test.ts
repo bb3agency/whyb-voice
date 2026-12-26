@@ -183,7 +183,14 @@ describe("live topics → query families", () => {
       ["leads", ["remembered-callers"]],
       ["numbers", ["dashboard", "legal-readiness"]],
       ["agents", ["calling-numbers", "legal-readiness"]],
-      ["dnc", ["lead-whatsapp"]],
+      ["dnc", ["lead-whatsapp", "notifications"]],
+      ["wallet", ["call", "calls", "calls-log", "admin/tenant", "admin/tenants", "admin/client-health"]],
+      ["leads", ["admin/tenant", "admin/tenants", "cost-per-result"]],
+      ["agents", ["admin/tenant", "admin/tenants", "admin/client-health"]],
+      ["campaigns", ["admin/client-health"]],
+      ["integrations", ["admin/client-health"]],
+      ["numbers", ["readiness", "account-closure"]],
+      ["assistant", ["notifications"]],
     ];
     for (const [topic, families] of reads) {
       expect(TOPIC_FAMILIES[topic], topic).toEqual(expect.arrayContaining(families));

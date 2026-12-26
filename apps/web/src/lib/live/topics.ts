@@ -112,6 +112,10 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     // The last message to a person a campaign could not reach is on their timeline (D-1152).
     "whatsapp-callers",
     ...SUMMARY,
+    // The directory counts each client's leads; what a result costs is counted from them.
+    "admin/tenant",
+    "admin/tenants",
+    "cost-per-result",
     // A message to a lead is a row on the lead's timeline (`lead_events`).
     "whatsapp-history",
     "analytics",
@@ -146,6 +150,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
   ],
   campaigns: [
     ...SUMMARY,
+    // A stalled campaign or a missing pledge is on the board of clients at risk.
+    "admin/client-health",
     "campaign",
     "campaigns",
     "campaign-check",
@@ -237,6 +243,14 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
   ],
   wallet: [
     ...SUMMARY,
+    // What a call cost, on its row and its page: settled after the call's own row is written.
+    "call",
+    "calls",
+    "calls-log",
+    // Each client's credit and minutes left, and the board that lists who is running out.
+    "admin/tenant",
+    "admin/tenants",
+    "admin/client-health",
     // Priced from the open credit, so a top-up moves it (W9.3).
     "wallet-live-rate",
     // The unused credit an owner would lose by closing the account.
@@ -279,6 +293,10 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
   ],
   agents: [
     ...SUMMARY,
+    // How many of a client's agents are live, and the board that lists agents gone wrong.
+    "admin/tenant",
+    "admin/tenants",
+    "admin/client-health",
     // What an agent's action sent (`action_invocations`).
     "whatsapp-history",
     "agent",
@@ -363,6 +381,10 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     // The "save our number" messages (`save_number_messages`, D-1152).
     "whatsapp-callers",
     "whatsapp-history",
+    // Whether an agent has a number is part of its score.
+    "readiness",
+    // The numbers an owner would lose by closing the account.
+    "account-closure",
     // The dashboard's test-call panel asks for a number when the account has none.
     "dashboard",
     "attention",
@@ -400,6 +422,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
   ],
   // `dnc_list` and `consent_ledger`: whether a person may be called, and messaged.
   dnc: [
+    // The bell lists the people who asked not to be called.
+    "notifications",
     "dnc",
     "dnc-evidence",
     "lead-whatsapp",
@@ -505,6 +529,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
   integrations: [
     // Whether the messages to callers can go: the connection, the templates, a pasted key.
     "whatsapp-callers",
+    // A webhook that keeps failing is on the board of clients at risk.
+    "admin/client-health",
     // The connected accounts and what uses each (`integration_credentials`), read by the agent's
     // Actions and by the question before a disconnect.
     "actions",
@@ -526,6 +552,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
   // only, so it never moves when a colleague talks to Pip.
   conversation: ["copilot"],
   assistant: [
+    // A big job Pip finished is in the bell.
+    "notifications",
     "copilot-actions",
     "copilot-approval-preview",
     "copilot-approvals",
