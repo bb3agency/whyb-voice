@@ -96,7 +96,7 @@ export const API_GROUPS: readonly ApiGroup[] = [
         summary: "Calls, newest first; test calls left out",
         inputs: [
           ...PAGE,
-          { name: "direction", in: "query", note: "inbound or outbound." },
+          { name: "direction", in: "query", note: "Either inbound or outbound." },
           ONE_AGENT,
           { name: "campaign_id", in: "query", note: "Only this campaign’s." },
         ],
@@ -118,7 +118,7 @@ export const API_GROUPS: readonly ApiGroup[] = [
           { name: "at", in: "body", note: "Call later: a time with its offset, such as 2027-01-15T11:00:00+05:30." },
         ],
         answer:
-          "status is queued, scheduled or blocked. blocked is an answer and not an error: blocked_reason says why, and opens_at when a call becomes possible, where we know.",
+          "In the answer, status is queued, scheduled or blocked. Blocked is an answer and not an error: blocked_reason says why, and opens_at when a call becomes possible, where we know.",
       },
       {
         method: "GET",
@@ -160,7 +160,7 @@ export const API_GROUPS: readonly ApiGroup[] = [
           { name: "lead", in: "body", required: true, note: "The lead, with the field names that source expects." },
         ],
         answer:
-          "calling is true when the person is being called now. When a rule held the call, blocked_rule names it.",
+          "In the answer, calling is true when the person is being called now. When a rule held the call, blocked_rule names it.",
       },
       { method: "GET", path: "/api/v1/leads/{lead_id}", permission: "leads:read", summary: "One person, with every detail captured, each under its own type" },
     ],
