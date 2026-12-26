@@ -62,7 +62,7 @@ export function SectionEditor({
   const eg = wording.examples;
   const example = (value: string | null | undefined) => value ?? undefined;
   const line = (path: string, label: string, value: string, set: (v: string) => void, placeholder?: string) => (
-    <Field id={profileFieldId(path)} label={label} error={errorAt(path)}>
+    <Field id={profileFieldId(path)} label={label} error={inOurWords(errorAt(path), value)}>
       {(props) => <LineField {...props} value={value} disabled={disabled} placeholder={placeholder} onValue={set} />}
     </Field>
   );
@@ -120,7 +120,7 @@ export function SectionEditor({
                     <Field
                       id={profileFieldId(`services.${i}.price_inr`)}
                       label={`${wording.price_label ?? "Price"} (₹)`}
-                      error={errorAt(`services.${i}.price_inr`)}
+                      error={inOurWords(errorAt(`services.${i}.price_inr`), row.price_inr, "Use digits only, like 400 or 99.50.")}
                     >
                       {(props) => (
                         <input
@@ -233,7 +233,7 @@ export function SectionEditor({
               <Field
                 id={profileFieldId(`contacts.${i}.phone_e164`)}
                 label="Mobile"
-                error={errorAt(`contacts.${i}.phone_e164`)}
+                error={inOurWords(errorAt(`contacts.${i}.phone_e164`), row.phone_e164, "Enter a 10-digit mobile number.")}
               >
                 {(props) => (
                   <PhoneField
@@ -392,6 +392,16 @@ export function inSentence(label: string): string {
 /** "a plan", "an order": the article an owner would say before their own word. */
 export function withArticle(noun: string): string {
   return `${/^[aeiou]/i.test(noun) ? "an" : "a"} ${noun}`;
+}
+
+const WIRE_WORDS = /(needs to be at least 1 character|is not in the form we can accept)\.$/;
+
+/** The server words a rule from the wire's name for a box ("Services item 1 name needs to be at
+ *  least 1 character"). An empty box and a wrong shape are said here in the box's own terms; a
+ *  sentence written for this very rule is kept. */
+function inOurWords(said: string | undefined, value: string, shape?: string): string | undefined {
+  if (said === undefined || !WIRE_WORDS.test(said)) return said;
+  return value.trim() === "" ? "Fill this in, or remove the row." : (shape ?? said);
 }
 
 /** Whether the draft for one section can be sent, or the sentence that says why not. */
