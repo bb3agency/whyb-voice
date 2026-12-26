@@ -20,7 +20,8 @@ import { usePendingChanges } from "@/lib/api/publishing";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 import { noFill } from "@/lib/copilot/types";
 
-import { AgentCallHandlingRows } from "../../panels/callHandling";
+import { SettingLine } from "@/components/callSentence";
+import { AgentCallHandlingRows, PatientInfo } from "../../panels/callHandling";
 import { CallerContinuity } from "../../panels/callerContinuity";
 import { BackgroundSound, CallCapChoice, VoiceChoice } from "../../panels/delivery";
 import { VoiceNow, WorstCaseCost } from "../../panels/publishing";
@@ -140,32 +141,32 @@ export function CallHandlingSection({
           panel
           headingLevel={3}
           title="How it handles calls"
-          description="Call length, pauses and silence."
+          info={<PatientInfo agentId={agent.id} />}
         >
-          {/* One list: the call-handling rows continue the call-limit rows. */}
-          <div className="-mb-2 divide-y divide-line">
-            {pending.isLoading ? (
-              <div className="pb-2">
-                <Skeleton rows={2} />
-              </div>
-            ) : !pending.data ? (
-              <ProblemNotice
-                what="The longest call and its cost did not load."
-                error={pending.error ?? new Error("Its longest call did not load.")}
-                onRetry={() => void pending.refetch()}
-              />
-            ) : (
-              <>
-                <ReadAgainFailed className="pb-3" what="The longest call and its cost did not load again." read={pending} />
-                <SettingRows>
-                  <CallCapChoice agentId={agent.id} state={pending.data} />
-                  <WorstCaseCost state={pending.data} />
-                </SettingRows>
-              </>
-            )}
-            <AgentCallHandlingRows agentId={agent.id} agentName={agent.name} />
-          </div>
-          {foot && <div className="mt-2 border-t border-line pt-3">{foot}</div>}
+          <AgentCallHandlingRows
+            agentId={agent.id}
+            agentName={agent.name}
+            foot={foot}
+            limit={
+              pending.isLoading ? (
+                <Skeleton rows={1} label="Loading its longest call" />
+              ) : !pending.data ? (
+                <ProblemNotice
+                  what="The longest call and its cost did not load."
+                  error={pending.error ?? new Error("Its longest call did not load.")}
+                  onRetry={() => void pending.refetch()}
+                />
+              ) : (
+                <>
+                  <ReadAgainFailed className="pb-2" what="The longest call and its cost did not load again." read={pending} />
+                  <SettingLine>
+                    Longest call <CallCapChoice agentId={agent.id} state={pending.data} />{" "}
+                    <WorstCaseCost state={pending.data} />
+                  </SettingLine>
+                </>
+              )
+            }
+          />
         </Section>
       </div>
       <CallerContinuity agent={agent} />

@@ -10,6 +10,7 @@
  */
 
 
+import { InfoTip } from "@/components/console/infoTip";
 import Link from "next/link";
 
 import { formatIST, NOTICE_BAR, NOTICE_BASE, SECONDARY_BUTTON_SM } from "@/components/ui";
@@ -194,30 +195,19 @@ export function VoiceNow({
 
 /** The cost-runaway guard, as the question it answers: what is the worst one call can do. */
 export function WorstCaseCost({ state }: { state: PendingState }) {
+  /* Null is "we cannot say", NOT zero. The figure stays a string: `formatINRExact` formats the digits
+     and never parses them (hard rule 7). It is struck from the dearest minute the account can be
+     charged, the plan's overage rate or the rate on a prepaid account's own credit
+     (`publishing.py::worst_case_rate`), so the (i) names no plan. */
+  const cost = state.worst_case_call_cost_inr;
   return (
-    <SettingRow
-      label="Most one call can cost you"
-      hint={
-        /* Struck from the dearest minute the account can be charged — the plan's overage
-           rate, or the rate on a prepaid account's own credit (`publishing.py::worst_case_rate`),
-           so neither sentence names "your plan". */
-        state.worst_case_call_cost_inr === null ? "No rate on your account yet." : "Most calls cost far less."
-      }
-      info={
-        <p>
-          {state.worst_case_call_cost_inr === null
-            ? "Your next credit pack sets the rate."
-            : "A call that runs the full limit, at your highest rate."}
-        </p>
-      }
-      /* Null is "we cannot say", NOT zero. The figure stays a string: `formatINRExact` formats
-         the digits and never parses them (hard rule 7). */
-      value={
-        state.worst_case_call_cost_inr === null
-          ? "We cannot say yet"
-          : formatINRExact(state.worst_case_call_cost_inr)
-      }
-    />
+    <span className="text-ink-muted">
+      {cost === null ? "with no rate on your account yet" : <>at most {formatINRExact(cost)}</>}
+      <InfoTip label="Most one call can cost you" afterWords>
+        <p>{cost === null ? "Your next credit pack sets the rate." : "A call that runs the full limit, at your highest rate."}</p>
+        {cost === null ? null : <p>Most calls cost far less.</p>}
+      </InfoTip>
+    </span>
   );
 }
 

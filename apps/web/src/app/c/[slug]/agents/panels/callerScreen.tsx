@@ -111,8 +111,7 @@ export function CallerHelpSuggestion({ agent }: { agent: Agent }) {
           )}
           {time && (
             <li>
-              Give callers time: it waits while they do it, instead of asking again or hanging
-              up.
+              Patient calls: it waits while they do it, instead of asking again or hanging up.
             </li>
           )}
           <li>You can change either in Settings.</li>

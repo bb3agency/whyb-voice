@@ -544,8 +544,9 @@ describe("where one agent's model tier came from", () => {
     expect((follow as HTMLInputElement).checked).toBe(true);
     expect(follow.closest("label")?.textContent).toContain("Standard now");
     expect(follow.closest("label")?.textContent).toContain("In use");
-    expect((radio(/^Standard/) as HTMLInputElement).checked).toBe(false);
     const model = screen.getByRole("heading", { name: "How well it thinks" }).closest("section") as HTMLElement;
+    // "Standard" is one of How it handles calls' three styles too.
+    expect((within(model).getByRole("radio", { name: /^Standard/ }) as HTMLInputElement).checked).toBe(false);
     expect(within(model).queryByRole("checkbox")).toBeNull();
     expect(screen.queryByRole("button", { name: /Save choice/ })).toBeNull();
     expect(container.textContent).not.toMatch(/organi[sz]ation/i);
@@ -731,7 +732,7 @@ describe("a client's screens never name a model", () => {
       if (section === "voice") await screen.findByText("Anjali");
       if (section === "voice") await screen.findByRole("heading", { name: "How it sounds" });
       if (section === "model") await openModel();
-      if (section === "model") await screen.findByRole("radio", { name: /^Standard/ });
+      if (section === "model") await screen.findByRole("radio", { name: /^Same as my business/ });
       expect(leaking(container.textContent ?? "")).toEqual([]);
       expect(container.textContent ?? "").not.toMatch(VENDOR_WORDS);
     });
