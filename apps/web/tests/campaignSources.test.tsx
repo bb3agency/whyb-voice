@@ -37,6 +37,7 @@ const UPLOAD: KbUpload = {
 };
 
 const routes = (extra: Routes = {}): Routes => ({
+  "/v1/me": { user_id: "u1", role: "owner", permissions: ["org:read", "org:manage", "kb:write"], impersonating: false },
   [`${base}/workspace`]: workspaceFixture(),
   [`${base}/settings`]: settingsFixture(),
   [`${base}/notes`]: notesFixture(),
