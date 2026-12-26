@@ -253,6 +253,33 @@ async def test_a_malformed_message_field_is_absent_rather_than_rendered(
     assert _extra(caplog, "vendor_error") == 1001, f"{why} cost us the integer too"
 
 
+@pytest.mark.parametrize(
+    ("error", "said"),
+    [
+        ("Number 912212345678 cannot move.", "cannot move."),
+        ({"app_name": ["already in use by +919876543210"]}, "already in use by"),
+    ],
+)
+async def test_plivos_reason_is_read_from_its_own_error_field_and_masked(
+    caplog: pytest.LogCaptureFixture, error: Any, said: str
+) -> None:
+    body = {"api_id": "5a9fcb68-582b-11e1-86da-6ff39efcb949", "error": error}
+    with caplog.at_level(logging.WARNING):
+        await _refuse(httpx.Response(400, json=body), route="plivo:/Application/")
+    logged = _extra(caplog, "vendor_message")
+    assert said in logged
+    assert "9876543210" not in _blob(caplog)
+    assert "2212345678" not in _blob(caplog)
+
+
+async def test_an_error_sentence_from_a_body_that_is_no_vendors_is_not_read(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.WARNING):
+        await _refuse(httpx.Response(400, json={"error": "Blocked by the edge"}))
+    assert _extra(caplog, "vendor_message") is None
+
+
 async def test_a_body_that_is_not_an_envelope_at_all_still_logs_the_refusal(
     caplog: pytest.LogCaptureFixture,
 ) -> None:

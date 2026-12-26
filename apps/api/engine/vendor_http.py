@@ -573,9 +573,15 @@ def _vendor_error_message(envelope: dict[str, Any] | None) -> str | None:
     # `message`, or the `error` sentence of a `{error, code}` envelope: the `code` names only
     # the class, the sentence says which field broke which rule. Requiring a string `code`
     # beside it keeps a body that is not the vendor's (an edge page) from being read.
+    # Plivo names neither: its body is `{api_id, error}`, a sentence or an object of them
+    # (`https://www.plivo.com/docs/numbers/compliance.md`, Error Handling, read 26 Dec 2026).
     raw = envelope.get("message")
     if not isinstance(raw, str) and isinstance(envelope.get("code"), str):
         raw = envelope.get("error")
+    if not isinstance(raw, str) and isinstance(envelope.get("api_id"), str):
+        raw = envelope.get("error")
+        if isinstance(raw, dict | list) and raw:
+            raw = json.dumps(raw, ensure_ascii=False)
     if not isinstance(raw, str):
         return None
     printable = _NON_PRINTABLE_RE.sub(_NON_PRINTABLE, raw[:_VENDOR_MESSAGE_READ_LIMIT])
