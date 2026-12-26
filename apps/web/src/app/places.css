@@ -87,8 +87,17 @@
     flex: none;
   }
   :root:has([data-campaign-top="list"]) [data-slot="page-top"] {
-    flex-wrap: nowrap;
     align-items: center;
+  }
+  /* As narrow as its longest word and no narrower: a button too wide for that goes under the name,
+     which `anywhere` broke in the middle ("Agent-s"). */
+  :root:has([data-campaign-top="list"]) [data-slot="page-top"] > :has(h1) {
+    min-width: min-content;
+    flex-basis: min-content;
+  }
+  :root:has([data-campaign-top="list"]) [data-slot="page-top"] :is(:has(h1), h1) {
+    min-width: min-content;
+    overflow-wrap: break-word;
   }
   :root:has([data-campaign-top="list"]) [data-slot="page-top"] > :last-child {
     width: auto;
