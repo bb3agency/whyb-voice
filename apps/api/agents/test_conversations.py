@@ -1556,12 +1556,12 @@ async def recent_runs(session: AsyncSession, agent_id: UUID) -> list[TestRun]:
 
 #: "Test again" refused because nothing the agent is tested with has changed (D-823).
 NOTHING_CHANGED: Final = (
-    "Nothing has changed since that test: the script callers hear, the facts and the "
-    "hand-over settings are the same, so the same tests would fail again."
+    "Nothing these tests read has changed since: the agent's own words, its facts, its "
+    "actions and its hand-over settings are the same, so the same tests would fail again."
 )
 NOTHING_CHANGED_NEXT: Final = (
-    "Keep a suggested fix and put it live, add the missing facts, or change the setting a "
-    "result points to. Then test again."
+    "Add the missing facts, or change the setting a result points to, then test again. A fix "
+    "you kept on an Inbound line or campaign is heard there: try it with Rehearse on its page."
 )
 
 
@@ -1586,7 +1586,8 @@ async def inputs_fingerprint(
     brief = (
         await session.execute(
             text(
-                "SELECT a.handoff_enabled, bp.hours, a.handoff_trigger, a.language_primary "
+                "SELECT a.handoff_enabled, bp.hours, a.handoff_trigger, a.language_primary, "
+                "a.direction, a.caller_has_screen, a.llm_model "
                 "FROM agents a LEFT JOIN business_profiles bp ON bp.tenant_id = a.tenant_id "
                 "WHERE a.id = :aid"
             ),
@@ -1609,6 +1610,12 @@ async def inputs_fingerprint(
         sources,
         [str(duty.member.id) if duty.member is not None else None, duty.reason],
         await script_builder.call_backs_available(session, tenant_id),
+        [str(brief[3]), str(brief[4]), bool(brief[5]), brief[6]],
+        await profile_fact_lines(session, tenant_id=tenant_id),
+        sorted(
+            json.dumps([t.kind, t.name, t.description, t.params, t.config], default=str)
+            for t in await action_jobs.in_call_tools(session, agent_id=agent_id, job=None)
+        ),
     ]
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 

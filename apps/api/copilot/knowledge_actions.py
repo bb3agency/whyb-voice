@@ -217,6 +217,21 @@ class _NoteArgs(BaseModel):
 _CARD_CURRENT_CHARS: Final = 600
 
 
+async def _correction_name(session: AsyncSession, corrected: str) -> str:
+    """The name of the next note correcting `corrected`: one no item has. A note saved under
+    a name that is taken becomes that item's next version, so a second correction to a file
+    took the first one off every agent."""
+    base = f"Correction to {corrected}"[: store.MAX_NAME_CHARS - 5].rstrip()
+    rows = await session.execute(
+        text("SELECT DISTINCT name FROM kb_sources WHERE starts_with(name, :base)"), {"base": base}
+    )
+    taken = {str(row[0]) for row in rows}
+    name, n = base, 2
+    while name in taken:
+        name, n = f"{base} {n}", n + 1
+    return name
+
+
 async def _note_plan_args(
     session: AsyncSession, actor: ToolActor, parsed: _NoteArgs
 ) -> tuple[str, str, str, str | None]:
@@ -239,12 +254,12 @@ async def _note_plan_args(
         return existing, body, "Replace this note", current
     # A file's words are never rewritten: the correction is a note that names what it
     # corrects, so the agents (and the person) can see which wins.
-    name = " ".join(strip_invisible(parsed.name or "").split()) or f"Correction to {existing}"
+    name = await _correction_name(session, existing)
     _no_identifiers(name)
     lead = f"This corrects “{existing[:120]}”: "
     # Idempotent: the approval re-plans from the canonical arguments, which carry it already.
     return (
-        name[: store.MAX_NAME_CHARS],
+        name,
         body if body.startswith(lead) else f"{lead}{body}",
         "Correct a file with a note",
         None,
@@ -275,7 +290,15 @@ async def _execute_note(
 ) -> Executed:
     """`kb.service.submit_source` — `POST /v1/kb/sources`'s call, a new version of the name."""
     parsed = parse_args(_NoteArgs, args)
-    name = (parsed.name or "").strip()
+    kind, _source_id, _upload, existing = await _source_of(session, parsed.item)
+    if kind != "note":
+        # Named now: another correction may have been saved since this card was drawn.
+        name = await _correction_name(session, existing)
+    elif (name := (parsed.name or "").strip()) != existing:
+        raise WriteRefusedError(
+            "that note was renamed since this was proposed",
+            plain="That note was renamed since this was shown.",
+        )
     result = await kb_service.submit_source(
         session,
         tenant_id=actor.tenant_id,

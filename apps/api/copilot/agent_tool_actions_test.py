@@ -412,3 +412,29 @@ async def test_the_card_names_the_address_an_action_sends_callers_details_to() -
         },
     )
     assert "It sends call details to hooks.example.com." in card.summary
+
+
+async def test_a_card_drawn_over_an_action_changed_since_puts_nothing_back() -> None:
+    """The card holds every setting as it read them. Confirmed after somebody changed the
+    address in Actions, it put the old one back while naming only the new description."""
+    tenant_id, token, agent_id, calendar = await _agent_with_calendar()
+    await _yes(tenant_id, token, "agent_action_set", _new_action(agent_id, calendar))
+    action_id = str((await _one(tenant_id, "SELECT id FROM action_tools"))[0])
+    first = await _propose(
+        tenant_id,
+        token,
+        "agent_action_set",
+        _unchanged(agent_id, action_id, description="Book once the caller picks a time."),
+    )
+    await _yes(
+        tenant_id,
+        token,
+        "agent_action_set",
+        _unchanged(agent_id, action_id, pre_call_message="One moment, I am checking."),
+    )
+    with pytest.raises(ProblemError) as refused:
+        await _confirm(tenant_id, _user_of(token), first.token)
+    assert refused.value.code == "copilot_change_outdated"
+    assert "changed since this was shown" in str(refused.value.detail)
+    kept = await _one(tenant_id, "SELECT pre_call_message FROM action_tools")
+    assert kept[0] == "One moment, I am checking."

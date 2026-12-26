@@ -812,3 +812,49 @@ async def test_a_deactivated_approver_no_longer_runs_a_plan() -> None:
             text("UPDATE users SET deactivated_at = now() WHERE id = :id"), {"id": user_id}
         )
     assert await worker._actor(tenant_id, user_id) is None
+
+
+async def test_a_card_that_starts_calls_or_names_a_stage_says_so_in_the_owners_words() -> None:
+    """Adding people to a campaign that is calling makes their phones ring, so the card says
+    that and what the calls may cost; and a stage reads by the business's own name."""
+    tenant_id, _slug, token = await _make_tenant()
+    user_id = _user_of(token)
+    [lead_id] = await _leads(tenant_id, 1)
+    campaign_id = uuid.uuid4()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO campaigns (id, tenant_id, agent_id, name, classification, status) "
+                "VALUES (:c, :t, :a, 'Diwali', 'service', 'draft')"
+            ),
+            {"c": campaign_id, "t": tenant_id, "a": await _agent(tenant_id)},
+        )
+        await session.execute(
+            text("UPDATE organizations SET lead_stage_labels = CAST(:l AS jsonb) WHERE id = :t"),
+            {"l": json.dumps({"contacted": "Spoken to"}), "t": tenant_id},
+        )
+    asked = {"campaign_id": str(campaign_id), "lead_ids": [str(lead_id)]}
+    tool = write_tools.tool_named("campaign_add_leads")
+    assert tool is not None
+
+    async def card() -> Any:
+        async with tenant_session(tenant_id) as session:
+            return await tool.plan(session, _actor(tenant_id, user_id), asked)
+
+    draft = await card()
+    assert "calling now" not in draft.summary
+    assert str(draft.cost).startswith("Adding costs nothing")
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE campaigns SET status = 'running' WHERE id = :c"), {"c": campaign_id}
+        )
+    running = await card()
+    assert "which is calling now, so they are called in their turn" in running.summary
+    assert "Adding costs nothing" not in str(running.cost)
+
+    marked = await _build(
+        tenant_id,
+        user_id,
+        {"action": "status", "status": "contacted", "lead_ids": [str(lead_id)]},
+    )
+    assert marked.why == "Mark them Spoken to"

@@ -17,7 +17,9 @@ is stored for review. The job:
 4. attaches each finding to the draft as a warning the review shows, with the caller and
    the turn ("Tried it 3 ways: 1 problem. ..."), and sends the steps a finding traces to
    back to the step writer once (`write_script(mode="steps")`); the result is never tried
-   again, so a draft is written at most twice;
+   again, so a draft is written at most twice. A draft whose steps changed gets a new id,
+   because the review shows a draft the moment it is ready and Keep names it by its id: Keep
+   on the words from before the try is refused and shows the new ones;
 5. meters every token to the client's AI allowance under the script feature, in the same
    transaction that stores the result (hard rule 7), as the draft itself is.
 
@@ -52,6 +54,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import job_try
 from apps.api.core.settings import get_settings
 from apps.api.crm import assist as crm_assist
+from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.reliability.service import enqueue_outbox
 from apps.workers.call_language import is_english
@@ -553,14 +556,20 @@ async def _rewritten(
     import time
 
     from apps.workers.script_context import holder_context
-    from apps.workers.script_writer import WriteRefusedError, WriteRequest, write_script
+    from apps.workers.script_writer import (
+        WriteRefusedError,
+        WriteRequest,
+        metered_if_stopped,
+        write_script,
+    )
 
     context = await holder_context(tenant_id, kind, holder_id)
     request = WriteRequest(
         "steps", context, time.monotonic(), base=script, step_ids=tuple(notes), notes=notes
     )
     try:
-        result = await write_script(request)
+        async with metered_if_stopped(tenant_id):
+            result = await write_script(request)
     except WriteRefusedError as refused:
         return script, list(refused.spends), []
     return result.script, list(result.spends), list(result.left_out)
@@ -612,6 +621,9 @@ async def try_script_draft(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     ask = google_ask(settings.gemini_api_key, model)
     spend = Spend()
     writes: list[Any] = []
+    keys: tuple[str, ...] = ()
+    findings: list[Finding] | None = None
+    written, more = script, list[LeftOut]()
     try:
         async with asyncio.timeout(TRY_BUDGET_S):
             agent, sensitive = await _agent(tenant_id, kind, holder_id, script)
@@ -620,21 +632,27 @@ async def try_script_draft(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
             tries = [(rec, await _kinds(rec, agent, ask, spend, model)) for rec in recordings]
             findings = findings_of(script, tries)
             notes = step_notes(findings)
-            rewritten: frozenset[str] = frozenset()
-            written = script
-            more: list[LeftOut] = []
             if notes:
                 written, spent, more = await _rewritten(tenant_id, kind, holder_id, script, notes)
                 writes += spent
-                rewritten = frozenset(notes) if written != script else frozenset()
+    except asyncio.CancelledError:
+        # A deploy: the queue delivers the job again, and that try meters its own calls.
+        if spend.by_model or writes:
+            async with tenant_session(tenant_id) as session:
+                await _meter(session, tenant_id, spend, writes, capability)
+        raise
     except Exception:
         # Stored and metered rather than raised: the claim is taken, so a retry by the queue
         # would find nothing to do and the tokens already spent would go unmetered.
         log.exception("script_draft_try_failed", extra=ids)
-        async with tenant_session(tenant_id) as session:
-            await _store(session, kind, holder_id, proposal_id, {"tried": {"state": "failed"}})
-            await _meter(session, tenant_id, spend, writes, capability)
-        return "failed"
+        if findings is None:
+            async with tenant_session(tenant_id) as session:
+                await _store(session, kind, holder_id, proposal_id, {"tried": {"state": "failed"}})
+                await _meter(session, tenant_id, spend, writes, capability)
+            return "failed"
+        # Only the rewrite was lost: the owner still reads what the calls showed.
+    before = {stage.id: stage for stage in script.stages}
+    rewritten = frozenset(s.id for s in written.stages if s != before.get(s.id))
     warnings = finding_warnings(written, findings, tries=len(keys), rewritten=rewritten)
     update: dict[str, Any] = {
         "left_out": script_proposals.left_out_record([*left_out, *more, *warnings]),
@@ -652,6 +670,8 @@ async def try_script_draft(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     }
     if written != script:
         update["script"] = written.model_dump(mode="json")
+        update["id"] = str(uuid7())
+        update["tried"]["was"] = str(proposal_id)
     async with tenant_session(tenant_id) as session:
         stored = await _store(session, kind, holder_id, proposal_id, update)
         await _meter(session, tenant_id, spend, writes, capability)

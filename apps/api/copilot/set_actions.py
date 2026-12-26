@@ -41,8 +41,9 @@ from apps.api.copilot.sanitize import strip_invisible
 from apps.api.core.errors import ProblemError
 from apps.api.crm import lens as crm_lens
 from apps.api.crm import service as crm_service
-from apps.api.crm.lead_definition import default_stage_name
+from apps.api.crm.lead_definition import stage_name
 from apps.api.crm.schemas import LeadStatus
+from apps.api.crm.stage_labels import stage_labels
 
 #: The leads a selection may name explicitly; anything larger is a lens.
 MAX_NAMED_LEADS: Final = 500
@@ -232,7 +233,7 @@ async def _prepare_bulk(
         raise WriteRefusedError("a status change needs `status`")
     targets, lens_text = await chosen_leads(session, args)
     if change.action == "status":
-        why = f"Mark them {default_stage_name(str(change.status))}"
+        why = f"Mark them {stage_name(str(change.status), await stage_labels(session))}"
     else:
         why = f"Give them to {await _member_name(session, change.user_id)}"
     return plans.Prepared(
@@ -258,7 +259,7 @@ async def _exclude_bulk(
             text("SELECT id FROM leads WHERE id = ANY(:ids) AND status = :s"),
             {"ids": list(lead_ids), "s": parsed.status},
         )
-        reason = f"Already {default_stage_name(str(parsed.status))}."
+        reason = f"Already {stage_name(str(parsed.status), await stage_labels(session))}."
     else:
         rows = await session.execute(
             text(
@@ -379,13 +380,16 @@ async def _prepare_add(
 ) -> plans.Prepared:
     del actor
     change = parse_args(_CampaignChange, args)
-    name, _status = await addable_campaign(session, change.campaign_id)
+    name, status = await addable_campaign(session, change.campaign_id)
     targets, lens_text = await chosen_leads(session, args)
+    calling = (
+        ", which is calling now, so they are called in their turn" if status == "running" else ""
+    )
     return plans.Prepared(
         targets=targets,
         lens_text=lens_text,
         title=f"Add {len(targets)} leads to “{name}”",
-        why=f"Add them to the call list of “{name}”",
+        why=f"Add them to the call list of “{name}”{calling}",
         change={"campaign_id": str(change.campaign_id)},
     )
 
@@ -409,7 +413,16 @@ async def _exclude_add(
 async def _estimate_add(
     session: AsyncSession, actor: ToolActor, change: Mapping[str, Any], n: int
 ) -> plans.Estimate:
-    del session, actor, change, n
+    """Nothing for a campaign that is not calling; the calls themselves for one that is,
+    since approving is then what starts them."""
+    row = (
+        await session.execute(
+            text("SELECT status, agent_id FROM campaigns WHERE id = :id"),
+            {"id": UUID(str(change["campaign_id"]))},
+        )
+    ).first()
+    if row is not None and row[0] == "running":
+        return await dial_estimate(session, tenant_id=actor.tenant_id, agent_id=row[1], calls=n)
     return plans.Estimate(
         inr=Decimal("0"),
         note="Adding costs nothing; calls are billed when the campaign runs.",

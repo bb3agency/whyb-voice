@@ -25,7 +25,9 @@ from __future__ import annotations
 import json
 import re
 import traceback
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Final
 
@@ -931,6 +933,28 @@ def _parsed[T](
         return None
 
 
+_ANSWERED: ContextVar[list[PaidTurn] | None] = ContextVar("script_assist_answered", default=None)
+
+
+@contextmanager
+def answers_into(turns: list[PaidTurn]) -> Iterator[None]:
+    """Within the block, every answer a leg gives any `ask_json` is added to `turns` as it
+    comes back. A request's cost is otherwise known only from what `ask_json` returns or
+    raises, which a job stopped between two requests, or between an answer and its repair,
+    never sees. Tasks started inside the block write to the same list."""
+    token = _ANSWERED.set(turns)
+    try:
+        yield
+    finally:
+        _ANSWERED.reset(token)
+
+
+def _note_answer(turn: PaidTurn) -> None:
+    turns = _ANSWERED.get()
+    if turns is not None:
+        turns.append(turn)
+
+
 async def ask_json[T](
     description: str,
     instruction: str,
@@ -1028,7 +1052,7 @@ async def ask_json[T](
             tier: chat.FlexRequest | None = None, repair: Repair | None = None
         ) -> _RawJson | None:
             if model is not None:
-                return await _json_via_google(
+                answer = await _json_via_google(
                     model,
                     description,
                     instruction,
@@ -1038,14 +1062,18 @@ async def ask_json[T](
                     flex=tier,
                     repair=repair,
                 )
-            return await _json_via_azure(
-                description,
-                instruction,
-                response_format,
-                ask,
-                deadline=paid_until,
-                repair=repair,
-            )
+            else:
+                answer = await _json_via_azure(
+                    description,
+                    instruction,
+                    response_format,
+                    ask,
+                    deadline=paid_until,
+                    repair=repair,
+                )
+            if answer is not None:
+                _note_answer(PaidTurn(answer.usage, capability, model))
+            return answer
 
         paid = await paid_answer(asked)
         data = paid.data if paid is not None else None
@@ -1148,6 +1176,8 @@ async def ask_json[T](
         timeout_s=time_left(standby_until),
         deadline=standby_until,
     )
+    if sarvam is not None:
+        _note_answer(PaidTurn(sarvam.usage, capability, SARVAM_DEFAULT_LLM))
     if trace is not None and sarvam is not None and sarvam.truncated and not answered_unusably:
         # "Too big" is the owner's answer only when no leg could finish: after a paid answer
         # that was unusable, the standby's cut-off is not why the change failed.
@@ -1209,6 +1239,7 @@ __all__ = [
     "LeftOut",
     "ScriptBrief",
     "UnusableAnswerError",
+    "answers_into",
     "ask_json",
     "language_problems",
     "placed_paths",

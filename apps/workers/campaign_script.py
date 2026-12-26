@@ -57,6 +57,7 @@ from apps.workers.script_writer import (
     WriteRequest,
     WriteResult,
     meter,
+    metered_if_stopped,
     write_script,
 )
 
@@ -647,7 +648,8 @@ async def _write_draft(
         return "cancelled"
     request = write_request(context, started)
     try:
-        result = await write_script(request)
+        async with metered_if_stopped(tenant_id):
+            result = await write_script(request)
     except WriteRefusedError as refused:
         log.info("holder_script_refused", extra={**log_ids, "reason": refused.refused.code})
         async with tenant_session(tenant_id) as session:

@@ -17,6 +17,7 @@ writes has an exact inverse the page offers.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Mapping
 from typing import Annotated, Any, Final, Literal
@@ -88,6 +89,26 @@ class _ActionSetArgs(BaseModel):
     #: One campaign or line to change it for alone; both null changes the shared set-up.
     campaign_id: UUID | None = None
     line_id: UUID | None = None
+
+
+def _read_as(current: actions_service.Configured | None) -> str | None:
+    """The set-up a card was drawn over, as one digest. The card carries every setting, the
+    ones the request never named as they were then, so confirming it over a set-up changed
+    since would put those back without a word."""
+    if current is None:
+        return None
+    held = [
+        current.kind,
+        current.provider,
+        getattr(current, "name", None),
+        current.description,
+        current.trigger,
+        current.pre_call_message,
+        None if current.credential_id is None else str(current.credential_id),
+        current.params,
+        current.config,
+    ]
+    return hashlib.sha256(json.dumps(held, sort_keys=True, default=str).encode()).hexdigest()
 
 
 def _definition(
@@ -323,6 +344,7 @@ async def _plan_action_set(
             "action_id": None if parsed.action_id is None else str(parsed.action_id),
             "campaign_id": None if parsed.campaign_id is None else str(parsed.campaign_id),
             "line_id": None if parsed.line_id is None else str(parsed.line_id),
+            "read_as": _read_as(current),
             **definition,
         },
     )
@@ -370,6 +392,16 @@ async def _execute_action_set(
         name, enabled = tool.name, tool.enabled
     else:
         tool = await _one_tool(session, agent_id, UUID(str(args["action_id"])))
+        now = (
+            (await _on_job(session, agent_id, tool.id, job))[0].tool
+            if job is not None
+            else await setups.ensure_setup(session, tool)
+        )
+        if args.get("read_as") != _read_as(now):
+            raise WriteRefusedError(
+                "that action was changed since this was proposed; read it again",
+                plain="That action was changed since this was shown.",
+            )
         if job is not None:
             done = await agent_tools.change_on_job(
                 session,

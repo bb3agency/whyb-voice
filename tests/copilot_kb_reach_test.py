@@ -27,8 +27,11 @@ from __future__ import annotations
 
 import json
 import uuid
+from dataclasses import replace
 
 from apps.api.copilot.tools import ToolContext, run_read_tool
+from apps.api.copilot.write_tools import tool_named
+from apps.api.copilot.write_tools_test import _actor
 from apps.api.db.session import tenant_session
 from apps.api.kb import service as kb_service
 from apps.api.kb import uploads
@@ -182,3 +185,47 @@ async def test_a_published_pdf_the_agents_do_not_use_is_named_and_never_quoted(
     )
     # …and it says the agents cannot use it either, rather than claiming they can.
     assert "not used by the agents yet" in answer
+
+
+async def test_a_second_correction_to_a_file_leaves_the_first_one_with_the_agents(
+    s3: FakeS3,
+) -> None:
+    """Both were saved as "Correction to Price list", so the second became the next version of
+    the first and the first correction left every agent, with no word of it on the card."""
+    tenant_id, agent_id = await _tenant_with_published_agent()
+    row = await _upload_text(
+        tenant_id,
+        agent_id,
+        name="Price list",
+        body="A cleaning costs five hundred rupees. We open at nine in the morning.",
+        auto_approve=True,
+    )
+    await _ingest(tenant_id, uuid.UUID(str(row["source_id"])), may_self_approve=True)
+    tool = tool_named("knowledge_note_save")
+    assert tool is not None
+    actor = _actor(tenant_id, uuid.uuid4())
+    cards = []
+    async with tenant_session(tenant_id) as session:
+        ref = f"file:{row['id']}"
+        for words in ("A cleaning costs six hundred rupees.", "We open at ten in the morning."):
+            cards.append(await tool.plan(session, actor, {"item": ref, "text": words}))
+    for card in cards:
+        async with tenant_session(tenant_id) as session:
+            await tool.execute(session, replace(actor, user_id=None), card.args)
+    async with tenant_session(tenant_id) as session:
+        kept = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT s.name || ': ' || d.content FROM kb_sources s "
+                        "JOIN kb_documents d ON d.source_id = s.id "
+                        "WHERE s.name LIKE 'Correction to %' ORDER BY s.name"
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+    assert len(kept) == 2
+    assert kept[0].startswith("Correction to Price list: ") and "six hundred" in kept[0]
+    assert kept[1].startswith("Correction to Price list 2: ") and "ten in" in kept[1]

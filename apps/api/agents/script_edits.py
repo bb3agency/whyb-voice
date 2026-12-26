@@ -29,6 +29,7 @@ from whyb_shared.call_script import (
     ConversationStage,
     Objection,
     says_instruction,
+    stage_steps,
 )
 from whyb_shared.spoken_guard import english_problem, has_indic_letters, textbook_problem
 
@@ -149,6 +150,32 @@ def _stage(raw: dict[str, Any]) -> ConversationStage:
         raise EditRejectedError(f"text{'.' + where if where else ''}", error["type"]) from invalid
 
 
+def _with_step(script: CallScript, added: ConversationStage, after: int | None) -> dict[str, Any]:
+    """The parts of `script` a new step changes: the steps with `added` in its place (after
+    the step at index `after` and the other scenarios of the same step; None: at the end),
+    and what counts or points at the steps behind it. An outcome is kept by its step's number
+    (`stage_steps`), so it moves on with its step; and a step that names where the call goes
+    next now names the new one, which goes where that step went, or no call would reach it."""
+    stages = [stage.model_dump() for stage in script.stages]
+    numbers = stage_steps(script.stages)
+    at = len(stages)
+    new = added.model_dump()
+    if after is not None:
+        at = max(i for i, number in enumerate(numbers) if number == numbers[after]) + 1
+        if stages[after]["otherwise"]:
+            new["otherwise"], stages[after]["otherwise"] = stages[after]["otherwise"], added.id
+    number = numbers[at - 1] + 1 if at else 1
+    if all(stage["step"] is not None for stage in stages) and stages:
+        new["step"] = number
+        for stage in stages[at:]:
+            stage["step"] += 1
+    outcomes = [
+        {**outcome.model_dump(), "step": outcome.step + (outcome.step >= number)}
+        for outcome in script.step_outcomes
+    ]
+    return {"stages": [*stages[:at], new, *stages[at:]], "step_outcomes": outcomes}
+
+
 def apply_edit(script: CallScript, edit: ScriptEdit) -> CallScript:
     """`script` with `edit` made, validated like any save. Raises `EditRejectedError`."""
     if edit.op not in EDIT_OPS:
@@ -173,15 +200,13 @@ def apply_edit(script: CallScript, edit: ScriptEdit) -> CallScript:
             raise EditRejectedError("name", "empty")
         if any(_norm(s.name) == _norm(name) for s in script.stages):
             raise EditRejectedError("name", "step_exists")
-        at = len(script.stages)
+        after = None
         if edit.step_id:
             after = next((i for i, s in enumerate(script.stages) if s.id == edit.step_id), None)
             if after is None:
                 raise EditRejectedError("step_id", "unknown_step")
-            at = after + 1
         added = _stage({"id": _next_stage_id(script), "name": name, "instruction": edit.text})
-        stages = [*script.stages[:at], added, *script.stages[at:]]
-        return _validated(script, {"stages": [s.model_dump() for s in stages]})
+        return _validated(script, _with_step(script, added, after))
     if edit.op == "set_objection":
         if not edit.objection.strip():
             raise EditRejectedError("objection", "empty")

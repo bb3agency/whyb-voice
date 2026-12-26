@@ -288,21 +288,49 @@ def _promo(text: str, context: LintContext) -> Finding | None:
 
 _FIGURE: Final = re.compile(r"₹\s*[\d,]+|\d[\d,.]*\s*%|\d[\d,.]*")
 _NON_DIGITS: Final = re.compile(r"[^\d]")
+_NO_PAISE: Final = re.compile(r"[.]0+(?!\d)")
+#: A number written in groups: "98765 43210", "500 034", "10:30", "10.30".
+_GROUPED: Final = re.compile(r"\d+(?:[ :.\-]\d+)+")
+#: The digits a grouped run needs to be one number: two prices side by side are not.
+_ONE_NUMBER: Final = 6
+_CLOCK: Final = re.compile(r"(\d{1,2})[:.](\d{2})")
+
+
+def _digits(text: str) -> str:
+    """The digits of `text` as ASCII. `\\d` matches every script's digits, so five hundred in
+    Telugu digits is the same figure as 500."""
+    return "".join(str(unicodedata.digit(c)) for c in _NON_DIGITS.sub("", text))
 
 
 def _figure_digits(figure: str) -> str:
-    """A figure's digits as ASCII. `\\d` matches every script's digits, so five hundred in
-    Devanagari digits and the fact "500" are the same figure, compared by value rather than
-    by letter; otherwise the correct fee in a Devanagari or Telugu-digit line read as
-    invented and its repair was told to leave it out."""
-    return "".join(str(unicodedata.digit(c)) for c in _NON_DIGITS.sub("", figure))
+    """A figure's digits, "500.00" being 500."""
+    return _digits(_NO_PAISE.sub("", figure))
+
+
+def _grouped_digits(run: str) -> str | None:
+    """The digits of a number written in groups, or None where the groups are numbers apart."""
+    digits = _digits(run)
+    return digits if len(digits) >= _ONE_NUMBER or _CLOCK.fullmatch(run) else None
 
 
 def unknown_figure(text: str, facts: str) -> str | None:
     """The first figure in `text` (digits in any script, a rupee amount, a percentage) whose
-    digits appear in no fact, or None."""
+    digits appear in no fact, or None. A phone number, a PIN code and a clock time are the
+    same number however its groups are parted."""
     known = {_figure_digits(m.group(0)) for m in _FIGURE.finditer(facts)}
-    for match in _FIGURE.finditer(text):
+    known |= {digits for m in _GROUPED.finditer(facts) if (digits := _grouped_digits(m.group(0)))}
+
+    def unless_known(match: re.Match[str]) -> str:
+        run = match.group(0)
+        clock = _CLOCK.fullmatch(run)
+        on_the_hour = clock is not None and _digits(clock.group(2)) == "00"
+        if _grouped_digits(run) in known or (
+            clock is not None and on_the_hour and _digits(clock.group(1)) in known
+        ):
+            return " "
+        return run
+
+    for match in _FIGURE.finditer(_GROUPED.sub(unless_known, text)):
         digits = _figure_digits(match.group(0))
         if digits and digits not in known:
             return match.group(0).strip()
@@ -1219,7 +1247,7 @@ _SELF_NAMED: Final = _LivePattern(lambda: _say_entry("script_lint._SELF_NAMED"))
 def other_persona(text: str, *, agent_name: str, business_name: str) -> str | None:
     """A name the line gives as the agent's own that is not the configured agent name (nor
     the business's), or None. A line that names the agent's own name passes."""
-    allowed = {agent_name.strip().casefold(), *business_name.casefold().split()}
+    allowed = {*agent_name.casefold().split(), *business_name.casefold().split()}
     for match in _SELF_NAMED.finditer(text):
         name = match.group(1)
         if name.casefold() not in allowed:
