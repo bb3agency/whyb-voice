@@ -131,6 +131,21 @@ async def test_a_fact_about_something_else_never_settles_a_question() -> None:
     assert await _facts(tenant_id) == []
 
 
+async def test_an_answer_left_out_never_dismisses_the_question() -> None:
+    """FAILS IF a call that says it answers the question but carries no words puts up the card
+    that throws the question away."""
+    tenant_id, _agent_id, _ = await _tenant()
+    user_id = await _member(tenant_id)
+    with pytest.raises(WriteRefusedError) as refused:
+        await _propose(
+            tenant_id,
+            user_id,
+            "knowledge_question_settle",
+            {"question_key": "location", "answer": None, "answers_question": True},
+        )
+    assert "`answer` was missing" in refused.value.reason
+
+
 async def test_a_null_answer_dismisses_and_an_unknown_key_is_refused() -> None:
     tenant_id, _agent_id, _ = await _tenant()
     user_id = await _member(tenant_id)
