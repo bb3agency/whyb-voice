@@ -211,8 +211,8 @@ async def test_the_hold_on_dials_is_not_lifted_while_the_loop_is_down(
 async def test_the_hold_stands_while_the_loop_is_down_and_lifts_when_it_answers(
     asked: list[Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The loop's refusal of the probe is the hold's own error, which is not "an answer about the
-    request": read as one, every probe ended the hold and the next people were dialled for nothing."""
+    """The loop refuses the probe with the hold's own error, which is no answer about the
+    request: read as one, every probe ended the hold and the next dials were sent for nothing."""
     await outage.hold_now()
     monkeypatch.setattr(pipecat, "loop_reading", loop_says("down"))
     refusal = await outage.dial_hold_refusal()
