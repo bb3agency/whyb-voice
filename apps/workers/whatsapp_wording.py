@@ -449,7 +449,7 @@ def _redacted(value: str) -> str:
     return redact(value).text.strip()
 
 
-_PRIVATE_RE: Final = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+\w|\+?\d[\d\s().-]{7,}\d")
+_PRIVATE_RE: Final = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+\w|\+?\d[\d ().-]{7,}\d")
 
 
 def _set_aside(words: str, private: dict[str, str]) -> str:
@@ -458,6 +458,9 @@ def _set_aside(words: str, private: dict[str, str]) -> str:
 
     def name(found: re.Match[str]) -> str:
         value = found[0].strip()
+        if not redact(value).changed:
+            # A date, a time or an order number, which is a word of the message like any other.
+            return found[0]
         label = next((k for k, v in private.items() if v == value), None)
         if label is None:
             kind = "Email address" if "@" in value else "Phone number"

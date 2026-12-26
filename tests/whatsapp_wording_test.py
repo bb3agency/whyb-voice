@@ -232,6 +232,17 @@ async def _asked(
         return await wording.read(session, account_id=account_id, wording_id=piece.id), said
 
 
+def test_a_date_is_never_told_to_the_writer_as_a_phone_number() -> None:
+    """FAILS IF: "the sale is on 12-10-2026" reaches the writer as "the sale is on [Phone number
+    1]", and customers are told to call a date."""
+    ask = _ask(
+        ask="write", message="", wish="Sale on 12-10-2026, 10.30 - 12.30.\nCall 98765 43210."
+    )
+    request, rules = worker.request_text(ask, business="")
+    assert "on 12-10-2026, 10.30 - 12.30" in request
+    assert rules.private == {"Phone number 1": "98765 43210"}
+
+
 TIDY = "Hello, your visit is on [Visit time]. Call [Phone number 1] or [Email address 2]. See you."
 
 
