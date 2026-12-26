@@ -112,7 +112,7 @@ describe("a stored action that is not connected", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
   });
 
-  it("says Connect on its row and starts the sign-in, still opening from the arrow beside it", async () => {
+  it("says Connect on its row and starts the sign-in, still opening from the menu beside it", async () => {
     const open = vi.spyOn(window, "open").mockReturnValue({} as Window);
     const { calls } = await renderClientPage(<Panel />, {
       ...routes([], { ...EMPTY, tools: [CRM] }),
@@ -120,7 +120,7 @@ describe("a stored action that is not connected", () => {
     });
     const connect = await screen.findByRole("button", { name: CONNECT });
     expect(connect.textContent).toContain("Connect");
-    expect(screen.getByRole("button", { name: /Details Save callers/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^More actions for Save callers/ })).toBeTruthy();
     fireEvent.click(connect);
     await waitFor(() => expect(open).toHaveBeenCalledWith("https://accounts.zoho.in/oauth", "whyb-connect", expect.any(String)));
     expect(calls.some((c) => c.path.endsWith("/oauth/zoho_crm/connect"))).toBe(true);

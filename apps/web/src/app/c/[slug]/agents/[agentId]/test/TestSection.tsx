@@ -53,24 +53,28 @@ export const fixOneRequest = (title: string) => `Suggest a fix for this agent's 
 export const onHolder = (request: string, where: string | null) =>
   where ? `${request.replace(/\.$/, "")}, as a draft on ${where}.` : request;
 
-export function TestSection({
-  agent,
-  slug,
-  declare = true,
-  run: given,
-}: {
+type TestSectionProps = {
   agent: Pick<Agent, "id" | "direction"> & Partial<Pick<Agent, "reply_languages">>;
   slug: string;
   /** Whether this panel is on screen and so the one the assistant should see. */
   declare?: boolean;
-  /** The row's own run, whose "Test again" and what came of it are the same as this section's. */
-  run?: ReturnType<typeof useRunTestConversations>;
-}) {
+};
+type TestRun = ReturnType<typeof useRunTestConversations>;
+
+/** `run` is the row's own, so its "Test again" and what came of it are the same as this section's. */
+export function TestSection({ run, ...props }: TestSectionProps & { run?: TestRun }) {
+  return run ? <Tests {...props} run={run} /> : <OwnRun {...props} />;
+}
+
+function OwnRun(props: TestSectionProps) {
+  const run = useRunTestConversations(useClientSession(), props.agent.id);
+  return <Tests {...props} run={run} />;
+}
+
+function Tests({ agent, slug, declare = true, run }: TestSectionProps & { run: TestRun }) {
   const session = useClientSession();
   const { href } = useClientRealm();
   const tests = useTestConversations(session, agent.id);
-  const own = useRunTestConversations(session, agent.id);
-  const run = given ?? own;
   const markWrong = useMarkTestWrong(session, agent.id);
   // Every refusal here is drawn on the section (and "nothing changed" as calm guidance), so
   // none is toasted; the buttons carry pending and failure.

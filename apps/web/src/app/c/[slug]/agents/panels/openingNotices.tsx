@@ -44,18 +44,18 @@ export function OpeningNotices({ agent }: { agent: Agent }) {
       >
         {ai || recorded ? (
           <>
-            Every call starts by saying <span className="font-semibold">{ai ? "it is an AI" : "it is recorded"}</span>
+            Your calls start by saying <span className="font-semibold">{ai ? "it is an AI" : "it is recorded"}</span>
             {ai && recorded ? (
               <>
                 {" "}
                 and <span className="font-semibold">it is recorded</span>
               </>
             ) : (
-              `, and does not say it is ${ai ? "recorded" : "an AI"}`
+              `, and do not say it is ${ai ? "recorded" : "an AI"}`
             )}
           </>
         ) : (
-          "No call starts by saying it is an AI, or that it is recorded"
+          "Your calls do not start by saying it is an AI, or that it is recorded"
         )}
         <span className="mt-0.5 block text-meta text-ink-muted">
           {promise ? <span>{promise}</span> : null} <span>Set once for all your calls.</span>
