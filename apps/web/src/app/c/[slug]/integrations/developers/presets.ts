@@ -1,6 +1,8 @@
 /**
  * What a new key may do, offered as five starting points (D-1047). Each is a set of the
  * account's own permissions; the server refuses any the person does not hold themselves.
+ * `leads:dispatch` is one permission for placing calls, running campaigns and changing the
+ * do-not-call list, so every hint that carries it says the key can call people.
  */
 
 export type PresetId = "read" | "call" | "campaigns" | "dnc" | "events";
@@ -24,7 +26,7 @@ export const PRESETS: readonly Preset[] = [
   {
     id: "call",
     label: "Place calls",
-    hint: "Everything above, plus calling people and sending leads in.",
+    hint: "Everything above, plus calling people, campaigns and sending leads in.",
     scopes: [...READ, "leads:dispatch", "wallet:read"],
   },
   {
@@ -36,7 +38,7 @@ export const PRESETS: readonly Preset[] = [
   {
     id: "dnc",
     label: "Keep the do-not-call list",
-    hint: "Read the list and add numbers to it.",
+    hint: "Read the list, add and remove numbers. It can also place calls.",
     scopes: ["org:read", "leads:read", "leads:dispatch"],
   },
   {
@@ -54,7 +56,7 @@ export const SCOPE_WORDS: Record<string, string> = {
   "calls:read": "calls",
   "leads:read": "leads",
   "leads:write": "edit leads",
-  "leads:dispatch": "place calls",
+  "leads:dispatch": "place calls and run campaigns",
   "wallet:read": "balance",
   "org:manage": "webhooks",
 };
