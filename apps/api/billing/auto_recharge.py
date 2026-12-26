@@ -301,7 +301,13 @@ async def read_auto_recharge(session: AsyncSession, *, tenant_id: UUID) -> AutoR
         threshold_inr=to_paise(Decimal(str(row.threshold_inr))),
         amount_inr=to_paise(Decimal(str(row.amount_inr))),
         monthly_cap_inr=to_paise(Decimal(str(row.monthly_cap_inr))),
-        mandate_status=str(row.mandate_status),
+        # Opening the approval window makes the row `pending`; only an approval that was given has
+        # a token. Without one no bank was asked, and nothing would ever end the wait.
+        mandate_status=(
+            "none"
+            if row.mandate_status == "pending" and row.token_id is None
+            else str(row.mandate_status)
+        ),
         mandate_method=row.mandate_method,
         mandate_max_inr=(
             None if row.mandate_max_inr is None else to_paise(Decimal(str(row.mandate_max_inr)))
