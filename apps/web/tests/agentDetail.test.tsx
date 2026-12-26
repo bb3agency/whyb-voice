@@ -1028,9 +1028,9 @@ describe("the two opening notices, as the account sets them (D-163, D-1021)", ()
     openSection("settings");
     const { container } = await renderClientPage(page, routes());
 
-    await screen.findByText("Caller follows along on a screen");
-    const toggle = screen.getByRole("switch", { name: "Guide callers through their screen" });
+    const toggle = await screen.findByRole("switch", { name: "Guide callers through their screen" });
     expect((toggle as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "About guiding callers" }));
     expect(container.textContent).toContain("spells a web address one letter at a time");
   });
 
@@ -1041,8 +1041,7 @@ describe("the two opening notices, as the account sets them (D-163, D-1021)", ()
       routes({ "/v1/agents/agent-1": agent({ caller_has_screen: true }) }),
     );
 
-    await screen.findByText("Caller follows along on a screen");
-    const toggle = screen.getByRole("switch", { name: "Guide callers through their screen" });
+    const toggle = await screen.findByRole("switch", { name: "Guide callers through their screen" });
     expect((toggle as HTMLInputElement).checked).toBe(true);
   });
 
@@ -1128,7 +1127,8 @@ describe("the two opening notices, as the account sets them (D-163, D-1021)", ()
     it("says it is suggested for this agent, and why, beside the switch in Settings", async () => {
       openSection("settings");
       await renderClientPage(page, routes({ [HELP]: BOTH }));
-      await screen.findByText("Caller follows along on a screen");
+      expect(await screen.findByText("Suggested")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "About guiding callers" }));
       expect(await screen.findByText(`Suggested for Reception: ${REASON}`)).toBeTruthy();
       expect(await screen.findByText(`Patient is suggested for Reception: ${REASON}`)).toBeTruthy();
       expect(screen.getByRole("switch", { name: "Guide callers through their screen" })).toBeTruthy();
@@ -1142,7 +1142,7 @@ describe("the two opening notices, as the account sets them (D-163, D-1021)", ()
       routes({ "/v1/agents/agent-1": agent({ caller_memory_enabled: true }) }),
     );
 
-    await screen.findByText("Remembering callers");
+    await screen.findByRole("switch", { name: /Remember callers/ });
     expect(container.textContent).not.toContain("Caller memory is paused");
   });
 
@@ -1250,10 +1250,10 @@ describe("the order of the page (founder, 26 Dec 2026)", () => {
   it("opens a row in place, and keeps what was typed in it when it is folded", async () => {
     await renderClientPage(page, routes());
     const name = await screen.findByRole("button", { name: "Settings" });
-    expect(within(row("Settings")).queryByText("Delete this agent")).toBeNull();
+    expect(within(row("Settings")).queryByText("Switch off to delete this agent")).toBeNull();
     fireEvent.click(name);
-    expect(await within(row("Settings")).findByText("Delete this agent")).toBeTruthy();
-    const panel = unfold("What it is");
+    expect(await within(row("Settings")).findByText("Switch off to delete this agent")).toBeTruthy();
+    const panel = await opened("Name");
     fireEvent.change(within(panel).getByLabelText(/^Name/), { target: { value: "Front desk" } });
     fireEvent.click(name);
     fireEvent.click(name);
@@ -1367,7 +1367,7 @@ describe("putting a waiting script live from the header", () => {
 
   it("offers no Put it live when nothing is waiting", async () => {
     await renderClientPage(page, routes());
-    await screen.findByText("Reception");
+    await screen.findAllByText("Reception");
     expect(screen.queryByRole("button", { name: /put it live/i })).toBeNull();
   });
 
@@ -1430,11 +1430,10 @@ function card(title: string): HTMLElement {
   return panel as HTMLElement;
 }
 
-/** A Settings panel that starts folded, opened as a person opens it. */
-function unfold(title: string): HTMLElement {
-  const name = screen.getByRole("button", { name: title });
-  if (name.getAttribute("aria-expanded") === "false") fireEvent.click(name);
-  return card(title);
+/** A value of What it is, pressed so that its editor stands open; gives back the card it is in. */
+async function opened(name: string): Promise<HTMLElement> {
+  fireEvent.click(await screen.findByRole("button", { name: `Change: ${name}` }));
+  return card("What it is");
 }
 
 /** A paused agent, which since D-527 is the only state a delete is offered from. */
@@ -1451,7 +1450,7 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
       "POST /v1/agents/agent-1/deactivate": { agent_id: "agent-1", status: "paused", changed: true },
     }));
 
-    await screen.findByText("Reception");
+    await screen.findAllByText("Reception");
     // `live -> {paused}` ONLY (lifecycle.AGENT_TRANSITIONS): the switch is on, and turning
     // it off is the one move.
     const toggle = screen.getByRole("switch", { name: "Taking calls" }) as HTMLInputElement;
@@ -1478,12 +1477,10 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
     openSection("advanced");
     await renderClientPage(page, routes());
 
-    await screen.findByText("Reception");
-    const panel = card("Delete this agent");
-    // The kit's ⓘ, which stands in for the description on a phone, is not an action.
+    await screen.findAllByText("Reception");
+    const panel = row("Settings");
     expect(within(panel).queryByRole("button", { name: /^Delete/ })).toBeNull();
-    expect(panel.textContent).toContain("It is taking calls. Switch it off first.");
-    expect(within(panel).getByRole("button", { name: "Switch off…" })).toBeTruthy();
+    expect(within(panel).getByRole("button", { name: "Switch off to delete this agent" })).toBeTruthy();
   });
 
   it("switches a working agent off from the delete panel, after asking", async () => {
@@ -1495,10 +1492,10 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
       }),
     );
 
-    await screen.findByText("Reception");
-    const panel = card("Delete this agent");
+    await screen.findAllByText("Reception");
+    const panel = row("Settings");
     await act(async () => {
-      fireEvent.click(await pressable(panel, /^Switch off…$/));
+      fireEvent.click(await pressable(panel, /^Switch off to delete/));
     });
     await act(async () => {
       fireEvent.click(await pressable(await screen.findByRole("dialog"), /^Switch it off$/));
@@ -1524,10 +1521,10 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
       }),
     );
 
-    await screen.findByText("Reception");
-    const panel = card("Delete this agent");
+    await screen.findAllByText("Reception");
+    const panel = row("Settings");
     await act(async () => {
-      fireEvent.click(await pressable(panel, /^Switch off…$/));
+      fireEvent.click(await pressable(panel, /^Switch off to delete/));
     });
     await act(async () => {
       fireEvent.click(await pressable(await screen.findByRole("dialog"), /^Switch it off$/));
@@ -1540,10 +1537,10 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
     openSection("advanced");
     await renderClientPage(page, routes(SWITCHED_OFF));
 
-    await screen.findByText("Reception");
+    await screen.findAllByText("Reception");
     expect((screen.getByRole("switch", { name: "Taking calls" }) as HTMLInputElement).checked).toBe(false);
-    const panel = card("Delete this agent");
-    expect(within(panel).getByRole("button", { name: /^Delete…$/ })).toBeTruthy();
+    const panel = row("Settings");
+    expect(within(panel).getByRole("button", { name: /^Delete this agent$/ })).toBeTruthy();
   });
 
   it("on a trial, the switch gets an agent ready for test calls rather than refusing (founder, 23 Oct 2026)", async () => {
@@ -1564,7 +1561,7 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
       }),
     );
 
-    await screen.findByText("Reception");
+    await screen.findAllByText("Reception");
     const toggle = screen.getByRole("switch", { name: "Taking calls" }) as HTMLInputElement;
     await waitFor(() => expect(toggle.disabled).toBe(false));
     expect(toggle.checked).toBe(false);
@@ -1587,7 +1584,7 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
           can_call: true,
         } }));
 
-    await screen.findByText("Reception");
+    await screen.findAllByText("Reception");
     const toggle = screen.getByRole("switch", { name: "Taking calls" }) as HTMLInputElement;
     await waitFor(() => expect(toggle.checked).toBe(true));
     // Said once, in the header line; the checklist and the row under the header do not
@@ -1601,7 +1598,7 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
   it("leaves the switch alone for an answer-only agent on an account that has paid", async () => {
     await renderClientPage(page, routes({ ...SWITCHED_OFF, "/v1/trial": { on_trial: false } }));
 
-    await screen.findByText("Reception");
+    await screen.findAllByText("Reception");
     const toggle = screen.getByRole("switch", { name: "Taking calls" }) as HTMLInputElement;
     await waitFor(() => expect(toggle.disabled).toBe(false));
   });
@@ -1619,7 +1616,7 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
       }),
     );
 
-    await screen.findByText("Reception");
+    await screen.findAllByText("Reception");
     expect(screen.getByRole("button", { name: "Bring it back" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Delete/ })).toBeNull();
     expect(screen.queryByRole("switch", { name: "Taking calls" })).toBeNull();
@@ -1641,15 +1638,15 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
       }),
     );
 
-    await screen.findByText("Reception");
-    const panel = card("Delete this agent");
+    await screen.findAllByText("Reception");
+    const panel = row("Settings");
 
     // FIRST PRESS: the consequences, no request. The one a client most needs is that the
     // history survives — an owner who believes Delete erases their call log will leave a
     // dead agent switched off forever instead, which is the reason the word "delete" is
     // affordable at all (D-527).
     await act(async () => {
-      fireEvent.click(await pressable(panel, /^Delete…$/));
+      fireEvent.click(await pressable(panel, /^Delete this agent$/));
     });
     const dialog = await screen.findByRole("dialog", { name: "Delete Reception?" });
     expect(dialog.textContent).toContain("Its calls, recordings and leads are kept.");
@@ -1675,9 +1672,9 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
         "POST /v1/agents/agent-1/restore": { agent_id: "agent-1", status: "paused", changed: true, numbers_released: 0, voice_replaced: true },
       }),
     );
-    await screen.findByRole("heading", { name: "Delete this agent" });
+    await screen.findByRole("button", { name: "Delete this agent" });
     await act(async () => {
-      fireEvent.click(await pressable(card("Delete this agent"), /^Delete…$/));
+      fireEvent.click(await pressable(row("Settings"), /^Delete this agent$/));
     });
     await act(async () => {
       fireEvent.click(await pressable(await screen.findByRole("dialog"), /^Delete Reception$/));
@@ -1700,10 +1697,10 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
       page,
       routes({ ...SWITCHED_OFF, "POST /v1/agents/agent-1/archive": stillLoading() }),
     );
-    await screen.findByText("Reception");
-    const panel = card("Delete this agent");
+    await screen.findAllByText("Reception");
+    const panel = row("Settings");
     await act(async () => {
-      fireEvent.click(await pressable(panel, /^Delete…$/));
+      fireEvent.click(await pressable(panel, /^Delete this agent$/));
     });
     const dialog = await screen.findByRole("dialog");
     await act(async () => {
@@ -1724,8 +1721,8 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
   it("says the consequences to a screen reader and gives the keyboard back on the way out", async () => {
     openSection("advanced");
     await renderClientPage(page, routes(SWITCHED_OFF));
-    await screen.findByText("Reception");
-    const trigger = await pressable(card("Delete this agent"), /^Delete…$/);
+    await screen.findAllByText("Reception");
+    const trigger = await pressable(row("Settings"), /^Delete this agent$/);
     await act(async () => {
       (trigger as HTMLButtonElement).focus();
       fireEvent.click(trigger);
@@ -1745,7 +1742,7 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
 
   it("opens the same delete question from the header's menu", async () => {
     await renderClientPage(page, routes(SWITCHED_OFF));
-    await screen.findByText("Reception");
+    await screen.findAllByText("Reception");
     const menu = screen.getByRole("button", { name: "More actions for Reception" });
     await act(async () => {
       fireEvent.click(menu);
@@ -1775,7 +1772,7 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
       }),
     );
 
-    await screen.findByText("Reception");
+    await screen.findAllByText("Reception");
     const switchOn = screen.getByRole("switch", { name: "Taking calls" });
     await waitFor(() => expect(switchOn.hasAttribute("disabled")).toBe(false));
     await act(async () => {
@@ -1808,7 +1805,7 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
       }),
     );
 
-    await screen.findByText("Reception");
+    await screen.findAllByText("Reception");
     const switchOn = screen.getByRole("switch", { name: "Taking calls" });
     await waitFor(() => expect(switchOn.hasAttribute("disabled")).toBe(false));
     await act(async () => {
@@ -1836,7 +1833,7 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
         },
       }),
     );
-    await screen.findByText("Reception");
+    await screen.findAllByText("Reception");
     const switchOn = screen.getByRole("switch", { name: "Taking calls" });
     await waitFor(() => expect(switchOn.hasAttribute("disabled")).toBe(false));
     await act(async () => {
@@ -1853,7 +1850,7 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
         "POST /v1/agents/agent-1/prepare": { agent_id: "agent-1", status: "paused", changed: true, numbers_released: 0 },
       }),
     );
-    await screen.findByText("Reception");
+    await screen.findAllByText("Reception");
     const ready = screen.getByRole("button", { name: "Get it ready" });
     await waitFor(() => expect(ready.hasAttribute("disabled")).toBe(false));
     await act(async () => {
@@ -1886,7 +1883,7 @@ describe("a deleted agent offers nothing to tweak (the founder's screenshot)", (
   it("offers no way into the script builder, and no draft-agent advice", async () => {
     await renderClientPage(page, routes(DELETED));
 
-    await screen.findByText("Reception");
+    await screen.findAllByText("Reception");
     expect(screen.queryByRole("link", { name: /script builder/i })).toBeNull();
     expect(document.body.textContent).not.toContain("Write the script first");
     // And it says what IS true, in place of the sentence that was not.
@@ -1896,7 +1893,7 @@ describe("a deleted agent offers nothing to tweak (the founder's screenshot)", (
   it("renders no write control anywhere on the screen except the restore", async () => {
     await renderClientPage(page, routes(DELETED));
 
-    await screen.findByText("Reception");
+    await screen.findAllByText("Reception");
     // The switches, the save buttons and the teach-it form are all gone, not disabled.
     for (const name of [
       /Save changes/,
@@ -1950,7 +1947,7 @@ describe("a deleted agent offers nothing to tweak (the founder's screenshot)", (
     // this screen had.
     await renderClientPage(page, routes(DELETED));
 
-    await screen.findByText("Reception");
+    await screen.findAllByText("Reception");
     expect(screen.getAllByText("Deleted").length).toBeGreaterThan(0);
     expect(card("What it was").textContent).toContain("Bring it back to change");
   });
@@ -1967,16 +1964,14 @@ describe("changing what an agent is", () => {
       routes({ "PATCH /v1/agents/agent-1": agent({ name: "Front desk" }) }),
     );
 
-    await screen.findByText("Reception");
-    const panel = unfold("What it is");
-    // `/^Name/`, not "Name": the label wraps its hint too, so the accessible name is the
-    // whole "Name Only you see this…" string and an exact match finds nothing.
+    await screen.findAllByText("Reception");
+    const panel = await opened("Name");
     const nameInput = within(panel).getByLabelText(/^Name/);
     await act(async () => {
       fireEvent.change(nameInput, { target: { value: "Front desk" } });
     });
     await act(async () => {
-      fireEvent.click(await pressable(panel, /Save changes/));
+      fireEvent.click(await pressable(panel, /^Save$/));
     });
 
     const patched = calls.find((call) => call.method === "PATCH");
@@ -1984,35 +1979,35 @@ describe("changing what an agent is", () => {
     expect(JSON.parse(patched?.body ?? "{}")).toEqual({ name: "Front desk" });
   });
 
-  it("says why a save was refused in the save bar, beside the button pressed", async () => {
+  it("says why a save was refused in the editor, beside the button pressed", async () => {
     await renderClientPage(
       page,
       routes({
         "PATCH /v1/agents/agent-1": problem(409, { title: "That name is taken", detail: "Another agent is already called Front desk." }),
       }),
     );
-    await screen.findByText("Reception");
-    const panel = unfold("What it is");
+    await screen.findAllByText("Reception");
+    const panel = await opened("Name");
     await act(async () => {
       fireEvent.change(within(panel).getByLabelText(/^Name/), { target: { value: "Front desk" } });
     });
-    const save = await pressable(panel, /Save changes/);
+    const save = await pressable(panel, /^Save$/);
     await act(async () => {
       fireEvent.click(save);
     });
-    const bar = save.closest(".sticky") as HTMLElement;
+    const bar = save.closest("form") as HTMLElement;
     await waitFor(() => expect(bar.textContent).toContain("Another agent is already called Front desk."));
   });
 
   it("offers Save on an emptied name, and says the agent needs one", async () => {
     const { calls } = await renderClientPage(page, routes());
-    await screen.findByText("Reception");
-    const panel = unfold("What it is");
+    await screen.findAllByText("Reception");
+    const panel = await opened("Name");
     await act(async () => {
       fireEvent.change(within(panel).getByLabelText(/^Name/), { target: { value: "" } });
     });
     await act(async () => {
-      fireEvent.click(await pressable(panel, /Save changes/));
+      fireEvent.click(await pressable(panel, /^Save$/));
     });
     expect(panel.textContent).toContain("Give this agent a name.");
     expect(calls.some((call) => call.method === "PATCH")).toBe(false);
@@ -2024,19 +2019,15 @@ describe("changing what an agent is", () => {
       routes({ "PATCH /v1/agents/agent-1": agent({ purpose: "support" }) }),
     );
 
-    await screen.findByText("Reception");
-    const panel = unfold("What it is");
+    await screen.findAllByText("Reception");
+    const panel = await opened("What this agent is for");
     const purpose = within(panel).getByRole("radiogroup", { name: "What this agent is for" });
     expect(within(purpose).getByRole("radio", { name: /Selling/ }).getAttribute("aria-checked")).toBe("true");
-    // Held until the permission is read, as for someone who may not change it.
-    await waitFor(() =>
-      expect(within(purpose).getByRole("radio", { name: /Helping customers/ }).getAttribute("aria-disabled")).toBeNull(),
-    );
     await act(async () => {
       fireEvent.click(within(purpose).getByRole("radio", { name: /Helping customers/ }));
     });
     await act(async () => {
-      fireEvent.click(await pressable(panel, /Save changes/));
+      fireEvent.click(await pressable(panel, /^Save$/));
     });
 
     const patched = calls.find((call) => call.method === "PATCH");
@@ -2051,8 +2042,8 @@ describe("changing what an agent is", () => {
       }),
     );
 
-    await screen.findByText("Reception");
-    const panel = unfold("What it is");
+    await screen.findAllByText("Reception");
+    const panel = await opened("It also replies in");
     const replies = within(panel).getByRole("group", { name: "It also replies in" });
     // The main language is never offered again as an extra one.
     expect(within(replies).queryByRole("checkbox", { name: "Telugu" })).toBeNull();
@@ -2060,7 +2051,7 @@ describe("changing what an agent is", () => {
       fireEvent.click(within(replies).getByRole("checkbox", { name: "English (India)" }));
     });
     await act(async () => {
-      fireEvent.click(await pressable(panel, /Save changes/));
+      fireEvent.click(await pressable(panel, /^Save$/));
     });
 
     const patched = calls.find((call) => call.method === "PATCH");
@@ -2071,10 +2062,13 @@ describe("changing what an agent is", () => {
 
   it("does not offer a held-back language by default (D-855)", async () => {
     await renderClientPage(page, routes());
-    await screen.findByText("Reception");
-    const hidden = within(unfold("What it is"));
-    expect(hidden.queryByRole("checkbox", { name: "Tamil" })).toBeNull();
-    expect(hidden.queryByRole("option", { name: "Tamil" })).toBeNull();
+    await screen.findAllByText("Reception");
+    const extras = within(await opened("It also replies in"));
+    expect(extras.getByRole("checkbox", { name: "Hindi" })).toBeTruthy();
+    expect(extras.queryByRole("checkbox", { name: "Tamil" })).toBeNull();
+    const main = within(await opened("Main language"));
+    expect(main.getByRole("option", { name: "Hindi" })).toBeTruthy();
+    expect(main.queryByRole("option", { name: "Tamil" })).toBeNull();
   });
 
   it("offers a held-back language the server has switched on for this account (D-855)", async () => {
@@ -2091,8 +2085,8 @@ describe("changing what an agent is", () => {
         },
       }),
     );
-    await screen.findByText("Reception");
-    const shown = within(unfold("What it is"));
+    await screen.findAllByText("Reception");
+    const shown = within(await opened("It also replies in"));
     expect(await shown.findByRole("checkbox", { name: "Tamil" })).toBeTruthy();
   });
 
@@ -2109,52 +2103,64 @@ describe("changing what an agent is", () => {
       }),
     );
 
-    await screen.findByText("Reception");
-    const panel = unfold("What it is");
+    await screen.findAllByText("Reception");
+    const panel = await opened("Main language");
     await act(async () => {
       fireEvent.change(within(panel).getByRole("combobox", { name: /Main language/ }), {
         target: { value: "hi-IN" },
       });
     });
     await act(async () => {
-      fireEvent.click(await pressable(panel, /Save changes/));
+      fireEvent.click(await pressable(panel, /^Save$/));
     });
     expect(await within(panel).findByText("Its notices are now in Hindi.")).toBeTruthy();
     const line = await within(panel).findByRole("link", { name: "Front desk" });
     expect(line.getAttribute("href")).toContain("/inbound/line-1");
   });
 
-  it("holds every field for someone who may not change them, as the other panels do", async () => {
+  it("reads as plain words to someone who may not change them", async () => {
     const staff = { ...OWNER, role: "staff", permissions: ["agents:read", "agents:write", "calls:read", "org:read"], withheld_acts: [] };
     await renderClientPage(page, routes({ "/v1/me": staff }));
 
-    await screen.findByText("Reception");
-    const panel = within(unfold("What it is"));
-    expect((panel.getByLabelText(/^Name/) as HTMLInputElement).matches(":disabled")).toBe(true);
-    expect((panel.getByRole("combobox", { name: /Main language/ }) as HTMLSelectElement).matches(":disabled")).toBe(true);
-    const other = panel.getAllByRole("radio").find((one) => one.getAttribute("aria-checked") === "false")!;
-    fireEvent.click(other);
-    expect(other.getAttribute("aria-checked")).toBe("false");
-    expect(panel.queryByRole("button", { name: /Save changes/ })).toBeNull();
+    await screen.findAllByText("Reception");
+    const panel = card("What it is");
+    await waitFor(() => expect(panel.textContent).toContain("Callers know it as Reception, for selling"));
+    expect(panel.textContent).toContain("It answers calls");
+    expect(panel.textContent).toContain("Speaks Telugu and no other language");
+    expect(within(panel).queryByRole("button", { name: /^Change: (Name|What|Main|It also)/ })).toBeNull();
+    expect(within(panel).queryByRole("textbox")).toBeNull();
+  });
+
+  it("opens one value at a time, and never closes one with a change in it", async () => {
+    await renderClientPage(page, routes());
+    await screen.findAllByText("Reception");
+    await opened("Name");
+    const panel = await opened("What it does");
+    expect(within(panel).queryByRole("textbox", { name: "Name" })).toBeNull();
+    fireEvent.click(within(panel).getByRole("radio", { name: "Makes calls" }));
+    await opened("Name");
+    expect(within(panel).getByRole("textbox", { name: "Name" })).toBeTruthy();
+    expect(within(panel).getByRole("radio", { name: "Makes calls" }).getAttribute("aria-checked")).toBe("true");
   });
 
   it("offers no save until something has been changed, and Cancel puts it back", async () => {
     const { calls } = await renderClientPage(page, routes());
 
-    await screen.findByText("Reception");
-    const panel = unfold("What it is");
-    expect(within(panel).queryByRole("button", { name: /Save changes/ })).toBeNull();
+    await screen.findAllByText("Reception");
+    const panel = await opened("Name");
+    expect(within(panel).queryByRole("button", { name: /^Save$/ })).toBeNull();
 
     const nameInput = within(panel).getByLabelText(/^Name/) as HTMLInputElement;
     await act(async () => {
       fireEvent.change(nameInput, { target: { value: "Front desk" } });
     });
-    expect(within(panel).getByRole("button", { name: /Save changes/ })).toBeTruthy();
+    expect(within(panel).getByRole("button", { name: /^Save$/ })).toBeTruthy();
     await act(async () => {
       fireEvent.click(within(panel).getByRole("button", { name: "Cancel" }));
     });
-    expect(nameInput.value).toBe("Reception");
-    expect(within(panel).queryByRole("button", { name: /Save changes/ })).toBeNull();
+    expect(within(panel).queryByRole("textbox")).toBeNull();
+    expect(within(panel).getByRole("button", { name: "Change: Name" }).textContent).toBe("Reception");
+    expect(within(panel).queryByRole("button", { name: /^Save$/ })).toBeNull();
     expect(calls.some((call) => call.method === "PATCH")).toBe(false);
   });
 
@@ -2172,8 +2178,8 @@ describe("changing what an agent is", () => {
       "acme",
       client,
     );
-    await screen.findByText("Reception");
-    const panel = unfold("What it is");
+    await screen.findAllByText("Reception");
+    const panel = await opened("Name");
 
     current = agent({ name: "Front desk" });
     await act(async () => {
@@ -2181,14 +2187,15 @@ describe("changing what an agent is", () => {
     });
     const nameInput = within(panel).getByLabelText(/^Name/) as HTMLInputElement;
     await waitFor(() => expect(nameInput.value).toBe("Front desk"));
-    expect(within(panel).queryByRole("button", { name: /Save changes/ })).toBeNull();
+    expect(within(panel).queryByRole("button", { name: /^Save$/ })).toBeNull();
 
+    await opened("It also replies in");
     const replies = within(panel).getByRole("group", { name: "It also replies in" });
     await act(async () => {
       fireEvent.click(within(replies).getByRole("checkbox", { name: "English (India)" }));
     });
     await act(async () => {
-      fireEvent.click(await pressable(panel, /Save changes/));
+      fireEvent.click(await pressable(panel, /^Save$/));
     });
     const patched = calls.find((call) => call.method === "PATCH");
     expect(JSON.parse(patched?.body ?? "{}")).not.toHaveProperty("name");
@@ -2206,8 +2213,8 @@ describe("changing what an agent is", () => {
       "acme",
       client,
     );
-    await screen.findByText("Reception");
-    const panel = unfold("What it is");
+    await screen.findAllByText("Reception");
+    const panel = await opened("Name");
     await act(async () => {
       fireEvent.change(within(panel).getByLabelText(/^Name/), { target: { value: "Front desk" } });
     });
@@ -2218,7 +2225,7 @@ describe("changing what an agent is", () => {
     });
 
     await screen.findByText("Try again.");
-    const nameInput = within(unfold("What it is")).getByLabelText(/^Name/) as HTMLInputElement;
+    const nameInput = within(card("What it is")).getByLabelText(/^Name/) as HTMLInputElement;
     expect(nameInput.value).toBe("Front desk");
   });
 
@@ -2237,10 +2244,10 @@ describe("changing what an agent is", () => {
       }),
     );
 
-    await screen.findByText("Reception");
+    await screen.findAllByText("Reception");
     const panel = card("What it was");
     expect(
-      within(panel).queryByRole("button", { name: /Save changes/ }),
+      within(panel).queryByRole("button", { name: /^Save$/ }),
     ).toBeNull();
     expect(within(panel).queryByRole("textbox")).toBeNull();
     expect(panel.textContent).toContain("Bring it back to change");
@@ -2375,7 +2382,7 @@ describe("the header holds the one primary", () => {
       }),
     );
 
-    await screen.findByText("Reception");
+    await screen.findAllByText("Reception");
     const header = container.querySelector("[data-slot=page-top]") as HTMLElement;
     await screen.findByRole("button", { name: "Put it live" });
     const primaries = [...header.querySelectorAll("a, button")].filter((node) =>
@@ -2393,7 +2400,7 @@ describe("the header holds the one primary", () => {
   it("offers no primary at all on a live agent with nothing waiting", async () => {
     const { container } = await renderClientPage(page, routes());
 
-    await screen.findByText("Reception");
+    await screen.findAllByText("Reception");
     const header = container.querySelector("[data-slot=page-top]") as HTMLElement;
     expect(
       [...header.querySelectorAll("a, button")].filter((node) =>
@@ -2545,15 +2552,15 @@ describe("progressive disclosure defaults", () => {
     openSection("advanced");
     const { container } = await renderClientPage(page, routes());
 
-    await screen.findByText("Reception");
+    await screen.findAllByText("Reception");
     expect(disclosed("What it is")).toBe(false);
-    expect(disclosed("Delete this agent")).toBe(false);
+    expect(disclosed("What it does for callers and your team")).toBe(false);
     expect(container.querySelector("main details, [role='main'] details")).toBeNull();
   });
 
   it("shows its parts as shut rows of one card, and draws none of them", async () => {
     await renderClientPage(page, routes());
-    await screen.findByText("Reception");
+    await screen.findAllByText("Reception");
     expect(screen.queryByRole("tablist")).toBeNull();
     for (const name of Object.values(AGENT_TABS)) {
       expect(isOpen(name), name).toBe(false);
@@ -2685,8 +2692,9 @@ describe("progressive disclosure defaults", () => {
     await waitFor(() => expect(isOpen("Settings")).toBe(true));
     expect(await screen.findByRole("heading", { level: 3, name: "How it handles calls" })).toBeTruthy();
     // Folded, it still says which level the agent is on.
-    expect(screen.getByRole("button", { name: "How well it thinks" }).getAttribute("aria-expanded")).toBe("false");
-    expect(card("How well it thinks").textContent).toContain(agent().llm_tier_label);
+    const level = screen.getByRole("button", { name: "Change: How well it thinks" });
+    expect(level.getAttribute("aria-expanded")).toBe("false");
+    expect(level.textContent).toBe(agent().llm_tier_label);
   });
 
   it("never hides a compliance control behind one", async () => {
@@ -2712,9 +2720,9 @@ describe("progressive disclosure defaults", () => {
     openSection("model");
     await renderClientPage(page, routes());
 
-    await screen.findByText("Reception");
-    const model = await waitFor(() => card("How well it thinks"));
-    expect(model.textContent).toMatch(/Now.*Standard/);
+    await screen.findAllByText("Reception");
+    fireEvent.click(await screen.findByRole("button", { name: "Change: How well it thinks" }));
+    await waitFor(() => expect(card("What it is").textContent).toMatch(/Now: Standard/));
   });
 });
 
@@ -2753,7 +2761,7 @@ describe("what this agent spent this month", () => {
         "/v1/me": { ...OWNER, permissions: OWNER.permissions.filter((p) => p !== "billing:read") },
       }),
     );
-    await screen.findByText("Reception");
+    await screen.findAllByText("Reception");
     expect(screen.queryByText(/this month/)).toBeNull();
     expect(calls.some((call) => call.path === AGENT_SPEND_PATH)).toBe(false);
   });
@@ -2928,7 +2936,7 @@ describe("the header's Try it loses no unsaved edits (D-826)", () => {
     openSection("settings");
     await renderClientPage(page, routes(TRAINING_READS));
     await screen.findByRole("heading", { name: "What it is" });
-    const panel = unfold("What it is");
+    const panel = await opened("Name");
     await act(async () => {
       fireEvent.change(within(panel).getByLabelText(/^Name/), { target: { value: "Front desk" } });
     });

@@ -128,7 +128,7 @@ function withAnUnavailableTier(): ClientLlmDefaults {
  */
 /** The agent page keeps its model folded; this opens it as a person does. */
 async function openModel(): Promise<void> {
-  const name = await screen.findByRole("button", { name: "How well it thinks" });
+  const name = await screen.findByRole("button", { name: /: How well it thinks$/ });
   if (name.getAttribute("aria-expanded") === "false") fireEvent.click(name);
 }
 
@@ -549,7 +549,7 @@ describe("where one agent's model tier came from", () => {
     expect((follow as HTMLInputElement).checked).toBe(true);
     expect(follow.closest("label")?.textContent).toContain("Standard now");
     expect(follow.closest("label")?.textContent).toContain("In use");
-    const model = screen.getByRole("heading", { name: "How well it thinks" }).closest("section") as HTMLElement;
+    const model = screen.getByRole("group", { name: "Choose how well it thinks" });
     // "Standard" is one of How it handles calls' three styles too.
     expect((within(model).getByRole("radio", { name: /^Standard/ }) as HTMLInputElement).checked).toBe(false);
     expect(within(model).queryByRole("checkbox")).toBeNull();
