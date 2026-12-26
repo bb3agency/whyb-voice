@@ -425,6 +425,23 @@ async def test_a_new_second_opening_counts_only_calls_after_it_was_saved() -> No
     assert [r.people for r in counted] == [0, 2]
 
 
+async def test_a_goal_on_a_call_that_is_not_answered_is_not_counted() -> None:
+    """A call whose end the platform reported as failed can still hold a conversation. More goals
+    than answered calls made the Improve tab an error page and stopped Pip's check."""
+    account = await _account()
+    campaign_id = await _campaign(account)
+    await _with_test(account, campaign_id)
+    await _opening_trial(account, campaign_id, side="a", answered=1, stayed=1, first=0)
+    async with tenant_session(account.tenant_id) as session:
+        await session.execute(
+            text("UPDATE calls SET status = 'failed', goal_reached = 'yes' WHERE campaign_id = :c"),
+            {"c": campaign_id},
+        )
+        results = await learning.opening_results(session, campaign_id)
+    assert (results[0].people, results[0].answered, results[0].goal_reached) == (1, 0, 0)
+    assert learning.opening_verdict(results).state == "too_few"
+
+
 async def test_a_rewritten_first_opening_starts_the_test_again() -> None:
     """FAILS IF: calls that heard the old opening decide for a line nobody has measured."""
     account = await _account()

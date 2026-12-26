@@ -501,6 +501,10 @@ def card_with_rates(cells: Mapping[str, Mapping[VoiceTier, Decimal]]) -> tuple[C
     )
 
 
+#: Where `platform_list_rates.inr_amount` and `client_prices` stop, NUMERIC(12, 4).
+_RATE_LIMIT: Final = Decimal(10**8)
+
+
 def exact_rate(value: object) -> Decimal:
     """A per-minute price as typed: an exact decimal string, positive, at the stored precision."""
     if not isinstance(value, str):
@@ -514,6 +518,9 @@ def exact_rate(value: object) -> Decimal:
         raise ValueError(f"{value!r} is not a decimal amount") from None
     if not amount.is_finite() or amount <= 0:
         raise ValueError("a per-minute rate is a positive amount")
+    # Before the rounding check below, which cannot be asked of a number this long.
+    if amount >= _RATE_LIMIT:
+        raise ValueError(f"a per-minute rate is below ₹{_RATE_LIMIT}")
     if amount != amount.quantize(MONEY_Q, rounding=ROUNDING):
         raise ValueError(
             f"a rate is stored to {MONEY_Q} and {value!r} is finer than that; the "
