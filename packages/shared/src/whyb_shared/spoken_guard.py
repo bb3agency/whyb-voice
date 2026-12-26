@@ -70,28 +70,57 @@ def textbook_words(text: str, tag: str | None) -> list[tuple[str, str]]:
     style = style_for(tag)
     if style is None or not text:
         return []
-    return [(formal, spoken) for formal, spoken in style.word_swaps if _uses_word(text, formal)]
+    inflected = {form.swap for form in style.swap_forms if _word_spans(text, form.written)}
+    return [swap for swap in style.word_swaps if swap in inflected or _uses_word(text, swap[0])]
 
 
 def _ends_word(text: str, at: int) -> bool:
     return at == len(text) or text[at].isspace() or unicodedata.category(text[at])[0] in "PZ"
 
 
+def _word_spans(text: str, word: str) -> list[tuple[int, int]]:
+    """Where `word` stands in `text` as a whole word."""
+    # Looked for before it is matched: a language has hundreds of forms, more than `re` keeps
+    # compiled, and this runs in front of every sentence of a call.
+    if word.casefold() not in text.casefold():
+        return []
+    return [
+        m.span()
+        for m in re.finditer(re.escape(word), text, re.IGNORECASE)
+        if _starts_word(text, m.start()) and _ends_word(text, m.end())
+    ]
+
+
+def _owners_words(allowed: str, tag: str | None) -> set[tuple[str, str]]:
+    """The listed words that are the owner's own choice in `allowed`. Not one whose everyday word
+    stands there too: "say details, not <the textbook word>" asks for the swap."""
+    return {
+        (formal, spoken)
+        for formal, spoken in textbook_words(allowed, tag)
+        if not _word_spans(allowed.replace(formal, " "), spoken)
+    }
+
+
 def spoken_swapped(text: str, tag: str | None, *, allowed: str = "") -> str:
     """`text` with each textbook word that stands as a whole word, and whose swap is right in any
     sentence (`LanguageStyle.speech_swaps`), replaced by the spoken form the language's list
     gives, where that form is a word to say rather than an instruction ("(say what you will
-    do)"). A word with a suffix joined to it is left for the model: the suffix belongs to the
-    textbook form. A word in `allowed` (the
-    owner's own) is kept. Swapping here rather than sending the line back means a writer
-    never fails a draft over a word the founder's list already says how to replace."""
+    do)"). A word with an ending joined to it takes that ending over where the language's
+    `swap_endings` say how the everyday word carries it, and is left for the model anywhere else:
+    code may not make up an ending. A word in `allowed` (the owner's own) is kept. Swapping
+    here rather than sending the line back means a writer never fails a draft over a word the
+    founder's list already says how to replace."""
     style = style_for(tag)
     if style is None or not text:
         return text
-    owners = set(textbook_words(allowed, tag))
+    owners = _owners_words(allowed, tag)
     out = text
-    for formal, spoken in style.speech_swaps:
-        if (formal, spoken) in owners or not _uses_word(text, formal):
+    said = set(style.speech_swaps)
+    for formal, spoken, swap in (
+        *((formal, spoken, (formal, spoken)) for formal, spoken in style.speech_swaps),
+        *((f.written, f.said, f.swap) for f in style.swap_forms if f.swap in said),
+    ):
+        if swap in owners or not (spans := _word_spans(out, formal)):
             continue
         if spoken.startswith("("):
             if _LEAVE_OUT not in spoken:
@@ -101,15 +130,14 @@ def spoken_swapped(text: str, tag: str | None, *, allowed: str = "") -> str:
             spoken = ""
         pieces: list[str] = []
         last = 0
-        for found in re.finditer(re.escape(formal), out, re.IGNORECASE):
-            if _starts_word(out, found.start()) and _ends_word(out, found.end()):
-                pieces += [out[last : found.start()], spoken]
-                last = found.end()
-                # The everyday form may end on the polite word the line goes on with.
-                _, joined, polite = spoken.rpartition(" ")
-                again = re.match(rf"\s+{re.escape(polite)}", out[last:]) if joined else None
-                if again is not None and _ends_word(out, last + again.end()):
-                    last += again.end()
+        for start, end in spans:
+            pieces += [out[last:start], spoken]
+            last = end
+            # The everyday form may end on the polite word the line goes on with.
+            _, joined, polite = spoken.rpartition(" ")
+            again = re.match(rf"\s+{re.escape(polite)}", out[last:]) if joined else None
+            if again is not None and _ends_word(out, last + again.end()):
+                last += again.end()
         out = "".join(pieces) + out[last:]
     return _tidied(out) if out != text else text
 
@@ -141,7 +169,7 @@ def textbook_problem(where: str, text: str, tag: str | None, *, allowed: str = "
     """A problem naming the field and each textbook word with its spoken form, for a model's
     repair; None when the line is clean. A word that also appears in `allowed` (the owner's
     own words the line was written from) is the owner's, not the model's, and is not named."""
-    owners = set(textbook_words(allowed, tag))
+    owners = _owners_words(allowed, tag)
     swaps = [swap for swap in textbook_words(text, tag) if swap not in owners]
     if not swaps:
         return None

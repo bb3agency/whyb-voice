@@ -78,6 +78,7 @@ from whyb_shared.call_script import (
     StepExamples,
 )
 from whyb_shared.opening_notices import SaidNotices
+from whyb_shared.spoken_guard import spoken_swapped
 
 TE = "te-IN"
 HI = "hi-IN"
@@ -928,7 +929,7 @@ async def test_the_founders_request_is_written_to_the_owners_layout(
     assert script.business_line == _FIXED_PARTS["business_line"]
     assert [o.response for o in script.objections] == [
         _FIXED_PARTS["objections.0.response"],
-        _FIXED_PARTS["objections.1.response"],
+        spoken_swapped(_FIXED_PARTS["objections.1.response"], TE),
     ]
     frame = next(d for i, d in asked if i == FRAME_INSTRUCTION)
     assert '"free": Rytu Khata is free for farmers' in frame

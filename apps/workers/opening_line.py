@@ -22,6 +22,7 @@ budgets. The caller meters the answer or the refusal like any other assist.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Final
@@ -33,6 +34,8 @@ from whyb_shared.opening_notices import (
     OpeningNotices,
     SaidNotices,
     WovenNotices,
+    says_ai,
+    says_recorded,
     unwoven_notice_problems,
     woven_notice_problems,
 )
@@ -49,6 +52,7 @@ from whyb_shared.spoken_guard import (
     latin_word_problem,
     own_script_problem,
     question_end_problem,
+    spoken_swapped,
     textbook_problem,
     unintroduced_opening_problem,
 )
@@ -346,6 +350,24 @@ def opening_request(
     return f"{brief.user_message()}\n\nRules for opening_line:\n{rules}\n\n{task}"
 
 
+_SENTENCE_BREAK: Final = re.compile(r"(?<=[.?!\N{DEVANAGARI DANDA}])\s+")
+
+
+def everyday_opening(line: str, language: str | None, said: SaidNotices) -> str:
+    """`line` with the approved swaps carried out (`spoken_guard.spoken_swapped`), so an opening
+    is not refused over a word code can put right. A sentence that says a notice stays as it was
+    written (hard rule 5)."""
+    notices = [words for words in (said.ai, said.recording) if words]
+    out = " ".join(
+        sentence
+        if says_ai(sentence) or says_recorded(sentence) or any(n in sentence for n in notices)
+        else spoken_swapped(sentence, language)
+        for sentence in _SENTENCE_BREAK.split(line)
+    )
+    # A notice may run over two sentences: its words are kept beside the line and must be in it.
+    return out if all(words in out for words in notices) else line
+
+
 @dataclass(frozen=True, slots=True)
 class WrittenOpening:
     """A written opening line and the words in it that say each notice (D-971)."""
@@ -400,6 +422,7 @@ async def write_opening(
             if brief.woven is not None
             else SaidNotices()
         )
+        written = everyday_opening(written, brief.language, said)
         found = _writer_problems(
             written, brief, names, lint, said, placed=placed, placed_rules=placed_rules
         )
@@ -437,6 +460,7 @@ __all__ = [
     "OPENING_WRITER_INSTRUCTION",
     "PLACED_TASK",
     "WrittenOpening",
+    "everyday_opening",
     "length_problem",
     "opening_problems",
     "opening_request",
