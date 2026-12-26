@@ -15,7 +15,7 @@
  * (`OpenUnder`).
  */
 
-import { ChevronDown, type LucideIcon } from "lucide-react";
+import { ChevronDown, Info, type LucideIcon } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
@@ -72,7 +72,7 @@ export function SentenceList({ children }: { children: ReactNode }) {
  * On a phone a value in a row keeps the height of its line, so a sentence of two lines reads as one,
  * and takes a finger's 44px from the room above and below it.
  */
-const TIGHT_ON_TOUCH =
+export const TIGHT_ON_TOUCH =
   "touch:leading-9.5! touch:[&_[data-chip]]:relative touch:[&_[data-chip]]:min-h-0! touch:[&_[data-chip]]:px-2 touch:[&_[data-chip]]:after:absolute touch:[&_[data-chip]]:after:-inset-y-2 touch:[&_[data-chip]]:after:inset-x-0 touch:[&_[data-chip]]:after:content-['']";
 
 /** One row: its icon on its place's colour, its sentence, and a word or a button at its end. */
@@ -139,12 +139,47 @@ export function RowOpener({
 
 /** What a value or a `RowOpener` opens, under its row. Made at the first opening and kept after it, so
  *  closing it loses nothing typed there. */
-export function OpenUnder({ open, children }: { open: boolean; children: ReactNode }) {
+export function OpenUnder({
+  open,
+  drawn = false,
+  children,
+}: {
+  open: boolean;
+  /** Made before it is opened, where Pip reads what it holds. */
+  drawn?: boolean;
+  children: ReactNode;
+}) {
   const sentence = useContext(SentenceSlot);
-  const [made, setMade] = useState(open);
+  const [made, setMade] = useState(open || drawn);
   if (open && !made) setMade(true);
   if (!made || !sentence?.slot) return null;
   return createPortal(<div hidden={!open}>{children}</div>, sentence.slot);
+}
+
+/** A row's (i): what the setting does, under the row and across its width rather than in a note over it. */
+export function RowInfo({ about, children }: { about: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      {/* Held to the last word before it by the word joiner, as `InfoTip` is. A finger's 44px is taken
+          from the room round it, so a sentence on a phone keeps the (i) in its line. */}
+      <span className="whitespace-nowrap">
+        {"\u2060"}
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-label={`About ${about}`}
+          onClick={() => setOpen(!open)}
+          className="press relative -my-1 ml-1 inline-flex size-6 items-center justify-center rounded-full align-middle text-ink-faint hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand aria-expanded:bg-ink/[0.06] aria-expanded:text-ink touch:after:absolute touch:after:-inset-2.5 touch:after:content-['']"
+        >
+          <Info aria-hidden className="size-4" />
+        </button>
+      </span>
+      <OpenUnder open={open}>
+        <div className="space-y-2 text-body leading-normal text-ink-muted">{children}</div>
+      </OpenUnder>
+    </>
+  );
 }
 
 /** Whether a row stands open, which a link that names it (`#who-hears`) also says. */

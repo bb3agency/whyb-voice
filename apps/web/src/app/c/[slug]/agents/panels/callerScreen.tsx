@@ -11,9 +11,10 @@
  * Settings rows say which is suggested for this agent and why.
  */
 
-import { HowItWorks } from "@/components/console/howItWorks";
+import { Smartphone } from "lucide-react";
+
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { Section } from "@/components/console/section";
+import { OpenUnder, RowInfo, SentenceRow } from "@/components/callSentence";
 import { NoticeBox, ProblemNotice, ToggleSwitch } from "@/components/ui";
 import { useSetCallerScreen, type Agent } from "@/lib/api/agents";
 import {
@@ -36,36 +37,49 @@ export function CallerScreen({ agent }: { agent: Agent }) {
   const feedback = useActionFeedback(setScreen, { errorDisplay: "inline" });
   const write = useWriteAccess(session, "org:manage", "change how this agent guides callers");
   const suggested = suggestedFor(agent.name, useCallerHelp(session, agent.id).data?.screen_guide);
+  const moreTime = (setScreen.data?.give_callers_time_settings?.length ?? 0) > 0;
   return (
-    <Section panel headingLevel={3} title="Caller follows along on a screen">
-      <p className="-mt-2 text-body text-ink-muted">
-        {suggested ?? "For callers using your app or website."}
-      </p>
-      <div className="mt-4">
+    <SentenceRow
+      icon={Smartphone}
+      place="sea"
+      plain
+      end={
         <ToggleSwitch
-          label="Guide callers through their screen"
+          label={<span className="sr-only">Guide callers through their screen</span>}
           checked={agent.caller_has_screen}
           disabled={!write.allowed}
           status={feedback.status}
           onChange={(next) => setScreen.mutate({ enabled: next })}
         />
-        {setScreen.error != null && <ProblemNotice error={setScreen.error} />}
-        {(setScreen.data?.give_callers_time_settings?.length ?? 0) > 0 && (
-          <p role="status" className="mt-2 text-meta text-ink-muted">
-            Callers now get more time to answer.
-          </p>
-        )}
-        <HowItWorks
-          items={[
-            "The agent says what to tap using the words on the caller's screen.",
-            "It gives one step, then waits until the caller says it is done.",
-            "If a step did not work, it says that step again, more simply.",
-            "It spells a web address one letter at a time.",
-            "Leave it off for agents whose callers are not looking at a screen.",
-          ]}
-        />
-      </div>
-    </Section>
+      }
+    >
+      Guides callers through their screen{" "}
+      <span className="whitespace-nowrap">
+        {suggested && !agent.caller_has_screen ? (
+          <span data-place="evening" className="inline-block rounded-[7px] bg-(--place-tint) px-2 py-0.5 text-meta font-semibold text-(--place)">
+            Suggested
+          </span>
+        ) : null}
+        <RowInfo about="guiding callers">
+          <p className="text-ink">{suggested ?? "For callers using your app or website."}</p>
+          <ul className="list-disc space-y-1 pl-5">
+            <li>The agent says what to tap using the words on the caller&apos;s screen.</li>
+            <li>It gives one step, then waits until the caller says it is done.</li>
+            <li>If a step did not work, it says that step again, more simply.</li>
+            <li>It spells a web address one letter at a time.</li>
+            <li>Leave it off for agents whose callers are not looking at a screen.</li>
+          </ul>
+        </RowInfo>
+      </span>
+      {moreTime ? (
+        <span role="status" className="mt-0.5 block text-meta text-ink-muted">
+          Callers now get more time to answer.
+        </span>
+      ) : null}
+      <OpenUnder open={setScreen.error != null}>
+        <ProblemNotice error={setScreen.error} />
+      </OpenUnder>
+    </SentenceRow>
   );
 }
 

@@ -72,8 +72,8 @@ const FILES = [
 /** What is shown only after a tap on these screens, or never to a person. */
 const HIDDEN: Hidden = {
   // The element's own props (a Disclosure's title) are on screen; its children are not.
-  elements: new Set(["InfoTip", "Disclosure", "HowItWorks", "details", "Popover"]),
-  closedElements: new Set(["HowItWorks", "InfoTip"]),
+  elements: new Set(["InfoTip", "Disclosure", "HowItWorks", "details", "Popover", "RowInfo"]),
+  closedElements: new Set(["HowItWorks", "InfoTip", "RowInfo"]),
   attrs: /^(info|title|aria-[a-z]+|className|href|id|key|prompt|data-[a-z-]+)$/,
   props: new Set(["info", "facts", "prompt", "why"]),
   // What the screen tells the assistant, which no person sees.

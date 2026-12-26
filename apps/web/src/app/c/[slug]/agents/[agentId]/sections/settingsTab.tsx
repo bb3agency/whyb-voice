@@ -1,22 +1,22 @@
 "use client";
 
 /**
- * SETTINGS — how the agent behaves wherever it calls for: how calls are handled, what the
- * agent is, its alerts, how well it thinks and deleting it.
+ * SETTINGS — how the agent behaves wherever it calls for, as three cards (founder, 26 Dec 2026): how
+ * calls are handled, what the agent is, and what it does for callers and for your team. After the
+ * first, every setting is one sentence whose value or switch is pressed where it stands; what a
+ * setting does waits behind its (i), and money, a pause and a refusal never do.
  *
- * Order is by how often each is changed. Call handling (length, pauses, memory) is tuned after real
- * calls; the model and what the agent is are set once, so each is one line that says how it stands
- * until it is opened. Delete is last and foreground, not disclosed, because it is rare but
- * high-consequence (UX-DOCTRINE §3); while the agent is taking calls it cannot be deleted, and the
- * notice carries the one move that changes that.
+ * Delete is last and plain, because it is rare but high-consequence (UX-DOCTRINE §3); while the
+ * agent is taking calls it cannot be deleted, so the line says and does the one move that changes that.
  */
 
 import Link from "next/link";
-import { Power, Trash2 } from "lucide-react";
+import { Brain } from "lucide-react";
+import type { ReactNode } from "react";
 
-import { FoldPanel } from "@/components/console/foldPanel";
-import { Section, TEXT_ACTION_SM } from "@/components/console/section";
-import { SECONDARY_BUTTON_SM } from "@/components/ui";
+import { OneEditorOpen } from "@/components/callHandlingRows";
+import { OpenUnder, SentenceList, SentenceRow, ValueChip, useOpenRow } from "@/components/callSentence";
+import { TEXT_ACTION, TEXT_ACTION_SM } from "@/components/console/section";
 import { movesFor } from "@/lib/agentState";
 import type { Agent } from "@/lib/api/agents";
 import { useWriteAccess } from "@/lib/api/hooks";
@@ -27,8 +27,8 @@ import { AgentIdentity } from "../../AgentIdentity";
 import { AgentModel } from "../../AgentModel";
 import { CALLING_HOURS_ANCHOR } from "../../../lead-sources/callingHours";
 import { CallerScreen } from "../../panels/callerScreen";
-import { TEAM_ALERTS_ANCHOR, TeamAlertsPanel } from "../../panels/teamAlerts";
-import { RowParts } from "./agentRows";
+import { CallerContinuity } from "../../panels/callerContinuity";
+import { TeamAlertsPanel } from "../../panels/teamAlerts";
 import { CALL_HANDLING_ANCHOR, WHAT_IT_IS_ANCHOR } from "./agentSections";
 import { CallHandlingSection } from "./deliverySections";
 
@@ -47,7 +47,8 @@ export function SettingsTab({
   const session = useClientSession();
   const remove = useWriteAccess(session, "org:manage", "delete an agent");
   return (
-    <RowParts>
+    // The row's own room is the page's colour, so its three cards stand apart.
+    <div className="-mx-(--panel-x) -my-(--panel-y) space-y-3 rounded-b-[inherit] bg-app p-3 sm:p-4">
       <CallHandlingSection
         agent={agent}
         anchor={CALL_HANDLING_ANCHOR}
@@ -60,54 +61,52 @@ export function SettingsTab({
           </div>
         }
       />
-      <FoldPanel
-        id={WHAT_IT_IS_ANCHOR}
-        title="What it is"
-        headingLevel={3}
-        hint="Its name, job and languages."
-        info={<p>Changing which way its calls go can stop it answering your numbers.</p>}
-        defaultOpen={false}
+      <OneEditorOpen>
+        <Card id={WHAT_IT_IS_ANCHOR} title="What it is">
+          <AgentIdentity agent={agent} />
+          <Thinks agent={agent} slug={slug} />
+        </Card>
+      </OneEditorOpen>
+      <Card title="What it does for callers and your team">
+        <CallerContinuity agent={agent} />
+        <CallerScreen agent={agent} />
+        <TeamAlertsPanel agent={agent} />
+      </Card>
+      <button
+        type="button"
+        className={`${TEXT_ACTION} -mx-0 text-ink-muted!`}
+        disabled={!remove.allowed}
+        title={remove.reason ?? undefined}
+        onClick={onDelete}
       >
-        <AgentIdentity agent={agent} />
-      </FoldPanel>
-      <div id={TEAM_ALERTS_ANCHOR} className="scroll-mt-24">
-        <Section
-          panel
-          headingLevel={3}
-          title={`Alerts from ${agent.name}`}
-          description="When it messages you and your team."
-          info={<p>Who hears: Settings, Alerts. Which calls: each campaign and Inbound line.</p>}
-        >
-          <TeamAlertsPanel agent={agent} />
-        </Section>
-      </div>
-      <CallerScreen agent={agent} />
-      <FoldPanel
-        id="how-it-thinks"
-        title="How well it thinks"
-        headingLevel={3}
-        aside={agentLlmView(agent).label}
-        defaultOpen={false}
-      >
+        {canDelete ? "Delete this agent" : "Switch off to delete this agent"}
+      </button>
+    </div>
+  );
+}
+
+/** A card of sentences, with the name a screen reader finds it by: its rows say what it holds. */
+function Card({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
+  return (
+    <section id={id} className="scroll-mt-24">
+      <h3 className="sr-only">{title}</h3>
+      <SentenceList>{children}</SentenceList>
+    </section>
+  );
+}
+
+/** How well it thinks: the level it is on, which opens the levels to choose from. */
+function Thinks({ agent, slug }: { agent: Agent; slug: string }) {
+  const [open, setOpen, row] = useOpenRow("how-it-thinks");
+  return (
+    <SentenceRow ref={row} id="how-it-thinks" icon={Brain} place="evening">
+      Thinks at{" "}
+      <ValueChip name="How well it thinks" open={open} onPress={() => setOpen(!open)}>
+        {agentLlmView(agent).label}
+      </ValueChip>
+      <OpenUnder open={open} drawn>
         <AgentModel agent={agent} slug={slug} />
-      </FoldPanel>
-      <Section
-        panel
-        headingLevel={3}
-        title="Delete this agent"
-        description={canDelete ? "For an agent you no longer need." : "It is taking calls. Switch it off first."}
-      >
-        <button
-          type="button"
-          className={SECONDARY_BUTTON_SM}
-          disabled={!remove.allowed}
-          title={remove.reason ?? undefined}
-          onClick={onDelete}
-        >
-          {canDelete ? <Trash2 aria-hidden className="h-3.5 w-3.5" /> : <Power aria-hidden className="h-3.5 w-3.5" />}
-          {canDelete ? "Delete…" : "Switch off…"}
-        </button>
-      </Section>
-    </RowParts>
+      </OpenUnder>
+    </SentenceRow>
   );
 }
