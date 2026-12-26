@@ -335,6 +335,33 @@ async def test_agents_list_says_which_agents_exist_and_whether_each_is_published
     assert f"[agent_id {agent_id}]" in result
 
 
+async def test_a_shorter_agents_list_still_counts_the_whole_roster() -> None:
+    """FAILS IF `limit` turns "you have three agents" into "1 agents", or "none of these is
+    published" is said from the rows shown while a published one was cut off."""
+    tenant_id, agent_id = await _tenant()
+    async with tenant_session(tenant_id) as session:
+        for number in range(2):
+            await session.execute(
+                text(
+                    "INSERT INTO agents SELECT (jsonb_populate_record(a, jsonb_build_object("
+                    "'id', gen_random_uuid(), 'name', CAST(:n AS text), "
+                    "'created_at', a.created_at - interval '1 day'))).* "
+                    "FROM agents a WHERE a.id = :i"
+                ),
+                {"i": agent_id, "n": f"Line {number}"},
+            )
+        await session.execute(
+            text("UPDATE agents SET engine_agent_ref = 'fake-ref', status = 'live' WHERE id = :i"),
+            {"i": agent_id},
+        )
+
+    for limit in (1, 2):
+        result = await _run("agents_list", tenant_id, limit=limit)
+        assert f"Showing {limit} of 3 agents:" in result
+        assert "None of these agents has been published" not in result
+        assert "No agent is live" not in result
+
+
 async def test_agents_list_excludes_the_archive_because_the_roster_reader_does() -> None:
     """The archive is the only unbounded bucket (`roster.list_agents`), so it is excluded
     there and this tool does not re-open the question with a `status` argument of its own.

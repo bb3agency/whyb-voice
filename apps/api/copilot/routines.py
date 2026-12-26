@@ -538,6 +538,24 @@ async def run_now(
     if record is None:
         raise ProblemError.not_found("Routine")
     routine = _routine(record)
+    # The row lock above makes a second press wait for the first, then see its task here.
+    going = (
+        await session.execute(
+            text(
+                "SELECT 1 FROM copilot_routine_runs r JOIN copilot_jobs j ON j.id = r.job_id "
+                "WHERE r.routine_id = :id AND j.status IN ('queued', 'running') LIMIT 1"
+            ),
+            {"id": routine.id},
+        )
+    ).first()
+    if going is not None:
+        raise ProblemError(
+            kind="conflict",
+            code="copilot_routine_running",
+            title="That routine is already running",
+            detail="It was started a moment ago and has not finished.",
+            remediation="Its result shows here when it is done.",
+        )
     outcome = await _start_job(session, routine)
     if isinstance(outcome, _Skip):
         raise ProblemError(

@@ -338,7 +338,8 @@ async def _admin_kyc_queue(
     from apps.api.core.context import Principal
 
     principal = Principal(realm="admin", user_id=None, tenant_id=None, role=context.role)
-    items = await kyc_review_queue(session, principal, _cap(args.get("limit"), default=MAX_ROWS))
+    limit = _cap(args.get("limit"), default=MAX_ROWS)
+    items = await kyc_review_queue(session, principal, limit)
     lines = [
         _clean(
             f"{item.name} ({item.slug}) — {item.status}, {item.kyc_path or 'path unknown'}"
@@ -351,6 +352,7 @@ async def _admin_kyc_queue(
     return _listing(
         lines,
         shown_of="verifications waiting for review",
+        cap=limit,
         nothing="No client's verification is waiting for review.",
     ) + (
         "\nTo decide one, open that client's page; `admin_kyc_review` acts on the client "

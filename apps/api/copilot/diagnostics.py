@@ -8,7 +8,7 @@ and account halves), `compliance.service.account_dial_blockers` and `credits_exh
 inbound silence the engine is holding (`agents.inbound_silence_reason`), the drift sweep's
 verdicts on `engine_agent_routes`, the numbers list route (`answers_calls`, holds,
 activation), the healer's client incidents, `kb.service.list_sources` /
-`kb.store.undelivered_source_ids`, `crm.attention.failed_deliveries` / `broken_actions`, the
+`kb.store.undelivered_source_ids`, `crm.attention.delivery_failure_detail` / `broken_actions`, the
 team alert rows, and the call's own row. Nothing here re-derives a rule.
 
 Why ordered checks rather than handing the model the raw facts: the order IS the
@@ -801,7 +801,7 @@ async def diagnose_delivery(
 ) -> Diagnosis:
     from apps.api.actions.credentials import list_credentials
     from apps.api.core.context import Principal
-    from apps.api.crm.attention import broken_actions, failed_deliveries
+    from apps.api.crm.attention import WINDOW_DAYS, broken_actions, delivery_failure_detail
     from apps.api.integrations.routes import list_endpoints
 
     where = _CHANNEL_WORDS[channel]
@@ -979,36 +979,38 @@ async def diagnose_delivery(
                 return problem(
                     "failures",
                     label,
-                    f"{len(rows)} WhatsApp alert(s) failed lately.",
+                    "WhatsApp alerts failed lately.",
                     *[f"alert {r[0]}" for r in rows],
                     fix=screen_fix("Check alerts", "Alerts"),
                 )
             return ok("failures", label, "None failed lately.", "team_alerts")
-        failed = await failed_deliveries(session, limit=20)
-        # By the endpoint's kind, not the title: a LeadSquared failure is neither the sheet's
-        # nor the webhook's.
-        of_kind = {
-            str(row[0])
-            for row in (
-                await session.execute(
-                    text(
-                        "SELECT d.id FROM webhook_deliveries d JOIN outbound_webhooks w "
-                        "ON w.id = d.endpoint_id WHERE w.kind = :kind "
-                        "AND d.id = ANY(CAST(:ids AS uuid[]))"
-                    ),
-                    {"kind": kind, "ids": [item.id for item in failed.items]},
-                )
-            ).all()
-        }
-        mine = [item for item in failed.items if item.id in of_kind]
-        if not mine:
+        # Read for this connection's own kind (a LeadSquared failure is neither the sheet's nor
+        # the webhook's), not picked out of the newest failures of every kind: twenty on a
+        # broken webhook hid the sheet's.
+        failed = (
+            await session.execute(
+                text(
+                    "SELECT d.id, d.source, d.reason, d.attempts FROM webhook_deliveries d "
+                    "JOIN outbound_webhooks w ON w.id = d.endpoint_id WHERE w.kind = :kind "
+                    "AND d.direction = 'out' AND d.status = 'failed' "
+                    "AND d.last_at > now() - make_interval(days => :d) "
+                    "ORDER BY d.last_at DESC LIMIT 5"
+                ),
+                {"kind": kind, "d": WINDOW_DAYS},
+            )
+        ).all()
+        if not failed:
             return ok("failures", label, "None failed lately.", "webhook_deliveries")
-        first = mine[0]
+        first = failed[0]
         return problem(
             "failures",
             label,
-            _clean(first.detail),
-            *[f"delivery_id {item.id}" for item in mine],
+            _clean(
+                delivery_failure_detail(
+                    kind=kind, source=first[1], reason=first[2], attempts=int(first[3] or 1)
+                )
+            ),
+            *[f"delivery_id {row[0]}" for row in failed],
             fix=ask_fix("Send it again", "Resend the failed delivery"),
         )
 

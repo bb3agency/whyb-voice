@@ -772,10 +772,44 @@ async def test_a_zero_minute_limit_is_never_shown_as_no_limit() -> None:
     assert "0 minute limit" in zero.proposed and "no minute" not in zero.proposed
     await _confirm(tenant_id, _user_of(token), zero.token)
     again = await _propose(
-        tenant_id, token, "spend_caps_set", {"cap_spend_inr": None, "cap_minutes": None}
+        tenant_id, token, "spend_caps_set", {"cap_spend_inr": None, "cap_minutes": "none"}
     )
     assert again.current is not None and "0 minute limit" in again.current
     assert "no minute limit" in again.proposed
+
+
+async def test_a_limit_the_person_did_not_mention_is_kept_and_only_none_lifts_one() -> None:
+    """FAILS IF "set my spending limit to 5000" also takes off the account's minute limit: the
+    model leaves out what was not mentioned, and it arrives here as null."""
+    tenant_id, _slug, token = await _make_tenant()
+    await _do(tenant_id, token, "spend_caps_set", {"cap_spend_inr": "2500", "cap_minutes": 300})
+    card = await _propose(
+        tenant_id, token, "spend_caps_set", {"cap_spend_inr": "5000", "cap_minutes": None}
+    )
+    assert "300 minute limit" in card.proposed
+    await _confirm(tenant_id, _user_of(token), card.token)
+    row = await _one(tenant_id, "SELECT client_cap_spend, client_cap_min FROM plans")
+    assert (Decimal(str(row[0])), row[1]) == (Decimal("5000"), 300)
+
+    await _do(tenant_id, token, "spend_caps_set", {"cap_spend_inr": " None ", "cap_minutes": None})
+    row = await _one(tenant_id, "SELECT client_cap_spend, client_cap_min FROM plans")
+    assert (row[0], row[1]) == (None, 300)
+
+    with pytest.raises(write_tools.WriteRefusedError) as refused:
+        await _propose(
+            tenant_id, token, "spend_caps_set", {"cap_spend_inr": None, "cap_minutes": None}
+        )
+    assert '"none"' in refused.value.reason
+
+
+async def test_the_limits_card_plans_the_same_from_its_own_arguments() -> None:
+    """An approval is planned again from the stored arguments when it is approved."""
+    tenant_id, _slug, token = await _make_tenant()
+    first = await _plan(
+        tenant_id, token, "spend_caps_set", {"cap_spend_inr": "900", "cap_minutes": "none"}
+    )
+    again = await _plan(tenant_id, token, "spend_caps_set", dict(first.args))
+    assert (again.proposed, again.args) == (first.proposed, first.args)
 
 
 async def test_auto_recharge_cannot_be_switched_on_without_an_approved_method() -> None:
@@ -797,6 +831,22 @@ async def test_the_low_credit_line_runs_at_once_and_undoes() -> None:
     assert (await _one(tenant_id, "SELECT low_balance_alert_inr FROM organizations"))[0] is None
     staff_view = await _read("billing_settings", tenant_id, role="staff")
     assert "permission" in staff_view.lower() or "may not" in staff_view.lower()
+
+
+async def test_the_low_credit_receipt_says_where_the_line_is_now() -> None:
+    """FAILS IF a call with no amount moves the line to WHYB Voice's, or the receipt says
+    "Saved." about a warning that is still on."""
+    tenant_id, _slug, token = await _make_tenant()
+    set_to = await _run(tenant_id, token, "low_balance_alert_set", {"threshold_inr": "750"})
+    assert "₹750" in set_to.detail
+    with pytest.raises(write_tools.WriteRefusedError) as refused:
+        await _run(tenant_id, token, "low_balance_alert_set", {"threshold_inr": None})
+    assert '"0" turns' in refused.value.reason
+    line = await _one(tenant_id, "SELECT low_balance_alert_inr FROM organizations")
+    assert Decimal(str(line[0])) == Decimal("750")
+    back = await _run(tenant_id, token, "low_balance_alert_set", {"threshold_inr": "default"})
+    assert "WHYB Voice's" in back.detail
+    assert (await _one(tenant_id, "SELECT low_balance_alert_inr FROM organizations"))[0] is None
 
 
 async def test_the_low_credit_warning_switched_off_reads_as_a_sentence() -> None:

@@ -32,7 +32,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Callable
 from contextvars import ContextVar, Token
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -136,7 +136,16 @@ class RunControl:
     around the run: entering records the owner and starts the stop poll, leaving clears
     both."""
 
-    def __init__(self, *, owner: str, run_id: UUID, tenant_id: UUID | None) -> None:
+    def __init__(
+        self,
+        *,
+        owner: str,
+        run_id: UUID,
+        tenant_id: UUID | None,
+        still_allowed: Callable[[], Awaitable[None]] | None = None,
+    ) -> None:
+        #: Raises when the person may no longer be answered; asked by `recheck`.
+        self.still_allowed = still_allowed
         self.run_id = run_id
         self.owner = owner
         self.tenant_id = tenant_id
@@ -290,6 +299,15 @@ def checkpoint() -> None:
     control = _CURRENT.get()
     if control is not None:
         control.check()
+
+
+async def recheck() -> None:
+    """Refuse to go on when what the run was admitted on has changed since: the owner turned
+    Pip off, or the person was removed or given another role. An answer runs for up to 90
+    seconds, reading the account and acting between model calls."""
+    control = _CURRENT.get()
+    if control is not None and control.still_allowed is not None:
+        await control.still_allowed()
 
 
 def note_draft_started(*, holder_kind: HolderKind, holder_id: UUID, proposal_id: UUID) -> None:

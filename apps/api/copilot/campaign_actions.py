@@ -460,6 +460,13 @@ async def _plan_repeat(session: AsyncSession, actor: ToolActor, args: Mapping[st
     await campaign_engine_agent.check_before_schedule(
         session, tenant_id=actor.tenant_id, campaign_id=parsed.campaign_id
     )
+    # A pattern the calendar refuses (08:00, a last day that has passed) is refused here, not
+    # after the person has confirmed it.
+    scheduling.checked_repeat(
+        parsed.days,
+        datetime.strptime(parsed.at.strip(), "%H:%M").time(),
+        _until_instant(parsed.until),
+    )
     days = sorted(set(parsed.days))
     words = ", ".join(_DAY_WORDS[d - 1] for d in days)
     ends = f" until {parsed.until:%d %b %Y}" if parsed.until else " until you stop it"

@@ -424,7 +424,11 @@ export function useCopilotConversation(
   const partial = useRef<{ answer: string; wire: string; id: string } | null>(null);
   //: The last question sent, for `retry`. Cleared by `reset`, because a forgotten
   //: conversation must not leave a question this panel can still re-send.
-  const lastAsked = useRef<{ question: string; files: SentAttachment[] } | null>(null);
+  const lastAsked = useRef<{
+    question: string;
+    files: SentAttachment[];
+    history: CopilotAskBody["history"];
+  } | null>(null);
   //: True while the error on screen is a refused `reset` delete, so `retry` sends the
   //: delete again: `reset` has already forgotten the last question, so re-asking it
   //: would make Try again a button that does nothing.
@@ -677,7 +681,7 @@ export function useCopilotConversation(
   }, [batch, holder]);
 
   const ask = useCallback(
-    (question: string, files: SentAttachment[] = []) => {
+    (question: string, files: SentAttachment[] = [], again?: CopilotAskBody["history"]) => {
       // A message may be files alone; the server needs words, so it gets the plain ask.
       const plural = files.length === 1 ? "file" : "files";
       const asked =
@@ -685,7 +689,8 @@ export function useCopilotConversation(
       if (asked === "" || holder === null) return;
       // WHAT `retry` RE-SENDS. A ref rather than state: nothing renders from it, and it
       // must be readable by a callback created in an earlier render.
-      lastAsked.current = { question: asked, files };
+      const history = again ?? recentTurns(turns).map((turn) => ({ role: turn.role, content: turn.wire }));
+      lastAsked.current = { question: asked, files, history };
       clearRefused.current = false;
       const surface = holder.read();
 
@@ -760,7 +765,7 @@ export function useCopilotConversation(
         // question was dropped — a model handed an answer with no question treats it as
         // its own prior assertion, which is how a copilot starts insisting on something
         // nobody asked.
-        history: recentTurns(turns).map((turn) => ({ role: turn.role, content: turn.wire })),
+        history,
       };
       const tenantId = adminTenantOf(surface, window.location.pathname);
       if (tenantId !== undefined) body.tenant_id = tenantId;
@@ -960,7 +965,10 @@ export function useCopilotConversation(
       return;
     }
     const last = lastAsked.current;
-    if (last !== null) ask(last.question, last.files);
+    // WITH THE HISTORY THE FIRST TRY SENT, not the one on screen, which now ends with that
+    // try's half answer: the server knows a change it already made by the question and the
+    // turns sent with it (`write_tools.conversation_seed`), so a longer list made it twice.
+    if (last !== null) ask(last.question, last.files, last.history);
   }, [ask, reset]);
 
   const atCeiling = error instanceof ApiProblem && error.code === AI_CEILING_CODE;
