@@ -220,7 +220,7 @@ async def test_nobody_at_a_closed_account_is_alerted_or_written_to(
             prices = (
                 await directory.execute(
                     text(rate_card_notice._WALLET_TENANTS),
-                    {"tiers": ["self_serve"], "limit": 1_000_000},
+                    {"tiers": ["self_serve"], "after": None, "limit": 1_000_000},
                 )
             ).scalars()
             asked = [tenant_id in set(rows) for rows in (digests, translated, prices)]
