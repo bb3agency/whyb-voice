@@ -256,7 +256,7 @@ D-124's mirror race is deleted rather than superseded; there is nothing left to 
 
 **Never emailed:** credentials. Invitations carry a single-use token, nothing more.
 
-- Login → org resolution → redirect to `/c/<slug>/dashboard`. Direct hits to `/c/<slug>/*`
+- Login → org resolution → redirect to `/c/<slug>`. Direct hits to `/c/<slug>/*`
   without a session → login with return-to. A user in multiple orgs gets an org switcher.
 - Roles: owner sees everything incl. billing; staff sees dashboard/calls/leads only,
   redacted transcripts, no exports of raw data.

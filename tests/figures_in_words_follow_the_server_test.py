@@ -25,6 +25,7 @@ from apps.api.authn.tokens import TOKEN_LIFETIMES
 from apps.api.billing.rates import CLIENT_PULSE_SECONDS, VOICE_TIER_LABELS
 from apps.api.callbacks.service import GRACE
 from apps.api.campaigns.service import DEFAULT_RETRY_POLICY
+from apps.api.campaigns.workspace_routes import MAX_TEST_NUMBERS
 from apps.api.compliance import kyc_documents
 from apps.api.compliance.models import (
     APPLICATION_CONSENT_WINDOW_MONTHS,
@@ -45,8 +46,10 @@ from apps.api.ingest.lead_policy import OPEN_PLUS
 from apps.api.ingest.service import MAX_GRACE_MINUTES, TRANSACTIONAL_WINDOW
 from apps.api.integrations import breaker
 from apps.api.integrations import service as integrations
+from apps.api.public_api.activity import ACTIVITY_LIMIT
 from apps.api.tenancy.business_profile import MAX_CONTACTS
 from apps.api.tenancy.closure import GRACE_DAYS
+from apps.workers import owner_digest
 from apps.workers.action_audit import INVOCATION_LOG_DAYS
 from pydantic import BaseModel
 from whyb_shared.calling_window import DEFAULT_WINDOW
@@ -82,6 +85,11 @@ def _bound(model: type[BaseModel], field: str, kind: type[Ge] | type[Le]) -> Dec
 def _clock(at: time, *, gap: str) -> str:
     assert at.minute == 0
     return f"{at.hour % 12 or 12}{gap}{'am' if at.hour < 12 else 'pm'}"
+
+
+def _about(hour: int, minute: int) -> str:
+    """The nearest hour, which is how a page says when a daily email arrives."""
+    return _clock(time((hour + (minute >= 30)) % 24), gap="")
 
 
 def _indian(rupees: Decimal) -> str:
@@ -263,6 +271,22 @@ SAID: list[tuple[str, str]] = [
         f"stop after {api_keys.LIFETIME.days} days",
     ),
     (f"{CLIENT}/integrations/DeliveryLog.tsx", f"failed for {_word(breaker.STREAK.days)} days"),
+    (
+        f"{CLIENT}/integrations/developers/DevelopersScreen.tsx",
+        f"The last {ACTIVITY_LIMIT}, newest first.",
+    ),
+    (
+        f"{CLIENT}/campaigns/CampaignBoosters.tsx",
+        f"saved for next time. Up to {MAX_TEST_NUMBERS}.",
+    ),
+    (
+        f"{CLIENT}/settings/alerts/DailySummary.tsx",
+        f"around {_about(owner_digest.MORNING_HOUR, owner_digest.MORNING_MINUTE)}",
+    ),
+    (
+        f"{CLIENT}/settings/alerts/DailySummary.tsx",
+        f"around {_about(owner_digest.SEND_HOUR, owner_digest.SEND_MINUTE)}",
+    ),
     # What a client calls the two voices, where a screen has no answer from the API to read
     ("lib/firstAgent.ts", f"{_STUDIO} voices aren't available right now, so it uses a {_CLEAR}"),
     ("lib/helpPages.ts", f"depends on the voice: {_CLEAR} or {_STUDIO}."),
