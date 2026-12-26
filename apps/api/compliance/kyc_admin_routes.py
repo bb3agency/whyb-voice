@@ -165,6 +165,9 @@ class AdminKycOut(BaseModel):
     digilocker_required_at: datetime | None
     digilocker_verified_at: datetime | None
     digilocker_outstanding: bool
+    # Whether a client could finish a DigiLocker check here now. While false the console does
+    # not offer to require one, and the route below refuses it.
+    digilocker_offered: bool
     documents: list[KycDocumentOut]
     pledge_accepted_version: int | None
     pledge_accepted_at: datetime | None
@@ -207,6 +210,7 @@ def _admin_out(
         digilocker_required_at=record.digilocker_required_at,
         digilocker_verified_at=record.digilocker_verified_at,
         digilocker_outstanding=record.digilocker_outstanding,
+        digilocker_offered=available_provider().available,
         documents=documents,
         pledge_accepted_version=pledge_version,
         pledge_accepted_at=pledge_at,

@@ -8,9 +8,11 @@ that lets a second provider be a one-file change, and it is the same boundary
 
 from apps.api.compliance.kyc_providers.base import (
     KYC_PROVIDERS,
+    CodeReturnProvider,
     EntityBranch,
     IdDocument,
     IdentityVerificationProvider,
+    KycProvider,
     ProviderContractUnverifiedError,
     VerificationOutcome,
     VerificationStart,
@@ -35,9 +37,11 @@ __all__ = [
     "PROVIDER_CONTRACT_UNVERIFIED",
     "PROVIDER_NOT_LICENSED",
     "SIGNATURE_HEADERS",
+    "CodeReturnProvider",
     "EntityBranch",
     "IdDocument",
     "IdentityVerificationProvider",
+    "KycProvider",
     "ProviderCapability",
     "ProviderContractUnverifiedError",
     "VerificationOutcome",

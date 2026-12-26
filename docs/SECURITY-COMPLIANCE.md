@@ -173,8 +173,8 @@ feature. Nothing here is optional; items marked [GATE] block launch of the relev
 >   the client chooses: document upload with manual admin review (business certificate +
 >   the owner's PAN card ONLY since D-696 — an Aadhaar copy is refused, Aadhaar regs 2021
 >   reg. 16C(1) — with the PAN matched at Income Tax before approval), or DigiLocker
->   (Aadhaar or PAN) through a licensed provider, unavailable until one is configured:
->   Cashfree refused us, OPERATIONS gate K-2 (`docs/evidence/digilocker-kyc-providers-2026-10-08.md`). The
+>   (Aadhaar or PAN), asked directly (D-1213) or through a licensed company, unavailable
+>   until one is configured and switched on: OPERATIONS gates K-1 and K-2, `runbooks/digilocker.md`. The
 >   business certificate (GST, or Certificate of Incorporation / Udyam) is required on
 >   both paths;
 > - **no outstanding admin "require DigiLocker"** (`kyc_digilocker_required`): an operator
@@ -1258,7 +1258,12 @@ Data
   DigiLocker documents are never stored: the provider's response is read in memory for
   the name and a masked number. Kept: status, ID type, name, name match, masked ID
   (`XXXXX1234X`, or `XXXX-XXXX-1234` from DigiLocker only, CHECK-pinned), the PAN check
-  and its reviewer, provider reference, timestamps.
+  and its reviewer, provider reference, timestamps, and the consent each run was started on
+  (version of the words, purpose, time, who agreed). Asked directly (D-1213), no document is
+  requested at all: the sign-in's own answer carries the name and number, and our access is
+  revoked at once. Its data stays in India (Terms of 2 June 2025, s.18): the attested name is
+  not put on papers sent to a carrier, and neither it nor the masked number is given to Pip. A
+  breach touching it is also told to NeGD within 24 hours (s.13, `data-breach-notification.md`).
 - Secrets: engine/model/client keys in secrets manager only; DB stores references.
   Quarterly rotation; per-integration webhook secrets.
 - usage_events, consent_ledger, audit_log: INSERT-only DB grants (no UPDATE/DELETE for app role).

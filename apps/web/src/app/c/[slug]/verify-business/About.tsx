@@ -50,7 +50,7 @@ export function AboutVerification({ record, outgoingOpen }: { record: KycRecord 
       id: "keep",
       title: "What we keep",
       subtitle: "A certificate and a masked ID. No Aadhaar copy.",
-      content: <WhatWeKeep />,
+      content: <WhatWeKeep digilocker={record?.self_verification_available || record?.kyc_path === "digilocker"} />,
     },
   );
   return (
@@ -61,7 +61,7 @@ export function AboutVerification({ record, outgoingOpen }: { record: KycRecord 
 }
 
 /** "What we keep, and what we never ask for": the identity-document refusals, in words. */
-function WhatWeKeep() {
+function WhatWeKeep({ digilocker }: { digilocker: boolean | undefined }) {
   return (
     <ul className={LIST}>
       <li>
@@ -73,13 +73,15 @@ function WhatWeKeep() {
         after our review, or after 30 days. We keep only XXXXX1234X. We do not accept a copy
         of an Aadhaar card, and we never take a full Aadhaar number.
       </li>
+      {digilocker && (
+        <li>
+          <span className={LEAD_IN}>Only the DigiLocker result.</span> Pass or fail, the name, a
+          masked number and your consent. We never store the document.
+        </li>
+      )}
       <li>
-        <span className={LEAD_IN}>Only the DigiLocker result.</span> Pass or fail, the name
-        and a masked number. The document itself is never sent to us or stored.
-      </li>
-      <li>
-        <span className={LEAD_IN}>Only our check sets your status.</span> Our review or
-        DigiLocker decides it.
+        <span className={LEAD_IN}>Only our check sets your status.</span> Nobody at your business
+        can.
       </li>
     </ul>
   );
@@ -166,9 +168,9 @@ function PhoneNumbers({ verified }: { verified: boolean }) {
 }
 
 /**
- * What is on file, shown to the business it is about. Nothing here is personal data:
- * `document_ref` is a public registry identifier, `signatory_name` the person the business
- * knows signed for it, and `evidence_ref` our own filing reference, shown because it is the
+ * What is on file, shown to the business it is about. `document_ref` is a public registry
+ * identifier, `signatory_name` the person the business knows signed for it, the owner's name and
+ * masked ID are what DigiLocker or their PAN card showed, and `evidence_ref` our own filing reference, shown because it is the
  * thing worth quoting when they call us.
  *
  * A row with no value is dropped rather than dashed: this list answers "what do you hold
@@ -186,6 +188,15 @@ function OnFile({ record }: { record: KycRecord }) {
       value: joinDocument(documentKindLabel(record.document_kind), record.document_ref),
     },
     { label: "Signed for the business by", value: record.signatory_name },
+    { label: "Name from DigiLocker", value: record.digilocker_verified_at ? record.verified_name : null },
+    {
+      label: "Owner's ID",
+      value: joinDocument(record.owner_id_type === "pan" ? "PAN" : record.owner_id_type ? "Aadhaar" : null, record.owner_id_masked),
+    },
+    {
+      label: "DigiLocker check, with the owner's consent",
+      value: record.digilocker_verified_at ? formatIST(record.digilocker_verified_at) : null,
+    },
     { label: "Received", value: record.submitted_at ? formatIST(record.submitted_at) : null },
     { label: "Verified", value: record.verified_at ? formatIST(record.verified_at) : null },
     { label: "Our file reference", value: record.evidence_ref, mono: true },

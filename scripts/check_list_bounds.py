@@ -325,6 +325,9 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/ops/public-lookups": BoundedByConstruction(
         by="one sentence per step still to do, two at most (`public_lookup/offer.missing`)."
     ),
+    "GET /v1/ops/digilocker": BoundedByConstruction(
+        by="one sentence per credential not saved, two at most (`ops/digilocker_routes._missing`)."
+    ),
     "POST /v1/ops/loop-place": _LOOP_PLACES,
     "POST /v1/ops/loop-place/check": BoundedByConstruction(
         by="one answer per step of the check, six at most (`engine/loop_check.py`)."
@@ -1128,6 +1131,9 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         by="the same three-slot `documents` list as `GET /v1/compliance/kyc`."
     ),
     "POST /v1/compliance/kyc/verification/complete": BoundedByConstruction(
+        by="the same three-slot `documents` list as `GET /v1/compliance/kyc`."
+    ),
+    "POST /v1/compliance/kyc/verification/return": BoundedByConstruction(
         by="the same three-slot `documents` list as `GET /v1/compliance/kyc`."
     ),
     "GET /v1/admin/tenants/{tenant_id}/kyc": BoundedByConstruction(

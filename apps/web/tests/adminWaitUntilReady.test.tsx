@@ -181,6 +181,7 @@ const SUBMITTED_KYC: AdminKyc = {
   verified_at: null,
   is_verified: false,
   digilocker_required: false,
+  digilocker_offered: true,
   digilocker_required_reason: null,
   digilocker_required_at: null,
   digilocker_verified_at: null,

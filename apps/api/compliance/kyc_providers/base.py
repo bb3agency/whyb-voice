@@ -15,7 +15,8 @@ module is where its shapes stop.)
 
 WHY A PROTOCOL AND NOT ONE VENDOR'S CLIENT
 -------------------------------------------
-Four providers are plausible — Setu, Digio, Cashfree, Sandbox — and which one this
+Several providers are plausible — Setu, Digio, Cashfree, Sandbox, or the government's own
+DigiLocker with nobody in between (`digilocker.py`, D-1213) — and which one this
 product ends up on is a commercial question nobody here can settle. The cost of the
 Protocol is one file; the cost of not having it is that the vendor's field names reach
 the route, the record and eventually a column, and the second provider is a rewrite. The
@@ -112,6 +113,9 @@ class VerificationOutcome:
     # shape, so a full number cannot leave an adapter through this type. Date of birth,
     # address, photo, XML and full numbers a provider returns are read past and dropped.
     masked_id: str | None = None
+    # The provider's own id for this answer, where that is not the run's: what we would
+    # quote to them. None and the record names the run.
+    provider_answer_id: str | None = None
 
     def __post_init__(self) -> None:
         if self.masked_id is not None and not MASKED_ID_SHAPE.fullmatch(self.masked_id):
@@ -186,12 +190,47 @@ class IdentityVerificationProvider(Protocol):
         `provider_ref` is meaningful."""
 
 
+@runtime_checkable
+class CodeReturnProvider(Protocol):
+    """A provider the owner signs in to directly, by OAuth 2.0: their browser comes back with
+    a code and we exchange it, server to server, for the outcome.
+
+    A SECOND SHAPE rather than more methods on the aggregator's: this one has no webhook and
+    nothing to poll, so no delivery can report an outcome for it and no route can ask. The
+    outcome exists only in the answer to a code that came back with the `state` and PKCE
+    verifier of the run (`kyc_code_return`).
+    """
+
+    @property
+    def name(self) -> str:
+        """The member of `KYC_PROVIDERS` this adapter is."""
+
+    @property
+    def contract_verified(self) -> bool:
+        """As `IdentityVerificationProvider.contract_verified`."""
+
+    def authorize_url(self, *, state: str, code_verifier: str, id_document: IdDocument) -> str:
+        """Where to send the owner's browser. Carries the verifier's hash, never the verifier."""
+
+    async def exchange(
+        self, *, provider_ref: str, code: str, code_verifier: str, id_document: IdDocument
+    ) -> VerificationOutcome:
+        """Trade the code for the outcome, once. Never raises for the provider's refusal: the
+        code is spent either way, so the run has ended and the outcome says how."""
+
+
+#: Either shape. Callers tell them apart with `isinstance`.
+KycProvider = IdentityVerificationProvider | CodeReturnProvider
+
+
 __all__ = [
     "KYC_PROVIDERS",
     "MASKED_ID_SHAPE",
+    "CodeReturnProvider",
     "EntityBranch",
     "IdDocument",
     "IdentityVerificationProvider",
+    "KycProvider",
     "ProviderContractUnverifiedError",
     "VerificationOutcome",
     "VerificationStart",

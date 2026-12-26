@@ -553,6 +553,13 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "content is deleted when their whole account is erased. NOT MATERIAL: less is "
                 "kept, and no new recipient or use.",
             ),
+            Revision(
+                "35",
+                False,
+                "D-1213: section 4 says what DigiLocker sends us and what we keep when an "
+                "owner verifies with it directly, with no company in between. NOT "
+                "MATERIAL: less is received than before, and no document.",
+            ),
         ),
         effective_date="2026-12-18",
     ),
@@ -1391,6 +1398,13 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 False,
                 "Words written in capitals for emphasis are in ordinary letters. NOT MATERIAL: no "
                 "word changes.",
+            ),
+            Revision(
+                "29",
+                False,
+                "D-1213: the identity row says that DigiLocker's answer comes from the "
+                "Government of India, which is not our sub-processor. NOT MATERIAL: no "
+                "company receives data it did not receive before.",
             ),
         ),
         effective_date="2026-12-18",

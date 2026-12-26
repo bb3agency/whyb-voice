@@ -10101,8 +10101,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Begin verifying this business's identity with a licensed aggregator
-         * @description Opens a verification run and returns the provider URL to send the signed-in user to. WHYB Voice receives only whether it succeeded, the provider's reference and the verified name — never an Aadhaar number, a PAN or a document. A sole proprietorship is verified outright; for any other entity type this verifies the authorised signatory and WHYB Voice operations still checks the business against its public registry entry.
+         * Begin verifying this business's identity through DigiLocker
+         * @description Records the owner's consent, opens a run and returns the address to send the signed-in user to. `consent_version` is the version of `digilocker_consent` they agreed to. WHYB Voice keeps the result, the verified name, a masked ID number and the provider's reference — never a full number or a document. A sole proprietorship is verified outright; for any other entity type this verifies the authorised signatory and WHYB Voice operations still checks the business against its public registry entry.
          */
         post: operations["start_verification_v1_compliance_kyc_verification_post"];
         delete?: never;
@@ -10125,6 +10125,26 @@ export interface paths {
          * @description Asks the provider, with WHYB Voice's own credentials, how this run ended and records the result. The run must be one this account opened. WHYB Voice keeps the result, the ID type, the verified name, a masked ID number and the provider's reference — never the document.
          */
         post: operations["complete_verification_v1_compliance_kyc_verification_complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/compliance/kyc/verification/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish a DigiLocker verification with what its return address carried
+         * @description Exchanges the one-time `code`, server to server, and records the result. The `state` works once, for fifteen minutes, for the person and account that started; any other answers `expired` and changes nothing. `error` ends the run without an identity. WHYB Voice keeps the result, the ID type, the verified name, a masked ID number and DigiLocker's reference, and gives its access back at once.
+         */
+        post: operations["return_from_digilocker_v1_compliance_kyc_verification_return_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15770,6 +15790,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/digilocker": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What DigiLocker still needs, and the address to register with it */
+        get: operations["digilocker_setup_v1_ops_digilocker_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/digilocker/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask DigiLocker whether it accepts the saved client ID and secret */
+        post: operations["check_digilocker_v1_ops_digilocker_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ops/dnc/global": {
         parameters: {
             query?: never;
@@ -19609,6 +19663,8 @@ export interface components {
         };
         /** AdminKycOut */
         AdminKycOut: {
+            /** Digilocker Offered */
+            digilocker_offered: boolean;
             /** Digilocker Outstanding */
             digilocker_outstanding: boolean;
             /** Digilocker Required */
@@ -26404,6 +26460,8 @@ export interface components {
         };
         /** CompleteVerificationOut */
         CompleteVerificationOut: {
+            /** Failure Reason */
+            failure_reason: string | null;
             record: components["schemas"]["apps__api__compliance__kyc_routes__KycRecordOut"];
             /** Status */
             status: string;
@@ -26738,6 +26796,23 @@ export interface components {
              * @enum {string}
              */
             source: "existing_customer" | "inbound_enquiry" | "web_form_optin" | "offline_form_optin" | "purchased_list";
+        };
+        /**
+         * ConsentWordsOut
+         * @description One record the owner may share: what we are sent, what stays, and the sentence agreed.
+         */
+        ConsentWordsOut: {
+            /** Agree */
+            agree: string;
+            /**
+             * Id Document
+             * @enum {string}
+             */
+            id_document: "aadhaar" | "pan";
+            /** Keeps */
+            keeps: string;
+            /** Sees */
+            sees: string;
         };
         /** ContactIn */
         ContactIn: {
@@ -29192,12 +29267,40 @@ export interface components {
             /** Others */
             others: string;
         };
+        /** DigiLockerCheckOut */
+        DigiLockerCheckOut: {
+            /** Ok */
+            ok: boolean;
+            /** Said */
+            said: string;
+        };
+        /**
+         * DigiLockerConsentOut
+         * @description The words of one version (`kyc_consent`); the start sends the version back.
+         */
+        DigiLockerConsentOut: {
+            /** Purpose */
+            purpose: string;
+            /** Records */
+            records: components["schemas"]["ConsentWordsOut"][];
+            /** Version */
+            version: number;
+        };
         /** DigiLockerRequirementIn */
         DigiLockerRequirementIn: {
             /** Reason */
             reason?: string | null;
             /** Required */
             required: boolean;
+        };
+        /** DigiLockerSetupOut */
+        DigiLockerSetupOut: {
+            /** Missing */
+            missing: string[];
+            /** Offered */
+            offered: boolean;
+            /** Return Address */
+            return_address: string;
         };
         /**
          * DirectoryTierMinutes
@@ -42428,6 +42531,18 @@ export interface components {
              */
             spread: boolean;
         };
+        /**
+         * ReturnFromDigiLockerIn
+         * @description What DigiLocker put in the return address: a `code`, or an `error` instead.
+         */
+        ReturnFromDigiLockerIn: {
+            /** Code */
+            code?: string | null;
+            /** Error */
+            error?: string | null;
+            /** State */
+            state: string;
+        };
         /** ReviewItemOut */
         ReviewItemOut: {
             before: components["schemas"]["EntryValue"] | null;
@@ -44749,6 +44864,8 @@ export interface components {
          *     company's row cannot reach `verified` on this path at all.
          */
         StartVerificationIn: {
+            /** Consent Version */
+            consent_version: number;
             /** Entity Type */
             entity_type: string;
             /**
@@ -44769,6 +44886,8 @@ export interface components {
             provider_ref: string;
             /** Redirect Url */
             redirect_url: string;
+            /** Returns Code */
+            returns_code: boolean;
         };
         /**
          * StarterPreviewOut
@@ -50645,12 +50764,15 @@ export interface components {
          *     answer for itself, and this response and the dispatch gate must never disagree.
          */
         apps__api__compliance__kyc_routes__KycRecordOut: {
+            digilocker_consent: components["schemas"]["DigiLockerConsentOut"] | null;
             /** Digilocker Outstanding */
             digilocker_outstanding: boolean;
             /** Digilocker Required */
             digilocker_required: boolean;
             /** Digilocker Required Reason */
             digilocker_required_reason: string | null;
+            /** Digilocker Verified At */
+            digilocker_verified_at: string | null;
             /** Document Kind */
             document_kind: string | null;
             /** Document Ref */
@@ -69628,6 +69750,39 @@ export interface operations {
             };
         };
     };
+    return_from_digilocker_v1_compliance_kyc_verification_return_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReturnFromDigiLockerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompleteVerificationOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     record_v1_compliance_messaging_consent_post: {
         parameters: {
             query?: never;
@@ -80238,6 +80393,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardDataUseWriteOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    digilocker_setup_v1_ops_digilocker_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DigiLockerSetupOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    check_digilocker_v1_ops_digilocker_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DigiLockerCheckOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

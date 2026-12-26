@@ -89,6 +89,10 @@ def _razorpay_missing(settings: Settings) -> list[str]:
 
 
 def _kyc_missing(settings: Settings) -> list[str]:
+    """What this delivery still needs. DigiLocker itself sends none, so on it this hook is
+    simply not in use."""
+    if settings.kyc_verification_provider == "digilocker":
+        return ["kyc_verification_provider"]
     if available_provider().available:
         return []
     return _unset(

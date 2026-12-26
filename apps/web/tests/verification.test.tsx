@@ -46,6 +46,8 @@ function record(over: Partial<KycRecord> = {}): KycRecord {
     owner_id_masked: null,
     name_match: null,
     digilocker_required: false,
+    digilocker_consent: null,
+    digilocker_verified_at: null,
     digilocker_required_reason: null,
     digilocker_outstanding: false,
     documents: [],
@@ -229,7 +231,6 @@ describe("the refusals stated on the page", () => {
     const text = container.textContent ?? "";
     expect(text).toContain("Only a masked owner ID.");
     expect(text).toContain("We do not accept a copy of an Aadhaar card, and we never take a full Aadhaar number.");
-    expect(text).toContain("The document itself is never sent to us or stored.");
     expect(text).toContain("Only our check sets your status.");
   });
 

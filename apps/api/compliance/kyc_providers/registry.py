@@ -8,6 +8,8 @@ Two conditions, separate facts about separate things:
 2. **Its credentials are installed**, in the ops console's encrypted path:
    * `cashfree` — `kyc_verification_client_id` and `kyc_verification_client_secret`. The
      client secret also signs Cashfree's webhooks, so there is no separate webhook secret.
+   * `digilocker` — `digilocker_client_id` and `digilocker_client_secret`, from the
+     government's partner portal. It sends no webhook (`base.CodeReturnProvider`).
    * `fake` — `kyc_verification_webhook_secret`, which signs the in-house adapter's
      deliveries.
    A receiver that cannot verify a signature must not exist: this feed marks a client
@@ -26,11 +28,12 @@ from typing import Final
 
 from apps.api.compliance.kyc_providers.base import (
     KYC_PROVIDERS,
-    IdentityVerificationProvider,
+    KycProvider,
     ProviderContractUnverifiedError,
 )
 from apps.api.compliance.kyc_providers.cashfree import SIGNATURE_HEADER as CASHFREE_SIGNATURE
 from apps.api.compliance.kyc_providers.cashfree import CashfreeDigiLocker
+from apps.api.compliance.kyc_providers.digilocker import DigiLocker
 from apps.api.compliance.kyc_providers.fake import SIGNATURE_HEADER as FAKE_SIGNATURE
 from apps.api.compliance.kyc_providers.fake import FakeIdentityProvider
 from apps.api.compliance.kyc_providers.setu import SetuDigiLocker
@@ -53,7 +56,7 @@ PROVIDER_NOT_LICENSED: Final = "provider_not_licensed"
 class ProviderCapability:
     """A provider, or the named reason there is none. Never both, never neither."""
 
-    provider: IdentityVerificationProvider | None
+    provider: KycProvider | None
     reason: str | None
 
     @property
@@ -61,7 +64,7 @@ class ProviderCapability:
         return self.provider is not None
 
 
-def _build(name: str) -> IdentityVerificationProvider | str:
+def _build(name: str) -> KycProvider | str:
     """The adapter, or the reason its credentials are missing."""
     settings = get_settings()
     if name == "fake":
@@ -77,12 +80,26 @@ def _build(name: str) -> IdentityVerificationProvider | str:
             client_secret=client_secret,
             environment=settings.kyc_verification_environment,
         )
+    if name == "digilocker":
+        return digilocker_adapter() or NO_API_CREDENTIALS
     if name == "setu":
         return SetuDigiLocker()
     # Digio and Sandbox are members of the vocabulary — a stored reference has to be able
     # to name them — and have no adapter: their public docs did not show a wire contract
     # (docs/evidence/digilocker-kyc-providers-2026-10-08.md).
     raise ProviderContractUnverifiedError(f"No adapter has been written for {name!r}.")
+
+
+def digilocker_adapter() -> DigiLocker | None:
+    """DigiLocker on the saved credentials, or None. Built whether or not it is the provider
+    in use, so the console can check the credentials before a client is offered it."""
+    settings = get_settings()
+    if not settings.digilocker_client_id or not settings.digilocker_client_secret:
+        return None
+    return DigiLocker(
+        client_id=settings.digilocker_client_id,
+        client_secret=settings.digilocker_client_secret,
+    )
 
 
 def available_provider() -> ProviderCapability:
@@ -118,4 +135,5 @@ __all__ = [
     "SIGNATURE_HEADERS",
     "ProviderCapability",
     "available_provider",
+    "digilocker_adapter",
 ]

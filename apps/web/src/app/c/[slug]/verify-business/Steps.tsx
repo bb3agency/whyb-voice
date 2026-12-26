@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { Check, Clock3 } from "lucide-react";
 
 import { ActionButton, useActionFeedback, useAsyncAction } from "@/components/arc/feedback";
@@ -8,6 +9,7 @@ import { RadioGroup } from "@/components/arc/radio-group";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { FileDrop, FileSummary } from "@/components/fileDrop";
+import { INLINE_LINK } from "@/components/contactUs";
 import { FieldMessage } from "@/components/formValidation";
 import {
   Disclosure,
@@ -19,7 +21,6 @@ import {
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON_SM,
-  Skeleton,
   formatIST,
   istDateStamp,
   type NoticeTone,
@@ -34,6 +35,7 @@ import {
   ACCEPT_ATTRIBUTE,
   KYC_FILE_HINT,
   BUSINESS_DOCUMENT_KINDS,
+  DIGILOCKER_ENDED,
   DIGILOCKER_OUTCOME,
   GSTIN_PATTERN,
   OWNER_ID_KIND,
@@ -51,16 +53,18 @@ import {
   useSubmitForReview,
   useUploadKycDocument,
   type CompleteVerificationOut,
+  type DigiLockerBack,
   type OutboundPledge,
 } from "@/lib/api/verifyBusiness";
 import { SUPPORT_EMAIL } from "@/lib/companyFacts";
+import { takeDigiLockerReturn } from "@/lib/digilockerReturn";
 import { lookup } from "@/lib/lookup";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 /** Who may change what, as the server will rule it. Uploads and the pledge are the
  *  business's own acts: a view-as operator is refused those even holding `org:manage`. */
-export type Access = { write: WriteAccess; upload: WriteAccess; pledge: WriteAccess };
+export type Access = { write: WriteAccess; upload: WriteAccess; digilocker: WriteAccess; pledge: WriteAccess };
 
 export type StepId = "details" | "certificate" | "owner" | "pledge";
 type StepState = "done" | "todo" | "waiting" | "locked";
@@ -229,7 +233,7 @@ export function VerificationSteps({
           <Step
             status={byId.owner}
             next={nextId === "owner"}
-            needed="The owner's PAN card, or DigiLocker."
+            needed={ownerNeeds(record)}
           >
             <OwnerStep session={session} record={record} access={access} fill={fill("owner")} />
           </Step>
@@ -383,6 +387,12 @@ function SavedDetails({ record }: { record: KycRecord }) {
 
 /** The one filled button on the page belongs to the step that comes next. */
 type Fill = "primary" | "secondary";
+
+/** What proves the owner here now: DigiLocker is named only where it can be used. */
+function ownerNeeds(record: KycRecord): string {
+  if (record.digilocker_outstanding) return "DigiLocker, by the owner.";
+  return record.self_verification_available ? "DigiLocker, or the owner's PAN card." : "The owner's PAN card.";
+}
 
 /** What each box of the details form still needs, in the order they stand. */
 type DetailsProblems = Partial<Record<"name" | "entity" | "gst" | "gstin" | "owner", string>>;
@@ -714,6 +724,13 @@ function BusinessDocument({ session, record, access }: { session: Session; recor
   );
 }
 
+type OwnerChoice = "aadhaar" | "pan" | "manual";
+
+/**
+ * The owner's identity: one choice, and under it what that choice needs. Nothing is chosen for
+ * them, because sharing an Aadhaar is theirs to offer; somebody who has begun with the PAN card
+ * goes on with it.
+ */
 function OwnerStep({
   session,
   record,
@@ -727,7 +744,8 @@ function OwnerStep({
 }) {
   const locked = record.is_verified || inReview(record);
   const ready = detailsSaved(record) && Boolean(businessDocument(record));
-  const [path, setPath] = useState<"manual" | "digilocker">(record.kyc_path === "digilocker" ? "digilocker" : "manual");
+  const begun = record.kyc_path === "manual" || record.documents.some((document) => document.slot === "owner_id" && document.held);
+  const [picked, setPicked] = useState<OwnerChoice | null>(begun ? "manual" : null);
 
   if (locked && !record.digilocker_outstanding) {
     return (
@@ -746,31 +764,83 @@ function OwnerStep({
     );
   }
   if (!record.digilocker_outstanding && !ready) return null;
+  const offered = record.self_verification_available && record.digilocker_consent !== null;
+  if (!offered) {
+    return (
+      <div className="max-w-md space-y-4">
+        {record.digilocker_outstanding ? (
+          <>
+            <WhyAsked record={record} />
+            <DigiLockerDown />
+          </>
+        ) : (
+          <ManualPath session={session} record={record} access={access} fill={fill} />
+        )}
+      </div>
+    );
+  }
+  const choice = record.digilocker_outstanding && picked === "manual" ? null : picked;
   return (
     <div className="max-w-md space-y-4">
-      {record.digilocker_outstanding && record.digilocker_required_reason && (
-        <p className="text-body text-ink">
-          <span className="font-semibold">Why we asked:</span> {record.digilocker_required_reason}
-        </p>
-      )}
-      {!record.digilocker_outstanding && (
-        <RadioGroup
-          label="How would you like to verify?"
-          name="kyc-path"
-          options={[
-            { value: "manual", label: "Upload the owner's PAN card" },
-            { value: "digilocker", label: "Verify with DigiLocker" },
-          ]}
-          value={path}
-          onChange={(value) => setPath(value === "digilocker" ? "digilocker" : "manual")}
-        />
-      )}
-      {locked && <RestrictionNote reason={access.write.reason} />}
-      {path === "manual" && !record.digilocker_outstanding ? (
+      {record.digilocker_outstanding && <WhyAsked record={record} />}
+      <RadioGroup
+        label={record.digilocker_outstanding ? "What will the owner share?" : "How will the owner verify?"}
+        name="owner-proof"
+        options={[
+          { value: "aadhaar", label: "Aadhaar, with DigiLocker" },
+          { value: "pan", label: "PAN, with DigiLocker" },
+          ...(record.digilocker_outstanding
+            ? []
+            : [{ value: "manual", label: "Upload the PAN card", hint: "We check it ourselves." }]),
+        ]}
+        value={choice}
+        onChange={(value) => setPicked(value as OwnerChoice)}
+      />
+      {locked && <RestrictionNote reason={access.digilocker.reason} />}
+      {choice === "manual" ? (
         <ManualPath session={session} record={record} access={access} fill={fill} />
       ) : (
-        <DigiLockerPath session={session} record={record} access={access.write} fill={fill} />
+        choice !== null && (
+          // Keyed: the box is ticked for one record's words, never carried to the other's.
+          <DigiLockerPath
+            key={choice}
+            session={session}
+            record={record}
+            choice={choice}
+            access={access.digilocker}
+            fill={fill}
+          />
+        )
       )}
+    </div>
+  );
+}
+
+function WhyAsked({ record }: { record: KycRecord }) {
+  if (!record.digilocker_required_reason) return null;
+  return (
+    <p className="text-body text-ink">
+      <span className="font-semibold">Why we asked:</span> {record.digilocker_required_reason}
+    </p>
+  );
+}
+
+/**
+ * We asked for DigiLocker on this account, and only a DigiLocker run clears that request
+ * (`kyc.KycState.digilocker_outstanding`): an uploaded ID cannot, so pointing the client at the
+ * upload would send them round in a circle.
+ */
+function DigiLockerDown() {
+  return (
+    <div className="space-y-1 text-body text-ink">
+      <p>DigiLocker is down for now.</p>
+      <p className="text-ink-muted">A PAN upload cannot replace this check.</p>
+      <a
+        className={`${SECONDARY_BUTTON_SM} mt-2`}
+        href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("DigiLocker check for our business")}`}
+      >
+        Contact us
+      </a>
     </div>
   );
 }
@@ -807,7 +877,6 @@ function ManualPath({
         <div className="space-y-1 text-body text-ink">
           <p>A clear photo or scan of the PAN card. No Aadhaar.</p>
           <p>We check it with the Income Tax Department.</p>
-          {record.self_verification_available && <p>For Aadhaar, use DigiLocker instead.</p>}
         </div>
         <Disclosure variant="inline" headingLevel={4} title="How we use it">
           <p className="pt-2 text-body text-ink-muted">
@@ -883,62 +952,49 @@ function ManualPath({
   );
 }
 
+/**
+ * What we will see and keep, the owner's own yes, and the way to DigiLocker. The words come from
+ * the server, which records the version agreed to (`compliance/kyc_consent.py`).
+ */
 function DigiLockerPath({
   session,
   record,
+  choice,
   access,
   fill,
 }: {
   session: Session;
   record: KycRecord;
+  choice: "aadhaar" | "pan";
   access: WriteAccess;
   fill: Fill;
 }) {
   const start = useStartDigiLocker(session);
   const startFeedback = useActionFeedback(start, { errorDisplay: "inline" });
-  const [document, setDocument] = useState<"aadhaar" | "pan">("aadhaar");
+  const [agreed, setAgreed] = useState(false);
   // A business verified before we asked how it is registered has none on file, and its details
   // are locked by then, so it is asked here.
   const [chosenType, setChosenType] = useState("");
   const entityType = record.entity_type || chosenType;
-  if (!record.self_verification_available) {
-    // We asked for DigiLocker on this account, and only a DigiLocker run clears that
-    // request (`kyc.KycState.digilocker_outstanding`): an uploaded ID cannot, so pointing
-    // the client at the upload would send them round in a circle.
-    return record.digilocker_outstanding ? (
-      <div className="space-y-1 text-body text-ink">
-        <p>DigiLocker is down for now.</p>
-        <p className="text-ink-muted">A PAN upload cannot replace this check.</p>
-        <a
-          className={`${SECONDARY_BUTTON_SM} mt-2`}
-          href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("DigiLocker check for our business")}`}
-        >
-          Contact us
-        </a>
-      </div>
-    ) : (
-      <p className="text-body text-ink">DigiLocker is not ready yet. Upload the PAN card instead.</p>
-    );
-  }
+  const { reset } = start;
+  useEffect(() => {
+    // Pressing Back on DigiLocker's page can bring this one back as it was left, its button
+    // still saying it is on the way there.
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) reset();
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, [reset]);
+  const consent = record.digilocker_consent;
+  const words = consent?.records.find((one) => one.id_document === choice);
+  if (!consent || !words) return null;
   return (
-    <div className="space-y-3">
-      {/* What we receive is said at the point of consent, in short lines. */}
-      <div className="space-y-1 text-body text-ink">
-        <p>You sign in on DigiLocker&apos;s page and share one record.</p>
-        <p>We get only the result, the name and a masked number.</p>
-        <p className="text-ink-muted">Never the document itself.</p>
-      </div>
-      <RadioGroup
-        label="Which record to share"
-        name="id-doc"
-        inline
-        options={[
-          { value: "aadhaar", label: "Aadhaar" },
-          { value: "pan", label: "PAN" },
-        ]}
-        value={document}
-        onChange={(value) => setDocument(value === "pan" ? "pan" : "aadhaar")}
-      />
+    <div className="space-y-4">
+      <dl className="space-y-3">
+        <Fact label="What we see">{words.sees}</Fact>
+        <Fact label="What we keep">{words.keeps}</Fact>
+      </dl>
       {!record.entity_type && (
         <label className="block">
           <span className={FIELD_LABEL}>How the business is registered</span>
@@ -952,32 +1008,60 @@ function DigiLockerPath({
           </select>
         </label>
       )}
+      <label className="flex items-start gap-3 text-body text-ink touch:min-h-11">
+        <input
+          type="checkbox"
+          className="mt-0.5"
+          checked={agreed}
+          disabled={!access.allowed}
+          onChange={(event) => setAgreed(event.target.checked)}
+        />
+        <span>{words.agree}</span>
+      </label>
       <ProblemNotice error={start.error} />
       <WithReason>
-      <ActionButton
-        variant={fill}
-        // Success hands the page to DigiLocker, so the tick reads as the redirect starting.
-        status={startFeedback.status}
-        disabled={!access.allowed}
-        title={access.reason ?? undefined}
-        waitingFor={access.allowed && !entityType ? "Choose how your business is registered." : null}
-        className={PHONE_WIDE}
-        pendingLabel="Opening DigiLocker…"
-        successLabel="Opening DigiLocker…"
-        onClick={() =>
-          start.mutate(
-            { entity_type: entityType, id_document: document },
-            {
-              onSuccess: (run) => {
-                rememberPendingRun(session.orgSlug, run.provider_ref);
-                window.location.assign(run.redirect_url);
+        <ActionButton
+          variant={fill}
+          // Success hands the page to DigiLocker, so the tick reads as the redirect starting.
+          status={startFeedback.status}
+          disabled={!access.allowed}
+          title={access.reason ?? undefined}
+          waitingFor={
+            !access.allowed
+              ? null
+              : !entityType
+                ? "Choose how your business is registered."
+                : !agreed
+                  ? "Tick the box above first."
+                  : null
+          }
+          className={PHONE_WIDE}
+          pendingLabel="Opening DigiLocker…"
+          successLabel="Opening DigiLocker…"
+          onClick={() =>
+            start.mutate(
+              { entity_type: entityType, id_document: choice, consent_version: consent.version },
+              {
+                onSuccess: (run) => {
+                  if (!run.returns_code) rememberPendingRun(session.orgSlug, run.provider_ref);
+                  window.location.assign(run.redirect_url);
+                },
+                onError: (error) => {
+                  // The words changed since this page was read; the tick was for the old ones.
+                  if (error instanceof ApiProblem && error.code === "digilocker_consent_changed") setAgreed(false);
+                },
               },
-            },
-          )
-        }
-      >
-        Continue to DigiLocker
-      </ActionButton>
+            )
+          }
+        >
+          Continue to DigiLocker
+        </ActionButton>
+        <p className={FIELD_HINT}>
+          You sign in on DigiLocker&apos;s own page.{" "}
+          <Link href="/legal/privacy" target="_blank" rel="noopener" className={INLINE_LINK}>
+            How we use your data
+          </Link>
+        </p>
       </WithReason>
     </div>
   );
@@ -1073,7 +1157,7 @@ export function DigiLockerReturn({ session }: { session: Session }) {
   // Every outcome, a refusal included, renders as this component's own notice.
   const completeFeedback = useActionFeedback(complete, { errorDisplay: "inline-only" });
   const asked = useRef(false);
-  const [ref, setRef] = useState<string | null>(null);
+  const [back, setBack] = useState<DigiLockerBack | null>(null);
   // The ask made on arrival and the one made by "Check again" are one save: only a press is
   // answered on the button.
   const [pressed, setPressed] = useState(false);
@@ -1085,8 +1169,8 @@ export function DigiLockerReturn({ session }: { session: Session }) {
   // One settle rule for the first ask and for "Check again": a re-check that lands on an
   // outcome must forget the run too, or the outcome greets every later visit.
   const askAbout = useCallback(
-    (run: string) =>
-      mutate(run, {
+    (what: DigiLockerBack) =>
+      mutate(what, {
         onSuccess: (result) => {
           // `pending` is the only outcome worth asking about again.
           if (result.status !== "pending") finished(org);
@@ -1103,22 +1187,36 @@ export function DigiLockerReturn({ session }: { session: Session }) {
   );
 
   useEffect(() => {
-    if (asked.current) return;
-    asked.current = true;
-    const fromUrl = new URLSearchParams(window.location.search).get("provider_ref");
-    const run = readPendingRun(org) ?? fromUrl;
-    if (!run) return;
-    setRef(run);
-    askAbout(run);
+    // A tick later, so React's development double mount cannot take the one answer there is and
+    // ask from the mount it then throws away.
+    const soon = window.setTimeout(() => {
+      if (asked.current) return;
+      asked.current = true;
+      const returned = takeDigiLockerReturn(org);
+      const run = readPendingRun(org) ?? new URLSearchParams(window.location.search).get("provider_ref");
+      const what = returned ?? (run ? { provider_ref: run } : null);
+      if (!what) return;
+      setBack(what);
+      askAbout(what);
+    });
+    return () => window.clearTimeout(soon);
   }, [askAbout, org]);
 
   // The last answer stays up while it is asked again, so the notice does not blink away.
   const [last, setLast] = useState<CompleteVerificationOut | null>(null);
   if (complete.data && complete.data !== last) setLast(complete.data);
 
-  if (!ref) return null;
-  if (complete.error) return <ProblemNotice error={complete.error} onRetry={() => askAbout(ref)} />;
-  if (last === null) return complete.isPending ? <Skeleton rows={2} /> : null;
+  if (!back) return null;
+  if (complete.error) return <ProblemNotice error={complete.error} onRetry={() => askAbout(back)} />;
+  if (last === null) {
+    return complete.isPending ? (
+      <div role="status">
+        <NoticeBox tone="neutral" title="Checking with DigiLocker…">
+          Keep this page open.
+        </NoticeBox>
+      </div>
+    ) : null;
+  }
   if (last.status === "pending") {
     return (
       <NoticeBox
@@ -1131,7 +1229,7 @@ export function DigiLockerReturn({ session }: { session: Session }) {
             onClick={() => {
               setPressed(true);
               arrive();
-              askAbout(ref);
+              askAbout(back);
             }}
             pendingLabel="Checking…"
             successLabel="Checked"
@@ -1144,7 +1242,7 @@ export function DigiLockerReturn({ session }: { session: Session }) {
       </NoticeBox>
     );
   }
-  const outcome = lookup(DIGILOCKER_OUTCOME, last.status) ?? appliedOutcome(last.record);
+  const outcome = returnOutcome(last);
   return (
     <div ref={answer} tabIndex={-1} role="status" className="focus:outline-none">
       <NoticeBox tone={outcome.tone} title={outcome.title}>
@@ -1152,6 +1250,24 @@ export function DigiLockerReturn({ session }: { session: Session }) {
       </NoticeBox>
     </div>
   );
+}
+
+/** The next step, where we asked for DigiLocker and an upload would not count. */
+const REQUIRED_NEXT = "Start again in step 3.";
+
+/** How a finished run reads: what happened, then the one thing to do. */
+function returnOutcome(done: CompleteVerificationOut): { tone: NoticeTone; title: string; body: string } {
+  const known = lookup(DIGILOCKER_OUTCOME, done.status);
+  if (known) return known;
+  const why = done.failure_reason ? lookup(DIGILOCKER_ENDED, done.failure_reason) : undefined;
+  if (why) {
+    return {
+      tone: "warn",
+      title: why.title,
+      body: done.record.digilocker_outstanding ? (why.required ?? REQUIRED_NEXT) : why.next,
+    };
+  }
+  return appliedOutcome(done.record);
 }
 
 /**

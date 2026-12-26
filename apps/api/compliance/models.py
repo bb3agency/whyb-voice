@@ -136,7 +136,8 @@ KYC_VERIFICATION_SOURCES = ("operator", "aggregator")
 # `engine/fake.py` is a shipped adapter: no vendor's DigiLocker contract is readable from
 # this environment, so it is the only thing that can exercise the seam end to end, and a
 # result it produces has to be storable or the test proves nothing about the write.
-KYC_PROVIDERS = ("setu", "digio", "cashfree", "sandbox", "fake")
+# `digilocker` is the government's own platform, asked directly (D-1213); `setu` is a company.
+KYC_PROVIDERS = ("setu", "digio", "cashfree", "sandbox", "fake", "digilocker")
 # The vocabularies of `carrier_compliance_applications` (migrations c7a4f9e15b03,
 # d4a7b2c91e30), kept for the ORM's CHECKs while the table is kept (hard rule 8).
 CARRIER_APPLICATION_STATUSES = (
@@ -974,6 +975,17 @@ class KycVerificationRequest(PKMixin, TimestampMixin, Base):
             "status <> 'failed' OR failure_reason IS NOT NULL", name="failed_names_its_reason"
         ),
         CheckConstraint("provider_ref !~ '^[0-9]{12}$'", name="provider_ref_is_not_an_aadhaar"),
+        CheckConstraint(
+            "(consent_version IS NULL) = (consented_at IS NULL) "
+            "AND (consent_version IS NULL) = (consent_purpose IS NULL) "
+            "AND (consent_version IS NULL) = (started_by_user_id IS NULL)",
+            name="consent_is_whole",
+        ),
+        # DigiLocker's Terms ask for the owner's explicit consent before anything is read.
+        CheckConstraint(
+            "provider <> 'digilocker' OR (consent_version IS NOT NULL AND id_document IS NOT NULL)",
+            name="digilocker_run_has_consent",
+        ),
     )
 
     tenant_id: Mapped[UUID] = mapped_column(
@@ -991,6 +1003,14 @@ class KycVerificationRequest(PKMixin, TimestampMixin, Base):
     completed_at: Mapped[datetime | None]
     # Which DigiLocker record the client chose to share (D-692); NULL on older runs.
     id_document: Mapped[str | None] = mapped_column(Text)
+    # The consent the run was started on (D-1213): which words (`kyc_consent`), for what
+    # purpose, when, and who agreed. With `id_document` it says what was asked for.
+    consent_version: Mapped[int | None]
+    consent_purpose: Mapped[str | None] = mapped_column(Text)
+    consented_at: Mapped[datetime | None]
+    started_by_user_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT")
+    )
 
 
 class CarrierComplianceApplication(PKMixin, TimestampMixin, Base):

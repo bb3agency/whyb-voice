@@ -1127,6 +1127,8 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "kyc_verification_client_id": AppliesRule(LIVE),
     "kyc_verification_client_secret": AppliesRule(LIVE),
     "kyc_verification_environment": AppliesRule(LIVE),
+    "digilocker_client_id": AppliesRule(LIVE),
+    "digilocker_client_secret": AppliesRule(LIVE),
     # Google OAuth client for Calendar actions. Read inline by `actions/calendar.py` on
     # each token exchange (no cached client), so a rotation is live on the next connect or
     # refresh.

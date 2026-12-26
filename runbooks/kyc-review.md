@@ -65,10 +65,24 @@ On the client's **Identity & approval** page, **Require DigiLocker** with a reas
 for that client until a DigiLocker run completes after that moment; inbound continues.
 **Stop requiring DigiLocker** lifts it. Both are audited.
 
-## DigiLocker shows "not available yet"
+While DigiLocker is not offered to clients the panel is not shown and the request is refused,
+because nobody could finish one. A requirement set earlier can still be lifted.
 
-No provider is configured. Cashfree refused us on 9 Oct 2026 (sole proprietorship); Setu,
-Sandbox, Surepass and Digio are being asked. Gates K-1 and K-2 (`docs/OPERATIONS.md`): the
-chosen provider on the public sub-processor list first, then `kyc_verification_provider`,
-`kyc_verification_client_id` and `kyc_verification_client_secret` in the ops console. The
-manual path (owner's PAN card) works meanwhile.
+## DigiLocker is not on the client's screen
+
+It is off. Setting it up is `runbooks/digilocker.md`, and gates K-1 and K-2 (`docs/OPERATIONS.md`)
+come first. The PAN card review works meanwhile.
+
+## A client says DigiLocker did not work
+
+| Their screen says | What it means | What to tell them |
+|---|---|---|
+| You cancelled on DigiLocker | They said no there, or closed it with Deny | Start again when ready, or upload the PAN card. |
+| That DigiLocker visit expired | Over fifteen minutes, another person or account finished it, or it was opened twice | Start again, in one browser, signed in as the same person. |
+| That ID is not in your DigiLocker | It sent no Aadhaar or PAN number for the account | Choose the other one, or add it in DigiLocker first. |
+| DigiLocker did not confirm you | It refused, or its answer could not be used | Start again. If the alarm `digilocker_answer_unreadable` is up, it is ours. |
+| DigiLocker did not answer | It was down or slow | Try again in a few minutes. |
+| DigiLocker is not working just now | It refused our ID or secret (`digilocker_credentials_refused`) | Ours to fix: `runbooks/digilocker.md`. |
+
+A name that does not match the owner on file is shown in red on the review card. For a company you
+decide on it. A sole proprietorship is verified by the run itself, as before D-1213.

@@ -404,14 +404,17 @@ export const PRIVACY_POLICY: LegalDocument = {
                     "and the date of birth on the card into the Income Tax Department's " +
                     "own \"Verify Your PAN\" service to confirm they match, and we delete " +
                     "the file as soon as they decide, or after 30 days if nobody has. We do " +
-                    "not accept a copy of an Aadhaar card for this review. If you verify " +
-                    "through DigiLocker, you authenticate on a licensed intermediary's " +
-                    "page, not ours. We receive the record you chose from the intermediary " +
-                    "— which can include the date of birth, gender, address and contact " +
-                    "details, a photo link and, for a PAN, the full number — read it in " +
-                    "memory, and keep only the name on it, whether that name matches the " +
-                    "owner you named, and the masked number; we store no document or " +
-                    "image. By either route we keep only the type of document, the masked " +
+                    "not accept a copy of an Aadhaar card for this review. " +
+                    "If you verify through DigiLocker, you sign in on DigiLocker, the " +
+                    "Government of India's own service, and agree there and here to " +
+                    "share who you are. DigiLocker sends us your name and either a " +
+                    "masked Aadhaar number or your PAN. It may send other account " +
+                    "details with them, such as your date of birth, mobile number and " +
+                    "email. We read these in memory and keep only your name, the masked " +
+                    "number, whether the name matches the owner you named, DigiLocker's " +
+                    "reference, the result, and your consent with its date. We ask for " +
+                    "no document, and we end our access as soon as we have the answer. " +
+                    "By either route we keep only the type of document, the masked " +
                     "number (a PAN with its first five and last characters hidden, or, " +
                     "from DigiLocker, the last four digits of an Aadhaar), the name the " +
                     "DigiLocker record carries, the name check, the intermediary's " +

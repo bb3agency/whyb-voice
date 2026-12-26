@@ -128,6 +128,15 @@ class VerificationRequest:
         return self.status == REQUEST_CREATED and not self.past_ttl
 
 
+@dataclass(frozen=True, slots=True)
+class RunConsent:
+    """Who agreed to the run, and to which words (`kyc_consent`)."""
+
+    version: int
+    purpose: str
+    user_id: UUID
+
+
 async def open_request(
     session: AsyncSession,
     *,
@@ -136,6 +145,7 @@ async def open_request(
     provider_ref: str,
     entity_type: str,
     id_document: str = "aadhaar",
+    consent: RunConsent | None = None,
 ) -> UUID:
     """Record the run BEFORE the client is redirected.
 
@@ -149,9 +159,12 @@ async def open_request(
         text(
             "INSERT INTO kyc_verification_requests "
             "  (id, tenant_id, provider, provider_ref, status, entity_type, id_document, "
+            "   consent_version, consent_purpose, consented_at, started_by_user_id, "
             "   created_at, updated_at) "
             "VALUES (:id, :tid, :provider, :ref, 'created', :entity_type, :id_document, "
-            "   now(), now())"
+            "   :consent_version, :consent_purpose, "
+            "   CASE WHEN CAST(:consent_version AS integer) IS NULL THEN NULL ELSE now() END, "
+            "   :started_by, now(), now())"
         ),
         {
             "id": request_id,
@@ -160,6 +173,9 @@ async def open_request(
             "ref": provider_ref,
             "entity_type": entity_type,
             "id_document": id_document,
+            "consent_version": consent.version if consent else None,
+            "consent_purpose": consent.purpose if consent else None,
+            "started_by": consent.user_id if consent else None,
         },
     )
     return request_id
@@ -341,7 +357,7 @@ async def apply_outcome(
         entity_type=entity_type,
         verification_source="aggregator",
         verification_provider=provider,
-        verification_reference=outcome.provider_ref,
+        verification_reference=outcome.provider_answer_id or outcome.provider_ref,
         verified_name=outcome.verified_name,
     )
     # `signatory_name` is deliberately NOT written from `verified_name`. They are
@@ -398,6 +414,7 @@ __all__ = [
     "SIGNATORY_VERIFIED_REASON",
     "VERIFICATION_UNAVAILABLE_REASON",
     "OutcomeResult",
+    "RunConsent",
     "VerificationRequest",
     "apply_outcome",
     "expire_stale_runs",

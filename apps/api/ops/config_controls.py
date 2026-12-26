@@ -94,6 +94,7 @@ FREE_TEXT: Final[dict[str, str]] = {
     "gst_supplier_gstin": "a registration number issued by the GST portal",
     "gst_supply_sac": "a code the accountant chooses",
     "kyc_verification_client_id": "an id issued in the KYC provider's dashboard",
+    "digilocker_client_id": "an id issued in DigiLocker's partner portal",
     "google_oauth_client_id": "an id issued in the Google Cloud console",
     "google_cloud_project_number": "a number shown in the Google Cloud console",
     "zoho_oauth_client_id": "an id issued in the Zoho API console",

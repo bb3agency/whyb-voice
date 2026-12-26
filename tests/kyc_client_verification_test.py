@@ -32,6 +32,7 @@ from typing import Any
 
 import pytest
 from apps.api.compliance.kyc import read_kyc
+from apps.api.compliance.kyc_consent import CONSENT_VERSION
 from apps.api.compliance.kyc_providers.fake import SIGNATURE_HEADER, sign
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
@@ -117,7 +118,9 @@ async def _start(org: dict[str, Any], entity_type: str) -> str:
     await put_business_on_file_for_tests(uuid.UUID(str(org["id"])), entity_type=entity_type)
     async with _client() as http:
         response = await http.post(
-            START_PATH, headers=await _headers(org), json={"entity_type": entity_type}
+            START_PATH,
+            headers=await _headers(org),
+            json={"entity_type": entity_type, "consent_version": CONSENT_VERSION},
         )
     assert response.status_code == 200, response.text
     return str(response.json()["provider_ref"])
@@ -345,7 +348,11 @@ async def test_a_client_cannot_set_their_own_status() -> None:
         response = await http.post(
             START_PATH,
             headers=await _headers(org),
-            json={"entity_type": "sole_proprietorship", "status": "verified"},
+            json={
+                "entity_type": "sole_proprietorship",
+                "status": "verified",
+                "consent_version": CONSENT_VERSION,
+            },
         )
     assert response.status_code == 422, response.text
 
@@ -354,7 +361,9 @@ async def test_the_start_route_refuses_an_unknown_entity_type() -> None:
     org = await _tenant()
     async with _client() as http:
         response = await http.post(
-            START_PATH, headers=await _headers(org), json={"entity_type": "shell_company"}
+            START_PATH,
+            headers=await _headers(org),
+            json={"entity_type": "shell_company", "consent_version": CONSENT_VERSION},
         )
     assert response.status_code == 422, response.text
 
@@ -525,7 +534,7 @@ async def test_a_deployment_with_no_aggregator_offers_no_self_verification() -> 
             response = await http.post(
                 START_PATH,
                 headers=await _headers(org),
-                json={"entity_type": "sole_proprietorship"},
+                json={"entity_type": "sole_proprietorship", "consent_version": CONSENT_VERSION},
             )
     assert response.status_code == 422, response.text
     assert response.json()["type"].endswith("self_verification_unavailable")
@@ -551,7 +560,7 @@ async def test_an_already_verified_business_cannot_start_another_run() -> None:
         again = await http.post(
             START_PATH,
             headers=await _headers(org),
-            json={"entity_type": "sole_proprietorship"},
+            json={"entity_type": "sole_proprietorship", "consent_version": CONSENT_VERSION},
         )
     assert again.status_code == 422, again.text
     assert again.json()["type"].endswith("kyc_already_verified")
@@ -628,7 +637,7 @@ async def test_a_business_on_file_as_a_company_cannot_self_declare_a_proprietors
         response = await http.post(
             START_PATH,
             headers=await _headers(org),
-            json={"entity_type": "sole_proprietorship"},
+            json={"entity_type": "sole_proprietorship", "consent_version": CONSENT_VERSION},
         )
     assert response.status_code == 422, response.text
     assert response.json()["type"].endswith("entity_type_on_file_differs")

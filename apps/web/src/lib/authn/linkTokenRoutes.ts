@@ -106,6 +106,8 @@ export const LINK_TOKEN_PATHS: readonly string[] = [
   "/auth/google/callback",
   LEGACY_INVITE_PATH,
   ...OAUTH_CALLBACK_PATHS,
+  // DigiLocker's return (D-1213): a one-time code, for the verification screen.
+  "/oauth/callback/digilocker",
 ];
 
 /**

@@ -141,7 +141,12 @@ async def _papers(tenant_id: UUID) -> BusinessPapers:
 
 
 def owner_name(kyc: KycRecord) -> str:
-    return kyc.signatory_name or kyc.verified_name or ""
+    """The owner as the business named them, else as an operator's or a company's check did. A
+    name DigiLocker gave us stays here: its Terms (2 June 2025, s.18) keep its data in India,
+    and these papers go to the carrier."""
+    if kyc.signatory_name:
+        return kyc.signatory_name
+    return "" if kyc.verification_provider == "digilocker" else kyc.verified_name or ""
 
 
 async def _store(

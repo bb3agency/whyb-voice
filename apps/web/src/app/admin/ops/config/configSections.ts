@@ -344,6 +344,11 @@ export const PANEL_SEARCH: Record<string, { title: string; detail: string; words
     detail: "Which AI providers Pip and the dashboard assists may run on (Gemini first), and their data-use attestations.",
     words: ["dashboard ai", "assistant", "pip", "data use", "training", "attestation", "provider"],
   },
+  digilocker: {
+    title: "DigiLocker",
+    detail: "The return address to register, what is missing, and a check of the ID and secret.",
+    words: ["digilocker", "kyc", "identity", "aadhaar", "pan", "api setu", "redirect", "return address", "check"],
+  },
   server_only_keys: {
     title: "Server-only keys",
     detail: "Settings and keys only the server's environment can hold.",

@@ -390,7 +390,9 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
     location: "An Indian company; where it processes is not yet confirmed in writing.",
     status:
       "Configured, not enabled. It activates only when the provider's credentials are " +
-      "set; until then a client verifies by manual review.",
+      "set; until then a client verifies by manual review. Where an owner verifies with " +
+      "DigiLocker, the answer comes from the Government of India (National e-Governance " +
+      "Division), which is not our sub-processor.",
   },
   {
     key: "knowledge-search",

@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 
 import { DashboardDataUsePanel } from "@/app/admin/ops/DashboardDataUsePanel";
+import { DigiLockerPanel } from "@/app/admin/ops/DigiLockerPanel";
 import { EngineMinutePricePanel } from "@/app/admin/ops/EngineMinutePricePanel";
 import { FxRatePanel } from "@/app/admin/ops/FxRatePanel";
 import { InCallDataUsePanel } from "@/app/admin/ops/InCallDataUsePanel";
@@ -46,6 +47,8 @@ const PANELS: Record<string, (access: Access, config: ConfigList) => ReactNode> 
   dashboard_data_use: (access) => <DashboardDataUsePanel access={access} />,
   // Use and cost of agents looking public facts up, above the settings that limit them (D-1164).
   public_lookups: (access) => <PublicLookupsPanel access={access} />,
+  // The address to register and whether the saved ID and secret are taken (D-1213).
+  digilocker: (access) => <DigiLockerPanel access={access} />,
   server_only_keys: (_access, config) => <EnvOnlyKeys keys={config.bootstrap} />,
 };
 

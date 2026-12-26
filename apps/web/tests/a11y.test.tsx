@@ -178,6 +178,7 @@ import AgreementsPage from "@/app/c/[slug]/agreements/page";
 import VerifyBusinessPage from "@/app/c/[slug]/verify-business/page";
 import InvitePage from "@/app/invite/page";
 import OAuthCallbackPage from "@/app/oauth/callback/[provider]/page";
+import DigiLockerCallbackPage from "@/app/oauth/callback/digilocker/page";
 import LegalDocumentRoute from "@/app/legal/[slug]/page";
 import LegalIndexPage from "@/app/legal/page";
 import TradePage from "@/app/industries/[slug]/page";
@@ -1803,6 +1804,7 @@ const KYC_RECORD_D692 = {
   owner_id_masked: null,
   name_match: null,
   digilocker_required: false,
+  digilocker_offered: true,
   digilocker_required_reason: null,
   digilocker_outstanding: false,
   documents: [
@@ -4412,6 +4414,13 @@ const CLIENT_SCREENS: Screen[] = [
     routes: { "/v1/me": ME },
   },
   {
+    // Where DigiLocker returns the owner (D-1213). Opened on its own it says nothing finished.
+    file: "oauth/callback/digilocker/page.tsx",
+    realm: "client",
+    element: () => <DigiLockerCallbackPage />,
+    routes: { "/v1/me": ME },
+  },
+  {
     // The junction that turns "I have a session" into "this is my console". It renders a
     // skeleton while `/v1/me` answers and a refusal if it cannot, so both of its states
     // are scannable — and the skeleton is the one that matters here, because a junction
@@ -4990,6 +4999,7 @@ const ADMIN_SCREENS: Screen[] = [
           kyc_path: "manual",
           owner_id_type: "pan",
           digilocker_required: false,
+          digilocker_offered: true,
           submitted_at: "2026-02-01T06:00:00Z",
         },
       ],

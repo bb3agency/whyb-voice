@@ -24,6 +24,9 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 - **The admin console says it in fewer words too.** Every page is rows that say what is set and open
   when pressed. One client's page has six tabs in place of a long list, Review and Quality say how many things wait,
   and a failed read or something waiting is always in sight.
+- **An owner will be able to verify with DigiLocker.** Aadhaar or PAN, on the government's own page, with
+  what we see and what we keep said before they agree. It stays off, and no page mentions it, until our
+  DigiLocker account is approved; uploading the PAN card works as before (D-1213).
 - **A campaign held by old consent can go on.** Its notice leads to one short form where you confirm
   the day you asked those people again, so the list need not be made twice. Archiving a campaign says
   how many promised call-backs are called off.

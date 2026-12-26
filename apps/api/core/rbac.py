@@ -652,6 +652,10 @@ VIEW_AS_WITHHELD_ACTS: Mapping[str, str] = MappingProxyType(
             "upload records who at the business supplied them. Ask the client to upload "
             "them from their own console."
         ),
+        "compliance.digilocker": (
+            "The owner signs in to their own DigiLocker and agrees to share who they are. "
+            "Ask them to do it from their own console."
+        ),
         "compliance.outbound_pledge": (
             "The no-cold-calls pledge is an undertaking by a named person at the business. "
             "Ask the client to accept it from their own console — an operator accepting it "

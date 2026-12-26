@@ -426,6 +426,7 @@ export const UNSWEPT_SCREENS: Record<string, string> = {
       "(auth)/auth/admin/reset-password/layout.tsx",
       "(auth)/auth/admin/bootstrap/layout.tsx",
       "oauth/callback/[provider]/layout.tsx",
+      "oauth/callback/digilocker/layout.tsx",
     ].map((file) => [
       file,
       "a metadata-only layout: it carries the page title for a client page that cannot " +

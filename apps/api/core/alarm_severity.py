@@ -1167,6 +1167,12 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # lost, so attention rather than a page.
     "verification_provider_refused": "attention",
     "verification_provider_unreachable": "attention",
+    # DigiLocker itself (D-1213): our credentials refused, or an answer we cannot read. Every
+    # owner who tries fails until an operator acts, and the document review still works.
+    "digilocker_credentials_refused": "attention",
+    "digilocker_answer_unreadable": "attention",
+    # Redis did not answer as an owner went to DigiLocker or came back. They were told to retry.
+    "verification_start_unavailable": "attention",
     # Our server's IPv4 is not on the provider's allow-list: every DigiLocker run fails
     # until an operator adds it, so attention the same day rather than a page.
     "verification_provider_ip_not_whitelisted": "attention",

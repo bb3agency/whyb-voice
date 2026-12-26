@@ -514,6 +514,8 @@ export const KYC_NOT_STARTED = {
   owner_id_masked: null,
   name_match: null,
   digilocker_required: false,
+  digilocker_consent: null,
+  digilocker_verified_at: null,
   digilocker_required_reason: null,
   digilocker_outstanding: false,
   documents: [],

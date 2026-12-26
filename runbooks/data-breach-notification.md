@@ -23,6 +23,7 @@ breach of personal data. Not from the exposure, not from the ticket, not from th
 | **CERT-In** — *if in scope* | within **6 hours** of awareness | **ours**, as a body corporate | CERT-In Direction 20(3)/2022 (s.70B IT Act) |
 | The affected **client** | within **48 hours** | ours, contractual | `/legal/dpa` §7 |
 | Each affected **Data Principal** | **without delay** | the **client's** for caller data; **ours** for client-account data | DPDP Rules 2025, Rule 7(1) |
+| **DigiLocker (NeGD)** — *if anything it told us is involved* | within **24 hours** of awareness, in writing, a suspected breach too | **ours**, as its requester | DigiLocker Terms of Use, Requester (2 June 2025), s.4(e) and 13; partners@digitallocker.gov.in (s.10) |
 | The **Data Protection Board** — first intimation | **without delay** | same split | Rule 7(2) |
 | The **Board** — detailed report | within **72 hours** of awareness | same split | Rule 7(2) |
 

@@ -38,6 +38,7 @@ PANEL_ENGINE_MINUTE_PRICE: Final = "engine_minute_price"
 PANEL_MODEL_PRICING: Final = "model_pricing"
 PANEL_DASHBOARD_DATA_USE: Final = "dashboard_data_use"
 PANEL_IN_CALL_DATA_USE: Final = "in_call_data_use"
+PANEL_DIGILOCKER: Final = "digilocker"
 PANEL_SERVER_ONLY_KEYS: Final = "server_only_keys"
 PANEL_PUBLIC_LOOKUPS: Final = "public_lookups"
 
@@ -181,7 +182,8 @@ SECTIONS: Final[tuple[Section, ...]] = (
         "compliance",
         "Compliance",
         "How long checks stay valid, and identity checks.",
-        (Subsection("checks", "Checks"),),
+        (Subsection("checks", "Checks"), Subsection("identity", "Identity checks")),
+        panels_after=(PANEL_DIGILOCKER,),
     ),
     Section(
         "integrations",
@@ -2454,23 +2456,31 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "kyc_verification_provider": _m(
         "compliance",
-        "checks",
-        "KYC verification provider",
-        "The DigiLocker provider. Unset means document review only.",
-        details="List it as a sub-processor before setting it.",
+        "identity",
+        "Owners verify through",
+        "Offers clients an online identity check. Unset means document review only.",
+        details="DigiLocker is offered once its ID and secret are saved too. For a company, "
+        "list it as a sub-processor first.",
+    ),
+    "digilocker_client_id": _m(
+        "compliance",
+        "identity",
+        "DigiLocker client ID",
+        "From the DigiLocker partner portal.",
+        details="Save it with the client secret, then press Check now below. Clients see "
+        "nothing until Owners verify through is set to DigiLocker.",
     ),
     "kyc_verification_client_id": _m(
         "compliance",
-        "checks",
-        "KYC provider client ID",
-        "The DigiLocker provider's API client ID.",
-        details="With the secret, DigiLocker is offered. Absent, clients see DigiLocker as not "
-        "available yet.",
+        "identity",
+        "Cashfree client ID",
+        "The Cashfree account's API client ID.",
+        details="Used only when Owners verify through is set to Cashfree.",
     ),
     "kyc_verification_environment": _m(
         "compliance",
-        "checks",
-        "KYC provider environment",
+        "identity",
+        "Cashfree environment",
         "Production for real checks. Sandbox only with a test account.",
     ),
     # ---- integrations ----------------------------------------------------------------
@@ -3454,7 +3464,11 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
         ),
     ),
     "kyc_verification_provider": ControlHint(
-        kind="select", options=(OptionLabel("cashfree", "Cashfree DigiLocker"),)
+        kind="select",
+        options=(
+            OptionLabel("digilocker", "DigiLocker", "The government's own, directly."),
+            OptionLabel("cashfree", "Cashfree", "A company that asks DigiLocker for us."),
+        ),
     ),
     # ---- units ----------------------------------------------------------------------
     "self_serve_inr_per_min": ControlHint(unit="per minute"),
@@ -3903,6 +3917,7 @@ _BRAND_SPELLINGS: Final[tuple[tuple[str, str], ...]] = (
     ("alembic", "Alembic"),
     ("resend", "Resend"),
     ("whatsapp", "WhatsApp"),
+    ("digilocker", "DigiLocker"),
 )
 _FIXED_WORDS.update(_BRAND_SPELLINGS)
 

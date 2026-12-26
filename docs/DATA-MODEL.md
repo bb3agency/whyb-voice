@@ -1723,6 +1723,10 @@ outbound_pledge_acceptances(id, tenant_id → organizations RESTRICT, pledge_ver
   -- D-692. The no-cold-calls pledge; the gate compares the latest row's version with
   -- `compliance.outbound_pledge.PLEDGE_VERSION`. Append-only + TRUNCATE triggers, ALWAYS.
 kyc_verification_requests gains id_document ENUM[aadhaar,pan] NULL (D-692).
+  -- D-1213 (migration c8d4f1a73e26) adds: provider `digilocker` here and on kyc_records;
+  -- consent_version INT, consent_purpose, consented_at, started_by_user_id → users RESTRICT
+  -- (CHECK: all four or none; a `digilocker` run must have them). The run's `state` and PKCE
+  -- verifier are never stored: Redis holds them for fifteen minutes.
 autodialer_notices(id, tenant_id → organizations RESTRICT, state ENUM[notified,withdrawn],
   access_provider TEXT NULL, objective TEXT NULL, notified_on DATE,
   notice_reference TEXT NULL, declared_clis TEXT[] NOT NULL DEFAULT '{}',

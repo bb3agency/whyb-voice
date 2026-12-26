@@ -43,6 +43,7 @@ from apps.api.compliance.kyc import (
     record_kyc,
     set_digilocker_requirement,
 )
+from apps.api.compliance.kyc_consent import CONSENT_VERSION
 from apps.api.compliance.kyc_documents import (
     accept_upload,
     current_documents,
@@ -1199,7 +1200,11 @@ async def test_digilocker_still_takes_an_aadhaar() -> None:
         started = await http.post(
             f"{KYC}/verification",
             headers=headers,
-            json={"entity_type": "sole_proprietorship", "id_document": "aadhaar"},
+            json={
+                "entity_type": "sole_proprietorship",
+                "id_document": "aadhaar",
+                "consent_version": CONSENT_VERSION,
+            },
         )
         assert started.status_code == 200, started.text
         ref = started.json()["provider_ref"]
@@ -1588,7 +1593,11 @@ async def test_digilocker_needs_the_business_certificate_first() -> None:
         response = await http.post(
             f"{KYC}/verification",
             headers=await _headers(org),
-            json={"entity_type": "sole_proprietorship", "id_document": "pan"},
+            json={
+                "entity_type": "sole_proprietorship",
+                "id_document": "pan",
+                "consent_version": CONSENT_VERSION,
+            },
         )
     assert response.json()["type"].endswith("kyc_details_missing")
 
@@ -1603,7 +1612,11 @@ async def test_the_return_leg_pulls_the_outcome_and_keeps_only_a_masked_id() -> 
         started = await http.post(
             f"{KYC}/verification",
             headers=headers,
-            json={"entity_type": "sole_proprietorship", "id_document": "pan"},
+            json={
+                "entity_type": "sole_proprietorship",
+                "id_document": "pan",
+                "consent_version": CONSENT_VERSION,
+            },
         )
         assert started.status_code == 200, started.text
         ref = started.json()["provider_ref"]
@@ -1646,7 +1659,11 @@ async def test_a_verified_account_may_start_again_only_when_digilocker_is_requir
     await put_business_on_file_for_tests(tenant_id, entity_type="private_limited")
     await _verify_kyc_only(tenant_id)
     headers = await _headers(org)
-    body = {"entity_type": "private_limited", "id_document": "aadhaar"}
+    body = {
+        "entity_type": "private_limited",
+        "id_document": "aadhaar",
+        "consent_version": CONSENT_VERSION,
+    }
     async with _client() as http:
         refused = await http.post(f"{KYC}/verification", headers=headers, json=body)
         assert refused.json()["type"].endswith("kyc_already_verified")
@@ -1695,7 +1712,11 @@ async def test_a_business_an_operator_verified_can_do_the_digilocker_it_is_asked
         started = await http.post(
             f"{KYC}/verification",
             headers=await _headers(org),
-            json={"entity_type": "private_limited", "id_document": "aadhaar"},
+            json={
+                "entity_type": "private_limited",
+                "id_document": "aadhaar",
+                "consent_version": CONSENT_VERSION,
+            },
         )
     assert started.status_code == 200, started.text
 
@@ -1726,7 +1747,11 @@ async def test_a_digilocker_only_started_does_not_lift_the_reviewers_pan_check(
         started = await http.post(
             f"{KYC}/verification",
             headers=headers,
-            json={"entity_type": "private_limited", "id_document": "aadhaar"},
+            json={
+                "entity_type": "private_limited",
+                "id_document": "aadhaar",
+                "consent_version": CONSENT_VERSION,
+            },
         )
         assert started.status_code == 200, started.text
         unchecked = await http.post(**approve)

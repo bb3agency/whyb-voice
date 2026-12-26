@@ -46,6 +46,10 @@ CLIENT_ACCEPT_INVITE_PATH = "/auth/accept-invitation"
 #: The operator console's alarm board, linked from every alert email.
 ADMIN_OPS_ALERTS_PATH = "/admin/ops/alerts"
 
+#: Where DigiLocker sends the owner's browser back (D-1213): one page for every client, because
+#: it returns only to "the exact URI registered" with it.
+DIGILOCKER_RETURN_PATH = "/oauth/callback/digilocker"
+
 #: The query parameter every single-use link travels in. One name, because
 #: `apps/web/src/lib/authn/useLinkToken` strips exactly this one out of the URL on arrival
 #: so the secret is not left in browser history or in a screenshot.
@@ -131,6 +135,11 @@ def client_console_redirect(configured: str | None) -> str | None:
     if get_settings().app_env == "local":
         return configured
     return urlunsplit((target.scheme, target.netloc, given.path, given.query, ""))
+
+
+def digilocker_return_address() -> str:
+    """The redirect address, as it is sent to DigiLocker and as it is registered there."""
+    return f"{CONSOLE_BASE}{DIGILOCKER_RETURN_PATH}"
 
 
 def console_base(realm: str) -> str:

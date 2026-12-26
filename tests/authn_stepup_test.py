@@ -576,6 +576,10 @@ _OPS_WRITES_WITHOUT_STEP_UP = {
         "puts ONE voice in the clients' picker or takes it out. An agent already on it keeps it, "
         "and the same press undoes it."
     ),
+    ("apps/api/ops/digilocker_routes.py", "check_digilocker"): (
+        "asks DigiLocker for its public list of issuers with our saved credentials. It sends "
+        "nothing about a person, returns no credential and stores nothing but its audit row."
+    ),
     ("apps/api/ops/engine_setup_routes.py", "check_engine_setup"): (
         "asks each account whether it answers. It places no call and stores nothing but its "
         "audit row."

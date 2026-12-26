@@ -78,6 +78,7 @@ describe("the routes an emailed token lands on", () => {
         GOOGLE_CALLBACK_PATH,
         LEGACY_INVITE_PATH,
         ...OAUTH_CALLBACK_PATHS,
+        "/oauth/callback/digilocker",
       ].sort(),
     );
   });

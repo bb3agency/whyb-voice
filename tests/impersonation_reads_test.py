@@ -47,6 +47,7 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
     "/v1/ops/engine-setup/{engine}/carrier-balance": "our own phone carrier account's balance",
     "/v1/ops/balances": "what is left at each outside service the platform itself pays for",
     "/v1/ops/public-lookups": "what every client's lookups used and cost us, across clients",
+    "/v1/ops/digilocker": "whether our own DigiLocker account is set up, no client's record",
     "/v1/ops/webhooks": "the platform's own vendor webhooks, no client's",
     "/v1/ops/carrier-recordings": "recordings our phone carrier holds, across clients",
     "/v1/ops/carrier-recordings/{recording_id}": "one of those, opened before deleting it",

@@ -759,7 +759,7 @@ async def _verification_status(
         )
         if kyc.rejection_reason:
             lines.append(f"Reviewer's note: {kyc.rejection_reason[:300]}")
-    if kyc.digilocker_required and kyc.digilocker_verified_at is None:
+    if kyc.digilocker_outstanding:
         lines.append("A DigiLocker check is still required.")
     missing = []
     if kyc.legal_business_name is None or kyc.gst_registered is None:

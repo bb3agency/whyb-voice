@@ -1771,6 +1771,10 @@
       "AdminKycOut": {
         "additionalProperties": false,
         "properties": {
+          "digilocker_offered": {
+            "title": "Digilocker Offered",
+            "type": "boolean"
+          },
           "digilocker_outstanding": {
             "title": "Digilocker Outstanding",
             "type": "boolean"
@@ -2095,6 +2099,7 @@
           "digilocker_required_at",
           "digilocker_verified_at",
           "digilocker_outstanding",
+          "digilocker_offered",
           "documents",
           "pledge_accepted_version",
           "pledge_accepted_at",
@@ -22291,6 +22296,17 @@
       "CompleteVerificationOut": {
         "additionalProperties": false,
         "properties": {
+          "failure_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Reason"
+          },
           "record": {
             "$ref": "#/components/schemas/apps__api__compliance__kyc_routes__KycRecordOut"
           },
@@ -22301,6 +22317,7 @@
         },
         "required": [
           "status",
+          "failure_reason",
           "record"
         ],
         "title": "CompleteVerificationOut",
@@ -23243,6 +23260,40 @@
           "collected_at"
         ],
         "title": "ConsentProvenanceIn",
+        "type": "object"
+      },
+      "ConsentWordsOut": {
+        "additionalProperties": false,
+        "description": "One record the owner may share: what we are sent, what stays, and the sentence agreed.",
+        "properties": {
+          "agree": {
+            "title": "Agree",
+            "type": "string"
+          },
+          "id_document": {
+            "enum": [
+              "aadhaar",
+              "pan"
+            ],
+            "title": "Id Document",
+            "type": "string"
+          },
+          "keeps": {
+            "title": "Keeps",
+            "type": "string"
+          },
+          "sees": {
+            "title": "Sees",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id_document",
+          "sees",
+          "keeps",
+          "agree"
+        ],
+        "title": "ConsentWordsOut",
         "type": "object"
       },
       "ContactIn": {
@@ -29650,6 +29701,53 @@
         "title": "DifferenceOut",
         "type": "object"
       },
+      "DigiLockerCheckOut": {
+        "additionalProperties": false,
+        "properties": {
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "said": {
+            "title": "Said",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "said"
+        ],
+        "title": "DigiLockerCheckOut",
+        "type": "object"
+      },
+      "DigiLockerConsentOut": {
+        "additionalProperties": false,
+        "description": "The words of one version (`kyc_consent`); the start sends the version back.",
+        "properties": {
+          "purpose": {
+            "title": "Purpose",
+            "type": "string"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/ConsentWordsOut"
+            },
+            "title": "Records",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "purpose",
+          "records"
+        ],
+        "title": "DigiLockerConsentOut",
+        "type": "object"
+      },
       "DigiLockerRequirementIn": {
         "additionalProperties": false,
         "properties": {
@@ -29674,6 +29772,33 @@
           "required"
         ],
         "title": "DigiLockerRequirementIn",
+        "type": "object"
+      },
+      "DigiLockerSetupOut": {
+        "additionalProperties": false,
+        "properties": {
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "offered": {
+            "title": "Offered",
+            "type": "boolean"
+          },
+          "return_address": {
+            "title": "Return Address",
+            "type": "string"
+          }
+        },
+        "required": [
+          "return_address",
+          "missing",
+          "offered"
+        ],
+        "title": "DigiLockerSetupOut",
         "type": "object"
       },
       "DirectoryTierMinutes": {
@@ -67361,6 +67486,49 @@
         "title": "RetryPolicyOut",
         "type": "object"
       },
+      "ReturnFromDigiLockerIn": {
+        "additionalProperties": false,
+        "description": "What DigiLocker put in the return address: a `code`, or an `error` instead.",
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "state": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "ReturnFromDigiLockerIn",
+        "type": "object"
+      },
       "ReviewItemOut": {
         "additionalProperties": false,
         "properties": {
@@ -73440,6 +73608,10 @@
         "additionalProperties": false,
         "description": "How the business is constituted \u2014 the only thing the client tells us.\n\nIt decides the BRANCH, not the outcome: a sole proprietor's verification completes\nthe record, a company's verifies the authorised signatory and leaves the registry\ncheck to an operator. It is not taken on trust in any way that matters, because a\ncompany's row cannot reach `verified` on this path at all.",
         "properties": {
+          "consent_version": {
+            "title": "Consent Version",
+            "type": "integer"
+          },
           "entity_type": {
             "title": "Entity Type",
             "type": "string"
@@ -73455,7 +73627,8 @@
           }
         },
         "required": [
-          "entity_type"
+          "entity_type",
+          "consent_version"
         ],
         "title": "StartVerificationIn",
         "type": "object"
@@ -73475,12 +73648,17 @@
           "redirect_url": {
             "title": "Redirect Url",
             "type": "string"
+          },
+          "returns_code": {
+            "title": "Returns Code",
+            "type": "boolean"
           }
         },
         "required": [
           "provider",
           "provider_ref",
-          "redirect_url"
+          "redirect_url",
+          "returns_code"
         ],
         "title": "StartVerificationOut",
         "type": "object"
@@ -89832,6 +90010,16 @@
         "additionalProperties": false,
         "description": "This account's identity verification, as ops last recorded it.\n\nEvery field except `recorded`, `is_verified` and `number_purchase_available` is\nnullable, because all of them are genuinely absent before anything is filed.\n`is_verified` is computed server-side for the same reason `PeRegistrationOut`'s\n`is_active` is: \"is `in_review` good enough\" is a question the console must not\nanswer for itself, and this response and the dispatch gate must never disagree.",
         "properties": {
+          "digilocker_consent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DigiLockerConsentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "digilocker_outstanding": {
             "title": "Digilocker Outstanding",
             "type": "boolean"
@@ -89850,6 +90038,18 @@
               }
             ],
             "title": "Digilocker Required Reason"
+          },
+          "digilocker_verified_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digilocker Verified At"
           },
           "document_kind": {
             "anyOf": [
@@ -90125,7 +90325,9 @@
           "digilocker_required",
           "digilocker_required_reason",
           "digilocker_outstanding",
-          "documents"
+          "digilocker_verified_at",
+          "documents",
+          "digilocker_consent"
         ],
         "title": "KycRecordOut",
         "type": "object"
@@ -118285,7 +118487,7 @@
     },
     "/v1/compliance/kyc/verification": {
       "post": {
-        "description": "Opens a verification run and returns the provider URL to send the signed-in user to. WHYB Voice receives only whether it succeeded, the provider's reference and the verified name \u2014 never an Aadhaar number, a PAN or a document. A sole proprietorship is verified outright; for any other entity type this verifies the authorised signatory and WHYB Voice operations still checks the business against its public registry entry.",
+        "description": "Records the owner's consent, opens a run and returns the address to send the signed-in user to. `consent_version` is the version of `digilocker_consent` they agreed to. WHYB Voice keeps the result, the verified name, a masked ID number and the provider's reference \u2014 never a full number or a document. A sole proprietorship is verified outright; for any other entity type this verifies the authorised signatory and WHYB Voice operations still checks the business against its public registry entry.",
         "operationId": "start_verification_v1_compliance_kyc_verification_post",
         "requestBody": {
           "content": {
@@ -118315,7 +118517,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Begin verifying this business's identity with a licensed aggregator",
+        "summary": "Begin verifying this business's identity through DigiLocker",
         "tags": [
           "compliance"
         ],
@@ -118355,6 +118557,45 @@
           }
         },
         "summary": "Finish a DigiLocker verification when the client returns from the provider",
+        "tags": [
+          "compliance"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/compliance/kyc/verification/return": {
+      "post": {
+        "description": "Exchanges the one-time `code`, server to server, and records the result. The `state` works once, for fifteen minutes, for the person and account that started; any other answers `expired` and changes nothing. `error` ends the run without an identity. WHYB Voice keeps the result, the ID type, the verified name, a masked ID number and DigiLocker's reference, and gives its access back at once.",
+        "operationId": "return_from_digilocker_v1_compliance_kyc_verification_return_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnFromDigiLockerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompleteVerificationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Finish a DigiLocker verification with what its return address carried",
         "tags": [
           "compliance"
         ],
@@ -132969,6 +133210,62 @@
           }
         },
         "summary": "Attest one LLM leg's data-use position for the dashboard assist (step-up, audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "platform:config"
+      }
+    },
+    "/v1/ops/digilocker": {
+      "get": {
+        "operationId": "digilocker_setup_v1_ops_digilocker_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DigiLockerSetupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "What DigiLocker still needs, and the address to register with it",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "platform:config"
+      }
+    },
+    "/v1/ops/digilocker/check": {
+      "post": {
+        "operationId": "check_digilocker_v1_ops_digilocker_check_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DigiLockerCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Ask DigiLocker whether it accepts the saved client ID and secret",
         "tags": [
           "ops"
         ],

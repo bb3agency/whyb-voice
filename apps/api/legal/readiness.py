@@ -158,7 +158,7 @@ ROW_COPY: dict[str, _Copy] = {
         actor="client",
         next_step=(
             "Open Verify your business: add the business details and certificate, then "
-            "either upload the owner's ID for review or verify through DigiLocker."
+            "verify the owner's identity."
         ),
     ),
     "kyc_digilocker_required": _Copy(

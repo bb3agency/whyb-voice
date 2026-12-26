@@ -431,6 +431,13 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: false,
         contentHash: "sha256:1eb4fd5c25e52b2c3a75f06ca3a58309b761f7ea318a77bcfc487d016b6caf67",
       },
+      // D-1213: what DigiLocker sends us and what we keep when an owner verifies with it
+      // directly. NOT MATERIAL: less is received than before, and no document.
+      {
+        revision: "35",
+        material: false,
+        contentHash: "sha256:73d7d25eea90bdc6c1c2dd4c0954602bd050a0276aa34488a2061411ab09aeb3",
+      },
     ],
     effectiveDate: "2026-12-18",
   },
@@ -1208,6 +1215,13 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         revision: "28",
         material: false,
         contentHash: "sha256:684bf26432b8e56b8bb08a1a66d125cda6458bec4598dc8f8618e047a0af058e",
+      },
+      // D-1213: DigiLocker's answer comes from the Government of India, not a sub-processor. NOT
+      // MATERIAL: no new recipient.
+      {
+        revision: "29",
+        material: false,
+        contentHash: "sha256:10a99b8d895a1f27669415c3f5dcd3027a4c849e8da2148f97b6c626d2ad67cf",
       },
     ],
     effectiveDate: "2026-12-18",

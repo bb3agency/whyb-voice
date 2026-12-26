@@ -83,10 +83,13 @@ export function KycReviewPanel({
   return <ReviewCard tenantId={tenantId} tenantName={tenantName} record={kyc.data} access={access} />;
 }
 
-/** "Require DigiLocker", beside the review. Says nothing while unread: the review says why. */
+/**
+ * "Require DigiLocker", beside the review. Says nothing while unread: the review says why. Left
+ * out while no client could finish one here, unless it is already required and can be lifted.
+ */
 export function DigiLockerPanel({ tenantId, access }: { tenantId: string; access: AdminAccess }) {
   const kyc = useAdminTenantKyc(tenantId);
-  if (!kyc.data) return null;
+  if (!kyc.data || !(kyc.data.digilocker_offered || kyc.data.digilocker_required)) return null;
   return <DigiLockerCard tenantId={tenantId} record={kyc.data} access={access} />;
 }
 
@@ -173,6 +176,26 @@ function ReviewCard({
               .filter(Boolean)
               .join(", ")}
           </Fact>
+        )}
+        {(record.verified_name || (record.digilocker_verified_at && record.name_match !== null)) && (
+          // A check asked of a business already verified leaves its record as it was, so the name
+          // is not on it; whether it matched is.
+          <Fact label="DigiLocker name">
+            <span className={record.name_match === false ? "font-semibold text-danger" : undefined}>
+              {[
+                record.verified_name,
+                record.name_match === false ? "Does not match the owner" : record.name_match ? "Matches" : null,
+              ]
+                .filter(Boolean)
+                .join(". ")}
+            </span>
+          </Fact>
+        )}
+        {record.digilocker_verified_at && (
+          <Fact label="DigiLocker check">Done on {formatIST(record.digilocker_verified_at, { year: true })}</Fact>
+        )}
+        {record.verification_provider === "digilocker" && record.verification_reference && (
+          <Fact label="DigiLocker reference">{record.verification_reference}</Fact>
         )}
         <Fact label="Pledge">
           {record.pledge_accepted_version === null

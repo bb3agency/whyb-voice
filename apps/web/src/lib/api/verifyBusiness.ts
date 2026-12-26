@@ -168,23 +168,30 @@ export function useSubmitForReview(session: Session) {
 }
 
 export function useStartDigiLocker(session: Session) {
+  const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: { entity_type: string; id_document: "aadhaar" | "pan" }) =>
+    mutationFn: (body: Schemas["StartVerificationIn"]) =>
       apiRequest<StartVerificationOut>(session, `${KYC_PATH}/verification`, {
         method: "POST",
         body,
       }),
+    // A refusal can mean the words to agree to have changed: read them again.
+    onError: () => void client.invalidateQueries({ queryKey: ["kyc", session.orgSlug] }),
   });
 }
+
+/** What the page holds when the owner is back: the return address's parts, or a run to ask about. */
+export type DigiLockerBack = Schemas["ReturnFromDigiLockerIn"] | Schemas["CompleteVerificationIn"];
 
 export function useCompleteDigiLocker(session: Session) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (providerRef: string) =>
-      apiRequest<CompleteVerificationOut>(session, `${KYC_PATH}/verification/complete`, {
-        method: "POST",
-        body: { provider_ref: providerRef },
-      }),
+    mutationFn: (back: DigiLockerBack) =>
+      apiRequest<CompleteVerificationOut>(
+        session,
+        `${KYC_PATH}/verification/${"state" in back ? "return" : "complete"}`,
+        { method: "POST", body: back },
+      ),
     onSuccess: () => invalidate(client, session),
   });
 }
@@ -279,11 +286,46 @@ export const DIGILOCKER_OUTCOME: Readonly<Record<string, { tone: "warn" | "neutr
   expired: {
     tone: "warn",
     title: "That DigiLocker visit expired",
-    body: "It was not finished in time, so nothing was recorded. Start DigiLocker again below.",
+    body: "It was not finished in time, so nothing was recorded. Start again in step 3.",
   },
   replay: {
     tone: "neutral",
     title: "That DigiLocker visit was already recorded",
     body: "Nothing changed. What it found is shown on this page.",
+  },
+};
+
+/**
+ * Why a run ended without an identity (`failure_reason`, `kyc_providers/digilocker.py`), and what
+ * to do. `required` is the next step where we asked for DigiLocker, when it is not "start again".
+ */
+export const DIGILOCKER_ENDED: Readonly<Record<string, { title: string; next: string; required?: string }>> = {
+  consent_denied: {
+    title: "You cancelled on DigiLocker",
+    next: "Nothing was shared. Start again in step 3, or upload the PAN card.",
+    required: "Nothing was shared. Start again in step 3.",
+  },
+  link_expired: {
+    title: "That DigiLocker visit expired",
+    next: "Nothing was recorded. Start again in step 3.",
+  },
+  document_unavailable: {
+    title: "That ID is not in your DigiLocker",
+    next: "Choose the other one in step 3, or upload the PAN card.",
+    required: "Choose the other one in step 3, or add it in DigiLocker first.",
+  },
+  provider_refused: {
+    title: "DigiLocker did not confirm you",
+    next: "Nothing was recorded. Start again in step 3, or upload the PAN card.",
+  },
+  provider_unreachable: {
+    title: "DigiLocker did not answer",
+    next: "Nothing was recorded. Start again in a few minutes.",
+    required: "Nothing was recorded. Start again in a few minutes.",
+  },
+  provider_setup: {
+    title: "DigiLocker is not working just now",
+    next: "The fault is ours and we have been told. Upload the PAN card instead.",
+    required: "The fault is ours and we have been told. Try again tomorrow.",
   },
 };

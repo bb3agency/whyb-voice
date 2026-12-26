@@ -77,9 +77,11 @@ export default function VerifyBusinessPage() {
   const trialLocked = useCheckNeedsCredit(session);
   const write = useWriteAccess(session, "org:manage", "verify the business");
   const upload = useActAccess(session, "org:manage", "compliance.kyc_documents", "upload verification documents");
+  const digilocker = useActAccess(session, "org:manage", "compliance.digilocker", "verify the owner");
   const access: Access = {
     write: trialLocked ? TRIAL_SHUT : write,
     upload: trialLocked ? TRIAL_SHUT : upload,
+    digilocker: trialLocked ? TRIAL_SHUT : digilocker,
     pledge: useActAccess(session, "org:manage", "compliance.outbound_pledge", "accept the pledge"),
   };
   const record = kyc.data;

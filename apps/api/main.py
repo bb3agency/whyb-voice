@@ -301,6 +301,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.ops.config_routes import rate_card_router as ops_rate_card_router
     from apps.api.ops.config_routes import router as ops_config_router
     from apps.api.ops.dashboard_data_use_routes import router as ops_data_use_router
+    from apps.api.ops.digilocker_routes import router as ops_digilocker_router
     from apps.api.ops.engine_drift_routes import router as ops_engine_drift_router
     from apps.api.ops.engine_health_routes import client_router as phone_service_router
     from apps.api.ops.engine_health_routes import router as ops_engine_health_router
@@ -766,6 +767,7 @@ def _mount_routers(application: FastAPI) -> None:
     application.include_router(ops_voice_lines_router)
     application.include_router(public_lookups_router)
     application.include_router(ops_public_lookups_router)
+    application.include_router(ops_digilocker_router)
     # The ENCODER price attestation (D-608). Its own router for the voice one's reason and
     # one more of its own: an encoder identifier contains a slash, so its path parameter is
     # a `:path` and cannot share a prefix with `POST /v1/ops/model-prices/{model}`.

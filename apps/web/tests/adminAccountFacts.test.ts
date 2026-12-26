@@ -54,6 +54,7 @@ const VERIFIED_KYC: AdminKyc = {
   verified_at: "2026-10-09T10:00:00Z",
   is_verified: true,
   digilocker_required: false,
+  digilocker_offered: true,
   digilocker_required_reason: null,
   digilocker_required_at: null,
   digilocker_verified_at: null,

@@ -2598,11 +2598,11 @@ class Settings(BaseSettings):
     # 47's thirty days from the supply, which binds once a GSTIN is set.
     invoice_issue_delay_days: int = Field(default=1, ge=0, le=25)
 
-    # WHICH licensed aggregator a client verifies themselves through (D-635). A member of
-    # `compliance.kyc_providers.KYC_PROVIDERS`, or unset — which is every deployment
-    # today, and makes `available_provider()` answer `no_provider_configured` so the
-    # client's screen says the self-service route is unavailable and the operator path
-    # (D-47) carries the whole load.
+    # WHO a client verifies themselves through (D-635): a licensed aggregator, or the
+    # government's DigiLocker itself (`digilocker`, D-1213). A member of
+    # `compliance.kyc_providers.KYC_PROVIDERS`. Unset is OFF: `available_provider()` answers
+    # `no_provider_configured`, the client's screen offers the document review only and the
+    # operator path (D-47) carries the whole load.
     kyc_verification_provider: str | None = Field(default=None, max_length=32)
     # The provider's webhook signing secret. Unset means the receiver FAILS CLOSED, and
     # the reason is sharper than the payment one beside it: this endpoint marks a client
@@ -2620,6 +2620,11 @@ class Settings(BaseSettings):
     kyc_verification_client_secret: str | None = None
     # Which of the provider's two bases to call. `sandbox` is for a test account only.
     kyc_verification_environment: Literal["sandbox", "production"] = "production"
+    # DigiLocker's own credentials, from the government's partner portal (D-1213). Never the
+    # pair above: that secret belongs to a company. Saving them offers nothing to a client;
+    # `kyc_verification_provider = digilocker` does.
+    digilocker_client_id: str | None = Field(default=None, max_length=256)
+    digilocker_client_secret: str | None = Field(default=None, max_length=512)
 
     # WHO WHYB VOICE IS ON AN INVOICE (SLICE AL). Rule 46 of the CGST Rules makes the
     # supplier's legal name, registered address and GSTIN mandatory particulars of a tax

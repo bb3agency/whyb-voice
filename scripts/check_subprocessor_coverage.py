@@ -178,6 +178,11 @@ NOT_A_SUBPROCESSOR: dict[str, str] = {
         "own control plane client. The cloud may run our call loop, which is registered as the "
         "engine `pipecat`."
     ),
+    "digilocker": (
+        "The government's own DigiLocker, asked directly (D-1213). The owner signs in there as "
+        "its user and tells it to share a record with us; nothing of a client's is sent to it, "
+        "so it is where the answer comes from and not somebody processing data for us."
+    ),
     "webhook": (
         "OUR OWN public address, used to build the callback URLs we publish to clients and "
         "to vendors. Nothing of a client's is sent anywhere by its existence: an address we "

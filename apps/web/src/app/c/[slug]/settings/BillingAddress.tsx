@@ -6,7 +6,6 @@ import { Mail } from "lucide-react";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { CodeField, CodeResent, ResendCode, useCodeEntry } from "@/components/authn/codeEntry";
 import { RowValue } from "@/components/console/rowValue";
-import { TEXT_ACTION } from "@/components/console/section";
 import { useFormValidation } from "@/components/formValidation";
 import {
   FIELD,
@@ -315,9 +314,9 @@ function NewAddress({
         >
           Send code
         </ActionButton>
-        <button type="button" className={SECONDARY_BUTTON_SM} disabled={ask.isPending} onClick={onCancel}>
+        <ActionButton variant="secondary-sm" disabled={ask.isPending} onClick={onCancel}>
           Cancel
-        </button>
+        </ActionButton>
       </div>
     </form>
   );
@@ -403,9 +402,9 @@ function EnterCode({
             });
           }}
         />
-        <button type="button" className={TEXT_ACTION} disabled={confirm.isPending} onClick={onStartOver}>
+        <ActionButton variant="text" disabled={confirm.isPending} onClick={onStartOver}>
           Use another address
-        </button>
+        </ActionButton>
       </div>
     </form>
   );

@@ -38,6 +38,7 @@ const GROUPS: readonly { title: string; keys: readonly string[] }[] = [
     keys: [
       "razorpay_key_secret",
       "razorpay_webhook_secret",
+      "digilocker_client_secret",
       "kyc_verification_client_secret",
       "kyc_verification_webhook_secret",
     ],

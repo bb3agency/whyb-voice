@@ -63,13 +63,14 @@ from typing import Annotated, Final, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Request, Response, UploadFile
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.campaigns import new_numbers
 from apps.api.campaigns.papers_by_itself import owe_papers
 from apps.api.campaigns.provisioning import number_purchase_available
+from apps.api.compliance import kyc_code_return
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.kyc import (
     KycRecord,
@@ -78,6 +79,11 @@ from apps.api.compliance.kyc import (
     read_kyc,
     save_business_details,
     submit_for_manual_review,
+)
+from apps.api.compliance.kyc_consent import (
+    CONSENT_PURPOSE,
+    CONSENT_VERSION,
+    CONSENT_WORDS,
 )
 from apps.api.compliance.kyc_documents import (
     CERTIFICATE_SLOTS,
@@ -99,11 +105,17 @@ from apps.api.compliance.kyc_documents import (
 )
 from apps.api.compliance.kyc_providers import (
     SIGNATURE_HEADERS,
+    CodeReturnProvider,
     IdDocument,
+    IdentityVerificationProvider,
+    ProviderCapability,
+    VerificationOutcome,
     available_provider,
 )
+from apps.api.compliance.kyc_providers.digilocker import return_error_reason
 from apps.api.compliance.kyc_verification import (
     VERIFICATION_UNAVAILABLE_REASON,
+    RunConsent,
     apply_outcome,
     expire_stale_runs,
     open_request,
@@ -216,7 +228,32 @@ class KycRecordOut(BaseModel):
     digilocker_required_reason: str | None
     # The requirement is set and no run has completed since — outbound is blocked on it.
     digilocker_outstanding: bool
+    # When the owner last finished a DigiLocker check, on the consent they gave for it.
+    digilocker_verified_at: datetime | None
     documents: list[KycDocumentOut]
+    # What the owner agrees to before DigiLocker is opened; null while it is not on offer.
+    digilocker_consent: DigiLockerConsentOut | None
+
+
+class ConsentWordsOut(BaseModel):
+    """One record the owner may share: what we are sent, what stays, and the sentence agreed."""
+
+    model_config = ConfigDict(extra="forbid", from_attributes=True)
+
+    id_document: Literal["aadhaar", "pan"]
+    sees: str
+    keeps: str
+    agree: str
+
+
+class DigiLockerConsentOut(BaseModel):
+    """The words of one version (`kyc_consent`); the start sends the version back."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    version: int
+    purpose: str
+    records: list[ConsentWordsOut]
 
 
 class KycDocumentOut(BaseModel):
@@ -236,6 +273,12 @@ class KycDocumentOut(BaseModel):
 
 
 KycRecordOut.model_rebuild()
+
+_CONSENT_OUT: Final = DigiLockerConsentOut(
+    version=CONSENT_VERSION,
+    purpose=CONSENT_PURPOSE,
+    records=[ConsentWordsOut.model_validate(words) for words in CONSENT_WORDS],
+)
 
 
 def documents_out(documents: dict[str, KycDocumentRow]) -> list[KycDocumentOut]:
@@ -272,7 +315,9 @@ def _out(
         digilocker_required=record.digilocker_required,
         digilocker_required_reason=record.digilocker_required_reason,
         digilocker_outstanding=record.digilocker_outstanding,
+        digilocker_verified_at=record.digilocker_verified_at,
         documents=documents_out(documents or {}),
+        digilocker_consent=_CONSENT_OUT if self_verification_available else None,
         recorded=record.recorded,
         status=record.status,
         entity_type=record.entity_type,
@@ -348,6 +393,9 @@ class StartVerificationIn(BaseModel):
     entity_type: str
     # Which DigiLocker record to share: the Aadhaar or the PAN (D-692).
     id_document: Literal["aadhaar", "pan"] = "aadhaar"
+    # The version of `digilocker_consent` the owner ticked. Nothing is asked of DigiLocker
+    # without it.
+    consent_version: int
 
 
 class StartVerificationOut(BaseModel):
@@ -360,17 +408,21 @@ class StartVerificationOut(BaseModel):
     #: The PROVIDER's page. The client authenticates there and their Aadhaar never
     #: touches this system — which is the whole architecture, in one field.
     redirect_url: str
+    #: The browser comes back with a code for `/verification/return`. False: the page asks
+    #: `/verification/complete` about `provider_ref` when it is back.
+    returns_code: bool
 
 
 @router.post(
     "/verification",
     response_model=StartVerificationOut,
     openapi_extra=permission_meta("org:manage"),
-    summary="Begin verifying this business's identity with a licensed aggregator",
+    summary="Begin verifying this business's identity through DigiLocker",
     description=(
-        "Opens a verification run and returns the provider URL to send the signed-in "
-        "user to. WHYB Voice receives only whether it succeeded, the provider's reference "
-        "and the verified name — never an Aadhaar number, a PAN or a document. A sole "
+        "Records the owner's consent, opens a run and returns the address to send the "
+        "signed-in user to. `consent_version` is the version of `digilocker_consent` they "
+        "agreed to. WHYB Voice keeps the result, the verified name, a masked ID number and "
+        "the provider's reference — never a full number or a document. A sole "
         "proprietorship is verified outright; for any other entity type this verifies "
         "the authorised signatory and WHYB Voice operations still checks the business "
         "against its public registry entry."
@@ -389,6 +441,11 @@ async def start_verification(
             "That is not an entity type we can verify.",
             remediation="Choose how the business is registered and try again.",
         )
+    # A person at the business, never an operator viewing as them: the consent is theirs.
+    owner = principal.client_user_id
+    if owner is None:
+        assert_view_as_may(principal, "compliance.digilocker")
+        raise ProblemError.forbidden("Only somebody at the business can verify who they are.")
     capability = available_provider()
     if capability.provider is None:
         # The SAME selector the read route reports, so a screen can never offer a button
@@ -428,12 +485,29 @@ async def start_verification(
     if not record.is_verified:
         await _assert_business_on_file(session, tenant_id=principal.tenant_id, record=record)
 
+    if body.consent_version != CONSENT_VERSION:
+        raise ProblemError.business_rule(
+            "digilocker_consent_changed",
+            "What we ask you to agree to has changed since you opened this page.",
+            remediation="Read it again and tick the box.",
+        )
+
     provider = capability.provider
-    start = await provider.start(
-        entity_type=body.entity_type,
-        redirect_back_url=await _return_url(session, tenant_id=principal.tenant_id),
-        id_document=body.id_document,
-    )
+    slug = await _slug_of(session, tenant_id=principal.tenant_id)
+    if isinstance(provider, CodeReturnProvider):
+        start = await kyc_code_return.begin(
+            provider,
+            tenant_id=principal.tenant_id,
+            user_id=owner,
+            slug=slug,
+            id_document=body.id_document,
+        )
+    else:
+        start = await provider.start(
+            entity_type=body.entity_type,
+            redirect_back_url=_return_url(slug),
+            id_document=body.id_document,
+        )
     await mark_digilocker_path(session, tenant_id=principal.tenant_id)
     # This tenant's abandoned runs, closed on the way past. One of the two writers of
     # `expired` — the other is the webhook — which is why there is no sweep to schedule.
@@ -448,6 +522,7 @@ async def start_verification(
         provider_ref=start.provider_ref,
         entity_type=body.entity_type,
         id_document=body.id_document,
+        consent=RunConsent(version=CONSENT_VERSION, purpose=CONSENT_PURPOSE, user_id=owner),
     )
     await write_audit(
         session,
@@ -461,15 +536,29 @@ async def start_verification(
             "provider": provider.name,
             "entity_type": body.entity_type,
             "id_document": body.id_document,
+            "consent_version": CONSENT_VERSION,
         },
     )
     return StartVerificationOut(
-        provider=provider.name, provider_ref=start.provider_ref, redirect_url=start.redirect_url
+        provider=provider.name,
+        provider_ref=start.provider_ref,
+        redirect_url=start.redirect_url,
+        returns_code=isinstance(provider, CodeReturnProvider),
     )
 
 
-async def _return_url(session: AsyncSession, *, tenant_id: UUID) -> str:
-    """Where the provider sends the client afterwards — built ENTIRELY server-side.
+async def _slug_of(session: AsyncSession, *, tenant_id: UUID) -> str:
+    return str(
+        (
+            await session.execute(
+                text("SELECT slug FROM organizations WHERE id = :tid"), {"tid": tenant_id}
+            )
+        ).scalar_one()
+    )
+
+
+def _return_url(slug: str) -> str:
+    """Where an aggregator sends the client afterwards — built ENTIRELY server-side.
 
     The slug is read rather than accepted from the request body. A caller-supplied return
     URL on a route that redirects a signed-in user is an open redirect, and one on the
@@ -477,12 +566,6 @@ async def _return_url(session: AsyncSession, *, tenant_id: UUID) -> str:
     phishing page it lands on is the page the user is already expecting to type credentials
     into.
     """
-    row = (
-        await session.execute(
-            text("SELECT slug FROM organizations WHERE id = :tid"), {"tid": tenant_id}
-        )
-    ).first()
-    slug = str(row[0]) if row is not None else ""
     return f"{console_base('client')}/c/{slug}/verify-business"
 
 
@@ -501,6 +584,8 @@ class CompleteVerificationOut(BaseModel):
 
     # `applied`, `replay`, `expired`, or `pending` while the client has not finished.
     status: str
+    # Why an `applied` run proved nobody, in our words; null when it did.
+    failure_reason: str | None
     record: KycRecordOut
 
 
@@ -525,13 +610,10 @@ async def complete_verification(
     """The client's return leg. Under the client's RLS session, so a reference from
     another account resolves to nothing — the run is found only if it is this tenant's."""
     assert principal.tenant_id is not None
-    capability = available_provider()
-    if capability.provider is None:
-        raise ProblemError.business_rule(
-            "self_verification_unavailable",
-            VERIFICATION_UNAVAILABLE_REASON,
-            remediation="Use document upload instead.",
-        )
+    capability = _offered()
+    if not isinstance(capability.provider, IdentityVerificationProvider):
+        # Nothing to ask: this provider's answer comes back with a code (`/return`).
+        raise ProblemError.not_found("Verification")
     run = await resolve_request(
         session, provider=capability.provider.name, provider_ref=body.provider_ref
     )
@@ -545,16 +627,102 @@ async def complete_verification(
         status = await apply_outcome(
             session, request=run, provider=capability.provider.name, outcome=outcome
         )
-    record = await read_kyc(session, tenant_id=principal.tenant_id)
+    return await _completed(session, principal.tenant_id, status=status, outcome=outcome)
+
+
+def _offered() -> ProviderCapability:
+    capability = available_provider()
+    if capability.provider is None:
+        raise ProblemError.business_rule(
+            "self_verification_unavailable",
+            VERIFICATION_UNAVAILABLE_REASON,
+            remediation="Use document upload instead.",
+        )
+    return capability
+
+
+async def _completed(
+    session: AsyncSession,
+    tenant_id: UUID,
+    *,
+    status: str,
+    outcome: VerificationOutcome | None,
+) -> CompleteVerificationOut:
     return CompleteVerificationOut(
         status=status,
-        record=_out(
-            record,
-            purchase_available=record.is_verified and number_purchase_available(),
-            self_verification_available=True,
-            documents=await current_documents(session, tenant_id=principal.tenant_id),
-        ),
+        failure_reason=outcome.failure_reason if outcome and status == "applied" else None,
+        record=await _current_out(session, tenant_id=tenant_id),
     )
+
+
+class ReturnFromDigiLockerIn(BaseModel):
+    """What DigiLocker put in the return address: a `code`, or an `error` instead."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    state: str = Field(min_length=1, max_length=256)
+    code: str | None = Field(default=None, min_length=1, max_length=2048)
+    # Its code only. The page leaves DigiLocker's own description in the address.
+    error: str | None = Field(default=None, min_length=1, max_length=64)
+
+    @model_validator(mode="after")
+    def _one_of_them(self) -> ReturnFromDigiLockerIn:
+        if (self.code is None) == (self.error is None):
+            raise ValueError("send a code or an error")
+        return self
+
+
+@router.post(
+    "/verification/return",
+    response_model=CompleteVerificationOut,
+    openapi_extra=permission_meta("org:manage"),
+    summary="Finish a DigiLocker verification with what its return address carried",
+    description=(
+        "Exchanges the one-time `code`, server to server, and records the result. The "
+        "`state` works once, for fifteen minutes, for the person and account that started; "
+        "any other answers `expired` and changes nothing. `error` ends the run without an "
+        "identity. WHYB Voice keeps the result, the ID type, the verified name, a masked ID "
+        "number and DigiLocker's reference, and gives its access back at once."
+    ),
+)
+async def return_from_digilocker(
+    body: ReturnFromDigiLockerIn,
+    session: Session,
+    principal: KycWriter,
+) -> CompleteVerificationOut:
+    assert principal.tenant_id is not None
+    owner = principal.client_user_id
+    pending = (
+        await kyc_code_return.take(body.state, tenant_id=principal.tenant_id, user_id=owner)
+        if owner is not None
+        else None
+    )
+    run = (
+        await resolve_request(session, provider=pending.provider, provider_ref=pending.provider_ref)
+        if pending is not None
+        else None
+    )
+    if pending is None or run is None or run.tenant_id != principal.tenant_id or not run.is_open:
+        return await _completed(session, principal.tenant_id, status="expired", outcome=None)
+    provider = _offered().provider
+    if not isinstance(provider, CodeReturnProvider) or provider.name != pending.provider:
+        # The deployment moved to another provider while the owner was away.
+        return await _completed(session, principal.tenant_id, status="expired", outcome=None)
+    if body.code is None:
+        outcome = VerificationOutcome(
+            provider_ref=pending.provider_ref,
+            verified=False,
+            failure_reason=return_error_reason(body.error or ""),
+        )
+    else:
+        outcome = await provider.exchange(
+            provider_ref=pending.provider_ref,
+            code=body.code,
+            code_verifier=pending.code_verifier,
+            id_document=_id_document(run.id_document),
+        )
+    status = await apply_outcome(session, request=run, provider=provider.name, outcome=outcome)
+    return await _completed(session, principal.tenant_id, status=status, outcome=outcome)
 
 
 # ---------------------------------------------------------------------------
@@ -1026,10 +1194,13 @@ async def receive_verification_outcome(provider: str, request: Request) -> Verif
         # for a secret.
         alert("ROUTE_HANDLER", "kyc_webhook_unconfigured", reason=capability.reason or "unknown")
         raise ProblemError.not_found("Verification")
-    if provider != capability.provider.name:
-        # The path names a provider this deployment is not on. Refused rather than
-        # ignored: it is either a stale endpoint still configured at an old vendor, or
-        # somebody trying every provider name to find one that answers.
+    if provider != capability.provider.name or not isinstance(
+        capability.provider, IdentityVerificationProvider
+    ):
+        # The path names a provider this deployment is not on, or one that sends no webhook
+        # (`base.CodeReturnProvider`). Refused rather than ignored: it is either a stale
+        # endpoint still configured at an old vendor, or somebody trying every provider name
+        # to find one that answers.
         alert("ROUTE_HANDLER", "kyc_webhook_wrong_provider", provider=provider)
         raise ProblemError.not_found("Verification")
 
