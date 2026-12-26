@@ -180,6 +180,11 @@ DATA_ONLY_REPAIRS: dict[str, str] = {
         "job removes only gaps and call mistakes the current checks no longer find, which are "
         "false findings with nothing to restore"
     ),
+    "a4c7e2d9f815": (
+        "fills `leads.first_call_id`, the worklist and an empty billing address, and validates six "
+        "constraints: a filled value is indistinguishable from one the app wrote, every release "
+        "reads it, and PostgreSQL has no statement that un-validates a constraint"
+    ),
 }
 
 #: What a schema change looks like in a migration's source. A revision claiming to be a
