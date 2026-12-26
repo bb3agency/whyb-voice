@@ -1597,6 +1597,18 @@ WHERE id = :id
 """
 
 
+async def _answers_with_the_front_page(url: str, page: bytes) -> bool:
+    """Is `page`, read at `url`, the site's front page? Many sites send every address they no
+    longer have there. Taken for a change, the front page's words would replace the price list
+    the agents were given, and nobody would be told that the list is gone."""
+    asked = httpx.URL(url)
+    front = asked.copy_with(path="/", query=None, fragment=None)
+    if (asked.path, asked.query) == (front.path, front.query):
+        return False
+    held = await fetch_page(str(front))
+    return held is not None and page_digest(held) == page_digest(page)
+
+
 async def _recheck_link(
     *,
     upload_id: UUID,
@@ -1617,6 +1629,13 @@ async def _recheck_link(
     opened.
     """
     fetched = await fetch_page(url)
+    if (
+        fetched is not None
+        and known_digest is not None
+        and page_digest(fetched) != known_digest
+        and await _answers_with_the_front_page(url, fetched)
+    ):
+        fetched = None
     async with tenant_session(tenant_id) as session:
         # The fetch ran outside any transaction, and the sweep read this row before it, so
         # the owner may have removed the link meanwhile; a change filed now would bring the

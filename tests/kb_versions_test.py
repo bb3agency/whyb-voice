@@ -247,7 +247,9 @@ async def test_a_page_put_back_waits_for_the_page_to_change_again(
     owner = _owner(headers)
     page: dict[str, bytes] = {"now": b"<p>Open 9 to 9 every day of the week</p>"}
 
-    async def fetched(_url: str) -> bytes:
+    async def fetched(url: str) -> bytes | None:
+        if url == "https://example.com/":
+            return None
         return page["now"]
 
     monkeypatch.setattr(kb_ingest, "_fetch_page", fetched)

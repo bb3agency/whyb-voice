@@ -3,7 +3,7 @@
 1. A page that changes daily never pushes the files in use off the Knowledge page.
 2. Remove takes the versions the item replaced, their files with them, and frees its name.
 3. A campaign or line whose picked note was removed is written from what the agents know.
-4. A page that stops opening says so on its row until it opens again.
+4. A page that stops opening, or turns into the site's front page, says so until it is back.
 5. Marks nobody can see do not refuse a file, and an old page's punctuation is read.
 6. "EMI" is asked for, though "emi" is a Telugu filler word.
 """
@@ -178,9 +178,11 @@ async def test_a_page_that_stops_opening_says_so_until_it_opens_again(
     page = b"<html><body><p>Open 9 to 6, closed on Sunday</p></body></html>"
     row = await _link(tenant_id, monkeypatch, page)
 
+    home = b"<html><body><p>Welcome to our shop</p></body></html>"
+
     async def check(answer: bytes | None) -> dict[str, Any]:
-        async def fetched(_url: str) -> bytes | None:
-            return answer
+        async def fetched(url: str) -> bytes | None:
+            return home if url == "https://example.com/" else answer
 
         monkeypatch.setattr(kb_ingest, "fetch_page", fetched)
         async with tenant_session(tenant_id) as session:
@@ -201,6 +203,14 @@ async def test_a_page_that_stops_opening_says_so_until_it_opens_again(
     assert gone["is_live"] and gone["reaches_agents"]
     assert gone["read_detail"].startswith("This page has not opened since ")
     assert (await check(None))["read_detail"] == gone["read_detail"]
+    assert (await check(page))["read_detail"] is None
+    # The address is no longer there and the site answers it with its front page.
+    assert (await check(home))["read_detail"] == gone["read_detail"]
+    async with tenant_session(tenant_id) as session:
+        versions_held = await session.scalar(
+            text("SELECT count(*) FROM kb_sources WHERE name = 'Opening hours'")
+        )
+    assert versions_held == 1, "the front page's words never replaced the page's"
     assert (await check(page))["read_detail"] is None
 
 
