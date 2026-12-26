@@ -410,8 +410,11 @@ async def test_the_held_numbers_document_rings_only_the_person_we_signed_for(
     await carrier_hold.hold_number(NUMBER, to=OWNER)
     address = plivo.held_app()["answer_url"].replace(get_settings().webhook_base_url, "")
     assert address.startswith(f"{CARRIER_PATH}/plivo/forward?")
-    document = (await hooks.post(address, data={"CallUUID": "c-1", "From": "919876500011"})).text
-    assert f"<Number>{OWNER[1:]}</Number>" in document and "callerId" not in document
+    came = {"CallUUID": "c-1", "From": "919876500011", "To": NUMBER[1:]}
+    document = (await hooks.post(address, data=came)).text
+    # Plivo rings nobody in India from a number that is not rented from it, the caller's own among
+    # them.
+    assert f"<Number>{OWNER[1:]}</Number>" in document and f'callerId="{NUMBER[1:]}"' in document
     unsigned = re.sub(r"signature=[^&]+", "signature=0", address)
     assert "<Dial" not in (await hooks.post(unsigned)).text
     # The claim opens no stream: it is a document's, not a call's.

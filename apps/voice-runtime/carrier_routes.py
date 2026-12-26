@@ -251,14 +251,15 @@ def plivo_hand_over_document(
     )
 
 
-def plivo_forward_document(*, to: str) -> str:
+def plivo_forward_document(*, to: str, caller_id: str) -> str:
     """Ring the person and nothing after: a held number's caller talks to them or the call ends.
-    No `callerId`, so the person sees who is calling ("Dial Attributes": the default is the
-    caller's own)."""
+    They see the number that was rung and not the caller's own, which is what Plivo shows when none
+    is named ("Dial Attributes") and may not in India: "Caller ID: Must use Plivo-rented Indian
+    phone number" (`own-loop-findings/2026-12-03/plivo/voice_concepts_india-calling.md`)."""
     cfg = get_settings()
     return (
         '<?xml version="1.0" encoding="UTF-8"?><Response>'
-        f'<Dial timeout="{cfg.hand_over_ring_seconds}" '
+        f'<Dial callerId={quoteattr(caller_id.lstrip("+"))} timeout="{cfg.hand_over_ring_seconds}" '
         f'timeLimit="{cfg.hand_over_max_minutes * 60}">'
         f"<Number>{escape(to)}</Number></Dial></Response>"
     )
@@ -911,9 +912,9 @@ async def plivo_forward(
     if who is None or not who.forwards or not who.to_number:
         log.warning("carrier_forward_unsigned")
         return _measure(Response(_HANG_UP, media_type=_XML), started)
-    document = plivo_forward_document(to=who.to_number.lstrip("+"))
     fields = await carrier_fields(request)
     call_id, number = _word(fields, "CallUUID"), plus(_word(fields, "To"))
+    document = plivo_forward_document(to=who.to_number.lstrip("+"), caller_id=number)
     if call_id and number:
         tasks.add_task(_note_relayed, call_id, number)
     return _measure(Response(document, media_type=_XML), started)
