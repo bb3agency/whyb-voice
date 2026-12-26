@@ -21,6 +21,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BookOpen, ListChecks, Pin } from "lucide-react";
 
+import { useActionFeedback } from "@/components/arc/feedback";
 import { OpenUnder, RowOpener, SentenceRow, ValueChip, useOpenRow } from "@/components/callSentence";
 import { PanelSections } from "@/components/console/panel";
 import { TEXT_ACTION } from "@/components/console/section";
@@ -248,6 +249,8 @@ function TestYourAgent({ agent, slug, canWrite }: { agent: Agent; slug: string; 
   const waiting =
     latest?.status === "done" && latest.improvement !== null && latest.improvement !== undefined;
   const run = useRunTestConversations(session, agent.id);
+  // A refusal is said in the section "Test again" opens.
+  useActionFeedback(run, { errorDisplay: "inline" });
   const write = useWriteAccess(session, "org:manage", "test and improve this agent");
   // Null until the reader opens or closes it; until then it is open exactly when it opened
   // by itself.
