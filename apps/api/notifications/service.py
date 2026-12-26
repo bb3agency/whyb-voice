@@ -37,9 +37,10 @@ from apps.api.crm.attention import attention_queue
 from apps.api.crm.stage_labels import stage_labels
 from apps.api.db.base import uuid7
 from apps.api.notifications import preferences, sources
-from apps.api.tenancy import call_line_requests
+from apps.api.tenancy import call_line_requests, client_requests
 from apps.api.tenancy.call_line_requests import LineRequest
 from apps.api.tenancy.caller_words import caller_words_for
+from apps.api.tenancy.client_request_kinds import kind_of
 
 MAX_FEED: Final = 100
 
@@ -48,6 +49,7 @@ NotificationSource = Literal[
     "announcement",
     "plan",
     "call_lines",
+    "client_request",
     "campaign",
     "posted",
     "milestone",
@@ -217,6 +219,34 @@ def _call_lines_notice(
     )
 
 
+async def _client_request_notices(
+    session: AsyncSession, unread: Callable[[datetime], bool], *, limit: int
+) -> list[NotificationOut]:
+    """Our answers to what the account asked for (D-1225), read from the requests."""
+    items: list[NotificationOut] = []
+    for answered in await client_requests.answered_recently(session, limit=limit):
+        known = kind_of(answered.kind)
+        if known is None or answered.resolved_at is None:
+            continue
+        spec, yes = known[1], answered.status == "done"
+        items.append(
+            NotificationOut(
+                id=f"client_request:{answered.id}",
+                source="client_request",
+                kind=f"client_request_{answered.status}",
+                tone="success" if yes else "warning",
+                title=spec.done if yes else spec.declined,
+                # What an operator checked before a yes is for our records, not for the client.
+                detail=None if yes and spec.answer_required else answered.answer,
+                href=spec.client_path,
+                link_label="Open it" if yes else "See where you asked",
+                occurred_at=answered.resolved_at,
+                unread=unread(answered.resolved_at),
+            )
+        )
+    return items
+
+
 async def feed(
     session: AsyncSession, *, tenant_id: UUID, user_id: UUID | None, limit: int
 ) -> NotificationFeedOut:
@@ -297,6 +327,7 @@ async def feed(
         _call_lines_notice(answered, unread)
         for answered in await call_line_requests.resolved_recently(session, limit=limit)
     ]
+    items += await _client_request_notices(session, unread, limit=limit)
     # What a campaign changed on its own (`campaigns/improve.py`): a decided opening test,
     # hours Pip narrowed. Read from the campaigns themselves, as every source here is.
     items += [

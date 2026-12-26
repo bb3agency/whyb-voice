@@ -1041,6 +1041,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/client-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What clients are asking us for, oldest first
+         * @description Every open request. Approving or declining one takes it off this list.
+         */
+        get: operations["list_open_client_requests_v1_admin_client_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/compliance/holds": {
         parameters: {
             query?: never;
@@ -2103,6 +2123,46 @@ export interface paths {
          * @description Closes the open request as declined; the client reads the reason on its bell. 409 `call_lines_request_not_open` when it was already answered.
          */
         post: operations["admin_decline_call_lines_request_v1_admin_organizations__org_id__call_lines_requests__request_id__decline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/organizations/{org_id}/client-requests/{request_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say yes to what a client asked for, or mark it done
+         * @description Closes the open request. Where the kind opens something or makes a change, that happens in the same transaction. A kind that lifts a guard needs `X-Confirm-Action: approve_client_request:<request_id>` and a fresh second factor. 409 `client_request_not_open` when it was already answered.
+         */
+        post: operations["approve_client_request_v1_admin_organizations__org_id__client_requests__request_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/organizations/{org_id}/client-requests/{request_id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say no to what a client asked for, and why
+         * @description Closes the open request; the client reads the reason on its bell. 409 `client_request_not_open` when it was already answered.
+         */
+        post: operations["decline_client_request_v1_admin_organizations__org_id__client_requests__request_id__decline_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9641,6 +9701,30 @@ export interface paths {
         get: operations["read_workspace_v1_campaigns__campaign_id__workspace_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/client-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What your account asked us for, and our answers
+         * @description Every request still open, every answer of the last week, and each thing we have opened for the account. One for each kind and subject, the newest.
+         */
+        get: operations["list_my_requests_v1_client_requests_get"];
+        put?: never;
+        /**
+         * Ask WHYB Voice for something only we can open or do
+         * @description Opens a request and tells WHYB Voice's operators. One request is open at a time for each kind and subject: asking again while it waits answers with that one (200) and tells nobody twice. Refused for a day after a no (`client_request_too_soon`).
+         */
+        post: operations["ask_for_something_v1_client_requests_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -21461,6 +21545,19 @@ export interface components {
              */
             outcome: "confirmed" | "refused";
         };
+        /** AnsweredRequestOut */
+        AnsweredRequestOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "done" | "declined";
+        };
         /**
          * AnswersIn
          * @description The follow-up answers the owner gave. A question skipped is simply left out.
@@ -21620,6 +21717,11 @@ export interface components {
             engine_synced: boolean;
             /** Live Version */
             live_version: number;
+        };
+        /** ApproveIn */
+        ApproveIn: {
+            /** Answer */
+            answer?: string | null;
         };
         /** ArchiveCampaignIn */
         ArchiveCampaignIn: {
@@ -26106,6 +26208,58 @@ export interface components {
             /** Turns */
             turns: number;
         };
+        /** ClientRequestIn */
+        ClientRequestIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "older_credit_history" | "bigger_downloads" | "all_lead_filters" | "full_numbers" | "not_finance" | "email_block" | "connect_service" | "model_tier" | "phone_number" | "business_details" | "gst_details" | "dlt_registration" | "lead_ads_answers" | "identity_check" | "ai_notice_check" | "change_email" | "more_ai_help";
+            /** Note */
+            note?: string | null;
+            /**
+             * Subject
+             * @default
+             */
+            subject: string;
+        };
+        /**
+         * ClientRequestOut
+         * @description A request as its client sees it.
+         */
+        ClientRequestOut: {
+            /** Answer */
+            answer: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "older_credit_history" | "bigger_downloads" | "all_lead_filters" | "full_numbers" | "not_finance" | "email_block" | "connect_service" | "model_tier" | "phone_number" | "business_details" | "gst_details" | "dlt_registration" | "lead_ads_answers" | "identity_check" | "ai_notice_check" | "change_email" | "more_ai_help";
+            /** Resolved At */
+            resolved_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "done" | "declined";
+            /** Subject */
+            subject: string;
+        };
+        /** ClientRequestsOut */
+        ClientRequestsOut: {
+            /** Requests */
+            requests: components["schemas"]["ClientRequestOut"][];
+        };
         /**
          * ClientVoiceTuningIn
          * @description Speed, loudness and emotion only (D-843). Every field optional: a field left out is
@@ -29047,6 +29201,11 @@ export interface components {
         };
         /** DeclineIn */
         DeclineIn: {
+            /** Reason */
+            reason: string;
+        };
+        /** DeclineRequestIn */
+        DeclineRequestIn: {
             /** Reason */
             reason: string;
         };
@@ -35619,6 +35778,10 @@ export interface components {
         LedgerOut: {
             /** Entries */
             entries: components["schemas"]["WalletEntryOut"][];
+            /** Has Older */
+            has_older: boolean;
+            /** Older Open */
+            older_open: boolean;
             /** Payments */
             payments: components["schemas"]["WalletPaymentOut"][];
         };
@@ -37138,7 +37301,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "attention" | "announcement" | "plan" | "call_lines" | "campaign" | "posted" | "milestone" | "reminder" | "opt_out";
+            source: "attention" | "announcement" | "plan" | "call_lines" | "client_request" | "campaign" | "posted" | "milestone" | "reminder" | "opt_out";
             /** Title */
             title: string;
             /**
@@ -37499,6 +37662,50 @@ export interface components {
             tenant_id: string;
             /** Wanted Lines */
             wanted_lines: number | null;
+        };
+        /**
+         * OpenClientRequestOut
+         * @description One request an operator has to answer.
+         */
+        OpenClientRequestOut: {
+            /** Admin Href */
+            admin_href: string | null;
+            /** Answer Required */
+            answer_required: boolean;
+            /** Asked By */
+            asked_by: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * How
+             * @enum {string}
+             */
+            how: "opens" | "applies" | "work";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Note */
+            note: string | null;
+            /** Subject */
+            subject: string | null;
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
+            /** Then */
+            then: string;
+            /** Title */
+            title: string;
         };
         /** OpenTeachingOut */
         OpenTeachingOut: {
@@ -52955,6 +53162,35 @@ export interface operations {
             };
         };
     };
+    list_open_client_requests_v1_admin_client_requests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenClientRequestOut"][];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     list_held_tenants_v1_admin_compliance_holds_get: {
         parameters: {
             query?: never;
@@ -54837,6 +55073,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CallLineRequestOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    approve_client_request_v1_admin_organizations__org_id__client_requests__request_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path: {
+                org_id: string;
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnsweredRequestOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    decline_client_request_v1_admin_organizations__org_id__client_requests__request_id__decline_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeclineRequestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnsweredRequestOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -64464,6 +64774,8 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                /** @description The entries older than this one. Refused with `older_credit_history_closed` until the account has asked for them and we have said yes. */
+                before?: string | null;
             };
             header?: never;
             path?: never;
@@ -68985,6 +69297,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkspaceOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_my_requests_v1_client_requests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientRequestsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    ask_for_something_v1_client_requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientRequestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientRequestOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

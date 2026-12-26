@@ -125,6 +125,7 @@ from apps.api.db.session import session_tenant
 from apps.api.db.transition import transition_status
 from apps.api.tenancy.business_copy import capabilities_for
 from apps.api.tenancy.business_profile import BUSINESS_LANGUAGE_SQL
+from apps.api.tenancy.client_requests import is_open
 from apps.api.tenancy.core_labels import core_labels
 
 # The SAME pass that produced `text_redacted` — see `redacted_summary`. Imported at
@@ -150,6 +151,16 @@ LEAD_STATUSES: tuple[str, ...] = get_args(LeadStatus)
 # click into a hung worker, so the read is bounded and says so when it hits the bound —
 # a silently truncated contact export is a worse failure than a refused one.
 MAX_EXPORT_ROWS = 20_000
+#: The same for an account we said yes to (`bigger_downloads`, D-1225). A file is built in memory,
+#: so this is a bound and not the account's whole history.
+MAX_EXPORT_ROWS_OPENED = 50_000
+
+
+async def export_row_limit(session: AsyncSession) -> int:
+    """The most rows one leads or calls file of the session's account may hold."""
+    opened = await is_open(session, "bigger_downloads")
+    return MAX_EXPORT_ROWS_OPENED if opened else MAX_EXPORT_ROWS
+
 
 #: The rail's whole latency budget, in milliseconds. Researched number, and the one
 #: `lead_facets` has always claimed to be inside; it is a ceiling on the SCREEN, not on
@@ -194,6 +205,9 @@ FACET_QUERY_COST_MS = 50
 #: take today. No shipped vertical template declares more than two enum fields, so this
 #: bound is twice what anything on the platform uses.
 MAX_FACET_FIELDS = FACET_RAIL_BUDGET_MS // FACET_QUERY_COST_MS
+#: The same for an account that asked for every filter and we said yes (`all_lead_filters`,
+#: D-1225): it has chosen a slower rail over a shorter one.
+MAX_FACET_FIELDS_OPENED = MAX_FACET_FIELDS * 4
 
 #: How many distinct values one facet may offer. Declared enum values are always shown;
 #: this bounds the UNDECLARED ones a client's data can also contain (a schema edited
@@ -1766,7 +1780,12 @@ async def lead_facets(
     in the data follow, by descending count.
     """
     facetable = lead_column_registry.facetable(lead_column_registry.available(fields))
-    chosen = facetable[:MAX_FACET_FIELDS]
+    most = (
+        MAX_FACET_FIELDS_OPENED
+        if len(facetable) > MAX_FACET_FIELDS and await is_open(session, "all_lead_filters")
+        else MAX_FACET_FIELDS
+    )
+    chosen = facetable[:most]
 
     facets: list[Facet] = []
     for column in chosen:
@@ -1853,9 +1872,7 @@ async def lead_facets(
         )
         facets.append(Facet(key=column.key, label=column.label, values=tuple(values)))
 
-    return FacetSet(
-        facets=tuple(facets), omitted_field_count=max(len(facetable) - MAX_FACET_FIELDS, 0)
-    )
+    return FacetSet(facets=tuple(facets), omitted_field_count=max(len(facetable) - most, 0))
 
 
 async def list_leads(
@@ -2602,7 +2619,8 @@ async def export_calls_csv(session: AsyncSession, filters: CallFilters) -> CallE
     `MAX_EXPORT_ROWS`. The summary is the redacted one, as on the screen: it is
     transcript-derived, and a full transcript has its own gated route."""
     where, params = call_where(filters)
-    params["limit"] = MAX_EXPORT_ROWS + 1
+    most = await export_row_limit(session)
+    params["limit"] = most + 1
     rows = (
         await session.execute(
             text(
@@ -2614,10 +2632,10 @@ async def export_calls_csv(session: AsyncSession, filters: CallFilters) -> CallE
             params,
         )
     ).all()
-    if len(rows) > MAX_EXPORT_ROWS:
+    if len(rows) > most:
         raise ProblemError.business_rule(
             "call_export_too_large",
-            f"This export is over the {MAX_EXPORT_ROWS:,}-call limit for a single file.",
+            f"This export is over the {most:,}-call limit for a single file.",
             remediation="Pick a shorter date range or an outcome on the Calls screen and "
             "export again.",
         )
@@ -2720,7 +2738,8 @@ async def export_leads_csv(
     chosen = lead_column_registry.for_export(
         available, lead_column_registry.resolve(available, columns).columns
     )
-    params: dict[str, Any] = {"limit": MAX_EXPORT_ROWS + 1}
+    most = await export_row_limit(session)
+    params: dict[str, Any] = {"limit": most + 1}
     clauses = _lead_scope(
         params,
         search=search,
@@ -2748,13 +2767,13 @@ async def export_leads_csv(
             params,
         )
     ).all()
-    if len(rows) > MAX_EXPORT_ROWS:
+    if len(rows) > most:
         raise ProblemError.business_rule(
             "lead_export_too_large",
-            f"This export is over the {MAX_EXPORT_ROWS:,}-lead limit for a single file.",
+            f"This export is over the {most:,}-lead limit for a single file.",
             remediation=(
                 "Filter by status, search, or pick one agent on the Leads screen, then "
-                "export again. For everything at once, ask us for a full extract."
+                "export again."
             ),
         )
     # The ROW COUNT is reported alongside the bytes rather than recovered from them.
@@ -3920,7 +3939,9 @@ __all__ = [
     "LEAD_STATUSES",
     "MAX_CALLBACK_DEPTH",
     "MAX_EXPORT_ROWS",
+    "MAX_EXPORT_ROWS_OPENED",
     "MAX_FACET_FIELDS",
+    "MAX_FACET_FIELDS_OPENED",
     "MAX_FACET_VALUES",
     "MAX_LEAD_GROUPS",
     "MAX_PAGE",

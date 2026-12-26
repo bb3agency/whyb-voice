@@ -104,6 +104,7 @@ export function MoreFilters({
       )}
       <CallFilters {...calls} />
       <FacetPanel
+        session={session}
         facets={facets.data}
         loading={facets.isLoading}
         updating={facets.isPlaceholderData}

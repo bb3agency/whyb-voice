@@ -1,7 +1,9 @@
 "use client";
 
 import { FilterChip, ProblemNotice, Skeleton, formatCount } from "@/components/ui";
+import { AskUs } from "@/components/askUs/AskUs";
 import { TEXT_ACTION } from "@/components/console/section";
+import type { Session } from "@/lib/api/client";
 import type { LeadFacets } from "@/lib/api/leads";
 import { capturedValue } from "@/lib/leadLabels";
 
@@ -48,6 +50,7 @@ function withChosen(facets: LeadFacets["facets"], selected: Record<string, strin
  * different sentences and only one of them is ever true here.
  */
 export function FacetPanel({
+  session,
   facets,
   loading,
   updating = false,
@@ -56,6 +59,7 @@ export function FacetPanel({
   onChange,
   onRetry,
 }: {
+  session: Session;
   facets: LeadFacets | undefined;
   loading: boolean;
   /** The counts are of the filters before; the new ones are on their way. */
@@ -134,8 +138,11 @@ export function FacetPanel({
 
       {facets.omitted_field_count > 0 && (
         <p className="text-meta text-ink-faint">
-          {formatCount(facets.omitted_field_count)} more {facets.omitted_field_count === 1 ? "field" : "fields"} not
-          shown. Ask us to add one.
+          {formatCount(facets.omitted_field_count)} more {facets.omitted_field_count === 1 ? "filter" : "filters"} not
+          shown.{" "}
+          <AskUs session={session} kind="all_lead_filters">
+            Ask us for every one
+          </AskUs>
         </p>
       )}
     </div>

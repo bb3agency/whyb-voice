@@ -1045,3 +1045,66 @@ class CallLineRequest(PKMixin, TimestampMixin, Base):
     lines_granted: Mapped[int | None] = mapped_column(Integer, nullable=True)
     #: Shown to the client on the bell, in the operator's words.
     decline_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+#: What a client asked us for and our answer (`tenancy/client_requests`, migration
+#: d2f6b9a4c815): open until an operator says yes (`done`) or no (`declined`).
+CLIENT_REQUEST_STATUSES = ("open", "done", "declined")
+#: The client's note and our answer are a short sentence or two each.
+CLIENT_REQUEST_TEXT_MAX = 280
+CLIENT_REQUEST_SUBJECT_MAX = 320
+
+
+class ClientRequest(PKMixin, TimestampMixin, Base):
+    """One "Ask us" from a client (D-1225). `kind` is a key of `client_request_kinds.KINDS`,
+    held there rather than in a CHECK so a new kind needs no migration. At most one is open per
+    client, kind and subject, held by a unique partial index."""
+
+    __tablename__ = "client_requests"
+    __table_args__ = (
+        CheckConstraint(f"status IN {CLIENT_REQUEST_STATUSES!r}", name="status_enum"),
+        CheckConstraint("char_length(kind) BETWEEN 1 AND 40", name="kind_length"),
+        CheckConstraint(
+            f"char_length(subject) <= {CLIENT_REQUEST_SUBJECT_MAX}", name="subject_length"
+        ),
+        CheckConstraint(
+            f"note IS NULL OR char_length(note) BETWEEN 1 AND {CLIENT_REQUEST_TEXT_MAX}",
+            name="note_length",
+        ),
+        CheckConstraint(
+            f"answer IS NULL OR char_length(answer) BETWEEN 1 AND {CLIENT_REQUEST_TEXT_MAX}",
+            name="answer_length",
+        ),
+        CheckConstraint("(status = 'open') = (resolved_at IS NULL)", name="resolved_when_closed"),
+        CheckConstraint("status <> 'declined' OR answer IS NOT NULL", name="reason_when_declined"),
+        Index(
+            "uq_client_requests_one_open",
+            "tenant_id",
+            "kind",
+            "subject",
+            unique=True,
+            postgresql_where=text("status = 'open'"),
+        ),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    #: The person who asked; NULL once their user row is gone.
+    requested_by: Mapped[UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    #: Which one of a kind: a destination, a call, an address, a service. Empty for a kind
+    #: that is about the whole account.
+    subject: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    #: How the subject read when it was asked, as an operator sees it.
+    subject_label: Mapped[str | None] = mapped_column(Text, nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="open")
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    resolved_by: Mapped[UUID | None] = mapped_column(
+        ForeignKey("admin_users.id", ondelete="SET NULL"), nullable=True
+    )
+    #: What the operator wrote back: why not, or a word about what was done.
+    answer: Mapped[str | None] = mapped_column(Text, nullable=True)

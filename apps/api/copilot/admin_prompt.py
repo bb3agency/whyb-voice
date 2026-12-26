@@ -167,6 +167,8 @@ ADMIN_SYSTEM_PROMPT: Final = (
     "- admin_call_line_requests: clients waiting for more calls at once. On that client's "
     "page, admin_call_lines_raise answers one by raising the lines and "
     "admin_call_lines_decline declines it with the reason the client reads.\n"
+    "- admin_client_requests: everything else clients asked us for, answered on the Client "
+    "requests screen.\n"
     "- admin_dead_letters: the outbox's failed messages per job with the last error, and "
     "messages stuck or held for a release or the bulk worker.\n"
     "- verification_status: the open account's business verification (KYC) and what it "

@@ -105,6 +105,8 @@ function wallet(over: Partial<Wallet> = {}): Wallet {
 }
 
 const LEDGER_ROWS: WalletLedger = {
+  has_older: false,
+  older_open: false,
   entries: [
     {
       id: "11111111-1111-4111-8111-111111111111",

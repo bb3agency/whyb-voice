@@ -343,6 +343,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.tenancy.billing_address_routes import router as billing_address_router
     from apps.api.tenancy.business_copy_routes import router as business_copy_router
     from apps.api.tenancy.call_lines_routes import router as call_lines_router
+    from apps.api.tenancy.client_request_routes import router as client_requests_router
     from apps.api.tenancy.closure_routes import router as account_closure_router
     from apps.api.tenancy.profile_routes import admin_router as business_profile_admin_router
     from apps.api.tenancy.profile_routes import router as business_profile_router
@@ -471,6 +472,8 @@ def _mount_routers(application: FastAPI) -> None:
     application.include_router(reply_length_admin_router)
     # A client's calls at once (F7): `/v1/admin/organizations/{id}/call-lines`.
     application.include_router(call_lines_router)
+    # D-1225: what a client asks us for, and our yes or no.
+    application.include_router(client_requests_router)
     # D-889: suggested changes to what an agent's calls note.
     application.include_router(lead_suggestions_router)
     application.include_router(lead_suggestions_admin)

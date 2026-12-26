@@ -97,6 +97,13 @@ def clean_text(value: str | None) -> str | None:
     return stripped or None
 
 
+def trial_lines_sentence(lines: int, then: str) -> str:
+    """Why a trial gets no more calls at once, said from the number in force: it is a console
+    setting (`trial_client_lines`)."""
+    calls = "call" if lines == 1 else "calls"
+    return f"A free trial has {lines} {calls} at a time. Once you pay, you can {then}."
+
+
 async def open_request_for(session: AsyncSession, *, tenant_id: UUID) -> LineRequest | None:
     row = (
         await session.execute(
@@ -156,7 +163,7 @@ async def ask_for_more(
             kind="business_rule",
             code="call_lines_request_on_trial",
             title="More calls at once come with a paid account",
-            detail="A free trial has one call at a time. Once you pay, you can ask for more.",
+            detail=trial_lines_sentence(lines_now, "ask for more"),
         )
     already = await open_request_for(session, tenant_id=tenant_id)
     if already is not None:
@@ -342,5 +349,6 @@ __all__ = [
     "open_request_for",
     "requester_name",
     "resolved_recently",
+    "trial_lines_sentence",
     "wanted_phrase",
 ]

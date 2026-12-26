@@ -138,6 +138,14 @@ export const ADMIN_NAV: NavGroup[] = [
         action: "open the hold queue",
       },
       {
+        // D-1225: every "Ask us" pressed in the client console, answered with a yes or a no.
+        href: "/admin/client-requests",
+        label: "Client requests",
+        tab: "Requests",
+        permission: "admin:tenants",
+        action: "answer what clients ask for",
+      },
+      {
         // Complaints the phone company forwarded about a client's calls (TRAI's UCC process):
         // proof is due within seven days.
         href: "/admin/call-complaints",

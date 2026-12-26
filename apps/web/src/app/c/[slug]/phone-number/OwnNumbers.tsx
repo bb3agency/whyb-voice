@@ -1,5 +1,6 @@
 "use client";
 
+import { AskUs } from "@/components/askUs/AskUs";
 import { Section } from "@/components/console/section";
 
 /**
@@ -64,7 +65,6 @@ import { useNewNumber } from "@/lib/api/newNumbers";
 import { useClientRealm } from "@/lib/api/session";
 import { useFromHere, useWayBack } from "@/lib/useWayBack";
 import { useShellWallet } from "@/lib/api/wallet";
-import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 import { lookup } from "@/lib/lookup";
 
 import { StatusPill } from "@/components/console/statusPill";
@@ -194,7 +194,7 @@ const KYC_COPY: Record<string, string> = {
 const DETAILS_COPY: Record<string, string> = {
   none: "We send them for approval. Nothing for you to do.",
   submitted: "Being checked.",
-  needs_gst: "Needs your GST registration. Contact us.",
+  needs_gst: "Needs your GST registration.",
   unknown: "Status unclear. We keep checking.",
 };
 
@@ -345,20 +345,14 @@ function Journey({ status, children }: { status: OwnNumbersStatus; children?: Re
                 {/* The details sent are the verified ones, which Verify your business no
                     longer lets the owner change, so a correction goes through us. */}
                 {detailsStatus === "rejected" && (
-                  <a
-                    className={SECONDARY_BUTTON_SM}
-                    href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Correct our business details")}`}
-                  >
+                  <AskUs session={session} kind="business_details" look="button">
                     Ask us to correct them
-                  </a>
+                  </AskUs>
                 )}
                 {detailsStatus === "needs_gst" && (
-                  <a
-                    className={SECONDARY_BUTTON_SM}
-                    href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Our GST registration")}`}
-                  >
-                    Contact us
-                  </a>
+                  <AskUs session={session} kind="gst_details" look="button">
+                    Send us your GSTIN
+                  </AskUs>
                 )}
               </>
             )}

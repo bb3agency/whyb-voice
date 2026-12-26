@@ -2019,6 +2019,14 @@ export function formatISTDay(value: string | null | undefined): string | null {
  * year or more away, such as when credit lapses, where `formatIST`'s day and month alone
  * would not say which year. `null` when there is no instant or it does not parse.
  */
+/** "26 Dec", in IST: the day of something recent, inside a sentence. */
+export function formatISTDayShort(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const at = new Date(value);
+  if (Number.isNaN(at.getTime())) return null;
+  return at.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" });
+}
+
 export function formatISTDate(value: string | null | undefined): string | null {
   if (!value) return null;
   const at = new Date(value);

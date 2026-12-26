@@ -4532,6 +4532,8 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         await session.execute(text("DELETE FROM push_subscriptions"))
         # Requests for more calls at once: the account's own asks and our answers.
         await session.execute(text("DELETE FROM call_line_requests"))
+        # Everything else the account asked us for: its notes, addresses and our answers.
+        await session.execute(text("DELETE FROM client_requests"))
         # Pip's notes (D-936): ids and counts about this account, gone with it.
         await session.execute(text("DELETE FROM copilot_notes"))
         # The teach box and the improvement loop: saved tests hold callers' redacted lines,

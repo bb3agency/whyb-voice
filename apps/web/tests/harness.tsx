@@ -379,6 +379,10 @@ export function stubApi(routes: Routes): ApiCall[] {
         // default: every screen with a stage on it reads the names, and the contact editor reads
         // the columns. A test about either names the route itself.
         if (scoped === "GET /v1/lead-stages") return jsonResponse(PLATFORM_LEAD_STAGES);
+        // WHAT THE ACCOUNT ASKED US FOR (D-1225), answered "nothing" by default: every "Ask us" reads
+        // it. The operators' list of the same is empty. A test about one names the route.
+        if (scoped === "GET /v1/client-requests") return jsonResponse({ requests: [] });
+        if (scoped === "GET /v1/admin/client-requests") return jsonResponse([]);
         if (scoped === "GET /v1/lead-stages/suggestions") return jsonResponse({ suggestions: [] });
         if (scoped === "GET /v1/contact-import/columns") return jsonResponse({ columns: [] });
         // HELP AND THE SHELL (W12.3, W12.6, W7.3), answered with the quiet defaults: no support

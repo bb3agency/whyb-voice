@@ -1,5 +1,6 @@
 "use client";
 
+import { BiggerFiles } from "@/components/askUs/BiggerFiles";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useState, useRef } from "react";
 import { flushSync } from "react-dom";
@@ -570,6 +571,7 @@ export function LeadsScreen() {
       <div className="space-y-2 empty:hidden">
         <RestrictionNote reason={exportAccess.reason} />
         <RestrictionNote reason={mayEditLead.reason} />
+        <BiggerFiles session={session} error={exportLeads.error} code="lead_export_too_large" />
       </div>
 
       <div className="relative min-w-0">

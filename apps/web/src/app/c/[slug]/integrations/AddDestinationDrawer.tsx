@@ -200,7 +200,7 @@ export function AddDestinationDrawer({
             // refusal names, so a client who meets both hears one story.
             <SheetsUnavailable
               headline="Google Sheets delivery is not switched on for your account."
-              remediation="Send to your own system, or ask us to switch it on."
+              remediation="Send to your own system for now."
               footnote="This form appears once Sheets is on."
             />
           )}

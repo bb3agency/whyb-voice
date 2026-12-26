@@ -2043,6 +2043,14 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         "partial index `uq_call_line_requests_one_open` allows one open request per client — "
         "bounded by the client count, empty once operators have answered."
     ),
+    "GET /v1/client-requests": BoundedByConstruction(
+        by="the newest request of each kind and subject this account asked for, cut to 200 rows in "
+        "the query (`client_requests.current`)."
+    ),
+    "GET /v1/admin/client-requests": BoundedByConstruction(
+        by="the OPEN requests of every client: at most `client_requests.MAX_OPEN` (20) for each "
+        "client, held at the insert, and empty once operators have answered."
+    ),
     "GET /v1/ops/call-capacity": BoundedByConstruction(
         by="the clients waiting for a line now, cut to `WAITING_NAMED` (100) in the route; "
         "`clients_waiting` beside the list counts them all."

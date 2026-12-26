@@ -343,7 +343,7 @@ describe("the account's default model tier", () => {
       expect(container.textContent).toContain("Calls use our standard model"),
     );
     // "Ask us" comes with the way to ask, not as a dead end.
-    expect(screen.getByRole("link", { name: "Contact us" }).getAttribute("href")).toMatch(/^mailto:.*Switch%20on/);
+    expect(screen.getByRole("button", { name: "Ask us to switch it on" })).toBeTruthy();
     // Following the default stays possible; pinning a tier that cannot run does not.
     await waitFor(() => expect(radio(/^WHYB Voice's default/).disabled).toBe(false));
     expect(radio(/^Standard/).disabled).toBe(true);

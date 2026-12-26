@@ -71,7 +71,7 @@ export interface StatusCopy {
 export const PE_STATUS_COPY: Record<PeStatus, StatusCopy> = {
   not_started: {
     label: "Not started",
-    next: "Not filed yet. Ask us to start it.",
+    next: "Not filed yet.",
   },
   submitted: {
     label: "With the registrar",
@@ -80,11 +80,11 @@ export const PE_STATUS_COPY: Record<PeStatus, StatusCopy> = {
   active: { label: "Active", next: "Approved by the registrar." },
   suspended: {
     label: "Suspended",
-    next: "Suspended by the registrar. Ask us what they need.",
+    next: "Suspended by the registrar.",
   },
   rejected: {
     label: "Rejected",
-    next: "Refused by the registrar. Ask us to file it again.",
+    next: "Refused by the registrar.",
   },
 };
 

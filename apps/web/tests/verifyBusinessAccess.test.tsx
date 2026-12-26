@@ -401,7 +401,7 @@ describe("DigiLocker asked for and unavailable", () => {
     );
     expect(await screen.findByText(/DigiLocker is down for now/)).toBeTruthy();
     // The button under it says what to do (Y5-06).
-    expect(screen.getByRole("link", { name: "Contact us" }).getAttribute("href")).toMatch(/^mailto:/);
+    expect(screen.getByRole("button", { name: "Ask us for another way" })).toBeTruthy();
     expect(screen.queryByText(/Upload the PAN card instead/)).toBeNull();
   });
 });

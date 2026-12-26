@@ -264,13 +264,13 @@ describe("the three steps, as the server names them", () => {
     expect(await screen.findByText("We send them once you add credit.")).toBeTruthy();
   });
 
-  it("asks a business with no GST registration to contact us", async () => {
+  it("takes the GST registration of a business that has none on file", async () => {
     await renderClientPage(
       <PhoneNumberPage />,
       routes(status({ step: "business_details", business_status: "needs_gst" })),
     );
     expect(await screen.findByText(/Needs your GST registration/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Contact us" }).getAttribute("href")).toMatch(/^mailto:/);
+    expect(screen.getByRole("button", { name: "Send us your GSTIN" })).toBeTruthy();
   });
 
   it("shows a rejection's review note and a way to have it corrected", async () => {
@@ -286,7 +286,7 @@ describe("the three steps, as the server names them", () => {
     );
     expect(await screen.findByText("The name on the certificate does not match.")).toBeTruthy();
     // The details sent are the verified ones, which the owner can no longer edit.
-    expect(screen.getByRole("link", { name: "Ask us to correct them" }).getAttribute("href")).toMatch(/^mailto:/);
+    expect(screen.getByRole("button", { name: "Ask us to correct them" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Verify your business" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
   });
