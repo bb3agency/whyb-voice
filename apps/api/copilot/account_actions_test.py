@@ -266,6 +266,17 @@ async def test_an_owner_invitation_runs_once_its_code_is_checked() -> None:
     assert checked == ["invite_owner:{org}:owner2@example.com"]
 
 
+async def test_an_invitation_proposal_states_the_life_the_link_has(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("apps.api.admin.service.INVITE_TTL", timedelta(hours=48))
+    tenant_id, _slug, token = await _make_tenant()
+    proposal = await _propose(
+        tenant_id, token, "team_invite", {"email": "desk@example.com", "role": "staff"}
+    )
+    assert "for 48 hours" in proposal.summary
+
+
 async def test_a_staff_invitation_needs_no_code() -> None:
     tenant_id, _slug, token = await _make_tenant()
     proposal = await _propose(

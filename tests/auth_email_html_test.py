@@ -19,8 +19,10 @@ tests below pin the parts that are correctness rather than taste:
 from __future__ import annotations
 
 import re
+from datetime import timedelta
 
 import pytest
+from apps.api.authn.tokens import TOKEN_LIFETIMES
 from apps.api.core import brand, console_links
 from apps.workers import email_render
 
@@ -152,6 +154,24 @@ def test_an_invitation_names_the_business_and_the_teammate() -> None:
     assert message.subject == f"Ravi Kumar invited you to Acme Homes on {brand.PRODUCT}"
     assert f"Join Acme Homes on {brand.PRODUCT}" in message.text
     assert "expires in 72 hours" in message.text
+
+
+def test_a_mailed_link_says_the_life_its_own_clock_gives_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(email_render, "INVITE_TTL", timedelta(hours=48))
+    message = email_render.render("invite_password", "client", "tok", business="Acme Homes")
+    assert message.text.count("expires in 48 hours") == 1
+    assert "The link expires in 48 hours." in message.html
+    for kind, realm in (
+        ("password_reset", "client"),
+        ("signup_existing_account", "client"),
+        ("admin_bootstrap", "admin"),
+    ):
+        token = "admin_bootstrap" if kind == "admin_bootstrap" else "password_reset"
+        hours = TOKEN_LIFETIMES[token] // timedelta(hours=1)
+        said = "one hour" if hours == 1 else f"{hours} hours"
+        assert f"expires in {said}" in email_render.render(kind, realm, "tok").text, kind
 
 
 def test_an_invitation_from_our_own_console_names_the_business_alone() -> None:

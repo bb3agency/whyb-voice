@@ -633,6 +633,12 @@ FORWARDING_LINE_TEST: Final = ActionTool(
 _ROLE_WORDS: Final = {"owner": "an owner", "staff": "staff"}
 
 
+def _invite_hours() -> int:
+    from apps.api.admin import service
+
+    return int(service.INVITE_TTL.total_seconds() // 3600)
+
+
 class _InviteArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -654,7 +660,7 @@ async def _plan_team_invite(
         title="Invite someone to your team",
         summary=(
             f"Email an invitation to {email} to join as {_ROLE_WORDS[parsed.role]}. "
-            "The link works once, for 72 hours."
+            f"The link works once, for {_invite_hours()} hours."
         ),
         current=None,
         proposed=f"{email} · {parsed.role}",
@@ -930,7 +936,8 @@ async def _plan_invitation(
         object_id=str(parsed.invitation_id),
         title="Send the invitation again" if resend else "Cancel an invitation",
         summary=(
-            f"Email {email} a new link; the old one stops working and the 72 hours restart."
+            f"Email {email} a new link; the old one stops working and "
+            f"the {_invite_hours()} hours restart."
             if resend
             else f"The link sent to {email} stops working. If that address is on your list for "
             "caller alerts, it comes off."

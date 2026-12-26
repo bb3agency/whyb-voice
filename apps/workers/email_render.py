@@ -12,9 +12,10 @@ inbox preview read. Content guards run on the values before they arrive here (`r
 the hot-lead summary, `assert_text_carries_no_call_content` for the weekly digest), and
 nothing here adds a value of its own.
 
-A one-time code's expiry is read from `authn/otp.OTP_LIFETIME`, so the mail cannot promise a
-window the verifier does not keep. The HTML's Outlook and Gmail constraints are in
-`apps/api/core/email_layout`.
+A one-time code's expiry is read from `authn/otp.OTP_LIFETIME`, a sign-in link's from
+`authn/tokens.TOKEN_LIFETIMES` and an invitation's from `admin/service.INVITE_TTL`, so the
+mail cannot promise a window the verifier does not keep. The HTML's Outlook and Gmail
+constraints are in `apps/api/core/email_layout`.
 
 Client-facing text names no provider (D-679).
 """
@@ -24,10 +25,13 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import timedelta
 from html import escape
 from typing import Final
 
+from apps.api.admin.service import INVITE_TTL
 from apps.api.authn.otp import OTP_LIFETIME
+from apps.api.authn.tokens import TOKEN_LIFETIMES
 from apps.api.core import brand, console_links
 from apps.api.core import email_layout as layout
 from apps.api.core.brand import PRODUCT
@@ -235,6 +239,16 @@ def _name(value: str | None) -> str:
     return line if len(line) <= _NAME_MAX else line[: _NAME_MAX - 1].rstrip() + "…"
 
 
+def _in_words(life: timedelta) -> str:
+    """How long a mailed link works, as a sentence says it: "one hour"."""
+    hours = int(life.total_seconds() // 3600)
+    return "one hour" if hours == 1 else f"{hours} hours"
+
+
+_RESET_LIFE: Final = _in_words(TOKEN_LIFETIMES["password_reset"])
+_SETUP_LIFE: Final = _in_words(TOKEN_LIFETIMES["admin_bootstrap"])
+
+
 def _invitation(*, url: str, business: str, inviter: str) -> Email:
     if business and inviter:
         subject = f"{inviter} invited you to {business} on {PRODUCT}"
@@ -245,15 +259,16 @@ def _invitation(*, url: str, business: str, inviter: str) -> Email:
     else:
         subject = SUBJECTS["invite_password"]
         lead = "You have been invited to join a team. Set a password to get started."
+    life = _in_words(INVITE_TTL)
     return product_email(
         subject=subject,
-        preheader="Set your password to join. The link expires in 72 hours.",
+        preheader=f"Set your password to join. The link expires in {life}.",
         heading=f"Join {business or 'your team'} on {PRODUCT}",
         lines=[lead],
         cta="Accept the invitation",
         url=url,
         note=(
-            "The link works once and expires in 72 hours. If you were not expecting this, you "
+            f"The link works once and expires in {life}. If you were not expecting this, you "
             "can ignore this email. Nothing happens until the link is opened."
         ),
         reason=f"You got this because someone invited this email address to {PRODUCT}.",
@@ -272,14 +287,14 @@ def render(
     if kind == "password_reset":
         return product_email(
             subject=subject,
-            preheader="Choose a new password. The link expires in one hour.",
+            preheader=f"Choose a new password. The link expires in {_RESET_LIFE}.",
             heading="Reset your password",
             lines=["Choose a new password with the button below."],
             cta="Choose a new password",
             url=console_links.password_reset_link(realm, secret),
             note=(
-                "The link works once and expires in one hour. If you didn't ask for this, you "
-                "can ignore this email. Your password has not changed."
+                f"The link works once and expires in {_RESET_LIFE}. If you "
+                "didn't ask for this, you can ignore this email. Your password has not changed."
             ),
             reason=SECURITY_REASON,
         )
@@ -303,8 +318,8 @@ def render(
             cta="Choose a new password",
             url=console_links.password_reset_link(realm, secret),
             note=(
-                "The link works once and expires in one hour. If this wasn't you, you can "
-                "ignore this email. Your account and password have not changed."
+                f"The link works once and expires in {_RESET_LIFE}. If this "
+                "wasn't you, you can ignore this email. Your account and password have not changed."
             ),
             reason=SECURITY_REASON,
         )
@@ -318,8 +333,8 @@ def render(
             cta="Set your password",
             url=console_links.admin_bootstrap_link(secret),
             note=(
-                "The link works once and expires in one hour. If it expires, ask whoever gave "
-                "you the account to send another."
+                f"The link works once and expires in {_SETUP_LIFE}. If it "
+                "expires, ask whoever gave you the account to send another."
             ),
             reason=(
                 "You got this because an administrator account was created for this email address."
