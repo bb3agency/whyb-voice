@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { ProblemNotice, Skeleton, formatCount, formatDecimal, formatINR } from "@/components/ui";
 import { FlashValue } from "@/components/console/valueFlash";
+import { isPrepaid } from "@/lib/api/billing";
 import type { UsagePanel, useUsage } from "@/lib/api/hooks";
 
 import { MoneyRowPending } from "./moneyRow";
@@ -44,7 +45,9 @@ export function SpendThisMonth({
   const metric = (
     <div>
       <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-body">
-        <span className="text-ink-muted">Spend this month</span>
+        {/* On credit this is the calls alone: a number's rent leaves the same credit and is not in it,
+            so "spend" beside the credit left would not add up. */}
+        <span className="text-ink-muted">{isPrepaid(usage.data.plan_tier) ? "Spent on calls this month" : "Spend this month"}</span>
         <span className="font-semibold tabular-nums text-ink">
           <FlashValue value={usage.data.month_charges_inr}>{formatINR(usage.data.month_charges_inr)}</FlashValue>
         </span>

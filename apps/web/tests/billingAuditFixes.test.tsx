@@ -57,7 +57,7 @@ function usage(over: Partial<UsagePanel>): UsagePanel {
 describe("the month's tiles (OB-4)", () => {
   it("shows a prepaid wallet what it spent, never plan overage", () => {
     const tiles = monthTiles(usage({}));
-    expect(tiles.map((tile) => tile.label)).toEqual(["Minutes used", "Calls", "Spent this month"]);
+    expect(tiles.map((tile) => tile.label)).toEqual(["Minutes used", "Calls", "Spent on calls"]);
     expect(tiles[2].value).toBe("₹56.3");
     expect(tiles[2].hint).toBe("Taken from your credit");
   });

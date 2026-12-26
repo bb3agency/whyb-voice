@@ -193,7 +193,7 @@ export function MonthCharges({ session, slug }: { session: Session; slug: string
       variant="inline"
       headingLevel={3}
       title="This month's charges"
-      // A prepaid month's total is the "Spent this month" figure just above it.
+      // A prepaid month's total is the "Spent on calls" figure just above it.
       subtitle={
         isPrepaid(data.plan_tier)
           ? "What the month's spending is made of"
@@ -636,7 +636,7 @@ function describeLimit(minutes: number | null, spend: string | null): string {
  * The month's four figures. An invoiced plan counts minutes against what it includes, so it
  * shows the minutes past the plan and what they cost. A prepaid wallet has no plan to go past
  * (e2e audit OB-4: it read "Extra charges ₹0" beside a ₹4.5 minute), so it shows what the
- * month has taken from the wallet — `month_charges_inr`, the lot splits' own total — and,
+ * month's calls have taken from the wallet — `month_charges_inr`, which holds no number rent — and,
  * during a free trial, says nothing was charged.
  */
 export function monthTiles(data: UsagePanel): StatItem[] {
@@ -651,7 +651,7 @@ export function monthTiles(data: UsagePanel): StatItem[] {
       minutes,
       calls,
       {
-        label: "Spent this month",
+        label: "Spent on calls",
         value: formatINR(data.month_charges_inr),
         hint: data.trial.active ? "Free trial: nothing charged" : "Taken from your credit",
       },

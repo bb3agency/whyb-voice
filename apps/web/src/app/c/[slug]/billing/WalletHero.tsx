@@ -58,7 +58,7 @@ export function WalletHero({
    * divides one balance by one list rate, which lots exist to stop being true (D-547).
    */
   lots: WalletLots | undefined;
-  /** This month's total, the server's own; absent for a session that may not see spending. */
+  /** What this month's calls took, the server's own (a number's rent is not in it); absent for a session that may not see spending. */
   spentThisMonth?: string;
 }) {
   const trial = activeTrial(wallet);
@@ -110,7 +110,7 @@ export function WalletHero({
             {pricedTiers(lots).map((tier) => (
               <Figure key={tier.voice_tier} label={`On ${tier.label}`} value={`About ${formatWhole(tier.minutes_left ?? "")} min`} />
             ))}
-            {spentThisMonth !== undefined && <Figure label="Spent this month" value={formatINR(spentThisMonth)} />}
+            {spentThisMonth !== undefined && <Figure label="Spent on calls this month" value={formatINR(spentThisMonth)} />}
           </dl>
         </div>
         {(owed !== null || (lapse && lapseDay) || trial !== null) && (
