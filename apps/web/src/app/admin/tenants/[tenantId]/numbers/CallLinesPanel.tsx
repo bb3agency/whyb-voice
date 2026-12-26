@@ -174,6 +174,11 @@ export function CallLinesPanel({ tenantId, canWrite }: { tenantId: string; canWr
                     max={data.max_lines}
                     optional
                   />
+                  {data.account_ceiling !== null && value !== null && value > data.account_ceiling ? (
+                    <p role="status" className="text-meta text-warn">
+                      All clients together have {data.account_ceiling}, so {value} can never ring at once.
+                    </p>
+                  ) : null}
                   <div className="flex items-center gap-3">
                     <ActionButton type="submit" status={saveFeedback.status} successLabel="Saved">
                       Save
