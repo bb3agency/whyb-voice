@@ -256,13 +256,14 @@ export function Actions({
         </Section>
         <SentenceCard title="Live information, and after the call">
           <PublicLookups agentId={agentId} session={session} canChange={write.allowed} onWithheld={onWithheld} />
+          {/* "Open", not "Set up": the account may have its sheet or its follow-ups already. */}
           <SentenceRow
             icon={Sheet}
             place="green"
             plain
             end={
               <Link className={`${TEXT_ACTION} mx-0 -mr-2`} href={href(`/c/${session.orgSlug}/integrations#${SEND_RESULTS}`)}>
-                Set up<span className="sr-only">: send results to a sheet or CRM</span>
+                Open<span className="sr-only">: send results to a sheet or CRM</span>
               </Link>
             }
           >
@@ -274,7 +275,7 @@ export function Actions({
             plain
             end={
               <Link className={`${TEXT_ACTION} mx-0 -mr-2`} href={href(`/c/${session.orgSlug}/follow-ups`)}>
-                Set up<span className="sr-only">: follow up after a call</span>
+                Open<span className="sr-only">: follow up after a call</span>
               </Link>
             }
           >
