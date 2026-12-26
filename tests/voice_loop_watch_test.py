@@ -208,6 +208,22 @@ async def test_the_hold_on_dials_is_not_lifted_while_the_loop_is_down(
     assert await PipecatEngine().find_placed_call(outage.PROBE_REFERENCE) is None
 
 
+async def test_the_hold_stands_while_the_loop_is_down_and_lifts_when_it_answers(
+    asked: list[Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The loop's refusal of the probe is the hold's own error, which is not "an answer about the
+    request": read as one, every probe ended the hold and the next people were dialled for nothing."""
+    await outage.hold_now()
+    monkeypatch.setattr(pipecat, "loop_reading", loop_says("down"))
+    refusal = await outage.dial_hold_refusal()
+    assert refusal is not None and refusal.code == outage.OUTAGE_HOLD_CODE
+    assert await outage.hold_is_on()
+    monkeypatch.setattr(pipecat, "loop_reading", loop_says("takes_calls"))
+    await get_redis().delete(outage._key("probe"))
+    assert await outage.dial_hold_refusal() is None
+    assert not await outage.hold_is_on()
+
+
 async def _on_the_loop() -> list[tuple[UUID, str]]:
     async with untenanted_session() as session:
         rows = await session.execute(

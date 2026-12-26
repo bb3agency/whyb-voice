@@ -213,7 +213,10 @@ async def _engine_answers() -> bool:
         # The same reading as the trip: a refusal the vendor answered (a 4xx, a 429, a page
         # we could not use) is the engine up, and holding on it would keep every dial
         # refused until `HOLD_MAX_S` while `POST /calls` itself works.
-        if not counts_as_engine_down(exc):
+        # Our own call loop answers the probe with this hold's own refusal while it is down
+        # (`PipecatEngine.find_placed_call`): that is the loop saying it takes no call.
+        still_down = isinstance(exc, ProblemError) and exc.code == OUTAGE_HOLD_CODE
+        if not still_down and not counts_as_engine_down(exc):
             log.info("engine_dial_hold_probe_refused", extra={"error": type(exc).__name__})
             return True
         log.info("engine_dial_hold_probe_failed", extra={"error": type(exc).__name__})
