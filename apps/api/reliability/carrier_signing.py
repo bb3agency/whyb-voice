@@ -14,7 +14,10 @@ separated, so either token on its own verifies a request. A token replaced in th
 accepted for `RETIRED_S` beside the new one, which covers the minute it takes to reach here.
 
 Failure is closed. No token kept, an unreadable one, or Redis that cannot say and nothing held:
-every Plivo request is refused, and the route raises `webhook_intake_unavailable` saying which.
+every Plivo request is refused, and the route raises `webhook_intake_unavailable` saying which. A
+process that already holds a token goes on with it while Redis is away, and for `LOST_S` when
+Redis is back and has none: a Redis that came back empty has lost the token, and until the workers
+kept it again every caller of every client would be refused, the fallback address included.
 """
 
 from __future__ import annotations
@@ -22,7 +25,7 @@ from __future__ import annotations
 import json
 import time
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final
 
 from whyb_shared.plivo_signature import (
@@ -46,12 +49,17 @@ KEPT_S: Final = 86_400
 RETIRED_S: Final = 3_600
 #: How long voice-runtime believes what it read.
 HELD_S: Final = 15.0
+#: How long it goes on with a token Redis no longer has: the workers start again and keep it within
+#: two minutes. One taken away on purpose lives on as long, less than one replaced (`RETIRED_S`).
+LOST_S: Final = 300.0
 
 
 @dataclass(frozen=True, slots=True)
 class _Held:
     tokens: tuple[str, ...]
+    #: When Redis was last asked, and when it last had them.
     read_at: float
+    had_at: float
 
 
 _held: _Held | None = None
@@ -120,11 +128,19 @@ async def plivo_tokens() -> tuple[str, ...]:
     except (ValueError, TypeError):
         kept = None
     except Exception as exc:
-        # Redis cannot say: what was read before still stands, a moment longer.
+        # Redis cannot say: what was read before still stands. It is asked again after `HELD_S`, not
+        # by the next request, because a Redis that is silent keeps each caller two seconds.
         log.warning("carrier_signing_unread", extra={"error": type(exc).__name__})
-        return _held.tokens if _held is not None else ()
+        if _held is None:
+            return ()
+        _held = replace(_held, read_at=time.monotonic())
+        return _held.tokens
+    if kept is None and _held is not None and _held.tokens and now - _held.had_at < LOST_S:
+        log.warning("carrier_signing_lost")
+        _held = replace(_held, read_at=now)
+        return _held.tokens
     tokens = tuple(token for token, _ in _tokens_in(kept or {}, time.time()))
-    _held = _Held(tokens, now)
+    _held = _Held(tokens, now, now)
     return tokens
 
 

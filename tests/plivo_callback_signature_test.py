@@ -267,6 +267,65 @@ async def test_a_kept_token_nobody_can_open_is_no_token(hooks: httpx.AsyncClient
     assert await carrier_signing.plivo_tokens() == ()
 
 
+class _Clock:
+    """`carrier_signing.time` with a monotonic clock the test moves."""
+
+    def __init__(self) -> None:
+        self.moved = 0.0
+
+    def monotonic(self) -> float:
+        return time.monotonic() + self.moved
+
+    def time(self) -> float:
+        return time.time()
+
+
+async def test_a_store_that_came_back_empty_refuses_no_caller(
+    hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The workers keep the token once a minute, and start again first when Redis did."""
+    clock = _Clock()
+    monkeypatch.setattr(carrier_signing, "time", clock)
+    await carrier_signing.keep_plivo_token(TOKEN)
+    path = _at("plivo/answer")
+
+    async def ring() -> int:
+        signed = plivo_headers(_as_written(path), params=FORM)
+        return (await _post(hooks, path, signed))[0].status_code
+
+    assert await ring() == 200
+    await get_redis().delete(carrier_signing.KEY)
+    for _minute in range(4):
+        clock.moved += 60
+        assert await ring() == 200
+    clock.moved += carrier_signing.LOST_S
+    assert await ring() == 503, "a token that is not coming back is not believed for ever"
+    await carrier_signing.keep_plivo_token(TOKEN)
+    clock.moved += carrier_signing.HELD_S + 1
+    assert await ring() == 200
+
+
+async def test_a_silent_store_is_asked_by_one_caller_not_by_each(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock, asked = _Clock(), 0
+    monkeypatch.setattr(carrier_signing, "time", clock)
+    await carrier_signing.keep_plivo_token(TOKEN)
+    assert await carrier_signing.plivo_tokens() == (TOKEN,)
+
+    class Silent:
+        async def get(self, _key: str) -> str:
+            nonlocal asked
+            asked += 1
+            raise TimeoutError
+
+    monkeypatch.setattr(carrier_signing, "get_redis", Silent)
+    clock.moved += carrier_signing.HELD_S + 1
+    for _caller in range(5):
+        assert await carrier_signing.plivo_tokens() == (TOKEN,)
+    assert asked == 1
+
+
 async def test_exotel_is_checked_by_our_key_alone(
     hooks: httpx.AsyncClient, queued: list[dict[str, Any]]
 ) -> None:
