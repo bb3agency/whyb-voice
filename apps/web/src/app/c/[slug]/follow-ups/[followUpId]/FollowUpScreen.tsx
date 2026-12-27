@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
@@ -27,7 +27,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { lookup } from "@/lib/lookup";
 
 import { RecordLoading } from "../../ClientPageTop";
-import { STATUS_TONES, STATUS_WORDS, triggerWords } from "../followUpCopy";
+import { STATUS_TONES, STATUS_WORDS } from "../followUpCopy";
 import { isFollowUpConflict, useConflictToast } from "./conflict";
 import { PublishPanel } from "./PublishPanel";
 import { ResultsTab } from "./ResultsTab";
@@ -71,7 +71,8 @@ export function FollowUpScreen({ followUpId }: { followUpId: string }) {
           fields: [],
           facts: [
             { key: "status", label: "Status", value: lookup(STATUS_WORDS, data.status) ?? data.status },
-            { key: "starts", label: "What starts it", value: triggerWords(data.trigger) },
+            { key: "starts", label: "What starts it", value: data.starts_when },
+            { key: "rules", label: "How it goes on and ends, where not as usual", value: data.rules.join(". ") || "as usual" },
             { key: "steps", label: "Steps", value: data.steps.map((step) => step.summary).join(" → ") },
             {
               key: "unpublished",
@@ -129,7 +130,12 @@ export function FollowUpScreen({ followUpId }: { followUpId: string }) {
         }
         summary={
           <>
-            <span>{`Starts when: ${triggerWords(data.trigger)}`}</span>.{" "}
+            <span>{`Starts when: ${data.starts_when}`}</span>.{" "}
+            {data.rules.map((rule) => (
+              <Fragment key={rule}>
+                <span>{rule}</span>.{" "}
+              </Fragment>
+            ))}
             {data.live_version ? (
               <>
                 <span>Published {formatIST(data.live_version.published_at)}</span>.{" "}

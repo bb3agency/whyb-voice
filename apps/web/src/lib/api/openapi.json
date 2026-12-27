@@ -640,6 +640,54 @@
         "title": "AddHostedVoiceIn",
         "type": "object"
       },
+      "AddLeadIn": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "phone"
+        ],
+        "title": "AddLeadIn",
+        "type": "object"
+      },
+      "AddLeadOut": {
+        "additionalProperties": false,
+        "properties": {
+          "added": {
+            "title": "Added",
+            "type": "boolean"
+          },
+          "lead_id": {
+            "format": "uuid",
+            "title": "Lead Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lead_id",
+          "added"
+        ],
+        "title": "AddLeadOut",
+        "type": "object"
+      },
       "AddLeadsIn": {
         "additionalProperties": false,
         "description": "Exactly one of: named leads (a selection) or a `lens` (D-893 F2: the one lead\ndefinition the Leads table, its exports, the campaign's own picker and Pip read).",
@@ -12452,7 +12500,7 @@
       },
       "CallGroupOut": {
         "additionalProperties": false,
-        "description": "One caller, outcome or agent and its calls in the range. A caller is its lead, or\nthe number when no lead was filed; the number itself is never sent, only its last two\ndigits (`number_tail`).",
+        "description": "One caller, outcome or agent and its calls in the range. A caller is one number,\nwhichever agents they spoke with, shown by its latest lead; the number itself is never\nsent, only its last two digits (`number_tail`).",
         "properties": {
           "answered": {
             "title": "Answered",
@@ -18650,9 +18698,26 @@
         "additionalProperties": false,
         "description": "One captured detail under the name it was captured with (`crm/captured.py`).\n\n`core` marks the details every business captures (`whyb_shared.lead_fields`);\n`current` is False for a detail the agent no longer captures, whose value is still shown.\n`unlisted` is what the caller said for a choice detail none of whose choices fitted\n(D-889); `value` is then null, because the nearest choice would have been wrong.",
         "properties": {
+          "choices": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
           "core": {
             "title": "Core",
             "type": "boolean"
+          },
+          "correction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CorrectionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "current": {
             "title": "Current",
@@ -26504,6 +26569,51 @@
         "title": "CoreLabelsIn",
         "type": "object"
       },
+      "CorrectionOut": {
+        "additionalProperties": false,
+        "description": "A detail a person corrected on the lead's page (`crm/corrections.py`).",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "heard": {
+            "title": "Heard"
+          },
+          "heard_call_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heard Call Id"
+          },
+          "value": {
+            "title": "Value"
+          }
+        },
+        "required": [
+          "at"
+        ],
+        "title": "CorrectionOut",
+        "type": "object"
+      },
       "CostAttestIn": {
         "additionalProperties": false,
         "properties": {
@@ -29953,6 +30063,29 @@
           "name"
         ],
         "title": "DestinationJobOut",
+        "type": "object"
+      },
+      "DetailCorrectionIn": {
+        "additionalProperties": false,
+        "description": "One captured detail as a person corrects it (`PUT /v1/leads/{id}/captured/{key}`).",
+        "properties": {
+          "expected": {
+            "title": "Expected"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "title": "DetailCorrectionIn",
         "type": "object"
       },
       "DiagnosisStepOut": {
@@ -36698,6 +36831,13 @@
             "title": "Problems",
             "type": "array"
           },
+          "rules": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
           "settings": {
             "$ref": "#/components/schemas/Settings"
           },
@@ -36723,6 +36863,10 @@
               }
             ],
             "title": "Starter"
+          },
+          "starts_when": {
+            "title": "Starts When",
+            "type": "string"
           },
           "status": {
             "enum": [
@@ -36821,7 +36965,9 @@
           "status",
           "starter",
           "trigger",
+          "starts_when",
           "settings",
+          "rules",
           "steps",
           "has_unpublished_changes",
           "live_version",
@@ -37180,6 +37326,10 @@
           "settings": {
             "$ref": "#/components/schemas/Settings"
           },
+          "starts_when": {
+            "title": "Starts When",
+            "type": "string"
+          },
           "steps": {
             "items": {
               "discriminator": {
@@ -37261,6 +37411,7 @@
           "name",
           "description",
           "trigger",
+          "starts_when",
           "steps",
           "settings",
           "available",
@@ -130274,6 +130425,44 @@
         "x-whyb-permission": "org:manage"
       }
     },
+    "/v1/leads": {
+      "post": {
+        "operationId": "add_one_lead_v1_leads_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddLeadIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddLeadOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Add one person to the leads by hand; nobody is called",
+        "tags": [
+          "crm"
+        ],
+        "x-whyb-permission": "leads:write"
+      }
+    },
     "/v1/leads/bulk": {
       "post": {
         "description": "Move many leads at once, and report what happened to each of them.\n\n**`leads:write` and no new permission.** Both actions are the ones the row already\noffers inline, done to more rows at a time; a bulk-only permission would be a fourth\nRBAC entry every role holds exactly when it holds `leads:write`. `leads:write` is in\n`MUTATING_PERMISSIONS`, so a D-22 impersonating operator is refused this for free.\n\n**No `Idempotency-Key`, and that is a property rather than an omission.** The\nreliability triad asks for one where a repeat has a side effect that cannot be undone\n\u2014 a phone ringing twice (`POST /leads/{id}/call`), a campaign launched twice. Here a\nrepeat is *the same request*: `status` and `assigned_to` are single-value fields, so\nthe second run finds every lead already in the target state and answers\n`unchanged: N` with no timeline rows written (`db/transition.py`). The idempotency\nthat matters is in the write, not in a key.\n\n**200, always, when the request itself was well-formed.** A lead the action could not\nmove is a per-item outcome in `failures`, not an HTTP error \u2014 the same shape\n`POST /leads/{id}/call` uses for a compliance refusal, and the reason RFC-9457 stays\nreserved for \"the request failed\". The one case that IS a request failure: a set that\nmoved out from under a confirmation (`lead_bulk_set_moved`). A filter matching more\nthan `MAX_BULK_LEADS` runs as an approved plan in the background (D-893) and the\nresponse carries its `plan_id`.",
@@ -130799,6 +130988,68 @@
           "crm"
         ],
         "x-whyb-permission": "leads:read"
+      }
+    },
+    "/v1/leads/{lead_id}/captured/{key}": {
+      "put": {
+        "description": "The correction stands over every later call and is on the lead's timeline with who made\nit (`crm/corrections`). A corrected name renames the lead, which is the name the agent\ngreets them by.",
+        "operationId": "correct_lead_captured_v1_leads__lead_id__captured__key__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lead Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DetailCorrectionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapturedFieldsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Correct one captured detail of a lead",
+        "tags": [
+          "crm"
+        ],
+        "x-whyb-permission": "leads:write"
       }
     },
     "/v1/leads/{lead_id}/notes": {
