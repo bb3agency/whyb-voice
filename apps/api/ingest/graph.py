@@ -33,17 +33,19 @@ OPERATIONS §2b is that gate.
   question (multi-select), and the names are whatever the client called their form
   fields, not a fixed schema. Same gist, and the shape `meta.flatten_field_data`
   already normalizes.
-- **The version is PINNED, in code, deliberately.** Meta ships roughly two Graph
-  versions a year and each is supported about two years; an unpinned call silently
-  follows whatever "current" means on the day, which is a breaking change nobody
-  chose. `v26.0` is the version Meta's OWN SDKs pin on `main` — first-party code, which
+- **The version is PINNED, in code, deliberately.** An unpinned call silently follows
+  whatever "current" means on the day, which is a breaking change nobody chose. `v26.0` is
+  the version Meta's OWN SDKs pin on `main` — first-party code, which
   is the strongest source available while the docs site is blocked:
   <https://raw.githubusercontent.com/facebook/facebook-python-business-sdk/main/facebook_business/apiconfig.py>
   (`'API_VERSION': 'v26.0'`) and
   <https://raw.githubusercontent.com/facebook/facebook-nodejs-business-sdk/main/src/api.js>
-  (`static get VERSION(): string { return 'v26.0'; }`). Released 2026-07-29 per
-  ppc.land's version report (secondary; egress-blocked, read via search summary), which
-  puts its two-year support window comfortably past anything we plan against. Bumping it
+  (`static get VERSION(): string { return 'v26.0'; }`). Released 29 Jul 2026, with no end
+  date yet (developers.facebook.com/docs/graph-api/changelog, through a search on 27 Dec
+  2026). Meta ends a version for its Marketing API, whose guide documents this read, about a
+  year after its release (v25.0: 18 Feb 2026 to 23 Feb 2027, …/marketing-api-changelog, same
+  day), not the two years of the Graph API. Which of the two clocks this read follows is NOT
+  verified, so v26.0 is to be moved before July 2027. Bumping it
   is a code change with a test run, NOT an environment variable — a config knob here
   would let an operator select a sunset version at 3am.
 - **The token goes in `Authorization: Bearer …`, not in the query string.** Meta

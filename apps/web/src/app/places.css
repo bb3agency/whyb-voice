@@ -86,9 +86,17 @@
   :root:has([data-campaign-top]) [data-slot="page-top"] > :last-child > * {
     flex: none;
   }
+  /* They go under it where the title's longest word has no room beside them: "Voices" broke after
+     its fifth letter. `break-word`, because `anywhere` lets a word count as one letter wide. */
   :root:has([data-campaign-top="list"]) [data-slot="page-top"] {
-    flex-wrap: nowrap;
     align-items: center;
+  }
+  :root:has([data-campaign-top="list"]) [data-slot="page-top"] > :nth-child(2) {
+    flex: 1 1 0;
+    min-width: min-content;
+  }
+  :root:has([data-campaign-top="list"]) [data-slot="page-top"] h1 {
+    overflow-wrap: break-word;
   }
   :root:has([data-campaign-top="list"]) [data-slot="page-top"] > :last-child {
     width: auto;

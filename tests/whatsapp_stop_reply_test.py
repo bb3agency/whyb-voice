@@ -10,7 +10,8 @@ from typing import Any
 import pytest
 from apps.api.compliance.consent import read_messaging_consent, record_messaging_consent
 from apps.api.db.session import tenant_session
-from apps.api.whatsapp.webhooks import extract_events
+from apps.api.whatsapp.webhooks import extract_events, message_ref
+from sqlalchemy import text
 from tests.whatsapp_client_screen_test import (
     _client,
     _connected,
@@ -87,3 +88,51 @@ async def test_a_stop_ends_the_permission_to_message(
     async with tenant_session(tenant_id) as session:
         held = await read_messaging_consent(session, tenant_id=tenant_id, raw_phone=PHONE)
     assert held.messageable is messageable
+
+
+@pytest.mark.usefixtures("meta_app", "fake_graph")
+@pytest.mark.parametrize("known", [True, False])
+async def test_a_stop_from_somebody_meta_gives_no_number_for_is_theirs(known: bool) -> None:
+    """A person who writes under a WhatsApp username: Meta leaves their number out and says which
+    message they answered.
+
+    FAILS IF: their STOP is dropped, and the business goes on messaging them."""
+    tenant_id, waba = await _opted_in()
+    at = datetime.now(UTC) + timedelta(seconds=5)
+    async with tenant_session(tenant_id) as session:
+        agent = (await session.execute(text("SELECT id FROM agents LIMIT 1"))).scalar_one()
+        lead = uuid.uuid4()
+        await session.execute(
+            text(
+                "INSERT INTO leads (id, tenant_id, agent_id, phone_e164, source, status) "
+                "VALUES (:id, :tid, :agent, :phone, 'manual', 'new')"
+            ),
+            {"id": lead, "tid": tenant_id, "agent": agent, "phone": PHONE},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO lead_events (id, tenant_id, lead_id, type, payload, actor) VALUES "
+                "(:id, :tid, :lead, 'notification', jsonb_build_object('channel', 'whatsapp', "
+                "'kind', 'client_follow_up', 'status', 'sent', 'message_ref', "
+                "CAST(:ref AS text)), 'system')"
+            ),
+            {
+                "id": uuid.uuid4(),
+                "tid": tenant_id,
+                "lead": lead,
+                "ref": message_ref("wamid.ours" if known else "wamid.another"),
+            },
+        )
+    value = _message(at, **STOPS[1], context={"id": "wamid.ours", "from": "919800000000"})
+    del value["messages"][0]["from"]
+    value["messages"][0]["from_user_id"] = "IN.1234567890"
+    await _ingest(_entry("messages", value, waba=waba, at=int(at.timestamp())))
+    async with tenant_session(tenant_id) as session:
+        held = await read_messaging_consent(session, tenant_id=tenant_id, raw_phone=PHONE)
+    assert held.messageable is not known
+
+
+def test_a_message_that_names_nobody_at_all_is_left() -> None:
+    value = _message(datetime.now(UTC), **STOPS[0])
+    del value["messages"][0]["from"]
+    assert [e.kind for e in extract_events(_entry("messages", value))] == ["activity"]

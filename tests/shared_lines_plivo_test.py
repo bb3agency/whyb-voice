@@ -180,6 +180,8 @@ async def world(
     monkeypatch: pytest.MonkeyPatch,
     carrier: Any,  # noqa: F811 - its settings and its loop that takes calls
 ) -> AsyncIterator[World]:
+    # Ten seconds pass between two steps of a test on a busy machine; `_pause_passes` ends it.
+    monkeypatch.setattr(line_capacity, "PAUSE", timedelta(minutes=2))
     plivo = Plivo()
     client = httpx.AsyncClient(
         base_url="https://api.plivo.com", transport=httpx.MockTransport(plivo.answer)

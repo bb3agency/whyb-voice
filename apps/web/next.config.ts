@@ -192,6 +192,12 @@ const MOVED_ADMIN: Record<string, string> = {
 const nextConfig: NextConfig = {
   // No `X-Powered-By: Next.js` on any response (OWASP ASVS 4.0.3 14.3.3).
   poweredByHeader: false,
+  // Every page's title, description, canonical and share tags stand in its `<head>` for every
+  // reader. By default Next sends them later, inside `<body>`, whenever a page is not done in time,
+  // to all but a list of robots that leaves out Googlebot and the AI assistants; Google takes a
+  // canonical only from the head (developers.google.com/search/docs/crawling-indexing/
+  // consolidate-duplicate-urls). No page here waits for anything to make its metadata.
+  htmlLimitedBots: /.*/,
   // A deploy builds into `.next-build` beside the live `.next` and swaps the two once the
   // build is complete (`scripts/vps-deploy.sh deploy_web`); the server always runs `.next`.
   distDir: process.env.WHYB_DIST_DIR || ".next",
@@ -224,14 +230,24 @@ const nextConfig: NextConfig = {
     return [
       { source: "/version.json", headers: [{ key: "Cache-Control", value: "no-store, max-age=0" }] },
       {
-        source: "/((?!_next/static|_next/image|.*\\.(?:png|jpg|jpeg|gif|svg|ico|webp|avif|woff2?)$).*)",
+        // Not the share pictures, which say how long they keep (`app/share`): drawn for whoever
+        // pastes a link, and the same for everybody.
+        source: "/((?!_next/static|_next/image|share/|opengraph-image$|.*\\.(?:png|jpg|jpeg|gif|svg|ico|webp|avif|woff2?)$).*)",
         headers: [{ key: "Cache-Control", value: "no-store, max-age=0" }],
       },
+      // The consoles and the sign-in doors are nobody's search result. robots.txt keeps crawlers out
+      // of `/c/` and `/admin/`, but not of the two front doors `/c` and `/admin`, and an address it
+      // closes can still be listed when somebody links to it.
+      ...["/(c|admin|auth|oauth|invite)", "/(c|admin|auth|oauth|invite)/(.*)"].map((source) => ({
+        source,
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      })),
       {
         source: "/((?!_next|version\\.json|share|c/|admin|auth|invite|oauth|signup|.*\\.(?:png|jpg|jpeg|gif|svg|ico|webp|avif|woff2?)$).*)",
         has: [{ type: "host", value: publicHost() }],
         headers: [{ key: "Cache-Control", value: "private, no-cache" }],
       },
+      { source: "/opengraph-image", headers: [{ key: "Cache-Control", value: "public, max-age=86400" }] },
     ];
   },
 };

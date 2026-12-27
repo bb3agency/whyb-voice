@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { RoiCalculator } from "@/components/marketing/roiCalculator";
@@ -37,5 +37,25 @@ describe("a box of the cost calculator", () => {
   it("reads a rupee sign and commas", () => {
     render(<RoiCalculator rateCard={RATE_CARD} />);
     expect(typed("What one telecaller costs you a month", "₹ 28,500")).toEqual({ shown: "28,500", counted: "28500" });
+  });
+});
+
+describe("the calculator's choices", () => {
+  it("are one Tab stop each, and the arrows move the choice", () => {
+    render(<RoiCalculator rateCard={RATE_CARD} />);
+    const [group] = screen.getAllByRole("radiogroup");
+    const radios = within(group!).getAllByRole("radio");
+    const at = () => radios.findIndex((radio) => radio.getAttribute("aria-checked") === "true");
+    expect(radios.map((radio) => radio.tabIndex)).toEqual(radios.map((_, i) => (i === at() ? 0 : -1)));
+    const start = at();
+    radios[start]!.focus();
+    fireEvent.keyDown(radios[start]!, { key: "ArrowRight" });
+    expect(at()).toBe((start + 1) % radios.length);
+    expect(document.activeElement).toBe(radios[at()]);
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowLeft" });
+    expect(at()).toBe(start);
+    // From the first, back goes round to the last.
+    fireEvent.keyDown(radios[at()]!, { key: "ArrowUp" });
+    expect(at()).toBe((start - 1 + radios.length) % radios.length);
   });
 });

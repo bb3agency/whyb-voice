@@ -22,7 +22,7 @@ import { stubApi } from "./harness";
  * would tell a buyer the one voice on sale cannot be chosen.
  */
 const HELD_BACK_NOTICE =
-  "Not open on your account yet. Credit you buy today keeps its rate, and moving an agent " +
+  "Not open yet. Credit you buy today keeps its rate, and moving an agent " +
   "onto it later costs nothing.";
 
 const STUDIO_HELD_BACK: PublicRateCard = {

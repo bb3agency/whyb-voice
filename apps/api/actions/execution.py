@@ -90,6 +90,7 @@ from apps.api.integrations.egress_guard import (
     egress_client,
     read_capped,
 )
+from apps.workers.google_sheets import asked_too_often
 from apps.workers.redaction import redact
 
 log = get_logger(__name__)
@@ -1109,8 +1110,15 @@ async def _run_calendar(
         end_at = None
     if start_at is None or end_at is None or end_at <= start_at:
         return _refused("unreadable_time")
-    if start_at < datetime.now(UTC) - timedelta(minutes=5):
-        return _refused("time_in_past")
+    asked_from, now = start_at, datetime.now(UTC)
+    if start_at < now - timedelta(minutes=5):
+        # "Are you free today?" is asked as the whole day: what is left of it is looked at, on
+        # the same slot times the whole day has.
+        if config.operation == "check":
+            step = timedelta(minutes=minutes)
+            start_at += step * -((start_at - now) // step)
+        if config.operation == "book" or start_at >= end_at:
+            return _refused("time_in_past")
     if config.operation == "check" and end_at - start_at > CHECK_AHEAD:
         end_at = start_at + CHECK_AHEAD
     # Refused before the calendar is asked: a time the business does not take bookings at
@@ -1162,7 +1170,7 @@ async def _run_calendar(
     return ExecutionResult(
         ok=True,
         payload={
-            "available": bool(slots) and slots[0] == start_at,
+            "available": bool(slots) and slots[0] == asked_from,
             "booking_hours": booking_hours_text(config, language),
             "free_slots": [
                 {"start": s.astimezone(IST).isoformat(), "say": spoken_time(s, language)}
@@ -1339,8 +1347,13 @@ async def _run_sheets(
 
 
 def _sheet_failure(response: httpx.Response) -> ExecutionResult:
+    if asked_too_often(response):
+        return _refused("sheet_error", status_code=429)
     if response.status_code in (403, 404):
         return _refused("sheet_not_shared", status_code=response.status_code)
+    if response.status_code == 400:
+        # "Unable to parse range": the tab was renamed or deleted (`google_sheets._classify`).
+        return _refused("sheet_tab_missing", status_code=400)
     return _refused("sheet_error", status_code=response.status_code)
 
 
@@ -1487,6 +1500,52 @@ async def _sheet_at_once(
     return headers, [row[0] if row else "" for row in parts[1]]
 
 
+async def _row_further_down(
+    *,
+    spreadsheet_id: str,
+    worksheet: str,
+    column: int,
+    phone_e164: str,
+    token: str,
+    client: httpx.AsyncClient,
+) -> list[str] | ExecutionResult | None:
+    """The caller's row past the first `LOOKUP_MAX_ROWS`, found by reading only the column of
+    numbers and then that one row: a long list whole would not come back while somebody waits."""
+    letter, first = gsheets.column_letter(column), gsheets.LOOKUP_MAX_ROWS + 1
+    read = await _send(
+        gsheets.read_range(
+            spreadsheet_id=spreadsheet_id,
+            a1=f"{gsheets.a1_sheet(worksheet)}!{letter}{first}:{letter}",
+            token=token,
+        ),
+        client=client,
+        max_bytes=MAX_SHEET_BYTES,
+    )
+    if read.status_code == 400:
+        return None  # The tab ends where the first read did.
+    if read.status_code != 200:
+        return _sheet_failure(read)
+    body = _json(read)
+    if body is None:
+        return _refused("sheet_too_large")
+    at = gsheets.find_number(gsheets.rows_of(body), column=0, phone_e164=phone_e164)
+    if at is None:
+        return None
+    number = first + at
+    response = await _send(
+        gsheets.read_range(
+            spreadsheet_id=spreadsheet_id,
+            a1=f"{gsheets.a1_sheet(worksheet)}!A{number}:ZZ{number}",
+            token=token,
+        ),
+        client=client,
+    )
+    if response.status_code != 200:
+        return _sheet_failure(response)
+    found = gsheets.rows_of(_json(response))
+    return found[0] if found else None
+
+
 async def _sheet_lookup(
     *,
     spreadsheet_id: str,
@@ -1519,9 +1578,21 @@ async def _sheet_lookup(
     if column is None:
         return _refused("sheet_column_missing")
     index = gsheets.find_row(rows, column=column, phone_e164=call.caller_e164)
-    if index is None:
+    row = rows[index] if index is not None else None
+    if row is None and len(rows) >= gsheets.LOOKUP_MAX_ROWS:
+        further = await _row_further_down(
+            spreadsheet_id=spreadsheet_id,
+            worksheet=worksheet,
+            column=column,
+            phone_e164=call.caller_e164,
+            token=token,
+            client=client,
+        )
+        if isinstance(further, ExecutionResult):
+            return further
+        row = further
+    if row is None:
         return ExecutionResult(ok=True, payload={"found": False}, status="not_found")
-    row = rows[index]
     details: dict[str, str] = {}
     for header in return_headers:
         at = _header_index(headers, header)

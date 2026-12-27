@@ -536,6 +536,17 @@ class SourceCaller:
     follow_up_name: str | None
 
 
+async def call_new_leads(session: AsyncSession) -> tuple[UUID, str] | None:
+    """The account's "Call new leads" Follow-up, on or off; None where it never had one, which
+    its first lead is given (`runner.new_lead_follow_up`)."""
+    row = (
+        await session.execute(
+            text("SELECT id, name FROM follow_ups WHERE starter = 'call_new_leads' LIMIT 1")
+        )
+    ).first()
+    return None if row is None else (UUID(str(row[0])), str(row[1]))
+
+
 async def source_callers(
     session: AsyncSession, sources: list[LeadSourceSummary]
 ) -> dict[UUID, SourceCaller]:
@@ -545,11 +556,7 @@ async def source_callers(
     if not sources:
         return {}
     live = await follow_up_runner.live_follow_ups(session, "new_lead")
-    standing = (
-        await session.execute(
-            text("SELECT id, name FROM follow_ups WHERE starter = 'call_new_leads' LIMIT 1")
-        )
-    ).first()
+    standing = await call_new_leads(session)
     names: dict[UUID, str] = {}
     if live:
         rows = await session.execute(
@@ -571,7 +578,7 @@ async def source_callers(
         if follow_up is not None:
             found[source.id] = (caller, True, follow_up.id, names.get(follow_up.id))
         elif standing is not None:
-            found[source.id] = (caller, False, UUID(str(standing[0])), str(standing[1]))
+            found[source.id] = (caller, False, *standing)
         else:
             found[source.id] = (caller, not live, None, None)
     agent_ids = {c.agent_id for c, *_ in found.values() if c.agent_id is not None}

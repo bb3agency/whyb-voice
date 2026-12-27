@@ -840,7 +840,10 @@ async def create_template(
     button = template_edit.check_extras(payload)
     count = (
         await session.execute(
-            text("SELECT count(*) FROM whatsapp_templates WHERE account_id = :a"),
+            text(
+                "SELECT count(*) FROM whatsapp_templates "
+                "WHERE account_id = :a AND status <> 'deleted'"
+            ),
             {"a": account.id},
         )
     ).scalar_one()

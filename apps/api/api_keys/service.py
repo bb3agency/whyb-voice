@@ -106,7 +106,7 @@ def key_invalid() -> ProblemError:
     return _invalid(
         "api_key_invalid",
         "The key in the Authorization header is not a WHYB Voice API key.",
-        "Send `Authorization: Bearer cvk_live_…` with a key from Integrations → Developers.",
+        "Send `Authorization: Bearer cvk_live_…` with a key from Integrations, API keys.",
     )
 
 
@@ -357,13 +357,13 @@ async def resolve(token: str, *, now: datetime | None = None) -> ResolvedKey:
         raise _invalid(
             "api_key_revoked",
             "This key was revoked.",
-            "Make a new key in Integrations → Developers.",
+            "Make a new key in Integrations, API keys.",
         )
     if row[8] <= at:
         raise _invalid(
             "api_key_expired",
             "This key passed its expiry date.",
-            "Make a new key in Integrations → Developers, or renew keys before they expire.",
+            "Make a new key in Integrations, API keys, or renew keys before they expire.",
         )
     tenant_id = UUID(str(row[1]))
     async with tenant_session(tenant_id) as session:

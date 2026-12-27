@@ -80,7 +80,7 @@
  */
 
 import Link from "next/link";
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { Details } from "@/components/marketing/details";
 import { NAME, TRAY, WORDS } from "@/components/marketing/home/frame";
@@ -254,6 +254,17 @@ function RadioCards<T extends string | number>({
   onChange: (next: T) => void;
   columns: 2 | 3;
 }) {
+  // A radio group is one Tab stop, and the arrows move the choice (WAI-ARIA APG, "Radio Group"):
+  // a screen reader announces "radio" and its reader presses an arrow.
+  const chosen = Math.max(0, options.findIndex((option) => option.id === value));
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const step = ["ArrowRight", "ArrowDown"].includes(event.key) ? 1 : ["ArrowLeft", "ArrowUp"].includes(event.key) ? -1 : 0;
+    const next = options.at((chosen + step) % options.length);
+    if (step === 0 || next === undefined) return;
+    event.preventDefault();
+    onChange(next.id);
+    event.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="radio"]')[options.indexOf(next)]?.focus();
+  };
   return (
     <fieldset className="border-0 p-0">
       <legend className="text-base font-emphasis text-ink">{legend}</legend>
@@ -273,7 +284,7 @@ function RadioCards<T extends string | number>({
             : "grid-cols-1 sm:grid-cols-2")
         }
       >
-        {options.map((option) => {
+        {options.map((option, i) => {
           const selected = option.id === value;
           return (
             <button
@@ -281,6 +292,8 @@ function RadioCards<T extends string | number>({
               type="button"
               role="radio"
               aria-checked={selected}
+              tabIndex={i === chosen ? 0 : -1}
+              onKeyDown={onKeyDown}
               onClick={() => onChange(option.id)}
               className={
                 (columns === 2 ? "sm:last:odd:col-span-2 " : "") +

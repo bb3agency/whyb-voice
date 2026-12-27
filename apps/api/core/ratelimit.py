@@ -114,11 +114,12 @@ PROFILES: dict[str, LimitProfile] = {
     # quota — this is the per-minute floor under it, not a replacement.
     "auth": LimitProfile("auth", per_client=20, per_tenant=None),
     "client_api": LimitProfile("client_api", per_client=600, per_tenant=900),
-    # The operator console fans out harder than a client screen (a tenant list plus a
-    # health strip plus a queue view), and there are few operators. No tenant dimension:
+    # The operator console's heaviest page (one client's) sends 29 reads when it is opened,
+    # counted in a browser on 27 Dec 2026: at 300 the eleventh client opened in a minute was
+    # refused, the check of the session with it, which leaves no page at all. No tenant dimension:
     # an operator acting on tenant X must not be throttled by tenant X's own dashboard
     # traffic, and the per-operator ceiling is the one that means anything here.
-    "admin_api": LimitProfile("admin_api", per_client=300, per_tenant=None),
+    "admin_api": LimitProfile("admin_api", per_client=600, per_tenant=None),
     # A vendor round trip, an LLM call or an email send. Each one costs money or a
     # third-party quota, and no human clicks these 30 times a minute.
     "costly": LimitProfile("costly", per_client=30, per_tenant=60, fail_closed=True),

@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { campaignRun } from "@/app/c/[slug]/campaigns/campaignProgress";
+import { campaignRun, runSentence } from "@/app/c/[slug]/campaigns/campaignProgress";
 import type { Me } from "@/lib/api/client";
 
 import {
@@ -64,6 +64,13 @@ describe("where a campaign is in its run", () => {
       progressFixture({ ...LAUNCHED, retry_policy: { max_attempts: 1, gaps_minutes: [], spread: false } }),
     );
     expect(run.steps.map((s) => s.id)).not.toContain("retry");
+  });
+
+  it("holds on a business holiday, and does not say more calls go out shortly", () => {
+    const progress = progressFixture({ ...LAUNCHED, contacts: { pending: 5 }, total: 5, holiday_today: true });
+    const run = campaignRun(progress);
+    expect(run.hold).toBe("paused");
+    expect(runSentence(progress, run)).toBe("Holiday today. Calls go on after it.");
   });
 
   it("holds a paused or blocked campaign on its step instead of spinning", () => {

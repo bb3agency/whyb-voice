@@ -744,6 +744,47 @@ export async function unlistedPublicRoutes(browser: Browser, baseUrl: string): P
   }
 }
 
+/**
+ * What a keyboard walk back up a page (Shift and Tab) stands on without it being seen at all: the
+ * links the browser stopped at the very top, under the header that stays there (WCAG 2.2, 2.4.11).
+ */
+export async function focusHiddenWalkingBack(browser: Browser, url: string, stops: number): Promise<{ walked: number; hidden: string[] }> {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" });
+  try {
+    const page = await context.newPage();
+    await page.goto(url, { waitUntil: "load" });
+    await page.evaluate(() => {
+      for (const fold of document.querySelectorAll("details")) fold.open = true;
+      const links = [...document.querySelectorAll<HTMLElement>("a[href]")].filter((link) => link.checkVisibility());
+      links.at(-1)?.focus();
+    });
+    const hidden: string[] = [];
+    let walked = 0;
+    for (; walked < stops; walked += 1) {
+      await page.keyboard.press("Shift+Tab");
+      const under = await page.evaluate(() => {
+        const at = document.activeElement;
+        if (!(at instanceof HTMLElement) || at === document.body) return "";
+        const box = (at instanceof HTMLInputElement && at.type === "radio" ? (at.labels?.[0] ?? at) : at).getBoundingClientRect();
+        const seen = [0.1, 0.5, 0.9].some((across) =>
+          [0.1, 0.5, 0.9].some((down) => {
+            const top = document.elementFromPoint(box.left + box.width * across, box.top + box.height * down);
+            // A choice drawn by its label is a radio nobody sees, under or beside the label everybody does.
+            const drawn = [at, at.closest("label"), ...(at instanceof HTMLInputElement ? (at.labels ?? []) : [])];
+            return top !== null && drawn.some((part) => part?.contains(top));
+          }),
+        );
+        return seen ? null : at.innerText.slice(0, 40) || at.tagName;
+      });
+      if (under === "") break;
+      if (under !== null) hidden.push(under);
+    }
+    return { walked, hidden };
+  } finally {
+    await context.close();
+  }
+}
+
 /** Format violations the way a person fixing them needs to read them. */
 export function formatScan(scan: PageScan): string {
   return scan.violations

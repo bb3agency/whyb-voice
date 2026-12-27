@@ -896,3 +896,79 @@ async def test_an_operator_viewing_the_account_sets_no_pin_and_sends_no_message(
     with pytest.raises(ProblemError) as message:
         await send_caller_message_again("missed_call", nothing, viewer, nothing)
     assert pin.value.kind == message.value.kind == "permission"
+
+
+async def test_a_deleted_message_does_not_use_up_the_limit(
+    meta_app: None, fake_graph: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FAILS IF: a business that removed old messages at Meta, which its list no longer shows,
+    is told it has too many and cannot write a new one."""
+    tenant_id, headers = await _owner()
+    account_id, _waba = await _connected(tenant_id)
+    monkeypatch.setattr(templates, "MAX_TEMPLATES_PER_ACCOUNT", 1)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(text("DELETE FROM whatsapp_templates"))
+        await session.execute(
+            text(
+                "INSERT INTO whatsapp_templates (id, tenant_id, account_id, name, language, "
+                "category, body, origin, status, created_at, updated_at) VALUES (:i, :t, :a, "
+                "'old_offer', 'en', 'UTILITY', 'Gone.', 'client', 'deleted', now(), now())"
+            ),
+            {"i": uuid.uuid4(), "t": tenant_id, "a": account_id},
+        )
+
+    def message(name: str, body: str) -> dict[str, Any]:
+        return {
+            "account_id": str(account_id),
+            "name": name,
+            "language": "en",
+            "category": "UTILITY",
+            "body": body,
+            "variables": [],
+        }
+
+    async with _http() as http:
+        path = "/v1/whatsapp/templates"
+        made = await http.post(path, headers=headers, json=message("ready", "It is ready."))
+        assert made.status_code == 201, made.text
+        full = await http.post(path, headers=headers, json=message("late", "It is late."))
+    assert full.status_code == 422
+    assert full.json()["type"].endswith("/whatsapp_template_limit")
+
+
+async def test_sending_one_of_our_messages_again_keeps_it_ours(
+    meta_app: None, fake_graph: dict[str, Any]
+) -> None:
+    """The message a switch sends to callers is found by `origin` and `purpose`.
+
+    FAILS IF: Send again, which goes through the edit, leaves the switch without its message."""
+    tenant_id, headers = await _owner()
+    account_id, _waba = await _connected(tenant_id)
+    await whatsapp_meta.seed_whatsapp_templates(
+        {}, {"tenant_id": str(tenant_id), "account_id": str(account_id)}
+    )
+    async with tenant_session(tenant_id) as session:
+        held = (
+            await session.execute(
+                text(
+                    "UPDATE whatsapp_templates SET status = 'submit_failed', "
+                    "rejection_code = 'meta_2' WHERE purpose = 'save_number' AND language = 'en' "
+                    "RETURNING id, body, header, footer, button, variables"
+                )
+            )
+        ).one()
+    async with _http() as http:
+        sent = await http.patch(
+            f"/v1/whatsapp/templates/{held.id}",
+            headers=headers,
+            json={
+                "header": held.header,
+                "body": held.body,
+                "footer": held.footer,
+                "button": held.button,
+                "details": held.variables,
+            },
+        )
+    assert sent.status_code == 200, sent.text
+    assert sent.json()["status"] in ("pending", "approved")
+    assert (sent.json()["origin"], sent.json()["purpose"]) == ("whyb", "save_number")

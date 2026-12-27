@@ -102,7 +102,10 @@ describe("the partner page", () => {
     stubApi({ ...RATE_CARD_ROUTES, "/v1/public/partner-terms": noReply() });
     const { container } = render(await PartnersPage());
     expect(mainText(container)).not.toContain("₹");
-    expect(mainText(container)).toMatch(/being finalised/);
+    // Not "being finalised": one may be published, and this answer never came.
+    const reward = container.querySelector("#reward")?.textContent ?? "";
+    expect(reward).toMatch(/could not be loaded/);
+    expect(reward).not.toMatch(/being finalised/);
   });
 
   it("prints exactly the amount the API sent once it is set", async () => {
@@ -131,6 +134,39 @@ describe("the developers page", () => {
       group.operations.map((op) => `${op.method} ${op.path} ${op.permission}`),
     ).sort();
     expect(listed).toEqual(expected);
+  });
+
+  it("names every parameter and body field each request takes, and which are required", () => {
+    // FAILS IF a developer has to guess what to send: a field the API takes and the page leaves
+    // out, one the page names and the API refuses, or one it does not say is required.
+    type Schema = { $ref?: string; properties?: Record<string, unknown>; required?: string[] };
+    type Operation = {
+      parameters?: { name: string; in: string; required?: boolean }[];
+      requestBody?: { content: Record<string, { schema: Schema }> };
+    };
+    const snapshot = JSON.parse(readFileSync(resolve(REPO, "docs/api/public-openapi.json"), "utf8")) as {
+      paths: Record<string, Record<string, Operation>>;
+      components: { schemas: Record<string, Schema> };
+    };
+    // The document cannot mark it required without breaking its own promise of additions only
+    // (`public_api/routes._IDEMPOTENCY_HEADER`); the API refuses a request without it.
+    const required = (name: string, stated: boolean) => stated || name === "Idempotency-Key";
+    for (const op of API_GROUPS.flatMap((group) => group.operations)) {
+      const live = snapshot.paths[op.path][op.method.toLowerCase()];
+      const ref = live.requestBody?.content["application/json"].schema.$ref?.split("/").pop();
+      const body = ref ? snapshot.components.schemas[ref] : {};
+      const taken = [
+        ...(live.parameters ?? [])
+          .filter((p) => p.in !== "path")
+          .map((p) => `${p.in} ${p.name} ${required(p.name, p.required ?? false)}`),
+        ...Object.keys(body.properties ?? {}).map((name) => `body ${name} ${body.required?.includes(name) ?? false}`),
+      ].sort();
+      const told = (op.inputs ?? []).map((i) => `${i.in} ${i.name} ${i.required ?? false}`).sort();
+      expect({ [`${op.method} ${op.path}`]: told }).toEqual({ [`${op.method} ${op.path}`]: taken });
+    }
+    stubApi({});
+    const { container } = render(<DevelopersPage />);
+    expect(container.querySelector("#api")?.textContent).toContain("phone. Whom to call.");
   });
 
   it("/developers says how long an Idempotency-Key may be", () => {

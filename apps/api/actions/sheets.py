@@ -42,8 +42,8 @@ CALL_COLUMN_HEADER: Final = "WHYB Voice call"
 #: key column would leave every earlier row unmatched and write the next call twice.
 LEGACY_CALL_COLUMN_HEADER: Final = "Calevate call"
 
-#: How many rows a lookup reads. A phone-call lookup in a sheet bigger than this belongs in
-#: a CRM; past it the answer is "not found", never a guess.
+#: How many rows a lookup reads whole. Past them only the column of numbers is read, and then
+#: the caller's own row (`execution._row_further_down`).
 LOOKUP_MAX_ROWS: Final = 5000
 
 
@@ -198,10 +198,16 @@ def digits_tail(raw: str, n: int = 10) -> str:
 def find_row(rows: list[list[str]], *, column: int, phone_e164: str) -> int | None:
     """The 0-based index of the first data row (after the header) whose `column` holds the
     caller's number, or None."""
+    found = find_number(rows[1:], column=column, phone_e164=phone_e164)
+    return None if found is None else found + 1
+
+
+def find_number(rows: list[list[str]], *, column: int, phone_e164: str) -> int | None:
+    """The 0-based index of the first row whose `column` holds the number, or None."""
     wanted = digits_tail(phone_e164)
     if not wanted:
         return None
-    for index, row in enumerate(rows[1:LOOKUP_MAX_ROWS], start=1):
+    for index, row in enumerate(rows):
         if column < len(row) and digits_tail(row[column]) == wanted:
             return index
     return None
@@ -217,6 +223,7 @@ __all__ = [
     "cell",
     "column_letter",
     "digits_tail",
+    "find_number",
     "find_row",
     "forget_call_columns",
     "new_spreadsheet",

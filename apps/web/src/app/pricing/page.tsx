@@ -96,13 +96,21 @@ function otherCharges(card: PublicRateCard | null): readonly Detail[] {
     },
     {
       key: "platform-fee",
+      // "None" is a figure too: only a card that was read may say it.
       name:
-        fee === null
-          ? "No platform fee"
-          : `The platform fee is ${formatPayableINR(fee)} a month`,
+        card === null
+          ? "The platform fee"
+          : fee === null
+            ? "No platform fee"
+            : `The platform fee is ${formatPayableINR(fee)} a month`,
       words: (
         <div id="platform-fee" className="scroll-mt-28 space-y-3">
-          {fee === null ? (
+          {card === null ? (
+            <p>
+              Whether there is a monthly platform fee could not be loaded just now. If there is one, it is shown
+              here, is the same for every client and is never taken from your calling credit.
+            </p>
+          ) : fee === null ? (
             <p>
               There is no monthly platform fee today. If we charge one later, it will be shown here and be the
               same for every client. It will be a separate payment, never taken from your calling credit.

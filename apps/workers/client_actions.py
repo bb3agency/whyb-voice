@@ -11,8 +11,8 @@ engine's call id (`execution.caller_of_call`), which the in-call door made sure 
 RETRIES. A transient failure (the vendor rate-limited us, timed out, or answered 5xx) is
 retried with `arq.Retry` — a plain raise is terminal under arq — and a last failure alarms.
 Both writes are safe to repeat: a sheet row is keyed by the call, a CRM record by the phone.
-A refusal (no credential, the sheet is not shared) is not retried: it is the client's to fix
-and their Needs-attention queue shows it.
+A refusal is not retried: it is the client's to fix. Their Needs-attention queue shows a lost or
+refused account; a sheet that is gone or a renamed tab is in the action's own run log.
 
 HARD RULE 6: ids, kinds and outcome codes only.
 """

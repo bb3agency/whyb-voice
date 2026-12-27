@@ -341,6 +341,22 @@ def _validated_off(raw: list[str]) -> frozenset[str]:
     return frozenset(off)
 
 
+def _of_the_account(cell_key: str) -> bool:
+    return cell_key.rpartition(":")[2] in ACCOUNT_CHANNELS
+
+
+def _account_part(prefs: Preferences) -> tuple[frozenset[str], bool, int, int, int]:
+    """What the governing owner decides for everybody: the email and WhatsApp cells that are off,
+    quiet hours and the daily cap."""
+    return (
+        frozenset(c for c in prefs.off if _of_the_account(c)),
+        prefs.quiet_enabled,
+        prefs.quiet_start_hour,
+        prefs.quiet_end_hour,
+        prefs.daily_cap,
+    )
+
+
 async def save(
     session: AsyncSession,
     *,
@@ -361,21 +377,33 @@ async def save(
     current = await read_for(session, user_id)
     owner = await governing_user(session)
     editable = user_id == owner and may_manage
-    account_cells = {c for c in wanted | current.off if c.rpartition(":")[2] in ACCOUNT_CHANNELS}
-    changes_account = (
-        {c for c in wanted if c in account_cells} != {c for c in current.off if c in account_cells}
-        or payload.quiet_enabled != current.quiet_enabled
-        or (payload.quiet_start_hour, payload.quiet_end_hour, payload.daily_cap)
-        != (current.quiet_start_hour, current.quiet_end_hour, current.daily_cap)
-    )
-    if changes_account and not editable:
-        raise ProblemError(
-            kind="permission",
-            code="alert_owner_only",
-            title="Only the owner can change this",
-            detail="Email, WhatsApp, quiet hours and the daily limit are set by the account owner.",
-            remediation="Ask the owner, or change only your bell, computer and phone alerts.",
+    asked = _account_part(
+        Preferences(
+            off=wanted,
+            quiet_enabled=payload.quiet_enabled,
+            quiet_start_hour=payload.quiet_start_hour,
+            quiet_end_hour=payload.quiet_end_hour,
+            daily_cap=payload.daily_cap,
         )
+    )
+    if not editable:
+        # The screen sends back the whole setting it was shown (`view`), the account's part of it
+        # with this person's own switches in it. Sent back as shown, it asks for no change.
+        shown = await read_for(session, owner)
+        if asked not in (_account_part(current), _account_part(shown)):
+            raise ProblemError(
+                kind="permission",
+                code="alert_owner_only",
+                title="Only the owner can change this",
+                detail=(
+                    "Email, WhatsApp, quiet hours and the daily limit are set by the account owner."
+                ),
+                remediation="Ask the owner, or change only your bell, computer and phone alerts.",
+            )
+        # Their own row keeps what it had for the account: it counts only if they come to govern.
+        asked = _account_part(current)
+        wanted = frozenset(c for c in wanted if not _of_the_account(c)) | asked[0]
+    _, quiet_enabled, quiet_start_hour, quiet_end_hour, daily_cap = asked
     await session.execute(
         text(
             "INSERT INTO notification_preferences (id, tenant_id, user_id, off, quiet_enabled, "
@@ -391,10 +419,10 @@ async def save(
             "tid": tenant_id,
             "uid": user_id,
             "off": json.dumps(sorted(wanted)),
-            "qe": payload.quiet_enabled,
-            "qs": payload.quiet_start_hour,
-            "qx": payload.quiet_end_hour,
-            "cap": payload.daily_cap,
+            "qe": quiet_enabled,
+            "qs": quiet_start_hour,
+            "qx": quiet_end_hour,
+            "cap": daily_cap,
         },
     )
     return await view(session, user_id=user_id, may_manage=may_manage)

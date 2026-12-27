@@ -64,6 +64,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.callbacks.service import cancel_for_phones, cancel_for_phones_fleet_wide
+from apps.api.campaigns import passed_over
 from apps.api.compliance.dnc_recall import enqueue_dnc_recall
 from apps.api.compliance.export import subject_ref
 from apps.api.compliance.models import CALLBACK_SUPPRESSED_REASON, DNC_REMOVABLE_SOURCES
@@ -503,6 +504,7 @@ async def remove_entry(session: AsyncSession, *, tenant_id: UUID, entry_id: UUID
             raise _consumer_optout_refusal()
         # RLS refusing the write looks exactly like this. Do not report success.
         raise ProblemError.not_found("Do-not-call entry")
+    await passed_over.put_back(session, phone_e164=str(row[2]))
     return Removal(source=str(source), subject_ref=subject_ref(row[2]))
 
 
@@ -732,6 +734,7 @@ async def restore_optout(
     if rowcount_of(result) != 1:
         # RLS refusing the write looks exactly like this. Do not report success.
         raise ProblemError.not_found("Do-not-call entry")
+    await passed_over.put_back(session, phone_e164=phone)
     log.info(
         "dnc_optout_restored",
         extra={"tenant_id": str(tenant_id), "entry_id": str(entry_id), "ground": ground},
