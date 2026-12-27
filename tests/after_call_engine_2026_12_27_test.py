@@ -10,6 +10,7 @@ import pytest
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
 from apps.workers import extraction_reread
+from apps.workers.extraction import extract_call
 from sqlalchemy import text
 from tests.pipeline_audit_test import _completed_call, _outbox_rows, _run_pipeline, _stub_storage
 from tests.postcall_crm_events_test import (
@@ -22,8 +23,41 @@ from tests.postcall_crm_events_test import (
 )
 from whyb_shared.engine import ExecutionSnapshot
 from whyb_shared.events import TranscriptTurn
+from whyb_shared.extraction import ExtractionField, ExtractionSchemaSpec, MomentsBrief
 
 _stub_storage = _stub_storage
+
+
+@pytest.mark.parametrize("cited", [[2], [2.0], ["2"], ["[2]"], 2, "[2]"])
+async def test_a_detail_stands_however_its_line_number_is_written(cited: object) -> None:
+    """Outside a strict schema nothing holds a model to a list of whole numbers, and every detail
+    of a call read that way was dropped for want of a line."""
+    spec = ExtractionSchemaSpec(
+        fields=[
+            ExtractionField(key="crop", label="Crop", type="text"),
+            ExtractionField(key="size", label="Farm size", type="text"),
+        ]
+    )
+
+    class Model:
+        model_name = "stand-in"
+        reads_moments = True
+
+        async def run(self, *_a: object, **_kw: object) -> dict[str, Any]:
+            return {
+                "crop": "chilli",
+                "size": "nine acres",
+                "evidence": {"crop": cited, "size": [9, "line two", None, True, 1]},
+                "summary": "",
+            }
+
+    read = await extract_call(
+        spec,
+        "agent: What do you grow?\ncaller: Chilli.",
+        extractor=Model(),
+        moments=MomentsBrief(),
+    )
+    assert read.data == {"crop": "chilli"}
 
 
 async def _told(call_id: UUID) -> list[tuple[str, Any]]:

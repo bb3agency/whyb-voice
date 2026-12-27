@@ -1870,6 +1870,18 @@ def _steps_section(steps: str | None) -> str:
     )
 
 
+def _cited_line(raw: object) -> int | None:
+    """A line number a model cited: 4, 4.0, "4" or "[4]", as the transcript numbers its lines. Only
+    a strict schema holds a model to the first, and an answer to plain JSON is read here too."""
+    if isinstance(raw, str):
+        found = _LINE_NUMBER_RE.fullmatch(raw)
+        return int(found[1]) if found else None
+    return int(raw) if _finite(raw) and raw == int(raw) else None
+
+
+_LINE_NUMBER_RE: Final = re.compile(r"\s*\[?\s*(\d{1,6})\s*\]?\s*", re.ASCII)
+
+
 def line_speakers(transcript: str) -> dict[int, str]:
     """{prompt line number: "caller" | "agent" | ""} for the lines `_numbered` numbers."""
     out: dict[int, str] = {}
@@ -1901,8 +1913,8 @@ def grounded(
         cited = evidence.get(key)
         lines = [
             n
-            for n in (cited if isinstance(cited, list) else [])
-            if isinstance(n, int) and not isinstance(n, bool) and n in speakers
+            for n in map(_cited_line, cited if isinstance(cited, list) else [cited])
+            if n is not None and n in speakers
         ]
         whole = field is not None and call_level_detail(field.key, field.label)
         if any(whole or speakers[n] == "caller" for n in lines):
