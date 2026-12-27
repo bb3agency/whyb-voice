@@ -17,6 +17,7 @@ Everything here is OUR text. It is still HTML-escaped by the composer like any v
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -593,6 +594,10 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "A payment dispute needs evidence",
         "One client's dispute will be lost if no evidence is sent in time.",
     ),
+    "payment_dispute_due_soon": _s(
+        "A payment dispute must be answered within three days",
+        "One client's dispute. With no answer the bank decides against us and keeps the money.",
+    ),
     "razorpay_refund_unsettled": _s(
         "A refund has not arrived and its credit is still held",
         "One client can neither spend the amount nor has it back in their bank.",
@@ -836,6 +841,34 @@ def summary_for(code: str) -> AlarmSummary | None:
     return ALARM_SUMMARIES.get(base_code(code))
 
 
+#: `tenant_id`, and `tenant_1` on for an alarm about several (`dispatcher.processor_tenant_refs`).
+_CLIENT_ID: Final = re.compile(r"tenant_(?:id|\d+)")
+#: The blank the index leaves for the client, filled in when the alarm is about one.
+_CLIENT_BLANK: Final = re.compile(r"(?<=/admin/tenants/)<[^>]+>")
+#: A sentence ends at . ! or ? followed by space and a capital, a backtick or a bracket.
+_SENTENCE_END: Final = re.compile(r"(?<=[.!?])\s+(?=[A-Z`(])")
+
+
+def clients_of(ids: Mapping[str, object]) -> list[str]:
+    """The clients an alarm names, each once, in the order it names them."""
+    named = (str(ids[key]) for key in ids if _CLIENT_ID.fullmatch(key) and ids[key])
+    return list(dict.fromkeys(named))
+
+
+def steps_for(code: str, clients: Sequence[str] = ()) -> list[str]:
+    """The index's "What to do" cell as separate steps, one per sentence, bold dropped:
+    a step list is already the emphasis, and a bold span can straddle a sentence break."""
+    row = index_row(code)
+    if row is None:
+        return []
+    text = row.what_to_do.replace("**", "").strip()
+    if len(clients) == 1:
+        text = _CLIENT_BLANK.sub(clients[0], text)
+    parts = [part.strip() for part in _SENTENCE_END.split(text) if part.strip()]
+    # Many rows open with a bare runbook path; as a step it needs a verb.
+    return [f"Follow {part}" if part.startswith("`runbooks/") else part for part in parts]
+
+
 def headline_for(code: str) -> str:
     """The summary's headline; for a code with none, a neutral line that names the code."""
     summary = summary_for(code)
@@ -848,7 +881,9 @@ __all__ = [
     "AlarmSummary",
     "IndexRow",
     "base_code",
+    "clients_of",
     "headline_for",
     "index_row",
+    "steps_for",
     "summary_for",
 ]

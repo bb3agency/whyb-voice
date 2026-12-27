@@ -198,6 +198,11 @@ def ops_alerts_link() -> str:
     return f"{ADMIN_CONSOLE_BASE}{ADMIN_OPS_ALERTS_PATH}"
 
 
+def admin_client_link(tenant_id: object) -> str:
+    """One client's own page on the operator console."""
+    return f"{ADMIN_CONSOLE_BASE}/admin/tenants/{tenant_id}"
+
+
 #: Where an operator answers what clients asked for (`tenancy/client_requests`).
 ADMIN_CLIENT_REQUESTS_PATH = "/admin/client-requests"
 
@@ -217,6 +222,15 @@ def admin_call_mistakes_link() -> str:
 
 def admin_healer_link() -> str:
     return f"{ADMIN_CONSOLE_BASE}{ADMIN_HEALER_PATH}"
+
+
+#: Where a runbook can be read on a phone: the console serves none of them.
+RUNBOOKS_BASE = "https://github.com/bb3agency/whyb-voice/blob/production/"
+
+
+def runbook_link(path: str) -> str:
+    """`runbooks/<name>.md`, as the page GitHub shows of the released version."""
+    return f"{RUNBOOKS_BASE}{path}"
 
 
 #: The query the client's Numbers page reads to open its "Calls at once" control.
@@ -252,6 +266,7 @@ __all__ = [
     "CLIENT_FORGOT_PASSWORD_PATH",
     "CLIENT_RESET_PASSWORD_PATH",
     "CONSOLE_BASE",
+    "RUNBOOKS_BASE",
     "TOKEN_PARAM",
     "VIEW_AS_HANDOFF_PATHS",
     "accept_invitation_link",
@@ -260,6 +275,7 @@ __all__ = [
     "admin_call_lines_link",
     "admin_call_lines_path",
     "admin_call_mistakes_link",
+    "admin_client_link",
     "admin_client_requests_link",
     "admin_healer_link",
     "client_console_redirect",
@@ -267,4 +283,5 @@ __all__ = [
     "forgot_password_link",
     "ops_alerts_link",
     "password_reset_link",
+    "runbook_link",
 ]

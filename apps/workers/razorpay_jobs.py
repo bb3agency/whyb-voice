@@ -6,7 +6,8 @@
   recharge for each wallet below its threshold. One recharge in flight per tenant is a
   database fact (`ux_auto_recharge_charges_one_pending`), so two overlapping sweeps cannot
   double-charge.
-- `reconcile_razorpay` (daily): `billing/reconciliation.reconcile`.
+- `reconcile_razorpay` (daily): `billing/reconciliation.reconcile`, after an alarm for every
+  dispute whose last day is near and that nobody has answered (`billing/disputes`).
 - `settle_waiting_refunds` (daily): every refund still open, whatever its age, read at Razorpay
   (`billing/reconciliation.settle_open_refunds`); one that stays open too long is alarmed.
 - `send_payment_notice` (outbox job `auto_recharge.PAYMENT_NOTICE_JOB`): the client email for a
@@ -46,6 +47,7 @@ from apps.api.billing.auto_recharge import (
 from apps.api.billing.caps import read_caps, read_spend_counters
 from apps.api.billing.display import display_inr, exact_inr
 from apps.api.billing.dispute_hold import dispute_hold_active
+from apps.api.billing.disputes import alarm_unanswered
 from apps.api.billing.first_payment import still_to_pay_inr
 from apps.api.billing.payments import payment_capability
 from apps.api.billing.plans import ist_month_window
@@ -194,6 +196,8 @@ async def reconcile_razorpay(
     (`billing/payment_routes.razorpay_webhook`)."""
     if not payment_capability().creates_orders:
         return {"skipped": 1}
+    # Before Razorpay is asked: the last day of a dispute does not wait for its answer.
+    await alarm_unanswered(now=datetime.now(UTC))
     try:
         report = await reconcile()
     except ProblemError as exc:

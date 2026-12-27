@@ -53,6 +53,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -236,6 +237,42 @@ def mark_emailed(alert_id: str) -> None:
         log.warning("alert_mark_emailed_failed", extra={"error": type(exc).__name__})
 
 
+def client_names(tenant_ids: Sequence[str]) -> dict[str, str]:
+    """The business name of each of these clients, for the mail about them. A client that is gone,
+    an id that is none and a database that does not answer are simply absent: the mail goes."""
+    dsn = sync_dsn()
+    wanted = [found for raw in tenant_ids if (found := _uuid(raw)) is not None]
+    if not dsn or not wanted:
+        return {}
+    names: dict[str, str] = {}
+    try:
+        import psycopg
+
+        with psycopg.connect(dsn, **_CONNECT_KWARGS) as conn:
+            for tenant_id in wanted:
+                # Each under its own row security, and in a transaction so that a pooled
+                # connection does not keep the setting.
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT set_config('app.tenant_id', %(id)s, true)", {"id": tenant_id}
+                    )
+                    row = conn.execute(
+                        "SELECT name FROM organizations WHERE id = %(id)s", {"id": tenant_id}
+                    ).fetchone()
+                if row is not None:
+                    names[tenant_id] = str(row[0])
+    except Exception as exc:
+        log.warning("alert_client_unnamed", extra={"error": type(exc).__name__})
+    return names
+
+
+def _uuid(raw: str) -> str | None:
+    try:
+        return str(uuid.UUID(raw))
+    except ValueError:
+        return None
+
+
 _LAST_MAILED = """
 SELECT extract(epoch FROM now() - max(emailed_at)) FROM platform_alerts
 WHERE fingerprint = %(fingerprint)s AND emailed
@@ -356,6 +393,7 @@ __all__ = [
     "RECORD_TIMEOUT_S",
     "ClosedEpisode",
     "RecordOutcome",
+    "client_names",
     "close_open",
     "forget_all",
     "last_mailed_age_s",

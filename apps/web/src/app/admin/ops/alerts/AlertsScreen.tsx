@@ -50,6 +50,7 @@ import { StatusPill } from "@/components/console/statusPill";
 
 import { CampaignTop } from "@/app/c/[slug]/campaigns/CampaignTop";
 import { ReadFailure, Refused } from "@/components/admin/readFailure";
+import { AlarmSteps } from "./AlarmSteps";
 import { BESIDE_TABS, OpenRow, ROW_END, ROW_LIST, RowsFoot, SortRows } from "../OpenRow";
 import { useClientRows } from "../useClientNames";
 import { useOpenRows } from "../useOpenRows";
@@ -336,7 +337,7 @@ function EpisodeRow({ episode, open, onToggle }: { episode: AlertEpisode; open: 
   const happening = episode.cleared_at === null;
   const unsent = episode.severity === "page" && !episode.emailed;
   return (
-    <OpenRow title={alarmWords(episode.code)} open={open} onToggle={onToggle} body={<EpisodeDetail episode={episode} />}>
+    <OpenRow title={episode.headline ?? alarmWords(episode.code)} open={open} onToggle={onToggle} body={<EpisodeDetail episode={episode} />}>
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 sm:flex-1">
         <StatusPill tone={happening ? severityTone(episode.severity) : "neutral"}>
           {happening ? "Still happening" : "Stopped"}
@@ -392,9 +393,11 @@ function EpisodeDetail({ episode }: { episode: AlertEpisode }) {
   const ids = Object.entries(episode.ids ?? {}).filter(
     ([key]) => recopy.length === 0 || !/^(tenant_id|call_id|call_\d+)$/.test(key),
   );
+  const steps = episode.what_to_do ?? [];
   return (
     <div className="space-y-4">
       <dl className="divide-y divide-line text-body">
+        {steps.length > 0 && <DetailRow label="What to do" value={<AlarmSteps steps={steps} />} />}
         <DetailRow label="Kind" value={<SeverityPill severity={episode.severity} />} />
         {/* The code as it is: the runbook's alarm index is looked up by it. */}
         <DetailRow label="Code" value={<MonoValue className="break-all">{episode.code}</MonoValue>} />

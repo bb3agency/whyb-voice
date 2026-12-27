@@ -362,6 +362,12 @@ def _route_alerts(caplog: pytest.LogCaptureFixture) -> list[str]:
     ]
 
 
+def _payment_alarmed(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [
+        str(record.__dict__.get("payment_id")) for record in caplog.records if record.msg == "alert"
+    ]
+
+
 async def test_a_verified_payment_we_cannot_attribute_raises_an_alarm(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -373,13 +379,15 @@ async def test_a_verified_payment_we_cannot_attribute_raises_an_alarm(
     It is ACKNOWLEDGED, not refused: notes never appear on a redelivery, and a 4xx makes
     Razorpay retry for 24 hours and then disable the webhook, stopping every payment event
     after it."""
-    raw, headers = _sign(_payment_envelope(payment_id=_payment_id("NONOTE"), tenant_id=None))
+    payment_id = _payment_id("NONOTE")
+    raw, headers = _sign(_payment_envelope(payment_id=payment_id, tenant_id=None))
     with caplog.at_level("ERROR"):
         async with _client() as http:
             response = await http.post("/hooks/v1/razorpay", content=raw, headers=headers)
     assert response.status_code == 200, response.text
     assert response.json()["status"] == "unattributed"
     assert "razorpay_money_unapplied" in _route_alerts(caplog)
+    assert _payment_alarmed(caplog) == [payment_id], "the mail has to say which payment to place"
 
 
 async def test_a_payload_shape_we_cannot_read_raises_the_same_alarm(
@@ -402,13 +410,15 @@ async def test_an_unknown_tenant_alarms_once_and_not_twice(
     the general guard could carry, so the guard must not fire a second alarm for the one
     delivery. It is acknowledged: no redelivery can make the tenant appear, and a 4xx gets
     the webhook disabled after 24 hours of retries."""
-    raw, headers = _sign(_payment_envelope(payment_id=_payment_id("GHOST"), tenant_id=uuid.uuid4()))
+    payment_id = _payment_id("GHOST")
+    raw, headers = _sign(_payment_envelope(payment_id=payment_id, tenant_id=uuid.uuid4()))
     with caplog.at_level("ERROR"):
         async with _client() as http:
             response = await http.post("/hooks/v1/razorpay", content=raw, headers=headers)
     assert response.status_code == 200, response.text
     assert response.json()["status"] == "unattributed"
     assert _route_alerts(caplog) == ["razorpay_unknown_tenant"]
+    assert _payment_alarmed(caplog) == [payment_id]
 
 
 async def test_a_credited_payment_raises_no_alarm(caplog: pytest.LogCaptureFixture) -> None:
@@ -506,6 +516,7 @@ async def test_a_refund_without_tenant_notes_is_acknowledged_and_moves_nothing(
     assert response.status_code == 200, response.text
     assert response.json()["status"] == "unattributed"
     assert "razorpay_money_unapplied" in _route_alerts(caplog)
+    assert _payment_alarmed(caplog) == ["pay_x"]
 
 
 async def test_a_refund_with_a_bad_signature_credits_nothing() -> None:
@@ -885,6 +896,7 @@ async def test_a_refund_for_an_unknown_tenant_is_alarmed_acknowledged_and_writes
     assert response.json()["status"] == "unattributed"
     assert response.json()["entry_id"] is None
     assert _route_alerts(caplog) == ["razorpay_unknown_tenant"]
+    assert _payment_alarmed(caplog) == ["pay_g"]
     async with tenant_session(ghost) as session:
         rows = (
             await session.execute(

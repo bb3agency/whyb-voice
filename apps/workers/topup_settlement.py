@@ -9,7 +9,7 @@ reach that handler first: `razorpay_webhook_unconfigured` (no secret),
 `razorpay_money_unapplied` (verified, unappliable). A webhook that is posted to the
 WRONG ADDRESS trips none of them, because nothing of ours is ever asked.
 
-That is not hypothetical. `runbooks/topup-payments.md` §0.4 names the trap it is most
+That is not hypothetical. `runbooks/topup-payments.md` A4 names the trap it is most
 afraid of — a webhook registered against `hooks.whybvoice.com` instead of
 `api.whybvoice.com`. Both hostnames exist and both are ours;
 `infra/nginx/whyb.conf.template:579` sends `hooks.` to `whyb_hooks` (:8100,
@@ -61,9 +61,8 @@ slow settlement is still plausible is worse than making them wait.
 This is the OPERATOR's clock and it is a different question — not "should the payer
 worry yet" but "has the webhook leg said anything at all". Thirty minutes of complete
 silence after an order was created is already abnormal for a leg whose normal latency is
-seconds (`runbooks/topup-payments.md` §0.6 step 5: "the balance moves within a second or
-two"). Sharing the 24-hour figure would mean a misdirected webhook installed at 09:00
-goes unreported through a full day of client payments.
+seconds (`runbooks/topup-payments.md` A7, step 1). Sharing the 24-hour figure would mean a
+misdirected webhook installed at 09:00 goes unreported through a full day of client payments.
 
 FLEET WALK (D-369). `topup_attempts` is FORCE-RLS'd, so this is one `tenant_session` per
 organization under a `WalkBudget`, and a truncated pass ALERTS rather than reporting a

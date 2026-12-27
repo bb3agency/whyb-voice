@@ -6264,6 +6264,18 @@
             "title": "First Seen At",
             "type": "string"
           },
+          "headline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The alarm in plain words, where it has any.",
+            "title": "Headline"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -6299,6 +6311,14 @@
           "stage": {
             "title": "Stage",
             "type": "string"
+          },
+          "what_to_do": {
+            "description": "What the alarm index says to do, one step each.",
+            "items": {
+              "type": "string"
+            },
+            "title": "What To Do",
+            "type": "array"
           }
         },
         "required": [
@@ -12452,7 +12472,7 @@
       },
       "CallGroupOut": {
         "additionalProperties": false,
-        "description": "One caller, outcome or agent and its calls in the range. A caller is its lead, or\nthe number when no lead was filed; the number itself is never sent, only its last two\ndigits (`number_tail`).",
+        "description": "One caller, outcome or agent and its calls in the range. A caller is one number,\nwhichever agents they spoke with, shown by its latest lead; the number itself is never\nsent, only its last two digits (`number_tail`).",
         "properties": {
           "answered": {
             "title": "Answered",

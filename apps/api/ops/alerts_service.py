@@ -40,8 +40,10 @@ from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
-from sqlalchemy import text
+from sqlalchemy import RowMapping, text
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from apps.api.core import alarm_guide
 
 #: How many episodes one page carries. Generous, because the screen's value is seeing the
 #: shape of an evening at once; bounded, because an unbounded read of a table that grows
@@ -68,6 +70,14 @@ class AlertEpisode(BaseModel):
     detail: str | None = None
     #: The `**ids` the call site passed, already redacted at the write.
     ids: dict[str, Any] = Field(default_factory=dict)
+    #: `core/alarm_guide`, as the alarm's mail says it: read here because only the loudest kind
+    #: is ever mailed, and the rest would name a trouble with no word on what to do about it.
+    headline: str | None = Field(
+        default=None, description="The alarm in plain words, where it has any."
+    )
+    what_to_do: list[str] = Field(
+        default_factory=list, description="What the alarm index says to do, one step each."
+    )
     first_seen_at: datetime
     last_seen_at: datetime
     occurrences: int
@@ -136,6 +146,16 @@ GROUP BY severity
 """
 
 
+def _guided(row: RowMapping) -> AlertEpisode:
+    ids = row["ids"] or {}
+    summary = alarm_guide.summary_for(row["code"])
+    return AlertEpisode(
+        **{**row, "ids": ids},
+        headline=None if summary is None else summary.headline,
+        what_to_do=alarm_guide.steps_for(row["code"], alarm_guide.clients_of(ids)),
+    )
+
+
 async def alert_report(
     session: AsyncSession,
     *,
@@ -155,7 +175,7 @@ async def alert_report(
         "prefixes": list(code_prefixes) if code_prefixes is not None else None,
     }
     rows = (await session.execute(text(_SELECT), params)).mappings().all()
-    episodes = [AlertEpisode(**{**row, "ids": row["ids"] or {}}) for row in rows[:capped]]
+    episodes = [_guided(row) for row in rows[:capped]]
     counts = (await session.execute(text(_OPEN_COUNTS))).all()
     return AlertReport(
         window_days=days,

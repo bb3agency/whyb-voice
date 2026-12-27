@@ -21185,6 +21185,11 @@ export interface components {
              */
             first_seen_at: string;
             /**
+             * Headline
+             * @description The alarm in plain words, where it has any.
+             */
+            headline?: string | null;
+            /**
              * Id
              * Format: uuid
              */
@@ -21209,6 +21214,11 @@ export interface components {
             severity: "page" | "attention" | "record";
             /** Stage */
             stage: string;
+            /**
+             * What To Do
+             * @description What the alarm index says to do, one step each.
+             */
+            what_to_do?: string[];
         };
         /** AlertKindOut */
         AlertKindOut: {
@@ -23074,9 +23084,9 @@ export interface components {
         };
         /**
          * CallGroupOut
-         * @description One caller, outcome or agent and its calls in the range. A caller is its lead, or
-         *     the number when no lead was filed; the number itself is never sent, only its last two
-         *     digits (`number_tail`).
+         * @description One caller, outcome or agent and its calls in the range. A caller is one number,
+         *     whichever agents they spoke with, shown by its latest lead; the number itself is never
+         *     sent, only its last two digits (`number_tail`).
          */
         CallGroupOut: {
             /** Answered */

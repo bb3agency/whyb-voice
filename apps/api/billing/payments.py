@@ -90,6 +90,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -1111,6 +1112,9 @@ def razorpay_orders() -> RazorpayOrders:
     return RazorpayOrders(key_id=key_id, key_secret=key_secret)
 
 
+_PAYMENT_ID = re.compile(r"pay_[A-Za-z0-9_]{1,60}")
+
+
 def event_name(envelope: Any) -> str:
     """The top-level `event` string (`webhooks/payments.md`, 9 Oct 2026)."""
     if not isinstance(envelope, dict):
@@ -1226,6 +1230,19 @@ def payment_order_id(envelope: Any) -> str | None:
     entity = payment.get("entity") if isinstance(payment, dict) else None
     order_id = entity.get("order_id") if isinstance(entity, dict) else None
     return order_id.strip() if isinstance(order_id, str) and order_id.strip() else None
+
+
+def payment_named(envelope: Any) -> str:
+    """The Razorpay payment id an event is about, or "" when it names none we can read: what a
+    person looks up at Razorpay when we could not apply it."""
+    payload = envelope.get("payload") if isinstance(envelope, dict) else None
+    for part, key in (("payment", "id"), ("refund", "payment_id"), ("dispute", "payment_id")):
+        found = payload.get(part) if isinstance(payload, dict) else None
+        entity = found.get("entity") if isinstance(found, dict) else None
+        value = entity.get(key) if isinstance(entity, dict) else None
+        if isinstance(value, str) and _PAYMENT_ID.fullmatch(value.strip()):
+            return value.strip()
+    return ""
 
 
 async def credit_captured_payment(
