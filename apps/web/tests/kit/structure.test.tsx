@@ -519,6 +519,24 @@ describe("HoverCard and PageHeader", () => {
     expect(document.activeElement).not.toBe(screen.getByText("Hot lead").parentElement);
   });
 
+  it("asks the browser what it can do once, for a list with a hundred of them", () => {
+    const asked = vi.fn((query: string) => ({
+      matches: query.includes("hover"),
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    window.matchMedia = asked as unknown as typeof window.matchMedia;
+    render(
+      Array.from({ length: 100 }, (_, i) => (
+        <HoverCard key={i} label={`Preview of ${i}`} trigger={<a href={`/lead/${i}`}>{i}</a>}>
+          <p>Hot lead</p>
+        </HoverCard>
+      )),
+    );
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
+
   it("prints a record's facts in its meta row", () => {
     render(<PageHeader title="Call with Priya" meta={<span>3 min 12 s</span>} />);
     expect(screen.getByText("3 min 12 s")).toBeTruthy();
