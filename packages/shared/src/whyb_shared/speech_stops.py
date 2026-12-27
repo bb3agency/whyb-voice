@@ -415,11 +415,7 @@ def _holds(whole: tuple[str, ...], part: tuple[str, ...]) -> bool:
 
 
 def _negative(text: str) -> bool:
-    return bool(
-        checks._NOT_THAT.search(text)
-        or checks._CALLER_NOT.search(text)
-        or checks._EN_NEGATION.search(text)
-    )
+    return checks.says_no(text)
 
 
 def _gives_step(text: str) -> bool:
@@ -1198,7 +1194,7 @@ class ReplyGate:
         self._again = self._again or watch.line_stage(talk) == "point"
         self._time_asked = _since_time_asked(talk.turns)
         self._time_told = False
-        self._asks = checks.asks_question(said)
+        self._asks = checks.asks_question(said) or checks.asks_yes_or_no(said)
         self._only_answer = watch.only_answers(talk)
         self._passed_over = watch.passed_over(talk)
         #: Nothing is stopped in an answer about being an AI or being recorded (hard rule 5).
@@ -1519,7 +1515,9 @@ class ReplyGate:
     def _repeats_this_turn(self, text: str) -> _Judged | None:
         key = _key(text)
         if len(key) < 2:
-            return None
+            # "Okay." and then a second answer that is "Okay." again.
+            again = checks.only_reaction(text) and key in map(_key, self._said)
+            return _Judged("skip", text, "repeated_turn") if again else None
         # Word for word, or a part of it in the same order: a figure in it was heard then too.
         if any(_holds(_key(earlier), key) for earlier in self._said):
             return _Judged("skip", text, "repeated_turn")

@@ -1,0 +1,118 @@
+"""What callers say about the call itself, with "sir" or "andi" beside it, and the questions of two
+words that carry no question mark.
+
+"One minute, sir" was not taken for a wait, so the caller was asked if they were there. "Do you take
+cards", which the recogniser writes without its mark, was not taken for a question, so an answer
+given before was held back and the model was told that it might stay silent."""
+
+from __future__ import annotations
+
+import pytest
+from whyb_shared.call_moments import is_confused, leaving, moment_of
+from whyb_shared.speech_stops import SpeechRules, SpeechWatch, Spoken
+from whyb_shared.turn_checks import caller_says_done
+
+HELLO = "నమస్తే అండి, శ్రీ డెంటల్ నుంచి మాట్లాడుతున్నాను."
+BOOKED = "మీ అపాయింట్‌మెంట్ రేపు పదకొండు గంటలకు బుక్ అయింది."
+
+
+def a_call(previous: str, said: str, lang: str = "te") -> tuple[SpeechWatch, list[Spoken]]:
+    watch = SpeechWatch(SpeechRules(), language=f"{lang}-IN", can_listen=True)
+    return watch, [
+        Spoken("agent", HELLO),
+        Spoken("caller", "సరే చెప్పండి"),
+        Spoken("agent", previous),
+        Spoken("caller", said),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("told", "said"),
+    [
+        ("మా దగ్గర కార్డు కూడా తీసుకుంటాం అండి.", "కార్డు తీసుకుంటారా"),
+        ("పార్కింగ్ బిల్డింగ్ వెనకాల ఉంది అండి.", "పార్కింగ్ ఉందా అండి"),
+        ("డెలివరీ కూడా ఇస్తాం అండి మా ఊర్లో.", "డెలివరీ ఇస్తారా"),
+    ],
+)
+def test_two_words_that_ask_get_their_answer_though_it_was_told_before(
+    told: str, said: str
+) -> None:
+    watch, talk = a_call(told, said)
+    assert watch.reply(talk).offer(told) == [told]
+    note = watch.note(talk)
+    assert note is None or not note.may_listen, "nobody is told that it may stay silent"
+
+
+def test_what_was_told_before_is_still_held_where_nobody_asks() -> None:
+    told = "డెలివరీ కూడా ఇస్తాం అండి మా ఊర్లో."
+    watch, talk = a_call(told, "ఓకే అర్థమైంది")
+    assert watch.reply(talk).offer(told) == []
+
+
+def test_a_goodbye_with_a_question_behind_it_does_not_close_the_line() -> None:
+    watch, talk = a_call(BOOKED, "సరే ఉంటాను అండి, పార్కింగ్ ఉందా")
+    assert watch.ending(talk) is None
+
+
+def test_okay_is_not_said_twice_in_one_breath() -> None:
+    """A bare "okay" has the model asked again, and its second answer may be "okay" again."""
+    watch, talk = a_call(BOOKED, "మా అబ్బాయి కోసం అండి")
+    gate = watch.reply(talk)
+    assert gate.offer("సరే.") == ["సరే."]
+    again = gate.second()
+    assert again.offer("సరే.") == []
+    assert again.offer("మీ అబ్బాయి పేరు చెప్పండి.") == ["మీ అబ్బాయి పేరు చెప్పండి."]
+
+
+# -- the moments about the call itself --------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("said", "moment"),
+    [
+        ("one minute sir", "hold"),
+        ("one minute please", "hold"),
+        ("ఒక్క నిమిషం అండి", "hold"),
+        ("एक मिनट जी", "hold"),
+        ("can you hear me sir", "hear_me"),
+        ("వినిపిస్తోందా అండి", "hear_me"),
+        ("హలో వినిపిస్తోందా అండి", "hear_me"),
+        ("లైన్ లో ఉన్నారా అండి", "there"),
+        ("హలో సార్", "hello"),
+        ("వినండి సార్", "let_me"),
+        ("sir", None),
+        ("అండి", None),
+        ("okay sir", None),
+        ("ఒక్క నిమిషం అండి, ఫీజు ఎంత", None),
+    ],
+)
+def test_a_word_of_respect_changes_no_moment(said: str, moment: str | None) -> None:
+    assert moment_of(said) == moment
+
+
+@pytest.mark.parametrize(
+    ("said", "how"),
+    [
+        ("bye sir", "goodbye"),
+        ("ఉంటాను సార్", "goodbye"),
+        ("కట్ చేయండి సార్", "hang_up"),
+        ("రేపు నేనే కాల్ చేస్తాను సార్", "will_call"),
+    ],
+)
+def test_nor_does_it_hide_that_they_are_going(said: str, how: str) -> None:
+    assert leaving(said, previous=BOOKED, replies=2) == how
+
+
+def test_a_caller_who_politely_asks_for_a_minute_is_on_hold() -> None:
+    watch, talk = a_call(BOOKED, "ఒక్క నిమిషం అండి")
+    assert watch.on_hold(talk)
+
+
+def test_respect_after_a_way_of_closing_does_not_hide_it() -> None:
+    watch, talk = a_call(BOOKED, "चलता हूँ सर", "hi")
+    assert not watch.ends_too_soon(talk)
+
+
+def test_done_and_not_understood_are_heard_when_said_politely() -> None:
+    assert is_confused("నాకు అర్థం కాలేదండి")
+    assert caller_says_done("చేశానండి")

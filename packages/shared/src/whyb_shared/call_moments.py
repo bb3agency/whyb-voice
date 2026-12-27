@@ -55,7 +55,10 @@ def _phrases() -> list[tuple[tuple[str, ...], Moment]]:
     ]
     stalls: dict[str, Any] = call_words.table("turn_checks.stall_words")
     found += [(phrase, "hold") for lists in stalls.values() for phrase in lists["waits"]]
-    cut = [(tuple(checks._words(phrase)), moment) for phrase, moment in found]
+    cut = [
+        (tuple(checks._words(checks.without_courtesies(phrase))), moment)
+        for phrase, moment in found
+    ]
     return sorted((c for c in cut if c[0]), key=lambda c: -len(c[0]))
 
 
@@ -65,6 +68,7 @@ _PHRASES: Final = call_words.Live(_phrases)
 
 def moment_of(said: str) -> Moment | None:
     """Which moment `said` is, when it is nothing else; the last one, when it is several."""
+    said = checks.without_courtesies(said)
     if not checks._words(said):
         return None
     words = checks._words(_past_greetings(said))
@@ -228,8 +232,8 @@ def will_call_us(said: str, previous: str = "") -> bool:
 def leaving(said: str, *, previous: str, replies: int) -> Leaving | None:
     """How `said` ends the call; None when it does not, or asks something as well. `replies`: how
     often the agent has answered."""
-    text = in_letters(said)
-    if checks.asks_question(text):
+    text = in_letters(checks.without_courtesies(said))
+    if checks.asks_question(text) or checks.asks_yes_or_no(text):
         return None
     if will_call_us(said, previous) and _ANOTHER_TIME.search(text):
         return "will_call"
