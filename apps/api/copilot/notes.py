@@ -518,10 +518,7 @@ _LINKED_ATTENTION: Final[dict[str, tuple[Callable[[int], str], str, str]]] = {
         "See which",
     ),
     "action_broken": (
-        lambda n: (
-            f"{_plural(n, 'account your agents use needs', 'accounts your agents use need')} "
-            "reconnecting."
-        ),
+        lambda n: f"{_plural(n, 'integration has', 'integrations have')} stopped working on calls.",
         "Needs attention",
         "Fix it",
     ),

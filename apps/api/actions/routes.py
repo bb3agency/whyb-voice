@@ -1116,6 +1116,9 @@ class ToolOut(Strict):
     used_in: list[JobRef]
     #: Why it cannot run on a call now ("Google Calendar is not connected"), or null.
     stopped: str | None
+    #: Where the spreadsheet, tab or calendar it lost is chosen again; null when it runs, or
+    #: when its account is what stopped it.
+    stopped_href: str | None = None
 
 
 class SetupTwinOut(Strict):
@@ -1248,7 +1251,8 @@ async def _tools_out(session: AsyncSession, tools: list[service.LoadedTool]) -> 
             own_settings=list(t.own_settings),
             shared_with=shared.agents(t.setup_id, besides=t.agent_id),
             used_in=[JobRef(kind=u.kind, id=u.id, name=u.name) for u in used.get(t.id, [])],
-            stopped=stopped.get((t.id, None)),
+            stopped=None if (why := stopped.get((t.id, None))) is None else why.title,
+            stopped_href=None if why is None else why.href,
         )
         for t in tools
     ]

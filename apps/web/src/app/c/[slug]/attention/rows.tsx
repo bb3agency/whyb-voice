@@ -28,7 +28,7 @@ import { plainWords } from "@/lib/plainWords";
 export const KIND_COPY: Record<AttentionKind, { label: string; tone: NoticeTone; action: string; rank: number }> = {
   inbound_stopped: { label: "Calls not being answered", tone: "stop", action: "Add credit", rank: 0 },
   credit_low: { label: "Credit low", tone: "warn", action: "Add credit", rank: 1 },
-  action_broken: { label: "Action needs a connection", tone: "stop", action: "Reconnect", rank: 2 },
+  action_broken: { label: "Not working on calls", tone: "stop", action: "Reconnect", rank: 2 },
   // The `hot` stage is the platform's key; owners read the business's own name for it
   // (`kindLabel`) and, in the title, its own outcome (`crm/attention.goal_title`).
   lead_hot: { label: "Goal reached", tone: "ok", action: "Open the lead", rank: 3 },
@@ -63,6 +63,9 @@ const RULE_ACTION: Record<string, string> = {
   start_refused: "Open the campaign",
   a2p_declaration_missing: "Confirm the number",
   a2p_number_undeclared: "Confirm the number",
+  action_spreadsheet: "Choose the sheet",
+  action_tab: "Choose the tab",
+  action_calendar: "Choose the calendar",
   provider_setup: "Set it up",
   whatsapp_reconnect: "Reconnect",
   whatsapp_expiring: "Reconnect",

@@ -53,7 +53,7 @@ import {
 import { namesOf } from "../agents/actions/sharing";
 import { RowValue } from "@/components/console/rowValue";
 import { FoldSection, NOT_LOADED, openFold } from "../campaigns/FoldSection";
-import { INTEGRATIONS_ON_CALLS } from "./anchors";
+import { INTEGRATIONS_ON_CALLS, SETUP_ANCHOR } from "./anchors";
 import { FootedDrawer } from "@/components/formFoot";
 import { SetupDrawer } from "./SetupDrawer";
 
@@ -94,6 +94,24 @@ export function SharedSetups({ session, canWrite }: { session: Session; canWrite
     document.getElementById(goTo)?.scrollIntoView?.({ block: "start" });
     setGoTo(null);
   }, [goTo]);
+
+  // A link to one set-up opens it on its form. The name leaves the address once it is open, or a
+  // reload would open it again.
+  const known = setups.data;
+  useEffect(() => {
+    if (!known) return undefined;
+    const openNamed = () => {
+      const named = window.location.hash.slice(1);
+      if (!named.startsWith(SETUP_ANCHOR)) return;
+      const id = named.slice(SETUP_ANCHOR.length);
+      window.history.replaceState(window.history.state, "", `#${INTEGRATIONS_ON_CALLS}`);
+      openFold(INTEGRATIONS_ON_CALLS);
+      if (known.some((setup) => setup.id === id)) setOpened({ id, changing: canWrite });
+    };
+    openNamed();
+    window.addEventListener("hashchange", openNamed);
+    return () => window.removeEventListener("hashchange", openNamed);
+  }, [known, canWrite]);
 
   const rows = asIntegrations(setups.data ?? []);
   const kinds = new Set(setups.data?.map((s) => s.kind));

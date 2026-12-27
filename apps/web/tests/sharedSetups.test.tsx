@@ -352,3 +352,14 @@ describe("how it is worded", () => {
     expect(names).toEqual(["recipient", "blank_1", "price", "price_3"]);
   });
 });
+
+describe("a link to one set-up", () => {
+  it("opens it on its form, once", async () => {
+    window.history.replaceState(null, "", "#setup-setup-1");
+    await renderClientPage(<Shared />, routes({ [SETUPS]: [LOOK_UP] }));
+    expect(await screen.findByDisplayValue("https://api.shop.in/orders")).toBeTruthy();
+    // A reload would otherwise open it again.
+    expect(window.location.hash).toBe("#used-on-calls");
+    window.history.replaceState(null, "", window.location.pathname);
+  });
+});

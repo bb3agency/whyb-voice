@@ -1016,15 +1016,23 @@ async def diagnose_delivery(
 
     async def actions() -> Check:
         label = "In-call actions can run"
-        broken = await broken_actions(session, limit=5)
-        if not broken.items:
+        # A lost sheet is why a lead did not reach a sheet; a lost calendar is neither's.
+        lost = {"action_spreadsheet", "action_tab"}
+        items = [
+            item
+            for item in (await broken_actions(session)).items
+            if (item.rule in lost if channel == "sheet" else item.rule == "connection")
+        ][:5]
+        if not items:
             return ok("actions", label, "None is broken.", "action_invocations")
         return problem(
             "actions",
             label,
-            _clean(broken.items[0].title),
-            *[f"{_clean(item.title)}: {_clean(item.detail)}" for item in broken.items],
-            fix=screen_fix("Reconnect", "Integrations"),
+            _clean(items[0].title),
+            *[f"{_clean(item.title)}: {_clean(item.detail)}" for item in items],
+            fix=screen_fix(
+                "Choose it again" if channel == "sheet" else "Reconnect", "Integrations"
+            ),
         )
 
     steps: list[tuple[str, str, CheckFn]] = [
@@ -1032,7 +1040,7 @@ async def diagnose_delivery(
         ("this_call", "This call was sent", this_call),
         ("failures", "Recent sends arrived", failures),
     ]
-    if channel == "whatsapp":
+    if channel in ("whatsapp", "sheet"):
         steps.append(("actions", "In-call actions can run", actions))
     checks = await _run(session, steps)
     return Diagnosis("delivery", f"Why the lead did not reach {where}", tuple(checks))
