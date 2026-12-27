@@ -54,6 +54,9 @@ export const BACKOFF_BASE_MS = 1_000;
 export const BACKOFF_MAX_MS = 30_000;
 export const SESSION_ENDED_RETRY_MS = 30_000;
 
+/** Changes one person makes at a person's pace and waits for: their talk with Pip, on every device. */
+const AT_ONCE: ReadonlySet<LiveTopic> = new Set(["conversation", "assistant"]);
+
 export class LiveConnection {
   private readonly deps: Required<LiveConnectionDeps>;
   private abort: AbortController | null = null;
@@ -128,7 +131,10 @@ export class LiveConnection {
   }
 
   private note(topic: LiveTopic): void {
-    for (const family of familiesFor([topic])) this.pending.add(family);
+    for (const family of familiesFor([topic])) {
+      this.pending.add(family);
+      if (AT_ONCE.has(topic)) this.readAt.delete(family);
+    }
     this.arm();
   }
 

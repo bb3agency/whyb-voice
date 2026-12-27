@@ -87,10 +87,10 @@ export function SessionHold({ held, signInHref }: { held: HeldPage; signInHref: 
         <h2 id={titleId} className="text-heading text-ink">
           Sign in again to go on
         </h2>
-        <p id={bodyId} className="text-body text-ink-muted">
-          You were signed out. What you typed on this page is kept. Sign in in the new tab, then
-          come back to this one.
-        </p>
+        <div id={bodyId} className="space-y-1 text-body text-ink-muted">
+          <p>You were signed out. What you typed is kept.</p>
+          <p>Sign in in the new tab, then come back to this one.</p>
+        </div>
         <div className="flex flex-wrap gap-2">
           <a
             href={signInHref}
