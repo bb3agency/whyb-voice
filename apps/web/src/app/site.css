@@ -1,0 +1,31 @@
+/*
+ * THE PUBLIC SITE'S STYLE SHEET: the same tokens and rules as the console's (`console.css`), with
+ * only the classes the public pages use. The whole sheet is over twice the size, a page is not
+ * drawn before it has arrived, and the browser tries each of its rules on every element.
+ *
+ * Name a file here when a public page starts to use it; `tests/siteStyles.test.ts` says which one
+ * is missing.
+ *
+ * Its classes stand in a layer of their own, UNDER the console's. Somebody who goes from one to the
+ * other without a full load has both sheets, and two copies of a class: the console's, which are
+ * all of them in the right order, must win whichever arrived first.
+ */
+@layer theme, base, components, site, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css" layer(site) source(none);
+@import "./globals.css";
+
+@source "./{error,global-error,layout,not-found,page,queryProvider}.tsx";
+@source "./(public)";
+@source "./{industries,legal,partners,pricing,resources,roi,security,solutions,status,why-whyb-voice}";
+@source "../components/{legal,light,marketing}";
+@source "../components/{UpdateWatcher,brand,contactUs,deadPage,emailLink,failureScreen,lookMarker,notFoundPage,notice,scrollRegion,skipLink,small,structuredData}.tsx";
+@source "../components/controls.ts";
+@source "../components/arc/{actionButton,slider}.tsx";
+@source "../components/arc/toastStore.ts";
+@source "../components/authn/marketingAccountNav.tsx";
+@source "../components/console/{pageTopFrame,textAction}.ts";
+@source "../components/console/{panel,plainSection,serviceLogo,skipPart,statusPill,statusPillShell,valueFlash}.tsx";
+@source "../components/illustration/disconnectedCall.tsx";
+@source "../lib";

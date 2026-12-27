@@ -8,8 +8,6 @@ import { SITE_LOCALE, SITE_NAME } from "@/lib/seo/metadata";
 import { SITE_ORIGIN } from "@/lib/site";
 import { TranslatedPage } from "@/lib/translatedPage";
 
-import "./globals.css";
-
 // Nilo, the product typeface (SIL OFL 1.1, Nilo-OFL.txt), self-hosted: no CDN, no CSP egress.
 // Fetched ahead of the page: the Latin part of the two upright weights, which is all but a few
 // pages need and under half of the whole files (`scripts/latin-fonts.py`). The OTF files beside
@@ -233,6 +231,7 @@ export const viewport: Viewport = {
  */
 export const dynamic = "force-dynamic";
 
+/** No style sheet here: the public site and everything else have one each (`site.css`, `console.css`). */
 export default function RootLayout({
   children,
 }: Readonly<{

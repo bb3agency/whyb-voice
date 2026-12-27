@@ -5,6 +5,8 @@ import { NeedsScript } from "@/components/needsScript";
 import { SignInOptionsFromServer } from "@/components/authn/googleSignIn";
 import { readSignInOptionsOnServer } from "@/lib/authn/signInOptionsServer";
 
+import "@/app/console.css";
+
 /**
  * Hands the sign-in pages this deployment's sign-in options as read on the server, so
  * "Continue with Google" is on the first paint (`components/authn/googleSignIn`). Beyond the

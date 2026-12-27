@@ -31,6 +31,8 @@ import { useEffect } from "react";
 import { FailureScreen } from "@/components/failureScreen";
 import { LookMarker } from "@/components/lookMarker";
 
+import "@/app/site.css";
+
 export default function GlobalError({
   error,
   reset,

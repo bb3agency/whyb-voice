@@ -1,4 +1,7 @@
-@import "tailwindcss";
+/*
+ * OUR TOKENS AND OUR OWN RULES, in both style sheets: `site.css` (the public site) and
+ * `console.css` (everything else). Tailwind and the classes it writes come from those two.
+ */
 /* The WHYB look, only where a route opts in (`lib/look.ts`). */
 @import "./look.css";
 @import "./places.css";

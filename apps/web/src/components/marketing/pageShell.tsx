@@ -42,6 +42,8 @@ import { CTA_LABEL, CTA_PRIMARY, CTA_SECONDARY, NUDGE_ARROW, SHELL } from "./cla
 import { SmoothScroll } from "./motion";
 import { NAV_ROUTES, SiteHeader } from "./siteHeader";
 
+import "@/app/site.css";
+
 /**
  * The small label above a band, in sentence case and the brand ink, with no rule, number or
  * letter-spacing. We do not number sections because a running "01 / 02" turns a page that

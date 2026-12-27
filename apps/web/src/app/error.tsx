@@ -40,6 +40,8 @@ import { FailureScreen } from "@/components/failureScreen";
 import { LookMarker } from "@/components/lookMarker";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
 
+import "@/app/site.css";
+
 export default function RootError({
   error,
   reset,

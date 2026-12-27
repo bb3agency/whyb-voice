@@ -41,6 +41,8 @@ import { NeedsScript } from "@/components/needsScript";
 import { Skeleton } from "@/components/small";
 import { INVITE_TOKEN_PARAM, inviteLink } from "@/lib/api/members";
 
+import "@/app/console.css";
+
 export default function LegacyInvitePage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
