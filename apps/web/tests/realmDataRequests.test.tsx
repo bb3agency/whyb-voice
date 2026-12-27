@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { API_BASE, apiRequest, apiUpload, type Session } from "@/lib/api/client";
@@ -251,5 +251,101 @@ describe("a session that ends under an open console", () => {
     expect(await read).toBeTruthy();
     await new Promise((r) => setTimeout(r, 20));
     expect(pending).toHaveLength(2);
+  });
+});
+
+function Form({ authn }: { authn: ReturnType<typeof createRealmAuthn> }) {
+  const { status, held } = useRealmSession(authn, "session", { holdTyping: true });
+  return (
+    <div>
+      <p>status:{status}</p>
+      {status === "ready" && <textarea aria-label="Script" defaultValue="" />}
+      {held && (
+        <>
+          <p>held</p>
+          <button type="button" onClick={() => void held.ask()}>
+            back
+          </button>
+          <button type="button" onClick={held.leave}>
+            leave
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+describe("a session that ends while somebody types", () => {
+  async function typing(words: string) {
+    const pending = deferredFetch();
+    const authn = createRealmAuthn("client");
+    render(<Form authn={authn} />);
+    await waitFor(() => expect(pending).toHaveLength(1));
+    await act(async () => pending[0].resolve(SESSION));
+    const box = await screen.findByLabelText<HTMLTextAreaElement>("Script");
+    if (words) {
+      fireEvent.focusIn(box);
+      fireEvent.change(box, { target: { value: words } });
+    }
+    const save = apiRequest<unknown>({ orgSlug: "acme", realm: authn.transport }, "/v1/script", {
+      method: "PUT",
+      body: { words },
+    });
+    const settled = vi.fn();
+    void save.then(settled, settled);
+    await act(async () => pending[1].resolve(UNAUTHORIZED, { status: 401 }));
+    await waitFor(() => expect(pending).toHaveLength(3));
+    await act(async () => pending[2].resolve(UNAUTHORIZED, { status: 401 }));
+    return { pending, save, settled };
+  }
+
+  it("keeps the words, and the save goes through once they have signed in again", async () => {
+    const { pending, save, settled } = await typing("Namaskaram, this is Asha");
+    await screen.findByText("held");
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Script").value).toBe("Namaskaram, this is Asha");
+    expect(settled, "the refusal would take the form away").not.toHaveBeenCalled();
+
+    // Not signed in yet: still held.
+    fireEvent.click(screen.getByText("back"));
+    await waitFor(() => expect(pending).toHaveLength(4));
+    await act(async () => pending[3].resolve(UNAUTHORIZED, { status: 401 }));
+    expect(screen.getByText("held")).toBeTruthy();
+
+    fireEvent.click(screen.getByText("back"));
+    await waitFor(() => expect(pending).toHaveLength(5));
+    await act(async () => pending[4].resolve(SESSION));
+    await waitFor(() => expect(pending).toHaveLength(6));
+    expect(pending[5].path).toBe("/v1/script");
+    await act(async () => pending[5].resolve({ saved: true }));
+    await expect(save).resolves.toEqual({ saved: true });
+    expect(screen.queryByText("held")).toBeNull();
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Script").value).toBe("Namaskaram, this is Asha");
+  });
+
+  it("goes the ordinary way when they leave the page", async () => {
+    const { settled } = await typing("Namaskaram");
+    await screen.findByText("held");
+    await act(async () => fireEvent.click(screen.getByText("leave")));
+    expect(screen.getByText("status:signed-out")).toBeTruthy();
+    expect(screen.queryByText("held")).toBeNull();
+    await waitFor(() => expect(settled).toHaveBeenCalledWith(expect.objectContaining({ status: 401 })));
+  });
+
+  it("somebody else signing in does not get the first person's page", async () => {
+    const reload = vi.fn();
+    vi.stubGlobal("location", { ...window.location, reload });
+    const { pending, settled } = await typing("Namaskaram");
+    await screen.findByText("held");
+    fireEvent.click(screen.getByText("back"));
+    await waitFor(() => expect(pending).toHaveLength(4));
+    await act(async () => pending[3].resolve({ ...SESSION, subject_id: "somebody-else" }));
+    expect(reload).toHaveBeenCalledOnce();
+    expect(settled, "nothing typed is saved under another person's name").not.toHaveBeenCalled();
+  });
+
+  it("sends a person who typed nothing to sign in, as before", async () => {
+    await typing("");
+    await screen.findByText("status:signed-out");
+    expect(screen.queryByText("held")).toBeNull();
   });
 });

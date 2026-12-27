@@ -59,11 +59,25 @@ export interface RealmSessionState {
   retry: () => void;
   /** Adopt a session this tab just obtained (sign-in, second factor), without a round trip. */
   adopt: (session: AuthnSession) => void;
+  /**
+   * The session ended while words stood typed in a form. The page stays as it is, `status` stays
+   * `ready`, and the provider covers it until the person has signed in again in another tab.
+   */
+  held: HeldPage | null;
+}
+
+export interface HeldPage {
+  /** Ask whether they are signed in again. `false` while they are not. */
+  ask: () => Promise<boolean>;
+  /** Give the page and its words up: the ordinary signed-out road. */
+  leave: () => void;
 }
 
 export function useRealmSession(
   authn: RealmAuthn,
   audience: RestoreAudience,
+  /** Hold a page with typing on it when its session ends, rather than taking it away. */
+  { holdTyping = false }: { holdTyping?: boolean } = {},
 ): RealmSessionState {
   const [status, setStatus] = useState<RealmSessionStatus>("restoring");
   const [session, setSession] = useState<AuthnSession | null>(null);
@@ -76,6 +90,7 @@ export function useRealmSession(
    * a re-render.
    */
   const adopted = useRef(false);
+  const [held, setHeld] = useState<HeldPage | null>(null);
 
   const adopt = useCallback(
     (next: AuthnSession) => {
@@ -166,29 +181,83 @@ export function useRealmSession(
     if (audience !== "session") return;
     let live = true;
     const typing = watchTyping();
+    /** While the page is held: settles `true` once they are signed in again, `false` once left. */
+    let hold: { back: Promise<boolean>; settle: (back: boolean) => void } | null = null;
+    const holding = () => hold;
+    const typed = () => hasOpenDrafts() || typing.typed();
     const end = () => {
-      if (hasOpenDrafts() || typing.typed()) noteTypingLost();
+      if (typed()) noteTypingLost();
       adopted.current = false;
       setSession(null);
       setStatus("signed-out");
     };
-    const askAgain = () => {
-      if (statusRef.current !== "ready") return;
-      const generationAtStart = authn.generation();
-      void authn.restore(audience).then((outcome) => {
-        if (!live || generationAtStart !== authn.generation()) return;
-        if (!outcome.ok && outcome.reason === "signed_out") end();
-        // Somebody else signed in from another tab: what is drawn here is the first person's.
-        else if (outcome.ok && subjectRef.current && outcome.session.subject_id !== subjectRef.current) {
-          window.location.reload();
-        }
+    const release = (back: boolean) => {
+      const was = hold;
+      hold = null;
+      setHeld(null);
+      was?.settle(back);
+    };
+    const holdPage = (): Promise<boolean> => {
+      if (hold) return hold.back;
+      let settle: (back: boolean) => void = () => {};
+      const back = new Promise<boolean>((resolve) => (settle = resolve));
+      hold = { back, settle };
+      setHeld({
+        ask: async () => {
+          // The refusal that brought the page here is remembered; the sign-in happened elsewhere.
+          authn.reset();
+          const outcome = await authn.restore(audience);
+          if (!live || !hold || !outcome.ok) return false;
+          if (subjectRef.current && outcome.session.subject_id !== subjectRef.current) {
+            window.location.reload();
+            return false;
+          }
+          setSession(outcome.session);
+          release(true);
+          return true;
+        },
+        leave: () => {
+          adopted.current = false;
+          setSession(null);
+          setStatus("signed-out");
+          release(false);
+        },
       });
+      return back;
+    };
+    const readAgain = async (): Promise<boolean> => {
+      if (hold) return hold.back;
+      if (statusRef.current !== "ready") return false;
+      const generationAtStart = authn.generation();
+      const outcome = await authn.restore(audience);
+      if (!live) return false;
+      // Another refused request may have been the first to learn of it.
+      const meanwhile = holding();
+      if (meanwhile) return meanwhile.back;
+      if (generationAtStart !== authn.generation()) return false;
+      if (!outcome.ok && outcome.reason === "signed_out") {
+        if (holdTyping && typed()) return holdPage();
+        end();
+      }
+      // Somebody else signed in from another tab: what is drawn here is the first person's.
+      else if (outcome.ok && subjectRef.current && outcome.session.subject_id !== subjectRef.current) {
+        window.location.reload();
+      }
+      return false;
+    };
+    /**
+     * Resolves `true` when the request that was refused may be sent once more. The request waits
+     * for the answer only where words are at stake: its refusal could take their form away first.
+     */
+    const askAgain = (): Promise<boolean> => {
+      const read = readAgain();
+      return hold || (holdTyping && typed()) ? read : Promise.resolve(false);
     };
     // The Back button can bring a console back whole, as it was drawn. After a sign-out here it is
     // taken away before it is asked about; otherwise the session is asked about again.
     const kept = (event: PageTransitionEvent) => {
       if (!event.persisted || statusRef.current !== "ready") return;
-      if (hadSession(authn.realm)) askAgain();
+      if (hadSession(authn.realm)) void askAgain();
       else end();
     };
     const unsubscribe = authn.onSessionGone(askAgain);
@@ -198,8 +267,9 @@ export function useRealmSession(
       typing.stop();
       unsubscribe();
       window.removeEventListener("pageshow", kept);
+      hold?.settle(false);
     };
-  }, [authn, audience]);
+  }, [authn, audience, holdTyping]);
 
-  return { status, session, retry, adopt };
+  return { status, session, retry, adopt, held };
 }

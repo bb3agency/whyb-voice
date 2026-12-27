@@ -288,8 +288,11 @@ export interface RealmAuthn {
    */
   readonly transport: RealmTransportHooks;
 
-  /** Listen for a data request answered 401 `unauthorized`. Returns the unsubscribe. */
-  onSessionGone(listener: () => void): () => void;
+  /**
+   * Listen for a data request answered 401 `unauthorized`. Returns the unsubscribe. The listener
+   * answers `true` once the request may be sent again (they signed in again meanwhile).
+   */
+  onSessionGone(listener: () => Promise<boolean>): () => void;
 }
 
 export function createRealmAuthn(realm: AuthnRealm): RealmAuthn {
@@ -324,7 +327,7 @@ export function createRealmAuthn(realm: AuthnRealm): RealmAuthn {
    */
   /** `/v1/**` requests carrying this realm's cookie that have not settled yet. */
   const carried = new Set<Promise<unknown>>();
-  const sessionGoneListeners = new Set<() => void>();
+  const sessionGoneListeners = new Set<() => Promise<boolean>>();
 
   /** Wait for `carried` to settle, for at most `ROTATION_DRAIN_CAP_MS`. */
   async function drainCarried(): Promise<void> {
@@ -352,8 +355,9 @@ export function createRealmAuthn(realm: AuthnRealm): RealmAuthn {
       request.then(forget, forget);
       return request;
     },
-    sessionGone() {
-      for (const listener of [...sessionGoneListeners]) listener();
+    async sessionGone() {
+      const back = await Promise.all([...sessionGoneListeners].map((listener) => listener()));
+      return back.some(Boolean);
     },
   };
 
@@ -376,7 +380,7 @@ export function createRealmAuthn(realm: AuthnRealm): RealmAuthn {
     const sent = authnRequest<T>(`${base}${path}`, options);
     if (path !== "/session") {
       sent.catch((error: unknown) => {
-        if (isSessionGone(error)) transport.sessionGone();
+        if (isSessionGone(error)) void transport.sessionGone();
       });
     }
     return sent;
