@@ -78,6 +78,9 @@ class TranscriptTurnOut(Strict):
     #: probably spoke over it and may not have heard all of it (`whyb_shared.cut_off`,
     #: an estimate).
     likely_cut_off: bool = False
+    #: A caller line that is the phone company's or a mailbox's recording, heard before anybody
+    #: spoke (`whyb_shared.announcements`): shown as theirs, and nobody's share of the talk.
+    phone_company: bool = False
     redacted: bool = True
 
 
@@ -234,8 +237,9 @@ class CallMistakeOut(Strict):
     #: What has been done about it since: `repaired`, the line or campaign's script was
     #: repaired of what caused it after this call; `repairing`, Pip is repairing that script
     #: now; `in_script`, a line of that script still causes it, so the owner can have it
-    #: fixed there (`script_heal.still_in_script`); `agent_repaired`, a rule in the agent's own
-    #: call rules is against it; `testing`, one is being proved on a replay; `unseen`, the replay
+    #: fixed there (`script_heal.still_in_script`); `watching`, a rule against it is in the
+    #: agent's own call rules and the calls since are being counted; `agent_repaired`, they
+    #: showed it has stopped; `testing`, one is being proved on a replay; `unseen`, the replay
     #: could not make it happen again; `gone`, enough calls since did not show it; `earlier`, only
     #: calls before the engine in use did; `owner_question`, the caller asked what only the owner
     #: can answer; `needs_pip`, a repair waits for the owner to turn Pip on; `with_team`, the

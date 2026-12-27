@@ -560,7 +560,7 @@ filters and Follow-up conditions read the caller's own words (`crm/note_language
 **What a call came to (D-836).** Two readings, stored side by side. `calls.outcome_tag` is
 decided from facts (`crm/outcomes.derive_outcome`: missed, call_back_booked, transferred,
 needs_you, hung_up_early, else the model's hint, usually answered) and is the same for every
-business. `calls.business_outcome` (+ its label) is the extraction model's pick from THAT
+business. A hint of hung_up_early stands only up to `hung_up_early_max_answers` answers (3). `calls.business_outcome` (+ its label) is the extraction model's pick from THAT
 campaign's or line's own outcomes (D-1226), listed in the same extraction request (`build_extraction_prompt(...,
 outcomes=)`, still the first pass on Sarvam): a shop's "Wants to buy", a garage's "Wants a
 pickup booked". Each own outcome moves the lead up the after-call ladder to its
@@ -1232,7 +1232,7 @@ this call", every row saying who has it now; admin: `/admin/ops/call-mistakes`, 
 | `said_again` | dropped, retried | script, then agent | checks |
 | `asked_again` | dropped, retried | script, then agent | checks |
 | `reasked_name` | noted | script, then agent | checks |
-| `opened_again` | dropped, noted | script, then agent | checks |
+| `opened_again` | dropped, retried, noted | script, then agent | checks |
 | `caller_line` | dropped, noted | script, then agent | checks |
 | `goodbye_while_asking` | dropped, retried | script, then agent | checks |
 | `false_recall` | noted | script, then agent | checks |
@@ -1248,7 +1248,7 @@ this call", every row saying who has it now; admin: `/admin/ops/call-mistakes`, 
 | `too_long` | noted | script, then agent | checks |
 | `brackets` | dropped | script, then agent | checks |
 | `formal_words` | dropped | script, then agent | checks |
-| `false_history` | not on the call | script, then agent | checks |
+| `false_history` | dropped, retried | script, then agent | checks |
 | `moved_on_unconfirmed` | dropped, retried, noted | script, then agent | reading |
 | `claimed_complete` | not on the call | agent | reading |
 | `owner_rule_broken` | not on the call | agent | owner rules |

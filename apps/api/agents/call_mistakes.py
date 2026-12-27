@@ -42,7 +42,9 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.asked_questions import asked_too_often
+from whyb_shared.call_moments import LINE_CHECKS, moment_of
 from whyb_shared.call_script import script_text
+from whyb_shared.call_words import table
 from whyb_shared.cut_off import likely_cut_off_rows
 from whyb_shared.engine_scope import is_retired_handle
 
@@ -610,6 +612,45 @@ def agent_replies(turns: Sequence[SpokenTurn], unheard: Iterable[int] = ()) -> l
     return [r.exchange.reply for r in replies]
 
 
+@dataclass(frozen=True, slots=True)
+class _Turn:
+    idx: int
+    speaker: str
+    text: str
+
+
+def _asks_if_heard(line: str) -> bool:
+    asks = table("call_moments.asks").values()
+    return moment_of(line) in LINE_CHECKS or any(a in line for by in asks for a in by["hear_us"])
+
+
+def without_told_again(turns: Sequence[SpokenTurn]) -> Sequence[SpokenTurn]:
+    """`turns` without what the call loop does on purpose for a caller who cannot hear (D-1243): its
+    last point said once more, and the goodbye after that. Neither is a mistake of the agent's. Once
+    a call, and never "can you hear me?" itself, which going round and round is one."""
+    out: list[SpokenTurn] = []
+    earlier: list[str] = []
+    checks, told = 0, False
+    for turn in sorted(turns, key=lambda t: t.idx):
+        if turn.speaker == "caller" and turn.text.strip():
+            checks = checks + 1 if detection.about_the_line(turn.text) else 0
+        elif turn.speaker == "agent" and checks:
+            parts = turn_checks.sentences(turn.text)
+            again = [
+                p for p in parts if turn_checks.said_again(p, earlier) and not _asks_if_heard(p)
+            ]
+            if checks > 1 and turn_checks.says_goodbye(turn.text):
+                continue
+            if again and not told:
+                told = True
+                kept = " ".join(p for p in parts if p not in again)
+                turn = _Turn(turn.idx, turn.speaker, kept)
+        if turn.speaker == "agent":
+            earlier += turn_checks.sentences(turn.text)
+        out.append(turn)
+    return out
+
+
 def mistakes_in(
     turns: Sequence[SpokenTurn],
     *,
@@ -627,6 +668,7 @@ def mistakes_in(
     what the call ran on (`call_context`); without it, where a button is said is judged only
     when it contradicts itself, and no step is known to wait for the caller."""
     context = context or CallContext()
+    turns = without_told_again(turns)
     opening, replies, cut_first, trailing = _replies(turns, frozenset(unheard))
     found: dict[str, int] = {}
     if cut_first is not None and turn_checks.opened_again(cut_first.exchange.reply):
@@ -916,6 +958,7 @@ MistakeStatus = Literal[
     "repairing",
     "in_script",
     "agent_repaired",
+    "watching",
     "testing",
     "unseen",
     "gone",
@@ -937,7 +980,8 @@ _STATUS: Final[dict[AgentState, MistakeStatus]] = {
     "agent_unseen": "unseen",
     # A list says "Watching calls" for both: the next calls decide.
     "agent_waiting": "unseen",
-    "agent_watching": "agent_repaired",
+    # A rule went in, and nothing has shown yet that it works.
+    "agent_watching": "watching",
     "agent_fixed": "agent_repaired",
     "owner_question": "owner_question",
     "needs_pip": "needs_pip",
@@ -946,8 +990,14 @@ _STATUS: Final[dict[AgentState, MistakeStatus]] = {
 
 
 async def mistake_statuses(session: AsyncSession, agent_id: UUID) -> dict[str, MistakeStatus]:
-    """Each of the agent's mistakes in the window, and who has it now (`agent_mistakes`)."""
-    return {m.kind: _STATUS[m.state] for m in await agent_mistakes(session, agent_id)}
+    """Each of the agent's mistakes in the window, and who has it now (`agent_mistakes`). None that
+    a call has shown since its fix went in is called fixed."""
+    return {
+        m.kind: "watching"
+        if m.calls_since_fix and _STATUS[m.state] in ("repaired", "agent_repaired")
+        else _STATUS[m.state]
+        for m in await agent_mistakes(session, agent_id)
+    }
 
 
 def script_state(

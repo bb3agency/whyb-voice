@@ -12,6 +12,8 @@ import re
 from typing import Final
 
 from whyb_shared import call_words
+from whyb_shared.call_moments import in_letters, leaving
+from whyb_shared.spoken_guard import has_indic_letters
 from whyb_shared.turn_checks import asks_our_call
 
 _ENDS: Final = call_words.LivePattern(
@@ -21,13 +23,16 @@ _ENDS: Final = call_words.LivePattern(
 
 
 def asks_to_end_call(said: str) -> bool:
-    return _ENDS.search(said) is not None
+    """English is read by this list alone: "I will hang up" ends the live call, and is no order."""
+    return _ENDS.search(in_letters(said)) is not None or (
+        has_indic_letters(said) and leaving(said, previous="", replies=0) == "hang_up"
+    )
 
 
 def asks_another_call(said: str) -> bool:
     """The caller asks us to ring them, in words that are not about ending this call: "cut it now,
     call me tomorrow" asks, "cut the call" does not."""
-    return asks_our_call(_ENDS.sub(" ", said))
+    return asks_our_call(_ENDS.sub(" ", in_letters(said)))
 
 
 __all__ = ["asks_another_call", "asks_to_end_call"]

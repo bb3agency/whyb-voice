@@ -37,7 +37,7 @@ from tests.own_call_loop_test import (  # noqa: F401
     place,
 )
 from tests.own_loop_fakes import FakeCarrier
-from whyb_shared.call_moments import ask_for, line_for
+from whyb_shared.call_moments import ask_for, line_for, parting_line
 from whyb_shared.engine import today_value
 from whyb_shared.speech_stops import LISTEN_MARK, SAY_AGAIN_MARK
 from whyb_shared.voice_session import END_CALL, HAND_OVER
@@ -363,6 +363,16 @@ async def test_the_founders_own_lines_are_said_as_on_a_call(
     assert first.reply and checks.reply == line_for("there", "te-IN")
     assert len(model.asked) == 2, "no model is asked for a line of his"
     assert unclear.reply == ask_for("say_again", "te-IN")
+
+
+async def test_a_goodbye_gets_his_last_words_and_ends_the_chat_as_it_ends_a_call(
+    place: Place,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    model = Model(ChatOutcome(content="సైకిల్ ని షాప్ కి తీసుకురండి."))
+    _, last = await _turns(place, model, monkeypatch, "సైకిల్ శబ్దం చేస్తోంది", "Okay నమస్తే")
+    assert (last.reply, last.tools) == (parting_line("goodbye", "te-IN"), (END_CALL,))
+    assert len(model.asked) == 1
 
 
 async def test_the_other_engine_says_the_model_as_it_wrote() -> None:

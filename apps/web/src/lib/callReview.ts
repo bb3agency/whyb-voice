@@ -561,13 +561,15 @@ export interface TurnGroup {
   turns: Turn[];
 }
 
-/** Consecutive turns by one speaker, grouped, in order. */
+/** Consecutive turns by one speaker, grouped, in order. The phone company's message came down the
+ *  caller's line, so it is stored as theirs and told apart here. */
 export function groupTurns(turns: readonly Turn[]): TurnGroup[] {
   const groups: TurnGroup[] = [];
   for (const turn of turns) {
+    const speaker = turn.phone_company ? "phone_company" : turn.speaker;
     const last = groups.at(-1);
-    if (last && last.speaker === turn.speaker) last.turns.push(turn);
-    else groups.push({ speaker: turn.speaker, turns: [turn] });
+    if (last && last.speaker === speaker) last.turns.push(turn);
+    else groups.push({ speaker, turns: [turn] });
   }
   return groups;
 }

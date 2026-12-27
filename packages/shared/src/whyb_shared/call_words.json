@@ -17,7 +17,9 @@
     "extraction.spoken_examples": "Hindi digits read aloud, in Latin letters (the Hindi for 'nine eight seven'), and a row for each other language the agents speak: a relative time ('tomorrow morning') and digits read aloud. Until then a Hindi call's prompt shows only the English digits.",
     "call_moments.heard": "As callers say them in each call language: there (are you there?), hear_me (can you hear me?), listening (are you listening?) and back (I am back) in Hindi and the other call languages; the Telugu ones were shown to the founder on 20 Dec 2026. Until then only a bare greeting, a request to wait and 'listen' are known in Hindi, and the greeting alone in the rest.",
     "call_moments.asks": "Every call language but Telugu: all six.",
+    "call_moments.partings": "Every call language but Telugu: the goodbye, the answer to 'I will call you', and the last words to somebody who cannot hear us.",
     "call_moments.confused": "'I do not understand', 'I did not get it' as callers say them, in Hindi and in the other call languages but Telugu. Until then the agent checks 'is it clear now?' there only after the English words.",
+    "call_clock.told_now": "The sentence that tells the time now, around {time}, in every call language but Telugu and English. Until then the time is said alone, in figures. The language's own way of saying a time is asked for in spoken_style.json (spoken_times).",
     "call_moments.said": "Every call language but Telugu: all seven. Until a moment has a line in a language the model answers it, about a second later.",
     "turn_taking.*": "The same three lists in Tamil, Kannada, Malayalam and Marathi, as callers say them: the words that only show they are listening, the words that tell the agent to stop, and the words a sentence cannot end on. Until then calls in those languages hear the English ones alone. The Telugu and Hindi lists were drafted by a machine from words already in this file and need your corrections."
   },
@@ -186,7 +188,7 @@
     "turn_checks._WRAPS_UP": "thank|thanks|anything else|ధన్యవాద|థాంక్స్|థ్యాంక్స్|ఇంకేమైనా|ఇంకా ఏమైనా|धन्यवाद|शुक्रिया|और कुछ",
     "turn_checks._OFFERS_MORE": "anything else|anything more|any other (?:question|doubt|help)|what else can i|ఇంకేమైనా|ఇంకా ఏమైనా|ఇంకా ఏదైనా|ఇంకేదైనా|వేరే ఏమైనా|और कुछ|कुछ और|और कोई (?:सवाल|मदद|बात)",
     "turn_checks._CALLER_DONE_WITH_TOPIC": "thank|that'?s all|nothing else|థాంక్స్|థ్యాంక్స్|ధన్యవాద|అంతే|धन्यवाद|शुक्रिया|थैंक|बस इतना",
-    "turn_checks._GOODBYE": "\\bgood\\s?bye\\b|\\bbye\\b|గుడ్\\s?బై|(?:^|[\\s,.!?])బై(?=[\\s,.!?]|$)|ఉంటాను\\s*మరి|ఉంటానండి|ఉంటాం\\s*మరి|(?:^|[,.!?]\\s*)సెలవు(?:\\s*అండి)?\\s*[.!?]*$|अलविदा|बाय",
+    "turn_checks._GOODBYE": "\\bgood\\s?bye\\b|\\bbye\\b|గుడ్\\s?బై|(?:^|[\\s,.!?])బై(?=[\\s,.!?]|$)|ఉంటాను\\s*మరి|(?:^|[,.!?]\\s*)ఉంటాను(?:\\s*అండి)?\\s*[.!?]*$|ఉంటానండి|ఉంటాం\\s*మరి|(?:^|[,.!?]\\s*)సెలవు(?:\\s*అండి)?\\s*[.!?]*$|अलविदा|बाय",
     "turn_checks._CALLER_CLOSES": "\\bbye\\b|thank|that'?s all|nothing|\\bno\\b|not interested|\\bok(?:ay)?\\b|బై|థాంక్స్|థ్యాంక్స్|ధన్యవాద|లేదు|వద్దు|అంతే|సరే|नहीं|बस|धन्यवाद|शुक्रिया|ठीक है|बाय",
     "turn_checks._SLOWER": "slow(?:ly|er)?|నెమ్మదిగా|మెల్లగా|నిదానంగా|స్లోగా|धीरे",
     "turn_checks._ASKS_REPEAT": "మళ్ళా|మళ్ళీ|మళ్లీ|మరలా|ఇంకోసారి|फिर से|दोबारा|एक बार और",
@@ -849,7 +851,7 @@
     "script_lint._AFTER_CLAUSE": "ాక(?=[\\s,.!?।]|$)|తర్వాత|తరువాత|के बाद|होने पर|हो जाए तो|हो जाने पर",
     "script_lint._HOUR_WORDS": "గంట|बजे",
     "script_lint._PLAIN_ENDINGS": "\\S+ండి|\\S+(?:िए|िये|ें|इए)",
-    "script_lint._TWO_FIELDS": "\\S+\\s+(?:మరియు|ఇంకా)\\s+\\S+(?:\\s+\\S+)?\\s+(?:ఎంటర్|టైప్|రాయండి|నింపండి)|\\S+\\s+(?:और|तथा)\\s+\\S+(?:\\s+\\S+)?\\s+(?:दर्ज|टाइप|भरें|भरिए)",
+    "script_lint._TWO_FIELDS": "\\S+\\s+(?:మరియు|ఇంకా)\\s+\\S+(?:\\s+\\S+)?\\s+(?:ఎంటర్|టైప్|రాయండి|నింపండి|fill|ఫిల్)|\\S+\\s+(?:और|तथा)\\s+\\S+(?:\\s+\\S+)?\\s+(?:दर्ज|टाइप|भरें|भरिए)",
     "script_lint._CALLS_AT_THEIR_TIME": "ఆ\\s*సమయానికి[^.?!]{0,30}కాల్|ఎప్పుడు\\s*(?:కుదురుతుందో|వీలవుతుందో)\\s*(?:చెబితే|చెప్తే|చెప్పండి)[^.?!]{0,40}కాల్|उस\\s*समय\\s*(?:पर\\s*)?(?:फिर\\s*से\\s*)?कॉल|कब\\s*(?:सही|ठीक)\\s*(?:रहेगा|है)[^.?!]{0,40}कॉल",
     "script_lint._ASKS_TO_CALL_US": "మాకు\\s*(?:మళ్ళీ\\s*)?(?:కాల్|ఫోన్)\\s*(?:చే(?:యండి|యగలరు|స్తారా)|చెయ్య(?:ండి|గలరు))|हमें\\s*(?:वापस\\s*)?(?:कॉल|फ़ोन|फोन)\\s*(?:करें|कीजिए|करना)",
     "script_lint._ASSURES": "సురక్షిత|భద్రంగా|భద్రత|గ్యారంటీ|సెక్యూర్|సేఫ్|सुरक्षित|गारंटी|सिक्योर|सेफ़|सेफ",
@@ -1823,6 +1825,7 @@
         "forwarded to an automatic voice message system",
         "forwarded to an automated voice messaging system",
         "record your message",
+        "when you have finished recording",
         "leave your message",
         "leave a message after",
         "after the tone",
@@ -1837,7 +1840,8 @@
         "the number you are calling",
         "the number you are trying to reach",
         "the number you have dialed",
-        "the number you have dialled"
+        "the number you have dialled",
+        "when you have finished recording"
       ],
       "te": ["ఫార్వర్డెడ్ టు వాయిస్ మెయిల్"],
       "hi": []
@@ -1864,9 +1868,9 @@
         "let_me": ["listen", "listen to me", "let me finish", "let me speak", "let me talk", "stop"]
       },
       "te": {
-        "hello": [],
+        "hello": ["ఓయ్"],
         "there": ["ఉన్నారా", "లైన్‌లో ఉన్నారా", "లైన్లో ఉన్నారా"],
-        "hear_me": ["నా మాట వినిపిస్తోందా", "వినిపిస్తుందా"],
+        "hear_me": ["నా మాట వినిపిస్తోందా", "వినిపిస్తుందా", "నా మాట వినిపిస్తుందా", "నా మాట వినబడుతుందా", "నా మాట వినపడుతుందా", "నా మాట వినపడుతోందా", "నా వాయిస్ వినిపిస్తోందా", "నా వాయిస్ వినిపిస్తుందా", "నా వాయిస్ వినబడుతుందా", "నా వాయిస్ వినపడుతుందా", "నా వాయిస్ వినపడుతోందా", "నా voice వినిపిస్తోందా", "నా voice వినిపిస్తుందా", "నా voice వినబడుతుందా", "నా voice వినపడుతుందా", "నా voice వినపడుతోందా", "వినిపిస్తోందా", "వినబడుతుందా", "వినపడుతుందా", "వినపడుతోందా"],
         "listening": ["వింటున్నారా"],
         "hold": ["ఆగు"],
         "back": ["ఆ చెప్పండి", "ఇప్పుడు చెప్పండి"],
@@ -1875,7 +1879,7 @@
       "hi": {
         "hello": [],
         "there": [],
-        "hear_me": [],
+        "hear_me": ["मेरी आवाज़ आ रही है", "मेरी आवाज आ रही है", "सुनाई दे रहा है", "आपको सुनाई दे रहा है"],
         "listening": [],
         "hold": ["रुकिए", "रुको", "रुकिये", "ठहरिए", "एक मिनट", "एक सेकंड", "rukiye", "ruko", "ek minute"],
         "back": [],
@@ -1941,10 +1945,95 @@
     "call_moments.confused": "అర్థం కాలేదు|అర్థం కావట్లేదు|ఏమీ అర్థం కాలేదు",
     "asked_questions.offers.english": "\\bshall (?:we|i)\\b|\\bcan (?:i|we) (?:help|show|guide|walk|send|book)\\b|\\b(?:would|do) you (?:like|want|need)\\b|\\bwant me to\\b|\\bif you(?:'d| would)? (?:want|need|like)\\b|\\bi can (?:help|guide|walk) you\\b",
     "asked_questions.offers": "కావాలా|కావాలంటే|కావాలి అంటే|మంటారా|చేయాలా|చెయ్యనా|చేయనా|చూపించనా|ద్దామా|(?:హెల్ప్|సహాయం|గైడ్) చేస్తాను|चाहिए\\s*(?:क्या)?\\s*\\?|(?:चाहिए|चाहें|चाहते हैं|चाहती हैं) तो|(?:मदद|गाइड|हेल्प) (?:करूँ|करूं|कर दूँ|कर दूं|कर सकता|कर सकती)",
-    "call_moments.asks_why.english": "\\bwhat(?: is|'?s) the (?:use|point|benefit)\\b|\\bwhat(?: is|'?s) (?:it|this|that)(?: all)?(?: about| for)?\\W*$|\\bwhat for\\b|\\bwhy (?:should|would|must) (?:i|we)\\b|\\bwhy do (?:i|we) need\\b|\\bwhat (?:would|will|do|can) i (?:do with|get|gain)\\b|\\bhow (?:does|will|would) (?:it|this|that) help (?:me|us)\\b|\\bwhy (?:me|us)\\b",
-    "call_moments.asks_why": "(?:ఎ|ె)ందుక(?:ు|ండి|ు\\s+అండి)?\\W*$|(?:నేనేం|నేను ఏం|నేనేమి) చేస్తాను|(?:ఏం|ఏమి|నాకేం) (?:లాభం|ఉపయోగం)|(?:ఇదేంటి|ఇది ఏంటి|ఏంటిది)|(?:किसलिए|किस लिए)|क्यों\\W*$|क्या (?:फ़ायदा|फायदा)|(?:इसका|इस का) (?:मैं )?क्या कर(?:ूँ|ूं)|(?:यह|ये) क्या है",
+    "call_moments.asks_why.english": "\\bwhat(?: is|'?s) the (?:use|point|benefit)\\b|\\bwhat(?: is|'?s) (?:it|this|that)(?: all)?(?: about| for)?\\W*$|\\bwhat for\\b|\\bwhy (?:should|would|must) (?:i|we)\\b|\\bwhy do (?:i|we) need\\b|\\bwhat (?:would|will|do|can) i (?:do with|get|gain)\\b|\\bhow (?:does|will|would) (?:it|this|that) help (?:me|us)\\b|\\bwhy (?:me|us)\\b|\\bwho (?:asked|told) you to\\b|\\b(?:where|how|who)\\b[^.?!]{0,16}\\b(?:get|got|gave)\\b[^.?!]{0,12}\\bmy number\\b",
+    "call_moments.asks_why": "(?:ఎ|ె)ందుక(?:ు|ండి|ు\\s+అండి)?\\W*$|(?:నేనేం|నేను ఏం|నేనేమి) చేస్తాను|(?:ఏం|ఏమి|నాకేం) (?:లాభం|ఉపయోగం)|(?:ఇదేంటి|ఇది ఏంటి|ఏంటిది)|(?:किसलिए|किस लिए)|क्यों\\W*$|क्या (?:फ़ायदा|फायदा)|(?:इसका|इस का) (?:मैं )?क्या कर(?:ूँ|ूं)|(?:यह|ये) क्या है|(?:ఎ|ె)ందుక(?:ు|ని)\\s+(?:(?:కాల్|ఫోన్)\\s+)?(?:చేశారు|చేసారు|చేశావు|చేస్తున్నారు|చేస్తున్నావు)|ఎవరు\\s+(?:\\S+\\s+){0,2}(?:చేయమన్నారు|చెయ్యమన్నారు|చేయమని)|(?:నా|మా)\\s*(?:నంబర్|నెంబర్|number)\\s+(?:\\S+\\s+){0,2}(?:ఎవరు|ఎక్కడ|ఎలా)|किसने\\s+(?:\\S+\\s+){0,3}(?:कहा|बोला)|मेरा\\s*(?:नंबर|number)\\s+(?:\\S+\\s+){0,2}(?:किसने|कहाँ|कहां|कैसे)|क्यों\\s+(?:किया|कर\\s+रहे)",
     "call_moments.lets_go.english": "\\bnot (?:at all )?interested\\b|\\bno interest\\b|\\b(?:don'?t|do not) (?:need|want) (?:it|this|that|any|anything)\\b|\\bno need\\b|\\b(?:cut|end|disconnect) (?:the |this )?(?:call|phone)\\b|\\bhang up\\b",
     "call_moments.lets_go": "(?:ఇంట్రెస్ట్|ఆసక్తి|అవసరం) లేద(?:ు|ండి)|(?:కాల్|ఫోన్) కట్ చే|కట్ (?:చేయండి|చెయ్యండి|చేసేయండి)|(?:इंटरेस्ट|दिलचस्पी|ज़रूरत|जरूरत) नहीं|नहीं चाहिए|(?:कॉल|फ़ोन|फोन) (?:काट|रख|बंद)",
+    "call_moments.in_letters": {
+      "te": {
+        "call": "కాల్",
+        "phone": "ఫోన్",
+        "cut": "కట్"
+      },
+      "hi": {
+        "call": "कॉल",
+        "phone": "फोन",
+        "cut": "कट"
+      },
+      "ta": {
+        "call": "கால்",
+        "phone": "ஃபோன்",
+        "cut": "கட்"
+      },
+      "kn": {
+        "call": "ಕಾಲ್",
+        "phone": "ಫೋನ್",
+        "cut": "ಕಟ್"
+      },
+      "ml": {
+        "call": "കോൾ",
+        "phone": "ഫോൺ",
+        "cut": "കട്ട്"
+      }
+    },
+    "call_moments.goodbye": {
+      "en": ["bye", "bye bye", "goodbye", "good bye", "good night", "see you", "take care", "talk to you later", "speak to you later"],
+      "te": ["నమస్తే", "నమస్తే అండి", "నమస్కారం", "నమస్కారం అండి", "ఉంటాను", "ఉంటానండి", "ఉంటా", "బై", "బై బై", "సెలవు", "పెట్టేస్తున్నాను", "పెట్టేస్తున్నా", "ఫోన్ పెట్టేస్తున్నాను", "namaste"],
+      "hi": ["नमस्ते", "नमस्कार", "अलविदा", "बाय", "बाय बाय", "रखता हूँ", "रखता हूं", "रखती हूँ", "रखती हूं", "फिर मिलते हैं"],
+      "ta": ["வணக்கம்", "பை"],
+      "kn": ["ನಮಸ್ಕಾರ", "ಬೈ"],
+      "ml": ["നമസ്കാരം", "ബൈ"],
+      "bn": ["নমস্কার", "বাই"],
+      "gu": ["નમસ્તે", "આવજો", "બાય"],
+      "pa": ["ਸਤ ਸ੍ਰੀ ਅਕਾਲ", "ਬਾਏ"],
+      "or": ["ନମସ୍କାର", "ବାଏ"]
+    },
+    "call_moments.hang_up.english": "\\b(?:cut|end|disconnect|drop) (?:the |this )?(?:call|phone|line)\\b|\\bhang up\\b|\\bput (?:down the phone|the phone down)\\b|^\\W*(?:(?:just|please|ok|okay|enough)\\W+)*(?:cut|disconnect)(?: it)?\\W*$",
+    "call_moments.hang_up": "(?:కాల్|ఫోన్)\\s*(?:ని\\s*)?కట్\\s*చ(?:ే|ె)(?:సి|సెయ్|సేయ్|సేయి|సెయ్యి|య్|యి|య్యి|యండి|య్యండి|సేయండి|సెయ్యండి|సేస్తాను|సేస్తున్నాను|స్తాను|స్తున్నాను)(?![ఀ-౿])|^\\W*(?:(?:ఇక|ఇంక|ఇంకా|సరే|ఓకే|ok|okay|ప్లీజ్|please|సార్|sir|అండి|చాలు|చాల్లే|మీరు|నువ్వు)\\W+)*కట్\\s*చ(?:ే|ె)(?:సి|సెయ్|సేయ్|సేయి|సెయ్యి|య్|యి|య్యి|యండి|య్యండి|సేయండి|సెయ్యండి|సేస్తాను|సేస్తున్నాను|స్తాను|స్తున్నాను)(?:\\s+అండి)?\\W*$|ఫోన్\\s*(?:ని\\s*)?పెట్ట(?:ేయ|ెయ్య|ేసేయ|ేస్తా|ేస్తున్నా|(?:ండి|ి|ు)\\W*$)|(?:ప్రస్తుతానికి|ఇప్పటికి|ఇక|ఇంక|ఇంకా)\\s+పెట్టేయ|కాల్\\s*(?:ని\\s*)?(?:ఆపండి|ఆపేయండి|ఆపెయ్యండి|పెట్టేయండి)|(?:कॉल|फ़ोन|फोन)\\s*(?:काट|रख|बंद\\s*कर|कट\\s*कर)\\s*(?:दो|दीजिए|दीजिये|देना|रहा|रही|ता|ती|िए|ो)",
+    "call_moments.will_ring.english": "\\bi(?:['’]ll| will) (?:do it(?: myself)?|(?:ring|call) myself)\\b",
+    "call_moments.will_ring": "నేనే\\s+(?:\\S+\\s+){0,2}చేస్తా(?![రవడ])|मैं\\s+(?:ही|खुद|ख़ुद)\\s+(?:\\S+\\s+){0,2}(?:करूंगा|करूँगा|करूंगी|करूँगी|कर\\s+लूंगा|कर\\s+लूँगा)",
+    "call_moments.another_time": "\\b(?:you|later|again|tomorrow|myself|back|afterwards)\\b|మళ్ళీ|మళ్లీ|తర్వాత|తరువాత|రేపు|నేనే|మీకు|వీలైనప్పుడు|फिर|बाद\\s+में|कल|मैं\\s+ही|आपको|दोबारा",
+    "call_moments.cannot_hear.english": "\\b(?:can['’]?t|cannot|can not|couldn['’]?t|not able to|unable to) hear (?:you|anything|your|a thing)\\b|\\bi (?:can['’]?t|cannot|don['’]?t) hear\\W*$|\\byour (?:voice|audio|sound) (?:is |was )?(?:not|isn['’]?t) (?:coming|clear|audible|there)\\b|\\byour voice is (?:breaking|cutting)\\b|\\byou(?:['’]re| are) not audible\\b",
+    "call_moments.cannot_hear": "(?:మీ|నీ)\\s*(?:మాట|మాటలు|వాయిస్|voice|గొంతు|సౌండ్|sound)\\s+(?:\\S+\\s+){0,2}?(?:వినిపించ|వినిపిస్త|వినపడ|వినబడ|విన్పించ|రావ)(?:ట్లే|ట్ల|డం\\s*లే|టం\\s*లే|లే)|^\\W*(?:(?:hello|హలో|లేదు|no|సార్|sir|అండి|నాకు|ఏమీ|అసలు|సరిగ్గా|సరిగా)\\W+)*(?:వినిపించ|వినపడ|వినబడ|విన్పించ)(?:ట్లే|ట్ల|డం\\s*లే|టం\\s*లే|లే)|(?:आपकी|तुम्हारी)\\s*(?:आवाज़|आवाज|voice)\\s+(?:\\S+\\s+){0,2}?नहीं|(?:सुनाई|सुनायी)\\s*नहीं\\s*(?:दे|आ)|^\\W*(?:(?:hello|हेलो|हैलो|नहीं)\\W+)*(?:आवाज़|आवाज)\\s*नहीं\\s*आ",
+    "call_moments.joking.english": "\\b(?:just |only )?(?:joking|kidding)\\b|\\b(?:just|was|is) a joke\\b",
+    "call_moments.joking": "(?:joke|జోక్)\\s*(?:చేశా|చేస్తున్నా|లే|అండి|\\W*$)|సరదాకి|(?:मज़ाक|मजाक|joke)\\s*(?:कर|था|है|\\W*$)",
+    "call_moments.offers_to_stop.english": "\\b(?:stop|end) (?:this|the) call\\b|\\bremove your number\\b|\\b(?:not|never) call you again\\b|\\b(?:talk|speak)(?: to you)? (?:later|another time)\\b|\\bcall you (?:later|another time)\\b",
+    "call_moments.offers_to_stop": "ఆపేస్తా|కాల్ చేయకూడద|(?:నంబర్|నెంబర్|number)\\s*తీసేస్తా|తర్వాత\\s+(?:కాల్\\s+)?మాట్లాడ(?:ుకుందా|దా|ుదా)|(?:कॉल|बात)\\s*(?:यहीं\\s*)?(?:बंद|खत्म)\\s*कर|नंबर\\s*हटा|बाद\\s+में\\s+बात\\s+कर",
+    "call_moments.sorry": "\\bsorry\\b|\\bapologi[sz]e\\b|\\bapologies\\b|సారీ|క్షమించ|మన్నించ|सॉरी|माफ़|माफ|क्षमा",
+    "call_moments.now_suits": "ఇప్పుడు\\s+(?:\\S+\\s+){0,2}(?:వీలుందా|వీలేనా|వీలవుతుందా|కుదురుతుందా|టైమ్\\s+ఉందా|ఖాళీయేనా|ఫ్రీయేనా)|अभी\\s+(?:\\S+\\s+){0,2}(?:समय|टाइम|वक्त)\\s*है",
+    "call_moments.partings": {
+      "en": {"goodbye": "", "will_call": "", "lost": ""},
+      "te": {
+        "goodbye": "సరే అండి, ఉంటాను.",
+        "will_call": "సరే అండి, మీకు వీలైనప్పుడు కాల్ చెయ్యండి. ఉంటాను.",
+        "lost": "నా మాట మీకు వినిపించట్లేదు అనుకుంటా. మీరు ఎప్పుడైనా మాకు కాల్ చెయ్యండి, ఉంటాను అండి."
+      },
+      "hi": {"goodbye": "", "will_call": "", "lost": ""}
+    },
+    "call_moments.no_more_calls.english": "\\b(?:don['’]?t|do not|never|stop) (?:ever )?(?:call|phone|ring|contact)(?:ing)?\\b|\\b(?:remove|delete) my number\\b",
+    "call_moments.places": "పైన|కింద|కుడి|ఎడమ|లోపల|top|bottom|left|right|ऊपर|नीचे|दाएँ|दाएं|बाएँ|बाएं",
+    "call_moments.claims": {
+      "interest": {
+        "said": ["\\byou (?:had |have )?(?:showed|shown|expressed) (?:an? )?interest\\b", "\\byou (?:were|are) interested in\\b", "(?:ఆసక్తి|ఇంట్రెస్ట్|interest)\\s*చూపి(?:ంచా|ంచి|న|స)", "(?:रुचि|दिलचस्पी|इंटरेस्ट)\\s*दिखा"],
+        "backed_by": ["interest", "enquir", "inquir", "ఆసక్తి\\s*(?:ఉంది|ఉన్న)", "ఇంట్రెస్ట్\\s*ఉంది", "(?:रुचि|दिलचस्पी|इंटरेस्ट)\\s*है"]
+      },
+      "enquiry": {
+        "said": ["\\byou (?:had |have )?(?:enquired|inquired|filled (?:in |out )?(?:our|the|a) form|contacted us|sent (?:us )?an? (?:enquiry|inquiry))\\b", "(?:ఎంక్వ\\S*|enquiry|inquiry)\\s+(?:చేశారు|చేసారు|చేసినందు|ఇచ్చారు|పెట్టారు|పంపారు|పంపినందు)", "(?:पूछताछ|इंक्वायरी|इन्क्वायरी|enquiry|inquiry)\\s+(?:की|भेजी)"],
+        "backed_by": ["enquir", "inquir", "\\bform\\b", "ఎంక్వ", "पूछताछ", "इंक्वायरी"]
+      },
+      "asked_us": {
+        "said": ["\\byou (?:had |have )?(?:asked|requested|told) (?:us|me) to (?:call|ring|phone)\\b", "\\byou (?:had |have )?(?:asked for|requested) (?:a|this) call\\b", "(?:కాల్|ఫోన్|call)\\s*(?:బ్యాక్\\s*)?(?:చేయమన్నారు|చెయ్యమన్నారు|చేయమని\\s+(?:అడిగారు|చెప్పారు))", "आपने\\s+(?:\\S+\\s+){0,2}(?:कॉल|फोन|फ़ोन)\\s+करने\\s+को"],
+        "backed_by": ["call-?\\s?back", "\\basked\\b", "\\brequested\\b", "\\bcall me\\b", "(?:కాల్|ఫోన్|call)\\s*(?:బ్యాక్\\s*)?(?:చేయండి|చెయ్యండి)", "(?:कॉल|फोन)\\s*(?:करना|करो|कीजिए)"]
+      },
+      "yesterday": {
+        "said": ["\\byesterday\\b[^.?!]*\\b(?:spoke|talked|discussed|called|conversation)\\b", "\\b(?:spoke|talked|discussed|called|conversation)\\b[^.?!]*\\byesterday\\b", "నిన్న[^.?!]*(?:మాట్లాడ|కాల్|ఫోన్|చెప్ప)"],
+        "backed_by": ["yesterday", "నిన్న"]
+      },
+      "spoke": {
+        "said": ["\\bwe (?:have |had )?(?:spoke|spoken|talked) (?:before|earlier|last)\\b", "\\b(?:our|your) (?:previous|last|earlier) (?:call|conversation|chat)\\b", "(?:ఇంతకు\\s*ముందు|ఇంతకుముందు|ఇందాక|గతంలో|మొన్న|నిన్న)[^.?!]*మాట్లాడ(?:ాం|ాము|ుకున్నాం|ుకున్నాము)", "(?:पहले|पिछली\\s+बार)\\s+(?:\\S+\\s+){0,3}?बात\\s+(?:की|हुई)"],
+        "backed_by": ["\\bago\\b", "\\bthat call\\b", "\\blast call\\b", "call-?\\s?back", "\\bearlier\\b", "\\byesterday\\b", "ఇంతకు\\s*ముందు", "ఇందాక", "पहले"]
+      }
+    },
     "turn_taking.listening": {
       "en": [
         "yes",
@@ -2278,6 +2367,15 @@
       "ok",
       "okay"
     ],
+    "moments.booking_words": {
+      "en": "\\bbook|\\bappointment|\\bslot|\\border|\\breserv|\\bvisit|\\bschedul|\\bconfirm|\\bdeliver|\\bdemo\\b|\\btoken\\b|\\bcome\\s+(?:at|on|by|in|to|over|tomorrow)\\b|\\btomorrow\\b|\\btoday\\b|\\b\\d{1,2}\\s*(?::\\s*\\d{2}|am\\b|pm\\b)",
+      "te": "బుక్|అపాయింట్|స్లాట్|ఆర్డర్|విజిట్|కన్ఫర్మ్|కన్‌ఫర్మ్|రిజర్వ్|డెలివరీ|డెమో|టోకెన్|రండి|వస్తాను|వస్తాం|వస్తారా|తీసుకుంటాను|పంపండి|పంపించండి|రేపు|ఎల్లుండి|ఈ\\s*రోజు",
+      "hi": "बुक|अपॉइंट|अपॉइन्ट|स्लॉट|ऑर्डर|आर्डर|विज़िट|विजिट|कन्फर्म|कंफर्म|रिज़र्व|रिजर्व|डिलीवरी|डेमो|टोकन|आऊंगा|आऊँगा|आऊंगी|आऊँगी|आएंगे|आइए|भेज|कल|परसों|आज|\\baunga\\b|\\bkal\\b",
+      "ta": "புக்|அப்பாயின்ட்|அப்பாயின்ட்மென்ட்|ஸ்லாட்|ஆர்டர்|விசிட்|கன்ஃபர்ம்|கன்பார்ம்|டெலிவரி|டெமோ|டோக்கன்|வர்றேன்|வருகிறேன்|வருவேன்|வாங்க|அனுப்பு|நாளை|இன்று|இன்னைக்கு|மணி",
+      "kn": "ಬುಕ್|ಅಪಾಯಿಂಟ್|ಸ್ಲಾಟ್|ಆರ್ಡರ್|ವಿಸಿಟ್|ಕನ್ಫರ್ಮ್|ಕನ್‌ಫರ್ಮ್|ಡೆಲಿವರಿ|ಡೆಮೊ|ಟೋಕನ್|ಬರ್ತೀನಿ|ಬರುತ್ತೇನೆ|ಬನ್ನಿ|ಕಳಿಸಿ|ನಾಳೆ|ಇವತ್ತು|ಗಂಟೆ",
+      "ml": "ബുക്ക്|അപ്പോയിന്റ്|സ്ലോട്ട്|ഓർഡർ|വിസിറ്റ്|കൺഫേം|ഡെലിവറി|ഡെമോ|ടോക്കൺ|വരാം|വരും|വരൂ|അയക്ക|നാളെ|ഇന്ന്|മണി",
+      "mr": "बुक|अपॉइंट|स्लॉट|ऑर्डर|भेट|कन्फर्म|डिलिव्हरी|येतो|येते|येईन|उद्या|आज|वाजता"
+    },
     "moments._FUNCTION_WORDS": [
       "that",
       "this",
@@ -2675,6 +2773,7 @@
     "turn_checks._ASKS_OUR_CALL": "(?<!not )(?<!n't )(?<!n\\u2019t )(?<!never )(?<!no need to )(?<!not need to )(?<!n't need to )(?<!not have to )(?<!n't have to )\\b(?:call|ring|phone|contact)\\s+(?:me|us)\\b|\\bgive\\s+(?:me|us)\\s+a\\s+(?:call|ring)\\b|\\b(?:can|could|will|would)\\s+you\\s+(?:please\\s+)?(?:call|ring|phone)\\b|(?:^|[.,!?]\\s*|\\b(?:please|ok|okay|so|and|just)\\s+)(?:call|ring|phone)\\s+(?:back|later|again|tomorrow|after|in\\s+the)\\b|(?:కాల్|ఫోన్)\\s*(?:బ్యాక్\\s*)?(?:చేయ|చెయ్|చేసి|చేస్తార|చేస్తావ)|\\b(?:call|phone)\\s+(?:chey|chest(?:aa?)[rv])|(?:कॉल|फ़ोन|फ़ोन|फोन)\\s*(?:बैक\\s*)?(?:कर\\s+)?(?:करो|करना|करिए|करिये|कीजिए|कीजिये|कीजिएगा|करें(?!गे)|करा|कर\\s+(?:दो|देना|दीजिए|लेना|लो))|आप\\s+(?:\\S+\\s+){0,4}?(?:कॉल|फ़ोन|फ़ोन|फोन)\\s+(?:कर\\s+)?(?:करेंगे|लेंगे|देंगे)|(?:கால்|ஃபோன்|போன்)\\s*(?:பண்ணு(?:ங்க|ங்கள்|ம்)|செய்யுங்கள்|செய்யவும்)|கூப்பிடுங்க|அழையுங்கள்|(?:ಕಾಲ್|ಫೋನ್|ಕರೆ)\\s*(?:ಮಾಡಿ|ಮಾಡು(?!ತ್ತ|ವೆ)|ಮಾಡ್ತೀರಾ)|വിളിക്കൂ|വിളിക്കണം|വിളിക്കാമോ|വിളിക്കുമോ|(?:കോൾ|ഫോൺ)\\s*ചെയ്യ(?:ൂ|ണം|ാമോ)",
     "turn_checks._CALLS_US.english": "\\b(?:i|we)(?:\\s*['\\u2019]\\s*ll|\\s+will|\\s+shall|\\s*['\\u2019]?\\s*(?:a?m|a?re)\\s+going\\s+to)\\s+(?:(?:just|only|definitely|surely|certainly|probably|maybe|also|then|again|personally|myself|rather|try\\s+to|try\\s+and)\\s+){0,2}(?:(?:call|ring|phone|contact)(?:\\s+(?:you|u|back|again|later|myself|when|whenever|if|once|after|tomorrow|tonight)\\b|\\s*(?:[.!?;]|$))|give\\s+you\\s+a\\s+(?:call|ring)\\b)",
     "turn_checks._CALLS_US": "(?:కాల్|ఫోన్)\\s*(?:బ్యాక్\\s*)?చేస్తా(?![రవడ])|\\b(?:call|phone)\\s+chest(?:aa?)(?![rvd])|(?:कॉल|फ़ोन|फ़ोन|फोन)\\s*(?:बैक\\s*)?(?:कर\\s*(?:लूंगा|लूँगा|लूंगी|लूँगी)|(?:कर\\s*)?(?:करूंगा|करूँगा|करूंगी|करूँगी|दूंगा|दूँगा|दूंगी|दूँगी|करता\\s+हू[ंँ]|करती\\s+हू[ंँ]))|(?:हम|मैं)\\s+(?:\\S+\\s+){0,4}?(?:कॉल|फ़ोन|फ़ोन|फोन)\\s+(?:कर\\s+लेंगे|(?:कर\\s+)?(?:करेंगे|देंगे))|(?:கால்|ஃபோன்|போன்|கால|ஃபோன)\\s*(?:பண்றேன்|பண்ணுறேன்|பண்ணுவேன்|பண்ணுகிறேன்|பண்றோம்|செய்கிறேன்|செய்வேன்)|கூப்பிட(?:ுறேன்|றேன்|ுகிறேன்|ுவேன்)|அழைக்கிறேன்|அழைப்பேன்|(?:ಕಾಲ್|ಫೋನ್|ಕರೆ)\\s*(?:ಮಾಡ್ತೀನಿ|ಮಾಡ್ತೇನೆ|ಮಾಡುತ್ತೇನೆ|ಮಾಡ್ತೀವಿ|ಮಾಡುತ್ತೇವೆ|ಮಾಡುವೆ)|വിളിക്കാം|വിളിച്ചോളാം|(?:കോൾ|ഫോൺ)\\s*ചെയ്യാം|ഞാൻ\\s+(?:\\S+\\s+){0,4}?വിളിക്കും|(?:कॉल|फोन)\\s*(?:करेन|करीन)|मी\\s+(?:\\S+\\s+){0,4}?(?:कॉल|फोन)\\s*(?:करतो|करते)",
+    "turn_checks._ASKS_WHEN_TO_CALL": "\\b(?:when|what\\s+time|which\\s+day|shall|should|can|may)\\b[^.?!]{0,30}\\b(?:i|we)\\s+(?:call|ring|phone)\\b|\\b(?:when|what\\s+time|which\\s+day)\\b[^.?!]{0,30}\\bcall\\s+you\\b|(?:కాల్|ఫోన్)\\s*(?:బ్యాక్\\s*)?(?:చేయమంటార|చెయ్యమంటార|చేయమన్నార|చేయాల|చెయ్యాల|చేయొచ్చ|చేయవచ్చ|చేయనా|చెయ్యనా)|(?:कॉल|फ़ोन|फ़ोन|फोन)\\s*(?:कर\\s+)?(?:करूं|करूँ|करें|सकत)|(?:கால்|ஃபோன்|போன்)\\s*பண்ண(?:ட்டும|லாம)|கூப்பிட(?:ட்டும|லாம)|(?:ಕಾಲ್|ಫೋನ್|ಕರೆ)\\s*ಮಾಡ(?:ಲಿ|ಬೇಕು|ಬಹುದು)|വിളിക്ക(?:ട്ടെ|ണ്ടത്|ാമോ)|(?:कॉल|फोन)\\s*कर(?:ू|ायचा|ावा)",
     "turn_checks._CALL_ME_BACK": "\\b(?:call|ring|phone) me (?:back|later|again|tomorrow|after|in)\\b",
     "turn_checks._CLAUSES": "and|but|so",
     "turn_checks._COUNTED.not_things": "minutes?|mins?|seconds?|secs?|moments?|hours?|hrs?|digits?",
@@ -2933,7 +3032,18 @@
     ],
     "call_clock._ASKS_TIME": "\\btime\\b|o'?clock|టైం|టైమ్|టయిమ్|సమయం|ఎన్ని\\s*గంట|ఎంత\\s*అయ్యింది|टाइम|समय|कितने\\s*बजे|\\bentha\\s*ayy?indi|\\bkitne\\s*baje|நேரம்|மணி|ಸಮಯ|ಟೈಮ್|ಗಂಟೆ|സമയം|മണി|वेळ|সময়|কটা\\s*বাজে|સમય|ਸਮਾਂ|ਟਾਈਮ|ସମୟ",
     "call_clock._MINUTES": "min(?:ute)?s?\\b|నిమిష|మినిట్|మినట్|మినిట్స్|मिनट|मिनिट|நிமிட|ನಿಮಿಷ|മിനിറ്റ|মিনিট|મિનિટ|ਮਿੰਟ|ମିନିଟ|nimish|minat",
-    "call_clock._HOURS": "hours?\\b|hrs?\\b|గంటలో|గంటల్లో|గంటల?\\s*(?:తర్వాత|తరువాత)|అవర్|ఆవర్|घंट|घण्ट|घन्ट|ghant"
+    "call_clock._HOURS": "hours?\\b|hrs?\\b|గంటలో|గంటల్లో|గంటల?\\s*(?:తర్వాత|తరువాత)|అవర్|ఆవర్|घंट|घण्ट|घन्ट|ghant",
+    "call_clock._ASKS_NOW": "\\bwhat(?:['’]?s| is) (?:the )?(?:current |exact )?time(?: now| right now| there| please| sir)*\\W*$|\\bwhat time is it\\b|\\bwhat (?:is )?the time(?: is it)? now\\b|\\b(?:tell|give) me the (?:current )?time(?: now| please)*\\W*$|\\bdo you (?:have|know) the time\\b|\\btime now\\W*$|\\bcurrent time\\b|(?:^|[,.!?]\\s*)(?:(?:మరి|ఇప్పుడు|అసలు|సర్|సార్|sir|అండి|హలో|hello|ఒకసారి|అబ్బా|నాకు|కొంచెం)\\s+)*(?:(?:time|టైమ్|టైం|టయిమ్|సమయం)\\s+)+(?:ఇప్పుడు\\s+)?(?:ఎంత(?:\\s*(?:అండి|అయింది|అయ్యింది|అవుతుంది|అవుతోంది|అయిందండి))?|ఎంతండి|ఎంతైంది|ఎంతయింది|ఎంతయ్యింది|చెప్పండి|చెప్పు)(?:\\s+(?:ఇప్పుడు|అండి|సార్|sir))*\\W*$|(?:గంట|గంటలు)\\s+ఎంత\\s*(?:యింది|అయింది|అయ్యింది)|ఎన్ని\\s+గంట(?:లు|లైంది|లయింది)\\s*(?:అయింది|అయ్యింది)?\\W*$|(?:टाइम|समय|time)\\s+(?:क्या|कितना)\\s+(?:हुआ|हो\\s*(?:रहा|गया))|क्या\\s+(?:टाइम|समय|time)\\s+(?:हुआ|हो)|(?:^|\\s)(?:अभी\\s+)?कितने\\s+बजे\\s+(?:हैं|हुए|है)\\W*$|(?:மணி|நேரம்|டைம்)\\s+(?:என்ன|எத்தனை|எவ்வளவு)\\s*(?:ஆச்சு|ஆகுது)?\\W*$|(?:ಟೈಮ್|ಸಮಯ|ಗಂಟೆ)\\s+(?:ಎಷ್ಟು|ಎಷ್ಟಾಯ್ತು)\\W*$|സമയം\\s+(?:എത്ര|എന്തായി|എത്രയായി)\\W*$|किती\\s+वाजले|কটা\\s+বাজে|કેટલા\\s+વાગ્યા",
+    "call_clock._NOW": "\\bnow\\b|\\bcurrent(?:ly)?\\b|ఇప్పుడు|अभी|இப்ப|ಈಗ|ഇപ്പോ|आता|এখন|હમણાં|ਹੁਣ",
+    "call_clock.told_now": {
+      "en": "It is {time}.",
+      "te": "ఇప్పుడు {time} అయింది."
+    },
+    "call_clock.time_words": {
+      "en": ["the", "time", "is", "it", "it's", "its", "now", "right", "at", "in", "india", "am", "pm", "a.m", "p.m", "o'clock", "oh", "and", "minutes", "minute", "hours", "hour", "past", "to", "quarter", "half", "currently", "current", "about", "exactly", "sir", "madam", "okay", "ok", "yes"],
+      "te": ["ఇప్పుడు", "టైమ్", "టైం", "టయిమ్", "సమయం", "గంట", "గంటలు", "గంటల", "గంటలైంది", "నిమిషాలు", "నిమిషాల", "నిమిషం", "అయింది", "అయ్యింది", "అవుతోంది", "అవుతుంది", "అయిందండి", "అండి", "మీద", "సరిగ్గా", "దాటి", "ఉదయం", "పొద్దున", "మధ్యాహ్నం", "సాయంత్రం", "రాత్రి", "తెల్లవారుజామున", "సార్", "సరే", "ఓ", "ఏఎం", "పీఎం"],
+      "hi": ["अभी", "समय", "टाइम", "बजे", "बजकर", "बज", "मिनट", "हुए", "हुआ", "हुई", "हो", "रहे", "रहा", "हैं", "है", "जी", "रात", "रात", "सुबह", "दोपहर", "शाम", "के", "की", "सर", "ठीक"]
+    }
   },
   "notes": {
     "turn_checks._LETTER_NAMES": "The English letters as they are said in Telugu and Hindi letters ('బీ' for B, 'एच' for H). Four or more in a row in one reply is a word spelled letter by letter (apps/api/agents/turn_checks.py spelled_out, D-1088): on the call of 1 Dec 2026 the agent spelled a web address that way before the caller asked. A single English letter in English letters counts too, in code. Emptying it leaves only the English letters. NEEDS NATIVE REVIEW.",
@@ -3184,6 +3294,25 @@
     "call_moments.asks_why": "The same in Telugu and Hindi. Heard, never spoken. 'Why' counts only where it ends the sentence, because 'why is it not opening' wants help and not a reason. Written by a machine (20 Dec 2026): each language needs a native speaker's check.",
     "call_moments.lets_go.english": "English words of a caller who does not want what is offered, or wants the call cut. When the agent then says goodbye our call loop lets it hang up, however long their sentence was. The other languages' words are under \"lets go\".",
     "call_moments.lets_go": "The same in Telugu and Hindi. Heard, never spoken. Written by a machine (20 Dec 2026): each language needs a native speaker's check.",
+    "call_moments.in_letters": "How each language writes three English words the recogniser often leaves in English letters in the middle of a sentence, so that the lists of what callers say about calls are found either way. Heard, never spoken.",
+    "call_moments.goodbye": "How a caller says goodbye when the line holds nothing else but an okay or a thank you. A greeting that is also a goodbye counts only once the agent has answered them. Our call loop then has the agent say one short goodbye and closes the line. Heard, never spoken. Written by a machine (27 Dec 2026): each language needs a native speaker's check.",
+    "call_moments.hang_up.english": "English words of a caller who wants the call cut. The agent says one short goodbye and the line closes. The other languages' words are under \"hang up\".",
+    "call_moments.hang_up": "The same in Telugu and Hindi. Words that also mean 'cut' or 'put' in a business count only with 'call' or 'phone', or alone. Heard, never spoken. Written by a machine (27 Dec 2026): each language needs a native speaker's check.",
+    "call_moments.will_ring.english": "English words of a caller who will do it themselves, taken for 'I will ring you' only when the agent had just spoken of a call. 'I'll call my husband' is not it: whom they will call is said in _CALLS_US. The other languages' words are under \"will ring\".",
+    "call_moments.will_ring": "The same in Telugu and Hindi. Heard, never spoken. Written by a machine (27 Dec 2026): each language needs a native speaker's check.",
+    "call_moments.another_time": "Beside 'I will call', one of these says it is us they will call and that this call is over: 'I will call my husband' holds none and does not end it. Heard, never spoken. Written by a machine (27 Dec 2026): each language needs a native speaker's check.",
+    "call_moments.cannot_hear.english": "English words of a caller who does not hear the agent. It is asked once whether it is heard, then says its last point again, then closes the line politely. The other languages' words are under \"cannot hear\".",
+    "call_moments.cannot_hear": "The same in Telugu and Hindi. A sound that is missing from something else (a television) holds no 'your' and is not counted. Heard, never spoken. Written by a machine (27 Dec 2026): each language needs a native speaker's check.",
+    "call_moments.joking.english": "English words of a caller who says they were joking: the agent takes it lightly, says no sorry and offers neither to stop nor to talk later. The other languages' words are under \"joking\".",
+    "call_moments.joking": "The same in Telugu and Hindi. Heard, never spoken. Written by a machine (27 Dec 2026): each language needs a native speaker's check.",
+    "call_moments.offers_to_stop.english": "English words the agent offers to stop or to talk another time with. Offered once and passed over, our call loop does not let it be offered again. The other languages' words are under \"offers to stop\".",
+    "call_moments.offers_to_stop": "The same in Telugu and Hindi. Listened for in the agent's own lines. Written by a machine (27 Dec 2026): each language needs a native speaker's check.",
+    "call_moments.sorry": "How the agent says sorry, in every language. Our call loop lets it be said once in a reply.",
+    "call_moments.now_suits": "How the agent asks whether now is a good time, beside the words in turn_checks._ASKS_IF_NOW_SUITS. Asked already on the call, our call loop does not let it be asked again. Written by a machine (27 Dec 2026).",
+    "call_moments.partings": "The last thing the agent says on our own call loop, by language, with no model asked; the line then closes: goodbye = they said goodbye or want the call cut; will_call = they will call us themselves; lost = after two checks and our last point again they still cannot hear us. Said only where the client lets the agent end a call, and not when the caller asks for something in the same breath: the model answers then. With no line the model says its own goodbye, and for lost the 'trouble' line of voice_lines is said. The founder approved the three Telugu lines, letter for letter, on 27 Dec 2026.",
+    "call_moments.no_more_calls.english": "English words of a caller who wants no more calls, beside the lists of optout.patterns: with a goodbye in the same breath the model answers, because it has to take their number off. Heard, never spoken.",
+    "call_moments.places": "Words for a place on a screen, in every language. One of them said twice running in a line of the agent's ('at the top top right') is said once. Never spoken from here.",
+    "call_moments.claims": "What the agent may tell a person we rang about themselves only when this call's own facts, its opening or the person's own words say it, by kind: said = the agent's words that claim it, backed_by = the words that make it true. In any language. Our call loop cuts such a claim off the sentence, or asks the model for another reply; it is never said. Written by a machine (27 Dec 2026): each language needs a native speaker's check.",
     "turn_taking.listening": "What a caller says over the agent only to show they are listening ('hmm', 'haan ji', 'avunu'), by language. Nothing but these never stops the agent on our own call loop, however many there are; said as the agent finishes, they are taken as an answer. The acknowledgements in turn_checks.stall_words are listened for too. NEEDS NATIVE REVIEW.",
     "turn_taking.stop": "What a caller says to make the agent stop ('wait', 'one minute', 'aagandi', 'rukiye'), by language. One of these in up to three words stops it at once on our own call loop, even under the number of words it otherwise takes. The waits in turn_checks.stall_words are listened for too. NEEDS NATIVE REVIEW.",
     "turn_taking.more_to_come": "The words a sentence cannot end on ('and', 'but', 'my', 'kaani', 'lekin'), by language. A caller who pauses after one on our own call loop is waited for a little longer instead of being answered on half a sentence. Leave out any word that can also end a sentence. NEEDS NATIVE REVIEW.",
@@ -3240,6 +3369,7 @@
     "lead_fields._CORE_MEANINGS.other_number": "Names of a lead detail that only means another number, which is already kept.",
     "lead_fields._CORE_MEANINGS.preferred_time": "Names of a lead detail that only means when to call back, which is already kept.",
     "moments.ANSWER_WORDS": "Answers that fit any question (\"yes\", \"ok\"). Alone they do not show where in the call a detail was said.",
+    "moments.booking_words": "What is said around a booking, an order or a visit, by language: a line the reading marks 'Agreed a booking' keeps the mark only when one of these, or an hour, was said on it or just before it. Loose on purpose: a word too many only leaves a mark standing. A line in letters no language here uses keeps its mark. Heard, never spoken. Written by a machine (27 Dec 2026): each language needs a native speaker's check.",
     "moments._FUNCTION_WORDS": "Small words that do not show where in the call a detail was said.",
     "offline_extractor._LABEL_STATE_WORDS": "Words of a detail's name that a caller does not say (\"requested\", \"status\").",
     "offline_extractor._NEGATIVE": "Words of an unhappy caller, used only when no AI model is available.",
@@ -3312,6 +3442,7 @@
     "turn_checks._ASKS_OUR_CALL": "A caller asking us to call them. Heard after a caller saying they will call us, the request stands. Written by a machine (19 Dec 2026): each language needs a native speaker's check.",
     "turn_checks._CALLS_US.english": "English words of a caller who will call us. Only a call to us counts: 'I will take your call' and 'I'll call my husband' are not it, and a call back they agreed to must not be lost to them.",
     "turn_checks._CALLS_US": "A caller saying THEY will call us, so no call back is booked to them, in every language but English. Only 'I' and 'we' forms: 'will you call?' is the other thing, and so is taking our call. Written by a machine (19 Dec 2026): each language needs a native speaker's check.",
+    "turn_checks._ASKS_WHEN_TO_CALL": "The agent asking when it may call them again. With 'call you back' (script_lint._CALL_BACK) it is what a caller's 'at five' or 'I will do it myself' answers. Written by a machine (27 Dec 2026): each language needs a native speaker's check.",
     "turn_checks._CALL_ME_BACK": "English words of a caller asking to be called again.",
     "turn_checks._CLAUSES": "English words between two parts of a sentence.",
     "turn_checks._COUNTED.not_things": "What a number may count that is not a thing asked for: minutes, digits.",
@@ -3356,6 +3487,10 @@
     "call_clock._ASKS_TIME": "A caller speaking of the time. An agent that tells the time unasked is stopped; when the caller's last words hold one of these it was asked. Emptying it stops an agent ever telling the time.",
     "call_clock._MINUTES": "Minutes, after a figure, in a caller's words for when to call back (\"10 minutes\"). What they said is worked out by our own clock. Emptying it leaves it to the agent. NEEDS NATIVE REVIEW.",
     "call_clock._HOURS": "Hours as a wait (\"in 2 hours\"), never as a time of day: the Telugu for \"at 2 o'clock\" must not match. NEEDS NATIVE REVIEW.",
+    "call_clock._ASKS_NOW": "A caller asking what the time is now, and not when something happens or how long it takes. Our call loop answers from its own clock, in the words of call_clock.told_now, without asking the model. Heard, never spoken. Written by a machine (27 Dec 2026): each language needs a native speaker's check.",
+    "call_clock._NOW": "'Now', in every call language: a time asked for with it is the time of day. Heard, never spoken. Written by a machine (27 Dec 2026): each language needs a native speaker's check.",
+    "call_clock.told_now": "The sentence that tells the time, by language, around {time}. The Telugu is the founder's (20 Dec 2026); a whole hour is said without the part of the day, as he gave it, and every other minute with it. A language with none is told the time alone, in figures.",
+    "call_clock.time_words": "The words a sentence that tells the time and nothing else is made of, beside its numbers. When the caller asked the time, such a sentence of the agent's is replaced by the time off our own clock, whatever it said. Heard, never spoken.",
     "call_language._ABBREVIATIONS": "Short forms whose full stop ends no sentence, as English summaries of Indian calls write them (\"Dr. Rao called\"). A missing one cuts a call's headline after it."
   }
 }

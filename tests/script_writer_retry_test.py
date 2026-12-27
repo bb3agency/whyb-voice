@@ -37,8 +37,9 @@ def test_a_whole_textbook_word_is_swapped_for_its_spoken_form() -> None:
     assert spoken_swapped(f"మీకు {FORMAL} చేస్తాను.", "te-IN") == "మీకు help చేస్తాను."
 
 
-def test_a_word_with_a_suffix_and_the_owners_own_word_are_left() -> None:
-    joined = f"{FORMAL}తో చూపిస్తాను."
+def test_an_ending_nobody_wrote_down_and_the_owners_own_word_are_left() -> None:
+    assert spoken_swapped(f"{FORMAL}తో చూపిస్తాను.", "te-IN") == "help తో చూపిస్తాను."
+    joined = f"{FORMAL}గా చూపిస్తాను."
     assert spoken_swapped(joined, "te-IN") == joined
     owners = f"మీకు {FORMAL} చేస్తాను."
     assert spoken_swapped(owners, "te-IN", allowed=FORMAL) == owners

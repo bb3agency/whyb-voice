@@ -9,4 +9,5 @@
 export const SPEAKERS: Record<string, { label: string }> = {
   agent: { label: "Agent" },
   caller: { label: "Caller" },
+  phone_company: { label: "Phone company" },
 };
