@@ -28,7 +28,6 @@ Kind = Literal[
     "voices",
     "voice_prefix",
     "engine_handles",
-    "sealed_values",
 ]
 
 _SCAN: Final = text("SELECT scanned_tenant_id FROM clients_holding(:kind, CAST(:wanted AS text[]))")
