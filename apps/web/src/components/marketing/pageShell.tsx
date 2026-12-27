@@ -36,6 +36,7 @@ import { MAIN_CONTENT_ID } from "@/lib/mainContent";
 import { LEGAL_DOCUMENTS } from "@/lib/legal";
 import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 import { JOB_PAGES, PUBLIC_ROUTES } from "@/lib/site";
+import { DocumentMark } from "@/lib/pageMark";
 
 import { SmoothScroll } from "./motion";
 import { NAV_ROUTES, SiteHeader } from "./siteHeader";
@@ -296,16 +297,16 @@ const PRINTED =
  * A whole marketing page: smooth scroll, the marketing visual layer, the header, a `<main>`
  * and the footer.
  *
- * `data-marketing-root` is what lets `globals.css` hand the document its scrollbar back and
- * paint the marketing-only tokens without either rule reaching the fixed app shells under
- * /c and /admin, and it must be the OUTERMOST element for the `:has()` selector to fire.
+ * `data-marketing-root` is what lets `globals.css` paint the marketing-only tokens without a rule
+ * reaching the fixed app shells under /c and /admin, and `data-long` on the document lets it be as tall
+ * as the page. The root is the OUTERMOST element, which is where the other rules look for it.
  */
 export function MarketingPage({ children }: { children: ReactNode }) {
   return (
     // `SmoothScroll` renders a context provider and no element of its own, so the marketing
-    // root below is still the outermost ELEMENT — which is what the `:has()` rule and
-    // `publicLanding.test.tsx` both require.
+    // root below is still the outermost ELEMENT, which `publicLanding.test.tsx` requires.
     <SmoothScroll>
+      <DocumentMark name="data-long" />
       <div data-marketing-root className={`flex min-h-dvh flex-col bg-surface text-ink ${PRINTED}`}>
         {/* The column fills the window, so a short page keeps its footer at the bottom. */}
         {/* At `xl` the header puts ten links ahead of the content on every page. */}

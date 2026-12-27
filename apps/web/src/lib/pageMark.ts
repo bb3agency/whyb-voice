@@ -4,6 +4,15 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 
 const useBrowserLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
+/** The same on the document itself, while whatever draws this stands: `data-pinned`, `data-long` (`globals.css`). */
+export function DocumentMark({ name }: { name: `data-${string}` }): null {
+  useBrowserLayoutEffect(() => {
+    document.documentElement.setAttribute(name, "");
+    return () => document.documentElement.removeAttribute(name);
+  }, [name]);
+  return null;
+}
+
 /**
  * Says something of the whole page on the shell's `<main>`, for a rule that reaches what the shell draws above
  * the screen (`places.css`, `look.css`), and takes it back when the screen goes. Give the ref to anything the

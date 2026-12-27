@@ -70,16 +70,18 @@ describe("look.css", () => {
   });
 
   it("is never found by asking the document, its body or <main> what they hold", () => {
-    // Such a rule has the browser restyle the whole page whenever anything in it comes or goes. How deep a
-    // shell stands is fixed, and `>` says so, which keeps the asking to the first two levels.
-    const deep = /(?<![\w-])(?::root|html|body|main)[^\s,{>]*:has\((?!>)/;
+    // Such a rule has the browser restyle the whole page whenever anything in it comes or goes: `DocumentMark`
+    // and `usePageMark` write it down instead. Only paper asks, once.
+    const deep = /(?<![\w-])(?::root|html|body|main)[^\s,{>]*:has\(/;
     const asking: string[] = [];
     const read = (dir: string) => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
         const full = join(dir, entry.name);
         if (entry.isDirectory()) read(full);
         else if (/\.(css|tsx?)$/.test(entry.name)) {
-          const code = readFileSync(full, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+          const code = readFileSync(full, "utf8")
+            .replace(/\/\*[\s\S]*?\*\//g, "")
+            .replace(/@media print \{[\s\S]*?\n\}/g, "");
           for (const line of code.split("\n")) if (deep.test(line) && !/print:/.test(line)) asking.push(`${entry.name}: ${line.trim().slice(0, 120)}`);
         }
       }
