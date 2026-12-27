@@ -116,7 +116,7 @@ async def test_the_reserve_is_worked_out_from_the_busiest_hour() -> None:
 async def test_a_line_freed_during_a_pass_is_filled_by_one_more(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    await get_redis().delete(campaign_dispatch._TICK_LEASE_KEY, campaign_dispatch._ANOTHER_PASS_KEY)
+    await get_redis().delete(campaign_dispatch.TICK_LEASE_KEY, campaign_dispatch._ANOTHER_PASS_KEY)
     asked: list[str | None] = []
 
     async def enqueue(job: str, *_: Any, job_id: str | None = None, **__: Any) -> str:

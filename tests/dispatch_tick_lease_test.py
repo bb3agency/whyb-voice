@@ -44,9 +44,9 @@ async def _no_stale_lease() -> Any:
     with every other pytest process on this Redis, and a lease left behind would skip
     every later suite's tick."""
     redis = get_redis()
-    await redis.delete(campaign_dispatch._TICK_LEASE_KEY)
+    await redis.delete(campaign_dispatch.TICK_LEASE_KEY)
     yield
-    await redis.delete(campaign_dispatch._TICK_LEASE_KEY)
+    await redis.delete(campaign_dispatch.TICK_LEASE_KEY)
 
 
 async def test_a_second_tick_refuses_to_run_while_the_first_still_is(
@@ -106,7 +106,7 @@ async def test_the_lease_is_released_so_the_next_tick_runs(
     assert len(calls) == 2
 
     redis = get_redis()
-    assert await redis.get(campaign_dispatch._TICK_LEASE_KEY) is None
+    assert await redis.get(campaign_dispatch.TICK_LEASE_KEY) is None
 
 
 async def test_a_tick_that_raises_still_gives_the_lease_back(
@@ -125,7 +125,7 @@ async def test_a_tick_that_raises_still_gives_the_lease_back(
         await dispatch_campaign_tick({})
 
     redis = get_redis()
-    assert await redis.get(campaign_dispatch._TICK_LEASE_KEY) is None
+    assert await redis.get(campaign_dispatch.TICK_LEASE_KEY) is None
 
 
 async def test_a_refused_tick_alerts_rather_than_skipping_quietly(
@@ -135,7 +135,7 @@ async def test_a_refused_tick_alerts_rather_than_skipping_quietly(
     is past its own interval, and from the outside that looks like campaigns dialling
     late — nothing else says so."""
     redis = get_redis()
-    await redis.set(campaign_dispatch._TICK_LEASE_KEY, "someone-else", px=10_000)
+    await redis.set(campaign_dispatch.TICK_LEASE_KEY, "someone-else", px=10_000)
 
     with caplog.at_level("ERROR"):
         result = await dispatch_campaign_tick({})
