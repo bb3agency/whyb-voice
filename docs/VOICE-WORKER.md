@@ -88,6 +88,9 @@ before a release", says what it covers.
   coming back down the line. "Wait" and "ఆగండి" stop it at once. What did not stop it stays in the
   transcript, except an echo, which nobody said. A short answer spoken over the agent's last two
   seconds is answered once it stops: "yes" over the end of a question is the answer.
+- **Words taken back.** The recogniser may show words and then say there were none. Where they had
+  stopped the agent they are answered as they stood, at once: left alone, the caller heard it break off
+  and then three seconds of nothing. On a quiet line a cough gets no answer.
 - **Noise.** A fan or a road can keep Sarvam hearing speech after the caller has finished. With no
   new word for two seconds they are taken to have (`own_loop_noise_wait_ms`). That holds for words
   said over the agent too: once it is quiet they are answered, or not, as on a quiet line. The final

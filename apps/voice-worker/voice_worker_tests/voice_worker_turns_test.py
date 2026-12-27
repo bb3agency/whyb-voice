@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from contextlib import suppress
 from typing import Any
 
 import numpy as np
@@ -418,6 +419,38 @@ async def test_a_sound_with_no_words_does_not_stop_the_agent(stand: Stand) -> No
     await phone.hang_up()
     report = await report_of(call)
     assert said_by(report, "agent") == [OPENING] and not phone.clears
+
+
+@pytest.mark.parametrize("over_the_agent", [True, False])
+async def test_words_taken_back_leave_no_silence_where_they_stopped_the_agent(
+    stand: Stand, over_the_agent: bool
+) -> None:
+    """The recogniser shows words and ends with none. The agent had stopped for them, and three
+    seconds went by before anything was said; on a quiet line nothing is."""
+    key, call = stand.call(
+        LONG, "Yes, I am here.", words=("when do you open", "hello are you there")
+    )
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    phone.say(0.6)
+    await phone.until_agent_speaks()
+    if over_the_agent:
+        await asyncio.sleep(1)
+    else:
+        await phone.until_agent_stops()
+    call.empty_finals = 1
+    phone.say(1.0)
+    await asyncio.sleep(1.0)
+    stopped, sent = time.monotonic(), len(phone.received)
+    with suppress(TimeoutError):
+        async with asyncio.timeout(4.5):
+            while len(phone.received) == sent:  # noqa: ASYNC110 - the phone keeps a buffer
+                await asyncio.sleep(0.01)
+    waited = time.monotonic() - stopped
+    assert waited < 1.2 if over_the_agent else waited >= 4.5
+    await phone.hang_up()
+    report = await report_of(call)
+    assert said_by(report, "caller")[1:] == (["hello are you there"] if over_the_agent else [])
 
 
 async def test_a_noise_that_goes_on_does_not_hold_the_answer_back(stand: Stand) -> None:

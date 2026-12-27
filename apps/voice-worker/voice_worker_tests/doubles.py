@@ -90,6 +90,8 @@ class CallWorld:
     #: From the end of speech to the final words, and the partial ones when they differ from them.
     final_wait_s: float = 0.03
     partial_words: str = ""
+    #: How many of the next final words come empty, though there were partial ones: a noise.
+    empty_finals: int = 0
     #: Asked to find the language itself, what the hearing says each turn was in; and what the same
     #: sound is heard as when it is told, how long that takes, and what it was sent.
     heard_in: deque[str] = field(default_factory=deque)
@@ -659,6 +661,9 @@ def build(world: World) -> FastAPI:
                         if call.late_words:
                             await partial(call.late_words.split())
                         await asyncio.sleep(call.final_wait_s)
+                        if call.empty_finals:
+                            call.empty_finals -= 1
+                            words = ""
                         final = {"event": "transcript.final", "text": words}
                         if ws.query_params["language_code"] == "auto":
                             found = call.heard_in.popleft() if call.heard_in else "te-IN"

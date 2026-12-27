@@ -49,6 +49,7 @@ from whyb_shared.speech_stops import Ending, Note, SpeechWatch
 from voice_worker.guard import never_costs_a_reply
 from voice_worker.ledger import CallLedger
 from voice_worker.manners import Conductor
+from voice_worker.mayna import HeardNothing
 from voice_worker.providers import told
 from voice_worker.recorder import Recorder
 from voice_worker.turn_taking import CallerWords, plain_words
@@ -153,6 +154,8 @@ class Ear(FrameProcessor):
         self._partial = ""
         self._partial_at = 0
         self._let_by = False
+        #: They stopped the agent, or an answer on its way.
+        self._stopped_agent = False
         #: They came before the opening was over, or they were only listening while the agent was
         #: quiet.
         self._partial_early = self._partial_listening = False
@@ -225,6 +228,9 @@ class Ear(FrameProcessor):
         elif isinstance(frame, TranscriptionFrame):
             self._ledger.words_in()
             await self._said(frame)
+            return
+        elif isinstance(frame, HeardNothing):
+            await self._nothing_made_of_it()
             return
         await self.push_frame(frame, direction)
 
@@ -310,6 +316,8 @@ class Ear(FrameProcessor):
         if self._answered and not self._let_by:
             # The noise was a person after all, who went on.
             await self.push_frame(ProposedUserStartedSpeakingFrame())
+        if not self._let_by:
+            self._stopped_agent = self._conductor.agent_speaking or self._conductor.reply_coming
         self._let_by = True
         frame.text = text
         await self.push_frame(frame)
@@ -406,6 +414,14 @@ class Ear(FrameProcessor):
             self._own_voice()
             return
         await self._heard(text, kept=not frame.interruptible)
+
+    async def _nothing_made_of_it(self) -> None:
+        """Words were shown and then taken back. Where they stopped the agent the caller hears it
+        break off, so they are answered as they stood: Pipecat waits three seconds for others and
+        then has the model ask what was said. On a quiet line a cough asks for no answer."""
+        if self._let_by and self._stopped_agent and self._partial:
+            self._ledger.words_in()
+            await self._heard(self._partial)
 
     def _own_voice(self) -> None:
         """Not the caller's, so in no record of what they said."""
