@@ -2,6 +2,7 @@ import { useId } from "react";
 
 import { FIRST_WORKS, jobCard, type FirstWorkJob } from "@/lib/firstAgent";
 
+import { AnswersOnlyNotice } from "../../CallingOutNotice";
 import { DoneMark } from "./guide";
 
 /** The group that holds the two jobs is a container: beside the agent's card it is narrow while
@@ -25,17 +26,21 @@ export function JobChoices({
   onPick: (job: FirstWorkJob) => void;
 }) {
   return (
-    <div className="grid grid-cols-1 gap-3 @md:grid-cols-2">
-      {FIRST_WORKS.map((job) => (
-        <JobChoice
-          key={job}
-          job={job}
-          name={name}
-          checked={chosen === job}
-          disabled={disabled}
-          onChange={() => onPick(job)}
-        />
-      ))}
+    <div className="space-y-3">
+      <div className="grid grid-cols-1 gap-3 @md:grid-cols-2">
+        {FIRST_WORKS.map((job) => (
+          <JobChoice
+            key={job}
+            job={job}
+            name={name}
+            checked={chosen === job}
+            disabled={disabled}
+            onChange={() => onPick(job)}
+          />
+        ))}
+      </div>
+      {/* An insurance or finance business hears it here, not after the agent is made. */}
+      {chosen === "call_leads" ? <AnswersOnlyNotice /> : null}
     </div>
   );
 }
