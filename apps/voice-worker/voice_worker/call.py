@@ -27,7 +27,7 @@ from pipecat.processors.aggregators.llm_response_universal import (
     LLMContextAggregatorPair,
     LLMUserAggregatorParams,
 )
-from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
+from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams
 from pipecat.turns.user_start import TranscriptionUserTurnStartStrategy
 from pipecat.turns.user_stop import EagerUserTurnStopStrategy
 from pipecat.turns.user_turn_strategies import UserTurnStrategies
@@ -64,6 +64,7 @@ from voice_worker.gauges import Gauges
 from voice_worker.guard import LeakCheck, SpokenGuard
 from voice_worker.keypad import Keypad
 from voice_worker.ledger import STAND_IN_VOICE, CallLedger
+from voice_worker.line_out import CarrierTransport, Played
 from voice_worker.machine import MachineCheck
 from voice_worker.manners import Conductor, ProviderPart
 from voice_worker.opening import Arrival
@@ -100,6 +101,10 @@ _SETUP_S: Final = 8.0
 _TEARDOWN_S: Final = 5.0
 #: A call whose frames stop moving is said once to be stalled, and then no more often than this.
 _STALL_EVERY_S: Final = 60.0
+#: With this many stretches of speech and not one said to be played, the caller heard nothing.
+_PLAYED_SURE: Final = 3
+#: The agent's sound goes out in pieces far shorter than this.
+_SOUNDS_ON_MS: Final = 1000
 #: The audio is put away before the report, which says whether it was. A store that has not taken
 #: it by then costs the recording and never the report.
 RECORDING_PATIENCE_S: Final = 300.0
@@ -191,6 +196,8 @@ class Call:
         self._late = LateAudio()
         #: What is true of the caller's line now (`line.line_now()`), and over the call.
         self.line = CallerLine(session.line)
+        #: What the phone company says it played of the agent; None where it is not asked.
+        self.played = Played(stream.stream_id) if stream.carrier == "plivo" else None
         self._prompt = ""
         self._thinking: Thinking | None = None
         self._checked_for_a_machine = False
@@ -265,7 +272,7 @@ class Call:
         turn_taking = session.turn_taking
         words = CallerWords(turn_taking)
 
-        transport = FastAPIWebsocketTransport(
+        transport = CarrierTransport(
             websocket=self._websocket,
             params=FastAPIWebsocketParams(
                 audio_in_enabled=True,
@@ -277,10 +284,13 @@ class Call:
                 audio_out_mixer=Ambience(manners.background_sound, manners.background_volume_pct)
                 if manners.background_sound is not None
                 else None,
-                serializer=framing(self._stream, conductor.caller_gone, self._late, self.line),
+                serializer=framing(
+                    self._stream, conductor.caller_gone, self._late, self.line, self.played
+                ),
                 # A carrier sends no Origin, and what may connect is decided by the claim.
                 allowed_origins=[],
             ),
+            played=self.played,
         )
         first, hearing = build_ears(cfg, session, ledger)
         model = build_thinking(cfg, session, ledger)
@@ -458,7 +468,7 @@ class Call:
     def _listen(
         self,
         worker: PipelineWorker,
-        transport: FastAPIWebsocketTransport,
+        transport: CarrierTransport,
         providers: list[tuple[ProviderPart, Any]],
         speaking: Any,
     ) -> None:
@@ -692,6 +702,15 @@ async def settle(call: Call, api: ApiClient) -> None:
             failed=report.failed_provider,
             recorded=report.recorded,
         ).info("call_ended")
+        if (played := call.played) is not None and played.asked:
+            told = logger.bind(
+                asked=played.asked, answered=played.answered, slowest_ms=played.slowest_ms
+            )
+            # The last one or two may be on their way as the line closes.
+            if played.answered or played.asked < _PLAYED_SURE:
+                told.info("agent_played")
+            else:
+                told.warning("agent_not_played")
         if not await api.report(report):
             # The API settles the call from the carrier's own facts after a grace period.
             logger.error("report_lost")

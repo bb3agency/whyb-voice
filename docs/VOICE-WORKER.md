@@ -36,6 +36,7 @@ carrier in -> hearing -> Ear -> caller's turns -> Turns -> model -> SpokenGuard 
 | `serve.py`, `bot.py` | Our own server (many calls, a cap, a drain); Pipecat Cloud's entry point (one call) |
 | `voice_worker/call.py` | One call from its socket to its report; the pipeline |
 | `voice_worker/carrier.py` | The two carriers' first message, our claim, the framing |
+| `voice_worker/line_out.py` | The agent's sound on its way to the carrier, a tenth of a second ahead |
 | `voice_worker/api_client.py` | Our API: open, report, hand-over, tools, the recording |
 | `voice_worker/providers.py` | Sarvam, Gemini and Cartesia, and where Pipecat's own services are overridden |
 | `voice_worker/gemini_turns.py` | A request to Gemini in the shape Google takes, and the second one beside a slow answer |

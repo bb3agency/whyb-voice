@@ -53,8 +53,8 @@ REPLY_WRITTEN_S: Final = 1.0
 #: Both carriers stream the caller without a pause, silence included, so this long with
 #: nothing means the line is gone and the socket has not noticed.
 STREAM_LOST_S: Final = 20.0
-#: The carrier still holds a moment of sound when our last piece has been sent.
-LAST_SOUND_S: Final = 0.5
+#: The carrier still holds a moment of sound when our last piece has been sent (`line_out.AHEAD_S`).
+LAST_SOUND_S: Final = 0.6
 #: A sound the hearing calls speech and has made no word of for this long is not somebody
 #: talking, and does not hold back a line of the agent's.
 WORDLESS_SOUND_S: Final = 3.0
