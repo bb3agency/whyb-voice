@@ -18,7 +18,8 @@ export function LastCallChip({ lead }: { lead: Pick<Lead, "last_call_outcome" | 
     return (
       <span className="inline-flex items-center gap-1 whitespace-nowrap text-meta font-semibold text-warn">
         <CircleAlert aria-hidden className="h-3.5 w-3.5 shrink-0" />
-        {result.words}
+        {/* On the narrowest phones the mark stands alone: with its words the stage beside it was one letter. */}
+        <span className="max-[22rem]:sr-only">{result.words}</span>
       </span>
     );
   }

@@ -64,10 +64,11 @@ export function CallbacksPhoneList({
           const who = whoFor(row);
           const said = (
             <>
-              <ResultChip family={family} className="shrink-0">
-                {words}
+              {/* The chip is cut before it can run under the hour; the note gives way first. */}
+              <ResultChip family={family} className="min-w-0">
+                <span className="truncate">{words}</span>
               </ResultChip>
-              {row.note ? <span className="min-w-0 truncate text-meta text-ink-muted">{row.note}</span> : null}
+              {row.note ? <span className="min-w-0 shrink-[99] truncate text-meta text-ink-muted">{row.note}</span> : null}
             </>
           );
           const at = { when: { at: row.requested_at }, side: hourOf(row.requested_at) };
