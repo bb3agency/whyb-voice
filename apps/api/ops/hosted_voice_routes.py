@@ -116,6 +116,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
 from apps.api.core.stepup import StepUpGate
+from apps.api.core.upload_route import UploadRoute
 from apps.api.db.session import joined_tenant_session
 from apps.api.engine import get_engine
 from apps.api.engine.catalogue import HostedVoiceBand, HostsVoices, OwnVoiceKeyState
@@ -128,7 +129,7 @@ from apps.api.worker import hearing_rest, voice_places
 
 log = get_logger(__name__)
 
-router = APIRouter(prefix="/v1/ops/voices", tags=["ops"])
+router = APIRouter(prefix="/v1/ops/voices", tags=["ops"], route_class=UploadRoute)
 
 GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 VoiceCurator = Annotated[Principal, Depends(requires("ops:manage", realm="admin"))]

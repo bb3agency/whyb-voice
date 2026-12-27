@@ -40,6 +40,7 @@ from apps.api.core.context import Principal
 from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
+from apps.api.core.upload_route import UploadRoute
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.first_run import service, work
@@ -70,7 +71,7 @@ from apps.api.kb.uploads import or_no_file
 from apps.api.teach.routes import read_bounded_upload
 from apps.api.teach.teaching import MAX_VOICE_BYTES, VOICE_CONTENT_TYPES
 
-router = APIRouter(prefix="/v1/first-run", tags=["first-run"])
+router = APIRouter(prefix="/v1/first-run", tags=["first-run"], route_class=UploadRoute)
 
 Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Owner = Annotated[Principal, Depends(requires("org:manage"))]

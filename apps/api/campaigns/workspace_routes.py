@@ -55,6 +55,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import TypedPhone
+from apps.api.core.upload_route import UploadRoute
 from apps.api.db.session import tenant_session
 from apps.api.engine import engine_for
 from apps.api.engine.hang_up import EndsSomeCalls, HangsUpCalls, can_end
@@ -74,7 +75,7 @@ from apps.workers.read_apart import NoPlaceError, ReadStoppedError, read_apart
 
 log = get_logger(__name__)
 
-router = APIRouter(prefix="/v1/campaigns", tags=["campaigns"])
+router = APIRouter(prefix="/v1/campaigns", tags=["campaigns"], route_class=UploadRoute)
 Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("leads:read"))]
 Dispatcher = Annotated[Principal, Depends(requires("leads:dispatch"))]

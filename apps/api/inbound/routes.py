@@ -78,6 +78,7 @@ from apps.api.core.context import Principal
 from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
+from apps.api.core.upload_route import UploadRoute
 from apps.api.db.session import tenant_session
 from apps.api.engine.answering import saved_goes_live_later
 from apps.api.follow_ups import starters
@@ -91,7 +92,7 @@ from apps.api.reliability.service import require_idempotency_key
 from apps.api.teach.routes import read_bounded_upload
 from apps.workers.engine_outage import engine_unavailable
 
-router = APIRouter(prefix="/v1/inbound-lines", tags=["inbound"])
+router = APIRouter(prefix="/v1/inbound-lines", tags=["inbound"], route_class=UploadRoute)
 Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("agents:read"))]
 Writer = Annotated[Principal, Depends(requires("org:manage"))]

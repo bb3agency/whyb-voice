@@ -24,6 +24,7 @@ from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
+from apps.api.core.upload_route import UploadRoute
 from apps.api.kb import service, store, uploads, versions
 from apps.api.kb.curation import (
     goes_live_without_review,
@@ -35,7 +36,7 @@ from apps.api.kb.models import READ_COPY_KINDS
 from apps.api.kb.reading import queue_read
 from apps.api.kb.withdrawn import scripts_holding, words_of
 
-router = APIRouter(prefix="/v1/kb", tags=["knowledge-base"])
+router = APIRouter(prefix="/v1/kb", tags=["knowledge-base"], route_class=UploadRoute)
 
 Session = Annotated[AsyncSession, Depends(db, scope="function")]
 
