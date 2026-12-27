@@ -226,3 +226,50 @@ async def test_a_corrected_name_reaches_every_agent_that_greets_the_person() -> 
     async with tenant_session(tenant_id) as session:
         names = await session.execute(text("SELECT name FROM leads ORDER BY name"))
         assert list(names.scalars()) == ["Raghu", "Raghu", "Sita"]
+
+
+async def test_the_calls_file_says_who_when_and_which_were_tests() -> None:
+    """An owner counting customers from the file met rows with no day, no name, and their own
+    test calls among the rest."""
+    tenant_id, slug, token = await _make_tenant()
+    lead_id = await _the_lead(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        agent_id = await _agent(session)
+        for minutes, status, started, trial in (
+            (10, "failed", False, False),
+            (20, "completed", True, False),
+            (30, "completed", True, True),
+        ):
+            await session.execute(
+                text(
+                    "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, "
+                    "status, lead_id, trial_call, business_outcome, business_outcome_label, "
+                    "started_at, created_at, updated_at) VALUES (gen_random_uuid(), :t, :a, "
+                    "gen_random_uuid()::text, 'outbound', :s, :l, :trial, 'visit', "
+                    "'Wants a visit', CASE WHEN :started THEN now() "
+                    "- make_interval(mins => :m) END, "
+                    "now() - make_interval(mins => :m), now())"
+                ),
+                {
+                    "t": tenant_id,
+                    "a": agent_id,
+                    "s": status,
+                    "l": lead_id,
+                    "trial": trial,
+                    "started": started,
+                    "m": minutes,
+                },
+            )
+    async with _client() as http:
+        listed = (await http.get("/v1/calls", headers=_headers(slug, token))).json()
+    async with tenant_session(tenant_id) as session:
+        file = await crm.export_calls_csv(session, CallFilters())
+    rows = list(csv.DictReader(io.StringIO(file.csv)))
+    assert [r["Status"] for r in rows] == ["Did not connect", "Completed", "Completed"]
+    assert [c["status"] for c in listed] == ["failed", "completed", "completed"]
+    assert all(r["Started (India time)"] for r in rows)
+    assert [(r["Name"], r["Your outcome"], r["Test call"]) for r in rows] == [
+        ("Ravi", "Wants a visit", "no"),
+        ("Ravi", "Wants a visit", "no"),
+        ("Ravi", "Wants a visit", "yes"),
+    ]

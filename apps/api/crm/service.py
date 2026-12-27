@@ -2717,6 +2717,11 @@ CALL_EXPORT_HEADER: tuple[str, ...] = (
     "Outcome",
     "Sentiment",
     "Summary",
+    # What the screen's row says beside these: who it was, the business's own word for how it
+    # ended, and that it was the owner's own test. Last, so a sheet built on the file still fits.
+    "Name",
+    "Your outcome",
+    "Test call",
 )
 
 
@@ -2736,11 +2741,13 @@ async def export_calls_csv(session: AsyncSession, filters: CallFilters) -> CallE
     rows = (
         await session.execute(
             text(
-                f"SELECT c.started_at, c.direction, {_INBOUND_CALLER_COLUMN}, c.to_e164, a.name, "
+                f"SELECT {_CALL_AT}, c.direction, {_INBOUND_CALLER_COLUMN}, c.to_e164, a.name, "
                 "c.duration_s, c.status, c.outcome_tag, c.sentiment, "
-                f"{shown_note('c', 'summary')}, c.summary_state "
+                f"{shown_note('c', 'summary')}, c.summary_state, {_LEAD_NAME_COLUMN}, "
+                "c.business_outcome_label, (c.trial_call OR c.paid_test_call), "
+                f"{_BUSINESS_NAME_COLUMN} "
                 f"FROM calls c JOIN agents a ON a.id = c.agent_id {where} "
-                "ORDER BY c.started_at DESC NULLS LAST, c.id DESC LIMIT :limit"
+                f"ORDER BY {_CALL_AT} DESC, c.id DESC LIMIT :limit"
             ),
             params,
         )
@@ -2777,6 +2784,9 @@ def _calls_csv(rows: Sequence[Any]) -> str:
                     export_words.call_outcome(normalise_outcome(r[7])),
                     _sentiment_word(r[8]),
                     redacted_summary(_shown_summary(r[9], r[10])),
+                    _caller_name(r[11], agent_name=r[4], business_name=r[14]),
+                    r[12],
+                    bool(r[13]),
                 )
             ]
         )
