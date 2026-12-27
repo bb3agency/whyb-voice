@@ -42,7 +42,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.engine.carrier_refusals import plivo_papers_refusal
 from apps.api.engine.plivo_subaccounts import subaccount_of
-from apps.api.engine.vendor_http import EngineRejectedError, listed_rows
+from apps.api.engine.vendor_http import EngineRejectedError, listed_rows, one_record
 from apps.api.reliability.call_claims import callback_address
 
 if TYPE_CHECKING:
@@ -434,8 +434,8 @@ class PlivoPapers:
             params=_filed_for(account_ref),
             absent_is_success=True,
         )
-        row = found.get("compliance")
-        return _state(row, "compliance_id") if isinstance(row, dict) else None
+        held = one_record(found, "compliance")
+        return _state(held["compliance"], "compliance_id") if held else None
 
     async def link(
         self, e164: str, ref: str, *, account_ref: str | None = None, move: bool = False

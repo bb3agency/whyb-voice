@@ -30,7 +30,7 @@ from urllib.parse import quote
 from uuid import UUID
 
 from apps.api.core.errors import ProblemError
-from apps.api.engine.vendor_http import listed_rows
+from apps.api.engine.vendor_http import listed_rows, one_record
 
 Request = Callable[..., Awaitable[dict[str, Any]]]
 
@@ -150,7 +150,7 @@ class PlivoSubaccounts:
             route="/Subaccount/{id}/",
             absent_is_success=True,
         )
-        return _read(row)
+        return _read(row) if one_record(row, "auth_id") else None
 
     async def enable(self, found: Subaccount) -> None:
         # The update's `name` is required.

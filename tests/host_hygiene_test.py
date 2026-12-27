@@ -23,6 +23,7 @@ Everything below is offline: no Docker, no network, no systemd.
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -473,3 +474,41 @@ builder_cache_flag
 """,
     )
     assert out.strip() == "--reserved-space"
+
+
+@requires_posix_shell
+def test_an_installed_copy_left_behind_by_a_release_is_named(tmp_path: Path) -> None:
+    """A deploy moves the checkout only. Units, root scripts and the archiving settings are put in
+    place by a person, and nothing said that one was still the old one."""
+    systemd, sbin, conf = (tmp_path / name for name in ("systemd", "sbin", "conf"))
+    for directory in (systemd, sbin, conf):
+        directory.mkdir()
+    shutil.copy(HYGIENE_TIMER, systemd)
+    shutil.copy(NGINX_APPLY, sbin)
+    code = HYGIENE.read_text(encoding="utf-8")
+    start = code.index("hygiene_installed_copies() {")
+    function = code[start : code.index("\n}\n", start) + 3]
+
+    def look() -> str:
+        return subprocess.run(
+            ["bash", "-c", f"set -euo pipefail\n{function}\nhygiene_installed_copies"],
+            capture_output=True,
+            text=True,
+            check=True,
+            env={
+                "PATH": os.environ["PATH"],
+                "ROOT": str(REPO_ROOT),
+                "SYSTEMD_DIR": str(systemd),
+                "SBIN_DIR": str(sbin),
+                "PG_CONF_DIR": str(conf),
+                "BASH_FUNC_alert%%": '() { echo "ALERT $*"; }',
+                "BASH_FUNC_log%%": '() { echo "$*"; }',
+            },
+        ).stdout
+
+    assert "all as in this release" in look(), "a unit this host never installed is not missing"
+    (systemd / HYGIENE_TIMER.name).write_text("[Timer]\nOnCalendar=daily\n")
+    said = look()
+    assert said.startswith("ALERT host_files_outdated")
+    assert "infra/hygiene/systemd/whyb-hygiene.timer" in said
+    assert NGINX_APPLY.name not in said

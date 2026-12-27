@@ -150,7 +150,7 @@ sleep 20; sudo -u postgres psql -c "SELECT archived_count, last_archived_wal, la
 ```
 
 `archived_count` must move and `failed_count` stay 0. If `failed_count` rises, run
-`sudo journalctl -u postgresql --since -10min` and send it to me.
+`sudo tail -n 40 /var/log/postgresql/postgresql-16-main.log` and send it to me.
 
 ---
 

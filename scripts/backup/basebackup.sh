@@ -48,13 +48,21 @@ started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 # the whole heap we perform, so it is also our only corruption detector. It requires
 # `data_checksums = on` on the cluster (infra/backup/README.md §3); on a cluster without
 # checksums the flag has nothing to verify, which is a reason to fix the cluster, not to
-# drop the flag. What it does NOT do, per wal-g v3.0.9's source (backup_push_handler.go
-# checkDataChecksums, tar_ball_file_packer.go, read 30 Oct 2026): with checksums off it logs
-# a warning and skips verification; with them on, corrupt blocks are recorded in the
-# backup's sentinel and the push still exits 0. Neither case reaches an alarm.
-if ! wal-g backup-push "$PGDATA" --verify; then
+# drop the flag.
+#
+# A damaged page does not fail the push: wal-g 3.0.9 prints `Corruption found in <file>`, copies
+# the page as it is and exits 0 (seen on a damaged page of a throwaway cluster, 27 Dec 2026). So
+# its words are read here, while the backups of the nights before the damage still exist.
+push_log=$(mktemp)
+trap 'rm -f -- "$push_log"' EXIT
+if ! wal-g backup-push "$PGDATA" --verify 2>&1 | tee "$push_log" >&2; then
   fail basebackup_failed "wal-g backup-push exited non-zero — no new base backup exists tonight" \
     "started_at=$started"
+fi
+if damaged_files=$(grep -c 'Corruption found in' "$push_log"); then
+  "$notify" backup_page_damage \
+    "tonight's backup found damaged pages in the live database; each night's copy now carries them, and the clean copies are the ones taken before" \
+    "damaged_files=$damaged_files"
 fi
 
 # Prune AFTER a successful push, never before. Pruning first would, on a night when the
@@ -78,6 +86,53 @@ if ! "$here/prune-predeploy-dumps.sh"; then
   "$notify" predeploy_dump_prune_failed \
     "base backup succeeded but old pre-deploy dumps were not pruned; they keep client data longer than needed"
 fi
+
+# READ IT BACK. Every other check asks the bucket for NAMES: a backup encrypted with a key nobody
+# holds, or whose objects were cut short, lists and verifies like a good one. Fetching it is the
+# only proof on this host that it can be fetched, decrypted and unpacked. Whether the result
+# starts is the quarterly drill's question (runbooks/backup-restore-drill.md).
+#
+# The copy is every client's data, so it lives in a 0700 directory beside the cluster, goes on
+# every exit, and one left by a killed run goes before the next begins.
+READBACK_DIR=${READBACK_DIR:-/var/lib/postgresql/.whyb-readback}
+READBACK_MIN_FREE_KB=${READBACK_MIN_FREE_KB:-4194304}
+READBACK_TIMEOUT_S=${READBACK_TIMEOUT_S:-1800}
+read_back() {
+  local newest name wal_file bytes free_kb
+  rm -rf -- "$READBACK_DIR"
+  mkdir -m 0700 -- "$READBACK_DIR" || return 1
+  newest=$(wal-g backup-list --detail --json) || return 1
+  newest=$(jq -c 'sort_by(.finish_time // .time) | last' <<< "$newest") || return 1
+  name=$(jq -r '.backup_name // empty' <<< "$newest")
+  wal_file=$(jq -r '.wal_file_name // empty' <<< "$newest")
+  bytes=$(jq -r '.uncompressed_size // empty' <<< "$newest")
+  [[ -n "$name" && -n "$wal_file" && "$bytes" =~ ^[0-9]+$ ]] || return 1
+
+  # The segment the copy cannot be started without. One download at a time: with more, wal-g
+  # leaves a process behind that goes on fetching the segments after it.
+  WALG_DOWNLOAD_CONCURRENCY=1 timeout -k 10 "$READBACK_TIMEOUT_S" \
+    wal-g wal-fetch "$wal_file" "$READBACK_DIR/wal" || return 1
+  [[ -s "$READBACK_DIR/wal" ]] || return 1
+
+  free_kb=$(df --output=avail -k "$READBACK_DIR" | tail -n 1 | tr -d ' ')
+  if (( free_kb - bytes / 1024 < READBACK_MIN_FREE_KB )); then
+    logger -t whyb.backup -p daemon.warning -- \
+      "base backup $name not read back: ${free_kb} KB free is too little beside a copy of $(( bytes / 1024 )) KB; only its WAL was"
+    return 0
+  fi
+  # Two tries a file, a minute apart (its own default is 15, and more for each halving of the
+  # downloads at once). `-k`, because a fetch that waits for its next try ignores a TERM.
+  WALG_DOWNLOAD_CONCURRENCY=1 WALG_DOWNLOAD_FILE_RETRIES=1 timeout -k 10 "$READBACK_TIMEOUT_S" \
+    wal-g backup-fetch "$READBACK_DIR/base" "$name" || return 1
+  [[ -s "$READBACK_DIR/base/global/pg_control" ]]
+}
+trap 'rm -f -- "$push_log"; rm -rf -- "$READBACK_DIR"' EXIT
+if ! read_back; then
+  fail backup_unreadable \
+    "tonight's backup was written and cannot be read back: do not count on it, or on the ones before it, until this is understood" \
+    "started_at=$started"
+fi
+rm -rf -- "$READBACK_DIR"
 
 "$here/backup-health.sh" || fail basebackup_health_failed \
   "the post-backup health check refused the archive; treat the new backup as unproven"

@@ -119,6 +119,7 @@ async def _announce_clear(row: Any) -> bool:
             row,
             app_env=settings.app_env,
             status=f"no further occurrence for {ALERT_CLEAR_AFTER_S / 60:.0f} minutes",
+            recovered=False,
         )
         # Off the event loop: `send` is blocking socket I/O (smtplib, or a sync httpx
         # POST) and this job shares its loop with the outbox and dispatch ticks.

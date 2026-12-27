@@ -34,7 +34,7 @@ from whyb_shared.events import CallDirection
 
 from apps.api.engine.carriers import PlivoCarrier
 from apps.api.engine.pipecat import CARRIER_LIMIT_MAX_S
-from apps.api.engine.vendor_http import listed_rows, unreadable_answer
+from apps.api.engine.vendor_http import listed_rows, one_record, unreadable_answer
 from apps.api.reliability.call_claims import plus
 
 #: The most rows one list request returns ("Maximum 20 results per request").
@@ -181,7 +181,7 @@ async def _one(plivo: PlivoCarrier, call_id: str, status: ListedStatus) -> Mappi
         params={"status": status},
         absent_is_success=True,
     )
-    return fields if isinstance(fields, Mapping) and fields.get("call_uuid") else None
+    return one_record(fields, "call_uuid")
 
 
 class DialNotRuledOutError(Exception):

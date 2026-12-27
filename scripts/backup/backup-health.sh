@@ -71,6 +71,9 @@ MAX_BASEBACKUP_AGE_S=${MAX_BASEBACKUP_AGE_S:-129600}
 # holds 0-2; 16 (256MB) is a real backlog while the disk still has room. The pg_wal SIZE
 # limit is not a constant: it is read from the live settings below.
 MAX_READY_SEGMENTS=${MAX_READY_SEGMENTS:-16}
+# Above the daily clean's own 80 (`scripts/deploy/host-hygiene.sh`), which leaves days: here it is
+# hours.
+MAX_DISK_USED_PCT=${MAX_DISK_USED_PCT:-90}
 # wal-verify lists the WAL folder (R2 Class A) and reads every retained base backup's
 # sentinel (Class B, one per backup: 35 at keep_full=35). Hourly that is ~4k Class A and
 # ~26k Class B requests a month against R2's 1M / 10M free tier
@@ -123,6 +126,12 @@ if [[ -z "${MAX_ARCHIVE_AGE_S:-}" ]]; then
     MAX_ARCHIVE_AGE_S=5400
   fi
 fi
+
+# `wal-verify`'s verdicts, one a line, and whether any of them says that something is lost.
+verdicts() {
+  printf '%s' "$1" | jq -r '[.[]? | objects | select(has("status")) | .status] | .[]' 2>/dev/null
+}
+nothing_lost() { ! printf '%s\n' "$1" | grep -qv -e '^OK$' -e '^WARNING$'; }
 
 failures=0
 alert() { "$notify" "$@"; failures=$((failures + 1)); }
@@ -263,6 +272,38 @@ else
   fi
 fi
 
+# The volume itself. The daily clean measures the disk once a night; a log or a queue that runs away
+# fills it in hours, and a full volume stops every write of every client.
+data_dir=$("${PSQL[@]}" -c "SHOW data_directory" 2>/dev/null) || data_dir=""
+if [[ -n "$data_dir" ]] && disk=$(df -Pk "$data_dir" 2>/dev/null | awk 'NR==2 {print int($5), int($4/1024)}'); then
+  read -r disk_used_pct disk_free_mb <<< "$disk"
+  if (( disk_used_pct >= MAX_DISK_USED_PCT )); then
+    alert disk_nearly_full \
+      "the disk the database is on is nearly full; when it is full nothing can be saved for any client" \
+      "used_pct=$disk_used_pct" "free_mb=$disk_free_mb" "threshold_pct=$MAX_DISK_USED_PCT"
+  fi
+fi
+
+# The application on this host. Its own processes watch each other, so when all of them are gone at
+# once (Docker stopped, a settings file none can start with) nobody else is left to say so. Asked
+# only where a release was deployed; a swap takes less than the three tries.
+APP_URL=${APP_URL:-http://127.0.0.1:8000/healthz/live}
+APP_RECORD=${APP_RECORD:-$here/../../.deploy-state/deployed-sha}
+APP_TRIES=${APP_TRIES:-3}
+APP_RETRY_S=${APP_RETRY_S:-60}
+if [[ -e "$APP_RECORD" ]]; then
+  for (( attempt = 1; attempt <= APP_TRIES; attempt++ )); do
+    if curl -fsS --max-time 10 "$APP_URL" >/dev/null 2>&1; then break; fi
+    if (( attempt == APP_TRIES )); then
+      alert application_down \
+        "the application on this server does not answer: clients cannot use the site and calls are not answered" \
+        "asked=$APP_URL" "tries=$APP_TRIES"
+    else
+      sleep "$APP_RETRY_S"
+    fi
+  done
+fi
+
 # --- 3. The destination ------------------------------------------------------------
 if command -v wal-g >/dev/null && [[ -r "$WALG_CONFIG_PATH" ]]; then
   last_verify=0
@@ -279,15 +320,31 @@ if command -v wal-g >/dev/null && [[ -r "$WALG_CONFIG_PATH" ]]; then
       # (normal just after a WAL switch) or the timeline undetermined; FAILURE = a segment
       # lost or the timeline diverged. Keyed by position, not name, so a renamed check still
       # counts; a renamed `status` yields nothing and alerts unparseable rather than passing.
-      statuses=$(printf '%s' "$verify_json" \
-        | jq -r '[.[]? | objects | select(has("status")) | .status] | .[]' 2>/dev/null)
+      statuses=$(verdicts "$verify_json")
       if [[ -z "$statuses" ]]; then
         alert wal_verify_unparseable \
           "wal-g wal-verify returned JSON with no recognisable status field; the archive is UNVERIFIED"
-      elif printf '%s' "$statuses" | grep -qv -e '^OK$' -e '^WARNING$'; then
-        alert wal_chain_broken \
-          "wal-g wal-verify reports a gap or a timeline problem: point-in-time recovery across that gap is impossible" \
-          "statuses=$(printf '%s' "$statuses" | tr '\n' ',')"
+      elif ! nothing_lost "$statuses"; then
+        # The whole archive is judged from the OLDEST base backup, so one lost segment keeps its
+        # FAILURE until every backup before it has expired, 35 nights later, whatever is done
+        # about it. What decides whether we can restore today is the chain from the NEWEST one:
+        # whole again, the damage is behind us, and this run may pass and feed the dead man.
+        newest_name=$(timeout "$WALG_TIMEOUT_S" wal-g backup-list --json 2>/dev/null \
+          | jq -r 'sort_by(.finish_time // .time // .start_time) | last | .backup_name // empty' 2>/dev/null)
+        recent=""
+        if [[ -n "$newest_name" ]]; then
+          recent=$(verdicts "$(timeout "$WALG_TIMEOUT_S" \
+            wal-g wal-verify integrity timeline --backup-name "$newest_name" --json 2>/dev/null)")
+        fi
+        if [[ -n "$recent" ]] && nothing_lost "$recent"; then
+          "$notify" wal_chain_old_gap \
+            "a WAL segment older than the newest base backup is lost: no restore to a moment between that gap and the next base backup, every later moment is fine" \
+            "statuses=$(printf '%s' "$statuses" | tr '\n' ',')"
+        else
+          alert wal_chain_broken \
+            "wal-g wal-verify reports a gap or a timeline problem: point-in-time recovery across that gap is impossible" \
+            "statuses=$(printf '%s' "$statuses" | tr '\n' ',')"
+        fi
       elif printf '%s' "$statuses" | grep -q '^WARNING$'; then
         # Said, not counted as a failure: `basebackup.sh` runs this right after its own WAL
         # switch, when MISSING_UPLOADING is expected, and exits on a non-zero status.

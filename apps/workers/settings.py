@@ -501,6 +501,8 @@ from apps.workers.script_heal import SWEEP_MINUTE as SCRIPT_HEAL_SWEEP_MINUTE
 from apps.workers.script_heal import repair_holder_script, sweep_script_heal
 from apps.workers.script_sim_gate import try_script_draft
 from apps.workers.service_warnings import send_service_warning, sweep_service_warnings
+from apps.workers.site_watch import WATCH_MINUTES as SITE_WATCH_MINUTES
+from apps.workers.site_watch import watch_site
 from apps.workers.speech_heal import heal_agent_speech, heal_speech_habits
 from apps.workers.starter_steps import write_starter_steps
 from apps.workers.step_outcomes import SWEEP_MINUTE as STEP_OUTCOMES_SWEEP_MINUTE
@@ -1240,6 +1242,12 @@ CRON_JOBS = [
         traced_job(measure_voice_levels),
         walk=bounded("five voices at most, each one spoken line and two writes"),
         minute=VOICE_MEASURE_MINUTES,
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    _cron(
+        traced_job(watch_site),
+        walk=bounded("three HTTP requests, ten seconds each at most"),
+        minute=SITE_WATCH_MINUTES,
         max_tries=WORKER_MAX_TRIES,
     ),
     _cron(

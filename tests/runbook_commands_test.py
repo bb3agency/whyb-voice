@@ -68,3 +68,46 @@ def test_the_rollback_by_hand_brings_what_every_component_needs() -> None:
     assert by_hand
     for name in ("ROOT_DOMAIN", "TLS_LIVE_DIR", "ORIGIN_CERT_PATH", "ORIGIN_KEY_PATH"):
         assert all(f"{name}=" in c for c in by_hand), name
+
+
+def _sql(path: Path) -> list[str]:
+    text = path.read_text(encoding="utf-8")
+    blocks = re.findall(r"^[ >]*```sql\n(.*?)^[ >]*```", text, re.M | re.S)
+    said = [q for block in blocks for q in re.sub(r"--.*", "", block).split(";")]
+    said += re.findall(r"psql (?:-p 5433 )?-d whyb -\w+ [\"']([^\"\n]+?)[\"']\s*$", text, re.M)
+    return [q.strip() for q in said if q.strip()]
+
+
+async def test_the_restore_runbooks_queries_are_ones_this_schema_answers() -> None:
+    """The one that lists the erasures to repeat asked for a column that has never existed."""
+    from apps.api.db.session import untenanted_session
+    from sqlalchemy import text
+
+    asked = [
+        query
+        for name in ("database-restore.md", "backup-restore-drill.md")
+        for query in _sql(ROOT / "runbooks" / name)
+        if query.upper().startswith("SELECT") and "pg_" not in query
+    ]
+    assert len(asked) >= 9
+    for query in asked:
+        filled = re.sub(r"<<known id>>", "00000000-0000-7000-8000-000000000000", query)
+        filled = re.sub(r"<<[^>]+>>", "2026-12-27 00:00:00+00", filled)
+        async with untenanted_session() as session:
+            await session.execute(text(filled.replace(":", "\\:")))
+
+
+def test_the_kept_cluster_is_opened_read_only_and_away_from_the_archive() -> None:
+    """Its settings live outside its directory, `pg_ctl` is not on the path, and with archiving on
+    it would write beside the restored one into the same backups."""
+    (opened,) = [
+        c for c in _commands(ROOT / "runbooks" / "database-restore.md") if "-p 5433 -c" in c
+    ]
+    assert "/usr/lib/postgresql/16/bin/pg_ctl -D /etc/postgresql/16/main" in opened
+    for setting in (
+        "data_directory=$KEPT",
+        "archive_mode=off",
+        "default_transaction_read_only=on",
+        "external_pid_file=",
+    ):
+        assert setting in opened

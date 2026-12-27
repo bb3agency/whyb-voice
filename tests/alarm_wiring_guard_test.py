@@ -52,6 +52,8 @@ def sandbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
         monkeypatch.setattr(guard, "REPO_ROOT", tmp_path)
         monkeypatch.setattr(guard, "PY_ROOTS", (tmp_path / "apps",))
         monkeypatch.setattr(guard, "SHELL_ROOT", tmp_path / "shell")
+        monkeypatch.setattr(guard, "HOST_ALARM_SCRIPTS", ())
+        monkeypatch.setattr(guard, "UNIT_ROOT", tmp_path / "infra")
         monkeypatch.setattr(guard, "INDEX", tmp_path / "runbooks" / "alarm-index.md")
         monkeypatch.setattr(guard, "OPERATIONS", tmp_path / "docs" / "OPERATIONS.md")
         monkeypatch.setattr(guard, "RUNBOOKS", tmp_path / "runbooks")
@@ -404,3 +406,32 @@ def test_a_clear_that_can_close_nothing_is_caught() -> None:
 
 def test_the_clears_of_this_repository_are_read() -> None:
     assert len(guard.cleared_codes()) > 15
+
+
+def test_a_host_alarm_is_found_wherever_a_script_can_raise_one(
+    tmp_path: Path, sandbox: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Behind `||` or `then`, in the daily clean, and in the unit that speaks for a failed one:
+    thirteen alarms were raised in those shapes with no row, no severity and no advice."""
+    _tree(tmp_path, alarms="", index_rows="")
+    (tmp_path / "shell" / "base.sh").write_text(
+        "# alert only_a_comment 'not raised'\n"
+        'command -v x >/dev/null || fail behind_or "gone"\n'
+        '  || "$notify" behind_or_notify "gone"\n'
+        'if broken; then alert behind_then "gone"; fi\n'
+    )
+    (tmp_path / "clean.sh").write_text('    alert from_the_clean \\\n      "full"\n')
+    unit = tmp_path / "infra" / "backup" / "systemd" / "alert@.service"
+    unit.parent.mkdir(parents=True)
+    unit.write_text('ExecStart=/srv/scripts/backup/notify.sh from_a_unit "stopped" unit=%i\n')
+    sandbox()
+    monkeypatch.setattr(guard, "HOST_ALARM_SCRIPTS", (tmp_path / "clean.sh",))
+    found = set(guard.raised_codes()[0])
+    assert {
+        "behind_or",
+        "behind_or_notify",
+        "behind_then",
+        "from_the_clean",
+        "from_a_unit",
+    } <= found
+    assert "only_a_comment" not in found

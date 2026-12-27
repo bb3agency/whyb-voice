@@ -78,6 +78,7 @@ import time
 from pathlib import Path
 from typing import IO, get_args
 
+from apps.api.core.alarm_severity import is_emailed, severity_of
 from apps.api.core.alerting import (
     ALERT_REPEAT_INTERVAL_S,
     FailureStage,
@@ -96,6 +97,15 @@ HOST_STAGE: FailureStage = "HOST_BACKUP"
 # change does not own, so `tests/backup_alert_relay_test.py` pins them.
 ALERT_LOGGER = "whyb.alert"
 DELIVERED_EVENT = "alert_delivered"
+# Nothing was mailed because nothing was due: the row on the alerts board is this occurrence's
+# notice, or somebody was mailed when the same condition began.
+WITHHELD_EVENTS = frozenset(
+    {
+        "alert_email_withheld_ongoing",
+        "alert_email_withheld_capped",
+        "alert_suppressed_by_sibling",
+    }
+)
 NOT_DELIVERED_EVENTS = frozenset(
     {
         "alert_delivery_failed",
@@ -105,6 +115,9 @@ NOT_DELIVERED_EVENTS = frozenset(
         "alert_dispatch_failed",
     }
 )
+
+# The board's row could not be written (`core/alert_records.record`).
+RECORD_FAILED_EVENT = "alert_record_failed"
 
 # `postgres`'s home on a Debian/Ubuntu PostgreSQL host — the same place
 # `backup-health.sh` keeps its wal-verify stamp, so there is one directory to reason
@@ -182,6 +195,14 @@ class _OutcomeWatcher(logging.Handler):
         return any(event in NOT_DELIVERED_EVENTS for event in self.events)
 
     @property
+    def withheld(self) -> bool:
+        return any(event in WITHHELD_EVENTS for event in self.events)
+
+    @property
+    def unrecorded(self) -> bool:
+        return RECORD_FAILED_EVENT in self.events
+
+    @property
     def unconfigured(self) -> bool:
         return "alert_delivery_unconfigured" in self.events
 
@@ -234,7 +255,10 @@ def main(stream: IO[str] | None = None, *, state_dir: Path | None = None) -> int
         else:
             ids["declared_stage"] = declared_stage
 
-    fingerprint = f"{stage}:{code}"
+    # Two jobs of the server that stop are two problems: under one fingerprint the mail about the
+    # first silences the second for as long as the first goes on.
+    unit = ids.get("unit")
+    fingerprint = f"{stage}:{code}" if unit is None else f"{stage}:{code}:{unit}"
     stamp = _stamp(state_dir or DEFAULT_STATE_DIR, fingerprint)
     last_sent, repeats = _read_window(stamp)
     now = _now()
@@ -256,7 +280,7 @@ def main(stream: IO[str] | None = None, *, state_dir: Path | None = None) -> int
     logger.setLevel(logging.INFO)
     logger.addHandler(watcher)
     try:
-        alert(stage, code, detail=detail, **ids)
+        alert(stage, code, detail=detail, episode=unit, **ids)
         flush_alerts(timeout=FLUSH_TIMEOUT_S)
     finally:
         logger.removeHandler(watcher)
@@ -264,6 +288,12 @@ def main(stream: IO[str] | None = None, *, state_dir: Path | None = None) -> int
 
     if watcher.delivered:
         print(f"host_alert delivered code={code} stage={stage}", file=sys.stderr)
+        return 0
+    if watcher.withheld:
+        print(f"host_alert recorded code={code}: somebody was already mailed", file=sys.stderr)
+        return 0
+    if not is_emailed(severity_of(code)) and not watcher.unrecorded and not watcher.refused:
+        print(f"host_alert recorded code={code} on the alerts board, no mail", file=sys.stderr)
         return 0
     # Nothing reached anyone. Undo the window (the same reason `alerting._forget` does),
     # so the next occurrence tries again rather than being suppressed by a send that

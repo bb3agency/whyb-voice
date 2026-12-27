@@ -186,6 +186,10 @@ every 15 min.
 | `pg_wal_backlog` | `.ready` files | 0-2 | > 16 | archive stalled under writes |
 | `pg_wal_oversize` | pg_wal bytes | ≤ 1GB + 1 segment + checkpoint WAL | `wal_keep_size` + 2 × `max_wal_size` (3GB) | slot or stalled archive holding WAL |
 | `wal_chain_broken` / `_warning` | wal-verify's two verdicts | OK (one FOUND range over 35 days) | any FAILURE / WARNING | a lost segment, a diverged timeline |
+| `wal_chain_old_gap` | the same verdicts from the newest base backup on | not raised | the whole archive FAILURE, the newest part OK | the lost segment is older than the newest copy; not a failing run |
+| `backup_unreadable` | the nightly copy fetched, decrypted and unpacked again (`basebackup.sh`, one copy's room beside the cluster) | fetched | anything else | wrong key, cut-off or missing object |
+| `backup_page_damage` | wal-g's `Corruption found in` lines during the push | none | one | a page whose checksum does not match |
+| `disk_nearly_full` | the volume the database is on, every 15 min | by disk size | ≥ 90% | logs, images, a stalled archive |
 | `base_backup_stale` | newest `backup-list` `time` | ≤ 24 h + 300 s + push duration | > 36 h | a missed night |
 | `wal_verify_failed`, `backup_list_failed` | wal-g ran, inside 300 s | a few seconds; 35 sentinel GETs + a few LISTs an hour | exit ≠ 0 or 300 s | credentials, network, a hung wal-g |
 | `backup_timer_not_firing` | timer's last trigger, or how long armed and never fired | basebackup ≤ 24 h + 300 s; health ≤ 15 min; `n/a` after install or (health) a reboot | > 36 h / > 1 h | timer stopped, or armed past its allowance and never fired |

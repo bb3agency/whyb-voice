@@ -196,6 +196,30 @@ hygiene_report() {
   return 0
 }
 
+# A release changes these files in the checkout only: the copies systemd, root and PostgreSQL read are
+# put in place by a person, and one left behind goes on doing what the release thinks is mended.
+# Read-only, and only for what is installed here.
+SYSTEMD_DIR=${SYSTEMD_DIR:-/etc/systemd/system}
+SBIN_DIR=${SBIN_DIR:-/usr/local/sbin}
+PG_CONF_DIR=${PG_CONF_DIR:-/etc/postgresql/16/main/conf.d}
+hygiene_installed_copies() {
+  local ours theirs behind=()
+  for ours in "$ROOT"/infra/*/systemd/whyb-* "$ROOT"/infra/privileged/sbin/whyb-* \
+              "$ROOT"/infra/backup/postgresql-archiving.conf; do
+    case "$ours" in
+      */systemd/*) theirs="$SYSTEMD_DIR/$(basename "$ours")" ;;
+      */sbin/*)    theirs="$SBIN_DIR/$(basename "$ours")" ;;
+      *)           theirs="$PG_CONF_DIR/$(basename "$ours")" ;;
+    esac
+    [[ -r "$ours" && -r "$theirs" ]] || continue
+    cmp -s "$ours" "$theirs" || behind+=("${ours#"$ROOT"/}")
+  done
+  if (( ${#behind[@]} == 0 )); then log "installed copies: all as in this release"; return 0; fi
+  alert host_files_outdated \
+    "files installed on this server differ from the ones of the release that runs: ${behind[*]}" \
+    files="${#behind[@]}"
+}
+
 # One alert vocabulary on this host, reached the one way (`scripts/backup/notify.sh` →
 # `alert-to-app.sh` → `alert()`), rather than a second delivery path with its own dedupe
 # window and its own rate limit.
@@ -230,6 +254,7 @@ run_step docker       hygiene_docker
 run_step pm2          hygiene_pm2
 run_step pnpm-store   hygiene_pnpm_store
 run_step runner-diag  hygiene_runner_diag
+run_step installed    hygiene_installed_copies
 run_step report       hygiene_report
 
 if (( ${#FAILED_STEPS[@]} )); then

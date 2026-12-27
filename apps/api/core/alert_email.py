@@ -257,15 +257,28 @@ def compose_alert(
     return AlertEmail(subject=subject, text=text, html=html)
 
 
-def compose_clear(episode: Any, *, app_env: str, status: str) -> AlertEmail:
-    """The one "it cleared" mail. `episode` is anything with `ClosedEpisode`'s attributes
-    (the sweep passes its SQL row); `status` says WHY it is over."""
+def compose_clear(episode: Any, *, app_env: str, status: str, recovered: bool) -> AlertEmail:
+    """The one mail that ends an episode. `episode` is anything with `ClosedEpisode`'s attributes
+    (the sweep passes its SQL row); `status` says WHY it is over.
+
+    `recovered` is whether the condition itself reported that it works again. Silence is not that:
+    an alarm about one event (a payment that did not land, last night's backup) is always silent
+    an hour later, repaired or not, so a mail about silence may not say that nothing is left to do.
+    """
     code = str(episode.code)
     service = str(episode.service)
     headline = alarm_guide.headline_for(code)
     minutes = (episode.last_seen_at - episode.first_seen_at).total_seconds() / 60
-    subject = f"[{_env_tag(app_env, service)}] Cleared: {headline} ({code})"
-    lead = f"This has stopped: {status}. Nothing is required."
+    if recovered:
+        word = "Cleared"
+        lead = f"This has stopped: {status}. Nothing is required."
+    else:
+        word = "Quiet"
+        lead = (
+            f"This has not come again: {status}. That does not say it is repaired. If you have not "
+            "done what the first email asked, please still do it."
+        )
+    subject = f"[{_env_tag(app_env, service)}] {word}: {headline} ({code})"
     timing = [
         ("First seen", ist(episode.first_seen_at)),
         ("Last seen", ist(episode.last_seen_at)),
@@ -275,7 +288,7 @@ def compose_clear(episode: Any, *, app_env: str, status: str) -> AlertEmail:
     link = console_links.ops_alerts_link()
 
     lines = [
-        f"CLEARED — {_env_tag(app_env, service)}",
+        f"{word.upper()} — {_env_tag(app_env, service)}",
         "",
         headline,
         "",
@@ -288,13 +301,13 @@ def compose_clear(episode: Any, *, app_env: str, status: str) -> AlertEmail:
         "",
         "Technical",
         *[f"{label + ':':<8} {value}" for label, value in technical],
-        f"status:  CLEARED — {status}",
+        f"status:  {word.upper()} — {status}",
     ]
     html = layout.shell(
         preheader=lead,
         footer=_FOOTER,
         body=(
-            layout.badge("Cleared", tone="brand")
+            layout.badge(word, tone="brand")
             + layout.heading(headline)
             + layout.paragraph(lead, margin=4)
             + layout.section_label("When (IST)")

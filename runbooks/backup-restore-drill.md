@@ -87,7 +87,11 @@ why the local harness stops where it does.
       produced, **stop and record a FAIL immediately** — every backup we hold is
       unreadable, and that is the most serious finding this drill can make. It is worth
       more than the rest of the drill combined, so do it first.
-- [ ] `wal-g`, `rclone`, `age`, `psql`, `pg_restore`, PostgreSQL 16 on the scratch host.
+- [ ] On the scratch host: the server's Ubuntu release, PostgreSQL 16, `postgresql-16-pgvector` and
+      `wal-g` (chain B also: `rclone`, `age`).
+- [ ] **Archiving OFF there**: `sudo -u postgres psql -Atc 'SHOW archive_mode'` prints `off`. A scratch
+      cluster that archives with production's key writes into production's backups. Better still, give
+      it a storage key that can only read.
 - [ ] A copy of `runbooks/database-restore.md` open — **you follow that document, verbatim,
       and note every place it is wrong.** Correcting it is a deliverable of this drill.
 - [ ] Nobody deploying to production for the next few hours.
@@ -104,13 +108,16 @@ SELECT count(*) AS calls_total, max(started_at) AS last_call FROM calls;
 SELECT count(*) AS leads_total FROM leads;
 SELECT count(*) AS usage_events_total, max(occurred_at) AS last_usage FROM usage_events;
 SELECT version_num FROM alembic_version;
-SELECT id FROM calls ORDER BY started_at DESC LIMIT 1;   -- the "known id" for §7.4
+SELECT id FROM calls WHERE created_at < now() - interval '25 hours'
+  ORDER BY created_at DESC LIMIT 1;                       -- the "known id" for §7.4
 ```
 
 **Target: 24 hours before now**, rounded to a minute, written in the format from
 `database-restore.md` §2 (numeric offset or full zone name — **never a timezone
 abbreviation**). Twenty-four hours is chosen so the drill exercises real WAL replay across a
-full nightly cycle, rather than replaying five minutes and proving nothing.
+full nightly cycle, rather than replaying five minutes and proving nothing. It is therefore older than
+last night's copy: in `database-restore.md` §4 fetch the copy of the night before by name, not
+`LATEST`.
 
 Then run the same counting queries with `WHERE <timestamp column> <= '<target>'` and write
 those numbers down. **Those are the expected values.** Everything after §5 is a comparison
@@ -128,8 +135,9 @@ server starts. A cluster that boots and is wrong has not recovered.
 ## 4. Restore
 
 **Chain A quarters:** follow `runbooks/database-restore.md` §3–§7, on the scratch host,
-into a scratch `PGDATA` on a non-default port. Skip §1 (nothing to stop) and §8 (§8 below
-replaces it).
+into a scratch `PGDATA` on a non-default port. Skip §1 (nothing to stop). Of §8 do only the first
+step, which lets the database out of its pause; the kept cluster it reads next is production's, so
+stop there. 7.5 and 7.6 come after that step.
 
 **Chain B quarters:** follow `runbooks/database-restore.md` §10, restoring the *whole*
 dump — not one table — into a scratch database. The point is to prove a full recovery is
