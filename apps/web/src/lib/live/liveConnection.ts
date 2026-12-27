@@ -6,6 +6,11 @@
  *
  * - A burst of notes becomes ONE refetch per query: notes are gathered for `coalesceMs`
  *   from the first one and flushed together.
+ * - While notes keep coming (a campaign ringing people, one change a second), a query is read
+ *   again at most every `repeatMs`. Each page on a team's screens otherwise read its ten feeds
+ *   at every change, which met the account's request limit with three pages open; and a read
+ *   slower than the notes was cancelled by the next one each time and never finished. The
+ *   first change after a quiet moment is still shown after `coalesceMs`.
  * - `ready` refetches what this tab read BEFORE the stream was opened, because nothing that
  *   changed while it was closed was announced. A read that started after the open is left
  *   alone: on a page load that is every read on screen, and refetching them all doubled
@@ -40,6 +45,8 @@ export interface LiveConnectionDeps {
   random?: () => number;
   now?: () => number;
   coalesceMs?: number;
+  /** The least time between two reads of one family on notes. */
+  repeatMs?: number;
   hiddenGraceMs?: number;
 }
 
@@ -53,7 +60,10 @@ export class LiveConnection {
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private hiddenTimer: ReturnType<typeof setTimeout> | null = null;
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
-  private pending = new Set<LiveTopic>();
+  private flushAt = 0;
+  private pending = new Set<string>();
+  /** When each family was last read on a note. */
+  private readonly readAt = new Map<string, number>();
   private attempt = 0;
   private stopped = false;
   private blocked = false;
@@ -64,6 +74,7 @@ export class LiveConnection {
       random: Math.random,
       now: Date.now,
       coalesceMs: 400,
+      repeatMs: 5_000,
       hiddenGraceMs: 30_000,
       ...deps,
     };
@@ -117,14 +128,37 @@ export class LiveConnection {
   }
 
   private note(topic: LiveTopic): void {
-    this.pending.add(topic);
-    if (this.flushTimer) return;
-    this.flushTimer = setTimeout(() => {
-      this.flushTimer = null;
-      const topics = [...this.pending];
-      this.pending.clear();
-      this.deps.invalidate(familiesFor(topics));
-    }, this.deps.coalesceMs);
+    for (const family of familiesFor([topic])) this.pending.add(family);
+    this.arm();
+  }
+
+  /** Until `family` may be read on a note again. */
+  private wait(family: string): number {
+    return Math.max(0, (this.readAt.get(family) ?? -Infinity) + this.deps.repeatMs - this.deps.now());
+  }
+
+  /** The next flush, for the first of the waiting families that is due. */
+  private arm(): void {
+    if (this.pending.size === 0) return;
+    const soonest = Math.min(...[...this.pending].map((family) => this.wait(family)));
+    const at = this.deps.now() + Math.max(soonest, this.deps.coalesceMs);
+    if (this.flushTimer) {
+      if (this.flushAt <= at) return;
+      clearTimeout(this.flushTimer);
+    }
+    this.flushAt = at;
+    this.flushTimer = setTimeout(() => this.flush(), at - this.deps.now());
+  }
+
+  private flush(): void {
+    this.flushTimer = null;
+    const due = new Set([...this.pending].filter((family) => this.wait(family) === 0));
+    for (const family of due) {
+      this.pending.delete(family);
+      this.readAt.set(family, this.deps.now());
+    }
+    if (due.size > 0) this.deps.invalidate(due);
+    this.arm();
   }
 
   private catchUp(readBefore?: number): void {
