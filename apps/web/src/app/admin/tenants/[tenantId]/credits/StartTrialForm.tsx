@@ -203,7 +203,7 @@ export function StartTrialForm({
         label="Free test-call minutes"
         id="trial-minutes"
         hint={`${MIN_FREE_MINUTES} to ${MAX_FREE_MINUTES} minutes.`}
-        why="The trial ends when these are used or on its last day, whichever comes first, and at once when the client adds credit."
+        why="The trial ends when these are used or on its last day, whichever comes first. A client that has never paid also ends it with its first payment; a paying client keeps it when it adds credit."
         error={minutesProblem}
       >
         <input
