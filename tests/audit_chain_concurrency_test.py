@@ -446,8 +446,9 @@ async def test_a_clock_that_steps_back_does_not_fork_the_chain() -> None:
             await session.execute(
                 text(
                     "INSERT INTO audit_log (id, actor_type, action, at, prev_hash, entry_hash, "
-                    "created_at) VALUES (:id, 'system', :a, clock_timestamp() "
-                    "+ interval '10 minutes', :prev, :hash, clock_timestamp())"
+                    "created_at) VALUES (:id, 'system', :a, GREATEST(clock_timestamp(), "
+                    "(SELECT max(at) FROM audit_log)) + interval '10 minutes', :prev, :hash, "
+                    "clock_timestamp())"
                 ),
                 {
                     "id": ahead_id,
