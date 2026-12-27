@@ -27,7 +27,7 @@
  */
 
 import { livePoll } from "@/lib/live/liveStatus";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -297,7 +297,7 @@ export function useLeadRowEdit(session: Session): RowEditing {
     [mutateAsync, dismiss],
   );
 
-  return {
+  return useMemo(() => ({
     edit,
     dismiss,
     retry: (leadId: string) => {
@@ -311,7 +311,7 @@ export function useLeadRowEdit(session: Session): RowEditing {
     pendingFor: (leadId: string) => Object.hasOwn(inFlight, leadId),
     savingFor: (leadId: string) => (Object.hasOwn(inFlight, leadId) ? inFlight[leadId].patch : null),
     refusedFor: (leadId: string) => (Object.hasOwn(errors, leadId) ? errors[leadId].patch : null),
-  };
+  }), [edit, dismiss, errors, inFlight]);
 }
 
 /**

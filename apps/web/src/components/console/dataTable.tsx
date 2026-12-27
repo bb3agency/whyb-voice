@@ -318,6 +318,11 @@ export type DataTableProps<T> = {
    */
   partialNote?: string;
   rowClassName?: (row: T) => string;
+  /**
+   * What a row's cells are drawn from besides the row itself (an edit on its way): the row is drawn
+   * again when one of these changes. Anything else a cell reads must change `columns`.
+   */
+  rowState?: (row: T) => readonly unknown[];
   className?: string;
   /**
    * A sentence for screen readers when rows ARRIVE live, or null to say nothing. Only for
@@ -412,6 +417,7 @@ type RowProps<T> = {
   /** The ids of the columns whose value just changed, joined. */
   flashing: string;
   className: string;
+  state: readonly unknown[] | undefined;
   /** The table has tick boxes; this row has one when it has a label for it. */
   ticks: boolean;
   chosen: boolean;
@@ -423,6 +429,13 @@ type RowProps<T> = {
   /** What a cell that says how long ago goes by. */
   minute: number;
 };
+
+function sameRow(before: Record<string, unknown>, after: Record<string, unknown>): boolean {
+  return Object.keys(after).every((key) => {
+    const [was, is] = [before[key], after[key]];
+    return Object.is(was, is) || (key === "state" && Array.isArray(was) && Array.isArray(is) && is.every((each, i) => Object.is(each, was[i])));
+  });
+}
 
 /**
  * One row, drawn again only when something it is handed changes. That is worth having while `columns` is the
@@ -513,7 +526,7 @@ const Row = memo(function Row<T>({
       })}
     </motion.tr>
   );
-}) as <T>(props: RowProps<T>) => ReactNode;
+}, sameRow) as <T>(props: RowProps<T>) => ReactNode;
 
 /**
  * THE CONSOLE'S DATA TABLE. Sortable headers (`aria-sort`, a polite status naming the
@@ -535,6 +548,7 @@ export function DataTable<T>({
   onSortChange,
   partialNote,
   rowClassName,
+  rowState,
   className = "",
   announceArrivals,
   selection,
@@ -801,6 +815,7 @@ export function DataTable<T>({
                   arriving={arrived.has(id) || changed.has(id)}
                   flashing={changed.size === 0 ? "" : columns.filter((column) => changed.has(`${id}\u0000${column.id}`)).map((column) => column.id).join("\u0000")}
                   className={rowClassName?.(row) ?? ""}
+                  state={rowState?.(row)}
                   ticks={selection !== undefined}
                   chosen={selection?.selected.has(id) ?? false}
                   tickLabel={tickable ? selection.rowLabel(row) : undefined}

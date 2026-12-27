@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { memo, useMemo } from "react";
 import { UserRound } from "lucide-react";
 
+import type { FeedbackStatus } from "@/components/arc/feedback";
 import { SwipeActions } from "@/components/arc/swipe-actions";
 import { PERSON_NAME, PersonList, PersonRow, PersonTile } from "@/components/console/personRow";
 import { ResultChip } from "@/components/console/resultChip";
@@ -11,10 +13,11 @@ import { useLeadNouns } from "@/lib/businessCapabilities";
 import { useStageLabel } from "@/lib/api/leadStages";
 import type { Lead } from "@/lib/api/leads";
 import { stageResult } from "@/lib/resultTone";
+import { thisMinute } from "@/lib/serverClock";
 
 import { LastCallChip } from "./LastCallChip";
 import { cellValue } from "./leadsTable";
-import type { LeadRowKit } from "./leadRowKit";
+import { editOf, type LeadRowKit } from "./leadRowKit";
 
 /**
  * The leads on a phone or a tablet, two short lines each: who and when they last spoke, then their stage,
@@ -38,84 +41,130 @@ export function LeadsPhoneList({
   /** Columns were chosen: the business's own details among them follow each row on a quiet line. */
   detailed: boolean;
 }) {
-  const { failure, hrefFor, readAhead, followUp, targetOf, ticked, toggleRow, stageChip, lastLine } = kit;
+  const { hrefFor, readAhead, actions, marking, targetOf, ticked, toggleRow, stageChip, lastLine, failure } = kit;
   const nouns = useLeadNouns();
-  const captured = detailed ? kit.columns.filter((column) => column.kind !== "fixed") : [];
-  const detailsOf = (lead: Lead) =>
-    captured
-      .map((column) => ({ label: column.label, value: cellValue(lead, column) }))
-      .filter((detail) => detail.value !== "—")
-      .map((detail) => `${detail.label}: ${detail.value}`)
-      .join(", ");
+  const captured = useMemo(
+    () => (detailed ? kit.columns.filter((column) => column.kind !== "fixed") : []),
+    [detailed, kit.columns],
+  );
+  const cells = useMemo<RowCells>(
+    () => ({ hrefFor, readAhead, actions, targetOf, toggleRow, stageChip, lastLine, failure, captured }),
+    [hrefFor, readAhead, actions, targetOf, toggleRow, stageChip, lastLine, failure, captured],
+  );
   return (
     <PersonList label={nouns.Leads} hint="Swipe right to call, left for more.">
       {items.map((lead) => {
-        const target = targetOf(lead);
-        const when = { at: lead.last_call_at ?? lead.created_at };
-        const details = detailsOf(lead);
-        const waits =
-          lead.last_call_outcome === "needs_you" ? (
-            <span className="shrink-0 sm:hidden">
-              <LastCallChip lead={lead} />
-            </span>
-          ) : null;
-        if (choosing)
-          return (
-            <li key={lead.id}>
-              <label className="block cursor-pointer">
-                <PersonRow
-                  tile={
-                    <span className="flex size-10 shrink-0 items-center justify-center">
-                      <input
-                        type="checkbox"
-                        checked={ticked.has(lead.id)}
-                        onChange={() => toggleRow(lead.id)}
-                        aria-label={`Select ${target.name}`}
-                      />
-                    </span>
-                  }
-                  name={<span className="block truncate text-body font-semibold text-ink">{target.name}</span>}
-                  when={when}
-                >
-                  <StageWord stage={lead.status} />
-                  {waits}
-                </PersonRow>
-              </label>
-              {failure(lead)}
-            </li>
-          );
-        const { primary, secondary } = followUp.actionsFor(target);
+        const [saving, refused, error] = editOf(kit.edits, lead.id);
         return (
-          <li key={lead.id}>
-            <SwipeActions label={target.name} primary={primary} secondary={secondary} ends="primary">
-              <PersonRow
-                tile={
-                  <PersonTile family={stageResult(lead.status).family}>
-                    {/* A number has no initials. */}
-                    {lead.name?.trim() ? <span aria-hidden>{initialsOf(lead.name)}</span> : <UserRound aria-hidden className="size-4.5" />}
-                  </PersonTile>
-                }
-                name={
-                  <Link href={hrefFor(lead)} {...readAhead?.(lead.id)} title={target.name} className={PERSON_NAME}>
-                    {target.name}
-                  </Link>
-                }
-                when={when}
-              >
-                {/* Taller to the finger than the line it stands on, so the line keeps its height. */}
-                <span className="relative z-raised -my-2.5 flex min-w-0">{stageChip(lead)}</span>
-                {waits}
-                <span className="hidden min-w-0 flex-1 text-body text-ink-muted sm:block">{lastLine(lead)}</span>
-              </PersonRow>
-              {details ? <p className="line-clamp-2 pb-3 pl-[calc(var(--panel-x,1rem)+3.25rem)] pr-2 text-meta text-ink-muted">{details}</p> : null}
-              {failure(lead)}
-            </SwipeActions>
-          </li>
+          <LeadRow
+            key={lead.id}
+            lead={lead}
+            cells={cells}
+            choosing={choosing}
+            ticked={choosing && ticked.has(lead.id)}
+            marking={marking(targetOf(lead))}
+            saving={saving}
+            refused={refused}
+            error={error}
+            minute={thisMinute()}
+          />
         );
       })}
     </PersonList>
   );
 }
+
+type RowCells = Pick<LeadRowKit, "hrefFor" | "readAhead" | "actions" | "targetOf" | "toggleRow" | "stageChip" | "lastLine" | "failure"> & {
+  captured: LeadRowKit["columns"];
+};
+
+/** Drawn again only when something it was handed changes. `saving`, `refused` and `error` are what the stage and
+ *  the failure are drawn from (`editOf`), and `minute` what the time goes by. */
+const LeadRow = memo(function LeadRow({
+  lead,
+  cells,
+  choosing,
+  ticked,
+  marking,
+}: {
+  lead: Lead;
+  cells: RowCells;
+  choosing: boolean;
+  ticked: boolean;
+  marking: FeedbackStatus | undefined;
+  saving: unknown;
+  refused: unknown;
+  error: unknown;
+  minute: number;
+}) {
+  const { hrefFor, readAhead, actions, toggleRow, stageChip, lastLine, failure } = cells;
+  const target = cells.targetOf(lead);
+  const when = { at: lead.last_call_at ?? lead.created_at };
+  const waits =
+    lead.last_call_outcome === "needs_you" ? (
+      <span className="shrink-0 sm:hidden">
+        <LastCallChip lead={lead} />
+      </span>
+    ) : null;
+  if (choosing)
+    return (
+      <li>
+        <label className="block cursor-pointer">
+          <PersonRow
+            tile={
+              <span className="flex size-10 shrink-0 items-center justify-center">
+                <input
+                  type="checkbox"
+                  checked={ticked}
+                  onChange={() => toggleRow(lead.id)}
+                  aria-label={`Select ${target.name}`}
+                />
+              </span>
+            }
+            name={<span className="block truncate text-body font-semibold text-ink">{target.name}</span>}
+            when={when}
+          >
+            <StageWord stage={lead.status} />
+            {waits}
+          </PersonRow>
+        </label>
+        {failure(lead)}
+      </li>
+    );
+  const details = cells.captured
+    .map((column) => ({ label: column.label, value: cellValue(lead, column) }))
+    .filter((detail) => detail.value !== "—")
+    .map((detail) => `${detail.label}: ${detail.value}`)
+    .join(", ");
+  const { primary, secondary } = actions.actionsFor(target, marking);
+  return (
+    <li>
+      <SwipeActions label={target.name} primary={primary} secondary={secondary} ends="primary">
+        <PersonRow
+          tile={
+            <PersonTile family={stageResult(lead.status).family}>
+              {/* A number has no initials. */}
+              {lead.name?.trim() ? <span aria-hidden>{initialsOf(lead.name)}</span> : <UserRound aria-hidden className="size-4.5" />}
+            </PersonTile>
+          }
+          name={
+            <Link href={hrefFor(lead)} {...readAhead?.(lead.id)} title={target.name} className={PERSON_NAME}>
+              {target.name}
+            </Link>
+          }
+          when={when}
+        >
+          {/* Taller to the finger than the line it stands on, so the line keeps its height. */}
+          <span className="relative z-raised -my-2.5 flex min-w-0">{stageChip(lead)}</span>
+          {waits}
+          <span className="hidden min-w-0 flex-1 text-body text-ink-muted sm:block">{lastLine(lead)}</span>
+        </PersonRow>
+        {details ? <p className="line-clamp-2 pb-3 pl-[calc(var(--panel-x,1rem)+3.25rem)] pr-2 text-meta text-ink-muted">{details}</p> : null}
+        {failure(lead)}
+      </SwipeActions>
+    </li>
+  );
+});
 
 /** A stage in its chip, as the table's stage column draws it. */
 function StageWord({ stage }: { stage: string }) {

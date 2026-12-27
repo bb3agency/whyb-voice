@@ -225,6 +225,7 @@ type ActionSet = { primary: SwipeAction; secondary: SwipeAction[] };
  * (`FollowUpActions.marking`) is handed to it apart.
  */
 export type RowActions = {
+  /** The swipe's actions for one row: right = primary, left = the rest. */
   actionsFor: (target: FollowUpTarget, marking: FeedbackStatus | undefined) => ActionSet;
   menuItems: (target: FollowUpTarget, marking: FeedbackStatus | undefined) => MenuItem[];
   groupActions: (target: FollowUpTarget, marking: FeedbackStatus | undefined) => GroupAction[];
@@ -235,8 +236,6 @@ export type FollowUpActions = {
   rows: RowActions;
   /** How far the last mark made on this row or record has come; undefined for any other. */
   marking: (target: FollowUpTarget) => FeedbackStatus | undefined;
-  /** The swipe's actions for one row: right = primary, left = the rest. */
-  actionsFor: (target: FollowUpTarget) => ActionSet;
   /** The same actions as ⋯ menu items, for a row on a desktop. */
   menuItems: (target: FollowUpTarget) => MenuItem[];
   /** The same actions for a record's header `ButtonGroup`, primary first. */
@@ -480,10 +479,15 @@ export function useFollowUpActions(
       callHref: (target) => callHref(target),
     };
   }, [dialerFor, noDialerReason, callHref, router, resetSend, callHeld, callWhy, markHeld, markWhy, bookHeld, bookWhy, sendHeld, sendWhy]);
-  const marking = (target: FollowUpTarget) =>
-    target.callId
-      ? markCall.variables?.callId === target.callId ? callMark.status : undefined
-      : markLead.variables?.leadId === target.leadId ? leadMark.status : undefined;
+  const [markedCall, callMarking] = [markCall.variables?.callId, callMark.status];
+  const [markedLead, leadMarking] = [markLead.variables?.leadId, leadMark.status];
+  const marking = useCallback(
+    (target: FollowUpTarget) =>
+      target.callId
+        ? markedCall === target.callId ? callMarking : undefined
+        : markedLead === target.leadId ? leadMarking : undefined,
+    [markedCall, callMarking, markedLead, leadMarking],
+  );
 
   const dialogs = dialog ? (
     dialog.kind === "mark" ? (
@@ -520,15 +524,17 @@ export function useFollowUpActions(
     )
   ) : null;
 
-  return {
-    rows,
-    marking,
-    actionsFor: (target) => rows.actionsFor(target, marking(target)),
-    menuItems: (target) => rows.menuItems(target, marking(target)),
-    groupActions: (target) => rows.groupActions(target, marking(target)),
-    callHref: rows.callHref,
-    dialogs,
-  };
+  const actions = useMemo(
+    () => ({
+      rows,
+      marking,
+      menuItems: (target: FollowUpTarget) => rows.menuItems(target, marking(target)),
+      groupActions: (target: FollowUpTarget) => rows.groupActions(target, marking(target)),
+      callHref: rows.callHref,
+    }),
+    [rows, marking],
+  );
+  return { ...actions, dialogs };
 }
 
 /** Where there is room for a label's every word: the ⋯ menu and a record's header. */
