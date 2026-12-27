@@ -377,3 +377,30 @@ async def test_two_saves_of_call_new_leads_at_once_make_one_and_neither_is_a_500
             )
         ).scalar_one()
     assert count == 1
+
+
+async def test_a_version_frozen_before_a_setting_existed_has_nothing_to_publish() -> None:
+    """Live since before "only these campaigns", "only these lines" and "starts an hour" were
+    made: its own page offered Publish, and Pip said it had changes, and nobody had edited it."""
+    t = await _tenant()
+    async with _client() as http:
+        made = await _create(http, t, trigger={"kind": "call_ended", "calls": "inbound"})
+        assert (await _publish(http, t, made)).status_code == 200
+        async with tenant_session(t.tenant_id) as session:
+            await session.execute(
+                text(
+                    "WITH older AS (INSERT INTO follow_up_versions (id, tenant_id, follow_up_id, "
+                    "number, steps, trigger, settings) SELECT gen_random_uuid(), tenant_id, "
+                    "follow_up_id, number + 1, steps, trigger - 'campaign_ids' - "
+                    "'inbound_line_ids', settings - 'starts_per_hour' FROM follow_up_versions "
+                    "WHERE follow_up_id = :fid RETURNING id) "
+                    "UPDATE follow_ups SET live_version_id = (SELECT id FROM older) WHERE id = :fid"
+                ),
+                {"fid": uuid.UUID(made["id"])},
+            )
+        read = (await http.get(f"/v1/follow-ups/{made['id']}", headers=t.headers)).json()
+        assert read["has_unpublished_changes"] is False
+        edited = await http.patch(
+            f"/v1/follow-ups/{made['id']}", json={"settings": {"max_days": 5}}, headers=t.headers
+        )
+        assert edited.json()["has_unpublished_changes"] is True

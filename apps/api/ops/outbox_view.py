@@ -30,6 +30,8 @@ from apps.api.reliability.service import (
     OUTBOX_CLAIM_LEASE,
     OUTBOX_MAX_ATTEMPTS,
     OUTBOX_RETRY_BACKOFF_CAP_S,
+    WITH_WORKER_PARAMS,
+    WITH_WORKER_SQL,
 )
 
 #: The longest a healthy outbox keeps a message pending: every attempt at the capped backoff,
@@ -60,7 +62,9 @@ def dead_letter_cause(last_error: str | None) -> DeadLetterCause | None:
 
 @dataclass(frozen=True, slots=True)
 class OutboxBacklog:
-    #: Pending messages older than `STALLED_AFTER`.
+    #: Pending messages older than `STALLED_AFTER`, less those only waiting for their client's
+    #: turn: one client's bulk change goes out `OUTBOX_CLIENT_SHARE` at a time, for an hour where
+    #: its own system is slow, and that queue is moving.
     stalled: int
     #: The `stalled` ones nothing is holding on purpose: the queue is not draining them.
     stuck: int
@@ -88,18 +92,27 @@ async def read_outbox_backlog(session: AsyncSession) -> OutboxBacklog:
         "(min_revision IS NOT NULL AND NOT (min_revision = ANY(CAST(:revisions AS text[]))))"
     )
     for_bulk = "(job = ANY(CAST(:bulk AS text[])))"
+    too_long = (
+        "(created_at < now() - :stalled AND NOT EXISTS (SELECT 1 FROM at_work a WHERE "
+        "a.job = outbox_messages.job AND a.client = outbox_messages.payload ->> 'tenant_id'))"
+    )
     row = (
         await session.execute(
             text(
-                "SELECT count(*) FILTER (WHERE created_at < now() - :stalled), "
+                f"WITH at_work AS MATERIALIZED ({WITH_WORKER_SQL}) "
+                f"SELECT count(*) FILTER (WHERE {too_long}), "
                 "min(created_at), "
                 f"count(*) FILTER (WHERE {for_release}), "
                 f"count(*) FILTER (WHERE {for_bulk}), "
-                "count(*) FILTER (WHERE created_at < now() - :stalled "
-                f"  AND NOT {for_release} AND NOT {for_bulk}) "
+                f"count(*) FILTER (WHERE {too_long} AND NOT {for_release} AND NOT {for_bulk}) "
                 "FROM outbox_messages WHERE status = 'pending'"
             ),
-            {"stalled": STALLED_AFTER, "revisions": revisions, "bulk": await _bulk_jobs_held()},
+            {
+                "stalled": STALLED_AFTER,
+                "revisions": revisions,
+                "bulk": await _bulk_jobs_held(),
+                **WITH_WORKER_PARAMS,
+            },
         )
     ).one()
     return OutboxBacklog(
