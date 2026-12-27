@@ -305,6 +305,9 @@ async def test_user_guc_does_not_unlock_tenant_data() -> None:
 _READ_ONLY_WIDENING_GUCS: dict[str, str] = {
     "app.user_id": "user_session() — 'which tenants may this user enter?'",
     "app.invite_hash": "invite_session() — the one invitation whose token the caller holds",
+    "app.invited_address": (
+        "invited_address_session() — the invitations sent to one proved address"
+    ),
     "app.ingest_webhook_id": "ingest_config_session() — the one ingest config named in the URL",
     "app.whatsapp_waba_id": (
         "whatsapp_waba_session() — the one WhatsApp account a signed Meta webhook names"
