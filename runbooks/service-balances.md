@@ -1,6 +1,6 @@
 # Balances, and the warnings about them (D-1168, D-1169)
 
-Admin console > **Balances** shows what is left at every outside service we pay for, the worst
+Admin console > **Money > Balances** shows what is left at every outside service we pay for, the worst
 first. `out`, `very low` and `low` are told to the admins; `not known` is not fine, it is a figure
 nobody has. Where a figure comes from stands beside it: read from them, told by them, our estimate,
 typed by us.
