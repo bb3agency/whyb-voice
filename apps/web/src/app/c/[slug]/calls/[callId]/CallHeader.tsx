@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { MonoValue, formatDuration, formatIST, formatPhone } from "@/components/ui";
 import { CopyButton } from "@/components/interior/copy-button";
+import { RingButton } from "@/components/ringButton";
 import { LiveDot } from "@/components/console/liveCalls";
 import { AgentName } from "@/components/console/agentMark";
 import { PageTop, type PageTopProps } from "@/components/console/pageTop";
@@ -172,6 +173,7 @@ export function CallTop({
                 <span className={`-my-2 -mr-2 inline-flex touch:-my-3 touch:-mr-[15px] ${named ? "touch:-ml-2" : "-ml-2 touch:-ml-[15px]"}`}>
                   <CopyButton value={detail.caller_e164} label="Copy phone number" />
                 </span>
+                <RingButton phone={detail.caller_e164} />
               </span>
             )}
             {facts.map((fact) => (
