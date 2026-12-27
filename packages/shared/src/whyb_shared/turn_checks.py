@@ -1479,7 +1479,7 @@ def _asks_by_word(said: str) -> bool:
     """A "?" or a Telugu or Hindi question word, bare or with an ending joined on."""
     if "?" in said or _WIDE_QUESTION in said:
         return True
-    words = [w.lower() for w in _TOKEN.findall(said)]
+    words = [w.lower() for w in _TOKEN.findall(_NOTHING.sub(" ", said))]
     return any(
         w in _QUESTION_WORDS() or (_QUESTION_STEM.match(w) and not _INDEFINITE_ENDING.search(w))
         for w in words
@@ -1515,6 +1515,11 @@ _CALLER_SIGNS_OFF: Final = _LivePattern(
 
 
 def asks_to_repeat(said: str) -> bool:
+#: "Nothing", which Telugu says with the word for "what". To "anything else?" it is what most
+#: callers answer, and read as a question it kept the agent from saying goodbye.
+_NOTHING: Final = _LivePattern(lambda: _say("turn_checks._NOTHING"), re.IGNORECASE)
+
+
     """Whether a caller line asks to hear the agent's last words again."""
     return bool(_ASKS_REPEAT.search(said))
 
