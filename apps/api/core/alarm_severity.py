@@ -1085,6 +1085,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "disk_nearly_full": "page",
     "disk_pressure": "attention",
     "disk_below_build_floor": "attention",
+    "host_files_outdated": "attention",
     # Storage grows; the index row says recoverability is unaffected.
     "basebackup_prune_failed": "attention",
     "base_backup_stale": "page",
