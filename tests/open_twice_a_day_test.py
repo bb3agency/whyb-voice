@@ -209,8 +209,8 @@ async def test_one_save_reaches_the_agents_the_dashboard_and_the_calling_hours()
         )
     monday = datetime.now(IST).replace(minute=0, second=0, microsecond=0)
     monday -= timedelta(days=monday.weekday() or 7)
-    if datetime.now(IST) - monday.replace(hour=11) > timedelta(days=6, hours=20):
-        monday += timedelta(days=1)  # the count looks back seven days
+    if monday.date() < datetime.now(IST).date() - timedelta(days=6):
+        monday += timedelta(days=1)  # on a Monday: the count holds seven India days (D-1291)
     async with tenant_session(tenant_id) as session:
         for hour in (11, 15, 18):
             await _call(session, tenant_id, agent_id, monday.replace(hour=hour))
