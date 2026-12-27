@@ -438,6 +438,12 @@ class Conductor:
 
     def agent_started(self) -> None:
         self._agent_speaking = True
+    def key_pressed(self) -> None:
+        """A key on the caller's phone. They are there, and may be typing a long number: asked after
+        now, they would lose their place in it."""
+        self._silent_from = self._last_sound = self._now()
+        self._nudges = 0
+
         if not self._opening_heard:
             self._opening_began, self._opening_sounds = self._now(), True
         self._opening_heard = True

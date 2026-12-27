@@ -348,6 +348,37 @@ async def test_keys_pressed_before_the_opening_is_heard_do_not_cut_it(stand: Sta
     assert report["interruptions"] == 0
 
 
+@pytest.mark.parametrize("unanswered_ask_s", [None, 3])
+async def test_nobody_is_asked_if_they_are_there_while_they_type(
+    stand: Stand, unanswered_ask_s: int | None
+) -> None:
+    """A policy or a card number takes longer to type than a silent line is left alone. It lost
+    them their place, and the line then closed on them."""
+    key, call = stand.call(
+        "Thank you, I have it.",
+        first_words="Please type your policy number on the phone. What is it?",
+        manners={
+            "nudge_after_s": 3,
+            "nudge_count": 1,
+            "nudge_phrase": "Are you there?",
+            "reask_after_ms": 2500,
+            "end_after_silence_s": 6,
+            "unanswered_ask_s": unanswered_ask_s,
+            "unanswered_asks": 1,
+        },
+    )
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    for digit in "123456789":
+        await phone.press(digit)
+        await asyncio.sleep(0.9)
+    await phone.until_agent_stops()
+    await phone.hang_up()
+    report = await report_of(call)
+    assert said_by(report, "agent")[1:] == ["Thank you, I have it."]
+    assert said_by(report, "caller") == [KEYS_PRESSED.format(keys="123456789")]
+
+
 # -- what Pipecat measured ---------------------------------------------------------------------
 
 

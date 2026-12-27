@@ -255,7 +255,8 @@ before a release", says what it covers.
   words is a person nobody heard.
 - **Silence.** The nudge comes after `nudge_after_s` of quiet, up to `nudge_count` times; the line
   closes after `end_after_silence_s` without the caller's words, and never within four seconds of a
-  nudge (`own_loop_nudge_answer_ms`).
+  nudge (`own_loop_nudge_answer_ms`). A key pressed on the phone begins the quiet again: somebody
+  typing a long number is not asked if they are there.
 - **Limit.** Half a minute (`own_loop_wrap_up_seconds`) before `max_call_seconds` the model is told
   to finish. Six seconds before it, the agent says it must stop, so the call ends inside the carrier's own limit.
 - **Recorded message.** On a call we place, the model may end it when it hears one

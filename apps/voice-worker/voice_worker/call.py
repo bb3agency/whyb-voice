@@ -302,7 +302,9 @@ class Call:
         tools.register(model)
         self._thinking = model
         self._keypad = keypad = Keypad(
-            wait_ms=turn_taking.keypad_wait_ms, may_cut=lambda: not conductor.opening_unheard
+            wait_ms=turn_taking.keypad_wait_ms,
+            may_cut=lambda: not conductor.opening_unheard,
+            on_key=conductor.key_pressed,
         )
         machine = self._machine_check(model)
         self._checked_for_a_machine = machine is not None
