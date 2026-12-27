@@ -852,7 +852,11 @@ async def _calling_agent(session: AsyncSession, step: d.CallStep, run: Run) -> U
     """The step's agent if a call of it has something to ring through (its own engine agent,
     a live line in its voice while it is ready, or the campaign of its that produced the lead,
     held again for the call if it has ended, D-1019), else the lead's own agent if that one
-    has. Which assignment the call takes is decided when the call-back tick places it."""
+    has. Which assignment the call takes is decided when the call-back tick places it.
+
+    An agent that only answers calls is passed over: the gate refuses each of its calls, and the
+    one booked for it is given up hours later. On a line's own switch, where we chose the agent and
+    the owner did not, another that can call takes over from one that no longer does."""
     from apps.api.agents.dial_through import holder_resolves_sql, lead_campaign_resolves_sql
 
     candidates: list[UUID] = [step.agent_id] if step.agent_id is not None else []
@@ -869,7 +873,8 @@ async def _calling_agent(session: AsyncSession, step: d.CallStep, run: Run) -> U
             await session.execute(
                 text(
                     "SELECT 1 FROM agents WHERE id = :aid AND deleted_at IS NULL "
-                    f"AND archived_at IS NULL AND ({holder_resolves_sql('agents')} "
+                    "AND archived_at IS NULL AND direction <> 'inbound' "
+                    f"AND ({holder_resolves_sql('agents')} "
                     f"OR {lead_campaign_resolves_sql('agents')})"
                 ),
                 {"aid": candidate, "lid": run.lead_id},
@@ -877,6 +882,17 @@ async def _calling_agent(session: AsyncSession, step: d.CallStep, run: Run) -> U
         ).scalar()
         if callable_now:
             return candidate
+    a_lines_switch = await session.scalar(
+        text(
+            "SELECT starter = :missed AND trigger->>'inbound_line_ids' IS NOT NULL "
+            "FROM follow_ups WHERE id = :fid"
+        ),
+        {"missed": MISSED_CALL_STARTER, "fid": run.follow_up_id},
+    )
+    if a_lines_switch and step.agent_id is not None:
+        from apps.api.follow_ups.starters import line_calling_agent
+
+        return await line_calling_agent(session, step.agent_id)
     return None
 
 
@@ -1169,12 +1185,34 @@ async def _paused(session: AsyncSession, follow_up_id: UUID) -> bool:
     return status == "paused"
 
 
+async def _tell_nobody_calls(session: AsyncSession, run: Run, now: datetime) -> None:
+    """One bell item a day per Follow-up while the people in it are not called because no agent
+    can: its page goes on saying it is on, and each of them ends there without a word."""
+    # Imported here: `notifications.preferences` is reached from the alert workers.
+    from apps.api.notifications.preferences import post_bell
+
+    name = await session.scalar(
+        text("SELECT name FROM follow_ups WHERE id = :fid"), {"fid": run.follow_up_id}
+    )
+    await post_bell(
+        session,
+        tenant_id=run.tenant_id,
+        kind="follow_up_no_agent",
+        dedupe_key=f"follow-up-no-agent:{run.follow_up_id}:{_ist_date(now).isoformat()}",
+        title=f"{' '.join(str(name).split())[:80]} called nobody",
+        detail="It is on, but its agent can no longer make calls. Choose one that can.",
+        href=f"/follow-ups/{run.follow_up_id}",
+        at=now,
+    )
+
+
 async def _book_call_step(
     session: AsyncSession, run: Run, step: d.CallStep, now: datetime
 ) -> StepResult:
     """Execute a call step from a worker: book its call-back through the tick."""
     agent_id = await _calling_agent(session, step, run)
     if agent_id is None:
+        await _tell_nobody_calls(session, run, now)
         return StepResult.finish("refused:agent_not_published", result="blocked:agent")
     hours = await hours_plan(session)
     key = callback_key(run.id, step.id, run.attempt)

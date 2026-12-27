@@ -476,8 +476,9 @@ async def line_call_back(session: AsyncSession, line_id: UUID) -> LineCallBack:
         for f in await runner.live_follow_ups(session, "call_ended")
         if _covers(f.trigger, line_id=line_id, agent_id=agent_id)
     ]
+    nobody_calls = await line_calling_agent(session, agent_id) is None
     if own is not None and any(f.id == own for f in covering):
-        return LineCallBack(state="on", follow_up_id=own)
+        return LineCallBack(state="cannot" if nobody_calls else "on", follow_up_id=own)
     if covering:
         other = covering[0].id
         name = (
@@ -488,7 +489,7 @@ async def line_call_back(session: AsyncSession, line_id: UUID) -> LineCallBack:
         return LineCallBack(
             state="covered", follow_up_id=own, covered_by=other, covered_by_name=str(name)
         )
-    if await line_calling_agent(session, agent_id) is None:
+    if nobody_calls:
         return LineCallBack(state="cannot", follow_up_id=own)
     return LineCallBack(state="off", follow_up_id=own)
 
