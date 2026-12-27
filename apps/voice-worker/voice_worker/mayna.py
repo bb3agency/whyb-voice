@@ -35,6 +35,7 @@ from typing import Any, Final
 from loguru import logger
 from pipecat.frames.frames import (
     CancelFrame,
+    DataFrame,
     EndFrame,
     Frame,
     InputAudioRawFrame,
@@ -107,6 +108,14 @@ class _Lost:
     why: Why
     #: A new stream may well work.
     passing: bool
+
+
+@dataclass
+class HeardNothing(DataFrame):
+    """The recogniser's last word on what it called speech is that there were no words in it, which
+    it may have shown some of on the way."""
+
+    interruptible: bool = False
 
 
 @dataclass
@@ -490,8 +499,7 @@ class Mayna(FrameProcessor):
             stopped.interruptible = heard.interruptible = False
         async with self._telling:
             await self.push_frame(stopped)
-            if text:
-                await self.push_frame(heard)
+            await self.push_frame(heard if text else HeardNothing())
 
     # -- giving the call over --------------------------------------------------
 
@@ -512,4 +520,4 @@ class Mayna(FrameProcessor):
         )
 
 
-__all__ = ["INTERRUPTS_FOR_S", "Mayna", "TakesOver"]
+__all__ = ["INTERRUPTS_FOR_S", "HeardNothing", "Mayna", "TakesOver"]

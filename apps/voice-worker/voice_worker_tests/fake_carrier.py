@@ -71,6 +71,9 @@ class FakePhone:
         #: When each piece of it came.
         self.arrivals: list[float] = []
         self.clears: list[int] = []
+        #: What it was asked to say it has played, and whether it does.
+        self.checkpoints: list[str] = []
+        self.says_what_it_played = True
         self.chunk_sizes: set[int] = set()
         self.first_sound_at: float | None = None
         self.last_sound_at = 0.0
@@ -147,6 +150,12 @@ class FakePhone:
                 message = json.loads(raw)
                 if message["event"] in ("clearAudio", "clear"):
                     self.clears.append(len(self.received))
+                    continue
+                if message["event"] == "checkpoint":
+                    self.checkpoints.append(message["name"])
+                    if self.says_what_it_played:
+                        played = {"event": "playedStream", "name": message["name"]}
+                        await self._socket.send(json.dumps(played | {"streamId": "s"}))
                     continue
                 sound = base64.b64decode(message["media"]["payload"])
                 if self.carrier == "plivo":

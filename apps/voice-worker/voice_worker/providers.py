@@ -66,7 +66,7 @@ from voice_worker.gemini_turns import Asking, GeminiTurns, Plan, why_it_failed
 from voice_worker.ledger import STAND_IN_VOICE, CallLedger, Kind
 from voice_worker.letters import ReplyLanguage, language_of
 from voice_worker.lines import stand_in_voice
-from voice_worker.mayna import INTERRUPTS_FOR_S, Mayna, TakesOver
+from voice_worker.mayna import INTERRUPTS_FOR_S, HeardNothing, Mayna, TakesOver
 from voice_worker.prompt_store import PromptStore, not_there
 from voice_worker.settings import BYTES_PER_SECOND, SAMPLE_RATE, WorkerSettings
 from voice_worker.tls import shared_tls as _tls
@@ -234,7 +234,11 @@ class Hearing(_OwnSocket, SarvamRealtimeSTTService):  # type: ignore[misc]
     async def _handle_final_transcript(self, message: dict[str, Any]) -> None:
         if self._again is not None and (message.get("text") or "").strip():
             message = await self._in_a_language_of_ours(message, *self._again)
-        await super()._handle_final_transcript(self._whole(message))
+        whole = self._whole(message)
+        await super()._handle_final_transcript(whole)
+        if not str(whole.get("text") or "").strip():
+            # Pipecat passes nothing on.
+            await self.push_frame(HeardNothing())
 
     def _whole(self, final: dict[str, Any]) -> dict[str, Any]:
         """The turn's final words, with any that were heard elsewhere (`StandInHearing`)."""

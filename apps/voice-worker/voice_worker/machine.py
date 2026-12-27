@@ -180,8 +180,9 @@ class _OnOurModel(LLMClassifier):
     def __init__(self, model: Thinking) -> None:
         super().__init__(llm=model, timeout=_CLASSIFY_S, max_tokens=_CLASSIFY_TOKENS)
         self._model = model
-        #: A recording was heard, and whether somebody has spoken since.
-        self.recording: Literal["", "alone", "followed"] = ""
+        #: A recording was heard, and whether somebody has spoken since. `screening`: it was a phone
+        #: asking who calls, whose owner may still come on.
+        self.recording: Literal["", "alone", "followed", "screening"] = ""
 
     async def _ask(
         self,
@@ -191,6 +192,8 @@ class _OnOurModel(LLMClassifier):
     ) -> tuple[dict[str, ClassifierResult], None]:
         if self.recording == "alone":
             return self._all(questions, "voicemail"), None
+        if self.recording == "screening":
+            return self._all(questions, "conversation"), None
         try:
             reply = await asyncio.wait_for(
                 self._model.answer_once(
@@ -307,6 +310,15 @@ class MachineCheck:
         """The recording is all there was. The detector is given it with the answer known, so the
         line closes, or a message is left, as after any mailbox."""
         self._judge.recording = "alone"
+        await self._judge_by(recording)
+
+    async def screening_heard(self, asked: str) -> None:
+        """What was held is said, as to a person."""
+        if self._marks.deciding:
+            self._judge.recording = "screening"
+            await self._judge_by(asked)
+
+    async def _judge_by(self, recording: str) -> None:
         self._marks.for_words = False
         await self._marks.queue_frame(_Recording(recording, "", ""))
         await self._marks.queue_frame(_Quiet())
