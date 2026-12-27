@@ -24,7 +24,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Any, Final
 from uuid import UUID
 
 from sqlalchemy import text
@@ -37,6 +37,7 @@ from apps.api.core.logging import get_logger
 if TYPE_CHECKING:
     # Type only: `agents.service` imports this module at import time.
     from apps.api.agents.service import LineDial
+    from apps.api.compliance.account_facts import AccountFacts
 
 log = get_logger(__name__)
 
@@ -72,6 +73,16 @@ class RegulatedCaller:
         return self.by_business_type if self.decision is None else self.decision
 
 
+def regulated_caller_of(row: Sequence[Any]) -> RegulatedCaller:
+    """`(vertical_template, calls_from_1600_only, _reason, _set_at)` of a live account."""
+    return RegulatedCaller(
+        by_business_type=verticals.of(row[0]).regulated_finance,
+        decision=row[1],
+        reason=row[2],
+        decided_at=row[3],
+    )
+
+
 async def _read(session: AsyncSession, *, tenant_id: UUID) -> RegulatedCaller | None:
     row = (
         await session.execute(
@@ -83,14 +94,7 @@ async def _read(session: AsyncSession, *, tenant_id: UUID) -> RegulatedCaller | 
             {"tid": tenant_id},
         )
     ).first()
-    if row is None:
-        return None
-    return RegulatedCaller(
-        by_business_type=verticals.of(row[0]).regulated_finance,
-        decision=row[1],
-        reason=row[2],
-        decided_at=row[3],
-    )
+    return None if row is None else regulated_caller_of(row)
 
 
 async def read_regulated_caller(session: AsyncSession, *, tenant_id: UUID) -> RegulatedCaller:
@@ -100,10 +104,12 @@ async def read_regulated_caller(session: AsyncSession, *, tenant_id: UUID) -> Re
     return state
 
 
-async def is_covered(session: AsyncSession, *, tenant_id: UUID) -> bool:
+async def is_covered(
+    session: AsyncSession, *, tenant_id: UUID, facts: AccountFacts | None = None
+) -> bool:
     """Whether the account is held to the series. False for an account that is gone: the dial
     gate refuses that by its own name (`account_missing`), so nothing here raises."""
-    state = await _read(session, tenant_id=tenant_id)
+    state = facts.regulated if facts is not None else await _read(session, tenant_id=tenant_id)
     return state is not None and state.covered
 
 
@@ -137,12 +143,12 @@ def _all_in_series(numbers: Sequence[str]) -> bool:
 
 
 async def account_regulated_blocker(
-    session: AsyncSession, *, tenant_id: UUID
+    session: AsyncSession, *, tenant_id: UUID, facts: AccountFacts | None = None
 ) -> tuple[str, str] | None:
     """The account's half: covered, and holding no 1600 number at all. A number's `direction`
     is not asked, because an agent may present its own line whatever that says; which number a
     call shows is `regulated_dial_blocker`'s question."""
-    if not await is_covered(session, tenant_id=tenant_id):
+    if not await is_covered(session, tenant_id=tenant_id, facts=facts):
         return None
     held = (
         await session.execute(
@@ -166,6 +172,7 @@ async def regulated_dial_blocker(
     number_id: UUID | None = None,
     campaign_ref: str | None = None,
     line: LineDial | None = None,
+    facts: AccountFacts | None = None,
 ) -> tuple[str, str] | None:
     """The dial gate's question, of the number the call would show, chosen as
     `autodialer.a2p_dial_blocker` chooses it.
@@ -176,7 +183,7 @@ async def regulated_dial_blocker(
     """
     if trial_call and own_number_attested:
         return None
-    if not await is_covered(session, tenant_id=tenant_id):
+    if not await is_covered(session, tenant_id=tenant_id, facts=facts):
         return None
     if not trial_call:
         # Imported here: `agents.service` imports this module at import time.
@@ -195,13 +202,17 @@ async def regulated_dial_blocker(
 
 
 async def refuse_number_outside_series(
-    session: AsyncSession, *, tenant_id: UUID, presented: Sequence[str]
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    presented: Sequence[str],
+    facts: AccountFacts | None = None,
 ) -> None:
     """The same question of the number `dispatch_call` really presents, which the gate may not
     have known. Raised before the intent row, so nothing was seized."""
     if _all_in_series(presented):
         return
-    if await is_covered(session, tenant_id=tenant_id):
+    if await is_covered(session, tenant_id=tenant_id, facts=facts):
         log.info("dial_refused_outside_1600", extra={"tenant_id": str(tenant_id)})
         raise ProblemError.business_rule(
             REGULATED_NUMBER_RULE,

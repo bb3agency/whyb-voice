@@ -183,24 +183,14 @@ def with_said_names(cfg: AgentConfig, names: Sequence[tuple[str, str]]) -> Agent
     return cfg.model_copy(update={"system_prompt": combined})
 
 
-def _names(raw: Any) -> tuple[tuple[str, str], ...]:
+def names_of(raw: Any) -> tuple[tuple[str, str], ...]:
+    """`company_trainings.said_names` as an agent's config carries them."""
     return tuple((str(n["word"]), str(n["say_as"])) for n in raw or ())
 
 
-async def live_names(session: AsyncSession) -> tuple[tuple[str, str], ...]:
-    """The names the session's client teaches its agents. RLS scopes the read."""
-    found = (
-        await session.execute(text("SELECT said_names FROM company_trainings LIMIT 1"))
-    ).scalar_one_or_none()
-    return _names(found)
-
-
-async def live_text(session: AsyncSession) -> str:
-    """The saved training of the session's client, '' when it has none. RLS scopes the read."""
-    found = (
-        await session.execute(text("SELECT training FROM company_trainings LIMIT 1"))
-    ).scalar_one_or_none()
-    return str(found or "")
+def text_of(raw: Any) -> str:
+    """`company_trainings.training` as an agent's config carries it, '' for a client with none."""
+    return str(raw or "")
 
 
 # --- reading -----------------------------------------------------------------------------
@@ -286,7 +276,7 @@ async def read_training(session: AsyncSession, tenant_id: UUID) -> Training:
         proposal=proposal_of(row.proposal, now=datetime.now(UTC)),
         last_write=_last_write(row.last_write),
         owner_edited=owner_edited(row.training or "", row.pip_training),
-        said_names=_names(row.said_names),
+        said_names=names_of(row.said_names),
     )
 
 
@@ -574,7 +564,7 @@ async def save_said_names(
         )
     row = await _locked(session, tenant_id)
     wanted = tuple(held.values())
-    stored = _names(row.said_names)
+    stored = names_of(row.said_names)
     if wanted == stored:
         return False
     assert_not_changed(
@@ -699,7 +689,7 @@ __all__ = [
     "TrainingProposal",
     "clear_proposal",
     "drop_pips_sentences",
-    "live_text",
+    "names_of",
     "owner_edited",
     "proposal_of",
     "read_training",
@@ -709,6 +699,7 @@ __all__ = [
     "save_written",
     "schedule_first_write",
     "schedule_write",
+    "text_of",
     "training_section",
     "with_training",
     "without_sentences",

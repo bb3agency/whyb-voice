@@ -222,6 +222,7 @@ from apps.api.billing.engine_minutes import (
     record_engine_rate_key,
 )
 from apps.api.campaigns.job_ref import Job
+from apps.api.compliance.account_facts import AccountFacts
 from apps.api.compliance.autodialer import (
     A2P_CONFIRM_REMEDIATION,
     A2P_CONFIRMABLE_RULES,
@@ -302,8 +303,6 @@ from apps.api.engine.vendor_http import (
     EngineRejectedError,
     request_never_sent,
 )
-from apps.api.forwarding.service import has_forwarded_line
-from apps.api.ingest.lead_policy import machine_detection_on
 from apps.api.legal.service import assert_agreements_accepted
 from apps.api.ops.halt import queue_dial_recall
 from apps.api.ops.maintenance import read_open_window
@@ -686,8 +685,24 @@ def holds_a_number(
     return (agent or calling) is not None and any(number_refs)
 
 
+#: What an agent's config takes from the account beside the agent's own row, in one read: the
+#: answering-machine switch (founder decision 14, D-716), whether a published number is forwarded
+#: (the hidden-caller instruction is only for such a client), and what the client taught.
+_BESIDE_THE_AGENT_SQL: Final = (
+    "SELECT (SELECT detect_machines FROM lead_call_policies LIMIT 1), "
+    "EXISTS (SELECT 1 FROM forwarded_lines), "
+    "(SELECT training FROM company_trainings LIMIT 1), "
+    "(SELECT said_names FROM company_trainings LIMIT 1)"
+)
+
+
 async def _load_agent(
-    session: AsyncSession, tenant_id: UUID, agent_id: UUID, *, for_update: bool = False
+    session: AsyncSession,
+    tenant_id: UUID,
+    agent_id: UUID,
+    *,
+    for_update: bool = False,
+    facts: AccountFacts | None = None,
 ) -> AgentRow:
     """The agent as an `AgentConfig` needs it, optionally under a row lock.
 
@@ -796,6 +811,9 @@ async def _load_agent(
             "published or dialled.",
             remediation="Set the agent to inbound, outbound or both and try again.",
         )
+    detect_machines, forwarded, training, said_names = (
+        await session.execute(text(_BESIDE_THE_AGENT_SQL))
+    ).one()
     loaded: AgentRow = {
         "id": row[0],
         "name": row[1],
@@ -848,14 +866,13 @@ async def _load_agent(
         "caller_has_screen": bool(row[_AFTER + 10]),
         # An account that can ring nobody back must not offer to (founder decision 1,
         # 10 Oct 2026; D-1181).
-        "callbacks_offered": await call_backs_off(session, tenant_id=tenant_id) is None,
-        # The client's answering-machine switch (founder decision 14, D-716).
-        "detect_machines": await machine_detection_on(session),
-        # The hidden-caller instruction is carried only by a client with a forwarded number.
-        "forwarded_line": await has_forwarded_line(session),
+        "callbacks_offered": await call_backs_off(session, tenant_id=tenant_id, facts=facts)
+        is None,
+        "detect_machines": bool(detect_machines),
+        "forwarded_line": bool(forwarded),
         "voice_notes": await voice_notes.load(session, agent_id=agent_id),
-        "company_training": await company_training.live_text(session),
-        "said_names": await company_training.live_names(session),
+        "company_training": company_training.text_of(training),
+        "said_names": company_training.names_of(said_names),
         "speech_habits": await speech_heal.live_block(session, agent_id=agent_id),
         "hot_facts": await hot_facts.carried_texts(session, tenant_id=tenant_id, agent_id=agent_id),
         "has_knowledge": await has_searchable_knowledge(session),
@@ -5668,7 +5685,12 @@ async def _presented_here(
 
 
 async def _refuse_unlawful_caller(
-    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, line: CallerLine | None
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    agent_id: UUID,
+    line: CallerLine | None,
+    facts: AccountFacts | None = None,
 ) -> None:
     """The declaration asked of the number this dial actually presents, at the one place it
     is known. `check_dispatch` asks it before the dial of the number its caller named (a
@@ -5678,7 +5700,9 @@ async def _refuse_unlawful_caller(
     presented = (
         [line.e164] if line is not None else await agent_calling_numbers(session, agent_id=agent_id)
     )
-    await refuse_number_outside_series(session, tenant_id=tenant_id, presented=presented)
+    await refuse_number_outside_series(
+        session, tenant_id=tenant_id, presented=presented, facts=facts
+    )
     if not enforcement_active():
         return
     undeclared = await a2p_declaration_blocker(session, tenant_id=tenant_id, caller_ids=presented)
@@ -6267,6 +6291,7 @@ async def dispatch_call(
     line: LineDial | None = None,
     copy_test: CopyTestDial | None = None,
     why: CallWhy | None = None,
+    facts: AccountFacts | None = None,
 ) -> str:
     """Place ONE outbound call. The caller has already passed the compliance gate.
 
@@ -6385,7 +6410,9 @@ async def dispatch_call(
     if sum(holder is not None for holder in (campaign, line_test, line, copy_test)) > 1:
         raise ValueError("a call rings through one holder: campaign, line_test, line or copy")
 
-    agent = await _load_agent(session, tenant_id, agent_id)
+    agent = await _load_agent(
+        session, tenant_id, agent_id, facts=facts.of(tenant_id) if facts is not None else None
+    )
     # Who speaks this call: the campaign's or the line's own row when it rings one, else the
     # agent.
     speaker = (
@@ -6452,7 +6479,9 @@ async def dispatch_call(
         )
     if trial is None and owner_test is None:
         # A test call is asked by the gate itself (`a2p_dial_blocker(trial_call=True)`).
-        await _refuse_unlawful_caller(session, tenant_id=tenant_id, agent_id=agent_id, line=caller)
+        await _refuse_unlawful_caller(
+            session, tenant_id=tenant_id, agent_id=agent_id, line=caller, facts=facts
+        )
     from_e164 = trial.from_e164 if trial is not None else caller.e164 if caller else None
 
     # The stable unit: the lead when there is one, the destination otherwise. See

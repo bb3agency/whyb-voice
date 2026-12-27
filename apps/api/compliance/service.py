@@ -90,7 +90,7 @@ from apps.api.agents.reconciliation import (
     TRUTHFUL_ANSWER_MISSING,
     TRUTHFUL_ANSWER_VERDICT_TTL_S,
 )
-from apps.api.billing.caps import ceiling_reached_at_zero
+from apps.api.billing.caps import capped_now
 from apps.api.billing.dispute_hold import DISPUTE_HOLD_REASON, dispute_hold_active
 from apps.api.billing.first_payment import has_paid
 from apps.api.billing.platform_fee import (
@@ -98,9 +98,10 @@ from apps.api.billing.platform_fee import (
     platform_fee_paused,
 )
 from apps.api.billing.rates import PREPAID_TIERS
-from apps.api.billing.service import current_billing_month, get_balance, plan_tier_of
+from apps.api.billing.service import plan_tier_of, wallet_is_empty
 from apps.api.billing.trials import trial_billing_active
 from apps.api.callbacks.service import cancel_for_phones
+from apps.api.compliance.account_facts import AccountFacts, read_account_facts
 from apps.api.compliance.autodialer import a2p_dial_blocker
 from apps.api.compliance.call_notices import AI_NOTICE_SQL, RECORDING_NOTICE_SQL
 from apps.api.compliance.caller_ref import ANONYMIZED_PREFIX
@@ -121,8 +122,7 @@ from apps.api.compliance.outbound_pledge import pledge_blocker
 from apps.api.compliance.pacing import (
     PERSON_ON_A_CALL_REASON,
     pacing_reason,
-    person_on_a_call,
-    person_pacing_opens_at,
+    person_calls_now,
 )
 from apps.api.compliance.pacing import PERSON_ON_A_CALL_RULE as _PERSON_ON_A_CALL_RULE
 from apps.api.compliance.regulated_caller import regulated_dial_blocker
@@ -394,7 +394,7 @@ _STOPPED_STATUSES = {"suspended": ACCOUNT_SUSPENDED_REASON, "churned": ACCOUNT_C
 
 
 async def account_stopped_blocker(
-    session: AsyncSession, *, tenant_id: UUID
+    session: AsyncSession, *, tenant_id: UUID, facts: AccountFacts | None = None
 ) -> tuple[str, str] | None:
     """`(rule, reason)` if this ACCOUNT's lifecycle state stops its outbound, else None.
 
@@ -422,15 +422,18 @@ async def account_stopped_blocker(
     here is "we could not confirm this account may dial", and dialling on that is the
     error that cannot be taken back.
     """
-    row = (
-        await session.execute(
-            text("SELECT status, deleted_at FROM organizations WHERE id = :tid"),
-            {"tid": tenant_id},
-        )
-    ).first()
-    if row is None:
+    if facts is not None:
+        status, deleted_at = facts.status, facts.deleted_at
+    else:
+        row = (
+            await session.execute(
+                text("SELECT status, deleted_at FROM organizations WHERE id = :tid"),
+                {"tid": tenant_id},
+            )
+        ).first()
+        status, deleted_at = (None, None) if row is None else (str(row[0]), row[1])
+    if status is None:
         return ("account_missing", ACCOUNT_CLOSED_REASON)
-    status, deleted_at = str(row[0]), row[1]
     if deleted_at is not None:
         return ("account_closed", ACCOUNT_CLOSED_REASON)
     reason = _STOPPED_STATUSES.get(status)
@@ -467,15 +470,7 @@ async def spend_capped(session: AsyncSession, *, tenant_id: UUID) -> bool:
     (the client's stop button) armed last month sits on a stale row, and the first dials
     of the new month would otherwise go out until one completed and the meter re-armed it.
     """
-    row = (
-        await session.execute(
-            text("SELECT capped, month FROM spend_state WHERE tenant_id = :tid"),
-            {"tid": tenant_id},
-        )
-    ).first()
-    if row is not None and str(row[1]) == current_billing_month():
-        return bool(row[0])
-    return await ceiling_reached_at_zero(session, tenant_id=tenant_id)
+    return await capped_now(session, tenant_id=tenant_id)
 
 
 # The tiers whose identity we have not verified out of band. `credits_exhausted` draws
@@ -522,7 +517,9 @@ async def spend_capped(session: AsyncSession, *, tenant_id: UUID) -> bool:
 SELF_SERVE_TIERS: Final[tuple[str, ...]] = ("self_serve", "trial")
 
 
-async def credits_exhausted(session: AsyncSession, *, tenant_id: UUID) -> bool:
+async def credits_exhausted(
+    session: AsyncSession, *, tenant_id: UUID, facts: AccountFacts | None = None
+) -> bool:
     """PREPAID tiers only (D-34, widened by D-521). A `managed` client is invoiced
     against a retainer, so blocking them over a wallet they never bought would be an
     outage caused by a concept that does not apply to them. Shared with the launch gate
@@ -555,7 +552,7 @@ async def credits_exhausted(session: AsyncSession, *, tenant_id: UUID) -> bool:
     dial gate, the admin health board and the client's own credits screen incapable of
     disagreeing about whether this account has run out.
     """
-    tier = await plan_tier_of(session, tenant_id)
+    tier = facts.plan_tier if facts is not None else await plan_tier_of(session, tenant_id)
     if tier not in PREPAID_TIERS:
         return False
     # A TRIAL BYPASSES THE CREDIT GATE ENTIRELY (D-536), and the arm is HERE rather than
@@ -581,10 +578,14 @@ async def credits_exhausted(session: AsyncSession, *, tenant_id: UUID) -> bool:
     # AI disclosure, the India-only destination, and the DLT chain
     # are all unchanged and all still bite. A trial is a BILLING state; there is no reading
     # of "everything is on us" that reaches TRAI.
-    if await trial_billing_active(session, tenant_id=tenant_id):
+    if facts is not None:
+        on_trial = facts.trial is not None and facts.trial.is_active(at=datetime.now(UTC))
+    else:
+        on_trial = await trial_billing_active(session, tenant_id=tenant_id)
+    if on_trial:
         return False
-    balance = await get_balance(session, tenant_id=tenant_id)
-    return balance.is_exhausted
+    # Read here and never carried: a call that settled a moment ago stops the next dial.
+    return await wallet_is_empty(session, tenant_id=tenant_id)
 
 
 async def kyc_blocker(session: AsyncSession, *, tenant_id: UUID) -> tuple[str, str] | None:
@@ -830,6 +831,13 @@ async def truthful_answer_drift_blocker(
     return (TRUTHFUL_ANSWER_DRIFT_RULE, TRUTHFUL_ANSWER_DRIFT_REASON)
 
 
+_LATEST_CALL_CONSENT_SQL: Final = (
+    "SELECT status, expires_at FROM consent_ledger "
+    "WHERE tenant_id = :tid AND phone_e164 = :phone AND purpose = 'callback' "
+    "ORDER BY captured_at DESC, id DESC LIMIT 1"
+)
+
+
 async def latest_call_consent(
     session: AsyncSession, *, tenant_id: UUID, phone_e164: str
 ) -> Row[Any] | None:
@@ -837,11 +845,7 @@ async def latest_call_consent(
     file. The one read the dial gate and a booking both answer from."""
     return (
         await session.execute(
-            text(
-                "SELECT status, expires_at FROM consent_ledger "
-                "WHERE tenant_id = :tid AND phone_e164 = :phone AND purpose = 'callback' "
-                "ORDER BY captured_at DESC, id DESC LIMIT 1"
-            ),
+            text(_LATEST_CALL_CONSENT_SQL),
             {"phone": phone_e164, "tid": tenant_id},
         )
     ).first()
@@ -853,6 +857,7 @@ async def account_dial_blockers(
     tenant_id: UUID,
     trial_call: bool,
     running_campaign_id: UUID | None = None,
+    facts: AccountFacts | None = None,
 ) -> list[tuple[str, str]]:
     """Every ACCOUNT-level refusal of an outbound call, as `(rule, reason)`, in the order the
     dial gate asks them.
@@ -866,9 +871,10 @@ async def account_dial_blockers(
     version of the agreements does not stop (D-1207).
     """
     found: list[tuple[str, str]] = []
+    facts = (facts or await read_account_facts(session, tenant_id=tenant_id)).of(tenant_id)
     # A FREE-TRIAL ACCOUNT PLACES TEST CALLS AND NOTHING ELSE (D-697), and only it does.
     # First, because KYC is not open to a trial account and must not be the refusal it reads.
-    trial = await read_trial_access(session, tenant_id=tenant_id)
+    trial = await read_trial_access(session, tenant_id=tenant_id, facts=facts)
     # After the first payment the owner's test call is the paid one (D-859), from the
     # account's own number; `agents/trial_calls` asks what it needs beyond this gate.
     if trial_call and trial is None and not await has_paid(session, tenant_id=tenant_id):
@@ -918,7 +924,7 @@ async def account_dial_blockers(
     # Credits gate every account (D-707: one pricing model, prepaid credits), asked after
     # `agent_inbound_only` for the same reason, which keeps an inbound line answering at a
     # zero balance.
-    if await credits_exhausted(session, tenant_id=tenant_id):
+    if await credits_exhausted(session, tenant_id=tenant_id, facts=facts):
         found.append(("no_credits", NO_CREDITS_REASON))
     return found
 
@@ -930,6 +936,32 @@ async def number_never_dialled(
     `person_level_refusal` that not even the person's own yes lifts, so a call back they ask for
     on a call is refused by it while they can still be told, and not at the time they were
     promised."""
+    refused = _destination_refusal(phone_e164)
+    if refused is not None:
+        return refused
+
+    # LIVE read, never cached: an opt-out captured mid-call must block the very next
+    # dispatch. Covers both the tenant's own list and global entries (RLS lets a tenant
+    # read global rows precisely so this query can see them).
+    blocked = await session.scalar(
+        text(f"SELECT {_ON_DNC_SQL}"), {"phone": phone_e164, "tid": tenant_id}
+    )
+    return _dnc_refusal() if blocked else None
+
+
+_ON_DNC_SQL: Final = (
+    "EXISTS (SELECT 1 FROM dnc_list WHERE phone_e164 = :phone "
+    "AND (tenant_id = :tid OR tenant_id IS NULL))"
+)
+
+
+def _dnc_refusal() -> DispatchDecision:
+    return DispatchDecision(
+        allowed=False, rule="dnc", reason="This number is on the do-not-call list."
+    )
+
+
+def _destination_refusal(phone_e164: str) -> DispatchDecision | None:
     # The India-only freeze, enforced at the destination. A non-+91 number is out of
     # scope for this product (LEGAL-OPS-PLAYBOOK §14/§18) and must never be dialled, on
     # any path — the campaign dispatch tick and the single-lead/callback paths all reach
@@ -954,26 +986,19 @@ async def number_never_dialled(
             rule=DESTINATION_ERASED_RULE,
             reason=DESTINATION_ERASED_REASON,
         )
-
-    # LIVE read, never cached: an opt-out captured mid-call must block the very next
-    # dispatch. Covers both the tenant's own list and global entries (RLS lets a tenant
-    # read global rows precisely so this query can see them).
-    blocked = (
-        await session.execute(
-            text(
-                "SELECT 1 FROM dnc_list WHERE phone_e164 = :phone "
-                "AND (tenant_id = :tid OR tenant_id IS NULL) LIMIT 1"
-            ),
-            {"phone": phone_e164, "tid": tenant_id},
-        )
-    ).first()
-    if blocked:
-        return DispatchDecision(
-            allowed=False,
-            rule="dnc",
-            reason="This number is on the do-not-call list.",
-        )
     return None
+
+
+#: What our own records say of one person, in one LIVE read: on a do-not-call list (the account's
+#: or everybody's), their newest call consent, and whether this account may call nobody without
+#: one. Read at the gate, which stops the dial, and again once the platform holds the call
+#: (`agents/service._recall_if_stopped_while_dialling`), which takes it back.
+_PERSON_SQL: Final = (
+    f"SELECT {_ON_DNC_SQL}, c.status, c.expires_at, "
+    "(SELECT o.outbound_requires_consent FROM organizations o WHERE o.id = :tid) "
+    "FROM (SELECT 1) one LEFT JOIN LATERAL ("
+    f"{_LATEST_CALL_CONSENT_SQL}) c ON true"
+)
 
 
 async def person_level_refusal(
@@ -983,9 +1008,14 @@ async def person_level_refusal(
     when none refuses. `check_dispatch` asks them after the account and agent questions;
     a caller that books a dial for later (the swipe's call-back, D-869) asks them now,
     because no wait lifts them (`PERSON_LEVEL_REFUSALS`)."""
-    never = await number_never_dialled(session, tenant_id=tenant_id, phone_e164=phone_e164)
+    never = _destination_refusal(phone_e164)
     if never is not None:
         return never
+    listed, status, expires_at, needs_consent = (
+        await session.execute(text(_PERSON_SQL), {"phone": phone_e164, "tid": tenant_id})
+    ).one()
+    if listed:
+        return _dnc_refusal()
     # Beside the DNC list because it is the same KIND of fact — this person, not this
     # account — and different in what it records: DNC is "stop calling me", this is
     # "never agreed to be called at all" (D-117).
@@ -1002,7 +1032,6 @@ async def person_level_refusal(
     # person, which is what a lead-ad opt-in question does or does not grant. The
     # `messaging` purpose has its own gate on the WhatsApp path and must not be conflated
     # — a person may accept a call and refuse a message, and both answers are theirs.
-    consent = await latest_call_consent(session, tenant_id=tenant_id, phone_e164=phone_e164)
     # ⚠ **AND ON A SERVICE/TRANSACTIONAL ACCOUNT, ABSENCE *IS* A REFUSAL — D-624.** The
     # asymmetry above is not weakened; it is made per-account, because what stood behind it
     # was removed for some accounts and not others.
@@ -1021,7 +1050,7 @@ async def person_level_refusal(
     # these accounts consent REPLACES the registration, so it must be asked in the same
     # breath as the rest of the person-level questions and not inside a DLT branch they may
     # never enter.
-    if consent is None and await outbound_requires_consent(session, tenant_id=tenant_id):
+    if status is None and needs_consent:
         return DispatchDecision(
             allowed=False,
             rule=NO_CONSENT_RECORD_RULE,
@@ -1031,9 +1060,8 @@ async def person_level_refusal(
                 "a reply, an inbound call — before dialling."
             ),
         )
-    if consent is not None:
-        status, expires_at = str(consent[0]), consent[1]
-        if status in DIAL_REFUSING_CONSENT_STATUSES:
+    if status is not None:
+        if str(status) in DIAL_REFUSING_CONSENT_STATUSES:
             return DispatchDecision(
                 allowed=False,
                 rule="no_consent",
@@ -1085,21 +1113,19 @@ async def person_contact_pacing_refusal(
     reaches a busy line or interrupts the first."""
     if trial_call and own_number_attested:
         return None
-    if await person_on_a_call(session, tenant_id=tenant_id, phone_e164=phone_e164):
+    cap = get_settings().person_daily_call_cap
+    now = await person_calls_now(session, tenant_id=tenant_id, phone_e164=phone_e164, cap=cap)
+    if now.on_a_call:
         return DispatchDecision(
             allowed=False, rule=PERSON_ON_A_CALL_RULE, reason=PERSON_ON_A_CALL_REASON
         )
-    cap = get_settings().person_daily_call_cap
-    opens_at = await person_pacing_opens_at(
-        session, tenant_id=tenant_id, phone_e164=phone_e164, cap=cap
-    )
-    if opens_at is None:
+    if now.opens_at is None:
         return None
     return DispatchDecision(
         allowed=False,
         rule=PERSON_CONTACT_PACING_RULE,
-        reason=pacing_reason(cap, opens_at),
-        opens_at=opens_at,
+        reason=pacing_reason(cap, now.opens_at),
+        opens_at=now.opens_at,
     )
 
 
@@ -1195,6 +1221,7 @@ async def check_dispatch(
     unassigned: bool = False,
     through_test_copy: bool = False,
     running_campaign_id: UUID | None = None,
+    facts: AccountFacts | None = None,
 ) -> DispatchDecision:
     """Returns a decision rather than raising, so callers can render *why* a button is
     disabled — SURFACES §2b asks for blocked features to be visibly explained instead
@@ -1251,7 +1278,10 @@ async def check_dispatch(
     process must stop the very next one rather than up to `loadshed`'s memo later, because
     a dial placed after `dial_recall`'s one scan is never recalled. Only the dispatch ticks,
     which read the switch fresh themselves just before calling here once per contact, pass
-    True."""
+    True.
+
+    `facts` is the account as this dial's own transaction read it (`account_facts`), for a caller
+    that hands the same to `dispatch_call`; read here otherwise."""
     platform = await get_platform_status(force_refresh=not halt_read_by_caller)
     if platform.outbound_halted:
         return DispatchDecision(
@@ -1281,7 +1311,8 @@ async def check_dispatch(
     # Before the agent, the paperwork and the money: an account we have STOPPED does not
     # get to be told its agent is unpublished. Costs one primary-key read on a row this
     # session is already scoped to.
-    stopped = await account_stopped_blocker(session, tenant_id=tenant_id)
+    facts = (facts or await read_account_facts(session, tenant_id=tenant_id)).of(tenant_id)
+    stopped = await account_stopped_blocker(session, tenant_id=tenant_id, facts=facts)
     if stopped is not None:
         rule, reason = stopped
         return DispatchDecision(allowed=False, rule=rule, reason=reason)
@@ -1415,6 +1446,7 @@ async def check_dispatch(
             number_id=number_id,
             campaign_ref=str(campaign_ref) if campaign_ref else None,
             line=line,
+            facts=facts,
         )
         if regulated is not None:
             rule, reason = regulated
@@ -1427,6 +1459,7 @@ async def check_dispatch(
         tenant_id=tenant_id,
         trial_call=trial_call,
         running_campaign_id=running_campaign_id,
+        facts=facts,
     )
     if account_refusals:
         rule, reason = account_refusals[0]

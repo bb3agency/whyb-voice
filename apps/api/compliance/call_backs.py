@@ -18,6 +18,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.compliance.account_facts import AccountFacts
 from apps.api.compliance.regulated_caller import REGULATED_NUMBER_RULE, account_regulated_blocker
 from apps.api.compliance.trial_access import (
     TRIAL_CALLBACK_RULE,
@@ -40,11 +41,13 @@ class CallBacksOff:
     say: str
 
 
-async def call_backs_off(session: AsyncSession, *, tenant_id: UUID) -> CallBacksOff | None:
+async def call_backs_off(
+    session: AsyncSession, *, tenant_id: UUID, facts: AccountFacts | None = None
+) -> CallBacksOff | None:
     """Why this account can ring nobody back, or None when it can."""
-    if await restricting_trial(session, tenant_id=tenant_id) is not None:
+    if await restricting_trial(session, tenant_id=tenant_id, facts=facts) is not None:
         return CallBacksOff(TRIAL_CALLBACK_RULE, TRIAL_CALLBACK_SAY)
-    if await account_regulated_blocker(session, tenant_id=tenant_id) is not None:
+    if await account_regulated_blocker(session, tenant_id=tenant_id, facts=facts) is not None:
         return CallBacksOff(REGULATED_NUMBER_RULE, NO_CALLS_OUT_SAY)
     return None
 

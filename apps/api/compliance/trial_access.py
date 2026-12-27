@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
-from typing import Final, Literal
+from typing import TYPE_CHECKING, Final, Literal
 from uuid import UUID
 
 from sqlalchemy import text
@@ -40,6 +40,9 @@ from apps.api.billing.trials import (
 from apps.api.compliance.kyc_providers.registry import available_provider
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
+
+if TYPE_CHECKING:
+    from apps.api.compliance.account_facts import AccountFacts
 
 #: The shortest limit a test call is placed with, so a test call's last limit may overrun an
 #: allowance by under a minute.
@@ -137,14 +140,16 @@ def daily_cap_reason(cap: int) -> str:
     )
 
 
-async def restricting_trial(session: AsyncSession, *, tenant_id: UUID) -> TrialState | None:
+async def restricting_trial(
+    session: AsyncSession, *, tenant_id: UUID, facts: AccountFacts | None = None
+) -> TrialState | None:
     """The trial that restricts this account to test calls, or None if it is not restricted.
 
     Two indexed reads. Restricted means: a trial exists, it did not convert, and the account
     has not paid. The trial may still be running or may have ended unpaid — an ended trial
     keeps the restrictions and only stops the test calls.
     """
-    trial = await read_trial(session, tenant_id=tenant_id)
+    trial = facts.trial if facts is not None else await read_trial(session, tenant_id=tenant_id)
     if trial is None or trial.status == TRIAL_CONVERTED:
         return None
     if await has_paid(session, tenant_id=tenant_id):
@@ -252,10 +257,14 @@ class TrialAccess:
 
 
 async def read_trial_access(
-    session: AsyncSession, *, tenant_id: UUID, at: datetime | None = None
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    at: datetime | None = None,
+    facts: AccountFacts | None = None,
 ) -> TrialAccess | None:
     """The account's test-call allowance, or None when it is not a trial account."""
-    trial = await restricting_trial(session, tenant_id=tenant_id)
+    trial = await restricting_trial(session, tenant_id=tenant_id, facts=facts)
     if trial is None:
         return None
     now = at or datetime.now(UTC)
