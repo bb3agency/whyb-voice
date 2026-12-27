@@ -145,7 +145,7 @@ async def test_a_reading_left_reading_is_settled_by_the_interrupted_work_sweep(
 
     monkeypatch.setattr(interrupted_work, "tenants_with_recent_work", _only)
     outcome = await interrupted_work.end_interrupted_work({})
-    assert outcome.endswith("readings=1")
+    assert " readings=1 " in outcome
     assert (await _upload_row(tenant_id, stale["id"]))["read_state"] in ("ready", "failed")
     assert (await _upload_row(tenant_id, live["id"]))["read_state"] == "reading"
 
