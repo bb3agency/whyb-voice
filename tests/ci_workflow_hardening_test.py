@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -72,6 +73,27 @@ def test_python_audit_reads_the_hashed_lockfile_export() -> None:
     assert "--require-hashes" in command
     assert "-r " in command
     assert "pip-audit==" in command
+
+
+def test_every_python_lockfile_is_audited() -> None:
+    """A project with a lock of its own is not in the root's export."""
+    [command] = [
+        str(step.get("run", ""))
+        for _, step in _all_steps()
+        if "pip-audit" in str(step.get("run", ""))
+    ]
+    listed = subprocess.run(
+        ["git", "ls-files", "uv.lock", "**/uv.lock"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    assert "uv.lock" in listed
+    own = [Path(lock).parent.as_posix() for lock in listed if lock != "uv.lock"]
+    assert own, "no project has a lock of its own any more: this test can go"
+    for project in own:
+        assert f"--project {project} " in command, project
 
 
 @pytest.mark.parametrize("job", ["suite", "web-tests"])
