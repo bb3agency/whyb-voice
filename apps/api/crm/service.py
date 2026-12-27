@@ -308,7 +308,7 @@ async def list_calls(
                 # halves are separate branches so each is a plain `CALL_AT DESC` read the
                 # running half answers from `ix_calls_tenant_created` (it is the last
                 # `LIVE_LINE_HORIZON` of rows) and the rest can be read in index order.
-                "WITH page AS MATERIALIZED (SELECT p.id, p.live, p.id::text AS debit_ref FROM ("
+                "WITH page AS (SELECT p.id, p.live, p.id::text AS debit_ref FROM ("
                 f"(SELECT c.id, true AS live, {_CALL_AT} AS call_at FROM calls c "
                 f"{narrowed} {_RUNNING} ORDER BY call_at DESC, c.id DESC LIMIT :window) "
                 "UNION ALL "
