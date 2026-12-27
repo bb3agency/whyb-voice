@@ -284,6 +284,24 @@ async def test_an_uploaded_pdf_is_read_page_by_page_and_the_scan_is_metered(
     assert len(metered) == 1 and metered[0]["model"] == "gemini-test"
 
 
+async def test_a_long_scan_says_which_pages_were_not_tried_and_what_to_do(
+    s3: FakeS3, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The pages past the cap were said to "have no words we could read", which sends the owner
+    to scan again what was never looked at."""
+    metered = _no_ocr(monkeypatch)
+    monkeypatch.setattr(kb_read, "MAX_OCR_PAGES", 2)
+    tenant_id, _agent_id = await _tenant_with_published_agent()
+    row = await _pdf_upload(tenant_id, _pdf(_png(), _png(), _png()))
+    assert (await _ingest(tenant_id, row["source_id"])).startswith("published")
+    shown = await _upload_row(tenant_id, row["id"])
+    assert len(metered) == 2
+    assert shown["read_detail"] == (
+        "We read 2 of 3 pages. This file holds more scanned pages than we read at once, so send "
+        "the rest as another file."
+    )
+
+
 async def test_a_pdf_that_cannot_be_read_goes_live_and_says_its_agents_do_not_use_it(
     s3: FakeS3,
 ) -> None:
