@@ -468,6 +468,7 @@ from apps.workers.plivo_reads import (
 from apps.workers.profile_wording import write_profile_wording
 from apps.workers.push_alerts import send_push, sweep_phone_alerts
 from apps.workers.qa_sampling import draw_qa_samples
+from apps.workers.queue_locks import leave_queue, take_queue
 from apps.workers.rate_card_notice import (
     fan_out_rate_card_notice,
     fan_out_rate_card_withdrawal,
@@ -2735,6 +2736,7 @@ async def startup(ctx: dict[str, Any]) -> None:
     # worker starting alongside it would only ask for the same walk again.
     await apply_platform_prompt_on_start()
     await queue_upgrade_on_start()
+    await take_queue(DEFAULT_QUEUE)
     _log_start(observability, jobs=len(FUNCTIONS), crons=len(CRON_JOBS))
 
 
@@ -2767,6 +2769,7 @@ async def bulk_startup(ctx: dict[str, Any]) -> None:
     await advertise_bulk_consumer(ctx["redis"], instance, _bulk_job_names())
     ctx[_BULK_INSTANCE] = instance
     ctx[_BULK_ADVERTISER] = asyncio.create_task(_keep_advertising(ctx["redis"], instance))
+    await take_queue(BULK_QUEUE)
     _log_start(observability, jobs=len(BULK_FUNCTIONS), crons=0)
 
 
@@ -2920,6 +2923,7 @@ async def on_job_end(ctx: dict[str, Any]) -> None:
 
 async def shutdown(ctx: dict[str, Any]) -> None:
     log.info("worker_stop")
+    await leave_queue()
     remove_outbox_wake()
     # THE POOL TEARDOWN THE `job_completion_wait` COMMENT BELOW ALREADY BUDGETS FOR.
     # It said fifteen seconds of headroom "covers the `on_shutdown` hook, the tracing

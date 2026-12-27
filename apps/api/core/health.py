@@ -50,6 +50,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any, Literal
 
+from arq.constants import in_progress_key_prefix
 from fastapi import APIRouter, Request, Response
 from sqlalchemy import text
 
@@ -78,6 +79,10 @@ WATCHED_QUEUES: dict[str, tuple[str, float]] = {
     "default": (DEFAULT_QUEUE, QUEUE_STALE_AFTER_S),
     "bulk": (BULK_QUEUE, QUEUE_STALE_AFTER_S + WORKER_JOB_TIMEOUT_S),
 }
+
+#: How many of a queue's oldest jobs are read to find one that waits: more than a worker runs at
+#: once (`Settings.worker_max_jobs`).
+_OLDEST_READ = 50
 
 #: (depth, oldest_waiting_seconds) for one queue.
 QueueStat = tuple[int, float | None]
@@ -276,6 +281,10 @@ async def _queue_stats() -> dict[str, QueueStat]:
     """(depth, oldest_waiting_seconds) for each of `WATCHED_QUEUES`. ARQ scores its queue
     zset with the run-at timestamp in ms, so the minimum score is the oldest ready job.
 
+    A job stays in that zset while it runs, and a walk over every client may run for minutes:
+    one a worker holds (`arq:in-progress:<id>`) is not waiting. What a dead worker held is freed
+    when the next one starts (`workers/queue_locks`), and with none the jobs behind it say so.
+
     Bounded by its CALLER (`ready`), which treats a breach as `redis_down` — the same
     verdict a refused connection gets, and for the same reason.
     """
@@ -283,8 +292,10 @@ async def _queue_stats() -> dict[str, QueueStat]:
     stats: dict[str, QueueStat] = {}
     for name, (key, _) in WATCHED_QUEUES.items():
         depth = int(await redis.zcard(key))
-        oldest = await redis.zrange(key, 0, 0, withscores=True) if depth else []
-        waited = max(0.0, time.time() - float(oldest[0][1]) / 1000.0) if oldest else None
+        first = await redis.zrange(key, 0, _OLDEST_READ - 1, withscores=True) if depth else []
+        held = await redis.mget([in_progress_key_prefix + job for job, _ in first]) if first else []
+        due = next((float(at) for (_, at), lock in zip(first, held, strict=True) if not lock), None)
+        waited = max(0.0, time.time() - due / 1000.0) if due is not None else None
         stats[name] = (depth, waited)
     return stats
 
