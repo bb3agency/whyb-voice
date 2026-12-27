@@ -55,6 +55,7 @@ const PERSON = {
   last_attempt_at: null,
   included: true,
   will_retry: false,
+  number_gone: false,
   next_attempt_at: null,
   call_id: null,
 };

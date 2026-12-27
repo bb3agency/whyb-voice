@@ -39,10 +39,12 @@ execution handle. No number and no transcript reaches this module.
 
 from __future__ import annotations
 
+import asyncio
+from collections import Counter
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
 from datetime import timedelta
-from typing import Any, NamedTuple, Protocol, runtime_checkable
+from typing import Any, Literal, NamedTuple, Protocol, runtime_checkable
 from uuid import UUID
 
 from arq import Retry
@@ -72,13 +74,20 @@ log = get_logger(__name__)
 #: A COUNT rather than the time budget `dispatcher.ERASURE_PROBE_BUDGET` uses, and the
 #: distinction is `pipeline.OUTSTANDING_PROBE_BUDGET`'s: the cost per item here is one
 #: VENDOR REQUEST, which is roughly fixed, so a count is a faithful proxy for wall clock.
-#: 500 sequential stops at a conservative 200ms each is 100s, comfortably inside
+#: 500 stops a second each, `RECALLS_AT_ONCE` at a time, is about a minute, comfortably inside
 #: `WorkerSettings.job_timeout` (300s) with room for the scan and the alert.
 #:
 #: It is also far above any real backlog: unanswered dials are bounded by the outbound line
 #: pool (`engine/dial_lines.outbound_line_pool`), so a fleet that reaches this cap is one
 #: whose numbers nobody here has seen. A run that hits it queues the next one.
 RECALL_SCAN_LIMIT = 500
+
+#: How many dials are asked about at a time. A stop is two or three requests to the phone company
+#: and one still being placed is waited for, so one after another the last of fifty phones would
+#: have rung out before its turn. Well under Plivo's 300 requests in five seconds
+#: (https://www.plivo.com/docs/voice/concepts/account-limits.md, read 27 Dec 2026) and under the
+#: worker's own database connections.
+RECALLS_AT_ONCE = 8
 
 #: How long one run may go on asking. The count above is sized on a phone system that answers;
 #: one that does not takes its whole timeout for each dial, and past `job_timeout` arq ends the
@@ -294,6 +303,45 @@ async def _stopped_meanwhile(dial: QueuedDial) -> bool:
     return bool(stamped)
 
 
+_Asked = Literal["prevented", "still_live", "unreachable", "uncredentialed", "retired"]
+
+
+async def _ask_to_stop(dial: QueuedDial, engine: VoiceEngine, chain: _Recall) -> _Asked:
+    """One dial: have it stopped, write down what the engine answered. One dial's failure is not
+    the run's: the rest of the batch would go on ringing behind the first refusal."""
+    call_id = str(dial.call_id)
+    holder = engine_of_dial(dial, engine)
+    if holder is None:
+        log.info("dial_recall_retired_engine", extra={"call_id": call_id})
+        chain.passed.add(call_id)
+        return "retired"
+    try:
+        if not await can_be_asked(holder, dial):
+            chain.uncredentialed.setdefault(holder.name, []).append(call_id)
+            chain.passed.add(call_id)
+            return "uncredentialed"
+        outcome = await holder.end_call(dial.engine_call_id)
+    except Exception as exc:
+        log.warning(
+            "dial_recall_failed",
+            extra={"call_id": call_id, "error": exc.__class__.__name__},
+        )
+        if not await _stopped_meanwhile(dial):
+            chain.unreachable.append(call_id)
+            chain.passed.add(call_id)
+            return "unreachable"
+        return "retired"
+    # Stamped here, not once the run is over: a redeploy or the job timeout arrives as
+    # `CancelledError`, and a run ended by one would leave every dial it had stopped unstamped,
+    # to be asked about again, refused as already over, and reported as unstoppable
+    # (`dnc_recall._recall` carries the full argument).
+    prevented = outcome is RecallOutcome.PREVENTED
+    if not prevented:
+        chain.still_live.append(call_id)
+    await _stamp_recalled(dial.tenant_id, [dial.call_id], called_off_unrung=prevented)
+    return "prevented" if prevented else "still_live"
+
+
 async def _recall(chain: _Recall) -> str:
     """One run: pull back the queued dials the engine will let us pull back, and queue the next
     run when there are more than one run asks for, or its time is up."""
@@ -309,64 +357,32 @@ async def _recall(chain: _Recall) -> str:
     found = await _queued_dials(RECALL_SCAN_LIMIT + len(chain.passed))
     dials = [dial for dial in found if str(dial.call_id) not in chain.passed][:RECALL_SCAN_LIMIT]
     clock = WalkBudget(RECALL_RUN)
-    # PREVENTED ONLY. `stopped` used to mean "the vendor did not raise", which counted a
-    # dial the vendor told us was already ringing as one we had stopped.
-    prevented = still_live = unreachable = unasked = asked = 0
+    counts: Counter[_Asked] = Counter()
     newest = True
-    for dial in dials:
-        if asked and clock.spent():
-            break
-        if not (newest := await is_newest(chain.recall)):
-            break
-        asked += 1
-        call_id = str(dial.call_id)
-        holder = engine_of_dial(dial, engine)
-        if holder is None:
-            log.info("dial_recall_retired_engine", extra={"call_id": call_id})
-            chain.passed.add(call_id)
-            continue
-        try:
-            if not await can_be_asked(holder, dial):
-                chain.uncredentialed.setdefault(holder.name, []).append(call_id)
-                chain.passed.add(call_id)
-                unasked += 1
-                continue
-            outcome = await holder.end_call(dial.engine_call_id)
-        except Exception as exc:
-            # ONE DIAL'S FAILURE IS NOT THE RUN'S — `report_stalled_pipeline`'s argument,
-            # and sharper here: the loop is what stops phones ringing, and abandoning it
-            # at the first refusal would leave the rest of the batch queued while the job
-            # reports a number that reads smaller and healthier than the truth.
-            log.warning(
-                "dial_recall_failed",
-                extra={"call_id": call_id, "error": exc.__class__.__name__},
-            )
-            if not await _stopped_meanwhile(dial):
-                chain.unreachable.append(call_id)
-                chain.passed.add(call_id)
-                unreachable += 1
-            continue
-        if outcome is RecallOutcome.PREVENTED:
-            prevented += 1
-        else:
-            still_live += 1
-            chain.still_live.append(call_id)
-        # STAMPED HERE, NOT AFTER THE LOOP — `dnc_recall._recall` carries the full
-        # argument and this is the same defect in the same shape. In short: batched at the
-        # end, the stamp existed only if the loop finished, and the loop not finishing is
-        # what it is for. The per-dial `except` above catches `Exception`; a redeploy or a
-        # `job_timeout` arrives as `CancelledError`, which it does not. The re-run then
-        # re-POSTs a stop for every dial the first run already stopped, takes the vendor's
-        # refusal for an already-stopped execution, and reports them as `unstoppable` —
-        # alarming `dial_recall_unstopped`, whose detail tells an operator mid-incident
-        # that dials "will run to its end" when they were stopped on the first pass. One
-        # indexed UPDATE beside a vendor round trip, on the path where being wrong is
-        # most expensive.
-        await _stamp_recalled(
-            dial.tenant_id,
-            [dial.call_id],
-            called_off_unrung=outcome is RecallOutcome.PREVENTED,
-        )
+    asked = 0
+    left = iter(dials)
+
+    async def ask_in_turn() -> None:
+        nonlocal newest, asked
+        for dial in left:
+            if (asked and clock.spent()) or not newest:
+                return
+            if not await is_newest(chain.recall):
+                newest = False
+                return
+            asked += 1
+            counts[await _ask_to_stop(dial, engine, chain)] += 1
+
+    ended = await asyncio.gather(
+        *(ask_in_turn() for _ in range(RECALLS_AT_ONCE)), return_exceptions=True
+    )
+    # Raised once nobody is still asking: a run tried again beside the last one's requests would
+    # ask twice.
+    for failure in ended:
+        if failure is not None:
+            raise failure
+    prevented, still_live = counts["prevented"], counts["still_live"]
+    unreachable, unasked = counts["unreachable"], counts["uncredentialed"]
 
     chain.asked += asked
     goes_on = newest and (len(dials) >= RECALL_SCAN_LIMIT or asked < len(dials))

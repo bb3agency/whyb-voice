@@ -67,7 +67,7 @@ from apps.api.crm.step_progress import (
 )
 from apps.api.db.session import tenant_session
 from apps.workers.campaign_script_ask import copied_in
-from apps.workers.redaction import redact
+from apps.workers.redaction import redact, redact_turns
 from apps.workers.script_assist import JsonAnswer, ask_json
 
 log = get_logger(__name__)
@@ -247,8 +247,9 @@ def step_names(script: CallScript) -> dict[int, str]:
 def redacted_lines(turns: Sequence[TranscriptTurn]) -> dict[int, tuple[str, str]]:
     """{turn idx: (speaker, redacted words)} for each line with words."""
     out: dict[int, tuple[str, str]] = {}
-    for turn in turns:
-        words = (turn.text_redacted or redact(turn.text).text).strip()
+    read = redact_turns([(turn.speaker, turn.text) for turn in turns])
+    for turn, redacted in zip(turns, read, strict=True):
+        words = (turn.text_redacted or redacted.text).strip()
         if words and turn.speaker in ("caller", "agent"):
             out[turn.idx] = (turn.speaker, " ".join(words.split()))
     return out

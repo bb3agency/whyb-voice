@@ -15,6 +15,7 @@
 import { AUTH_MODE_ENV, IS_PRODUCTION_BUILD } from "@/lib/authn/mode";
 import { createSseParser, type SseEvent } from "@/lib/copilot/sse";
 
+import { takeEarly } from "./early";
 import type { components } from "./schema";
 import { noteServerTime } from "@/lib/serverClock";
 
@@ -800,6 +801,24 @@ function withToken(
 }
 
 /**
+ * The path a read is sent to, with the account's name in the address (`org`, read by
+ * `core/context.named_org`) when that name is the only header of ours it carries.
+ *
+ * A header of ours makes a cross-origin request ask first: one CORS preflight per URL, so opening
+ * a page sent two requests for every read and waited two round trips for each. Without one a GET
+ * is sent at once (Fetch Standard, "CORS-safelisted request-header"; `Accept` is one). A local
+ * session's token and an operator's view-as grant are headers and stay headers, and a write's
+ * account is only ever in the header.
+ */
+function plainRead(method: Method, path: string, headers: Record<string, string>): string {
+  const org = headers["X-Org-Slug"];
+  if (method !== "GET" || org === undefined) return path;
+  if (Object.keys(headers).some((name) => name !== "X-Org-Slug" && name !== "Accept")) return path;
+  delete headers["X-Org-Slug"];
+  return `${path}${path.includes("?") ? "&" : "?"}org=${encodeURIComponent(org)}`;
+}
+
+/**
  * The URL for an API path, refusing one whose PATH carries a dot segment or a backslash.
  *
  * Call sites build paths from route params (`/v1/calls/${callId}/translation`), and a
@@ -855,6 +874,17 @@ export async function apiRequest<T>(
   return sendRequest<T>(session, path, options);
 }
 
+/** `fetch`, or for a GET the answer this page asked for before its code had arrived (`earlyScript.ts`). */
+export function send(url: string, init: RequestInit): Promise<Response> {
+  const early = init.method === "GET" ? takeEarly(url, init.signal) : null;
+  if (early === null) return fetch(url, init);
+  // An early request the network lost says nothing about the next one.
+  return early.catch((cause: unknown) => {
+    if (init.signal?.aborted) throw cause;
+    return fetch(url, init);
+  });
+}
+
 /** How `openEventStream` is asked for one stream. */
 export interface EventStreamOptions {
   /** `GET` unless the stream answers a request with a body (`POST /v1/copilot/ask`). */
@@ -908,6 +938,7 @@ export async function openEventStream(
   // API's own `request` log line.
   const correlationId = newCorrelationId();
   if (method !== "GET") headers["X-Correlation-Id"] = correlationId;
+  const address = plainRead(method, path, headers);
 
   // One controller for the fetch, fed by the caller's signal AND the header deadline, so
   // the two causes stay distinguishable: `headersTimedOut` says which one fired.
@@ -927,7 +958,7 @@ export async function openEventStream(
   try {
     let response: Response;
     try {
-      response = await fetch(apiUrl(path), {
+      response = await send(apiUrl(address), {
         method,
         headers,
         credentials: "include",
@@ -1162,6 +1193,7 @@ async function sendRequest<T>(
   // ABSENCE from that log is what tells an operator the request never arrived.
   const correlationId = newCorrelationId();
   if (method !== "GET") headers["X-Correlation-Id"] = correlationId;
+  const address = plainRead(method, path, headers);
 
   // THE WHOLE EXCHANGE IS UNDER THE DEADLINE, not just the round trip. A response whose
   // headers arrive and whose body then stalls is the same hang from the reader's chair,
@@ -1175,7 +1207,7 @@ async function sendRequest<T>(
     const sentOffline = knownOffline();
     let response: Response;
     try {
-      response = await fetch(apiUrl(path), {
+      response = await send(apiUrl(address), {
         method,
         headers,
         // THE CREDENTIAL, in the deployed case (D-177). The realm's session is an HttpOnly,

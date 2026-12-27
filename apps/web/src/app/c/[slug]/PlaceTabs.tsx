@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useRef } from "react";
 
+import { AheadLink } from "@/components/console/aheadLink";
 import { PLACE_TAB, PLACE_TAB_ON } from "@/components/interior/tabs";
 import { ScrollRegion } from "@/components/ui";
 import { useClientRealm } from "@/lib/api/session";
@@ -42,7 +42,7 @@ export function PlaceTabs({ place, count = () => undefined }: { place: PlaceOnSc
             const on = tab.href === place.current;
             const waiting = count(tab.href);
             return (
-              <Link
+              <AheadLink
                 key={tab.href}
                 href={href(tab.href)}
                 aria-current={on ? "page" : undefined}
@@ -50,7 +50,7 @@ export function PlaceTabs({ place, count = () => undefined }: { place: PlaceOnSc
               >
                 {tab.label}
                 {waiting ? <TabCount value={waiting} /> : null}
-              </Link>
+              </AheadLink>
             );
           })}
         </div>

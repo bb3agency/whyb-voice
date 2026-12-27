@@ -28,7 +28,7 @@ import {
 import { agentKeys } from "./agents";
 import { apiRequest, type Session } from "./client";
 import { untilRefused } from "./queryRetry";
-import { publishingKeys } from "./publishing";
+import { publishingKeys } from "./sharedKeys";
 import { readinessKeys } from "./readiness";
 import type { components } from "./schema";
 

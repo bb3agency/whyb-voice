@@ -35,8 +35,8 @@ import { relPosix } from "./repoPaths";
  * ## Why a test rather than a lint rule
  *
  * `no-restricted-globals` would say it in the editor, which is better — but it cannot
- * express the exemption. The two transport modules MUST call `fetch`; they are the
- * chokepoint. A lint rule would need an inline disable in each of them, which is a
+ * express the exemption. The transport MUST call `fetch`; it is the
+ * chokepoint. A lint rule would need an inline disable there, which is a
  * per-file waiver anybody can copy into a third file, and the moment there are three the
  * rule means nothing. The allowlist below is a visible diff in a shared file, which is the
  * discipline `check_redaction_exposure.KNOWN_SAFE_FIELDS` and `tests/a11y.ts`'s exemption
@@ -58,10 +58,6 @@ const TRANSPORTS: Record<string, string> = {
   "lib/api/client.ts":
     "THE client. `apiRequest` is what carries the session cookie, the view-as grant, the " +
     "request deadline and the RFC-9457 -> ApiProblem conversion every screen renders.",
-  "lib/authn/transport.ts":
-    "The AUTHN transport, deliberately separate (D-177): the admin realm and the client " +
-    "realm have separate first-party session modules and must not share session logic, " +
-    "and this is the one that can run before a session exists.",
   "components/UpdateWatcher.tsx":
     "Not the API: it asks the web server's own `/version.json` route (app/version.json) " +
     "which build is deployed. Same origin, no session, no problem+json; `apiRequest` " +

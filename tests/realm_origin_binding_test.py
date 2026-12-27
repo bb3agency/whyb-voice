@@ -366,9 +366,9 @@ def test_the_handoff_set_names_what_the_view_as_document_calls() -> None:
     fails here rather than as an unexplained 'could not check your session'."""
     web = Path(__file__).resolve().parents[1] / "apps" / "web" / "src" / "lib"
     realm = (web / "authn" / "realm.ts").read_text(encoding="utf-8")
-    admin_api = (web / "api" / "admin.ts").read_text(encoding="utf-8")
+    operator = (web / "api" / "operatorSession.ts").read_text(encoding="utf-8")
     assert 'request<AuthnSession>("/session"' in realm
-    assert 'IMPERSONATION_RENEW_PATH = "/v1/admin/impersonation-grants/renew"' in admin_api
+    assert 'IMPERSONATION_RENEW_PATH = "/v1/admin/impersonation-grants/renew"' in operator
     handoff = set(VIEW_AS_HANDOFF_PATHS)
     assert handoff == {
         "/v1/auth/admin/session",

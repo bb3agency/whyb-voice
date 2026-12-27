@@ -528,20 +528,6 @@ export function callRowLine(
   return { text: "No summary for this call", pending: false };
 }
 
-/** Statuses that promise no transcript and so never get a summary (`workers/pipeline.py`). */
-const ENDED_WITHOUT_A_CONVERSATION = new Set(["failed", "no_answer", "busy", "voicemail"]);
-
-/**
- * Can the pipeline still add to this call? A call is re-read while it is live, while its
- * summary is being written, and while its turns are being put into English.
- */
-export function callStillFillingIn(call: CallDetail | undefined): boolean {
-  if (call === undefined) return true;
-  if (call.status === "in_progress") return true;
-  if (ENDED_WITHOUT_A_CONVERSATION.has(call.status)) return false;
-  return call.summary_state === "pending" || call.translation_state === "pending";
-}
-
 /** "te-IN" → "Telugu", from the one names table. An unknown tag is shown as the tag
  *  rather than guessed at. */
 export function languageName(tag: string | null | undefined): string | null {

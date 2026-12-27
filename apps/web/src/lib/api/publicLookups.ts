@@ -11,7 +11,7 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 
 import { actionKeys } from "./actions";
-import { adminSession } from "./admin";
+import { adminSession } from "./operatorSession";
 import { apiRequest, type Session } from "./client";
 import type { components } from "./schema";
 

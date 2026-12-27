@@ -27044,6 +27044,11 @@ export interface components {
             /** Next Attempt At */
             next_attempt_at: string | null;
             /**
+             * Number Gone
+             * @default false
+             */
+            number_gone: boolean;
+            /**
              * Outcome
              * @enum {string}
              */

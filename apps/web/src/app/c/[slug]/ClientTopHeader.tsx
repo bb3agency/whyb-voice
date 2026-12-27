@@ -22,7 +22,6 @@ import {
   formatINR,
 } from "@/components/ui";
 import { ACCOUNT_TOUR_ATTR, ACCOUNT_TOUR_MENU } from "@/lib/accountTour";
-import { useAttention } from "@/lib/api/attention";
 import { useMe, useOwnAccess, useWriteAccess } from "@/lib/api/hooks";
 import {
   BELL_ROWS,
@@ -215,8 +214,7 @@ function PhoneTitle({ slug }: { slug: string }) {
  */
 function DesktopAlerts() {
   const { session, href } = useClientRealm();
-  const attention = useAttention(session);
-  usePersonDesktopAlerts(session, attention.data, href);
+  usePersonDesktopAlerts(session, href);
   return null;
 }
 

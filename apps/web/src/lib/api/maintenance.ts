@@ -39,7 +39,7 @@
 
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 
-import { adminSession, confirmedAdminRequest } from "./admin";
+import { adminSession, confirmedAdminRequest } from "./operatorSession";
 import { ApiProblem, apiRequest, type Session } from "./client";
 import { untilRefused } from "./queryRetry";
 

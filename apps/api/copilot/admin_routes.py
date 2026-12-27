@@ -383,6 +383,7 @@ async def ask_admin_copilot(
     # established: `facts` is defined as read-only context the browser volunteers and
     # `prompt.py` already fences it. It went through `redact()` on the way IN
     # (`memory.redacted_content` is the only writer): memories stay minimised (D-788).
+    remembered = memory.beyond_history(remembered, payload.history)
     if remembered:
         payload = payload.model_copy(
             update={

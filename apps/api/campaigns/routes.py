@@ -330,6 +330,8 @@ class ContactResultOut(Strict):
     waiting_reason: str | None = None
     #: When they are tried again after that wait; None once they may be rung.
     waiting_until: datetime | None = None
+    #: The phone company says no phone has this number, so it is not rung again.
+    number_gone: bool = False
     #: The last call to this person, for the link to the call's own page.
     call_id: UUID | None
     #: Whether their latest answered call reached the campaign's goal; None when no

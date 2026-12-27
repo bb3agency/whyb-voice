@@ -179,6 +179,9 @@ def _from_row(raw: Any) -> tuple[ProfileWording, str | None]:
     return wording, known if isinstance(known, str) else None
 
 
+_WORDING_SQL: Final = "SELECT profile_wording FROM organizations WHERE id = :tid"
+
+
 async def _queue(session: AsyncSession, *, tenant_id: UUID, known: str) -> bool:
     queued = await enqueue_outbox_once(
         session,
@@ -197,19 +200,21 @@ async def _queue(session: AsyncSession, *, tenant_id: UUID, known: str) -> bool:
 
 async def maybe_write_profile_wording(session: AsyncSession, *, tenant_id: UUID) -> bool:
     """Queue the wording once anything describes the business, again each time that
-    changes. Deduped per description, so one change asks once."""
+    changes. Deduped per description, so one change asks once and the same description saved
+    again asks nothing."""
     known = await business_known(session, tenant_id=tenant_id)
-    return known is not None and await _queue(session, tenant_id=tenant_id, known=known)
+    if known is None:
+        return False
+    raw = (await session.execute(text(_WORDING_SQL), {"tid": tenant_id})).scalar_one_or_none()
+    if _from_row(raw)[1] == known:
+        return False
+    return await _queue(session, tenant_id=tenant_id, known=known)
 
 
 async def stored_wording(session: AsyncSession, *, tenant_id: UUID) -> ProfileWording:
     """The wording on file, `NEUTRAL` before any draft; a pure read that queues nothing, for
     the prompt compiler and other server reads (`read_wording` is the screens' read)."""
-    raw = (
-        await session.execute(
-            text("SELECT profile_wording FROM organizations WHERE id = :tid"), {"tid": tenant_id}
-        )
-    ).scalar_one_or_none()
+    raw = (await session.execute(text(_WORDING_SQL), {"tid": tenant_id})).scalar_one_or_none()
     return _from_row(raw)[0]
 
 
@@ -219,11 +224,7 @@ async def read_wording(session: AsyncSession, *, tenant_id: UUID) -> ProfileWord
     A draft written from an older description is still shown (it is about this business),
     and a draft for the current one is queued when none was: this is how an account that
     existed before drafts did gets its first, with no backfill."""
-    raw = (
-        await session.execute(
-            text("SELECT profile_wording FROM organizations WHERE id = :tid"), {"tid": tenant_id}
-        )
-    ).scalar_one_or_none()
+    raw = (await session.execute(text(_WORDING_SQL), {"tid": tenant_id})).scalar_one_or_none()
     wording, written_for = _from_row(raw)
     known = await business_known(session, tenant_id=tenant_id)
     if known is not None and known != written_for:

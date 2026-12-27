@@ -30,9 +30,9 @@ import {
   type UseQueryResult,
 } from "@tanstack/react-query";
 
-import { adminSession, viewAsSession } from "./admin";
+import { adminSession, viewAsSession } from "./operatorSession";
 import { apiRequest, type Session } from "./client";
-import { publishingKeys } from "./publishing";
+import { callHandlingKeys, callerHelpKeys, publishingKeys } from "./sharedKeys";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -52,22 +52,6 @@ export const ALL_AGENTS_CALL_HANDLING_PATH = "/v1/organization/call-handling/all
 
 /** Whom a change on an agent's Settings is for. */
 export type CallHandlingScope = "agent" | "all";
-
-export const callHandlingKeys = {
-  organization: (org: string) => ["call-handling", org, "organization"] as const,
-  agent: (org: string, agentId: string) => ["call-handling", org, "agent", agentId] as const,
-  /** Every agent's read for one org: an account default moves the ones that inherit it. */
-  agents: (org: string) => ["call-handling", org, "agent"] as const,
-};
-
-/**
- * Whether an agent's callers follow along on their phone (`lib/api/callerHelp.ts`). Spelled
- * here so the two switches it suggests, `useSetCallerScreen` and `useApplyGiveCallersTime`,
- * can refresh it without importing the hooks that read it.
- */
-export const callerHelpKeys = {
-  agent: (org: string, agentId: string) => ["caller-help", org, agentId] as const,
-};
 
 /** The three pauses offered by name; anything else in range is a custom value. */
 export const PAUSE_PRESETS: readonly { ms: number; label: string; hint: string; how: string }[] = [

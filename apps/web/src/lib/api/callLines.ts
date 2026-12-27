@@ -21,7 +21,7 @@ import {
   type UseQueryResult,
 } from "@tanstack/react-query";
 
-import { adminSession, callLinesConfirmation, confirmedAdminRequest } from "./admin";
+import { adminSession, callLinesConfirmation, confirmedAdminRequest } from "./operatorSession";
 import { apiRequest, type Session } from "./client";
 import type { components } from "./schema";
 

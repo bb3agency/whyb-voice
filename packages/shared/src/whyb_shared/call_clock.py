@@ -27,6 +27,7 @@ from datetime import datetime, timedelta
 from typing import Any, Final
 
 from whyb_shared.call_words import Live, LivePattern, say, table
+from whyb_shared.call_words import words as word_list
 from whyb_shared.calling_window import clock_words, ist_wall_clock
 from whyb_shared.spoken_numbers import times_in, whole_in_words
 
@@ -208,6 +209,23 @@ _HOURS: Final = LivePattern(
     lambda: rf"(?<![\d:.])(\d{{1,2}}(?:\.\d)?)\s*(?:{say('call_clock._HOURS')})", re.IGNORECASE
 )
 _CLOCK: Final = re.compile(r"(?<![\d:.,])(\d{1,2}):([0-5]\d)(?![\d:])")
+#: The words for minutes and hours with no figure before them ("in ten minutes", "after an hour"),
+#: and the days.
+_WAIT_OR_DAY: Final = LivePattern(
+    lambda: "|".join(
+        (
+            rf"(?<![A-Za-z])(?:{say('call_clock._MINUTES')}|{say('call_clock._HOURS')})",
+            _A_DAY_WORD.pattern,
+            say("turn_checks._TOMORROW"),
+            *(
+                rf"(?<![A-Za-z]){re.escape(name)}(?![A-Za-z])"
+                for day in range(1, 8)
+                for name in word_list(f"turn_checks._WEEKDAYS.{day}")
+            ),
+        )
+    ),
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -220,6 +238,11 @@ class SaidWhen:
 
 def on_the_dial(hour: int, minute: int) -> tuple[int, int]:
     return hour % 12, minute
+
+
+def names_a_wait_or_day(said: str) -> bool:
+    """`said` names how long from now, or a day."""
+    return _WAIT_OR_DAY.search(said) is not None
 
 
 def read_when(words: str) -> SaidWhen:
@@ -238,6 +261,7 @@ __all__ = [
     "booked_on_this_call",
     "clock_line",
     "dated",
+    "names_a_wait_or_day",
     "on_the_dial",
     "only_tells_a_time",
     "read_when",

@@ -750,6 +750,20 @@ class LeadEvent(PKMixin, TimestampMixin, Base):
     __tablename__ = "lead_events"
     __table_args__ = (
         CheckConstraint(f"type IN {LEAD_EVENT_TYPES!r}", name="type_enum"),
+        # Who became a lead is read from the stage moves (`crm/lead_definition`).
+        Index(
+            "ix_lead_events_status_moves",
+            "tenant_id",
+            "lead_id",
+            postgresql_where=text("type = 'status_change'"),
+        ),
+        # The recent notes, for the bell and "what needs you".
+        Index(
+            "ix_lead_events_notes_recent",
+            "tenant_id",
+            "created_at",
+            postgresql_where=text("type = 'note'"),
+        ),
         # The missed-call messages still open (`workers/caller_messages.sweep_caller_messages`).
         Index(
             "ix_lead_events_caller_message_open",

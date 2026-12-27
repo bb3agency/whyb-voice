@@ -19,9 +19,11 @@ and the computed figure, which is the class the accuracy target names.
 WHAT IT FORGIVES, because each is a reformatting rather than a new figure: digit grouping
 (1,20,000 and 120000), trailing decimal zeros (Rs 1250.00 and Rs 1250), Indian-script
 digits, a date's parts read separately (2026-11-29 and "29 November"), a clock time read as
-12-hour or 24-hour (23:00 and "11 pm"), list numbering at the start of a line, and numbers
-below the console's `copilot_number_check_floor`, which are mostly ordinals and counts a
-person can see in a short list and appear somewhere in almost any corpus anyway.
+12-hour or 24-hour (23:00 and "11 pm") or written with a point ("10.30 am"), a phone number
+spaced or without its country code (+919876543210 and "98765 43210"), list numbering at the
+start of a line, and numbers below the console's `copilot_number_check_floor`, which are
+mostly ordinals and counts a person can see in a short list and appear somewhere in almost
+any corpus anyway.
 
 WHAT HAPPENS ON A MISS is the loop's business (`service._run_tool_loop`): the answer is held,
 the model is told which figures it could not trace and asked to answer again, as often as
@@ -53,6 +55,13 @@ _LIST_MARKER: Final = re.compile(r"(?m)^\s*\d{1,3}[.)]\s")
 #: A clock time, 24-hour ("23:00") or 12-hour ("11 pm", "11:30pm").
 _CLOCK_24: Final = re.compile(r"(?<!\d)([01]?\d|2[0-3]):[0-5]\d(?!\d)")
 _CLOCK_12: Final = re.compile(r"(?<!\d)(1[0-2]|0?[1-9])(?::[0-5]\d)?\s?([ap])\.?m\b", re.I)
+
+#: A clock time written with a point ("10.30 am"), as India writes it: read as 10:30.
+_CLOCK_POINT: Final = re.compile(r"(?<![\d.])(1[0-2]|0?[1-9])\.([0-5]\d)(?=\s?[ap]\.?m\b)", re.I)
+
+#: An Indian phone number however it is spaced: ten digits, with or without +91, 91 or 0.
+_PHONE: Final = re.compile(r"(?<![\w.])(?:\+?91[\s-]?|0)?(\d(?:[\s-]?\d){9})(?!\d)")
+_PHONE_KEY: Final = "tel:"
 
 #: How many untraced figures the note names. A list of twenty numbers is not a sentence.
 _MAX_NAMED: Final = 5
@@ -110,10 +119,17 @@ def _clock_equivalents(text: str) -> set[str]:
     return keys
 
 
+def _phone_key(match: re.Match[str]) -> str:
+    return _PHONE_KEY + re.sub(r"\D", "", _digits(match.group(1)))
+
+
 def grounding_keys(corpus: Iterable[str]) -> frozenset[str]:
-    """Every figure the corpus shows, in `_key` spelling, clock equivalents included."""
+    """Every figure the corpus shows, in `_key` spelling, clock equivalents and phone numbers
+    included."""
     keys: set[str] = set()
-    for text in corpus:
+    for shown in corpus:
+        text = _CLOCK_POINT.sub(r"\1:\2", shown)
+        keys.update(_phone_key(match) for match in _PHONE.finditer(text))
         keys.update(_key(number) for number in numbers_in(text))
         keys.update(_clock_equivalents(text))
     return frozenset(keys)
@@ -123,10 +139,16 @@ def ungrounded_numbers(answer: str, keys: frozenset[str]) -> tuple[str, ...]:
     """The figures in `answer` that `keys` does not hold, each once, in reading order.
 
     A clock time needs nothing extra here: `grounding_keys` already put both readings of
-    every corpus time into `keys`, so "11 pm" against "23:00" (or the reverse) matches."""
+    every corpus time into `keys`, so "11 pm" against "23:00" (or the reverse) matches. A
+    phone number is compared whole, all ten digits, and one the corpus shows is then left
+    out: spaced for reading, its halves are figures nothing showed."""
     floor = get_settings().copilot_number_check_floor
     missing: dict[str, None] = {}
-    for number in numbers_in(answer):
+    body = _PHONE.sub(
+        lambda match: " " if _phone_key(match) in keys else match.group(0),
+        _CLOCK_POINT.sub(r"\1:\2", answer),
+    )
+    for number in numbers_in(body):
         if abs(number) < floor:
             continue
         key = _key(number)

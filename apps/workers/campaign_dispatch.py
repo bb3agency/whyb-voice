@@ -175,6 +175,7 @@ from apps.api.engine.dial_lines import (
 )
 from apps.api.engine.line_events import ask_for_refill
 from apps.api.engine.line_pool import LinePool, read_pool
+from apps.api.engine.number_gone import met_no_such_number
 from apps.api.engine.outage import ENGINE_DOWN_CODES, dial_hold_refusal, hold_is_on, resume_budget
 
 # OUR normalized engine error, not a vendor payload shape — hard rule 2 bounds what
@@ -265,6 +266,10 @@ TICK_LEASE_TTL_S = 330
 
 #: Lines freed while a pass was going on: the one holding the lease looks once more after it.
 _ANOTHER_PASS_KEY = "whyb:campaign_dispatch:again"
+#: A phone rung in the last minute of the calling hours is still ringing after them: a dial waits
+#: its turn at the phone company's rate and then rings for half a minute. The law's 21:00 is a
+#: promise to the person, so no pass begins calls in that minute.
+RINGS_OUT_WITHIN: Final = timedelta(minutes=1)
 #: How long a campaign that could call nobody when it had lines is left out of the sharing
 #: (`campaigns.dial_held_until`): two ticks.
 _HELD_FOR_S: Final = 60
@@ -999,6 +1004,7 @@ async def _plan_tenant(
     the next."""
     planned: list[tuple[UUID, UUID, int, dict[str, Any]]] = []
     settling: list[_Settling] = []
+    shut: list[UUID] = []
     async with tenant_session(tenant_id) as session:
         # The campaign may have been paused between the scan and this read — that is
         # a race the client WINS, and it costs one session, not a dial.
@@ -1021,15 +1027,30 @@ async def _plan_tenant(
             # without the visit it would say "running" with nobody left until morning. So is one
             # with nobody due, at its own setting, or waiting for a line: its finished list still
             # completes and its unanswered dials still go back on the ladder.
-            closed = on_holiday or not campaign_hours_open(campaign["calling_hours"], now_ist)
+            hours = campaign["calling_hours"]
+            closed = (
+                on_holiday
+                or not campaign_hours_open(hours, now_ist)
+                or not campaign_hours_open(hours, now_ist + RINGS_OUT_WITHIN)
+            )
             # What it would place now, so a campaign with one person due does not sit on the lines
             # of the client's next one.
-            slots = 0 if closed else min(budget, shared.wants(tenant_id, campaign_id))
+            wants = shared.wants(tenant_id, campaign_id)
+            if closed and wants:
+                shut.append(campaign_id)
+            slots = 0 if closed else min(budget, wants)
             if slots <= 0:
                 settling.append(_Settling(tenant_id, campaign_id, retry_policy))
                 continue
             budget -= slots
             planned.append((tenant_id, campaign_id, slots, retry_policy))
+    # The sharing took it for one that calls now: it counts by the hours a business saved
+    # (`call_line_scan`), not by its opening hours nor the last minute of either. Left in, it is
+    # dealt lines it never uses and every other client's dial is refused for its turn.
+    for campaign_id in shut:
+        await _hold_out_of_sharing(tenant_id, campaign_id)
+    if shut:
+        await ask_for_refill()
     return planned, settling
 
 
@@ -2777,6 +2798,9 @@ async def _record_failure(
     without them the contact is still failed correctly and the escalation is skipped
     with a log line rather than guessed at.
     """
+    if await _number_is_gone(session, contact_id):
+        # No try is left to make, and no message either: nobody is there to read it.
+        return await _exhaust_contact(session, contact_id, tenant_id=None, campaign_id=None)
     if attempts >= max_attempts or await _campaign_is_over(session, contact_id):
         return await _exhaust_contact(
             session, contact_id, tenant_id=tenant_id, campaign_id=campaign_id
@@ -2804,6 +2828,18 @@ async def _record_failure(
         {"minutes": minutes, "id": contact_id},
     )
     return False
+
+
+async def _number_is_gone(session: Any, contact_id: UUID) -> bool:
+    """Did the phone company say that no phone has this contact's number? Rung again, every try
+    is a call to nobody: it holds a line the next person could have, and a caller that keeps
+    ringing numbers nobody has looks like a spammer to the networks."""
+    call_id = (
+        await session.execute(
+            text("SELECT last_call_id FROM campaign_contacts WHERE id = :id"), {"id": contact_id}
+        )
+    ).scalar()
+    return call_id is not None and await met_no_such_number(session, UUID(str(call_id)))
 
 
 async def _campaign_is_over(session: Any, contact_id: UUID) -> bool:

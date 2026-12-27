@@ -21,9 +21,11 @@ then looks for each answer once more and takes a question off when the business 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 from uuid import UUID
 
+from sqlalchemy import text
 from whyb_shared.business_frame import BUSINESS_FRAME
 from whyb_shared.call_script import script_text
 
@@ -32,6 +34,7 @@ from apps.api.billing.ai_quota import new_assist_ref, require_ai_assist
 from apps.api.copilot.consent import account_content_may_reach_models
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.queue import enqueue, job_id_for
 from apps.api.crm import assist as crm_assist
 from apps.api.crm.note_language import asked_in, read_language
 from apps.api.db.session import tenant_session
@@ -41,18 +44,24 @@ from apps.api.teach.questions import MAX_LIKELY, Likely
 from apps.api.teach.teaching import ASSIST_FEATURE_KB_TEACH
 from apps.workers.gap_topics import known_topics, named_topic
 from apps.workers.lead_fields_draft import business_context
+from apps.workers.model_tiers import FlexAllowance
 from apps.workers.redaction import redact
 from apps.workers.script_assist import JsonAnswer, ask_json
 from apps.workers.script_context import ScriptContext, holder_context
 
 log = get_logger(__name__)
 
-JOB_NAME: Final = questions.LIKELY_JOB
+#: `questions.LIKELY_JOB`, spelled here so the job-wiring guard can read the deferred enqueue.
+JOB_NAME: Final = "find_likely_questions"
 MAX_TOKENS: Final = 500
 TIMEOUT_S: Final = 40.0
 #: The script and the knowledge each keep this much: enough for a whole script, and for the facts
 #: of a small business with the start of its files.
 PART_CHARS: Final = 12_000
+#: How long a script that was changed must stand unchanged before it is read. The editor saves
+#: as its owner works and Pip's repair of the result (`script_heal.DEBOUNCE_S` later) is a save
+#: too; each was one request on the client's AI allowance, about a script already replaced.
+SETTLE_S: Final = 120
 
 SYSTEM_PROMPT: Final = (
     f"You prepare the phone agent of {BUSINESS_FRAME} for its calls. Think as the people on "
@@ -139,13 +148,47 @@ def prompt_for(
     ).text
 
 
+async def _changed_at(
+    tenant_id: UUID, kind: questions.HolderKind, holder_id: UUID
+) -> datetime | None:
+    """When the script was last changed, or None for one as it was first saved."""
+    column = "campaign_id" if kind == "campaign" else "inbound_line_id"
+    async with tenant_session(tenant_id) as session:
+        saves = (
+            await session.execute(
+                text(f"SELECT count(*), max(created_at) FROM script_versions WHERE {column} = :h"),
+                {"h": holder_id},
+            )
+        ).one()
+    changed: datetime | None = saves[1] if saves[0] > 1 else None
+    return changed
+
+
 async def find_likely_questions(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """Find and store one script's likely questions; returns the outcome it logged."""
     del ctx
     tenant_id = UUID(str(payload["tenant_id"]))
     kind: questions.HolderKind = "campaign" if payload["kind"] == "campaign" else "line"
     holder_id = UUID(str(payload["holder_id"]))
-    outcome = await _find(tenant_id, kind, holder_id)
+    changed = await _changed_at(tenant_id, kind, holder_id)
+    due = None if changed is None else changed + timedelta(seconds=SETTLE_S)
+    if due is not None and due > datetime.now(UTC):
+        # Keyed by the instant, so every save of one stretch of work ends in the same one job.
+        await enqueue(
+            JOB_NAME,
+            payload,
+            job_id=job_id_for(JOB_NAME, str(holder_id), due.isoformat()),
+            _defer_until=due,
+        )
+        return "deferred"
+    outcome = await _find(
+        tenant_id,
+        kind,
+        holder_id,
+        # The first reading is for an owner who has just seen the script written; a later one
+        # follows a change nobody waits on (`model_tiers.MODEL_CALLS`).
+        flex=None if changed is None else FlexAllowance("likely_questions_again"),
+    )
     log.info(
         "likely_questions_read",
         extra={"tenant_id": str(tenant_id), "holder_id": str(holder_id), "outcome": outcome},
@@ -153,7 +196,9 @@ async def find_likely_questions(ctx: dict[str, Any], payload: dict[str, Any]) ->
     return outcome
 
 
-async def _find(tenant_id: UUID, kind: questions.HolderKind, holder_id: UUID) -> str:
+async def _find(
+    tenant_id: UUID, kind: questions.HolderKind, holder_id: UUID, *, flex: FlexAllowance | None
+) -> str:
     async with tenant_session(tenant_id) as session:
         if not await account_content_may_reach_models(session, tenant_id=tenant_id):
             return "no_consent"
@@ -189,6 +234,7 @@ async def _find(tenant_id: UUID, kind: questions.HolderKind, holder_id: UUID) ->
             timeout_s=TIMEOUT_S,
             health_leg="teach",
             gemini_only=True,
+            flex=flex,
         )
     except ProblemError as refused:
         async with tenant_session(tenant_id) as session:
@@ -207,6 +253,7 @@ async def _find(tenant_id: UUID, kind: questions.HolderKind, holder_id: UUID) ->
             result=answer,
             feature=ASSIST_FEATURE_KB_TEACH,
             model=answer.model,
+            service_tier=answer.service_tier,
         )
         await questions.store_likely(
             session, tenant_id=tenant_id, holder_id=holder_id, found=answer.value

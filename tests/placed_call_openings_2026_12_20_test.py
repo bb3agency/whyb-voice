@@ -34,7 +34,7 @@ from tests.callback_dispatch_test import _daytime as _daytime
 from tests.callback_dispatch_test import _dialable_tenant
 from tests.follow_ups_runs_test import _tick
 from tests.follow_ups_support import publish
-from whyb_shared.announcements import is_announcement
+from whyb_shared.announcements import is_announcement, is_screening, recorded_lines
 from whyb_shared.call_script import CallScript, compile_call_script
 from whyb_shared.engine import (
     CALL_REASON_MAX,
@@ -538,3 +538,22 @@ async def test_a_live_line_has_its_placed_opening_written_once_and_saved(
 )
 def test_a_phone_companys_recording_is_told_from_a_person(heard: str, recording: bool) -> None:
     assert is_announcement(heard) is recording
+
+
+@pytest.mark.parametrize(
+    ("heard", "screening"),
+    [
+        ("Hi, if you record your name and reason for calling, I'll see.", True),
+        ("I\N{RIGHT SINGLE QUOTATION MARK}ll see if this person is available.", True),
+        ("Who is calling? What is your name?", False),
+        ("Why are you calling me?", False),
+        ("Please record your message after the tone.", False),
+        ("Hello?", False),
+    ],
+)
+def test_a_phone_that_screens_its_calls_is_told_from_a_person(heard: str, screening: bool) -> None:
+    assert is_screening(heard) is screening
+    assert not (screening and is_announcement(heard)), "its owner may still come on"
+    assert recorded_lines([(0, "caller", heard), (1, "caller", "Yes?")]) == (
+        {0} if screening or is_announcement(heard) else set()
+    )

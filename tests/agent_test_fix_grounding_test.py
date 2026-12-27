@@ -192,9 +192,9 @@ def test_only_the_added_words_are_judged_and_a_telugu_step_keeps_telugu() -> Non
         id="e1",
         op="set_step",
         step_id="s2",
-        text="ఏ ఏరియా కావాలో అడగండి. సైట్ విజిట్ ఆఫర్ చేయండి. నంబర్ పది అంకెలు చదివి వినిపించండి.",
+        text="ఏ ఏరియా కావాలో అడగండి. సైట్ విజిట్ ఆఫర్ చేయండి. నంబర్ ten digits చదివి వినిపించండి.",
     )
-    assert added_text(edit, telugu) == "నంబర్ పది అంకెలు చదివి వినిపించండి."
+    assert added_text(edit, telugu) == "నంబర్ ten digits చదివి వినిపించండి."
     assert language_problem(edit, telugu, "te-IN", where="e") is None
     # The same Telugu words added to an English step are refused, as before.
     english = ScriptEdit(id="e2", op="set_step", step_id="s2", text=STEP + " నంబర్ అడగండి.")

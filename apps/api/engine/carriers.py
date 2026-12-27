@@ -237,6 +237,12 @@ _PLIVO_CAUSES: Final[dict[str, CallStatus]] = {
     "unknown caller id": "failed",
     "dno caller id": "failed",
     "network error": "failed",
+    # Stopped by a network on the way or refused there (3040 to 3090 and 3130, the same page).
+    "forbidden": "failed",
+    "request timeout": "failed",
+    "internal server error from carrier": "failed",
+    "network congestion from carrier": "failed",
+    "spam block": "failed",
     "internal error": "failed",
     "routing error": "failed",
     "error reaching answer url": "failed",
@@ -273,6 +279,21 @@ _PLIVO_ACCOUNT_CAUSES: Final = frozenset(
         "dno caller id",
     }
 )
+#: The one of them every client's dials meet: there is one balance (D-1126). The others can be one
+#: number's or one client's own account's.
+_PLIVO_NO_BALANCE_CAUSE: Final = "canceled (out of credits)"
+#: Causes that say no phone has the number rung (2000, 3050 and 3120 on the same page: "Fix the
+#: number, then retry"). Calling it again meets the same answer. 2010, "Destination Out Of
+#: Service", is left out: "Retry later". So are the barred numbers and prefixes, which a permission
+#: of our account opens.
+_PLIVO_NO_SUCH_NUMBER_CAUSES: Final = frozenset(
+    {
+        "invalid destination address",
+        "unallocated number",
+        "unallocated_number",
+        "user does not exist anywhere",
+    }
+)
 #: `HangupCauseCode` of every cause named above, read when the name is not sent (the same page).
 _PLIVO_CAUSE_CODES: Final[dict[str, str]] = {
     "1010": "Canceled (Out Of Credits)",
@@ -287,10 +308,15 @@ _PLIVO_CAUSE_CODES: Final[dict[str, str]] = {
     "3010": "Busy Line",
     "3020": "Rejected",
     "3030": "Unknown Caller ID",
+    "3040": "Forbidden",
     "3050": "Unallocated number",
+    "3070": "Request timeout",
+    "3080": "Internal server error from carrier",
+    "3090": "Network congestion from carrier",
     "3100": "Busy everywhere",
     "3110": "Declined",
     "3120": "User does not exist anywhere",
+    "3130": "Spam block",
     "3140": "DNO Caller ID",
     "5000": "Network Error",
     "5010": "Internal Error",
@@ -328,6 +354,16 @@ def refused_for_account_lines(cause: str | None, ours: str) -> bool:
 def refused_for_our_account(carrier: CarrierName | str | None, cause: str | None) -> bool:
     """Did the carrier take this dial and then not place it, because of our account there?"""
     return carrier == "plivo" and (cause or "").strip().lower() in _PLIVO_ACCOUNT_CAUSES
+
+
+def refused_for_balance(carrier: CarrierName | str | None, cause: str | None) -> bool:
+    """Was it that our balance there has run out, which every dial meets?"""
+    return carrier == "plivo" and (cause or "").strip().lower() == _PLIVO_NO_BALANCE_CAUSE
+
+
+def no_such_number(carrier: CarrierName | str | None, cause: str | None) -> bool:
+    """Did the carrier say that no phone has the number we rang?"""
+    return carrier == "plivo" and (cause or "").strip().lower() in _PLIVO_NO_SUCH_NUMBER_CAUSES
 
 
 def _plivo_unanswered(cause: str, stated: CallStatus) -> CallStatus:
@@ -1634,6 +1670,7 @@ __all__ = [
     "is_calls_application",
     "line_of_number",
     "lines_were_full",
+    "no_such_number",
     "number_at",
     "number_handle",
     "on_our_plivo",
@@ -1643,6 +1680,7 @@ __all__ = [
     "read_plivo_account",
     "read_plivo_charge",
     "refused_for_account_lines",
+    "refused_for_balance",
     "refused_for_our_account",
     "stranded_carrier",
 ]

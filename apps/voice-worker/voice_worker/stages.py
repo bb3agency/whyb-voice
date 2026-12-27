@@ -49,6 +49,7 @@ from whyb_shared.speech_stops import Ending, Note, SpeechWatch
 from voice_worker.guard import never_costs_a_reply
 from voice_worker.ledger import CallLedger
 from voice_worker.manners import Conductor
+from voice_worker.mayna import HeardNothing
 from voice_worker.providers import told
 from voice_worker.recorder import Recorder
 from voice_worker.turn_taking import CallerWords, plain_words
@@ -153,6 +154,8 @@ class Ear(FrameProcessor):
         self._partial = ""
         self._partial_at = 0
         self._let_by = False
+        #: They stopped the agent, or an answer on its way.
+        self._stopped_agent = False
         #: They came before the opening was over, or they were only listening while the agent was
         #: quiet.
         self._partial_early = self._partial_listening = False
@@ -226,6 +229,9 @@ class Ear(FrameProcessor):
             self._ledger.words_in()
             await self._said(frame)
             return
+        elif isinstance(frame, HeardNothing):
+            await self._nothing_made_of_it()
+            return
         await self.push_frame(frame, direction)
 
     def _line_is_loud(self) -> None:
@@ -296,7 +302,8 @@ class Ear(FrameProcessor):
             self._partial_early = unheard or self._over_the_opening()
             speaking = self._conductor.agent_speaking
             self._partial_listening = not speaking and self._only_listening(text)
-        if self._conductor.opening_unheard:
+        if self._conductor.opening_unheard or self._conductor.screened:
+            # Whoever comes on after a screening phone is told the opening, not answered.
             return
         if (
             self._over_the_opening()
@@ -310,6 +317,8 @@ class Ear(FrameProcessor):
         if self._answered and not self._let_by:
             # The noise was a person after all, who went on.
             await self.push_frame(ProposedUserStartedSpeakingFrame())
+        if not self._let_by:
+            self._stopped_agent = self._conductor.agent_speaking or self._conductor.reply_coming
         self._let_by = True
         frame.text = text
         await self.push_frame(frame)
@@ -407,6 +416,14 @@ class Ear(FrameProcessor):
             return
         await self._heard(text, kept=not frame.interruptible)
 
+    async def _nothing_made_of_it(self) -> None:
+        """Words were shown and then taken back. Where they stopped the agent the caller hears it
+        break off, so they are answered as they stood: Pipecat waits three seconds for others and
+        then has the model ask what was said. On a quiet line a cough asks for no answer."""
+        if self._let_by and self._stopped_agent and self._partial:
+            self._ledger.words_in()
+            await self._heard(self._partial)
+
     def _own_voice(self) -> None:
         """Not the caller's, so in no record of what they said."""
         self._ledger.own_voice()
@@ -417,6 +434,11 @@ class Ear(FrameProcessor):
         `held_back`: they were said over the agent, which may have stopped since."""
         self._ledger.caller_said(text, self.stopped_ms or self._ledger.now_ms())
         self._conductor.caller_said()
+        if self._conductor.comes_after_screening():
+            if self._conductor.agent_speaking:
+                await self._give_way()
+            else:
+                self._conductor.open_again()
         if self._conductor.opens_again and self._conductor.waiting_to_open:
             # Answered after the opening, which begins once they have been quiet for a moment.
             self._hold(text)
@@ -499,8 +521,8 @@ class Turns(FrameProcessor):
         self._ledger = ledger
         self._conductor = conductor
         self._ear = ear
-        #: The conversation's length when an answer was asked for early; None when none is held.
-        self._early: int | None = None
+        #: The conversation an answer was asked for early with; None when none is held.
+        self._early: LLMContext | None = None
         self._turn_open = False
         #: The founder's line that answers this turn in the model's place, or ends the call; empty
         #: when the model is asked.
@@ -529,19 +551,20 @@ class Turns(FrameProcessor):
             elif isinstance(frame, LLMContextFrame):
                 if not self._conductor.takes_turns():
                     return
+                asked = frame.context
                 self._ending = self._ending_for(frame.context)
                 self._line = self._line_for(frame.context)
                 if self._line or self._closes:
                     # The model is not asked: what is said, if anything, is known.
                     if frame.speculation and self._turn_open:
-                        self._early = len(self._ledger.context.messages)
+                        self._early = asked
                     else:
                         await self._answer_without_the_model()
                     return
                 self._ledger.model_asked()
                 frame.context = self._noted(frame.context)
                 if frame.speculation and self._turn_open:
-                    self._early = len(self._ledger.context.messages)
+                    self._early = asked
                 else:
                     self._begin()
         await self.push_frame(frame, direction)
@@ -605,14 +628,23 @@ class Turns(FrameProcessor):
             self._ending = None
             self._conductor.after_goodbye_hang_up()
 
-    async def _let_it_out(self, before: int) -> None:
+    async def _let_it_out(self, asked: LLMContext) -> None:
         if not self._conductor.takes_turns():
             await self.push_frame(UserTurnResponseCancelFrame())
             return
         # Pipecat says the turn is over just before it writes the caller's words, and an answer
-        # let out first would take its place in front of them.
+        # let out first would take its place in front of them. `asked` holds all there was when the
+        # model was asked, so the words are written once a caller's message is there that is not in
+        # it. Not told by how many there are: a recogniser that ends the turn with its last words
+        # may have them written before this stage is asked.
+        known = {id(message) for message in asked.messages}
         for _ in range(_WRITTEN_STEPS):
-            if len(self._ledger.context.messages) > before:
+            if any(
+                isinstance(message, dict)
+                and message.get("role") == "user"
+                and id(message) not in known
+                for message in reversed(self._ledger.context.messages)
+            ):
                 break
             await asyncio.sleep(0.001)
         if self._line or self._closes:

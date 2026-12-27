@@ -17,7 +17,7 @@ import { goneIsDone } from "./gone";
 import { untilRefused } from "./queryRetry";
 import type { components } from "./schema";
 import { clearStillInScripts, noteStillInScripts, type Removed } from "./stillInScripts";
-import { knowsKey } from "./teach";
+import { knowsKey } from "./sharedKeys";
 
 type Schemas = components["schemas"];
 

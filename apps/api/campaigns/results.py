@@ -43,6 +43,7 @@ from apps.api.crm.lead_definition import BECAME_LEADS_SQL, GOAL_BAND, LEAD_BAND
 from apps.api.crm.note_language import quote, quotes_shown, shown_note
 from apps.api.crm.outcomes import normalise as normalise_outcome
 from apps.api.db.like import contains_pattern, phone_suffix_pattern
+from apps.api.engine.number_gone import those_with_no_such_number
 
 ContactOutcome = Literal[
     "connected",
@@ -56,6 +57,9 @@ ContactOutcome = Literal[
     "not_called",
 ]
 CONTACT_OUTCOMES: tuple[ContactOutcome, ...] = get_args(ContactOutcome)
+
+#: The outcomes under which the phone company may have said that the number does not exist.
+_NOT_REACHED: Final[tuple[ContactOutcome, ...]] = ("failed", "no_answer")
 
 #: How many of the campaign's leads the summary names.
 RECENT_LEADS = 10
@@ -190,6 +194,9 @@ async def contacts_page(
         )
     ).all()
     can_retry = status in ("running", "paused")
+    gone = await those_with_no_such_number(
+        session, [r[7] for r in rows if r[3] in _NOT_REACHED and r[7] is not None]
+    )
     items = []
     for r in rows:
         will_retry = can_retry and r[8] == "pending" and int(r[4]) > 0 and bool(r[11])
@@ -212,6 +219,7 @@ async def contacts_page(
                 "included": bool(r[11]),
                 "business_outcome_label": r[12],
                 "waiting_reason": r[13] if waiting else None,
+                "number_gone": r[7] in gone,
                 "waiting_until": r[6] if waiting and r[6] is not None and r[6] > r[14] else None,
             }
         )

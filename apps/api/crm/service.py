@@ -308,7 +308,7 @@ async def list_calls(
                 # halves are separate branches so each is a plain `CALL_AT DESC` read the
                 # running half answers from `ix_calls_tenant_created` (it is the last
                 # `LIVE_LINE_HORIZON` of rows) and the rest can be read in index order.
-                "WITH page AS (SELECT p.id, p.live FROM ("
+                "WITH page AS (SELECT p.id, p.live, p.id::text AS debit_ref FROM ("
                 f"(SELECT c.id, true AS live, {_CALL_AT} AS call_at FROM calls c "
                 f"{narrowed} {_RUNNING} ORDER BY call_at DESC, c.id DESC LIMIT :window) "
                 "UNION ALL "
@@ -386,15 +386,17 @@ async def list_calls(
 #: the bound or the planner reads every ledger row of the tenant once per call on the page
 #: (4.5 ms a row at 24k debits). A call created on or after the cutoff has its debit after it
 #: too (`record_entry` stamps `clock_timestamp()` after the call row exists); an older call
-#: keeps the unbounded read.
+#: keeps the unbounded read. The id is made text in the page (`page.debit_ref`), not here:
+#: that cast is not leakproof, so under row security it may not run in the index condition,
+#: and the lookup then read every debit of the account for each call on the page.
 _LEDGER_KEY_SINCE: Final = LEDGER_KEY_SINCE_SQL
 _CREDITS_USED_COLUMN = (
     f"(CASE WHEN c.created_at >= {_LEDGER_KEY_SINCE} THEN "
     "(SELECT -sum(l.delta) FROM credit_ledger l WHERE l.tenant_id = c.tenant_id "
-    "AND l.reason = 'usage' AND l.ref = c.id::text AND l.delta < 0 "
+    "AND l.reason = 'usage' AND l.ref = page.debit_ref AND l.delta < 0 "
     f"AND l.occurred_at >= {_LEDGER_KEY_SINCE}) "
     "ELSE (SELECT -sum(l.delta) FROM credit_ledger l WHERE l.tenant_id = c.tenant_id "
-    "AND l.reason = 'usage' AND l.ref = c.id::text AND l.delta < 0) END) AS credits_used"
+    "AND l.reason = 'usage' AND l.ref = page.debit_ref AND l.delta < 0) END) AS credits_used"
 )
 
 #: How many details a call row shows, and how long each value may run before it is cut.

@@ -35,6 +35,7 @@ from whyb_shared.voice_session import (
     SpeechProvider,
 )
 
+from voice_worker.line_out import Played
 from voice_worker.settings import SAMPLE_RATE
 
 #: A carrier sends `start` as soon as its socket is open. Anything that does not is not one.
@@ -256,9 +257,14 @@ class _Plivo(PlivoFrameSerializer):
     no carrier credential."""
 
     def __init__(
-        self, stream: CarrierStream, late: LateAudio, line: CallerLine | None = None
+        self,
+        stream: CarrierStream,
+        late: LateAudio,
+        line: CallerLine | None = None,
+        played: Played | None = None,
     ) -> None:
         self._late = late
+        self._played = played
         self._line = line
         super().__init__(
             stream_id=stream.stream_id,
@@ -269,7 +275,7 @@ class _Plivo(PlivoFrameSerializer):
     async def deserialize(self, data: str | bytes) -> Frame | None:
         stamp: object = None
         # Parsed a second time for the stamp, which Pipecat leaves out: about 3 microseconds.
-        if self._line is not None or not self._late.over:
+        if self._line is not None or self._played is not None or not self._late.over:
             with suppress(ValueError, AttributeError, TypeError):
                 message = json.loads(data)
                 if message.get("event") == "media":
@@ -278,6 +284,9 @@ class _Plivo(PlivoFrameSerializer):
                     seconds = len(str(media.get("payload") or "")) * 3 / 4 / SAMPLE_RATE
                     if self._late.is_old(stamp, seconds):
                         return None
+                elif message.get("event") == "playedStream" and self._played is not None:
+                    self._played.came(message.get("name"))
+                    return None
         frame = await super().deserialize(data)
         _from_caller(self._line, frame, stamp)
         return frame
@@ -326,12 +335,16 @@ def _from_agent(line: CallerLine | None, frame: Frame) -> None:
 
 
 def framing(
-    stream: CarrierStream, on_stop: OnStop, late: LateAudio, line: CallerLine | None = None
+    stream: CarrierStream,
+    on_stop: OnStop,
+    late: LateAudio,
+    line: CallerLine | None = None,
+    played: Played | None = None,
 ) -> FrameSerializer:
     """`line` is told of every sound either way: the caller's to be measured, the agent's so that
-    its echo is not."""
+    its echo is not. `played` is told what Plivo has played."""
     if stream.carrier == "plivo":
-        return _Plivo(stream, late, line)
+        return _Plivo(stream, late, line, played)
     return _Exotel(stream, on_stop, line)
 
 

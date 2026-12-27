@@ -204,6 +204,47 @@ async def test_an_answer_about_an_older_description_is_not_stored(
 
 
 @pytest.mark.rls
+async def test_a_description_already_replaced_or_already_written_for_asks_no_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id, _token = await _tenant("custom", "Rytu Khata")
+    asked: list[str] = []
+
+    async def ask(*args: Any, **kwargs: Any) -> Any:
+        asked.append("asked")
+        return await _answer(_raw())(*args, **kwargs)
+
+    monkeypatch.setattr(worker, "ask_json", ask)
+    older = await _describe(tenant_id, '[{"name": "Crop records"}]')
+    newer = await _describe(tenant_id, '[{"name": "Soil tests"}]')
+    outcomes = [
+        await worker.write_profile_wording({}, {"tenant_id": str(tenant_id), "known": known})
+        for known in (older, newer)
+    ]
+    assert outcomes == ["superseded", "written"]
+    assert len(asked) == 1
+    async with tenant_session(tenant_id) as session:
+        assert not await profile_wording.maybe_write_profile_wording(session, tenant_id=tenant_id)
+
+
+@pytest.mark.rls
+async def test_an_answer_about_a_description_that_changed_meanwhile_is_not_stored(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id, token = await _tenant("custom", "Rytu Khata")
+    known = await _describe(tenant_id, '[{"name": "Crop records"}]')
+
+    async def changes_meanwhile(*args: Any, **kwargs: Any) -> Any:
+        await _describe(tenant_id, '[{"name": "Soil tests"}]')
+        return await _answer(_raw())(*args, **kwargs)
+
+    monkeypatch.setattr(worker, "ask_json", changes_meanwhile)
+    payload = {"tenant_id": str(tenant_id), "known": known}
+    assert await worker.write_profile_wording({}, payload) == "superseded"
+    assert (await _profile(token))["wording"]["drafted"] is False
+
+
+@pytest.mark.rls
 async def test_a_refusal_stores_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     tenant_id, token = await _tenant("custom", "Beta Traders")
     known = await _describe(tenant_id, '[{"name": "Rice"}]')

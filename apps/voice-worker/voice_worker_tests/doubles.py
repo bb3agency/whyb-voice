@@ -90,6 +90,8 @@ class CallWorld:
     #: From the end of speech to the final words, and the partial ones when they differ from them.
     final_wait_s: float = 0.03
     partial_words: str = ""
+    #: How many of the next final words come empty, though there were partial ones: a noise.
+    empty_finals: int = 0
     #: Asked to find the language itself, what the hearing says each turn was in; and what the same
     #: sound is heard as when it is told, how long that takes, and what it was sent.
     heard_in: deque[str] = field(default_factory=deque)
@@ -214,6 +216,9 @@ class CallWorld:
     store_asked: list[dict[str, Any]] = field(default_factory=list)
     store_fails: list[int] = field(default_factory=list)
     store_kept: list[str] = field(default_factory=list)
+    #: The status every request that names what is held fails with, and how late its answer is.
+    held_fails: int = 0
+    held_wait_s: float = 0.0
     #: The HTTP statuses the next requests of a model are failed with, by model.
     model_fails: dict[str, list[int]] = field(default_factory=dict)
     #: The session asks the model twice where it is slow, so a request dropped is no early answer.
@@ -484,6 +489,12 @@ def build(world: World) -> FastAPI:
             if {"systemInstruction", "tools", "toolConfig"} & set(body):
                 call.refused.append("sent beside the cache")
                 return _refusal(400, "in the cache and the request", "INVALID_ARGUMENT")
+            await asyncio.sleep(call.held_wait_s)
+            if call.held_wait_s and await request.is_disconnected():
+                return Response(status_code=499)
+            if call.held_fails:
+                call.asked.append({"model": model, **body})
+                return _refusal(call.held_fails, "no", "UNAVAILABLE")
         if (wrong := refused_by_google(model, body)) is not None:
             call.refused.append(wrong)
             return _refusal(400, wrong, "INVALID_ARGUMENT")
@@ -650,6 +661,9 @@ def build(world: World) -> FastAPI:
                         if call.late_words:
                             await partial(call.late_words.split())
                         await asyncio.sleep(call.final_wait_s)
+                        if call.empty_finals:
+                            call.empty_finals -= 1
+                            words = ""
                         final = {"event": "transcript.final", "text": words}
                         if ws.query_params["language_code"] == "auto":
                             found = call.heard_in.popleft() if call.heard_in else "te-IN"

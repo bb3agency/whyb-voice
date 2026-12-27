@@ -32,7 +32,7 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import ROUND_FLOOR, Decimal
 from typing import Any, Final, Literal, NamedTuple, cast
 from uuid import UUID
@@ -57,6 +57,7 @@ from apps.api.billing.credit_packs import PACK_CATALOGUE, CreditPack, pack_paid_
 from apps.api.billing.list_rates import card_at
 from apps.api.billing.models import (
     GRANTED_CREDIT_REASONS,
+    LEDGER_KEY_SINCE,
     LEDGER_KEY_SINCE_SQL,
     PAID_CREDIT_REASONS,
     PLATFORM_ABSORBED_UNIT_TYPES,
@@ -2642,10 +2643,21 @@ class MonthSeconds:
     #: or one this build cannot place, counts as Clear: a minute not proven to be Studio is
     #: never priced at the Studio rate.
     by_voice: dict[str, Decimal]
+    #: Distinct calls with usage in the same rows (`_CALLS_COUNTED_SQL`).
+    calls: int
 
 
 #: The voice a row's minutes were spoken in, as the meter stamped it (`pipeline._meter`).
 _ROW_VOICE_SQL: Final = "COALESCE(meta->>'voice_tier', '')"
+
+
+#: Which of a month's rows count a call as used: the distinct `call_id`s over these. The
+#: carrier's CDR lands as an `other` row (`apps/workers/carrier_events`) for a busy or
+#: unanswered dial the carrier charged us for, which the client was never metered for. A
+#: correction row (`billing/cost_unit.py`) is also `other` and always sits beside a metered
+#: row of its own call, so leaving the type out drops nothing else. A dashboard-assist row
+#: carries no `call_id`, which `COUNT(DISTINCT)` ignores.
+_CALLS_COUNTED_SQL: Final = "unit_type <> 'other'"
 
 
 async def rung_seconds(
@@ -2684,17 +2696,23 @@ async def rung_seconds(
         await session.execute(
             # NUMERIC end to end — a SUM of NUMERIC columns and a SUM of their products.
             # Nothing on this path becomes a float (hard rule 7).
+            # Folded per call first, so the calls are counted out of the same scan.
             text(
-                "SELECT tier, llm_model, voice, COALESCE(SUM(secs), 0), COALESCE(SUM(cost), 0) "
-                "FROM ("
-                f"  SELECT {_ROW_TIER_SQL} AS tier, "
+                "WITH per_call AS MATERIALIZED ("
+                f"  SELECT call_id, {_ROW_TIER_SQL} AS tier, "
                 f"   {_SURCHARGED_MODEL_SQL} AS llm_model, "
                 f"   {_ROW_VOICE_SQL} AS voice, "
-                f"    {_BILLED_SECS_SQL} AS secs, "
-                f"   {_ROW_COST_SQL} AS cost "
-                f"  FROM usage_events WHERE tenant_id = :tid AND {_IST_MONTH_WINDOW} "
-                f"  AND {_NOT_AI_UNITS}{_paid_rows(paid_only)}"
-                ") attributed GROUP BY tier, llm_model, voice"
+                f"   SUM({_BILLED_SECS_SQL}) FILTER (WHERE {_NOT_AI_UNITS}) AS secs, "
+                f"   SUM({_ROW_COST_SQL}) FILTER (WHERE {_NOT_AI_UNITS}) AS cost, "
+                f"   bool_or({_NOT_AI_UNITS}) AS priced, "
+                f"   bool_or({_CALLS_COUNTED_SQL}) AS counted "
+                f"  FROM usage_events WHERE tenant_id = :tid AND {_IST_MONTH_WINDOW}"
+                f"{_paid_rows(paid_only)} GROUP BY 1, 2, 3, 4"
+                ") SELECT tier, llm_model, voice, COALESCE(SUM(secs), 0), "
+                "COALESCE(SUM(cost), 0), NULL::bigint "
+                "FROM per_call WHERE priced GROUP BY tier, llm_model, voice "
+                "UNION ALL SELECT NULL, NULL, NULL, 0, 0, COUNT(DISTINCT call_id) "
+                "FROM per_call WHERE counted"
             ),
             {"tid": tenant_id, **_month_bounds(month, since=since), **_surcharge_binds()},
         )
@@ -2704,7 +2722,11 @@ async def rung_seconds(
     cost = dict.fromkeys(OVERAGE_RUNGS, Decimal("0"))
     by_model: dict[str, Decimal] = {UNSURCHARGED_MODEL: Decimal("0")}
     by_voice: dict[str, Decimal] = dict.fromkeys(VOICE_TIER_LABELS, Decimal("0"))
-    for label, model, voice, secs, spent in rows:
+    calls = 0
+    for label, model, voice, secs, spent, counted in rows:
+        if counted is not None:
+            calls = int(counted)
+            continue
         # An unrecognised label is treated as unattributed rather than trusted: a tier
         # this module does not know is not a tier it can price.
         key = str(label) if str(label) in _NAMED_RUNGS else UNATTRIBUTED_RUNG
@@ -2719,7 +2741,11 @@ async def rung_seconds(
         by_model[bucket] = by_model.get(bucket, Decimal("0")) + secs_d
         by_voice[stored_voice_tier(str(voice)) or VALUE_VOICE_TIER] += secs_d
     return MonthSeconds(
-        by_rung=seconds, cost_by_rung=cost, by_llm_model=by_model, by_voice=by_voice
+        by_rung=seconds,
+        cost_by_rung=cost,
+        by_llm_model=by_model,
+        by_voice=by_voice,
+        calls=calls,
     )
 
 
@@ -2777,6 +2803,8 @@ class MonthTotals:
     by_llm_model: dict[str, Decimal]
     #: The third allocation of the same total: minutes per voice tier.
     by_voice: dict[str, Decimal]
+    #: Distinct calls with usage in the period, out of the same read (`MonthSeconds.calls`).
+    calls: int
 
 
 async def _tier_totals(
@@ -2840,6 +2868,7 @@ async def _tier_totals(
         cost_by_rung=read.cost_by_rung,
         by_llm_model=llm_model_minutes(read.by_llm_model),
         by_voice=_minutes_from_seconds(read.by_voice, tuple(VOICE_TIER_LABELS)),
+        calls=read.calls,
     )
 
 
@@ -3256,39 +3285,6 @@ async def month_increment(
     )
 
 
-async def _month_call_count(
-    session: AsyncSession,
-    *,
-    tenant_id: UUID,
-    month: str,
-    since: datetime | None = None,
-    paid_only: bool = False,
-) -> int:
-    """Distinct calls with usage in `month`, floored at `since` (`_month_bounds`).
-
-    `tenant_id` is named in the predicate, not left to RLS alone, so the answer depends on
-    the argument rather than on which session it was handed. Not filtered to call rows: a
-    dashboard-assist row carries no `call_id` and `COUNT(DISTINCT)` ignores NULLs.
-
-    `unit_type <> 'other'` IS needed: the carrier's CDR lands as an `other` row
-    (`apps/workers/carrier_events`) for a busy or unanswered dial the carrier charged us
-    for, which the client was never metered for. A correction row (`billing/cost_unit.py`)
-    is also `other` and always sits beside a metered row of its own call, so excluding the
-    type drops nothing else.
-    """
-    row = (
-        await session.execute(
-            text(
-                "SELECT COUNT(DISTINCT call_id) "
-                f"FROM usage_events WHERE tenant_id = :tid AND {_IST_MONTH_WINDOW} "
-                f"AND unit_type <> 'other'{_paid_rows(paid_only)}"
-            ),
-            {"tid": tenant_id, **_month_bounds(month, since=since)},
-        )
-    ).first()
-    return int(row[0] or 0) if row else 0
-
-
 @dataclass(frozen=True, slots=True)
 class _PricedPeriod:
     """One month's counting period, read and priced: what `usage_summary` publishes and
@@ -3361,9 +3357,6 @@ async def _price_period(
         session, tenant_id=tenant_id, month=period, since=epoch, paid_only=paid_only
     )
     tier_minutes = totals.by_rung
-    calls = await _month_call_count(
-        session, tenant_id=tenant_id, month=period, since=epoch, paid_only=paid_only
-    )
 
     # WHICH PLAN PRICES THIS MONTH. Not the newest row — the row whose valid-time
     # window contains `priced_at` (`billing/plans.py`). For a closed month that instant
@@ -3432,7 +3425,7 @@ async def _price_period(
         window=window,
         lot_charges=lot_charges,
         totals=totals,
-        calls=calls,
+        calls=totals.calls,
         plan=plan,
         included=included,
         overage_rate=overage_rate,
@@ -3466,7 +3459,17 @@ async def period_billed_inr(session: AsyncSession, *, tenant_id: UUID, month: st
 async def usage_summary(
     session: AsyncSession, *, tenant_id: UUID, month: str | None = None
 ) -> dict[str, Any]:
-    """What the client used this billing month, in their terms.
+    """`usage_with_charges`' panel alone."""
+    panel, _charges = await usage_with_charges(session, tenant_id=tenant_id, month=month)
+    return panel
+
+
+async def usage_with_charges(
+    session: AsyncSession, *, tenant_id: UUID, month: str | None = None
+) -> tuple[dict[str, Any], LotCharges]:
+    """What the client used this billing month, in their terms, and what the WHOLE month's
+    calls took off the wallet, for a statement or a margin made beside it: the panel's own
+    reading where it counts the whole month, a second one only when a trial's start cuts it.
 
     Minutes come from `telephony_s`, which is the unit we bill on; the other unit types
     are inputs to OUR cost and are deliberately not shown as separate line items,
@@ -3640,7 +3643,7 @@ async def usage_summary(
     )
     second_rate_display = rate_to_display(value_rate) if value_rate is not None else None
 
-    return {
+    panel = {
         "month": period,
         "minutes_used": minutes,
         "calls": calls,
@@ -3759,6 +3762,12 @@ async def usage_summary(
         "studio_charges_inr": voice_charges[PREMIUM_VOICE_TIER],
         "studio_label": VOICE_TIER_LABELS[PREMIUM_VOICE_TIER],
     }
+    whole_month = (
+        p.lot_charges
+        if p.window.epoch is None
+        else await voice_tier_usage(session, tenant_id=tenant_id, month=period)
+    )
+    return panel, whole_month
 
 
 def month_charges_inr(*, monthly_fee_inr: Decimal | None, calling_inr: Decimal) -> Decimal:
@@ -3842,47 +3851,104 @@ def month_charges_inr(*, monthly_fee_inr: Decimal | None, calling_inr: Decimal) 
 #: counted from — so the two cannot describe different months. `spend_state` attributes by
 #: `ist_billing_month(ended_at)` and this is that rule, applied to the ledger.
 #:
-#: `u.call_id::text = e.ref` rather than `e.ref::uuid`: a `usage` row's ref is a call id
-#: today, but a dashboard-AI debit's is not a UUID at all, and casting the COLUMN would
-#: fail the whole statement on one such row rather than simply not matching it.
+#: `call_id::text` rather than `e.ref::uuid`: a `usage` row's ref is a call id today, but a
+#: dashboard-AI debit's is not a UUID at all, and casting the COLUMN would fail the whole
+#: statement on one such row rather than simply not matching it.
 #:
 #: `e.occurred_at >= :month_from` is a floor and not the window: a debit is written when the
 #: call is metered, which is never BEFORE the call, so it bounds the scan without excluding
-#: anything the EXISTS would have kept.
-_CALL_IN_MONTH = (
-    "e.occurred_at >= :month_from AND EXISTS ("
-    "SELECT 1 FROM usage_events u WHERE u.tenant_id = e.tenant_id AND u.call_id::text = e.ref "
+#: anything the month's calls would have matched.
+_CALL_IN_MONTH: Final = (
+    "spoken AS MATERIALIZED (SELECT DISTINCT u.call_id::text AS ref FROM usage_events u "
+    "WHERE u.tenant_id = :tid AND u.call_id IS NOT NULL "
     "AND u.occurred_at >= :month_from AND u.occurred_at < :month_to)"
 )
+_DEBITS_SINCE_MONTH: Final = (
+    "SELECT e.ref, e.meta FROM credit_ledger e JOIN spoken s ON s.ref = e.ref "
+    "WHERE e.tenant_id = :tid AND e.reason = 'usage' AND e.occurred_at >= :month_from"
+)
 
-_VOICE_SPLIT_SQL: Final = (
-    "SELECT split->>'voice_tier' AS tier, "
+#: How long after a month's end its calls are looked for in the ledger row by row. Nearly every
+#: debit is written minutes after its call; a later one is found by the call's own key.
+_SETTLING: Final = timedelta(days=3)
+
+#: Every wallet split of the month's calls, summed by what a reader tells them apart by. One
+#: statement for the voices, the extra and the statement's lines, so the three are one reading.
+#: `on_call` says the split's row also carries a `call` split (`_lot_charges`, the extra).
+_SPLIT_SUMS: Final = (
+    "SELECT split->>'kind' AS kind, split->>'voice_tier' AS tier, "
+    "(split->>'inr_per_min')::numeric AS rate, "
+    """d.meta->'lots' @> '[{"kind": "call"}]' AS on_call, """
     "COALESCE(SUM((split->>'minutes')::numeric), 0) AS minutes, "
     "COALESCE(SUM((split->>'credits')::numeric), 0) AS charged "
-    "FROM credit_ledger e, LATERAL jsonb_array_elements(e.meta->'lots') AS split "
-    f"WHERE e.tenant_id = :tid AND e.reason = 'usage' AND {_CALL_IN_MONTH} "
-    "AND split->>'kind' = 'call' GROUP BY 1"
+    "FROM debits d, LATERAL jsonb_array_elements(d.meta->'lots') AS split "
+    "GROUP BY 1, 2, 3, 4 ORDER BY 1, 2, 3, 4"
 )
+_MONTH_SPLITS_SQL: Final = f"WITH {_CALL_IN_MONTH}, debits AS ({_DEBITS_SINCE_MONTH}) {_SPLIT_SUMS}"
+#: The same for a month that ended more than `_SETTLING` ago: the ledger is read up to
+#: `:settled_by`, and only a call with no debit by then is looked up on its own. Without the
+#: bound a closed month reads every debit the account took since. A call has one debit
+#: (`ux_credit_ledger_tenant_reason_ref`), which is what makes the two halves the whole, so a
+#: month from before that key existed is read the first way.
+_CLOSED_MONTH_SPLITS_SQL: Final = (
+    f"WITH {_CALL_IN_MONTH}, "
+    f"settled AS MATERIALIZED ({_DEBITS_SINCE_MONTH} AND e.occurred_at < :settled_by), "
+    "debits AS (SELECT meta FROM settled UNION ALL "
+    "SELECT late.meta FROM (SELECT ref FROM spoken EXCEPT SELECT ref FROM settled) s, "
+    "LATERAL (SELECT e.meta FROM credit_ledger e WHERE e.tenant_id = :tid "
+    "AND e.reason = 'usage' AND e.ref = s.ref AND e.occurred_at >= :settled_by "
+    f"AND e.occurred_at >= {LEDGER_KEY_SINCE_SQL}) late) {_SPLIT_SUMS}"
+)
+
+
+@dataclass(frozen=True, slots=True)
+class _SplitSum:
+    kind: str | None
+    tier: str | None
+    rate: Decimal | None
+    on_call: bool
+    minutes: Decimal
+    charged: Decimal
+
+
+async def _month_splits(
+    session: AsyncSession, *, tenant_id: UUID, month: str, since: datetime | None = None
+) -> list[_SplitSum]:
+    bounds = _month_bounds(month, since=since)
+    settled_by = bounds["month_to"] + _SETTLING
+    closed = settled_by < datetime.now(UTC) and bounds["month_from"] >= LEDGER_KEY_SINCE
+    binds: dict[str, Any] = {"tid": tenant_id, **bounds}
+    if closed:
+        binds["settled_by"] = settled_by
+    rows = await session.execute(
+        text(_CLOSED_MONTH_SPLITS_SQL if closed else _MONTH_SPLITS_SQL), binds
+    )
+    return [
+        _SplitSum(
+            kind=kind,
+            tier=tier,
+            rate=None if rate is None else Decimal(str(rate)),
+            on_call=bool(on_call),
+            minutes=Decimal(str(minutes or 0)),
+            charged=Decimal(str(charged or 0)),
+        )
+        for kind, tier, rate, on_call, minutes, charged in rows.all()
+    ]
+
 
 #: THE MONEY TAKEN OFF THE WALLET FOR CALLING THAT IS NOT MINUTES — today only the D-455
 #: model surcharge, which rides a call's own `usage` row as an `ai_assist` split
 #: (`charge_for_call`).
 #:
-#: **THE `EXISTS` IS WHAT MAKES THIS "CALLING" RATHER THAN "EVERYTHING".** A dashboard-AI
+#: **`on_call` IS WHAT MAKES THIS "CALLING" RATHER THAN "EVERYTHING".** A dashboard-AI
 #: block is an `ai_assist` split too, on a row of its own with no call splits on it; adding
 #: those rupees to a month's CALLING charge would bill a client for the copilot under the
 #: heading of their phone calls, which is neither what the panel says nor what
 #: `calling_revenue_inr` has ever meant. So the predicate is on the ROW: only rows that also
 #: carry a `call` split. A row that carries both is a call and its upgrade, which is exactly
 #: the pair this figure is the second half of.
-_CALL_EXTRA_SPLIT_SQL: Final = (
-    "SELECT COALESCE(SUM((split->>'credits')::numeric), 0) AS charged "
-    "FROM credit_ledger e, LATERAL jsonb_array_elements(e.meta->'lots') AS split "
-    f"WHERE e.tenant_id = :tid AND e.reason = 'usage' AND {_CALL_IN_MONTH} "
-    "AND split->>'kind' = 'ai_assist' "
-    "AND EXISTS (SELECT 1 FROM jsonb_array_elements(e.meta->'lots') AS c "
-    "            WHERE c->>'kind' = 'call')"
-)
+def _call_extra(splits: Sequence[_SplitSum]) -> Decimal:
+    return sum((s.charged for s in splits if s.kind == "ai_assist" and s.on_call), Decimal("0"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -3905,6 +3971,8 @@ class LotCharges:
 
     by_voice: Mapping[str, VoiceUsage]
     extra_inr: Decimal
+    #: The sums the two above were made of, still apart by rate: a statement's lines.
+    splits: Sequence[_SplitSum] = ()
 
     @property
     def total_inr(self) -> Decimal:
@@ -3978,53 +4046,46 @@ async def voice_tier_usage(
     as a NAMED error row — and it is not a reason for this function to answer a number it
     knows is short.
     """
-    binds = {"tid": tenant_id, **_month_bounds(month, since=since)}
-    rows = (await session.execute(text(_VOICE_SPLIT_SQL), binds)).all()
-    # Both rungs always present, at zero where nothing was spoken — see the docstring.
+    return _lot_charges(
+        month, await _month_splits(session, tenant_id=tenant_id, month=month, since=since)
+    )
+
+
+def _lot_charges(month: str, splits: Sequence[_SplitSum]) -> LotCharges:
+    # Both rungs always present, at zero where nothing was spoken: `voice_tier_usage`.
     minutes = dict.fromkeys(VOICE_TIER_LABELS, Decimal("0"))
     charged = dict.fromkeys(VOICE_TIER_LABELS, Decimal("0"))
-    for stored, row_minutes, row_charged in rows:
-        tier = stored_voice_tier(str(stored))
+    for split in splits:
+        if split.kind != "call":
+            continue
+        tier = stored_voice_tier(str(split.tier))
         if tier is None:
             raise ValueError(
-                f"{month}'s wallet debits carry call splits spelled {stored!r}, which "
+                f"{month}'s wallet debits carry call splits spelled {split.tier!r}, which "
                 "this build cannot place on a rung. Those rupees were taken off the "
                 "wallet and may not be dropped from the month's calling total — teach "
                 "`rates.stored_voice_tier` the spelling, or the statement will disagree "
                 "with the ledger it is derived from."
             )
-        minutes[tier] += Decimal(str(row_minutes or 0))
-        charged[tier] += Decimal(str(row_charged or 0))
-    extra = (await session.execute(text(_CALL_EXTRA_SPLIT_SQL), binds)).scalar_one()
+        minutes[tier] += split.minutes
+        charged[tier] += split.charged
     return LotCharges(
         by_voice={
             tier: VoiceUsage(minutes=minutes[tier], charged_inr=charged[tier])
             for tier in VOICE_TIER_LABELS
         },
-        extra_inr=Decimal(str(extra or 0)),
+        extra_inr=_call_extra(splits),
+        splits=splits,
     )
 
 
-#: A month's call splits grouped by the voice and the lot rate they were charged at — the
-#: rows `voice_tier_usage` sums by voice alone, kept apart by rate so a statement line can
-#: quote the rate its minutes were drawn at.
-_CALL_LINE_SPLIT_SQL: Final = (
-    "SELECT split->>'voice_tier' AS tier, (split->>'inr_per_min')::numeric AS rate, "
-    "COALESCE(SUM((split->>'minutes')::numeric), 0) AS minutes, "
-    "COALESCE(SUM((split->>'credits')::numeric), 0) AS charged "
-    "FROM credit_ledger e, LATERAL jsonb_array_elements(e.meta->'lots') AS split "
-    f"WHERE e.tenant_id = :tid AND e.reason = 'usage' AND {_CALL_IN_MONTH} "
-    "AND split->>'kind' = 'call' GROUP BY 1, 2 ORDER BY 1, 2"
-)
-
-
 async def prepaid_call_statement_lines(
-    session: AsyncSession, *, tenant_id: UUID, month: str
+    session: AsyncSession, *, tenant_id: UUID, month: str, charges: LotCharges | None = None
 ) -> list[dict[str, Any]]:
     """The statement lines for a prepaid month's calling, out of the wallet debits.
 
     One line per (voice, lot rate), plus one for the model upgrade the same call rows
-    carried (D-455's `ai_assist` split on a call row, `_CALL_EXTRA_SPLIT_SQL`). The lines
+    carried (D-455's `ai_assist` split on a call row, `_call_extra`). The lines
     sum to `voice_tier_usage(...).total_inr` over the same whole-month window — the credit
     the month's calling actually drew — and that is the figure a prepaid statement must
     reconcile to. Each voice's lines sum to what the dashboard shows for it
@@ -4038,28 +4099,20 @@ async def prepaid_call_statement_lines(
     postpaid motion can multiply out exactly because they are priced once, here, rather
     than per call.
 
-    Whole IST month, no trial epoch: `_month_bounds`' own rule for the invoice.
+    Whole IST month, no trial epoch: `_month_bounds`' own rule for the invoice. `charges` is
+    that month as the caller already read it (`usage_with_charges`).
     """
-    binds = {"tid": tenant_id, **_month_bounds(month)}
+    if charges is None:
+        charges = await voice_tier_usage(session, tenant_id=tenant_id, month=month)
+    by_voice, extra = charges.in_paise()
     merged: dict[tuple[VoiceTier, Decimal], tuple[Decimal, Decimal]] = {}
-    for stored, rate, row_minutes, row_charged in (
-        await session.execute(text(_CALL_LINE_SPLIT_SQL), binds)
-    ).all():
-        tier = stored_voice_tier(str(stored))
+    for split in charges.splits:
+        tier = stored_voice_tier(str(split.tier)) if split.kind == "call" else None
         if tier is None:
-            # `voice_tier_usage`'s refusal, for its reason: these rupees were drawn and a
-            # statement that dropped them would disagree with the ledger.
-            raise ValueError(
-                f"{month}'s wallet debits carry call splits spelled {stored!r}, which this "
-                "build cannot place on a rung."
-            )
-        key = (tier, Decimal(str(rate)))
+            continue
+        key = (tier, Decimal(str(split.rate)))
         minutes, charged = merged.get(key, (Decimal("0"), Decimal("0")))
-        merged[key] = (
-            minutes + Decimal(str(row_minutes or 0)),
-            charged + Decimal(str(row_charged or 0)),
-        )
-    by_voice, extra = (await voice_tier_usage(session, tenant_id=tenant_id, month=month)).in_paise()
+        merged[key] = (minutes + split.minutes, charged + split.charged)
     lines: list[dict[str, Any]] = []
     for tier in sorted({tier for tier, _rate in merged}):
         rates = sorted(rate for held, rate in merged if held == tier)
@@ -4411,7 +4464,7 @@ async def margin_for_tenant(
     D-12 says G2 gates on, and a founder pricing against a margin has to know which legs
     are in it.
     """
-    usage = await usage_summary(session, tenant_id=tenant_id, month=month)
+    usage, charges = await usage_with_charges(session, tenant_id=tenant_id, month=month)
     # OUR COST HAS ONE DEFINITION AND THIS IS IT. This function used to carry its own
     # `SUM(qty * COALESCE(unit_cost_paid, 0))` — the same expression `_tier_totals`
     # already spells, in a second SQL string with a second predicate, for a number that
@@ -4443,10 +4496,9 @@ async def margin_for_tenant(
     revenue = month_charges_inr(
         monthly_fee_inr=usage["monthly_fee_inr"],
         # WHAT THE PREPAID WALLET WAS ACTUALLY CHARGED (D-547), read from the same lot
-        # splits `usage_summary` published the per-voice figures from, over the same
-        # counting window. Re-read here rather than threaded out through that function's
-        # dict because the dict is the CLIENT's panel (`UsagePanelOut`) and this is not a
-        # field of it — `month` and `counter_epoch` are what make the two reads agree.
+        # splits `usage_summary` published the per-voice figures from. Beside that
+        # function's dict and not in it, because the dict is the CLIENT's panel
+        # (`UsagePanelOut`) and this is not a field of it.
         #
         # A period ON US contributes ₹0.00 calling revenue and that is the honest figure:
         # nothing was charged. Its overage and surcharge are priced over the trial's free
@@ -4455,9 +4507,7 @@ async def margin_for_tenant(
         # the loss it is, which is what `trials.trial_cost_to_us_inr` exists to size.
         calling_inr=calling_revenue_inr(
             plan_tier=tier,
-            prepaid_charged_inr=(
-                await voice_tier_usage(session, tenant_id=tenant_id, month=str(usage["month"]))
-            ).total_inr,
+            prepaid_charged_inr=charges.total_inr,
             overage_cost_inr=_ZERO_PAISE if trial_view else usage["overage_cost_inr"],
             llm_surcharge_inr=_ZERO_PAISE if trial_view else usage["llm_surcharge_inr"],
         ),
@@ -4478,7 +4528,7 @@ async def margin_for_tenant(
         # the client's trial boundary (`counter_epoch`), so they would leave a converted
         # client's trial calls out of a card whose cost includes them.
         "minutes_used": sum(totals.by_rung.values(), _ZERO_PAISE),
-        "calls": await _month_call_count(session, tenant_id=tenant_id, month=str(usage["month"])),
+        "calls": totals.calls,
         "revenue_inr": to_paise(revenue),
         "rental_revenue_inr": to_paise(rental),
         "cost_inr": cost_inr,

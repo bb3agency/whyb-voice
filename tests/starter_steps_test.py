@@ -15,6 +15,7 @@ What is under test:
 
 from __future__ import annotations
 
+import json
 import uuid
 from typing import Any
 
@@ -257,9 +258,43 @@ async def test_steps_are_written_for_what_it_sells_and_never_for_an_older_list(
     await _services(tenant_id, '[{"name": "Crop records"}, {"name": "Soil tests"}]')
     async with tenant_session(tenant_id) as session:
         assert await starter_plans.maybe_write_starter_steps(session, tenant_id=tenant_id) is True
-    monkeypatch.setattr(worker, "ask_json", _answer(_all_raw("Stale")))
-    assert await worker.write_starter_steps({}, payload) == "superseded"
+
+    async def changes_meanwhile(*args: Any, **kwargs: Any) -> Any:
+        await _services(tenant_id, '[{"name": "Soil tests"}]')
+        return await _answer(_all_raw("Stale"))(*args, **kwargs)
+
+    monkeypatch.setattr(worker, "ask_json", changes_meanwhile)
+    current = {"tenant_id": str(tenant_id), "known": await _known(tenant_id)}
+    assert await worker.write_starter_steps({}, current) == "superseded"
     assert (await _next_agent(tenant_id, "answer_calls"))[1][0].startswith("Crop")
+
+
+@pytest.mark.rls
+async def test_a_description_already_replaced_or_already_written_for_asks_no_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF five edits of the list, saved before the worker reaches the first, pay for five
+    answers of which four are thrown away; or if saving the same words again pays for another."""
+    tenant_id, _token = await _tenant("custom", "Rytu Khata")
+    asked: list[str] = []
+
+    async def ask(*args: Any, **kwargs: Any) -> Any:
+        asked.append("asked")
+        return await _answer(_all_raw("Crop"))(*args, **kwargs)
+
+    monkeypatch.setattr(worker, "ask_json", ask)
+    queued = []
+    for count in range(1, 6):
+        await _services(tenant_id, json.dumps([{"name": f"Crop {n}"} for n in range(count)]))
+        async with tenant_session(tenant_id) as session:
+            assert await starter_plans.maybe_write_starter_steps(session, tenant_id=tenant_id)
+        queued.append({"tenant_id": str(tenant_id), "known": await _known(tenant_id)})
+    outcomes = [await worker.write_starter_steps({}, payload) for payload in queued]
+    assert outcomes == ["superseded"] * 4 + ["written"]
+    assert len(asked) == 1
+
+    async with tenant_session(tenant_id) as session:
+        assert not await starter_plans.maybe_write_starter_steps(session, tenant_id=tenant_id)
 
 
 @pytest.mark.rls

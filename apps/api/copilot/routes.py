@@ -468,6 +468,7 @@ async def ask_copilot(
     # kind, so it needs no new prompt section, no new schema field and no change to the
     # tool loop. It went through `redact()` on the way IN (`memory.redacted_content` is the
     # only writer): memories stay minimised after consent (D-788).
+    remembered = memory.beyond_history(remembered, payload.history)
     if remembered:
         payload = payload.model_copy(
             update={

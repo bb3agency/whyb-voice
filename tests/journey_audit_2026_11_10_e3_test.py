@@ -100,7 +100,7 @@ async def test_a_refusal_by_the_hour_puts_the_previous_try_back(
 
     result = await _tick_one_campaign(tenant_id, campaign_id)
 
-    assert result == {"dialled": 0, "blocked": 1, "exhausted": 0, "shut_out": 1}, result
+    assert result == {"dialled": 0, "blocked": 1, "exhausted": 0}, result
     status, attempts, last_at, last_call, next_at = (await _rows(tenant_id, campaign_id))[
         "+919876720001"
     ]

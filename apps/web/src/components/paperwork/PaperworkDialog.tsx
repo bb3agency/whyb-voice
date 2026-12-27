@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { ActionButton, useActionFeedback, useAsyncAction } from "@/components/arc/feedback";
@@ -18,38 +18,7 @@ import { useFromHere } from "@/lib/useWayBack";
 import { trialPanelKey } from "@/lib/api/trialCalls";
 import { useAcceptPledge, useOutboundPledge } from "@/lib/api/verifyBusiness";
 
-import { PaperworkContext, paperworkKinds, type PaperworkKind, type PaperworkOffer } from "./context";
-
-type Open = { kinds: PaperworkKind[]; retry?: () => void };
-
-/**
- * THE ONE PLACE A PAPERWORK REFUSAL IS RESOLVED (the client realm). A refused action whose
- * reason is an unaccepted agreement, the no-cold-calls pledge or unconfirmed calling numbers
- * opens this dialog where the person is, instead of sending them to a screen the short trial
- * sidebar may hide; accepting runs the refused action again. `useActionFeedback` offers every
- * mutation's refusal here, so a screen wires nothing beyond passing its mutation through it.
- *
- * One refusal is offered once: the same refusal offered again (a screen's own offer, then the
- * feedback hook's for the same failure) keeps the first, whose `retry` is the fuller one.
- */
-export function PaperworkProvider({ children }: { children: ReactNode }) {
-  const [open, setOpen] = useState<Open | null>(null);
-  const offered = useRef<unknown>(null);
-  const offer = useCallback<PaperworkOffer>((source, retry) => {
-    const kinds = paperworkKinds(source);
-    if (kinds.length === 0) return false;
-    if (source !== null && typeof source === "object" && offered.current === source) return true;
-    if (typeof source === "object") offered.current = source;
-    setOpen({ kinds, retry });
-    return true;
-  }, []);
-  return (
-    <PaperworkContext.Provider value={offer}>
-      {children}
-      {open ? <PaperworkDialog kinds={open.kinds} retry={open.retry} onClose={() => setOpen(null)} /> : null}
-    </PaperworkContext.Provider>
-  );
-}
+import type { PaperworkKind } from "./context";
 
 const TITLE: Record<PaperworkKind, string> = {
   agreements: "Accept the agreements first",

@@ -15,7 +15,7 @@ import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tan
 import { needsReauthentication } from "@/lib/authn/problems";
 import { withActionCode } from "@/lib/authn/stepUpPrompt";
 
-import { adminSession, confirmedAdminRequest } from "./admin";
+import { adminSession, confirmedAdminRequest } from "./operatorSession";
 import { apiRequest, apiUpload, type Session } from "./client";
 import type { components } from "./schema";
 

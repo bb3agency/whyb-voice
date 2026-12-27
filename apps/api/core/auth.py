@@ -93,6 +93,7 @@ from apps.api.core.context import (
     Principal,
     Realm,
     bearer_token,
+    named_org,
     note_request_fact,
     principal_var,
 )
@@ -1134,8 +1135,7 @@ async def current_principal(request: Request) -> Principal:
     if memoised is not None:
         return memoised
     principal = _remember_principal(
-        request,
-        await _signed_in_client(_credential(request, "client"), request.headers.get(ORG_HEADER)),
+        request, await _signed_in_client(_credential(request, "client"), named_org(request))
     )
     await charge_tenant_quota(request, principal)
     return principal
@@ -1627,7 +1627,7 @@ async def still_entitled(request: Request, principal: Principal, permission: Per
                 route=_route_template(request),
             )
         else:
-            current = await _load_client_principal(verified, request.headers.get(ORG_HEADER))
+            current = await _load_client_principal(verified, named_org(request))
     except ProblemError:
         return False
     return (

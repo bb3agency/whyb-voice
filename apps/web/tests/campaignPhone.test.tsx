@@ -23,6 +23,7 @@ const PERSON = {
   last_attempt_at: "2026-11-16T05:00:00Z",
   next_attempt_at: null,
   will_retry: false,
+  number_gone: false,
   call_id: "0192f0aa-8888-7000-8000-000000000001",
   goal_reached: null,
   goal_reason: null,
@@ -54,6 +55,23 @@ describe("the campaign screens on a phone", () => {
     const [underPerson] = screen.getAllByText("No answer");
     expect(underPerson.closest("div.sm\\:hidden")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Open the call with Sujatha Reddy" }).className).toContain("touch:min-w-11");
+  });
+
+  it("says why a number that does not exist is not rung again", async () => {
+    await renderClientPage(
+      <ContactResults slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} maxAttempts={3} live={false} canWrite refusal={undefined} />,
+      {
+        "/v1/me": OWNER_ME,
+        [`/v1/campaigns/${FIXTURE_CAMPAIGN_ID}/contacts?limit=10&offset=0`]: contactsFixture({
+          items: [{ ...PERSON, outcome: "failed" as const, number_gone: true }, { ...PERSON, id: "0192f0aa-7777-7000-8000-000000000002" }],
+          total: 2,
+          everyone: 2,
+          included: 2,
+        }),
+      },
+    );
+    // One person of the two, shown once beside them and once under them on a phone.
+    expect(await screen.findAllByText("This number does not exist. Check it.")).toHaveLength(2);
   });
 
   it("makes a fold's coloured pill and Collapse all thumb-sized", async () => {

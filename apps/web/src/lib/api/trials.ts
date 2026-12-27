@@ -50,7 +50,7 @@ import { needsReauthentication } from "@/lib/authn/problems";
 import { withActionCode } from "@/lib/authn/stepUpPrompt";
 import { lookup } from "@/lib/lookup";
 
-import { endTrialConfirmation } from "./admin";
+import { endTrialConfirmation } from "./operatorSession";
 import { apiRequest, type Session } from "./client";
 import { invalidatePaymentCredited, invalidateWallet } from "./credits";
 

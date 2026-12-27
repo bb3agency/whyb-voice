@@ -58,8 +58,10 @@ in front of. `remember_exchange` writes one row and returns.
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from itertools import pairwise
 from typing import Any, Final
 from uuid import UUID
 
@@ -68,8 +70,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.plans import IST
 from apps.api.copilot.models import MAX_CONTENT_CHARS, SEARCH_CONFIG
-from apps.api.copilot.prompt import xml_attr, xml_text
-from apps.api.copilot.schemas import clipped
+from apps.api.copilot.schemas import CopilotTurn, clipped
 from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
 from apps.workers.redaction import redact
@@ -96,6 +97,10 @@ RECALL_CHAR_BUDGET: Final = 1_200
 #: One item's share, so a single long memory cannot consume the whole budget and leave the
 #: other five silently dropped.
 RECALL_ITEM_CHARS: Final = 300
+
+#: The most of a screen's address a rendered memory shows. With the two budgets above it
+#: keeps the whole list inside what one fact may hold (`schemas.CopilotFact.value`).
+RENDERED_ROUTE_CHARS: Final = 90
 
 #: How fast the recency term decays: a memory `RECENCY_HALF_LIFE_DAYS` old scores half what
 #: one written now scores. Seven days is the span over which a console conversation stops
@@ -150,7 +155,7 @@ class RecalledMemory:
     created_at: datetime | None = None
 
 
-def redacted_content(*parts: str, cap: int = MAX_CONTENT_CHARS) -> str:
+def redacted_content(*parts: str, cap: int = MAX_CONTENT_CHARS, written: bool = True) -> str:
     """The parts, joined, redacted and capped — the ONE way text becomes a memory row.
 
     Returns `""` when there is nothing left worth storing, so a caller's `if not content`
@@ -161,12 +166,14 @@ def redacted_content(*parts: str, cap: int = MAX_CONTENT_CHARS) -> str:
     Cap BEFORE the DB sees it, so a violation surfaces as a short memory rather than as
     `ck_copilot_memories_content_cap` in a stack trace. The truncation marker is visible
     on purpose: a model reading a memory should be able to tell it is reading a fragment.
+
+    `written=False` is a comparison with a stored memory, which stores nothing to log about.
     """
     joined = "\n".join(part.strip() for part in parts if part and part.strip())
     if not joined.strip():
         return ""
     result = redact(joined)
-    if result.changed:
+    if result.changed and written:
         # KINDS, never the text and never the value (hard rule 6).
         log.warning("copilot_memory_redacted_on_write", extra={"kinds": len(result.kinds)})
     return _capped(result.text, cap)
@@ -185,6 +192,28 @@ def stored_content(*parts: str, cap: int = MAX_CONTENT_CHARS) -> str:
 
 def _capped(content: str, cap: int = MAX_CONTENT_CHARS) -> str:
     return clipped(content, cap)
+
+
+def _exchange_content(question: str, answer: str, *, written: bool = True) -> str:
+    """One question and answer as a memory's text."""
+    # THE LABELS ARE ADDED ONLY TO PARTS THAT HAVE SOMETHING IN THEM, and this is the one
+    # subtlety in the function. Building `f"Asked: {question}"` unconditionally makes the
+    # string non-blank even when the question is whitespace, so `redacted_content`'s
+    # emptiness test — which is the whole of this function's error handling — could never
+    # fire and an exchange with no content would be stored as the literal "Asked:".
+    # Found by `tests/copilot_memory_test.test_an_empty_exchange_writes_nothing`.
+    return redacted_content(
+        f"Asked: {question}" if question.strip() else "",
+        f"Answered: {answer}" if answer.strip() else "",
+        written=written,
+    )
+
+
+def _shown(content: str) -> str:
+    """A memory's text as recall hands it over: at most `RECALL_ITEM_CHARS`."""
+    if len(content) > RECALL_ITEM_CHARS:
+        return content[: RECALL_ITEM_CHARS - 1].rstrip() + "…"
+    return content
 
 
 async def remember_exchange(
@@ -208,16 +237,7 @@ async def remember_exchange(
     `None` on empty content is not a failure to report: it means the exchange redacted down
     to nothing, which is a person asking a one-word question and getting a one-word answer.
     """
-    # THE LABELS ARE ADDED ONLY TO PARTS THAT HAVE SOMETHING IN THEM, and this is the one
-    # subtlety in the function. Building `f"Asked: {question}"` unconditionally makes the
-    # string non-blank even when the question is whitespace, so `redacted_content`'s
-    # emptiness test — which is the whole of this function's error handling — could never
-    # fire and an exchange with no content would be stored as the literal "Asked:".
-    # Found by `tests/copilot_memory_test.test_an_empty_exchange_writes_nothing`.
-    content = redacted_content(
-        f"Asked: {question}" if question.strip() else "",
-        f"Answered: {answer}" if answer.strip() else "",
-    )
+    content = _exchange_content(question, answer)
     if not content:
         return None
     memory_id = uuid7()
@@ -324,9 +344,7 @@ async def recall(
     recalled: list[RecalledMemory] = []
     spent = 0
     for row in rows:
-        content = str(row[2]).strip()
-        if len(content) > RECALL_ITEM_CHARS:
-            content = content[: RECALL_ITEM_CHARS - 1].rstrip() + "…"
+        content = _shown(str(row[2]).strip())
         if spent + len(content) > RECALL_CHAR_BUDGET:
             # The budget is a STOP, not a skip: the rows are already in blended-score
             # order, so everything after this point scores lower than what was dropped.
@@ -346,42 +364,48 @@ async def recall(
     return tuple(recalled)
 
 
-def render_for_prompt(memories: tuple[RecalledMemory, ...]) -> str:
-    """The recalled memories as one XML block, or `""` when there is nothing to say.
+def beyond_history(
+    memories: tuple[RecalledMemory, ...], history: Sequence[CopilotTurn]
+) -> tuple[RecalledMemory, ...]:
+    """`memories` without the exchanges `history` already carries whole.
 
-    XML-fenced for `prompt.py`'s reason (the screen state is fenced the same way): a block
-    with a name is a block the model can be told to treat as reference rather than as
-    instruction, and untagged prose pasted into a system prompt is indistinguishable from
-    the prompt.
+    The three latest memories are usually the last three exchanges of the conversation still
+    open, which the same request replays in full: the model would read each twice, the second
+    time cut short. One is left out only when the words it would show are exactly those of an
+    exchange in the history; anything that differs is kept."""
+    shown = {
+        _shown(_exchange_content(asked.content, answered.content, written=False))
+        for asked, answered in pairwise(history)
+        if (asked.role, answered.role) == ("user", "assistant")
+    }
+    return tuple(item for item in memories if item.content not in shown)
+
+
+def render_for_prompt(memories: tuple[RecalledMemory, ...]) -> str:
+    """The recalled memories as text, one line each, or `""` when there is nothing to say.
+
+    PLAIN LINES, NOT MARKUP: this becomes the value of a `<fact>`, and `prompt.render_screen`
+    escapes every fact's value. Markup built here arrived escaped a second time, so the model
+    read `&lt;item&gt;` in place of a tag and `&amp;lt;` in place of a `<` the person typed.
+    That one escape, with `prompt.defuse`, is also what keeps a memory from closing the block
+    it stands in; a memory's own line breaks become spaces, so it cannot look like two.
 
     `recent` vs `remembered` is the distinction the model needs and the one a single list
-    destroys — see `RecalledMemory.from_recent`.
-
-    **ESCAPED THROUGH `prompt.xml_text`/`xml_attr`, AND THIS FUNCTION USED TO INTERPOLATE
-    THE STRINGS RAW.** `content` is a person's own question and a model's own answer put
-    back in front of a model, so it is exactly the untrusted-text case those two helpers
-    are public for (`prompt.xml_text`: "the first one to forget `strip_invisible` is an
-    injection carrier"). Raw, a question containing `</memory>` closed the fence a turn
-    later and everything after it read as prompt — the one thing a fence exists to stop —
-    and a `<` in a business name produced a block no parser and no model reads as intended.
-    `redact()` on the way in does not help here: it recognises identifiers, not markup.
+    destroys: see `RecalledMemory.from_recent`.
     """
-    if not memories:
-        return ""
-    lines = ["<memory>"]
+    lines = []
     for item in memories:
-        origin = "recent" if item.from_recent else "remembered"
-        where = f" screen={xml_attr(item.screen_route)}" if item.screen_route else ""
-        on = (
-            f" on={xml_attr(item.created_at.astimezone(IST).date().isoformat())}"
-            if item.created_at is not None
-            else ""
-        )
-        lines.append(
-            f"  <item origin={xml_attr(origin)} kind={xml_attr(item.kind)}{on}{where}>"
-            f"{xml_text(item.content)}</item>"
-        )
-    lines.append("</memory>")
+        about = [
+            "recent" if item.from_recent else "remembered",
+            item.kind,
+            *(
+                [item.created_at.astimezone(IST).date().isoformat()]
+                if item.created_at is not None
+                else []
+            ),
+            *([item.screen_route[:RENDERED_ROUTE_CHARS]] if item.screen_route else []),
+        ]
+        lines.append(f"- {' '.join(' '.join(about).split())}: {' '.join(item.content.split())}")
     return "\n".join(lines)
 
 
@@ -397,6 +421,7 @@ __all__ = [
     "RELEVANT_LIMIT",
     "REMEMBERED_LABEL",
     "RecalledMemory",
+    "beyond_history",
     "recall",
     "redacted_content",
     "remember_exchange",

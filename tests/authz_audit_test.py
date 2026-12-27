@@ -501,6 +501,22 @@ async def test_naming_a_third_orgs_slug_is_403_even_for_a_multi_org_member() -> 
     assert unnamed.status_code == 422, "two memberships and no header must ask, not guess"
     assert unnamed.json()["type"].endswith("/org_required")
 
+    # A browser's plain read names the account in the address, so that it is sent without asking
+    # first; the same membership decides. A header, when there is one, wins, and a write takes the
+    # account from its header only.
+    bearer = {"Authorization": f"Bearer {token}"}
+    b, c = str(org_b["slug"]), str(org_c["slug"])
+    async with _client() as http:
+        foreign_in_address = await http.get(f"/v1/agents?org={c}", headers=bearer)
+        mine_in_address = await http.get(f"/v1/agents?org={b}", headers=bearer)
+        both = await http.get(f"/v1/agents?org={b}", headers={**bearer, "X-Org-Slug": c})
+        write = await http.post(f"/v1/find?org={b}", headers=bearer, json={"term": "ravi"})
+    assert foreign_in_address.status_code == 403, foreign_in_address.text
+    assert mine_in_address.json() == mine.json()
+    assert both.status_code == 403, both.text
+    assert write.status_code == 422, write.text
+    assert write.json()["type"].endswith("/org_required")
+
 
 # ------------------------------------------------------------------- the dev path
 

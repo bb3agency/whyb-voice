@@ -86,7 +86,7 @@ from apps.api.callbacks import service as callbacks
 from apps.api.campaigns.business_window import effective_hours_sql
 from apps.api.campaigns.scheduling import first_dial_not_before
 from apps.api.compliance.call_backs import call_backs_off
-from apps.api.compliance.optout import detect_opt_out
+from apps.api.compliance.optout import OptOutSignal, detect_opt_out
 from apps.api.compliance.service import number_never_dialled
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
@@ -102,6 +102,7 @@ from apps.api.ingest.lead_policy import (
 )
 from apps.api.ingest.service import normalize_phone
 from apps.api.insights.detection import detect_gaps
+from apps.workers.extraction import OfflineExtractor
 
 log = get_logger(__name__)
 
@@ -330,13 +331,19 @@ def refused_another_call(extraction: ExtractionOutput, turns: Sequence[Transcrip
 
 
 def _told_not_to_ring(turns: Sequence[TranscriptTurn]) -> bool:
-    """ "Do not call me", and no call back offered after it, which they may have taken."""
-    told = False
+    """ "Do not call me", and nothing after it that asks for a call or takes the one we offered.
+    An offer they answered with a second no, or with nothing, was not taken."""
+    told = offered = False
     for turn in turns:
-        if turn.speaker == "caller":
-            told = told or wants_no_call_of_ours(in_letters(turn.text))
-        elif offers_call_back(turn.text) or asks_when_to_call(turn.text):
-            told = False
+        said = in_letters(turn.text)
+        if turn.speaker == "agent":
+            offered = offered or offers_call_back(said) or asks_when_to_call(said)
+        elif turn.speaker == "caller" and said.strip():
+            if wants_no_call_of_ours(said):
+                told = True
+            elif asks_our_call(said) or (offered and not OfflineExtractor.denies(turn.text)):
+                told = False
+            offered = False
     return told
 
 
@@ -502,6 +509,56 @@ async def corrected_booking(
     return Booked(callback_id=moved[0], at=moved[1], time_from="caller")
 
 
+@dataclass(frozen=True, slots=True)
+class RefusedOnTheCall:
+    """The caller refused another call on the call this call back was promised on."""
+
+    call_id: UUID
+    #: They said it for good ("never call me"); None for a refusal of this one call back.
+    never: OptOutSignal | None
+
+
+async def refused_on_its_call(
+    session: AsyncSession, callback: callbacks.DueCallback
+) -> RefusedOnTheCall | None:
+    """The words of the call a call back was promised on, held against today's rules just before
+    it is rung: until 27 Dec 2026 "do not call" in Telugu and Hindi was heard as "call me" and
+    kept one (D-1262). None where they did not refuse, where the words are gone, and for a call
+    back no words of a caller's asked for: one a person scheduled, a Follow-up's, a new lead's.
+
+    One read by the call's own index, only for a call back about to be rung."""
+    key = callback.source_execution_id
+    after_call = callbacks.booked_by(key) == "after_call"
+    held = await session.execute(
+        text(
+            "SELECT c.id, c.refusal_reason, t.idx, t.speaker, t.text FROM calls c "
+            "JOIN transcript_turns t ON t.call_id = c.id AND t.tenant_id = c.tenant_id "
+            f"WHERE {'c.id = :source' if after_call else 'c.engine_call_id = :key'} "
+            "AND c.erased_subject_ref IS NULL ORDER BY t.idx"
+        ),
+        {"source": callback.source_call_id} if after_call else {"key": key},
+    )
+    rows = held.all()
+    turns = without_recordings(
+        [
+            TranscriptTurn(call_id=str(row[0]), idx=row[2], speaker=row[3], text=row[4] or "")
+            for row in rows
+        ]
+    )
+    if not turns:
+        return None
+    call_id = UUID(str(rows[0][0]))
+    never = detect_opt_out(turns)
+    if never is not None:
+        return RefusedOnTheCall(call_id, never)
+    # A day or a time the reading took from them, and "I am busy", are no refusal, as in
+    # `refused_another_call`.
+    named = callbacks.time_from(key) == "caller"
+    if named or rows[0][1] == "busy_now" or not _told_not_to_ring(turns):
+        return None
+    return RefusedOnTheCall(call_id, None)
+
+
 async def book_requested_callback(
     session: AsyncSession,
     *,
@@ -606,6 +663,7 @@ __all__ = [
     "AFTER_CALL_NOTE",
     "CALLER_WILL_CALL_STEP",
     "Booked",
+    "RefusedOnTheCall",
     "as_the_caller_said",
     "book_requested_callback",
     "callback_number",
@@ -616,4 +674,5 @@ __all__ = [
     "default_slot",
     "named_another_time",
     "number_to_ring",
+    "refused_on_its_call",
 ]

@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
+import { AheadLink } from "@/components/console/aheadLink";
 import { PlaceIcon } from "@/components/console/placeMark";
 import { NavDrawer } from "@/components/navDrawer";
 import {
@@ -130,7 +130,7 @@ export function ClientSidebar({
     const active = here || ("screens" in item && item.screens.some((screen) => screen.href === current?.href));
     const tourId = accountTourIdOf(item.href.slice(`/c/${slug}`.length));
     return (
-      <Link
+      <AheadLink
         key={item.href}
         {...(tourId ? { [ACCOUNT_TOUR_ATTR]: tourId } : {})}
         href={href(to)}
@@ -179,7 +179,7 @@ export function ClientSidebar({
             {item.badge > 99 ? "99+" : item.badge}
           </span>
         )}
-      </Link>
+      </AheadLink>
     );
   };
 
