@@ -37,6 +37,8 @@ DO_NOT = [
     "मुझे मत कॉल करो",
     "कॉल करना बंद कीजिए",
     "वापस कॉल मत करना",
+    "మళ్ళీ కాల్ చేయకండి, కాల్ కట్ చేయండి",
+    "never call me again, cut the call",
 ]
 DO = [
     "call me later",
@@ -45,15 +47,24 @@ DO = [
     "don't call me now, call me in the evening",
     "do not call in the morning, call me at five",
     "why don't you call me tomorrow",
+    "don't call me now, call at 5",
+    "don't call me now call at five",
+    "please don't call now, call in the evening",
     "తర్వాత కాల్ చేయండి",
     "ఇప్పుడు కుదరదు, రేపు కాల్ చేయండి",
     "ఇప్పుడు కాల్ చేయకండి, సాయంత్రం కాల్ చేయండి",
+    "ఇప్పుడు కాల్ చేయకండి, 5 గంటలకు కాల్ చేయండి",
+    "ఇప్పుడు call చేయకండి, సాయంత్రం చేయండి",
+    "ఇప్పుడు కాల్ చేయొద్దు ఐదింటికి చెయ్యండి",
+    "ippudu call cheyakandi, repu cheyandi",
     "మళ్ళీ call చేయండి",
     "కాల్ చేయడం మర్చిపోకండి రేపు",
     "repu call cheyandi",
     "बाद में कॉल कीजिए",
     "अभी कॉल मत करो, शाम को कॉल करना",
     "अभी समय नहीं है, कल फोन कीजिए",
+    "अभी कॉल मत करो, पाँच बजे करना",
+    "abhi call mat karo, shaam ko karna",
 ]
 ASKED = ExtractionOutput(callback_requested=True)
 
