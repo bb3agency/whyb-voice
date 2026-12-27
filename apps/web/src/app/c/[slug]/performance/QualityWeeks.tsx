@@ -6,7 +6,7 @@ import { ArrowRight, Download, Target } from "lucide-react";
 import { formatDateRange } from "@/components/arc/ist-dates";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
-import { SECONDARY_BUTTON_SM, Skeleton, formatCount } from "@/components/ui";
+import { SECONDARY_BUTTON_SM, Skeleton, formatCount, shareText } from "@/components/ui";
 import { useQualityWeeks, type QualityWeek } from "@/lib/api/analytics";
 import { useClientRealm } from "@/lib/api/session";
 import { saveCsv, tableCsv } from "@/lib/csvDownload";
@@ -30,7 +30,7 @@ const HEADERS = ["Week", "Calls read", "Goal reached", "Could not answer", "With
 
 function goalWords(week: QualityWeek): string {
   if (week.judged === 0) return "—";
-  return `${formatCount(week.goal_reached)} of ${formatCount(week.judged)} (${Math.round((week.goal_reached * 100) / week.judged)}%)`;
+  return `${formatCount(week.goal_reached)} of ${formatCount(week.judged)} (${shareText(week.goal_reached, week.judged)})`;
 }
 
 function cells(week: QualityWeek): string[] {

@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { Metric } from "@/components/console/metric";
 import { Panel } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
-import { ProblemNotice, Skeleton, StatusBadge, formatCount, formatDuration, formatINR } from "@/components/ui";
+import { ProblemNotice, Skeleton, StatusBadge, formatCount, formatDuration, formatINR, shareText } from "@/components/ui";
 import type { CampaignResults as Results, ContactOutcome } from "@/lib/api/campaigns";
 import { useLeadNouns } from "@/lib/businessCapabilities";
 import { useStageLabel, useStageLabels } from "@/lib/api/leadStages";
@@ -45,10 +45,6 @@ export const OUTCOME_ORDER: ContactOutcome[] = [
   "calling",
   "not_called",
 ];
-
-function percent(rate: number): string {
-  return `${Math.round(rate * 100)}%`;
-}
 
 /** Under "Goal reached": who it is out of, and the people the reading could not place. */
 function goalHint(goal: NonNullable<Results["goal"]>, answered: number): string {
@@ -107,7 +103,7 @@ export function ResultFigures({ results }: { results: ResultsRead }) {
         r.goal ? "md:max-page-xl:[&>*:nth-child(-n+4)]:col-span-3 page-xl:grid-cols-7" : "page-xl:grid-cols-6"
       }`}
     >
-      <Metric label="Picked up" place="green" value={r.pickup_rate === null ? "—" : percent(r.pickup_rate)} />
+      <Metric label="Picked up" place="green" value={r.pickup_rate === null ? "—" : shareText(r.outcomes.connected ?? 0, r.tried)} />
       {r.goal && <Metric label="Goal reached" place="rose" value={formatCount(r.goal.reached)} />}
       <Metric label="Interested" place="festival" value={formatCount(r.interested_leads)} />
       <Metric label="Call-backs" place="sea" value={formatCount(r.outcome_tags.call_back_booked ?? 0)} />
@@ -395,7 +391,7 @@ function OutcomeBreakdown({ outcomes }: { outcomes: Record<string, number> }) {
             </dt>
             <dd className="tabular-nums text-ink-muted">
               {formatCount(row.count)}
-              <span className="ml-2 inline-block w-10 text-right text-meta">{Math.round((row.count / total) * 100)}%</span>
+              <span className="ml-2 inline-block w-10 text-right text-meta">{shareText(row.count, total)}</span>
             </dd>
           </div>
         ))}

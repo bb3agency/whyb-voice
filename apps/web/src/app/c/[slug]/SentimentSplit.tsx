@@ -3,7 +3,7 @@
 import { Smile } from "lucide-react";
 
 import { DonutChart } from "@/components/arc/donut-chart";
-import { formatCount } from "@/components/ui";
+import { formatCount, shareText } from "@/components/ui";
 
 import { lookup } from "@/lib/lookup";
 import { sentimentWord } from "@/lib/callReview";
@@ -36,9 +36,8 @@ export function SentimentSplit({ split }: { split: Record<string, number> }) {
   const total = rows.reduce((sum, [, count]) => sum + count, 0);
   const share = (mood: string) => {
     const count = rows.find(([key]) => key === mood)?.[1] ?? 0;
-    // As the ring's own list rounds it, so the row and the chart under it never disagree.
-    const percent = Math.round((count / total) * 100);
-    return count === 0 ? null : `${percent < 1 ? "<1" : percent}% ${sentimentWord(mood).toLowerCase()}`;
+    // As the ring's own list says it, so the row and the chart under it never disagree.
+    return count === 0 ? null : `${shareText(count, total)} ${sentimentWord(mood).toLowerCase()}`;
   };
   const said = [share("positive"), share("negative")].filter((part) => part !== null).join(", ");
   return (

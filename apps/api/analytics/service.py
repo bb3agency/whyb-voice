@@ -57,6 +57,7 @@ from apps.api.analytics.schemas import (
 from apps.api.billing.history import spend_series, spent_between
 from apps.api.billing.plans import IST
 from apps.api.core.errors import ProblemError
+from apps.api.core.shares import percent_tenths, rounded_seconds
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL, GOAL_BAND
 from apps.api.crm.lens import CallDirection
 from apps.api.crm.performance import (
@@ -563,7 +564,7 @@ class _Figures:
 def _rate(part: int, whole: int) -> Decimal | None:
     if whole == 0:
         return None
-    return (Decimal(part) * 100 / Decimal(whole)).quantize(_ONE_DP, rounding=ROUND_HALF_UP)
+    return percent_tenths(part, whole)
 
 
 async def _figures(
@@ -587,13 +588,11 @@ async def _figures(
 
 
 def _figures_of(row: Any) -> _Figures:
-    avg = row.avg_duration
+    average = rounded_seconds(row.avg_duration)
     return _Figures(
         calls=int(row.calls),
         answered=int(row.answered),
-        avg_duration_s=None
-        if avg is None
-        else Decimal(str(avg)).quantize(Decimal("1"), rounding=ROUND_HALF_UP),
+        avg_duration_s=None if average is None else Decimal(average),
         talk_minutes=(Decimal(int(row.talk_s)) / 60).quantize(_ONE_DP, rounding=ROUND_HALF_UP),
         leads=int(row.leads),
         hot_leads=int(row.hot),

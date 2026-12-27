@@ -9,6 +9,7 @@ import {
   formatPercent,
   formatRupeeRateExact,
   roundDecimalString,
+  shareText,
   withoutPadding,
 } from "@/lib/numberDisplay";
 import { formatPaiseINR } from "@/lib/roi";
@@ -93,6 +94,24 @@ describe("an amount someone is about to pay", () => {
     expect(formatPayableINR("2500.10")).toBe("₹2,500.10");
     expect(formatPayableINR("2500.15")).toBe("₹2,500.15");
     expect(formatPayableINR(null)).toBe("—");
+  });
+});
+
+describe("shareText", () => {
+  it.each([
+    [0, 400, "0%"],
+    [1, 400, "<1%"],
+    [2, 400, "1%"],
+    [200, 400, "50%"],
+    [399, 400, ">99%"],
+    [400, 400, "100%"],
+    [0, 0, "0%"],
+  ])("%i of %i is %s: some is never none, and not all is never all", (part, whole, shown) => {
+    expect(shareText(part, whole)).toBe(shown);
+  });
+
+  it("reads a share the server sent as 0 to 1", () => {
+    expect([0, 0.0025, 0.4567, 0.9975, 1].map((share) => shareText(share))).toEqual(["0%", "<1%", "46%", ">99%", "100%"]);
   });
 });
 

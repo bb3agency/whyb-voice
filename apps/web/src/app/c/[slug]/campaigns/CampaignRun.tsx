@@ -9,7 +9,7 @@ import { FlashValue } from "@/components/console/valueFlash";
 import { InfoTip } from "@/components/console/infoTip";
 import { Panel } from "@/components/console/panel";
 import { TaskSteps } from "@/components/interior/task-steps";
-import { SECONDARY_BUTTON_SM, formatCount, formatDuration, formatIST, formatPhone } from "@/components/ui";
+import { SECONDARY_BUTTON_SM, formatCount, formatDuration, formatIST, formatPhone, shareText } from "@/components/ui";
 import { useCallingNow, type CampaignProgress, type ContactResult } from "@/lib/api/campaigns";
 import { useClientRealm } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
@@ -76,7 +76,7 @@ export function CampaignRun({ progress, campaignId }: { progress: CampaignProgre
           aria-valuemin={0}
           aria-valuemax={Math.max(run.callable, 1)}
           aria-valuenow={run.called}
-          aria-valuetext={`${Math.round(fraction * 100)}%`}
+          aria-valuetext={shareText(fraction)}
           className="mt-3 h-2 overflow-hidden rounded-full bg-ink/[0.07]"
         >
           <div

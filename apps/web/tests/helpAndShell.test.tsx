@@ -190,6 +190,13 @@ describe("money and talk on calls", () => {
         { speaker: "caller", text: "two" },
       ]),
     ).toEqual({ agent: 50, caller: 50 });
+    // Somebody who said one word in three hundred did speak.
+    expect(
+      talkShare([
+        { speaker: "agent", text: "word ".repeat(300) },
+        { speaker: "caller", text: "yes" },
+      ]),
+    ).toEqual({ agent: 99, caller: 1 });
   });
 });
 

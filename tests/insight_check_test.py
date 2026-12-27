@@ -22,6 +22,7 @@ from typing import Any
 
 import pytest
 from apps.api.campaigns import weekly_summary as ws
+from apps.api.core.shares import whole_percent
 from apps.workers import insight_check
 
 CASES_FILE = Path(__file__).parent / "fixtures" / "insight_cases" / "weekly_summary.json"
@@ -115,7 +116,7 @@ def test_a_rate_below_its_sample_is_left_out_with_its_base() -> None:
 def test_percentages_round_half_up_from_the_counts(part: int, whole: int, pct: int) -> None:
     """FAILS IF: a half rounds down (Python's `round` rounds 43.5 to 44 but 12.5 to 12), so
     the card and the paragraph could say different numbers for one week."""
-    assert ws.whole_percent(part, whole) == pct
+    assert whole_percent(part, whole) == pct
 
 
 def test_a_figure_inside_a_bigger_number_is_not_said() -> None:

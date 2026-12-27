@@ -63,6 +63,7 @@ from apps.api.campaigns.notes import account_fields
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.core.spreadsheet_safety import disarm_for_csv
+from apps.api.core.shares import rounded_seconds
 from apps.api.crm import columns as lead_column_registry
 from apps.api.crm import export_words
 from apps.api.crm.attention import block_remedy
@@ -3754,9 +3755,7 @@ async def dashboard(session: AsyncSession) -> DashboardOut:
         # The chart's today bucket, so the tile and the bar beside it are one count.
         calls_today=int(daily[-1].total) if daily else 0,
         calls_7d=int(counts.calls_7d or 0) if counts else 0,
-        avg_duration_s_7d=(
-            int(counts.avg_duration) if counts and counts.avg_duration is not None else None
-        ),
+        avg_duration_s_7d=rounded_seconds(counts.avg_duration) if counts else None,
         after_hours_captured_7d=after_hours,
         after_hours_basis=after_hours_basis,
         sentiment_split={row[0]: int(row[1]) for row in sentiment},

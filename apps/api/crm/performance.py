@@ -33,6 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.events import CallStatus
 
 from apps.api.billing.plans import IST
+from apps.api.core.shares import rounded_seconds, whole_percent
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL
 
 # Statuses that are a dial and never a conversation, whatever the clock says.
@@ -192,8 +193,8 @@ async def performance(
 
     # Rates as whole-number percentages, None when the denominator is zero — "0%" and
     # "no calls yet" are different facts (same doctrine as the margin panel).
-    connect_rate = round(connected * 100 / calls) if calls else None
-    qualify_rate = round(int(qualified or 0) * 100 / connected) if connected else None
+    connect_rate = whole_percent(connected, calls) if calls else None
+    qualify_rate = whole_percent(int(qualified or 0), connected) if connected else None
 
     return {
         "days": days,
@@ -206,7 +207,7 @@ async def performance(
         "qualify_rate_pct": qualify_rate,
         "inbound": int(funnel_row[2] or 0) if funnel_row else 0,
         "outbound": int(funnel_row[3] or 0) if funnel_row else 0,
-        "avg_duration_s": int(funnel_row[4]) if funnel_row and funnel_row[4] else None,
+        "avg_duration_s": rounded_seconds(funnel_row[4]) if funnel_row else None,
         "outcomes": {str(k): int(v) for k, v in outcomes},
         "business_outcomes": [
             {"key": str(k), "source": str(src), "calls": int(n)} for k, src, n in by_business

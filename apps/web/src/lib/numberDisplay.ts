@@ -121,6 +121,20 @@ export function formatPercent(value: Displayable): string {
 }
 
 /**
+ * A part of a whole as a whole percentage: "34%". One of four hundred is "<1%", never "0%", and
+ * all but one of them ">99%", never "100%". Sentences the server writes say the same as "under
+ * 1%" and "over 99%" (`core/shares.percent_words`). A share the server sent as 0 to 1 is `part`
+ * alone.
+ */
+export function shareText(part: number, whole = 1): string {
+  if (whole <= 0) return "0%";
+  const percent = Math.round((part * 100) / whole);
+  if (percent === 0 && part > 0) return "<1%";
+  if (percent === 100 && part < whole) return ">99%";
+  return `${percent}%`;
+}
+
+/**
  * Rupees to the paisa, for the exceptions in the header only.
  * Exactly two decimals, from the digits: "10159" → "₹10,159.00". Digits past the paisa are
  * cut, not rounded, because the server already rounded every money field it sends

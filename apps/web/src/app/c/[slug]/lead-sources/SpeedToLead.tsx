@@ -7,7 +7,7 @@ import { StatsBand, type StatItem } from "@/components/arc/stats-band";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
 import { SegmentedControl } from "@/components/interior/segmented-control";
-import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCallCap, formatCount } from "@/components/ui";
+import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCallCap, formatCount, shareText } from "@/components/ui";
 import {
   useSpeedToLead,
   type SpeedFigures,
@@ -54,7 +54,7 @@ function waitWords(seconds: number | null): string {
 }
 
 function share(part: number, whole: number): string {
-  return whole === 0 ? "—" : `${Math.round((part * 100) / whole)}%`;
+  return whole === 0 ? "—" : shareText(part, whole);
 }
 
 /** The four figures, in the order an owner asks them. */
