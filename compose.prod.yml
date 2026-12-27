@@ -96,8 +96,9 @@ services:
       TZ: Asia/Kolkata
     volumes: [redis-data:/data]
     healthcheck:
+      # Asked once on a first start, by what waits for `service_healthy`; see the api's.
       test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
+      interval: 30s
       timeout: 3s
       retries: 5
     logging:
@@ -127,6 +128,10 @@ services:
       # uvicorn's own 5s closed them first: a new connection for most requests, and a 502 for the
       # POST that was sent as one closed.
       - --timeout-keep-alive=75
+      # Every request already has a line of ours with its status, time taken and trace id
+      # (`apps/api/core/middleware.py`), and one of nginx's. uvicorn's own was
+      # nearly half of this container's log (194 of 432 bytes a request).
+      - --no-access-log
     environment:
       # Per-process pool. DEPLOYMENT §2a's connection budget is arithmetic over the
       # CLUSTER ((DB_POOL_SIZE + 1 overflow) x processes must fit under the host's
@@ -151,12 +156,15 @@ services:
     stop_grace_period: 30s
     healthcheck:
       # /healthz/live, NOT /healthz. Liveness touches no dependency on purpose
-      # (apps/api/core/health.py): a Postgres blip must not make Docker kill and restart
-      # every app container at the exact moment the database is struggling. The
-      # dependency-checking /healthz is polled by the deploy script instead, where a red
-      # answer aborts a deploy rather than starting a restart loop.
+      # (apps/api/core/health.py): a Postgres blip must not turn every container red at the
+      # moment the database is struggling. The dependency-checking /healthz is polled by the
+      # deploy script instead, where a red answer aborts a deploy.
+      #
+      # Nothing acts on the answer (Docker does not restart an unhealthy container, and the outside
+      # alarms ask for themselves): it is for whoever runs `docker ps`. Each asking starts a
+      # process inside the container, so once a minute.
       test: ["CMD", "curl", "-fsS", "http://localhost:8000/healthz/live"]
-      interval: 15s
+      interval: 60s
       timeout: 5s
       retries: 4
       start_period: 60s
@@ -226,7 +234,7 @@ services:
     stop_grace_period: 30s
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8100/healthz/live"]
-      interval: 15s
+      interval: 60s
       timeout: 5s
       retries: 4
       start_period: 30s
