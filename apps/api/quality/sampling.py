@@ -249,6 +249,38 @@ class QueueFilter:
     verdict: Verdict | None = None
     week_start: date | None = None
 
+    def takes(self, drawn: DrawnCalls) -> bool:
+        """`_queue_where`, asked of calls already counted by week and verdict."""
+        return (
+            (self.status != "waiting" or drawn.verdict is None)
+            and (self.status != "reviewed" or drawn.verdict is not None)
+            and (self.verdict is None or drawn.verdict == self.verdict)
+            and (self.week_start is None or drawn.week_start == self.week_start)
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class DrawnCalls:
+    """One client's calls of one draw week that were given one verdict, or none yet."""
+
+    week_start: date
+    verdict: Verdict | None
+    sampled: int
+
+
+_FLEET_SQL = "SELECT scanned_tenant_id, week_start, verdict, sampled FROM qa_queue_scan()"
+
+
+async def fleet_counts(directory: AsyncSession) -> dict[UUID, list[DrawnCalls]]:
+    """Every client's drawn calls in numbers, each counted under its own policy
+    (`qa_queue_scan()`); a client with none is absent. Needs an `admin_session()`."""
+    drawn: dict[UUID, list[DrawnCalls]] = {}
+    for tenant_id, week_start, verdict, sampled in await directory.execute(text(_FLEET_SQL)):
+        drawn.setdefault(UUID(str(tenant_id)), []).append(
+            DrawnCalls(week_start=week_start, verdict=verdict, sampled=int(sampled))
+        )
+    return drawn
+
 
 def _queue_where(flt: QueueFilter) -> str:
     """The WHERE for `flt`, built only from the literals below; values are bound."""
@@ -304,40 +336,6 @@ async def list_samples(
     params = {**_queue_params(flt), "limit": max(1, min(limit, QUEUE_WINDOW_MAX))}
     rows = (await session.execute(text(sql), params)).all()
     return [_row(r) for r in rows]
-
-
-@dataclass(frozen=True, slots=True)
-class QueueCounts:
-    """One tenant's queue in numbers: what is waiting, what was ever drawn, and how many
-    rows the current filter matches — the last is what makes a merged page's total exact."""
-
-    waiting: int
-    sampled: int
-    matching: int
-    weeks: tuple[date, ...]
-
-
-_COUNTS_SQL = """
-SELECT count(*) FILTER (WHERE s.verdict IS NULL),
-       count(*),
-       count(*) FILTER (WHERE {match})
-FROM qa_call_samples s
-"""
-
-_WEEKS_SQL = "SELECT DISTINCT week_start FROM qa_call_samples ORDER BY week_start DESC LIMIT :weeks"
-
-
-async def queue_counts(session: AsyncSession, flt: QueueFilter, *, weeks: int) -> QueueCounts:
-    """Counts for this tenant's queue and its `weeks` most recent draw weeks."""
-    where = _queue_where(flt)
-    match = where.removeprefix("WHERE ") if where else "true"
-    waiting, sampled, matching = (
-        await session.execute(text(_COUNTS_SQL.format(match=match)), _queue_params(flt))
-    ).one()
-    drawn = (await session.execute(text(_WEEKS_SQL), {"weeks": weeks})).scalars().all()
-    return QueueCounts(
-        waiting=int(waiting), sampled=int(sampled), matching=int(matching), weeks=tuple(drawn)
-    )
 
 
 def _row(r: Any) -> SampledCall:
@@ -429,7 +427,7 @@ async def record_review(
 __all__ = [
     "QA_VERDICTS",
     "QUEUE_WINDOW_MAX",
-    "QueueCounts",
+    "DrawnCalls",
     "QueueFilter",
     "QueueOrder",
     "QueueStatus",
@@ -437,10 +435,10 @@ __all__ = [
     "WeekDraw",
     "draw_week_sample",
     "find_sample",
+    "fleet_counts",
     "ist_week_start",
     "list_samples",
     "qa_sample_rate",
-    "queue_counts",
     "record_review",
     "seed_for",
 ]

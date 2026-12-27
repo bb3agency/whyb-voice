@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
@@ -30,6 +29,7 @@ import {
   useSidebarCollapse,
 } from "@/components/sidebarCollapse";
 import { FrameGuard } from "@/components/frameGuard";
+import { AheadLink } from "@/components/console/aheadLink";
 import { PageTopFrame } from "@/components/console/pageTop";
 import { PlaceIcon } from "@/components/console/placeMark";
 import { LookMarker } from "@/components/lookMarker";
@@ -196,7 +196,7 @@ function Sidebar({
     const waiting = known.reduce((sum, each) => sum + each, 0);
     return (
       <Tooltip content={heading} side="right" at="once" off={!isCollapsed}>
-        <Link
+        <AheadLink
           href={opens.href}
           onClick={onClose}
           aria-current={here}
@@ -228,7 +228,7 @@ function Sidebar({
               {waiting > 99 ? "99+" : waiting}
             </span>
           )}
-        </Link>
+        </AheadLink>
       </Tooltip>
     );
   };

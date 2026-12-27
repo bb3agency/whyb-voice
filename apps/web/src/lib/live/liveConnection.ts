@@ -46,7 +46,7 @@ export interface LiveConnectionDeps {
   now?: () => number;
   coalesceMs?: number;
   /** The least time between two reads of one family on notes. */
-  repeatMs?: number;
+  repeatMs?: number | ((family: string) => number);
   hiddenGraceMs?: number;
 }
 
@@ -140,7 +140,9 @@ export class LiveConnection {
 
   /** Until `family` may be read on a note again. */
   private wait(family: string): number {
-    return Math.max(0, (this.readAt.get(family) ?? -Infinity) + this.deps.repeatMs - this.deps.now());
+    const { repeatMs } = this.deps;
+    const least = typeof repeatMs === "number" ? repeatMs : repeatMs(family);
+    return Math.max(0, (this.readAt.get(family) ?? -Infinity) + least - this.deps.now());
   }
 
   /** The next flush, for the first of the waiting families that is due. */

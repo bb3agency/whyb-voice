@@ -1010,7 +1010,7 @@ export interface paths {
         };
         /**
          * Client health overview — accounts about to churn or break, worst first
-         * @description Every live client account with at least one live signal, ranked by how much is broken: the account with the most `stop` signals first, then the most `warn`. An account with nothing wrong is ABSENT — this is an exception report, not the client directory (`GET /v1/admin/tenants` is the roster). Signals are composed from the same predicates that refuse the client's dial, so the board cannot say an account is fine while the client is looking at a refusal. `calls_basis` says whether the call-volume comparison is entitled to be made at all; a trend must never be rendered on any value but `measured`. The board is computed by a background job every two minutes; `computed_at` says when. With no fresh board one request computes it and others get a retryable 503 `client_health_computing`.
+         * @description Every live client account with at least one live signal, ranked by how much is broken: the account with the most `stop` signals first, then the most `warn`. An account with nothing wrong is ABSENT — this is an exception report, not the client directory (`GET /v1/admin/tenants` is the roster). Signals are composed from the same predicates that refuse the client's dial, so the board cannot say an account is fine while the client is looking at a refusal. `calls_basis` says whether the call-volume comparison is entitled to be made at all; a trend must never be rendered on any value but `measured`. The board is computed by a background job every two minutes while it is read and every half hour while it is not; `computed_at` says when. With no such board one request computes it and others get a retryable 503 `client_health_computing`.
          */
         get: operations["read_client_health_v1_admin_client_health_get"];
         put?: never;
@@ -4555,11 +4555,9 @@ export interface paths {
          *     to be somewhere. Nothing here is unbounded either way: it is one row per agent, and the
          *     agent list is what the `LIMIT` bounds.
          *
-         *     TWO QUERIES, NOT ONE, and the reason is which columns the tag counts would force into a
-         *     GROUP BY. Counting outcomes in the first statement means naming each tag in a
-         *     `FILTER (WHERE outcome_tag = '...')`, which retypes a vocabulary that already exists as
-         *     a `Literal` (D-104) — the second statement groups by the tag instead, so the four names
-         *     appear nowhere in this file's SQL and a fifth outcome needs no edit here at all.
+         *     ONE PASS OVER THE CALLS, grouped by agent and by tag, and folded here. Grouping by the
+         *     tag keeps its vocabulary out of the SQL (a `Literal`, D-104): a fifth outcome needs no
+         *     edit here, where a `FILTER (WHERE outcome_tag = '...')` each would.
          *
          *     LEFT JOINed from `agents`, so an agent that has never taken a call is a row of zeroes
          *     rather than a gap the caller has to interpret.

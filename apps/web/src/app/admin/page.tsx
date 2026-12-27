@@ -16,6 +16,7 @@ import {
   PagedRows,
   StatusPill,
 } from "@/components/admin/kit";
+import { AheadLink } from "@/components/console/aheadLink";
 import { EmptyState } from "@/components/console/emptyState";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
@@ -478,12 +479,12 @@ function ClientRow({ tenant, sameName }: { tenant: TenantSummary; sameName: bool
     <li className="relative flex flex-wrap items-center gap-x-3 gap-y-1.5 px-(--panel-x) py-3 before:pointer-events-none before:absolute before:inset-0 before:transition-colors before:duration-(--duration-fast) first:before:rounded-t-[11px] last:before:rounded-b-[11px] hover:before:bg-ink/[0.03] sm:min-h-14 sm:flex-nowrap sm:py-2.5">
       <div className="order-1 min-w-0 max-sm:flex-1 max-sm:basis-[calc(100%-4rem)] sm:w-1/4 sm:min-w-40">
         {/* The whole row opens the client; what else can be pressed stands above it. */}
-        <Link
+        <AheadLink
           href={`/admin/tenants/${tenant.id}`}
           className="text-body font-semibold text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand"
         >
           {tenant.name}
-        </Link>
+        </AheadLink>
         {/* Two branches with one name are told apart by their address, or the wrong one is opened. */}
         {sameName ? <span className="block text-meta text-ink-muted [overflow-wrap:anywhere]">/c/{tenant.slug}</span> : null}
       </div>

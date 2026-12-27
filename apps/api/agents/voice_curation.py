@@ -15,21 +15,12 @@ from typing import Final, Literal
 from sqlalchemy import text
 
 from apps.api.agents.models import AGENT_READY_STATUS, is_published
-from apps.api.db.session import admin_session, tenant_session
+from apps.api.db.session import admin_session
 
-# LIVE tenants only, by `deleted_at IS NULL` — spelled the same way as
-# `admin/health.client_health` so the two cannot come to mean different populations.
-_DIRECTORY: Final = "SELECT id FROM organizations WHERE deleted_at IS NULL"
-
-#: One tenant's agents per ENGINE-HOSTED voice (D-687), split the way `use_of` splits one:
-#: `agents.engine_voice_id` holds the hosted catalogue id.
+#: Each client's agents per ENGINE-HOSTED voice (D-687), split the way `use_of` splits one:
+#: `agents.engine_voice_id` holds the hosted catalogue id. Live clients only.
 _USE_BY_ENGINE_VOICE_SQL: Final = (
-    "SELECT engine_voice_id, "
-    "count(*) FILTER (WHERE status = 'live'), "
-    "count(*) FILTER (WHERE status = :ready), "
-    "count(*) "
-    "FROM agents WHERE deleted_at IS NULL AND engine_voice_id IS NOT NULL "
-    "GROUP BY engine_voice_id"
+    "SELECT voice_id, live, ready, every FROM voice_use_scan(CAST(:ready AS text))"
 )
 
 #: How an agent uses its voice: on the phone, ready and not taking calls, or not published
@@ -73,24 +64,19 @@ NOT_IN_USE: Final = VoiceUsage()
 async def count_agents_by_engine_voice() -> dict[str, VoiceUsage]:
     """Every non-deleted agent per hosted voice id, across every tenant, by use.
 
-    The directory-then-enter-each-tenant shape RLS forces: `admin_session()` widens
-    `organizations` and nothing else, so a single cross-tenant `SELECT` over `agents` would
-    return zero rows — honestly, and misleadingly. N+1 by construction; it runs only on the
-    admin console's Voices page and its writes, never on a call path.
+    `voice_use_scan()` counts each client's under its own policy, in one read: the Voices page
+    asks again every few seconds while a voice settles, and each of its writes answers with it.
     """
-    async with admin_session() as directory:
-        tenants = [row[0] for row in (await directory.execute(text(_DIRECTORY))).all()]
     totals: dict[str, VoiceUsage] = {}
-    for tenant_id in tenants:
-        async with tenant_session(tenant_id) as scoped:
-            rows = (
-                await scoped.execute(text(_USE_BY_ENGINE_VOICE_SQL), {"ready": AGENT_READY_STATUS})
-            ).all()
-        for voice_id, live, ready, every in rows:
-            held = VoiceUsage(
-                live=int(live), ready=int(ready), not_published=int(every) - int(live) - int(ready)
-            )
-            totals[str(voice_id)] = totals.get(str(voice_id), NOT_IN_USE) + held
+    async with admin_session() as directory:
+        rows = await directory.execute(
+            text(_USE_BY_ENGINE_VOICE_SQL), {"ready": AGENT_READY_STATUS}
+        )
+    for voice_id, live, ready, every in rows:
+        held = VoiceUsage(
+            live=int(live), ready=int(ready), not_published=int(every) - int(live) - int(ready)
+        )
+        totals[str(voice_id)] = totals.get(str(voice_id), NOT_IN_USE) + held
     return totals
 
 

@@ -41,7 +41,7 @@ from apps.api.core.fx import usd_inr_rate_now
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.core.transport import RESEND_API
-from apps.api.db.session import admin_session, tenant_session, untenanted_session
+from apps.api.db.session import admin_session, enter_tenant, untenanted_session
 from apps.api.engine import cartesia_voices
 from apps.api.ops.balance_models import OutsideServiceEntry, OutsideServiceState
 from apps.api.ops.balance_registry import KnownBy, Service
@@ -350,8 +350,9 @@ async def spent(since: datetime, until: datetime) -> Spent:
             (await session.execute(text("SELECT id FROM organizations ORDER BY id"))).scalars()
         )
     total = Spent()
-    for tenant_id in tenants:
-        async with tenant_session(tenant_id) as session:
+    async with untenanted_session() as session:
+        for tenant_id in tenants:
+            await enter_tenant(session, tenant_id)
             total += _spent_of((await session.execute(_USAGE, span)).all())
     async with untenanted_session() as session:
         for row in (await session.execute(_OURS, span)).all():

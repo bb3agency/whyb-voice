@@ -38,8 +38,9 @@ from typing import Any
 
 import pytest
 from apps.api.admin.health import (
+    BOARD_KEPT_FOR,
     BOARD_KEY,
-    BOARD_STALE_AFTER,
+    BOARD_QUIET_S,
     TREND_BASELINE_MIN,
     WINDOW_DAYS,
     Account,
@@ -1038,9 +1039,9 @@ async def test_the_board_round_trips_through_its_store_with_money_exact() -> Non
     assert board is not None and board.rows == [row]
 
 
-async def test_a_board_older_than_three_refreshes_is_not_served() -> None:
+async def test_a_board_the_worker_stopped_refreshing_is_not_served() -> None:
     await store_board(Board(rows=[_signalled_row()], computed_at=datetime.now(UTC)))
-    later = datetime.now(UTC) + BOARD_STALE_AFTER + timedelta(seconds=1)
+    later = datetime.now(UTC) + BOARD_KEPT_FOR + timedelta(seconds=1)
     assert await read_board(now=later) is None, "an old 'nothing wrong' must not stand in"
 
 
@@ -1072,16 +1073,33 @@ async def test_only_one_request_computes_a_missing_board(monkeypatch: pytest.Mon
         await get_redis().delete("whyb:admin:client_health:computing")
 
 
-async def test_the_worker_keeps_the_board(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_the_worker_keeps_the_board_often_while_it_is_read_and_seldom_while_it_is_not(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     import apps.api.admin.health as health
     from apps.workers.client_health import refresh_client_health
 
     row = _signalled_row()
+    walks = 0
 
     async def _walk(_directory: object) -> list[ClientHealth]:
+        nonlocal walks
+        walks += 1
         return [row]
 
     monkeypatch.setattr(health, "compute_client_health", _walk)
+    await get_redis().delete(BOARD_KEY, "whyb:admin:client_health:watched")
+    assert await refresh_client_health({}) == "accounts=1", "with no board there is one to make"
+    assert await refresh_client_health({}) == "not due"
+    ago = timedelta(seconds=BOARD_QUIET_S + 1)
+    await store_board(Board(rows=[row], computed_at=datetime.now(UTC) - ago))
+    async with admin_session() as directory:
+        served = await client_health_board(directory)
+    assert (served.rows, walks) == ([row], 1), "a first visit worked the board out itself"
+    # That visit is what makes it due at every tick, however young the board.
+    assert [await refresh_client_health({}) for _ in range(2)] == ["accounts=1"] * 2
+    await get_redis().delete("whyb:admin:client_health:watched")
+    await store_board(Board(rows=[row], computed_at=datetime.now(UTC) - ago))
     assert await refresh_client_health({}) == "accounts=1"
     board = await read_board()
     assert board is not None and board.rows == [row]
