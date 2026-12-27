@@ -785,6 +785,50 @@ export async function focusHiddenWalkingBack(browser: Browser, url: string, stop
   }
 }
 
+/**
+ * Widens the window across the breakpoints for a reader who asked for less motion, and names every
+ * element that for a moment stood at another size or shape than it settles at: a change drawn over
+ * even one frame is motion.
+ */
+export async function lateWhenWidened(browser: Browser, url: string): Promise<{ looked: number; late: string[] }> {
+  const context = await browser.newContext({ viewport: { width: 380, height: 800 }, reducedMotion: "reduce" });
+  try {
+    const page = await context.newPage();
+    await page.goto(url, { waitUntil: "load" });
+    await page.evaluate(() => {
+      const now = () =>
+        [...document.querySelectorAll("main *")].map((part) => {
+          const { fontSize, opacity, transform } = getComputedStyle(part);
+          return `${fontSize} ${opacity} ${transform}`;
+        });
+      const seen = window as unknown as { __atOnce?: string[]; __now: () => string[] };
+      seen.__now = now;
+    });
+    // The page's own script may still be settling what it draws; that is not the window's doing.
+    for (let before = "", same = 0, tries = 0; same < 2 && tries < 30; tries += 1) {
+      const read = await page.evaluate(() => (window as unknown as { __now: () => string[] }).__now().join());
+      same = read === before ? same + 1 : 0;
+      before = read;
+      await page.waitForTimeout(500);
+    }
+    await page.evaluate(() => {
+      const seen = window as unknown as { __atOnce?: string[]; __now: () => string[] };
+      addEventListener("resize", () => (seen.__atOnce = seen.__now()), { once: true });
+    });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.waitForFunction(() => "__atOnce" in window);
+    await page.waitForTimeout(300);
+    return await page.evaluate(() => {
+      const { __atOnce: atOnce = [], __now: now } = window as unknown as { __atOnce?: string[]; __now: () => string[] };
+      const parts = [...document.querySelectorAll("main *")];
+      const late = now().flatMap((settled, i) => (settled === atOnce[i] ? [] : [`${parts[i]?.tagName} "${parts[i]?.textContent?.trim().slice(0, 30)}": ${atOnce[i]} -> ${settled}`]));
+      return { looked: parts.length, late: late.slice(0, 5) };
+    });
+  } finally {
+    await context.close();
+  }
+}
+
 /** Format violations the way a person fixing them needs to read them. */
 export function formatScan(scan: PageScan): string {
   return scan.violations

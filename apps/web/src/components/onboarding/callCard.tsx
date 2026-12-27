@@ -4,7 +4,7 @@ import { useContext, type ReactNode } from "react";
 import { Check } from "lucide-react";
 
 import { LightMark } from "@/components/light/lightField";
-import { initialsOf } from "@/components/ui";
+import { initialsOf } from "@/components/small";
 
 import { StageLight } from "./stageLight";
 

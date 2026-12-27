@@ -2,7 +2,8 @@ import Link from "next/link";
 
 import { Braces, FileText, Inbox, type LucideIcon } from "lucide-react";
 
-import { CARD_LINK, CardLinkTitle, FILL_ROW_2, INLINE_LINK } from "@/components/marketing/pageShell";
+import { CARD_LINK, FILL_ROW_2, INLINE_LINK } from "@/components/marketing/classes";
+import { CardLinkTitle } from "@/components/marketing/pageShell";
 import { KeptWords } from "@/components/marketing/keptWords";
 import { ServiceLogo } from "@/components/console/serviceLogo";
 import { lookup } from "@/lib/lookup";

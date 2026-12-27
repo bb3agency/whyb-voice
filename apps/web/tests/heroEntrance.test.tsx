@@ -1,28 +1,29 @@
 import { render } from "@testing-library/react";
-import gsap from "gsap";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import Home from "@/app/page";
 import WhyWhybPage from "@/app/why-whyb-voice/page";
-import { Reveal, SmoothScroll } from "@/components/marketing/motion";
+import { SmoothScroll } from "@/components/marketing/motion";
 
 /**
  * THE FIRST VIEWPORT IS NEVER ANIMATED BY SCRIPT.
  *
- * The server paints the hero before the bundle runs. A `gsap.from()` on it at hydration
+ * The server paints the hero before the bundle runs. An entrance played on it at hydration
  * snapped the painted hero back to opacity 0 and played it in again, which the founder saw
  * as the page loading twice (15 Oct 2026). The hero's entrance is a CSS keyframe carried by
- * the server markup, and `Reveal` leaves alone anything already in view when it mounts.
+ * the server markup.
  *
- * `tests/setup.ts` reports reduced motion, under which no GSAP code runs at all, so these
+ * `tests/setup.ts` reports reduced motion, under which nothing animates at all, so these
  * tests switch the query to `no-preference`: the branch that replayed the hero.
  */
 
+const made = vi.hoisted(() => ({ lenis: 0 }));
 vi.mock("lenis", () => ({
   default: class {
-    on() {}
-    raf() {}
+    constructor() {
+      made.lenis += 1;
+    }
     destroy() {}
   },
 }));
@@ -67,56 +68,35 @@ describe("the hero's entrance", () => {
     expect(scene?.hasAttribute("data-scene")).toBe(false);
   });
 
-  it("is never handed to GSAP after hydration", async () => {
-    const from = vi.spyOn(gsap, "from").mockImplementation(() => ({}) as gsap.core.Tween);
+  it("is left as the server painted it", async () => {
     const { container } = render(await Home());
     const h1 = container.querySelector("h1");
     expect(h1).not.toBeNull();
-    const hero = h1?.closest("section");
-    for (const [targets] of from.mock.calls) {
-      for (const target of gsap.utils.toArray<Element>(targets)) {
-        expect(hero?.contains(target), "GSAP was given an element of the hero").toBe(false);
-      }
-    }
     expect(h1?.getAttribute("style")).toBeNull();
+    for (const part of h1?.parentElement?.children ?? []) expect((part as HTMLElement).style.opacity).toBe("");
   });
 });
 
-describe("Reveal", () => {
-  function placeAt(top: number) {
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
-      top,
-      bottom: top + 100,
-      left: 0,
-      right: 100,
-      width: 100,
-      height: 100,
-      x: 0,
-      y: top,
-      toJSON: () => ({}),
-    });
-  }
+describe("the smoothed mouse wheel", () => {
+  const asks = (pointer: boolean) => {
+    window.matchMedia = ((query: string) => ({
+      ...reducedMotionQuery(query),
+      matches: query.includes("pointer") ? pointer : false,
+    })) as typeof window.matchMedia;
+  };
 
-  it("leaves an element that is already in view as the server painted it", () => {
-    placeAt(100);
-    const from = vi.spyOn(gsap, "from").mockImplementation(() => ({}) as gsap.core.Tween);
-    render(
-      <SmoothScroll>
-        <Reveal>Visible at load</Reveal>
-      </SmoothScroll>,
-    );
-    expect(from).not.toHaveBeenCalled();
+  it("is not fetched where there is no mouse, so a phone never downloads or runs it", async () => {
+    made.lenis = 0;
+    asks(false);
+    render(<SmoothScroll>words</SmoothScroll>);
+    await new Promise((done) => setTimeout(done, 50));
+    expect(made.lenis).toBe(0);
   });
 
-  it("animates an element below the fold on scroll", () => {
-    placeAt(window.innerHeight + 400);
-    const from = vi.spyOn(gsap, "from").mockImplementation(() => ({}) as gsap.core.Tween);
-    render(
-      <SmoothScroll>
-        <Reveal>Further down</Reveal>
-      </SmoothScroll>,
-    );
-    expect(from).toHaveBeenCalledTimes(1);
-    expect(from.mock.calls[0]?.[1]).toMatchObject({ scrollTrigger: { once: true } });
+  it("runs where there is one", async () => {
+    made.lenis = 0;
+    asks(true);
+    render(<SmoothScroll>words</SmoothScroll>);
+    await vi.waitFor(() => expect(made.lenis).toBe(1));
   });
 });

@@ -3,7 +3,8 @@ import Link from "next/link";
 
 import { Details, type Detail } from "@/components/marketing/details";
 import { Band, Chapter, HOME } from "@/components/marketing/home/band";
-import { ClosingCta, INLINE_LINK, MarketingPage } from "@/components/marketing/pageShell";
+import { INLINE_LINK } from "@/components/marketing/classes";
+import { ClosingCta, MarketingPage } from "@/components/marketing/pageShell";
 import { ReferScene } from "@/components/marketing/scenes/referenceScenes";
 import { PageHero } from "@/components/marketing/why/pageHero";
 import { fetchPartnerTerms, type PartnerTerms } from "@/lib/api/partners";

@@ -67,6 +67,8 @@ import {
   useAdminSessionRow,
 } from "@/lib/authn/adminSession";
 
+import "@/app/console.css";
+
 /**
  * Admin realm shell — `admin.whybvoice.com`.
  *

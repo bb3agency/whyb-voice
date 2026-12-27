@@ -9,7 +9,7 @@
 
 import Link from "next/link";
 
-import { Providers } from "@/app/providers";
+import { QueryProvider } from "@/app/queryProvider";
 import { AuthCard, AuthFoot, AuthPageFrame } from "@/components/authPage";
 import { INLINE_LINK } from "@/components/authn/fields";
 import { ResetRequestForm } from "@/components/authn/resetRequestForm";
@@ -17,7 +17,7 @@ import { CLIENT_SIGN_IN_PATH, clientAuthn } from "@/lib/authn/clientAuthn";
 
 export default function ClientForgotPasswordPage() {
   return (
-    <Providers>
+    <QueryProvider>
       <AuthPageFrame realmLabel="Client dashboard">
         <AuthCard>
           <ResetRequestForm title="Reset your password" authn={clientAuthn} />
@@ -28,6 +28,6 @@ export default function ClientForgotPasswordPage() {
           </Link>
         </AuthFoot>
       </AuthPageFrame>
-    </Providers>
+    </QueryProvider>
   );
 }

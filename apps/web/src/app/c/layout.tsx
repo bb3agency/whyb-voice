@@ -4,6 +4,8 @@ import { headers } from "next/headers";
 import { API_BASE } from "@/lib/api/client";
 import { earlyScript } from "@/lib/api/earlyScript";
 
+import "@/app/console.css";
+
 /**
  * THE CLIENT CONSOLE IS AN INSTALLABLE APP (D-1054). Its pages, and only its pages, name the
  * web app manifest, so "Add to Home Screen" from the console installs a standalone app that

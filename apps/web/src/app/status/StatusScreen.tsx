@@ -2,10 +2,11 @@
 
 import { CircleCheck, CircleAlert, CircleX } from "lucide-react";
 
-import { ActionButton } from "@/components/arc/feedback";
-import { Section } from "@/components/console/section";
+import { ActionButton } from "@/components/arc/actionButton";
+import { PlainSection } from "@/components/console/plainSection";
 import { StatusPill } from "@/components/console/statusPill";
-import { formatIST, type NoticeTone } from "@/components/ui";
+import type { NoticeTone } from "@/components/notice";
+import { formatIST } from "@/lib/istTime";
 import {
   COMPONENT_STATE_WORDS,
   usePublicStatus,
@@ -109,7 +110,7 @@ export function StatusScreen() {
 
       {data && (
         <div className={`grid grid-cols-1 gap-(--panel-gap,2rem) lg:grid-cols-2 lg:items-start ${failed ? "mt-8" : ""}`}>
-          <Section panel title={stale ? "At the last check" : "Right now"}>
+          <PlainSection panel title={stale ? "At the last check" : "Right now"}>
             <ul className="divide-y divide-line">
               {data.components.map((component) => {
                 // A state this page has no words for yet is a doubt, never a page that stops.
@@ -130,9 +131,9 @@ export function StatusScreen() {
               })}
             </ul>
             <p className="mt-1 text-meta text-ink-faint">Updated {formatIST(data.updated_at)}</p>
-          </Section>
+          </PlainSection>
 
-          <Section panel title="Recent problems">
+          <PlainSection panel title="Recent problems">
             {data.incidents.length === 0 ? (
               <p className="text-body text-ink-muted">Nothing in the last 90 days.</p>
             ) : (
@@ -142,7 +143,7 @@ export function StatusScreen() {
                 ))}
               </ul>
             )}
-          </Section>
+          </PlainSection>
         </div>
       )}
     </>

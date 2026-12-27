@@ -49,13 +49,14 @@ import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton } from "@/components/arc/actionButton";
+import { useActionFeedback } from "@/components/arc/feedback";
 import { AuthHeading } from "@/components/authPage";
 import { CodeField, CodeResent, ResendCode, useCodeEntry } from "@/components/authn/codeEntry";
 import { AUTH_BUTTON, AuthField, AuthProblemNotice } from "@/components/authn/fields";
-import { TEXT_ACTION } from "@/components/console/section";
+import { TEXT_ACTION } from "@/components/console/textAction";
 import { useFormValidation } from "@/components/formValidation";
-import { NoticeBox } from "@/components/ui";
+import { PlainNotice } from "@/components/notice";
 import { ApiProblem } from "@/lib/api/client";
 import { latestFailure } from "@/lib/api/latestOutcome";
 import { OTP_RESEND_COOLDOWN_MS } from "@/lib/authn/otp";
@@ -341,9 +342,9 @@ export function SignInForm({
 
       <AuthProblemNotice error={signIn.error} />
       {ended ? (
-        <NoticeBox tone="warn" title="This sign-in has ended">
+        <PlainNotice tone="warn" title="This sign-in has ended">
           <p role="alert">Enter your password again.</p>
-        </NoticeBox>
+        </PlainNotice>
       ) : null}
 
       <ActionButton

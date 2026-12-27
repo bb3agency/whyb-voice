@@ -6,7 +6,7 @@ import { consentCollectedAt } from "@/lib/api/campaigns";
 /**
  * A DATE TYPED ON THIS CONSOLE MEANS THE SAME INSTANT WHOEVER TYPES IT.
  *
- * `components/ui.tsx::formatISTInput` states the doctrine at length: a `datetime-local`
+ * `lib/istTime.ts::formatISTInput` states the doctrine at length: a `datetime-local`
  * or `date` field carries no zone, both halves of the naive round trip read the BROWSER's
  * clock, and that is correct on a machine set to India and silently wrong everywhere
  * else. D-22's "view as client" plus a colleague on a laptop still set to a US zone make

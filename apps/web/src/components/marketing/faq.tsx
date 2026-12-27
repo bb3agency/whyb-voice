@@ -1,5 +1,3 @@
-"use client";
-
 /**
  * The questions an Indian SMB buyer asks before they will take a call, answered.
  *
@@ -38,21 +36,17 @@
  * matters here more than elsewhere, because the whole page's rule is that it is finished
  * without its bundle. An accordion built from buttons plus `aria-expanded` would be more
  * code, would need its own focus handling, and would render a page whose answers are
- * unreachable if the bundle fails. The one thing script adds is the ScrollTrigger
- * refresh below, and that is an enhancement on top of a working control rather than the
- * thing that makes it work.
+ * unreachable if the bundle fails. Nothing here needs script, so none is sent for it.
  */
 
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 import { COMPLIANCE_INVARIANTS, DATA_PROMISES } from "@/lib/marketing/compliance";
 
+import { INLINE_LINK } from "./classes";
 import { FOLD_MARK } from "./fold";
-import { useMotion } from "./motion";
-import { INLINE_LINK } from "./pageShell";
 import { WhereItRuns } from "./whereItRuns";
 
 /** One question, the answer the product can stand behind, and the page that says more. */
@@ -150,25 +144,10 @@ const QUESTIONS: { q: string; a: string; more: { href: string; label: string } }
 ];
 
 export function Faq() {
-  const { reduced } = useMotion();
-
-  /**
-   * Opening an answer changes the page's height, and every ScrollTrigger below this
-   * section is holding start/end values measured against the OLD height. Nothing fires a
-   * resize event for a `<details>` toggle, so without this the reveals under the FAQ
-   * either fire early or not at all — the same stale-position bug `SmoothScroll` refreshes
-   * for when Lenis is destroyed. Skipped under reduced motion because no ScrollTrigger
-   * was ever created there.
-   */
-  const handleToggle = () => {
-    if (reduced) return;
-    ScrollTrigger.refresh();
-  };
-
   return (
     <div className="divide-y divide-dashed divide-ink/20 max-lg:mt-6 lg:-mt-4">
       {QUESTIONS.map(({ q, a, more }) => (
-        <Question key={q} q={q} onToggle={handleToggle}>
+        <Question key={q} q={q}>
           <p>
             {a}{" "}
             <Link href={more.href} className={INLINE_LINK}>
@@ -178,7 +157,7 @@ export function Faq() {
         </Question>
       ))}
       {/* The two disclosures, whole and from the one definition `/security` renders. */}
-      <Question q="What rules apply to every call?" onToggle={handleToggle}>
+      <Question q="What rules apply to every call?">
         <Terms items={COMPLIANCE_INVARIANTS.map(({ title, body }) => ({ term: title, detail: body }))} />
         <p>
           <Link href="/trust" className={INLINE_LINK}>
@@ -186,7 +165,7 @@ export function Faq() {
           </Link>
         </p>
       </Question>
-      <Question q="Where does our callers’ data go?" onToggle={handleToggle}>
+      <Question q="Where does our callers’ data go?">
         <WhereItRuns />
         <Terms items={DATA_PROMISES} />
         <p>
@@ -199,17 +178,9 @@ export function Faq() {
   );
 }
 
-function Question({
-  q,
-  onToggle,
-  children,
-}: {
-  q: string;
-  onToggle: () => void;
-  children: ReactNode;
-}) {
+function Question({ q, children }: { q: string; children: ReactNode }) {
   return (
-    <details className="group/fold" onToggle={onToggle}>
+    <details className="group/fold">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 rounded-sm py-3 transition-colors duration-(--duration-fast) ease-out hover:text-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong sm:py-4 [&::-webkit-details-marker]:hidden">
         <h3 className="text-base font-emphasis text-inherit sm:text-lg">{q}</h3>
         <ChevronDown aria-hidden className={`${FOLD_MARK} text-ink-faint`} />

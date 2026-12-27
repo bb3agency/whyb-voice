@@ -17,7 +17,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { useMutation } from "@tanstack/react-query";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton } from "@/components/arc/actionButton";
+import { useActionFeedback } from "@/components/arc/feedback";
 import { CodeField, CodeResent, ResendCode, useCodeEntry } from "@/components/authn/codeEntry";
 import { AuthProblemNotice } from "@/components/authn/fields";
 import { ApiProblem } from "@/lib/api/client";

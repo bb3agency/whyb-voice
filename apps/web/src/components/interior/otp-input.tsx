@@ -30,17 +30,28 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type ChangeEvent,
   type ClipboardEvent,
   type Ref,
 } from "react";
-import { AnimatePresence, motion, useAnimate, useReducedMotion } from "motion/react";
-import { FIELD_LABEL } from "@/components/ui";
+import { FIELD_LABEL } from "@/components/controls";
 import { asciiDigits } from "@/lib/phoneNumber";
+import { useReducedMotion } from "@/lib/reducedMotion";
 
-const EASE_OUT = [0.23, 1, 0.32, 1] as const;
+const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
+/** How long a character that was taken back fades for. */
+const LEAVE_MS = 80;
+
+/**
+ * Played by the browser itself (`Element.animate`). The motion library this used is larger than
+ * everything else on the sign-in page together. A browser without it shows the end at once.
+ */
+function play(el: HTMLElement | null, frames: Keyframe[], timing: KeyframeAnimationOptions): Animation | undefined {
+  return typeof el?.animate === "function" ? el.animate(frames, timing) : undefined;
+}
 
 export type OtpMode = "numeric" | "alphanumeric";
 export type OtpStatus = "idle" | "error" | "success";
@@ -95,7 +106,7 @@ export function OtpInput({
   const reduced = useReducedMotion();
   const id = useId();
   const [focused, setFocused] = useState(false);
-  const [scope, animate] = useAnimate<HTMLDivElement>();
+  const boxes = useRef<HTMLDivElement>(null);
   const ownRef = useRef<HTMLInputElement | null>(null);
 
   const setRefs = useCallback(
@@ -111,21 +122,10 @@ export function OtpInput({
   // when motion is welcome. A real-world "no" — the boxes refuse the code — rather than a
   // decorative effect, and it plays once per refusal.
   useEffect(() => {
-    if (shakeKey === 0 || reduced || !scope.current) return;
-    void animate(
-      scope.current,
-      {
-        transform: [
-          "translateX(0px)",
-          "translateX(-6px)",
-          "translateX(5px)",
-          "translateX(-3px)",
-          "translateX(0px)",
-        ],
-      },
-      { duration: 0.28, ease: EASE_OUT },
-    );
-  }, [shakeKey, reduced, animate, scope]);
+    if (shakeKey === 0 || reduced) return;
+    const at = [0, -6, 5, -3, 0].map((x) => ({ transform: `translateX(${x}px)`, easing: EASE_OUT }));
+    play(boxes.current, at, { duration: 280 });
+  }, [shakeKey, reduced]);
 
   const keepCaretAtEnd = useCallback(() => {
     const el = ownRef.current;
@@ -176,7 +176,7 @@ export function OtpInput({
       <label htmlFor={id} className={FIELD_LABEL}>
         {label}
       </label>
-      <div ref={scope} className="relative mt-2 w-full max-w-[22rem]">
+      <div ref={boxes} className="relative mt-2 w-full max-w-[22rem]">
         <div aria-hidden className="grid gap-2 sm:gap-2.5" style={{ gridTemplateColumns: `repeat(${length}, minmax(0, 1fr))` }}>
           {Array.from({ length }, (_, i) => {
             const char = value[i] ?? "";
@@ -196,32 +196,8 @@ export function OtpInput({
                           : "border-line"
                 } ${disabled ? "opacity-50" : ""}`}
               >
-                <AnimatePresence initial={false}>
-                  {char ? (
-                    <motion.span
-                      key={`${i}-${char}`}
-                      initial={reduced ? false : { opacity: 0, transform: "translateY(4px)" }}
-                      animate={{ opacity: 1, transform: "translateY(0px)" }}
-                      exit={{ opacity: 0, transition: { duration: 0.08 } }}
-                      transition={{ duration: 0.14, ease: EASE_OUT }}
-                      className="col-start-1 row-start-1 font-mono text-xl font-semibold tabular-nums text-ink"
-                    >
-                      {char}
-                    </motion.span>
-                  ) : null}
-                </AnimatePresence>
-                {active && !char ? (
-                  <motion.span
-                    className="col-start-1 row-start-1 block h-6 w-px rounded-full bg-ink"
-                    initial={{ opacity: 1 }}
-                    animate={reduced ? { opacity: 1 } : { opacity: [1, 1, 0, 0] }}
-                    transition={
-                      reduced
-                        ? { duration: 0 }
-                        : { duration: 1.06, times: [0, 0.5, 0.5, 1], repeat: Infinity, ease: "linear" }
-                    }
-                  />
-                ) : null}
+                <Character char={char} reduced={reduced} />
+                {active && !char ? <Caret reduced={reduced} /> : null}
               </div>
             );
           })}
@@ -259,4 +235,55 @@ export function OtpInput({
       </div>
     </div>
   );
+}
+
+const CHARACTER = "col-start-1 row-start-1 font-mono text-xl font-semibold tabular-nums text-ink";
+
+/** One box's character: a new one rises in, and the one it takes the place of fades out under it. */
+function Character({ char, reduced }: { char: string; reduced: boolean }) {
+  const shown = useRef(char);
+  const here = useRef<HTMLSpanElement>(null);
+  const gone = useRef<HTMLSpanElement>(null);
+  const [leaving, setLeaving] = useState("");
+  // Before the paint, so a character is never seen in place and then sent back to rise.
+  useLayoutEffect(() => {
+    const before = shown.current;
+    if (before === char) return;
+    shown.current = char;
+    if (!reduced) {
+      play(here.current, [{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "translateY(0px)" }], { duration: 140, easing: EASE_OUT });
+    }
+    setLeaving(before);
+  }, [char, reduced]);
+  useLayoutEffect(() => {
+    if (leaving === "") return;
+    play(gone.current, [{ opacity: 1 }, { opacity: 0 }], { duration: LEAVE_MS, easing: EASE_OUT, fill: "forwards" });
+    const timer = window.setTimeout(() => setLeaving(""), LEAVE_MS);
+    return () => window.clearTimeout(timer);
+  }, [leaving]);
+  return (
+    <>
+      {leaving ? (
+        <span ref={gone} className={CHARACTER}>
+          {leaving}
+        </span>
+      ) : null}
+      {char ? (
+        <span key={char} ref={here} className={CHARACTER}>
+          {char}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+function Caret({ reduced }: { reduced: boolean }) {
+  const line = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (reduced) return;
+    const frames = [{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0, offset: 0.5 }, { opacity: 0 }];
+    const blink = play(line.current, frames, { duration: 1060, iterations: Infinity });
+    return () => blink?.cancel();
+  }, [reduced]);
+  return <span ref={line} className="col-start-1 row-start-1 block h-6 w-px rounded-full bg-ink" />;
 }

@@ -11,13 +11,14 @@
 import Link from "next/link";
 import { useCallback, useLayoutEffect, useRef, type ChangeEvent, type ReactNode } from "react";
 
-import { Check, CircleAlert } from "lucide-react";
+import { Check } from "lucide-react";
 
 import { Field } from "@/components/arc/field";
 import type { FormValidation } from "@/components/formValidation";
 import { INLINE_LINK } from "@/components/contactUs";
 import { PasswordInput } from "@/components/passwordInput";
-import { FIELD, NoticeBox, ProblemNotice } from "@/components/ui";
+import { FIELD } from "@/components/controls";
+import { PlainNotice, ProblemNotice } from "@/components/notice";
 import {
   MIN_PASSWORD_CHARS_BY_REALM,
   passwordLength,
@@ -157,9 +158,8 @@ export function AuthProblemNotice({
   const message = says ?? signInMessage(error);
   if (message === null) return <ProblemNotice error={error} what={title} />;
   return (
-    <NoticeBox
+    <PlainNotice
       tone="stop"
-      icon={<CircleAlert aria-hidden className="h-4 w-4" />}
       title={title ?? "That did not work"}
     >
       {/* `role="alert"` on the sentence, not on the box: the box's title is decoration
@@ -177,6 +177,6 @@ export function AuthProblemNotice({
           with a link we email you, then come back.
         </p>
       ) : null}
-    </NoticeBox>
+    </PlainNotice>
   );
 }

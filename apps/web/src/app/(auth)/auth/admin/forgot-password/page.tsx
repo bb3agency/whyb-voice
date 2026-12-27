@@ -8,7 +8,7 @@
 
 import Link from "next/link";
 
-import { Providers } from "@/app/providers";
+import { QueryProvider } from "@/app/queryProvider";
 import { AuthCard, AuthFoot, AuthPageFrame } from "@/components/authPage";
 import { INLINE_LINK } from "@/components/authn/fields";
 import { ResetRequestForm } from "@/components/authn/resetRequestForm";
@@ -16,7 +16,7 @@ import { ADMIN_SIGN_IN_PATH, adminAuthn } from "@/lib/authn/adminAuthn";
 
 export default function AdminForgotPasswordPage() {
   return (
-    <Providers>
+    <QueryProvider>
       <AuthPageFrame realmLabel="Operator console" about={false}>
         <AuthCard>
           <ResetRequestForm title="Reset your operator password" authn={adminAuthn} />
@@ -27,6 +27,6 @@ export default function AdminForgotPasswordPage() {
           </Link>
         </AuthFoot>
       </AuthPageFrame>
-    </Providers>
+    </QueryProvider>
   );
 }

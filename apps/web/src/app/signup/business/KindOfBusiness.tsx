@@ -1,11 +1,11 @@
 "use client";
 
-import { ActionButton } from "@/components/arc/feedback";
+import { ActionButton } from "@/components/arc/actionButton";
 import { LineUnder } from "@/components/authn/nameplate";
 import { KIND_QUESTION } from "@/components/authn/setupFrame";
 import { FieldMessage, type FormValidation } from "@/components/formValidation";
 import { PART, STAGE_FIELD } from "@/components/onboarding/stage";
-import { FIELD } from "@/components/ui";
+import { FIELD } from "@/components/controls";
 import { businessTypeOption, useBusinessTypes } from "@/lib/businessTypes";
 
 /**

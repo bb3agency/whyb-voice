@@ -30,6 +30,8 @@ import { useEffect } from "react";
 
 import { FailureScreen } from "@/components/failureScreen";
 
+import "@/app/site.css";
+
 export default function GlobalError({
   error,
   reset,

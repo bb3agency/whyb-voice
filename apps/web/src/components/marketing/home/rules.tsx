@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { COMPLIANCE_INVARIANTS } from "@/lib/marketing/compliance";
-import { INLINE_LINK, LONE_LINK } from "@/components/marketing/pageShell";
+import { INLINE_LINK, LONE_LINK } from "@/components/marketing/classes";
 
 import { Section } from "./frame";
 

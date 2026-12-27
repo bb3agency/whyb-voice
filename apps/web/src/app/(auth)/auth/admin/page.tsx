@@ -30,7 +30,7 @@ import type { ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 
-import { Providers } from "@/app/providers";
+import { QueryProvider } from "@/app/queryProvider";
 import { AuthPageFrame } from "@/components/authPage";
 import { BACK_LINK, EmailRow, SessionsSection } from "@/components/authn/accountSections";
 import { AdminIdleTimeoutModal } from "@/components/authn/adminIdleTimeoutModal";
@@ -57,7 +57,7 @@ import {
 
 export default function AdminSessionPage() {
   return (
-    <Providers>
+    <QueryProvider>
       <AdminSessionProvider>
         <AuthPageFrame realmLabel="Operator console" width="page" ground="surface">
           <div>
@@ -76,7 +76,7 @@ export default function AdminSessionPage() {
           </div>
         </AuthPageFrame>
       </AdminSessionProvider>
-    </Providers>
+    </QueryProvider>
   );
 }
 

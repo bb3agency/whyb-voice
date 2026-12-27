@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 
-import { Providers } from "@/app/providers";
-import { MarketingPage, SHELL } from "@/components/marketing/pageShell";
+import { QueryProvider } from "@/app/queryProvider";
+import { SHELL } from "@/components/marketing/classes";
+import { MarketingPage } from "@/components/marketing/pageShell";
 import { PageHero } from "@/components/marketing/why/pageHero";
 import { publicPageMetadata } from "@/lib/seo/metadata";
 
@@ -24,14 +25,14 @@ export default function StatusPage() {
   return (
     <MarketingPage>
       {/* StatusScreen reads through React Query; the marketing shell mounts no client. */}
-      <Providers>
+      <QueryProvider>
         <PageHero title="Service status" lede={<StatusSummary />} actions={false} />
         <div className="border-t border-line">
           <div className={`${SHELL} py-10 sm:py-16`}>
             <StatusScreen />
           </div>
         </div>
-      </Providers>
+      </QueryProvider>
     </MarketingPage>
   );
 }

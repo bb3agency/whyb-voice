@@ -16,7 +16,7 @@
  *
  * ## What lives here
  *
- * The shell, the section scale and the call-to-action classes — ONE definition each.
+ * The shell; the section scale and the call-to-action classes are `classes.ts`, ONE definition each.
  * They were local constants in `app/page.tsx` when there was one marketing page; eight
  * copies of `py-16 sm:py-20 lg:py-24` is precisely the drift CLAUDE.md's "one way per
  * problem" rule is about, and the one that falls behind is never the one you are editing.
@@ -31,89 +31,18 @@ import { ArrowRight } from "lucide-react";
 import { BrandLockup } from "@/components/brand";
 import { TITLE } from "@/components/marketing/home/frame";
 import { EmailLink } from "@/components/emailLink";
-import { SkipLink } from "@/components/ui";
+import { SkipLink } from "@/components/skipLink";
 import { MAIN_CONTENT_ID } from "@/lib/mainContent";
 import { LEGAL_DOCUMENTS } from "@/lib/legal";
 import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 import { JOB_PAGES, PUBLIC_ROUTES } from "@/lib/site";
 import { DocumentMark } from "@/lib/pageMark";
 
+import { CTA_LABEL, CTA_PRIMARY, CTA_SECONDARY, NUDGE_ARROW, SHELL } from "./classes";
 import { SmoothScroll } from "./motion";
 import { NAV_ROUTES, SiteHeader } from "./siteHeader";
 
-/**
- * The content column, with the two hairlines it stands between: the same column the header,
- * the home page (`home/frame.tsx`) and the footer use, so the lines run the whole page. The
- * width leaves the gutter outside the lines.
- */
-export const SHELL =
-  "mx-auto w-[calc(100%-1.5rem)] max-w-[73.5rem] border-x border-line px-4 sm:w-[calc(100%-2.5rem)] sm:px-8";
-
-/** A band's vertical rhythm, the same on every public page. It steps down on a phone. */
-export const SECTION = "py-12 sm:py-16 lg:py-20 print:py-8";
-
-/** The heading of a section: one size on every page. */
-export const SECTION_TITLE = `max-w-xl ${TITLE}`;
-
-/** The sentence or two under a section heading. */
-export const SECTION_LEDE = "mt-3 max-w-xl text-base leading-6 text-pretty text-ink-muted";
-
-/** A card on the white ground: the tray's tone, no shadow. */
-export const CARD = "rounded-2xl border border-line bg-app p-5 sm:p-6";
-
-/**
- * ONE DOOR, ONE NAME FOR IT.
- *
- * `/signup` used to be reached under four different labels, which is CLAUDE.md's "two ways
- * of doing one thing" defect on a surface where it also costs conversion: a reader cannot
- * tell whether four buttons are four things or one. The label is the founder's decision of
- * 5 Sep 2026 (it displaced the same morning's "See how it works", which survives as the
- * hero's secondary). "Create a workspace" is banned outright — it names a noun a
- * first-time visitor does not have and would not want. Sentence case follows GOV.UK's
- * button guidance, "write button text in sentence case, describing the action it performs"
- * (alphagov/govuk-design-system `main`, `src/components/button/index.md`, read 1 Sep 2026).
- */
-export const CTA_LABEL = "Get started";
-
-/**
- * 16px, not the console's 14px: body copy here is 18–20px, and the one thing a page asks for
- * must not be the smallest type in its block. Its border is clear so it stands exactly as
- * tall as `CTA_SECONDARY` beside it.
- */
-export const CTA_PRIMARY =
-  "group press inline-flex min-h-11 items-center gap-2 rounded-full border border-transparent bg-action px-5 py-2 text-base font-emphasis text-on-action hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-app";
-
-export const CTA_SECONDARY =
-  "press inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-5 py-2 text-base font-emphasis text-ink hover:border-brand-strong/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-app";
-
-/**
- * The arrow inside a call to action or a card link, which nudges toward where the link
- * goes when its `group` is hovered. `transition-transform` alone, so the nudge never
- * inherits the colour timing of the control around it.
- */
-export const NUDGE_ARROW =
-  "h-4 w-4 shrink-0 transition-transform duration-(--duration-fast) ease-out group-hover:translate-x-0.5";
-
-/**
- * A pill link in an "On this page" row or a list of documents. Its own tap-target floor,
- * because at `text-sm` with `py-2` the pill is 36px — short of the 44px a thumb needs.
- */
-export const PILL_LINK =
-  "press inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-1.5 text-base text-ink-muted hover:border-ink/40 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-app touch:min-h-11";
-
-/**
- * A whole card that is one link. No `press` scale: a card-sized surface shrinking reads as
- * the grid wobbling, so the press is a tint and the hover is a lift in shadow.
- */
-export const CARD_LINK =
-  "group flex h-full min-w-0 flex-col rounded-2xl border border-line bg-surface p-5 transition-[border-color,background-color] duration-(--duration-base) ease-out hover:border-ink/40 active:bg-app focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-app";
-
-/** An inline link in body copy, in one place so eight pages cannot spell it eight ways. */
-/** Added to `INLINE_LINK` where the link stands alone, not in a sentence: a thumb tall on a touch screen. */
-export const LONE_LINK = "touch:inline-flex touch:min-h-11 touch:items-center";
-
-export const INLINE_LINK =
-  "rounded-sm font-semibold text-brand-strong underline underline-offset-2 transition-colors duration-(--duration-fast) ease-out hover:text-brand-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong dark:text-brand-bright dark:hover:text-brand-bright";
+import "@/app/site.css";
 
 /**
  * The small label above a band, in sentence case and the brand ink, with no rule, number or
@@ -158,11 +87,6 @@ export function ClosingCta({ line, body }: { line: string; body?: string }) {
     </section>
   );
 }
-
-/** A grid of cards whose last row would have an empty place: the last card takes it. */
-export const FILL_ROW_2 = "sm:[&>*:last-child:nth-child(odd)]:col-span-2";
-export const FILL_ROW_3 =
-  "sm:max-lg:[&>*:last-child:nth-child(odd)]:col-span-2 lg:[&>*:last-child:nth-child(3n+2)]:col-span-2 lg:[&>*:last-child:nth-child(3n+1)]:col-span-3";
 
 /** The title of a `CARD_LINK`: its words, and the arrow at the far end of the first line. */
 export function CardLinkTitle({

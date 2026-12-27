@@ -5,7 +5,7 @@ import { Band, Chapter, HOME } from "@/components/marketing/home/band";
 import { KeptWords } from "@/components/marketing/keptWords";
 import { Details } from "@/components/marketing/details";
 import { LightTray } from "@/components/marketing/lightStage";
-import { INLINE_LINK, PILL_LINK } from "@/components/marketing/pageShell";
+import { INLINE_LINK, PILL_LINK } from "@/components/marketing/classes";
 import { RulesScene } from "@/components/marketing/scenes/scenes";
 import { tierLabel, headlineVoice, type PublicRateCard } from "@/lib/api/rateCard";
 import { lookup } from "@/lib/lookup";

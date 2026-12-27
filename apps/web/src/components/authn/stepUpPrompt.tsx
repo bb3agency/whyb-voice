@@ -40,8 +40,9 @@ import { CodeField, CodeResent, ResendCode, useCodeEntry } from "@/components/au
 import { AuthProblemNotice } from "@/components/authn/fields";
 import { ApiProblem } from "@/lib/api/client";
 import { codeWasJustSent, codeWasRefused, isSessionGone, NOT_SIGNED_OUT } from "@/lib/authn/problems";
-import { ActionButton } from "@/components/arc/feedback";
-import { MODAL_PANEL, MODAL_SCRIM, NoticeBox } from "@/components/ui";
+import { ActionButton } from "@/components/arc/actionButton";
+import { MODAL_PANEL, MODAL_SCRIM } from "@/components/controls";
+import { PlainNotice } from "@/components/notice";
 import {
   ADMIN_SIGN_IN_PATH,
   adminAuthn,
@@ -331,9 +332,9 @@ export function StepUpPrompt({ realm = "admin" }: { realm?: "admin" | "client" }
               is correct: proving the factor is what this panel is for. */}
           <div className="border-t border-line pt-3">
             {notSignedOut && (
-              <NoticeBox tone="stop" role="alert" title={NOT_SIGNED_OUT.title} className="mb-3">
+              <PlainNotice tone="stop" role="alert" title={NOT_SIGNED_OUT.title} className="mb-3">
                 <p className="mt-1">{NOT_SIGNED_OUT.detail}</p>
-              </NoticeBox>
+              </PlainNotice>
             )}
             <ActionButton
               variant="secondary"

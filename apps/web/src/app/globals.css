@@ -1,4 +1,7 @@
-@import "tailwindcss";
+/*
+ * OUR TOKENS AND OUR OWN RULES, in both style sheets: `site.css` (the public site) and
+ * `console.css` (everything else). Tailwind and the classes it writes come from those two.
+ */
 /* The WHYB look, only where a route opts in (`lib/look.ts`). */
 @import "./look.css";
 @import "./places.css";
@@ -344,10 +347,10 @@
   /* Nilo has no Telugu or Devanagari glyphs, so text in those scripts falls through to the
    * bundled Noto faces; their unicode-range means a page with none of it never downloads them.
    * All in the one token, because `font-sans` on a frame would otherwise drop them. */
-  --font-sans: var(--font-nilo), var(--font-noto-telugu), var(--font-noto-devanagari), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-nilo-more), var(--font-nilo), var(--font-noto-telugu), var(--font-noto-devanagari), ui-sans-serif, system-ui, sans-serif;
   /* JetBrains Mono first (bundled, glyph-disambiguated — see app/layout.tsx), then the
    * platform stack so a key still renders fixed-width if the webfont has not loaded. */
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", var(--font-noto-telugu), var(--font-noto-devanagari), monospace;
+  --font-mono: var(--font-jetbrains-mono-more), var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", var(--font-noto-telugu), var(--font-noto-devanagari), monospace;
 
   /* A name, a chosen option or a text action beside plain text. Nilo has 200, 400 and 600 only,
      so `font-medium` is drawn as plain text; this is the weight that shows (`look.css`). */
@@ -1465,43 +1468,26 @@ html[data-long] body {
 }
 
 /*
- * The reveal primitive's resting state. Elements start visible and GSAP animates FROM
- * a displaced state — never the reverse. A `.reveal { opacity: 0 }` rule is the classic
- * way to ship a page that is permanently blank when JavaScript fails, when a bundle is
- * blocked, or when a crawler renders without executing scripts, and it is exactly the
- * failure `prefers-reduced-motion` users would otherwise hit too.
+ * A reader who asked for less motion gets every entrance at its end state. Content starts visible
+ * and is moved FROM a displaced state, never the reverse: a resting `opacity: 0` ships a page that
+ * is permanently blank when a bundle fails or a crawler runs no script.
+ *
+ * Transitions are off, at 0s. Any other length, however short, turns one ON for everything, since
+ * `transition-property` is `all` where nobody set it: across a breakpoint every heading was then
+ * drawn for a frame at the size it had before.
+ *
+ * Animations keep a length, because the end state of some is held by their `both` fill, and start
+ * further back than they last, so they are over at the first frame. From 0 they showed their first
+ * keyframe there: flat sound bars.
  */
 @media (prefers-reduced-motion: reduce) {
   :is(html[data-long], [data-marketing-root]) * {
     animation-duration: 0.01ms !important;
+    animation-delay: -1ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
     scroll-behavior: auto !important;
-    /*
-     * THE DELAY HAS TO GO TOO, and it did not until the hero simulation needed it.
-     *
-     * Zeroing only the DURATION lands an animation on its end frame immediately — which
-     * is the whole design here — but a staggered entrance also carries `animation-delay`,
-     * and a delay the reset leaves alone still holds a `both`-filled element on its FIRST
-     * keyframe for the whole delay. The hero simulation stages eight steps over ~4s, so a
-     * reader who asked for no motion would have watched four seconds of blank card and
-     * called it a broken page. Zeroing the delay makes the reduced-motion rendering the
-     * finished end state, painted on the first frame, which is what this reset promises
-     * everywhere else on the page.
-     */
-    animation-delay: 0.001ms !important;
-  }
-}
-
-/*
- * PRINTING A WEBSITE PAGE. `Reveal` holds a block that is still below the fold at opacity 0
- * until it is scrolled to, so a page printed from the top printed empty bands. Paper has no
- * scroll: every block is drawn finished. `!important` because GSAP writes the opacity inline.
- */
-@media print {
-  [data-marketing-root] [style*="opacity"] {
-    opacity: 1 !important;
-    visibility: visible !important;
   }
 }
 
@@ -1580,7 +1566,7 @@ html[data-long] body {
  * 2. **It is finished without its bundle**, the rule the whole marketing surface follows
  *    (`components/marketing/motion.tsx`). Every step's 100% frame is its resting state and
  *    the fill mode is `both`, so a browser that ran the CSS and nothing else shows the
- *    completed figure. A GSAP timeline would show an empty card if the bundle failed.
+ *    completed figure. A scripted timeline would show an empty card if the bundle failed.
  * 3. **Reduced motion needs no code at all**: the reset above zeroes both the duration and
  *    the delay, so the same markup paints the end state on frame one.
  *
@@ -1646,8 +1632,8 @@ html[data-long] body {
  * THE HERO ENTRANCE (home/hero.tsx, why/pageHero.tsx): the first viewport's copy rises in
  * on first paint, from classes in the server HTML.
  *
- * CSS rather than GSAP because anything above the fold is painted by the server before the
- * bundle arrives. A `gsap.from()` there runs at hydration, after that paint, so it snaps the
+ * CSS rather than script because anything above the fold is painted by the server before the
+ * bundle arrives. A scripted entrance there runs at hydration, after that paint, so it snaps the
  * finished hero back to its start frame and plays it again: the page appears, vanishes and
  * appears. A keyframe starts with the first paint, and hydration reuses the same nodes, so
  * there is nothing to replay.

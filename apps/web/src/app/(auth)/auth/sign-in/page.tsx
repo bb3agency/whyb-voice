@@ -20,7 +20,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState, type ReactNode } from "react";
 
-import { Providers } from "@/app/providers";
+import { QueryProvider } from "@/app/queryProvider";
 import { AuthCard, AuthFoot, AuthHeading, AuthPageFrame } from "@/components/authPage";
 import { INLINE_LINK } from "@/components/authn/fields";
 import { GoogleSignIn } from "@/components/authn/googleSignIn";
@@ -60,7 +60,7 @@ export default function ClientSignInPage() {
   const [place, setPlace] = useState<LastPlace | null>(null);
   useEffect(() => setPlace(lastPlace()), []);
   return (
-    <Providers>
+    <QueryProvider>
       <AuthPageFrame realmLabel="Client dashboard">
         <SignedOutToast realm="client" realmLabel="WHYB Voice" />
         <AuthCard>
@@ -81,7 +81,7 @@ export default function ClientSignInPage() {
         </AuthCard>
         <GetStarted />
       </AuthPageFrame>
-    </Providers>
+    </QueryProvider>
   );
 }
 

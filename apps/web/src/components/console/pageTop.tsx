@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import {
-  createContext,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -14,13 +13,8 @@ import { createPortal } from "react-dom";
 import { ArrowLeft } from "lucide-react";
 
 import { TipAlign } from "@/components/console/infoTip";
+import { FrameContext, type Frame } from "@/components/console/pageTopFrame";
 import { PlaceTile, type PlaceBadge } from "@/components/console/placeMark";
-
-/** The places in the shell's page top that a screen fills. */
-type Slots = { back: HTMLElement | null; name: HTMLElement | null; mark: HTMLElement | null; status: HTMLElement | null; summary: HTMLElement | null; actions: HTMLElement | null };
-type Frame = { on: boolean; slots: Slots; setTitle: (title: string | null, control?: boolean, back?: boolean) => void };
-
-const FrameContext = createContext<Frame | null>(null);
 
 // `useLayoutEffect` warns while the server renders; nothing has to run there.
 const useBrowserLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
@@ -127,11 +121,6 @@ export function PageTopFrame({
       <>{children}</>
     </FrameContext.Provider>
   );
-}
-
-/** True where a shell already prints the page's `h1`, so a screen drawn in the page's place says its own as an `h2`. */
-export function useUnderPageTop(): boolean {
-  return useContext(FrameContext)?.on === true;
 }
 
 export type PageTopProps = {
@@ -257,3 +246,5 @@ function Back(back: NonNullable<PageTopProps["back"]>) {
     </button>
   );
 }
+
+export { useUnderPageTop } from "./pageTopFrame";

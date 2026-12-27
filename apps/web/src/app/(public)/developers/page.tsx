@@ -9,7 +9,7 @@ import { OpenFromHash } from "@/components/marketing/openFromHash";
 import { ClosingCta, MarketingPage } from "@/components/marketing/pageShell";
 import { ApiScene } from "@/components/marketing/scenes/referenceScenes";
 import { JumpLinks, PageHero } from "@/components/marketing/why/pageHero";
-import { ScrollRegion } from "@/components/ui";
+import { ScrollRegion } from "@/components/scrollRegion";
 import {
   API_BASE_URL,
   API_GROUPS,

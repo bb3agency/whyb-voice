@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { StatusPill as ConsoleStatusPill } from "@/components/console/statusPill";
-import type { NoticeTone } from "@/components/ui";
+import type { NoticeTone } from "@/components/notice";
 import { stageLabel } from "@/lib/goalStage";
 
 /**

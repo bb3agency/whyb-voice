@@ -149,6 +149,8 @@ export function BrandLockup({
   return (
     <img
       src={`${BRAND}/lockup.png`}
+      // Only a footer shows it: it must not take the line ahead of what the page opens with.
+      loading="lazy"
       alt="WHYB Voice — We Help Your Business"
       width={height * 3}
       height={height}

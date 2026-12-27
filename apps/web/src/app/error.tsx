@@ -39,6 +39,8 @@ import { useEffect } from "react";
 import { FailureScreen } from "@/components/failureScreen";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
 
+import "@/app/site.css";
+
 export default function RootError({
   error,
   reset,

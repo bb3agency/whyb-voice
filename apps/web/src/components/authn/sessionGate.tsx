@@ -28,20 +28,16 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { PlugZap, ShieldAlert } from "lucide-react";
 
 import { BrandWordmark } from "@/components/brand";
 import { SessionWaitSkeleton } from "@/components/authn/skeletons";
 import { withNext } from "@/lib/authn/nextPath";
 import { markSignedOut } from "@/lib/authn/signedOutNotice";
 
-import {
-  Card,
-  MAIN_CONTENT_ID,
-  NoticeBox,
-  PRIMARY_BUTTON,
-  SECONDARY_BUTTON,
-} from "@/components/ui";
+import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/controls";
+import { PlainNotice } from "@/components/notice";
+import { PlainCard } from "@/components/small";
+import { MAIN_CONTENT_ID } from "@/lib/mainContent";
 import type { RealmSessionStatus } from "@/lib/authn/useRealmSession";
 
 export interface SessionGateProps {
@@ -130,30 +126,29 @@ export function SessionGate({
 
   if (status === "partial") {
     return frame(
-      <Card>
+      <PlainCard>
         <div className="space-y-3 text-body text-ink-muted">
-          <NoticeBox
+          <PlainNotice
             tone="warn"
-            icon={<ShieldAlert aria-hidden className="h-4 w-4" />}
             title="This sign-in still needs its emailed code"
           >
             <p className="mt-1">
               Sign in again and enter the code we email you.
             </p>
-          </NoticeBox>
+          </PlainNotice>
           {secondFactor ?? (
             <Link href={signInPath} className={PRIMARY_BUTTON}>
               Sign in again
             </Link>
           )}
         </div>
-      </Card>,
+      </PlainCard>,
     );
   }
 
   if (status === "unreachable") {
     return frame(
-      <Card>
+      <PlainCard>
         <div className="space-y-3 text-body text-ink-muted">
           {/* NOT "you are signed out" — nothing here is evidence of that (see the file
               docstring) — AND NOT "your session has not been ended" EITHER (D-539).
@@ -163,9 +158,8 @@ export function SessionGate({
               whose session really had expired. So this says only that we could not find out,
               names no cause, and keeps both remedies on screen because either could be the
               right one. */}
-          <NoticeBox
+          <PlainNotice
             tone="warn"
-            icon={<PlugZap aria-hidden className="h-4 w-4" />}
             title={<span className="block text-balance">We could not check if you are still signed in</span>}
           />
           <div className="flex flex-wrap gap-2">
@@ -177,7 +171,7 @@ export function SessionGate({
             </Link>
           </div>
         </div>
-      </Card>,
+      </PlainCard>,
     );
   }
 
@@ -231,17 +225,16 @@ function SignedOutRedirect({
 
   if (alreadyThere) {
     return frame(
-      <Card>
+      <PlainCard>
         <div className="space-y-3 text-body text-ink-muted">
-          <NoticeBox
+          <PlainNotice
             tone="stop"
-            icon={<ShieldAlert aria-hidden className="h-4 w-4" />}
             title="You are signed out"
           >
             <p className="mt-1">Sign in below to continue.</p>
-          </NoticeBox>
+          </PlainNotice>
         </div>
-      </Card>,
+      </PlainCard>,
     );
   }
 

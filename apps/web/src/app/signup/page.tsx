@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useState } from "react";
 
-import { Providers } from "@/app/providers";
+import { QueryProvider } from "@/app/queryProvider";
 import { AuthCard, AuthPageFrame } from "@/components/authPage";
 import { CreateAccountForm } from "@/components/authn/createAccountForm";
 import { SetupOpening } from "@/components/authn/setupFrame";
@@ -33,13 +33,13 @@ export default function SignupPage() {
   return (
     // The PROVIDER and not the gate: a stranger with no session belongs on this page.
     <ClientSessionProvider>
-      <Providers>
+      <QueryProvider>
         <AuthPageFrame>
           <SignupGate>
             <AccountOrOnward />
           </SignupGate>
         </AuthPageFrame>
-      </Providers>
+      </QueryProvider>
     </ClientSessionProvider>
   );
 }

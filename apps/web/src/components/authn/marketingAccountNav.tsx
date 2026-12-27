@@ -39,8 +39,7 @@ import {
   CLIENT_ACCOUNT_PATH,
   CLIENT_CONSOLE_PATH,
   CLIENT_SIGN_IN_PATH,
-  readClientSignedIn,
-} from "@/lib/authn/clientAuthn";
+} from "@/lib/authn/clientPaths";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
 
 // Absolute for the same reason as the console link: this header renders on the apex, and
@@ -89,7 +88,10 @@ export function MarketingAccountProvider({ children }: { children: ReactNode }) 
   const [who, setWho] = useState<Visitor>("stranger");
   useEffect(() => {
     const abandoned = new AbortController();
-    readClientSignedIn(abandoned.signal).then(
+    // After the page works: the question brings the session machinery with it, and the header is
+    // already right for a visitor nobody knows.
+    const asked = import("@/lib/authn/clientAuthn").then(({ readClientSignedIn }) => readClientSignedIn(abandoned.signal));
+    asked.then(
       ({ signed_in, has_business }) => {
         if (abandoned.signal.aborted || !signed_in) return;
         setWho(has_business ? "owner" : "settingUp");

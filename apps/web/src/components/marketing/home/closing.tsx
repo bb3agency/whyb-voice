@@ -1,7 +1,7 @@
 import { AppHostLink } from "@/components/marketing/appHostLink";
 import Link from "next/link";
 
-import { CTA_LABEL, CTA_PRIMARY, CTA_SECONDARY } from "@/components/marketing/pageShell";
+import { CTA_LABEL, CTA_PRIMARY, CTA_SECONDARY } from "@/components/marketing/classes";
 import type { PublicRateCard } from "@/lib/api/rateCard";
 import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 

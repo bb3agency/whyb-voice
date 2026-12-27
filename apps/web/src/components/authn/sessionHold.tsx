@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { BrandWordmark } from "@/components/brand";
-import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui";
+import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/controls";
 import type { HeldPage } from "@/lib/authn/useRealmSession";
 
 const ASK_EVERY_MS = 4_000;

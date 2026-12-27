@@ -24,9 +24,9 @@
  * part in layout and cannot cause a sideways scroll; the grid comes from its measured size.
  */
 
-import { useReducedMotion } from "motion/react";
 import { useEffect, useRef } from "react";
 
+import { useReducedMotion } from "@/lib/reducedMotion";
 import { STILL_TIME, inkLayers, voiceField } from "@/lib/voiceWave";
 
 const FRAME_MS = 1000 / 15;
@@ -37,7 +37,7 @@ const INK_ALPHA = [0.4, 0.75, 1] as const;
 /** `className` is its ink. */
 export function VoiceWave({ className = "text-brand-strong" }: { className?: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const reduced = useReducedMotion() === true;
+  const reduced = useReducedMotion();
 
   useEffect(() => {
     const canvas = canvasRef.current;

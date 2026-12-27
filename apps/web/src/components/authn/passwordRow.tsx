@@ -26,10 +26,11 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Check, Lock } from "lucide-react";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton } from "@/components/arc/actionButton";
+import { useActionFeedback } from "@/components/arc/feedback";
 import { AccountRow } from "@/components/authn/accountRow";
 import { AuthField, AuthProblemNotice, NewPasswordHint } from "@/components/authn/fields";
-import { TEXT_ACTION } from "@/components/console/section";
+import { TEXT_ACTION } from "@/components/console/textAction";
 import { useFormValidation } from "@/components/formValidation";
 import {
   MAX_PASSWORD_CHARS,

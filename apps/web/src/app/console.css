@@ -1,0 +1,8 @@
+/*
+ * THE WHOLE STYLE SHEET: the two consoles, and the sign-in and sign-up pages that lead to them, so
+ * the console's sheet is already here when somebody gets in. The public site has a smaller one of
+ * its own (`site.css`, which says how the two live together).
+ */
+@layer theme, base, components, site, utilities;
+@import "tailwindcss";
+@import "./globals.css";

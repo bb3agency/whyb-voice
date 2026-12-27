@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 
-import { ActionButton } from "@/components/arc/feedback";
+import { ActionButton } from "@/components/arc/actionButton";
 import { AUTH_BUTTON, INLINE_LINK } from "@/components/authn/fields";
 import { useSignInOptions } from "@/components/authn/googleSignIn";
 import { SetupFoot, SetupHeading, SetupPanel } from "@/components/authn/setupFrame";
 import { EmailLink } from "@/components/emailLink";
-import { ProblemNotice, Skeleton } from "@/components/ui";
+import { ProblemNotice } from "@/components/notice";
+import { Skeleton } from "@/components/small";
 import { partnerCodeFromLocation, withPartnerCode } from "@/lib/api/partners";
 import { CLIENT_CONSOLE_PATH, CLIENT_SIGN_IN_PATH } from "@/lib/authn/clientAuthn";
 import { withNext } from "@/lib/authn/nextPath";

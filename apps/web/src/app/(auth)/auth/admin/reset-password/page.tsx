@@ -11,11 +11,11 @@
 
 import Link from "next/link";
 
-import { Providers } from "@/app/providers";
+import { QueryProvider } from "@/app/queryProvider";
 import { AuthCard, AuthHeading, AuthPageFrame } from "@/components/authPage";
 import { AUTH_BUTTON, INLINE_LINK } from "@/components/authn/fields";
 import { MissingLinkCode, SetPasswordForm } from "@/components/authn/setPasswordForm";
-import { PRIMARY_BUTTON } from "@/components/ui";
+import { PRIMARY_BUTTON } from "@/components/controls";
 import { ADMIN_FORGOT_PATH, ADMIN_SIGN_IN_PATH, adminAuthn } from "@/lib/authn/adminAuthn";
 import { AUTHN_CODES } from "@/lib/authn/problems";
 import { useIdempotencyKey } from "@/lib/authn/useIdempotencyKey";
@@ -23,13 +23,13 @@ import { useLinkToken } from "@/lib/authn/useLinkToken";
 
 export default function AdminResetPasswordPage() {
   return (
-    <Providers>
+    <QueryProvider>
       <AuthPageFrame realmLabel="Operator console" about={false}>
         <AuthCard>
           <AdminResetBody />
         </AuthCard>
       </AuthPageFrame>
-    </Providers>
+    </QueryProvider>
   );
 }
 

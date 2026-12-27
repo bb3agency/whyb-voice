@@ -15,7 +15,8 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton } from "@/components/arc/actionButton";
+import { useActionFeedback } from "@/components/arc/feedback";
 import { AuthHeading } from "@/components/authPage";
 import { CodeField, CodeResent, ResendCode, useCodeEntry } from "@/components/authn/codeEntry";
 import {
@@ -26,7 +27,7 @@ import {
   NewPasswordHint,
 } from "@/components/authn/fields";
 import { GoogleSignIn } from "@/components/authn/googleSignIn";
-import { TEXT_ACTION } from "@/components/console/section";
+import { TEXT_ACTION } from "@/components/console/textAction";
 import { useFormValidation } from "@/components/formValidation";
 import { latestFailure } from "@/lib/api/latestOutcome";
 import { WrapAddress } from "@/components/wrapAddress";

@@ -14,12 +14,13 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
-import { Providers } from "@/app/providers";
+import { QueryProvider } from "@/app/queryProvider";
 import { AuthCard, AuthHeading, AuthPageFrame } from "@/components/authPage";
 import { AUTH_BUTTON, AuthProblemNotice, INLINE_LINK } from "@/components/authn/fields";
 import { SetupFrame, SetupHeading, SetupPanel } from "@/components/authn/setupFrame";
 import { WayIn } from "@/components/authn/wayIn";
-import { NoticeBox, PRIMARY_BUTTON } from "@/components/ui";
+import { PRIMARY_BUTTON } from "@/components/controls";
+import { PlainNotice } from "@/components/notice";
 import { inviteLink } from "@/lib/api/members";
 import { AppHostLink } from "@/components/marketing/appHostLink";
 import { withCarriedPartnerCode } from "@/lib/api/partners";
@@ -88,13 +89,13 @@ export default function GoogleCallbackPage() {
 
   if (view.kind === "working") {
     return (
-      <Providers>
+      <QueryProvider>
         <WayIn first={<StillGround />} unsure={<Finishing />} />
-      </Providers>
+      </QueryProvider>
     );
   }
   return (
-    <Providers>
+    <QueryProvider>
       <AuthPageFrame realmLabel="Client dashboard">
         <AuthCard>
           {view.kind === "cancelled" && (
@@ -126,9 +127,9 @@ export default function GoogleCallbackPage() {
           {view.kind === "mismatch" && (
             <>
               <AuthHeading title="You are signed in" />
-              <NoticeBox tone="warn" title="The invitation was for another email address">
+              <PlainNotice tone="warn" title="The invitation was for another email address">
                 Not joined. Reopen it with the Google account it went to.
-              </NoticeBox>
+              </PlainNotice>
               <a href={view.destination} className={`${PRIMARY_BUTTON} ${AUTH_BUTTON}`}>
                 Continue
               </a>
@@ -136,7 +137,7 @@ export default function GoogleCallbackPage() {
           )}
         </AuthCard>
       </AuthPageFrame>
-    </Providers>
+    </QueryProvider>
   );
 }
 

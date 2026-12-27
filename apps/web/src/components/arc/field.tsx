@@ -18,7 +18,7 @@ import { useId, type ReactNode } from "react";
 import clsx from "clsx";
 
 import { FieldMessage } from "@/components/formValidation";
-import { FIELD, FIELD_HINT, FIELD_LABEL } from "@/components/ui";
+import { FIELD, FIELD_HINT, FIELD_LABEL } from "@/components/controls";
 
 export type FieldControlProps = {
   id: string;

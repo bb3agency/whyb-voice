@@ -2,8 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { fireEvent, render, screen } from "@testing-library/react";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import Home from "@/app/page";
 import RoiPage from "@/app/roi/page";
@@ -385,7 +384,7 @@ describe("the landing page's claims", () => {
     // /admin, and a marketing page that simply grew was silently clipped.
     //
     // Lenis drives the WINDOW scroller, so an inner scrolling div would break smooth
-    // scroll, ScrollTrigger's defaults, browser scroll restoration and the mobile
+    // scroll, browser scroll restoration and the mobile
     // address-bar collapse all at once. The page now scrolls the document, which it says on
     // `<html>` for as long as it stands, so the rule in globals.css cannot reach another route.
     //
@@ -573,21 +572,6 @@ describe("the questions section", () => {
     const summaries = container.querySelectorAll("summary");
     expect(summaries.length).toBe(container.querySelectorAll("details").length);
     expect(container.querySelectorAll("[aria-expanded]").length).toBe(0);
-  });
-
-  it("touches no animation for a reader who asked for none", async () => {
-    // `tests/setup.ts` reports `prefers-reduced-motion: reduce`, so no ScrollTrigger was
-    // ever created and refreshing them on toggle would be work done for nothing — the
-    // same rule `Reveal` and `SmoothScroll` follow.
-    const refresh = vi.spyOn(ScrollTrigger, "refresh");
-    const { container } = render(await Home());
-    const first = faqSection(container).querySelector("details");
-    expect(first).not.toBeNull();
-    // `toggle` does not bubble, so there is no `fireEvent.toggle` helper — React attaches
-    // this listener to the element itself and a plain event dispatched at it is what the
-    // browser would deliver.
-    fireEvent(first as HTMLDetailsElement, new Event("toggle"));
-    expect(refresh).not.toHaveBeenCalled();
   });
 });
 

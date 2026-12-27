@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import { User } from "lucide-react";
 
 import { CallCard, CallLine, CardBox, CardFoot, CardMark, CardRows } from "@/components/onboarding/callCard";
-import { FIELD_NOTE, initialsOf } from "@/components/ui";
+import { FIELD_NOTE } from "@/components/controls";
+import { initialsOf } from "@/components/small";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
 
 /** What the set-up form knows of the business so far, for the card on the light. */

@@ -14,7 +14,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 
-import { Providers } from "@/app/providers";
+import { QueryProvider } from "@/app/queryProvider";
 import { AuthPageFrame } from "@/components/authPage";
 import { BrandWordmark } from "@/components/brand";
 import { BACK_LINK, EmailRow, SessionsSection } from "@/components/authn/accountSections";
@@ -22,7 +22,8 @@ import { PasswordRow } from "@/components/authn/passwordRow";
 import { AccountPageSkeleton } from "@/components/authn/skeletons";
 import { Section } from "@/components/console/section";
 import { SettingRows } from "@/components/console/settingRow";
-import { ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
+import { SECONDARY_BUTTON } from "@/components/controls";
+import { ProblemNotice } from "@/components/notice";
 import { ApiProblem } from "@/lib/api/client";
 import { useUnscopedMe } from "@/lib/api/hooks";
 import {
@@ -41,11 +42,11 @@ import {
 
 export default function ClientAccountPage() {
   return (
-    <Providers>
+    <QueryProvider>
       <ClientSessionProvider>
         <AccountPage />
       </ClientSessionProvider>
-    </Providers>
+    </QueryProvider>
   );
 }
 

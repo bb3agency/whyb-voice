@@ -2,7 +2,7 @@ import { Check } from "lucide-react";
 import Link from "next/link";
 
 import { AppHostLink } from "@/components/marketing/appHostLink";
-import { CTA_LABEL, CTA_PRIMARY, CTA_SECONDARY } from "@/components/marketing/pageShell";
+import { CTA_LABEL, CTA_PRIMARY, CTA_SECONDARY } from "@/components/marketing/classes";
 import {
   minuteRate,
   tierLabel,

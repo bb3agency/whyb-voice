@@ -26,6 +26,8 @@ import type { Metadata } from "next";
 import { NotFoundPage } from "@/components/notFoundPage";
 import { NOT_FOUND_METADATA } from "@/lib/seo/metadata";
 
+import "@/app/site.css";
+
 export const metadata: Metadata = NOT_FOUND_METADATA;
 
 export default function NotFound() {

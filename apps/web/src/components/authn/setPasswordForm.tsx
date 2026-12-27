@@ -54,7 +54,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useMutation } from "@tanstack/react-query";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton } from "@/components/arc/actionButton";
+import { useActionFeedback } from "@/components/arc/feedback";
 import { AuthHeading } from "@/components/authPage";
 import {
   AUTH_BUTTON,
@@ -66,7 +67,7 @@ import {
 import { Bar } from "@/components/authn/skeletons";
 import { useFormValidation } from "@/components/formValidation";
 import { SegmentedControl } from "@/components/interior/segmented-control";
-import { PRIMARY_BUTTON } from "@/components/ui";
+import { PRIMARY_BUTTON } from "@/components/controls";
 import {
   MAX_PASSWORD_CHARS,
   MIN_PASSWORD_CHARS_BY_REALM,

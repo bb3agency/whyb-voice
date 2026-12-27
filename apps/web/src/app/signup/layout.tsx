@@ -6,6 +6,8 @@ import { SignInOptionsFromServer } from "@/components/authn/googleSignIn";
 import { readSignInOptionsOnServer } from "@/lib/authn/signInOptionsServer";
 import { publicPageMetadata } from "@/lib/seo/metadata";
 
+import "@/app/console.css";
+
 /**
  * A LAYOUT THAT CARRIES `/signup`'s METADATA, which could live nowhere else (and, below, the
  * sign-in options read on the server).

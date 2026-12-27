@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
+import { ActionButton, type FeedbackStatus } from "@/components/arc/actionButton";
 import { FieldMessage } from "@/components/formValidation";
 import { OtpInput } from "@/components/interior/otp-input";
 import { OTP_LENGTH } from "@/lib/authn/otp";

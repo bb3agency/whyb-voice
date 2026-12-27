@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 
 import { SETUP_COLUMN } from "@/components/authn/setupFrame";
 import { PART, QUESTION, SAID, STAGE_PRIMARY, StageBar } from "@/components/onboarding/stage";
-import { PRIMARY_BUTTON_LG } from "@/components/ui";
+import { PRIMARY_BUTTON_LG } from "@/components/controls";
 import type { SignupOut } from "@/lib/api/signup";
 
 /** What the guide asks for, step by step (`STEPS` in `lib/firstAgent`). */

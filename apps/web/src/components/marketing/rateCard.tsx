@@ -1,4 +1,4 @@
-import { ScrollRegion } from "@/components/ui";
+import { ScrollRegion } from "@/components/scrollRegion";
 import { formatINR, formatINRExact } from "@/lib/numberDisplay";
 import {
   headlineVoice,

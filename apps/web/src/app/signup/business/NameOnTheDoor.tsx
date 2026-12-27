@@ -4,10 +4,10 @@ import { Check } from "lucide-react";
 
 import { LineUnder } from "@/components/authn/nameplate";
 import { NAME_QUESTION } from "@/components/authn/setupFrame";
-import { TEXT_ACTION_SM } from "@/components/console/section";
+import { TEXT_ACTION_SM } from "@/components/console/textAction";
 import { FieldMessage, type TrackedProps } from "@/components/formValidation";
 import { PART, STAGE_FIELD } from "@/components/onboarding/stage";
-import { FIELD } from "@/components/ui";
+import { FIELD } from "@/components/controls";
 
 /**
  * The business's name. It is written on the card beside the form as it is typed; the address made

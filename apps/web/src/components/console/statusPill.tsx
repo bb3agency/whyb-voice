@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import type { NoticeTone } from "@/components/ui";
+import type { NoticeTone } from "@/components/notice";
 
 import { StatusPillShell } from "./statusPillShell";
 

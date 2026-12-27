@@ -1,12 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import {
-  CARD_LINK,
-  CardLinkTitle,
-  MarketingPage,
-  SHELL,
-} from "@/components/marketing/pageShell";
+import { CARD_LINK, SHELL } from "@/components/marketing/classes";
+import { CardLinkTitle, MarketingPage } from "@/components/marketing/pageShell";
 import { PageHero } from "@/components/marketing/why/pageHero";
 import { publicPageMetadata } from "@/lib/seo/metadata";
 

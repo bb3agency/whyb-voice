@@ -17,10 +17,11 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { Providers } from "@/app/providers";
+import { QueryProvider } from "@/app/queryProvider";
 import { AUTH_BUTTON } from "@/components/authn/fields";
 import { AuthCard, AuthHeading, AuthPageFrame } from "@/components/authPage";
-import { PRIMARY_BUTTON, Skeleton } from "@/components/ui";
+import { PRIMARY_BUTTON } from "@/components/controls";
+import { Skeleton } from "@/components/small";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
 import { lookup } from "@/lib/lookup";
 
@@ -83,7 +84,7 @@ export default function OAuthCallbackPage({ params }: { params: Promise<{ provid
   }, [params]);
 
   return (
-    <Providers>
+    <QueryProvider>
       <AuthPageFrame realmLabel="Client dashboard">
         {/* The same card and heading as the sign-in return beside it: on the public doors'
             moving ground, text without a card behind it runs over the pattern. */}
@@ -139,6 +140,6 @@ export default function OAuthCallbackPage({ params }: { params: Promise<{ provid
           )}
         </AuthCard>
       </AuthPageFrame>
-    </Providers>
+    </QueryProvider>
   );
 }

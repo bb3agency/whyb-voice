@@ -28,8 +28,8 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { TEXT_ACTION_SM } from "@/components/console/section";
-import { SECONDARY_BUTTON_SM } from "@/components/ui";
+import { TEXT_ACTION_SM } from "@/components/console/textAction";
+import { SECONDARY_BUTTON_SM } from "@/components/controls";
 import {
   BUILD,
   buildDay,

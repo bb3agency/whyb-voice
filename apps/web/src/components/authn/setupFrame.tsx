@@ -7,10 +7,10 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { AuthCard, AuthFoot, AuthHeading } from "@/components/authPage";
 import { BLANK_PLATE, LineUnder, PlateCard, PlateLine, type Plate } from "@/components/authn/nameplate";
 import { Bar } from "@/components/authn/skeletons";
-import { TEXT_ACTION } from "@/components/console/section";
+import { TEXT_ACTION } from "@/components/console/textAction";
 import { OfflineBanner } from "@/components/offline";
 import { OnboardingStage, PART, QUESTION, SAID, STAGE_COLUMN, STAGE_FIELD, StageBar } from "@/components/onboarding/stage";
-import { FIELD } from "@/components/ui";
+import { FIELD } from "@/components/controls";
 import { BuildStamp } from "@/components/UpdateWatcher";
 
 export const BUSINESS_TITLE = "Tell us about your business";
