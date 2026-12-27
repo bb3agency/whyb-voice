@@ -288,6 +288,29 @@ async def test_two_saves_for_the_whole_account_mark_its_jobs_in_one_order() -> N
     await beside(tenant_id, lambda s: marks(s, first), everything, then=lambda s: marks(s, second))
 
 
+async def test_a_setting_for_every_agent_waits_for_a_save_of_the_business() -> None:
+    """A save of the business's details publishes the agents and may end the set-up of the
+    account, in that order."""
+    tenant_id, _agent_id, _token = await _tenant()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(text("UPDATE agents SET status = 'live'"))
+
+    async def saves(session: AsyncSession) -> None:
+        await lock_tenant_knowledge(session, tenant_id=tenant_id)
+        await session.execute(text("UPDATE agents SET updated_at = now()"))
+
+    async def for_all() -> None:
+        async with tenant_session(tenant_id) as session:
+            await call_handling.set_call_handling_for_all_agents(
+                session, tenant_id=tenant_id, changes={"nudge_after_seconds": 12}
+            )
+
+    async def ends_the_set_up(session: AsyncSession) -> None:
+        await session.execute(text("UPDATE organizations SET updated_at = now()"))
+
+    await beside(tenant_id, saves, for_all, then=ends_the_set_up)
+
+
 async def test_two_people_moving_one_lead_each_leave_what_they_replaced() -> None:
     tenant_id, agent_id = await _dialable_tenant()
     lead_id, _phone = await _lead(tenant_id, agent_id)

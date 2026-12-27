@@ -862,6 +862,11 @@ async def set_call_handling_for_all_agents(
         )
     cleaned = _clean(changes)
     refuse_invalid_settings(settings_of(cleaned))
+    # Before the account and its agents, as a save of the business's details takes the three.
+    # Imported here: `kb.service` reaches the agents' modules.
+    from apps.api.kb.service import lock_tenant_knowledge
+
+    await lock_tenant_knowledge(session, tenant_id=tenant_id)
     row = (await session.execute(text(_ORG_ROW_FOR_UPDATE))).first()
     if row is None:
         raise ProblemError.not_found("Business")
