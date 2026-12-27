@@ -405,6 +405,7 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
         "the healer's cross-client ledger (D-701) — admin console, never impersonated"
     ),
     "/v1/ops/audit/verify": "the audit chain check — superadmin surface",
+    "/v1/ops/activity": "what admins did platform-wide; a client's own is on its account",
     "/v1/ops/alerts": (
         "the platform's own alarm board (D-591) — superadmin surface, and the one list in "
         "this table that is not about a client even in principle: `platform_alerts` "
