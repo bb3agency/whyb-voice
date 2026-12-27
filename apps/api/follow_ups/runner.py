@@ -503,7 +503,18 @@ async def start_run(
         return Started("not_matched")
     if await _again_refused(session, follow_up.id, lead_id, follow_up.settings.again):
         return Started("not_again")
-    # The status is re-read under FOR SHARE, which waits on `turn_off`/`pause`'s FOR UPDATE.
+    # The lead first: an erasure holds it to its end, and one that finished meanwhile left nobody
+    # to follow up. A run written past it would keep the number the certificate says is gone.
+    if (
+        lead_id is not None
+        and await session.scalar(
+            text("SELECT 1 FROM leads WHERE id = :lid AND deleted_at IS NULL FOR SHARE"),
+            {"lid": lead_id},
+        )
+        is None
+    ):
+        return Started("not_matched")
+    # The status is re-read under FOR SHARE, which waits on `turn_off`/`pause`'s row lock.
     # Every caller read "live" earlier and unlocked, so a start racing a turn-off would
     # otherwise insert a run after `stop_runs` swept, left waiting under an off Follow-up
     # until `end_overdue`, and carried on if the owner turned it back on.

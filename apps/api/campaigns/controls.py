@@ -774,7 +774,9 @@ async def duplicate_campaign(
                 "AND NOT (cc.status = 'cut_short' AND EXISTS ("
                 "  SELECT 1 FROM calls k WHERE k.id = cc.last_call_id "
                 "  AND k.follow_up_state = 'resolved')) "
-                "ORDER BY cc.created_at, cc.id"
+                # An erasure waits for these copies before it empties the lists
+                # (`retention.execute_deletion_request`).
+                "ORDER BY cc.created_at, cc.id FOR SHARE OF cc"
             ),
             {"cid": source_id, "unreached": list(unreached)},
         )
@@ -803,7 +805,12 @@ async def add_leads(
     """
     rows = (
         await session.execute(
-            text("SELECT phone_e164, name FROM leads WHERE id = ANY(:ids) AND deleted_at IS NULL"),
+            # Held until the copies are committed: an erasure takes the lead first and the
+            # campaign lists after it, so it finds them, or it ended first and there is no lead.
+            text(
+                "SELECT phone_e164, name FROM leads WHERE id = ANY(:ids) AND deleted_at IS NULL "
+                "ORDER BY id FOR SHARE"
+            ),
             {"ids": list(dict.fromkeys(lead_ids))},
         )
     ).all()

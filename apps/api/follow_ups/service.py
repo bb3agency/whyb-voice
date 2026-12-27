@@ -928,7 +928,11 @@ async def start_leads(
     live = await runner.version(session, row.live_version_id)
     leads = (
         await session.execute(
-            text("SELECT id, phone_e164 FROM leads WHERE id = ANY(:ids) AND deleted_at IS NULL"),
+            # Held in id order, as a change to many leads takes them (`crm.apply_bulk_leads`).
+            text(
+                "SELECT id, phone_e164 FROM leads WHERE id = ANY(:ids) AND deleted_at IS NULL "
+                "ORDER BY id FOR SHARE"
+            ),
             {"ids": lead_ids},
         )
     ).all()
