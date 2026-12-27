@@ -16,6 +16,7 @@ import { useStageLabel } from "@/lib/api/leadStages";
 import { useClientRealm } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
 import { plainWords } from "@/lib/plainWords";
+import { say, sayGiven } from "@/lib/words/say";
 
 /**
  * Per-kind label, colour, action and urgency. Plain words, not system nouns ("Call blocked",
@@ -27,54 +28,54 @@ import { plainWords } from "@/lib/plainWords";
  * answers come first, things that already happened safely (a number we did not ring) last.
  */
 export const KIND_COPY: Record<AttentionKind, { label: string; tone: NoticeTone; action: string; rank: number }> = {
-  inbound_stopped: { label: "Calls not being answered", tone: "stop", action: "Add credit", rank: 0 },
-  credit_low: { label: "Credit low", tone: "warn", action: "Add credit", rank: 1 },
-  action_broken: { label: "Not working on calls", tone: "stop", action: "Reconnect", rank: 2 },
+  inbound_stopped: { get label() { return say("Calls not being answered"); }, tone: "stop", action: "Add credit", rank: 0 },
+  credit_low: { get label() { return say("Credit low"); }, tone: "warn", action: "Add credit", rank: 1 },
+  action_broken: { get label() { return say("Not working on calls"); }, tone: "stop", action: "Reconnect", rank: 2 },
   // The `hot` stage is the platform's key; owners read the business's own name for it
   // (`kindLabel`) and, in the title, its own outcome (`crm/attention.goal_title`).
-  lead_hot: { label: "Goal reached", tone: "ok", action: "Open the lead", rank: 3 },
+  lead_hot: { get label() { return say("Goal reached"); }, tone: "ok", action: "Open the lead", rank: 3 },
   // L3-03: a call that ended asking the business to act, not yet marked handled.
-  call_needs_you: { label: "Needs you", tone: "warn", action: "Open the call", rank: 3 },
+  call_needs_you: { get label() { return say("Needs you"); }, tone: "warn", action: "Open the call", rank: 3 },
   // D-1149: a campaign call we cut short. The row has its own buttons (`CutShortRow`).
-  call_cut_short: { label: "Cut short by us", tone: "warn", action: "Call again", rank: 3 },
-  call_failed: { label: "Call failed", tone: "stop", action: "Open the call", rank: 4 },
-  delivery_failed: { label: "Delivery failed", tone: "stop", action: "Check the connection", rank: 5 },
-  campaign_stalled: { label: "Campaign stalled", tone: "warn", action: "Open Campaigns", rank: 6 },
-  lead_blocked: { label: "Call blocked", tone: "warn", action: "Open Leads", rank: 7 },
-  kb_rejected: { label: "Upload not accepted", tone: "neutral", action: "See the upload", rank: 8 },
+  call_cut_short: { get label() { return say("Cut short by us"); }, tone: "warn", action: "Call again", rank: 3 },
+  call_failed: { get label() { return say("Call failed"); }, tone: "stop", action: "Open the call", rank: 4 },
+  delivery_failed: { get label() { return say("Delivery failed"); }, tone: "stop", action: "Check the connection", rank: 5 },
+  campaign_stalled: { get label() { return say("Campaign stalled"); }, tone: "warn", action: "Open Campaigns", rank: 6 },
+  lead_blocked: { get label() { return say("Call blocked"); }, tone: "warn", action: "Open Leads", rank: 7 },
+  kb_rejected: { get label() { return say("Upload not accepted"); }, tone: "neutral", action: "See the upload", rank: 8 },
   // D-746: a forwarded number that normally brings calls has had none for three days.
-  forwarded_line_quiet: { label: "No calls on your number", tone: "warn", action: "Test forwarding", rank: 1 },
+  forwarded_line_quiet: { get label() { return say("No calls on your number"); }, tone: "warn", action: "Test forwarding", rank: 1 },
   // D-900: agents set to remember callers wait on the owner accepting the updated statement.
-  caller_memory_paused: { label: "Caller memory paused", tone: "warn", action: "Accept the statement", rank: 2 },
+  caller_memory_paused: { get label() { return say("Caller memory paused"); }, tone: "warn", action: "Accept the statement", rank: 2 },
   // D-1159: "save our number" is on and has no WhatsApp to go from, or goes on the owner's card.
-  save_number_stopped: { label: "Message not sent", tone: "warn", action: "Connect WhatsApp", rank: 2 },
-  save_number_charged: { label: "Good to know", tone: "neutral", action: "See it", rank: 8 },
+  save_number_stopped: { get label() { return say("Message not sent"); }, tone: "warn", action: "Connect WhatsApp", rank: 2 },
+  save_number_charged: { get label() { return say("Good to know"); }, tone: "neutral", action: "See it", rank: 8 },
   // The owner's WhatsApp, or a message switched on in it, stopped sending; `RULE_ACTION` names the fix.
-  whatsapp_stopped: { label: "WhatsApp stopped", tone: "stop", action: "See what's wrong", rank: 2 },
+  whatsapp_stopped: { get label() { return say("WhatsApp stopped"); }, tone: "stop", action: "See what's wrong", rank: 2 },
   // Our review turned the business papers down. The server gives it to owners only.
-  papers_refused: { label: "Papers not accepted", tone: "stop", action: "Send them again", rank: 2 },
+  papers_refused: { get label() { return say("Papers not accepted"); }, tone: "stop", action: "Send them again", rank: 2 },
   // D-943: a customer's data request near or past its 90-day deadline.
-  rights_request_due: { label: "Customer data request due", tone: "warn", action: "Answer it", rank: 2 },
+  rights_request_due: { get label() { return say("Customer data request due"); }, tone: "warn", action: "Answer it", rank: 2 },
 };
 
 /** Where one cause of a kind has a fix of its own, the words its button says. */
 const RULE_ACTION: Record<string, string> = {
-  number_not_on_carrier: "Get a number",
-  number_missing: "Get a number",
-  start_refused: "Open the campaign",
-  a2p_declaration_missing: "Confirm the number",
-  a2p_number_undeclared: "Confirm the number",
-  action_spreadsheet: "Choose the sheet",
-  action_tab: "Choose the tab",
-  action_calendar: "Choose the calendar",
-  provider_setup: "Set it up",
-  whatsapp_reconnect: "Reconnect",
-  whatsapp_expiring: "Reconnect",
-  whatsapp_payment: "Fix payment",
-  whatsapp_setup: "Finish set-up",
-  whatsapp_refused: "See the message",
-  whatsapp_removed: "Send it again",
-  whatsapp_unsent: "Send it again",
+  get number_not_on_carrier() { return say("Get a number"); },
+  get number_missing() { return say("Get a number"); },
+  get start_refused() { return say("Open the campaign"); },
+  get a2p_declaration_missing() { return say("Confirm the number"); },
+  get a2p_number_undeclared() { return say("Confirm the number"); },
+  get action_spreadsheet() { return say("Choose the sheet"); },
+  get action_tab() { return say("Choose the tab"); },
+  get action_calendar() { return say("Choose the calendar"); },
+  get provider_setup() { return say("Set it up"); },
+  get whatsapp_reconnect() { return say("Reconnect"); },
+  get whatsapp_expiring() { return say("Reconnect"); },
+  get whatsapp_payment() { return say("Fix payment"); },
+  get whatsapp_setup() { return say("Finish set-up"); },
+  get whatsapp_refused() { return say("See the message"); },
+  get whatsapp_removed() { return say("Send it again"); },
+  get whatsapp_unsent() { return say("Send it again"); },
 };
 
 /** Most urgent first, newest first within one kind. An unknown kind sorts after the known ones. */
@@ -104,15 +105,15 @@ function CutShortRow({ item, to }: { item: AttentionItem; to: string | null }) {
       title={
         to ? (
           <Link href={to} className={ROW_LINK}>
-            {item.title}
+            {sayGiven(item.title)}
           </Link>
         ) : (
-          item.title
+          sayGiven(item.title)
         )
       }
       detail={
         <>
-          {item.detail}
+          {sayGiven(item.detail)}
           {again.answer}
         </>
       }
@@ -125,9 +126,9 @@ function CutShortRow({ item, to }: { item: AttentionItem; to: string | null }) {
 /** What Meta now charges the owner for (D-1159): read once, then off the list. */
 function ChargeRow({ item, to }: { item: AttentionItem; to: string | null }) {
   const { session } = useClientRealm();
-  const access = useActAccess(session, "org:manage", "integrations.connect", "take this off the list");
+  const access = useActAccess(session, "org:manage", "integrations.connect", say("take this off the list"));
   const read = useReadSaveNumberCharge(session);
-  const reading = useActionFeedback(read, { errorTitle: "Could not take it off" });
+  const reading = useActionFeedback(read, { errorTitle: say("Could not take it off") });
   const copy = KIND_COPY.save_number_charged;
   return (
     <ActionRow
@@ -137,13 +138,13 @@ function ChargeRow({ item, to }: { item: AttentionItem; to: string | null }) {
           {copy.label}
         </StatusPill>
       }
-      title={item.title}
-      detail={item.detail}
+      title={sayGiven(item.title)}
+      detail={sayGiven(item.detail)}
       when={formatIST(item.occurred_at)}
       action={
         <>
           {to ? (
-            <Link href={to} className={SECONDARY_BUTTON_SM} aria-label="See the “Save our number” switch">
+            <Link href={to} className={SECONDARY_BUTTON_SM} aria-label={say("See the “Save our number” switch")}>
               {copy.action}
             </Link>
           ) : null}
@@ -151,12 +152,12 @@ function ChargeRow({ item, to }: { item: AttentionItem; to: string | null }) {
             variant="text"
             status={reading.status}
             retryable={reading.retryable}
-            successLabel="Done"
+            successLabel={say("Done")}
             disabled={!access.allowed}
             title={access.reason ?? undefined}
             onClick={() => reading.run()}
           >
-            Got it
+            {say("Got it")}
           </ActionButton>
         </>
       }
@@ -187,8 +188,8 @@ export const Row = memo(function Row({ item, to }: { item: AttentionItem; to: st
           {copy ? kindLabel(item.kind, stageLabel) : plainWords(item.kind)}
         </StatusPill>
       }
-      title={item.title}
-      detail={item.detail}
+      title={sayGiven(item.title)}
+      detail={sayGiven(item.detail)}
       when={formatIST(item.occurred_at)}
       action={
         to && copy ? (

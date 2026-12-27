@@ -7,12 +7,13 @@ import { NoticeBox, SECONDARY_BUTTON, formatISTDay } from "@/components/ui";
 import type { CampaignNumber } from "@/lib/api/campaigns";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
+import { say, sayCount } from "@/lib/words/say";
 
 /** The page the button opens is closed to staff, so they are told who can act instead. */
-export const ASK_OWNER = "Ask the account owner to add credit.";
+export const ASK_OWNER = () => say("Ask the account owner to add credit.");
 
 export function useCanAddCredit(): boolean {
-  return useWriteAccess(useClientRealm().session, "org:manage", "add credit").allowed;
+  return useWriteAccess(useClientRealm().session, "org:manage", say("add credit")).allowed;
 }
 
 /**
@@ -41,25 +42,29 @@ export function HeldNumberNotice({
     .sort();
   const first = formatISTDay(days[0]);
   const plural = held.length > 1;
-  const when = first ? `${plural ? "The first is released" : "Released"} on ${first}.` : "Released soon.";
+  const when = first
+    ? plural
+      ? say("The first is released on {first}.", { first })
+      : say("Released on {first}.", { first })
+    : say("Released soon.");
   return (
     <NoticeBox
       tone="stop"
       role="alert"
-      title={`Calls stopped. Add credit to keep your ${plural ? "numbers" : "number"}.`}
+      title={sayCount(held.length, "Calls stopped. Add credit to keep your number.", "Calls stopped. Add credit to keep your numbers.")}
       action={
         canAddCredit ? (
           <Link href={topUpHref} className={TEXT_ACTION}>
-            Add credit
+            {say("Add credit")}
           </Link>
         ) : undefined
       }
     >
       <p>{when}</p>
-      <p>Nobody answers {plural ? "them" : "it"}, and no rent is charged.</p>
-      {canAddCredit ? null : <p>{ASK_OWNER}</p>}
+      <p>{sayCount(held.length, "Nobody answers it, and no rent is charged.", "Nobody answers them, and no rent is charged.")}</p>
+      {canAddCredit ? null : <p>{ASK_OWNER()}</p>}
       {/* Kept on screen, not behind a tap: a released number is lost for good. */}
-      <p>Once released, we cannot get it back.</p>
+      <p>{say("Once released, we cannot get it back.")}</p>
     </NoticeBox>
   );
 }
@@ -73,17 +78,17 @@ export function HeldNumberLine({ number, topUpHref }: { number: CampaignNumber; 
     <NoticeBox
       tone="stop"
       role="status"
-      title="Calls stopped. Add credit to keep this number."
+      title={say("Calls stopped. Add credit to keep this number.")}
       action={
         canAddCredit ? (
           <Link href={topUpHref} className={SECONDARY_BUTTON}>
-            Add credit
+            {say("Add credit")}
           </Link>
         ) : undefined
       }
     >
-      <p>{day ? `You lose it on ${day}.` : "You lose it soon."}</p>
-      {canAddCredit ? null : <p>{ASK_OWNER}</p>}
+      <p>{day ? say("You lose it on {day}.", { day }) : say("You lose it soon.")}</p>
+      {canAddCredit ? null : <p>{ASK_OWNER()}</p>}
     </NoticeBox>
   );
 }

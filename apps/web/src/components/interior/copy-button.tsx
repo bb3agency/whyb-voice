@@ -14,6 +14,7 @@ import { motion, useReducedMotion } from "motion/react";
 
 import { useToast } from "@/components/arc/toast";
 import { SECONDARY_BUTTON_SM } from "@/components/ui";
+import { say } from "@/lib/words/say";
 
 const EASE = [0.23, 1, 0.32, 1] as const;
 const FADE = { duration: 0.16, ease: EASE } as const;
@@ -121,9 +122,9 @@ export function CopyButton({
   value,
   label,
   about,
-  copiedLabel = "Copied",
-  errorLabel = "Could not copy",
-  errorHint = "Your browser did not allow it. Select the text and copy it yourself.",
+  copiedLabel = say("Copied"),
+  errorLabel = say("Could not copy"),
+  errorHint = say("Your browser did not allow it. Select the text and copy it yourself."),
   variant = "icon",
   disabled = false,
   className = "",

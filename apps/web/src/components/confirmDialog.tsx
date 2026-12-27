@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { ModalDialog } from "./modalDialog";
 import { ActionButton, hasFailed, retryCanCure, type FeedbackStatus } from "./arc/feedback";
 import { ApiProblem } from "@/lib/api/client";
+import { say } from "@/lib/words/say";
 
 import { ProblemNotice } from "./ui";
 
@@ -53,11 +54,11 @@ export function ConfirmDialog({
   title,
   confirmLabel,
   pendingLabel,
-  cancelLabel = "Cancel",
+  cancelLabel = say("Cancel"),
   tone = "danger",
   pending = false,
   status,
-  successLabel = "Done",
+  successLabel = say("Done"),
   confirmDisabled = false,
   error,
   onCancel,
@@ -119,7 +120,7 @@ export function ConfirmDialog({
       actions={
         <>
           <ActionButton variant="secondary" onClick={onCancel} disabled={shown === "pending" || shown === "success"}>
-            {final ? "Close" : cancelLabel}
+            {final ? say("Close") : cancelLabel}
           </ActionButton>
           <ActionButton
             variant={tone}

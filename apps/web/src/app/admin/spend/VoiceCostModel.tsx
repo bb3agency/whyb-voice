@@ -54,7 +54,7 @@ export function VoiceCostModel({ board }: { board: FleetSpend | undefined }) {
   const query = useTtsSpeakingRate();
   const rate = query.data;
   const headline = query.error
-    ? NOT_LOADED
+    ? NOT_LOADED()
     : !rate
       ? <span className="text-shimmer">Reading every client&apos;s transcripts…</span>
       : rate.measured

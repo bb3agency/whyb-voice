@@ -15,6 +15,7 @@ import { ArrowLeft } from "lucide-react";
 import { TipAlign } from "@/components/console/infoTip";
 import { FrameContext, type Frame } from "@/components/console/pageTopFrame";
 import { PlaceTile, type PlaceBadge } from "@/components/console/placeMark";
+import { say, wordsMark } from "@/lib/words/say";
 
 // `useLayoutEffect` warns while the server renders; nothing has to run there.
 const useBrowserLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
@@ -102,7 +103,7 @@ export function PageTopFrame({
             <div className={NAMED}>
               <div ref={setMark} className="flex items-start empty:hidden" />
               <div className={NAME_LINE}>
-                <Heading className={TITLE}>
+                <Heading {...(own.title === null && !own.control ? wordsMark() : {})} className={TITLE}>
                   <span ref={setName} className="contents" />
                   {own.control ? null : (own.title ?? title)}
                 </Heading>
@@ -168,7 +169,7 @@ export function PageTop(props: PageTopProps) {
   const held =
     typeof props.summaryPending === "string" ? (
       <>
-        <span className="sr-only">Loading</span>
+        <span className="sr-only">{say("Loading")}</span>
         <span
           aria-hidden
           // Forced colours paint transparent words, and these are no real figures.
@@ -186,7 +187,7 @@ export function PageTop(props: PageTopProps) {
     <p className={SUMMARY}>{props.summary}</p>
   ) : props.summaryPending ? (
     <p className={SUMMARY}>
-      <span className="sr-only">Loading</span>
+      <span className="sr-only">{say("Loading")}</span>
       <span
         aria-hidden
         className="inline-block h-3.5 w-72 max-w-full animate-pulse rounded bg-ink/[0.06] align-middle motion-reduce:animate-none"

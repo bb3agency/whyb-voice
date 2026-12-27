@@ -5,19 +5,20 @@ import { StatusPill } from "@/components/console/statusPill";
 import type { NoticeTone } from "@/components/ui";
 import type { components } from "@/lib/api/schema";
 import { useLook } from "@/lib/look";
+import { say } from "@/lib/words/say";
 
 import { jumpToTurn } from "./CallMistakesCard";
 
 export type CallStep = components["schemas"]["CallProgressStepOut"];
 
-export const STEPS_TITLE = "Where the call got to";
+export const STEPS_TITLE = () => say("Where the call got to");
 
 export const STEP_STATE: Record<CallStep["state"], { word: string; tone: NoticeTone }> = {
-  reached: { word: "Done", tone: "ok" },
-  not_reached: { word: "Not done", tone: "warn" },
-  unclear: { word: "Not clear", tone: "neutral" },
+  reached: { get word() { return say("Done"); }, tone: "ok" },
+  not_reached: { get word() { return say("Not done"); }, tone: "warn" },
+  unclear: { get word() { return say("Not clear"); }, tone: "neutral" },
   // A side step the call never went into: nothing was left undone.
-  not_needed: { word: "Not needed", tone: "neutral" },
+  not_needed: { get word() { return say("Not needed"); }, tone: "neutral" },
 };
 
 /**
@@ -34,8 +35,8 @@ export function CallStepsCard({
 }) {
   const look = useLook();
   return (
-    <Section title={STEPS_TITLE} panel={Boolean(look)}>
-      <ol className={`${look ? "" : "mt-1"} divide-y divide-line`} aria-label={STEPS_TITLE}>
+    <Section title={STEPS_TITLE()} panel={Boolean(look)}>
+      <ol className={`${look ? "" : "mt-1"} divide-y divide-line`} aria-label={STEPS_TITLE()}>
         {steps.map((step) => {
           const shown = STEP_STATE[step.state];
           return (
@@ -48,10 +49,10 @@ export function CallStepsCard({
                 <button
                   type="button"
                   className={`${TEXT_ACTION_SM} -mx-2`}
-                  aria-label={`Show where: ${step.name}`}
+                  aria-label={say("Show where: {name}", { name: step.name })}
                   onClick={() => jumpToTurn(step.turn_idx as number)}
                 >
-                  Show where
+                  {say("Show where")}
                 </button>
               ) : null}
             </li>

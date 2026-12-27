@@ -46,6 +46,7 @@ import { goLiveKey } from "./goLive";
 
 import type { components } from "./schema";
 import { serverNow } from "@/lib/serverClock";
+import { say, sayCount } from "@/lib/words/say";
 
 type Schemas = components["schemas"];
 
@@ -323,24 +324,22 @@ export function usePaymentReceipt(
  *   this line; repeating a zero here would just be the same fact twice.
  */
 export function runwaySentence(runway: Runway): string {
-  if (runway.beyond_horizon) return "More than a year of calling at your current pace";
+  if (runway.beyond_horizon) return say("More than a year of calling at your current pace");
   switch (runway.basis) {
     case "projected":
       return runway.days === null
-        ? "No estimate yet"
-        : `About ${runway.days.toLocaleString("en-IN")} ${
-            runway.days === 1 ? "day" : "days"
-          } of calling left at your recent pace`;
+        ? say("No estimate yet")
+        : sayCount(runway.days, "About {n} day of calling left at your recent pace", "About {n} days of calling left at your recent pace", { n: runway.days.toLocaleString("en-IN") });
     case "no_burn":
-      return "No recent spending, so no estimate yet";
+      return say("No recent spending, so no estimate yet");
     case "too_new":
-      return `Estimate ready after ${runway.min_history_days} days of calling (${runway.history_days} so far)`;
+      return say("Estimate ready after {minHistoryDays} days of calling ({historyDays} so far)", { minHistoryDays: runway.min_history_days, historyDays: runway.history_days });
     case "empty":
-      return "No credit left";
+      return say("No credit left");
     default:
       // A basis this build has no word for still says something true rather than
       // rendering blank — the direction `creditReasonLabel` takes for an unknown reason.
-      return "We cannot work out how long this lasts yet";
+      return say("We cannot work out how long this lasts yet");
   }
 }
 
@@ -364,12 +363,12 @@ export function runwaySentence(runway: Runway): string {
  * the row worth reading.
  */
 const WALLET_REASON_LABEL: Record<string, string> = {
-  topup: "Credit added",
-  usage: "Calls",
-  adjustment: "Correction we made",
-  refund: "Refunded to you",
-  grant: "Credit we gave you",
-  bonus: "Bonus credit",
+  get topup() { return say("Credit added"); },
+  get usage() { return say("Calls"); },
+  get adjustment() { return say("Correction we made"); },
+  get refund() { return say("Refunded to you"); },
+  get grant() { return say("Credit we gave you"); },
+  get bonus() { return say("Bonus credit"); },
 };
 
 export function walletReasonLabel(reason: string): string {
@@ -417,9 +416,9 @@ export function minutesLeftPhrase(wallet: Pick<Wallet, "minutes_left">): string 
   const low = Math.min(...counts);
   const high = Math.max(...counts);
   const n = (v: number) => v.toLocaleString("en-IN");
-  if (high === 0) return "No minutes left";
-  if (low === high) return `About ${n(low)} ${low === 1 ? "minute" : "minutes"} left`;
-  return `About ${n(low)} to ${n(high)} minutes left`;
+  if (high === 0) return say("No minutes left");
+  if (low === high) return sayCount(low, "About {low} minute left", "About {low} minutes left", { low: n(low) });
+  return say("About {low} to {high} minutes left", { low: n(low), high: n(high) });
 }
 
 /**
@@ -430,7 +429,7 @@ export function minutesLeftPhrase(wallet: Pick<Wallet, "minutes_left">): string 
 export function creditLeftPhrase(wallet: Pick<Wallet, "minutes_left" | "balance_inr">): string {
   const minutes = minutesLeftPhrase(wallet);
   const rupees = formatINR(wallet.balance_inr);
-  return minutes ? `${minutes} (${rupees})` : `${rupees} left`;
+  return minutes ? `${minutes} (${rupees})` : say("{rupees} left", { rupees });
 }
 
 /**
@@ -484,10 +483,10 @@ const HOUR_MS = 3_600_000;
  */
 export function trialTimeLeft(trial: WalletTrial, now: Date = new Date(serverNow())): TrialTimeLeft {
   const days = trial.days_remaining ?? 0;
-  if (days > 1) return { lastDay: false, text: `${days} days left` };
+  if (days > 1) return { lastDay: false, text: say("{days} days left", { days }) };
   const ms = new Date(trial.ends_at).getTime() - now.getTime();
   const hours = Number.isNaN(ms) ? 1 : Math.min(24, Math.max(1, Math.ceil(ms / HOUR_MS)));
-  return { lastDay: true, text: `${hours} ${hours === 1 ? "hour" : "hours"} left` };
+  return { lastDay: true, text: sayCount(hours, "{hours} hour left", "{hours} hours left", { hours }) };
 }
 
 /**
@@ -496,7 +495,7 @@ export function trialTimeLeft(trial: WalletTrial, now: Date = new Date(serverNow
  * unlabelled time would read as theirs.
  */
 export function trialEndsAt(trial: WalletTrial): string {
-  return `${formatIST(trial.ends_at)} IST`;
+  return say("{endsAt} IST", { endsAt: formatIST(trial.ends_at) });
 }
 
 export type LowBalanceAlert = Schemas["LowBalanceAlertOut"];

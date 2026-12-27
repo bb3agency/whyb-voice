@@ -8,6 +8,7 @@ import { InfoTip } from "./infoTip";
 import { TEXT_ACTION } from "./section";
 import { StatusPill } from "./statusPill";
 import { NOTICE_BAR, PRIMARY_BUTTON_SM, type NoticeTone } from "@/components/ui";
+import { say } from "@/lib/words/say";
 
 /** `blocked` cannot be done yet and wears a lock; `problem` is for the person to put right. */
 export type ChecklistState = "done" | "todo" | "waiting" | "blocked" | "problem";
@@ -30,11 +31,11 @@ export type ChecklistItem = {
 };
 
 const STATE_TEXT: Record<ChecklistState, string> = {
-  done: "Done",
-  todo: "To do",
-  waiting: "Waiting",
-  blocked: "Blocked",
-  problem: "Needs you",
+  get done() { return say("Done"); },
+  get todo() { return say("To do"); },
+  get waiting() { return say("Waiting"); },
+  get blocked() { return say("Blocked"); },
+  get problem() { return say("Needs you"); },
 };
 
 function Marker({ state }: { state: ChecklistState }) {
@@ -75,7 +76,7 @@ function Progress({ label, done, total }: { label: string; done: number; total: 
   return (
     <div
       role="progressbar"
-      aria-label={`${label}: ${done} of ${total} done`}
+      aria-label={say("{label}: {done} of {total} done", { label, done, total })}
       aria-valuemin={0}
       aria-valuemax={total}
       aria-valuenow={done}
@@ -185,10 +186,10 @@ export function Checklist({
   defaultOpen = true,
   emphasizeNext = false,
   foldDone = false,
-  allDoneLabel = "All done",
-  countLabel = (done, total) => `${done} of ${total} done`,
-  nextLabel = "Next",
-  foldedLabel = (n) => `${n} done`,
+  allDoneLabel = say("All done"),
+  countLabel = (done, total) => say("{done} of {total} done", { done, total }),
+  nextLabel = say("Next"),
+  foldedLabel = (n) => say("{n} done", { n }),
   counted = true,
   className = "",
 }: {
@@ -300,10 +301,10 @@ export function Checklist({
 export type ChecklistRowStatus = "done" | "waiting" | "not_started" | "blocked";
 
 const ROW_STATUS: Record<ChecklistRowStatus, { text: string; tone: NoticeTone }> = {
-  done: { text: "Done", tone: "ok" },
-  waiting: { text: "Waiting", tone: "neutral" },
-  not_started: { text: "Not started", tone: "warn" },
-  blocked: { text: "Blocked", tone: "stop" },
+  done: { get text() { return say("Done"); }, tone: "ok" },
+  waiting: { get text() { return say("Waiting"); }, tone: "neutral" },
+  not_started: { get text() { return say("Not started"); }, tone: "warn" },
+  blocked: { get text() { return say("Blocked"); }, tone: "stop" },
 };
 
 export type ChecklistRow = {

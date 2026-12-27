@@ -19,14 +19,15 @@ import { ROLE_COPY } from "@/lib/api/members";
 import { useClientRealm } from "@/lib/api/session";
 import { MY_ACCOUNTS_KEY, listMyAccounts, type MyAccount } from "@/lib/authn/myAccounts";
 import { lookup } from "@/lib/lookup";
+import { say } from "@/lib/words/say";
 
-export const SWITCH_LABEL = "Switch business";
+export const SWITCH_LABEL = () => say("Switch business");
 
 export function businessItems(accounts: readonly MyAccount[], current: string, open: (slug: string) => void): MenuItem[] {
   return accounts.map((account) => ({
     id: account.slug,
     label: account.name,
-    hint: account.slug === current ? "Open now" : (lookup(ROLE_COPY, account.role)?.label),
+    hint: account.slug === current ? say("Open now") : (lookup(ROLE_COPY, account.role)?.label),
     disabled: account.slug === current,
     onSelect: () => open(account.slug),
   }));
@@ -52,7 +53,7 @@ export function BusinessName({ slug }: { slug: string }) {
   const name = me.data?.organization?.name;
   if (!name) {
     return me.error != null && me.data === undefined ? (
-      <span className="block truncate text-meta text-warn">Account not read</span>
+      <span className="block truncate text-meta text-warn">{say("Account not read")}</span>
     ) : (
       <span aria-hidden className="my-1 block h-2.5 w-20 rounded bg-ink/[0.06] motion-safe:animate-pulse" />
     );
@@ -66,13 +67,13 @@ export function BusinessName({ slug }: { slug: string }) {
   }
   return (
     <Menu
-      label="Your businesses"
+      label={say("Your businesses")}
       align="start"
       items={businessItems(list, slug, openBusiness)}
       trigger={
         <button
           type="button"
-          aria-label={`${SWITCH_LABEL}. Open now: ${name}`}
+          aria-label={say("{switchLabel}. Open now: {name}", { switchLabel: SWITCH_LABEL(), name })}
           title={name}
           className="-mx-1 flex max-w-full items-center gap-1 rounded px-1 text-meta text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
         >

@@ -9,7 +9,7 @@ import { NOT_LOADED } from "../../campaigns/FoldSection";
 export function useHandoverLine(agent: Agent): { value?: string; chip?: string; done: boolean } {
   const session = useClientSession();
   const handoff = useHandoff(session, agent.id);
-  if (!handoff.data) return { value: handoff.error ? NOT_LOADED : undefined, done: false };
+  if (!handoff.data) return { value: handoff.error ? NOT_LOADED() : undefined, done: false };
   const { enabled, members, unavailable_reason: why } = handoff.data;
   if (why === "platform_cannot_transfer") return { value: "Not available now", done: false };
   if (!enabled) return { value: "Off, they get a call-back", done: false };

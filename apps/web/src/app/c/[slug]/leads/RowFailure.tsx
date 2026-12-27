@@ -3,6 +3,7 @@
 import { outcomeUnknown } from "@/lib/api/afterWrite";
 import { ApiProblem } from "@/lib/api/client";
 import type { RowEditing } from "@/lib/api/leads";
+import { say } from "@/lib/words/say";
 
 /**
  * "This edit did not save", said in the row it happened to.
@@ -39,8 +40,8 @@ export function errorSentence(error: unknown): string | null {
   // the connection rather than a blank cell.
   // With no answer nobody knows whether it was saved, and its own words say so; offline nothing went.
   const noReply = outcomeUnknown(error) || (error instanceof ApiProblem && error.status === 0);
-  if (error instanceof Error && error.message) return noReply ? error.message : `Not saved. ${error.message}`;
-  return "Not saved. Check your connection.";
+  if (error instanceof Error && error.message) return noReply ? error.message : say("Not saved. {message}", { message: error.message });
+  return say("Not saved. Check your connection.");
 }
 
 /** A rule the server refused on answers the same again, so only the rest offer another try. */
@@ -63,11 +64,11 @@ export function RowFailure({ row, leadId }: { row: Pick<RowEditing, "errorFor" |
       <span className="flex gap-3">
         {worthRetrying(error) ? (
           <button type="button" className={ACTION} onClick={() => row.retry(leadId)}>
-            Try again
+            {say("Try again")}
           </button>
         ) : null}
         <button type="button" className={ACTION} onClick={() => row.dismiss(leadId)}>
-          Dismiss
+          {say("Dismiss")}
         </button>
       </span>
     </span>

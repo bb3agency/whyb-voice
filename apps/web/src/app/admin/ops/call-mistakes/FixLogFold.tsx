@@ -42,7 +42,7 @@ export function FixLogFold({
       info={info}
       value={
         error ? (
-          <RowValue chip={NOT_LOADED} tone="stop" />
+          <RowValue chip={NOT_LOADED()} tone="stop" />
         ) : data ? (
           <RowValue chip={owed} tone="stop">
             {data.items.length === 0 ? "None yet" : `${formatCount(data.items.length)}${data.more ? "+" : ""}`}

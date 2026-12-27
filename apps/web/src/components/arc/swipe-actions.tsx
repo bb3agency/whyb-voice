@@ -26,6 +26,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import clsx from "clsx";
 
 import { ConfirmDialog } from "@/components/confirmDialog";
+import { say } from "@/lib/words/say";
 
 import type { FeedbackStatus } from "./feedback";
 import { RowMenu } from "./menu";
@@ -89,7 +90,7 @@ export function SwipeActions({ label, primary, secondary = [], children, ends = 
     // A revealed button that cannot act still answers a press: it has no room for the reason the
     // ⋯ menu shows, so the reason is said here.
     if (action.disabled) {
-      if (action.hint) toasts.toast({ id: `swipe-${action.id}`, kind: "info", title: `${action.label} is not available`, description: action.hint });
+      if (action.hint) toasts.toast({ id: `swipe-${action.id}`, kind: "info", title: say("{label} is not available", { label: action.label }), description: action.hint });
       return;
     }
     close();

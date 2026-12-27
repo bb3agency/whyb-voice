@@ -8,6 +8,7 @@
 import type { NavGroup } from "./clientNav";
 import { lookup } from "./lookup";
 import { currentNavItem } from "./nav";
+import { say } from "@/lib/words/say";
 
 export interface PlaceTab {
   href: string;
@@ -16,23 +17,23 @@ export interface PlaceTab {
 
 /** What a group's first screen is called among its tabs, where the entry already has its name. */
 const FIRST_TAB: Readonly<Record<string, string>> = {
-  knowledge: "What they know",
-  inbound: "Lines",
-  calls: "All calls",
-  leads: "People",
-  performance: "Results",
-  billing: "Overview",
+  get knowledge() { return say("What they know"); },
+  get inbound() { return say("Lines"); },
+  get calls() { return say("All calls"); },
+  get leads() { return say("People"); },
+  get performance() { return say("Results"); },
+  get billing() { return say("Overview"); },
 };
 
 /** The other parts of a screen that has parts, by its own `?tab=`. */
 const OWN_PARTS: Readonly<Record<string, readonly { tab: string; label: string }[]>> = {
   knowledge: [
-    { tab: "questions", label: "Questions" },
-    { tab: "training", label: "Training" },
+    { tab: "questions", get label() { return say("Questions"); } },
+    { tab: "training", get label() { return say("Training"); } },
   ],
   billing: [
-    { tab: "transactions", label: "Payments" },
-    { tab: "statements", label: "Statements" },
+    { tab: "transactions", get label() { return say("Payments"); } },
+    { tab: "statements", get label() { return say("Statements"); } },
   ],
 };
 

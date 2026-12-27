@@ -42,6 +42,7 @@ import { ApiProblem, type Session } from "@/lib/api/client";
 
 import { useWayBack } from "@/lib/useWayBack";
 import { Why } from "@/components/why";
+import { say, sayWith } from "@/lib/words/say";
 import {
   VOICE_TIERS,
   formatWhole,
@@ -91,7 +92,7 @@ export function TopUp({
   const { stage, landing, order, choice, amount } = payment;
   // `org:manage` is what the endpoint requires; staff see the prices and not a form that
   // will 403 them, and an operator viewing as the client cannot spend its money (D-22).
-  const write = useOwnAccess(session, "org:manage", "add credit");
+  const write = useOwnAccess(session, "org:manage", say("add credit"));
   /* What a client calls each voice quality, from the card and held nowhere else. A card
      without them prints no quality names and no per-minute rates: an unnamed pair of rupee
      figures is worse than none, because a reader assigns the cheaper one to whichever voice
@@ -117,7 +118,7 @@ export function TopUp({
   if (capability.isLoading) return <PickerSkeleton />;
   if (capability.error) {
     return (
-      <ProblemNotice error={capability.error} what="Your ways to pay did not load." onRetry={() => void capability.refetch()} />
+      <ProblemNotice error={capability.error} what={say("Your ways to pay did not load.")} onRetry={() => void capability.refetch()} />
     );
   }
   if (!capability.data) return null;
@@ -166,7 +167,7 @@ export function TopUp({
               {/* No second payment is offered beside one that may have taken the money. */}
               {stage.at === "unverified" && !paid ? null : (
                 <button type="button" className={`${TEXT_ACTION} mr-auto`} onClick={paid ? payment.clear : payment.back}>
-                  {paid ? "Add more" : "Change amount"}
+                  {paid ? say("Add more") : say("Change amount")}
                 </button>
               )}
               {onward && landing === "landed" ? (
@@ -175,7 +176,7 @@ export function TopUp({
                 </Link>
               ) : (
                 <button type="button" className={PRIMARY_BUTTON} onClick={onClose}>
-                  Done
+                  {say("Done")}
                 </button>
               )}
             </>
@@ -183,7 +184,7 @@ export function TopUp({
             <>
               {waiting ? null : (
                 <button type="button" className={`${TEXT_ACTION} mr-auto`} onClick={payment.back}>
-                  Change amount
+                  {say("Change amount")}
                 </button>
               )}
               {/* Reopens the SAME order, so a window closed by accident never becomes two
@@ -192,15 +193,15 @@ export function TopUp({
                 status={waiting ? "pending" : stage.at === "failed" || stage.at === "blocked" ? "error" : "idle"}
                 pendingLabel={
                   stage.at === "opening"
-                    ? "Opening the payment window"
+                    ? say("Opening the payment window")
                     : stage.at === "open"
-                      ? "Payment window is open"
-                      : "Confirming your payment"
+                      ? say("Payment window is open")
+                      : say("Confirming your payment")
                 }
                 disabled={!write.allowed}
                 onClick={() => payment.pay({ ...order, provider_order_id: order.provider_order_id as string })}
               >
-                Pay {formatPayableINR(order.amount_inr)} now
+                {say("Pay {amount} now", { amount: formatPayableINR(order.amount_inr) })}
               </ActionButton>
             </>
           )}
@@ -239,15 +240,15 @@ export function TopUp({
             >
               {TOPUP_COPY.bankAsk}
             </a>
-            <Why label="How it works">
-              <p>The credit appears here once the transfer lands.</p>
+            <Why label={say("How it works")}>
+              <p>{say("The credit appears here once the transfer lands.")}</p>
             </Why>
           </NoticeBox>
         )}
 
         {packs.isLoading && <PickerSkeleton />}
         {packs.error && (
-          <ProblemNotice error={packs.error} what="The credit packs did not load." onRetry={() => void packs.refetch()} />
+          <ProblemNotice error={packs.error} what={say("The credit packs did not load.")} onRetry={() => void packs.refetch()} />
         )}
         {card && (
           <PackPicker
@@ -271,18 +272,16 @@ export function TopUp({
           <div className="mr-auto min-w-0 text-body text-ink-muted max-sm:basis-full" aria-live="polite">
             {selected ? (
               <>
-                You pay{" "}
-                <strong className="font-semibold tabular-nums text-ink">
+                {sayWith("You pay {bold}, no GST added", { bold: <strong className="font-semibold tabular-nums text-ink">
                   {formatPayableINR(selected.amount)}
-                </strong>
-                , no GST added
+                </strong> })}
               </>
             ) : choice === CUSTOM ? (
               /* Nothing typed yet, or a sum the server would refuse: the range, while the field
                  still has focus and before its own message shows on blur. */
-              `Enter ${formatINR(band.min)} to ${formatINR(band.max)}`
+              say("Enter {min} to {max}", { min: formatINR(band.min), max: formatINR(band.max) })
             ) : (
-              "Choose an amount"
+              say("Choose an amount")
             )}
           </div>
           <ActionButton
@@ -297,7 +296,7 @@ export function TopUp({
               );
             }}
           >
-            {payable ? "Continue" : "Get payment details"}
+            {payable ? say("Continue") : say("Get payment details")}
           </ActionButton>
         </FormFoot>
       )}
@@ -314,17 +313,16 @@ function DoNotPayAgain({ error }: { error: Error | null }) {
   const problem = answeredBy(error);
   const reference = error instanceof ApiProblem ? error.traceId : undefined;
   return (
-    <NoticeBox tone="warn" role="alert" title="Do not pay again">
-      <p>{problem?.message ?? UNCONFIRMED}</p>
+    <NoticeBox tone="warn" role="alert" title={say("Do not pay again")}>
+      <p>{problem?.message ?? UNCONFIRMED()}</p>
       {problem?.remediation ? <p>{problem.remediation}</p> : null}
       <Why>
         <p>
-          If the money has left your account, the credit is added when the payment is
-          confirmed. Send us the reference below if your balance does not move.
+          {say("If the money has left your account, the credit is added when the payment is confirmed. Send us the reference below if your balance does not move.")}
         </p>
         {reference ? (
           <p>
-            Error code <MonoValue>{reference}</MonoValue>
+            {say("Error code")}{" "}<MonoValue>{reference}</MonoValue>
           </p>
         ) : null}
       </Why>
@@ -340,12 +338,12 @@ function DoNotPayAgain({ error }: { error: Error | null }) {
  * credit landing is "added" (e2e audit OB-17).
  */
 export const PAYMENT_OUTCOME = {
-  waiting: { tone: "ok", title: "Payment approved", line: "Adding your credit…" },
-  landed: { tone: "ok", title: "Credit added", line: "It is on your balance now." },
+  waiting: { tone: "ok", get title() { return say("Payment approved"); }, get line() { return say("Adding your credit…"); } },
+  landed: { tone: "ok", get title() { return say("Credit added"); }, get line() { return say("It is on your balance now."); } },
   late: {
     tone: "warn",
-    title: "Taking longer than usual",
-    line: "It shows under Unfinished payments until it lands.",
+    get title() { return say("Taking longer than usual"); },
+    get line() { return say("It shows under Unfinished payments until it lands."); },
   },
 } as const;
 
@@ -356,7 +354,7 @@ function PaymentOutcome({ landing }: { landing: CreditLanding }) {
       <p role="status">{copy.line}</p>
       {landing === "late" ? (
         <Why>
-          <p>Do not pay again. Credit is added once for each payment that goes through.</p>
+          <p>{say("Do not pay again. Credit is added once for each payment that goes through.")}</p>
         </Why>
       ) : null}
     </NoticeBox>
@@ -365,11 +363,11 @@ function PaymentOutcome({ landing }: { landing: CreditLanding }) {
 
 /** The bank-transfer state's words, short enough for one phone line each. */
 export const TOPUP_COPY = {
-  bankTitle: "Pay by bank transfer",
-  bankOff: "Card and UPI payment isn't on yet.",
-  bankDetails: "We send our bank details by email.",
-  bankPick: "Pick an amount and we send our bank details by email.",
-  bankAsk: "Ask for bank details",
+  get bankTitle() { return say("Pay by bank transfer"); },
+  get bankOff() { return say("Card and UPI payment isn't on yet."); },
+  get bankDetails() { return say("We send our bank details by email."); },
+  get bankPick() { return say("Pick an amount and we send our bank details by email."); },
+  get bankAsk() { return say("Ask for bank details"); },
 } as const;
 
 /** The smallest and largest amount one top-up may be, exact decimal strings. */
@@ -419,36 +417,32 @@ function OrderPanel({
     <div className="settings-enter rounded-card border border-line px-4 py-3.5 text-body text-ink-muted">
       <p className="font-semibold text-ink">
         {formatPayableINR(order.amount_inr)}
-        {state === "paid" ? " · paid" : state === "unpaid" ? " · nothing charged yet" : null}
+        {state === "paid" ? ` · ${say("paid")}` : state === "unpaid" ? ` · ${say("nothing charged yet")}` : null}
       </p>
       {bank ? (
         <>
           <p className="mt-1">
-            Transfer{" "}
-            <strong className="font-semibold text-ink">{formatPayableINR(order.amount_inr)}</strong> by
-            bank. Quote the reference below.
+            {sayWith("Transfer {bold} by bank. Quote the reference below.", { bold: <strong className="font-semibold text-ink">{formatPayableINR(order.amount_inr)}</strong> })}
           </p>
-          <Why label="How it works">
+          <Why label={say("How it works")}>
             <p>
-              Card and UPI payment isn&rsquo;t on for your account yet. Pay us by bank transfer
-              quoting the reference below, and the credit is added once the payment lands.
-              Your balance will not change until then.
+              {say("Card and UPI payment isn’t on for your account yet. Pay us by bank transfer quoting the reference below, and the credit is added once the payment lands. Your balance will not change until then.")}
             </p>
           </Why>
         </>
       ) : state === "unpaid" ? (
-        <p className="mt-1">Pay in the window that opens here.</p>
+        <p className="mt-1">{say("Pay in the window that opens here.")}</p>
       ) : (
-        <p className="mt-1">Quote the reference if you ask us about it.</p>
+        <p className="mt-1">{say("Quote the reference if you ask us about it.")}</p>
       )}
       {/* The statement's GST sentence, said again where the money is taken. */}
       {state === "unpaid" && <p className="mt-2 text-meta text-ink-muted">{GST_STATUS_SENTENCE}</p>}
       {/* Our reference only: the provider's own order id is ours to look up from it (OB-26). */}
       <p className="mt-2 flex items-center gap-1 text-meta text-ink-muted">
         <span>
-          Reference <MonoValue>{order.receipt}</MonoValue>
+          {say("Reference")}{" "}<MonoValue>{order.receipt}</MonoValue>
         </span>
-        <CopyButton value={order.receipt} label="Copy the reference" />
+        <CopyButton value={order.receipt} label={say("Copy the reference")} />
       </p>
     </div>
   );
@@ -517,7 +511,7 @@ function PackPicker({
           already on screen. */}
       <div>
         <label htmlFor={fieldId} className={FIELD_LABEL}>
-          Minutes you call in a month
+          {say("Minutes you call in a month")}
         </label>
         <div className={`${FIELD_GROUP} mt-1 w-full max-w-56`}>
           <input
@@ -537,7 +531,7 @@ function PackPicker({
             className={`${FIELD_GROUP_INPUT} pl-3 tabular-nums`}
           />
           <span aria-hidden className="flex shrink-0 items-center pr-3 text-meta text-ink-muted">
-            min a month
+            {say("min a month")}
           </span>
         </div>
         {/* The live region EXISTS before it has anything to say: one inserted at the moment
@@ -545,20 +539,20 @@ function PackPicker({
         <p
           id={answerId}
           role="status"
-          aria-label="Which pack covers your month"
+          aria-label={say("Which pack covers your month")}
           className={`answer-reveal mt-1.5 min-h-5 text-meta ${match ? "text-brand-strong dark:text-brand-bright" : "text-ink-muted"}`}
           key={match ? `${match.pack.pack_id}-${match.short}` : monthly.trim() === "" ? "empty" : "bad"}
         >
           {monthly.trim() !== "" && wanted === null
-            ? "Digits only, like 600."
+            ? say("Digits only, like 600.")
             : match && wanted !== null
               ? matchSentence(match, wanted)
-              : "Optional. We\u2019ll pick a pack for you."}
+              : say("Optional. We’ll pick a pack for you.")}
         </p>
       </div>
 
       <fieldset className="min-w-0" disabled={disabled}>
-        <legend className="text-body font-semibold text-ink">Amount to add</legend>
+        <legend className="text-body font-semibold text-ink">{say("Amount to add")}</legend>
         {/* Named for both qualities or not printed at all. Said over the choices, because the
             price a purchase freezes is fixed the moment it lands (D-547). */}
         {now && labels ? (
@@ -572,10 +566,10 @@ function PackPicker({
           <p className="mt-1 text-body text-ink-muted">
             {next && labels ? (
               <>
-                From {changesOn}: <MinutePrice pack={next} labels={labels} />
+                {say("From {changesOn}:", { changesOn })}{" "}<MinutePrice pack={next} labels={labels} />
               </>
             ) : (
-              <>The price of a minute changes on {changesOn}.</>
+              <>{say("The price of a minute changes on {changesOn}.", { changesOn })}</>
             )}
           </p>
         ) : null}
@@ -601,16 +595,16 @@ function PackPicker({
                   </span>
                   {fits ? (
                     <span className="text-meta font-semibold text-brand-strong dark:text-brand-bright">
-                      Fits your month
+                      {say("Fits your month")}
                     </span>
                   ) : null}
                 </span>
                 <span className="mt-0.5 block text-meta tabular-nums text-ink-muted">
                   {labels
                     ? VOICE_TIERS.map(
-                        (tier) => `${formatCount(packMinutes(pack, tier))} min ${labels[tier]}`,
+                        (tier) => say("{pack} min {labels}", { pack: formatCount(packMinutes(pack, tier)), labels: labels[tier] }),
                       ).join(" · ")
-                    : `${formatWhole(pack.total_credits)} credits of calling`}
+                    : say("{totalCredits} credits of calling", { totalCredits: formatWhole(pack.total_credits) })}
                 </span>
               </ChoiceCard>
             );
@@ -622,8 +616,8 @@ function PackPicker({
               checked={choice === CUSTOM}
               disabled={disabled}
               onChange={(on) => on && onChoose(CUSTOM)}
-              label="Other amount"
-              hint={`${formatINR(band.min)} to ${formatINR(band.max)}`}
+              label={say("Other amount")}
+              hint={say("{min} to {max}", { min: formatINR(band.min), max: formatINR(band.max) })}
             />
           </div>
         </div>
@@ -638,21 +632,20 @@ function PackPicker({
           /* D-900: the term and its date are on screen before the button; what it does not
              change (credit already held) is one tap away. */
           <p>
-            Lasts {card.credit_expiry_months} months, until {lapse}
+            {say("Lasts {creditExpiryMonths} months, until {lapse}", { creditExpiryMonths: card.credit_expiry_months, lapse })}
           </p>
         )}
         {(labels || lapse) && (
-          <Why label="Details">
-            {labels && <p>This credit keeps today&rsquo;s price until it is spent.</p>}
+          <Why label={say("Details")}>
+            {labels && <p>{say("This credit keeps today’s price until it is spent.")}</p>}
             {labels && (
               /* The client sets the voice themselves (D-586): `PATCH /v1/agents/{id}/voice`
                  is on `owner` and `staff`, with the picker on their own agent screen. */
               <p>
-                Your credit works on both voices. You choose the voice on each agent&rsquo;s own
-                screen, and its calls use that voice&rsquo;s price.
+                {say("Your credit works on both voices. You choose the voice on each agent’s own screen, and its calls use that voice’s price.")}
               </p>
             )}
-            {lapse && <p>Credit you already hold keeps the terms it was bought on.</p>}
+            {lapse && <p>{say("Credit you already hold keeps the terms it was bought on.")}</p>}
           </Why>
         )}
       </div>
@@ -681,7 +674,7 @@ function OwnAmount({
   return (
     <div ref={box} className="settings-enter">
       <MoneyInput
-        label="Amount"
+        label={say("Amount")}
         value={amount}
         onChange={onAmount}
         min={band.min}
@@ -698,8 +691,15 @@ function MinutePrice({ pack, labels }: { pack: CreditPack; labels: TierLabels })
     <span key={tier}>
       {index > 0 ? ", " : ""}
       <span className="whitespace-nowrap">
-        <strong className="font-semibold tabular-nums text-ink">{formatINRExact(packRate(pack, tier))}</strong>
-        {index === 0 ? " a minute" : ""} on {labels[tier]}
+        {index === 0
+          ? sayWith("{rate} a minute on {voice}", {
+              rate: <strong className="font-semibold tabular-nums text-ink">{formatINRExact(packRate(pack, tier))}</strong>,
+              voice: labels[tier],
+            })
+          : sayWith("{rate} on {voice}", {
+              rate: <strong className="font-semibold tabular-nums text-ink">{formatINRExact(packRate(pack, tier))}</strong>,
+              voice: labels[tier],
+            })}
       </span>
     </span>
   ));
@@ -709,7 +709,7 @@ function MinutePrice({ pack, labels }: { pack: CreditPack; labels: TierLabels })
 function PickerSkeleton() {
   return (
     <div className="space-y-4" aria-busy="true">
-      <Skeleton rows={1} label="Loading credit packs" />
+      <Skeleton rows={1} label={say("Loading credit packs")} />
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-hidden>
         {Array.from({ length: 6 }, (_, index) => (
           <div key={index} className="h-[4.25rem] animate-pulse rounded-card bg-ink/[0.05] motion-reduce:animate-none" />
@@ -736,9 +736,9 @@ function wantedMinutes(raw: string): number | null {
 function matchSentence(match: { pack: CreditPack; short: boolean }, wanted: number): string {
   const amount = formatINR(match.pack.amount_inr);
   if (match.short) {
-    return `Over our largest pack, ${amount}. Try auto top-up.`;
+    return say("Over our largest pack, {amount}. Try auto top-up.", { amount });
   }
-  return `${amount} covers ${formatCount(wanted)} min a month.`;
+  return say("{amount} covers {wanted} min a month.", { amount, wanted: formatCount(wanted) });
 }
 
 /**

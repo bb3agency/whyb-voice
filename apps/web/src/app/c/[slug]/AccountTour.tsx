@@ -44,7 +44,7 @@ export function AccountTour() {
     // What started it was on the page before this one: the keyboard goes to Help, or on a phone to the page.
     requestAnimationFrame(() => {
       if (document.activeElement !== document.body && document.activeElement !== null) return;
-      const help = document.querySelector<HTMLElement>(`header button[aria-label="${HELP_LABEL}"]`);
+      const help = document.querySelector<HTMLElement>(`header button[aria-label="${HELP_LABEL()}"]`);
       (help && help.getClientRects().length > 0 ? help : document.getElementById(MAIN_CONTENT_ID))?.focus();
     });
   }, []);

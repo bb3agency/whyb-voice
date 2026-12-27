@@ -6,6 +6,7 @@ import { TEXT_ACTION } from "@/components/console/section";
 import type { Session } from "@/lib/api/client";
 import type { LeadFacets } from "@/lib/api/leads";
 import { capturedValue } from "@/lib/leadLabels";
+import { say, sayCount } from "@/lib/words/say";
 
 /** A choice in the words the table and the person's page print it in. */
 export const choiceWords = (value: string) => capturedValue({ type: "enum", value }) ?? value;
@@ -70,7 +71,7 @@ export function FacetPanel({
   onRetry: () => void;
 }) {
   if (loading) {
-    return <Skeleton rows={1} label="Loading the filters" />;
+    return <Skeleton rows={1} label={say("Loading the filters")} />;
   }
   if (error) {
     return <ProblemNotice error={error} onRetry={onRetry} />;
@@ -104,7 +105,7 @@ export function FacetPanel({
           onClick={() => onChange({})}
           className={TEXT_ACTION}
         >
-          Clear filters
+          {say("Clear filters")}
         </button>
       )}
 
@@ -138,10 +139,9 @@ export function FacetPanel({
 
       {facets.omitted_field_count > 0 && (
         <p className="text-meta text-ink-faint">
-          {formatCount(facets.omitted_field_count)} more {facets.omitted_field_count === 1 ? "filter" : "filters"} not
-          shown.{" "}
+          {sayCount(facets.omitted_field_count, "{omittedFieldCount} more filter not shown.", "{omittedFieldCount} more filters not shown.", { omittedFieldCount: formatCount(facets.omitted_field_count) })}{" "}
           <AskUs session={session} kind="all_lead_filters">
-            Ask us for every one
+            {say("Ask us for every one")}
           </AskUs>
         </p>
       )}

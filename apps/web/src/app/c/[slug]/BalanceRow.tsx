@@ -10,6 +10,7 @@ import { useMe, useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { minutesLeftPhrase, useWallet, walletState } from "@/lib/api/wallet";
 import { placeOf } from "@/lib/places";
+import { say } from "@/lib/words/say";
 
 import { trialLabels, trialView } from "./TrialBanner";
 
@@ -23,7 +24,7 @@ export function BalanceRow({ slug, isCollapsed, onOpen }: { slug: string; isColl
   const { session, href } = useClientRealm();
   const read = useWallet(session);
   const wallet = read.data;
-  const billing = useWriteAccess(session, "billing:read", "see what calls cost").allowed;
+  const billing = useWriteAccess(session, "billing:read", say("see what calls cost")).allowed;
   const asking = useMe(session).isPending;
   // Its place is kept for those who will see it, and while who that is is still being read, or the
   // foot grows under the last link in view.
@@ -40,11 +41,11 @@ export function BalanceRow({ slug, isCollapsed, onOpen }: { slug: string; isColl
   const urgent = state === "low" || state === "stopped";
   let words: string;
   if (trial !== null) {
-    words = trial.kind === "ended" ? "Trial ended" : trialLabels(trial.trial).full;
+    words = trial.kind === "ended" ? say("Trial ended") : trialLabels(trial.trial).full;
   } else {
     // A healthy balance is for the people who may see money, as in the bar; a low one is for everyone.
     if (state === "not-prepaid" || (!billing && !urgent)) return null;
-    words = state === "stopped" ? "Calls stopped" : (minutesLeftPhrase(wallet) ?? `${formatINR(wallet.balance_inr)} left`);
+    words = state === "stopped" ? say("Calls stopped") : (minutesLeftPhrase(wallet) ?? say("{balance} left", { balance: formatINR(wallet.balance_inr) }));
   }
   return (
     <Link

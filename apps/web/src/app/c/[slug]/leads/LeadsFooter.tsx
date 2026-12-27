@@ -6,6 +6,7 @@ import { formatCount } from "@/components/ui";
 import { Pagination } from "@/components/interior/pagination";
 import { type LeadLens, type LeadList } from "@/lib/api/leads";
 import { useStageLabel } from "@/lib/api/leadStages";
+import { say, sayWith } from "@/lib/words/say";
 
 import { PAGE_SIZE, scopeLabel } from "./leadsTable";
 
@@ -46,14 +47,11 @@ export function LeadsFooter({
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-meta text-ink-muted">
-        Showing{" "}
-        <span className="font-semibold tabular-nums text-ink">
+        {sayWith("Showing {part} of {total}{lens}", { part: <span className="font-semibold tabular-nums text-ink">
           {total > PAGE_SIZE && items.length > 0
             ? `${formatCount(offset + 1)}–${formatCount(offset + items.length)}`
             : formatCount(items.length)}
-        </span>{" "}
-        of {formatCount(total)}
-        {` ${scopeLabel(lens, total, stageLabel)}`}
+        </span>, total: formatCount(total), lens: ` ${scopeLabel(lens, total, stageLabel)}` })}
         {about ? <span className="ml-1.5 inline-flex align-middle">{about}</span> : null}
       </p>
       {checks}
@@ -64,7 +62,7 @@ export function LeadsFooter({
           count={Math.ceil(total / PAGE_SIZE)}
           page={Math.floor(page / PAGE_SIZE) + 1}
           onPageChange={(next) => onOffsetChange((next - 1) * PAGE_SIZE)}
-          label="Lead pages"
+          label={say("Lead pages")}
         />
       )}
     </div>

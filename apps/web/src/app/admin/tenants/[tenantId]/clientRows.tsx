@@ -229,7 +229,7 @@ export function ClientRow({
       tone={tone}
       icon={icon}
       value={
-        <RowValue chip={failed ? NOT_LOADED : chip} tone={failed ? "warn" : chipTone}>
+        <RowValue chip={failed ? NOT_LOADED() : chip} tone={failed ? "warn" : chipTone}>
           {failed ? null : value}
         </RowValue>
       }

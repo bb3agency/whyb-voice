@@ -15,6 +15,7 @@ import type { Dashboard } from "@/lib/api/client";
 import { activeTrial, walletState, type Wallet } from "@/lib/api/wallet";
 import { useAccountCapabilities } from "@/lib/businessCapabilities";
 import { canDialOut, isAnsweringNow, isDeleted } from "@/lib/agentState";
+import { say, wordsInForce } from "@/lib/words/say";
 
 import { statItems } from "./analyticsFigures";
 import { HOME } from "./_ui/copy";
@@ -54,7 +55,7 @@ export function WeekRecap({
   const busy = weekHadCalls(data, stats.data);
   return (
     <section>
-      <h2 className="sr-only">This week</h2>
+      <h2 className="sr-only">{say("This week")}</h2>
       {busy ? (
         <WeekFigures stats={stats} />
       ) : (
@@ -132,8 +133,17 @@ export function WeekActions({
           // "+ Credit" on a phone, where the whole of it would not fit beside the page's name. A
           // screen reader hears "Add credit" on both.
           <span>
-            <span className="max-sm:sr-only">Add </span>
-            <span className={`inline-block max-sm:first-letter:uppercase ${NARROWEST}`}>credit</span>
+            {wordsInForce() ? (
+              <>
+                <span aria-hidden className={`sm:hidden ${NARROWEST}`}>Credit</span>
+                <span className="max-sm:sr-only">{say("Add credit")}</span>
+              </>
+            ) : (
+              <>
+                <span className="max-sm:sr-only">Add </span>
+                <span className={`inline-block max-sm:first-letter:uppercase ${NARROWEST}`}>credit</span>
+              </>
+            )}
           </span>
         ) : (
           <span className={action.key === "calls" ? NARROWEST : undefined}>{action.label}</span>
@@ -158,8 +168,8 @@ export function weekHadCalls(data: Pick<Dashboard, "calls_7d">, stats: Stats | u
 }
 
 function WeekFigures({ stats }: { stats: UseQueryResult<Stats> }) {
-  const notice = stats.error ? <ProblemNotice what={stats.data ? "This week's figures did not refresh." : "This week's figures did not load."} error={stats.error} onRetry={() => void stats.refetch()} /> : null;
-  if (!stats.data) return <Panel>{notice ?? <Skeleton rows={2} label="Loading this week's figures" />}</Panel>;
+  const notice = stats.error ? <ProblemNotice what={stats.data ? say("This week's figures did not refresh.") : say("This week's figures did not load.")} error={stats.error} onRetry={() => void stats.refetch()} /> : null;
+  if (!stats.data) return <Panel>{notice ?? <Skeleton rows={2} label={say("Loading this week's figures")} />}</Panel>;
   // A failed refresh keeps the figures it had, under the notice (as the dashboard does).
   return (
     <>
@@ -172,15 +182,15 @@ function WeekFigures({ stats }: { stats: UseQueryResult<Stats> }) {
 /** Shorter names than the Performance page's, whose tiles carry a line of explanation each. The
  *  third keeps the business's own word for the people it counts. */
 const SHORT_LABEL: Partial<Record<(typeof WEEK_KEYS)[number], string>> = {
-  calls: "Calls this week",
-  answer_rate_pct: "Picked up",
-  avg_duration_s: "Average call",
+  get calls() { return say("Calls this week"); },
+  get answer_rate_pct() { return say("Picked up"); },
+  get avg_duration_s() { return say("Average call"); },
 };
 
 function WeekBand({ stats }: { stats: Stats }) {
   const caps = useAccountCapabilities();
   const items: StatItem[] = WEEK_KEYS.flatMap((key) =>
-    statItems(stats, [key], { before: "the 7 days before", caps }).map((item) => ({
+    statItems(stats, [key], { before: say("the 7 days before"), caps }).map((item) => ({
       ...item,
       label: SHORT_LABEL[key] ?? item.label,
       // What a figure counts is behind the ⓘ; with no change to show, its line says why.
@@ -192,16 +202,16 @@ function WeekBand({ stats }: { stats: Stats }) {
     <div className="@container relative">
       <StatsBand
         coloured
-        label="The last 7 days, not counting your test calls"
+        label={say("The last 7 days, not counting your test calls")}
         items={items}
         className="gap-x-3! border-b-0! pb-0! md:grid-cols-2! @2xl:grid-cols-4!"
       />
       <span className="absolute right-1.5 top-1.5 flex touch:right-0">
-        <InfoTip label="this week" align="end">
-          <p>The last 7 days, against the 7 days before. Your test calls are not counted.</p>
-          <p>Picked up: calls someone answered.</p>
-          {leads ? <p>{leads.label}: people who showed interest.</p> : null}
-          <p>Average call: completed calls only.</p>
+        <InfoTip label={say("this week")} align="end">
+          <p>{say("The last 7 days, against the 7 days before. Your test calls are not counted.")}</p>
+          <p>{say("Picked up: calls someone answered.")}</p>
+          {leads ? <p>{say("{label}: people who showed interest.", { label: leads.label })}</p> : null}
+          <p>{say("Average call: completed calls only.")}</p>
         </InfoTip>
       </span>
     </div>
@@ -217,7 +227,7 @@ function QuietWeek({ data, noAgent }: { data: Dashboard; noAgent: boolean }) {
     noAgent ? HOME.quietNoAgent : null,
   ].filter((chip): chip is string => chip !== null);
   return (
-    <ul className="flex flex-wrap gap-2" aria-label="This week">
+    <ul className="flex flex-wrap gap-2" aria-label={say("This week")}>
       {chips.map((chip) => (
         <li key={chip} className="rounded-full bg-surface-muted px-3 py-1 text-meta text-ink-muted">
           {chip}
@@ -268,28 +278,28 @@ export function recapActions({
   const testCallsOnly = view !== null && (view.kind === "ended" || view.testCallsOnly);
 
   const credit: Candidate | null =
-    access.addCredit && wallet?.prepaid ? { key: "credit", label: "Add credit", href: "/billing?tab=credits" } : null;
+    access.addCredit && wallet?.prepaid ? { key: "credit", label: say("Add credit"), href: "/billing?tab=credits" } : null;
   const noAgent = agents !== undefined && agents.length === 0;
   const create: Candidate | null = access.createAgent
     ? noAgent
-      ? { key: "create-agent", label: "Meet your agent", href: "/agents/first" }
-      : { key: "create-agent", label: "Add an agent", href: "/agents/new" }
+      ? { key: "create-agent", label: say("Meet your agent"), href: "/agents/first" }
+      : { key: "create-agent", label: say("Add an agent"), href: "/agents/new" }
     : null;
   const allOff = agents !== undefined && agents.length > 0 && !agents.some(isAnsweringNow);
   const openAgents: Candidate | null =
     agents && agents.length > 0
       ? {
           key: "open-agents",
-          label: agents.length === 1 ? "Open the agent" : "Open Agents",
+          label: agents.length === 1 ? say("Open the agent") : say("Open Agents"),
           href: agents.length === 1 ? `/agents/${agents[0]!.id}` : "/agents",
         }
       : null;
   const canCampaign = access.runCampaigns && !testCallsOnly && (agents ?? []).some(canDialOut);
   const noCampaign = campaigns !== undefined && campaigns.length === 0;
   const campaign: Candidate | null = canCampaign
-    ? { key: "campaign", label: noCampaign ? "New campaign" : "Open Campaigns", href: "/campaigns" }
+    ? { key: "campaign", label: noCampaign ? say("New campaign") : say("Open Campaigns"), href: "/campaigns" }
     : null;
-  const calls: Candidate | null = data.calls_7d > 0 ? { key: "calls", label: "See calls", href: "/calls" } : null;
+  const calls: Candidate | null = data.calls_7d > 0 ? { key: "calls", label: say("See calls"), href: "/calls" } : null;
 
   const lead: (Candidate | null)[] = [
     state === "stopped" ? credit : null,

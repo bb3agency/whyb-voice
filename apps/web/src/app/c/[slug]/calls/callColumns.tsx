@@ -17,6 +17,7 @@ import type { ReadAheadProps } from "@/lib/readAhead";
 import { type OutcomeKind, callOutcome, callRowLine, callTitle, callbackOverdue } from "@/lib/callReview";
 import { callResult } from "@/lib/resultTone";
 import { shortWhen } from "@/lib/shortWhen";
+import { say } from "@/lib/words/say";
 
 import { CallSourceLabel, callSource } from "./callSource";
 import { type LiveView, type LogCall, LiveLength, LiveMark, LiveSheen, liveLine, liveWords } from "./liveRows";
@@ -45,7 +46,7 @@ export function callAt(call: Pick<CallSummary, "started_at" | "created_at">): st
 }
 
 export function wayWord(call: Pick<CallSummary, "direction">): string {
-  return call.direction === "outbound" ? "Outgoing" : "Incoming";
+  return call.direction === "outbound" ? say("Outgoing") : say("Incoming");
 }
 
 /** Which way the call went: an arrow in its own colour, and the word for a screen reader. */
@@ -167,7 +168,7 @@ export function NeedsYouMark({
   return (
     <span className="inline-flex items-center gap-1 whitespace-nowrap text-meta font-emphasis text-warn">
       <CircleAlert aria-hidden className="h-3.5 w-3.5 shrink-0" />
-      {overdue ? "Call-back overdue" : "Needs you"}
+      {overdue ? say("Call-back overdue") : say("Needs you")}
     </span>
   );
 }
@@ -181,7 +182,7 @@ export function FollowUpMark({ state }: { state: string | null | undefined }) {
     return (
       <span className="inline-flex items-center gap-1 whitespace-nowrap text-meta text-ink-muted">
         <CircleCheck aria-hidden className="h-3.5 w-3.5 shrink-0 text-brand-strong" />
-        Marked done
+        {say("Marked done")}
       </span>
     );
   }
@@ -189,7 +190,7 @@ export function FollowUpMark({ state }: { state: string | null | undefined }) {
     return (
       <span className="inline-flex items-center gap-1 whitespace-nowrap text-meta font-emphasis text-warn">
         <CircleAlert aria-hidden className="h-3.5 w-3.5 shrink-0" />
-        Marked: needs you
+        {say("Marked: needs you")}
       </span>
     );
   }
@@ -234,7 +235,7 @@ export function CallPreview({ call }: { call: CallSummary }) {
 export function TestCallTag() {
   return (
     <span className="shrink-0 whitespace-nowrap text-meta text-ink-muted">
-      Test call
+      {say("Test call")}
     </span>
   );
 }
@@ -265,7 +266,7 @@ export function callColumns({
   const unseen = { renderHeader: () => null };
   const caller: DataColumn<CallSummary> = {
     id: "caller",
-    header: "Caller",
+    header: say("Caller"),
     ...unseen,
     className: "sm:min-w-52",
     cell: (call) => {
@@ -287,7 +288,7 @@ export function callColumns({
           {running && <LiveSheen />}
           <WayMark call={call} />
           <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <HoverCard trigger={rowLink} label={`Preview of the call with ${callTitle(call)}`}>
+            <HoverCard trigger={rowLink} label={say("Preview of the call with {call}", { call: callTitle(call) })}>
               <CallPreview call={call} />
             </HoverCard>
             {running && <LiveMark />}
@@ -300,7 +301,7 @@ export function callColumns({
   };
   const result: DataColumn<CallSummary> = {
     id: "status",
-    header: "Outcome",
+    header: say("Outcome"),
     ...unseen,
     className: "w-full",
     flash: (call) => {
@@ -333,7 +334,7 @@ export function callColumns({
   };
   const agent: DataColumn<CallSummary> = {
     id: "agent",
-    header: "Agent",
+    header: say("Agent"),
     ...unseen,
     hideBelow: "lg",
     cell: (call) =>
@@ -345,7 +346,7 @@ export function callColumns({
   };
   const duration: DataColumn<CallSummary> = {
     id: "duration",
-    header: "Length",
+    header: say("Length"),
     ...unseen,
     align: "right",
     hideBelow: "md",
@@ -362,17 +363,17 @@ export function callColumns({
   };
   const started: DataColumn<CallSummary> = {
     id: "started",
-    header: "When",
+    header: say("When"),
     ...unseen,
     align: "right",
     sort: { value: (call) => callAt(call), kind: "time", first: "desc" },
-    cell: (call) => <span className={WORDS}>{liveOf(call)?.state === "live" ? "Now" : <CallWhen call={call} />}</span>,
+    cell: (call) => <span className={WORDS}>{liveOf(call)?.state === "live" ? say("Now") : <CallWhen call={call} />}</span>,
   };
   const more: DataColumn<CallSummary>[] = menu
     ? [
         {
           id: "more",
-          header: "More actions",
+          header: say("More actions"),
           ...unseen,
           className: "relative z-raised w-10 sm:pl-0 text-right",
           // Nothing to follow up while the call is still on the line.

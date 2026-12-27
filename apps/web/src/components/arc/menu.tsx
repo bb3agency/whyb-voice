@@ -37,6 +37,7 @@ import clsx from "clsx";
 
 import { AnchorAt } from "./anchorAt";
 import { FLOATING_PANEL } from "./popover";
+import { say } from "@/lib/words/say";
 
 export type MenuItem = {
   id: string;
@@ -292,13 +293,13 @@ export function RowMenu({
 }) {
   return (
     <Menu
-      label={`Actions for ${label}`}
+      label={say("Actions for {label}", { label })}
       items={items}
       align={align}
       trigger={
         <button
           type="button"
-          aria-label={`More actions for ${label}`}
+          aria-label={say("More actions for {label}", { label })}
           aria-busy={busy || undefined}
           className={clsx(
             "press relative z-raised inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand data-[state=open]:bg-ink/[0.06] data-[state=open]:text-ink touch:h-11 touch:w-11",

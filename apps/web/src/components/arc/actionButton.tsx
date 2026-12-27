@@ -35,6 +35,7 @@ import {
 } from "@/components/controls";
 import { readStepUpPrompt, subscribeToStepUpPrompt } from "@/lib/authn/stepUpPrompt";
 import { lookup } from "@/lib/lookup";
+import { say, wordsInForce } from "@/lib/words/say";
 
 import { useSaidByToast } from "./toastStore";
 
@@ -143,7 +144,9 @@ function doing(label: ReactNode): ReactNode {
   const words = Children.toArray(label).find((part) => typeof part === "string" && part.trim() !== "");
   const verb = typeof words === "string" ? (words.trim().split(/\s+/)[0] ?? "").toLowerCase() : "";
   const under = lookup(DOING, verb);
-  return under === undefined ? label : `${under}…`;
+  if (under !== undefined) return `${under}…`;
+  // A Telugu label ends with its verb and joins it to what it acts on, so no first word tells it.
+  return verb !== "" && wordsInForce() ? say("Working…") : label;
 }
 
 /** An icon and nothing else: the button stays an icon in every state. */
@@ -216,7 +219,7 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
     children,
     status: given,
     pendingLabel,
-    successLabel = "Done",
+    successLabel = say("Done"),
     errorLabel,
     retryable: mayRetry = true,
     variant = "primary",
@@ -269,15 +272,15 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
   else if (since.current?.status !== status) since.current = { status, at: Date.now() };
   const saidByToast = useSaidByToast(since.current?.at ?? null, failed);
   const spoken = busy
-    ? "Working"
+    ? say("Working")
     : saidByToast
       ? ""
       : status === "success"
         ? typeof successLabel === "string"
           ? successLabel
-          : "Done"
+          : say("Done")
         : failed
-          ? "Did not work"
+          ? say("Did not work")
           : "";
   return (
     <>
@@ -345,7 +348,7 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
             <Face
               shown={busy}
               icon={<LoaderCircle aria-hidden className="h-4 w-4 motion-safe:animate-spin" />}
-              words={iconOnly ? null : codeAsked && !inPrompt && busy ? "Waiting for your code…" : (underWay(pendingLabel) ?? doing(children))}
+              words={iconOnly ? null : codeAsked && !inPrompt && busy ? say("Waiting for your code…") : (underWay(pendingLabel) ?? doing(children))}
             />
             <Face
               shown={status === "success"}
@@ -356,7 +359,7 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
               <Face
                 shown={failed}
                 icon={<RotateCcw aria-hidden className="h-4 w-4" />}
-                words={iconOnly ? null : (errorLabel ?? "Try again")}
+                words={iconOnly ? null : (errorLabel ?? say("Try again"))}
               />
             )}
           </>

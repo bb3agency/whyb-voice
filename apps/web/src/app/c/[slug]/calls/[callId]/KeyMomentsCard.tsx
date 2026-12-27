@@ -11,6 +11,7 @@ import {
   spokenClock,
 } from "@/lib/callMoments";
 import { usePlayhead, type Playhead } from "@/lib/playhead";
+import { say } from "@/lib/words/say";
 
 function isPlaying(moments: CallDetail["moments"], i: number, seconds: number | null): boolean {
   const start = momentSeekMs(moments[i]);
@@ -60,7 +61,7 @@ export function KeyMomentsCard({
   if (moments.length === 0) return null;
   const approximate = moments.some((moment) => moment.precision === "approximate");
   return (
-    <Section title="Key moments" panel={Boolean(look)}>
+    <Section title={say("Key moments")} panel={Boolean(look)}>
       <ol className={`-mx-2 space-y-0.5 ${look ? "-my-1" : "mt-1"}`}>
         {moments.map((moment, i) => {
           const start = momentSeekMs(moment);
@@ -94,7 +95,7 @@ export function KeyMomentsCard({
                 <button
                   type="button"
                   onClick={() => onPlay(start)}
-                  aria-label={`Play from ${spokenClock(moment.at_ms, moment.precision === "approximate")}: ${moment.label}`}
+                  aria-label={say("Play from {atMs}: {label}", { atMs: spokenClock(moment.at_ms, moment.precision === "approximate"), label: moment.label })}
                   aria-current={active ? "true" : undefined}
                   className={`${row} touch-manipulation transition-colors duration-(--duration-fast) ease-out hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand active:bg-ink/[0.05] motion-reduce:transition-none`}
                 >
@@ -109,7 +110,7 @@ export function KeyMomentsCard({
       </ol>
       {approximate && (
         <p className={`${look ? "mt-3" : "mt-2"} text-meta text-ink-faint`}>
-          ~ means about. Playback starts a little early.
+          {say("~ means about. Playback starts a little early.")}
         </p>
       )}
     </Section>

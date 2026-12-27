@@ -30,7 +30,7 @@ export function CallerMessagesRow({ session }: { session: Session }) {
         <RowValue chip={stuck ? "Paused" : null}>
           {!all
             ? messages.isError
-              ? NOT_LOADED
+              ? NOT_LOADED()
               : null
             : all.length > 0 && all.every((message) => message.state === "not_connected")
               ? "Needs your WhatsApp first"

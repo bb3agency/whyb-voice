@@ -72,7 +72,7 @@ export function AccountRow({
 export function useRowSays(say: (data: AccountImprove) => RowSays): RowSays {
   const read = useAccountImprove(useClientRealm().session);
   if (read.data) return say(read.data);
-  return { value: read.isLoading ? null : NOT_LOADED };
+  return { value: read.isLoading ? null : NOT_LOADED() };
 }
 
 export function WithAccountImprove({

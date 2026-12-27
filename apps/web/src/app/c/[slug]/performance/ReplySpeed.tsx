@@ -83,7 +83,7 @@ export function ReplySpeed({ session }: { session: Session }) {
       icon={Gauge}
       value={
         <RowValue chip={speed.data && speed.error ? "Did not refresh" : null}>
-          {speed.data ? (usual ? `Usually ${usual} this week` : "Not measured this week") : speed.error ? NOT_LOADED : null}
+          {speed.data ? (usual ? `Usually ${usual} this week` : "Not measured this week") : speed.error ? NOT_LOADED() : null}
         </RowValue>
       }
       info={

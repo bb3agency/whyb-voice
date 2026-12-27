@@ -8,15 +8,16 @@ import { formatDateShort, isISODate } from "@/components/arc/ist-dates";
 import { formatIST, formatPhone, istInputToInstant } from "@/components/ui";
 import type { Lead } from "@/lib/api/leads";
 import { plainWords, wordsFor } from "@/lib/plainWords";
+import { say } from "@/lib/words/say";
 
 /** Where a lead came from, in the owner's words (first-call review, F-7). */
 const SOURCE_LABELS: Record<Lead["source"], string> = {
-  inbound_call: "Incoming call",
-  outbound_call: "Outgoing call",
-  test_call: "Test call",
-  campaign: "Campaign",
-  webhook: "Website form",
-  manual: "Import",
+  get inbound_call() { return say("Incoming call"); },
+  get outbound_call() { return say("Outgoing call"); },
+  get test_call() { return say("Test call"); },
+  get campaign() { return say("Campaign"); },
+  get webhook() { return say("Website form"); },
+  get manual() { return say("Import"); },
 };
 
 /** An unknown source is shown as it came rather than dropped (`lookup`). */
@@ -31,7 +32,7 @@ export function leadTitle(lead: Pick<Lead, "name" | "phone_e164">): string {
 
 /** "Called 3 times" for a lead that has called more than once; nothing otherwise. */
 export function calledTimes(callCount: number): string | null {
-  return callCount > 1 ? `Called ${callCount.toLocaleString("en-IN")} times` : null;
+  return callCount > 1 ? say("Called {n} times", { n: callCount.toLocaleString("en-IN") }) : null;
 }
 
 /**
@@ -41,8 +42,8 @@ export function calledTimes(callCount: number): string | null {
  * list has had no call to set it.
  */
 export function stageSetBy(setBy: Lead["status_set_by"], stage?: Lead["status"]): string | null {
-  if (setBy === "person") return "Set by your team";
-  return stage === "new" ? null : "Set after a call";
+  if (setBy === "person") return say("Set by your team");
+  return stage === "new" ? null : say("Set after a call");
 }
 
 /**
@@ -50,7 +51,7 @@ export function stageSetBy(setBy: Lead["status_set_by"], stage?: Lead["status"])
  * the next step its last call suggested.
  */
 export function leadNextStep(lead: Pick<Lead, "next_callback_at" | "next_step">): string | null {
-  if (lead.next_callback_at) return `Call back ${formatIST(lead.next_callback_at)}`;
+  if (lead.next_callback_at) return say("Call back {nextCallbackAt}", { nextCallbackAt: formatIST(lead.next_callback_at) });
   return lead.next_step?.trim() || null;
 }
 
@@ -66,7 +67,7 @@ export const DEFAULT_LEAD_COLUMNS: readonly string[] = ["name", "need", "next_st
 export function capturedValue(field: { value?: unknown; type?: string }): string | null {
   const { value } = field;
   if (value === null || value === undefined || value === "") return null;
-  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "boolean") return value ? say("Yes") : say("No");
   // A choice stored in its key form ("site_visit") is read as words (L3-11); a choice
   // written as words is shown as written.
   if (field.type === "enum" && typeof value === "string" && /^[a-z0-9]+(_[a-z0-9]+)+$/.test(value)) {
@@ -122,4 +123,4 @@ export function expectedButUnsaid(field: { core: boolean; current: boolean }, sa
 }
 
 /** The note beside an unlisted answer. */
-export const UNLISTED_NOTE = "Not one of the choices";
+export const UNLISTED_NOTE = () => say("Not one of the choices");

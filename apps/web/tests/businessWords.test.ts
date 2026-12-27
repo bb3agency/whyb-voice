@@ -14,7 +14,7 @@ import type { Stats, StatsMetric } from "@/lib/api/analytics";
 import { UNKNOWN_CAPABILITIES } from "@/lib/businessCapabilities";
 import { OUTCOME_KIND_WORDS } from "@/lib/callReview";
 import { clockRange, clockWords, hourWords, minuteOfDayWords } from "@/lib/clock";
-import { GOAL_STAGE, stageLabel } from "@/lib/goalStage";
+import { stageLabel } from "@/lib/goalStage";
 
 const metric = (key: StatsMetric["key"], value: string): StatsMetric => ({
   key,
@@ -34,10 +34,10 @@ const STATS: Stats = {
 
 describe("the business's own words (E-HOT, founder 5 Nov 2026)", () => {
   it("never names the hot stage by its key", () => {
-    expect(stageLabel("hot")).toBe(GOAL_STAGE);
+    expect(stageLabel("hot")).toBe("Goal reached");
     expect(stageLabel("interested")).toBe("Interested");
-    expect(KIND_COPY.lead_hot.label).toBe(GOAL_STAGE);
-    expect(OUTCOME_KIND_WORDS.hot).toBe(GOAL_STAGE);
+    expect(KIND_COPY.lead_hot.label).toBe("Goal reached");
+    expect(OUTCOME_KIND_WORDS.hot).toBe("Goal reached");
     const words = [
       ...statItems(STATS, ["calls", "answer_rate_pct", "leads", "hot_leads"], { before: "the week before" }).flatMap(
         (item) => [item.label, item.hint ?? ""],

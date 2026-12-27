@@ -14,9 +14,10 @@ import { Section } from "@/components/console/section";
 import { CopyButton } from "@/components/interior/copy-button";
 import { useLook } from "@/lib/look";
 import { talkShare } from "@/lib/talkShare";
+import { say } from "@/lib/words/say";
 
-export const TALK_TITLE = "Who talked more";
-export const SHARE_LABEL = "Copy link for your team";
+export const TALK_TITLE = () => say("Who talked more");
+export const SHARE_LABEL = () => say("Copy link for your team");
 
 export function CallTalkShare({
   turns,
@@ -31,17 +32,17 @@ export function CallTalkShare({
   viewing: boolean;
 }) {
   const share = talkShare(turns);
-  const agent = agentName?.trim() || "Agent";
+  const agent = agentName?.trim() || say("Agent");
   const look = useLook();
   // On a converted page the link is in the call's ⋯ menu.
   if (look && !share) return null;
   const body = (
     <div className={look ? "space-y-4" : "space-y-6"}>
       {share ? (
-        <Section title={TALK_TITLE} headingLevel={look ? 2 : 3} description="By words said.">
+        <Section title={TALK_TITLE()} headingLevel={look ? 2 : 3} description={say("By words said.")}>
           <div
             role="img"
-            aria-label={`${agent} ${share.agent}%, caller ${share.caller}%`}
+            aria-label={say("{agent} {agent2}%, caller {caller}%", { agent, agent2: share.agent, caller: share.caller })}
             className="flex h-2.5 overflow-hidden rounded-full bg-ink/[0.06]"
           >
             <span className="bg-brand" style={{ width: `${share.agent}%` }} />
@@ -51,7 +52,7 @@ export function CallTalkShare({
             <span className="min-w-0 [overflow-wrap:anywhere]">
               {agent} {share.agent}%
             </span>
-            <span className="shrink-0">Caller {share.caller}%</span>
+            <span className="shrink-0">{say("Caller {caller}%", { caller: share.caller })}</span>
           </p>
         </Section>
       ) : null}
@@ -59,10 +60,10 @@ export function CallTalkShare({
         <div className="space-y-1">
           <CopyButton
             variant="text"
-            label={SHARE_LABEL}
+            label={SHARE_LABEL()}
             value={typeof window === "undefined" ? callPath : `${window.location.origin}${callPath}`}
           />
-          <p className="text-meta text-ink-muted">Opens only for people on your team.</p>
+          <p className="text-meta text-ink-muted">{say("Opens only for people on your team.")}</p>
         </div>
       )}
     </div>

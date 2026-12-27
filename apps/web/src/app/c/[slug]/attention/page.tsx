@@ -18,6 +18,7 @@ import { useClientRealm } from "@/lib/api/session";
 import { useFromHere } from "@/lib/useWayBack";
 import { useKeptState } from "@/lib/keptState";
 import { lookup } from "@/lib/lookup";
+import { say } from "@/lib/words/say";
 
 import { useAttentionCopilot } from "./copilot";
 import { KIND_COPY, Row, byUrgency, kindLabel } from "./rows";
@@ -76,7 +77,7 @@ export default function AttentionPage({ params }: { params: Promise<{ slug: stri
   // feed, so an announcement newer than it stays unread.
   const feed = useNotifications(session, BELL_ROWS);
   const markSeen = useMarkNotificationsSeen(session);
-  const mayMark = useOwnAccess(session, "leads:write", "mark notifications read").allowed;
+  const mayMark = useOwnAccess(session, "leads:write", say("mark notifications read")).allowed;
   // Nothing is marked until the feed has arrived: a failed read leaves the badge as it was.
   const unseen = feed.data ? unseenAttention(feed.data) : undefined;
   const newestUnseen = feed.data && unseen
@@ -96,7 +97,7 @@ export default function AttentionPage({ params }: { params: Promise<{ slug: stri
 
   // The credit page shows anyone else only that spending is the owner's to see, so their row says
   // what is wrong and offers no button.
-  const ownsCredit = useWriteAccess(session, "org:manage", "add credit").allowed;
+  const ownsCredit = useWriteAccess(session, "org:manage", say("add credit")).allowed;
   const linkOf = (item: AttentionItem) =>
     item.href && (ownsCredit || !item.href.startsWith("/credits")) ? from(href(`/c/${slug}${item.href}`)) : null;
 
@@ -118,7 +119,7 @@ export default function AttentionPage({ params }: { params: Promise<{ slug: stri
       <PageStack>
         {queue.error && (
           <Panel>
-            <ProblemNotice what={data ? "Your list did not refresh." : "Your list did not load."} error={queue.error} onRetry={() => void queue.refetch()} />
+            <ProblemNotice what={data ? say("Your list did not refresh.") : say("Your list did not load.")} error={queue.error} onRetry={() => void queue.refetch()} />
           </Panel>
         )}
 
@@ -147,13 +148,13 @@ export default function AttentionPage({ params }: { params: Promise<{ slug: stri
                 the list is capped, so counting rows would under-report exactly when it is busiest.
                 A filter only when there is more than one kind to choose between (D-655). */}
             {kinds.length > 1 && (
-              <div role="group" aria-label="Queue summary" className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+              <div role="group" aria-label={say("Queue summary")} className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
                 <SegmentedControl
-                  label="Show"
+                  label={say("Show")}
                   value={filter}
                   onValueChange={setFilter}
                   options={[
-                    { value: ALL, label: "All", count: formatCount(data.total) },
+                    { value: ALL, label: say("All"), count: formatCount(data.total) },
                     ...kinds.map((kind) => ({ value: kind, label: kindLabel(kind, stageLabel), count: formatCount(countOf(kind)) })),
                   ]}
                 />
@@ -161,7 +162,7 @@ export default function AttentionPage({ params }: { params: Promise<{ slug: stri
               </div>
             )}
             {kinds.length === 1 && (
-              <p role="group" aria-label="Queue summary" className="mb-4 text-meta text-ink-muted">
+              <p role="group" aria-label={say("Queue summary")} className="mb-4 text-meta text-ink-muted">
                 {kindLabel(kinds[0], stageLabel)} <span className="font-semibold tabular-nums text-ink">{formatCount(countOf(kinds[0]))}</span>
               </p>
             )}

@@ -224,7 +224,7 @@ export function CallMistakesScreen() {
                       title="Waiting for you"
                       tone="compliance"
                       icon={ClipboardCheck}
-                      value={repairs.error ? <RowValue chip={NOT_LOADED} tone="stop" /> : null}
+                      value={repairs.error ? <RowValue chip={NOT_LOADED()} tone="stop" /> : null}
                       defaultOpen={Boolean(repairs.error)}
                     >
                       {repairs.error ? (

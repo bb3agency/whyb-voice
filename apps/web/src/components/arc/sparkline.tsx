@@ -11,6 +11,7 @@
  */
 
 import { formatCompact } from "./chart-core";
+import { say } from "@/lib/words/say";
 
 export type SparklineProps = {
   values: number[];
@@ -39,8 +40,8 @@ export function Sparkline({
   const spoken =
     summary ??
     (clean.length === 0
-      ? `${label}: no data`
-      : `${label}: from ${formatCompact(clean[0])} to ${formatCompact(clean[clean.length - 1])}`);
+      ? say("{label}: no data", { label })
+      : say("{label}: from {clean} to {clean2}", { label, clean: formatCompact(clean[0]), clean2: formatCompact(clean[clean.length - 1]) }));
   if (clean.length < 2) {
     return (
       <span role="img" aria-label={spoken} className={`inline-block text-meta text-ink-faint ${className}`}>

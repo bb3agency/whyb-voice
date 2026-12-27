@@ -16,6 +16,7 @@ import type { Session } from "@/lib/api/client";
 import { rupeeFault, sameRupees } from "@/lib/api/credits";
 import { useUsage, useWriteAccess, type WriteAccess } from "@/lib/api/hooks";
 import { formatPayableINR } from "@/lib/numberDisplay";
+import { say, sayWith } from "@/lib/words/say";
 
 import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
 import { MoneySetting } from "./MoneySetting";
@@ -26,7 +27,7 @@ export const SPEND_LIMIT_ID = "spending-limit";
 /** Where `UsageMeter` turns amber, so that a folded row says the same as the bar inside it. */
 export const NEAR = 0.9;
 
-const STATE_WORDS = { near: "Near your limit", over: "Limit reached" };
+const STATE_WORDS = { get near() { return say("Near your limit"); }, get over() { return say("Limit reached"); } };
 
 /**
  * The client's own spending limit (D-34 R-11, SURFACES §2b).
@@ -57,7 +58,7 @@ export function SpendLimit({ session }: { session: Session }) {
   // hold it and a view-as session is refused before any permission is read (the limit is
   // the client's own instruction; operators move the plan's ceiling instead). `/v1/me`
   // still lists `org:manage` for view-as (D-587), so that refusal is stated here.
-  const owner = useWriteAccess(session, "org:manage", "change your spending limit");
+  const owner = useWriteAccess(session, "org:manage", say("change your spending limit"));
   const usage = useUsage(session).data;
   const write: WriteAccess = session.impersonateOrg
     ? {
@@ -70,18 +71,18 @@ export function SpendLimit({ session }: { session: Session }) {
   // The bar of the minutes limit is read with the month's own figures, which can know it is reached.
   const minutesLimit = usage && usage.cap_minutes !== null ? { used: usage.minutes_used, limit: usage.cap_minutes } : null;
   const state = limitState(caps.data, minutesLimit, usage?.capped ?? false);
-  const row = { id: SPEND_LIMIT_ID, title: "Spending limit", tone: "task", icon: Gauge } as const;
+  const row = { id: SPEND_LIMIT_ID, title: say("Spending limit"), tone: "task", icon: Gauge } as const;
 
   // A failed re-read keeps what is on screen: the limit being typed is in it.
   if (!caps.data)
     return (
-      <FoldSection {...row} value={<RowValue chip={state?.word} tone={state?.tone}>{caps.isLoading ? null : NOT_LOADED}</RowValue>}>
+      <FoldSection {...row} value={<RowValue chip={state?.word} tone={state?.tone}>{caps.isLoading ? null : NOT_LOADED()}</RowValue>}>
         {caps.isLoading ? (
           <Skeleton rows={3} />
         ) : (
           <ProblemNotice
             error={caps.error ?? new Error("Your spending limit did not load.")}
-            what="Your spending limit did not load."
+            what={say("Your spending limit did not load.")}
             onRetry={() => void caps.refetch()}
           />
         )}
@@ -111,9 +112,9 @@ export function SpendLimit({ session }: { session: Session }) {
       name="Spend a month"
       saved={current.client_cap_spend_inr ?? ""}
       canChange={write.allowed}
-      saveLabel={SAVE}
+      saveLabel={SAVE()}
       hint={planHint(current.plan_cap_spend_inr === null ? null : formatPayableINR(current.plan_cap_spend_inr))}
-      problem={(draft) => (rupeeFault(draft) === "shape" ? "Digits only, at most two decimals." : null)}
+      problem={(draft) => (rupeeFault(draft) === "shape" ? say("Digits only, at most two decimals.") : null)}
       note={(draft) => (spendReached(draft, current) ? <AlreadyUsed /> : null)}
       status={half === "spend" ? feedback.status : "idle"}
       error={half === "spend" ? save.error : null}
@@ -130,9 +131,9 @@ export function SpendLimit({ session }: { session: Session }) {
      stricter limit beat what was typed. */
   const saved = save.data;
   const news = saved?.capped
-    ? "Outgoing calls stopped this month. Incoming still work."
+    ? say("Outgoing calls stopped this month. Incoming still work.")
     : saved && overruled(saved, save.variables)
-      ? `Your plan's limit is lower, so it is the one in force: ${describeLimit(saved.effective_cap_minutes, saved.effective_cap_spend_inr)}.`
+      ? say("Your plan's limit is lower, so it is the one in force: {effectiveCapMinutes}.", { effectiveCapMinutes: describeLimit(saved.effective_cap_minutes, saved.effective_cap_spend_inr) })
       : null;
   const spendBar = spend !== null && !current.trial_active;
 
@@ -141,40 +142,51 @@ export function SpendLimit({ session }: { session: Session }) {
       {...row}
       value={
         <RowValue chip={state?.word} tone={state?.tone}>
-          {hasLimit(current) ? `${describeLimit(minutes, spend)} a month` : "No limit"}
+          {hasLimit(current) ? say("{minutes} a month", { minutes: describeLimit(minutes, spend) }) : say("No limit")}
         </RowValue>
       }
       done={state === null && hasLimit(current)}
     >
       <RowCards>
         <OneEditorOpen>
-          <SentenceCard title="Spending limit">
+          <SentenceCard title={say("Spending limit")}>
             <SentenceRow icon={Gauge} place="sunrise">
               {minutes !== null && spend !== null ? (
                 <>
-                  Pause outgoing calls after {minutesChip(`${formatCount(minutes)} minutes`)} or {spendChip(formatPayableINR(spend))} in a
-                  month
+                  {sayWith("Pause outgoing calls after {minutes} or {spend} in a month", {
+                    minutes: minutesChip(say("{minutes} minutes", { minutes: formatCount(minutes) })),
+                    spend: spendChip(formatPayableINR(spend)),
+                  })}
                 </>
               ) : spend !== null ? (
                 <>
-                  Pause outgoing calls after {spendChip(formatPayableINR(spend))} in a month, with {minutesChip("no minutes limit")}
+                  {sayWith("Pause outgoing calls after {spend} in a month, with {minutes}", {
+                    spend: spendChip(formatPayableINR(spend)),
+                    minutes: minutesChip(say("no minutes limit")),
+                  })}
                 </>
               ) : minutes !== null ? (
                 <>
-                  Pause outgoing calls after {minutesChip(`${formatCount(minutes)} minutes`)} in a month, with {spendChip("no spend limit")}
+                  {sayWith("Pause outgoing calls after {minutes} in a month, with {spend}", {
+                    minutes: minutesChip(say("{minutes} minutes", { minutes: formatCount(minutes) })),
+                    spend: spendChip(say("no spend limit")),
+                  })}
                 </>
               ) : (
                 <>
-                  Outgoing calls have {minutesChip("no minutes limit")} and {spendChip("no spend limit")}
+                  {sayWith("Outgoing calls have {minutes} and {spend}", {
+                    minutes: minutesChip(say("no minutes limit")),
+                    spend: spendChip(say("no spend limit")),
+                  })}
                 </>
               )}
-              <RowInfo about="the spending limit">
-                <p>Your plan&apos;s limit is {describeLimit(current.plan_cap_minutes, current.plan_cap_spend_inr)}. The lower one counts.</p>
+              <RowInfo about={say("the spending limit")}>
+                <p>{say("Your plan's limit is {planCapMinutes}. The lower one counts.", { planCapMinutes: describeLimit(current.plan_cap_minutes, current.plan_cap_spend_inr) })}</p>
                 <p>
-                  A limit below this month&apos;s spend applies at once: outgoing calls stop until you raise it here.
+                  {say("A limit below this month's spend applies at once: outgoing calls stop until you raise it here.")}
                 </p>
               </RowInfo>
-              <span className="mt-0.5 block text-meta leading-snug text-ink-muted">Incoming calls still work.</span>
+              <span className="mt-0.5 block text-meta leading-snug text-ink-muted">{say("Incoming calls still work.")}</span>
               {!write.allowed && write.reason ? (
                 <span className="mt-0.5 block text-meta leading-snug text-ink-muted">{write.reason}</span>
               ) : null}
@@ -190,11 +202,11 @@ export function SpendLimit({ session }: { session: Session }) {
               <ThingRow>
                 <UsageMeter
                   wordsLead
-                  label="Your minutes limit"
+                  label={say("Your minutes limit")}
                   used={Number(minutesLimit.used)}
                   limit={minutesLimit.limit}
                   usedText={formatDecimal(minutesLimit.used)}
-                  limitText={`${formatCount(minutesLimit.limit)} minutes`}
+                  limitText={say("{limit} minutes", { limit: formatCount(minutesLimit.limit) })}
                   overTone="danger"
                   stateWords={STATE_WORDS}
                 />
@@ -204,7 +216,7 @@ export function SpendLimit({ session }: { session: Session }) {
               <ThingRow>
                 <UsageMeter
                   wordsLead
-                  label="Spent of your limit"
+                  label={say("Spent of your limit")}
                   used={Number(current.spend_used_inr)}
                   limit={Number(spend)}
                   usedText={formatINR(current.spend_used_inr)}
@@ -216,10 +228,15 @@ export function SpendLimit({ session }: { session: Session }) {
             ) : null}
             {minutesLimit && spendBar ? null : (
               <ThingRow>
-                {minutesLimit ? null : <>{formatDecimal(current.minutes_used)} minutes</>}
-                {!minutesLimit && !spendBar ? " and " : null}
-                {spendBar ? null : formatINR(current.spend_used_inr)} used this month
-                {current.trial_active ? <span className="mt-0.5 block text-meta text-ink-muted">Free during your trial</span> : null}
+                {spendBar
+                  ? say("{minutes} minutes used this month", { minutes: formatDecimal(current.minutes_used) })
+                  : minutesLimit
+                    ? say("{spent} used this month", { spent: formatINR(current.spend_used_inr) })
+                    : say("{minutes} minutes and {spent} used this month", {
+                        minutes: formatDecimal(current.minutes_used),
+                        spent: formatINR(current.spend_used_inr),
+                      })}
+                {current.trial_active ? <span className="mt-0.5 block text-meta text-ink-muted">{say("Free during your trial")}</span> : null}
               </ThingRow>
             )}
           </SentenceCard>
@@ -229,10 +246,10 @@ export function SpendLimit({ session }: { session: Session }) {
   );
 }
 
-const SAVE = "Save limit";
+const SAVE = () => say("Save limit");
 
 function planHint(plan: string | null): string {
-  return plan === null ? "Leave empty for no limit." : `Leave empty to use your plan's limit, ${plan}.`;
+  return plan === null ? say("Leave empty for no limit.") : say("Leave empty to use your plan's limit, {plan}.", { plan });
 }
 
 function MinutesSetting({
@@ -254,7 +271,7 @@ function MinutesSetting({
   const { editing, form: draft, setForm: setDraft, close } = editor;
   const changed = editing && draft !== caps.client_cap_minutes;
   useRowChange(editor, changed);
-  const name = "Minutes a month";
+  const name = say("Minutes a month");
   return (
     <EditableSetting
       name={name}
@@ -267,7 +284,7 @@ function MinutesSetting({
       onClose={close}
     >
       <RowEditor
-        label={SAVE}
+        label={SAVE()}
         changed={changed}
         status={status}
         refusal={editor.refusal}
@@ -277,7 +294,7 @@ function MinutesSetting({
         <NumberField
           label={name}
           hideLabel
-          hint={planHint(caps.plan_cap_minutes === null ? null : `${formatCount(caps.plan_cap_minutes)} minutes`)}
+          hint={planHint(caps.plan_cap_minutes === null ? null : say("{planCapMinutes} minutes", { planCapMinutes: formatCount(caps.plan_cap_minutes) }))}
           value={draft}
           onChange={setDraft}
           optional
@@ -292,7 +309,7 @@ function MinutesSetting({
 function AlreadyUsed() {
   return (
     <p role="status" className="text-meta text-warn">
-      You have already used this much. Outgoing calls stop when you save.
+      {say("You have already used this much. Outgoing calls stop when you save.")}
     </p>
   );
 }
@@ -343,5 +360,5 @@ function describeLimit(minutes: number | null, spend: string | null): string {
   if (minutes !== null) parts.push(`${formatCount(minutes)} minutes`);
   // To the paisa: a limit is a line somebody set, and the box beside it says the same digits.
   if (spend !== null) parts.push(formatPayableINR(spend));
-  return parts.length > 0 ? parts.join(" or ") : "no limit";
+  return parts.length > 0 ? parts.join(" or ") : say("no limit");
 }

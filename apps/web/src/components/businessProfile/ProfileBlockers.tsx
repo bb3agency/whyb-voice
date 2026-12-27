@@ -2,6 +2,7 @@
 
 import { ChecklistRows } from "@/components/console/checklist";
 import { setupHref, stepCopy, type StepId } from "@/lib/api/businessProfile";
+import { say } from "@/lib/words/say";
 
 export interface ProfileBlocker {
   code: string;
@@ -17,8 +18,8 @@ export interface ProfileBlocker {
 export function ProfileBlockers({
   blockers,
   href,
-  title = "Finish your business profile",
-  lead = "Your agents need these before they can take calls.",
+  title = say("Finish your business profile"),
+  lead = say("Your agents need these before they can take calls."),
 }: {
   blockers: readonly ProfileBlocker[];
   href: (path: string) => string;
@@ -35,9 +36,9 @@ export function ProfileBlockers({
         id: blocker.code,
         label: stepCopy(blocker.step).short,
         status: "not_started",
-        statusText: "To do",
+        statusText: say("To do"),
         info: blocker.message,
-        link: { href: setupHref(href, blocker.step), label: "Open" },
+        link: { href: setupHref(href, blocker.step), label: say("Open") },
       }))}
     />
   );

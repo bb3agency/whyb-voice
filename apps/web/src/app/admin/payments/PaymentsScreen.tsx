@@ -199,7 +199,7 @@ export function PaymentsScreen() {
             }
             value={
               status.isLoading ? undefined : !status.data ? (
-                NOT_LOADED
+                NOT_LOADED()
               ) : status.data.online_payments_available ? (
                 live ? "Taking payments in live mode" : "Taking payments"
               ) : (
@@ -322,7 +322,7 @@ export function PaymentsScreen() {
               recent.data
                 ? `${formatCountOf(recent.data.length, "payment")}${recent.data.length >= RECENT_PAYMENTS_LIMIT ? ", the newest" : " in the last three days"}`
                 : showRecent && !recent.isLoading
-                  ? NOT_LOADED
+                  ? NOT_LOADED()
                   : "Read live from Razorpay"
             }
             action={

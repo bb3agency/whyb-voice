@@ -9,12 +9,13 @@ import { StatusPill } from "@/components/console/statusPill";
 import { ProblemNotice, Skeleton } from "@/components/ui";
 import type { useAgents, Agent } from "@/lib/api/agents";
 import { isDeleted } from "@/lib/agentState";
+import { say } from "@/lib/words/say";
 
 import { HOME } from "./_ui/copy";
 import { liveState } from "./agents/AgentBadge";
 import { HOME_ROW, HOME_ROW_LINK, HomeRows } from "./homeRows";
 
-const TITLE = "Agents";
+const TITLE = () => say("Agents");
 
 /**
  * EACH AGENT, ONE LINE: is it on. What it does, how many calls it has had and the last of them are on
@@ -49,16 +50,16 @@ export function AgentsAtAGlance({
 }) {
   if (agents.isLoading) {
     return (
-      <Section panel title={TITLE}>
-        <Skeleton rows={2} label="Loading your agents" />
+      <Section panel title={TITLE()}>
+        <Skeleton rows={2} label={say("Loading your agents")} />
       </Section>
     );
   }
   if (!agents.data) {
     return (
-      <Section panel title={TITLE}>
+      <Section panel title={TITLE()}>
         <ProblemNotice
-          what="Your agents did not load."
+          what={say("Your agents did not load.")}
           error={agents.error ?? new Error(HOME.offline)}
           onRetry={() => void agents.refetch()}
         />
@@ -73,12 +74,12 @@ export function AgentsAtAGlance({
   return (
     <Section
       panel
-      title={TITLE}
+      title={TITLE()}
       action={
         add ? (
           <Link href={add.href} className={`${TEXT_ACTION} ${add.phoneOnly ? "sm:hidden" : ""}`}>
             <Plus aria-hidden className="size-4" />
-            Add an agent
+            {say("Add an agent")}
           </Link>
         ) : undefined
       }
@@ -86,7 +87,7 @@ export function AgentsAtAGlance({
       {/* A re-read that failed keeps the agents it had, under the notice. */}
       {agents.error ? (
         <div className="mb-4">
-          <ProblemNotice what="Your agents did not refresh." error={agents.error} onRetry={() => void agents.refetch()} />
+          <ProblemNotice what={say("Your agents did not refresh.")} error={agents.error} onRetry={() => void agents.refetch()} />
         </div>
       ) : null}
       <HomeRows>

@@ -29,6 +29,7 @@ import { Table2 } from "lucide-react";
 import { InfoTip } from "@/components/console/infoTip";
 import { TEXT_ACTION_SM } from "@/components/console/section";
 import { SECONDARY_BUTTON_SM, ScrollRegion, Skeleton, formatCount } from "@/components/ui";
+import { say } from "@/lib/words/say";
 
 /** The categorical slots, in their fixed order (globals.css `--series-*`). */
 export const SERIES = [
@@ -203,11 +204,11 @@ export function ChartFrame({
   height,
   loading,
   error,
-  empty = "Nothing to show yet.",
+  empty = say("Nothing to show yet."),
   loadingLabel,
   tableButton = true,
-  showTableLabel = "Show as table",
-  hideTableLabel = "Hide table",
+  showTableLabel = say("Show as table"),
+  hideTableLabel = say("Hide table"),
   heading,
   info,
   action,
@@ -275,7 +276,7 @@ export function ChartFrame({
       </div>
       {plotState === "loading" ? (
         <div style={{ minHeight: height }}>
-          <Skeleton rows={Math.max(2, Math.round(height / 48))} label={loadingLabel ?? `Loading ${title}`} />
+          <Skeleton rows={Math.max(2, Math.round(height / 48))} label={loadingLabel ?? say("Loading {title}", { title })} />
         </div>
       ) : plotState === "error" ? (
         // A sentence gets the failure rule; a caller's own notice brings its own.

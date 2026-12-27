@@ -34,6 +34,7 @@ import {
   type TextField,
   type UnsavedRegistryValue,
 } from "@/lib/useUnsavedGuard";
+import { say } from "@/lib/words/say";
 
 const WIDTHS = {
   sm: "sm:w-[min(24rem,calc(100vw-2rem))]",
@@ -107,7 +108,7 @@ export function Drawer({
   footer,
   width = "md",
   initialFocus = "first-tabbable",
-  closeLabel = "Close",
+  closeLabel = say("Close"),
   dirty,
   busy,
 }: {
@@ -323,17 +324,17 @@ function DrawerPanel({
           <div
             ref={question}
             role="group"
-            aria-label="Unsaved changes"
+            aria-label={say("Unsaved changes")}
             className={FOOT}
           >
             <p role="alert" className="basis-full text-meta text-ink">
-              Close without saving? What you typed here will be lost.
+              {say("Close without saving? What you typed here will be lost.")}
             </p>
             <button ref={keepEditing} type="button" onClick={keepOpen} className={SECONDARY_BUTTON}>
-              Keep editing
+              {say("Keep editing")}
             </button>
             <button type="button" onClick={onClose} className={DANGER_BUTTON}>
-              Discard changes
+              {say("Discard changes")}
             </button>
           </div>
         ) : (

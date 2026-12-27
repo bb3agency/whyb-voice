@@ -16,6 +16,7 @@ import { Clock, Megaphone, Sparkles, TriangleAlert, X, type LucideIcon } from "l
 
 import type { FeedbackStatus } from "@/components/arc/actionButton";
 import { TEXT_ACTION } from "@/components/console/textAction";
+import { say } from "@/lib/words/say";
 
 /** What a notice asks of the reader, by its colour: nothing, a look, or something now. */
 export type NoticeTone = "news" | "good" | "info" | "look" | "stop";
@@ -58,7 +59,7 @@ export function NoticePill({
   details,
   action,
   onDismiss,
-  dismissLabel = "Dismiss",
+  dismissLabel = say("Dismiss"),
   dismissStatus = "idle",
   role = "status",
   label,
@@ -141,10 +142,10 @@ export type PlatformAnnouncement = {
 };
 
 const ANNOUNCED: Record<PlatformAnnouncement["tone"], Pick<NoticePillProps, "icon" | "tone"> & { title: string }> = {
-  info: { icon: Megaphone, tone: "news", title: "News" },
-  success: { icon: Sparkles, tone: "good", title: "Good news" },
-  warning: { icon: Clock, tone: "look", title: "Heads up" },
-  critical: { icon: TriangleAlert, tone: "stop", title: "Urgent" },
+  info: { icon: Megaphone, tone: "news", get title() { return say("News"); } },
+  success: { icon: Sparkles, tone: "good", get title() { return say("Good news"); } },
+  warning: { icon: Clock, tone: "look", get title() { return say("Heads up"); } },
+  critical: { icon: TriangleAlert, tone: "stop", get title() { return say("Urgent"); } },
 };
 
 /**

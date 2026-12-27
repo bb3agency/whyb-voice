@@ -41,6 +41,7 @@ import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { adminSession } from "./operatorSession";
 import { apiRequest, type Session } from "./client";
 import type { components } from "./schema";
+import { say } from "@/lib/words/say";
 
 type Schemas = components["schemas"];
 
@@ -91,7 +92,7 @@ export function isZeroMoney(value: string): boolean {
  */
 export function marginPctLabel(pct: string | null, trialInMonth: boolean): string {
   if (pct !== null) return `${pct}%`;
-  return trialInMonth ? "Free trial" : "not billed yet";
+  return trialInMonth ? say("Free trial") : say("not billed yet");
 }
 
 /**
@@ -183,11 +184,11 @@ export function useTtsSpeakingRate(): UseQueryResult<TtsSpeakingRate> {
  */
 export const CHARGE_BASIS_COPY: Record<string, { label: string; hint: string }> = {
   wallet_debit: {
-    label: "What each call took off your balance",
-    hint: "Prepaid: each call is charged when it ends. This is the exact amount.",
+    get label() { return say("What each call took off your balance"); },
+    get hint() { return say("Prepaid: each call is charged when it ends. This is the exact amount."); },
   },
   allocated: {
-    label: "Each call's share of this month",
+    get label() { return say("Each call's share of this month"); },
     // "AT THE RATE THAT MINUTE CARRIED" IS NOT A FLOURISH — the allocation weight stopped
     // being length alone when D-455 landed. `billing/attribution.py::_rung_rate` adds the
     // plan's `llm_model_surcharge` to the minutes a model the CLIENT chose ran on, which
@@ -195,7 +196,7 @@ export const CHARGE_BASIS_COPY: Record<string, { label: string; hint: string }> 
     // upgrade. A hint that still said "by how long each one ran, at your own rate" would
     // leave an owner unable to explain why one agent's calls carry more than another's of
     // the same length — the exact question this screen exists to answer.
-    hint: "Your monthly charge, shared across calls by length and rate. Agents on a dearer AI model carry their extra.",
+    get hint() { return say("Your monthly charge, shared across calls by length and rate. Agents on a dearer AI model carry their extra."); },
   },
 };
 
@@ -215,11 +216,9 @@ export const RESIDUAL_REASON_COPY: Record<string, string> = {
   // that disagreed with the wallet history would break the one document a prepaid client
   // can check this against). What is left over is per-call rounding plus anything charged
   // to the account this month that was not charged call by call.
-  prepaid_wallet_vs_panel:
-    "Rows show exact amounts, so they may not add up. The gap is rounding plus other charges this month, listed on your invoice.",
+  get prepaid_wallet_vs_panel() { return say("Rows show exact amounts, so they may not add up. The gap is rounding plus other charges this month, listed on your invoice."); },
   // The managed basis with no weight to divide by: nothing can carry a share, so the
   // whole charge is published as the residual rather than spread over calls that did not
   // earn it.
-  no_billable_minutes:
-    "No charged minutes yet. The breakdown fills in as calls are counted.",
+  get no_billable_minutes() { return say("No charged minutes yet. The breakdown fills in as calls are counted."); },
 };

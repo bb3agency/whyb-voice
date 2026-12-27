@@ -21,6 +21,7 @@ import { Bell, RotateCcw, X } from "lucide-react";
 import clsx from "clsx";
 
 import { formatIST } from "@/components/ui";
+import { say, sayGiven } from "@/lib/words/say";
 
 import { Popover, PopoverClose } from "./popover";
 
@@ -92,17 +93,17 @@ export function NotificationCenter({
   items,
   heading,
   seeAll,
-  emptyText = "Nothing needs you right now.",
-  loadingText = "Checking…",
-  errorText = "We could not check for new items.",
+  emptyText = say("Nothing needs you right now."),
+  loadingText = say("Checking…"),
+  errorText = say("We could not check for new items."),
   onRetry,
-  retryLabel = "Try again",
+  retryLabel = say("Try again"),
   onDismiss,
-  dismissLabel = (item) => `Dismiss ${item.title}`,
+  dismissLabel = (item) => say("Dismiss {title}", { title: sayGiven(item.title) }),
   shortfall,
-  closeLabel = "Close",
+  closeLabel = say("Close"),
   onOpenChange,
-  unreadLabel = "New",
+  unreadLabel = say("New"),
 }: NotificationCenterProps) {
   return (
     <Popover
@@ -223,7 +224,7 @@ function Row({ item, unreadLabel }: { item: NotificationItem; unreadLabel: strin
         <span className="flex items-baseline justify-between gap-3">
           <span className={clsx("min-w-0 break-words text-body text-ink", item.unread && "font-semibold")}>
             {item.unread ? <><span className="sr-only">{unreadLabel}:</span>{" "}</> : null}
-            {item.title}
+            {sayGiven(item.title)}
           </span>
           {item.meta ? (
             <span className="shrink-0 text-meta tabular-nums text-ink-muted">{item.meta}</span>

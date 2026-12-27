@@ -57,6 +57,7 @@ import { PlainNotice } from "@/components/notice";
 import { MonoValue } from "@/components/small";
 import { recoverFromMissingChunk } from "@/components/UpdateWatcher";
 import { ApiProblem } from "@/lib/api/client";
+import { say } from "@/lib/words/say";
 
 /** One way out of this screen. The first is rendered as the primary action. */
 export interface Exit {
@@ -93,8 +94,8 @@ export function failureCopy(error: unknown): {
 
   return {
     // Every heading above this already says the screen stopped; the detail adds what did not.
-    detail: "What was saved is safe. Anything typed and not yet saved has to be typed again.",
-    remediation: "Try again. If it keeps happening, contact us.",
+    detail: say("What was saved is safe. Anything typed and not yet saved has to be typed again."),
+    remediation: say("Try again. If it keeps happening, contact us."),
     reference: digest || null,
   };
 }
@@ -155,7 +156,7 @@ function RetryPage({ again, reset }: { again: boolean; reset: () => void }) {
     <ActionButton
       ref={button}
       status={waiting ? "pending" : "idle"}
-      pendingLabel="Trying again…"
+      pendingLabel={say("Trying again…")}
       onClick={() => {
         setWaiting(true);
         timer.current = setTimeout(() => {
@@ -168,7 +169,7 @@ function RetryPage({ again, reset }: { again: boolean; reset: () => void }) {
         }, RETRY_WAIT_MS);
       }}
     >
-      Try again
+      {say("Try again")}
     </ActionButton>
   );
 }
@@ -209,7 +210,7 @@ export function FailureScreen({
     >
       {again && reset ? (
         <p role="alert" className="mt-1">
-          It stopped again.
+          {say("It stopped again.")}
         </p>
       ) : null}
       <p className="mt-1">{detail}</p>
@@ -220,7 +221,7 @@ export function FailureScreen({
       )}
       {reference && (
         <p className="mt-3 text-xs">
-          Error code <MonoValue>{reference}</MonoValue>
+          {say("Error code")}{" "}<MonoValue>{reference}</MonoValue>
         </p>
       )}
     </PlainNotice>
@@ -254,7 +255,7 @@ export function FailureScreen({
  * the page still says everything it needs to.
  */
 export function NotFoundScreen({
-  heading = "This page does not exist.",
+  heading = say("This page does not exist."),
   detail,
   exits,
 }: {

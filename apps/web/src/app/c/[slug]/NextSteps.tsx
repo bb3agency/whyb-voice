@@ -54,6 +54,7 @@ import { useStageLabels } from "@/lib/api/leadStages";
 import { goalReachedWords, stageLabel } from "@/lib/goalStage";
 import { lookup } from "@/lib/lookup";
 import type { Place } from "@/lib/places";
+import { say, sayGiven } from "@/lib/words/say";
 
 import { readinessBand } from "./agents/AgentReadiness";
 import { HOME, READINESS_WHY } from "./_ui/copy";
@@ -204,9 +205,9 @@ export function NextSteps({
   // On success the step leaves with the button that hid it, so the toast is the only place
   // the result can be said, with where to find the questions again.
   const hideFeedback = useActionFeedback(hide, {
-    errorTitle: "Could not hide the setup step",
-    successToast: "Setup step hidden",
-    successDescription: "It is always under Settings, Business details.",
+    errorTitle: say("Could not hide the setup step"),
+    successToast: say("Setup step hidden"),
+    successDescription: say("It is always under Settings, Business details."),
   });
 
   if (wallet.data && activeTrial(wallet.data) === null) {
@@ -277,7 +278,7 @@ export function NextSteps({
         key: "setup",
         rank: needed || nudge ? "look" : "onboarding",
         chip: needed || nudge ? { tone: "warn", label: HOME.chipToDo } : TO_DO,
-        text: nudge ? nudge.message : HOME.setupTitle,
+        text: nudge ? sayGiven(nudge.message) : HOME.setupTitle,
         detail: needed ? HOME.setupNeeded : HOME.setupLeft(left.length, STEPS.length),
         to: setupHref((path) => path, next),
         // While what the business offers or is often asked is still to answer, this list
@@ -436,7 +437,7 @@ export function NextSteps({
         key: `fix:${fix.component}:${agentId ?? fix.href}`,
         rank: "improve",
         chip: { tone: "neutral", label: HOME.chipFix },
-        text: fix.action,
+        text: sayGiven(fix.action),
         detail: agentName ? HOME.forAgent(agentName) : undefined,
         to: fix.href,
         ...fixShape(fix, agentId),
@@ -659,7 +660,7 @@ function ReadinessBar({ value, band }: ReturnType<typeof readiness100>) {
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={value}
-      aria-valuetext={`${value} out of 100${band ? `, ${band.label}` : ""}`}
+      aria-valuetext={say("{value} out of 100{label}", { value, label: band ? `, ${band.label}` : "" })}
       className="mt-2 h-2 overflow-hidden rounded-full bg-surface-muted"
     >
       <div
@@ -679,11 +680,11 @@ function SetUpBar(readiness: Readiness) {
     <div>
       <div className="flex items-center justify-between gap-3 text-body text-ink">
         <span className="flex items-center gap-1">
-          Set up
+          {say("Set up")}
           <InfoTip label={HOME.readinessHow}>
             {reading.band ? <p className="font-semibold">{reading.band.label}</p> : null}
             {fixes ? <p>{fixes}</p> : null}
-            <p>{READINESS_WHY}</p>
+            <p>{READINESS_WHY()}</p>
           </InfoTip>
         </span>
         <span className="font-semibold tabular-nums">{HOME.readinessScore(reading.value)}</span>
@@ -707,7 +708,7 @@ function ReadinessMeter(readiness: Readiness) {
         <div className="flex items-center gap-1">
           <p className="text-body font-emphasis text-ink">{HOME.readinessTitle}</p>
           <InfoTip label={HOME.readinessHow}>
-            <p>{READINESS_WHY}</p>
+            <p>{READINESS_WHY()}</p>
           </InfoTip>
         </div>
         <p className="flex items-baseline gap-2">

@@ -15,6 +15,7 @@ import {
 } from "@/lib/api/campaigns";
 import type { Session } from "@/lib/api/client";
 import type { LeadLens } from "@/lib/api/leads";
+import { say, sayWith } from "@/lib/words/say";
 
 import type { BulkSelection } from "./BulkActionBar";
 import { useBulkConfirm } from "./useBulkConfirm";
@@ -92,22 +93,21 @@ export function AddToCampaign({
   return (
     <>
       {campaigns.isLoading ? (
-        <select disabled aria-label="Campaign" className={FIELD_INLINE}>
-          <option>Loading your campaigns…</option>
+        <select disabled aria-label={say("Campaign")} className={FIELD_INLINE}>
+          <option>{say("Loading your campaigns…")}</option>
         </select>
       ) : campaigns.error || !campaigns.data ? (
-        <ProblemNotice what="Your campaigns did not load." error={campaigns.error} onRetry={() => campaigns.refetch()} />
+        <ProblemNotice what={say("Your campaigns did not load.")} error={campaigns.error} onRetry={() => campaigns.refetch()} />
       ) : open.length === 0 ? (
         <p className="text-meta text-ink-muted">
-          No campaign waiting to start.{" "}
-          <Link href={href(`/c/${slug}/campaigns/new`)} className={TEXT_ACTION}>
-            New campaign
-          </Link>
+          {sayWith("No campaign waiting to start. {link}", { link: <Link href={href(`/c/${slug}/campaigns/new`)} className={TEXT_ACTION}>
+            {say("New campaign")}
+          </Link> })}
         </p>
       ) : (
         <>
           <select
-            aria-label="Campaign"
+            aria-label={say("Campaign")}
             value={chosen?.id ?? ""}
             onChange={(e) => setCampaignId(e.target.value)}
             // A row to itself on a phone: beside the button its name was cut to two words.
@@ -116,7 +116,7 @@ export function AddToCampaign({
             {open.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
-                {c.status === "scheduled" ? " (scheduled)" : ""}
+                {c.status === "scheduled" ? ` (${say("scheduled")})` : ""}
               </option>
             ))}
           </select>
@@ -126,17 +126,17 @@ export function AddToCampaign({
             title={addReason ?? undefined}
             onClick={ask}
           >
-            {count === undefined ? "Add these people" : `Add ${formatCount(count)} ${noun}`}
+            {count === undefined ? say("Add these people") : say("Add {count} {noun}", { count: formatCount(count), noun })}
           </ActionButton>
         </>
       )}
 
       {confirming && chosen && count !== undefined ? (
         <ConfirmDialog
-          title={`Add ${formatCount(count)} ${noun} to “${chosen.name}”?`}
-          confirmLabel={`Add ${formatCount(count)}`}
+          title={say("Add {count} {noun} to “{name}”?", { count: formatCount(count), noun, name: chosen.name })}
+          confirmLabel={say("Add {count}", { count: formatCount(count) })}
           tone="primary"
-          pendingLabel="Adding…"
+          pendingLabel={say("Adding…")}
           status={feedback.status}
           confirmDisabled={!armed}
           error={add.error}
@@ -144,10 +144,10 @@ export function AddToCampaign({
           onConfirm={run}
         >
           <p className="font-emphasis text-ink">
-            {selection.wholeQuery ? "Everyone matching, not just this page." : "The people you ticked."}
+            {selection.wholeQuery ? say("Everyone matching, not just this page.") : say("The people you ticked.")}
           </p>
-          <p>Nobody is called now. Calls start with the campaign.</p>
-          <p>Skips repeats, do-not-call and non-India numbers.</p>
+          <p>{say("Nobody is called now. Calls start with the campaign.")}</p>
+          <p>{say("Skips repeats, do-not-call and non-India numbers.")}</p>
           {gate}
         </ConfirmDialog>
       ) : null}
@@ -173,7 +173,7 @@ export function AddedNotice({
   const left = [
     added.duplicate > 0 ? `${formatCount(added.duplicate)} already in it` : null,
     added.malformed > 0 ? `${formatCount(added.malformed)} with a bad number` : null,
-    (added.foreign ?? 0) > 0 ? `${formatCount(added.foreign)} with a number outside India` : null,
+    (added.foreign ?? 0) > 0 ? say("{n} with a number outside India", { n: formatCount(added.foreign) }) : null,
   ].filter(Boolean);
   return (
     <NoticeBox
@@ -182,16 +182,17 @@ export function AddedNotice({
       action={
         <span className="flex flex-wrap gap-x-3">
           <Link href={href(`/c/${slug}/campaigns/${campaign.id}`)} className={TEXT_ACTION}>
-            Open the campaign
+            {say("Open the campaign")}
           </Link>
           <button type="button" onClick={onDismiss} className={`${TEXT_ACTION} touch:min-h-11`}>
-            Dismiss
+            {say("Dismiss")}
           </button>
         </span>
       }
     >
-      Added {formatCount(added.added)} to “{campaign.name}”
-      {left.length > 0 ? `. Skipped: ${left.join(", ")}.` : ""}
+      {left.length > 0
+        ? say("Added {n} to “{campaign}”. Skipped: {left}.", { n: formatCount(added.added), campaign: campaign.name, left: left.join(", ") })
+        : say("Added {n} to “{campaign}”", { n: formatCount(added.added), campaign: campaign.name })}
     </NoticeBox>
   );
 }

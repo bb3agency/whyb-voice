@@ -4,6 +4,7 @@ import Link from "next/link";
 import { PhoneIncoming, PhoneOutgoing } from "lucide-react";
 
 import type { CallSummary } from "@/lib/api/client";
+import { say } from "@/lib/words/say";
 
 /**
  * WHERE A CALL CAME FROM (D-1006): the campaign that placed it or the Inbound line that took
@@ -22,8 +23,8 @@ export function callSource(call: Pick<CallSummary, "campaign" | "inbound_line">)
 }
 
 export const SOURCE_WORD: Record<CallSource["kind"], string> = {
-  campaign: "Campaign",
-  line: "Inbound line",
+  get campaign() { return say("Campaign"); },
+  get line() { return say("Inbound line"); },
 };
 
 /** The campaign's or the line's own page, inside the client realm. */

@@ -4,19 +4,20 @@ import { formatDateShort } from "@/components/arc/ist-dates";
 import { formatCount, formatDecimal, formatDuration, formatINR, formatPercent } from "@/components/ui";
 import type { Stats, StatsMetric } from "@/lib/api/analytics";
 import { leadWords, type BusinessCapabilities } from "@/lib/businessCapabilities";
+import { say, sayCount } from "@/lib/words/say";
 
 type MetricKey = StatsMetric["key"];
 
 const LABELS: Record<MetricKey, string> = {
-  calls: "Calls",
-  answered: "Answered",
-  answer_rate_pct: "Answer rate",
-  leads: "New leads",
-  hot_leads: "Reached a goal",
-  avg_duration_s: "Average call length",
-  talk_minutes: "Talk time",
-  interested_rate_pct: "Interested rate",
-  spent_inr: "Spent",
+  get calls() { return say("Calls"); },
+  get answered() { return say("Answered"); },
+  get answer_rate_pct() { return say("Answer rate"); },
+  get leads() { return say("New leads"); },
+  get hot_leads() { return say("Reached a goal"); },
+  get avg_duration_s() { return say("Average call length"); },
+  get talk_minutes() { return say("Talk time"); },
+  get interested_rate_pct() { return say("Interested rate"); },
+  get spent_inr() { return say("Spent"); },
 };
 
 /**
@@ -39,13 +40,13 @@ export function metricLabel(key: MetricKey, caps?: BusinessCapabilities): string
 
 /** Hints that say what a figure counts, where the label alone could be misread. */
 const HINTS: Partial<Record<MetricKey, string>> = {
-  answer_rate_pct: "Calls someone picked up",
-  leads: "People who showed interest",
-  hot_leads: "People whose call ended on a goal you set",
-  avg_duration_s: "Completed calls",
-  talk_minutes: "Minutes spent talking on answered calls",
-  interested_rate_pct: "Of the people who answered",
-  spent_inr: "Taken from your credit",
+  get answer_rate_pct() { return say("Calls someone picked up"); },
+  get leads() { return say("People who showed interest"); },
+  get hot_leads() { return say("People whose call ended on a goal you set"); },
+  get avg_duration_s() { return say("Completed calls"); },
+  get talk_minutes() { return say("Minutes spent talking on answered calls"); },
+  get interested_rate_pct() { return say("Of the people who answered"); },
+  get spent_inr() { return say("Taken from your credit"); },
 };
 
 /** "24 Oct" from an IST calendar day "2026-10-24", read and never re-parsed as an instant. */
@@ -65,7 +66,7 @@ export function statValue(metric: StatsMetric): string {
     case "avg_duration_s":
       return formatDuration(Math.round(Number(metric.value)));
     case "talk_minutes":
-      return `${formatDecimal(metric.value)} min`;
+      return say("{value} min", { value: formatDecimal(metric.value) });
     default:
       return formatCount(Number(metric.value));
   }
@@ -80,7 +81,7 @@ export function statDelta(metric: StatsMetric): MetricDelta | undefined {
   if (metric.key === "answer_rate_pct" || metric.key === "interested_rate_pct") {
     if (metric.value === null || metric.previous === null) return undefined;
     const points = Math.round((Number(metric.value) - Number(metric.previous)) * 10) / 10;
-    return delta(points, `${formatDecimal(Math.abs(points))} ${Math.abs(points) === 1 ? "point" : "points"}`, metric);
+    return delta(points, sayCount(Math.abs(points), "{points} point", "{points} points", { points: formatDecimal(Math.abs(points)) }), metric);
   }
   if (metric.change_pct === null) return undefined;
   const change = Number(metric.change_pct);
@@ -90,7 +91,7 @@ export function statDelta(metric: StatsMetric): MetricDelta | undefined {
 function delta(change: number, magnitude: string, metric: StatsMetric): MetricDelta {
   const direction = change > 0 ? "up" : change < 0 ? "down" : "flat";
   return {
-    text: direction === "flat" ? "No change" : `${direction === "up" ? "+" : "−"}${magnitude}`,
+    text: direction === "flat" ? say("No change") : `${direction === "up" ? "+" : "−"}${magnitude}`,
     direction,
     // Spend is neither good nor bad news on its own (more calls cost more), so it is not
     // coloured; the server marks it `higher_is_better: false` only to say a rise is no win.
@@ -129,7 +130,7 @@ export function statItems(
         flashValue: metric.value,
         delta: change,
         trend: trends[key],
-        hint: nothingBefore ? `None in ${before}` : HINTS[key],
+        hint: nothingBefore ? say("None in {before}", { before }) : HINTS[key],
       },
     ];
   });

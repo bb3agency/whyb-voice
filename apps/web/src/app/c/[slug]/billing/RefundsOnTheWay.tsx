@@ -14,6 +14,7 @@ import type { Session } from "@/lib/api/client";
 
 import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
 import { RowValue } from "@/components/console/rowValue";
+import { say, sayWith } from "@/lib/words/say";
 
 /**
  * Refunds that have not reached the client yet. Their amount is set aside off the balance
@@ -44,31 +45,32 @@ export function RefundsOnTheWay({
     row ? (
       <FoldSection
         id="refunds"
-        title={refunds.data && refunds.data.length > 1 ? "Refunds" : "Refund"}
+        title={refunds.data && refunds.data.length > 1 ? say("Refunds") : say("Refund")}
         tone="materials"
         icon={Undo2}
         value={
           newest ? (
-            <RowValue tone="info" chip="On its way">
-              {formatPayableINR(newest.amount_inr)}
-              {refunds.data!.length > 1 ? ` and ${refunds.data!.length - 1} more` : null}
+            <RowValue tone="info" chip={say("On its way")}>
+              {refunds.data!.length > 1
+                ? say("{amount} and {n} more", { amount: formatPayableINR(newest.amount_inr), n: refunds.data!.length - 1 })
+                : formatPayableINR(newest.amount_inr)}
             </RowValue>
           ) : (
-            NOT_LOADED
+            NOT_LOADED()
           )
         }
       >
         <RowCards>{inside}</RowCards>
       </FoldSection>
     ) : (
-      <Section panel title="Refunds on the way">
+      <Section panel title={say("Refunds on the way")}>
         {inside}
       </Section>
     );
   if (!refunds.data) {
     return box(
       <ProblemNotice
-        what="Your refunds did not load."
+        what={say("Your refunds did not load.")}
         error={refunds.error ?? new Error("Your refunds did not load.")}
         onRetry={() => void refunds.refetch()}
       />,
@@ -77,22 +79,22 @@ export function RefundsOnTheWay({
 
   return box(
     <>
-      <ReadAgainFailed className="mb-4" what="Your refunds did not load again." read={refunds} />
+      <ReadAgainFailed className="mb-4" what={say("Your refunds did not load again.")} read={refunds} />
       <SentenceList
         // Over the other views it stands in a panel that has its own title.
         bare={!row}
-        label="Refunds on the way"
+        label={say("Refunds on the way")}
         foot={
           refunds.data.length > 1 ? (
             <div className="border-t border-line py-1.5">
               <button
                 type="button"
                 aria-expanded={all}
-                aria-label={all ? "Show the newest refund only" : `Show all ${refunds.data.length} refunds`}
+                aria-label={all ? say("Show the newest refund only") : say("Show all {n} refunds", { n: refunds.data.length })}
                 className={TEXT_ACTION}
                 onClick={() => setAll((was) => !was)}
               >
-                {all ? "Show the newest only" : `Show all ${refunds.data.length}`}
+                {all ? say("Show the newest only") : say("Show all {n}", { n: refunds.data.length })}
               </button>
             </div>
           ) : null
@@ -106,24 +108,22 @@ export function RefundsOnTheWay({
             place="sea"
             plain
           >
-            <span className="font-semibold tabular-nums">{formatPayableINR(refund.amount_inr)}</span> reaches you within{" "}
-            {refund.reaches_you_within_working_days} working days
-            <RowInfo about="when your balance changes">
+            {sayWith("{part} reaches you within {reachesYouWithinWorkingDays} working days", { part: <span className="font-semibold tabular-nums">{formatPayableINR(refund.amount_inr)}</span>, reachesYouWithinWorkingDays: refund.reaches_you_within_working_days })}
+            <RowInfo about={say("when your balance changes")}>
               {refund.set_aside ? (
                 <p>
-                  This amount left your balance when the refund was asked for, so it cannot be spent on calls. If the
-                  refund does not go through, it comes back.
+                  {say("This amount left your balance when the refund was asked for, so it cannot be spent on calls. If the refund does not go through, it comes back.")}
                 </p>
               ) : (
                 <p>
-                  When the refund arrives, it shows in your history as &ldquo;Refunded to you&rdquo; and comes off your
-                  balance.
+                  {say("When the refund arrives, it shows in your history as “Refunded to you” and comes off your balance.")}
                 </p>
               )}
             </RowInfo>
             <span className="mt-0.5 block text-meta text-ink-muted">
-              Asked {formatIST(refund.requested_at)}
-              {refund.set_aside ? ". Set aside from your balance." : null}
+              {refund.set_aside
+                ? say("Asked {when}. Set aside from your balance.", { when: formatIST(refund.requested_at) })
+                : say("Asked {when}", { when: formatIST(refund.requested_at) })}
             </span>
           </SentenceRow>
         ))}

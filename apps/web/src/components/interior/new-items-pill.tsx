@@ -11,6 +11,7 @@ import {
   useState,
 } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { say, sayCount } from "@/lib/words/say";
 
 const EASE = [0.23, 1, 0.32, 1] as const;
 
@@ -155,7 +156,7 @@ export type NewItemsPillProps = {
 };
 
 const defaultLabel = (n: number, over: boolean) =>
-  `${n}${over ? "+" : ""} new ${n === 1 && !over ? "item" : "items"}`;
+  over ? say("{n}+ new items", { n }) : sayCount(n, "{n} new item", "{n} new items", { n });
 
 export function NewItemsPill({
   count,

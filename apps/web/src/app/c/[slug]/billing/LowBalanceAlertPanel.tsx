@@ -14,6 +14,7 @@ import { useSetLowBalanceAlert, type Wallet } from "@/lib/api/wallet";
 
 import { FoldSection } from "../campaigns/FoldSection";
 import { RowValue } from "@/components/console/rowValue";
+import { say, sayWith } from "@/lib/words/say";
 import { MoneySetting } from "./MoneySetting";
 
 /** Only the warning line's two fields: the panel reads nothing else of the wallet. */
@@ -25,7 +26,7 @@ export type AlertLine = Pick<Wallet, "low_balance_threshold_inr" | "low_balance_
  * always sent, because that is when calls stop. Money stays a decimal string (hard rule 7).
  */
 export function LowBalanceAlertPanel({ session, wallet }: { session: Session; wallet: AlertLine }) {
-  const write = useOwnAccess(session, "org:manage", "change the low-credit warning");
+  const write = useOwnAccess(session, "org:manage", say("change the low-credit warning"));
   const save = useSetLowBalanceAlert(session);
   const feedback = useActionFeedback(save, { errorDisplay: "inline" });
   const on = hasNonZeroDigit(wallet.low_balance_threshold_inr);
@@ -35,19 +36,19 @@ export function LowBalanceAlertPanel({ session, wallet }: { session: Session; wa
   const chip = (said: string) => (
     <MoneySetting
       name="Low-credit email"
-      label="Warn me below"
+      label={say("Warn me below")}
       saved={wallet.low_balance_threshold_inr}
       canChange={write.allowed}
       problem={(draft) => {
         const fault = rupeeFault(draft);
-        return fault === "missing" || fault === "shape" ? "Enter an amount, or 0 to stop this warning." : null;
+        return fault === "missing" || fault === "shape" ? say("Enter an amount, or 0 to stop this warning.") : null;
       }}
       hint={(draft) =>
         rupeeFault(draft) === "zero"
-          ? "Only the warning that credit has run out will be sent."
+          ? say("Only the warning that credit has run out will be sent.")
           : wallet.low_balance_alert_chosen
-            ? "Your own choice. 0 stops this email."
-            : `WHYB Voice's usual line, ${line}. 0 stops this email.`
+            ? say("Your own choice. 0 stops this email.")
+            : say("WHYB Voice's usual line, {line}. 0 stops this email.", { line })
       }
       status={puttingBack ? "idle" : feedback.status}
       error={puttingBack ? null : save.error}
@@ -60,14 +61,14 @@ export function LowBalanceAlertPanel({ session, wallet }: { session: Session; wa
   return (
     <FoldSection
       id="low-credit-email"
-      title="Low-credit email"
+      title={say("Low-credit email")}
       tone="details"
       icon={Mail}
-      value={<RowValue>{on ? `Below ${line}` : "Off"}</RowValue>}
+      value={<RowValue>{on ? say("Below {line}", { line }) : say("Off")}</RowValue>}
       done={on}
     >
       <RowCards>
-        <SentenceCard title="Low-credit email">
+        <SentenceCard title={say("Low-credit email")}>
           <SentenceRow
             icon={Mail}
             place="festival"
@@ -82,21 +83,23 @@ export function LowBalanceAlertPanel({ session, wallet }: { session: Session; wa
                     if (!save.isPending) feedback.run(null);
                   }}
                 >
-                  {save.isPending && puttingBack ? "Saving…" : "Use the usual amount"}
+                  {save.isPending && puttingBack ? say("Saving…") : say("Use the usual amount")}
                 </button>
               ) : null
             }
           >
             {on ? (
               <>
-                {write.allowed ? "Email me" : "Email the owner"} when credit falls below {chip(line)}
+                {write.allowed
+                  ? sayWith("Email me when credit falls below {line}", { line: chip(line) })
+                  : sayWith("Email the owner when credit falls below {line}", { line: chip(line) })}
               </>
             ) : (
-              <>The low-credit email is {chip("off")}</>
+              <>{sayWith("The low-credit email is {off}", { off: chip(say("off")) })}</>
             )}
-            <RowInfo about="the low-credit email">
-              <p>It goes to the account&apos;s owner, and this dashboard says it too.</p>
-              <p>You are always emailed when credit runs out, because calls stop then.</p>
+            <RowInfo about={say("the low-credit email")}>
+              <p>{say("It goes to the account's owner, and this dashboard says it too.")}</p>
+              <p>{say("You are always emailed when credit runs out, because calls stop then.")}</p>
             </RowInfo>
             {!write.allowed && write.reason ? (
               <span className="mt-0.5 block text-meta leading-snug text-ink-muted">{write.reason}</span>

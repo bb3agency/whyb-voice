@@ -19,6 +19,7 @@ import { useTopUpAttempts, type TopUpAttempt } from "@/lib/api/wallet";
 import type { Session } from "@/lib/api/client";
 
 import { Why } from "@/components/why";
+import { say } from "@/lib/words/say";
 
 /**
  * Payments that were started and did not become credit — and what to do about each.
@@ -74,8 +75,8 @@ export function UnfinishedPayments({
   // go because one poll did.
   if (!attempts.data) {
     return (
-      <Section panel title="Unfinished payments">
-        <ProblemNotice what="Your unfinished payments did not load." error={attempts.error ?? new Error("Your unfinished payments did not load.")} onRetry={() => void attempts.refetch()} />
+      <Section panel title={say("Unfinished payments")}>
+        <ProblemNotice what={say("Your unfinished payments did not load.")} error={attempts.error ?? new Error("Your unfinished payments did not load.")} onRetry={() => void attempts.refetch()} />
       </Section>
     );
   }
@@ -89,8 +90,8 @@ export function UnfinishedPayments({
     !open.some((row) => MAY_STILL_LAND.has(row.outcome));
 
   return (
-    <Section panel title="Unfinished payments">
-      <ReadAgainFailed className="mb-4" what="Your unfinished payments did not load again." read={attempts} />
+    <Section panel title={say("Unfinished payments")}>
+      <ReadAgainFailed className="mb-4" what={say("Your unfinished payments did not load again.")} read={attempts} />
       <ul className="divide-y divide-line">
         {/* The newest one, so the page's views stay in reach under it. */}
         {(all ? open : open.slice(0, 1)).map((attempt) => (
@@ -108,19 +109,18 @@ export function UnfinishedPayments({
             className={`${SECONDARY_BUTTON} w-full justify-center sm:w-auto`}
           >
             <RotateCcw aria-hidden className="h-4 w-4" />
-            Try again
+            {say("Try again")}
           </button>
           ) : null}
           {open.length > 1 ? (
-            <button type="button" aria-expanded={all} aria-label={all ? "Show the newest unfinished payment only" : `Show all ${open.length} unfinished payments`} className={TEXT_ACTION} onClick={() => setAll((was) => !was)}>
-              {all ? "Show the newest only" : `Show all ${open.length}`}
+            <button type="button" aria-expanded={all} aria-label={all ? say("Show the newest unfinished payment only") : say("Show all {n} unfinished payments", { n: open.length })} className={TEXT_ACTION} onClick={() => setAll((was) => !was)}>
+              {all ? say("Show the newest only") : say("Show all {n}", { n: open.length })}
             </button>
           ) : null}
           {retryable ? (
-          <Why label="Is it safe?">
+          <Why label={say("Is it safe?")}>
             <p>
-              A new payment is always safe: credit is only ever added once for each payment
-              that goes through.
+              {say("A new payment is always safe: credit is only ever added once for each payment that goes through.")}
             </p>
           </Why>
           ) : null}
@@ -138,43 +138,39 @@ const MAY_STILL_LAND = new Set(["settling", "authorized"]);
 const OUTCOMES: Record<string, { tone: NoticeTone; title: string; line: string; body: string }> = {
   settling: {
     tone: "info",
-    title: "Still settling",
-    line: "Don't pay again yet.",
-    body:
-      "No answer from your bank yet. If it went through, credit is added automatically. " +
-      "You can leave this page.",
+    get title() { return say("Still settling"); },
+    get line() { return say("Don't pay again yet."); },
+    get body() { return say("No answer from your bank yet. If it went through, credit is added automatically. You can leave this page."); },
   },
   authorized: {
     tone: "info",
-    title: "Verifying",
-    line: "Bank approved it. Don't pay again.",
+    get title() { return say("Verifying"); },
+    get line() { return say("Bank approved it. Don't pay again."); },
     // No vendor named in client copy (D-679).
-    body: "We are completing it. Credit is added within minutes.",
+    get body() { return say("We are completing it. Credit is added within minutes."); },
   },
   unfinished: {
     tone: "warn",
-    title: "Never finished",
-    line: "We could not confirm this payment.",
-    body:
-      "No credit was added. If your bank shows the money taken, send us the reference " +
-      "below.",
+    get title() { return say("Never finished"); },
+    get line() { return say("We could not confirm this payment."); },
+    get body() { return say("No credit was added. If your bank shows the money taken, send us the reference below."); },
   },
   failed: {
     tone: "stop",
-    title: "Did not go through",
-    line: "Nothing was charged.",
-    body: "No credit was added. Try again with any payment method.",
+    get title() { return say("Did not go through"); },
+    get line() { return say("Nothing was charged."); },
+    get body() { return say("No credit was added. Try again with any payment method."); },
   },
   captured: {
     tone: "ok",
-    title: "Paid",
-    line: "Credit added.",
-    body: "This payment went through and the credit is on your balance.",
+    get title() { return say("Paid"); },
+    get line() { return say("Credit added."); },
+    get body() { return say("This payment went through and the credit is on your balance."); },
   },
 };
 
 /** Said for an outcome this build cannot name. */
-export const UNKNOWN_OUTCOME = "Being checked";
+export const UNKNOWN_OUTCOME = () => say("Being checked");
 
 function AttemptRow({ attempt }: { attempt: TopUpAttempt }) {
   // THROUGH `lookup()`, never `OUTCOMES[value]`: the key is a WIRE string, and a plain
@@ -190,19 +186,19 @@ function AttemptRow({ attempt }: { attempt: TopUpAttempt }) {
       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
         <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-semibold tabular-nums text-ink">
           {formatPayableINR(attempt.amount_inr)}
-          <StatusPill tone={copy?.tone ?? "neutral"}>{copy?.title ?? UNKNOWN_OUTCOME}</StatusPill>
+          <StatusPill tone={copy?.tone ?? "neutral"}>{copy?.title ?? UNKNOWN_OUTCOME()}</StatusPill>
         </p>
-        <p className="text-meta text-ink-muted">Started {formatIST(attempt.started_at)}</p>
+        <p className="text-meta text-ink-muted">{say("Started {startedAt}", { startedAt: formatIST(attempt.started_at) })}</p>
       </div>
       <div className="flex flex-wrap items-baseline gap-x-6">
-        <p className="text-ink-muted">{copy?.line ?? "No final answer yet."}</p>
-        <Why label="Details">
+        <p className="text-ink-muted">{copy?.line ?? say("No final answer yet.")}</p>
+        <Why label={say("Details")}>
           <p>
             {copy?.body ??
-              "Send us the reference below and we will check it."}
+              say("Send us the reference below and we will check it.")}
           </p>
           <p>
-            Reference <MonoValue>{attempt.receipt}</MonoValue>
+            {say("Reference")}{" "}<MonoValue>{attempt.receipt}</MonoValue>
           </p>
         </Why>
       </div>

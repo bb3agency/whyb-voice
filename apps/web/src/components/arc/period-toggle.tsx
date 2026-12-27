@@ -9,15 +9,16 @@
  */
 
 import { SegmentedControl } from "@/components/interior/segmented-control";
+import { say } from "@/lib/words/say";
 
 export type Period = "month" | "all";
 
 export function PeriodToggle({
   value,
   onChange,
-  label = "Show",
-  monthLabel = "This month",
-  allLabel = "All time",
+  label = say("Show"),
+  monthLabel = say("This month"),
+  allLabel = say("All time"),
   className,
 }: {
   value: Period;

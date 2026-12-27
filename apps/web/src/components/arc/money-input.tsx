@@ -25,6 +25,7 @@ import clsx from "clsx";
 import { FIELD_GROUP, FIELD_GROUP_AFFIX, FIELD_GROUP_INPUT, formatINR, formatWholeCount } from "@/components/ui";
 
 import { plainDigits } from "@/lib/phoneNumber";
+import { say } from "@/lib/words/say";
 
 import { Field } from "./field";
 
@@ -115,9 +116,9 @@ export function MoneyInput({
   max,
   paise = true,
   quickAmounts,
-  quickAmountsLabel = "Common amounts",
-  belowMinMessage = (limit) => `Enter at least ${formatINR(limit)}.`,
-  aboveMaxMessage = (limit) => `Enter at most ${formatINR(limit)}.`,
+  quickAmountsLabel = say("Common amounts"),
+  belowMinMessage = (limit) => say("Enter at least {limit}.", { limit: formatINR(limit) }),
+  aboveMaxMessage = (limit) => say("Enter at most {limit}.", { limit: formatINR(limit) }),
   disabled = false,
   required,
   name,

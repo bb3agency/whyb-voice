@@ -5,6 +5,7 @@ import { useId, useState, type ReactNode } from "react";
 
 import { FIELD, FIELD_HINT, FIELD_LABEL } from "@/components/ui";
 import { asciiDigits } from "@/lib/phoneNumber";
+import { say, sayWith } from "@/lib/words/say";
 
 /**
  * "Type X to confirm" — the human half of a step-up confirmation, and the ONE control for
@@ -104,7 +105,7 @@ export function TypedConfirmation({
       <label htmlFor={inputId} className={FIELD_LABEL}>
         {label ?? (
           <>
-            Type <span className="font-mono font-semibold text-ink">{phrase}</span> to confirm
+            {sayWith("Type {part} to confirm", { part: <span className="font-mono font-semibold text-ink">{phrase}</span> })}
           </>
         )}
       </label>
@@ -133,7 +134,7 @@ export function TypedConfirmation({
       </span>
       {wrong ? (
         <span id={wrongId ?? undefined} role="status" className="mt-1 block text-meta text-danger">
-          {label ? "This does not match yet." : `Type ${phrase} to go on.`}
+          {label ? say("This does not match yet.") : say("Type {phrase} to go on.", { phrase })}
         </span>
       ) : null}
       {hint ? (

@@ -11,6 +11,7 @@ import { ProblemNotice, Skeleton, formatINR, hasNonZeroDigit } from "@/component
 import type { Session } from "@/lib/api/client";
 import { formatBillingMonth } from "@/lib/billingMonth";
 import { useCreditUsage, type CreditUsagePeriod } from "@/lib/api/voiceTiers";
+import { say, sayWith } from "@/lib/words/say";
 
 /**
  * Where the credit went, this IST month or over the wallet's whole life
@@ -31,16 +32,16 @@ import { useCreditUsage, type CreditUsagePeriod } from "@/lib/api/voiceTiers";
  * only to size the arcs.
  */
 const PARTS: { key: keyof CreditUsagePeriod; label: string }[] = [
-  { key: "calls_inr", label: "Calls" },
-  { key: "number_rental_inr", label: "Phone number rental" },
-  { key: "ai_assist_inr", label: "Extra AI help" },
-  { key: "adjustments_inr", label: "Corrections" },
+  { key: "calls_inr", get label() { return say("Calls"); } },
+  { key: "number_rental_inr", get label() { return say("Phone number rental"); } },
+  { key: "ai_assist_inr", get label() { return say("Extra AI help"); } },
+  { key: "adjustments_inr", get label() { return say("Corrections"); } },
 ];
 
 /** The parts of this month in a few words, for the folded row. */
 export function whereItWentSoFar(month: CreditUsagePeriod): string {
   const parts = PARTS.filter((part) => hasNonZeroDigit(String(month[part.key])));
-  if (parts.length === 0) return "Nothing spent this month";
+  if (parts.length === 0) return say("Nothing spent this month");
   return parts
     .map((part, at) => {
       const name = at === 0 ? part.label : part.label.charAt(0).toLowerCase() + part.label.slice(1);
@@ -54,18 +55,18 @@ export function WhereItWent({ session }: { session: Session }) {
   const [period, setPeriod] = useState<Period>("month");
   const data = usage.data;
   const figures = data ? (period === "month" ? data.this_month : data.all_time) : undefined;
-  const scope = data && period === "month" ? `in ${formatBillingMonth(data.month)}` : "since you started";
+  const scope = data && period === "month" ? say("in {month}", { month: formatBillingMonth(data.month) }) : say("since you started");
 
   return (
     <Section
       headingLevel={3}
-      title="Where your credit went"
+      title={say("Where your credit went")}
       action={<PeriodToggle value={period} onChange={setPeriod} />}
     >
       {usage.error ? (
-        <ProblemNotice what="Where your credit went did not load." error={usage.error} onRetry={() => void usage.refetch()} />
+        <ProblemNotice what={say("Where your credit went did not load.")} error={usage.error} onRetry={() => void usage.refetch()} />
       ) : !figures ? (
-        <Skeleton rows={4} label="Loading where your credit went" />
+        <Skeleton rows={4} label={say("Loading where your credit went")} />
       ) : !hasNonZeroDigit(figures.spent_inr) &&
         !hasNonZeroDigit(figures.added_inr) &&
         !hasNonZeroDigit(figures.expired_inr) &&
@@ -73,16 +74,16 @@ export function WhereItWent({ session }: { session: Session }) {
         !hasNonZeroDigit(figures.disputed_inr) ? (
         <EmptyState
           illustration={<EmptySketch kind="deliveries" />}
-          message={period === "month" ? "Nothing has moved on your credit this month." : "Nothing has moved on your credit yet."}
-          hint="What each part costs will show here."
+          message={period === "month" ? say("Nothing has moved on your credit this month.") : say("Nothing has moved on your credit yet.")}
+          hint={say("What each part costs will show here.")}
         />
       ) : (
         <div className="space-y-4">
           <DonutChart
-            title={`Where your credit went ${scope}`}
+            title={say("Where your credit went {scope}", { scope })}
             hideTitle
-            description={`Spent ${scope}`}
-            labelColumn="Part"
+            description={say("Spent {scope}", { scope })}
+            labelColumn={say("Part")}
             // In a narrow column the list goes under the ring, or its words break letter by letter.
             className="sm:max-w-xl [&_ul]:basis-56"
             segments={PARTS.filter((part) => hasNonZeroDigit(String(figures[part.key]))).map((part) => {
@@ -91,24 +92,22 @@ export function WhereItWent({ session }: { session: Session }) {
             })}
             centerValue={formatINR(figures.spent_inr)}
             centerLabel="spent"
-            empty={`Nothing spent ${scope}.`}
+            empty={say("Nothing spent {scope}.", { scope })}
           />
           {hasNonZeroDigit(figures.added_inr) ? (
             <p className="text-body text-ink-muted">
-              Credit added {scope}:{" "}
-              <span className="whitespace-nowrap font-semibold tabular-nums text-ink">{formatINR(figures.added_inr)}</span>
+              {sayWith("Credit added {scope}: {part}", { scope: scope, part: <span className="whitespace-nowrap font-semibold tabular-nums text-ink">{formatINR(figures.added_inr)}</span> })}
             </p>
           ) : null}
           {hasNonZeroDigit(figures.expired_inr) ? (
             <p className="text-body text-ink-muted">
-              Credit expired {scope}:{" "}
-              <span className="whitespace-nowrap font-semibold tabular-nums text-ink">{formatINR(figures.expired_inr)}</span>
+              {sayWith("Credit expired {scope}: {part}", { scope: scope, part: <span className="whitespace-nowrap font-semibold tabular-nums text-ink">{formatINR(figures.expired_inr)}</span> })}
             </p>
           ) : null}
           {hasNonZeroDigit(figures.refunded_inr) ? (
             <p className="text-body text-ink-muted">
               {/* Below zero when a refund set aside earlier did not go through and came back. */}
-              {figures.refunded_inr.startsWith("-") ? "Refund put back in your credit" : "Refunded to you"} {scope}:{" "}
+              {figures.refunded_inr.startsWith("-") ? say("Refund put back in your credit") : say("Refunded to you")} {scope}:{" "}
               <span className="whitespace-nowrap font-semibold tabular-nums text-ink">
                 {formatINR(figures.refunded_inr.replace("-", ""))}
               </span>
@@ -117,7 +116,7 @@ export function WhereItWent({ session }: { session: Session }) {
           {hasNonZeroDigit(figures.disputed_inr) ? (
             <p className="text-body text-ink-muted">
               {/* Below zero when a dispute was settled in the client's favour and the credit came back. */}
-              {figures.disputed_inr.startsWith("-") ? "Back in your credit after a payment dispute" : "Held for a payment dispute"}{" "}
+              {figures.disputed_inr.startsWith("-") ? say("Back in your credit after a payment dispute") : say("Held for a payment dispute")}{" "}
               {scope}:{" "}
               <span className="whitespace-nowrap font-semibold tabular-nums text-ink">
                 {formatINR(figures.disputed_inr.replace("-", ""))}

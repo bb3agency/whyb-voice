@@ -42,6 +42,7 @@ import clsx from "clsx";
 
 import { sameSentence } from "@/components/notice";
 import { MAIN_CONTENT_ID } from "@/lib/mainContent";
+import { say } from "@/lib/words/say";
 
 import { MOTION } from "./motion";
 import { readToastScene, toastPlace } from "./toast-place";
@@ -59,8 +60,8 @@ export type ToastProviderProps = {
 
 export function ToastProvider({
   children,
-  label = "Notifications",
-  dismissLabel = "Dismiss",
+  label = say("Notifications"),
+  dismissLabel = say("Dismiss"),
 }: ToastProviderProps) {
   const [store] = useState(createStore);
   return (
@@ -89,11 +90,11 @@ const ICON_TONE: Record<ToastKind, string> = {
 
 /** Spoken before the title, so tone is not carried by colour alone. */
 const KIND_LABEL: Record<ToastKind, string> = {
-  success: "Done",
-  info: "Note",
-  warning: "Warning",
-  error: "Error",
-  loading: "Working",
+  get success() { return say("Done"); },
+  get info() { return say("Note"); },
+  get warning() { return say("Warning"); },
+  get error() { return say("Error"); },
+  get loading() { return say("Working"); },
 };
 
 function useDocumentHidden(): boolean {
@@ -350,7 +351,7 @@ function ToastCard({
             <p className="mt-0.5 break-words text-meta text-ink-muted">{description}</p>
           ) : null}
           {toast.code && codeShown ? (
-            <p className="mt-0.5 break-all text-meta text-ink-muted">Error code {toast.code}</p>
+            <p className="mt-0.5 break-all text-meta text-ink-muted">{say("Error code {code}", { code: toast.code })}</p>
           ) : null}
           {(toast.code && !codeShown) || toast.action ? (
             <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -360,7 +361,7 @@ function ToastCard({
                   onClick={() => setCodeShown(true)}
                   className="press -ml-1.5 inline-flex min-h-7 items-center rounded-md px-1.5 text-meta font-emphasis text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
                 >
-                  Details
+                  {say("Details")}
                 </button>
               ) : null}
               {toast.action ? (

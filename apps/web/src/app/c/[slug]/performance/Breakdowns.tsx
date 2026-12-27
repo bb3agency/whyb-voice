@@ -115,7 +115,7 @@ export function PeriodTable({ range }: { range: AnalyticsRange }) {
       tone="settings"
       icon={CalendarDays}
       info={COPY.periodNote}
-      value={<RowValue>{data ? newestWords(data.rows, bucket) : summary.error ? NOT_LOADED : null}</RowValue>}
+      value={<RowValue>{data ? newestWords(data.rows, bucket) : summary.error ? NOT_LOADED() : null}</RowValue>}
     >
       <div className="mb-4">
         <SegmentedControl
@@ -295,7 +295,7 @@ export function CallGroupsTable({ range }: { range: AnalyticsRange }) {
 
   const folded = !data
     ? groups.error
-      ? NOT_LOADED
+      ? NOT_LOADED()
       : null
     : data.calls === 0
       ? COPY.groupsNone

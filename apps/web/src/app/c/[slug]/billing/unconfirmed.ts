@@ -1,7 +1,8 @@
 import { ApiProblem } from "@/lib/api/client";
+import { say } from "@/lib/words/say";
 
 /** Said when the check of a payment came back with no answer at all. */
-export const UNCONFIRMED = "Your bank approved it, but we could not check it here yet.";
+export const UNCONFIRMED = () => say("Your bank approved it, but we could not check it here yet.");
 
 /**
  * The server's own refusal of a payment check, or null when it never answered (no reply, a

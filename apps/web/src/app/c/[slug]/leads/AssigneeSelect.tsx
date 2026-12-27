@@ -1,6 +1,7 @@
 "use client";
 
 import type { Lead, Member } from "@/lib/api/leads";
+import { say } from "@/lib/words/say";
 
 /**
  * Who owns this lead — THE one assignment control, shared by the leads table, the board
@@ -48,7 +49,7 @@ export function AssigneeSelect({
   // no longer name — a member who has left. The two are different sentences and the
   // server tells them apart with `assigned_to`, so the screen does too.
   const orphaned = lead.assigned_to != null && !lead.assigned_to_name;
-  const label = lead.assigned_to_name ?? (orphaned ? "No longer on this account" : "Unassigned");
+  const label = lead.assigned_to_name ?? (orphaned ? say("No longer on this account") : say("Unassigned"));
 
   if (!members) {
     return (
@@ -63,22 +64,22 @@ export function AssigneeSelect({
       value={lead.assigned_to ?? ""}
       // Names the LEAD: a screen reader meeting a hundred selects called "owner" cannot
       // tell which row it is on — the same reasoning as `StatusSelect`.
-      aria-label={`Owner of ${lead.name ?? lead.phone_e164}`}
+      aria-label={say("Owner of {name}", { name: lead.name ?? lead.phone_e164 })}
       disabled={disabled}
       title={unavailableReason ?? undefined}
       onChange={(e) => onChange(e.target.value === "" ? null : e.target.value)}
       className={className}
     >
-      <option value="">Unassigned</option>
+      <option value="">{say("Unassigned")}</option>
       {/* An owner who has left is still SHOWN as the current value; without this option
           the select would silently snap to "Unassigned" and the next change the client
           made would look like they had done it. */}
-      {orphaned && <option value={lead.assigned_to ?? ""}>No longer on this account</option>}
+      {orphaned && <option value={lead.assigned_to ?? ""}>{say("No longer on this account")}</option>}
       {members.map((member) => (
         <option key={member.id} value={member.id}>
           {/* The API sends no email (hard rule 6 / the redaction guardrail), so an
               unnamed colleague is named as one rather than by an address. */}
-          {member.name ?? "Unnamed member"}
+          {member.name ?? say("Unnamed member")}
         </option>
       ))}
     </select>

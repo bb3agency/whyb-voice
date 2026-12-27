@@ -28,6 +28,7 @@ import { useStageLabels } from "@/lib/api/leadStages";
 import type { StageLabels } from "@/lib/goalStage";
 import type { LeadCells, LeadRowKit } from "./leadRowKit";
 import type { ReadAheadProps } from "@/lib/readAhead";
+import { say } from "@/lib/words/say";
 
 const lastCallWords = (lead: Lead) =>
   outcomeWords({
@@ -208,7 +209,7 @@ function cellsOf({
       inColumn={inColumn}
       fit={!inColumn}
       value={edits().savingFor(lead.id)?.status ?? lead.status}
-      label={`Stage for ${lead.name ?? lead.phone_e164}`}
+      label={say("Stage for {name}", { name: lead.name ?? lead.phone_e164 })}
       labels={stageLabels}
       disabled={edits().pendingFor(lead.id) || readOnly}
       saving={edits().savingFor(lead.id)?.status !== undefined}
@@ -253,7 +254,7 @@ function cellsOf({
       // which is a statement about the business made from a request that never landed.
       unavailableReason={
         teamError
-          ? "Your team did not load. Reload to change owner."
+          ? say("Your team did not load. Reload to change owner.")
           : editReason
       }
       // Per-ROW pending, not the mutation's global flag: one saving row must not freeze

@@ -12,6 +12,7 @@ import { makeCallHref } from "@/lib/api/oneCall";
 import { useClientRealm } from "@/lib/api/session";
 import { useFromHere } from "@/lib/useWayBack";
 import { useMarkCallFollowUp } from "@/lib/api/swipe";
+import { say } from "@/lib/words/say";
 
 /** A row's title as a link, beside buttons of its own. */
 export const ROW_LINK =
@@ -24,17 +25,17 @@ export const ROW_LINK =
  */
 export function useCallAgain(callId: string, who: string): { buttons: ReactNode; answer: ReactNode } {
   const { session, href } = useClientRealm();
-  const dial = useWriteAccess(session, "leads:dispatch", "place calls");
-  const mark = useWriteAccess(session, "leads:write", "mark calls");
+  const dial = useWriteAccess(session, "leads:dispatch", say("place calls"));
+  const mark = useWriteAccess(session, "leads:write", say("mark calls"));
   const place = usePlaceCallAgain(session);
   const placing = useActionFeedback(place, {
     errorDisplay: "inline",
-    successToast: (out) => (out.status === "queued" ? "Calling them now" : null),
+    successToast: (out) => (out.status === "queued" ? say("Calling them now") : null),
   });
   const setMark = useMarkCallFollowUp(session);
   const marking = useActionFeedback(setMark, {
-    errorTitle: "Could not take them off",
-    successToast: (out) => (out.state === "resolved" ? "Taken off the list" : null),
+    errorTitle: say("Could not take them off"),
+    successToast: (out) => (out.state === "resolved" ? say("Taken off the list") : null),
     undo: (out) => setMark.mutate({ callId, state: out.previous_state, expectedState: out.state }),
   });
 
@@ -43,7 +44,7 @@ export function useCallAgain(callId: string, who: string): { buttons: ReactNode;
   const at = (path: string) => from(href(`/c/${session.orgSlug}${path}`));
   const fix =
     blocked?.blocked_rule === "calling_hours"
-      ? { href: href(makeCallHref(session.orgSlug, { call: callId, later: true })), label: "Pick a time" }
+      ? { href: href(makeCallHref(session.orgSlug, { call: callId, later: true })), label: say("Pick a time") }
       : fixDestination(blocked?.blocked_rule ?? "", at);
 
   return {
@@ -54,26 +55,26 @@ export function useCallAgain(callId: string, who: string): { buttons: ReactNode;
           // A refusal is said in the row; a tick on the button would say it rang.
           status={blocked ? "idle" : placing.status}
           retryable={placing.retryable}
-          pendingLabel="Calling…"
-          successLabel="Calling"
+          pendingLabel={say("Calling…")}
+          successLabel={say("Calling")}
           disabled={!dial.allowed}
           title={dial.reason ?? undefined}
-          aria-label={`Call again: ${who}`}
+          aria-label={say("Call again: {who}", { who })}
           onClick={() => placing.run(callId)}
         >
-          Call again
+          {say("Call again")}
         </ActionButton>
         <ActionButton
           variant="text"
           status={marking.status}
           retryable={marking.retryable}
-          successLabel="Done"
+          successLabel={say("Done")}
           disabled={!mark.allowed || placing.status === "pending"}
           title={mark.reason ?? undefined}
-          aria-label={`No need to call: ${who}`}
+          aria-label={say("No need to call: {who}", { who })}
           onClick={() => marking.run({ callId, state: "resolved" })}
         >
-          No need
+          {say("No need")}
         </ActionButton>
       </>
     ),

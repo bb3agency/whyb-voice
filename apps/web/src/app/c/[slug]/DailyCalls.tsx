@@ -4,6 +4,7 @@ import { BarChart } from "@/components/arc/bar-chart";
 import { formatCount } from "@/components/ui";
 import type { Dashboard } from "@/lib/api/client";
 import { RESULT_FILL } from "@/lib/resultTone";
+import { say } from "@/lib/words/say";
 
 import { HOME } from "./_ui/copy";
 import { istDayLabel } from "./analyticsFigures";
@@ -19,11 +20,11 @@ import { istDayLabel } from "./analyticsFigures";
  * Today's count stands beside the title, because it is the one a person opens the page for.
  */
 const DAY_CLASSES = [
-  { key: "completed", label: "Completed", color: RESULT_FILL.won },
-  { key: "no_answer", label: "No answer", color: RESULT_FILL.lost },
+  { key: "completed", get label() { return say("Completed"); }, color: RESULT_FILL.won },
+  { key: "no_answer", get label() { return say("No answer"); }, color: RESULT_FILL.lost },
   // The same family as a call nobody answered, a shade down so the two can be told apart.
-  { key: "failed", label: "Failed", color: "var(--danger)" },
-  { key: "in_flight", label: "Still running", color: RESULT_FILL.other },
+  { key: "failed", get label() { return say("Failed"); }, color: "var(--danger)" },
+  { key: "in_flight", get label() { return say("Still running"); }, color: RESULT_FILL.other },
 ] as const;
 
 export function DailyCalls({ days, today }: { days: Dashboard["daily_7d"]; today: number }) {
@@ -31,20 +32,20 @@ export function DailyCalls({ days, today }: { days: Dashboard["daily_7d"]; today
   const shown = DAY_CLASSES.filter((cls) => days.some((day) => day[cls.key] > 0));
   return (
     <BarChart
-      title="Calls each day"
+      title={say("Calls each day")}
       heading={2}
       compact
       // A week with none says so once, in the chart's place.
-      description={shown.length === 0 ? undefined : today > 0 ? `${formatCount(today)} today` : HOME.noCallsToday}
-      info="The last 7 days, in India time."
-      labelColumn="Day"
+      description={shown.length === 0 ? undefined : today > 0 ? say("{today} today", { today: formatCount(today) }) : HOME.noCallsToday}
+      info={say("The last 7 days, in India time.")}
+      labelColumn={say("Day")}
       // `ist_date` is already an IST calendar day; it is read, never re-parsed as an instant.
       categories={days.map((day) => istDayLabel(day.ist_date))}
       series={shown.map((cls) => ({ label: cls.label, color: cls.color, values: days.map((day) => day[cls.key]) }))}
       stacked
       height={210}
       maxBarWidth={80}
-      empty="No calls in the last 7 days."
+      empty={say("No calls in the last 7 days.")}
     />
   );
 }

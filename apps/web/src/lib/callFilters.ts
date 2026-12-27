@@ -8,36 +8,38 @@
  * React-free, so the arithmetic is tested without a render.
  */
 
+import { say } from "@/lib/words/say";
+
 /** In the order an owner works them, what needs a person first (`lib/callReview`). */
 export const OUTCOMES = [
-  { value: "needs_you", label: "Needs you" },
-  { value: "call_back_booked", label: "Call-back booked" },
-  { value: "answered", label: "Answered" },
-  { value: "transferred", label: "Transferred" },
-  { value: "hung_up_early", label: "Hung up early" },
-  { value: "missed", label: "Missed" },
+  { value: "needs_you", get label() { return say("Needs you"); } },
+  { value: "call_back_booked", get label() { return say("Call-back booked"); } },
+  { value: "answered", get label() { return say("Answered"); } },
+  { value: "transferred", get label() { return say("Transferred"); } },
+  { value: "hung_up_early", get label() { return say("Hung up early"); } },
+  { value: "missed", get label() { return say("Missed"); } },
 ] as const;
 export type CallOutcome = (typeof OUTCOMES)[number]["value"];
 
 /** Whether a call was marked done, in the words of the mark itself (`follow_up`, D-893); leads filter on their latest call. */
 export const FOLLOW_UP = [
-  { value: "not_done", label: "Not marked done" },
-  { value: "done", label: "Marked done" },
+  { value: "not_done", get label() { return say("Not marked done"); } },
+  { value: "done", get label() { return say("Marked done"); } },
 ] as const;
 export type FollowUpFilter = (typeof FOLLOW_UP)[number]["value"];
 
 export const DIRECTIONS = [
-  { value: "inbound", label: "Incoming" },
-  { value: "outbound", label: "Outgoing" },
+  { value: "inbound", get label() { return say("Incoming"); } },
+  { value: "outbound", get label() { return say("Outgoing"); } },
 ] as const;
 export type CallDirection = (typeof DIRECTIONS)[number]["value"];
 
 export const RANGES = [
-  { value: "all", label: "Any time" },
-  { value: "today", label: "Today" },
-  { value: "7d", label: "7 days" },
-  { value: "30d", label: "30 days" },
-  { value: "custom", label: "Custom" },
+  { value: "all", get label() { return say("Any time"); } },
+  { value: "today", get label() { return say("Today"); } },
+  { value: "7d", get label() { return say("7 days"); } },
+  { value: "30d", get label() { return say("30 days"); } },
+  { value: "custom", get label() { return say("Custom"); } },
 ] as const;
 export type CallRange = (typeof RANGES)[number]["value"];
 

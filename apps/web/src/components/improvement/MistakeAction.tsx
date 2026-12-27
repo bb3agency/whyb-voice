@@ -7,6 +7,7 @@ import { useClientRealm } from "@/lib/api/session";
 import { knowledgeQuestionsHref } from "@/lib/api/teachQuestions";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { openAssistant } from "@/lib/copilot/launcher";
+import { say } from "@/lib/words/say";
 
 /**
  * The one thing only the owner can do about a mistake: answer what a caller asked, or turn Pip on
@@ -17,8 +18,8 @@ export function MistakeAction({ need, label, slug }: { need: string; label: stri
   const { href } = useClientRealm();
   if (need === "owner_question") {
     return (
-      <Link href={href(knowledgeQuestionsHref(slug))} className={SECONDARY_BUTTON_SM} aria-label={`Answer it: ${label}`}>
-        Answer it
+      <Link href={href(knowledgeQuestionsHref(slug))} className={SECONDARY_BUTTON_SM} aria-label={say("Answer it: {label}", { label })}>
+        {say("Answer it")}
       </Link>
     );
   }
@@ -27,10 +28,10 @@ export function MistakeAction({ need, label, slug }: { need: string; label: stri
       <button
         type="button"
         className={SECONDARY_BUTTON_SM}
-        aria-label={`Turn on ${ASSISTANT_NAME}: ${label}`}
+        aria-label={say("Turn on {pip}: {label}", { pip: ASSISTANT_NAME, label })}
         onClick={() => openAssistant()}
       >
-        Turn on {ASSISTANT_NAME}
+        {say("Turn on {pip}", { pip: ASSISTANT_NAME })}
       </button>
     );
   }

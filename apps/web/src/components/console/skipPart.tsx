@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type RefObject } from "react";
+import { say } from "@/lib/words/say";
 
 const STOPS =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex="0"]';
@@ -60,7 +61,7 @@ export function SkipPart({ part, name }: { part: RefObject<HTMLElement | null>; 
       onClick={pass}
       className="sr-only focus:not-sr-only focus:absolute focus:z-sticky focus:max-w-80 focus:truncate focus:rounded-md focus:border focus:border-line focus:bg-surface focus:px-3 focus:py-1.5 focus:text-meta focus:font-semibold focus:text-ink focus:shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
     >
-      Skip {label === "" ? "this part" : label}
+      {label === "" ? say("Skip this part") : say("Skip {label}", { label })}
     </button>
   );
 }

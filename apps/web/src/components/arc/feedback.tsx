@@ -35,11 +35,12 @@ import { usePaperwork } from "@/components/paperwork/context";
 import { outcomeUnknown } from "@/lib/api/afterWrite";
 import { ApiProblem } from "@/lib/api/client";
 import { SAVED_GOES_LIVE_LATER_DETAIL, isSavedGoesLiveLater } from "@/lib/api/phoneServiceCodes";
+import { say, sayGiven } from "@/lib/words/say";
 
 import type { FeedbackStatus } from "./actionButton";
 import { useToast, type ToastApi } from "./toastStore";
 
-const FALLBACK_ERROR_TITLE = "That did not go through";
+const FALLBACK_ERROR_TITLE = () => say("That did not go through");
 
 /** How long the success face stays before the button returns to its label. */
 export const SUCCESS_HOLD_MS = 2000;
@@ -53,15 +54,15 @@ export const SUCCESS_HOLD_MS = 2000;
 export function problemToast(error: unknown, fallbackTitle: string) {
   if (error instanceof ApiProblem) {
     return {
-      title: error.title && !sameSentence(error.title, error.message) ? error.title : fallbackTitle,
-      description: error.remediation ? `${error.message} ${error.remediation}` : error.message,
+      title: error.title && !sameSentence(error.title, error.message) ? sayGiven(error.title) : fallbackTitle,
+      description: error.remediation ? `${sayGiven(error.message)} ${sayGiven(error.remediation)}` : sayGiven(error.message),
       code: REFERENCE_KINDS.has(error.kind) && error.traceId ? error.traceId : undefined,
     };
   }
   return {
     title: fallbackTitle,
     description:
-      error instanceof Error && error.message.trim() ? error.message : "Try again in a moment.",
+      error instanceof Error && error.message.trim() ? error.message : say("Try again in a moment."),
     code: undefined,
   };
 }
@@ -73,7 +74,7 @@ export function problemToast(error: unknown, fallbackTitle: string) {
 export function failureToast(error: unknown, fallbackTitle: string) {
   const said = problemToast(error, fallbackTitle);
   if (!outcomeUnknown(error) || !(error instanceof ApiProblem) || !error.remediation) return said;
-  return { ...said, title: error.message.replace(/\.$/, ""), description: error.remediation };
+  return { ...said, title: sayGiven(error.message).replace(/\.$/, ""), description: sayGiven(error.remediation) };
 }
 
 type ErrorDisplay = "toast" | "inline" | "inline-only";
@@ -172,7 +173,7 @@ function raiseFailure(
 ) {
   if (isSavedGoesLiveLater(error)) {
     // Not a failure: the change is kept and goes live by itself, so nothing to retry.
-    toasts.toast({ id, kind: "success", title: "Saved", description: SAVED_GOES_LIVE_LATER_DETAIL });
+    toasts.toast({ id, kind: "success", title: say("Saved"), description: sayGiven(SAVED_GOES_LIVE_LATER_DETAIL) });
     return;
   }
   const retryable = retryCanCure(error) && !outcomeUnknown(error);
@@ -303,7 +304,7 @@ export function useActionFeedback<TData, TError, TVars, TContext>(
           if (offerPaperwork(failure, () => run(vars))) return;
           const current = optionsRef.current;
           if (!shouldToast(current.errorDisplay, failure, gone.current)) return;
-          raiseFailure(toasts, toastId, failure, current.errorTitle ?? FALLBACK_ERROR_TITLE, () => run(vars));
+          raiseFailure(toasts, toastId, failure, current.errorTitle ?? FALLBACK_ERROR_TITLE(), () => run(vars));
         },
       );
     },
@@ -320,7 +321,7 @@ export function useActionFeedback<TData, TError, TVars, TContext>(
       } else if (offerPaperwork(outcome.error, again)) {
         return;
       } else if (shouldToast(current.errorDisplay, outcome.error, gone.current)) {
-        raiseFailure(toasts, toastId, outcome.error, current.errorTitle ?? FALLBACK_ERROR_TITLE, again);
+        raiseFailure(toasts, toastId, outcome.error, current.errorTitle ?? FALLBACK_ERROR_TITLE(), again);
       }
     },
     [mutate, offerPaperwork, toasts, toastId],
@@ -410,7 +411,7 @@ export function useAsyncAction<TVars = void>(
             setStatus("error");
             setError(failure);
             if (shouldToast(optionsRef.current.errorDisplay, failure, false)) {
-              raiseFailure(toasts, toastId, failure, optionsRef.current.errorTitle ?? FALLBACK_ERROR_TITLE, () => run(vars));
+              raiseFailure(toasts, toastId, failure, optionsRef.current.errorTitle ?? FALLBACK_ERROR_TITLE(), () => run(vars));
             }
           },
         );

@@ -17,6 +17,7 @@ import { useStageLabels } from "@/lib/api/leadStages";
 import { goalReachedWords } from "@/lib/goalStage";
 import { shortWhen } from "@/lib/shortWhen";
 import { useMediaQuery } from "@/lib/useMediaQuery";
+import { say } from "@/lib/words/say";
 
 import { LeadsPhoneList } from "./LeadsPhoneList";
 import { LEADS_AS_LIST, USUAL_COLUMNS, cellClass, cellWidth, columnName, sortFor } from "./leadsTable";
@@ -24,16 +25,16 @@ import { STATUSES } from "./StatusSelect";
 import { editOf, type LeadRowKit } from "./leadRowKit";
 
 /** The server's own name column, for a list whose chosen columns leave it out. */
-const NAME_COLUMN: LeadColumn = { key: "name", label: "Name", kind: "fixed", type: "text" };
+const NAME_COLUMN: LeadColumn = { key: "name", get label() { return say("Name"); }, kind: "fixed", type: "text" };
 
 /** The orders a one-line row can be put in, which has no column name to press. `id` as in `lineColumns`. */
 export const LINE_ORDERS = [
-  { value: "when desc", label: "Latest call first" },
-  { value: "when asc", label: "Oldest call first" },
-  { value: "name asc", label: "Name, A to Z" },
-  { value: "name desc", label: "Name, Z to A" },
-  { value: "status asc", label: "Stage, first to last" },
-  { value: "status desc", label: "Stage, last to first" },
+  { value: "when desc", get label() { return say("Latest call first"); } },
+  { value: "when asc", get label() { return say("Oldest call first"); } },
+  { value: "name asc", get label() { return say("Name, A to Z"); } },
+  { value: "name desc", get label() { return say("Name, Z to A"); } },
+  { value: "status asc", get label() { return say("Stage, first to last"); } },
+  { value: "status desc", get label() { return say("Stage, last to first"); } },
 ] as const;
 
 const LINE_SORT: Record<string, DataColumn<Lead>["sort"]> = {
@@ -102,12 +103,12 @@ export const LeadTable = memo(function LeadTable({
         className={className}
         items={() => [
           ...actions.menuItems(targetOf(lead), mark.current(targetOf(lead))).filter((item) => !(canCall && item.id === "call")),
-          { id: "open", label: "Open the lead", icon: <UserRound className="h-4 w-4" />, href: hrefFor(lead), separated: true },
+          { id: "open", label: say("Open the lead"), icon: <UserRound className="h-4 w-4" />, href: hrefFor(lead), separated: true },
           ...(lead.last_call_id
             ? [
                 {
                   id: "last-call",
-                  label: "Open the last call",
+                  label: say("Open the last call"),
                   icon: <MessageSquareText className="h-4 w-4" />,
                   href: callHref(lead.last_call_id),
                 },
@@ -115,7 +116,7 @@ export const LeadTable = memo(function LeadTable({
             : []),
           {
             id: "copy",
-            label: "Copy phone number",
+            label: say("Copy phone number"),
             hint: formatPhone(lead.phone_e164),
             icon: <Copy className="h-4 w-4" />,
             onSelect: () => void copyText(lead.phone_e164),
@@ -171,7 +172,7 @@ export const LeadTable = memo(function LeadTable({
     return [
       {
         id: "name",
-        header: "Name",
+        header: say("Name"),
         ...named,
         className: "sm:min-w-40 xl:min-w-52 max-w-64 text-body font-semibold text-ink",
         sort: LINE_SORT.name,
@@ -184,7 +185,7 @@ export const LeadTable = memo(function LeadTable({
       },
       {
         id: "status",
-        header: "Stage",
+        header: say("Stage"),
         ...named,
         className: "xl:min-w-44",
         sort: LINE_SORT.status,
@@ -192,7 +193,7 @@ export const LeadTable = memo(function LeadTable({
       },
       {
         id: "last",
-        header: "Last call",
+        header: say("Last call"),
         ...named,
         width: "grow",
         className: "text-body text-ink-muted",
@@ -200,7 +201,7 @@ export const LeadTable = memo(function LeadTable({
       },
       {
         id: "when",
-        header: "When",
+        header: say("When"),
         ...named,
         align: "right",
         className: "whitespace-nowrap text-body tabular-nums text-ink-muted",
@@ -216,7 +217,7 @@ export const LeadTable = memo(function LeadTable({
       },
       {
         id: "actions",
-        header: canCall ? "Call" : "More",
+        header: canCall ? say("Call") : say("More"),
         renderHeader: () => null,
         className: "w-px",
         cell: (lead) => (
@@ -251,8 +252,8 @@ export const LeadTable = memo(function LeadTable({
                   selected: ticked,
                   onChange: setTicked,
                   // Names the LEAD: a hundred boxes called "select" cannot be told apart.
-                  rowLabel: (lead) => `Select ${lead.name ?? lead.phone_e164}`,
-                  allLabel: "Select all people on this page",
+                  rowLabel: (lead) => say("Select {name}", { name: lead.name ?? lead.phone_e164 }),
+                  allLabel: say("Select all people on this page"),
                 }
               : undefined
           }
@@ -261,7 +262,7 @@ export const LeadTable = memo(function LeadTable({
           announceArrivals={(arrived) => {
             const goal = arrived.filter((lead) => lead.status === "hot").length;
             if (goal === 0) return null;
-            return goal === 1 ? `Someone new ${reached}.` : `${goal} new people ${reached}.`;
+            return goal === 1 ? say("Someone new {reached}.", { reached }) : say("{goal} new people {reached}.", { goal, reached });
           }}
         />
       ) : filtered || askTerm ? (
@@ -270,9 +271,9 @@ export const LeadTable = memo(function LeadTable({
         <Panel className={IN_CARD}>
           <EmptyState
             variant="filtered"
-            message={askTerm ? "No answers match that question." : "No people match these filters."}
+            message={askTerm ? say("No answers match that question.") : say("No people match these filters.")}
             onClear={filtered ? onClearFilters : undefined}
-            clearLabel="Clear filters"
+            clearLabel={say("Clear filters")}
           />
         </Panel>
       ) : (
@@ -281,8 +282,8 @@ export const LeadTable = memo(function LeadTable({
             illustration={<EmptySketch kind="leads" />}
             // People, not leads: a lead is only someone who showed interest
             // (crm/lead_definition.py), so "every answered call becomes a lead" was untrue.
-            message="Nobody here yet."
-            hint="Each answered call adds the caller here. Or send in leads from your forms and ads."
+            message={say("Nobody here yet.")}
+            hint={say("Each answered call adds the caller here. Or send in leads from your forms and ads.")}
             action={addSource}
           />
         </Panel>

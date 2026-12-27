@@ -200,7 +200,7 @@ export function JobNotes(props: JobProps) {
       tone="details"
       icon={ListChecks}
       aside={props.aside ?? (props.kind === "campaign" && waiting > 0 ? waiting === 1 ? "1 suggestion" : `${waiting} suggestions` : undefined)}
-      value={notes.data ? notes.data.fields.map((field) => field.label).join(", ") || "Name and number only" : notes.error ? NOT_LOADED : undefined}
+      value={notes.data ? notes.data.fields.map((field) => field.label).join(", ") || "Name and number only" : notes.error ? NOT_LOADED() : undefined}
       done={notes.data !== undefined && waiting === 0}
       hint={props.hint ?? "The details its calls write down."}
       info={

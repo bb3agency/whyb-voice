@@ -16,6 +16,7 @@ export type Dialer = Pick<Agent, "id" | "name">;
 import type { Session } from "@/lib/api/client";
 import { usePeRegistration } from "@/lib/api/dltRegistration";
 import { useProposePlan } from "@/lib/copilot/plans";
+import { say } from "@/lib/words/say";
 
 /**
  * "CALL AGAIN" — the Calls screen's retry of unanswered calls (D-893 L1, item 4).
@@ -34,15 +35,15 @@ import { useProposePlan } from "@/lib/copilot/plans";
 
 /** What the server's `consent_source` accepts for a dialling plan, in the owner's words. */
 const CONSENT = [
-  { value: "inbound_enquiry", label: "They contacted us first" },
-  { value: "existing_customer", label: "They are our customers" },
-  { value: "web_form_optin", label: "They filled in our website form" },
-  { value: "offline_form_optin", label: "They signed a form in person" },
+  { value: "inbound_enquiry", get label() { return say("They contacted us first"); } },
+  { value: "existing_customer", get label() { return say("They are our customers"); } },
+  { value: "web_form_optin", get label() { return say("They filled in our website form"); } },
+  { value: "offline_form_optin", get label() { return say("They signed a form in person"); } },
 ] as const;
 
 const KINDS = [
-  { value: "service", label: "About something they asked for", hint: "Following up what they asked about." },
-  { value: "promotional", label: "To offer something new", hint: "Needs your promotional calling registration." },
+  { value: "service", get label() { return say("About something they asked for"); }, get hint() { return say("Following up what they asked about."); } },
+  { value: "promotional", get label() { return say("To offer something new"); }, get hint() { return say("Needs your promotional calling registration."); } },
 ] as const;
 
 /** The Calls screen's filters that carry over to "whose latest call", as the leads lens. */
@@ -83,7 +84,7 @@ export function CallAgain({
         {planned.scope !== now ? (
           // The list has been narrowed another way since: its people are not the plan's.
           <p role="status" className="mb-2 text-meta text-ink-muted">
-            This plan is for your earlier filters, not the calls below.
+            {say("This plan is for your earlier filters, not the calls below.")}
           </p>
         ) : null}
         <PlanCard session={session} planId={planned.id} onDismiss={() => setPlanned(null)} />
@@ -94,18 +95,18 @@ export function CallAgain({
     <>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <div className="min-w-0">
-          <p className="text-body font-semibold text-ink">Call again the ones who did not answer</p>
+          <p className="text-body font-semibold text-ink">{say("Call again the ones who did not answer")}</p>
           <p className="text-meta text-ink-muted">
             {dialersUnread
-              ? "Your agents did not load. Reload to call."
+              ? say("Your agents did not load. Reload to call.")
               : dialers && dialers.length === 0
-                ? "No agent can call out right now."
-                : "You see who and the cost first."}
+                ? say("No agent can call out right now.")
+                : say("You see who and the cost first.")}
           </p>
         </div>
         <button type="button" className={SECONDARY_BUTTON} onClick={() => setOpen(true)} disabled={!dialers?.length}>
           <PhoneOutgoing aria-hidden className="h-4 w-4" />
-          Call again
+          {say("Call again")}
         </button>
       </div>
       {open && dialers && dialers.length > 0 ? (
@@ -180,8 +181,8 @@ function CallAgainDialog({
 
   return (
     <ModalDialog
-      title="Call again"
-      description="Next you see who, and the cost. Nothing runs until you approve."
+      title={say("Call again")}
+      description={say("Next you see who, and the cost. Nothing runs until you approve.")}
       // Closed while it is made, the plan would wait in Approvals with nobody told.
       onClose={() => {
         if (!busy) onClose();
@@ -190,10 +191,10 @@ function CallAgainDialog({
         <>
           {/* Held while Show me the plan works; that button carries the spinner. */}
           <ActionButton variant="secondary" onClick={onClose} disabled={busy}>
-            Cancel
+            {say("Cancel")}
           </ActionButton>
-          <ActionButton status={feedback.status} pendingLabel="Preparing…" successLabel="Ready" onClick={submit}>
-            Show me the plan
+          <ActionButton status={feedback.status} pendingLabel={say("Preparing…")} successLabel={say("Ready")} onClick={submit}>
+            {say("Show me the plan")}
           </ActionButton>
         </>
       }
@@ -206,7 +207,7 @@ function CallAgainDialog({
           submit();
         }}
       >
-        <Field label="Who calls">
+        <Field label={say("Who calls")}>
           {(control) => (
             <select {...control} value={agentId} onChange={(event) => setAgentId(event.target.value)} className={FIELD}>
               {dialers.map((agent) => (
@@ -218,19 +219,19 @@ function CallAgainDialog({
           )}
         </Field>
         <RadioGroup
-          label="What the calls are about"
+          label={say("What the calls are about")}
           options={kinds.map((k) => ({ value: k.value, label: k.label, hint: k.hint }))}
           value={kind}
           onChange={setKind}
         />
         <Field
-          label="How did these people agree to be called?"
-          hint="Your answer is kept with the calls."
-          error={tried && !consent ? "Choose how they agreed to be called." : null}
+          label={say("How did these people agree to be called?")}
+          hint={say("Your answer is kept with the calls.")}
+          error={tried && !consent ? say("Choose how they agreed to be called.") : null}
         >
           {(control) => (
             <select {...control} value={consent} onChange={(event) => setConsent(event.target.value)} className={FIELD}>
-              <option value="">Choose one</option>
+              <option value="">{say("Choose one")}</option>
               {CONSENT.map((c) => (
                 <option key={c.value} value={c.value}>
                   {c.label}
@@ -239,7 +240,7 @@ function CallAgainDialog({
             </select>
           )}
         </Field>
-        <ProblemNotice what="Could not make the plan." error={propose.error} />
+        <ProblemNotice what={say("Could not make the plan.")} error={propose.error} />
       </form>
     </ModalDialog>
   );

@@ -21,6 +21,7 @@ import {
   type SpendSeries,
   type SpendWindowDays,
 } from "@/lib/api/billingHistory";
+import { say } from "@/lib/words/say";
 
 const WINDOWS: SpendWindowDays[] = [7, 30, 90];
 
@@ -35,18 +36,18 @@ function dayLabel(date: string): string {
 const AGENT_COLUMNS: DataColumn<AgentDailySpend>[] = [
   {
     id: "agent",
-    header: "Agent",
+    get header() { return say("Agent"); },
     cell: (row) =>
       row.agent_name ? (
         <AgentName id={row.agent_id} name={row.agent_name} />
       ) : (
-        <span className="text-ink-muted">No agent</span>
+        <span className="text-ink-muted">{say("No agent")}</span>
       ),
     sort: { value: (row) => row.agent_name ?? "" },
   },
   {
     id: "calls_inr",
-    header: "Spent on calls",
+    get header() { return say("Spent on calls"); },
     align: "right",
     cell: (row) => <span className="tabular-nums">{formatINR(row.calls_inr)}</span>,
     sort: { value: (row) => row.calls_inr, kind: "decimal", first: "desc" },
@@ -72,48 +73,47 @@ export function SpendOverTime({
   return (
     <Section
       headingLevel={3}
-      title="Spending"
+      title={say("Spending")}
       info={
         <p>
-          Credit used each day (IST): calls, number rental, extra AI help and any
-          correction. Credit you add is not shown.
+          {say("Credit used each day (IST): calls, number rental, extra AI help and any correction. Credit you add is not shown.")}
         </p>
       }
       action={
         <SegmentedControl
-          label="Spending period"
+          label={say("Spending period")}
           value={String(days)}
           onValueChange={(next) => onDays(Number(next) as SpendWindowDays)}
-          options={WINDOWS.map((window) => ({ value: String(window), label: `${window} days` }))}
+          options={WINDOWS.map((window) => ({ value: String(window), label: say("{window} days", { window }) }))}
         />
       }
     >
       {series.error ? (
-        <ProblemNotice what="Your spending did not load." error={series.error} onRetry={() => void series.refetch()} />
+        <ProblemNotice what={say("Your spending did not load.")} error={series.error} onRetry={() => void series.refetch()} />
       ) : !data ? (
-        <Skeleton rows={4} label="Loading your spending" />
+        <Skeleton rows={4} label={say("Loading your spending")} />
       ) : !hasNonZeroDigit(data.spent_inr) ? (
-        <EmptyState message={`No spending in the last ${days} days.`} />
+        <EmptyState message={say("No spending in the last {days} days.", { days })} />
       ) : (
         <div className="space-y-5">
           {/* The total; the parts it is made of are a step smaller. */}
-          <Metric label="Spent" value={formatINR(data.spent_inr)} />
+          <Metric label={say("Spent")} value={formatINR(data.spent_inr)} />
           <MetricRow className="gap-y-4 [&_.tabular-nums]:text-title">
-            <Metric label="Calls" value={formatINR(data.calls_inr)} />
+            <Metric label={say("Calls")} value={formatINR(data.calls_inr)} />
             {hasNonZeroDigit(data.number_rental_inr) && (
-              <Metric label="Phone number rental" value={formatINR(data.number_rental_inr)} />
+              <Metric label={say("Phone number rental")} value={formatINR(data.number_rental_inr)} />
             )}
             {hasNonZeroDigit(data.ai_assist_inr) && (
-              <Metric label="Extra AI help" value={formatINR(data.ai_assist_inr)} />
+              <Metric label={say("Extra AI help")} value={formatINR(data.ai_assist_inr)} />
             )}
             {hasNonZeroDigit(data.adjustments_inr) && (
-              <Metric label="Corrections" value={formatINR(data.adjustments_inr)} />
+              <Metric label={say("Corrections")} value={formatINR(data.adjustments_inr)} />
             )}
           </MetricRow>
           {data.days.length > 0 ? <DailyBars days={data.days} /> : null}
           {data.by_agent.length > 0 && (
             <DataTable
-              label={`Calls charged by agent, last ${days} days`}
+              label={say("Calls charged by agent, last {days} days", { days })}
               columns={AGENT_COLUMNS}
               rows={data.by_agent}
               getRowId={(row) => row.agent_id ?? "unattributed"}
@@ -134,20 +134,20 @@ export function SpendOverTime({
 function DailyBars({ days }: { days: SpendDay[] }) {
   return (
     <BarChart
-      title="Spending by day (IST)"
+      title={say("Spending by day (IST)")}
       hideTitle
-      description="Rupees spent each day"
-      labelColumn="Day"
+      description={say("Rupees spent each day")}
+      labelColumn={say("Day")}
       categories={days.map((day) => dayLabel(day.date))}
       series={[
         {
-          label: "Spent",
+          label: say("Spent"),
           values: days.map((day) => Math.max(0, Number(day.spent_inr))),
           display: days.map((day) => formatINR(day.spent_inr)),
         },
       ]}
       height={160}
-      empty={`No spending in the last ${days.length} days.`}
+      empty={say("No spending in the last {n} days.", { n: days.length })}
     />
   );
 }

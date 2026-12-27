@@ -66,6 +66,7 @@
 import { useCallback, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { FIELD_NOTE } from "@/components/controls";
+import { say } from "@/lib/words/say";
 
 /** The controls this module can read a rule off. */
 type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
@@ -117,40 +118,40 @@ export function fieldProblem(el: Control, ask: string): string | null {
 
   // Characters, as the server counts them: `.length` counts an emoji twice.
   if (el.minLength > 0 && [...value].length < el.minLength) {
-    return `Use at least ${el.minLength} characters.`;
+    return say("Use at least {minLength} characters.", { minLength: el.minLength });
   }
   if (el.maxLength > 0 && value.length > el.maxLength) {
-    return `Use ${el.maxLength} characters or fewer.`;
+    return say("Use {maxLength} characters or fewer.", { maxLength: el.maxLength });
   }
 
   if (el instanceof HTMLInputElement) {
     // The form's own sentence says what the value looks like ("like 1.00 or 2.50"); the shape alone cannot.
     if (el.pattern !== "" && !new RegExp(`^(?:${el.pattern})$`, "u").test(value)) return ask;
     if (el.type === "email" && !EMAIL_SHAPE.test(value)) {
-      return "Enter an email address, like name@example.com.";
+      return say("Enter an email address, like name@example.com.");
     }
     if (el.type === "url" && !/^https?:\/\/[^\s]+$/i.test(value)) {
-      return "Enter a web address that starts with https://.";
+      return say("Enter a web address that starts with https://.");
     }
     // A date or time picker compares as a STRING because both are ISO-ordered
     // (`2026-09-02`, `21:30`), which is the same comparison the browser makes and needs
     // no parsing that could disagree with it across time zones.
     if (["date", "month", "week", "time", "datetime-local"].includes(el.type)) {
       const noun = el.type === "time" ? "time" : "date";
-      if (el.min !== "" && value < el.min) return `Choose a ${noun} on or after ${el.min}.`;
-      if (el.max !== "" && value > el.max) return `Choose a ${noun} on or before ${el.max}.`;
+      if (el.min !== "" && value < el.min) return say("Choose a {noun} on or after {min}.", { noun, min: el.min });
+      if (el.max !== "" && value > el.max) return say("Choose a {noun} on or before {max}.", { noun, max: el.max });
       return null;
     }
     if (el.type === "number") {
       const n = Number(value);
-      if (Number.isNaN(n)) return "Enter a number.";
+      if (Number.isNaN(n)) return say("Enter a number.");
       const min = el.min === "" ? null : Number(el.min);
       const max = el.max === "" ? null : Number(el.max);
       if (min !== null && max !== null && (n < min || n > max)) {
-        return `Enter a number between ${min} and ${max}.`;
+        return say("Enter a number between {min} and {max}.", { min, max });
       }
-      if (min !== null && n < min) return `Enter ${min} or more.`;
-      if (max !== null && n > max) return `Enter ${max} or less.`;
+      if (min !== null && n < min) return say("Enter {min} or more.", { min });
+      if (max !== null && n > max) return say("Enter {max} or less.", { max });
     }
   }
   return null;
@@ -168,7 +169,7 @@ export function fieldProblem(el: Control, ask: string): string | null {
 export function wholeNumberProblem(typed: string): string | null {
   const value = typed.trim();
   if (value === "" || /^\d+$/.test(value)) return null;
-  return "Enter a whole number in digits only, for example 1000.";
+  return say("Enter a whole number in digits only, for example 1000.");
 }
 
 /** Props for a control this module both labels the error of and watches. */

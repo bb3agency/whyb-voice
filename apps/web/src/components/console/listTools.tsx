@@ -12,6 +12,7 @@ import { MoreHorizontal, LoaderCircle, Search, SlidersHorizontal } from "lucide-
 import { Menu, type MenuItem } from "@/components/arc/menu";
 import { SegmentedControl, type SegmentedOption } from "@/components/interior/segmented-control";
 import { SECONDARY_BUTTON, SECONDARY_BUTTON_SM } from "@/components/ui";
+import { say } from "@/lib/words/say";
 
 const PILLS =
   "min-w-0 [&_[role=radio]]:h-8.5 [&_[role=radio]]:rounded-lg [&_[role=radio]]:px-3 max-sm:[&_[role=radio]]:px-2.5 [&_[role=radio]]:text-body [&_[role=radio]_span]:text-[length:inherit] [&_[role=radio]_span]:text-inherit";
@@ -62,7 +63,7 @@ export function QuickFilters({
               aria-label={moreLabel}
               className="press inline-flex h-8.5 shrink-0 items-center rounded-lg border border-line bg-surface px-3 text-body text-ink-muted max-sm:px-2.5 hover:border-ink-faint hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:h-11"
             >
-              More
+              {say("More")}
             </button>
           }
         />
@@ -110,8 +111,8 @@ export function FiltersButton({
     <button
       ref={buttonRef}
       type="button"
-      title="Filters"
-      aria-label={count > 0 ? `Filters, ${count} on` : "Filters"}
+      title={say("Filters")}
+      aria-label={count > 0 ? say("Filters, {count} on", { count }) : say("Filters")}
       aria-expanded={open}
       aria-controls={panelId}
       onClick={onToggle}

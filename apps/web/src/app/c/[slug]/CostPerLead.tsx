@@ -8,10 +8,11 @@ import type { Session } from "@/lib/api/client";
 import { useMe } from "@/lib/api/hooks";
 import { useCostPerResult, type CostWindow } from "@/lib/api/proof";
 import { useAccountCapabilities, type BusinessCapabilities } from "@/lib/businessCapabilities";
+import { say } from "@/lib/words/say";
 
 import { FoldSection, NOT_LOADED } from "./campaigns/FoldSection";
 
-const LEAD_LABEL = "Cost per lead, 7 days";
+const LEAD_LABEL = () => say("Cost per lead, 7 days");
 
 /** One figure from the 7-day window: its label, value and the count line under it. */
 interface Figure {
@@ -38,33 +39,33 @@ export function costFigure(
   const count = (n: number, one: string, many: string) => `${formatCount(n)} ${n === 1 ? one : many}`;
   if (caps.sells === false && goalLabels.length > 0) {
     return {
-      label: goalLabels.length === 1 ? `Cost per ${goalLabels[0]}, 7 days` : "Cost per goal reached, 7 days",
-      value: week.per_goal_inr == null ? "None yet" : formatINR(week.per_goal_inr),
+      label: goalLabels.length === 1 ? say("Cost per {goalLabels}, 7 days", { goalLabels: goalLabels[0] }) : say("Cost per goal reached, 7 days"),
+      value: week.per_goal_inr == null ? say("None yet") : formatINR(week.per_goal_inr),
       count: count(week.goals_reached, "call", "calls"),
-      each: goalLabels.length === 1 ? `per ${goalLabels[0]}` : "per goal reached",
+      each: goalLabels.length === 1 ? say("per {goalLabels}", { goalLabels: goalLabels[0] }) : say("per goal reached"),
       priced: week.per_goal_inr != null,
     };
   }
   if (caps.sells === false) {
     return {
-      label: "Cost per answered call, 7 days",
-      value: week.per_answered_call_inr == null ? "None yet" : formatINR(week.per_answered_call_inr),
-      count: count(week.answered_calls, "answered call", "answered calls"),
-      each: "per answered call",
+      label: say("Cost per answered call, 7 days"),
+      value: week.per_answered_call_inr == null ? say("None yet") : formatINR(week.per_answered_call_inr),
+      count: count(week.answered_calls, say("answered call"), say("answered calls")),
+      each: say("per answered call"),
       priced: week.per_answered_call_inr != null,
     };
   }
   return {
-    label: LEAD_LABEL,
-    value: week.per_lead_inr == null ? "No leads yet" : formatINR(week.per_lead_inr),
+    label: LEAD_LABEL(),
+    value: week.per_lead_inr == null ? say("No leads yet") : formatINR(week.per_lead_inr),
     count: count(week.leads, "lead", "leads"),
-    each: "per lead",
+    each: say("per lead"),
     priced: week.per_lead_inr != null,
   };
 }
 
 /** The row's name is short and the same for every business; what is priced is named inside it. */
-const ROW = { id: "cost-per-result", title: "Cost per result", tone: "settings", icon: IndianRupee } as const;
+const ROW = { id: "cost-per-result", get title() { return say("Cost per result"); }, tone: "settings", icon: IndianRupee } as const;
 
 /**
  * Rupees per result over the last 7 days (D-944), as one of the home screen's rows. A
@@ -82,15 +83,15 @@ export function CostPerLead({ session, href }: { session: Session; href: string 
   // Only with nothing to show: a failed refresh keeps the figure it had, under the notice.
   if (cost.error && !cost.data) {
     return (
-      <FoldSection {...ROW} value={NOT_LOADED}>
-        <ProblemNotice what="What each result cost did not load." error={cost.error} onRetry={() => void cost.refetch()} />
+      <FoldSection {...ROW} value={NOT_LOADED()}>
+        <ProblemNotice what={say("What each result cost did not load.")} error={cost.error} onRetry={() => void cost.refetch()} />
       </FoldSection>
     );
   }
   if (!cost.data) {
     return (
       <FoldSection {...ROW}>
-        <Skeleton rows={2} label="Working out what each result cost" />
+        <Skeleton rows={2} label={say("Working out what each result cost")} />
       </FoldSection>
     );
   }
@@ -104,7 +105,7 @@ export function CostPerLead({ session, href }: { session: Session; href: string 
     <FoldSection {...ROW} value={cost.error ? `Did not refresh. ${said}` : said}>
       {cost.error ? (
         <div className="mb-3">
-          <ProblemNotice what="What each result cost did not refresh." error={cost.error} onRetry={() => void cost.refetch()} />
+          <ProblemNotice what={say("What each result cost did not refresh.")} error={cost.error} onRetry={() => void cost.refetch()} />
         </div>
       ) : null}
       <p className="text-body text-ink-muted">{figure.label}</p>
@@ -113,7 +114,7 @@ export function CostPerLead({ session, href }: { session: Session; href: string 
         href={href}
         className="text-meta text-ink-muted underline decoration-ink/30 underline-offset-2 hover:text-ink touch:inline-flex touch:min-h-11 touch:items-center"
       >
-        {figure.count} for {formatINR(week.spent_inr)}
+        {say("{count} for {spent}", { count: figure.count, spent: formatINR(week.spent_inr) })}
       </Link>
     </FoldSection>
   );

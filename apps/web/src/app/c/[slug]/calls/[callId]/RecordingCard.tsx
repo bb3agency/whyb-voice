@@ -13,6 +13,7 @@ import {
 import type { CallDetail } from "@/lib/api/client";
 import { useClientRealm } from "@/lib/api/session";
 import { momentClock, momentSeekMs, type CallMoment } from "@/lib/callMoments";
+import { say, sayWith } from "@/lib/words/say";
 
 const MARK_TONE: Record<CallMoment["category"], PlayerMark["tone"]> = {
   details: "neutral",
@@ -121,23 +122,23 @@ export function RecordingCard({
           }}
         />
         <p className="text-meta text-ink-faint">
-          Only your team can play this.
+          {say("Only your team can play this.")}
         </p>
       </div>
     );
   }
   return (
     <div className="space-y-2">
-      {recording.error != null && <ProblemNotice what="The recording did not open." error={recording.error} />}
+      {recording.error != null && <ProblemNotice what={say("The recording did not open.")} error={recording.error} />}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <ActionButton variant="secondary" disabled={!access.allowed} status={status ?? (recording.isPending ? "pending" : "idle")} pendingLabel="Preparing…" onClick={() => {
+        <ActionButton variant="secondary" disabled={!access.allowed} status={status ?? (recording.isPending ? "pending" : "idle")} pendingLabel={say("Preparing…")} onClick={() => {
             asked.current = true;
             recording.mutate();
           }}>
           <AudioLines aria-hidden className="h-4 w-4" />
           {/* The whole name for a screen reader; the short one leaves room beside it on a phone. */}
           <span>
-            Listen <span className="max-sm:sr-only">to this call</span>
+            {sayWith("Listen {part}", { part: <span className="max-sm:sr-only">{say("to this call")}</span> })}
           </span>
         </ActionButton>
         {access.reason !== null && <p className="text-meta text-ink-muted">{access.reason}</p>}

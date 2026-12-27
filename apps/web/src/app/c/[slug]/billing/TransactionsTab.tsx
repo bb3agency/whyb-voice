@@ -6,6 +6,7 @@ import { ActionButton, useAsyncAction } from "@/components/arc/feedback";
 import { istDateStamp } from "@/components/ui";
 import { useWalletLedger, type WalletEntry } from "@/lib/api/wallet";
 import type { Session } from "@/lib/api/client";
+import { say } from "@/lib/words/say";
 
 import { WalletLedgerPanel } from "./WalletLedgerPanel";
 import type { TierLabels } from "./lots";
@@ -56,18 +57,18 @@ function WalletExport({ session, entries }: { session: Session; entries: WalletE
       link.click();
       URL.revokeObjectURL(url);
     },
-    { errorTitle: "Could not make the CSV" },
+    { errorTitle: say("Could not make the CSV") },
   );
   if (ledger.isPending || ledger.isError || entries.length === 0) return null;
   return (
     <ActionButton
       variant="secondary-sm"
       status={download.status}
-      successLabel="Downloaded"
+      successLabel={say("Downloaded")}
       onClick={() => download.run(entries)}
     >
       <Download className="h-3.5 w-3.5" aria-hidden />
-      Export CSV
+      {say("Export CSV")}
     </ActionButton>
   );
 }

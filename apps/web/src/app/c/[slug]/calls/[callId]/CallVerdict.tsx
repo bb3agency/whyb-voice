@@ -17,6 +17,7 @@ import {
 } from "@/lib/callReview";
 import { useLook } from "@/lib/look";
 import type { ResultFamily } from "@/lib/resultTone";
+import { say, sayWith } from "@/lib/words/say";
 
 import { OutcomeDot, isLive } from "../callColumns";
 
@@ -58,7 +59,7 @@ export function CallVerdict({
   const look = useLook();
   const live = isLive(detail);
   // Under the look the chip and the live band already say the call is on.
-  const heading = lead.heading ?? (live ? (look ? "After the call" : "On the line now") : detail.status === "completed" ? "Reading this call" : "No conversation");
+  const heading = lead.heading ?? (live ? (look ? say("After the call") : say("On the line now")) : detail.status === "completed" ? say("Reading this call") : say("No conversation"));
   const ended = callOutcome(detail);
   const verdict = (
     // The action follows the reason in the DOM, so on a phone it is above the fold and is
@@ -80,11 +81,10 @@ export function CallVerdict({
         )}
         {aside && (
           <p className="mt-1 text-meta text-ink-muted">
-            For your business:{" "}
-            <span className="inline-flex items-center gap-1.5 align-middle font-semibold text-ink">
+            {sayWith("For your business: {part}", { part: <span className="inline-flex items-center gap-1.5 align-middle font-semibold text-ink">
               {!look && aside === ended.words && heading !== ended.words && <OutcomeDot kind={ended.kind} />}
               {aside}
-            </span>
+            </span> })}
           </p>
         )}
       </div>
@@ -113,14 +113,14 @@ export function CallVerdict({
 function Summary({ detail }: { detail: CallDetail }) {
   const look = useLook();
   if (isLive(detail)) {
-    return <p className="text-body text-ink-muted">The summary is written when the call ends.</p>;
+    return <p className="text-body text-ink-muted">{say("The summary is written when the call ends.")}</p>;
   }
   if (detail.status !== "completed") return null;
 
   if (detail.summary_state === "pending" && !detail.summary) {
     return (
       <div role="status" aria-live="polite" className="max-w-prose space-y-2">
-        <p className="text-body text-ink-muted"><span className="text-shimmer">Writing the summary…</span></p>
+        <p className="text-body text-ink-muted"><span className="text-shimmer">{say("Writing the summary…")}</span></p>
         <div aria-hidden className="space-y-2">
           <div className="h-4 w-full animate-pulse rounded bg-ink/[0.06] motion-reduce:animate-none" />
           <div className="h-4 w-2/3 animate-pulse rounded bg-ink/[0.06] motion-reduce:animate-none" />
@@ -131,8 +131,7 @@ function Summary({ detail }: { detail: CallDetail }) {
   if (detail.summary_state === "failed" && !detail.summary) {
     return (
       <p className="max-w-prose text-body text-ink-muted">
-        Could not write a summary.
-        {detail.transcript?.length ? " Read the conversation." : ""}
+        {detail.transcript?.length ? say("Could not write a summary. Read the conversation.") : say("Could not write a summary.")}
       </p>
     );
   }
@@ -142,8 +141,8 @@ function Summary({ detail }: { detail: CallDetail }) {
     return (
       <p className="text-body text-ink-muted">
         {detail.transcript?.length
-          ? "No summary for this call. Read the conversation."
-          : "Nothing was said, so no summary."}
+          ? say("No summary for this call. Read the conversation.")
+          : say("Nothing was said, so no summary.")}
       </p>
     );
   }
@@ -151,7 +150,7 @@ function Summary({ detail }: { detail: CallDetail }) {
   const showLocal = !detail.summary;
   return (
     <div className={`max-w-prose ${look ? "" : "rounded-md bg-surface-muted px-4 py-3"}`}>
-      <p className="text-meta text-ink-muted">Summary</p>
+      <p className="text-meta text-ink-muted">{say("Summary")}</p>
       <p
         lang={langAttr(showLocal ? detail.summary_language : detail.notes_language)}
         className="mt-1 text-transcript text-ink [text-wrap:pretty]"
@@ -173,12 +172,12 @@ function EnglishOnItsWay({ state }: { state: CallDetail["translation_state"] }) 
   if (state === "pending") {
     return (
       <p role="status" aria-live="polite" className="mt-2 text-meta text-ink-muted">
-        <span className="text-shimmer">Translating…</span>
+        <span className="text-shimmer">{say("Translating…")}</span>
       </p>
     );
   }
   if (state === "failed") {
-    return <p className="mt-2 text-meta text-ink-muted">No English yet.</p>;
+    return <p className="mt-2 text-meta text-ink-muted">{say("No English yet.")}</p>;
   }
   return null;
 }
@@ -216,13 +215,13 @@ function NextSteps({
   return (
     <dl className="max-w-2xl divide-y divide-line border-y border-line">
       {goal && (
-        <Row term="Goal">
+        <Row term={say("Goal")}>
           {!goalSaid && <span className="block font-semibold">{goal.verdict}</span>}
           {goal.goals.length === 1 ? (
             <span className="block">{goal.goals[0]}</span>
           ) : goal.goals.length > 1 ? (
             <>
-              <span className="block">Any of:</span>
+              <span className="block">{say("Any of:")}</span>
               <ul className="list-disc pl-5">
                 {goal.goals.map((name) => (
                   <li key={name}>{name}</li>
@@ -234,14 +233,14 @@ function NextSteps({
         </Row>
       )}
       {cameTo && insightRows && (
-        <Row term="Came to">
+        <Row term={say("Came to")}>
           <ResultChip family={insightRows.family} className="whitespace-normal!">
             {cameTo}
           </ResultChip>
         </Row>
       )}
       {(step || also) && (
-        <Row term="Next step">
+        <Row term={say("Next step")}>
           {step?.text}
           {step?.note && <Aside>{step.note}</Aside>}
           {also && (step ? <Aside>{also.text}</Aside> : also.text)}
@@ -249,7 +248,7 @@ function NextSteps({
         </Row>
       )}
       {callback && (
-        <Row term="Call-back">
+        <Row term={say("Call-back")}>
           <span className={`tabular-nums ${callback.overdue ? "font-semibold text-warn" : ""}`}>
             {goalLed && !look && (
               <span className="mr-1.5 inline-flex align-middle">
@@ -259,7 +258,7 @@ function NextSteps({
             {/* The day and time stay on one line. */}
             {callback.at ? `${callback.words} ${callback.at.replaceAll(" ", "\u00a0")}` : callback.words}
           </span>
-          {callback.overdue ? <span className="block font-semibold text-warn">Overdue</span> : null}
+          {callback.overdue ? <span className="block font-semibold text-warn">{say("Overdue")}</span> : null}
           {callback.why && <Aside>{callback.why}</Aside>}
           {callback.reason && <Aside>{callback.reason}</Aside>}
           {callback.nextTry && <Aside>{callback.nextTry}</Aside>}

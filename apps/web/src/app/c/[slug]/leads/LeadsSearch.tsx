@@ -4,6 +4,7 @@ import type { RefObject } from "react";
 
 import { SearchField } from "@/components/arc/search-field";
 import { isImeComposing } from "@/lib/imeEnter";
+import { say } from "@/lib/words/say";
 
 /**
  * THE TWO WAYS TO FIND SOMEBODY, behind the search button over the list: by name or last digits, and by
@@ -32,12 +33,12 @@ export function LeadsSearch({
               goes to it. The API caps `search` at 60 characters and 422s beyond it. */}
         <SearchField
           ref={box}
-          label="Search leads"
+          label={say("Search leads")}
           hideLabel
           value={search}
           onValueChange={onSearch}
           maxLength={60}
-          placeholder="Name or last digits"
+          placeholder={say("Name or last digits")}
           slashToFocus
           deferred
         />
@@ -56,7 +57,7 @@ export function LeadsSearch({
         }}
       >
         <SearchField
-          label="Find leads by what they asked for"
+          label={say("Find leads by what they asked for")}
           hideLabel
           value={ask}
           onValueChange={onAsk}
@@ -66,8 +67,8 @@ export function LeadsSearch({
             onAskSubmit();
           }}
           maxLength={2000}
-          clearLabel="Clear the question"
-          placeholder="What did they ask for?"
+          clearLabel={say("Clear the question")}
+          placeholder={say("What did they ask for?")}
         />
       </form>
     </div>

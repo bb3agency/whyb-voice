@@ -7,6 +7,7 @@ import { liveRatePhrase, useLiveRate } from "@/lib/api/liveRate";
 import { useClientRealm } from "@/lib/api/session";
 import { BAR_STATUS } from "@/components/console/statusPill";
 import { formatCountOf } from "@/components/ui";
+import { say } from "@/lib/words/say";
 
 /** The wire value of a call that is happening now (`calls.status`). */
 export const LIVE_STATUS = "in_progress";
@@ -55,7 +56,7 @@ export function useLiveNow(slug: string): LiveNow {
   const live = useCalls(session, { status: LIVE_STATUS, limit: LIVE_PAGE });
   // What they cost a minute (W9.3), from the server, for a reader with billing access and
   // only while a call runs.
-  const billing = useWriteAccess(session, "billing:read", "see what calls cost").allowed;
+  const billing = useWriteAccess(session, "billing:read", say("see what calls cost")).allowed;
   const rate = useLiveRate(session, billing && (live.data?.length ?? 0) > 0);
   const money = billing ? liveRatePhrase(rate.data) : null;
   const none = live.data !== undefined && !(live.data.length > 0);
@@ -64,16 +65,16 @@ export function useLiveNow(slug: string): LiveNow {
   if (live.isPending) return { words: null, label: "", href: log, live: false };
   if (live.isError) {
     return {
-      words: "Calls not checked",
-      label: "Live calls: could not check. Open Calls to try again.",
-      title: "We could not check for calls in progress. Open Calls to try again.",
+      words: say("Calls not checked"),
+      label: say("Live calls: could not check. Open Calls to try again."),
+      title: say("We could not check for calls in progress. Open Calls to try again."),
       href: log,
       live: false,
     };
   }
   // Nothing live, or an answer that is not a list: "undefined calls" is no news.
   if (none) {
-    const words = today === undefined ? null : today === 0 ? "No calls today" : `${formatCountOf(today, "call")} today`;
+    const words = today === undefined ? null : today === 0 ? say("No calls today") : say("{today} today", { today: formatCountOf(today, "call") });
     return { words, label: words ?? "", href: log, live: false };
   }
   const count = live.data.length;
@@ -83,8 +84,8 @@ export function useLiveNow(slug: string): LiveNow {
   // call log filtered to the ones in progress.
   const only = count === 1 ? live.data[0] : undefined;
   return {
-    words: `${label} ${noun} now`,
-    label: `${label} ${noun} in progress now${money ? `, ${money}` : ""}`,
+    words: say("{label} {noun} now", { label, noun }),
+    label: say("{label} {noun} in progress now{money}", { label, noun, money: money ? `, ${money}` : "" }),
     title: money ?? undefined,
     href: href(only ? `/c/${slug}/calls/${only.id}` : `/c/${slug}/calls?status=${LIVE_STATUS}`),
     live: true,

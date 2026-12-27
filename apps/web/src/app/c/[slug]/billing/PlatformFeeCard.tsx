@@ -58,7 +58,7 @@ export function PlatformFeeCard({ session, row = false }: { session: Session; ro
      failed re-read would bring it back with "Do not pay again" forgotten and a live Pay button. */
   if (!fee.data && (fee.isLoading || fee.error))
     return (
-      <FeeBox row={row} value={fee.isLoading ? null : NOT_LOADED}>
+      <FeeBox row={row} value={fee.isLoading ? null : NOT_LOADED()}>
         {fee.isLoading ? (
           <Skeleton rows={2} label="Loading the platform fee" />
         ) : (
@@ -313,7 +313,7 @@ function FeeBody({ session, fee, row }: { session: Session; fee: PlatformFee; ro
       ) : null}
       {stage.at === "unverified" && !landed && (
         <NoticeBox tone="warn" role="alert" title="Do not pay again">
-          <p>{answeredBy(stage.problem)?.message ?? UNCONFIRMED}</p>
+          <p>{answeredBy(stage.problem)?.message ?? UNCONFIRMED()}</p>
           {answeredBy(stage.problem)?.remediation ? <p>{answeredBy(stage.problem)?.remediation}</p> : null}
           <p>
             Reference{" "}

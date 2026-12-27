@@ -233,10 +233,10 @@ export function IntegrationsScreen() {
           info={<p>Each destination gets them as they happen, signed so your system knows they came from us.</p>}
           value={
             <RowValue
-              chip={cutOff ? "Not connected" : paused > 0 ? `${formatCount(paused)} paused` : options.isError && !options.data ? NOT_LOADED : null}
+              chip={cutOff ? "Not connected" : paused > 0 ? `${formatCount(paused)} paused` : options.isError && !options.data ? NOT_LOADED() : null}
               tone={cutOff ? "stop" : "warn"}
             >
-              {endpoints.data ? placesInWords(live) : endpoints.isLoading ? null : NOT_LOADED}
+              {endpoints.data ? placesInWords(live) : endpoints.isLoading ? null : NOT_LOADED()}
             </RowValue>
           }
           done={live.length > 0 && !cutOff && paused === 0}

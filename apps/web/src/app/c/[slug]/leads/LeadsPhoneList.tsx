@@ -13,6 +13,7 @@ import { useLeadNouns } from "@/lib/businessCapabilities";
 import { useStageLabel } from "@/lib/api/leadStages";
 import type { Lead } from "@/lib/api/leads";
 import { stageResult } from "@/lib/resultTone";
+import { say } from "@/lib/words/say";
 
 import { LastCallChip } from "./LastCallChip";
 import { cellValue } from "./leadsTable";
@@ -52,7 +53,7 @@ export function LeadsPhoneList({
   );
   const today = istDateStamp();
   return (
-    <PersonList label={nouns.Leads} hint="Swipe right to call, left for more.">
+    <PersonList label={nouns.Leads} hint={say("Swipe right to call, left for more.")}>
       {items.map((lead) => {
         const [saving, refused, error] = editOf(kit.edits, lead.id);
         return (
@@ -117,7 +118,7 @@ const LeadRow = memo(function LeadRow({
                   type="checkbox"
                   checked={ticked}
                   onChange={() => toggleRow(lead.id)}
-                  aria-label={`Select ${target.name}`}
+                  aria-label={say("Select {name}", { name: target.name })}
                 />
               </span>
             }

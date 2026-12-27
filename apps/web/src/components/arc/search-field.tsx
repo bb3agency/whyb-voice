@@ -23,6 +23,7 @@ import clsx from "clsx";
 
 import { FIELD_INLINE_ICON, FIELD_LABEL } from "@/components/ui";
 import { isImeComposing } from "@/lib/imeEnter";
+import { say } from "@/lib/words/say";
 
 export type SearchFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "onChange"> & {
   label: string;
@@ -55,7 +56,7 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
     deferred = false,
     onSearch,
     debounceMs = 300,
-    clearLabel = "Clear search",
+    clearLabel = say("Clear search"),
     slashToFocus = false,
     className,
     id,

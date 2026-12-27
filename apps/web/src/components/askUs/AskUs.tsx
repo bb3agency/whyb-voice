@@ -18,13 +18,14 @@ import {
 } from "@/lib/api/clientRequests";
 import type { Session } from "@/lib/api/client";
 import { useOwnAccess } from "@/lib/api/hooks";
+import { say } from "@/lib/words/say";
 
 /** What the last request of this kind came to, in the words the place that asked shows. */
 export function requestLine(request: ClientRequest): string {
-  if (request.status === "open") return `Asked on ${formatISTDayShort(request.created_at)}. We will tell you here.`;
+  if (request.status === "open") return say("Asked on {createdAt}. We will tell you here.", { createdAt: formatISTDayShort(request.created_at) });
   const answer = request.answer ? ` ${request.answer}` : "";
-  if (request.status === "declined") return `We said no on ${formatISTDayShort(request.resolved_at)}.${answer}`;
-  return `Done on ${formatISTDayShort(request.resolved_at)}.${answer}`;
+  if (request.status === "declined") return say("We said no on {resolvedAt}.{answer}", { resolvedAt: formatISTDayShort(request.resolved_at), answer });
+  return say("Done on {resolvedAt}.{answer}", { resolvedAt: formatISTDayShort(request.resolved_at), answer });
 }
 
 /**
@@ -57,7 +58,7 @@ export function AskUs({
   className?: string;
 }) {
   const asked = useClientRequests(session);
-  const write = useOwnAccess(session, "org:manage", "ask us for this");
+  const write = useOwnAccess(session, "org:manage", say("ask us for this"));
   const [open, setOpen] = useState(false);
   const reasonId = useId();
   const request = requestFor(asked.data, kind, subject);
@@ -83,11 +84,11 @@ export function AskUs({
         aria-describedby={!write.allowed && write.reason ? reasonId : undefined}
         onClick={() => setOpen(true)}
       >
-        {request ? "Ask again" : children}
+        {request ? say("Ask again") : children}
       </button>
       {!write.allowed && write.reason ? (
         <span id={reasonId} className="ml-1 text-meta text-ink-muted">
-          {write.unknown || session.impersonateOrg ? write.reason : "Only an owner can ask."}
+          {write.unknown || session.impersonateOrg ? write.reason : say("Only an owner can ask.")}
         </span>
       ) : null}
       {open ? <AskBox session={session} kind={kind} subject={subject} onClose={() => setOpen(false)} /> : null}
@@ -108,7 +109,7 @@ function AskBox({
 }) {
   const words = REQUEST_WORDS[kind];
   const ask = useAskUs(session);
-  const feedback = useActionFeedback(ask, { errorDisplay: "inline", successToast: "Sent. We will tell you here." });
+  const feedback = useActionFeedback(ask, { errorDisplay: "inline", successToast: say("Sent. We will tell you here.") });
   // Closed from the outcome: only `run` raises the toast from its own promise, which still settles
   // after this box is gone.
   useEffect(() => {
@@ -134,10 +135,10 @@ function AskBox({
       actions={
         <>
           <ActionButton variant="secondary" onClick={onClose} disabled={pending}>
-            No
+            {say("No")}
           </ActionButton>
-          <ActionButton status={feedback.status} pendingLabel="Asking…" successLabel="Asked" onClick={send}>
-            Yes, ask
+          <ActionButton status={feedback.status} pendingLabel={say("Asking…")} successLabel={say("Asked")} onClick={send}>
+            {say("Yes, ask")}
           </ActionButton>
         </>
       }
@@ -147,7 +148,7 @@ function AskBox({
           <Field
             label={words.note.label}
             hint={words.note.hint}
-            error={missing && note.trim() === "" ? "Write it in a few words." : null}
+            error={missing && note.trim() === "" ? say("Write it in a few words.") : null}
           >
             {(control) => (
               <textarea

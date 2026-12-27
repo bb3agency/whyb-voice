@@ -23,6 +23,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, X } from "lucide-react";
 import clsx from "clsx";
 
 import { ScrollRegion } from "@/components/ui";
+import { say } from "@/lib/words/say";
 
 import { Field, FIELD_PRESS, pressedBox } from "./field";
 import { Popover } from "./popover";
@@ -77,9 +78,9 @@ export function Calendar({
   isDisabled,
   initialMonth,
   rangeAnchor = null,
-  label = "Choose a date",
-  previousMonthLabel = "Previous month",
-  nextMonthLabel = "Next month",
+  label = say("Choose a date"),
+  previousMonthLabel = say("Previous month"),
+  nextMonthLabel = say("Next month"),
   todayLabel = "today",
   focusOnMount = false,
 }: CalendarProps) {
@@ -264,9 +265,9 @@ export function DatePicker({
   min,
   max,
   isDisabled,
-  placeholder = "Choose a date",
+  placeholder = say("Choose a date"),
   clearable = false,
-  clearLabel = "Clear the date",
+  clearLabel = say("Clear the date"),
   disabled = false,
   className,
 }: DatePickerProps) {
@@ -325,13 +326,13 @@ export type DateRangePreset = { label: string; range: () => DateRange };
 /** The everyday spans, all ending today in India. */
 export function defaultRangePresets(): DateRangePreset[] {
   return [
-    { label: "Today", range: () => ({ start: todayIST(), end: todayIST() }) },
-    { label: "Yesterday", range: () => ({ start: addDays(todayIST(), -1), end: addDays(todayIST(), -1) }) },
-    { label: "Last 7 days", range: () => ({ start: addDays(todayIST(), -6), end: todayIST() }) },
-    { label: "Last 30 days", range: () => ({ start: addDays(todayIST(), -29), end: todayIST() }) },
-    { label: "This month", range: () => ({ start: startOfMonth(todayIST()), end: todayIST() }) },
+    { label: say("Today"), range: () => ({ start: todayIST(), end: todayIST() }) },
+    { label: say("Yesterday"), range: () => ({ start: addDays(todayIST(), -1), end: addDays(todayIST(), -1) }) },
+    { label: say("Last 7 days"), range: () => ({ start: addDays(todayIST(), -6), end: todayIST() }) },
+    { label: say("Last 30 days"), range: () => ({ start: addDays(todayIST(), -29), end: todayIST() }) },
+    { label: say("This month"), range: () => ({ start: startOfMonth(todayIST()), end: todayIST() }) },
     {
-      label: "Last month",
+      label: say("Last month"),
       range: () => {
         const start = addMonths(startOfMonth(todayIST()), -1);
         return { start, end: endOfMonth(start) };
@@ -373,12 +374,12 @@ export function DateRangePicker({
   min,
   max,
   presets = defaultRangePresets(),
-  presetsLabel = "Quick ranges",
-  placeholder = "Choose dates",
-  pickStartHint = "Choose the first day.",
-  pickEndHint = "Now choose the last day.",
+  presetsLabel = say("Quick ranges"),
+  placeholder = say("Choose dates"),
+  pickStartHint = say("Choose the first day."),
+  pickEndHint = say("Now choose the last day."),
   clearable = true,
-  clearLabel = "Clear the dates",
+  clearLabel = say("Clear the dates"),
   disabled = false,
   className,
 }: DateRangePickerProps) {

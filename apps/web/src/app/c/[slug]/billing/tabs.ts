@@ -12,10 +12,12 @@
  * retired values still resolve: `credits` opens the Add credit drawer over the default
  * view, and `overview` lands on `usage`, which is what the Overview tab is called in an address.
  */
+import { say } from "@/lib/words/say";
+
 export const BILLING_VIEWS = [
-  { value: "usage", label: "Overview" },
-  { value: "transactions", label: "Payments" },
-  { value: "statements", label: "Statements" },
+  { value: "usage", get label() { return say("Overview"); } },
+  { value: "transactions", get label() { return say("Payments"); } },
+  { value: "statements", get label() { return say("Statements"); } },
 ] as const;
 
 export type BillingView = (typeof BILLING_VIEWS)[number]["value"];

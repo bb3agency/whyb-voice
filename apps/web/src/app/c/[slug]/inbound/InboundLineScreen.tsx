@@ -1238,7 +1238,7 @@ function CallsSection({ line, slug }: { line: InboundLine; slug: string }) {
       title="Calls taken"
       tone="progress"
       hint="The latest calls to this line."
-      value={calls.data ? (last ? `Last ${formatIST(last)}` : calls.data.length === 0 ? "None yet" : undefined) : calls.isError ? NOT_LOADED : undefined}
+      value={calls.data ? (last ? `Last ${formatIST(last)}` : calls.data.length === 0 ? "None yet" : undefined) : calls.isError ? NOT_LOADED() : undefined}
     >
       {calls.isLoading ? (
         <Skeleton rows={2} label="Loading this line's calls" />

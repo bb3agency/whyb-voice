@@ -19,6 +19,7 @@ import { lightGround } from "@/lib/light/palettes";
 import { formatPayableINR } from "@/lib/numberDisplay";
 
 import { Why } from "@/components/why";
+import { say } from "@/lib/words/say";
 import { firstLapse, formatISTDate, formatWhole, pricedTiers, type WalletLots } from "./lots";
 
 /**
@@ -79,11 +80,11 @@ export function WalletHero({
 
   return (
     // The one thing this page is about stands on our light.
-    <section aria-label="Your calling credit" className="rounded-[20px] p-3 sm:p-3.5 print:p-0" style={lightGround("green")}>
+    <section aria-label={say("Your calling credit")} className="rounded-[20px] p-3 sm:p-3.5 print:p-0" style={lightGround("green")}>
       <Panel>
         <div className="flex flex-wrap items-center gap-x-10 gap-y-4">
           <div className="min-w-0 sm:mr-auto">
-            <h2 className="text-body text-ink-muted">Calling credit</h2>
+            <h2 className="text-body text-ink-muted">{say("Calling credit")}</h2>
             {/* `formatINR` formats the server's digits and never parses them (hard rule 7). */}
             <p
               className={`pt-1.5 text-[clamp(1.75rem,8vw,2.25rem)] font-semibold leading-none tracking-tight tabular-nums [overflow-wrap:anywhere] ${
@@ -101,30 +102,28 @@ export function WalletHero({
                 // The working, so an owner who doubts the days can see what they came from.
                 hint={
                   wallet.runway.daily_burn_inr !== null && !wallet.runway.beyond_horizon
-                    ? `about ${formatINR(wallet.runway.daily_burn_inr)} a day`
+                    ? say("about {dailyBurn} a day", { dailyBurn: formatINR(wallet.runway.daily_burn_inr) })
                     : undefined
                 }
               />
             )}
             {/* One figure per voice quality, from the lot queue (D-547). */}
             {pricedTiers(lots).map((tier) => (
-              <Figure key={tier.voice_tier} label={`On ${tier.label}`} value={`About ${formatWhole(tier.minutes_left ?? "")} min`} />
+              <Figure key={tier.voice_tier} label={say("On {label}", { label: tier.label })} value={`About ${formatWhole(tier.minutes_left ?? "")} min`} />
             ))}
-            {spentThisMonth !== undefined && <Figure label="Spent on calls this month" value={formatINR(spentThisMonth)} />}
+            {spentThisMonth !== undefined && <Figure label={say("Spent on calls this month")} value={formatINR(spentThisMonth)} />}
           </dl>
         </div>
         {(owed !== null || (lapse && lapseDay) || trial !== null) && (
           <div className="mt-3 space-y-1.5 border-t border-line pt-3">
             {owed !== null && (
               <div className="text-body">
-                <p className="font-semibold text-danger">You owe {formatPayableINR(owed)}</p>
+                <p className="font-semibold text-danger">{say("You owe {owed}", { owed: formatPayableINR(owed) })}</p>
                 {/* Read off the SIGN of the server's string, never a parsed number. */}
-                <p className="text-ink-muted">Your next top-up clears this first.</p>
+                <p className="text-ink-muted">{say("Your next top-up clears this first.")}</p>
                 <Why>
                   <p>
-                    A call in progress is finished rather than cut off, so the balance can dip a
-                    little below zero. What is left of your next top-up opens as new credit at
-                    that purchase&rsquo;s rates.
+                    {say("A call in progress is finished rather than cut off, so the balance can dip a little below zero. What is left of your next top-up opens as new credit at that purchase’s rates.")}
                   </p>
                 </Why>
               </div>
@@ -133,7 +132,7 @@ export function WalletHero({
               /* D-900: the date is on screen; the term behind it is under "Your credit, by
                  purchase" and in "What calls cost". */
               <p className="text-meta text-ink-muted">
-                {formatINR(lapse.credits_remaining)} expires on {lapseDay} if unused
+                {say("{creditsRemaining} expires on {lapseDay} if unused", { creditsRemaining: formatINR(lapse.credits_remaining), lapseDay })}
               </p>
             )}
             {trial !== null && (
@@ -141,7 +140,7 @@ export function WalletHero({
                  calls, so the trial is a quiet fact here rather than a paragraph. */
               <p className="flex items-center gap-1.5 text-meta text-brand-strong dark:text-brand-bright">
                 <CircleDashed aria-hidden className="h-3.5 w-3.5 shrink-0" />
-                <span>Free trial · calls free until {trialEndsAt(trial)}</span>
+                <span>{say("Free trial · calls free until {trial}", { trial: trialEndsAt(trial) })}</span>
               </p>
             )}
           </div>
@@ -182,7 +181,7 @@ export function WalletNotice({
            account that was running, and nothing has on a new one. */
         role={dayOne ? "status" : "alert"}
         tone={dayOne ? "neutral" : "stop"}
-        word={dayOne ? "Not started" : "Stopped"}
+        word={dayOne ? say("Not started") : say("Stopped")}
         title={dayOne ? HERO_COPY.dayOneTitle : HERO_COPY.stoppedTitle}
         why={
           /* `funded === null`: the history has not arrived, so the sentence must be
@@ -195,8 +194,8 @@ export function WalletNotice({
     );
   if (state === "low")
     return (
-      <Notice role="status" tone="warn" word="Low" title={HERO_COPY.lowTitle}>
-        {formatPayableINR(wallet.balance_inr)} left. All calls stop at ₹0.
+      <Notice role="status" tone="warn" word={say("Low")} title={HERO_COPY.lowTitle}>
+        {say("{balance} left. All calls stop at ₹0.", { balance: formatPayableINR(wallet.balance_inr) })}
       </Notice>
     );
   return null;
@@ -209,15 +208,13 @@ export function WalletNotice({
  * adding credit restarts both. The first is on screen; the other two are behind "Why?".
  */
 export const HERO_COPY = {
-  stoppedTitle: "Credit ran out. All calls stopped.",
-  stoppedLine: "No outgoing calls. Agents don't answer incoming ones.",
-  stoppedWhy:
-    "Callers hear a short apology that gives no reason and says nothing about your account. Add credit and answering, campaigns and call-backs all start again straight away.",
-  dayOneTitle: "Add credit to start calling",
-  dayOneLine: "Until then, agents won't call or answer.",
-  dayOneWhy:
-    "Callers hear a short apology that gives no reason and says nothing about your account. Add credit and answering, campaigns and call-backs start straight away.",
-  lowTitle: "Credit is running low",
+  get stoppedTitle() { return say("Credit ran out. All calls stopped."); },
+  get stoppedLine() { return say("No outgoing calls. Agents don't answer incoming ones."); },
+  get stoppedWhy() { return say("Callers hear a short apology that gives no reason and says nothing about your account. Add credit and answering, campaigns and call-backs all start again straight away."); },
+  get dayOneTitle() { return say("Add credit to start calling"); },
+  get dayOneLine() { return say("Until then, agents won't call or answer."); },
+  get dayOneWhy() { return say("Callers hear a short apology that gives no reason and says nothing about your account. Add credit and answering, campaigns and call-backs start straight away."); },
+  get lowTitle() { return say("Credit is running low"); },
 } as const;
 
 /**
@@ -226,11 +223,11 @@ export const HERO_COPY = {
  * there is no number, and a reason is not worth a line on the balance.
  */
 function runwayFigure(runway: Runway): { label: string; value: string } | null {
-  if (runway.beyond_horizon) return { label: "Lasts at this pace", value: "Over a year" };
+  if (runway.beyond_horizon) return { label: say("Lasts at this pace"), value: say("Over a year") };
   if (runway.basis !== "projected" || runway.days === null) return null;
   return runway.days < 1
-    ? { label: "Lasts", value: "Less than a day" }
-    : { label: "Lasts about", value: formatCountOf(runway.days, "day") };
+    ? { label: say("Lasts"), value: say("Less than a day") }
+    : { label: say("Lasts about"), value: formatCountOf(runway.days, "day") };
 }
 
 /** The state of the credit: its word as a chip, a bold line, one short line, "Why?". */

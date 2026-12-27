@@ -8,6 +8,7 @@ import { SECONDARY_BUTTON_SM } from "@/components/ui";
 import { ApiProblem, apiRequest, type CallDetail, type Session } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { useMe, useWriteAccess, type WriteAccess } from "@/lib/api/hooks";
+import { say } from "@/lib/words/say";
 
 /**
  * THE UNREDACTED TRANSCRIPT AND THE RECORDING — the audited reads on this screen,
@@ -60,13 +61,13 @@ export function RawTranscriptControl({
         onClick={onToggle}
         title={
           access.allowed
-            ? "Shows the full text, personal details included."
+            ? say("Shows the full text, personal details included.")
             : (access.reason ?? undefined)
         }
         className={`${SECONDARY_BUTTON_SM} shrink-0`}
       >
         <Icon className="h-3.5 w-3.5" />
-        {pending ? "Opening…" : showRaw ? "Hide full transcript" : "Show full transcript"}
+        {pending ? say("Opening…") : showRaw ? say("Hide full transcript") : say("Show full transcript")}
       </button>
     </div>
   );
@@ -75,7 +76,7 @@ export function RawTranscriptControl({
 /** May this session play a call's recording? The recording's routes ask `calls:read_raw`, as
  *  the full transcript's do: the owner's, and never staff's. */
 export function useListenAccess(session: Session): WriteAccess {
-  return useWriteAccess(session, "calls:read_raw", "play recordings");
+  return useWriteAccess(session, "calls:read_raw", say("play recordings"));
 }
 
 export interface RawTranscriptAccess {
@@ -102,12 +103,12 @@ export function useRawTranscriptAccess(session: Session): RawTranscriptAccess {
   if (me.error) {
     return {
       allowed: false,
-      reason: "Could not check your access. Reload to try again.",
+      reason: say("Could not check your access. Reload to try again."),
     };
   }
   if (!me.data) return { allowed: false, reason: null };
   if (!me.data.permissions.includes("calls:read_raw")) {
-    return { allowed: false, reason: "The full transcript is for account owners." };
+    return { allowed: false, reason: say("The full transcript is for account owners.") };
   }
   return { allowed: true, reason: null };
 }
@@ -196,7 +197,7 @@ export function useRecordingDownload(session: Session, callId: string) {
  */
 function downloadRefusal(error: unknown): string {
   if (error instanceof ApiProblem) return error.message;
-  return "Download failed. Try again in a moment.";
+  return say("Download failed. Try again in a moment.");
 }
 
 /** "Download recording", beside the player's speed and volume. Owner-only, like playing. */
@@ -209,14 +210,14 @@ export function DownloadRecordingButton({ session, callId }: { session: Session;
       <ActionButton
         variant="secondary-sm"
         status={feedback.status}
-        pendingLabel="Preparing…"
-        successLabel="Downloaded"
+        pendingLabel={say("Preparing…")}
+        successLabel={say("Downloaded")}
         onClick={() => feedback.run()}
-        aria-label="Download recording"
-        title="Download recording"
+        aria-label={say("Download recording")}
+        title={say("Download recording")}
       >
         <Download className="h-3.5 w-3.5" aria-hidden="true" />
-        <span className="max-sm:sr-only">Download</span>
+        <span className="max-sm:sr-only">{say("Download")}</span>
       </ActionButton>
       {download.error != null && (
         <p role="alert" className="basis-full text-meta text-danger">

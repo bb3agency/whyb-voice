@@ -48,6 +48,7 @@ import { NoticeBox, formatIST } from "@/components/ui";
 import { maintenanceFromProblem, useMaintenanceBanner, type ClientMaintenance } from "@/lib/api/maintenance";
 import { useClientRealm } from "@/lib/api/session";
 import { useLastAnswer } from "@/lib/lastAnswer";
+import { say, sayGiven, sayWith } from "@/lib/words/say";
 
 /**
  * Roughly how long until the platform is back, from the server's own count.
@@ -56,11 +57,11 @@ import { useLastAnswer } from "@/lib/lastAnswer";
  * useful sentence, and "back in 0 minutes" beside a door that is still shut is not.
  */
 function backIn(seconds: number | null): string {
-  if (seconds === null) return "shortly";
+  if (seconds === null) return say("shortly");
   const minutes = Math.ceil(seconds / 60);
-  if (minutes <= 1) return "in less than a minute";
-  if (minutes < 90) return `in about ${minutes} minutes`;
-  return `in about ${Math.round(minutes / 60)} hours`;
+  if (minutes <= 1) return say("in less than a minute");
+  if (minutes < 90) return say("in about {minutes} minutes", { minutes });
+  return say("in about {minutes} hours", { minutes: Math.round(minutes / 60) });
 }
 
 /**
@@ -93,14 +94,14 @@ export function MaintenanceBanner() {
     <NoticePill
       icon={Wrench}
       tone="info"
-      title="Maintenance"
-      brief={`${formatIST(shown.starts_at)} to ${formatIST(shown.ends_at)}. Your numbers keep ringing`}
+      title={say("Maintenance")}
+      brief={say("{startsAt} to {endsAt}. Your numbers keep ringing", { startsAt: formatIST(shown.starts_at), endsAt: formatIST(shown.ends_at) })}
       details={
         <>
           <p>
-            {formatIST(shown.starts_at)} to {formatIST(shown.ends_at)}.
+            {say("{startsAt} to {endsAt}.", { startsAt: formatIST(shown.starts_at), endsAt: formatIST(shown.ends_at) })}
           </p>
-          <p>The dashboard closes. Your phone numbers keep ringing.</p>
+          <p>{say("The dashboard closes. Your phone numbers keep ringing.")}</p>
           {reason}
         </>
       }
@@ -109,11 +110,11 @@ export function MaintenanceBanner() {
     <NoticePill
       icon={Wrench}
       tone="look"
-      title="Maintenance starts soon"
-      brief={`Back by ${formatIST(shown.ends_at)}`}
+      title={say("Maintenance starts soon")}
+      brief={say("Back by {endsAt}", { endsAt: formatIST(shown.ends_at) })}
       details={
         <>
-          <p>Your work is safe. Back by {formatIST(shown.ends_at)}.</p>
+          <p>{say("Your work is safe. Back by {endsAt}.", { endsAt: formatIST(shown.ends_at) })}</p>
           {reason}
         </>
       }
@@ -137,23 +138,21 @@ export function MaintenanceGate({ children }: { children: ReactNode }) {
     <Panel>
       <NoticeBox
         tone="warn"
-        title={<h2 className="text-heading">WHYB Voice is down for planned maintenance</h2>}
+        title={<h2 className="text-heading">{say("WHYB Voice is down for planned maintenance")}</h2>}
       >
         {/* THE OPERATOR'S OWN SENTENCE, VERBATIM. It is what the client was emailed and
             what they read in the banner; re-wording it here would give them two accounts
             of one outage. */}
-        <p className="mt-2 max-w-prose">{shut.detail}</p>
+        <p className="mt-2 max-w-prose">{sayGiven(shut.detail)}</p>
         <p className="mt-3 max-w-prose">
-          We expect to be back <span className="font-semibold">{backIn(shut.retryAfterSeconds)}</span>.
-          Reload this page then.
+          {sayWith("We expect to be back {part}. Reload this page then.", { part: <span className="font-semibold">{backIn(shut.retryAfterSeconds)}</span> })}
         </p>
         <ul className="mt-3 max-w-prose list-disc space-y-1 pl-5">
           <li>
-            <span className="font-semibold">Your phone numbers keep ringing.</span> Callers
-            hear when to call back.
+            {sayWith("{part} Callers hear when to call back.", { part: <span className="font-semibold">{say("Your phone numbers keep ringing.")}</span> })}
           </li>
-          <li>A running campaign pauses and will resume by itself.</li>
-          <li>Nothing is deleted.</li>
+          <li>{say("A running campaign pauses and will resume by itself.")}</li>
+          <li>{say("Nothing is deleted.")}</li>
         </ul>
       </NoticeBox>
     </Panel>

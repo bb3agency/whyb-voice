@@ -144,7 +144,7 @@ export function SpeedToLead({
       tone="results"
       icon={Timer}
       info={SPEED_COPY.info}
-      value={data ? speedWords(data.total, PERIODS.find((each) => each.value === period)?.label ?? "") : speed.error ? NOT_LOADED : undefined}
+      value={data ? speedWords(data.total, PERIODS.find((each) => each.value === period)?.label ?? "") : speed.error ? NOT_LOADED() : undefined}
     >
       <SegmentedControl
         label={SPEED_COPY.period}

@@ -20,7 +20,7 @@ export function WhoCanAdd({ write }: { write: WriteAccess }) {
       title="Who can add"
       tone="add"
       icon={UserPlus}
-      value={curation.data ? (curation.data.staff_may_curate_knowledge ? "Staff can add too" : "Staff cannot add") : curation.isError ? NOT_LOADED : null}
+      value={curation.data ? (curation.data.staff_may_curate_knowledge ? "Staff can add too" : "Staff cannot add") : curation.isError ? NOT_LOADED() : null}
       searching={false}
       hidden={false}
     >

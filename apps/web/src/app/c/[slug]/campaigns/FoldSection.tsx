@@ -46,6 +46,7 @@ import { InfoTip } from "@/components/console/infoTip";
 import { SECONDARY_BUTTON_SM } from "@/components/ui";
 import { keepInView } from "@/lib/keepInView";
 import type { Place } from "@/lib/places";
+import { say } from "@/lib/words/say";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
@@ -56,7 +57,7 @@ const FoldCommand = createContext<Command | null>(null);
 const FoldRows = createContext<((id: string, open: boolean | null) => void) | null>(null);
 
 /** A folded row whose read failed: the reason and Try again are inside. */
-export const NOT_LOADED = "Did not load";
+export const NOT_LOADED = () => say("Did not load");
 
 const OPEN_SECTION_EVENT = "whyb:open-section";
 
@@ -161,7 +162,7 @@ export function FoldGroup({
                 }}
               >
                 <Icon aria-hidden className="h-3.5 w-3.5" />
-                {allOpen ? "Close all" : "Open all"}
+                {allOpen ? say("Close all") : say("Open all")}
               </button>
             ) : null}
             <div className={`fold-rows min-w-0 ${className}`}>{children}</div>
@@ -184,7 +185,7 @@ export function FoldGroup({
               press(false);
             }}
           >
-            Collapse all
+            {say("Collapse all")}
           </button>
           <button
             type="button"
@@ -194,7 +195,7 @@ export function FoldGroup({
               press(true);
             }}
           >
-            Expand all
+            {say("Expand all")}
           </button>
         </div>
       </div>
@@ -311,7 +312,7 @@ export function FoldSection({
   const look = TONE[tone];
   const Icon = icon ?? look.icon;
   // A phone has no room for both: what waits is said and not what is set, but a failed read is.
-  const phoneAside = asideOnPhone && value !== NOT_LOADED;
+  const phoneAside = asideOnPhone && value !== NOT_LOADED();
   const about = useMemo(
     () =>
       hint && info ? (
@@ -374,7 +375,7 @@ export function FoldSection({
           ) : null}
           {done ? (
             // On a phone the open row's (i) takes its place: what is done is on screen under it.
-            <Check role="img" aria-label="Done" className={`pointer-events-none h-4 w-4 shrink-0 text-brand ${open && about ? "max-sm:hidden" : ""}`} />
+            <Check role="img" aria-label={say("Done")} className={`pointer-events-none h-4 w-4 shrink-0 text-brand ${open && about ? "max-sm:hidden" : ""}`} />
           ) : null}
           <ChevronDown
             aria-hidden

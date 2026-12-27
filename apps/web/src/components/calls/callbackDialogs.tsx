@@ -11,6 +11,7 @@ import { ProblemNotice, formatIST } from "@/components/ui";
 import { windowWords } from "@/app/c/[slug]/campaigns/callingWindow";
 import { useCancelCallback, useMoveCallback } from "@/lib/api/callbacks";
 import type { Session } from "@/lib/api/client";
+import { say, sayWith } from "@/lib/words/say";
 
 /**
  * Cancelling and moving a call-back that has not rung: the dialogs the Call-backs screen and
@@ -18,9 +19,9 @@ import type { Session } from "@/lib/api/client";
  * server has done it.
  */
 export function CancelCallbackDialog({
-  title = "Cancel this call-back?",
-  confirmLabel = "Yes, cancel it",
-  keepLabel = "Keep it",
+  title = say("Cancel this call-back?"),
+  confirmLabel = say("Yes, cancel it"),
+  keepLabel = say("Keep it"),
   children,
   status,
   error,
@@ -41,7 +42,7 @@ export function CancelCallbackDialog({
     <ConfirmDialog
       title={title}
       confirmLabel={confirmLabel}
-      pendingLabel="Cancelling…"
+      pendingLabel={say("Cancelling…")}
       cancelLabel={keepLabel}
       status={status}
       error={error}
@@ -50,16 +51,16 @@ export function CancelCallbackDialog({
     >
       {children}
       <p>
-        <strong className="font-semibold text-ink">Nobody tells them.</strong> Call them if it matters.
+        {sayWith("{bold} Call them if it matters.", { bold: <strong className="font-semibold text-ink">{say("Nobody tells them.")}</strong> })}
       </p>
     </ConfirmDialog>
   );
 }
 
 export function MoveCallbackDialog({
-  title = "Move this call-back",
+  title = say("Move this call-back"),
   description,
-  confirmLabel = "Move it",
+  confirmLabel = say("Move it"),
   from,
   status,
   error,
@@ -93,9 +94,9 @@ export function MoveCallbackDialog({
       actions={
         <>
           <ActionButton variant="secondary" onClick={onClose} disabled={status === "pending"}>
-            Keep the time
+            {say("Keep the time")}
           </ActionButton>
-          <ActionButton status={status} retryable={retryCanCure(error)} successLabel="Moved" pendingLabel="Moving…" onClick={submit}>
+          <ActionButton status={status} retryable={retryCanCure(error)} successLabel={say("Moved")} pendingLabel={say("Moving…")} onClick={submit}>
             {confirmLabel}
           </ActionButton>
         </>
@@ -136,12 +137,12 @@ export function CallbackControls({
   const move = useMoveCallback(session);
   const cancelFeedback = useActionFeedback(cancel, {
     errorDisplay: "inline",
-    successToast: "Call-back cancelled",
-    successDescription: "Nobody will call them for it.",
+    successToast: say("Call-back cancelled"),
+    successDescription: say("Nobody will call them for it."),
   });
   const moveFeedback = useActionFeedback(move, {
     errorDisplay: "inline",
-    successToast: (row) => `Moved to ${formatIST(row.requested_at)}`,
+    successToast: (row) => say("Moved to {requestedAt}", { requestedAt: formatIST(row.requested_at) }),
   });
   const waiting = callback.status === "scheduled";
   const used = useRef(false);
@@ -172,16 +173,16 @@ export function CallbackControls({
             className="whitespace-nowrap max-sm:min-h-11"
           >
             <CalendarClock aria-hidden className="h-3.5 w-3.5" />
-            Move
+            {say("Move")}
           </ActionButton>
           <ActionButton
             variant="secondary-sm"
-            aria-label="Cancel call-back"
+            aria-label={say("Cancel call-back")}
             onClick={() => show("cancel")}
             className="whitespace-nowrap max-sm:min-h-11"
           >
             <PhoneOff aria-hidden className="h-3.5 w-3.5" />
-            Cancel
+            {say("Cancel")}
           </ActionButton>
         </div>
       )}
@@ -193,14 +194,14 @@ export function CallbackControls({
           onConfirm={() => cancel.mutate(callback.id, { onSuccess: () => setOpen(null) })}
         >
           <p>
-            Due <strong className="font-semibold text-ink">{due}</strong>
+            {sayWith("Due {bold}", { bold: <strong className="font-semibold text-ink">{due}</strong> })}
           </p>
         </CancelCallbackDialog>
       )}
       {open === "move" && (
         <MoveCallbackDialog
           from={callback.due_at}
-          description={`Now due ${due}. Pick a time, ${windowWords()}.`}
+          description={say("Now due {due}. Pick a time, {windowWords}.", { due, windowWords: windowWords() })}
           status={moveFeedback.status}
           error={move.error}
           onClose={close}

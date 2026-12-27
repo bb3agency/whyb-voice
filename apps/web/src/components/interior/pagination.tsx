@@ -8,6 +8,7 @@ import { motion, useReducedMotion } from "motion/react";
 
 import { FIELD_INLINE, ScrollRegion } from "@/components/ui";
 import { useMediaQuery } from "@/lib/useMediaQuery";
+import { say } from "@/lib/words/say";
 
 const CELL = { type: "spring", stiffness: 520, damping: 34, mass: 0.45 } as const;
 
@@ -171,7 +172,7 @@ export function Pagination({
   siblings,
   boundaries,
   onPageChange,
-  label = "Pagination",
+  label = say("Pagination"),
   className = "",
 }: PaginationProps) {
   const pagination = usePagination({
@@ -194,7 +195,7 @@ export function Pagination({
   const [spoken, setSpoken] = useState("");
   useEffect(() => {
     const t = setTimeout(
-      () => setSpoken(`Page ${current} of ${Math.max(1, count)}`),
+      () => setSpoken(say("Page {current} of {count}", { current, count: Math.max(1, count) })),
       500,
     );
     return () => clearTimeout(t);
@@ -205,7 +206,7 @@ export function Pagination({
       <div className="flex items-center" style={{ gap: GAP }}>
         <button
           type="button"
-          aria-label="Previous page"
+          aria-label={say("Previous page")}
           aria-disabled={!canPrev}
           onClick={() => canPrev && pagination.prev()}
           className={arrow(canPrev)}
@@ -221,20 +222,20 @@ export function Pagination({
             with the number row and its x-offset stays aligned under scroll. */}
         {jump ? (
           <select
-            aria-label="Page"
+            aria-label={say("Page")}
             className={`${FIELD_INLINE} tabular-nums`}
             value={current}
             onChange={(event) => pagination.goTo(Number(event.target.value))}
           >
             {range(1, count).map((number) => (
               <option key={number} value={number}>
-                {number} of {count}
+                {say("{number} of {count}", { number, count })}
               </option>
             ))}
           </select>
         ) : (
         <ScrollRegion
-          label="Pages"
+          label={say("Pages")}
           className="relative min-w-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           <motion.span
@@ -265,7 +266,7 @@ export function Pagination({
                 <li key={`slot-${item}`} style={{ width: slot }} className="shrink-0">
                   <button
                     type="button"
-                    aria-label={`Page ${item}`}
+                    aria-label={say("Page {item}", { item })}
                     aria-current={selected ? "page" : undefined}
                     onClick={() => pagination.goTo(item)}
                     className={`flex h-8 w-full items-center justify-center rounded-[9px] text-[0.78125rem] [:root[data-look=whyb]_&]:text-meta touch:h-11 tabular-nums outline-none transition-colors duration-150 focus-visible:bg-brand/[0.06] focus-visible:shadow-[inset_0_0_0_1px_var(--brand)] dark:focus-visible:bg-brand-bright/[0.1] dark:focus-visible:shadow-[inset_0_0_0_1px_var(--brand-bright)] ${
@@ -293,7 +294,7 @@ export function Pagination({
         )}
         <button
           type="button"
-          aria-label="Next page"
+          aria-label={say("Next page")}
           aria-disabled={!canNext}
           onClick={() => canNext && pagination.next()}
           className={arrow(canNext)}

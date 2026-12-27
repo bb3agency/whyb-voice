@@ -21,6 +21,7 @@ import { plainWords } from "@/lib/plainWords";
 import type { Agent } from "@/lib/api/agents";
 import { useClientSession } from "@/lib/api/session";
 import { useTrialPanel } from "@/lib/api/trialCalls";
+import { say } from "@/lib/words/say";
 
 export interface LiveState {
   /** The badge word. */
@@ -34,9 +35,9 @@ export interface LiveState {
 /** What a switched-on agent is for. Not "answering now": its calls come through its lines and
  *  campaigns, and it may have none live. */
 const LIVE_DETAIL: Record<Agent["direction"], string> = {
-  inbound: "Switched on to answer calls.",
-  outbound: "Switched on to make calls.",
-  both: "Switched on to answer and make calls.",
+  get inbound() { return say("Switched on to answer calls."); },
+  get outbound() { return say("Switched on to make calls."); },
+  get both() { return say("Switched on to answer and make calls."); },
 };
 
 /**
@@ -62,16 +63,16 @@ export function liveState(
       // "Deleted", the console's word for this state since D-527 — the badge, the section
       // heading and the button that produced it have to be one word or an owner cannot
       // connect them. The detail keeps the sentence that makes the word honest.
-      label: "Deleted",
+      label: say("Deleted"),
       tone: "neutral",
-      detail: "Takes no calls. Its call history is kept.",
+      detail: say("Takes no calls. Its call history is kept."),
     };
   }
   if (!agent.published) {
     return {
-      label: "Being set up",
+      label: say("Being set up"),
       tone: "neutral",
-      detail: "Not taking calls yet.",
+      detail: say("Not taking calls yet."),
     };
   }
   /* Published and switched off: the server's "Ready, not taking calls" (D-838). Readied to
@@ -79,21 +80,21 @@ export function liveState(
      chat, and it answers no calls and makes none. */
   if (agent.status === "paused" && onTrial) {
     return {
-      label: "On for test calls",
+      label: say("On for test calls"),
       tone: "ok",
-      detail: "Test calls only, until your account is live.",
+      detail: say("Test calls only, until your account is live."),
     };
   }
   if (agent.status === "paused") {
     return {
-      label: "Ready, not taking calls",
+      label: say("Ready, not taking calls"),
       tone: "warn",
-      detail: "Switched off. You can try it in the chat.",
+      detail: say("Switched off. You can try it in the chat."),
     };
   }
   if (agent.status === "live") {
     return {
-      label: "Live",
+      label: say("Live"),
       tone: "ok",
       detail: LIVE_DETAIL[agent.direction],
     };
@@ -104,7 +105,7 @@ export function liveState(
   return {
     label: plainWords(agent.status),
     tone: "neutral",
-    detail: "We cannot tell if it is taking calls. Ask us.",
+    detail: say("We cannot tell if it is taking calls. Ask us."),
   };
 }
 

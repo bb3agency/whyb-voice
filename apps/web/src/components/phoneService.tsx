@@ -27,6 +27,7 @@ import {
   useRefreshPhoneService,
 } from "@/lib/api/phoneService";
 import { useClientRealm } from "@/lib/api/session";
+import { say, sayWith } from "@/lib/words/say";
 
 /**
  * For a test-call button: whether to disable it now, and whether its last error was the
@@ -69,20 +70,20 @@ export function PhoneServiceBanner() {
       tone="stop"
       title={
         <>
-          Calls <span className="max-sm:sr-only">are</span> not connecting
+          {sayWith("Calls {are}not connecting", { are: <span className="max-sm:sr-only">are </span> })}
         </>
       }
-      brief="We are on it"
-      action={{ href: siteUrl("/status"), label: "See status" }}
+      brief={say("We are on it")}
+      action={{ href: siteUrl("/status"), label: say("See status") }}
       details={
         <>
-          <p className="font-semibold text-ink">Our phone service is not answering. Your calls resume by themselves.</p>
+          <p className="font-semibold text-ink">{say("Our phone service is not answering. Your calls resume by themselves.")}</p>
           <ul className="mt-1 space-y-0.5">
-            {service.data.since && <li>Since {formatIST(service.data.since)}.</li>}
-            <li>Callers may not get through to your own numbers until it is back.</li>
-            <li>Campaigns wait, then carry on where they stopped.</li>
-            <li>Anything you save is kept and goes live by itself.</li>
-            <li>Test calls come back when it answers.</li>
+            {service.data.since && <li>{say("Since {since}.", { since: formatIST(service.data.since) })}</li>}
+            <li>{say("Callers may not get through to your own numbers until it is back.")}</li>
+            <li>{say("Campaigns wait, then carry on where they stopped.")}</li>
+            <li>{say("Anything you save is kept and goes live by itself.")}</li>
+            <li>{say("Test calls come back when it answers.")}</li>
           </ul>
         </>
       }
@@ -103,15 +104,15 @@ export function OutgoingStoppedNotice() {
     <NoticePill
       icon={PhoneOff}
       tone="stop"
-      title="Outgoing calls are paused"
-      brief="Callers still get through"
+      title={say("Outgoing calls are paused")}
+      brief={say("Callers still get through")}
       details={
         <>
-          <p className="font-semibold text-ink">We have paused all outgoing calls for now. You do not need to do anything.</p>
+          <p className="font-semibold text-ink">{say("We have paused all outgoing calls for now. You do not need to do anything.")}</p>
           <ul className="mt-1 space-y-0.5">
-            <li>Your agents still answer the people who ring you.</li>
-            <li>Campaigns wait, then carry on where they stopped.</li>
-            <li>Test calls work again when calls go out.</li>
+            <li>{say("Your agents still answer the people who ring you.")}</li>
+            <li>{say("Campaigns wait, then carry on where they stopped.")}</li>
+            <li>{say("Test calls work again when calls go out.")}</li>
           </ul>
         </>
       }

@@ -12,6 +12,7 @@ import { outcomeUnknown } from "@/lib/api/afterWrite";
 import { ApiProblem } from "@/lib/api/client";
 import { SAVED_GOES_LIVE_LATER, isSavedGoesLiveLater } from "@/lib/api/phoneServiceCodes";
 import { lookFor } from "@/lib/look";
+import { say, sayGiven, sayWith } from "@/lib/words/say";
 
 
 /**
@@ -30,7 +31,7 @@ export const REFERENCE_KINDS: ReadonlySet<string> = new Set(["dependency", "tran
 const SAYS_ONLY_THAT_IT_FAILED =
   /^(we could not (load|finish|complete|read) (this|that)|something went wrong( (at our end|on our side))?|something on our side stopped this from going through|please wait a moment|we are busy just now)\.?$/i;
 /** A sentence, rather than the bare name of what failed. */
-const SAYS_SOMETHING = /[.?!:]$|\b(cannot|not|no|nothing|could|failed|did|is|are|was|were|has|have)\b|n[’']t\b/i;
+const SAYS_SOMETHING = /[.?!:]$|లేదు|లేము|\b(cannot|not|no|nothing|could|failed|did|is|are|was|were|has|have)\b|n[’']t\b/i;
 /** "Try again in a minute.", whatever follows it. */
 const TRY_AGAIN = /^((wait a few seconds, then )?try again( in a (minute|moment|few seconds))?|reload the page)\.?(\s+|$)/i;
 
@@ -112,14 +113,14 @@ export function ProblemNotice({
   const what = unsure
     ? undefined
     : named !== undefined && !SAYS_SOMETHING.test(named)
-      ? `${named} did not load.`
+      ? say("{named} did not load.", { named })
       : named;
   if (!error) return null;
   if (isSavedGoesLiveLater(error)) {
     // Not a failure: the change is kept and goes live by itself. Said as a status, once.
     return (
       <p role="status" data-notice="info" className={clsx(NOTICE_BASE, NOTICE_BAR.info)}>
-        {SAVED_GOES_LIVE_LATER}
+        {sayGiven(SAVED_GOES_LIVE_LATER)}
       </p>
     );
   }
@@ -133,9 +134,9 @@ export function ProblemNotice({
   // answered beside their controls would be read twice.
   const allAtFields = Boolean(problem?.fields?.length) && listed.length === 0;
   const title = allAtFields
-    ? "Fix what is marked, then try again."
+    ? say("Fix what is marked, then try again.")
     : problem?.message?.trim() ||
-      (problem === null ? "Something went wrong." : "We could not finish that.");
+      (problem === null ? say("Something went wrong.") : say("We could not finish that."));
   // Anything that is not an ApiProblem never reached the API — a dropped connection,
   // a DNS failure, a laptop that slept. The API's `retryable` cannot speak for those,
   // and they are the most retryable failures there are, so the button must not depend
@@ -166,14 +167,14 @@ export function ProblemNotice({
       {what && <p id={whatId} className="break-words font-semibold text-ink">{what}</p>}
       {note && <p className="break-words text-ink-muted">{note}</p>}
       {headline && !(what && SAYS_ONLY_THAT_IT_FAILED.test(headline)) && (
-        <p className={what ? "break-words text-ink-muted" : "break-words font-semibold text-ink"}>{headline}</p>
+        <p className={what ? "break-words text-ink-muted" : "break-words font-semibold text-ink"}>{sayGiven(headline)}</p>
       )}
       {!(what && SAYS_ONLY_THAT_IT_FAILED.test(title.trim())) && (
-        <p className={headline || what ? "break-words text-ink-muted" : "break-words font-semibold text-ink"}>{title}</p>
+        <p className={headline || what ? "break-words text-ink-muted" : "break-words font-semibold text-ink"}>{sayGiven(title)}</p>
       )}
       {remediation && (
         <p className="break-words text-ink-muted">
-          <WithContactLink text={remediation} />
+          <WithContactLink text={sayGiven(remediation)} />
         </p>
       )}
       {problem === null && (
@@ -181,8 +182,8 @@ export function ProblemNotice({
            (those arrive as `TransportProblem`). So it names no cause and promises no
            outcome: the screen's own sentence above says what did not happen. */
         <p className="break-words text-ink-muted">
-          {what && canRetry ? null : "Try again in a moment. "}
-          <WithContactLink text="If it keeps happening, contact us." />
+          {what && canRetry ? null : `${say("Try again in a moment.")} `}
+          <WithContactLink text={say("If it keeps happening, contact us.")} />
         </p>
       )}
       {listed.length ? (
@@ -191,8 +192,8 @@ export function ProblemNotice({
         <ul className="mt-1 list-inside list-disc text-ink-muted">
           {listed.map((f) => (
             <li key={f.field} className="break-words">
-              {f.label ? <span className="break-words font-semibold text-ink">{f.label}: </span> : null}
-              {f.message}
+              {f.label ? <span className="break-words font-semibold text-ink">{sayGiven(f.label)}: </span> : null}
+              {sayGiven(f.message)}
             </li>
           ))}
         </ul>
@@ -202,7 +203,7 @@ export function ProblemNotice({
         <div className={clsx("mt-1 flex flex-wrap items-center gap-x-4 gap-y-1", canRetry && "touch:-mb-3")}>
           {canRetry && (
             <button type="button" onClick={onRetry} aria-describedby={what ? whatId : undefined} className={TEXT_ACTION}>
-              Try again
+              {say("Try again")}
             </button>
           )}
           {ours && problem.traceId && (
@@ -210,7 +211,7 @@ export function ProblemNotice({
                support asks for. The full id stays in the text (one click selects it) because
                it is what our request log is searched by. */
             <p className="break-words text-meta text-ink-faint">
-              Error code <span className="inline-block max-w-full select-all break-all font-mono">{problem.traceId}</span>
+              {sayWith("Error code {part}", { part: <span className="inline-block max-w-full select-all break-all font-mono">{problem.traceId}</span> })}
             </p>
           )}
         </div>

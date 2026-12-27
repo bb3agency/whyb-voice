@@ -58,6 +58,7 @@ import { lookup } from "@/lib/lookup";
 import { useReadAhead } from "@/lib/readAhead";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { useStageLabel } from "@/lib/api/leadStages";
+import { say, sayCount, sayWith } from "@/lib/words/say";
 
 import { AddToCampaign, AddedNotice, type AddedToCampaign } from "./AddToCampaign";
 import {
@@ -182,8 +183,8 @@ export function LeadsScreen() {
   const nouns = useLeadNouns();
   // Pressed in a menu, which has closed by the time the file is ready: a toast says it arrived.
   const exporting = useActionFeedback(exportLeads, {
-    errorTitle: `Could not export these ${nouns.leads}`,
-    successToast: `Your ${nouns.leads} are downloaded`,
+    errorTitle: say("Could not export these {leads}", { leads: nouns.leads }),
+    successToast: say("Your {leads} are downloaded", { leads: nouns.leads }),
   });
   const members = useMembers(session);
   /** One mutation for every inline edit, with each failure kept against its lead. */
@@ -191,16 +192,16 @@ export function LeadsScreen() {
   const bulk = useBulkLeads(session);
   // The batch's answer is the summary the bar keeps; a refused request shows in the dialog.
   const bulkRun = useActionFeedback(bulk, { errorDisplay: "inline" });
-  const mayEditLead = useWriteAccess(session, "leads:write", "edit a lead");
-  const mayDispatch = useWriteAccess(session, "leads:dispatch", "call a lead from this table");
+  const mayEditLead = useWriteAccess(session, "leads:write", say("edit a lead"));
+  const mayDispatch = useWriteAccess(session, "leads:dispatch", say("call a lead from this table"));
   const me = useMe(session);
   /**
    * Saving a view asks TWO questions since D-587: `leads:write` is writable in a view-as
    * session, but the server refuses the act `leads.saved_view` there — a saved view is
    * owned by a `users.id`, which a view-as session does not have.
    */
-  const mayApplyView = useActAccess(session, "leads:write", "leads.saved_view", "save a view");
-  const exportAccess = useWriteAccess(session, "calls:read_raw", "export leads");
+  const mayApplyView = useActAccess(session, "leads:write", "leads.saved_view", say("save a view"));
+  const exportAccess = useWriteAccess(session, "calls:read_raw", say("export leads"));
   const mayExport = exportAccess.allowed;
   /** On the button; what a question refuses is also said beside the question. */
   const exportRefused = exportRefusal(f.askTerm, mayExport, exportAccess.reason);
@@ -304,9 +305,9 @@ export function LeadsScreen() {
    */
   const unavailable =
     agents.error != null
-      ? "Your agents did not load. Reload to call."
+      ? say("Your agents did not load. Reload to call.")
       : me.error != null
-        ? "Could not check your sign-in. Reload to call."
+        ? say("Could not check your sign-in. Reload to call.")
         : null;
 
   const selectedDialer = dialers?.find((agent) => agent.id === selectedAgentId);
@@ -370,7 +371,7 @@ export function LeadsScreen() {
   const addSource = useMemo(
     () => (
       <Link href={href(`/c/${orgSlug}/lead-sources`)} className={SECONDARY_BUTTON}>
-        Set up Sources and hours
+        {say("Set up Sources and hours")}
       </Link>
     ),
     [href, orgSlug],
@@ -395,8 +396,13 @@ export function LeadsScreen() {
 
   const exportNote =
     exportTotal === null
-      ? "These people: name, full phone, then these columns."
-      : `${exportTotal === 1 ? "1 person" : `${formatCount(exportTotal)} people`}: name, full phone, then these columns.`;
+      ? say("These people: name, full phone, then these columns.")
+      : sayCount(
+          exportTotal,
+          "{n} person: name, full phone, then these columns.",
+          "{n} people: name, full phone, then these columns.",
+          { n: formatCount(exportTotal) },
+        );
 
   const phone = useMediaQuery(PHONE);
   const asList = useMediaQuery(LEADS_AS_LIST);
@@ -425,17 +431,17 @@ export function LeadsScreen() {
   const labelOf = (options: readonly { value: string; label: string }[], value: string) =>
     options.find((each) => each.value === value)?.label ?? value;
   const active: ActiveFilter[] = [
-    ...(f.campaignId ? [{ id: "campaign", label: `One campaign's ${nouns.leads}`, onRemove: () => f.setCampaignId(undefined) }] : []),
-    ...(f.assignedTo ? [{ id: "mine", label: "Assigned to me", onRemove: () => f.setAssignedTo(undefined) }] : []),
-    ...(f.created ? [{ id: "created", label: `Came in ${formatDateRange(f.created.start, f.created.end)}`, onRemove: () => f.setCreated(null) }] : []),
-    ...(f.lastCall ? [{ id: "last-call", label: `Last called ${formatDateRange(f.lastCall.start, f.lastCall.end)}`, onRemove: () => f.setLastCall(null) }] : []),
-    ...(f.lastOutcome ? [{ id: "ended", label: `Last call: ${labelOf(OUTCOMES, f.lastOutcome)}`, onRemove: () => f.setLastOutcome(undefined) }] : []),
+    ...(f.campaignId ? [{ id: "campaign", label: say("One campaign's {leads}", { leads: nouns.leads }), onRemove: () => f.setCampaignId(undefined) }] : []),
+    ...(f.assignedTo ? [{ id: "mine", label: say("Assigned to me"), onRemove: () => f.setAssignedTo(undefined) }] : []),
+    ...(f.created ? [{ id: "created", label: say("Came in {start}", { start: formatDateRange(f.created.start, f.created.end) }), onRemove: () => f.setCreated(null) }] : []),
+    ...(f.lastCall ? [{ id: "last-call", label: say("Last called {start}", { start: formatDateRange(f.lastCall.start, f.lastCall.end) }), onRemove: () => f.setLastCall(null) }] : []),
+    ...(f.lastOutcome ? [{ id: "ended", label: say("Last call: {OUTCOMES}", { OUTCOMES: labelOf(OUTCOMES, f.lastOutcome) }), onRemove: () => f.setLastOutcome(undefined) }] : []),
     ...(f.direction ? [{ id: "way", label: labelOf(DIRECTIONS, f.direction), onRemove: () => f.setDirection(undefined) }] : []),
     ...(f.followUp ? [{ id: "done", label: labelOf(FOLLOW_UP, f.followUp), onRemove: () => f.setFollowUp(undefined) }] : []),
     ...(f.callbackOpen !== undefined
-      ? [{ id: "callback", label: f.callbackOpen ? "Call-back waiting" : "No call-back waiting", onRemove: () => f.setCallbackOpen(undefined) }]
+      ? [{ id: "callback", label: f.callbackOpen ? say("Call-back waiting") : say("No call-back waiting"), onRemove: () => f.setCallbackOpen(undefined) }]
       : []),
-    ...(f.testCalls ? [] : [{ id: "tests", label: "Test calls left out", onRemove: () => f.setTestCalls(true) }]),
+    ...(f.testCalls ? [] : [{ id: "tests", label: say("Test calls left out"), onRemove: () => f.setTestCalls(true) }]),
     ...Object.entries(f.facetValues)
       .filter(([, values]) => values.length > 0)
       .map(([key, values]) => ({
@@ -460,7 +466,7 @@ export function LeadsScreen() {
       <>
         {choosing ? (
           <button type="button" className={TEXT_ACTION} onClick={() => kit.setTicked(new Set(items.map((lead) => lead.id)))}>
-            Choose all on this page
+            {say("Choose all on this page")}
           </button>
         ) : null}
         <button
@@ -471,7 +477,7 @@ export function LeadsScreen() {
             setChoosing(!choosing);
           }}
         >
-          {choosing ? "Done" : "Choose people"}
+          {choosing ? say("Done") : say("Choose people")}
         </button>
       </>
     ) : null;
@@ -503,19 +509,19 @@ export function LeadsScreen() {
   const more: MenuItem[] = [
     {
       id: "export",
-      label: "Export CSV",
+      label: say("Export CSV"),
       icon: <Download className="h-4 w-4" />,
       disabled: !mayExport || Boolean(f.askTerm) || exporting.status === "pending",
       // The whole refusal is printed on the page; here it is what to do, or how much the file holds.
       hint: f.askTerm
-        ? "Clear the question first"
+        ? say("Clear the question first")
         : !mayExport
           ? exportAccess.reason
-            ? "Not allowed"
-            : "Checking…"
+            ? say("Not allowed")
+            : say("Checking…")
           : exportTotal === null
             ? undefined
-            : `${formatCount(exportTotal)} ${exportTotal === 1 ? "person" : "people"}`,
+            : sayCount(exportTotal, "{exportTotal} person", "{exportTotal} people", { exportTotal: formatCount(exportTotal) }),
       // WITHOUT `ask`. The API refuses a lens carrying a question on the export
       // (`_ASK_CANNOT_BE_EXPORTED`): a ranking is not "the whole filtered set" the file
       // promises. The item is disabled then, so this is the belt.
@@ -528,18 +534,18 @@ export function LeadsScreen() {
       : [
           {
             id: "columns",
-            label: "Choose columns",
+            label: say("Choose columns"),
             icon: <Columns3 className="h-4 w-4" />,
             disabled: !leads.data?.available_columns.length,
             onSelect: () => setColumnsOpen(true),
           },
           ...(chooser && !choosing
-            ? [{ id: "choose", label: "Choose people", icon: <ListChecks className="h-4 w-4" />, onSelect: () => setChoosing(true) }]
+            ? [{ id: "choose", label: say("Choose people"), icon: <ListChecks className="h-4 w-4" />, onSelect: () => setChoosing(true) }]
             : []),
         ]),
     {
       id: "view",
-      label: desk ? (oneLine || asList ? "Show as a list" : "Show as a table") : "Show as a desk",
+      label: desk ? (oneLine || asList ? say("Show as a list") : say("Show as a table")) : say("Show as a desk"),
       icon: desk ? <TableProperties className="h-4 w-4" /> : <SquareKanban className="h-4 w-4" />,
       separated: true,
       onSelect: () => chooseView(desk ? "table" : "desk"),
@@ -553,7 +559,7 @@ export function LeadsScreen() {
   }, 0);
   /** On a phone the desk shows one stage at a time, so there it has no "All". */
   const stages = [
-    ...(desk ? [] : [{ value: "", label: "All", count: everyone === undefined ? undefined : formatCount(everyone) }]),
+    ...(desk ? [] : [{ value: "", label: say("All"), count: everyone === undefined ? undefined : formatCount(everyone) }]),
     ...STATUSES.map((s) => ({
       value: s,
       label: stageLabel(s),
@@ -579,9 +585,9 @@ export function LeadsScreen() {
               }
             >
               <PipMark size={16} className="shrink-0" />
-              <span className="max-sm:sr-only">Who to call first</span>
+              <span className="max-sm:sr-only">{say("Who to call first")}</span>
             </button>
-            <PageMenu label={`More for your ${nouns.leads}`} busy={exporting.status === "pending"} items={more} />
+            <PageMenu label={say("More for your {leads}", { leads: nouns.leads })} busy={exporting.status === "pending"} items={more} />
           </>
         )}
       />
@@ -606,18 +612,18 @@ export function LeadsScreen() {
                 {desk && !phone ? (
                   <SegmentedControl
                     className="mr-auto shrink-0"
-                    label="Show as"
+                    label={say("Show as")}
                     value={view}
                     onValueChange={(next) => chooseView(next === "desk" ? "desk" : "table")}
                     options={[
-                      { value: "table", label: oneLine || asList ? "List" : "Table" },
-                      { value: "desk", label: "Desk" },
+                      { value: "table", label: oneLine || asList ? say("List") : say("Table") },
+                      { value: "desk", label: say("Desk") },
                     ]}
                   />
                 ) : (
                   <QuickFilters
-                    label={desk ? "Stage to show" : "Filter by stage"}
-                    moreLabel="More stages"
+                    label={desk ? say("Stage to show") : say("Filter by stage")}
+                    moreLabel={say("More stages")}
                     options={stages}
                     inSight={phone ? STAGES_ON_A_PHONE : EVERY_STAGE}
                     value={desk ? deskStage : (f.status ?? "")}
@@ -629,7 +635,7 @@ export function LeadsScreen() {
                   />
                 )}
                 <SearchButton
-                  label="Find a person"
+                  label={say("Find a person")}
                   open={searchOpen}
                   panelId={`${panelId}-find`}
                   onOpen={openSearch}
@@ -687,8 +693,8 @@ export function LeadsScreen() {
                   // The table's own column names order it.
                   order={
                     desk || (!oneLine && !asList) ? null : (
-                      <select value={order} onChange={(e) => setOrder(e.target.value)} aria-label="Order" className={`${FIELD} mt-0 w-full sm:w-auto`}>
-                        <option value="">As listed</option>
+                      <select value={order} onChange={(e) => setOrder(e.target.value)} aria-label={say("Order")} className={`${FIELD} mt-0 w-full sm:w-auto`}>
+                        <option value="">{say("As listed")}</option>
                         {LINE_ORDERS.map((each) => (
                           <option key={each.value} value={each.value}>
                             {each.label}
@@ -702,9 +708,9 @@ export function LeadsScreen() {
 
               {filtersUnread && !filtersOpen ? (
                 <p role="status" className="flex flex-wrap items-center gap-x-3 text-meta text-ink-muted">
-                  Some filters did not load.
+                  {say("Some filters did not load.")}
                   <button type="button" className={TEXT_ACTION} onClick={() => setFiltersOpen(true)}>
-                    Open filters
+                    {say("Open filters")}
                   </button>
                 </p>
               ) : null}
@@ -716,11 +722,11 @@ export function LeadsScreen() {
                     f.clearFilters();
                     setOrder("");
                   }}
-                  removeLabel={(filter) => (filter.id === "order" ? `Back to the usual order, not ${filter.label}` : `Remove the filter: ${filter.label}`)}
+                  removeLabel={(filter) => (filter.id === "order" ? say("Back to the usual order, not {label}", { label: filter.label }) : say("Remove the filter: {label}", { label: filter.label }))}
                 />
               ) : null}
               {ordered && leads.data && leads.data.total > items.length ? (
-                <p className="text-meta text-ink-muted">{`Sorted within this page's ${formatCount(items.length)} ${nouns.leads}.`}</p>
+                <p className="text-meta text-ink-muted">{say("Sorted within this page's {n} {leads}.", { n: formatCount(items.length), leads: nouns.leads })}</p>
               ) : null}
 
               {/* WHAT THE ROWS ARE when a question is in force: a ranked table looks exactly like
@@ -728,15 +734,15 @@ export function LeadsScreen() {
               {f.askTerm && leads.data && (
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-ink-muted">
                   <p className="min-w-0 [overflow-wrap:anywhere]">
-                    Best matches for <span className="font-emphasis text-ink">&ldquo;{f.askTerm}&rdquo;</span>
-                    {leads.data.semantic_truncated ? ". There may be more." : ""}
+                    {sayWith("Best matches for {asked}", { asked: <span className="font-emphasis text-ink">&ldquo;{f.askTerm}&rdquo;</span> })}
+                    {leads.data.semantic_truncated ? `. ${say("There may be more.")}` : ""}
                     {/* Here rather than at the top of the page, which pushed the box being typed in down. */}
                     {mayExport && exportRefused ? ` ${exportRefused}` : ""}
                   </p>
-                  <InfoTip label="this ranking" align="start">
-                    <p>Ranked by how closely each lead&rsquo;s answers match.</p>
-                    <p>Names, numbers and dates aren&rsquo;t searched here.</p>
-                    <p>Use the search box and filters for those.</p>
+                  <InfoTip label={say("this ranking")} align="start">
+                    <p>{say("Ranked by how closely each lead’s answers match.")}</p>
+                    <p>{say("Names, numbers and dates aren’t searched here.")}</p>
+                    <p>{say("Use the search box and filters for those.")}</p>
                   </InfoTip>
                   <button
                     type="button"
@@ -746,7 +752,7 @@ export function LeadsScreen() {
                       f.setAskTerm("");
                     }}
                   >
-                    Clear question
+                    {say("Clear question")}
                   </button>
                 </div>
               )}
@@ -756,11 +762,11 @@ export function LeadsScreen() {
           <div className="space-y-3 px-(--panel-x) pb-3.5 empty:hidden first:pt-3.5">
             {!picking && followUpId && !started && !desk ? (
               <NoticeBox tone="neutral" role="status">
-                {startingName ? `Tick the people for “${startingName}”.` : "Tick the people to start the Follow-up for."}
+                {startingName ? say("Tick the people for “{startingName}”.", { startingName }) : say("Tick the people to start the Follow-up for.")}
               </NoticeBox>
             ) : null}
 
-            {leads.error && <ProblemNotice what={leads.data ? undefined : `Your ${nouns.leads} did not load.`} error={leads.error} onRetry={() => leads.refetch()} />}
+            {leads.error && <ProblemNotice what={leads.data ? undefined : say("Your {leads} did not load.", { leads: nouns.leads })} error={leads.error} onRetry={() => leads.refetch()} />}
             {/* The team list failing leaves the rows fine and only the owner picker dead. */}
             {members.error != null && <ProblemNotice error={members.error} onRetry={() => void members.refetch()} />}
           </div>
@@ -769,7 +775,7 @@ export function LeadsScreen() {
             failed REFETCH and those rows are real, so the guard is on data, not on error. */}
           {desk ? null : leads.isLoading || (leads.isPlaceholderData && items.length === 0) ? (
             <div className="border-t border-line px-(--panel-x) py-(--panel-y) first:border-0">
-              <Skeleton rows={6} label={`Loading your ${nouns.leads}`} />
+              <Skeleton rows={6} label={say("Loading your {leads}", { leads: nouns.leads })} />
             </div>
           ) : !leads.data ? null : (
             // The page before stands in while the next one is read; it is dimmed, never passed off as it.
@@ -814,7 +820,7 @@ export function LeadsScreen() {
               />
             ) : null}
             {followUps.error != null && picking ? (
-              <ProblemNotice what="Your Follow-ups did not load." error={followUps.error} onRetry={() => followUps.refetch()} />
+              <ProblemNotice what={say("Your Follow-ups did not load.")} error={followUps.error} onRetry={() => followUps.refetch()} />
             ) : null}
             {unticked > 0 ? (
               <NoticeBox
@@ -822,13 +828,13 @@ export function LeadsScreen() {
                 role="status"
                 action={
                   <button type="button" className={TEXT_ACTION} onClick={() => backToList(() => setUnticked(0))}>
-                    Dismiss
+                    {say("Dismiss")}
                   </button>
                 }
               >
                 {unticked === 1
-                  ? "Someone you ticked is no longer on this page, so they are not chosen any more."
-                  : `${formatCount(unticked)} people you ticked are no longer on this page, so they are not chosen any more.`}
+                  ? say("Someone you ticked is no longer on this page, so they are not chosen any more.")
+                  : say("{unticked} people you ticked are no longer on this page, so they are not chosen any more.", { unticked: formatCount(unticked) })}
               </NoticeBox>
             ) : null}
             <BulkActionBar
@@ -912,13 +918,13 @@ export function LeadsScreen() {
             <LeadsFooter
               checks={canCall && unavailable === null ? <CheckedFirst /> : null}
               about={
-                <InfoTip label="these counts" align="start">
+                <InfoTip label={say("these counts")} align="start">
                   <p>
                     {narrowedBeyondStatus(shown.lens)
-                      ? "Stage counts follow your other filters."
-                      : `Stage counts cover every ${nouns.lead}.`}
+                      ? say("Stage counts follow your other filters.")
+                      : say("Stage counts cover every {lead}.", { lead: nouns.lead })}
                   </p>
-                  <p>Columns follow what your agent captures.</p>
+                  <p>{say("Columns follow what your agent captures.")}</p>
                 </InfoTip>
               }
               leads={leads}

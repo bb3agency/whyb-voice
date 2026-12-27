@@ -63,7 +63,7 @@ export function LeadCaptured({ session, leadId }: { session: Session; leadId: st
                 </dt>
                 <dd className="break-words text-body font-semibold text-ink">
                   {shown(field)}
-                  {unlistedWords(field) && <span className="block text-meta font-normal text-ink-faint">{UNLISTED_NOTE}</span>}
+                  {unlistedWords(field) && <span className="block text-meta font-normal text-ink-faint">{UNLISTED_NOTE()}</span>}
                 </dd>
               </div>
             ))}

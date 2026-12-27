@@ -6,6 +6,7 @@ import { PhoneForwarded } from "lucide-react";
 import { TEXT_ACTION } from "@/components/console/section";
 import { ANY_LENGTH_LABEL, PRIMARY_BUTTON, ProblemNotice, RestrictionNote, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import type { useCallbackEligibility, useWriteAccess } from "@/lib/api/hooks";
+import { say } from "@/lib/words/say";
 
 /** The eligibility rule for "a call back booked on this call is still to come". */
 const ALREADY_BOOKED = "callback_already_booked";
@@ -64,7 +65,7 @@ export function CallBackAction({
   if (eligibility.isLoading) {
     return (
       <div className="max-w-xs">
-        <Skeleton rows={1} label="Checking whether this call can be called back" />
+        <Skeleton rows={1} label={say("Checking whether this call can be called back")} />
       </div>
     );
   }
@@ -72,7 +73,7 @@ export function CallBackAction({
     return (
       <div className="space-y-3">
         <ProblemNotice
-          what="We cannot tell yet if they can be called back."
+          what={say("We cannot tell yet if they can be called back.")}
           error={eligibility.error}
           onRetry={() => void eligibility.refetch()}
         />
@@ -117,7 +118,7 @@ export function CallBackAction({
     // Beside the button, wherever that stands.
     buttonAbove ? null : <RestrictionNote reason={write.reason} />
   ) : spoke ? (
-    <p className="text-meta text-ink-muted">Call back and your agent picks up where this call stopped.</p>
+    <p className="text-meta text-ink-muted">{say("Call back and your agent picks up where this call stopped.")}</p>
   ) : null;
 
   if (buttonAbove) {
@@ -146,12 +147,12 @@ export function CallBackButton({ callHref, write }: { callHref: string; write: R
   return write.allowed ? (
     <Link href={callHref} className={PRIMARY_BUTTON}>
       <PhoneForwarded aria-hidden className="h-4 w-4" />
-      Call back
+      {say("Call back")}
     </Link>
   ) : (
     <button type="button" disabled title={write.reason ?? undefined} className={PRIMARY_BUTTON}>
       <PhoneForwarded aria-hidden className="h-4 w-4" />
-      Call back
+      {say("Call back")}
     </button>
   );
 }

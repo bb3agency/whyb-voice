@@ -276,7 +276,7 @@ export function HowAgentsSpeakScreen() {
                       tone="script"
                       icon={Languages}
                       hint="The everyday word for a formal one."
-                      value={unread ? NOT_LOADED : words === undefined ? null : `${formatCount(words)} everyday ${words === 1 ? "word" : "words"}`}
+                      value={unread ? NOT_LOADED() : words === undefined ? null : `${formatCount(words)} everyday ${words === 1 ? "word" : "words"}`}
                       aside={wordsLeft ? `${wordsLeft} to check` : undefined}
                       done={wordsLeft === 0}
                     >
@@ -288,7 +288,7 @@ export function HowAgentsSpeakScreen() {
                       tone="details"
                       icon={MessageSquareQuote}
                       hint="The same sentence on every call."
-                      value={lines.error != null && !lines.data ? NOT_LOADED : said === undefined ? null : formatCountOf(said, "line")}
+                      value={lines.error != null && !lines.data ? NOT_LOADED() : said === undefined ? null : formatCountOf(said, "line")}
                       aside={unwritten ? `${unwritten} ${unwritten === 1 ? "needs" : "need"} your words` : undefined}
                       done={unwritten === 0}
                     >
@@ -300,7 +300,7 @@ export function HowAgentsSpeakScreen() {
                       tone="materials"
                       icon={Volume2}
                       hint="Openings, short words, numbers and sample calls."
-                      value={unread ? NOT_LOADED : "Openings, numbers, sample calls"}
+                      value={unread ? NOT_LOADED() : "Openings, numbers, sample calls"}
                       aside={soundLeft ? `${soundLeft} to check` : undefined}
                       done={soundLeft === 0}
                     >

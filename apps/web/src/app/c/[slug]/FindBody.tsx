@@ -18,15 +18,16 @@ import { useLeadNouns } from "@/lib/businessCapabilities";
 import { outcomeWords } from "@/lib/callReview";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { openAssistant } from "@/lib/copilot/launcher";
+import { say } from "@/lib/words/say";
 
 /** A row either opens a screen or hands the words to Pip. */
 type Destination = CommandItem & { href?: string; ask?: string };
 
-const CALLS = "Calls";
-const AGENTS = "Agents";
-const CAMPAIGNS = "Campaigns";
-const LINES = "Inbound lines";
-const SCREENS = "Screens";
+const CALLS = () => say("Calls");
+const AGENTS = () => say("Agents");
+const CAMPAIGNS = () => say("Campaigns");
+const LINES = () => say("Inbound lines");
+const SCREENS = () => say("Screens");
 const PIP = ASSISTANT_NAME;
 
 /** How many agents, campaigns or lines are listed before anything is typed. */
@@ -74,7 +75,7 @@ export function FindBody({ slug, onClose }: { slug: string; onClose: () => void 
       for (const call of matched.calls) {
         out.push({
           id: `call-${call.call_id}`,
-          group: CALLS,
+          group: CALLS(),
           label: `${call.name ?? `Ends ${call.phone_last4}`} · ${formatIST(call.at)}`,
           hint:
             outcomeWords({ outcome_tag: call.outcome_tag ?? null, business_outcome_label: call.business_outcome_label ?? null }) ??
@@ -86,12 +87,12 @@ export function FindBody({ slug, onClose }: { slug: string; onClose: () => void 
     }
     const take = <T,>(rows: T[] | undefined) => (term ? (rows ?? []) : (rows ?? []).slice(0, BEFORE_TYPING));
     for (const agent of take(agents.data)) {
-      out.push({ id: `agent-${agent.id}`, group: AGENTS, label: agent.name, href: `/c/${slug}/agents/${agent.id}` });
+      out.push({ id: `agent-${agent.id}`, group: AGENTS(), label: agent.name, href: `/c/${slug}/agents/${agent.id}` });
     }
     for (const campaign of take(campaigns.data)) {
       out.push({
         id: `campaign-${campaign.id}`,
-        group: CAMPAIGNS,
+        group: CAMPAIGNS(),
         label: campaign.name,
         href: `/c/${slug}/campaigns/${campaign.id}`,
       });
@@ -99,7 +100,7 @@ export function FindBody({ slug, onClose }: { slug: string; onClose: () => void 
     for (const line of take(lines.data)) {
       out.push({
         id: `line-${line.id}`,
-        group: LINES,
+        group: LINES(),
         label: line.name,
         hint: line.agent_name,
         href: `/c/${slug}/inbound/${line.id}`,
@@ -108,7 +109,7 @@ export function FindBody({ slug, onClose }: { slug: string; onClose: () => void 
     for (const screen of matched?.screens ?? []) {
       out.push({
         id: `screen-${screen.route}`,
-        group: SCREENS,
+        group: SCREENS(),
         label: screen.name,
         hint: screen.group ?? undefined,
         keywords,
@@ -122,22 +123,22 @@ export function FindBody({ slug, onClose }: { slug: string; onClose: () => void 
     return out;
   }, [found.data, found.isPlaceholderData, term, query, agents.data, campaigns.data, lines.data, slug, people, stageLabel]);
 
-  const groups = [people, CALLS, AGENTS, CAMPAIGNS, LINES, SCREENS, PIP];
+  const groups = [people, CALLS(), AGENTS(), CAMPAIGNS(), LINES(), SCREENS(), PIP];
 
   const footer =
     term && (found.error || found.fetchStatus === "paused")
-      ? `${people} and calls could not be searched right now. The rest still works.`
+      ? say("{people} and calls could not be searched right now. The rest still works.", { people })
       : term && found.isFetching
-        ? "Searching…"
+        ? say("Searching…")
         : !term
-          ? "Type a name, the last 4 digits of a number, or a screen."
+          ? say("Type a name, the last 4 digits of a number, or a screen.")
           : null;
 
   return (
     <CommandPalette
-      label="Find a person, call or screen"
-      placeholder="Name, last 4 digits, or a screen"
-      emptyLabel="Nothing matches. Try the last 4 digits of their number."
+      label={say("Find a person, call or screen")}
+      placeholder={say("Name, last 4 digits, or a screen")}
+      emptyLabel={say("Nothing matches. Try the last 4 digits of their number.")}
       items={items}
       groups={groups}
       firstOnPhone={PIP}

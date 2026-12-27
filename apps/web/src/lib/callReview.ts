@@ -13,11 +13,12 @@
 
 import { formatPhone } from "@/components/ui";
 import type { CallDetail, CallSummary } from "@/lib/api/client";
-import { GOAL_STAGE } from "@/lib/goalStage";
+import { stageLabel } from "@/lib/goalStage";
 import { languageName as baseLanguageName } from "@/lib/languageNames";
 import { lookup } from "@/lib/lookup";
 import { plainWords } from "@/lib/plainWords";
 import { serverNow } from "@/lib/serverClock";
+import { say } from "@/lib/words/say";
 
 export type CallOutcome = NonNullable<CallSummary["outcome_tag"]>;
 type Callback = NonNullable<CallSummary["callback"]>;
@@ -38,28 +39,28 @@ export const OUTCOME_ORDER: readonly CallOutcome[] = [
 
 const OUTCOME_WORDS: Record<CallOutcome, { label: string; reason: string }> = {
   needs_you: {
-    label: "Needs you",
-    reason: "The agent could not finish this. Someone should follow up.",
+    get label() { return say("Needs you"); },
+    get reason() { return say("The agent could not finish this. Someone should follow up."); },
   },
   call_back_booked: {
-    label: "Call-back booked",
-    reason: "The caller asked to be called back, and the agent booked it.",
+    get label() { return say("Call-back booked"); },
+    get reason() { return say("The caller asked to be called back, and the agent booked it."); },
   },
   answered: {
-    label: "Answered",
-    reason: "The agent handled the call. Nothing more was asked of you.",
+    get label() { return say("Answered"); },
+    get reason() { return say("The agent handled the call. Nothing more was asked of you."); },
   },
   transferred: {
-    label: "Transferred",
-    reason: "The agent passed the call to someone on your team.",
+    get label() { return say("Transferred"); },
+    get reason() { return say("The agent passed the call to someone on your team."); },
   },
   hung_up_early: {
-    label: "Hung up early",
-    reason: "The caller hung up before saying what they wanted.",
+    get label() { return say("Hung up early"); },
+    get reason() { return say("The caller hung up before saying what they wanted."); },
   },
   missed: {
-    label: "Missed",
-    reason: "The call did not connect, so nobody spoke.",
+    get label() { return say("Missed"); },
+    get reason() { return say("The call did not connect, so nobody spoke."); },
   },
 };
 
@@ -91,7 +92,7 @@ type VerdictFields = OutcomeFields &
   Parameters<typeof outcomeReason>[0] & { goal?: CallDetail["goal"]; cut_short?: boolean };
 
 /** A call a fault of ours ended before it came to anything (D-1149): ours, never "Hung up early". */
-const CUT_SHORT_WORDS = "Cut short by us";
+const CUT_SHORT_WORDS = () => say("Cut short by us");
 
 /**
  * The call page's heading and the sentence under it. A call back booked on a call that
@@ -110,7 +111,7 @@ export function verdictLead(call: VerdictFields): {
   goalSaid: boolean;
 } {
   if (call.cut_short) {
-    return { heading: CUT_SHORT_WORDS, reason: "A fault on our side ended this call early.", goalLed: false, goalSaid: false };
+    return { heading: CUT_SHORT_WORDS(), reason: say("A fault on our side ended this call early."), goalLed: false, goalSaid: false };
   }
   const goal = call.goal;
   if (call.outcome_tag !== "call_back_booked" || goal?.reached !== "yes") {
@@ -119,7 +120,7 @@ export function verdictLead(call: VerdictFields): {
   const label = call.business_outcome_label?.trim();
   return {
     heading: label || GOAL_WORDS.yes,
-    reason: goalLine(goal)?.reason ?? "The call did what it set out to do.",
+    reason: goalLine(goal)?.reason ?? say("The call did what it set out to do."),
     goalLed: true,
     goalSaid: !label || goalNames(goal.goal).some((name) => name.toLowerCase() === label.toLowerCase()),
   };
@@ -134,13 +135,13 @@ export function outcomeAside(call: OutcomeFields, heading: string | null): strin
 
 /** Statuses that end a call with no conversation, in an owner's words. */
 const STATUS_WORDS: Record<string, string> = {
-  no_answer: "No answer",
-  busy: "Busy",
-  voicemail: "Voicemail",
-  failed: "Did not connect",
-  in_progress: "On the line",
-  queued: "Dialling",
-  ringing: "Ringing",
+  get no_answer() { return say("No answer"); },
+  get busy() { return say("Busy"); },
+  get voicemail() { return say("Voicemail"); },
+  get failed() { return say("Did not connect"); },
+  get in_progress() { return say("On the line"); },
+  get queued() { return say("Dialling"); },
+  get ringing() { return say("Ringing"); },
 };
 
 /**
@@ -150,7 +151,7 @@ const STATUS_WORDS: Record<string, string> = {
  * never prints `hung_up_early` where the call log says "Hung up early".
  */
 export function endingLabel(key: string | null | undefined): string {
-  if (!key || key === "unread" || key === "completed") return "Not recorded";
+  if (!key || key === "unread" || key === "completed") return say("Not recorded");
   const known = lookup(OUTCOME_WORDS, key)?.label ?? lookup(STATUS_WORDS, key);
   return known ?? plainWords(key);
 }
@@ -168,35 +169,35 @@ export function outcomeReason(
   },
 ): string {
   if (call.outcome_tag === "needs_you" && call.callback_requested && !call.callback) {
-    return "They asked for a call-back. None is booked.";
+    return say("They asked for a call-back. None is booked.");
   }
   // A next step is the reason the call needs a person whenever it is the business's to
   // take (D-887). One that waits on the caller is not why the call needs you, and pointing
   // at it put "Needs you" beside "they will message you" (4 Nov 2026 call review).
   if (call.outcome_tag === "needs_you" && call.next_step?.trim() && businessActs(call.next_step_by)) {
-    return "Something is left to do. See the next step below.";
+    return say("Something is left to do. See the next step below.");
   }
   // "The agent booked it" is the in-call booking; one made after the call, or by a person,
   // was not the agent's, and saying so is what tells the owner the time may be ours.
   if (call.outcome_tag === "call_back_booked" && call.callback?.booked_by === "after_call") {
-    return "They asked to talk again later, so a call-back is booked.";
+    return say("They asked to talk again later, so a call-back is booked.");
   }
   if (call.outcome_tag === "call_back_booked" && call.callback?.booked_by === "person") {
-    return "Someone on your team booked a call-back.";
+    return say("Someone on your team booked a call-back.");
   }
   // Cancelled from its call or list: "nothing more was asked of you" would not be true.
   if (call.outcome_tag === "answered" && call.callback?.status === "cancelled") {
     return call.callback.booked_by === "person"
-      ? "Your team booked a call-back. It was cancelled."
-      : "They asked to talk later. That call-back was cancelled.";
+      ? say("Your team booked a call-back. It was cancelled.")
+      : say("They asked to talk later. That call-back was cancelled.");
   }
   const words = lookup(OUTCOME_WORDS, call.outcome_tag);
   if (words) return words.reason;
-  if (call.business_outcome_label?.trim()) return "Sorted by what the caller said on the call.";
-  if (call.status === "in_progress") return "The call is still going.";
-  if (call.status !== "completed") return "The call ended before anyone spoke.";
-  if (call.summary_state === "pending") return "We are still reading this call.";
-  return "We could not tell how this call ended.";
+  if (call.business_outcome_label?.trim()) return say("Sorted by what the caller said on the call.");
+  if (call.status === "in_progress") return say("The call is still going.");
+  if (call.status !== "completed") return say("The call ended before anyone spoke.");
+  if (call.summary_state === "pending") return say("We are still reading this call.");
+  return say("We could not tell how this call ended.");
 }
 
 /**
@@ -227,7 +228,7 @@ export function nextStepLine(
   const text = call.next_step?.trim();
   if (!text || call.next_step_by === "nobody") return null;
   if (call.next_step_by === "caller" && !verdictSaysNothingToDo(call)) {
-    return { text, note: "Up to them. Nothing for you to do." };
+    return { text, note: say("Up to them. Nothing for you to do.") };
   }
   return { text, note: null };
 }
@@ -247,9 +248,9 @@ type Goal = NonNullable<CallDetail["goal"]>;
 
 /** How a call did against its campaign's goal, in the words every screen uses for it. */
 export const GOAL_WORDS: Record<NonNullable<Goal["reached"]>, string> = {
-  yes: "Goal reached",
-  no: "Goal not reached",
-  unclear: "Goal unclear",
+  get yes() { return say("Goal reached"); },
+  get no() { return say("Goal not reached"); },
+  get unclear() { return say("Goal unclear"); },
 };
 
 /**
@@ -266,7 +267,7 @@ export function goalLine(
   if (!goal?.reached) return null;
   const reason = goal.reason?.trim() || null;
   return {
-    verdict: lookup(GOAL_WORDS, goal.reached) ?? "Goal",
+    verdict: lookup(GOAL_WORDS, goal.reached) ?? say("Goal"),
     goals: goalNames(goal.goal),
     reason: reason && !/[.!?]$/.test(reason) ? `${reason}.` : reason,
   };
@@ -315,14 +316,14 @@ export type OutcomeKind =
 
 /** The legend's words for each kind, in the order an owner reads them. */
 export const OUTCOME_KIND_WORDS: Record<OutcomeKind, string> = {
-  hot: GOAL_STAGE,
-  interested: "Interested",
-  call_back: "Call-back booked",
-  transferred: "Handed to your team",
-  neutral: "Answered",
-  hung_up_early: "Hung up early",
-  said_no: "Said no",
-  not_connected: "Did not connect",
+  get hot() { return stageLabel("hot"); },
+  get interested() { return say("Interested"); },
+  get call_back() { return say("Call-back booked"); },
+  get transferred() { return say("Handed to your team"); },
+  get neutral() { return say("Answered"); },
+  get hung_up_early() { return say("Hung up early"); },
+  get said_no() { return say("Said no"); },
+  get not_connected() { return say("Did not connect"); },
 };
 
 /** The facts that head a row, and their kind; null for the two that say nothing of it. */
@@ -391,9 +392,9 @@ export function callOutcome(call: CallOutcomeFields): { words: string; kind: Out
   if (call.status !== "completed" && known === undefined) {
     return { words: plainWords(call.status), kind: "neutral" };
   }
-  if (call.status === "in_progress") return { words: "On the line", kind: "neutral" };
+  if (call.status === "in_progress") return { words: say("On the line"), kind: "neutral" };
   // Ahead of "Hung up early", which is how a call we broke would otherwise read.
-  if (call.cut_short) return { words: CUT_SHORT_WORDS, kind: "neutral" };
+  if (call.cut_short) return { words: CUT_SHORT_WORDS(), kind: "neutral" };
   const fact = lookup(FACT_KIND, call.outcome_tag);
   if (call.outcome_tag && fact) return { words: outcomeLabel(call.outcome_tag) ?? call.outcome_tag, kind: fact };
   const label = call.business_outcome_label?.trim();
@@ -405,7 +406,7 @@ export function callOutcome(call: CallOutcomeFields): { words: string; kind: Out
     const tag = call.outcome_tag === "needs_you" ? null : call.outcome_tag;
     if (tag) return { words: outcomeLabel(tag) ?? tag, kind: "neutral" };
     // A completed call with no outcome was still a conversation: "No outcome" read as a fault.
-    return { words: call.summary_state === "pending" ? "Being read" : "Answered", kind: "neutral" };
+    return { words: call.summary_state === "pending" ? say("Being read") : say("Answered"), kind: "neutral" };
   }
   return { words: known ?? call.status, kind: NOT_CONNECTED.has(call.status) ? "not_connected" : "neutral" };
 }
@@ -422,13 +423,13 @@ export function callbackOverdue(callback: Callback | null | undefined, now: Date
 }
 
 const CALLBACK_WORDS: Record<Callback["status"], string> = {
-  scheduled: "Booked for",
-  dialing: "Calling them now",
-  completed: "Called back",
-  cancelled: "Cancelled",
-  refused: "Not placed",
-  missed: "Called back, no answer",
-  failed: "Could not be placed",
+  get scheduled() { return say("Booked for"); },
+  get dialing() { return say("Calling them now"); },
+  get completed() { return say("Called back"); },
+  get cancelled() { return say("Cancelled"); },
+  get refused() { return say("Not placed"); },
+  get missed() { return say("Called back, no answer"); },
+  get failed() { return say("Could not be placed"); },
 };
 
 /** Statuses whose line carries the time: when it is due, or when it was tried. */
@@ -458,11 +459,11 @@ export function callbackWhen(value: string | null | undefined): string {
 function callbackWhy(callback: Callback): string {
   if (callback.booked_by === "after_call") {
     return callback.time_from === "default"
-      ? "They asked to talk later but didn't say when."
-      : "They asked to be called at this time.";
+      ? say("They asked to talk later but didn't say when.")
+      : say("They asked to be called at this time.");
   }
-  if (callback.booked_by === "person") return "Booked by your team.";
-  return "The agent booked it on the call.";
+  if (callback.booked_by === "person") return say("Booked by your team.");
+  return say("The agent booked it on the call.");
 }
 
 /**
@@ -493,7 +494,7 @@ export function callbackLine(
     overdue,
     why: waiting ? callbackWhy(callback) : null,
     reason: callback.blocked_reason ?? null,
-    nextTry: pushed ? `Next try ${callbackWhen(pushed)}` : null,
+    nextTry: pushed ? say("Next try {pushed}", { pushed: callbackWhen(pushed) }) : null,
   };
 }
 
@@ -512,7 +513,7 @@ export function needsAttention(
 export function callTitle(call: Pick<CallSummary, "lead_name" | "caller_e164">): string {
   const name = call.lead_name?.trim();
   if (name) return name;
-  return call.caller_e164 ? formatPhone(call.caller_e164) : "Unknown number";
+  return call.caller_e164 ? formatPhone(call.caller_e164) : say("Unknown number");
 }
 
 /**
@@ -522,13 +523,13 @@ export function callTitle(call: Pick<CallSummary, "lead_name" | "caller_e164">):
 export function callRowLine(
   call: Pick<CallSummary, "headline" | "summary" | "summary_state" | "status">,
 ): { text: string; pending: boolean } {
-  if (call.status === "in_progress") return { text: "On the line now", pending: false };
+  if (call.status === "in_progress") return { text: say("On the line now"), pending: false };
   if (call.headline) return { text: call.headline, pending: false };
   if (call.summary) return { text: call.summary, pending: false };
-  if (call.status !== "completed") return { text: "No conversation", pending: false };
-  if (call.summary_state === "pending") return { text: "Summary on its way", pending: true };
-  if (call.summary_state === "empty") return { text: "Nothing was said on this call", pending: false };
-  return { text: "No summary for this call", pending: false };
+  if (call.status !== "completed") return { text: say("No conversation"), pending: false };
+  if (call.summary_state === "pending") return { text: say("Summary on its way"), pending: true };
+  if (call.summary_state === "empty") return { text: say("Nothing was said on this call"), pending: false };
+  return { text: say("No summary for this call"), pending: false };
 }
 
 /** "te-IN" → "Telugu", from the one names table. An unknown tag is shown as the tag

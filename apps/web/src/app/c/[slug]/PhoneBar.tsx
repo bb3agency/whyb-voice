@@ -33,6 +33,7 @@ import { currentNavItem } from "@/lib/nav";
 import { placeOf } from "@/lib/places";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { closeAssistant, openAssistant, useAssistantOpen } from "@/lib/copilot/launcher";
+import { say, sayWith, wordsMark } from "@/lib/words/say";
 
 import { BOTTOM_TABS_ATTR } from "./agents/[agentId]/tour/tourModel";
 
@@ -77,15 +78,16 @@ export function PhoneBar({ slug, onMore }: { slug: string; onMore: () => void })
   const nouns = useLeadNouns();
   const pipOpen = useAssistantOpen();
   const tabs: Tab[] = [
-    { path: "", label: "Home", icon: LayoutDashboard, tour: "dashboard" },
+    { path: "", label: say("Home"), icon: LayoutDashboard, tour: "dashboard" },
     { path: "/leads", label: nouns.Leads, icon: Users, tour: "leads" },
-    { path: "/calls", label: "Calls", icon: Logs },
+    { path: "/calls", label: say("Calls"), icon: Logs },
   ];
   const onPip = phoneTabActive(pathname, slug, "/assistant");
   if (phoneTabActive(pathname, slug, "/agents/first")) return null;
   return (
     <nav
-      aria-label="Quick links"
+      {...wordsMark()}
+      aria-label={say("Quick links")}
       {...{ [BOTTOM_TABS_ATTR]: "", [SHELL_BAR_ATTR]: "foot" }}
       className="flex shrink-0 border-t border-line bg-surface [--spacing:4px] pb-[env(safe-area-inset-bottom,0px)] sm:hidden [@media(max-height:500px)]:hidden"
     >
@@ -105,7 +107,7 @@ export function PhoneBar({ slug, onMore }: { slug: string; onMore: () => void })
             {tab.label}
             {/* Not `aria-current`: the sidebar's row is the page's one "you are here", and
                 two would contradict each other wherever both are in the tree. */}
-            {active ? <span className="sr-only"> (this page)</span> : null}
+            {active ? <span className="sr-only">{" "}{say("(this page)")}</span> : null}
           </AheadLink>
         );
       })}
@@ -118,7 +120,7 @@ export function PhoneBar({ slug, onMore }: { slug: string; onMore: () => void })
       >
         <TabIcon icon={PipIcon} open={onPip || pipOpen} />
         {ASSISTANT_NAME}
-        {onPip ? <span className="sr-only"> (this page)</span> : null}
+        {onPip ? <span className="sr-only">{" "}{say("(this page)")}</span> : null}
       </button>
       <button
         type="button"
@@ -126,14 +128,13 @@ export function PhoneBar({ slug, onMore }: { slug: string; onMore: () => void })
           closeAssistant();
           onMore();
         }}
-        aria-label="More: open the menu"
+        aria-label={say("More: open the menu")}
         {...{ [ACCOUNT_TOUR_ATTR]: ACCOUNT_TOUR_MENU }}
         className={`${TAB} text-ink-muted`}
       >
-        <span aria-hidden className="flex size-7 items-center justify-center">
+        {sayWith("{part}More", { part: <span aria-hidden className="flex size-7 items-center justify-center">
           <MenuIcon className="size-[18px] text-ink-faint" />
-        </span>
-        More
+        </span> })}
       </button>
     </nav>
   );

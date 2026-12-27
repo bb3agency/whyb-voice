@@ -18,6 +18,7 @@ import { formatINRExact } from "@/lib/numberDisplay";
 import { FoldGroup, FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
 import { CostPerResult } from "./CostPerResult";
 import { EVEN_ROWS, RowBody, RowValue } from "@/components/console/rowValue";
+import { say } from "@/lib/words/say";
 import { SpendOverTime } from "./SpendChart";
 import { ByAgentAndCall, MonthCharges, MonthSoFar, OWNER_ONLY_SPENDING, planMinutesState } from "./UsageTab";
 import { VoiceTiers } from "./VoiceTiers";
@@ -26,7 +27,7 @@ import { WhereItWent, whereItWentSoFar } from "./WhereItWent";
 import { LotsPanel } from "./LotsPanel";
 import { VOICE_TIERS, lotRate, tierRunway, type TierLabels, type WalletLots } from "./lots";
 
-export const RATES_TITLE = "Your rates";
+export const RATES_TITLE = () => say("Your rates");
 
 /**
  * The Overview (`?tab=usage`), as rows that say what each part holds now and open in place (D-1205):
@@ -68,7 +69,7 @@ export function UsageView({
     <FoldGroup rows className={EVEN_ROWS}>
       {billingAllowed === false ? (
         <Panel>
-          <RestrictionNote reason={OWNER_ONLY_SPENDING} />
+          <RestrictionNote reason={OWNER_ONLY_SPENDING()} />
         </Panel>
       ) : (
         <WhereItWentRow
@@ -88,7 +89,7 @@ export function UsageView({
       {wallet?.prepaid && (
         <FoldSection
           id="rates"
-          title={RATES_TITLE}
+          title={RATES_TITLE()}
           tone="script"
           icon={Mic}
           value={<RatesNow session={session} lots={lots} allowed={billingAllowed === true} />}
@@ -128,15 +129,15 @@ function WhereItWentRow({
   return (
     <FoldSection
       id="where-it-went"
-      title="Where it went"
+      title={say("Where it went")}
       tone="materials"
       icon={PieChart}
       value={
-        <RowValue chip={failed ? NOT_LOADED : planMinutesState(usage.data)}>
+        <RowValue chip={failed ? NOT_LOADED() : planMinutesState(usage.data)}>
           {allowed && prepaid ? (
             <CreditSoFar session={session} />
           ) : usage.data ? (
-            `${formatINR(usage.data.month_charges_inr)} so far this month`
+            say("{monthCharges} so far this month", { monthCharges: formatINR(usage.data.month_charges_inr) })
           ) : null}
         </RowValue>
       }
@@ -158,7 +159,7 @@ function WhereItWentRow({
 
 function CreditSoFar({ session }: { session: Session }) {
   const credit = useCreditUsage(session);
-  return credit.data ? whereItWentSoFar(credit.data.this_month) : credit.isError ? NOT_LOADED : null;
+  return credit.data ? whereItWentSoFar(credit.data.this_month) : credit.isError ? NOT_LOADED() : null;
 }
 
 /** What the next minute costs on each voice: the oldest purchase's rates, or today's with no credit. */
@@ -173,16 +174,16 @@ function RatesNow({ session, lots, allowed }: { session: Session; lots: WalletLo
       : [];
   return (
     <RowValue>
-      {rates.length > 0 ? `${rates.join(", ")} a minute` : allowed ? <TodaysRates session={session} /> : null}
+      {rates.length > 0 ? say("{join} a minute", { join: rates.join(", ") }) : allowed ? <TodaysRates session={session} /> : null}
     </RowValue>
   );
 }
 
 function TodaysRates({ session }: { session: Session }) {
   const comparison = useVoiceTierComparison(session);
-  if (comparison.isError) return NOT_LOADED;
+  if (comparison.isError) return NOT_LOADED();
   if (!comparison.data) return null;
   const offered = comparison.data.tiers.filter((tier) => tier.offered);
   if (offered.length === 0) return null;
-  return `${offered.map((tier) => `${tier.label} ${formatINRExact(tier.your_inr_per_min ?? tier.from_inr_per_min)}`).join(", ")} a minute`;
+  return say("{join} a minute", { join: offered.map((tier) => `${tier.label} ${formatINRExact(tier.your_inr_per_min ?? tier.from_inr_per_min)}`).join(", ") });
 }

@@ -18,13 +18,15 @@ import { MAIN_CONTENT_ID } from "@/lib/mainContent";
  * Tab continues from the skip link and lands back in the navigation, which is the bug
  * that makes skip links famously not work.
  */
-export function SkipLink() {
+/** `words` and `mark` are the client console's, in the language its account reads. */
+export function SkipLink({ words = "Skip to main content", mark }: { words?: string; mark?: { lang?: string; translate?: "no" } }) {
   return (
     <a
+      {...mark}
       href={`#${MAIN_CONTENT_ID}`}
       className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-toast focus:rounded-md focus:border focus:border-line focus:bg-surface focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-ink focus:shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong"
     >
-      Skip to main content
+      {words}
     </a>
   );
 }

@@ -19,6 +19,8 @@
  * A value somebody is typing or editing is shown as they typed it, through neither.
  */
 
+import { say } from "@/lib/words/say";
+
 const DECIMAL = /^[-+]?\d+(\.\d+)?$/;
 
 /** Indian digit grouping of an unsigned run of digits: 1234567 → 12,34,567. */
@@ -167,7 +169,7 @@ export function carrierRent(
   if (rupees) return formatRupeeRateExact(withoutPadding(rupees));
   const figure = groupedDigits(withoutPadding(amount));
   if (currency === "INR") return formatRupeeRateExact(figure);
-  return currency === "USD" ? `$${figure}` : `${figure} (currency not known)`;
+  return currency === "USD" ? `$${figure}` : say("{figure} (currency not known)", { figure });
 }
 
 /** The same digits, the whole part grouped the Indian way: "2421.02" is "2,421.02". A text that is not plain digits stays as sent. */

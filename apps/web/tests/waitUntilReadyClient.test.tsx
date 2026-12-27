@@ -144,7 +144,7 @@ describe("a test call waits for the one still ringing", () => {
     );
     // A test call rings only the caller's own phone, so the tick is asked for before it.
     expect(callWait({ onCall: false, agentsLoading: false, number: "90000 00001", canCall: true, mine: false })).toBe(
-      OWN_NUMBER_WAIT,
+      OWN_NUMBER_WAIT(),
     );
     expect(callWait({ onCall: false, agentsLoading: false, number: "+919000000001", canCall: true, mine: true })).toBeNull();
   });

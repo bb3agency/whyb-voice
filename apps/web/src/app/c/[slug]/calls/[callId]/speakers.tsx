@@ -6,8 +6,10 @@
  * speaker keeps its turn on screen with its own name printed, because a transcript line we
  * cannot attribute is the last thing that should silently vanish.
  */
+import { say } from "@/lib/words/say";
+
 export const SPEAKERS: Record<string, { label: string }> = {
-  agent: { label: "Agent" },
-  caller: { label: "Caller" },
-  phone_company: { label: "Phone company" },
+  agent: { get label() { return say("Agent"); } },
+  caller: { get label() { return say("Caller"); } },
+  phone_company: { get label() { return say("Phone company"); } },
 };

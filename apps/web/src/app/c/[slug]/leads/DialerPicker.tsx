@@ -4,13 +4,14 @@ import type { ReactNode } from "react";
 import { ShieldCheck } from "lucide-react";
 
 import { FIELD_INLINE } from "@/components/ui";
+import { say } from "@/lib/words/say";
 
 /** What every call from the list is subject to: a compliance qualifier, never folded. */
 export function CheckedFirst() {
   return (
     <span className="inline-flex items-center gap-1 text-meta text-ink-muted">
       <ShieldCheck aria-hidden className="h-3.5 w-3.5 shrink-0 text-brand-strong" />
-      Checked first: do-not-call, hours, consent.
+      {say("Checked first: do-not-call, hours, consent.")}
     </span>
   );
 }
@@ -50,12 +51,12 @@ export function DialerPicker({
   }
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-ink-muted max-sm:w-full">
-      {choosing ? null : <span>Calls go from</span>}
+      {choosing ? null : <span>{say("Calls go from")}</span>}
       {choosing ? null : dialers !== undefined && dialers.length > 1 ? (
         <select
           value={selectedAgentId}
           onChange={(e) => onSelect(e.target.value)}
-          aria-label="Agent that places calls from this table"
+          aria-label={say("Agent that places calls from this table")}
           // From `xl` this stands beside the tabs (`LeadsScreen`): sized by the longest agent's name it
           // grew over them.
           className={`${FIELD_INLINE} xl:max-w-52 xl:truncate`}

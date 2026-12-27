@@ -239,7 +239,7 @@ export function PerformanceScreen() {
   const spendLeftOut = stats.data?.spend_withheld === "narrowed" || stats.data?.spend_withheld === "one_agent";
 
   const narrowings = [narrow.agentId, narrow.campaignId ?? narrow.lineId, narrow.direction, testCalls].filter(Boolean).length;
-  const unread = (read: { error: unknown }) => (read.error ? NOT_LOADED : null);
+  const unread = (read: { error: unknown }) => (read.error ? NOT_LOADED() : null);
   const busiest = heatmap.data ? busiestWords(heatmap.data.cells) : null;
   const busyIn = heatmapMetric === "calls" ? "" : `${leadsLabel}: `;
   // `/v1/performance` takes no filter, so its rows would stand unmarked beside figures that do.

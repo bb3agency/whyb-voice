@@ -22,6 +22,7 @@ import { createPortal } from "react-dom";
 import { Panel } from "@/components/console/panel";
 import { TEXT_ACTION } from "@/components/console/section";
 import type { Place } from "@/lib/places";
+import { say } from "@/lib/words/say";
 
 /** Where the open editor of a sentence goes; null outside one, and before its place is drawn. */
 export const SentenceSlot = createContext<{ slot: HTMLElement | null } | null>(null);
@@ -265,7 +266,7 @@ export function RowOpener({
 }) {
   return (
     <button type="button" aria-expanded={open} onClick={onPress} className={`${TEXT_ACTION} mx-0 -mr-2`}>
-      {open ? "Close" : label}
+      {open ? say("Close") : label}
       <span className="sr-only">: {about}</span>
     </button>
   );
@@ -302,7 +303,7 @@ export function RowInfo({ about, children }: { about: string; children: ReactNod
         <button
           type="button"
           aria-expanded={open}
-          aria-label={`About ${about}`}
+          aria-label={say("About {about}", { about })}
           onClick={() => setOpen(!open)}
           className="press relative -my-1 ml-1 inline-flex size-6 items-center justify-center rounded-full align-middle text-ink-faint hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand aria-expanded:bg-ink/[0.06] aria-expanded:text-ink touch:after:absolute touch:after:-inset-2.5 touch:after:content-['']"
         >
@@ -403,7 +404,7 @@ export function ValueChip({
         <ChevronDown aria-hidden className={`h-3 w-3 shrink-0 opacity-70 ${open ? "rotate-180" : ""}`} strokeWidth={3} />
       </button>
       <span role="status" className="sr-only">
-        {saved ? "Saved" : ""}
+        {saved ? say("Saved") : ""}
       </span>
     </>
   );

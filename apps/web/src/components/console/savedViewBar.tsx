@@ -9,6 +9,7 @@ import { ConfirmDialog } from "@/components/confirmDialog";
 import type { Session } from "@/lib/api/client";
 import { TEXT_ACTION } from "@/components/console/section";
 import { FIELD_INLINE, ProblemNotice } from "@/components/ui";
+import { say, sayWith } from "@/lib/words/say";
 
 /** The part of a saved view this bar reads. */
 export interface NamedView {
@@ -108,11 +109,11 @@ export function SavedViewBar<V extends NamedView, B extends { name: string }>({
   // toast. A refused name is said beside the form.
   const saving = useActionFeedback(save, {
     errorDisplay: "inline",
-    successToast: (view, vars) => `${vars.viewId ? "Updated" : "Saved"} the view “${view.name}”`,
+    successToast: (view, vars) => (vars.viewId ? say("Updated the view “{name}”", { name: view.name }) : say("Saved the view “{name}”", { name: view.name })),
   });
   const deleting = useActionFeedback(remove, {
-    errorTitle: "Could not delete the view",
-    successToast: "View deleted",
+    errorTitle: say("Could not delete the view"),
+    successToast: say("View deleted"),
   });
   const updatingThis = Boolean(save.variables?.viewId);
   const [naming, setNaming] = useState(false);
@@ -147,10 +148,10 @@ export function SavedViewBar<V extends NamedView, B extends { name: string }>({
   if (error && !views)
     return (
       <p role="status" className="flex flex-wrap items-center gap-x-4 text-meta text-ink-muted">
-        Your saved views did not load.
+        {say("Your saved views did not load.")}
         {onRetry ? (
           <button type="button" onClick={onRetry} className={TEXT_ACTION}>
-            Try again
+            {say("Try again")}
           </button>
         ) : null}
       </p>
@@ -165,7 +166,7 @@ export function SavedViewBar<V extends NamedView, B extends { name: string }>({
         className="mt-0.5"
       />
       <span>
-        Keep the dates moving <span className="text-ink-muted">({rollingNote})</span>
+        {sayWith("Keep the dates moving {part}", { part: <span className="text-ink-muted">({rollingNote})</span> })}
       </span>
     </label>
   ) : null;
@@ -176,7 +177,7 @@ export function SavedViewBar<V extends NamedView, B extends { name: string }>({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex min-w-0 items-center gap-2 max-sm:basis-full">
           <label htmlFor={`${ids}-pick`} className="shrink-0 text-meta text-ink-muted max-sm:sr-only">
-            Saved view
+            {say("Saved view")}
           </label>
           <select
             id={`${ids}-pick`}
@@ -187,7 +188,7 @@ export function SavedViewBar<V extends NamedView, B extends { name: string }>({
             onChange={(e) => onApply(views?.find((v) => v.id === e.target.value))}
             className={`${FIELD_INLINE} block max-w-full max-sm:w-full`}
           >
-            <option value="">{views === undefined ? "Reading your views…" : allLabel}</option>
+            <option value="">{views === undefined ? say("Reading your views…") : allLabel}</option>
             {(views ?? []).map((view) => (
               <option key={view.id} value={view.id}>
                 {view.name}
@@ -222,7 +223,7 @@ export function SavedViewBar<V extends NamedView, B extends { name: string }>({
             }}
           >
             <label htmlFor={`${ids}-name`} className="shrink-0 text-meta text-ink-muted max-sm:basis-full">
-              Name this view
+              {say("Name this view")}
             </label>
             <input
               id={`${ids}-name`}
@@ -243,10 +244,10 @@ export function SavedViewBar<V extends NamedView, B extends { name: string }>({
               type="submit"
               variant="secondary"
               status={updatingThis ? "idle" : saving.status}
-              successLabel="Saved"
+              successLabel={say("Saved")}
               disabled={!name.trim()}
             >
-              Save
+              {say("Save")}
             </ActionButton>
             <button
               type="button"
@@ -259,7 +260,7 @@ export function SavedViewBar<V extends NamedView, B extends { name: string }>({
               }}
               className={`${TEXT_ACTION} mx-0`}
             >
-              Cancel
+              {say("Cancel")}
             </button>
           </form>
         ) : (
@@ -272,7 +273,7 @@ export function SavedViewBar<V extends NamedView, B extends { name: string }>({
             className={`${TEXT_ACTION} shrink-0`}
           >
             <Bookmark aria-hidden className="h-3.5 w-3.5" />
-            Save this view
+            {say("Save this view")}
           </button>
         )}
 
@@ -282,7 +283,7 @@ export function SavedViewBar<V extends NamedView, B extends { name: string }>({
               <ActionButton
                 variant="secondary-sm"
                 status={updatingThis ? saving.status : "idle"}
-                successLabel="Updated"
+                successLabel={say("Updated")}
                 disabled={!canWrite}
                 title={writeReason ?? undefined}
                 onClick={() =>
@@ -297,7 +298,7 @@ export function SavedViewBar<V extends NamedView, B extends { name: string }>({
                   )
                 }
               >
-                <span className="max-w-48 truncate">Update “{active.name}”</span>
+                <span className="max-w-48 truncate">{say("Update “{name}”", { name: active.name })}</span>
               </ActionButton>
             ) : null}
             <button
@@ -308,7 +309,7 @@ export function SavedViewBar<V extends NamedView, B extends { name: string }>({
               className={`${TEXT_ACTION} shrink-0`}
             >
               <Trash2 aria-hidden className="h-3.5 w-3.5" />
-              Delete view
+              {say("Delete view")}
             </button>
           </>
         )}
@@ -317,9 +318,9 @@ export function SavedViewBar<V extends NamedView, B extends { name: string }>({
       {(naming || active) && rollingBox}
 
       {changed ? (
-        <p className="text-meta text-ink-muted">Changed since you saved it.</p>
+        <p className="text-meta text-ink-muted">{say("Changed since you saved it.")}</p>
       ) : description ? (
-        <p className="text-meta text-ink-muted">Shows {description}.</p>
+        <p className="text-meta text-ink-muted">{say("Shows {description}.", { description })}</p>
       ) : null}
 
       {/* Errors from the mutations, in the server's own words. A refused name clash has a
@@ -330,10 +331,10 @@ export function SavedViewBar<V extends NamedView, B extends { name: string }>({
 
       {asking && active ? (
         <ConfirmDialog
-          title={`Delete the view “${active.name}”?`}
-          confirmLabel="Delete view"
-          pendingLabel="Deleting…"
-          successLabel="Deleted"
+          title={say("Delete the view “{name}”?", { name: active.name })}
+          confirmLabel={say("Delete view")}
+          pendingLabel={say("Deleting…")}
+          successLabel={say("Deleted")}
           status={deleting.status}
           error={remove.error}
           onCancel={() => setAsking(false)}
@@ -346,7 +347,7 @@ export function SavedViewBar<V extends NamedView, B extends { name: string }>({
             })
           }
         >
-          Only this set of filters goes. Everything in the list stays.
+          {say("Only this set of filters goes. Everything in the list stays.")}
         </ConfirmDialog>
       ) : null}
     </div>

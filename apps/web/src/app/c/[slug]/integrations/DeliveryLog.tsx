@@ -191,7 +191,7 @@ export function DeliveryLog({
           chip={controls.paused.length > 0 ? "Paused" : newest && TROUBLE.has(newest.status ?? "") ? wordsFor(STATUS_WORDS, newest.status ?? "") : null}
           tone={controls.paused.length === 0 && newest?.status === "failed" ? "stop" : "warn"}
         >
-          {deliveries.data ? inOneLine(deliveries.data) : deliveries.isLoading ? null : NOT_LOADED}
+          {deliveries.data ? inOneLine(deliveries.data) : deliveries.isLoading ? null : NOT_LOADED()}
         </RowValue>
       }
       done={controls.paused.length === 0 && newest?.status === "delivered"}

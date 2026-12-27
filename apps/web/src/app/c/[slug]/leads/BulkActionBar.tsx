@@ -15,6 +15,7 @@ import type {
   Member,
 } from "@/lib/api/leads";
 import { useStageLabel } from "@/lib/api/leadStages";
+import { say, sayCount } from "@/lib/words/say";
 
 import { STATUSES } from "./StatusSelect";
 import { useBulkConfirm } from "./useBulkConfirm";
@@ -176,20 +177,20 @@ export function BulkActionBar({
     return (
       <div
         role="group"
-        aria-label="Bulk actions"
+        aria-label={say("Bulk actions")}
       >
         {summary}
       </div>
     );
   }
 
-  const people = `${formatCount(count)} ${count === 1 ? "person" : "people"}`;
+  const people = sayCount(count ?? 0, "{count} person", "{count} people", { count: formatCount(count) });
   const question =
     action === "status"
-      ? `Set the stage to “${stageLabel(status)}” for ${people}?`
+      ? say("Set the stage to “{status}” for {people}?", { status: stageLabel(status), people })
       : assignTo === ""
-        ? `Remove the owner for ${people}?`
-        : `Give ${people} to ${members?.find((m) => m.id === assignTo)?.name ?? "the chosen colleague"}?`;
+        ? say("Remove the owner for {people}?", { people })
+        : say("Give {people} to {colleague}?", { people, colleague: members?.find((m) => m.id === assignTo)?.name ?? say("the chosen colleague") });
 
   const run = () => {
     const body: LeadBulkBody = selection.wholeQuery
@@ -214,21 +215,20 @@ export function BulkActionBar({
           set is chosen, because "1,240 leads selected" alone does not say which 1,240. */}
       {selection.wholeQuery && count !== undefined ? (
         <p className="rounded-md border border-line bg-surface px-4 py-2.5 text-body text-ink-muted">
-          All {formatCount(count)} matching {count === 1 ? "person" : "people"} selected (
-          {formatCount(Math.max(count - pageSize, 0))} on other pages).
+          {sayCount(count, "All {count} matching person selected ({others} on other pages).", "All {count} matching people selected ({others} on other pages).", { count: formatCount(count), others: formatCount(Math.max(count - pageSize, 0)) })}
         </p>
       ) : !selection.wholeQuery &&
         filteredTotal !== undefined &&
         selection.ids.length === pageSize &&
         filteredTotal > pageSize ? (
         <p className="rounded-md border border-line bg-surface px-4 py-2.5 text-body text-ink-muted">
-          All {formatCount(pageSize)} on this page selected.{" "}
+          {say("All {pageSize} on this page selected.", { pageSize: formatCount(pageSize) })}{" "}
           <button
             type="button"
             onClick={onSelectWholeQuery}
             className="rounded-sm font-semibold text-brand-strong underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 dark:text-brand-bright touch:min-h-11"
           >
-            Select all {formatCount(filteredTotal)} matching
+            {say("Select all {filteredTotal} matching", { filteredTotal: formatCount(filteredTotal) })}
           </button>
         </p>
       ) : null}
@@ -239,22 +239,22 @@ export function BulkActionBar({
           say WHICH n. */}
       <SelectionBar
         count={count ?? pageSize}
-        noun={selection.wholeQuery ? "matching person" : "person on this page"}
-        nounPlural={selection.wholeQuery ? "matching people" : "people on this page"}
+        noun={selection.wholeQuery ? say("matching person") : say("person on this page")}
+        nounPlural={selection.wholeQuery ? say("matching people") : say("people on this page")}
         onClear={onClear}
       >
         <select
-          aria-label="Bulk action"
+          aria-label={say("Bulk action")}
           value={chosenAct}
           onChange={(e) => setAct(e.target.value as BulkAct)}
           // On a phone it has a row to itself: beside the second picker and the button, both
           // pickers are cut to two letters.
           className={`${FIELD_INLINE} max-sm:min-w-full!`}
         >
-          <option value="status">Change stage</option>
-          <option value="assign">Change owner</option>
-          <option value="campaign">Add to a campaign</option>
-          {followUp ? <option value="follow_up">Run a Follow-up</option> : null}
+          <option value="status">{say("Change stage")}</option>
+          <option value="assign">{say("Change owner")}</option>
+          <option value="campaign">{say("Add to a campaign")}</option>
+          {followUp ? <option value="follow_up">{say("Run a Follow-up")}</option> : null}
         </select>
         {chosenAct === "campaign" ? (
           campaign
@@ -264,7 +264,7 @@ export function BulkActionBar({
           <>
             {action === "status" ? (
               <select
-                aria-label="New stage"
+                aria-label={say("New stage")}
                 value={status}
                 onChange={(e) => setStatus(e.target.value as LeadStatus)}
                 className={FIELD_INLINE}
@@ -277,7 +277,7 @@ export function BulkActionBar({
               </select>
             ) : (
               <select
-                aria-label="New owner"
+                aria-label={say("New owner")}
                 value={assignTo}
                 onChange={(e) => setAssignTo(e.target.value)}
                 className={FIELD_INLINE}
@@ -286,10 +286,10 @@ export function BulkActionBar({
                 // a request that never landed (BUILD-LOG §52).
                 disabled={!members}
               >
-                <option value="">Unassigned</option>
+                <option value="">{say("Unassigned")}</option>
                 {(members ?? []).map((member) => (
                   <option key={member.id} value={member.id}>
-                    {member.name ?? "Unnamed member"}
+                    {member.name ?? say("Unnamed member")}
                   </option>
                 ))}
               </select>
@@ -302,14 +302,14 @@ export function BulkActionBar({
               title={writeReason ?? undefined}
               onClick={ask}
             >
-              {action === "status" ? "Change stage" : "Change owner"}
+              {action === "status" ? say("Change stage") : say("Change owner")}
             </ActionButton>
           </>
         )}
       </SelectionBar>
       {count === undefined ? (
         <p className="text-meta text-ink-muted">
-          Could not count the matching people. Reload to try again.
+          {say("Could not count the matching people. Reload to try again.")}
         </p>
       ) : null}
 
@@ -319,9 +319,9 @@ export function BulkActionBar({
       {confirming && count !== undefined ? (
         <ConfirmDialog
           title={question}
-          confirmLabel={`Apply to ${formatCount(count)}`}
+          confirmLabel={say("Apply to {count}", { count: formatCount(count) })}
           tone="primary"
-          pendingLabel="Applying…"
+          pendingLabel={say("Applying…")}
           status={runStatus}
           confirmDisabled={!armed || !canWrite}
           error={error}
@@ -329,10 +329,10 @@ export function BulkActionBar({
           onConfirm={run}
         >
           <p className="font-emphasis text-ink">
-            {selection.wholeQuery ? "Everyone matching, not just this page." : "The people you ticked."}
+            {selection.wholeQuery ? say("Everyone matching, not just this page.") : say("The people you ticked.")}
           </p>
-          <p>Saved in each person&rsquo;s history.</p>
-          <p>{action === "status" ? "Anyone already at that stage is skipped." : "Anyone they already have is skipped."}</p>
+          <p>{say("Saved in each person’s history.")}</p>
+          <p>{action === "status" ? say("Anyone already at that stage is skipped.") : say("Anyone they already have is skipped.")}</p>
           {gate}
         </ConfirmDialog>
       ) : null}
@@ -389,19 +389,19 @@ function BulkResultSummary({
               did not run over. The total is said only when not everyone changed. */}
           <span>
             {result.changed === result.requested
-              ? `${formatCount(result.changed)}${matching} ${result.changed === 1 ? "person" : "people"} changed`
-              : `${formatCount(result.changed)} of ${formatCount(result.requested)}${matching} changed`}
-            {result.unchanged > 0 && `, ${formatCount(result.unchanged)} already there`}
-            {failed > 0 && `, ${formatCount(failed)} failed`}
+              ? sayCount(result.changed, "{changed}{matching} person changed", "{changed}{matching} people changed", { changed: formatCount(result.changed), matching })
+              : say("{changed} of {requested}{matching} changed", { changed: formatCount(result.changed), requested: formatCount(result.requested), matching })}
+            {result.unchanged > 0 && `, ${say("{unchanged} already there", { unchanged: formatCount(result.unchanged) })}`}
+            {failed > 0 && `, ${say("{failed} failed", { failed: formatCount(failed) })}`}
           </span>
         </p>
         <button
           type="button"
           onClick={onDismiss}
-          aria-label="Dismiss this result"
+          aria-label={say("Dismiss this result")}
           className={`${TEXT_ACTION} shrink-0`}
         >
-          Dismiss
+          {say("Dismiss")}
         </button>
       </div>
       {failed > 0 && (
@@ -411,7 +411,7 @@ function BulkResultSummary({
               {/* Named where we can name it. A filter-scoped batch can fail on a row that
                   is not on this page; it is said so rather than shown by its id. */}
               <span className="font-emphasis">
-                {nameFor(failure.lead_id) ?? "Someone not on this page"}:
+                {nameFor(failure.lead_id) ?? say("Someone not on this page")}:
               </span>{" "}
               {failure.reason}
             </li>

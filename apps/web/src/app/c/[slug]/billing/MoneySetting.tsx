@@ -6,6 +6,7 @@ import type { FeedbackStatus } from "@/components/arc/feedback";
 import { MoneyInput } from "@/components/arc/money-input";
 import { EditableSetting, RowEditor, useRowChange, useRowEditor } from "@/components/callHandlingRows";
 import { sameRupees } from "@/lib/api/credits";
+import { say } from "@/lib/words/say";
 
 /**
  * A sum of money as a value in a sentence: pressed, its box opens under the sentence with a Save that
@@ -21,7 +22,7 @@ export function MoneySetting({
   problem,
   status,
   error,
-  saveLabel = "Save",
+  saveLabel = say("Save"),
   note,
   onSave,
   onChanged,

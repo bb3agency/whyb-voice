@@ -134,7 +134,7 @@ export function DeliveryLog({
             : `${formatCount(deliveries.length)} ${deliveries.length === 1 ? "delivery" : "deliveries"}`
           : activity.isLoading
             ? undefined
-            : NOT_LOADED
+            : NOT_LOADED()
       }
       aside={turnedAway > 0 ? `${formatCount(turnedAway)} turned away` : undefined}
     >
