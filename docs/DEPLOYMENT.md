@@ -531,14 +531,15 @@ permissions on the production host; the cost of avoiding that entirely is two li
 
 **The web is built on a GitHub runner, not on the host** (founder, 16 Nov 2026: deploys in
 one to two minutes). `next build` on the host took 4-5 minutes at the lowest priority beside
-live traffic. Three jobs now run: `web-env` (on the host) reads the `NEXT_PUBLIC_*` lines of
+live traffic. Four jobs now run: `web-env` (on the host) reads the `NEXT_PUBLIC_*` lines of
 `apps/web/.env.local`, which are inlined into every visitor's JavaScript and so are not
 secret, and passes nothing if the file holds any other key; `web-build` (GitHub runner,
 actions pinned to commits as in CI) builds this commit with lint and type checks skipped
 (CI's frontend job runs them) and uploads it; `deploy` (on the host) fetches it through the
 REST API and runs `vps-deploy.sh --web-build <tgz>`, which uses it only if it names this
 exact commit. Any failure in the first two, or a rollback, leaves the host building the web
-itself as before. Either way the build is made in `apps/web/.next-build` and swapped in for
+itself as before. A fourth job, `image` (on the host, `vps-deploy.sh --build-only <sha>`), makes the
+server image meanwhile, so the deploy finds it made; that was 49 seconds of waiting. Either way the build is made in `apps/web/.next-build` and swapped in for
 `.next` by two renames, keeping the last build's static files for two days, so the live
 site never serves a half-written build (the blank pages of 15-16 Nov 2026).
 

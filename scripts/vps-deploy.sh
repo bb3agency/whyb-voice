@@ -55,6 +55,9 @@
 #   --web-build FILE      a .tar.gz of apps/web's build made in CI for this same commit;
 #                         the web step unpacks it instead of building here. Ignored, with a
 #                         warning, when it names another commit; the web is then built here.
+#   --build-only SHA      make that commit's image and stop: no pull, no swap. The deploy that
+#                         follows finds it and does not wait for a build. deploy.yml runs it
+#                         while GitHub builds the web.
 #   --dry-run             resolve and print the plan; touch nothing
 #   -h, --help            this text
 #
@@ -227,8 +230,9 @@ EXPECTED_SHA=""
 CHECKOUT_SHA=""
 SELECTED=()
 WEB_BUILD=""
+BUILD_ONLY=""
 
-usage() { sed -n '2,65p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,68p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -238,6 +242,10 @@ while [[ $# -gt 0 ]]; do
     --no-pull)      DO_PULL=0; shift ;;
     --expected-sha) EXPECTED_SHA=${2:?--expected-sha needs a value}; shift 2 ;;
     --web-build)    WEB_BUILD=${2:?--web-build needs a file}; shift 2 ;;
+    --build-only)
+      BUILD_ONLY=${2:?--build-only needs a commit}
+      [[ "$BUILD_ONLY" =~ ^[0-9a-f]{40}$ ]] || die "--build-only takes a whole commit sha, not '$BUILD_ONLY'"
+      shift 2 ;;
     --checkout)
       CHECKOUT_SHA=${2:?--checkout needs a value}
       # A COMMIT, never a ref. `--checkout main` would deploy whatever the branch points
@@ -1000,14 +1008,41 @@ build_images() {
   # (DEPLOYMENT §10) and the OOM kills the runner, not the build, so it reads as a CI
   # infrastructure flake rather than as a memory ceiling.
   #
-  # All three services share one image (see Dockerfile), so in practice the first build
-  # populates the layer cache and the rest are near-instant. The loop exists so that a
-  # future split into per-service images does not need a new mechanism.
-  local service
+  # All four services share one image (see Dockerfile), so the first build makes it for the rest.
+  # A service that one day has an image of its own is still built: the question is asked of
+  # compose, not assumed.
+  local service image built=" "
   for service in "${services[@]}"; do
-    log "building $service"
+    image=$(compose config --images "$service" | head -n 1)
+    [[ "$built" == *" $image "* ]] && continue
+    log "building $image for $service"
     compose build "$service"
+    built+="$image "
   done
+}
+
+# The image of a commit before its deploy begins. From a copy of that commit's own files, because
+# the checkout still belongs to the release that is live: its compose file is read by hand
+# commands and its scripts by timers. The same context and Dockerfile as `compose build` uses
+# (`tests/deploy_no_gap_test.py`), so the deploy cannot tell which of the two made it.
+build_ahead() {
+  local sha=$1 ref="$IMAGE_REPO:${1:0:12}" last tree
+  step "build $ref ahead of its deploy"
+  git -C "$ROOT" fetch --quiet origin
+  git -C "$ROOT" cat-file -e "${sha}^{commit}" || die "$sha is not a commit of this repository"
+  if docker image inspect "$ref" >/dev/null 2>&1; then log "$ref already exists"; return 0; fi
+  last=$(last_deployed_sha)
+  if [[ -n "$last" ]] && ! git -C "$ROOT" diff --name-only "$last" "$sha" | components_for_paths \
+      | grep -E '^(api|voice-runtime|workers|workers-bulk)$' >/dev/null; then
+    log "nothing in that image changed since ${last:0:12}"
+    return 0
+  fi
+  reclaim_disk
+  tree=$(mktemp -d "$STATE_DIR/build-ahead.XXXXXX")
+  # shellcheck disable=SC2064  # the path as it is now
+  trap "rm -rf '$tree'" EXIT
+  git -C "$ROOT" archive "$sha" | tar -x -C "$tree"
+  docker build --tag "$ref" "$tree"
 }
 
 # The call loop's image, from its own lock and its own Dockerfile target.
@@ -2012,6 +2047,11 @@ if ! take_host_lock vps-deploy; then
      ${WHYB_LOCK_WAIT_S}s. 'fuser -v $WHYB_HOST_LOCK' names the process. If it is a
      dead deploy the lock is already gone — flock releases on exit, so a stale lock file is
      never the problem."
+fi
+
+if [[ -n "$BUILD_ONLY" ]]; then
+  build_ahead "$BUILD_ONLY"
+  exit 0
 fi
 
 preflight

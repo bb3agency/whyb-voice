@@ -282,3 +282,23 @@ def test_a_web_that_fails_only_on_its_own_address_goes_back_to_the_build_before(
         "nginx prefers 3000 8000 8100",
         "pm2 delete whyb-web-standby",
     ]
+
+
+def test_the_image_made_ahead_is_the_one_the_deploy_would_make() -> None:
+    """`--build-only` runs `docker build` on a copy of the commit; compose must ask for no more."""
+    assert SERVICES["api"]["build"] == {"context": ".", "dockerfile": "Dockerfile"}
+    assert 'docker build --tag "$ref" "$tree"' in SCRIPT
+
+
+def test_an_image_already_there_is_not_made_again_and_an_unknown_commit_is_refused() -> None:
+    world = """
+IMAGE_REPO=whyb/app; ROOT=/x; STATE_DIR=$D
+git() { [[ "$*" != *cat-file* || -z "${UNKNOWN:-}" ]]; }
+docker() { echo "docker $1 $2" >> "$LOG"; }
+last_deployed_sha() { :; }
+"""
+    sha = "a" * 40
+    code, said, log = _deploy(_functions("build_ahead") + world + f"build_ahead {sha}\n")
+    assert (code, log) == (0, ["docker image inspect"]), said
+    code, said, log = _deploy(_functions("build_ahead") + world + f"UNKNOWN=1\nbuild_ahead {sha}\n")
+    assert code == 1 and "is not a commit" in said and log == []
