@@ -575,11 +575,15 @@ async def _refuse_right_after_email_change(subject_id: UUID, *, at: datetime) ->
     without the wait, whoever learned a password could move the login to a mailbox of their own
     and at once export the callers, make themselves another owner or close the account. The old
     address was told twice (`email_change.py`), and this is the time it has to object.
+
+    Counted from `created_at`: `at` never goes back (`core.audit`), so one entry written while a
+    clock ran ahead would keep everybody after it waiting until that date.
     """
     async with untenanted_session() as session:
         changed = await session.scalar(
             text(
-                "SELECT max(at) FROM audit_log WHERE at > :since AND action = :action "
+                "SELECT max(created_at) FROM audit_log "
+                "WHERE at > :since AND created_at > :since AND action = :action "
                 "AND object_id = :sub"
             ),
             {
