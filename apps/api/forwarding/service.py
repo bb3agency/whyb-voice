@@ -128,8 +128,8 @@ async def _assert_free_of_handoff(session: AsyncSession, e164: str) -> None:
             "This number is where your agent passes callers to a person, so it cannot also "
             "forward its calls to your WHYB Voice number.",
             remediation=(
-                "Change the person's phone in your contacts or the fallback phone first. "
-                + LOOP_MESSAGE
+                "Use another phone for that person first: under Business details, People who "
+                "take calls, or under If a line fails."
             ),
         )
 
@@ -293,6 +293,23 @@ def _attesting_user(principal: Principal) -> UUID:
     return user
 
 
+async def assert_may_forward(session: AsyncSession, number: str) -> str:
+    """The number as it is kept, or the refusal of one that cannot forward here. Asked by the
+    route before the emailed code: a code typed for a number that was never going to be taken
+    was an email, a wait and a refusal at the end of three steps."""
+    e164 = normalize_india(number)
+    if e164 is None:
+        raise _bad_number()
+    if any(n.e164 == e164 for n in await whyb_numbers(session)):
+        raise ProblemError.business_rule(
+            "forwarding_number_is_whyb",
+            "That is your WHYB Voice number. Enter the number your callers already know.",
+            remediation="Enter your existing business number.",
+        )
+    await _assert_free_of_handoff(session, e164)
+    return e164
+
+
 async def create_line(
     session: AsyncSession,
     *,
@@ -318,18 +335,9 @@ async def create_line(
             remediation="Tick the box to confirm, then save.",
         )
     attested_by = _attesting_user(principal)
-    e164 = normalize_india(number)
-    if e164 is None:
-        raise _bad_number()
     _check_choice(line_kind, carrier, mode, ring_seconds)
     target = await _resolve_whyb_number(session, whyb_number_id)
-    if any(n.e164 == e164 for n in await whyb_numbers(session)):
-        raise ProblemError.business_rule(
-            "forwarding_number_is_whyb",
-            "That is your WHYB Voice number. Enter the number your callers already know.",
-            remediation="Enter your existing business number.",
-        )
-    await _assert_free_of_handoff(session, e164)
+    e164 = await assert_may_forward(session, number)
     # Per client, held to commit, before the reads the insert depends on: two saves at once
     # (a double tap) both found no such line, and the second then failed on
     # `uq_forwarded_lines_tenant_id_e164` as a 500, or both passed the line limit.

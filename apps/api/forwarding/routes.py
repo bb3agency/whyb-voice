@@ -129,6 +129,7 @@ async def add_line(
     code: ClientActionCode,
     x_confirm_action: ConfirmAction = None,
 ) -> LineOut:
+    await service.assert_may_forward(session, payload.number)
     # A code typed for this act: the number becomes one our test call may ring.
     await code.require(x_confirm_action, client_confirmation(request, ADD_ACTION))
     assert principal.tenant_id is not None
