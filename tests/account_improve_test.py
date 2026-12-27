@@ -225,6 +225,26 @@ async def test_cost_per_goal_is_numeric_rupees_and_hidden_without_billing() -> N
     assert hidden.total_spend_inr is None
 
 
+async def test_a_campaigns_call_back_through_a_line_is_one_goal_and_one_charge() -> None:
+    """FAILS IF: a call that names its campaign and the line it was placed through is counted
+    under both, so two goals share one charge and a goal looks half its price."""
+    tenant_id, agent_id = await _tenant()
+    campaign_id = await _campaign(tenant_id, agent_id)
+    line_id = await _line(tenant_id, agent_id)
+    charge = Decimal("6.00")
+    await _calls(
+        tenant_id, agent_id, 1, campaign_id=campaign_id, line_id=line_id, goal="yes", charge=charge
+    )
+    await _calls(tenant_id, agent_id, 1, line_id=line_id, goal="yes", charge=charge)
+
+    compare = (await _read(tenant_id)).compare
+    assert {h.kind: (h.placed, h.goals, h.spend_inr) for h in compare.holders} == {
+        "campaign": (1, 1, charge),
+        "inbound_line": (1, 1, charge),
+    }
+    assert compare.total_cost_per_goal_inr == charge
+
+
 async def test_one_measured_holder_has_no_best() -> None:
     tenant_id, agent_id = await _tenant()
     campaign_id = await _campaign(tenant_id, agent_id)
