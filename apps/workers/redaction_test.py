@@ -7,6 +7,8 @@ a false positive silently destroys the transcript a client paid for.
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from apps.workers.redaction import (
@@ -134,13 +136,6 @@ def test_a_code_read_out_when_asked_for_is_masked_without_its_name() -> None:
     assert [r.text for r in redact_turns([asked, ("caller", "హా 456789 అండి")])][1] == (
         "హా [redacted] అండి"
     )
-    for said, left in (
-        ("456789, sorry, 456798", "[redacted], sorry, [redacted]"),
-        ("456789 no no it is 456798", "[redacted] no no it is [redacted]"),
-        ("It has not come yet", "It has not come yet"),
-        ("456789, my flat is 12", "456789, my flat is 12"),
-    ):
-        assert redact_turns([asked, ("caller", said)])[1].text == left
     paid = ("caller", "I paid 4500 rupees to them yesterday")
     assert redact_turns([("agent", "Did the OTP come?"), paid])[1].text == paid[1]
 
@@ -325,3 +320,91 @@ def test_an_aadhaar_given_over_two_turns_is_masked_in_both() -> None:
 def test_figures_over_many_turns_that_make_no_number_stay() -> None:
     rows = [("caller", f"row {row}") for row in (12, 34, 56, 78, 91)]
     assert [r.text for r in redact_turns(rows)] == [words for _, words in rows]
+
+
+ASKED_FOR_A_CODE = ("agent", "Tell me the OTP.")
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        # Said again.
+        "456789, 456789",
+        "it's 456789. I repeat, 456789",
+        "456789 okay? 456789",
+        "it is 456789, I will say it again slowly, 456789",
+        "456789, మళ్ళీ చెప్తున్నా, 456789",
+        "456789, फिर से, 456789",
+        # Put right.
+        "456789, sorry, 456798",
+        "4567, no wait, 4568",
+        "456789, no, the last digit is 8, 456788",
+        "456789, no wait, that was the old one, 456798",
+        "456789, సారీ, 456798",
+        "456789, माफ़ कीजिए, 456798",
+        "4567, సారీ, 4576",
+        "4567, सॉरी, 4576",
+        # In pieces.
+        "456, then 789",
+        "first three are 456 and last three are 789",
+        "456 తర్వాత 789",
+        "45 67 89, yes 45 67 89",
+        "456789, my flat is 12",
+    ],
+)
+@pytest.mark.parametrize(
+    "asked", [ASKED_FOR_A_CODE, ("agent", "What is the PIN?"), ("agent", "Your password, please")]
+)
+def test_a_code_said_twice_put_right_or_in_pieces_is_masked(
+    asked: tuple[str, str], said: str
+) -> None:
+    shown = redact_turns([asked, ("caller", said)])[1]
+    assert re.findall(r"\d{2,}", shown.text.replace("is 12", "")) == [], shown.text
+    assert "otp" in shown.kinds
+
+
+@pytest.mark.parametrize(
+    "turns",
+    [
+        [("caller", "456789"), ("agent", "okay"), ("caller", "sorry, 456798")],
+        [("caller", "456789"), ("agent", "okay"), ("caller", "కాదు కాదు, 456798")],
+        [("caller", "456789"), ("agent", "ठीक है"), ("caller", "नहीं नहीं, 456798")],
+        [("caller", "one minute"), ("agent", "okay"), ("caller", "456789")],
+        [
+            ("caller", "Wait, my phone is upstairs, is it in the messages?"),
+            ("agent", "Yes, take your time."),
+            ("caller", "456789"),
+            ("agent", "456789, is that right for this booking of yours?"),
+        ],
+        # Given before, it is known wherever it is said again.
+        [
+            ("caller", "456789"),
+            ("agent", "Thank you. And how many people are coming?"),
+            ("caller", "Four of us, and did you note down 456789 for the booking?"),
+        ],
+    ],
+)
+def test_a_code_is_waited_for_and_known_over_several_turns(turns: list[tuple[str, str]]) -> None:
+    shown = [r.text for r in redact_turns([ASKED_FOR_A_CODE, *turns])]
+    assert not re.search(r"4567\d\d", " ".join(shown)), shown
+
+
+@pytest.mark.parametrize(
+    "turns",
+    [
+        [("agent", "Did the OTP come?"), ("caller", "No, I paid 4500 yesterday")],
+        [("agent", "Did the OTP come?"), ("caller", "It has not come yet")],
+        [("agent", "మీ పిన్ కోడ్ చెప్పండి"), ("caller", "500081")],
+        [("agent", "What is your budget?"), ("caller", "నాలుగు లక్షల యాభై వేలు")],
+        [ASKED_FOR_A_CODE, ("caller", "between 10 and 12")],
+        # The agent has moved on.
+        [
+            ASKED_FOR_A_CODE,
+            ("caller", "I have none"),
+            ("agent", "No problem. What is your budget for this?"),
+            ("caller", "45000"),
+        ],
+    ],
+)
+def test_what_is_no_code_stays_beside_the_question_for_one(turns: list[tuple[str, str]]) -> None:
+    assert [r.text for r in redact_turns(turns)] == [words for _, words in turns]

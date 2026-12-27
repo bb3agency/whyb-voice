@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Iterator, Sequence
+from collections.abc import Container, Iterator, Sequence
 from dataclasses import dataclass, field
 from itertools import pairwise
 from typing import Final
@@ -113,7 +113,7 @@ _OTP_AFTER_RE: Final = LivePattern(
     lambda: rf"(?<!\d)(\d{{4,8}})(?!\d)[^0-9.,;:!?\u0964\n]{{0,12}}{_one_time_code()}",
     re.IGNORECASE,
 )
-_ONE_TIME_CODE_RE: Final = LivePattern(_one_time_code, re.IGNORECASE)
+_SECRET_CODE_NAME_RE: Final = LivePattern(_secret_code, re.IGNORECASE)
 _SAYS_SECRET_CODE_RE: Final = LivePattern(
     lambda: rf"{_secret_code()}[^0-9]{{0,20}}\Z", re.IGNORECASE
 )
@@ -121,12 +121,11 @@ _SAYS_ONE_TIME_CODE_AFTER_RE: Final = LivePattern(
     lambda: rf"[^0-9.,;:!?\u0964\n]{{0,12}}{_one_time_code()}", re.IGNORECASE
 )
 #: The six digits of an Indian address are called a "pin code" too, and the owner needs them.
+_POSTAL_NAME_RE: Final = LivePattern(
+    lambda: rf"(?:{extend(r'\bpin ?code\b', 'redaction._POSTAL_CODE')})", re.IGNORECASE
+)
 _POSTAL_CODE_RE: Final = LivePattern(
-    lambda: (
-        rf"(?:{extend(r'\bpin ?code\b', 'redaction._POSTAL_CODE')})[^0-9]{{0,20}}"
-        r"[1-8]\d{5}\b"
-    ),
-    re.IGNORECASE,
+    lambda: rf"{_POSTAL_NAME_RE.pattern}[^0-9]{{0,20}}[1-8]\d{{5}}\b", re.IGNORECASE
 )
 # These two start only where a run of their characters starts. With `\b` there, a long text of
 # "a-a-a-..." is read to its end from every letter: 28 s for 64 KB, with the event loop held.
@@ -165,6 +164,8 @@ _DIGIT_WORDS: dict[str, str] = {
 _SPOKEN_RUN_MIN = 6
 #: Of a code whose name stands beside it, or was said just before it.
 _CODE_DIGITS: Final = range(4, 9)
+#: Of one given in halves: "10 or 12" is no code.
+_HALVES_DIGITS: Final = range(6, 9)
 #: How far back its name is looked for.
 _CODE_NAME_CHARS: Final = 48
 
@@ -506,20 +507,51 @@ def _edge(text: str, *, at_end: bool) -> list[_Part]:
     return piece if len(_SPOKEN_WORD_RE.findall(beside)) <= 1 else []
 
 
-def _codes_asked_for(before: str, answer: str) -> list[tuple[int, int]]:
-    """Where `answer` reads a one-time code out to a turn that spoke of one ("tell me the OTP"
-    ... "456789"): nothing but the code, give or take a word on either side. Said again or put
-    right ("456789, sorry, 456798"), each of them is one."""
-    if _ONE_TIME_CODE_RE.search(before) is None:
+#: A code asked for is listened for over so many turns ("one minute" ... "okay" ... "456789"),
+#: and over so many more once it was given, for a correction.
+_TURNS_TO_A_CODE: Final = 8
+_TURNS_AFTER_A_CODE: Final = 4
+
+
+def _speaks_of_a_code(text: str) -> bool:
+    """Is a one-time code, a PIN or a password named here? The "pin code" of an address is not."""
+    return _SECRET_CODE_NAME_RE.search(_POSTAL_NAME_RE.sub(" ", text)) is not None
+
+
+def _asks_something_else(speaker: str, text: str) -> bool:
+    """The agent has gone on to its next question. "Sorry?" and "Say it again?" have not."""
+    return speaker == "agent" and "?" in text and len(_SPOKEN_WORD_RE.findall(text)) > 4
+
+
+def _each_whole(piece: list[_Part]) -> list[list[_Part]]:
+    """A code said twice in one breath ("456789, 456789") is two pieces, not twelve digits."""
+    if len(piece) > 1 and all(len(part.digits) in _CODE_DIGITS for part in piece):
+        return [[part] for part in piece]
+    return [piece]
+
+
+def _codes_given(text: str, known: Container[str]) -> list[tuple[int, int, str]]:
+    """(start, end, digits) of each piece of a code that `text`, said while one is waited for,
+    reads out: the code and hardly a word beside it, said again or put right ("456789, sorry,
+    456798") or in halves ("456, then 789"). A code in `known` was given before and is found among
+    any words."""
+    pieces = [
+        (piece[0].start, piece[-1].end, "".join(part.digits for part in piece))
+        for run in _number_runs(text)
+        for joined in _joined(text, run)
+        for piece in _each_whole(joined)
+    ]
+    whole = [piece for piece in pieces if len(piece[2]) in _CODE_DIGITS]
+    halves = [piece for piece in pieces if len(piece[2]) > 1]
+    if not whole and len("".join(digits for _, _, digits in halves)) not in _HALVES_DIGITS:
         return []
-    pieces = [piece for run in _number_runs(answer) for piece in _joined(answer, run)]
-    spans = [(piece[0].start, piece[-1].end) for piece in pieces]
-    if any(sum(len(part.digits) for part in piece) not in _CODE_DIGITS for piece in pieces):
-        return []
-    beside = answer
-    for start, end in reversed(spans):
+    beside = text
+    for start, end, _ in reversed(pieces):
         beside = f"{beside[:start]} {beside[end:]}"
-    return spans if len(_SPOKEN_WORD_RE.findall(beside)) <= 2 * len(spans) else []
+    words_beside = 5 if len(whole) > 1 else 2
+    if len(_SPOKEN_WORD_RE.findall(beside)) <= words_beside * len(pieces):
+        return whole or halves
+    return [piece for piece in whole if piece[2] in known]
 
 
 def redact_turns(turns: Sequence[tuple[str, str]]) -> list[RedactionResult]:
@@ -549,18 +581,25 @@ def redact_turns(turns: Sequence[tuple[str, str]]) -> list[RedactionResult]:
                 break
             at = following
     out: list[RedactionResult] = []
-    for n, text in enumerate(texts):
-        for start, end, words in sorted(masked.get(n, ()), reverse=True):
+    waiting = 0
+    known: set[str] = set()
+    for n, (speaker, text) in enumerate(turns):
+        codes = [] if n in masked else _codes_given(text, known) if waiting or known else []
+        if not waiting:
+            codes = [code for code in codes if code[2] in known]
+        if _speaks_of_a_code(text):
+            waiting = _TURNS_TO_A_CODE
+        elif codes:
+            waiting = min(waiting, _TURNS_AFTER_A_CODE)
+        else:
+            waiting = 0 if _asks_something_else(speaker, text) else max(waiting - 1, 0)
+        known.update(digits for _, _, digits in codes if len(digits) in _CODE_DIGITS)
+        hidden = masked.get(n) or [(start, end, MASK) for start, end, _ in codes]
+        for start, end, words in sorted(hidden, reverse=True):
             text = f"{text[:start]}{words}{text[end:]}"
-        codes = _codes_asked_for(texts[n - 1], text) if n and n not in masked else []
-        if codes:
-            for start, end in reversed(codes):
-                text = f"{text[:start]}{MASK}{text[end:]}"
-            result = redact(text)
-            result.kinds.append("otp")
-            out.append(result)
-            continue
         result = redact(text)
+        if codes:
+            result.kinds.append("otp")
         if n in masked and "phone" not in result.kinds:
             result.kinds.append("phone")
         out.append(result)
