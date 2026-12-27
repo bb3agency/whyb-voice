@@ -8,12 +8,11 @@ import type { FeedbackStatus } from "@/components/arc/feedback";
 import { SwipeActions } from "@/components/arc/swipe-actions";
 import { PERSON_NAME, PersonList, PersonRow, PersonTile } from "@/components/console/personRow";
 import { ResultChip } from "@/components/console/resultChip";
-import { initialsOf } from "@/components/ui";
+import { initialsOf, istDateStamp } from "@/components/ui";
 import { useLeadNouns } from "@/lib/businessCapabilities";
 import { useStageLabel } from "@/lib/api/leadStages";
 import type { Lead } from "@/lib/api/leads";
 import { stageResult } from "@/lib/resultTone";
-import { thisMinute } from "@/lib/serverClock";
 
 import { LastCallChip } from "./LastCallChip";
 import { cellValue } from "./leadsTable";
@@ -51,6 +50,7 @@ export function LeadsPhoneList({
     () => ({ hrefFor, readAhead, actions, targetOf, toggleRow, stageChip, lastLine, failure, captured }),
     [hrefFor, readAhead, actions, targetOf, toggleRow, stageChip, lastLine, failure, captured],
   );
+  const today = istDateStamp();
   return (
     <PersonList label={nouns.Leads} hint="Swipe right to call, left for more.">
       {items.map((lead) => {
@@ -66,7 +66,7 @@ export function LeadsPhoneList({
             saving={saving}
             refused={refused}
             error={error}
-            minute={thisMinute()}
+            today={today}
           />
         );
       })}
@@ -79,7 +79,7 @@ type RowCells = Pick<LeadRowKit, "hrefFor" | "readAhead" | "actions" | "targetOf
 };
 
 /** Drawn again only when something it was handed changes. `saving`, `refused` and `error` are what the stage and
- *  the failure are drawn from (`editOf`), and `minute` what the time goes by. */
+ *  the failure are drawn from (`editOf`), and `today` what the time goes by. */
 const LeadRow = memo(function LeadRow({
   lead,
   cells,
@@ -95,7 +95,7 @@ const LeadRow = memo(function LeadRow({
   saving: unknown;
   refused: unknown;
   error: unknown;
-  minute: number;
+  today: string;
 }) {
   const { hrefFor, readAhead, actions, toggleRow, stageChip, lastLine, failure } = cells;
   const target = cells.targetOf(lead);

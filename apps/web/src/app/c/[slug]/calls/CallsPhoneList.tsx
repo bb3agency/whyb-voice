@@ -9,10 +9,9 @@ import type { FeedbackStatus } from "@/components/arc/feedback";
 import type { FollowUpActions, FollowUpTarget, RowActions } from "@/components/calls/followUpActions";
 import { LiveDot } from "@/components/console/liveCalls";
 import { NO_CONTROL, PERSON_NAME, PersonList, PersonRow } from "@/components/console/personRow";
-import { formatDuration } from "@/components/ui";
+import { formatDuration, istDateStamp } from "@/components/ui";
 import { callTitle, callbackOverdue } from "@/lib/callReview";
 import type { ReadAheadProps } from "@/lib/readAhead";
-import { thisMinute } from "@/lib/serverClock";
 import { hourOf } from "@/lib/shortWhen";
 
 import { CallResult, LiveResult, TestCallTag, UnopenedFacts, callAt, isLive, wayWord } from "./callColumns";
@@ -45,6 +44,7 @@ export function CallsPhoneList({
   actions: FollowUpActions;
   targetOf: (call: LogCall) => FollowUpTarget;
 }) {
+  const today = istDateStamp();
   return (
     <PersonList label="Calls, newest first" hint="Swipe a call right to call back, left for more.">
       {rows.map((call) => (
@@ -56,7 +56,8 @@ export function CallsPhoneList({
           actions={actions.rows}
           marking={actions.marking(targetOf(call))}
           targetOf={targetOf}
-          minute={thisMinute()}
+          today={today}
+          late={callbackOverdue(call.callback)}
         />
       ))}
     </PersonList>
@@ -64,7 +65,7 @@ export function CallsPhoneList({
 }
 
 /** Drawn again only when something it was handed changes: a hundred stand under every filter and dialog of
- *  the page. `minute` is what its words go by ("Yesterday", "Overdue"). */
+ *  the page. `today` and `late` are what its words go by ("Yesterday", "Overdue"). */
 const CallRow = memo(function CallRow({
   call,
   callHref,
@@ -79,7 +80,8 @@ const CallRow = memo(function CallRow({
   actions: RowActions;
   marking: FeedbackStatus | undefined;
   targetOf: (call: LogCall) => FollowUpTarget;
-  minute: number;
+  today: string;
+  late: boolean;
 }) {
   const live = call.live ?? null;
   const running = live?.state === "live";
