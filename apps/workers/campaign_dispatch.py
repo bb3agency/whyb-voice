@@ -801,23 +801,26 @@ async def _dispatch_fleet(pool: int, failures: list[_TenantFailure]) -> str:
     for work in tenants:
         if not work.has_due_callback:
             continue
+        given = left.get(work.tenant_id, 0)
+        shares = any(work.tenant_id in pool.clients for pool in shared.pools)
+        if not given and not shares:
+            # The sharing walks the accounts that have ever held an engine agent; this one only
+            # booked a call for later (`compliance/worklist`). Nothing of it can place one, so
+            # each is refused with what to do about it (`NO_ASSIGNMENT_RULE`). Given no line it
+            # would be tried by nobody, and end as late with no reason.
+            given = MAX_CALLBACKS_PER_TICK
+        slots = max(0, min(global_budget, given))
         try:
-            given = left.get(work.tenant_id, 0)
-            if not given and not any(work.tenant_id in pool.clients for pool in shared.pools):
-                # The sharing walks the accounts that have ever held an engine agent; this one only
-                # booked a call for later (`compliance/worklist`). Nothing of it can place one, so
-                # each is refused with what to do about it (`NO_ASSIGNMENT_RULE`). Given no line it
-                # would be tried by nobody, and end as late with no reason.
-                given = MAX_CALLBACKS_PER_TICK
-            outcome = await dispatch_due_callbacks(
-                work.tenant_id, max(0, min(global_budget, given))
-            )
+            outcome = await dispatch_due_callbacks(work.tenant_id, slots)
         except Exception as exc:
             _tenant_failed(failures, work.tenant_id, "callbacks", exc)
-            # How many it dialled before failing is unknown, so the pool is charged the
-            # most it could have taken: over-counting idles a line for one tick,
-            # under-counting hands the vendor a dial past the pool (see above).
-            global_budget = max(0, global_budget - min(global_budget, MAX_CALLBACKS_PER_TICK))
+            # How many it dialled before failing is unknown, so it is charged every line it was
+            # given: over-counting idles a line for one tick, under-counting hands the vendor a
+            # dial past the pool (see above). No more than those: a client whose visit fails on
+            # every tick would keep the others' lines from them for as long as it does.
+            charged = min(slots, MAX_CALLBACKS_PER_TICK) if shares else 0
+            global_budget -= charged
+            left[work.tenant_id] = left.get(work.tenant_id, 0) - charged
             continue
         callbacks_dialled += outcome["dialled"]
         global_budget = max(0, global_budget - outcome["dialled"])
