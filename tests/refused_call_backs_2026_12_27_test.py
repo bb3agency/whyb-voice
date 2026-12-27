@@ -16,7 +16,7 @@ from apps.api.callbacks import service as callbacks
 from apps.api.compliance import dnc
 from apps.api.compliance.audit import write_audit
 from apps.api.db.base import uuid7
-from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.db.session import tenant_session
 from apps.workers.callbacks import CANCELLED_BY_CALLER_REASON, dispatch_due_callbacks
 from apps.workers.retention import REDACTED_MARK
 from scripts import file_missed_optouts
@@ -210,9 +210,7 @@ async def test_the_command_counts_then_files_each_missed_person_once(
     # and words that are gone.
     await _a_call(tenant_id, agent_id, [("caller", "call me later")], phone=_phone())
     await _a_call(tenant_id, agent_id, [("agent", "never call me again")], phone=_phone())
-    await _a_call(
-        tenant_id, agent_id, [("caller", NEVER)], phone=_phone(), caller_id_hidden=True
-    )
+    await _a_call(tenant_id, agent_id, [("caller", NEVER)], phone=_phone(), caller_id_hidden=True)
     await _a_call(tenant_id, agent_id, [("caller", REDACTED_MARK)], phone=_phone())
     await _a_call(
         tenant_id, agent_id, [("caller", NEVER)], phone=_phone(), erased_subject_ref="gone"
@@ -274,9 +272,7 @@ async def test_a_person_the_client_took_off_since_is_left_off() -> None:
             )
     # One the client had added itself, and removed.
     async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text("DELETE FROM dnc_list WHERE id = :i"), {"i": entries[removed]}
-        )
+        await session.execute(text("DELETE FROM dnc_list WHERE id = :i"), {"i": entries[removed]})
     left = await file_missed_optouts.run(apply=True, only_tenant=tenant_id)
     assert left == {"taken_off_by_hand": 3}, left
     assert await _on_the_list(tenant_id, restored) is None
@@ -305,9 +301,7 @@ async def test_a_closed_account_is_not_read(gone: str) -> None:
                 ),
                 {"t": tenant_id},
             )
-    if gone == "churned":
-        async with untenanted_session() as session:
-            await session.execute(text("SELECT set_config('app.admin', 'on', true)"))
+        else:
             await session.execute(
                 text("UPDATE organizations SET status = 'churned' WHERE id = :t"), {"t": tenant_id}
             )

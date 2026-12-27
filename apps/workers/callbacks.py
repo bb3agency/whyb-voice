@@ -439,9 +439,8 @@ async def _refused_after_all(
 ) -> None:
     """Call off a call back its caller never wanted, and put a "never call me" on the
     do-not-call list as the reading of a call does, with the same evidence."""
-    await callbacks.settle(
-        session, callback.id, status="cancelled", reason=CANCELLED_BY_CALLER_REASON
-    )
+    # The list first: it takes their Follow-up runs before their call backs, and a call back
+    # settled before it would be locked in the other order (`runner.hold_for_phones`).
     if refused.never is not None:
         await record_call_optout(
             session,
@@ -451,6 +450,9 @@ async def _refused_after_all(
             detected_by=DETECTED_POST_CALL,
             signal=refused.never,
         )
+    await callbacks.settle(
+        session, callback.id, status="cancelled", reason=CANCELLED_BY_CALLER_REASON
+    )
     log.info(
         "callback_refused_on_its_call",
         extra={
