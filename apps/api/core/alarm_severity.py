@@ -975,6 +975,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "platform_fee_paid_twice": "page",
     # A top-up paid after the account closed: money for credit nobody can use.
     "payment_on_closed_account": "page",
+    # The credit stands meanwhile: a question to one client, not an outage.
+    "topup_paid_twice": "attention",
     # The cap doing exactly its job. One client's outbound stopped, by their own configured
     # ceiling — a thing to see on a screen, not to be woken for.
     "tenant_spend_capped": "attention",
