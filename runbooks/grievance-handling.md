@@ -75,10 +75,9 @@ the certificate to the grievance-log entry.
 
 ## 4. What is still external
 
-- A **person must be appointed** as Grievance Officer and data-protection contact, and the
-  `{{GRIEVANCE_OFFICER_*}}` / `{{DATA_PROTECTION_CONTACT_*}}` tokens filled in
-  (`apps/web/src/lib/legal/placeholders.ts`). Until then the published pages carry a
-  placeholder, which is not a designation.
+- The **named person** on `/legal/grievance` §1 and `/legal/privacy` §14 (filled in since 2 Sep
+  2026, `apps/web/src/lib/legal/placeholders.ts`) has to go on answering: a change of person is a
+  change of those pages.
 - The published **resolution timeline** on `/legal/grievance` §2 is a commitment; counsel
   should confirm 15–30 days sits within Rule 14(3)'s ≤90-day ceiling for your categories
   (it does, comfortably) before the review banner is lifted.
