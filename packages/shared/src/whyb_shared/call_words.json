@@ -837,12 +837,52 @@
     },
     "optout.not_now": {
       "te": {
-        "latin": "ippudu|ipudu|ipdu|(?:ee ?roju|iv(?:v)?ala|ee (?:time|taim|samayam) ?lo)(?= (?:naaku |naku )?$)",
-        "native": "ఇప్పుడు|(?:ఈ ?రోజు|ఇవాళ|ఇవ్వాళ|ఈ (?:టైంలో|టైమ్లో|టైమ్‌లో|సమయంలో))(?= (?:నాకు )?$)"
+        "latin": "ippudu|ipudu|ipdu",
+        "native": "ఇప్పుడు"
       },
       "hi": {
-        "latin": "abhi(?! se\\b)|abi(?! se\\b)|(?:aaj|aj|is (?:time|samay|waqt)(?: par| pe)?)(?= (?:mujhe |humein )?$)",
-        "native": "अभी(?! से)|(?:आज|इस (?:समय|वक्त|वक़्त|टाइम)(?: पर| पे)?)(?= (?:मुझे |हमें )?$)"
+        "latin": "abhi(?! se\\b)|abi(?! se\\b)",
+        "native": "अभी(?! से)"
+      }
+    },
+    "optout.another_time": {
+      "te": {
+        "latin": "ee ?roju|iv(?:v)?ala|repu|ellundi|(?:ee )?(?:time|taim|samayam) ?lo|(?:udayam|podduna|madhyahnam|sayantram|ratri)(?: poota)?|(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?|ganta(?:lu)?|gantala? (?:varaku|paatu)|rojulu|ee vaaram|madhyanam",
+        "native": "ఈ ?రోజు|ఇవాళ|ఇవ్వాళ|రేపు|ఎల్లుండి|(?:టైంలో|టైమ్లో|టైమ్\\u200cలో|సమయంలో)|(?:ఉదయం|పొద్దున్నే|పొద్దున్న|పొద్దున|పొద్దునే|మధ్యాహ్నం|సాయంత్రం|రాత్రి)(?: పూట| వేళ)?|(?:సోమ|మంగళ|బుధ|గురు|శుక్ర|శని|ఆది) ?వార(?:ం|ాలు|ాల్లో)|సండే|మండే|(?:గంట|అరగంట|గంటలు|గంటల|నిమిషాలు|నిమిషాల)(?: పాటు| సేపు| వరకు| దాకా)?|కాసేపు|కొంతసేపు|(?:రోజు|రోజులు|వారాలు|ఈ వారం)(?: పాటు| వరకు)?",
+        "to_me": "naaku|naku|నాకు|మాకు"
+      },
+      "hi": {
+        "latin": "aaj|aj|parso|is (?:time|samay|waqt)(?: par| pe)?|(?:subah|dopahar|dopeher|shaam|sham|raat)(?: ko| mein| me)?|(?:(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?|(?:som|mangal|budh|guru|shukra|shani|ravi|it)vaar)(?: ko)?|(?:ghante|ghanta|minute)(?: tak| ke liye)?|baje(?: ke baad| se pehle| tak)?|(?:din|hafte) tak|is hafte",
+        "native": "आज|परसों|इस (?:समय|वक्त|वक़्त|टाइम)(?: पर| पे)?|(?:सुबह|दोपहर|शाम|रात)(?: को| में| के समय| के वक्त)?|(?:(?:सोम|मंगल|बुध|गुरु|गुरू|बृहस्पति|शुक्र|शनि|रवि|इत)वार|संडे|मंडे)(?: को)?|(?:घंटे|घंटा|मिनट)(?: तक| के लिए)?|बजे(?: के बाद| से पहले| तक)?|थोड़ी देर(?: तक)?|(?:दिन|हफ्ते|हफ़्ते) तक|इस (?:हफ्ते|हफ़्ते|सप्ताह)",
+        "to_me": "mujhe|humein|मुझे|हमें"
+      }
+    },
+    "optout.english_times": {
+      "en": {
+        "days": "(?:sun|mon|tues|wednes|thurs|fri|satur)days?|weekends?",
+        "not_now": "now|right now|today|tonight|tomorrow|at work|before|after|till|until|during|in the|back|between|ill|i will|i ll|we ll|on this|at this (?:time|hour|moment)|at the moment|at night|at (?:noon|lunch|\\d+)|this (?:week|morning|afternoon|evening)|for (?:now|an?|one|two|three|some|the next|\\d+) ?(?:while|time|hours?|minutes?|days?|weeks?)?",
+        "never": "ever|never|any other (?:day|time)",
+        "then": "tomorrow|later|next week|in the|in an?|after|at \\d+"
+      }
+    },
+    "optout.for_good": {
+      "te": {
+        "again": "malli|mallee|inko ?sari|ika|మళ్ళీ|మళ్లీ|ఇంకోసారి|ఇక|ఇంక|చెప్తున్నా|చెబుతున్నా",
+        "never": "eppudoo|eppatiki|ఎప్పుడూ|ఎప్పుడు కూడా|ఎప్పటికీ"
+      },
+      "hi": {
+        "again": "dobara|dubara|phir se|दोबारा|दुबारा|फिर से|आगे से|बता रहा|बता रही|बोल रहा|बोल रही|कह रहा|कह रही",
+        "never": "kabhi bhi|kabhi mat|kabhi nahi|कभी भी|कभी मत|कभी नहीं|किसी भी दिन"
+      }
+    },
+    "optout.then_call": {
+      "te": {
+        "times": "repu|ellundi|udayam|podduna|madhyahnam|sayantram|ratri|tarvata|taruvata|(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?|gantalaki|gantalaku|రేపు|ఎల్లుండి|ఉదయం|పొద్దున్నే|పొద్దున్న|పొద్దున|పొద్దునే|మధ్యాహ్నం|సాయంత్రం|రాత్రి|(?:సోమ|మంగళ|బుధ|గురు|శుక్ర|శని|ఆది) ?వార(?:ం|ాలు|ాల్లో)|సండే|మండే|తర్వాత|తరువాత|(?:గంట|గంటల|గంటన్నర|అరగంట)(?:కు|కి)|(?:గంటలో|గంటల్లో)|నెక్స్ట్ వీక్|వచ్చే వారం",
+        "asks": "(?:naaku |naku |నాకు )?(?:call |phone |కాల్ |ఫోన్ )?(?:cheyandi|cheyyandi|cheyi|చేయండి|చెయ్యండి|చేయి|చెయ్యి)"
+      },
+      "hi": {
+        "times": "kal|parso|baad (?:mein|me)|(?:subah|dopahar|shaam|sham|raat)(?: ko| mein| me)?|(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?(?: ko)?|baje(?: ke baad)?|कल|परसों|बाद में|(?:सुबह|दोपहर|शाम|रात)(?: को| में)?|(?:(?:सोम|मंगल|बुध|गुरु|गुरू|बृहस्पति|शुक्र|शनि|रवि|इत)वार|संडे|मंडे)(?: को)?|बजे(?: के बाद)?|घंटे (?:बाद|में)|अगले हफ्ते",
+        "asks": "(?:mujhe |मुझे )?(?:call |phone |कॉल |फोन |फ़ोन |फ़ोन )?(?:karna|karo|kijiye|kariye|kar lena|करना|करो|करें|कीजिए|कीजिये|कीजिएगा|करिए|करिये|करिएगा|कर लेना|कर लीजिए)"
       }
     },
     "opening_notices.AI_WORDS": "ఏఐ|ఏ\\s?ఐ|కృత్రిమ|एआई|ए\\.?\\s?आई|कृत्रिम",
@@ -3350,7 +3390,11 @@
     "spoken_guard._JOINED_THEN_HONORIFIC": "A Telugu word that already has the polite ending joined (a request such as chepp + andi, or saree + n + andi), then andi again as a word of its own; group 1 is the word kept when the second is dropped. No letter before the consonant, or a vowel sign before the nasal, keeps out nouns that only end so. Founder, 29 Nov 2026; NEEDS NATIVE REVIEW.",
     "turn_checks._INDEFINITE_ENDING": "Endings that turn a Telugu question word into a statement (somehow, somewhere, any time): a question stem followed by one asks nothing. 28 Nov 2026; NEEDS NATIVE REVIEW.",
     "turn_checks._OFFERS_TO_GO_ON": "The ending of a question that offers to go ahead ('shall we set it up?', 'do you want me to show you?'). When the opening asked one, a step's line or a reply that asks it again about the same thing is the opening asked twice. Added after the English kept in code.",
-    "optout.not_now": "'Now' a few words before an opt-out makes it 'not now' (another time), per language: latin is matched as whole words, native as written. 'Today' and 'at this time' do so only just before it (the part that ends in $): 'you rang today too, do not call' is a refusal.",
+    "optout.not_now": "'Now' a few words before an opt-out makes it 'not now' (another time), per language: latin is matched as whole words, native as written.",
+    "optout.another_time": "A day, a part of the day or a length of time just before an opt-out makes it a request for another time ('on Sunday do not call'), per language. Only just before it: 'you rang today too, do not call' is a refusal, and so is 'from today do not call'.",
+    "optout.english_times": "The same for English, where the time follows the refusal ('do not call me today', 'on Sunday', 'for one hour'). Under never: what makes it a refusal for good all the same ('today or any other day'). Under then: the times after 'call me' that make it a call later.",
+    "optout.for_good": "What makes a refusal one for good although 'now' or a day stands before it: again (between the two, 'I am telling you now, do not call again') and never (between or just after). Leave out nothing here lightly: a refusal that is missed gets the person called again.",
+    "optout.then_call": "A time, and beside it the request to call then: said just after an opt-out ('do not call in the afternoon, call in the evening'), it makes the whole a request for another time.",
     "call_purpose.rules": "Promotional wording in a call script, matched as written inside words (both scripts join endings to a noun). Key: language (te or hi), category (discount, urgency, free_offer, cross_sell, buy_now, claim) and severity (strong blocks a campaign launch; soft only asks the client to check). Keep a word strong only when it is promotional in any sentence: 'do not delay' (te urgency soft) is also 'do not be late', which every appointment reminder says. A word with an everyday sense is told apart by the words after or before it in call_purpose._INDIC_EVERYDAY_AFTER and _BEFORE (Hindi chhoot as 'was missed' or a tax exemption, offer as the verb 'to offer' or a job offer letter). An unknown key fails the build; an emptied list switches that rule off.",
     "extraction.spoken_examples": "How a caller says a relative time and a number read aloud, in Latin letters, by language: the after-call reader's prompt quotes the rows of the agent's own languages (and of the languages its primary is commonly mixed with) as examples of values to keep in the caller's words and of digits to write down. English is in code. A language with no row gets the English examples alone.",
     "owner_plan_shapes._ADOPTION": "What a call is for that means getting people to start, or keep, using something. Such a call opens by asking whether they have started.",

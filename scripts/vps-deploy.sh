@@ -1559,6 +1559,10 @@ deploy_voice() {
 
 deploy_web() {
   step "deploy web (pm2)"
+  # When a GitHub job ends, its runner stops every process that carries this variable with the
+  # job's value (actions/runner, JobExtension.cs). pm2 hands our environment to what it starts, so
+  # each release's website was stopped seconds after DEPLOYED, with the second copy already gone.
+  unset RUNNER_TRACKING_ID
   # Next.js runs on the host under pm2, not in Compose (DEPLOYMENT §1). `next build`
   # peaks over 2GB, which is why §2 requires 2GB of swap and why §7a wants this build
   # moved into CI once self-serve opens.

@@ -187,7 +187,7 @@ ALLOWED: dict[str, tuple[int, str]] = {
 DETECTORS: Final[dict[str, int]] = {
     "apps/api/compliance/call_purpose.py": 16,
     "apps/api/copilot/identity.py": 7,
-    "apps/api/compliance/optout.py": 5,
+    "apps/api/compliance/optout.py": 4,
     "packages/shared/src/whyb_shared/opening_notices.py": 1,
 }
 

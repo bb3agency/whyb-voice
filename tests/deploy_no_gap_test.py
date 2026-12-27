@@ -273,7 +273,9 @@ pm2() {
     describe) [[ -n "${ON[$name]:-}" ]] ;;
     delete) unset "ON[$name]"; echo "pm2 delete $name" >> "$LOG" ;;
     save) SAVED=${!ON[*]} ;;
-    start|reload) ON[$name]=$(cat "$web/$dir/which"); echo "pm2 $1 $name: ${ON[$name]}" >> "$LOG" ;;
+    start|reload)
+      ON[$name]=$(cat "$web/$dir/which"); echo "pm2 $1 $name: ${ON[$name]}" >> "$LOG"
+      if env | grep -q ^RUNNER_TRACKING_ID=; then echo "$name ends with the job" >> "$LOG"; fi ;;
   esac
 }
 curl() {
@@ -300,6 +302,15 @@ def test_the_new_web_serves_from_its_second_address_while_the_live_one_is_replac
         "pm2 delete whyb-web-standby",
         ".next",
     ]
+
+
+def test_the_new_web_outlives_the_job_that_started_it() -> None:
+    """GitHub's runner stops, when a job ends, every process that carries its variable: the web of
+    27 Dec 2026 was stopped one second after DEPLOYED, and a visitor read a 502."""
+    code, said, log = _deploy_web("export RUNNER_TRACKING_ID=github_1\n")
+    assert code == 0, said
+    assert "pm2 start whyb-web: new" in log
+    assert not [line for line in log if line.endswith("ends with the job")]
 
 
 def test_a_reboot_after_a_deploy_does_not_bring_the_second_web_back() -> None:

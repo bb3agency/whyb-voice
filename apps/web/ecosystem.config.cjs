@@ -55,6 +55,10 @@ module.exports = {
       // once on a bad request" from "crashes on boot": ten failures inside ten seconds
       // each is a broken build, and pm2 should stop rather than spin.
       autorestart: true,
+      // pm2 waits 1.6s by default, which cuts off a page a slow phone is still being sent. Next
+      // takes no new requests at the signal and ends when the last one is answered.
+      kill_timeout: 10000,
+
       min_uptime: "10s",
       max_restarts: 10,
       // A Next server that has grown past this is leaking; restarting is a mitigation and

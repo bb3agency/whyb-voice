@@ -276,15 +276,11 @@ def normalize_utterance(value: str) -> str:
 #   vs `cheyandi` ("please do"), Hindi `mat karo` vs `karo`.
 # * "Not NOW" is a request for another time: "ippudu call cheyakandi", "abhi call mat
 #   karo", "don't call me now" are refused: English by a lookahead after the phrase, the
-#   others by `_NOT_NOW` just before it, which can sit a word or two away.
+#   others by `_another_time`, from the words before and after it.
 # * The words must be about OUR calls to them: "you never call me back" is a complaint,
 #   "phone band karo" is "hang up", "number teesi pettukondi" is "note the number down".
-_NOT_NOW_EN = (
-    r"(?! (?:now|right now|today|tonight|at work|before|after|till|until|during|in the|back"
-    r"|ill|i will|i ll|we ll|on this|at this (?:time|hour|moment)|at the moment|at night)\b)"
-)
+#: `{not_now}` stands for `_not_now_english`.
 _PATTERNS: tuple[tuple[str, str, str], ...] = (
-    # --- English --------------------------------------------------------------
     (
         "stop_calling",
         "en",
@@ -300,8 +296,8 @@ _PATTERNS: tuple[tuple[str, str, str], ...] = (
         r"|(?:not|(?:dont|do not) want (?:you|anyone|anybody|them)) to(?: ever)?"
         r" (?:call|ring|phone|contact) (?:me|us|this number|my number))"
         r"(?>(?: again| anymore| any more| ever)?)\b"
-        + _NOT_NOW_EN
-        + r"|\bnever (?:call|ring|phone|contact)(?: me| us| this number| my number)?"
+        r"{not_now}"
+        r"|\bnever (?:call|ring|phone|contact)(?: me| us| this number| my number)?"
         r" (?:again|anymore|any more)\b"
         r"|(?<!you )\bnever ever (?:call|ring|phone|contact) (?:me|us)\b"
         r"|\bnever (?:call|ring|phone|contact) (?:this|my) number\b"
@@ -309,8 +305,8 @@ _PATTERNS: tuple[tuple[str, str, str], ...] = (
         r"|\b(?:dont|do not) want (?>(?:(?:any|any more|anymore|more|your|these|such) )?"
         r"(?:phone )?calls)(?>(?: from (?:you|anyone|anybody|them|your company))?"
         r"(?: again| anymore| any more| ever)?)\b"
-        + _NOT_NOW_EN
-        + r"|\bno (?:phone )?calls please\b",
+        r"{not_now}"
+        r"|\bno (?:phone )?calls please\b",
     ),
     ("do_not_call_list", "en", r"\bdo not call list\b|\bdnc list\b"),
     ("remove_my_number", "en", r"\b(remove|delete|drop) (my|this|the) (number|phone|contact)\b"),
@@ -332,26 +328,83 @@ def _founder_patterns() -> tuple[tuple[str, str, str], ...]:
     )
 
 
-def _not_now_pattern() -> str:
-    words = call_words.table("optout.not_now").values()
+def _words(entry: str, *kinds: str) -> str:
+    rows = call_words.table(entry).values()
+    return "|".join(str(row[kind]) for kind in kinds for row in rows)
+
+
+def _not_now_english() -> str:
+    """Not where a time follows: "do not call me today". But "not today or any other day" is for
+    good."""
+    english = call_words.table("optout.english_times")["en"]
     return (
-        r"\b(?:"
-        + "|".join(w["latin"] for w in words)
-        + r")\b|"
-        + "|".join(w["native"] for w in words)
+        rf"(?! (?:{english['not_now']}|(?:on )?(?:{english['days']}))\b"
+        rf"(?![\w ]{{0,25}}\b(?:{english['never']})\b))"
     )
 
 
 #: "Now" in Telugu and Hindi, in the few words before a match: "ippudu call cheyakandi",
 #: "abhi call mat karo" ask for another time. Not "abhi se" ("from now on"), which is the
-#: opposite. "Today" and "at this time" count only just before the match: "you rang today too, do
-#: not call" is a refusal.
-_NOT_NOW: Final = call_words.LivePattern(_not_now_pattern)
+#: opposite.
+_NOT_NOW: Final = call_words.LivePattern(
+    lambda: rf"\b(?:{_words('optout.not_now', 'latin')})\b|{_words('optout.not_now', 'native')}"
+)
 _NOT_NOW_WINDOW = 25
+
+#: A day, a part of one or a length of time, which counts only just before the match: "you rang
+#: today too, do not call" is a refusal.
+_ANOTHER_TIME: Final = call_words.LivePattern(
+    lambda: (
+        rf"(?<!\S)(?:{_words('optout.another_time', 'latin', 'native')})"
+        rf"(?: (?:{_words('optout.another_time', 'to_me')}))? ?$"
+    )
+)
+_ANOTHER_TIME_WINDOW = 40
+
+#: "Again" between the two and "never" on either side win over both: a refusal that is missed
+#: gets somebody called again.
+_FOR_GOOD: Final = call_words.LivePattern(
+    lambda: rf"(?<!\S)(?:{_words('optout.for_good', 'again', 'never')})(?!\S)"
+)
+_NEVER: Final = call_words.LivePattern(
+    lambda: rf"(?<!\S)(?:{_words('optout.for_good', 'never')})(?!\S)"
+)
+
+
+def _then_calls() -> list[str]:
+    english = call_words.table("optout.english_times")["en"]
+    return [
+        *(
+            f"(?:{row['times']}) {row['asks']}"
+            for row in call_words.table("optout.then_call").values()
+        ),
+        r"(?<!\bi )(?<!ill )(?<!can )(?<!to )(?:call|ring|phone|try)(?: me)?(?: back| again)? "
+        rf"(?:{english['then']}|(?:on )?(?:{english['days']}))",
+    ]
+
+
+#: A time with the request to call then, right after the refusal. Nobody else may stand between
+#: the two: "do not call me, call my husband in the evening" is a refusal.
+_THEN_CALL: Final = call_words.LivePattern(lambda: rf"(?<!\S)(?:{'|'.join(_then_calls())})(?!\S)")
+_THEN_CALL_WINDOW = 45
+
+
+def _another_time(said: str, refusal: re.Match[str]) -> bool:
+    """Whether a refusal only says when not to call."""
+    start, end = refusal.span()
+    if _NEVER.search(said, end, end + _THEN_CALL_WINDOW):
+        return False
+    if _THEN_CALL.search(said, end, end + _THEN_CALL_WINDOW):
+        return True
+    named = _NOT_NOW.search(said, max(0, start - _NOT_NOW_WINDOW), start) or _ANOTHER_TIME.search(
+        said, max(0, start - _ANOTHER_TIME_WINDOW), start
+    )
+    return named is not None and _FOR_GOOD.search(said, named.end(), end) is None
+
 
 _COMPILED: Final[call_words.Live[tuple[tuple[str, str, re.Pattern[str]], ...]]] = call_words.Live(
     lambda: tuple(
-        (rule, language, re.compile(pattern, re.UNICODE))
+        (rule, language, re.compile(pattern.replace("{not_now}", _not_now_english()), re.UNICODE))
         for rule, language, pattern in (*_PATTERNS, *_founder_patterns())
     )
 )
@@ -382,12 +435,10 @@ def detect_opt_out(turns: Sequence[SpokenTurn]) -> OptOutSignal | None:
         # "Don't call me" on a call in Telugu is written in Telugu letters.
         normalized = normalize_utterance(in_english(normalized))
         for rule, language, pattern in _COMPILED():
-            found = pattern.search(normalized)
+            found = next(
+                (m for m in pattern.finditer(normalized) if not _another_time(normalized, m)), None
+            )
             if found is None:
-                continue
-            if language != "en" and _NOT_NOW.search(
-                normalized, max(0, found.start() - _NOT_NOW_WINDOW), found.start()
-            ):
                 continue
             return OptOutSignal(
                 rule=rule,
