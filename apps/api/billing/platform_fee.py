@@ -48,7 +48,7 @@ REMINDER_BEFORE: Final = timedelta(days=2)
 #: The dispatch gate's rule name and the client's sentence for it.
 PLATFORM_FEE_RULE: Final = "platform_fee_overdue"
 PLATFORM_FEE_PAUSE_REASON: Final = (
-    "Outbound calls are paused because this month's platform fee is unpaid. Incoming "
+    "Outgoing calls are paused because this month's platform fee is unpaid. Incoming "
     "calls keep working. Pay the fee on the Billing page and calling resumes at once."
 )
 

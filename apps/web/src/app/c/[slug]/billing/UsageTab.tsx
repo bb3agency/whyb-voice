@@ -127,7 +127,7 @@ export function MonthSoFar({ session }: { session: Session }) {
                nothing rather than a minute count nobody is charged at. */
             <p className="text-body text-ink-muted">
               {sayWith("About {bold} of calling left this month.", { bold: <strong className="font-semibold tabular-nums text-ink">
-                {say("{minutesLeft} minutes", { minutesLeft: formatCount(data.minutes_left) })}
+                {sayCount(data.minutes_left, "{n} minute", "{n} minutes", { n: formatCount(data.minutes_left) })}
               </strong> })}
             </p>
           )}

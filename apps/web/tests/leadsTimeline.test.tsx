@@ -134,7 +134,7 @@ describe("the history a client can finally read", () => {
             actor_name: null,
             title: "Hot-lead alert not sent by WhatsApp",
             detail:
-              "We could not deliver it after 3 attempt(s). (recipient_not_opted_in)",
+              "We could not deliver it after 3 tries. (recipient_not_opted_in)",
           }),
           event({
             id: "ev-3",

@@ -349,9 +349,9 @@ def _validate(
         raise ProblemError(
             kind="validation",
             code="action_param_duplicate",
-            title="Two parameters share a name",
-            detail="Each parameter must have a unique name within an action.",
-            remediation="Rename the duplicate.",
+            title="Two values share a name",
+            detail="Each value this action sends needs its own name.",
+            remediation="Rename one of the two.",
         )
     reserved = sorted({"call_id", *SPOKEN_CONSENT_ARGS} & set(names))
     if reserved:
@@ -361,9 +361,9 @@ def _validate(
         raise ProblemError(
             kind="validation",
             code="action_param_reserved",
-            title="That parameter name is reserved",
+            title="That name is already used",
             detail=f"`{reserved[0]}` is filled in by WHYB Voice on every call.",
-            remediation="Rename the parameter.",
+            remediation="Give this value another name.",
         )
     # A WhatsApp-sending action also declares the caller's spoken answer (two parameters).
     most = MAX_AGENT_FILLED_PARAMS - (
@@ -475,9 +475,9 @@ async def _assert_lead_fields(
             raise ProblemError(
                 kind="validation",
                 code="action_param_field_unknown",
-                title="That detail is not one this agent captures",
-                detail=f"Parameter {name!r} reads a captured detail this agent does not have.",
-                remediation="Pick a detail this agent captures, or add it to that list.",
+                title="This agent does not note that detail",
+                detail=f"“{name}” takes a detail this agent does not note.",
+                remediation="Pick a detail this agent notes, or add it to that list.",
                 fields=[{"name": name, "reason": "unknown captured detail"}],
             )
 
@@ -491,9 +491,9 @@ def _cross_check(config: ActionConfig, known: set[str], *, provider: str | None)
             raise ProblemError(
                 kind="validation",
                 code="action_param_unbound",
-                title="An action field points at a missing parameter",
-                detail=f"The field references parameter {name!r}, which is not defined.",
-                remediation="Add the parameter, or point the field at an existing one.",
+                title="A value is missing",
+                detail=f"This action uses “{name}”, which is not among the values it sends.",
+                remediation="Add that value, or choose one that is there.",
             )
 
     def needs(field: str, present: object) -> None:

@@ -77,6 +77,7 @@ from apps.api.copilot.actions import (
 )
 from apps.api.copilot.sanitize import strip_invisible
 from apps.api.core.errors import ProblemError
+from apps.api.core.owner_text import counted
 from apps.api.db.ownership import assert_visible
 from apps.api.kb.service import lock_tenant_knowledge
 
@@ -199,15 +200,13 @@ async def _plan_agent_create(
             f"{_DIRECTION_LABELS[parsed.direction]}, speaking "
             f"{LANGUAGE_LABELS[parsed.language_primary]}"
             + (", with a ready-made script for your business. " if parsed.job else ". ")
-            + "It starts as a DRAFT: it answers nothing and calls nobody until it has a "
-            "script and somebody publishes it."
+            + "It starts switched off: it answers nothing and calls nobody until it has a job "
+            "and you switch it on."
         ),
         current=None,
         proposed=f"{name} — draft, {LANGUAGE_LABELS[parsed.language_primary]}",
         cost=None,
-        reversal=(
-            "A draft reaches no caller. You can rename it, or archive it, from the Agents screen."
-        ),
+        reversal=("It reaches no caller. You can rename it or delete it from the Agents screen."),
         args={
             "name": name,
             "direction": parsed.direction,
@@ -258,8 +257,8 @@ async def _execute_agent_create(
     return Executed(
         applied=True,
         detail=(
-            f"“{parsed.name}” exists as a draft. It has an AI disclosure and a recording "
-            "notice already written for it, and volunteers neither until you switch them on. "
+            f"“{parsed.name}” is made, and switched off. Whether calls start by saying they are "
+            "AI and recorded is one choice for all your agents, in Settings, Call notices. "
             "Give it a job on an Inbound line or a campaign, where its script is written; it "
             "takes no calls until then."
         ),
@@ -650,10 +649,9 @@ async def _plan_agent_publish(
         object_id=str(parsed.agent_id),
         title="Put this agent on the phone",
         summary=(
-            f"Publish “{name}” to the voice platform so it answers and places real calls. "
-            f"It is {status} right now. WHYB Voice checks that the platform is really holding "
-            "this agent's script, its voice and its AI-disclosure line before anything goes "
-            "live; if that check fails, nothing changes."
+            f"Switch “{name}” on, so it answers and places real calls. It is {status} right "
+            "now. WHYB Voice first checks that the phone system holds its script, its voice and "
+            "the line that says it is an AI; if that check fails, nothing changes."
         ),
         current=status,
         proposed="live",
@@ -828,7 +826,7 @@ async def _plan_campaign_launch(
         title="Start calling on this campaign",
         summary=(
             f"Launch “{name}” and start dialling. It is {status} right now, and "
-            f"{dialable} contacts are waiting to be called. Numbers on your "
+            f"{counted(dialable, 'person is', 'people are')} waiting to be called. Numbers on your "
             "do-not-call list are removed before the first dial, and calls only go out "
             "inside the campaign's calling hours."
         ),
@@ -868,9 +866,9 @@ async def _execute_campaign_launch(
     return Executed(
         applied=True,
         detail=(
-            f"That campaign is running. {result['dialable']} contacts are queued to be "
-            f"called, and {result['dnc_scrubbed']} were removed because they are on your "
-            "do-not-call list."
+            "That campaign is running. "
+            f"{counted(int(result['dialable']), 'person is', 'people are')} waiting to be called, "
+            f"and {result['dnc_scrubbed']} left out because they are on your do-not-call list."
         ),
         audit_summary={
             "dialable": result["dialable"],

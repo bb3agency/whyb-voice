@@ -264,7 +264,7 @@ async def test_a_campaign_from_its_first_name_to_its_last_call() -> None:
         assert (await client.post(f"{campaign}/pause")).status_code == 204
         assert await _tick(account) == []
         (stalled,) = await _stalled(account)
-        assert stalled["detail"] == "Paused with 3 contacts still to call."
+        assert stalled["detail"] == "Paused with 3 people still to call."
         assert (await page())["to_call"] == 3
         assert (await client.post(f"{campaign}/resume")).status_code == 204
 
@@ -459,14 +459,12 @@ async def test_people_left_out_are_in_no_count_of_whom_it_calls() -> None:
         (row,) = await campaigns.list_campaigns(session)
     assert (progress["total"], progress["to_call"], row["contacts"]) == (2, 2, 2)
     (stalled,) = await _stalled(account)
-    assert stalled["detail"] == "Paused with 2 contacts still to call."
-    assert "; 2 contact(s) are still waiting" in (
-        await _card(account, "campaign_resume", campaign_id)
-    )
+    assert stalled["detail"] == "Paused with 2 people still to call."
+    assert "; 2 people are still waiting" in (await _card(account, "campaign_resume", campaign_id))
     stop = await _card(account, "campaign_stop", campaign_id)
     assert "the 2 people not yet called" in stop
     await _set(account, campaign_id, "status = 'completed'")
-    assert "2 contacts are waiting to be called" in (
+    assert "2 people are waiting to be called" in (
         await _card(account, "campaign_launch", campaign_id)
     )
     async with tenant_session(account.tenant_id) as session:

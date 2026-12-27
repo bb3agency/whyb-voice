@@ -156,7 +156,7 @@ DEFAULT_WINDOW = _DEFAULT_WINDOW
 
 # The client-facing wording of the two tenant-level refusals, shared with the campaign
 # launch gate so the same condition never gets explained two different ways.
-SPEND_CAP_REASON = "This account has reached its spending cap for the month."
+SPEND_CAP_REASON = "This account has reached its spending limit for the month."
 # ⚠ THE SECOND SENTENCE IS REVERSED AS OF 8 SEP 2026 AND USED TO READ "Incoming calls
 # are still answered." (D-521). That was true of the code that day and D-551 made it
 # false: at a balance of zero or below `agents.service.reconcile_inbound_answering`
@@ -220,7 +220,7 @@ MAINTENANCE_DRAIN_REASON = (
 #: The refusal outside 09:00-21:00 IST (`whyb_shared.calling_window.CALLING_HOURS_RULE`,
 #: shared with the engine adapter's refusal of the same hours) and its sentence.
 CALLING_HOURS_RULE = _CALLING_HOURS_RULE
-CALLING_HOURS_REASON = "Outbound calls are only placed between 9:00 and 21:00 IST."
+CALLING_HOURS_REASON = "Outgoing calls are placed only between 9am and 9pm India time."
 
 #: The refusals that are facts about the PERSON, not about the account, the agent, the
 #: paperwork or the clock — the ones that do not become false by waiting.
@@ -544,7 +544,7 @@ async def credits_exhausted(
     before it asks any money question) and from the campaign launch and dispatch gates. It
     is ALSO now the question `agents.service.reconcile_inbound_answering` asks before it
     tells the engine what an answering agent should say, and the question
-    `workers/pipeline.py` asks before it debits an inbound call. It does not gate an
+    `workers/pipeline.py` asks before it debits a call from them. It does not gate an
     inbound call itself, because nothing of ours is reached before the vendor answers one:
     the enforcement is durable state at the engine, applied on the edge.
 
@@ -1057,7 +1057,7 @@ async def person_level_refusal(
             reason=(
                 "This account only calls people who have agreed to be contacted, and there "
                 "is no opt-in on file for this number. Capture consent — a form, a booking, "
-                "a reply, an inbound call — before dialling."
+                "a reply, a call from them — before dialling."
             ),
         )
     if status is not None:

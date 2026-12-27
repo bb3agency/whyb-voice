@@ -153,7 +153,7 @@ async def test_a_decided_dispute_never_says_calls_are_back_on_with_no_credit(
     await _dispute(tenant_id, payment_id, status, "1000", did)
 
     body = await _read(monkeypatch, tenant_id, f"dispute_{status}")
-    assert "Outbound calls are back on." not in body
+    assert "Outgoing calls are back on." not in body
     assert "They start again as soon as you add credit." in body
 
 
@@ -168,8 +168,8 @@ async def test_a_decided_dispute_names_the_limit_that_still_stops_calls(
     await _dispute(tenant_id, payment_id, "won", "400", did)
 
     body = await _read(monkeypatch, tenant_id, "dispute_won")
-    assert "Outbound calls are back on." not in body
-    assert "reached its spending cap for the month" in body
+    assert "Outgoing calls are back on." not in body
+    assert "reached its spending limit for the month" in body
 
 
 # --- auto-recharge and money going back ----------------------------------------------------
@@ -210,7 +210,7 @@ async def test_a_refund_is_not_charged_again_by_auto_recharge(
     assert await auto_recharge.maybe_start_recharge(tenant_id) == "off"
     assert bank.asked == []
     body = await _read(monkeypatch, tenant_id, "auto_recharge_disabled")
-    assert "We refunded ₹2,000 to you, so auto-recharge is off." in body
+    assert "We refunded ₹2,000 to you, so auto top-up is off." in body
     assert "turn it on again on your billing page" in body
 
 

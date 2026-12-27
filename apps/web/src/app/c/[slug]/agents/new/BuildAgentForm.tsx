@@ -45,7 +45,7 @@ export function CallCapField({
       status={
         value.trim() === ""
           ? NEW_AGENT.capSubtitleDefault(formatCallCap(call_cap_default_s))
-          : `${value.trim()} minutes`
+          : `${value.trim()} ${value.trim() === "1" ? "minute" : "minutes"}`
       }
     >
       <NumberField
@@ -84,8 +84,8 @@ export function callCapProblem(lanes: ReturnType<typeof useLanes>, value: string
 }
 
 /**
- * What every agent is born saying about itself: its greeting only, with both announcements
- * off (D-669) and the truthful answer always on. Shown before the agent exists so nobody
+ * What every agent says about itself: its greeting, the notices the account has switched on
+ * (one choice for every agent, D-1021) and the truthful answer, always on. Shown before the agent exists so nobody
  * discovers it on a recording. The floor hard rule 5 sets is the line that stays on screen;
  * the switches and the detail are behind its (i).
  */
@@ -100,9 +100,8 @@ export function ComplianceFloor() {
             <p>{greeting}</p>
             <p>{announcements}</p>
             <p>
-              With an announcement on, it says it is an AI assistant, or that the call is being recorded, just
-              before the greeting. You can switch either announcement on later, on the agent&apos;s own screen.
-              Both sentences are already written in your language.
+              With a notice on, every call says at its start that it is an AI assistant, or that it is being
+              recorded.
             </p>
             <p>The honest answer cannot be switched off by you, by us, or by its script.</p>
           </RowInfo>

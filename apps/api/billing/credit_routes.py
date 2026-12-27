@@ -964,9 +964,8 @@ async def record_topup(
             "invalid_topup_amount",
             "A top-up must be a positive rupee amount.",
             remediation=(
-                "To take credit back, post the compensating adjustment to "
-                f"/v1/admin/tenants/{tenant_id}/credits/adjustments, naming the entry "
-                "it corrects. The wrong entry stays on the ledger; the new one cancels it."
+                "To take credit back, open Fix or adjust and choose Correct a wrong entry. The "
+                "wrong entry stays in the history; the new one cancels it."
             ),
         )
 
@@ -1010,18 +1009,16 @@ async def record_topup(
                     ),
                     remediation=(
                         (
-                            "If the bank moved the larger amount, restate the payment at "
-                            f"/v1/admin/tenants/{tenant_id}/credits/restatements — it credits "
-                            "the difference against this same reference, so the wallet still "
-                            "shows one bank transfer. Never record the difference under an "
-                            "annotated reference."
+                            "If the bank moved the larger amount, open Fix or adjust and choose "
+                            "A payment was for more than we recorded. It adds the difference "
+                            "under this same reference, so the wallet still shows one bank "
+                            "transfer. Never record the difference under a changed reference."
                         )
                         if amount > payment.credited_inr
                         else (
-                            "If we credited more than the bank moved, take the difference back "
-                            f"at /v1/admin/tenants/{tenant_id}/credits/adjustments, naming the "
-                            "entry that was wrong. A second, genuine payment needs its own "
-                            "reference."
+                            "If we credited more than the bank moved, open Fix or adjust and "
+                            "choose Correct a wrong entry to take the difference back. A second, "
+                            "genuine payment needs its own reference."
                         )
                     ),
                 )
@@ -1183,10 +1180,10 @@ async def record_adjustment(
     if amount <= 0:
         raise ProblemError.business_rule(
             "invalid_adjustment_amount",
-            "An adjustment is how much of an entry to take back, so it is always positive.",
+            "A correction is how much of an entry to take back, so it is always above zero.",
             remediation=(
-                "Send a positive amount and name the entry in `corrects_entry_id` — the "
-                "direction is derived from that entry, never from the sign you send."
+                "Type the amount without a minus sign and pick the entry it corrects. The "
+                "entry decides which way the credit moves."
             ),
         )
 
@@ -1256,8 +1253,8 @@ async def record_adjustment(
                 "entry_is_set_aside",
                 "This entry is part of a refund or a payment dispute, which settles it by itself.",
                 remediation=(
-                    "To give this client credit now, use Grant credit instead. Correcting "
-                    "this entry would move the same money twice."
+                    "To give this client credit now, choose Give this client credit "
+                    "instead. Correcting this entry would move the same money twice."
                 ),
             )
 
@@ -1469,11 +1466,10 @@ async def record_restatement(
     if corrected <= 0:
         raise ProblemError.business_rule(
             "invalid_restatement_amount",
-            "A restatement is what the bank actually moved, so it is a positive amount.",
+            "This is what the bank actually moved, so it is an amount above zero.",
             remediation=(
-                "Send the TOTAL the statement shows for this reference. To take credit "
-                "back instead, name the entry that was wrong on "
-                f"/v1/admin/tenants/{tenant_id}/credits/adjustments."
+                "Type the total the bank statement shows for this reference. To take credit "
+                "back instead, choose Correct a wrong entry."
             ),
         )
 
@@ -1533,13 +1529,12 @@ async def record_restatement(
                 "restatement_not_an_increase",
                 (
                     f"That reference already credits ₹{_paise(payment.credited_inr)}, and "
-                    f"this restates it to ₹{_paise(corrected)}."
+                    f"₹{_paise(corrected)} is not more than that."
                 ),
                 remediation=(
-                    "Send the TOTAL the bank moved, not the difference — the amount to "
-                    "credit is worked out here. If we credited MORE than the bank moved, "
-                    f"that is a correction at /v1/admin/tenants/{tenant_id}/credits/"
-                    "adjustments, naming the entry that was wrong."
+                    "Type the total the bank moved, not the difference: we work out what to "
+                    "add. If we credited more than the bank moved, choose Correct a wrong "
+                    "entry instead."
                 ),
             )
 
@@ -1725,7 +1720,7 @@ def check_grant_amount(amount: Decimal, confirmation: Decimal | None) -> None:
                 f"A grant is between {exact_inr(MIN_GRANT_INR)} and {exact_inr(MAX_GRANT_INR)}. "
                 f"This asked for {exact_inr(_paise(amount))}."
             ),
-            remediation="Check the figure and send it again.",
+            remediation="Check the figure and try again.",
         )
     if amount > LARGE_GRANT_INR and (
         confirmation is None or to_paise(confirmation) != to_paise(amount)
@@ -1736,7 +1731,7 @@ def check_grant_amount(amount: Decimal, confirmation: Decimal | None) -> None:
                 f"A grant above {exact_inr(LARGE_GRANT_INR)} needs the amount typed a second time, "
                 f"and it must match ₹{_paise(amount)}."
             ),
-            remediation="Type the same amount into the confirmation field and send it again.",
+            remediation="Type the same amount in both places, then try again.",
         )
 
 
@@ -1778,11 +1773,9 @@ async def record_grant(
                     f"on this wallet, and this asks for ₹{_paise(amount)}."
                 ),
                 remediation=(
-                    "A second, genuine grant needs its own reference. To correct the "
-                    f"amount of the one already there, post to /v1/admin/tenants/"
-                    f"{tenant_id}/credits/adjustments naming that entry — the wrong row "
-                    "stays on the ledger, because it is the evidence, and the new one "
-                    "cancels it."
+                    "Look at the wallet history first: this credit was given already. To "
+                    "change its amount, open Fix or adjust and choose Correct a wrong entry. "
+                    "To give more, start again from Give this client credit."
                 ),
             )
         balance = await get_balance(scoped, tenant_id=tenant_id)

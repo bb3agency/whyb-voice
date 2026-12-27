@@ -79,6 +79,7 @@ from apps.api.compliance.trial_access import (
     TRIAL_REFUSALS,
 )
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import counted
 from apps.api.crm import cut_short_people
 from apps.api.crm.cut_short import party_sql
 from apps.api.crm.cut_short_people import WAITING_OTHERS_SQL
@@ -118,7 +119,7 @@ DEFAULT_LIMIT = 50
 BLOCK_REMEDIES: dict[str, str] = {
     "dnc": "This person asked not to be called. Nothing to do — we will not dial them.",
     "calling_hours": "Outside 9am to 9pm. We will try again in the next window.",
-    "spend_cap": "Your monthly cap is reached. Raise your own cap, or ask us, to resume.",
+    "spend_cap": "Your monthly spending limit is reached. Raise it on Billing, or ask us.",
     "platform_fee_overdue": (
         "This month's platform fee is unpaid. Pay it on the Billing page and calling resumes "
         "at once. Incoming calls are not affected."
@@ -184,8 +185,9 @@ BLOCK_REMEDIES: dict[str, str] = {
         "to call about it."
     ),
     REGULATED_NUMBER_RULE: f"{REGULATED_NUMBER_REASON} Ring this person yourself.",
-    "big_red_switch": "Outgoing calls are paused platform-wide. We are on it.",
-    "disclosure_missing": "The agent has no AI disclosure line, so it may not dial.",
+    "big_red_switch": "Outgoing calls are paused for everyone. We are on it.",
+    "disclosure_missing": "The agent is missing the line that says it is an AI, so it may not "
+    "call. Ask us to put it back.",
     # What the account must do first, in the gate's own words.
     "kyc_missing": "Your business is not verified yet. Verify it to start calling; until then, "
     "call them yourself.",
@@ -365,11 +367,11 @@ SHEET_FAILURE_REMEDIES: dict[str, str] = {
     ),
     "spreadsheet_not_found": (
         "That spreadsheet no longer exists, or it was moved to a different account. "
-        "Create the endpoint again with the new link."
+        "On the Integrations page, choose the spreadsheet again."
     ),
     "worksheet_not_found": (
         "The tab we were told to write to is not in that spreadsheet any more. Rename "
-        "it back, or set the endpoint up again with the tab you are using now."
+        "it back, or choose the tab you use now on the Integrations page."
     ),
     "no_credential_ref": (
         "This sheet has no Google account connected. Connect Google Sheets on the "
@@ -400,8 +402,7 @@ SHEET_FAILURE_REMEDIES: dict[str, str] = {
         "We have been alerted."
     ),
     "no_spreadsheet_configured": (
-        "This endpoint has no valid spreadsheet link. Set it up again with the URL from "
-        "your browser while the sheet is open."
+        "No spreadsheet is chosen here. Choose it on the Integrations page."
     ),
 }
 
@@ -673,13 +674,13 @@ async def stalled_campaigns(
     items: list[AttentionItem] = []
     for campaign_id, name, status, updated_at, pending, blocked, _matched in rows:
         if status == "paused":
-            detail = f"Paused with {pending} contacts still to call."
+            detail = f"Paused with {counted(pending, 'person', 'people')} still to call."
         else:
             detail = (
-                f"Running, but nothing left to dial — {blocked} numbers are on the "
-                "do-not-call list."
+                "Running, but nobody is left to call: "
+                f"{counted(blocked, 'number is', 'numbers are')} on the do-not-call list."
                 if blocked
-                else "Running, but every contact has been attempted."
+                else "Running, but everyone on the list has been tried."
             )
         items.append(
             AttentionItem(

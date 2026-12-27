@@ -50,13 +50,13 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.billing.display import display_count
 from apps.api.billing.plans import IST
 from apps.api.billing.rates import PREPAID_TIERS
 from apps.api.billing.service import get_balance, low_balance_line, plan_tier_of
 from apps.api.billing.trials import read_trial
 from apps.api.billing.wallet import read_runway
 from apps.api.copilot.navigation import _may_open, find_screen
+from apps.api.core.owner_text import counted
 from apps.api.core.settings import get_settings
 from apps.api.crm import attention
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL, REAL_CALL_SQL
@@ -457,10 +457,6 @@ def _open(screen_name: str, label: str, role: str | None) -> Button | None:
     return Button(kind="open", label=label, screen=screen.name, route=screen.route)
 
 
-def _plural(n: int, one: str, many: str) -> str:
-    return f"{display_count(n)} {one if n == 1 else many}"
-
-
 def _compose(
     kind: str,
     payload: Mapping[str, Any],
@@ -473,14 +469,14 @@ def _compose(
         n, hours = int(payload.get("count", 0)), int(payload.get("hours", 0))
         button = _open("Leads", "Open leads", role)
         line = (
-            f"{_plural(n, f'{words.hot_lead} has', f'{words.hot_leads} have')} waited over "
-            f"{_plural(hours, 'hour', 'hours')} for a call back."
+            f"{counted(n, f'{words.hot_lead} has', f'{words.hot_leads} have')} waited over "
+            f"{counted(hours, 'hour', 'hours')} for a call back."
         )
         return (line, button, "warning") if button else None
     if kind == "balance_runway":
         days = int(payload.get("days", 0))
         button = _open("Billing", "Top up", role)
-        when = "today" if days == 0 else f"in {_plural(days, 'day', 'days')}"
+        when = "today" if days == 0 else f"in {counted(days, 'day', 'days')}"
         line = f"At your current spending, your credit runs out {when}."
         return (line, button, "warning") if button else None
     if kind == "knowledge_gap_repeat":
@@ -489,14 +485,16 @@ def _compose(
             return None
         button = _open("Knowledge", "Teach the answer", role)
         calls = int(payload.get("calls", 0))
-        asked = _plural(calls, "call", "calls")
-        line = f"Callers asked about {label} on {asked} this week. Your agents had no answer."
+        line = (
+            f"Callers asked about {label} on {counted(calls, 'call')} this week. Your agents had "
+            "no answer."
+        )
         return (line, button, "info") if button else None
     if kind == "good_week":
         calls, leads = int(payload.get("calls", 0)), int(payload.get("leads", 0))
         line = (
-            f"Good week: {_plural(calls, 'call', 'calls')} and "
-            f"{_plural(leads, words.new_lead, words.new_leads)}, both up on the week before."
+            f"Good week: {counted(calls, 'call', 'calls')} and "
+            f"{counted(leads, words.new_lead, words.new_leads)}, both up on the week before."
         )
         ask = Button(
             kind="ask", label="See the week", prompt="How did this week go compared with last week?"
@@ -514,17 +512,17 @@ _LINKED_ATTENTION: Final[dict[str, tuple[Callable[[int], str], str, str]]] = {
         "See why",
     ),
     "campaign_stalled": (
-        lambda n: f"{_plural(n, 'campaign is', 'campaigns are')} not calling.",
+        lambda n: f"{counted(n, 'campaign is', 'campaigns are')} not calling.",
         "Needs attention",
         "See why",
     ),
     "delivery_failed": (
-        lambda n: f"{_plural(n, 'lead did', 'leads did')} not reach where you send them.",
+        lambda n: f"{counted(n, 'lead did', 'leads did')} not reach where you send them.",
         "Needs attention",
         "See which",
     ),
     "action_broken": (
-        lambda n: f"{_plural(n, 'integration has', 'integrations have')} stopped working on calls.",
+        lambda n: f"{counted(n, 'integration has', 'integrations have')} stopped working on calls.",
         "Needs attention",
         "Fix it",
     ),

@@ -76,6 +76,7 @@ from apps.api.copilot.actions import (
 )
 from apps.api.copilot.sanitize import strip_invisible
 from apps.api.core.errors import ProblemError
+from apps.api.core.owner_text import counted
 from apps.api.integrations.service import ALL_EVENTS, EVENT_TYPES, expand_events
 
 
@@ -862,7 +863,8 @@ async def _execute_member_remove(
             f"{done.takes_calls_as}. An owner takes it off on Business details."
         )
     if done.leads_still_assigned:
-        detail += f" {done.leads_still_assigned} lead(s) still name them; reassign them on Leads."
+        named = counted(done.leads_still_assigned, "lead still names", "leads still name")
+        detail += f" {named} them. Give them to someone else on Leads."
     return Executed(
         applied=True,
         detail=detail,
@@ -1625,7 +1627,7 @@ async def _execute_calling_rules(
     )
     detail = "Saved."
     if updating:
-        detail += f" {updating} live agent(s) are being updated."
+        detail += f" {counted(updating, 'live agent is', 'live agents are')} being updated."
     return Executed(
         applied=True,
         detail=detail,
@@ -1978,7 +1980,7 @@ async def _plan_endpoint_edit(
     stops_new = before.auto_subscribe_new_events and _subscription(parsed) == list(parsed.events)
     return Plan(
         object_id=str(parsed.endpoint_id),
-        title="Change what an endpoint is sent",
+        title="Change what a destination is sent",
         summary=f"From now on it is sent {_what_it_carries(parsed)}."
         + (" Events we add later are no longer sent to it." if stops_new else ""),
         current=current,
@@ -2079,7 +2081,7 @@ async def _plan_endpoint_act(
     if parsed.action == "switch_off":
         return Plan(
             object_id=str(parsed.endpoint_id),
-            title="Stop sending to an endpoint",
+            title="Stop sending to a destination",
             summary=f"Nothing more is sent to {where}. Its delivery history stays readable.",
             current="on",
             proposed="off",
@@ -2308,7 +2310,7 @@ async def _plan_caps(session: AsyncSession, actor: ToolActor, args: Mapping[str,
         title="Change your spending limit",
         summary=(
             f"Outgoing calls stop for the month at {proposed}. A limit below this month's "
-            "spend stops them now. Incoming calls are never stopped. Empty means no limit of "
+            "spend stops them now. This limit never stops incoming calls. Empty means no limit of "
             "your own; the plan's still applies."
         ),
         current=current,
@@ -2398,7 +2400,7 @@ async def _plan_auto_recharge(
     cap = kept(_rupees(parsed.monthly_cap_inr, field="monthly_cap_inr"), state.monthly_cap_inr)
     if enabled and state.mandate_status != "confirmed":
         raise WriteRefusedError(
-            "auto-recharge needs an automatic payment method approved first, which the person "
+            "auto top-up needs an automatic payment method approved first, which the person "
             "does themselves on Billing; the assistant never sets up payments",
             plain="Approve automatic payments on Billing first.",
         )
@@ -2419,11 +2421,11 @@ async def _plan_auto_recharge(
 
     return Plan(
         object_id=str(actor.tenant_id),
-        title="Change auto-recharge",
+        title="Change auto top-up",
         summary=(
-            "Auto-recharge "
+            "Auto top-up "
             + words(enabled, threshold, amount, cap)
-            + ". Each recharge is charged to the payment method you approved."
+            + ". Each top-up is charged to the payment method you approved."
         ),
         current=words(state.enabled, state.threshold_inr, state.amount_inr, state.monthly_cap_inr),
         proposed=words(enabled, threshold, amount, cap),
@@ -2432,7 +2434,7 @@ async def _plan_auto_recharge(
             if enabled
             else None
         ),
-        reversal="Turn it off on Billing; a recharge already started still lands.",
+        reversal="Turn it off on Billing; a top-up already started still arrives.",
         args={
             "enabled": enabled,
             "threshold_inr": str(threshold),
@@ -2460,7 +2462,7 @@ async def _execute_auto_recharge(
     )
     return Executed(
         applied=True,
-        detail="Auto-recharge is on." if state.enabled else "Auto-recharge is off.",
+        detail="Auto top-up is on." if state.enabled else "Auto top-up is off.",
         audit_summary={"enabled": state.enabled},
     )
 

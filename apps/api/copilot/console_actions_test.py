@@ -360,9 +360,9 @@ async def test_bulk_update_previews_the_count_and_changes_each_lead() -> None:
     proposal = await _propose(tenant_id, token, "leads_bulk_update", args)
     # D-893: a plan over the ids this account can see; the confirm approves it and the plan
     # worker makes the change (`plans_test.py` proves the run itself).
-    assert proposal.title == "Change 1 leads"
+    assert proposal.title == "Change 1 lead"
     assert proposal.plan_id is not None
-    assert "1 of the 1 leads you chose" in proposal.summary
+    assert "1 of the 1 lead you chose" in proposal.summary
     await _confirm(tenant_id, _user_of(token), proposal.token)
     await run_copilot_plan({}, {"tenant_id": str(tenant_id), "plan_id": proposal.plan_id})
     assert (await _one(tenant_id, "SELECT status FROM leads WHERE id = :i", i=lead_id))[0] == "hot"
@@ -563,7 +563,7 @@ async def test_campaign_create_undo_refuses_once_contacts_were_added() -> None:
         "campaign_add_leads",
         {"campaign_id": receipt.object_id, "lead_ids": [str(await _lead_of(tenant_id))]},
     )
-    assert added.title == "Add 1 leads to “Spring recall”"
+    assert added.title == "Add 1 lead to “Spring recall”"
     await _confirm(tenant_id, _user_of(token), added.token)
     await run_copilot_plan({}, {"tenant_id": str(tenant_id), "plan_id": added.plan_id})
     async with _client() as http:

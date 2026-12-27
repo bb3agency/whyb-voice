@@ -1575,8 +1575,8 @@ def validate_mapping(mapping: dict[str, str]) -> dict[str, str]:
         raise ProblemError(
             kind="validation",
             code="mapping_too_large",
-            title="Too many field mappings",
-            detail=f"A lead source maps at most {MAX_MAPPING_ENTRIES} fields.",
+            title="Too many details",
+            detail=f"A lead source can have at most {MAX_MAPPING_ENTRIES} details.",
             fields=[{"field": "mapping", "rule": "max_entries", "message": "too many"}],
         )
     for key, value in cleaned.items():
@@ -1584,30 +1584,30 @@ def validate_mapping(mapping: dict[str, str]) -> dict[str, str]:
             raise ProblemError(
                 kind="validation",
                 code="mapping_blank_field",
-                title="A field mapping is blank",
-                detail="Every mapping needs both our field name and the name your form sends.",
+                title="One name is blank",
+                detail="Each detail needs both our name for it and the name your form uses.",
                 fields=[{"field": "mapping", "rule": "non_empty", "message": key or "(blank)"}],
             )
         if len(key) > MAX_MAPPING_FIELD_LEN or len(value) > MAX_MAPPING_FIELD_LEN:
             raise ProblemError(
                 kind="validation",
                 code="mapping_field_too_long",
-                title="A field name is too long",
-                detail=f"Field names are limited to {MAX_MAPPING_FIELD_LEN} characters.",
+                title="One name is too long",
+                detail=f"Names are limited to {MAX_MAPPING_FIELD_LEN} characters.",
                 fields=[{"field": "mapping", "rule": "max_length", "message": key}],
             )
     if cleaned and not any(key in cleaned for key in PHONE_MAPPING_KEYS):
         raise ProblemError(
             kind="validation",
             code="mapping_has_no_phone",
-            title="The mapping never finds a phone number",
+            title="Name the phone number too",
             detail=(
-                "This mapping would reject every lead: none of its rules says which "
-                "field of your form carries the phone number."
+                "Every lead would be turned away: nothing here says what your form calls the "
+                "phone number."
             ),
             remediation=(
-                "Add a mapping from `phone` to the field name your form sends, or "
-                "remove the mapping entirely to have us read the payload as it comes."
+                "Fill in your form's name for the phone number, or clear all the names and we "
+                "read the form as it comes."
             ),
             fields=[{"field": "mapping", "rule": "phone_required", "message": "no phone rule"}],
         )

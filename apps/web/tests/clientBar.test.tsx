@@ -83,7 +83,7 @@ describe("the calls and the credit", () => {
 
 describe("New", () => {
   it("offers what an owner starts, each on its own page", async () => {
-    await bar({ "/v1/me": { ...ME, permissions: [...ME.permissions, "agents:write", "leads:dispatch", "kb:write"] } });
+    await bar({ "/v1/me": { ...ME, permissions: [...ME.permissions, "org:manage", "leads:dispatch", "kb:write"] } });
     await screen.findByRole("button", { name: "New" });
     press("New");
     const items = menu().getAllByRole("menuitem");
@@ -93,6 +93,14 @@ describe("New", () => {
       ["Knowledge", "/c/acme/knowledge?teach=1"],
       ["Agent", "/c/acme/agents/new"],
     ]);
+  });
+
+  it("offers a staff member no agent to make: only an owner may, and the page would refuse", async () => {
+    // What `core/rbac.ROLE_PERMISSIONS["staff"]` holds.
+    const staff = ["agents:read", "agents:write", "calls:read", "copilot:use", "leads:read", "leads:write", "org:read", "wallet:read"];
+    await bar({ "/v1/me": { ...ME, role: "staff", permissions: staff } });
+    await screen.findByRole("button", { name: "Your account: Meera Rao" });
+    expect(screen.queryByRole("button", { name: "New" })).toBeNull();
   });
 
   it("leaves out what this person may not start, and itself when that is everything", async () => {

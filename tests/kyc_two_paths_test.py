@@ -244,7 +244,7 @@ async def test_verified_kyc_without_the_pledge_is_refused_on_the_pledge() -> Non
     decision = await _dial(tenant_id, agent_id)
     assert decision.rule == outbound_pledge.PLEDGE_MISSING_RULE
     assert "no-cold-calls" in (decision.reason or "")
-    assert "inbound" in (decision.reason or "").lower()
+    assert "incoming" in (decision.reason or "").lower()
 
 
 async def test_kyc_and_the_pledge_open_outbound_with_no_dlt_at_all() -> None:
@@ -283,7 +283,7 @@ async def test_a_required_digilocker_blocks_outbound_until_a_later_run() -> None
         )
     blocked = await _dial(tenant_id, agent_id)
     assert blocked.rule == "kyc_digilocker_required"
-    assert "inbound" in (blocked.reason or "").lower()
+    assert "incoming" in (blocked.reason or "").lower()
 
     # A run that completed BEFORE the requirement does not satisfy it.
     async with tenant_session(tenant_id) as session:

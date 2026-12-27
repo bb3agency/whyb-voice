@@ -41,6 +41,7 @@ from apps.api.compliance.retention_defaults import DEFAULT_RETENTION_POLICIES
 from apps.api.compliance.service import SELF_SERVE_TIERS, spend_capped
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import counted
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL, REAL_CALL_SQL
 from apps.api.crm.performance import IST_WEEK_START_SQL
 from apps.api.db.base import uuid7
@@ -173,8 +174,8 @@ async def assert_slug_available(session: AsyncSession, slug: str) -> None:
         raise ProblemError(
             kind="validation",
             code="invalid_slug",
-            title="Invalid slug",
-            detail="A slug is 3-40 characters of lowercase letters, numbers and hyphens.",
+            title="Check the web address",
+            detail="Use 3 to 40 small letters, numbers and hyphens, like sri-traders.",
             fields=[{"field": "slug", "rule": "pattern", "message": "a-z, 0-9 and - only"}],
         )
     # The prefix is code rather than a `reserved_slugs` row because that table matches
@@ -902,15 +903,15 @@ async def resend_invitation(
             "invitation_resend_exhausted",
             "This invitation has been sent as many times as we will send it.",
             remediation=(
-                "Telephone the client to check the address, then revoke this invitation "
-                "and issue a new one."
+                "Telephone the client to check the address, then cancel this invitation "
+                "and send a new one."
             ),
         )
     if int(wait_s) > 0:
         raise ProblemError.business_rule(
             "invitation_resend_too_soon",
             "That invitation was sent a moment ago.",
-            remediation=f"Wait {int(wait_s)} more second(s) before sending it again.",
+            remediation=f"Wait {counted(int(wait_s), 'second')}, then send it again.",
         )
 
     raw = secrets.token_urlsafe(32)

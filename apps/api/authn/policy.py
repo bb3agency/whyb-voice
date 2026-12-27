@@ -309,9 +309,9 @@ def assert_password_allowed(password: str, *, realm: str, email: str | None = No
             title="That password cannot be used",
             detail=f"A password must be between {floor} and {MAX_PASSWORD_CHARS} characters.",
             remediation=(
-                f"Use a passphrase of at least {floor} characters — three or four "
-                "unrelated words is enough. There are no other rules: no required "
-                "symbols, digits or capitals."
+                f"Use a passphrase of at least {floor} characters: three or four unrelated "
+                "words are enough. Symbols, digits and capitals are not needed, but a password "
+                "many people use is refused."
             ),
             fields=[{"field": "password", "rule": "min_length", "message": f"at least {floor}"}],
         )

@@ -21,6 +21,8 @@ from typing import Final
 
 from whyb_shared.calling_window import IST
 
+from apps.api.billing.display import display_count
+
 #: Values that mean "nothing here" however they reached the message: a Python None turned
 #: into text, a JSON null, a JavaScript undefined.
 _EMPTY_WORDS: Final[frozenset[str]] = frozenset({"", "none", "null", "undefined", "nan"})
@@ -40,6 +42,12 @@ def ist_day(value: datetime | date) -> str:
     """`10 Oct 2026`: an instant's IST calendar day, or a date as it stands."""
     day = value.astimezone(IST).date() if isinstance(value, datetime) else value
     return f"{day.day} {day:%b %Y}"
+
+
+def counted(n: int, one: str, many: str | None = None) -> str:
+    """`1 lead`, `1,00,000 leads`: a count with its noun, so no sentence says "lead(s)". `many`
+    for a noun whose plural is not an "s", or for the words that follow it ("lead is")."""
+    return f"{display_count(n)} {one if n == 1 else many or one + 's'}"
 
 
 def month_words(period: str) -> str:
@@ -76,4 +84,12 @@ def shown_or(value: object, fallback: str) -> str:
     return fallback if line.lower() in _EMPTY_WORDS else line
 
 
-__all__ = ["ist_day", "ist_moment", "key_words", "label_or_key", "month_words", "shown_or"]
+__all__ = [
+    "counted",
+    "ist_day",
+    "ist_moment",
+    "key_words",
+    "label_or_key",
+    "month_words",
+    "shown_or",
+]

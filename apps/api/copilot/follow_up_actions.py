@@ -53,6 +53,7 @@ from apps.api.copilot.lens_args import LEAD_LENS_SCHEMA
 from apps.api.copilot.set_actions import LEAD_IDS_SCHEMA, chosen_leads
 from apps.api.copilot.tools import ReadTool, ToolContext, _clean
 from apps.api.core.errors import ProblemError
+from apps.api.core.owner_text import counted
 from apps.api.follow_ups import definition as d
 from apps.api.follow_ups import runner, service, starters
 from apps.api.whatsapp.templates import TEMPLATE_PERMISSION
@@ -712,8 +713,9 @@ async def _plan_pause(session: AsyncSession, actor: ToolActor, args: Mapping[str
         object_id=str(row.id),
         title="Pause a Follow-up",
         summary=(
-            f"Pause “{row.name}”: no new leads start, the {going} lead(s) in it wait where "
-            "they are, and calls it booked are called off until it is resumed."
+            f"Pause “{row.name}”: no new leads start, "
+            f"{counted(going, 'lead in it waits where it is', 'leads in it wait where they are')}, "
+            "and calls it booked are called off until it is resumed."
         ),
         current="On",
         proposed="Paused",
@@ -768,8 +770,9 @@ async def _plan_resume(session: AsyncSession, actor: ToolActor, args: Mapping[st
     if row.status == "paused":
         going = await _going(session, row)
         summary = (
-            f"Resume “{row.name}”: new leads start again and the {going} lead(s) waiting in it "
-            "carry on, with their calls booked again at once."
+            f"Resume “{row.name}”: new leads start again and "
+            f"{counted(going, 'lead waiting in it carries on', 'leads waiting in it carry on')}, "
+            "with their calls booked again at once."
         )
     else:
         summary = (
@@ -823,7 +826,10 @@ async def _plan_turn_off(session: AsyncSession, actor: ToolActor, args: Mapping[
     return Plan(
         object_id=str(row.id),
         title="Turn off a Follow-up",
-        summary=f"Turn off “{row.name}”: no new leads start, and the {going} lead(s) in it stop.",
+        summary=(
+            f"Turn off “{row.name}”: no new leads start, and "
+            f"{counted(going, 'lead in it stops', 'leads in it stop')}."
+        ),
         current=_STATUS_WORDS[row.status],
         proposed="Off",
         cost=None,
@@ -882,7 +888,7 @@ async def _prepare_start(
     return plans.Prepared(
         targets=targets,
         lens_text=lens_text,
-        title=f"Start {len(targets)} leads on a Follow-up",
+        title=f"Start {counted(len(targets), 'lead')} on a Follow-up",
         why=f"Start them on “{row.name}”",
         change={"follow_up_id": str(row.id)},
     )
@@ -1016,7 +1022,7 @@ async def _plan_campaign_whatsapp(
         ),
         current="Written by Pip earlier, turned down by WhatsApp" if again else None,
         proposed="A follow-up for this campaign, off until turned on",
-        cost="Uses your AI allowance.",
+        cost="Uses your account's AI help allowance.",
         reversal="Nothing is sent while it is off; it can be edited or turned off at any time.",
         args={"campaign_id": str(campaign_id)},
     )

@@ -47,6 +47,7 @@ from whyb_shared.engine import EMBEDDING_MODELS, LLM_MODELS, LlmProvider
 
 from apps.api.billing import rates
 from apps.api.core.errors import ProblemError
+from apps.api.core.owner_text import ist_moment
 from apps.api.ops.secret_service import read_secrets
 
 # THE ONE READER OF THE THREE `azure_openai_*` CREDENTIAL FIELDS — the same import
@@ -521,10 +522,10 @@ async def attest_data_use(
         raise ProblemError(
             kind="conflict",
             code=f"{_code_prefix(leg)}_duplicate_instant",
-            title="An attestation already exists for this provider at this instant",
+            title="An attestation already exists for this provider from this time",
             detail=(
-                f"{declared!r} already has an attestation at {attested_at.isoformat()}. A "
-                "correction is a NEW instant, never an edit of an existing one."
+                f"{declared!r} already has an entry for {ist_moment(attested_at)}. A "
+                "correction is a new entry with a new time; a saved one is never changed."
             ),
             remediation=(
                 "Attest again with a later instant (the default is now). The history is "
@@ -652,7 +653,6 @@ async def attest_price(
             remediation=(
                 "Enter the vendor's list price. A zero is refused because it bills every "
                 "minute on this model at nothing while looking like a working leg "
-                "(billing/rates.LlmPriceAttestation refuses it for the same reason)."
             ),
         )
     for leg, usd in (("input", input_usd_per_mtok), ("output", output_usd_per_mtok)):
@@ -697,15 +697,15 @@ async def attest_price(
         raise ProblemError(
             kind="conflict",
             code="model_price_duplicate_instant",
-            title="A price already exists for this model at this instant",
+            title="A price already exists for this model from this time",
             detail=(
-                f"{model!r} already has an attestation effective from "
-                f"{effective_from.isoformat()}. A correction is a NEW effective instant, "
-                "never an edit of an existing one."
+                f"{model!r} already has a price from "
+                f"{ist_moment(effective_from)}. A correction starts at a new time; "
+                "a saved price is never changed."
             ),
             remediation=(
-                "To change the price from here on, attest it with a later effective_from "
-                "(the default is now). The history is append-only by design."
+                "To change the price from here on, save it again with a later start "
+                "(leave the start empty for now). Every saved price is kept."
             ),
         )
     row = (
@@ -895,7 +895,6 @@ async def attest_embedding_price(
             remediation=(
                 "Enter what your invoice says. A zero is refused because it embeds every "
                 "upload at nothing while looking like a working leg "
-                "(billing/rates.LlmPriceAttestation refuses it for the same reason)."
             ),
         )
     _refuse_unmeterable_rate(
@@ -913,11 +912,11 @@ async def attest_embedding_price(
         raise ProblemError(
             kind="conflict",
             code="embedding_price_duplicate_instant",
-            title="A price already exists for this model at this instant",
+            title="A price already exists for this model from this time",
             detail=(
-                f"{model!r} already has an attestation effective from "
-                f"{effective_from.isoformat()}. A correction is a NEW effective instant, "
-                "never an edit of an existing one."
+                f"{model!r} already has a price from "
+                f"{ist_moment(effective_from)}. A correction starts at a new time; "
+                "a saved price is never changed."
             ),
             # PLAIN WORDS, and its chat twin's sentence deliberately NOT copied: that one
             # names the request field, which is right where an API caller reads it and
@@ -1187,11 +1186,11 @@ async def attest_tts_price(
         raise ProblemError(
             kind="conflict",
             code="tts_price_duplicate_instant",
-            title="A price already exists for this voice at this instant",
+            title="A price already exists for this voice from this time",
             detail=(
-                f"{provider!r} already has an attestation effective from "
-                f"{effective_from.isoformat()}. A correction is a NEW effective instant, "
-                "never an edit of an existing one."
+                f"{provider!r} already has a price from "
+                f"{ist_moment(effective_from)}. A correction starts at a new time; "
+                "a saved price is never changed."
             ),
             remediation=(
                 "To change the price from here on, attest it again with a later effective "
@@ -1472,11 +1471,11 @@ async def attest_tts_plan_fee(
         raise ProblemError(
             kind="conflict",
             code="tts_plan_fee_duplicate_instant",
-            title="A plan fee already exists for this vendor and month at this instant",
+            title="A plan fee already exists for this vendor and month from this time",
             detail=(
                 f"{provider!r} already has an attestation for {month} effective from "
-                f"{effective_from.isoformat()}. A correction is a NEW effective instant, "
-                "never an edit of an existing one."
+                f"{ist_moment(effective_from)}. A correction starts at a new time; "
+                "a saved price is never changed."
             ),
             remediation=(
                 "To correct the figure, attest it again with a later effective date (the "
@@ -1610,10 +1609,10 @@ async def attest_inr_llm_price(
         raise ProblemError(
             kind="conflict",
             code="inr_llm_price_duplicate_instant",
-            title="A price already exists for this model at this instant",
+            title="A price already exists for this model from this time",
             detail=(
-                f"{model!r} already has an attestation effective from "
-                f"{effective_from.isoformat()}. A correction is a NEW effective instant."
+                f"{model!r} already has a price from "
+                f"{ist_moment(effective_from)}. A correction starts at a new time."
             ),
             remediation="Attest again with a later effective date (the default is now).",
         )

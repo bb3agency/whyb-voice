@@ -24,6 +24,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.core.owner_text import counted
 from apps.api.crm.cut_short import party_sql
 from apps.api.crm.lead_definition import REAL_CALL_SQL
 from apps.api.insights.detection import withheld_topics
@@ -86,12 +87,8 @@ class Nudge:
     cause: NudgeCause
 
 
-def _plural(n: int, one: str, many: str) -> str:
-    return f"{n} {one if n == 1 else many}"
-
-
-def _gap_message(step: str, callers: int) -> str:
-    who = _plural(callers, "caller", "callers")
+def _gap_message(step: str, calls: int) -> str:
+    who = counted(calls, "caller", "callers")
     if step in _ASKED_ABOUT:
         return (
             f"{who} asked about {_ASKED_ABOUT[step]} in the last 14 days and your agent "
@@ -137,7 +134,7 @@ async def setup_nudges(
                 Nudge(
                     step="contacts",
                     message=(
-                        f"{_plural(needed, 'call', 'calls')} in the last 14 days needed a "
+                        f"{counted(needed, 'call', 'calls')} in the last 14 days needed a "
                         "person, and nobody is set up to take calls."
                     ),
                     cause="needed_a_person",

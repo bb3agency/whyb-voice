@@ -54,6 +54,7 @@ from whyb_shared.extraction import ascii_digits
 
 from apps.api.billing.plans import IST
 from apps.api.core.errors import ProblemError
+from apps.api.core.owner_text import ist_day
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 
@@ -109,7 +110,7 @@ A2P_TEST_CALL_OWN_NUMBER_REASON: Final = (
 def a2p_declaration_not_yet_effective_reason(effective_on: date) -> str:
     """The wording when the confirmation on file is dated in the future."""
     return (
-        f"Your calling numbers count as confirmed from {effective_on.isoformat()}. Calls can "
+        f"Your calling numbers count as confirmed from {ist_day(effective_on)}. Calls can "
         "start then. Incoming calls still work."
     )
 

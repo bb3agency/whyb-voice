@@ -200,7 +200,7 @@ def resolve_window(*, days: int, to: date | None, now: datetime | None = None) -
             kind="validation",
             code="analytics_range_too_early",
             title="That range is too early",
-            detail=f"`to` is before {EARLIEST_RANGE_END.isoformat()}, when no call exists.",
+            detail=f"`to` is before {EARLIEST_RANGE_END}, when no call exists.",
             remediation="Send a later `to` (YYYY-MM-DD, IST), or leave it out.",
         )
     return Window(start=end - timedelta(days=days - 1), end=end)

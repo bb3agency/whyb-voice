@@ -50,6 +50,7 @@ from apps.api.copilot.actions import (
 from apps.api.copilot.id_kinds import unread_id
 from apps.api.copilot.sanitize import strip_invisible
 from apps.api.core.errors import ProblemError
+from apps.api.core.owner_text import counted
 from apps.api.crm import lead_dial, lead_message, swipe, translation
 from apps.api.crm import lens as crm_lens
 from apps.api.crm import service as crm_service
@@ -533,7 +534,7 @@ async def _chosen_callbacks(
                 plain="Some of those aren't call-backs in this account, so nothing changed.",
             )
         ids = list(dict.fromkeys(wanted))
-        return ids, f"the {len(ids)} call-backs you chose"
+        return ids, f"the {counted(len(ids), 'call-back')} you chose"
     if raw_lens is None:
         raise WriteRefusedError(
             "say which call-backs: `callback_ids` from callbacks_list, or a leads `lens`"
@@ -569,7 +570,7 @@ async def _prepare_change(
     return plans.Prepared(
         targets=targets,
         lens_text=lens_text,
-        title=f"Move {n} call-backs" if when else f"Cancel {n} call-backs",
+        title=f"{'Move' if when else 'Cancel'} {counted(n, 'call-back')}",
         why=f"Move each to {_ist_words(when)}" if when else "Nobody is rung for them",
         change={"change": parsed.change, "at": None if when is None else when.isoformat()},
     )

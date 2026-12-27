@@ -25,7 +25,7 @@ export function RolesMock() {
     },
     {
       label: "Staff",
-      can: "Leads, calls, numbers. No billing, campaigns, team, exports.",
+      can: "Leads, calls, agents. No billing, campaigns, team, exports.",
     },
   ] as const;
   return (

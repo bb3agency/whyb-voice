@@ -202,7 +202,7 @@ export function NoteBody({
         />
         {changedMeanwhile ? (
           <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink">
-            <span className="basis-full">Someone changed this note while you were writing. It now says:</span>
+            <span className="basis-full">Someone changed this note while you wrote. It now says:</span>
             <span className="basis-full whitespace-pre-wrap text-ink-muted [overflow-wrap:anywhere]">{note.body}</span>
             <button type="button" className={TEXT_ACTION} onClick={() => setFrom(note.version)}>
               Replace it with mine

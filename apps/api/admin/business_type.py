@@ -110,8 +110,8 @@ async def queue_suggestion(session: AsyncSession, *, tenant_id: UUID) -> None:
             kind="transient",
             code="ai_paused_platform_wide",
             title="AI help is paused",
-            detail="AI help is paused across WHYB Voice while usage is checked.",
-            remediation="Choose the type yourself, or try again once the AI brake is released.",
+            detail="AI help is paused for everyone: this month's AI spending is at our limit.",
+            remediation="Choose the type yourself, or try again next month.",
         )
     await enqueue_outbox(
         session,

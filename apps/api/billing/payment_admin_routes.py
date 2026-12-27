@@ -401,7 +401,7 @@ async def contest(
         raise ProblemError.business_rule(
             "dispute_amount_invalid",
             "The contested amount must be a rupee amount.",
-            remediation='Send it as digits, for example "1500.00".',
+            remediation='Type it as digits, for example "1500.00".',
         ) from exc
     if not amount.is_finite() or amount <= 0 or amount > disputed:
         raise ProblemError.business_rule(
@@ -415,7 +415,7 @@ async def contest(
         raise ProblemError.business_rule(
             "dispute_amount_invalid",
             "The contested amount can have at most two digits after the point.",
-            remediation='Send it in rupees and paise, for example "1500.50".',
+            remediation='Type it in rupees and paise, for example "1500.50".',
         )
     # Every file is checked before the first is sent, so a bad last file cannot leave
     # documents at Razorpay that no contest names. A read one byte past the limit is enough

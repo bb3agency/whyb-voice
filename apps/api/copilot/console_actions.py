@@ -98,6 +98,7 @@ from apps.api.copilot.quotes import owners_wording
 from apps.api.copilot.sanitize import strip_invisible
 from apps.api.copilot.set_actions import CAMPAIGN_ADD_LEADS, LEADS_BULK_UPDATE
 from apps.api.core.errors import ProblemError
+from apps.api.core.owner_text import counted
 from apps.api.crm import service as crm_service
 from apps.api.db.ownership import assert_visible
 
@@ -1665,7 +1666,8 @@ async def _plan_campaign_resume(
         object_id=str(parsed.campaign_id),
         title="Resume calling on this campaign",
         summary=(
-            f"Start dialling “{name}” again; {pending} contact(s) are still waiting. "
+            f"Start dialling “{name}” again; "
+            f"{counted(pending, 'person is', 'people are')} still waiting. "
             "Every call is still checked against do-not-call, calling hours and credit."
         ),
         current="paused",
@@ -2311,7 +2313,7 @@ async def _execute_notes_set(
     return Executed(
         applied=changed,
         detail=(
-            f"It now writes down {len(fields)} detail(s)."
+            f"It now writes down {counted(len(fields), 'detail')}."
             if changed
             else "It already wrote down exactly those details."
         ),
@@ -2515,15 +2517,15 @@ async def _plan_agent_deactivate(
         )
     return Plan(
         object_id=str(parsed.agent_id),
-        title="Take this agent off the phone",
+        title="Switch this agent off",
         summary=(
-            f"Pause “{name}”: it stops answering its numbers and stops placing calls. Callers "
-            "to its numbers will not reach it until it is published again."
+            f"Switch “{name}” off: it stops answering its numbers and stops placing calls. "
+            "Callers to its numbers do not reach it until you switch it on again."
         ),
         current="live",
         proposed="paused",
         cost=None,
-        reversal="You can publish it again from the Agents screen.",
+        reversal="You can switch it on again from the Agents screen.",
         args={"agent_id": str(parsed.agent_id)},
     )
 
@@ -2538,7 +2540,7 @@ async def _execute_agent_deactivate(
     )
     return Executed(
         applied=result.changed,
-        detail="The agent is paused." if result.changed else "It was already paused.",
+        detail="The agent is switched off." if result.changed else "It was already off.",
         audit_summary={"agent_id": str(parsed.agent_id), "status": result.status},
     )
 
@@ -2691,7 +2693,10 @@ async def _execute_business_hours(
     )
     return Executed(
         applied=True,
-        detail=f"Your business hours are saved; {updated} agent(s) were updated.",
+        detail=(
+            "Your business hours are saved; "
+            f"{counted(updated, 'agent was', 'agents were')} updated."
+        ),
         audit_summary={"sections": sorted(steps), "agents_updated": updated},
     )
 
@@ -2973,7 +2978,10 @@ async def _execute_business_profile(
     )
     return Executed(
         applied=True,
-        detail=f"Your business profile is saved; {updated} agent(s) were updated.",
+        detail=(
+            "Your business profile is saved; "
+            f"{counted(updated, 'agent was', 'agents were')} updated."
+        ),
         audit_summary={"sections": sorted(steps), "agents_updated": updated},
     )
 

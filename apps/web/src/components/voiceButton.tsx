@@ -179,7 +179,7 @@ export function VoiceButton({
       )}
       {recording ? (
         <span className="text-meta text-ink-muted" aria-live="polite">
-          Recording, {left <= 10 ? `${left} seconds left` : `up to ${MAX_RECORDING_S} seconds`}
+          Recording, {left <= 10 ? `${left} ${left === 1 ? "second" : "seconds"} left` : `up to ${MAX_RECORDING_S} seconds`}
         </span>
       ) : null}
       {error ? (

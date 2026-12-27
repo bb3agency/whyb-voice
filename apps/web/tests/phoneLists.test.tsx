@@ -102,6 +102,16 @@ describe("call-backs on a phone", () => {
     expect(screen.queryByRole("dialog", { name: "Person 1" })).toBeNull();
   });
 
+  it("cuts a long result before it can run under the hour", async () => {
+    // jsdom has no widths: at 320 px a chip that may not shrink was printed over the time.
+    await show([row(1, { status: "failed" })]);
+    await screen.findByRole("button", { name: "Person 1" });
+    const chip = document.querySelector("li [data-result]");
+    expect(chip?.classList.contains("shrink-0")).toBe(false);
+    expect(chip?.classList.contains("min-w-0")).toBe(true);
+    expect(chip?.querySelector(".truncate")?.textContent).toBe("Could not be placed");
+  });
+
   it("asks before it cancels, from the sheet too", async () => {
     await show([row(1)]);
     fireEvent.click(await screen.findByRole("button", { name: "Person 1" }));

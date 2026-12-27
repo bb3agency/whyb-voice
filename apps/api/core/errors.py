@@ -248,6 +248,13 @@ def field_label(loc: Sequence[object]) -> str:
     return label[0].upper() + label[1:]
 
 
+def _within(name: str) -> str:
+    """`name` as it stands inside a sentence: "Email address" becomes "email address", and a
+    word that carries its own capitals ("GSTIN", "WhatsApp key", "API key") keeps them."""
+    first = name.split(" ", 1)[0]
+    return name[:1].lower() + name[1:] if first[1:].islower() else name
+
+
 def _plural(count: int, singular: str) -> str:
     return f"{count} {singular}" if count == 1 else f"{count} {singular}s"
 
@@ -282,9 +289,9 @@ def _message_for(rule: str, label: str, ctx: Mapping[str, Any], msg: str) -> str
         # "Recover from validation errors" pattern, which this module's guard test cites
         # as its standard: tell the person what to DO, in the words they would use. "Is
         # required" states our constraint and leaves them to infer the action.
-        return f"Enter {label[0].lower() + label[1:]}."
+        return f"Enter {_within(label)}."
     if rule == "extra_forbidden":
-        return f"We do not use {label.lower()} here, so it cannot be saved."
+        return f"We do not use {_within(label)} here, so it cannot be saved."
     if rule in ("string_too_short", "too_short"):
         least = ctx.get("min_length")
         if ctx.get("field_type") == "List":
@@ -330,7 +337,13 @@ def _message_for(rule: str, label: str, ctx: Mapping[str, Any], msg: str) -> str
         return f"{label} has to be a number."
     if rule.startswith("bool_"):
         return f"{label} has to be yes or no."
-    if rule.startswith(("date_", "datetime_", "time_", "timedelta_")):
+    if rule.startswith("date_"):
+        return f"{label} has to be a date."
+    if rule.startswith("time_delta_"):
+        return f"{label} has to be a length of time."
+    if rule.startswith("time_"):
+        return f"{label} has to be a time, like 09:30."
+    if rule.startswith(("datetime_", "timezone_")):
         return f"{label} has to be a date and time."
     if rule.startswith("uuid_"):
         return f"{label} is not an ID we recognise."
@@ -554,10 +567,13 @@ class ProblemError(Exception):
         return cls(
             kind="not_found",
             code="not_found",
-            title=f"{what} not found",
+            title=f"{what[:1].upper()}{what[1:]} not found",
             # No ident echo for tenant-scoped objects: under RLS "not found" and
             # "belongs to another tenant" are the same answer, deliberately.
-            detail=f"We could not find that {what.lower()}.",
+            detail=(
+                f"We could not find {'those' if what.endswith('details') else 'that'} "
+                f"{_within(what)}."
+            ),
             remediation=(
                 "Check what you are looking for, and that you are in the right account. It "
                 "may also have been deleted."
@@ -631,7 +647,7 @@ class InvalidStatusTransitionError(ProblemError):
             code="invalid_status_transition",
             title="That change is not possible",
             # Statuses are stored `snake_case`; a person reads "in progress".
-            detail=f"A {entity} cannot go from {_spoken(frm)} to {_spoken(to)}.",
+            detail=f"This {entity} cannot go from {_spoken(frm)} to {_spoken(to)}.",
             remediation="Reload the page — someone else may have changed it.",
         )
 

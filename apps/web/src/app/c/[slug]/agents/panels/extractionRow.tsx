@@ -60,7 +60,7 @@ export function FieldEditorRow({
   onMoveDown,
   eg,
   validation,
-  noun = "variable",
+  noun = "detail",
 }: {
   row: DraftRow;
   index: number;
@@ -88,7 +88,7 @@ export function FieldEditorRow({
    * reordered while it is open.
    */
   validation: FormValidation;
-  /** What one row is called on this screen: "variable" on the agent, "detail" on Lead details. */
+  /** What one row is called on this screen. */
   noun?: string;
 }) {
   const named = row.label.trim() || `this ${noun}`;

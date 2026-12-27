@@ -470,11 +470,11 @@ async def test_every_agent_on_a_voice_counts_and_an_archive_waits_for_none(
     assert archive.status_code == 422, archive.text
     refusal = archive.json()
     assert refusal["type"].rsplit("/", 1)[-1] == "voice_in_use"
-    assert "Anjali (Anjali Co)" in refusal["detail"] and "3 agent(s)" in refusal["detail"]
+    assert "Anjali (Anjali Co)" in refusal["detail"] and "3 agents use" in refusal["detail"]
     assert "another voice first" in refusal["remediation"]
     # Disabling is allowed while in use: the agents keep the voice.
     assert disable.status_code == 200 and disable.json()["voice"]["state"] == "disabled"
-    assert "3 agent(s) on it keep it" in disable.json()["next_step"]
+    assert "3 agents keep it" in disable.json()["next_step"]
     assert spare.status_code == 200 and spare.json()["voice"]["state"] == "archived"
 
 
@@ -637,7 +637,7 @@ async def test_a_refresh_counts_the_clear_voices_and_says_why_studio_was_not_rea
     for voice in voices:
         hosted_rows.track(f"engine:{voice.voice_id}")
     body = await _refresh_on(HostingEngine(hosted=voices, key_state=OFF_KEY), admin)
-    assert body["note"].startswith("2 Clear voice(s) listed.")
+    assert body["note"].startswith("2 Clear voices listed.")
     assert f"Studio voices: {hosted_voices.STUDIO_KEY_OFF_REASON}." in body["note"]
 
 
@@ -674,13 +674,13 @@ def test_the_refresh_sentences_on_an_engine_running_our_voices() -> None:
     empty = VoiceSyncResult(seen=3, written=0, pruned=None, complete=True)
     assert _voice_refresh_note(empty, in_force=405) == (
         "The voice platform returned no usable voices, so nothing was changed and the "
-        "previous catalogue (405 voice(s)) is still being offered. Check the voice platform "
+        "previous catalogue (405 voices) is still being offered. Check the voice platform "
         "credential in the ops console, then try again."
     )
     done = VoiceSyncResult(seen=3, written=3, pruned=1, complete=True)
     assert _voice_refresh_note(done, in_force=3) == (
-        "3 voice(s) cached and 1 withdrawn by the voice platform. 3 voice(s) are in the "
-        "catalogue — a newly seen voice arrives disabled, so enable the ones clients should "
+        "3 voices cached and 1 withdrawn by the voice platform. 3 voices are in the "
+        "catalogue. A newly seen voice arrives disabled, so enable the ones clients should "
         "be able to choose."
     )
     assert empty.hosted is None

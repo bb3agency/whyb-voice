@@ -65,6 +65,7 @@ forever by a soft-deleted shell.
 
 from __future__ import annotations
 
+import math
 import re
 import unicodedata
 from dataclasses import dataclass, replace
@@ -85,6 +86,7 @@ from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.loadshed import get_platform_status
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import counted
 from apps.api.core.ratelimit import LimitProfile, address_bucket, bucket_subject, consume
 from apps.api.core.settings import get_settings
 from apps.api.db.session import user_session
@@ -382,7 +384,9 @@ async def _consume(
         title="Too many requests",
         detail="Too many accounts have been created from here recently.",
         status=429,
-        remediation=f"Retry in {decision.retry_after_s}s.",
+        remediation=(
+            f"Try again in {counted(max(1, math.ceil(decision.retry_after_s / 60)), 'minute')}."
+        ),
         headers={"Retry-After": str(decision.retry_after_s)},
     )
 

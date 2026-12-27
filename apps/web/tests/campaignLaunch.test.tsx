@@ -296,7 +296,7 @@ describe("the launch panel with blockers outstanding", () => {
     const { container } = await openLaunchPanel(
       check({
         rule: "spend_cap",
-        reason: "This account has reached its spending cap.",
+        reason: "This account has reached its spending limit.",
       }),
     );
 

@@ -54,6 +54,7 @@ from apps.api.billing.plans import IST
 from apps.api.core.brand import SPOKEN_PRODUCT
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import counted
 from apps.api.core.settings import get_settings
 from apps.api.core.spreadsheet_safety import disarm_for_csv
 from apps.api.engine.catalogue import HostsVoices
@@ -255,7 +256,8 @@ def _pick(
         raise _invalid(
             "voice_comparison_unknown_voice",
             "A chosen voice is not listed",
-            f"{len(missing)} chosen {provider} voice(s) are not in the provider's current list.",
+            f"{counted(len(missing), 'chosen voice is', 'chosen voices are')} not in "
+            f"{provider}'s current list.",
         )
     return [by_id[voice_id] for voice_id in wanted]
 
@@ -455,7 +457,7 @@ async def finish_round(session: AsyncSession, round_id: UUID) -> PlatformVoiceCo
     if left:
         raise ProblemError.conflict(
             "voice_comparison_unrated",
-            f"{left} pair(s) are not rated yet.",
+            f"{counted(left, 'pair is', 'pairs are')} not rated yet.",
             remediation="Rate every pair, then finish the round.",
         )
     # CAS on `finished_at`, so two finishes cannot both stamp it.

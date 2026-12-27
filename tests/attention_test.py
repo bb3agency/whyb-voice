@@ -181,7 +181,7 @@ async def test_a_paused_campaign_and_a_drained_running_one_both_surface() -> Non
     kinds = [item["kind"] for item in queue["items"]]
     details = " | ".join(item["detail"] for item in queue["items"])
     assert kinds.count("campaign_stalled") == 2
-    assert "Paused with 1 contacts still to call." in details
+    assert "Paused with 1 person still to call." in details
     assert "do-not-call list" in details, "the drained campaign says WHY it is silent"
 
 

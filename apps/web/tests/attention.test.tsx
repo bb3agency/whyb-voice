@@ -64,7 +64,7 @@ const STALLED: AttentionItem = {
   kind: "campaign_stalled",
   id: "0192f0aa-2222-7000-8000-000000000002",
   title: "Campaign “Diwali offer” is not making calls",
-  detail: "Paused with 42 contacts still to call.",
+  detail: "Paused with 42 people still to call.",
   rule: "paused",
   occurred_at: "2026-08-12T11:00:00Z",
   href: "/campaigns",

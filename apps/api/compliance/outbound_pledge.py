@@ -63,14 +63,14 @@ PLEDGE_MISSING_RULE: Final = "outbound_pledge_missing"
 PLEDGE_OUTDATED_RULE: Final = "outbound_pledge_outdated"
 
 PLEDGE_MISSING_REASON: Final = (
-    "Before this account can place outbound calls, the account owner needs to accept the "
+    "Before this account can place outgoing calls, the account owner needs to accept the "
     "no-cold-calls pledge: you will call only people who already deal with you or asked "
-    "to be called. Answering inbound calls is unaffected."
+    "to be called. Your agents still answer incoming calls."
 )
 PLEDGE_OUTDATED_REASON: Final = (
     "The no-cold-calls pledge has been updated since this account accepted it. Read and "
-    "accept the current version to resume outbound calls. Answering inbound calls is "
-    "unaffected."
+    "accept the current version to resume outgoing calls. Your agents still answer "
+    "incoming calls."
 )
 
 

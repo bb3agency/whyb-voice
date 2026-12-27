@@ -136,7 +136,7 @@ function PaymentRow({ account, url }: { account: WhatsAppAccount; url: string })
       <RowInfo about="paying for messages">
         {words.tone === "stop" ? null : <p>{words.line}</p>}
         <p>
-          Meta charges you for WhatsApp messages, at its own prices. We add nothing. Your WHYB credits pay for calls.
+          Meta charges you for WhatsApp messages, at its own prices. We add nothing. Your calling credit pays for calls.
         </p>
         <p>
           Meta does not tell us if payment is added, so this changes when Meta bills or refuses a message. In WhatsApp

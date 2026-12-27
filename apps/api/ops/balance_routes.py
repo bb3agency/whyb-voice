@@ -29,6 +29,7 @@ from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import global_db
 from apps.api.core.errors import ProblemError
+from apps.api.core.owner_text import ist_day
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Instant
 from apps.api.core.settings import get_settings
@@ -404,7 +405,7 @@ def _invalid(code: Literal["balance_entry_invalid", "balance_levels_invalid"], d
 def _check_entry(service: Service, entry: BalanceEntryIn, now: datetime) -> None:
     today = now.astimezone(IST).date()
     if entry.on is not None and not today - _DATE_BACK <= entry.on <= today + _DATE_AHEAD:
-        _invalid("balance_entry_invalid", f"Check the year: {entry.on.isoformat()} was typed (on).")
+        _invalid("balance_entry_invalid", f"Check the year: {ist_day(entry.on)} was typed.")
     if entry.kind not in service.can_type:
         _invalid(
             "balance_entry_invalid",

@@ -265,5 +265,5 @@ async def test_from_the_trial_to_a_dispute_the_client_is_told_and_everything_com
     assert await _hook(_dispute(payment_id, order_id, notes, "won", did)) == "dispute"
     assert await client.told() == ["Your payment dispute is resolved"]
     decided = client.bodies["Your payment dispute is resolved"]
-    assert "Outbound calls are back on." in decided and "₹990" in decided
+    assert "Outgoing calls are back on." in decided and "₹990" in decided
     assert (await client.get("/v1/billing/wallet"))["balance_inr"] == "990.00"

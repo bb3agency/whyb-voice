@@ -1208,10 +1208,10 @@ describe("a proposal", () => {
         type: "urn:whyb:permission/copilot_proposal_invalid",
         title: "That change could not be confirmed",
         detail: "This suggestion is no longer valid.",
-        remediation: "Ask the assistant again — nothing has been changed.",
+        remediation: "Ask Pip again. Nothing has been changed.",
         kind: "permission",
       },
-      reads: "Ask the assistant again — nothing has been changed.",
+      reads: "Ask Pip again. Nothing has been changed.",
       clickable: false,
     },
     {

@@ -1274,10 +1274,10 @@ async def _billing_settings(
         f"Used {inr(counters.billed_inr)} and {display_decimal(counters.minutes_used)} minutes"
         + ("; outgoing calls are stopped by the limit." if counters.capped else "."),
         (
-            f"Auto-recharge on: adds {inr(auto.amount_inr)} below {inr(auto.threshold_inr)}, "
+            f"Auto top-up on: adds {inr(auto.amount_inr)} below {inr(auto.threshold_inr)}, "
             f"at most {inr(auto.monthly_cap_inr)} a month."
             if auto.enabled
-            else "Auto-recharge off"
+            else "Auto top-up off"
             + (
                 "; a payment method is approved."
                 if auto.mandate_status == "confirmed"

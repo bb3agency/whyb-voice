@@ -64,7 +64,7 @@ export function HeldNumberNotice({
       <p>{sayCount(held.length, "Nobody answers it, and no rent is charged.", "Nobody answers them, and no rent is charged.")}</p>
       {canAddCredit ? null : <p>{ASK_OWNER()}</p>}
       {/* Kept on screen, not behind a tap: a released number is lost for good. */}
-      <p>{say("Once released, we cannot get it back.")}</p>
+      <p>{sayCount(held.length, "Once released, we cannot get it back.", "Once released, we cannot get them back.")}</p>
     </NoticeBox>
   );
 }

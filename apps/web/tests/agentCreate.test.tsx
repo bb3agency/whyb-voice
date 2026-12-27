@@ -266,15 +266,14 @@ describe("what the form promises about the agent it is about to build", () => {
     await screen.findByText("Check and build");
     fireEvent.click(screen.getByRole("button", { name: "About what it says about itself" }));
     const floor = screen.getByRole("region", { name: "What it says about itself" });
-    // D-669: a new agent volunteers neither announcement; it opens with its greeting.
-    expect(floor.textContent).toContain("greeting only");
-    expect(floor.textContent).not.toContain("starts every call by saying it is an AI");
-    expect(floor.textContent).toContain("it is an AI assistant");
-    expect(floor.textContent).toContain("the call is being recorded");
+    expect(floor.textContent).toContain("Starts every call with its greeting.");
+    // D-1021: the notices are one choice of the account for every agent, so no switch of this agent's is named.
+    expect(floor.textContent).toContain("The AI and recording notices are in Settings, Call notices.");
+    expect(floor.textContent).toContain("With a notice on, every call says at its start that it is an AI assistant");
+    expect(floor.textContent).toContain("it is being recorded");
+    expect(container.textContent).not.toContain("agent's own screen");
     // The half that is not switchable by anyone.
     expect(floor.textContent).toContain("cannot be switched off");
-    // …and the announcements are per-agent toggles, off until the owner switches one on.
-    expect(container.textContent).toContain("switch either announcement on later");
   });
 
   it("says the agent is built switched off, and does not celebrate a phone line that cannot ring", async () => {

@@ -648,7 +648,7 @@ def inr_to_paise(amount_inr: Decimal) -> int:
         raise ProblemError.business_rule(
             "topup_amount_unrepresentable",
             "That amount could not be handled as an exact rupee value.",
-            remediation='Send the amount as a decimal string, for example "2500.00".',
+            remediation="Type the amount in digits, like 2500.00.",
         )
     if not amount_inr.is_finite() or amount_inr <= 0:
         raise ProblemError.business_rule(
@@ -660,8 +660,8 @@ def inr_to_paise(amount_inr: Decimal) -> int:
     if scaled != scaled.to_integral_value():
         raise ProblemError.business_rule(
             "topup_amount_unrepresentable",
-            "That amount is finer than one paisa.",
-            remediation="Round it yourself to two decimal places — we will not round it for you.",
+            "That amount has more than two digits after the point.",
+            remediation="Type it in rupees and paise, like 2500.50.",
         )
     return int(scaled)
 
@@ -2531,7 +2531,7 @@ async def credit_refund(
         session,
         tenant_id=refund.tenant_id,
         given_back_inr=refund.amount_inr + clawed_back,
-        because=f"We refunded {display_inr(refund.amount_inr)} to you, so auto-recharge is off. "
+        because=f"We refunded {display_inr(refund.amount_inr)} to you, so auto top-up is off. "
         "Otherwise it would have charged you again straight away.",
     )
     return TopUpResult(

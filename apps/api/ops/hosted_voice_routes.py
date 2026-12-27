@@ -113,6 +113,7 @@ from apps.api.core.deps import global_db
 from apps.api.core.disposition import attachment_disposition
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import counted
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
 from apps.api.core.stepup import StepUpGate
@@ -715,8 +716,8 @@ async def list_hosted(
         offered=offered,
         studio_ready=await studio_open_to(session, tenant_id=None),
         note=(
-            f"{offered} voice(s) offered to clients. Add a voice from the full list, check "
-            "its preview, then enable it."
+            f"{counted(offered, 'voice')} offered to clients. Add a voice from the full list, "
+            "check its preview, then enable it."
         ),
     )
 
@@ -800,8 +801,9 @@ async def set_hosted_state(
         )
     elif out.used_by.total:
         step = (
-            f"{row.operator_name} can no longer be chosen. The {out.used_by.total} agent(s) on it "
-            "keep it until each is moved to another voice."
+            f"{row.operator_name} can no longer be chosen. "
+            f"{counted(out.used_by.total, 'agent keeps', 'agents keep')} it until moved to "
+            "another voice."
         )
     else:
         step = f"{row.operator_name} can no longer be chosen. No agent uses it."

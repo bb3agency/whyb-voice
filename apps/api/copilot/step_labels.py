@@ -164,7 +164,7 @@ STEP_LABELS: Final[dict[str, StepLabel]] = {
     "crm_endpoint_act": _l("Preparing the connection change", "Prepared the connection change"),
     "crm_delivery_resend": _l("Preparing to resend", "Prepared the resend"),
     "spend_caps_set": _l("Preparing your spending limit", "Prepared your spending limit"),
-    "auto_recharge_set": _l("Preparing the auto-recharge change", "Prepared the change"),
+    "auto_recharge_set": _l("Preparing the auto top-up change", "Prepared the change"),
     "low_balance_alert_set": _l("Setting the low-credit warning", "Set the low-credit warning"),
     "ai_allowance_extra": _l("Preparing more AI help", "Prepared more AI help"),
     "agent_known_facts": _l("Checking what it knows by heart", "Checked what it knows by heart"),

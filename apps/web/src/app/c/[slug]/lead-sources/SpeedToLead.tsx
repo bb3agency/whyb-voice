@@ -189,7 +189,7 @@ export function SpeedToLead({
               label="How fast each source's leads were called"
               partialNote={
                 data.other_sources > 0
-                  ? `${formatCount(data.other_sources)} more leads came from other sources.`
+                  ? `${formatCount(data.other_sources)} more ${data.other_sources === 1 ? "lead" : "leads"} came from other sources.`
                   : undefined
               }
             />

@@ -121,7 +121,7 @@ export function OrganizationDefault({
               >
                 Agents
               </Link>{" "}
-              and pick under Model. It keeps that choice.
+              and change what it thinks at, under Settings. It keeps that choice.
             </span>
           </li>
         </ul>

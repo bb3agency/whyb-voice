@@ -74,12 +74,12 @@ class PeRegistration:
 # with the predicate below, so the strings and the condition that emits them are one
 # artefact rather than two that have to be kept in step by hand.
 PE_MISSING_REASON = (
-    "This business is not yet registered as a DLT Principal Entity. Outbound campaigns "
-    "cannot launch until it is; answering inbound calls is unaffected."
+    "This business is not yet registered as a DLT Principal Entity. Campaigns cannot "
+    "start until it is; your agents still answer incoming calls."
 )
 TM_LINK_REASON = (
     "Your DLT Principal Entity has not authorised WHYB Voice as its telemarketer. "
-    "Outbound campaigns cannot launch until that link is active."
+    "Campaigns cannot start until that link is active."
 )
 PE_VERIFICATION_STALE_REASON = (
     "This business's DLT Principal Entity registration has not been re-checked against "

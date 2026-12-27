@@ -200,8 +200,8 @@ async def set_tm_registration(
             kind="validation",
             code="tm_registration_id_required",
             title="A registration number is required",
-            detail="Recording the TM registration as active needs the registrar's TM id.",
-            remediation="Send tm_id with the registration number the registrar issued.",
+            detail="An active registration needs the telemarketer ID the registrar gave us.",
+            remediation="Type that ID and save again.",
         )
 
     registered = registered_at or (datetime.now(UTC) if status == "active" else None)

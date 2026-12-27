@@ -20,7 +20,7 @@ OPEN_STATES: Final = ("open", "under_review")
 
 #: What the outbound gate says, in the client's words.
 DISPUTE_HOLD_REASON: Final = (
-    "Outbound calls are paused while a payment on your account is disputed with your "
+    "Outgoing calls are paused while a payment on your account is disputed with your "
     "bank. Incoming calls keep working. We will email you once it is resolved."
 )
 

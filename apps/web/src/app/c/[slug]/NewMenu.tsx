@@ -16,7 +16,7 @@ import { say } from "@/lib/words/say";
  */
 export function NewMenu({ slug }: { slug: string }) {
   const { session, href } = useClientRealm();
-  const agents = useWriteAccess(session, "agents:write", say("make an agent")).allowed;
+  const agents = useWriteAccess(session, "org:manage", say("make an agent")).allowed;
   const dispatch = useWriteAccess(session, "leads:dispatch", say("place calls")).allowed;
   const teach = useWriteAccess(session, "kb:write", say("teach your agents")).allowed;
 

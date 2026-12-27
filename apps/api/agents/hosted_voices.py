@@ -69,6 +69,7 @@ from apps.api.billing.rates import VoiceTier
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import counted
 from apps.api.db.holding import clients_holding
 from apps.api.db.session import (
     admin_session,
@@ -457,9 +458,9 @@ def hosted_refresh_note(result: HostedSyncResult, *, offered: int) -> str:
         )
     else:
         note = (
-            f"{result.engine_listed} Clear voice(s) listed. {result.pruned} withdrawn; {offered} "
-            "offered to clients. A newly seen voice must be added and enabled before a client "
-            "can choose it."
+            f"{counted(result.engine_listed, 'Clear voice')} listed. {result.pruned} withdrawn; "
+            f"{offered} offered to clients. A newly seen voice must be added and enabled "
+            "before a client can choose it."
         )
     if result.unread_bands:
         unread = ", ".join(f"{n} in '{tier}'" for tier, n in sorted(result.unread_bands.items()))
@@ -928,7 +929,7 @@ async def _refuse_archive_in_use(row: HostedVoiceRow) -> None:
         code=VOICE_IN_USE,
         title="Agents still use this voice",
         detail=(
-            f"{len(agents)} agent(s) use {row.operator_name}: {named}"
+            f"{counted(len(agents), 'agent uses', 'agents use')} {row.operator_name}: {named}"
             + (f" and {more} more" if more > 0 else "")
             + ". An archived voice is hidden from every list, so these agents would show no voice."
         ),

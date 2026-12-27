@@ -42,6 +42,7 @@ from apps.api.billing.ai_quota import read_ai_quota
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError, database_away
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import counted
 from apps.api.core.queue import job_try
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
@@ -1690,7 +1691,7 @@ async def restore_by_person(incident: Incident, *, actor_type: str, actor_id: UU
             # Not resolved: the incident is what lets the lines still held be given back.
             raise ProblemError.conflict(
                 "outage_restore_incomplete",
-                f"{failed} line(s) could not be given back yet; the others were.",
+                f"{counted(failed, 'line')} could not be given back yet; the others were.",
                 remediation="Try again in a few minutes.",
             )
     elif incident.agent_id is not None and incident.tenant_id is not None:

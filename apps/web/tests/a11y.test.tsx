@@ -3161,7 +3161,7 @@ const CLIENT_SCREENS: Screen[] = [
             kind: "campaign_stalled",
             id: "att-2",
             title: "Campaign is not making calls",
-            detail: "Paused with 42 contacts still to call.",
+            detail: "Paused with 42 people still to call.",
             rule: "paused",
             occurred_at: "2026-08-12T11:00:00Z",
             href: "/campaigns",

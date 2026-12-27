@@ -205,7 +205,7 @@ export function canonical(fields: AgentExtractionField[]): string {
  * enum with no options is a save that could only 422, so the button stays dead and says
  * why. Returns the client-side reason, or null when the list is send-able.
  *
- * A NAMELESS VARIABLE IS NO LONGER ONE OF THESE. "Give every variable a name before
+ * A NAMELESS ONE IS NO LONGER ONE OF THESE. "Give every variable a name before
  * saving" was a sentence about the whole list printed under it, so an owner with nine
  * variables was told one of them was empty and left to find which. It is answered at the
  * row now, by the shared form validation (`components/formValidation.tsx`) that every
@@ -221,7 +221,7 @@ export function clientValidationError(rows: DraftRow[]): string | null {
   );
   if (repeated) return `“${repeated.label.trim()}” is on the list twice.`;
   if (rows.some((row) => row.type === "enum" && parseEnumValues(row.enumText).length === 0)) {
-    return "A “one of a set list” variable needs at least one option.";
+    return "A detail with a set list needs at least one option.";
   }
   return null;
 }

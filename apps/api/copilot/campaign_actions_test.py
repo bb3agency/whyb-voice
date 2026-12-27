@@ -242,7 +242,7 @@ async def test_stop_ends_a_running_campaign_and_sends_a_draft_to_delete() -> Non
     running = await _make_campaign(tenant_id)
     await _contacts(tenant_id, running, "+919800000001")
     proposal = await _propose(tenant_id, token, "campaign_stop", {"campaign_id": str(running)})
-    assert "the 1 people not yet called" in proposal.summary
+    assert "the 1 person not yet called" in proposal.summary
     await _confirm(tenant_id, _user_of(token), proposal.token)
     assert (await _row(tenant_id, "SELECT status FROM campaigns WHERE id = :i", i=running))[
         0

@@ -214,7 +214,9 @@ async def make_paid(
             raise ProblemError.conflict(
                 "account_already_paid",
                 "This account is already a paid account.",
-                remediation=("To give it credit, use Grant credit on its credits page instead."),
+                remediation=(
+                    "To give it credit, choose Give this client credit on its credits page."
+                ),
             )
         trial_converted = unlocked
         granted = (

@@ -402,7 +402,7 @@ async def test_a_finished_plan_reaches_the_bell() -> None:
         bell = await notifications.feed(session, tenant_id=tenant_id, user_id=user_id, limit=20)
     item = next(n for n in bell.items if n.id == f"plan:{plan.id}")
     assert item.source == "plan" and item.tone == "success"
-    assert item.title == "Change 1 leads: finished"
+    assert item.title == "Change 1 lead: finished"
     assert item.unread
 
 

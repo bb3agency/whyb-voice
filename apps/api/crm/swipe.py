@@ -48,6 +48,7 @@ from apps.api.compliance.service import (
 from apps.api.compliance.trial_access import TRIAL_DIAL_REFUSALS
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import counted
 from apps.api.crm.models import CallFollowUpState
 from apps.api.crm.service import lead_phone
 from apps.api.db.base import uuid7
@@ -689,9 +690,10 @@ async def send_whatsapp_follow_up(
             code="whatsapp_values_mismatch",
             title="Fill in every blank",
             detail=(
-                f"This message has {wanted} blank(s) and {len(payload.values)} value(s) were sent."
+                f"This message has {counted(wanted, 'blank')}, and "
+                f"{counted(sum(1 for v in payload.values if v.strip()), 'was', 'were')} filled in."
             ),
-            remediation="Send one value for each blank, in order.",
+            remediation="Fill in every blank, then send it.",
         )
     gate = await _gate(session, tenant_id=tenant_id, lead_id=lead_id, agent_id=payload.agent_id)
     if isinstance(gate, tuple):

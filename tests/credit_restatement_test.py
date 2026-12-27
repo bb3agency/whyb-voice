@@ -454,7 +454,7 @@ async def test_a_total_that_is_not_an_increase_is_refused_and_points_at_the_adju
         assert response.status_code == 422, response.text
         assert response.json()["type"].endswith("/restatement_not_an_increase")
         assert "₹5,000.00".replace(",", "") in response.json()["detail"]
-        assert "/credits/adjustments" in response.json()["remediation"]
+        assert "Correct a wrong entry" in response.json()["remediation"]
         assert "not the difference" in response.json()["remediation"]
     assert len(await _ledger(tenant_id)) == 1, "a refused restatement never reaches the ledger"
 
@@ -714,9 +714,8 @@ async def test_the_conflict_that_reveals_the_shortfall_names_the_route_that_repa
     assert clash.status_code == 409, clash.text
     assert clash.json()["type"].endswith("/topup_reference_conflict")
     remediation = clash.json()["remediation"]
-    path = f"/v1/admin/tenants/{tenant_id}/credits/restatements"
-    assert path in remediation, remediation
-    assert "annotated reference" in remediation, "the workaround is refused by name"
+    assert "A payment was for more than we recorded" in remediation, remediation
+    assert "changed reference" in remediation, "the workaround is refused by name"
 
     # The named route is real, and it answers this operator's request.
     repaired = await _restate(token, tenant_id, "UTR-DISCOVER", "50000.00")
@@ -739,8 +738,8 @@ async def test_the_over_credit_conflict_still_points_at_the_adjustment() -> None
             json={"amount_inr": "5000.00", "payment_ref": "UTR-OVER"},
         )
     assert clash.status_code == 409, clash.text
-    assert "/credits/adjustments" in clash.json()["remediation"]
-    assert "/credits/restatements" not in clash.json()["remediation"]
+    assert "Correct a wrong entry" in clash.json()["remediation"]
+    assert "A payment was for more" not in clash.json()["remediation"]
 
 
 async def test_reposting_a_restated_payment_at_the_corrected_figure_is_a_replay() -> None:

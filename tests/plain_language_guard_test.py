@@ -155,6 +155,13 @@ _RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
         "phrasing addressed to an API client",
         re.compile(r"send the request again|request body|in this response|on this response", re.I),
     ),
+    (
+        # A person has a screen with a button, never a path to post to. Two refusals keep
+        # theirs: the confirmation code and a setting's version, which the consoles answer by
+        # themselves and only a script meets. `/api/v1/` is the public API, for its callers.
+        "an address of our API",
+        re.compile(r"(?<!/api)/v1/(?!auth/|ops/config\b)"),
+    ),
 )
 
 #: A `snake_case` name is a column, a key or a parameter in its machine spelling. Names
@@ -353,20 +360,11 @@ _UNSWEPT: dict[str, int] = {
     # Words for API-shaped things said to whoever is calling the API — an operator
     # pasting a registration number, an integrator wiring a lead source. Accurate today,
     # still not the words the console should print at a business owner.
-    "apps/api/actions/service.py": 8,
-    "apps/api/admin/routes.py": 3,
-    "apps/api/admin/service.py": 1,
-    "apps/api/ingest/service.py": 1,
     "apps/api/integrations/egress_guard.py": 1,
     "apps/api/ops/config_routes.py": 1,
     "apps/api/ops/config_service.py": 3,
-    "apps/api/ops/model_pricing.py": 1,
-    "apps/api/ops/routes.py": 2,
-    "apps/api/ops/service.py": 1,
-    "apps/api/billing/payments.py": 1,
     # Reached by a person, in the console, on an ordinary day. These are the ones worth
     # rewriting first.
-    "apps/api/agents/service.py": 1,
     "apps/api/authn/stepup.py": 1,
     "apps/api/core/stepup.py": 1,
     # NOT a person on the other end: the voice engine POSTs these webhooks and an ARQ job
@@ -394,6 +392,7 @@ _MUST_BE_CAUGHT = (
     'Send the amount as a decimal string, for example "2500.00".',
     "Nothing was credited. Check the provider's payload contract.",
     "Repeat the request with the header X-Confirm-Action: confirm",
+    "Take the difference back at /v1/admin/tenants/{}/credits/adjustments.",
     "Request body exceeds 1048576 bytes.",
     "Send load_shed_mode, outbound_halted, or both.",
     "A ValueError escaped while saving.",

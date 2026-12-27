@@ -331,7 +331,7 @@ class RazorpayApi(RazorpayOrders):
             raise ProblemError.business_rule(
                 "mandate_limit_exceeded",
                 f"An automatic payment can be at most {most} at a time.",
-                remediation=f"Choose a recharge amount of {most} or less.",
+                remediation=f"Choose a top-up amount of {most} or less.",
             )
         body = await self._send(
             "POST",

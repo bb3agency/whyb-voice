@@ -56,6 +56,8 @@ MAX_LABEL_LEN = 80
 MAX_REASON_LEN = 500
 MAX_ENUM_VALUES = 50
 MAX_ENUM_VALUE_LEN = 80
+#: How much of a name that is too long a refusal repeats, to say which one it means.
+_NAMED_CHARS = 30
 
 
 def _validate_fields(fields: list[ExtractionField]) -> None:
@@ -80,25 +82,26 @@ def _validate_fields(fields: list[ExtractionField]) -> None:
         raise ProblemError(
             kind="validation",
             code="extraction_schema_invalid",
-            title="That variable list can't be saved",
+            title="These details can't be saved",
             # Not `str(exc)`: pydantic v2 embeds `input_value=…` (the submitted variable
             # definitions). A generic detail plus the field marker is what the form needs.
-            detail="Some of these variables need a fix before they can be saved.",
+            detail="Two details share a name, or a set list has no options.",
             fields=[{"name": "fields", "reason": "invalid variable list"}],
         ) from exc
 
     # The per-VARIABLE sizes, which `max_length` on the list above cannot state. Each one
-    # names the offending variable by key, because "a label is too long" against a form of
+    # names the offending variable by its label (a stored key is taken for a machine name and
+    # hidden from a client, `core/client_copy`), because "a label is too long" against a form of
     # fifty rows is not something anybody can act on.
     for field in fields:
         if len(field.label) > MAX_LABEL_LEN:
             raise ProblemError(
                 kind="validation",
                 code="extraction_field_label_too_long",
-                title="A variable's name is too long",
+                title="One name is too long",
                 detail=(
-                    f"'{field.key}' has a name of {len(field.label)} characters; the "
-                    f"limit is {MAX_LABEL_LEN}. It is a column header on the Leads table."
+                    f"“{field.label[:_NAMED_CHARS]}…” has {len(field.label)} letters, and a "
+                    f"name can have {MAX_LABEL_LEN}. It heads a column on Leads."
                 ),
                 fields=[{"name": "fields", "reason": f"label too long: {field.key}"}],
             )
@@ -106,11 +109,11 @@ def _validate_fields(fields: list[ExtractionField]) -> None:
             raise ProblemError(
                 kind="validation",
                 code="extraction_field_reason_too_long",
-                title="A variable's reason is too long",
+                title="One reason is too long",
                 detail=(
-                    f"'{field.key}' has a reason of {len(field.reason)} characters; the "
-                    f"limit is {MAX_REASON_LEN}. The AI reads this on every single call, "
-                    "so a short, specific sentence works better than a long one."
+                    f"The reason for “{field.label}” has {len(field.reason)} letters, and it can "
+                    f"have {MAX_REASON_LEN}. Your agent reads it on every call, so one short "
+                    "sentence works best."
                 ),
                 fields=[{"name": "fields", "reason": f"reason too long: {field.key}"}],
             )
@@ -119,10 +122,10 @@ def _validate_fields(fields: list[ExtractionField]) -> None:
             raise ProblemError(
                 kind="validation",
                 code="extraction_field_choices_invalid",
-                title="A variable has too many choices",
+                title="Too many options, or one is too long",
                 detail=(
-                    f"'{field.key}' may have at most {MAX_ENUM_VALUES} choices of "
-                    f"{MAX_ENUM_VALUE_LEN} characters each."
+                    f"“{field.label}” can have at most {MAX_ENUM_VALUES} options of "
+                    f"{MAX_ENUM_VALUE_LEN} letters each."
                 ),
                 fields=[{"name": "fields", "reason": f"choices too large: {field.key}"}],
             )
@@ -130,14 +133,13 @@ def _validate_fields(fields: list[ExtractionField]) -> None:
     reserved = sorted({f.key for f in fields} & (FIXED_KEYS | OUTPUT_KEYS))
     if reserved:
         names = ", ".join(reserved)
+        said = " and ".join(f"“{f.label}”" for f in fields if f.key in reserved)
         raise ProblemError(
             kind="validation",
             code="extraction_field_reserved_key",
-            title="A variable is using a reserved name",
-            detail=(
-                f"{names} is already a built-in column on every lead, so a variable with "
-                "that name would never show. Rename the variable to something else."
-            ),
+            title="Your agent notes that already",
+            detail=f"Every call notes {said} by itself, so a second one would never show.",
+            remediation="Take it off this list, or give it another name.",
             fields=[{"name": "fields", "reason": f"reserved key: {names}"}],
         )
 

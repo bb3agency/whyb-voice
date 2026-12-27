@@ -129,8 +129,8 @@ def test_suppressed_and_rate_limited_counts_are_in_both_parts() -> None:
     seen = _visible(message.html)
     assert dropped in seen
     for part in (message.text, seen):
-        assert "13 further occurrence(s)" in part and "last 15 minutes" in part
-        assert "4 other alert(s) were dropped by the rate limit (20/hour)" in part
+        assert "13 further occurrences of this alert not sent" in part and "last 15 minutes" in part
+        assert "4 other alerts were dropped by the rate limit (20/hour)" in part
 
 
 def test_an_unreadable_alarm_history_is_said_rather_than_invented() -> None:
@@ -213,7 +213,7 @@ def test_the_clear_mail_names_the_episode_in_ist() -> None:
     for part in (message.text, _visible(message.html)):
         assert "reported recovery" in part
         assert "15 Oct 2026, 03:12 IST" in part
-        assert "28 minute(s), 14 occurrence(s)" in part
+        assert "28 minutes, 14 occurrences" in part
 
 
 def test_an_hour_of_silence_is_not_called_a_repair() -> None:

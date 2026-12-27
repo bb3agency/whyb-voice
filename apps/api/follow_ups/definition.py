@@ -25,6 +25,7 @@ from uuid import UUID
 from pydantic import Field, TypeAdapter, ValidationError, model_validator
 from whyb_shared.config import FOLLOW_UP_DAYS_CEILING
 
+from apps.api.core.owner_text import counted
 from apps.api.core.schemas import Strict as _Strict
 from apps.api.core.settings import get_settings
 from apps.api.ingest.models import (
@@ -574,7 +575,8 @@ def summary(step: AnyStep, names: Names) -> str:
     if isinstance(step, WaitStep):
         if step.until_field is not None:
             side = "before" if step.offset_days < 0 else "after"
-            when = "" if step.offset_days == 0 else f"{_days(step.offset_days)} {side} "
+            days = counted(abs(step.offset_days), "day")
+            when = "" if step.offset_days == 0 else f"{days} {side} "
             return f"Wait until {when}the lead's {step.until_field.replace('_', ' ')}"
         minutes = (step.minutes or 0) + (step.hours or 0) * 60 + (step.days or 0) * 1440
         return f"Wait {_span(minutes)}"
@@ -619,7 +621,7 @@ def _event(trigger: AnyTrigger) -> str:
         if trigger.offset_days == 0:
             return f"On the lead's {field}"
         side = "before" if trigger.offset_days < 0 else "after"
-        return f"{_days(trigger.offset_days)} {side} the lead's {field}"
+        return f"{counted(abs(trigger.offset_days), 'day')} {side} the lead's {field}"
     return "You start it for chosen leads"
 
 

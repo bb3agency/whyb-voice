@@ -314,3 +314,10 @@ def test_its_page_says_where_it_is_not_as_usual() -> None:
         "It ends after 3 days at the latest",
         "At most 20 start in an hour",
     ]
+
+
+def test_a_day_is_a_day_and_two_are_days() -> None:
+    trigger = d.LeadDateTrigger(kind="lead_date", field="visit_date", offset_days=-1)
+    assert d.starts_when(trigger) == "1 day before the lead's visit date"
+    later = trigger.model_copy(update={"offset_days": 2})
+    assert d.starts_when(later) == "2 days after the lead's visit date"

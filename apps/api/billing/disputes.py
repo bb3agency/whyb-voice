@@ -312,7 +312,7 @@ async def apply_dispute_event(
                 session,
                 tenant_id=tenant_id,
                 given_back_inr=moved,
-                because="Your bank returned a payment to you, so auto-recharge is off. "
+                because="Your bank returned a payment to you, so auto top-up is off. "
                 "Otherwise it would have charged you again straight away.",
             )
     elif dispute.status in OPEN_STATES and not was_open:

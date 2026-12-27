@@ -209,7 +209,8 @@ export function InvoiceDocument({ data }: { data: Invoice }) {
       <div className="mt-6 flex flex-col-reverse gap-6 sm:flex-row sm:items-end sm:justify-between">
         <footer className="space-y-1 text-xs text-neutral-600 sm:max-w-md">
           <p>
-            {digits(data.usage.minutes_used)} minutes across {digits(String(data.usage.calls))} calls this month
+            {digits(data.usage.minutes_used)} minutes across {digits(String(data.usage.calls))}{" "}
+            {data.usage.calls === 1 ? "call" : "calls"} this month
             {data.usage.included_minutes > 0 ? (
               <>
                 {" "}

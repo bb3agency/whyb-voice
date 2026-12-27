@@ -259,6 +259,7 @@ from apps.api.compliance.trial_access import (
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import counted
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.ownership import assert_visible
@@ -5481,7 +5482,7 @@ NUMBER_MISSING_REASON = (
 )
 NUMBER_INBOUND_ONLY_REASON = (
     "This agent's calling number is set up for incoming calls only, so it cannot place "
-    "outbound calls. Assign a number set up for outgoing calls to this agent."
+    "outgoing calls. Give this agent a number that can make calls."
 )
 
 
@@ -7107,8 +7108,8 @@ async def provision_number(
                 "number_series_mismatch",
                 f"{e164} is not an Indian number, so it cannot be a {series}-series connection.",
                 remediation=(
-                    "Record a non-Indian number as 'standard', or check the number. "
-                    "The 140 and 160 series exist only within +91."
+                    "Check the number, or record it as standard. Only Indian numbers can be "
+                    "140 or 160."
                 ),
             )
     elif declared != series:
@@ -7117,11 +7118,9 @@ async def provision_number(
             f"This number's own prefix makes it a {declared} number, but it was recorded "
             f"as {series}.",
             remediation=(
-                "The series is fixed when the operator issues the number: 140xxxxxxx is "
-                "telemarketing/promotional, 160xxxxxxx is service/transactional, and "
-                "anything else is standard. Correct whichever of the two is wrong — the "
-                "campaign launch gate matches a campaign's classification against this "
-                "field, so a number filed under the wrong series dials the wrong traffic."
+                "The first digits decide it: 140 is for promotional calls, 160 for service "
+                "calls, anything else is standard. Correct the number or the series, "
+                "whichever is wrong."
             ),
         )
     number_id = uuid7()
@@ -7339,7 +7338,7 @@ async def _warn_if_answering_nothing(
         "agent_published_answering_no_number",
         detail=(
             f"this agent answers incoming calls and is now live, but no number is {where} "
-            f"— while this client holds {orphaned} recorded number(s) attached to no "
+            f"— while this client holds {counted(orphaned, 'recorded number')} attached to no "
             "agent at all. Nothing rings it. The publish itself succeeded."
         ),
         agent_id=str(agent_id),

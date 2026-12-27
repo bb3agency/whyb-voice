@@ -33,6 +33,7 @@ from apps.api.copilot.actions import (
     parse_args,
 )
 from apps.api.copilot.sanitize import strip_invisible
+from apps.api.core.owner_text import counted
 from apps.api.tenancy.business_profile import (
     FAQ_ANSWER_MAX,
     FAQ_QUESTION_MAX,
@@ -150,7 +151,7 @@ async def _execute_add(
         detail=(
             "Added. Every agent answers "
             + ("these" if len(adding) > 1 else "this")
-            + f" now; {updated} agent(s) were updated."
+            + f" now; {counted(updated, 'agent was', 'agents were')} updated."
         ),
         # Counts only (hard rule 6): the words live in the business profile.
         audit_summary={"sections": ["faqs"], "added": len(adding), "agents_updated": updated},

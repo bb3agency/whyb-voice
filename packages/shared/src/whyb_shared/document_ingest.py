@@ -235,7 +235,7 @@ class UnsupportedKindError(DocumentRefusedError):
             title="We cannot read that kind of file",
             detail=("That file type is not one we can turn into knowledge for your agent yet."),
             remediation=(
-                "Word documents, plain text, spreadsheets, CSV files and photographs of "
+                "PDFs, Word documents, plain text, spreadsheets, CSV files and photographs of "
                 "printed pages all work. Save it as one of those and upload it again."
             ),
         )

@@ -22,6 +22,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.display import display_count
+from apps.api.core.owner_text import counted
 from apps.api.reliability.service import enqueue_outbox_once
 from apps.api.tenancy.caller_words import CallerWords
 
@@ -52,10 +53,6 @@ async def queue(session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID) ->
         dedupe_key=dedupe_key(campaign_id, finished_at),
     )
     return queued is not None
-
-
-def _count(n: int, one: str, many: str) -> str:
-    return f"{display_count(n)} {one if n == 1 else many}"
 
 
 def figures(result: dict[str, Any]) -> tuple[int, int, int]:
@@ -89,10 +86,10 @@ def title(
     label = " ".join(name.split())[:80] or "Your campaign"
     reached = "" if goal is None else f"{display_count(goal)} reached the goal, "
     return (
-        f"{label} finished: {_count(called, 'person', 'people')} called, "
-        f"{_count(leads, words.new_lead, words.new_leads)}, {reached}"
-        f"{_count(call_backs, 'call-back', 'call-backs')} asked for."
-        + (f" We cut {_count(cut_short, 'call', 'calls')} short." if cut_short else "")
+        f"{label} finished: {counted(called, 'person', 'people')} called, "
+        f"{counted(leads, words.new_lead, words.new_leads)}, {reached}"
+        f"{counted(call_backs, 'call-back', 'call-backs')} asked for."
+        + (f" We cut {counted(cut_short, 'call', 'calls')} short." if cut_short else "")
     )
 
 
