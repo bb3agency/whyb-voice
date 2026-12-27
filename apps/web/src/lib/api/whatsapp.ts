@@ -16,7 +16,7 @@ import { useState } from "react";
 import { baseOf, languageLabel } from "@/lib/languageNames";
 import { lookup } from "@/lib/lookup";
 
-import { adminSession } from "./admin";
+import { adminSession } from "./operatorSession";
 import { apiRequest, apiUpload, type Session } from "./client";
 import { untilRefused } from "./queryRetry";
 import type { components } from "./schema";

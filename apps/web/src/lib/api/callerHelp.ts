@@ -21,10 +21,9 @@ import {
 } from "@tanstack/react-query";
 
 import { agentKeys } from "./agents";
-import { callHandlingKeys, callerHelpKeys } from "./callHandling";
 import { apiRequest, type Session } from "./client";
 import { untilRefused } from "./queryRetry";
-import { publishingKeys } from "./publishing";
+import { callHandlingKeys, callerHelpKeys, publishingKeys } from "./sharedKeys";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];

@@ -61,18 +61,19 @@
  * two independent runtimes rather than parameterising one.
  */
 
-import { Suspense, createContext, useContext, useMemo, type ReactNode } from "react";
+import { Suspense, createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
 
 import { useSearchParams } from "next/navigation";
 
 import { ViewAsGrantsOwner } from "@/components/admin/viewAsGrantsOwner";
-import { StepUpPrompt } from "@/components/authn/stepUpPrompt";
+import { LateStepUpPrompt } from "@/components/authn/lateStepUpPrompt";
 import { AdminSessionGate, AdminSessionProvider } from "@/lib/authn/adminSession";
-import { ClientSessionGate, ClientSessionProvider } from "@/lib/authn/clientSession";
+import { ClientSessionGate, ClientSessionProvider, useClientSession as useRealmStatus } from "@/lib/authn/clientSession";
 import { clientRealmSession } from "@/lib/authn/realmSessions";
 
-import { viewAsSession, viewAsStartUrl } from "./admin";
+import { viewAsSession, viewAsStartUrl } from "./operatorSession";
 import { type Session } from "./client";
+import { dropEarly, settleEarly } from "./early";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
 
 /** `/c/<slug>?view=admin` — set by the admin console's "View as client" link. */
@@ -199,10 +200,10 @@ function Resolver({
   // points at a `#main-content` that does not exist. Measured in a real browser: axe
   // reported `skip-link`, `region` and, on the admin side, `landmark-one-main` and
   // `page-has-heading-one`. See `SessionGate`'s prop.
-  // `StepUpPrompt` IS MOUNTED HERE because its absence is a DEADLOCK rather than a
+  // `LateStepUpPrompt` IS MOUNTED HERE because its absence is a DEADLOCK rather than a
   // missing dialog. Any code-gated act reached inside this shell awaits `requireStepUp`,
   // whose promise is settled by exactly one thing: `completeStepUpPrompt`/
-  // `dismissStepUpPrompt`, both called from `<StepUpPrompt />`. Mounted only in
+  // `dismissStepUpPrompt`, both called from the prompt it draws. Mounted only in
   // `app/admin/layout.tsx`, `publish()` would reach NO listener under impersonation and
   // the waiting request would hang with no dialog. Entering a client asks for no code
   // (D-791), so the grant source itself never waits on it.
@@ -214,20 +215,32 @@ function Resolver({
     <AdminSessionProvider>
       <AdminSessionGate landmark>
         <ViewAsGrantsOwner />
-        <StepUpPrompt />
+        <LateStepUpPrompt realm="admin" />
         {realm}
       </AdminSessionGate>
     </AdminSessionProvider>
   ) : (
     <ClientSessionProvider>
+      <EarlyAnswers session={value.session} />
       <ClientSessionGate landmark pending={pending}>
         {/* The client realm's code prompt (D-730): exports, integration credentials and
             outbound webhook endpoints ask for a code typed for that one action. */}
-        <StepUpPrompt realm="client" />
+        <LateStepUpPrompt realm="client" />
         {realm}
       </ClientSessionGate>
     </ClientSessionProvider>
   );
+}
+
+/** Ends the early reads (`earlyScript.ts`) once the session has said yes, or at once when it has not. */
+function EarlyAnswers({ session }: { session: Session }) {
+  const { status } = useRealmStatus();
+  useEffect(() => {
+    if (status === "restoring") return undefined;
+    if (status === "ready") return settleEarly((request) => session.realm?.carry(request) ?? request);
+    return dropEarly();
+  }, [status, session]);
+  return null;
 }
 
 /**

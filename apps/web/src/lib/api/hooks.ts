@@ -31,7 +31,6 @@ import {
 import type { components } from "./schema";
 
 import { unscopedClientSession } from "@/lib/authn/realmSessions";
-import { callStillFillingIn } from "@/lib/callReview";
 import { saveCsv } from "@/lib/csvDownload";
 
 import { accountAction, withAccountCode } from "./accountCode";
@@ -465,6 +464,20 @@ function englishOnItsWay(call: CallDetail | undefined): boolean {
   return (
     call?.status === "completed" && call.summary_state !== "pending" && call.translation_state === "pending"
   );
+}
+
+/** Statuses that promise no transcript and so never get a summary (`workers/pipeline.py`). */
+const ENDED_WITHOUT_A_CONVERSATION = new Set(["failed", "no_answer", "busy", "voicemail"]);
+
+/**
+ * Can the pipeline still add to this call? A call is re-read while it is live, while its
+ * summary is being written, and while its turns are being put into English.
+ */
+function callStillFillingIn(call: CallDetail | undefined): boolean {
+  if (call === undefined) return true;
+  if (call.status === "in_progress") return true;
+  if (ENDED_WITHOUT_A_CONVERSATION.has(call.status)) return false;
+  return call.summary_state === "pending" || call.translation_state === "pending";
 }
 
 /** Half an hour after it started, a call that is still "filling in" is not going to. */

@@ -26,11 +26,12 @@ import { STEPS_MODE } from "@/lib/businessProfileMode";
 import { fieldsOntoLatest, rowsOntoLatest } from "@/lib/ontoLatest";
 import { asciiDigits, normalizePhone } from "@/lib/phoneNumber";
 
-import { adminSession } from "./admin";
+import { adminSession } from "./operatorSession";
 import { agentLanguageKeys } from "./agentLanguages";
 import { agentKeys } from "./agents";
 import { ApiProblem, apiRequest, type Session } from "./client";
 import type { components } from "./schema";
+import { businessProfileKeys } from "./sharedKeys";
 
 type Schemas = components["schemas"];
 
@@ -580,11 +581,6 @@ export function fieldMessage(
 /* ------------------------------------------------------------------------ the hooks */
 
 export const BUSINESS_PROFILE_PATH = "/v1/business-profile";
-
-export const businessProfileKeys = {
-  mine: (org: string) => ["business-profile", org] as const,
-  tenant: (tenantId: string) => ["admin", "business-profile", tenantId] as const,
-};
 
 export function useBusinessProfile(
   session: Session,

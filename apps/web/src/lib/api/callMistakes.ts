@@ -28,7 +28,7 @@ import { formatCount } from "@/components/ui";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { lookup } from "@/lib/lookup";
 
-import { adminSession, confirmedAdminRequest } from "./admin";
+import { adminSession, confirmedAdminRequest } from "./operatorSession";
 import { apiRequest, type Session } from "./client";
 import { invalidateScript } from "./script";
 import type { components } from "./schema";

@@ -58,9 +58,10 @@ export type AttentionQueue = Schemas["AttentionOut"];
  */
 export const attentionKey = (org: string) => ["attention", org] as const;
 
-export function useAttention(session: Session): UseQueryResult<AttentionQueue> {
+export function useAttention(session: Session, enabled = true): UseQueryResult<AttentionQueue> {
   return useQuery({
     queryKey: attentionKey(session.orgSlug),
+    enabled,
     queryFn: () => apiRequest<AttentionQueue>(session, "/v1/attention"),
     // This is a work queue someone keeps open in a tab; a minute keeps it
     // honest without hammering the four count queries behind it.

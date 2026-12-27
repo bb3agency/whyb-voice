@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from typing import Literal
 from uuid import UUID
 
+from starlette.requests import HTTPConnection
+
 Realm = Literal["client", "admin", "system"]
 
 #: How a principal proved itself: a first-party session (cookie, or the local `dev:` token)
@@ -26,6 +28,10 @@ correlation_id_var: ContextVar[str | None] = ContextVar("correlation_id", defaul
 # reads them) and the CORS config (which must allow them) need the same strings — and
 # a mismatch between those two is invisible to curl and fatal in a browser.
 ORG_HEADER = "X-Org-Slug"
+#: The same account name in the address, for a browser's plain read. A custom header makes a
+#: cross-origin request ask first (a CORS preflight, one per URL), which was a second round trip
+#: in front of every read the client console makes.
+ORG_QUERY = "org"
 IMPERSONATE_HEADER = "X-Impersonate-Org"
 # The two impersonation headers are ADDRESSING and AUTHORISATION, which is why there are
 # two rather than one. `X-Impersonate-Org` names WHICH tenant this request is for (a
@@ -38,6 +44,19 @@ IMPERSONATION_GRANT_HEADER = "X-Impersonation-Grant"
 
 # Header values arrive latin-1-decoded, so a raw control byte survives as a character.
 _CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
+
+
+def named_org(request: HTTPConnection) -> str | None:
+    """The account this request names: `ORG_HEADER`, or `ORG_QUERY` on a read.
+
+    Addressing, never authority: the caller's membership of it is checked either way
+    (`core.auth._load_client_principal`). A write names its account in the header only, so an
+    address alone can never point a change at an account.
+    """
+    named = request.headers.get(ORG_HEADER)
+    if named is None and request.scope.get("method") in {"GET", "HEAD"}:
+        named = request.query_params.get(ORG_QUERY)
+    return named
 
 
 def bearer_token(header_value: str | None) -> str | None:
@@ -173,11 +192,13 @@ __all__ = [
     "IMPERSONATE_HEADER",
     "IMPERSONATION_GRANT_HEADER",
     "ORG_HEADER",
+    "ORG_QUERY",
     "Principal",
     "PrincipalKind",
     "Realm",
     "bearer_token",
     "correlation_id_var",
+    "named_org",
     "note_request_fact",
     "principal_var",
     "request_facts_var",

@@ -20,7 +20,7 @@ import { withActionCode } from "@/lib/authn/stepUpPrompt";
 import { lookup } from "@/lib/lookup";
 import { plainWords } from "@/lib/plainWords";
 
-import { feeWaiverConfirmation, feePaymentConfirmation } from "./admin";
+import { feeWaiverConfirmation, feePaymentConfirmation } from "./operatorSession";
 import { apiRequest, type Session } from "./client";
 import { untilRefused } from "./queryRetry";
 import { CREDIT_POLL_MS, type CreditLanding } from "./wallet";

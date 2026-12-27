@@ -4,7 +4,7 @@ import { cloneElement } from "react";
 import { describe, expect, it } from "vitest";
 
 import KnowledgePage from "@/app/c/[slug]/knowledge/page";
-import { PaperworkProvider } from "@/components/paperwork/PaperworkDialog";
+import { PaperworkProvider } from "@/components/paperwork/PaperworkProvider";
 import type { Me } from "@/lib/api/client";
 import { ClientRealmProvider } from "@/lib/api/session";
 

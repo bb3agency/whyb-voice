@@ -536,6 +536,8 @@ describe("Make a call", () => {
       "/v1/agents": [AGENT],
       "/v1/calls?placed_by_person=true&limit=10&test_calls=false": [],
       "/v1/callbacks?limit=200&open_only=true&booked_by_person=true": [],
+      // Once the call is placed the page offers to cancel a call-back already promised.
+      "/v1/callbacks?limit=200&open_only=true": [],
       "POST /v1/one-calls": inTurn(
         { status: "blocked", blocked_rule: "agreements_not_accepted", blocked_reason: "Not accepted yet." },
         { status: "queued", call_id: "call-9", lead_id: "lead-9" },

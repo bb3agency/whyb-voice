@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import ImprovePage from "@/app/c/[slug]/improve/page";
 import KnowledgePage from "@/app/c/[slug]/knowledge/page";
 import { BusinessProfileScreen } from "@/app/c/[slug]/settings/business/BusinessProfileScreen";
-import { PaperworkProvider } from "@/components/paperwork/PaperworkDialog";
+import { PaperworkProvider } from "@/components/paperwork/PaperworkProvider";
 import type { Me } from "@/lib/api/client";
 import type { KbUpload } from "@/lib/api/kb";
 import { ClientRealmProvider } from "@/lib/api/session";

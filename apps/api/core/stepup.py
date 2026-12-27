@@ -180,13 +180,13 @@ class ActionCode:
 def client_confirmation(request: Request, verb: str) -> str:
     """`<verb>:<org slug>` — a client-realm action string bound to the account (D-730).
 
-    The slug is the `X-Org-Slug` the principal's tenant was resolved from on this very
+    The slug is the one (`named_org`) the principal's tenant was resolved from on this very
     request, so the binding and the authorisation cannot name different accounts, and the
     browser already holds it where it does not hold the tenant id.
     """
-    from apps.api.core.context import ORG_HEADER
+    from apps.api.core.context import named_org
 
-    return f"{verb}:{request.headers.get(ORG_HEADER, '')}"
+    return f"{verb}:{named_org(request) or ''}"
 
 
 async def _subject_for(request: Request, realm: str) -> UUID | None:
@@ -215,11 +215,11 @@ def account_code_check(
     """The check an action TEMPLATE needs (`{org}` standing for this request's account),
     for a door that learns which action it guards only after reading a token (D-893: a
     Pip confirm demands the code the console button would). The org is filled in from the
-    same header `client_confirmation` reads, so the two spellings cannot differ."""
-    from apps.api.core.context import ORG_HEADER
+    same name `client_confirmation` reads, so the two spellings cannot differ."""
+    from apps.api.core.context import named_org
 
     async def check(template: str) -> None:
-        await code.require(confirm, template.replace("{org}", request.headers.get(ORG_HEADER, "")))
+        await code.require(confirm, template.replace("{org}", named_org(request) or ""))
 
     return check
 

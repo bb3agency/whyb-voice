@@ -15,6 +15,7 @@ import { fallbackSurface } from "@/lib/copilot/fallback";
 import { useAssistantPanel, useAssistantRequests, usePageHasConversation } from "@/lib/copilot/launcher";
 import { resolveDestination } from "@/lib/copilot/navigate";
 import { useCopilotSurfaceHolder, type SurfaceHolder } from "@/lib/copilot/registry";
+import { whenIdle } from "@/lib/latePart";
 
 import { ViewAsPanel } from "./ViewAsPanel";
 
@@ -130,14 +131,7 @@ export function CopilotDock({
   // server and first client render identical.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  useEffect(() => {
-    if (typeof window.requestIdleCallback !== "function") {
-      const timer = window.setTimeout(preloadPanel, 2000);
-      return () => window.clearTimeout(timer);
-    }
-    const idle = window.requestIdleCallback(preloadPanel, { timeout: 4000 });
-    return () => window.cancelIdleCallback(idle);
-  }, []);
+  useEffect(() => whenIdle(preloadPanel), []);
   const launcher = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   // Set while the panel is closing, so focus is returned to the launcher — the modal
