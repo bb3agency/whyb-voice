@@ -15,7 +15,7 @@ from decimal import Decimal
 from typing import Any
 
 from apps.api.billing.attribution import _WALLET_DEBITS_SQL
-from apps.api.billing.models import LEDGER_KEY_SINCE_SQL
+from apps.api.billing.models import LEDGER_KEY_SINCE, LEDGER_KEY_SINCE_SQL
 from apps.api.billing.service import read_entry_by_ref
 from apps.api.db.session import get_engine, tenant_session
 from scripts.reconcile_credit_ledger import LEDGER_UNIQUE_INDEX_CUTOFF
@@ -59,7 +59,7 @@ async def test_the_bound_is_the_keys_own_cutoff() -> None:
             )
         ).scalar_one()
         bound = (await session.execute(text(f"SELECT {LEDGER_KEY_SINCE_SQL}"))).scalar_one()
-    assert bound == LEDGER_UNIQUE_INDEX_CUTOFF
+    assert bound == LEDGER_UNIQUE_INDEX_CUTOFF == LEDGER_KEY_SINCE
     assert "occurred_at >= '2026-08-11 08:07:00+00'" in predicate, predicate
 
 
