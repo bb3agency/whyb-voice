@@ -341,6 +341,7 @@ function PersonOutcome({ row, maxAttempts }: { row: ContactResult; maxAttempts: 
         {OUTCOME_WORDS[row.outcome]}
       </StatusPill>
       {details.length > 0 ? <p className="text-meta text-ink-muted">{details.join(" · ")}</p> : null}
+      {row.number_gone ? <p className="text-meta text-ink-muted">This number does not exist. Check it.</p> : null}
       {/* Why they were put back to wait unrung, and when they are tried; a person already
           tried has that time in the line above. */}
       {row.waiting_reason ? (

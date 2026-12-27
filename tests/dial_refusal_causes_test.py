@@ -9,6 +9,7 @@ from datetime import datetime
 from uuid import UUID
 
 import pytest
+from apps.api.campaigns import results
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
@@ -93,6 +94,12 @@ async def test_a_number_no_phone_has_is_rung_once(
     assert await _settled(tenant, status) == left
     assert await _people_of(tenant) == [(left, 1)]
     assert await _messages_owed(tenant) == 0
+    async with tenant_session(tenant) as session:
+        campaign = (await session.execute(text("SELECT id FROM campaigns"))).scalar_one()
+        page = await results.contacts_page(
+            session, campaign_id=campaign, outcome=None, search=None, limit=10, offset=0
+        )
+    assert [person["number_gone"] for person in page.items] == [left == "failed"]
 
 
 async def test_an_empty_balance_stops_the_dials_behind_it(

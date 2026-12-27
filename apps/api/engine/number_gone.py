@@ -7,6 +7,7 @@ record and answers no: its number is tried again like any other nobody picked up
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Final
 from uuid import UUID
 
@@ -15,13 +16,22 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.engine.carriers import no_such_number
 
-_CALL_SQL: Final = text("SELECT carrier, cause FROM voice_calls WHERE id = :call")
+_CALLS_SQL: Final = text(
+    "SELECT id, carrier, cause FROM voice_calls WHERE id = ANY(CAST(:calls AS uuid[]))"
+)
 
 
 async def met_no_such_number(session: AsyncSession, call_id: UUID) -> bool:
     """Did this call end because its number does not exist? In the client's own session."""
-    row = (await session.execute(_CALL_SQL, {"call": call_id})).first()
-    return row is not None and no_such_number(row[0], row[1])
+    return call_id in await those_with_no_such_number(session, [call_id])
 
 
-__all__ = ["met_no_such_number"]
+async def those_with_no_such_number(session: AsyncSession, call_ids: Sequence[UUID]) -> set[UUID]:
+    """Which of these calls ended because the number does not exist, for a page of people."""
+    if not call_ids:
+        return set()
+    rows = await session.execute(_CALLS_SQL, {"calls": list(call_ids)})
+    return {row[0] for row in rows if no_such_number(row[1], row[2])}
+
+
+__all__ = ["met_no_such_number", "those_with_no_such_number"]
