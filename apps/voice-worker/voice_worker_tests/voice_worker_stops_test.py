@@ -236,6 +236,28 @@ async def test_a_goodbye_held_back_is_said_before_the_line_closes(stand: Stand) 
     assert said.endswith("We open at nine. Goodbye.") and said.count("Goodbye") == 1
 
 
+async def test_nothing_more_is_answered_with_one_goodbye_and_the_line_closes(stand: Stand) -> None:
+    """ "Nothing" is how most Telugu callers answer "anything else?". The goodbye was held back and
+    the model told that they had not finished."""
+    asks, bye = "అపాయింట్‌మెంట్ బుక్ అయింది. ఇంకేమైనా కావాలా అండి?", "సరే అండి, థాంక్యూ."
+    key, call = stand.call(
+        asks,
+        Reply([bye], calls=[("end_call", {})]),
+        "Not this.",
+        words=("రేపు అపాయింట్‌మెంట్ కావాలి", "ఏం లేదండి"),
+        speech=ON,
+    )
+    phone = await stand.phone(key)
+    for _ in range(2):
+        await phone.until_agent_stops()
+        phone.say(0.7)
+    await asyncio.wait_for(phone.closed.wait(), 12)
+    report = await report_of(call)
+    assert report["end_reason"] == "agent_finished"
+    assert said_by(report, "agent")[1:] == [asks, bye]
+    assert len(call.asked) == 2
+
+
 async def test_the_next_step_waits_and_the_model_is_told_which_one_is_open(stand: Stand) -> None:
     step = {"action": "Tap Register", "wait_for": "The form is open"}
     key, call = stand.call(
