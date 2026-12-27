@@ -8,6 +8,7 @@ import { DoorClosed, Eye, IndianRupee, Link2, MoreHorizontal, Pause, Play } from
 import { StatusPill } from "@/components/admin/kit";
 import { Menu, type MenuItem } from "@/components/arc/menu";
 import { useToast } from "@/components/arc/toast";
+import { AheadLink } from "@/components/console/aheadLink";
 import { Panel } from "@/components/console/panel";
 import { PageTopFrame } from "@/components/console/pageTop";
 import { PLACE_TAB, PLACE_TAB_ON } from "@/components/interior/tabs";
@@ -314,13 +315,13 @@ export function TenantSectionNav({ tenantId }: { tenantId: string }) {
         <ul ref={row} className="flex w-max gap-2">
           {TENANT_TABS.map((tab) => (
             <li key={tab.label}>
-              <Link
+              <AheadLink
                 href={tenantSectionHref(tenantId, tab)}
                 aria-current={tab === open ? "true" : undefined}
                 className={`${PLACE_TAB} ${tab === open ? PLACE_TAB_ON : ""}`}
               >
                 {tab.label}
-              </Link>
+              </AheadLink>
             </li>
           ))}
         </ul>

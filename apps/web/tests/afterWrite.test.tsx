@@ -11,6 +11,7 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { UNASKED, leavesDoubt, outcomeUnknown } from "@/lib/api/afterWrite";
 
 import { browserOffline } from "./harness";
+import { requestPath } from "./requestPath";
 
 /**
  * A write whose answer never came back: the app's own client (`Providers`) asks the screen's
@@ -78,7 +79,7 @@ describe("a write whose answer never came", () => {
     fireEvent.change(screen.getByLabelText("Why"), { target: { value: "Moved away" } });
     fireEvent.click(screen.getByText("Close"));
     await screen.findByRole("alert");
-    const reads = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith("/v1/state")).length;
+    const reads = () => vi.mocked(fetch).mock.calls.filter(([url]) => requestPath(url) === "/v1/state").length;
     await waitFor(() => expect(reads()).toBe(2));
     await act(() => new Promise((done) => setTimeout(done, 30)));
     expect(screen.getByText("Status open")).toBeTruthy();
@@ -96,7 +97,7 @@ describe("a write whose answer never came", () => {
     fireEvent.click(screen.getByText("Mark"));
     await screen.findByText("Refused");
     await act(() => new Promise((done) => setTimeout(done, 30)));
-    expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith("/v1/state"))).toHaveLength(1);
+    expect(vi.mocked(fetch).mock.calls.filter(([url]) => requestPath(url) === "/v1/state")).toHaveLength(1);
   });
 
   it.each([

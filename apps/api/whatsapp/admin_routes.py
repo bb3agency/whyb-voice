@@ -22,7 +22,8 @@ from apps.api.core.context import Principal
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
 from apps.api.core.settings import get_settings
-from apps.api.db.session import admin_session, tenant_session
+from apps.api.db.holding import clients_holding
+from apps.api.db.session import admin_session, enter_tenant, untenanted_session
 from apps.api.whatsapp import accounts, signup
 
 router = APIRouter(prefix="/v1/admin/whatsapp", tags=["whatsapp"])
@@ -98,11 +99,16 @@ async def whatsapp_admin(_: Operator) -> AdminWhatsAppOut:
                 )
             )
         ).all()
+        holding = await clients_holding(directory, "whatsapp")
     clients: list[AdminWhatsAppClientOut] = []
     latest: datetime | None = None
-    for org in candidates:
-        tenant_id = UUID(str(org[0]))
-        async with tenant_session(tenant_id) as scoped:
+    read = []
+    async with untenanted_session() as scoped:
+        for org in candidates:
+            tenant_id = UUID(str(org[0]))
+            if tenant_id not in holding:
+                continue
+            await enter_tenant(scoped, tenant_id)
             rows = await accounts.list_accounts(scoped, include_disconnected=True)
             counts = (
                 await scoped.execute(
@@ -112,6 +118,8 @@ async def whatsapp_admin(_: Operator) -> AdminWhatsAppOut:
                     )
                 )
             ).all()
+            read.append((org, tenant_id, rows, counts))
+    for org, tenant_id, rows, counts in read:
         by_account: dict[str, dict[str, int]] = {}
         for account_id, status, n in counts:
             by_account.setdefault(str(account_id), {})[str(status)] = int(n)

@@ -51,7 +51,7 @@ async function mount(routes: Routes = {}) {
     result = renderAdminPage(<AdminCommandPalette />, {
       [ADMIN_ME_PATH]: ME,
       "/v1/admin/tenants": PAGE,
-      "/v1/admin/tenants?q=sri": PAGE,
+      "/v1/admin/tenants?q=sri&limit=8": PAGE,
       ...routes,
     });
   });
@@ -126,7 +126,7 @@ describe("the admin command palette", () => {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 260));
     });
-    expect(calls.some((c) => c.method === "GET" && c.path === "/v1/admin/tenants?q=sri")).toBe(true);
+    expect(calls.some((c) => c.method === "GET" && c.path === "/v1/admin/tenants?q=sri&limit=8")).toBe(true);
     const option = await screen.findByRole("option", { name: /Sri Traders/ });
     await act(async () => fireEvent.click(option));
     expect(push).toHaveBeenCalledWith(`/admin/tenants/${ROW.id}`);

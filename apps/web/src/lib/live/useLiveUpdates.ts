@@ -7,6 +7,7 @@ import { openEventStream, type Session } from "@/lib/api/client";
 
 import { LiveConnection } from "./liveConnection";
 import { setLiveHealthy } from "./liveStatus";
+import { operatorRepeatMs } from "./operatorPace";
 import { familyOf } from "./topics";
 
 /** The client realm's stream and the operator console's. */
@@ -42,7 +43,7 @@ export function useLiveUpdates(session: Session, path: LiveStreamPath): void {
       onHealth: setLiveHealthy,
       isVisible: () => document.visibilityState !== "hidden",
       // The operator stream carries every account's notes, so it gathers longer.
-      coalesceMs: path === "/v1/admin/live" ? 1_500 : 400,
+      ...(path === "/v1/admin/live" && { coalesceMs: 1_500, repeatMs: operatorRepeatMs }),
     });
     const onVisibility = () => connection.visibilityChanged();
     document.addEventListener("visibilitychange", onVisibility);

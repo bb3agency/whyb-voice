@@ -10,6 +10,7 @@ import {
   liveStaleTime,
   setLiveHealthy,
 } from "@/lib/live/liveStatus";
+import { operatorRepeatMs } from "@/lib/live/operatorPace";
 import { ALL_LIVE_FAMILIES, STATIC_FAMILIES } from "@/lib/live/topics";
 
 /**
@@ -129,6 +130,22 @@ describe("LiveConnection", () => {
     expect(settled).toBeGreaterThan(told);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(reads()).toBe(settled);
+  });
+
+  it("paces the operator console by what each answer costs the server", async () => {
+    const h = harness({ coalesceMs: 1_500, repeatMs: operatorRepeatMs });
+    h.connection.start();
+    h.streams[0].emit("ready");
+    const reads = (family: string) => h.invalidations.slice(1).filter((families) => families.has(family)).length;
+
+    // Ten minutes in which some client's call changes every second.
+    for (let second = 0; second < 600; second += 1) {
+      h.streams[0].emit("change", { topic: "calls", at: "x" });
+      await vi.advanceTimersByTimeAsync(1_000);
+    }
+    expect(reads("admin/tenants")).toBe(20);
+    expect(reads("admin/client-health")).toBe(5);
+    expect(reads("admin/fleet-spend")).toBe(2);
   });
 
   it("on ready refetches only what was read before the stream opened", async () => {

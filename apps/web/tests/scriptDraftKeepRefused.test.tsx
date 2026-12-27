@@ -11,8 +11,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ActionButton } from "@/components/arc/feedback";
 import { ScriptDraftLive } from "@/components/scriptDraft/ScriptDraftLive";
-import { API_BASE, type Session } from "@/lib/api/client";
+import { type Session } from "@/lib/api/client";
 import type { DraftChange } from "@/lib/scriptDraft/stream";
+import { requestPath } from "./requestPath";
 
 
 const SESSION: Session = { orgSlug: "acme" };
@@ -51,7 +52,7 @@ function stubRoutes(keepReply: () => Response) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const path = String(input).replace(API_BASE, "");
+      const path = requestPath(input);
       const method = init?.method ?? "GET";
       sent.push({ method, path, body: typeof init?.body === "string" ? JSON.parse(init.body) : null });
       if (path.endsWith("/script-draft/stream")) {

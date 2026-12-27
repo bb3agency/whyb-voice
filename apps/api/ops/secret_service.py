@@ -865,7 +865,7 @@ async def count_tenant_credential_keks(
     """
     import time
 
-    from apps.api.db.session import tenant_session
+    from apps.api.db.session import enter_tenant, untenanted_session
     from apps.api.retrieval.caller_refile import PENDING_SQL
 
     active = (kek_ring() if ring is None else ring).active.kek_id
@@ -873,11 +873,12 @@ async def count_tenant_credential_keks(
     total = pending = 0
     complete = True
     directory = list(tenant_ids) if tenant_ids is not None else await _tenant_directory()
-    for tenant_id in directory:
-        if time.monotonic() > deadline:
-            complete = False
-            break
-        async with tenant_session(tenant_id) as session:
+    async with untenanted_session() as session:
+        for tenant_id in directory:
+            if time.monotonic() > deadline:
+                complete = False
+                break
+            await enter_tenant(session, tenant_id)
             # An ungrouped aggregate always returns exactly one row, so `.one()`.
             row = (
                 await session.execute(text(_COUNT_SQL), {"active": active, "tid": tenant_id})
@@ -893,9 +894,9 @@ async def count_tenant_credential_keks(
                     await session.execute(text(PENDING_SQL), {"active": active, "tid": tenant_id})
                 ).scalar_one()
             )
-        held = [label for label in map(sealed_text_kek, texts) if label is not None]
-        total += int(row[0]) + len(held) + callers
-        pending += int(row[1]) + sum(kek != active for kek in held) + callers
+            held = [label for label in map(sealed_text_kek, texts) if label is not None]
+            total += int(row[0]) + len(held) + callers
+            pending += int(row[1]) + sum(kek != active for kek in held) + callers
     return TenantCredentialKekCounts(total=total, pending=pending, complete=complete)
 
 

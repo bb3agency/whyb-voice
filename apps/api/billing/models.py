@@ -787,6 +787,13 @@ class CreditLedgerEntry(PKMixin, Base):
 
     __tablename__ = "credit_ledger"
     __table_args__ = (
+        # What an account paid and was given, without its calls' debits.
+        Index(
+            "ix_credit_ledger_not_usage",
+            "tenant_id",
+            "occurred_at",
+            postgresql_where=text("reason <> 'usage'"),
+        ),
         CheckConstraint(f"reason IN {CREDIT_REASONS!r}", name="reason_enum"),
         # The balance read (`_newest_balance`, and the credits panel behind it) is
         # `WHERE tenant_id = :tid ORDER BY occurred_at DESC, id DESC LIMIT 1`. This index

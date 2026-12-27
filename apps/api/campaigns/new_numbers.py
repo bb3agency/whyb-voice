@@ -50,7 +50,8 @@ from apps.api.compliance.trial_access import trial_blocker
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
-from apps.api.db.session import tenant_session
+from apps.api.db.holding import clients_holding
+from apps.api.db.session import enter_tenant, untenanted_session
 from apps.api.engine.number_papers import (
     CERTIFICATES,
     CertificateKind,
@@ -634,11 +635,15 @@ async def journeys(directory: AsyncSession, *, prefer: EngineName | None) -> lis
     the ones we can move first."""
     tenants = [UUID(str(t)) for t in (await directory.scalars(text(_CLIENTS_SQL))).all()]
     found: list[Journey] = []
-    for tenant_id in tenants:
-        async with tenant_session(tenant_id) as session:
+    holding = await clients_holding(directory, "new_numbers")
+    async with untenanted_session() as session:
+        for tenant_id in tenants:
+            if tenant_id not in holding:
+                continue
+            await enter_tenant(session, tenant_id)
             journey = await read_journey(session, tenant_id=tenant_id, prefer=prefer)
-        if journey.task is not None or journey.new_numbers or journey.old_numbers:
-            found.append(journey)
+            if journey.task is not None or journey.new_numbers or journey.old_numbers:
+                found.append(journey)
     return sorted(found, key=lambda j: (_TURN_ORDER[j.turn], j.client.casefold()))
 
 
@@ -661,12 +666,16 @@ async def clients_to_move(directory: AsyncSession, *, on: EngineName) -> ToMove:
     is that list's alone (`journeys`)."""
     clients = without = 0
     tenants = [UUID(str(t)) for t in (await directory.scalars(text(_CLIENTS_SQL))).all()]
-    for tenant_id in tenants:
-        async with tenant_session(tenant_id) as session:
+    holding = await clients_holding(directory, "numbers")
+    async with untenanted_session() as session:
+        for tenant_id in tenants:
+            if tenant_id not in holding:
+                continue
+            await enter_tenant(session, tenant_id)
             held = await held_numbers(session)
-        if left_on_another(held, on=on):
-            clients += 1
-            without += not any(n.engine == on for n in held)
+            if left_on_another(held, on=on):
+                clients += 1
+                without += not any(n.engine == on for n in held)
     return ToMove(clients=clients, without=without)
 
 

@@ -59,10 +59,11 @@ groups; `MAX_CALLS` bounds that and a run that hits it says so (`complete=False`
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
-from typing import Any, Literal, get_args
+from typing import Any, Literal, NamedTuple, get_args
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -81,7 +82,11 @@ MAX_WINDOW_DAYS = 90
 P90_MIN_CALLS = 10
 
 #: Calls read per report. Above it the report covers the most recent `MAX_CALLS` and says so.
-MAX_CALLS = 100_000
+#: A call with its turns is about 8 KB here, and the api is one process beside every client's
+#: dashboard.
+MAX_CALLS = 20_000
+#: Read this many at a time, so that nobody else's request waits behind the whole window.
+_ROWS_AT_ONCE = 100
 
 #: The per-agent tables and the worst-calls list are cut to these, worst first. Clients,
 #: tiers and days are bounded by the client list, the two rungs and the window.
@@ -131,6 +136,22 @@ _SCAN_SQL = text(
 )
 
 
+class _Turn(NamedTuple):
+    """What the split takes from a `TurnTiming`: a tenth of its size, and a window holds
+    hundreds of thousands."""
+
+    answer_ms: int | None
+    first_sound_ms: int | None
+    first_sound_kind: str | None
+    answer_estimated: bool
+    wait_before_decision_ms: int | None
+    recogniser_ms: int | None
+    ear_check_ms: int | None
+    model_first_sentence_ms: int | None
+    voice_ms: int | None
+    model_asked_ms: int | None
+
+
 @dataclass(frozen=True, slots=True)
 class _Call:
     tenant_id: UUID
@@ -174,7 +195,7 @@ class _Call:
     cold_start: bool = False
     opening_made_ahead: bool = False
     #: The call's timed turns; empty when none were fetched.
-    timeline: tuple[TurnTiming, ...] = ()
+    timeline: tuple[TurnTiming | _Turn, ...] = ()
 
     @property
     def measured(self) -> bool:
@@ -602,7 +623,10 @@ def _call(row: Row[Any]) -> _Call:
         cold_start=bool(m["cold_start"]),
         opening_made_ahead=bool(m["opening_made_ahead"]),
         voice_settings=m["voice_settings"] if isinstance(m["voice_settings"], dict) else None,
-        timeline=timeline_turns(m["timeline"]),
+        timeline=tuple(
+            _Turn(*(getattr(turn, name) for name in _Turn._fields))
+            for turn in timeline_turns(m["timeline"])
+        ),
     )
 
 
@@ -811,14 +835,18 @@ async def reply_time_report(
     """The window's report. `directory` must be an `admin_session()` (module docstring)."""
     window = max(1, min(days, MAX_WINDOW_DAYS))
     since = datetime.now(UTC) - timedelta(days=window)
-    rows = (await directory.execute(_SCAN_SQL, {"since": since, "cap": MAX_CALLS + 1})).all()
-    calls = [_call(row) for row in rows[:MAX_CALLS]]
-    return build_report(
-        calls,
+    rows = await directory.stream(_SCAN_SQL, {"since": since, "cap": MAX_CALLS + 1})
+    calls: list[_Call] = []
+    async for some in rows.partitions(_ROWS_AT_ONCE):
+        calls += [_call(row) for row in some]
+        await asyncio.sleep(0)
+    return await asyncio.to_thread(
+        build_report,
+        calls[:MAX_CALLS],
         days=window,
         typical_target_ms=get_settings().reply_time_typical_target_ms,
         slow_target_ms=get_settings().reply_time_slow_target_ms,
-        complete=len(rows) <= MAX_CALLS,
+        complete=len(calls) <= MAX_CALLS,
     )
 
 

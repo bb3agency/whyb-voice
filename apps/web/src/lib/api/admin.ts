@@ -22,7 +22,10 @@ import {
   type UseQueryResult,
 } from "@tanstack/react-query";
 
+import { serverNow } from "@/lib/serverClock";
+
 import { apiRequest } from "./client";
+import { untilRefused } from "./queryRetry";
 import {
   CLIENT_HEALTH_PATH,
   CLIENT_HEALTH_QUERY_KEY,
@@ -100,6 +103,8 @@ export interface TenantDirectoryQuery {
   planTier?: string;
   sort?: DirectorySort;
   offset?: number;
+  /** Fewer rows than a page, for a list that shows fewer: the server works out each one. */
+  limit?: number;
 }
 
 /** One page of the roster, and the size of the set it is a page of. */
@@ -123,7 +128,7 @@ export type TenantDirectoryPage = Schemas["TenantDirectoryPage"];
  * queue uses for the same reason.
  */
 export function useTenants(query: TenantDirectoryQuery = {}): UseQueryResult<TenantDirectoryPage> {
-  const { q = "", status = "", planTier = "", sort = "recent", offset = 0 } = query;
+  const { q = "", status = "", planTier = "", sort = "recent", offset = 0, limit } = query;
   // ONLY WHAT DIFFERS FROM THE DEFAULT goes on the wire, so an unnarrowed directory is
   // the bare path. `DIRECTORY_PAGE_SIZE` and `sort` are omitted when they match what the
   // route already applies (`admin/routes.py`: `limit=25`, `sort=recent`) — the two
@@ -141,10 +146,11 @@ export function useTenants(query: TenantDirectoryQuery = {}): UseQueryResult<Ten
     // whose default has moved.
     search.set("limit", String(DIRECTORY_PAGE_SIZE));
   }
+  if (limit) search.set("limit", String(limit));
   const suffix = search.toString();
   const path = suffix ? `/v1/admin/tenants?${suffix}` : "/v1/admin/tenants";
   return useQuery({
-    queryKey: ["admin", "tenants", { q: q.trim(), status, planTier, sort, offset }],
+    queryKey: ["admin", "tenants", { q: q.trim(), status, planTier, sort, offset, limit }],
     queryFn: () => apiRequest<TenantDirectoryPage>(adminSession(), path),
     refetchInterval: livePoll(60_000),
     // The rows of the previous page stay on screen while the next one loads, so paging
@@ -194,9 +200,19 @@ export function useClientHealth(): UseQueryResult<ClientHealthBoard> {
   return useQuery({
     queryKey: CLIENT_HEALTH_QUERY_KEY,
     queryFn: () => apiRequest<ClientHealthBoard>(adminSession(), CLIENT_HEALTH_PATH),
-    refetchInterval: livePoll(120_000),
+    // After a quiet time the first answer is up to half an hour old, and this visit is what has
+    // the worker make a new one within two minutes (`admin/health.refresh_board_when_due`).
+    refetchInterval: untilRefused((query) =>
+      isOldBoard(query.state.data) ? 15_000 : livePoll(120_000)(query),
+    ),
   });
 }
+
+/** Past the worker's own pace while the board is read, with room for one late refresh. */
+const OLD_BOARD_MS = 5 * 60_000;
+
+export const isOldBoard = (board: ClientHealthBoard | undefined): boolean =>
+  board !== undefined && serverNow() - Date.parse(board.computed_at) > OLD_BOARD_MS;
 
 /**
  * ONE client's health (`GET /v1/admin/client-health/{id}`): the board's judgement for that
@@ -213,11 +229,22 @@ export function useTenantHealth(tenantId: string): UseQueryResult<TenantHealth> 
   });
 }
 
+/**
+ * One client's directory row. Opened from the list, the row just pressed stands in while this is
+ * read (`placeholderData`, so it is always read), and the client's page and all it asks for start
+ * at once instead of after this answer.
+ */
 export function useTenant(tenantId: string): UseQueryResult<TenantSummary> {
+  const client = useQueryClient();
   return useQuery({
     queryKey: ["admin", "tenant", tenantId],
     queryFn: () => apiRequest<TenantSummary>(adminSession(), `/v1/admin/tenants/${tenantId}`),
     enabled: Boolean(tenantId),
+    placeholderData: () =>
+      client
+        .getQueriesData<TenantDirectoryPage>({ queryKey: ["admin", "tenants"] })
+        .flatMap(([, page]) => page?.rows ?? [])
+        .find((row) => row.id === tenantId),
   });
 }
 

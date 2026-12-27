@@ -69,7 +69,12 @@ from apps.api.billing.rates import VoiceTier
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.db.session import admin_session, tenant_session
+from apps.api.db.holding import clients_holding
+from apps.api.db.session import (
+    admin_session,
+    enter_tenant,
+    untenanted_session,
+)
 from apps.api.engine.acting import acting_engine_name
 from apps.api.engine.catalogue import (
     HostedVoice,
@@ -1108,14 +1113,20 @@ async def _agents_on(
     on a picker or call path."""
     async with admin_session() as directory:
         tenants = (await directory.execute(text(_LIVE_TENANTS_SQL))).all()
+        holding = await (
+            clients_holding(directory, "voices", voices)
+            if prefix is None
+            else clients_holding(directory, "voice_prefix", [prefix])
+        )
     found: list[AgentOnVoice] = []
-    for tenant_id, tenant_name in tenants:
-        remaining = limit - len(found)
-        if remaining <= 0:
-            break
-        if unless(tenant_id):
-            continue
-        async with tenant_session(tenant_id) as scoped:
+    async with untenanted_session() as scoped:
+        for tenant_id, tenant_name in tenants:
+            remaining = limit - len(found)
+            if remaining <= 0:
+                break
+            if tenant_id not in holding or unless(tenant_id):
+                continue
+            await enter_tenant(scoped, tenant_id)
             rows = (
                 await scoped.execute(
                     text(_AGENTS_ON_VOICE_SQL),
@@ -1127,24 +1138,24 @@ async def _agents_on(
                     },
                 )
             ).all()
-        if unspoken_only:
-            rows = [
-                row
-                for row in rows
-                if row[2] == "live" and not _speaks_main_language(row[3], str(row[4]))
-            ][:remaining]
-        found.extend(
-            AgentOnVoice(
-                tenant_id=tenant_id,
-                tenant_name=str(tenant_name),
-                agent_id=agent_id,
-                agent_name=str(name),
-                status=str(status),
-                use=use_of(str(status)),
-                unspoken_language=str(language) if unspoken_only else None,
+            if unspoken_only:
+                rows = [
+                    row
+                    for row in rows
+                    if row[2] == "live" and not _speaks_main_language(row[3], str(row[4]))
+                ][:remaining]
+            found.extend(
+                AgentOnVoice(
+                    tenant_id=tenant_id,
+                    tenant_name=str(tenant_name),
+                    agent_id=agent_id,
+                    agent_name=str(name),
+                    status=str(status),
+                    use=use_of(str(status)),
+                    unspoken_language=str(language) if unspoken_only else None,
+                )
+                for agent_id, name, status, _voice, language in rows
             )
-            for agent_id, name, status, _voice, language in rows
-        )
     return _live_first(found)
 
 
