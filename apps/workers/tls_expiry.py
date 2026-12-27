@@ -1,15 +1,13 @@
 """The `tls_certificate_expiring` alarm — OPERATIONS §4's "cert/domain expiry", ours half.
 
-WHAT WAS WRONG. §4 lists cert expiry among the things that trigger an alert and nothing
-raised one. Every public surface of this platform — the client dashboard, the admin
-console, the API and the webhook receiver the voice engine posts into — is terminated by
-ONE certbot lineage on the deployment host (`infra/nginx/whyb.conf.template`: all four
-server blocks read `${TLS_LIVE_DIR}/fullchain.pem`). If that lineage stops renewing, all
-four go down together, and the only thing that would have told us is gone: **Let's Encrypt
-stopped sending expiration notification emails on 4 June 2025**
-(https://letsencrypt.org/2025/01/22/ending-expiration-emails/), having previously sent
-them at 20 days and 7 days. There is now nothing between a broken renewal and an outage
-except a check we write.
+Every public surface of this platform (the client dashboard, the admin console, the API and the
+receiver the phone company posts into) is terminated by ONE certificate on the deployment host
+(`infra/nginx/whyb.conf.template`: every server block reads `${TLS_LIVE_DIR}/fullchain.pem`). When
+it ends all of them go down together, as on 23 Nov 2026, and nobody else warns us.
+
+Since that day it is Cloudflare's Origin CA certificate, valid to 2041, and nothing renews it
+(D-1037). What this catches now is another certificate put in its place, or an nginx that still
+holds an old one.
 
 WHY IT HANDSHAKES WITH THE ORIGIN AND NOT WITH THE PUBLIC NAME
 ---------------------------------------------------------------
@@ -26,12 +24,9 @@ right `server` block and therefore the right certificate is selected. nginx appl
 Cloudflare-only `deny all` at the HTTP layer, after the handshake, so the certificate is
 readable from here even though a request from here would be refused.
 
-THIS IS STRICTLY STRONGER THAN READING THE PEM FILE, which was the other candidate. A
-file read proves certbot wrote a certificate; a handshake proves nginx is SERVING it.
-Those differ in exactly the failure `infra/nginx/README.md` §4.3 warns about — `certonly`
-never touches nginx, so a renewal without `--deploy-hook "systemctl reload nginx"` leaves
-a fresh file on disk and an expiring certificate on the wire. It also needs no bind mount
-and no root-readable `/etc/letsencrypt/archive`.
+THIS IS STRICTLY STRONGER THAN READING THE PEM FILE, which was the other candidate. A file read
+proves what is on the disk; a handshake proves what nginx is SERVING, and the two differ until nginx
+is reloaded. It also needs no bind mount of the directory that holds the key.
 
 WHY VERIFICATION IS OFF
 ------------------------
@@ -44,14 +39,7 @@ and the only thing done with it is arithmetic.
 
 THE THRESHOLD
 --------------
-21 days. Certbot renews when less than a third of the lifetime remains — 30 days for the
-90-day Let's Encrypt certificate this deployment uses (certbot >= 4.0; it was a flat 30
-days before that) — and `certbot.timer` tries twice a day. Nine days past the first
-attempt is therefore about eighteen failed renewals: comfortably past any transient DNS,
-rate-limit or webroot problem, so an alert here is a real breakage rather than a slow
-Tuesday. It still leaves three weeks, and it is earlier than the 20-day notice Let's
-Encrypt itself used to send, so the operator is told no later than they used to be by a
-service that no longer exists.
+21 days: three weeks to replace a certificate by hand, which takes minutes.
 
 WHAT IS NOT HERE, AND WHY
 --------------------------
@@ -60,9 +48,6 @@ WHAT IS NOT HERE, AND WHY
   registrant, and the remedy is a payment nothing in this repo can make. Implementing an
   RDAP poll would produce a number we cannot act on programmatically and a second thing
   to be wrong about. It is named in OPERATIONS §4 as external, beside the Cloudflare zone.
-* **The Cloudflare Origin CA certificate** on nginx's `default_server`. It is issued once
-  with a 15-year lifetime and is not renewed by anything, so it has no silent-failure
-  mode — the class of failure this alarm exists for does not apply to it.
 """
 
 from __future__ import annotations
@@ -82,8 +67,7 @@ from apps.api.core.settings import get_settings
 
 log = get_logger(__name__)
 
-#: See the module docstring: nine days and ~18 renewal attempts past certbot's own
-#: trigger, and no later than the 20-day notice Let's Encrypt used to send.
+#: Three weeks to put another one there by hand (module docstring).
 EXPIRY_ALERT_DAYS = 21
 
 #: The handshake budget. This is a cron with nothing waiting on it, so the number is
@@ -194,8 +178,8 @@ async def check_tls_expiry(ctx: dict[str, Any]) -> str:
         "tls_certificate_expiring",
         detail=(
             f"the certificate served for {hostname} {when} "
-            f"({certificate.not_valid_after_utc:%Y-%m-%d}); certbot renews at 30 days, "
-            f"so renewal has been failing for about {30 - days} day(s)"
+            f"({certificate.not_valid_after_utc:%Y-%m-%d}). Ours was made to last until 2041 and "
+            "nothing renews it, so another one was put there or nginx still holds an old one"
         ),
         host=hostname,
     )

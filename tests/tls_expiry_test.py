@@ -154,9 +154,7 @@ async def test_a_healthy_certificate_raises_nothing(
 async def test_a_certificate_inside_the_window_pages(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, alerts: _Alerts
 ) -> None:
-    """Certbot renews at 30 days and tries twice a day, so 21 days remaining is about
-    eighteen failed renewals — past any transient failure, and still three weeks of
-    runway."""
+    """Three weeks to put another certificate there by hand."""
     origin = _Origin(*_self_signed(tmp_path, days_remaining=tls_expiry.EXPIRY_ALERT_DAYS - 1))
     try:
         _point_at(monkeypatch, origin.address)
@@ -167,6 +165,8 @@ async def test_a_certificate_inside_the_window_pages(
     assert alerts.codes() == ["tls_certificate_expiring"]
     _, _, detail, ids = alerts.calls[0]
     assert HOSTNAME in detail
+    # Nothing renews this certificate (D-1037), so no advice may speak of a renewal that failed.
+    assert "certbot" not in detail and "renewal" not in detail
     assert ids == {"host": HOSTNAME}
 
 

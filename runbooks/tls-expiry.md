@@ -1,14 +1,14 @@
 # The certificate is about to expire (or we cannot see it)
 
 **Alarms:** `tls_certificate_expiring`, `tls_certificate_unreadable`.
-**Blast radius when it lands:** all four public surfaces at once — `app.` (client
-dashboard), `admin.` (console), `api.` and `hooks.` (the voice engine's webhook
-receiver). They share ONE certbot lineage (`infra/nginx/whyb.conf.template`), so they
-do not fail one at a time.
+**What it takes down:** every address at once: `app.` (client dashboard), `admin.`, `api.` and
+`hooks.` (the phone company's way in). They all use one certificate.
 
-**Nobody else is watching.** Let's Encrypt stopped sending expiration notices on
-4 June 2025. The daily `check_tls_expiry` cron (`apps/workers/tls_expiry.py`) is the only
-thing between a broken renewal and an outage.
+**Which certificate:** since 23 Nov 2026 (D-1037) the one Cloudflare made for this server ("Origin
+certificate", for `whybvoice.com` and `*.whybvoice.com`), at `/etc/ssl/whyb/live/fullchain.pem`. It
+was made to last until 2041 and **nothing renews it**. Let's Encrypt and certbot are switched off here:
+do not start them again. So this alarm does not mean that a renewal failed. It means that another
+certificate than ours was put there, or that ours really is at its end.
 
 ## 0. What the alarm actually measured
 
@@ -22,58 +22,45 @@ serving right now**.
 That distinction matters for triage: this alarm can fire while the site still looks fine
 from a browser. It is telling you what Cloudflare will start rejecting with a 526.
 
-## 1. `tls_certificate_expiring` — how many days are left?
+## 1. `tls_certificate_expiring`: put a good one there
 
-The alert body carries the day count and the expiry date. The threshold is 21 days, and
-certbot renews at 30, so **renewal has already been failing for at least a week** —
-roughly eighteen attempts, twice a day. This is never a transient failure.
-
-On the host:
+**Look first.** What is on the server, and what nginx really shows:
 
 ```
-sudo certbot certificates                 # what certbot thinks it has
-sudo certbot renew --dry-run              # does issuance work at all?
-sudo systemctl status certbot.timer       # is anything even trying?
-journalctl -u certbot --since '10 days ago'
+sudo openssl x509 -in /etc/ssl/whyb/live/fullchain.pem -noout -subject -enddate -ext subjectAltName
+openssl s_client -connect 127.0.0.1:443 -servername hooks.whybvoice.com </dev/null 2>/dev/null | openssl x509 -noout -enddate
 ```
 
-The three failures that produce this alarm, in the order they actually happen:
+- **The file ends years from now, and nginx shows an earlier day:** nginx still holds the old one.
+  `sudo nginx -t && sudo systemctl reload nginx`, then the second line again. Done.
+- **The file itself is wrong:** the certificate Cloudflare made is also kept beside it. If
+  `sudo openssl x509 -in /etc/ssl/whyb/origin.pem -noout -enddate` ends years from now, put it back:
 
-1. **The ACME challenge cannot be served.** `/.well-known/acme-challenge/` must be served
-   from `ACME_WEBROOT` before any redirect. Test it by hand:
-   `curl -I http://api.<domain>/.well-known/acme-challenge/probe` — a 301 to HTTPS means
-   the challenge location is being shadowed and every renewal has been failing on it.
-2. **Cloudflare is in the way.** The challenge is HTTP-01 through the proxy; a rule that
-   redirects or blocks the path breaks it. Check the zone's rules, not the host.
-3. **The renewal worked and nginx never read it.** `certonly` does not touch nginx. If
-   `certbot certificates` shows a fresh expiry and this alarm still fires, the running
-   server is holding the old file — that is exactly the failure this check exists to
-   catch, because a file-based check would have reported green.
-   `renew_hook =` must appear in `/etc/letsencrypt/renewal/<lineage>.conf`
-   (`infra/nginx/README.md` §4.3). Fix: `sudo systemctl reload nginx`, then add the hook
-   so it does not happen again.
+  ```
+  sudo install -m 0600 /etc/ssl/whyb/origin.pem /etc/ssl/whyb/live/fullchain.pem
+  sudo install -m 0600 /etc/ssl/whyb/origin.key /etc/ssl/whyb/live/privkey.pem
+  sudo nginx -t && sudo systemctl reload nginx
+  ```
+- **Both are at their end, or lost:** make a new one in Cloudflare (the zone `whybvoice.com`, SSL/TLS,
+  Origin Server, Create certificate, for `whybvoice.com` and `*.whybvoice.com`), and put it in place
+  with the box of `runbooks/whyb-cutover.md` §8, whose last two lines prove that the key belongs to
+  it. Then `sudo nginx -t && sudo systemctl reload nginx`. The call loop's own server has a
+  certificate of its own: `runbooks/voice-worker.md`, "Looking after the server".
 
-**Never run `certbot --nginx`** — it rewrites templated config (DEPLOYMENT §10).
-
-After a fix, confirm with the same measurement the alarm uses rather than with a browser:
-
-```
-openssl s_client -connect 127.0.0.1:443 -servername hooks.<domain> </dev/null 2>/dev/null \
-  | openssl x509 -noout -enddate
-```
+After any of them, run the second line of "Look first" again: it is what the alarm measures.
 
 ## 2. If it has already expired
 
 Cloudflare answers 526 for every proxied hostname: the dashboard, the console, the API and
 the webhook receiver are all down. Order of recovery:
 
-1. Reissue and reload nginx (above). This is the only real fix.
+1. Put a good certificate there and reload nginx (§1). This is the only real fix.
 2. **Do not** switch the zone to Flexible to "get it back". That serves client traffic over
    an unencrypted origin leg, which is a data-protection incident on a platform holding
    callers' phone numbers.
-3. Voice calls already in progress are unaffected — they run inside the rented engine. What
-   is lost is the post-call webhook, and D-31's reconciliation poller re-drives those once
-   `hooks.` answers again. Expect a burst of repairs; that is the design working.
+3. A call under way goes on. New ones are not answered while it lasts: Plivo and our call loop both
+   ask these addresses. What a finished call still had to report is sent again for about eleven
+   minutes; after that the call is settled from Plivo's records, without its transcript.
 
 ## 3. `tls_certificate_unreadable` — we could not see it at all
 
@@ -99,6 +86,3 @@ certificate nobody is watching, and the expiry alarm cannot fire while this one 
   the registrant. Nothing in this repo can renew it. Keep the registrar's contact address
   one a human reads (OPERATIONS §4, external items).
 - **The Cloudflare edge certificate.** Cloudflare's own, renewed by them.
-- **The Cloudflare Origin CA certificate** on nginx's `default_server`: issued once with a
-  15-year lifetime, so it has no silent-renewal failure mode. It is deliberately not
-  checked.
