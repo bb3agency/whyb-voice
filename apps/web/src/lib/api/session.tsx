@@ -61,18 +61,19 @@
  * two independent runtimes rather than parameterising one.
  */
 
-import { Suspense, createContext, useContext, useMemo, type ReactNode } from "react";
+import { Suspense, createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
 
 import { useSearchParams } from "next/navigation";
 
 import { ViewAsGrantsOwner } from "@/components/admin/viewAsGrantsOwner";
 import { LateStepUpPrompt } from "@/components/authn/lateStepUpPrompt";
 import { AdminSessionGate, AdminSessionProvider } from "@/lib/authn/adminSession";
-import { ClientSessionGate, ClientSessionProvider } from "@/lib/authn/clientSession";
+import { ClientSessionGate, ClientSessionProvider, useClientSession as useRealmStatus } from "@/lib/authn/clientSession";
 import { clientRealmSession } from "@/lib/authn/realmSessions";
 
 import { viewAsSession, viewAsStartUrl } from "./operatorSession";
 import { type Session } from "./client";
+import { dropEarly, settleEarly } from "./early";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
 
 /** `/c/<slug>?view=admin` — set by the admin console's "View as client" link. */
@@ -220,6 +221,7 @@ function Resolver({
     </AdminSessionProvider>
   ) : (
     <ClientSessionProvider>
+      <EarlyAnswers session={value.session} />
       <ClientSessionGate landmark pending={pending}>
         {/* The client realm's code prompt (D-730): exports, integration credentials and
             outbound webhook endpoints ask for a code typed for that one action. */}
@@ -228,6 +230,17 @@ function Resolver({
       </ClientSessionGate>
     </ClientSessionProvider>
   );
+}
+
+/** Ends the early reads (`earlyScript.ts`) once the session has said yes, or at once when it has not. */
+function EarlyAnswers({ session }: { session: Session }) {
+  const { status } = useRealmStatus();
+  useEffect(() => {
+    if (status === "restoring") return undefined;
+    if (status === "ready") return settleEarly((request) => session.realm?.carry(request) ?? request);
+    return dropEarly();
+  }, [status, session]);
+  return null;
 }
 
 /**

@@ -15,6 +15,7 @@
 import { AUTH_MODE_ENV, IS_PRODUCTION_BUILD } from "@/lib/authn/mode";
 import { createSseParser, type SseEvent } from "@/lib/copilot/sse";
 
+import { takeEarly } from "./early";
 import type { components } from "./schema";
 import { noteServerTime } from "@/lib/serverClock";
 
@@ -873,6 +874,17 @@ export async function apiRequest<T>(
   return sendRequest<T>(session, path, options);
 }
 
+/** `fetch`, or for a GET the answer this page asked for before its code had arrived (`earlyScript.ts`). */
+export function send(url: string, init: RequestInit): Promise<Response> {
+  const early = init.method === "GET" ? takeEarly(url, init.signal) : null;
+  if (early === null) return fetch(url, init);
+  // An early request the network lost says nothing about the next one.
+  return early.catch((cause: unknown) => {
+    if (init.signal?.aborted) throw cause;
+    return fetch(url, init);
+  });
+}
+
 /** How `openEventStream` is asked for one stream. */
 export interface EventStreamOptions {
   /** `GET` unless the stream answers a request with a body (`POST /v1/copilot/ask`). */
@@ -946,7 +958,7 @@ export async function openEventStream(
   try {
     let response: Response;
     try {
-      response = await fetch(apiUrl(address), {
+      response = await send(apiUrl(address), {
         method,
         headers,
         credentials: "include",
@@ -1195,7 +1207,7 @@ async function sendRequest<T>(
     const sentOffline = knownOffline();
     let response: Response;
     try {
-      response = await fetch(apiUrl(address), {
+      response = await send(apiUrl(address), {
         method,
         headers,
         // THE CREDENTIAL, in the deployed case (D-177). The realm's session is an HttpOnly,
