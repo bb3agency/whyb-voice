@@ -541,8 +541,8 @@ async def _running_campaign(
 
 
 async def _census() -> tuple[int, set[uuid.UUID], set[uuid.UUID]]:
-    """(organizations, dispatchable tenants, tenants with a running campaign or a stopped
-    campaign whose last call still needs settling).
+    """(organizations, dispatchable tenants, tenants with a running campaign, a stopped
+    campaign whose last call still needs settling, or a planned one whose start has come).
 
     The last one is the set a correct tick may open, and it comes from `dispatch_scan()`
     itself — the only cross-tenant view of `campaigns` that exists without widening RLS
@@ -567,7 +567,11 @@ async def _census() -> tuple[int, set[uuid.UUID], set[uuid.UUID]]:
     return (
         int(orgs or 0),
         {uuid.UUID(str(row)) for row in routed},
-        {w.tenant_id for w in work if w.has_running_campaign or w.has_stopped_dialing},
+        {
+            w.tenant_id
+            for w in work
+            if w.has_running_campaign or w.has_stopped_dialing or w.has_due_schedule
+        },
     )
 
 
@@ -628,7 +632,7 @@ async def test_a_tick_opens_no_session_for_a_tenant_with_nothing_to_dial(
             f"the tick skipped {len(missed)} tenants with a running campaign, e.g. "
             f"{sorted(str(t) for t in missed)[:3]}"
         )
-        # ...and never open a tenant that has no running campaign on either side of the
+        # ...and never open a tenant with none of the three on either side of the
         # tick. THIS is the cost claim against the ambient database: `orgs_after`
         # organizations, `len(routed_after)` of them dispatchable, and a correct tick
         # touches only the handful that are actually dialling. No allowance is needed —
@@ -636,7 +640,7 @@ async def test_a_tick_opens_no_session_for_a_tenant_with_nothing_to_dial(
         # while the tick ran.
         idle_opened = set(visits.tenants) - (busy_before | busy_after)
         assert not idle_opened, (
-            f"the tick opened {len(idle_opened)} tenants with no running campaign, out of "
+            f"the tick opened {len(idle_opened)} tenants with no campaign to work on, out of "
             f"{orgs_after} organizations and {len(routed_after)} dispatchable tenants"
         )
         assert routed_before & routed_after, "sanity: the census must see a populated database"
