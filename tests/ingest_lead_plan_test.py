@@ -74,6 +74,7 @@ async def test_a_business_with_no_plan_starts_from_its_own_opening_hours() -> No
     assert (plan.hours_start, plan.hours_end) == (time(10, 0), time(20, 30))
     late = await _opening(tenant_id, {"fri": {"opens": "08:00", "closes": "23:00"}})
     assert (late.hours_start, late.hours_end) == lead_policy.DEFAULT_WINDOW
+    assert late.days == lead_policy.WEEKDAYS
     night = await _opening(tenant_id, {"fri": {"opens": "21:30", "closes": "23:00"}})
     assert (night.hours_start, night.hours_end) == lead_policy.DEFAULT_WINDOW
     assert await _opening(tenant_id, None) == lead_policy.DEFAULT_PLAN

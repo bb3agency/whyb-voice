@@ -12,12 +12,11 @@ from __future__ import annotations
 
 from typing import Final
 
-from whyb_shared.calling_window import DEFAULT_WINDOW
-
-from apps.api.ingest.models import WEEKDAYS
-
-_FIRST, _LAST = (f"'{moment:%H:%M}'" for moment in DEFAULT_WINDOW)
-_WEEK: Final = "ARRAY[" + ", ".join(f"'{day}'" for day in WEEKDAYS) + "]"
+#: `DEFAULT_WINDOW` and `models.WEEKDAYS` as SQL literals, spelled out because
+#: `scripts/check_raw_sql` reads a statement's text; `ingest_lead_plan_test` holds them equal.
+_FIRST: Final = "'09:00'"
+_LAST: Final = "'21:00'"
+_WEEK: Final = "ARRAY['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']"
 #: A stored time as `business_hours` reads one; the first five characters are `HH:MM`.
 _CLOCK: Final = "'^([01][0-9]|2[0-3]):[0-5][0-9]'"
 
