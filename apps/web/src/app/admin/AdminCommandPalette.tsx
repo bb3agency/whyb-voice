@@ -90,7 +90,8 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
     return () => clearTimeout(timer);
   }, [query]);
 
-  const directory = useTenants({ q: term });
+  // With nothing typed it is the Clients page's own read, which is usually here already.
+  const directory = useTenants({ q: term, limit: term ? MATCHED_CLIENTS : undefined });
   const tenantId = tenantIdOf(pathname);
   const here = useTenant(tenantId ?? "");
   const client = tenantId ? here.data : undefined;

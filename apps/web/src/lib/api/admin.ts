@@ -506,6 +506,8 @@ export interface TenantDirectoryQuery {
   planTier?: string;
   sort?: DirectorySort;
   offset?: number;
+  /** Fewer rows than a page, for a list that shows fewer: the server works out each one. */
+  limit?: number;
 }
 
 /** One page of the roster, and the size of the set it is a page of. */
@@ -529,7 +531,7 @@ export type TenantDirectoryPage = Schemas["TenantDirectoryPage"];
  * queue uses for the same reason.
  */
 export function useTenants(query: TenantDirectoryQuery = {}): UseQueryResult<TenantDirectoryPage> {
-  const { q = "", status = "", planTier = "", sort = "recent", offset = 0 } = query;
+  const { q = "", status = "", planTier = "", sort = "recent", offset = 0, limit } = query;
   // ONLY WHAT DIFFERS FROM THE DEFAULT goes on the wire, so an unnarrowed directory is
   // the bare path. `DIRECTORY_PAGE_SIZE` and `sort` are omitted when they match what the
   // route already applies (`admin/routes.py`: `limit=25`, `sort=recent`) — the two
@@ -547,10 +549,11 @@ export function useTenants(query: TenantDirectoryQuery = {}): UseQueryResult<Ten
     // whose default has moved.
     search.set("limit", String(DIRECTORY_PAGE_SIZE));
   }
+  if (limit) search.set("limit", String(limit));
   const suffix = search.toString();
   const path = suffix ? `/v1/admin/tenants?${suffix}` : "/v1/admin/tenants";
   return useQuery({
-    queryKey: ["admin", "tenants", { q: q.trim(), status, planTier, sort, offset }],
+    queryKey: ["admin", "tenants", { q: q.trim(), status, planTier, sort, offset, limit }],
     queryFn: () => apiRequest<TenantDirectoryPage>(adminSession(), path),
     refetchInterval: livePoll(60_000),
     // The rows of the previous page stay on screen while the next one loads, so paging
