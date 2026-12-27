@@ -14,6 +14,11 @@ from uuid import UUID
 import pytest
 from apps.api.billing import spend_routes
 from apps.api.billing.attribution import month_trial_cost_inr, period_attribution
+from apps.api.billing.number_rental import (
+    charge_number_rental,
+    record_engine_number_rental,
+    today_ist,
+)
 from apps.api.billing.service import current_billing_month
 from apps.api.billing.trials import start_trial
 from apps.api.db.base import uuid7
@@ -314,3 +319,47 @@ async def test_the_margin_counts_a_converted_trials_calls_like_its_cost() -> Non
     assert period.calls == 2 and period.minutes == Decimal("3.00")
     assert margin["calls"] == period.calls
     assert margin["minutes_used"] == period.minutes
+
+
+# ---------------------------------------------------------------- a number, in a gift trial
+
+
+async def test_a_number_the_client_pays_rent_for_is_not_a_trials_cost() -> None:
+    """A gift trial running when the month's number costs are written took ₹250 of the client's own
+    number for its cost: the paid margin then kept the rent and lost what the number cost us."""
+    tenant_id, _agent_id = await _spend_tenant(monthly_fee=None)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE organizations SET plan_tier = 'prepaid' WHERE id = :t"), {"t": tenant_id}
+        )
+    today, month = today_ist(), current_billing_month()
+    paid, waived = uuid7(), uuid7()
+    async with tenant_session(tenant_id) as session:
+        await charge_number_rental(
+            session,
+            tenant_id=tenant_id,
+            number_id=paid,
+            anchor=today,
+            period_start=today,
+            inr_per_month=Decimal("499"),
+        )
+    await _open_trial(tenant_id, started=datetime.now(UTC) - timedelta(seconds=1))
+    async with tenant_session(tenant_id) as session:
+        for number, cost in ((paid, "250"), (waived, "40")):
+            await record_engine_number_rental(
+                session,
+                tenant_id=tenant_id,
+                number_id=number,
+                month=month,
+                inr_per_month=Decimal(cost),
+                provider="pipecat",
+            )
+
+    body = await _admin_spend(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        fleet_figure = await month_trial_cost_inr(session, tenant_id=tenant_id, month=month)
+
+    assert body["revenue_inr"] == "499.00"
+    assert body["trial_cost_inr"] == "40.00", "only the number whose rent the trial waived"
+    assert body["paid_margin_inr"] == "249.00"
+    assert fleet_figure == Decimal("40.00"), "the board and the page must agree"

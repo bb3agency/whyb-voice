@@ -483,6 +483,38 @@ async def test_running_it_twice_corrects_once() -> None:
     assert len(await _rows(tenant_id)) == 3, "one correction row, not two"
 
 
+async def test_the_same_flip_typed_another_way_corrects_once() -> None:
+    tenant_id, agent_id = await _published_tenant()
+    await _metered_call(tenant_id, agent_id, source_currency="INR")
+    corrected = [
+        await correct_cost_unit.run(
+            currency="INR",
+            from_divisor=Decimal(typed),
+            to_divisor=Decimal("1"),
+            apply=True,
+            only_tenant=tenant_id,
+        )
+        for typed in ("100", "100.0", "1E+2")
+    ]
+    assert corrected == [1, 0, 0]
+
+
+async def test_a_flip_taken_back_leaves_our_cost_as_it_was() -> None:
+    """The second correction starts from what the first left, not from the rows alone."""
+    tenant_id, agent_id = await _published_tenant()
+    await _metered_call(tenant_id, agent_id, source_currency="INR")
+    before = await _our_cost(tenant_id)
+    for was, now in (("1", "100"), ("100", "1")):
+        await correct_cost_unit.run(
+            currency="INR",
+            from_divisor=Decimal(was),
+            to_divisor=Decimal(now),
+            apply=True,
+            only_tenant=tenant_id,
+        )
+    assert await _our_cost(tenant_id) == before
+
+
 async def test_a_flip_that_moves_nothing_writes_no_row() -> None:
     """A ₹0 correction is not evidence of anything and would only add noise to a ledger
     a human reads."""

@@ -154,6 +154,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.caps import lock_tenant_spend_state, recompute_capped
+from apps.api.billing.models import LEDGER_KEY_SINCE_SQL
 from apps.api.compliance.audit import write_audit
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
@@ -407,8 +408,10 @@ TRIAL_COVERED_META_KEY: Final = "trial_covered"
 #: 1. the meter's own stamp on a metered call row;
 #: 2. for a correction row (`unit_type = 'other'`, written later beside a call by
 #:    `cost_unit` or `engine_charges` and carrying no stamp), the stamp on its call's rows;
-#: 3. for a row with no stamp anywhere (metered before the stamp existed, a number's
-#:    rental, an AI row), `occurred_at` inside any trial window — which is exactly what the
+#: 3. for what a number costs us in a month, no when the client paid that month's rent: a gift
+#:    trial waives a rent that begins inside it, not one the wallet was debited for;
+#: 4. for a row with no stamp anywhere (metered before the stamp existed, a number whose rent
+#:    nobody paid, an AI row), `occurred_at` inside any trial window — which is exactly what the
 #:    meter asked of those rows when it wrote them. EVERY trial is consulted, not only the
 #:    newest: a call covered by an earlier trial stays covered after a later one opens.
 ON_TRIAL_ROW_SQL: Final = (
@@ -417,6 +420,10 @@ ON_TRIAL_ROW_SQL: Final = (
     "CASE WHEN usage_events.unit_type = 'other' AND usage_events.call_id IS NOT NULL THEN "
     f"(SELECT bool_or((m.meta ->> '{TRIAL_COVERED_META_KEY}')::boolean) FROM usage_events m "
     "WHERE m.tenant_id = usage_events.tenant_id AND m.call_id = usage_events.call_id) END, "
+    # The cost and the rent of one number for one month carry the same `number_rental.rental_ref`.
+    "CASE WHEN usage_events.unit_type = 'number_rental' AND EXISTS (SELECT 1 FROM credit_ledger r "
+    "WHERE r.tenant_id = usage_events.tenant_id AND r.reason = 'usage' "
+    f"AND r.ref = usage_events.ref AND r.occurred_at >= {LEDGER_KEY_SINCE_SQL}) THEN false END, "
     "EXISTS (SELECT 1 FROM tenant_trials tt WHERE tt.tenant_id = usage_events.tenant_id "
     "AND usage_events.occurred_at >= tt.started_at "
     "AND usage_events.occurred_at < LEAST(tt.ends_at, COALESCE(tt.ended_at, tt.ends_at))))"

@@ -252,6 +252,7 @@ from apps.api.billing.service import (
     payments_left_inr,
     purchase_lot_of_entry,
     rate_card_at,
+    rates_to_give_back_at,
     read_correctable_entry,
     read_recorded_payment,
     record_entry,
@@ -414,8 +415,8 @@ class AdjustmentOut(Strict):
     #: stopped, which `stops_dialling` above says in the other vocabulary.
     lot_shortfall_inr: Decimal
     #: THE LOT THIS CORRECTION OPENED, and only that (D-547). It is present exactly when
-    #: the correction CREDITED the client back, because that direction opens a fresh lot at
-    #: the list rates (a gift is spent at the standard price, plan §0 Q4). Taking credit
+    #: the correction CREDITED the client back, because that direction opens a fresh lot, at
+    #: the list rates or the lower ones the credit was bought at. Taking credit
     #: AWAY opens nothing: it restates the corrected purchase's own lot downwards or is
     #: spent off the queue, and both are movements of lots that already exist — the wallet
     #: read below is what shows their new state. `null` on both of those and on a replay.
@@ -1300,9 +1301,9 @@ async def record_adjustment(
         #   wallet overdraft, which the balance below is about to record anyway. An entry
         #   that opened no lot is spent off the queue at face value instead;
         # * crediting BACK corrects a `usage` row, and the minutes it charged for are
-        #   gone. There is nothing to restate, so it opens a fresh lot at the LIST rates
-        #   (plan §0 Q4 — a gift is spent at the standard price). It is `source='grant'`
-        #   rather than a sixth source value: no bank moved money for it, which is
+        #   gone. There is nothing to restate, so it opens a fresh lot, at the list rates or
+        #   the lower ones the credit was bought at (`rates_to_give_back_at`). It is
+        #   `source='grant'` rather than a sixth source value: no bank moved money for it, which is
         #   exactly what that value means, and inventing a source would need the CHECK,
         #   the Literal in `billing/lots.py` and a migration to move together for a
         #   distinction the `corrects_entry_id` on the row already carries.
@@ -1345,9 +1346,9 @@ async def record_adjustment(
                 tenant_id=tenant_id,
                 credits_inr=delta,
                 balance_after=balance.amount_inr,
-                rates=(
-                    await rate_card_at(scoped, tenant_id=tenant_id, at=datetime.now(UTC))
-                ).list_rates(),
+                rates=await rates_to_give_back_at(
+                    scoped, tenant_id=tenant_id, entry_id=target.entry_id, at=datetime.now(UTC)
+                ),
                 source="grant",
                 pack_id=None,
                 ledger_entry_id=written.entry_id,

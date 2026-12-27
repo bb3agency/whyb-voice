@@ -1636,6 +1636,37 @@ async def purchase_lot_of_entry(
     return None
 
 
+#: The lots one entry took credit from: those its debit was split over, the one an expiry closed.
+_LOTS_OF_ENTRY_SQL: Final = (
+    "SELECT l.clear_inr_per_min, l.studio_inr_per_min FROM credit_ledger e "
+    "JOIN credit_lots l ON l.tenant_id = e.tenant_id AND (CAST(l.id AS text) = e.meta->>'lot_id' "
+    "OR CAST(l.id AS text) IN (SELECT split->>'lot_id' FROM jsonb_array_elements(CASE "
+    "WHEN jsonb_typeof(e.meta->'lots') = 'array' THEN e.meta->'lots' "
+    "ELSE CAST('[]' AS jsonb) END) split) "
+    "OR CAST(l.ledger_entry_id AS text) = e.meta->>'corrects_entry_id') "
+    "WHERE e.tenant_id = :tid AND e.id = :eid"
+)
+
+
+async def rates_to_give_back_at(
+    session: AsyncSession, *, tenant_id: UUID, entry_id: UUID, at: datetime
+) -> LotRates:
+    """The rates credit an entry took is given back at: today's, or lower ones it was bought at.
+
+    Terms 6.1 holds a purchase's rates for its credit until it is spent, and what was charged by
+    mistake was never spent. At today's rates alone, credit bought before a price rise came back
+    buying fewer minutes than it was taken for. One entry may have drawn on several purchases and
+    is given back as one lot, so each voice takes the lowest of theirs."""
+    rates = (await rate_card_at(session, tenant_id=tenant_id, at=at)).list_rates()
+    rows = await session.execute(text(_LOTS_OF_ENTRY_SQL), {"tid": tenant_id, "eid": entry_id})
+    for clear, studio in rows.all():
+        rates = LotRates(
+            clear_inr_per_min=min(rates.clear_inr_per_min, Decimal(str(clear))),
+            studio_inr_per_min=min(rates.studio_inr_per_min, Decimal(str(studio))),
+        )
+    return rates
+
+
 @dataclass(frozen=True, slots=True)
 class LotDebit:
     """One debit as the lots answered it."""
@@ -4638,6 +4669,7 @@ __all__ = [
     "purchase_lot_of_entry",
     "rate_card_at",
     "rate_to_display",
+    "rates_to_give_back_at",
     "read_correctable_entry",
     "read_entry_by_ref",
     "read_recorded_payment",

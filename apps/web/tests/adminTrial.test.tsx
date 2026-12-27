@@ -286,6 +286,10 @@ describe("the trial control on the credits screen", () => {
       expect(text).toContain(gate);
     }
 
+    // A gift to a paying client runs its days: only a first payment ends a trial.
+    fireEvent.click(screen.getByRole("button", { name: /Why\?.*Free test-call minutes/ }));
+    expect(document.body.textContent).toContain("a paying client keeps it when it adds credit");
+
     await fillTrial("14");
     // FOR HOW LONG, on the button itself once the figure is known.
     expect(startButton().textContent).toContain("14");
