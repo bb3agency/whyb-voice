@@ -26,6 +26,7 @@ own. Nothing here is installed by hand in the normal case.
 | `snippets/whyb-tls.conf` | `/etc/nginx/snippets/` | TLS parameters |
 | `snippets/whyb-origin.conf` | `/etc/nginx/snippets/` | Cloudflare real-ip + origin lock |
 | `snippets/whyb-headers.conf` | `/etc/nginx/snippets/` | security response headers |
+| `snippets/whyb-gzip.conf` | `/etc/nginx/snippets/` | pressing the web's answers, for the three vhosts that serve it |
 | `snippets/whyb-proxy.conf` | `/etc/nginx/snippets/` | proxy headers and timeouts |
 
 **Two directories, and the split is not cosmetic.** Debian's `nginx.conf` auto-includes

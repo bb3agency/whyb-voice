@@ -167,6 +167,7 @@ server {
     include /etc/nginx/snippets/whyb-origin-pull-${CF_ORIGIN_PULL}.conf;
     include /etc/nginx/snippets/whyb-origin.conf;
     include /etc/nginx/snippets/whyb-headers.conf;
+    include /etc/nginx/snippets/whyb-gzip.conf;
 
     # Timeouts at SERVER scope, because `whyb-proxy.conf` deliberately sets none —
     # an include is textual, so a timeout in that file would land at location scope in
@@ -374,6 +375,7 @@ server {
     include /etc/nginx/snippets/whyb-origin-pull-${CF_ORIGIN_PULL}.conf;
     include /etc/nginx/snippets/whyb-origin.conf;
     include /etc/nginx/snippets/whyb-headers.conf;
+    include /etc/nginx/snippets/whyb-gzip.conf;
 
     # Timeouts at SERVER scope, because `whyb-proxy.conf` deliberately sets none —
     # an include is textual, so a timeout in that file would land at location scope in
@@ -544,6 +546,7 @@ server {
     include /etc/nginx/snippets/whyb-origin-pull-${CF_ORIGIN_PULL}.conf;
     include /etc/nginx/snippets/whyb-origin.conf;
     include /etc/nginx/snippets/whyb-headers.conf;
+    include /etc/nginx/snippets/whyb-gzip.conf;
 
     # Timeouts at SERVER scope, because `whyb-proxy.conf` deliberately sets none —
     # an include is textual, so a timeout in that file would land at location scope in
