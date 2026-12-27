@@ -266,6 +266,13 @@ describe("putting an agent on the voice platform for the first time", () => {
     ).toBeNull();
   });
 
+  it("says the longest call did not load, with a way to try again, instead of loading for ever", async () => {
+    nav.params = new URLSearchParams("section=limits");
+    await render({ [PENDING_PATH]: problem(500, { title: "Down" }) });
+    expect(await screen.findByText(/The longest call did not load/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+
   /**
    * `/v1/agents/lanes` supplies the call-cap box's `min`/`max`, so a FAILED read strips
    * the bounds off a control that stays pressable. Before this, the panel simply omitted

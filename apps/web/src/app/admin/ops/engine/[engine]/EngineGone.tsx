@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { GiveUpDialog } from "@/components/admin/giveUpDialog";
+import { ReadFailure } from "@/components/admin/readFailure";
 import { Panel } from "@/components/console/panel";
 import { formatCountOf } from "@/components/ui";
 import { useEngineGone, useLeftOnEngine, type EngineLeft } from "@/lib/api/engineSetup";
@@ -33,6 +34,16 @@ export function EngineGone({ engine, moving }: { engine: SwitchEngine; moving: b
   });
   const [asking, setAsking] = useState(false);
   const held = left.data;
+  if (!held && left.error != null)
+    return (
+      <Panel>
+        <ReadFailure
+          error={left.error}
+          what={`What is still recorded on ${engineInSentence(engine.label)} did not load.`}
+          onRetry={() => void left.refetch()}
+        />
+      </Panel>
+    );
   if (!held || held.working + held.routes + held.numbers === 0) return null;
   const inUse = held.working > 0;
   return (

@@ -268,6 +268,8 @@ export function AgentPromptScreen({ tenantId, agentId }: { tenantId: string; age
                         agentId={agentId}
                         slug={slug}
                         pending={pending.data}
+                        failed={pending.error}
+                        onRetry={() => void pending.refetch()}
                         write={write}
                       />
                       <ReplyLengthRow tenantId={tenantId} agentId={agentId} write={write} />

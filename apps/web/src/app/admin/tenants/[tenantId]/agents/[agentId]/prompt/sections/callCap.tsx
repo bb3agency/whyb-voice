@@ -8,7 +8,7 @@ import { NumberField } from "@/components/arc/number-field";
 import { SaveBar } from "@/components/console/saveBar";
 import { TEXT_ACTION } from "@/components/console/section";
 import { SettingRow } from "@/components/console/settingRow";
-import { Skeleton, formatCallCap, formatCount, formatINRExact } from "@/components/ui";
+import { ProblemNotice, Skeleton, formatCallCap, formatCount, formatINRExact } from "@/components/ui";
 import type { useAdminAccess } from "@/app/admin/access";
 import { useSetCallCap, useTenantLanes, type PendingState } from "@/lib/api/publishing";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
@@ -35,12 +35,17 @@ export function CallCapRows({
   agentId,
   slug,
   pending,
+  failed,
+  onRetry,
   write,
 }: {
   tenantId: string;
   agentId: string;
   slug: string;
   pending: PendingState | undefined;
+  /** Why `pending` did not load, or null while it is on its way. */
+  failed: unknown;
+  onRetry: () => void;
   write: ReturnType<typeof useAdminAccess>;
 }) {
   const lanes = useTenantLanes(slug);
@@ -52,7 +57,12 @@ export function CallCapRows({
   const savedCap = pending?.call_cap_is_platform_default ? null : (pending?.effective_call_cap_s ?? null);
   useUnsavedGuard(editing && seconds !== savedCap);
 
-  if (!pending) return <Skeleton rows={1} />;
+  if (!pending)
+    return failed != null ? (
+      <ProblemNotice what="The longest call did not load." error={failed} onRetry={onRetry} />
+    ) : (
+      <Skeleton rows={1} />
+    );
 
   const worstCase = save.data?.worst_case_call_cost_inr ?? pending.worst_case_call_cost_inr;
   const hasWorstCase = worstCase !== undefined && worstCase !== null;
