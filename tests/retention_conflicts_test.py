@@ -354,6 +354,11 @@ async def test_the_outcome_does_not_depend_on_which_worker_ran_last() -> None:
     tenant_id, agent_id = await _org()
     call_a = await _call(tenant_id, agent_id, days_ago=20, phone=phone_a)
     call_b = await _call(tenant_id, agent_id, days_ago=20, phone=phone_b)
+    # A file of its own, as every recorded call has: a destruction is scheduled for each file.
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE calls SET recording_url = 'recordings/b.wav' WHERE id = :c"), {"c": call_b}
+        )
     request_a = await _file_request(tenant_id, phone_a)
     request_b = await _file_request(tenant_id, phone_b)
 
