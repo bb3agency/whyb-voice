@@ -165,6 +165,11 @@ async def write_profile_wording(ctx: dict[str, Any], payload: dict[str, Any]) ->
     if not known:
         return "superseded"
     try:
+        async with tenant_session(tenant_id) as session:
+            if await business_known(session, tenant_id=tenant_id) != known:
+                # The answer would be thrown away (`_store`), so it is not paid for: the newer
+                # description queued its own writing.
+                return "superseded"
         description, vertical = await business_context(tenant_id)
         async with tenant_session(tenant_id) as session:
             tenant_leg = await account_assist_leg(session)

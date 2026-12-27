@@ -30,6 +30,7 @@ from whyb_shared.business_frame import BUSINESS_FRAME
 from apps.api.agents.assist_leg import account_assist_leg
 from apps.api.agents.business_fit import UNKNOWN, BusinessFit, business_fit
 from apps.api.agents.starter_plans import (
+    STAMP_KNOWN_SQL,
     STAMP_WRITE_SQL,
     STEP_FOCUS_MAX,
     STEP_TITLE_MAX,
@@ -159,10 +160,10 @@ async def _store(tenant_id: UUID, known: str, answer: JsonAnswer[dict[str, Plan]
                 await session.execute(
                     text(
                         "UPDATE organizations SET starter_plans = CAST(:plans AS jsonb) || "
-                        f"{STAMP_WRITE_SQL} "
+                        f"{STAMP_WRITE_SQL} || {STAMP_KNOWN_SQL} "
                         "WHERE id = :tid RETURNING id"
                     ),
-                    {"tid": tenant_id, "plans": plans_to_json(answer.value)},
+                    {"tid": tenant_id, "plans": plans_to_json(answer.value), "known": known},
                 )
             ).first()
         await crm_assist.meter_earlier(
@@ -188,6 +189,11 @@ async def write_starter_steps(ctx: dict[str, Any], payload: dict[str, Any]) -> s
     if not known:
         return "superseded"
     try:
+        async with tenant_session(tenant_id) as session:
+            if await business_known(session, tenant_id=tenant_id) != known:
+                # The answer would be thrown away (`_store`), so it is not paid for: the newer
+                # description queued its own writing.
+                return "superseded"
         description, vertical = await business_context(tenant_id)
         async with tenant_session(tenant_id) as session:
             tenant_leg = await account_assist_leg(session)
