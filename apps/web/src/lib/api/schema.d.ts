@@ -23435,7 +23435,7 @@ export interface components {
              * Fix
              * @enum {string}
              */
-            fix: "repaired" | "repairing" | "in_script" | "agent_repaired" | "testing" | "unseen" | "gone" | "earlier" | "owner_question" | "needs_pip" | "with_team";
+            fix: "repaired" | "repairing" | "in_script" | "agent_repaired" | "watching" | "testing" | "unseen" | "gone" | "earlier" | "owner_question" | "needs_pip" | "with_team";
             /** Instead */
             instead: string;
             /** Kind */
@@ -33007,7 +33007,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "repaired" | "repairing" | "in_script" | "agent_repaired" | "testing" | "unseen" | "gone" | "earlier" | "owner_question" | "needs_pip" | "with_team";
+            status: "repaired" | "repairing" | "in_script" | "agent_repaired" | "watching" | "testing" | "unseen" | "gone" | "earlier" | "owner_question" | "needs_pip" | "with_team";
         };
         /** HolderPromptOut */
         HolderPromptOut: {
@@ -48040,6 +48040,11 @@ export interface components {
              * @default false
              */
             likely_cut_off: boolean;
+            /**
+             * Phone Company
+             * @default false
+             */
+            phone_company: boolean;
             /** Play From Ms */
             play_from_ms?: number | null;
             /**

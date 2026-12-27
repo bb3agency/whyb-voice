@@ -182,6 +182,14 @@ describe("money and talk on calls", () => {
         { speaker: "caller", text: "four" },
       ]),
     ).toEqual({ agent: 75, caller: 25 });
+    // The phone company's message before anybody spoke is neither side's talk.
+    expect(
+      talkShare([
+        { speaker: "caller", text: "please record your message", phone_company: true },
+        { speaker: "agent", text: "one" },
+        { speaker: "caller", text: "two" },
+      ]),
+    ).toEqual({ agent: 50, caller: 50 });
   });
 });
 

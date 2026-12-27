@@ -12,11 +12,13 @@ never another call with the person: remembering those is the owner's switch (`ca
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any, Final
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.call_clock import dated, when_was
 from whyb_shared.engine import call_variable_value
 from whyb_shared.spoken_style import CallWhy
 
@@ -30,7 +32,8 @@ LEFT_TO_DO_CHARS: Final = 120
 BROKE_OFF: Final = "That call broke off before it was finished, through a fault of ours."
 
 _CALL_SQL: Final = text(
-    "SELECT c.direction, c.status, c.outcome_tag, c.summary, c.next_step, c.next_step_by, "
+    "SELECT COALESCE(c.started_at, c.created_at) AS at, c.direction, c.status, "
+    "c.outcome_tag, c.summary, c.next_step, c.next_step_by, "
     f"{cut_short_sql('c')} AS cut FROM calls c WHERE c.id = :cid"
 )
 
@@ -44,18 +47,30 @@ class FollowedCall:
 
 
 def told_of(
-    *, summary: str | None, next_step: str | None, next_step_by: str | None, cut: bool
+    *,
+    at: datetime | None,
+    summary: str | None,
+    next_step: str | None,
+    next_step_by: str | None,
+    cut: bool,
 ) -> str:
-    """What was said on the earlier call, where it stopped and what was left, as one line; empty
-    when none of it is known."""
+    """What was said on the earlier call, how long ago, where it stopped and what was left, as one
+    line; empty when none of it is known. `at`: when it was. A "tomorrow" in it carries its date
+    (`call_clock.dated`): the call may be placed minutes later."""
     # Imported here: `crm.service` reads this module for Call again.
     from apps.api.crm.service import redacted_summary
 
-    said = redacted_summary(summary) or ""
-    parts = [f"On that call: {call_variable_value(said, SUMMARY_CHARS)}"] if said.strip() else []
+    def of_then(words: str | None) -> str:
+        said = redacted_summary(words) or ""
+        return dated(said, at) if at is not None else said
+
+    ago = f", {when_was(at, datetime.now(UTC))}" if at is not None else ""
+    said = of_then(summary)
+    told = f"On that call{ago}: {call_variable_value(said, SUMMARY_CHARS)}"
+    parts = [told] if said.strip() else []
     if cut:
         parts.append(BROKE_OFF)
-    left = redacted_summary(next_step) or ""
+    left = of_then(next_step)
     if left.strip() and next_step_by != "nobody":
         parts.append(f"Left to do: {call_variable_value(left, LEFT_TO_DO_CHARS)}")
     return " ".join(part if part[-1] in ".!?" else f"{part}." for part in parts)
@@ -88,6 +103,7 @@ async def followed_call(session: AsyncSession, call_id: UUID | None) -> Followed
             cut=bool(row.cut),
         ),
         told=told_of(
+            at=row.at,
             summary=row.summary,
             next_step=row.next_step,
             next_step_by=row.next_step_by,

@@ -993,6 +993,7 @@ def build_extraction_prompt(
     agent_name: str | None = None,
     direction: str | None = None,
     steps: str | None = None,
+    caller_will_call: bool = False,
     parts_of_day: Mapping[str, time] = DEFAULT_PARTS_OF_DAY,
     in_english: bool = False,
 ) -> str:
@@ -1015,6 +1016,10 @@ def build_extraction_prompt(
     `unlisted=False` leaves out the `unlisted` ask (D-889) for a schema with choice fields,
     which makes the prompt the one every reading used before it; `extract_call` asks that way
     when a reading with the ask failed, so the optional ask never costs a call its reading.
+
+    `caller_will_call`: the caller's own words say THEY will ring (`after_call_callbacks.
+    caller_will_call`), which the reading is told, because the summary it writes cannot be put
+    right afterwards as the next step is. Without it the prompt is unchanged.
 
     `in_english` also asks for the text details in English (`_in_english_section`), beside the
     values, which stay in the caller's own words. Without it the prompt is unchanged.
@@ -1069,6 +1074,7 @@ def build_extraction_prompt(
 
     evidence = _evidence_line(spec) if moments is not None else ""
     date_rule = _date_field_rule(spec, called_at)
+    theirs = _WILL_CALL_LINE if caller_will_call else ""
     return f"""You are extracting structured data from a phone call transcript.
 {_language_context(languages)} Do not translate; extract.
 {_business_line(business_name, agent_name)}{_call_day_line(called_at)}{_outbound_line(direction)}
@@ -1151,7 +1157,7 @@ Also include:
   during the call, the last one the caller asked for or agreed to, never one they turned down.
   A wait ("in ten minutes") counts from when they said it.
 - When callback_requested is true, next_step is "Call them back", with the day or time
-  they gave, and next_step_by is business.
+  they gave, and next_step_by is business.{theirs}
 {_unlisted_section(spec) if unlisted else ""}{_in_english_section(spec) if in_english else ""}
 WHO SPOKE DECIDES WHAT IS A FACT.
 The transcript is one turn per line, and every line is labelled with the speaker:
@@ -1374,6 +1380,11 @@ def _date_field_rule(spec: ExtractionSchemaSpec, called_at: datetime | None) -> 
     )
 
 
+_WILL_CALL_LINE: Final = (
+    "\n- Checked against the caller's own words: they said THEY will call. callback_requested is\n"
+    "  false, and the summary, headline and next_step say they will call, never that they asked\n"
+    "  to be called or to be told the rest later."
+)
 _OUT_OF_SCOPE_LINE: Final = (
     '- "out_of_scope": true if the caller asked about something the agent could not handle.'
 )
@@ -2026,14 +2037,20 @@ def interest_moments_label(*, sells: bool | None) -> str:
 #: What each model kind means, as the prompt explains it.
 _MOMENT_KIND_MEANING: dict[str, str] = {
     "field_captured": 'the caller gave one of the fields listed above (set "field")',
-    "booking_agreed": "the caller agreed a booking, order or visit (an offer alone is not)",
+    "booking_agreed": (
+        "the caller agreed to a booking, order or visit spoken of on the call (an offer alone "
+        "is not)"
+    ),
     "callback_agreed": (
-        "the caller asked for or agreed to another call, or said to talk again later. Never "
-        "for asking to end, cut or hang up this call"
+        "the caller asked us to call them again, or agreed to it. Never for saying THEY will "
+        "call, nor for asking to end, cut or hang up this call"
     ),
     "price_quoted": "the agent told the caller a price",
     "asked_for_person": "the caller asked to speak to a person",
-    "could_not_answer": "the agent could not answer what the caller asked",
+    "could_not_answer": (
+        "the agent did not answer what the caller asked. Never a hello, words about the line, "
+        "or what its next line answered"
+    ),
     "complaint": "the caller complained about the business or objected to an offer",
     "frustrated": "the caller sounded frustrated or annoyed",
     "strong_interest": (

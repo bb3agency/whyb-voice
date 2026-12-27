@@ -97,6 +97,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.announcements import recorded_lines
 from whyb_shared.engine import SARVAM_DEFAULT_LLM
 from whyb_shared.extraction import ExtractionSchemaSpec
 from whyb_shared.lead_fields import with_core
@@ -314,7 +315,10 @@ async def load_assist_source(session: AsyncSession, call_id: UUID) -> AssistSour
     fields = (await holder_fields(session, [call_id])).get(call_id) or []
     languages = (str(row[2]), *(str(code) for code in row[3] or ()))
 
-    turns = (await session.execute(text(_TURNS_SQL), {"cid": call_id})).all()
+    turns = [tuple(row) for row in await session.execute(text(_TURNS_SQL), {"cid": call_id})]
+    recorded = recorded_lines((n, str(t[0]), str(t[1] or "")) for n, t in enumerate(turns))
+    # A call that holds nothing else is still shown as it is.
+    turns = [t for n, t in enumerate(turns) if n not in recorded] or turns
     if not turns:
         raise ProblemError.business_rule(
             "assist_no_transcript",

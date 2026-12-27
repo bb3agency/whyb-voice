@@ -2208,15 +2208,23 @@ def _example_lines(
     lines: list[str] = []
     for tag in tags:
         said, name = stage.examples[tag], names.get(tag, tag)
-        turns = _spoken_turns(said.turns, tag)
+        turns = _spoken_turns([_everyday(turn, tag) for turn in said.turns], tag)
         lines += [f"{name}: {_quote(t)}" for t in _rotated(turns, f"{seed}{stage.id}")]
         for field, label in _MOMENT_LABELS:
-            text = getattr(said, field)
+            text = _everyday(getattr(said, field), tag)
             if (field == "busy" and not first_step) or (field == "stuck" and not ordered):
                 continue
             if text and not _textbook(text, tag):
                 lines.append(f"{name}, {label}: {_quote(text)}")
     return lines
+
+
+def _everyday(text: str, tag: str) -> str:
+    """`text` with the approved swaps carried out, as the call says it anyway: the model copies the
+    turns it is shown, and a turn is not lost to a word code can put right."""
+    from whyb_shared.spoken_guard import spoken_swapped
+
+    return spoken_swapped(text, tag)
 
 
 def _textbook(text: str, tag: str) -> bool:

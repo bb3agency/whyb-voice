@@ -24,7 +24,7 @@ export function CallTalkShare({
   callPath,
   viewing,
 }: {
-  turns: readonly { speaker: string; text: string }[];
+  turns: readonly { speaker: string; text: string; phone_company?: boolean }[];
   agentName: string | null;
   /** The call's path in this console, made absolute here. */
   callPath: string;

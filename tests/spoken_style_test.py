@@ -273,7 +273,9 @@ def test_the_test_call_opening_is_spoken_and_says_who_why_and_asks(tag: str) -> 
     assert [p for p in turn_problems(line, language=tag) if p.kind != "early_comma"] == [], line
 
 
-def test_a_swap_saved_before_the_speech_mark_follows_the_file_only_while_it_says_the_same() -> None:
+def test_a_swap_saved_before_the_speech_mark_takes_the_files_where_his_word_stands_the_same() -> (
+    None
+):
     style = style_for(TE)
     assert style is not None
     safe, unsafe = (
@@ -281,14 +283,20 @@ def test_a_swap_saved_before_the_speech_mark_follows_the_file_only_while_it_says
         next(swap for swap in style.word_swaps if swap not in style.speech_swaps),
     )
 
-    def saved(formal: str, spoken: str, **marks: bool) -> PublishedEntry:
+    one_word = next(s for s in style.speech_swaps if len(s[1].split()) == 1)
+
+    def saved(formal: str, spoken: str, approved: bool = True, **marks: bool) -> PublishedEntry:
         value = {"formal": formal, "spoken": spoken, "in_prompt": True, **marks}
-        return PublishedEntry(value=value, approved=True)
+        return PublishedEntry(value=value, approved=approved)
 
     for entry, carried_out in (
         (saved(*safe), True),
         (saved(*unsafe), False),
-        (saved(safe[0], "another way"), False),
+        (saved(one_word[0], "another"), True),
+        (saved(one_word[0], "another", approved=False), False),
+        (saved(one_word[0], "another way"), False),
+        (saved(one_word[0], "(reword)"), False),
+        (saved(one_word[0], "another", in_speech=False), False),
         (saved(*unsafe, in_speech=True), True),
         (saved(*safe, in_speech=False), False),
     ):
@@ -307,3 +315,7 @@ def test_an_approval_from_before_the_speech_mark_still_holds() -> None:
     old = {name: value for name, value in entry.value.items() if name != "in_speech"}
     value, approved = in_force(old, True, True, entry.value)
     assert approved and value == entry.value
+    # Nor does it lapse when the file only moves the word in or out of the prompt's short list.
+    moved = {**entry.value, "in_prompt": not entry.value["in_prompt"]}
+    assert in_force(moved, True, True, entry.value) == (entry.value, True)
+    assert in_force({**moved, "spoken": "another"}, True, True, entry.value)[1] is False

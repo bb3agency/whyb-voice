@@ -1127,6 +1127,9 @@ class Settings(BaseSettings):
     #: A call-back asked for "in ten minutes" is booked at the next this many minutes of the clock
     #: (`calling_window.slot_after`, D-1163).
     callback_wait_round_minutes: int = Field(default=5, ge=1, le=30)
+    #: Answers from the other side, hellos left out, past which a call is never "Hung up early"
+    #: whatever its reading says (`crm/outcomes`, D-1244).
+    hung_up_early_max_answers: int = Field(default=3, ge=1, le=20)
     #: The hour offered to a caller who asks for a part of the day and no time, on a 24-hour
     #: clock, kept inside the business's own calling hours (`calling_window.offer_in_part`). The
     #: after-call reading gives a part of the day the same hour.

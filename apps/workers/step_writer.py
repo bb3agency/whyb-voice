@@ -61,7 +61,12 @@ from apps.api.agents.call_rules import (
 )
 from apps.api.agents.owner_plan_shapes import CHECK_KEY, CHECK_TURN_NOTE, REASON_FIRST
 from apps.api.agents.owner_plan_text import OwnerAction, says_first
-from apps.api.agents.script_lint import PLACED_LATER_RULE, names_caller_action, split_actions
+from apps.api.agents.script_lint import (
+    OPENING_FIELDS,
+    PLACED_LATER_RULE,
+    names_caller_action,
+    split_actions,
+)
 from apps.api.agents.script_plan import EXAMPLE_LIMITS, PlanStep, ScriptPlan
 from apps.api.agents.turn_checks import without_reaction
 from apps.workers.script_assist import JsonAnswer, ScriptBrief, UnusableAnswerError, ask_json
@@ -95,16 +100,15 @@ OFFER_RULE: Final = (
 
 STEP_INSTRUCTION: Final = (
     f"You write one step of the phone call script of an AI voice agent for {BUSINESS_FRAME}. "
-    "You are given its plan, facts, sources, call language, the opening and the steps around "
-    "it. Return JSON:\n"
+    "You are given its plan, facts, sources and the steps around it. Return JSON:\n"
     "instruction: one or two plain English sentences, under 200 characters. With a procedure: "
     "its aim only, never its actions listed again. In a step that only talks: what is worth "
     "saying or knowing here, why it helps the person, and to leave it if they are not ready.\n"
     "procedure: when the step walks the person through doing something themselves, the "
-    "actions in order, one action each, as short English instructions: one thing to do, "
-    "never two joined by and or then; wait_for says what they see, have or say once that "
+    "actions in order, as short English instructions, one thing each, "
+    "never two joined; wait_for says what they see, have or say once that "
     "action is done, never that they confirm or tell you, never a question the agent asks. "
-    "Empty when there is nothing to do but talk.\n"
+    "Empty in a step that only talks.\n"
     "examples: per call language, as people really say it on the phone, in its own letters, "
     f"English product words as the owner writes them. turns: exactly {MIN_TURNS} different "
     "turns, each with at most ONE action or ONE question, never two joined, then a stop. In a "
@@ -121,13 +125,13 @@ STEP_INSTRUCTION: Final = (
     "Every line belongs to THIS STEP alone: it never names an action, place or thing of "
     "another step, and never does the job of the step after it. No word is said twice in a "
     "row.\n"
-    "qa: up to 3 questions a person may ask at this step, each answered in plain English "
-    "from the fact that answers it, and only where one does.\n"
+    "qa: up to 3 questions a person may ask at this step, each answered in plain English, "
+    "only where a fact answers it.\n"
     "Every turn starts with its own point and never asks them to say when they are done. "
     "Never tell them anything about them or the business that the step, facts or sources do "
     "not say, nor that records show something: the agent looks nothing up. Use only the "
     "facts, figures and names given. "
-    f"{OFFER_RULE} No brackets, markdown, symbols, lists or emoji. Return ONLY JSON."
+    f"{OFFER_RULE} No brackets, markdown, symbols, lists or emoji."
 )
 
 #: What a step that walks the person through a phone, an app or a website is told besides
@@ -135,7 +139,8 @@ STEP_INSTRUCTION: Final = (
 #: it: a booking or an enquiry step was told about buttons, browsers and stores it never
 #: has, which pulls the writer towards a guided set-up the business does not do.
 SCREEN_NOTE: Final = (
-    "On their screen, one tap, entry or pick per action; each screen and button by its exact "
+    "On their screen, one tap, entry or pick per action, an entry naming the detail it takes; "
+    "one turn first says in a few words why, from the facts; each screen and button by its exact "
     "name from the facts or owner, in English in double quotes; name no other, guide in "
     "plain words."
 )
@@ -356,11 +361,23 @@ def facts_for(facts: Sequence[str], about: str, *, budget: int = FACTS_BUDGET) -
 
 def register_note(language: str) -> str:
     """How the call language is spoken, in a few sentences (the reviewed style file's own
-    register text, never edited here)."""
+    register text, never edited here), then as many as fit of the textbook words only a writer can
+    replace. The others are swapped in the finished line by code (`everyday`), so naming them
+    here would spend the budget on nothing."""
     style = style_for(language)
     if style is None:
         return ""
-    return f"{style.register_name}. {style.register}"[:REGISTER_BUDGET]
+    note = f"{style.register_name}. {style.register}"[:REGISTER_BUDGET]
+    lead = " Never the left: "
+    for swap in style.word_swaps:
+        formal, spoken = swap
+        if swap in style.speech_swaps:
+            continue
+        pair = f"{lead}{formal} -> {spoken}"
+        if len(note) + len(pair) >= REGISTER_BUDGET:
+            break
+        note, lead = note + pair, "; "
+    return note
 
 
 @dataclass(frozen=True, slots=True)
@@ -514,6 +531,12 @@ def undoubled(line: str) -> str:
     return honorific_once(_DOUBLED.sub(r"\1", line))
 
 
+def everyday(line: str, language: str | None, *, allowed: str = "") -> str:
+    """A line the agent says as every writer's answer is kept: the approved swaps carried out
+    (`spoken_guard.spoken_swapped`; a word in `allowed` is the owner's own), nothing doubled."""
+    return undoubled(spoken_swapped(line, language, allowed=allowed))
+
+
 def _text(value: Any, limit: int) -> str:
     """A field of a writer's answer as it is stored: on one line, cut to `limit`, and without
     the markdown a chat model adds (`spoken_guard.said_as_read`), whatever the field: the
@@ -562,7 +585,7 @@ def parsed_step(
         block = block if isinstance(block, dict) else {}
 
         def said(value: Any, *, tag: str = tag) -> str:
-            line = undoubled(spoken_swapped(_text(value, STEP_EXAMPLE_MAX), tag, allowed=allowed))
+            line = everyday(_text(value, STEP_EXAMPLE_MAX), tag, allowed=allowed)
             # The close thanks before its goodbye, which is its point (`reacted_line`).
             return line if close else without_reaction(line)
 
@@ -717,6 +740,7 @@ def frame_request(
     owners = "; ".join(f'"{asked}": {said}' for asked, said in answers)
     shown = facts_for(brief.facts, f"{main_task} {steps} {owners}")
     found = passages(sources, f"{main_task} {steps}")
+    register = register_note(brief.language)
     return "\n".join(
         line
         for line in (
@@ -724,6 +748,7 @@ def frame_request(
             brief.business_type_line(),
             "The agent places the calls." if brief.places_calls() else "The agent answers calls.",
             f"Call language: {brief.language}",
+            f"How it is spoken on these calls: {register}" if register else "",
             brief.fit.brief_text(),
             f"What the call is for: {' '.join(main_task.split())[:TASK_BUDGET]}"
             if main_task.strip()
@@ -742,7 +767,9 @@ def frame_request(
     )
 
 
-def parsed_frame(raw: dict[str, Any], *, placed: bool) -> Frame:
+def parsed_frame(
+    raw: dict[str, Any], *, placed: bool, language: str | None = None, allowed: str = ""
+) -> Frame:
     texts = {
         key: _text(raw.get(key), 200 if key == "business_line" else 1000)
         for key in ("identity", "goal", "business_line", "outbound_purpose", "ending")
@@ -755,7 +782,8 @@ def parsed_frame(raw: dict[str, Any], *, placed: bool) -> Frame:
         for row in (raw.get("objections") or [])[:MAX_SCRIPT_OBJECTIONS]
         if isinstance(row, dict)
         and (o := _text(row.get("objection"), 300))
-        and (r := _text(row.get("response"), 1000))
+        # Said to the caller as written, and no check of a script reads its words.
+        and (r := everyday(_text(row.get("response"), 1000), language, allowed=allowed))
     )
     return Frame(
         identity=texts["identity"],
@@ -777,12 +805,15 @@ async def write_frame(
     quota_exhausted: bool,
     timeout_s: float,
     answers: Sequence[tuple[str, str]] = (),
+    allowed: str = "",
 ) -> JsonAnswer[Frame]:
     placed = brief.places_calls()
     return await ask_json(
         frame_request(brief, plan, main_task, sources, answers),
         FRAME_INSTRUCTION,
-        parse=lambda raw: parsed_frame(raw, placed=placed),
+        parse=lambda raw: parsed_frame(
+            raw, placed=placed, language=brief.language, allowed=allowed
+        ),
         azure_format=_FRAME_FORMAT,
         tenant_leg=tenant_leg,
         quota_exhausted=quota_exhausted,
@@ -821,6 +852,8 @@ def parts_request(
     lines: Sequence[tuple[str, str, Sequence[str]]], language: str, *, answered: bool = False
 ) -> str:
     out = [f"Call language: {language}"]
+    if register := register_note(language):
+        out.append(f"How it is spoken on these calls: {register}")
     if answered:
         out.append(f"{ANSWERED_CALL_RULE}.")
         if any(path == "opening_line" for path, _said, _problems in lines):
@@ -830,10 +863,18 @@ def parts_request(
     return "\n".join(out)
 
 
-def parsed_parts(raw: dict[str, Any], paths: Sequence[str]) -> dict[str, str]:
+def parsed_parts(
+    raw: dict[str, Any], paths: Sequence[str], *, language: str | None = None, allowed: str = ""
+) -> dict[str, str]:
     wanted = set(paths)
+
+    def said(path: str, value: Any) -> str:
+        line = _text(value, 1000)
+        # An opening may say a notice, which no code rewords (hard rule 5).
+        return line if path in OPENING_FIELDS else everyday(line, language, allowed=allowed)
+
     out = {
-        str(row.get("path")): _text(row.get("text"), 1000)
+        str(row.get("path")): said(str(row.get("path")), row.get("text"))
         for row in raw.get("parts") or []
         if isinstance(row, dict) and row.get("path") in wanted and _text(row.get("text"), 1000)
     }
@@ -850,6 +891,7 @@ async def write_parts(
     quota_exhausted: bool,
     timeout_s: float,
     answered: bool = False,
+    allowed: str = "",
 ) -> JsonAnswer[dict[str, str]]:
     """Lines outside the steps (a quick fact's answer, an objection's, the goal) fixed one by
     one, in one small request. `answered`: an Inbound line's, told what its calls are."""
@@ -857,7 +899,7 @@ async def write_parts(
     return await ask_json(
         parts_request(lines, language, answered=answered),
         PARTS_INSTRUCTION,
-        parse=lambda raw: parsed_parts(raw, paths),
+        parse=lambda raw: parsed_parts(raw, paths, language=language, allowed=allowed),
         azure_format=_PARTS_FORMAT,
         tenant_leg=tenant_leg,
         quota_exhausted=quota_exhausted,
@@ -882,6 +924,7 @@ __all__ = [
     "StepAsk",
     "StepWords",
     "doubled_particles",
+    "everyday",
     "facts_for",
     "parsed_frame",
     "parsed_parts",

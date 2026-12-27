@@ -31,6 +31,7 @@ from whyb_shared.call_script import (
     without_fixed_ending,
 )
 from whyb_shared.engine import VOICE_STYLE_GUIDANCE
+from whyb_shared.spoken_guard import spoken_swapped
 
 TE = "te-IN"
 
@@ -175,7 +176,9 @@ def test_a_textbook_turn_is_not_shown_while_a_plain_one_remains() -> None:
     body = compile_call_script(_with_turns(FORMAL, PLAIN, confused=FORMAL), languages=(TE,))
     assert PLAIN in body and FORMAL not in body
     # The only turn a step has is still shown: a step with no turn has nothing to sound like.
-    assert FORMAL in compile_call_script(_with_turns(FORMAL), languages=(TE,))
+    # Its approved words are the everyday ones already (D-1245).
+    said = spoken_swapped(FORMAL, TE)
+    assert said in compile_call_script(_with_turns(FORMAL), languages=(TE,))
 
 
 # --- the writer ---
