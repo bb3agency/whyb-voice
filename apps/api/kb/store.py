@@ -215,7 +215,9 @@ SELECT * FROM (
   -- version that is live again. It still stands when it is all the note has.
   ORDER BY s.name, {stands_for_the_name("s")}
 ) newest
-ORDER BY newest.updated_at DESC, newest.id DESC
+-- Removed notes last, or enough of them would push notes in use off the page.
+ORDER BY (newest.status = 'archived' AND NOT newest.is_active), newest.updated_at DESC,
+         newest.id DESC
 LIMIT 200
 """
 
@@ -249,7 +251,7 @@ def _note_state(status: str, is_active: bool) -> NoteState:
 
 
 async def list_notes(session: AsyncSession, *, only: UUID | None = None) -> list[Note]:
-    """Every typed note, newest change first, removed ones included; `only` narrows to the
+    """Every typed note, newest change first, the removed ones after them; `only` narrows to the
     note any version id belongs to. The taught facts' own source is not a note."""
     rows = (
         await session.execute(text(_NOTES_SQL), {"facts": FACTS_SOURCE_NAME, "only": only})

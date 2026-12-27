@@ -227,6 +227,8 @@ MOVED: dict[str, str] = {
     "script_writer._HAS_THEM_DO": "apps/workers/script_writer.py",
     "step_writer._COMMON": "apps/workers/step_writer.py",
     "query_terms.CONCEPTS": "apps/api/retrieval/query_terms.py",
+    "query_terms.EXPANSIONS_MORE": "apps/api/retrieval/query_terms.py",
+    "query_terms.CONCEPTS_MORE": "apps/api/retrieval/query_terms.py",
 }
 
 #: The older lists, moved by D-1119, by the module that reads them.

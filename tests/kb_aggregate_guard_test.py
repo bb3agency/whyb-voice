@@ -701,6 +701,54 @@ async def test_the_reader_publishes_counts_and_no_caller_content() -> None:
     assert "Reason for call: appointment" in body, "the CLIENT's own label is what renders"
 
 
+async def test_a_call_is_a_miss_only_when_it_was_answered_and_its_own_job_asks() -> None:
+    """The digest told an owner "missing on 48 of 72 calls" for calls nobody picked up and for
+    calls of a line that never asks for the detail."""
+    answered = [
+        {"outcome_tag": "answered", "data": '{"reason_for_call": "fees", "preferred_slot": ""}'}
+        for _ in range(MIN_CALLS_PER_WINDOW + 4)
+    ]
+    tenant_id, agent_id = await _agent_with_calls(outcomes=answered)
+    other_line = uuid7()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO inbound_lines (id, tenant_id, name, agent_id, extraction_fields, "
+                "created_at, updated_at) VALUES (:id, :tid, 'Fees line', :aid, CAST(:f AS jsonb), "
+                "now() - interval '1 day', now() - interval '1 day')"
+            ),
+            {
+                "id": other_line,
+                "tid": tenant_id,
+                "aid": agent_id,
+                "f": '[{"key": "month", "label": "Month", "type": "text"}]',
+            },
+        )
+        for status, line in (("no_answer", None), ("completed", other_line)):
+            await session.execute(
+                text(
+                    "INSERT INTO calls (id, tenant_id, agent_id, inbound_line_id, engine_call_id, "
+                    "direction, status, ended_at, created_at, updated_at) SELECT "
+                    "gen_random_uuid(), c.tenant_id, c.agent_id, "
+                    "COALESCE(CAST(:line AS uuid), c.inbound_line_id), "
+                    "c.engine_call_id || CAST(:status AS text), c.direction, :status, c.ended_at, "
+                    "now(), now() FROM calls c WHERE c.agent_id = :aid AND c.status = 'completed'"
+                ),
+                {"aid": agent_id, "status": status, "line": line},
+            )
+        result = await insights_module.insights_for_agent(
+            session,
+            agent_id=agent_id,
+            since=datetime.now(UTC) - timedelta(days=7),
+            until=datetime.now(UTC),
+        )
+    assert result is not None
+    assert result.calls == 2 * len(answered), "the unanswered calls are not completed ones"
+    counts = {p.token: (p.calls, p.of_calls) for p in result.patterns}
+    assert counts[field_token("preferred_slot")] == (len(answered), len(answered))
+    assert counts[answer_token("reason_for_call", "fees")] == (len(answered), len(answered))
+
+
 async def test_one_agents_calls_never_reach_another_agents_aggregate() -> None:
     """Per-agent isolation, asserted rather than assumed. TWO LIVE AGENTS IN ONE TENANT —
     RLS cannot separate them, so the `agent_id` predicate is the whole boundary and it is

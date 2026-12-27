@@ -1710,10 +1710,10 @@ _LINE_ANSWERS_SQL: Final = (
 async def route_line_numbers(session: AsyncSession, *, line_id: UUID) -> InboundRouting:
     """Point an inbound line's numbers at what answers them (D-997): the line's own engine
     agent once it is live, its voice agent's own engine agent while it is a draft (as the
-    backfill's draft lines are answered), or nothing while the voice is off, deleted or under
-    the compliance silence. Called after the line's publish committed, and after a number
-    joins the line, so a number moved off another line never stays on that line's engine
-    agent."""
+    backfill's draft lines are answered), or nothing while neither is there, or the voice is
+    off, deleted or under the compliance silence. Called after the line's publish committed,
+    and after a number joins the line, so a number moved off another line never stays on that
+    line's engine agent."""
     found = (
         await session.execute(
             text(_LINE_ANSWERS_SQL), {"lid": line_id, "truthful": INBOUND_SILENCE_TRUTHFUL_ANSWER}
@@ -1728,7 +1728,9 @@ async def route_line_numbers(session: AsyncSession, *, line_id: UUID) -> Inbound
     elif agent_ref:
         target, answers = str(agent_ref), bool(may_answer and agent_answers)
     else:
-        return InboundRouting(bound=0, released=0, failed=0, unsupported=0)
+        # A draft in the voice of an agent with none of its own: nobody answers. Said to the
+        # platform, or the voice the line had before would go on answering its numbers.
+        target, answers = "", False
     return await _apply_inbound_bindings(
         session, get_engine(), agent_id=UUID(str(agent_id)), ref=target, answers=answers, rows=rows
     )
