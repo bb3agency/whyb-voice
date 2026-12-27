@@ -533,7 +533,7 @@ async def write_first_run_questions(ctx: dict[str, Any], payload: dict[str, Any]
             brief_hash=None if digest is None else str(digest),
             questions=questions,
             disclosure=disclosure,
-            ask_one_thing=not given.facts,
+            ask_one_thing=not given.tells_one_thing,
         )
         await _meter(session, tenant_id, spent)
     return "ready" if stored else "not_pending"

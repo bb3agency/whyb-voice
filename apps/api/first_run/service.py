@@ -399,7 +399,7 @@ async def save_brief(
             questions=fixed,
             disclosure=None,
             writing=False,
-            ask_one_thing=not given_in(cleaned).facts,
+            ask_one_thing=not given_in(cleaned).tells_one_thing,
         )
     return await read_state(session, tenant_id=tenant_id)
 

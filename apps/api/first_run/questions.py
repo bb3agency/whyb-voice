@@ -369,6 +369,13 @@ class Given:
     #: "HH:MM to HH:MM" when the description gives a calling window.
     calling_hours: str | None = None
 
+    @property
+    def tells_one_thing(self) -> bool:
+        """Whether `ONE_THING` is answered: "We sell flats" says what it does, not that."""
+        from apps.api.agents.owner_words import tells_about_it
+
+        return any(tells_about_it(fact) for fact in self.facts)
+
     def said(self) -> str:
         """The same, as the question writer is told it; "" when nothing is given."""
         parts = [*self.facts, *self.rules]

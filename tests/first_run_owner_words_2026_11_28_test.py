@@ -87,6 +87,27 @@ def test_facts_and_rules_are_the_owners_sentences_word_for_word() -> None:
     ]
 
 
+def test_what_a_small_business_says_of_itself_is_a_fact() -> None:
+    """Facts opening with "We" or "Check in" were left out of what every call carries, while
+    what the owner wants of the agent is still not one."""
+    facts = [
+        "Check in is 12 noon and check out is 11 am.",
+        "We take 500 advance on PhonePe.",
+        "We go to homes in Kakinada and Samalkot.",
+        "Our rooms start from 1100.",
+        "Fees 85000 per year, 3 instalments.",
+        "Timings 9am to 8pm all days.",
+    ]
+    wishes = [
+        "We want the agent to note the date.",
+        "I need 2 agents.",
+        "Check if they are free.",
+        "We call them back.",
+        "Ask 3 questions.",
+    ]
+    assert stated_facts(" ".join([*facts, *wishes])) == facts
+
+
 @pytest.mark.parametrize(
     ("words", "window"),
     [
