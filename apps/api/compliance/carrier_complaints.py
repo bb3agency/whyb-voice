@@ -56,15 +56,19 @@ from apps.api.notifications.preferences import post_bell
 log = get_logger(__name__)
 
 CARRIER: Final = "plivo"
-#: "Submit opt-in proof within 7 days", calendar days from the day Plivo records the complaint
-#: (ucc-management.md, "UCC Complaint Timeline", read 18 Dec 2026).
+#: Plivo states its proof window two ways, so the earlier end of the two is kept: "within 7 days",
+#: calendar days from the day it records the complaint (ucc-management.md, "UCC Complaint
+#: Timeline", read 18 Dec 2026), and "within 5 business days" (the same page as Plivo's own docs
+#: export holds it, github.com/plivo/mcp `catalog/docs.json` at 2e63134; its CLI's India guide of
+#: 18 Dec 2026; both read 27 Dec 2026). They part only for a complaint recorded on a Sunday.
 PROOF_DAYS: Final = 7
-#: Different complainants in a rolling ten days: TRAI regulation 25(4)(f)(i) as Plivo's page
-#: quoted it until at least July 2026 (five suspend at once). The 18 Dec 2026 page no longer
-#: states it and the regulation itself is not read here, so it is REPORTED and only pages.
+PROOF_BUSINESS_DAYS: Final = 5
+#: Different complainants in a rolling ten days: TRAI regulation 25(4)(f)(i) as Plivo's docs
+#: export quotes it (five suspend at once). The regulation itself is not read here, so it is
+#: REPORTED and only pages.
 COMPLAINANT_WINDOW_DAYS: Final = 10
 #: "Consent acquired more than 6 months before the complaint date will not be accepted": Plivo's
-#: page until at least July 2026. The 18 Dec 2026 pages ask only for the opt-in date, so a grant
+#: docs export (above). The page read on 18 Dec 2026 asked only for the opt-in date, so a grant
 #: inside it is marked as the safer proof, not as the only one Plivo takes.
 OPT_IN_VALID_DAYS: Final = 183
 #: Why the complainant is on the do-not-call list: an instruction from the telecom side naming
@@ -85,8 +89,15 @@ def proof_due_at(registered_at: datetime) -> datetime:
     Plivo's day 0 is the day it records the complaint and proof must be accepted by the end of
     day 7. The page names no clock, so the window is taken to close as day 7 BEGINS in IST, which
     starts before UTC's: a day early on any reading of it, and a day for the review to land.
+    Where the fifth business day is over before that, it closes as that day ends. Holidays are
+    not counted out: they would only move the end later.
     """
-    day = registered_at.astimezone(IST).date() + timedelta(days=PROOF_DAYS)
+    recorded = registered_at.astimezone(IST).date()
+    last_business_day, counted = recorded, 0
+    while counted < PROOF_BUSINESS_DAYS:
+        last_business_day += timedelta(days=1)
+        counted += last_business_day.weekday() < 5
+    day = min(recorded + timedelta(days=PROOF_DAYS), last_business_day + timedelta(days=1))
     return datetime.combine(day, time(0, 0), IST).astimezone(UTC)
 
 
@@ -274,8 +285,8 @@ def _page(recorded: Recorded, reference_id: str) -> None:
         alert(
             "CORE_LOGIC",
             "ucc_complaint_received",
-            detail=f"complaint {reference_id}: proof of the person's opt-in is due within seven "
-            "days; the person is on the business's do-not-call list",
+            detail=f"complaint {reference_id}: proof of the person's opt-in is due within five "
+            "working days; the person is on the business's do-not-call list",
             episode=f"ucc_complaint_received:{reference_id}",
             tenant_id=str(recorded.tenant_id),
         )

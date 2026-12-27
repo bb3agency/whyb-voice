@@ -357,13 +357,15 @@ def test_with_no_carrier_keys_there_is_no_desk(monkeypatch: pytest.MonkeyPatch) 
         (datetime(2026, 12, 7, 10, 0, tzinfo=IST), datetime(2026, 12, 14, 0, 0, tzinfo=IST)),
         # A Saturday: calendar days, so the weekend counts.
         (datetime(2026, 12, 12, 10, 0, tzinfo=IST), datetime(2026, 12, 19, 0, 0, tzinfo=IST)),
-        # A Sunday.
-        (datetime(2026, 12, 13, 23, 0, tzinfo=IST), datetime(2026, 12, 20, 0, 0, tzinfo=IST)),
+        # A Sunday: its fifth business day is the Friday, over before day 7 begins.
+        (datetime(2026, 12, 13, 23, 0, tzinfo=IST), datetime(2026, 12, 19, 0, 0, tzinfo=IST)),
         # Friday 20:00 UTC is already Saturday in IST.
         (datetime(2026, 12, 11, 20, 0, tzinfo=UTC), datetime(2026, 12, 19, 0, 0, tzinfo=IST)),
     ],
 )
-def test_the_window_counts_calendar_days_in_ist(registered: datetime, due: datetime) -> None:
+def test_the_window_closes_at_the_earlier_of_two_deadlines(
+    registered: datetime, due: datetime
+) -> None:
     assert complaints.proof_due_at(registered) == due
 
 

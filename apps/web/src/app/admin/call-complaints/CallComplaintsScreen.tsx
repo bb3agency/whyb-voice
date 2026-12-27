@@ -121,7 +121,7 @@ export function CallComplaintsScreen() {
   return (
     <PageStack>
       {owed.length > 0 ? (
-        <QueueList label="Call complaints" before={<SevenDays />}>
+        <QueueList label="Call complaints" before={<TimeToAnswer />}>
           {owed.map((c) => (
             <ComplaintRow key={c.id} complaint={c} now={now} onSent={() => setSent(c.id)} />
           ))}
@@ -135,7 +135,7 @@ export function CallComplaintsScreen() {
           ) : (
             <ProblemNotice error={complaints.error} what="Complaints did not load." onRetry={() => void complaints.refetch()} />
           )}
-          <SevenDays />
+          <TimeToAnswer />
         </Panel>
       )}
 
@@ -160,10 +160,10 @@ export function CallComplaintsScreen() {
 }
 
 /** TRAI's limit, in sight on every state of the page: the days run whether or not anybody opened it. */
-function SevenDays() {
+function TimeToAnswer() {
   return (
     <p className="text-meta text-ink-muted">
-      We have 7 days to send proof that they agreed to be called.
+      We have 5 working days to send proof that they agreed to be called.
       <InfoTip label="call complaints" afterWords>
         A person complained to their phone company about a client&apos;s call.
       </InfoTip>

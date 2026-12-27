@@ -183,8 +183,8 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
     ),
     "ucc_complaint_received": _s(
         "The phone company forwarded a complaint about a client's call",
-        "That client's calling stops unless proof is accepted within 7 days, and its papers are "
-        "revoked for good if it stays unanswered 15 days after that.",
+        "That client's calling stops unless proof is accepted within 5 working days, and its "
+        "papers are revoked for good if it stays unanswered 15 days after that.",
     ),
     "ucc_complaint_unowned": _s(
         "A complaint names a number no client held that day",
@@ -192,7 +192,8 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
     ),
     "ucc_proof_rejected": _s(
         "The phone company turned down a complaint's proof",
-        "That client's calling stops unless better proof is accepted inside the same 7 days.",
+        "That client's calling stops unless better proof is accepted inside the same 5 working "
+        "days.",
     ),
     "ucc_proof_due_soon": _s(
         "A complaint's proof is due soon and none has been sent",
