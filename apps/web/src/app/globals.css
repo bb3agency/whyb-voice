@@ -1471,26 +1471,23 @@ html[data-long] body {
  * A reader who asked for less motion gets every entrance at its end state. Content starts visible
  * and is moved FROM a displaced state, never the reverse: a resting `opacity: 0` ships a page that
  * is permanently blank when a bundle fails or a crawler runs no script.
+ *
+ * Transitions are off, at 0s. Any other length, however short, turns one ON for everything, since
+ * `transition-property` is `all` where nobody set it: across a breakpoint every heading was then
+ * drawn for a frame at the size it had before.
+ *
+ * Animations keep a length, because the end state of some is held by their `both` fill, and start
+ * further back than they last, so they are over at the first frame. From 0 they showed their first
+ * keyframe there: flat sound bars.
  */
 @media (prefers-reduced-motion: reduce) {
   :is(html[data-long], [data-marketing-root]) * {
     animation-duration: 0.01ms !important;
+    animation-delay: -1ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
     scroll-behavior: auto !important;
-    /*
-     * THE DELAY HAS TO GO TOO, and it did not until the hero simulation needed it.
-     *
-     * Zeroing only the DURATION lands an animation on its end frame immediately — which
-     * is the whole design here — but a staggered entrance also carries `animation-delay`,
-     * and a delay the reset leaves alone still holds a `both`-filled element on its FIRST
-     * keyframe for the whole delay. The hero simulation stages eight steps over ~4s, so a
-     * reader who asked for no motion would have watched four seconds of blank card and
-     * called it a broken page. Zeroing the delay makes the reduced-motion rendering the
-     * finished end state, painted on the first frame, which is what this reset promises
-     * everywhere else on the page.
-     */
-    animation-delay: 0.001ms !important;
   }
 }
 

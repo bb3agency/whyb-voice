@@ -7,6 +7,7 @@ import {
   AXE_TAGS,
   focusHiddenWalkingBack,
   formatScan,
+  lateWhenWidened,
   launchBrowser,
   PALETTES,
   REQUIRED_RULE,
@@ -174,6 +175,14 @@ describe("browser accessibility gate (WCAG 2.2 A/AA, real Chromium)", () => {
       const { walked, hidden } = await focusHiddenWalkingBack(browser, `${server.baseUrl}${path}`, 60);
       expect(walked, `${path}: the walk stopped early`).toBeGreaterThan(30);
       expect(hidden, `${path}: under the header while focused`).toEqual([]);
+    }
+  });
+
+  it("shows a reader who asked for less motion the finished page at once when the window widens", async () => {
+    for (const path of ["/legal/privacy", "/why-whyb-voice", "/"]) {
+      const { looked, late } = await lateWhenWidened(browser, `${server.baseUrl}${path}`);
+      expect(looked, `${path}: nothing to look at`).toBeGreaterThan(50);
+      expect(late, `${path}: drawn at another size first`).toEqual([]);
     }
   });
 
