@@ -1,0 +1,130 @@
+"""Ordinary turns the call loop's guards read as something else, found by replaying plain
+conversations through `whyb_shared.speech_stops` (D-1262). Each case is a right answer that was
+held back, or a note that told the model to do what the caller had not asked for."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+from whyb_shared.speech_stops import LISTEN_MARK, SpeechRules, SpeechWatch, Spoken
+
+OPENING = "Hello, this is the shop. Is it a good time to talk?"
+POINT = "The new shop is on Station Road."
+
+
+def talk(*lines: str) -> list[Spoken]:
+    """The opening, then the caller and the agent in turn."""
+    said = [Spoken("agent", OPENING)]
+    return [*said, *(Spoken("agent" if n % 2 else "caller", s) for n, s in enumerate(lines))]
+
+
+def watching(**over: Any) -> SpeechWatch:
+    given: dict[str, Any] = {"placed": True, "can_listen": True, "facts": "Why this call: a shop."}
+    return SpeechWatch(SpeechRules(), language="te-IN", **{**given, **over})
+
+
+def told(spoken: list[Spoken], **over: Any) -> str:
+    note = watching(**over).note(spoken)
+    return note.text if note is not None else ""
+
+
+# --- when to call back ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "I am driving, call me in ten minutes",
+        "please call me after one hour",
+        "call me tomorrow",
+        "call me back on Monday",
+        "can you call me back at five",
+    ],
+)
+def test_a_caller_who_said_when_is_not_asked_when(said: str) -> None:
+    """The call-back tool takes a wait or a day alone and offers the time itself (D-1163)."""
+    note = told(talk(said))
+    assert "named no time" not in note and "take just that, and pick no day" in note
+
+
+def test_a_caller_who_said_only_later_is_asked_when() -> None:
+    assert "which day and time suit them" in told(talk("call me back later"))
+
+
+# --- a caller who is going -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "said",
+    ["cut the call and never call me again", "phone పెట్టేయండి, మళ్ళీ call చేయకండి"],
+)
+def test_what_they_ask_for_as_they_go_is_done_before_the_goodbye(said: str) -> None:
+    spoken, watch = talk("yes", POINT, said), watching()
+    note = told(spoken)
+    assert "do that first, with a tool" in note and "nothing else" not in note
+    assert watch.ending(spoken) == "goodbye", "the line still closes"
+    gate = watch.reply(spoken)
+    assert gate.offer("Do you need anything else?") == []
+    assert "Do or answer what they asked for" in gate.again_note()
+
+
+def test_a_plain_goodbye_still_gets_a_goodbye_and_nothing_else() -> None:
+    assert "one short goodbye and nothing else" in told(talk("yes", POINT, "okay bye"))
+
+
+@pytest.mark.parametrize("said", ["call me tomorrow, bye", "రేపు call చేయండి, ఉంటాను"])
+def test_a_call_back_asked_for_with_the_goodbye_can_be_agreed(said: str) -> None:
+    """The time offered is a question, and "okay" to it must reach the booking."""
+    offer = "Does eleven in the morning suit you?"
+    spoken, watch = talk("yes", POINT, said), watching()
+    assert watch.ending(spoken) is None and "goodbye" not in told(spoken)
+    assert watch.reply(spoken).offer(offer) == [offer]
+    assert not watch.ends_too_soon(spoken), "a goodbye is right too"
+    assert watch.ending(talk("yes", POINT, said, offer, "okay")) is None
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "stop calling me",
+        "please do not call me again",
+        "why do you keep calling? never call me again",
+        "మళ్ళీ call చేయకండి",
+    ],
+)
+def test_the_agent_may_hang_up_on_somebody_who_wants_no_more_calls(said: str) -> None:
+    spoken = talk("yes", POINT, said)
+    assert not watching().ends_too_soon(spoken)
+    assert watching().reply(spoken).offer("Goodbye.") == ["Goodbye."]
+
+
+# --- why, and what for ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("said", ["what is that for?", "why should I pay that?", "ఎందుకు?"])
+def test_a_why_about_the_business_is_not_answered_with_the_reason_for_the_call(said: str) -> None:
+    spoken = talk("how much is it", "There is a service charge of fifty rupees.", said)
+    asked = told(spoken, placed=False)
+    assert "answer just that" in asked and "THIS CALL" not in asked
+    assert "Why you rang them? Give only the reason THIS CALL has" in told(spoken)
+
+
+# --- when silence is offered ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("before", "said"),
+    [
+        (POINT, "ठीक है, धन्यवाद।"),
+        ("Now tap Send code.", "it asks for a number"),
+        (POINT, "చేశాను."),
+        (POINT, "हो गया।"),
+    ],
+)
+def test_silence_is_not_offered_after_thanks_or_a_step(before: str, said: str) -> None:
+    assert LISTEN_MARK not in told(talk("yes", before, said))
+
+
+def test_silence_is_still_offered_after_words_for_somebody_beside() -> None:
+    assert LISTEN_MARK in told(talk("yes", POINT, "put it on the table over there"))
