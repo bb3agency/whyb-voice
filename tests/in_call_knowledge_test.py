@@ -207,6 +207,38 @@ async def test_meaning_that_keeps_coming_to_nothing_is_told_to_an_operator(
     assert await get_redis().get(in_call_knowledge._MISSES_KEY) is None
 
 
+async def test_while_meaning_keeps_coming_late_a_caller_is_answered_by_the_words_at_once(
+    meaning: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(in_call_knowledge, "alert", lambda *_, **__: None)
+    monkeypatch.setattr(in_call_knowledge, "FULL_SEARCH_S", 0.6)
+    await get_redis().delete(in_call_knowledge._MISSES_KEY)
+    t = await _tenant()
+    await turn_pip_on_for_tests(t.tenant_id)
+    await _teach(t.tenant_id, "Visits", "Leave your car behind the temple.", axis=0)
+
+    async def late(*_: object, **__: object) -> QuestionVector:
+        await asyncio.sleep(0.9)
+        return QuestionVector(vector=_axis(0), tokens=12)
+
+    async def waited(asked: str) -> float:
+        began = asyncio.get_running_loop().time()
+        answer = await in_call_knowledge.search_knowledge(tenant_id=t.tenant_id, question=asked)
+        assert answer["status"] == "found"
+        took = asyncio.get_running_loop().time() - began
+        await _settled()
+        return took
+
+    with monkeypatch.context() as slow:
+        slow.setattr(in_call_knowledge, "buy_question_vector", late)
+        first = [await waited(f"Where do I leave my car {n}?") for n in range(5)]
+        after = await waited("Where do I leave my bike?")
+    assert min(first) >= 0.6 and after < 0.6
+    # One search by meaning that comes back in time, and callers are given it again.
+    await waited("Any parking for a car?")
+    assert await in_call_knowledge._patience() == in_call_knowledge.FULL_SEARCH_S
+
+
 async def test_an_answer_ranked_without_its_meaning_is_not_kept() -> None:
     from apps.api.retrieval import cache
     from whyb_shared.retrieval import Passage, Provenance, RetrievalRequest, RetrievalResult
