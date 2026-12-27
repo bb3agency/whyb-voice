@@ -79,6 +79,7 @@ from whyb_shared.turn_checks import (
     names_an_hour,
     plainly_will_call_us,
     says_they_will_call,
+    wants_no_call_of_ours,
 )
 
 from apps.api.callbacks import service as callbacks
@@ -312,9 +313,10 @@ def _without_call_back(
 
 
 def refused_another_call(extraction: ExtractionOutput, turns: Sequence[TranscriptTurn]) -> bool:
-    """The reading says a call back was asked for, and the caller said no, or asked for the call to
-    be ended, and never asked to be rung (D-1172). "Not now, call me tomorrow" asked, and so did
-    anybody the reading took a day or a time from. Putting it off (`busy_now`) is no refusal."""
+    """The reading says a call back was asked for, and the caller said no, asked for the call to be
+    ended, or told us not to ring, and never asked to be rung (D-1172). "Not now, call me tomorrow"
+    asked, and so did anybody the reading took a day or a time from. Putting it off (`busy_now`) is
+    no refusal."""
     said = [turn for turn in turns if turn.speaker == "caller" and turn.text.strip()]
     if extraction.requested_callback_date or extraction.requested_callback_time:
         return False
@@ -322,9 +324,20 @@ def refused_another_call(extraction: ExtractionOutput, turns: Sequence[Transcrip
         return False
     if said_no(extraction.refusal_reason):
         return True
-    return extraction.refusal_reason != "busy_now" and any(
-        asks_to_end_call(turn.text) for turn in said
+    return extraction.refusal_reason != "busy_now" and (
+        _told_not_to_ring(turns) or any(asks_to_end_call(turn.text) for turn in said)
     )
+
+
+def _told_not_to_ring(turns: Sequence[TranscriptTurn]) -> bool:
+    """ "Do not call me", and no call back offered after it, which they may have taken."""
+    told = False
+    for turn in turns:
+        if turn.speaker == "caller":
+            told = told or wants_no_call_of_ours(in_letters(turn.text))
+        elif offers_call_back(turn.text) or asks_when_to_call(turn.text):
+            told = False
+    return told
 
 
 async def _already_has_one(

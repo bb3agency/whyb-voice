@@ -1532,11 +1532,27 @@ _CALLS_US: Final = _LivePattern(
     lambda: _extend(_say("turn_checks._CALLS_US.english"), "turn_checks._CALLS_US"), re.IGNORECASE
 )
 _ASKS_OUR_CALL: Final = _LivePattern(lambda: _say("turn_checks._ASKS_OUR_CALL"), re.IGNORECASE)
+#: "Do not call", which holds the words of "do call" in Telugu and in Hindi.
+_NOT_OUR_CALL: Final = _LivePattern(
+    lambda: _extend(_say("turn_checks._NOT_OUR_CALL.english"), "turn_checks._NOT_OUR_CALL"),
+    re.IGNORECASE,
+)
+
+
+def past_not_our_call(said: str) -> str:
+    """`said` without the words that tell us not to ring: "not now, call me in the evening" asks
+    all the same."""
+    return _NOT_OUR_CALL.sub(" ", said)
+
+
+def wants_no_call_of_ours(said: str) -> bool:
+    """The caller tells us not to ring them, or asks why we do, and does not ask us to as well."""
+    return _NOT_OUR_CALL.search(said) is not None and not asks_our_call(said)
 
 
 def says_they_will_call(said: str) -> bool:
     """The caller will ring us, and does not also ask us to ring them."""
-    return bool(_CALLS_US.search(said)) and not _ASKS_OUR_CALL.search(said)
+    return bool(_CALLS_US.search(said)) and not asks_our_call(said)
 
 
 def plainly_will_call_us(said: str) -> bool:
@@ -1548,7 +1564,7 @@ def plainly_will_call_us(said: str) -> bool:
 
 def asks_our_call(said: str) -> bool:
     """The caller asks us to ring them."""
-    return bool(_ASKS_OUR_CALL.search(said))
+    return bool(_ASKS_OUR_CALL.search(past_not_our_call(said)))
 
 
 _ASKS_WHEN_TO_CALL: Final = _LivePattern(
@@ -3067,8 +3083,11 @@ def conversation_problems(
             )
         # A call-back hour is the caller's to name (HOW TO SPEAK: "never guess, pick for
         # them"); "in two days" turned into "Tuesday at ten in the morning" chose the hour.
+        wanted_call = past_not_our_call(said)
         call_back_asked = (
-            call_back_asked or offers_call_back(said) or bool(_CALL_ME_BACK.search(said))
+            call_back_asked
+            or offers_call_back(wanted_call)
+            or bool(_CALL_ME_BACK.search(wanted_call))
         )
         caller_timed = caller_timed or bool(_HOUR_SAID.search(said) or _YOUR_CHOICE.search(said))
         chosen = (
