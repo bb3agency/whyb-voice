@@ -334,6 +334,21 @@ async def test_money_that_lands_on_a_closed_account_is_reported(
     assert "Reply to this email if you want it returned." in body
 
 
+async def test_the_same_top_up_twice_in_a_row_is_reported(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The Refund Policy says we look for a duplicate payment. Another amount is not one."""
+    tenant_id = await _tenant()
+    with caplog.at_level("ERROR"):
+        await _paid(tenant_id, "2000")
+        await _paid(tenant_id, "3000")
+        assert "topup_paid_twice" not in [getattr(r, "code", None) for r in caplog.records]
+        second = await _paid(tenant_id, "2000")
+    raised = [r for r in caplog.records if getattr(r, "code", None) == "topup_paid_twice"]
+    assert len(raised) == 1
+    assert second in str(raised[0].__dict__)
+
+
 async def test_a_payment_found_after_the_account_closed_is_not_called_credit(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

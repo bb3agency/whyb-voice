@@ -227,35 +227,33 @@ def _lead_record(row: Any) -> dict[str, Any]:
 # who already has the number and to no one else.
 #
 # The holds are reached THROUGH the request rather than by call id, for the same reason:
-# the calls no longer name the subject either.
+# the calls no longer name the subject either. Through EVERY completed request: a person erased
+# twice can have the first one's recording on file while the last one held nothing.
 _ERASURE_SQL = """
-SELECT d.completed_at,
+SELECT max(d.completed_at),
        count(h.id) FILTER (WHERE h.erased_at IS NULL) AS pending,
        max(h.erase_after) FILTER (WHERE h.erased_at IS NULL) AS last_erase_after
 FROM deletion_requests d
 LEFT JOIN recording_erasure_holds h ON h.request_id = d.id
 WHERE d.subject_ref = :ref AND d.completed_at IS NOT NULL
-GROUP BY d.id, d.completed_at
-ORDER BY d.completed_at DESC
-LIMIT 1
 """
 
 
 async def _erasure_summary(session: AsyncSession, *, phone_e164: str) -> dict[str, Any] | None:
-    """The most recent completed erasure for this subject, or None if there is none.
+    """This subject's completed erasures, dated by the last, or None if there is none.
 
     `None` and "an erasure with nothing outstanding" are different answers and are not
     merged: the first means nobody has asked, the second means somebody did and it is
     finished. A client reading this to answer a data principal needs to be able to tell
     those apart without reading a count.
     """
-    row = (await session.execute(text(_ERASURE_SQL), {"ref": subject_ref(phone_e164)})).first()
-    if row is None:
+    row = (await session.execute(text(_ERASURE_SQL), {"ref": subject_ref(phone_e164)})).one()
+    if row[0] is None:
         return None
     return {
         "completed_at": _iso(row[0]),
-        # Audio this erasure could not lawfully destroy when it ran and has not destroyed
-        # yet. Zero means the erasure is complete down to the bytes.
+        # Audio those erasures scheduled and the sweep has not destroyed yet. Zero means they
+        # are complete down to the bytes.
         "recordings_pending_destruction": int(row[1] or 0),
         # The day the last of it goes. Null when nothing is outstanding.
         "recordings_destroyed_by": _iso(row[2]),

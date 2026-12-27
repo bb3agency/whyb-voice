@@ -21,7 +21,7 @@ Each task names a processor by ROLE. What each role holds, and what to ask for:
 | --- | --- | --- | --- |
 | `telephony` | The carrier our own call loop runs on: Plivo (Exotel when the console selects it). Calls from before D-763 were on the carrier that decision removed (named in its row, ROADMAP §6), so an id from then goes to them | The caller's and the called number and its call detail records. We never ask Plivo to record. Opened only for erased calls that carry a carrier call id. | The carrier's own call ids (`calls.carrier_call_id`, the `CallUUID`). |
 | `voice_engine_manual` | Bolna (D-1097) | Its copy of the calls: recordings, transcripts and call data. Its API deletes a whole agent and not one call, so the erasure job emails the request to support@bolna.ai itself, once (`apps/workers/engine_erasure_requests.py`), and the task moves to `requested`. A person still records Bolna's written answer. | One person: the platform's call ids. A client that left: its agent ids, and deleting an agent takes every call it ran. |
-| `voice_engine` | ThinnestAI, the engine before D-1124 | Its copy of the calls, conversations and recordings of clients it served. Code asked for these deletions and closed the task itself while we held ThinnestAI's key; since D-1124 nothing in code reaches ThinnestAI, so an open task is listed under *Deletions to ask for* and closed by hand (§3, §6). | The vendor's call ids and, where one was looked up, the contact; for a tenant task, the account's agent ids. |
+| `voice_engine` | ThinnestAI, the engine before D-1124 | Its copy of the calls, conversations and recordings of clients it served. Code asked for these deletions and closed the task itself while we held ThinnestAI's key; since D-1124 nothing in code reaches ThinnestAI, so an erasure that finds calls of theirs opens the task and it is listed under *Deletions to ask for* and closed by hand (§3, §6). | The vendor's call ids and, where one was looked up, the contact; for a tenant task, the account's agent ids. |
 | `speech`, `llm` | Sarvam; Azure OpenAI / OpenAI / Google | Call audio sent to our own runtime before D-763 and the transcripts the post-call extraction pass reads (speech); conversation turns and prompts (language). Opened on TENANT erasures only — a per-subject task could never be closed, since neither keys its records on an id we hold. | None. The request is "delete what you hold for this customer of ours". |
 
 `docs/evidence/subprocessor-erasure-reach.md` is the evidence file for the speech and language
@@ -138,11 +138,12 @@ Two things follow, both outside this repository:
 
 ---
 
-## 6. ThinnestAI tasks opened before D-1124
+## 6. ThinnestAI
 
 While ThinnestAI ran calls, code asked it to delete call content and contacts and closed the
 `voice_engine` task on its confirmation (D-798, D-922). This release has no ThinnestAI adapter,
-so a task still `open` or `requested` is the operator's: write to ThinnestAI's support with the
-ids the list command prints (§3), quoting for a tenant task the account's agent ids, then record
-the answer. Their copy cannot be reached any other way, so do not tell a data principal it is
-gone until the task says `confirmed`.
+so every such task is the operator's. An erasure of a caller, or of an account, whose calls ran
+there opens one, quoting their call ids or the account's agent ids: our privacy policy (12.4) and
+data-processing addendum (clause 6) promise that request in writing. Write to ThinnestAI's support
+with the ids the list command prints (§3), then record the answer. Their copy cannot be reached any
+other way, so do not tell a data principal it is gone until the task says `confirmed`.

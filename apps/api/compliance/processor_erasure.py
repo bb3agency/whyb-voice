@@ -65,7 +65,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.engine_scope import engine_of_handle, vendor_id
+from whyb_shared.engine_scope import engine_of_handle, is_retired_handle, vendor_id
 
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
@@ -80,6 +80,7 @@ __all__ = [
     "OVERDUE_AFTER_DAYS",
     "OWN_RUNTIME_ENGINES",
     "PROCESSORS",
+    "RETIRED_ERASURE_SENTENCE",
     "STATUSES",
     "EmailClaim",
     "ProcessorErasureTask",
@@ -94,6 +95,7 @@ __all__ = [
     "record_answer",
     "record_request_emailed",
     "record_request_sent",
+    "retired_erasure_refs",
     "settled_tasks",
 ]
 
@@ -114,9 +116,8 @@ __all__ = [
 #: and both erasures quote them in a `telephony` task; the "telephone carrier" entry in
 #: `deletion.ERASURE_EXCEPTIONS` is the certificate's side of the same obligation.
 #:
-#: `voice_engine` was the retired platform that deleted one call's content on our request
-#: (D-798, D-1124). Nothing opens one now, and nothing deletes at that platform any more, so
-#: one still open is counted like any other task until an operator records the answer.
+#: `voice_engine` is the retired platform (D-1124), which may still hold the calls it ran. No code
+#: of ours reaches it, so a person writes to it, quoting its ids, and records the answer.
 #: Calls our own runtime ran (`OWN_RUNTIME_ENGINES`) have no vendor record to ask for: the
 #: call row, the turns and the outcome are ours and the erasure reaches them.
 #:
@@ -150,6 +151,12 @@ ENGINE_ERASURE_REQUEST_JOB: Final = "send_engine_erasure_request"
 MANUAL_ERASURE_SENTENCE: Final = (
     "not deleted yet: the voice platform gives no way to delete one call, so a written request "
     "naming these calls is sent to it, and its answer is recorded on the erasure task"
+)
+
+#: The same for the retired platform, whose request a person sends.
+RETIRED_ERASURE_SENTENCE: Final = (
+    "not deleted yet: they ran on a voice platform we no longer use, so a person asks it in "
+    "writing and its answer is recorded on the erasure task"
 )
 
 #: Our own call loop, whose refs (`pipecat:<tenant>:<id>`, `pckb_<digest>`) name rows in OUR
@@ -235,6 +242,17 @@ def erased_by_hand(handle: str) -> bool:
 def manual_erasure_refs(handles: Iterable[str]) -> list[str]:
     """The platform's own ids of the calls or agents it must be asked in writing to erase."""
     return [vendor_id(handle) for handle in handles if erased_by_hand(handle)]
+
+
+def retired_erasure_refs(handles: Iterable[str]) -> list[str]:
+    """The ids of the calls or agents the retired platform may still hold. The placeholder of a
+    dial whose vendor id never came is not one of them, nor is it id-shaped."""
+    selected = get_settings().engine
+    return [
+        handle
+        for handle in handles
+        if is_retired_handle(handle, selected=selected) and quotable_ref(handle)
+    ]
 
 
 @dataclass(frozen=True, slots=True)

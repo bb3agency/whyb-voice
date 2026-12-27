@@ -112,7 +112,7 @@ export const WHERE_IT_RUNS =
   "your dashboard assistant, Pip, is not Indian either: it runs on a large cloud " +
   "provider’s paid AI service, which does not train on what it is sent and may process or " +
   "briefly hold it in any country where that provider has facilities. The sub-processor " +
-  "page names it.";
+  "page describes it.";
 
 /**
  * What happens to a caller's data once the call is over.

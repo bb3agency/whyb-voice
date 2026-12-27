@@ -143,7 +143,7 @@ async def _call(
                 "e": f"efc_{call_id.hex[:10]}",
                 "phone": phone,
                 "w": when,
-                "rec": "recordings/floor.wav" if recorded else None,
+                "rec": f"recordings/floor-{call_id}.wav" if recorded else None,
                 "s": SUMMARY,
             },
         )

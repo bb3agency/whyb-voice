@@ -1361,6 +1361,19 @@ async def credit_captured_payment(
             tenant_id=str(payment.tenant_id),
             payment_id=payment.payment_id,
         )
+    if await _paid_the_same_just_before(session, payment=payment, entry_id=written.entry_id):
+        # Our Refund Policy says we look for a duplicate payment and return it unasked. Whether two
+        # equal top-ups were meant is the client's to say, so a person asks; the credit stands.
+        alert(
+            "ROUTE_HANDLER",
+            "topup_paid_twice",
+            detail=(
+                "a client has paid the same amount twice within half an hour. Ask whether both "
+                "were meant, and refund the second if not."
+            ),
+            tenant_id=str(payment.tenant_id),
+            payment_id=payment.payment_id,
+        )
 
     # The volume bonus, in the SAME transaction as the paid credit, so a wallet can never
     # hold the paid credits of a pack without its bonus (or vice versa). Idempotent on the
@@ -1371,6 +1384,30 @@ async def credit_captured_payment(
         return TopUpResult(entry_id=written.entry_id, balance=balance, recorded=True)
     return await _grant_pack_bonus(
         session, payment=payment, pack=pack, paid_entry_id=written.entry_id, ip=ip
+    )
+
+
+#: Two top-ups of one amount this close together may be one purchase paid twice.
+SAME_PURCHASE_WITHIN: Final = timedelta(minutes=30)
+
+
+async def _paid_the_same_just_before(
+    session: AsyncSession, *, payment: CapturedPayment, entry_id: UUID
+) -> bool:
+    return bool(
+        await session.scalar(
+            text(
+                "SELECT EXISTS (SELECT 1 FROM credit_ledger WHERE tenant_id = :tid "
+                "AND reason = 'topup' AND delta = :amount AND id <> :entry "
+                "AND occurred_at > now() - CAST(:within AS interval))"
+            ),
+            {
+                "tid": payment.tenant_id,
+                "amount": payment.amount_inr,
+                "entry": entry_id,
+                "within": SAME_PURCHASE_WITHIN,
+            },
+        )
     )
 
 

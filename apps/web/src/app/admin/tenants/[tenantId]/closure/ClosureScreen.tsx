@@ -407,12 +407,13 @@ function CloseForm({
             Unused credit: <strong>{formatINRExact(forfeitedInr)}</strong>. Lost on closing, not refunded.
           </p>
           <Why className="mt-1">
-            The Terms and the Refund Policy say so. If any of it is owed back for a charge made in
-            error, refund it on{" "}
+            The Refund Policy says so when the client leaves, or broke our rules. It is owed back when
+            we end the agreement for our own reasons, when the client did not accept new terms or a new
+            supplier, and for a charge made in error. Refund it on{" "}
             <Link href={`/admin/tenants/${tenantId}/credits`} className="font-semibold underline underline-offset-2">
               Credits
             </Link>{" "}
-            first.
+            before you close.
           </Why>
         </NoticeBox>
 
