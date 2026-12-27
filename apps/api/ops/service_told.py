@@ -36,6 +36,7 @@ PIPECAT_EVENTS: Final = (
 _VERY_LOW_PERCENT: Final = 90
 #: A usage level passed is worth a week's notice: Cloudflare may say nothing when it is over.
 _USAGE_TOLD_FOR: Final = timedelta(days=7)
+_SUSPENDED: Final = "It has stopped our call service over payment"
 _ALERT_ENDED: Final = "ALERT_STATE_EVENT_END"
 
 
@@ -91,8 +92,7 @@ def from_pipecat(event: Mapping[str, Any]) -> Told | None:
         text = "Its spend limit is reached, so it starts no new call"
         return Told("pipecat_cloud", "out", at, text)
     if kind == "service.suspended":
-        text = "It has stopped our call service over payment"
-        return Told("pipecat_cloud", "out", at, text)
+        return Told("pipecat_cloud", "out", at, _SUSPENDED)
     return Told("pipecat_cloud", "better", at, "")
 
 
@@ -121,6 +121,11 @@ def still_holds(
         return now - at < _USAGE_TOLD_FOR
     if told.state == "out" and worked is not None and worked > at:
         return False
+    if told.text == _SUSPENDED:
+        # The account is suspended, not a month's limit used: `service.resumed` ends it, sent for
+        # every suspension (own-loop-findings/2026-12-11/pipecat-docs/pipecat-cloud/guides/
+        # webhook-events.md:155).
+        return True
     # Their month, counted in UTC: not a client's billing month (`plans.ist_billing_month`).
     then, today = at.astimezone(UTC), now.astimezone(UTC)
     return (then.year, then.month) == (today.year, today.month)
