@@ -118,8 +118,17 @@ async def _campaign(account: Account, *, contacts: int = 0, status: str = "draft
             )
         if status != "draft":
             await session.execute(
-                text("UPDATE campaigns SET status = :s, launched_at = now() WHERE id = :c"),
-                {"s": status, "c": campaign_id},
+                text(
+                    "UPDATE campaigns SET status = :s, launched_at = now(), "
+                    "schedule = CAST(:sched AS jsonb) WHERE id = :c"
+                ),
+                {
+                    "s": status,
+                    "c": campaign_id,
+                    "sched": json.dumps({"start_at": "2099-01-01T04:30:00+00:00"})
+                    if status == "scheduled"
+                    else None,
+                },
             )
     return campaign_id
 

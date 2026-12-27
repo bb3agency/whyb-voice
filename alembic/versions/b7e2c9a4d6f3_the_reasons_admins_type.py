@@ -9,6 +9,8 @@ Create Date: 2026-12-27
    column, because the log's hash chain covers the columns of its rows. Written once: DELETE and
    TRUNCATE are refused, and so is every UPDATE but one, the erased mark over the words of an
    account whose `organizations.deleted_at` is set.
+   `entry_id` is not a foreign key: one would answer a TRUNCATE of `audit_log` before that table's
+   own trigger does, and both rows are written in one transaction and never deleted.
    Read by an untenanted (admin) session, or by the session of the row's own account. Any session
    may add one, as it may add the `audit_log` entry it belongs to.
 2. `kyc_documents.filename`: a file called "PAN_ABCDE1234F.pdf" kept the whole number after the
@@ -86,12 +88,6 @@ def upgrade() -> None:
         sa.Column("reason", sa.Text(), nullable=False),
         sa.Column(
             "created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False
-        ),
-        sa.ForeignKeyConstraint(
-            ["entry_id"],
-            ["audit_log.id"],
-            name=op.f("fk_audit_reasons_entry_id_audit_log"),
-            ondelete="RESTRICT",
         ),
         sa.ForeignKeyConstraint(
             ["tenant_id"],

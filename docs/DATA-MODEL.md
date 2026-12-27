@@ -1932,7 +1932,7 @@ audit_log(id, actor_type ENUM[admin,user,system], actor_id, tenant_id, action, o
   -- raw-transcript reads. prev_hash/entry_hash are the D-30 hash chain: each entry
   -- commits to its predecessor, so a deleted or edited row breaks verification
   -- (`GET /v1/ops/audit/verify`) instead of disappearing quietly.
-audit_reasons(entry_id PK FK audit_log, tenant_id NULL FK organizations, reason TEXT, created_at)
+audit_reasons(entry_id PK = audit_log.id (no FK), tenant_id NULL FK organizations, reason TEXT, created_at)
   -- INSERT-only (D-1251): the words an admin typed for an `audit_log` entry
   -- (`write_audit(summary={"reason": …})`), phone numbers and email addresses masked. Beside the
   -- entry, because the hash chain covers the entry's columns. FORCEd RLS: any session may add

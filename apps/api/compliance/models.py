@@ -1444,9 +1444,8 @@ class AuditReason(Base):
 
     __tablename__ = "audit_reasons"
 
-    entry_id: Mapped[UUID] = mapped_column(
-        ForeignKey("audit_log.id", ondelete="RESTRICT"), primary_key=True
-    )
+    #: `audit_log.id`, not a foreign key (migration b7e2c9a4d6f3 says why).
+    entry_id: Mapped[UUID] = mapped_column(primary_key=True)
     tenant_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("organizations.id", ondelete="RESTRICT"), index=True
     )

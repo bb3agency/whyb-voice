@@ -74,8 +74,8 @@ async def _campaign(
         await session.execute(
             text(
                 "INSERT INTO campaigns (id, tenant_id, agent_id, name, classification, script, "
-                "status, settings_overrides) VALUES (:id, :t, :a, :n, 'service', "
-                "CAST(:s AS jsonb), :st, CAST(:o AS jsonb))"
+                "status, settings_overrides, schedule) VALUES (:id, :t, :a, :n, 'service', "
+                "CAST(:s AS jsonb), :st, CAST(:o AS jsonb), CAST(:sched AS jsonb))"
             ),
             {
                 "id": campaign_id,
@@ -85,6 +85,9 @@ async def _campaign(
                 "s": None if script is None else script.model_dump_json(),
                 "st": status,
                 "o": None if overrides is None else __import__("json").dumps(overrides),
+                "sched": '{"start_at": "2099-01-01T04:30:00+00:00"}'
+                if status == "scheduled"
+                else None,
             },
         )
     return campaign_id
