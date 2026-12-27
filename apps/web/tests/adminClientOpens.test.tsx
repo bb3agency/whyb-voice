@@ -2,13 +2,14 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { isOldBoard, useTenant, useTenants, type TenantSummary } from "@/lib/api/admin";
+import { isOldBoard, useTenant, useTenants } from "@/lib/api/admin";
 import type { ClientHealthBoard } from "@/lib/api/clientHealth";
 
+import { tenantSummary } from "./fixtures/sharedReads";
 import { renderAdminPage, stillLoading } from "./harness";
 
 const TENANT = "0192f0aa-7777-7000-8000-0000000000d1";
-const ROW = { id: TENANT, name: "Sri Traders", slug: "sri-traders", status: "active", plan_tier: "prepaid", holds: [] } as unknown as TenantSummary;
+const ROW = tenantSummary({ id: TENANT, name: "Sri Traders" });
 
 const List = () => <p>{useTenants().data?.rows.length ?? "no"} listed</p>;
 function Client() {
@@ -35,8 +36,10 @@ describe("opening a client from the list", () => {
 });
 
 describe("a health board from a quiet time", () => {
-  const board = (minutes: number) =>
-    ({ computed_at: new Date(Date.now() - minutes * 60_000).toISOString(), accounts: [] }) as ClientHealthBoard;
+  const board = (minutes: number): ClientHealthBoard => ({
+    computed_at: new Date(Date.now() - minutes * 60_000).toISOString(),
+    accounts: [],
+  });
 
   it("is asked for again soon, and one the worker keeps up is not", () => {
     expect(isOldBoard(board(30))).toBe(true);
