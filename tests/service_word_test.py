@@ -134,6 +134,15 @@ def test_how_long_word_of_trouble_lasts() -> None:
     assert holds(low, hour, worked=NOW + hour / 2), "which says nothing of how much is left"
     assert not holds(low, hour, typed=NOW + hour / 2)
     assert not holds(out, month), "the limit starts again each month"
+    suspended = from_pipecat(
+        {
+            "event_type": "service.suspended",
+            "created_at": NOW.isoformat(),
+            "data": {"reason": "account_suspended"},
+        }
+    )
+    assert suspended is not None
+    assert holds(suspended, month), "a suspended account stays so until it is resumed"
 
 
 # --- from a message to one warning ---------------------------------------------------------------

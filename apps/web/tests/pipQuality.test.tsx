@@ -77,6 +77,22 @@ describe("Pip quality (D-937)", () => {
     expect(container.textContent).toContain("1 low");
   });
 
+  it("counts an answer once that is low both by area and by tool", async () => {
+    const report = pipQualityReport();
+    const area = report.by_area.find((row) => row.figures.low.length > 0)!;
+    renderAdminPage(
+      <PipQualityPage />,
+      routes({
+        [pipQualityUrl("client", 7)]: pipQualityReport({
+          by_tool: [{ tool: "lead_set_status", area: area.area, is_action: true, figures: area.figures }],
+        }),
+      }),
+    );
+    const review = await openRow("Answers to review");
+    expect(within(review).getAllByRole("button", { name: "Copy the answer's id" })).toHaveLength(2);
+    expect(review.textContent).toMatch(/It missed the booking1(?!\d)/);
+  });
+
   it("switches between the client Pip and the admin Pip, and between windows", async () => {
     const { calls } = renderAdminPage(<PipQualityPage />, routes());
     await screen.findByRole("button", { name: "By area" });

@@ -34,7 +34,7 @@ from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.indian_mobile import INDIAN_MOBILE_E164_PATTERN, is_indian_mobile_e164
@@ -1175,11 +1175,17 @@ async def retry_incident(
     return await _one_incident_out(session, await _incident_or_404(session, incident_id))
 
 
+#: Spaces are not a sentence: the public page would show a notice with no words.
+PublicSentence = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=3, max_length=120)
+]
+
+
 class StatusPostIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     #: What the public reads. None takes the incident off the page.
-    title: Annotated[str, Field(min_length=3, max_length=120)] | None
+    title: PublicSentence | None
     component: Literal["calls", "dashboard", "numbers", "assistant"] | None = None
 
 
@@ -1227,7 +1233,7 @@ async def put_incident_status(
 class NewStatusPostIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    title: Annotated[str, Field(min_length=3, max_length=120)]
+    title: PublicSentence
     component: Literal["calls", "dashboard", "numbers", "assistant"]
 
 

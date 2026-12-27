@@ -150,6 +150,15 @@ describe("Ops > Voice comparison", () => {
     expect(screen.queryByRole("link", { name: "Open the Sarvam key" })).toBeNull();
   });
 
+  it("opens Sarvam's voice key, the one a round speaks with", async () => {
+    renderAdminPage(
+      <VoiceComparisonPage />,
+      routes({ [COMPARISON_SETUP_PATH]: { ...COMPARISON_SETUP, sarvam_ready: false, gnani_ready: false } }),
+    );
+    const link = await screen.findByRole("link", { name: "Open the Sarvam key" });
+    expect(link.getAttribute("href")).toContain("credential=sarvam_voice_api_key");
+  });
+
   it("opens the set-up by itself while there are too few voices to compare", async () => {
     renderAdminPage(
       <VoiceComparisonPage />,
@@ -345,6 +354,43 @@ describe("Ops > Voice comparison", () => {
       expect(within(pair).queryByText(/Voice A did not load/)).toBeNull(),
       { timeout: 5000 },
     );
+  });
+
+  it("lists the voices of the round's own language first, and tells two of one name apart", async () => {
+    const voice = (vendor_id: string, label: string, language: string) => ({ vendor_id, label, language, gender: "male" });
+    renderAdminPage(
+      <VoiceComparisonPage />,
+      routes({
+        [COMPARISON_VOICES_PATH]: {
+          ...COMPARISON_VOICES,
+          sarvam: [
+            voice("shubh_hi_ads", "Shubh (ads)", "hi-IN"),
+            voice("shubh_en_ads", "Shubh (ads)", "en-IN"),
+            voice("shubh_enhi_ads", "Shubh (ads)", "hi-IN"),
+            voice("vijay_te", "Vijay (sales)", "te-IN"),
+          ],
+        },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "New round" }));
+    const names = within(await screen.findByRole("group", { name: "Sarvam voices" }))
+      .getAllByRole("listitem")
+      .map((row) => row.textContent);
+    expect(names).toEqual([
+      "Vijay (sales) · Telugu · Male",
+      "Shubh (ads) · Hindi · Maleshubh_hi_ads",
+      "Shubh (ads) · English (India) · Male",
+      "Shubh (ads) · Hindi · Maleshubh_enhi_ads",
+    ]);
+  });
+
+  it("offers no voice of a company whose key is not saved: its clips would never play", async () => {
+    renderAdminPage(<VoiceComparisonPage />, routes({ [COMPARISON_SETUP_PATH]: { ...COMPARISON_SETUP, gnani_ready: false } }));
+    fireEvent.click(await screen.findByRole("button", { name: "New round" }));
+    const gnani = await screen.findByRole("group", { name: "Gnani voices" });
+    await waitFor(() => expect(gnani.textContent).toContain("Its key is not saved yet"));
+    expect(within(gnani).queryByRole("checkbox")).toBeNull();
+    expect(screen.getByLabelText(/Anushka/)).toBeTruthy();
   });
 
   it("starts a round with the picked voices and the default sentences", async () => {

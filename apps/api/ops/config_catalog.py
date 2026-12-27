@@ -2039,7 +2039,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "calling-limits",
         "limits",
         "Automatic share kept free (when no line count is set)",
-        "Used only while 'Lines kept free for inbound calls' is unset.",
+        "Used only while 'Fewest lines kept for people ringing in' is unset.",
     ),
     # ---- language models -------------------------------------------------------------
     "llm_tier_standard_model": _m(
@@ -3503,6 +3503,14 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "usd_inr_rate": ControlHint(unit="per US dollar"),
     "trial_call_max_seconds": ControlHint(kind="duration", unit="seconds"),
     "db_statement_timeout_ms": ControlHint(kind="duration", unit="milliseconds"),
+    "own_loop_first_sound_ms": ControlHint(
+        kind="duration", unit="milliseconds", help="300 to 5,000."
+    ),
+    "mayna_failure_window_seconds": ControlHint(
+        kind="duration", unit="seconds", help="10 to 3,600."
+    ),
+    "mayna_rest_seconds": ControlHint(kind="duration", unit="seconds", help="10 to 3,600."),
+    "whatsapp_reconnect_warning_days": ControlHint(unit="days"),
     "maintenance_notice_lead_hours": ControlHint(unit="hours"),
     "campaign_consent_max_age_days": ControlHint(unit="days", help="0 turns the check off."),
     "engine_recording_keep_days": ControlHint(unit="days"),

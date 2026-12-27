@@ -83,6 +83,11 @@ describe("admin campaigns", () => {
     expect(TENANT_SECTIONS.map((s) => s.path)).toContain("/campaigns");
   });
 
+  it("says when only the newest of them are listed", async () => {
+    await render({ [LIVE]: { ...page([campaign(RUNNING, "Renewals", "running")]), total: 134 } });
+    expect(await screen.findByText("The newest 1 of 134 are shown.")).toBeTruthy();
+  });
+
   it("archives with a required reason and the per-campaign confirmation, and says the client was told", async () => {
     const path = `POST ${TENANT_PATH}/campaigns/${RUNNING}/archive`;
     const { calls } = await render({

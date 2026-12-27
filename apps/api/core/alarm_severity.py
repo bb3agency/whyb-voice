@@ -253,6 +253,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # already classifies `attention`: a real outage is a WALL of these, legible on a
     # board and illegible in an inbox.
     "internal_error": "attention",
+    "file_store_unavailable": "attention",
     #
     # ── page: MONEY THAT DOES NOT RECONCILE, OR CREDENTIALS THE PLATFORM CANNOT READ.
     # The payment pair is the same argument `razorpay_money_unapplied` gets: a figure the

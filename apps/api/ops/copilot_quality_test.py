@@ -125,6 +125,28 @@ def test_an_area_is_low_only_with_enough_votes_or_attempts() -> None:
     assert leads.low == ["action_failures"]
 
 
+def test_a_failure_counts_in_its_own_area_and_not_in_the_others_the_answer_used() -> None:
+    """One answer read the calls and failed to change a lead: Leads has a failure, Calls none."""
+    both = [
+        _a(tools=("calls_recent", "lead_set_status"), failed_tools=("lead_set_status",))
+        for _ in range(5)
+    ]
+    refused = _a(tools=("calls_recent", "team_members"), refused_tools=("team_members",))
+    proposed = _a(tools=("calls_recent",), proposed_tool="campaign_pause")
+    report = build_report([*both, refused, proposed], [], realm="client", days=7)
+
+    areas = {r.area: r.figures for r in report.by_area}
+    assert areas["leads"].low == ["action_failures"]
+    assert (areas["calls"].actions_failed, areas["calls"].tool_failures) == (0, 0)
+    assert (areas["calls"].permission_refusals, areas["calls"].proposals) == (0, 0)
+    assert areas["calls"].low == []
+    assert areas["calls"].examples == []
+    assert (areas["team"].permission_refusals, areas["campaigns"].proposals) == (1, 1)
+    tools = {r.tool: r.figures for r in report.by_tool}
+    assert [e.why for e in tools["lead_set_status"].examples] == ["tool_failed"] * 5
+    assert tools["calls_recent"].examples == []
+
+
 def test_the_p90_appears_once_enough_answers_are_timed() -> None:
     timed = [_a(first_token_ms=ms, total_ms=ms * 2) for ms in range(100, 1300, 100)]
     figures = build_report(timed, [], realm="client", days=7).overall

@@ -568,6 +568,16 @@ describe("the engine set-up page", () => {
     ).toBe("idle");
   });
 
+  it("says when what is still recorded there did not load", async () => {
+    await open({
+      "/v1/ops/engine-switch": NOT_READY,
+      [`${BASE}/voices`]: SETUP_VOICES,
+      [`${BASE}/agents`]: { agents: [] },
+      [`${BASE}/left`]: problem(500, { title: "Down" }),
+    });
+    expect(await screen.findByText(/What is still recorded on .* did not load/)).toBeTruthy();
+  });
+
   it("does not close an engine agents still work on", async () => {
     await open({
       "/v1/ops/engine-switch": NOT_READY,

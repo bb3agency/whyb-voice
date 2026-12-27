@@ -594,6 +594,47 @@ async def test_a_limit_the_client_set_for_themselves_waits_on_them() -> None:
     assert "outbound_blocked" in _rules(await _judge(account)), "ours is reached too"
 
 
+async def test_the_step_named_for_a_reached_limit_is_one_its_reader_can_take() -> None:
+    """The client cannot set a limit above ours, so theirs says raise it and ours says ask us."""
+    from apps.api.core.loadshed import get_platform_status
+    from apps.api.legal.readiness import readiness_rows
+
+    account = await _account(kyc_and_pledge=True)
+    async with tenant_session(account.tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO plans (id, tenant_id, hard_cap_spend, client_cap_spend, created_at, "
+                "updated_at) VALUES (:i, :t, 9000, 500, now(), now())"
+            ),
+            {"i": uuid7(), "t": account.tenant_id},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO spend_state (tenant_id, month, minutes_used, spend_used, "
+                "billed_inr, capped, created_at, updated_at) "
+                "VALUES (:t, :m, 0, 0, 500, true, now(), now())"
+            ),
+            {"t": account.tenant_id, "m": current_billing_month()},
+        )
+
+    async def step() -> tuple[str, str]:
+        platform = await get_platform_status()
+        async with tenant_session(account.tenant_id) as session:
+            rows = await readiness_rows(session, tenant_id=account.tenant_id, platform=platform)
+        row = next(r for r in rows if r.rule == "spend_cap")
+        return row.actor, row.next_step
+
+    theirs = await step()
+    assert theirs[0] == "client" and "Raise the cap on Billing" in theirs[1]
+    async with tenant_session(account.tenant_id) as session:
+        await session.execute(
+            text("UPDATE spend_state SET billed_inr = 9000 WHERE tenant_id = :t"),
+            {"t": account.tenant_id},
+        )
+    ours = await step()
+    assert ours[0] == "whyb" and "Ask us" in ours[1]
+
+
 async def test_a_client_our_emails_do_not_reach_is_on_the_board() -> None:
     """The alarm names a domain and no client, so finding whose address it was took SQL."""
     account = await _account()

@@ -173,7 +173,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.billing.caps import CapView, SpendCounters, read_caps, read_spend_counters
+from apps.api.billing.caps import limit_is_theirs, read_caps, read_spend_counters
 from apps.api.campaigns.service import account_outbound_blockers
 from apps.api.compliance.a2p_filing import filing_alarm_active, filing_status
 from apps.api.compliance.autodialer import enforcement_active
@@ -271,7 +271,7 @@ CAUSE_OWNER: Final[dict[str, Owner | None]] = {
     # Ours. An operator checks whether a finance regulator really licenses the client
     # (D-1181); a filed identity record waits for our review;
     # a spend cap of ours that has bitten is raised from the account page, and one the client
-    # set is theirs (`_limit_is_theirs`); a payment dispute is ours to settle with the provider.
+    # set is theirs (`caps.limit_is_theirs`); a payment dispute is ours to settle with the provider.
     REGULATED_NUMBER_RULE: "whyb",
     "kyc_not_verified": "whyb",
     "spend_cap": "whyb",
@@ -482,20 +482,6 @@ def _dials_out(*, outbound_agents: int, campaigns: int) -> bool:
     return outbound_agents > 0 or campaigns > 0
 
 
-def _limit_is_theirs(caps: CapView, counters: SpendCounters) -> bool:
-    """Did the limit the client set for themselves stop them, with ours not reached? Then only
-    they can raise it."""
-
-    def reached(minutes: int | None, spend: Decimal | None) -> bool:
-        return (minutes is not None and counters.minutes_used >= minutes) or (
-            spend is not None and counters.billed_inr >= spend
-        )
-
-    return reached(caps.client_cap_min, caps.client_cap_spend) and not reached(
-        caps.admin_cap_min, caps.admin_cap_spend
-    )
-
-
 async def _outbound_signals(
     session: AsyncSession, *, tenant_id: UUID, on_trial: bool, limit_is_theirs: bool
 ) -> list[HealthSignal]:
@@ -691,7 +677,7 @@ async def tenant_health(
             session,
             tenant_id=account.tenant_id,
             on_trial=on_trial,
-            limit_is_theirs=_limit_is_theirs(caps, counters),
+            limit_is_theirs=limit_is_theirs(caps, counters),
         )
         if not on_trial:
             declaration = await _declaration_signal(session, tenant_id=account.tenant_id)

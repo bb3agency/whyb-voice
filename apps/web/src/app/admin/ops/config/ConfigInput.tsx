@@ -259,6 +259,8 @@ function ChoiceInput({
 
 function MultiChoiceInput({ field, draft, onChange }: ConfigInputProps) {
   const values = listOf(draft);
+  // One saved before its choice was taken away: listed, or nothing here could take it out.
+  const strays = listOf(draftOf(field, field.value)).filter((value) => !optionFor(field, value));
   const toggle = (value: string) =>
     onChange(
       (values.includes(value) ? values.filter((v) => v !== value) : [...values, value]).join(","),
@@ -270,11 +272,14 @@ function MultiChoiceInput({ field, draft, onChange }: ConfigInputProps) {
         multiple
         selected={(value) => values.includes(value)}
         onToggle={toggle}
-        cards={field.options.map((option) => ({
-          value: option.value,
-          title: option.label,
-          detail: option.hint,
-        }))}
+        cards={[
+          ...strays.map((value) => ({ value, title: value, detail: "No longer a choice. Untick it to take it out." })),
+          ...field.options.map((option) => ({
+            value: option.value,
+            title: option.label,
+            detail: option.hint,
+          })),
+        ]}
       />
       <span className={FIELD_HINT}>
         {values.length === 0 ? "None chosen." : `${formatCount(values.length)} chosen.`}

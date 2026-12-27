@@ -209,6 +209,11 @@ export function CampaignsScreen({ tenantId }: { tenantId: string }) {
         </ul>
       )}
       </Panel>
+      {page.data && page.data.items.length < page.data.total ? (
+        <p className="text-meta text-ink-muted">
+          The newest {formatCount(page.data.items.length)} of {formatCount(page.data.total)} are shown.
+        </p>
+      ) : null}
       </div>
 
       {confirming && (

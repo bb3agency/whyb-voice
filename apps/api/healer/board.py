@@ -446,10 +446,11 @@ def waiting_for(incident: Incident, facts: Facts) -> str | None:
 
 
 def bucket(incident: Incident, waits: str | None) -> Bucket:
-    """An escalated problem is the person's whatever it waits for: the healer has told them."""
+    """An escalated problem is the person's whatever it waits for: the healer has told them. So is
+    a notice posted by hand, which nothing but a person takes down."""
     if incident.resolved_at is not None:
         return "closed"
-    if incident.state == "escalated":
+    if incident.state == "escalated" or incident.playbook == STATUS_POST:
         return "needs_person"
     return "waiting" if waits else "working"
 

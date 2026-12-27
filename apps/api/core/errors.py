@@ -19,6 +19,7 @@ Rules that are not negotiable:
 from __future__ import annotations
 
 import re
+import sys
 from collections.abc import Iterable, Mapping, Sequence
 from http import HTTPStatus
 from typing import Any, ClassVar, Final, Literal, Self
@@ -700,6 +701,14 @@ def _database_busy(exc: BaseException) -> bool:
     )
 
 
+def _file_store_silent(exc: BaseException) -> bool:
+    """The object store refused or did not answer (`workers/storage.StorageUnavailableError`). Its
+    module brings boto3 and is loaded by the routes that need it, so it is not loaded here: with
+    it unloaded nothing can have raised its error."""
+    storage = sys.modules.get("apps.workers.storage")
+    return storage is not None and isinstance(exc, storage.StorageUnavailableError)
+
+
 def unhandled_problem_response(path: str, exc: BaseException) -> JSONResponse:
     """The generic 500 for an exception that escaped every handler — log, alert, body.
 
@@ -763,6 +772,17 @@ def unhandled_problem_response(path: str, exc: BaseException) -> JSONResponse:
         detail="an exception escaped every handler; the response was a generic 500",
         path=path,
     )
+    if _file_store_silent(exc):
+        # Recorded and paged as above; the person is told what helps, because it clears by itself.
+        silent = ProblemError(
+            kind="transient",
+            code="file_store_unavailable",
+            title="We could not reach our files",
+            detail="We could not reach our files just now, so this was not done.",
+            remediation="Try again in a minute.",
+            headers={"Retry-After": "30"},
+        )
+        return problem_response(silent, path)
     problem = ProblemError(
         kind="internal",
         code="internal_error",

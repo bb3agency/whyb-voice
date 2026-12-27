@@ -81,6 +81,11 @@ MAX_ROUNDS_LISTED: Final = 50
 #: Stored under the voice-preview prefix, so the store's existing read and lifecycle apply.
 _CLIP_NAMESPACE: Final = "voice-comparison"
 _PROVIDERS: Final[tuple[Provider, ...]] = ("cartesia", "sarvam", "gnani")
+_COMPANY: Final[Mapping[str, str]] = {
+    "cartesia": "Cartesia",
+    "sarvam": "Sarvam",
+    "gnani": "Gnani",
+}
 _RANDOM: Final = secrets.SystemRandom()
 
 
@@ -303,6 +308,20 @@ async def create_round(
             "This round would be too long to rate",
             f"It would be {pairs} pairs; a round is at most {MAX_TRIALS}. Choose fewer "
             "voices or sentences.",
+        )
+    state = lab_state()
+    ready = {
+        "cartesia": state.cartesia_ready,
+        "sarvam": state.sarvam_ready,
+        "gnani": state.gnani_ready,
+    }
+    silent = [_COMPANY[p] for p in _PROVIDERS if chosen.get(p) and not ready[p]]
+    if silent:
+        # Its clips would never play, and a round is finished only once every pair is rated.
+        raise _invalid(
+            "voice_comparison_provider_not_ready",
+            "A chosen company cannot speak yet",
+            f"Our {' and '.join(silent)} key is not saved, so those voices cannot be heard.",
         )
     listed = {"cartesia": cartesia_voices, "sarvam": sarvam_voices, "gnani": gnani_voices}
     voices = [
