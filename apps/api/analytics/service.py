@@ -693,16 +693,19 @@ async def stats(
 MAX_CALL_GROUPS: Final = 50
 
 #: The other party's number: who called in, or who was rung.
-#: A forwarded call that showed the business's own number (D-746) has no number of its own
-#: to group by, or every such caller with no lead would merge into one.
+#: A forwarded call that showed the business's own number (D-746) has only the number its
+#: lead was filed under, or every such caller with no lead would merge into one.
 _PARTY = (
-    "CASE WHEN direction <> 'inbound' THEN to_e164 WHEN caller_id_hidden THEN NULL "
+    "CASE WHEN direction <> 'inbound' THEN to_e164 WHEN caller_id_hidden THEN "
+    "(SELECT hl.phone_e164 FROM leads hl WHERE hl.id = calls.lead_id AND hl.deleted_at IS NULL) "
     "ELSE from_e164 END"
 )
 _GROUP_KEY: Final[dict[CallGroupBy, str]] = {
-    # A caller is their lead; a call no lead was filed for is grouped by its number, and
-    # one with no number stands alone rather than merging every unknown caller into one.
-    "caller": f"COALESCE(lead_id::text, 'n:' || {_PARTY}, 'c:' || id::text)",
+    # A caller is their number, not their lead: a person has one lead per agent, so somebody
+    # one agent rang and another answered was two people with one call each. A call with no
+    # number is its lead, and one with neither stands alone rather than merging every
+    # unknown caller into one.
+    "caller": f"COALESCE('n:' || {_PARTY}, lead_id::text, 'c:' || id::text)",
     "outcome": "COALESCE(outcome_tag, '')",
     "agent": "agent_id::text",
 }
@@ -726,7 +729,7 @@ def _groups_sql(by: CallGroupBy) -> str:
         "(array_agg(status ORDER BY started_at DESC))[1] AS latest_status, "
         "(array_agg(outcome_tag ORDER BY started_at DESC))[1] AS latest_outcome, "
         "(array_agg(business_outcome_label ORDER BY started_at DESC))[1] AS latest_business, "
-        "(array_agg(lead_id ORDER BY started_at DESC))[1] AS lead_id, "
+        "(array_agg(lead_id ORDER BY (lead_id IS NULL), started_at DESC))[1] AS lead_id, "
         f"(array_agg({_PARTY} ORDER BY started_at DESC))[1] AS party "
         f"FROM calls WHERE {_CALLS_IN_RANGE} GROUP BY 1) "
         "SELECT k, calls, answered, latest_at, latest_call_id, latest_status, latest_outcome, "
@@ -792,7 +795,7 @@ async def call_groups(
         labels = {}
     groups = [
         CallGroupOut(
-            key=str(r.k) if not str(r.k).startswith(("n:", "c:")) else "number",
+            key=str(r.lead_id or "number") if by == "caller" else str(r.k),
             label=(
                 labels.get(str(r.lead_id)) or r.listed_name
                 if by == "caller"

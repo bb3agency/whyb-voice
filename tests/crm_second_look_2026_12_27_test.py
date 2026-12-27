@@ -130,6 +130,39 @@ async def _second_agent(session: AsyncSession, first: uuid.UUID) -> uuid.UUID:
     return added
 
 
+async def test_one_person_two_agents_spoke_with_is_one_repeat_caller() -> None:
+    """The campaign's agent rang Lakshmi and reception answered her: a lead at each agent."""
+    tenant_id, _slug, _token = await _make_tenant()
+    phone = "+919811155501"
+    async with tenant_session(tenant_id) as session:
+        reception = await _agent(session)
+        caller = await _second_agent(session, reception)
+        for agent_id in (caller, reception):
+            lead_id = await _lead(session, tenant_id, agent_id, "Lakshmi")
+            await session.execute(
+                text("UPDATE leads SET phone_e164 = :p WHERE id = :i"), {"p": phone, "i": lead_id}
+            )
+            await _caller_call(
+                session,
+                tenant_id,
+                agent_id,
+                at=_ist(_today_ist(), 0),
+                lead_id=lead_id,
+                number=phone,
+            )
+        out = await analytics.call_groups(
+            session,
+            window=analytics.resolve_window(days=7, to=None),
+            by="caller",
+            agent_id=None,
+            test_calls=False,
+            min_calls=2,
+        )
+    assert (out.groups_total, out.repeat_groups) == (1, 1)
+    assert [(g.calls, g.number_tail) for g in out.groups] == [(2, "01")]
+    assert out.groups[0].label == "Lakshmi" and out.groups[0].lead_id is not None
+
+
 async def test_a_corrected_name_reaches_every_agent_that_greets_the_person() -> None:
     """Two agents hold Ravi; the owner corrects him on one row of the Leads table."""
     tenant_id, slug, token = await _make_tenant()
