@@ -172,7 +172,7 @@ describe("The words, corrected in their list", () => {
             ...theirs,
             entries: theirs.entries.map((entry) =>
               entry.key === change.key
-                ? { ...entry, value: { ...entry.value, spoken: "their words" } as typeof entry.value, revision: 41 }
+                ? { ...entry, value: { ...entry.value, spoken: "their words" }, revision: 41 }
                 : entry,
             ),
           };

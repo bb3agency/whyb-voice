@@ -21,8 +21,6 @@ from typing import Final
 
 from whyb_shared.calling_window import IST
 
-from apps.api.billing.display import display_count
-
 #: Values that mean "nothing here" however they reached the message: a Python None turned
 #: into text, a JSON null, a JavaScript undefined.
 _EMPTY_WORDS: Final[frozenset[str]] = frozenset({"", "none", "null", "undefined", "nan"})
@@ -44,10 +42,22 @@ def ist_day(value: datetime | date) -> str:
     return f"{day.day} {day:%b %Y}"
 
 
+def group_indian(whole: str) -> str:
+    """12,34,567 — the last three digits, then pairs."""
+    if len(whole) <= 3:
+        return whole
+    head, tail = whole[:-3], whole[-3:]
+    pairs: list[str] = []
+    while len(head) > 2:
+        pairs.insert(0, head[-2:])
+        head = head[:-2]
+    return ",".join([head, *pairs, tail])
+
+
 def counted(n: int, one: str, many: str | None = None) -> str:
     """`1 lead`, `1,00,000 leads`: a count with its noun, so no sentence says "lead(s)". `many`
     for a noun whose plural is not an "s", or for the words that follow it ("lead is")."""
-    return f"{display_count(n)} {one if n == 1 else many or one + 's'}"
+    return f"{group_indian(str(n))} {one if n == 1 else many or one + 's'}"
 
 
 def month_words(period: str) -> str:

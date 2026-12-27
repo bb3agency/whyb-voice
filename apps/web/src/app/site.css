@@ -20,7 +20,7 @@
 @source "./(public)";
 @source "./{industries,legal,partners,pricing,resources,roi,security,solutions,status,why-whyb-voice}";
 @source "../components/{legal,light,marketing}";
-@source "../components/{UpdateWatcher,brand,contactUs,deadPage,emailLink,failureScreen,notFoundPage,notice,scrollRegion,skipLink,small,structuredData}.tsx";
+@source "../components/{UpdateWatcher,brand,contactUs,deadPage,earlySubmit,emailLink,failureScreen,notFoundPage,notice,scrollRegion,skipLink,small,structuredData}.tsx";
 @source "../components/controls.ts";
 @source "../components/arc/{actionButton,slider}.tsx";
 @source "../components/arc/toastStore.ts";

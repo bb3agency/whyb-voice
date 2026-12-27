@@ -1184,7 +1184,7 @@ describe("this week", () => {
       "/v1/agents": [agentRow({ direction: "outbound" })],
       "/v1/campaigns": Array.from({ length: 100 }, (_, n) => ({ id: `c${n}`, name: `List ${n}`, status: "completed" })),
     });
-    expect((await screen.findByRole("link", { name: /^Campaigns/ })).textContent).toContain("100 or more campaigns");
+    expect((await screen.findByRole("link", { name: /^Campaigns/ })).textContent).toContain("100+ campaigns");
   });
 
   it("says how many calls today beside the chart of each day", async () => {

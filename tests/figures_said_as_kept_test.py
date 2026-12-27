@@ -98,7 +98,7 @@ _STAYING = sessions.REALM_TIMEOUTS["client"]
 #: A file of the server, and a piece of a sentence it holds, written from the constant.
 SENTENCES: tuple[tuple[str, str], ...] = (
     # Calling hours, which the platform fixes and no client, setting or agent widens.
-    ("apps/api/compliance/service.py", f"between {OPENS}:00 and {CLOSES}:00 IST"),
+    ("apps/api/compliance/service.py", f"between {OPENS}am and {PM}pm India time"),
     ("apps/api/compliance/outbound_pledge.py", f"between {OPENS}:00 and {CLOSES}:00 IST"),
     ("apps/api/campaigns/service.py", f"{OPENS:02}:00-{CLOSES:02}:00 IST"),
     ("apps/api/callbacks/routes.py", f"between {OPENS}am and {PM}pm India time"),

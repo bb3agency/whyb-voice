@@ -546,7 +546,7 @@ function ConnectSteps({
             <>
               <li>A SIM number in your hand, not on WhatsApp yet.</li>
               {/* Send-only (D-784): said before the SIM is given up to it, not after a customer wrote back. */}
-              <li>This number only sends. We do not show you what people write back to it.</li>
+              <li>This number only sends. You will not see what people reply.</li>
             </>
           )}
           {choice === "business_app" && <li>The WhatsApp Business app, updated.</li>}

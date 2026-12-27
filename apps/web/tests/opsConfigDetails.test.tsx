@@ -80,7 +80,7 @@ describe("a list of choices that holds one the platform no longer has", () => {
       value: "engine_webhooks,outbox_replay",
       default: "",
       label: "Paused repairs",
-      options: [{ value: "outbox_replay", label: "Failed background jobs", hint: null, provider: null, unavailable_reason: null }] as ConfigField["options"],
+      options: [{ value: "outbox_replay", label: "Failed background jobs", hint: null, provider: null, unavailable_reason: null }],
       control: { ...FIELD.control, kind: "multi_select", multiple: true, risk: "normal", risk_reason: null },
     };
     const { calls } = renderAdminPage(<ConfigForm field={paused} basis={'"0"'} onDone={() => {}} onWritten={() => {}} />, {

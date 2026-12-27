@@ -51,6 +51,7 @@ from apps.api.core.alerting import (
 )
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
+from apps.api.core.transport import EmailPurpose
 from apps.api.db.session import untenanted_session
 
 log = get_logger(__name__)
@@ -143,7 +144,7 @@ async def _announce_clear(row: Any) -> bool:
         # Off the event loop: `send` is blocking socket I/O (smtplib, or a sync httpx
         # POST) and this job shares its loop with the outbox and dispatch ticks.
         return await asyncio.to_thread(
-            transport.get_transport(transport.EmailPurpose.OPERATOR).send,
+            transport.get_transport(EmailPurpose.OPERATOR).send,
             to=recipient,
             subject=message.subject,
             body=message.text,
@@ -234,7 +235,7 @@ async def _mail_late(row: Any, *, to: str, app_env: str) -> bool:
             reminder_every_s=repeat_while_open(row.code),
         )
         return await asyncio.to_thread(
-            transport.get_transport(transport.EmailPurpose.OPERATOR).send,
+            transport.get_transport(EmailPurpose.OPERATOR).send,
             to=to,
             subject=message.subject,
             body=message.text,

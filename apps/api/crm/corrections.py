@@ -60,7 +60,7 @@ CORRECTED_KEYS_SQL: Final = (
 )
 
 _REFUSALS: Final[Mapping[str, str]] = {
-    "number": "Type a number, such as 4500000 or 45 lakh.",
+    "number": "Type a number, such as 4500000.",
     "bool": "Choose yes or no.",
     "enum": "Choose one of this detail's choices.",
     "date": "Pick a day.",

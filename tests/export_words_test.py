@@ -71,9 +71,12 @@ def test_an_unknown_key_is_written_as_it_came_not_dropped() -> None:
 
 
 def _ts_map(source: str, const: str) -> dict[str, str]:
-    """The `key: "Label"` (or `key: { label: "Label" }`) pairs of one web constant."""
+    """The `get key() { return say("Label"); }` pairs of one web constant, or the `label` of each
+    where a key holds more than its word."""
     body = source.split(f"const {const}", 1)[1].split("\n};", 1)[0]
-    pairs = re.findall(r"^\s{2}(\w+):\s*(?:\{\s*label:\s*)?\"([^\"]+)\"", body, re.MULTILINE)
+    word = r"\{ return say\(\"([^\"]+)\"\); \}"
+    pairs = re.findall(rf"^  get (\w+)\(\) {word}", body, re.MULTILINE)
+    pairs += re.findall(rf"^  (\w+): \{{\s*get label\(\) {word}", body, re.MULTILINE)
     return dict(pairs)
 
 

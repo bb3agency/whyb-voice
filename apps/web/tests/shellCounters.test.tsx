@@ -146,7 +146,7 @@ describe("the admin shell's bell (held accounts and identity checks)", () => {
   });
 
   it("does not count a sign-up whose owner has filed nothing: nobody here can clear it", async () => {
-    renderAdminShell({ [HOLDS_PATH]: [HELD[0], { ...HELD[1], holds: ["kyc_missing"] }] });
+    renderAdminShell({ [HOLDS_PATH]: [HELD[0], { ...HELD[1], holds: ["kyc_missing"], waiting_on: "client" }] });
     expect(await screen.findByLabelText("Waiting on us: 1")).toBeTruthy();
   });
 

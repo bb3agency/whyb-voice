@@ -18,11 +18,15 @@ import { problem, renderAdminPage } from "./harness";
 
 const EVERY = ["register", "swap", "filler", "number_rule", "punctuation", "example", "opening"] as const;
 const LANGUAGE_PATH = `${SPOKEN_STYLE_PATH}/te-IN`;
+/** Where a correction goes: the review's own door, which refuses one made over a newer word. */
+const REVIEW_PATH = `${speakingPath("te-IN")}/review`;
 
 function routes(extra: Record<string, unknown> = {}) {
   return {
     [LANGUAGE_PATH]: TELUGU_STYLE,
     [`POST ${LANGUAGE_PATH}/entries`]: TELUGU_STYLE,
+    [REVIEW_PATH]: { items: [] },
+    [`POST ${REVIEW_PATH}`]: { items: [] },
     ...extra,
   };
 }
@@ -73,14 +77,16 @@ describe("How agents speak, the words", () => {
     const page = renderAdminPage(<StyleEntries view={TELUGU_STYLE} kinds={EVERY} />, routes());
     fireEvent.click(await screen.findByRole("button", { name: /^Keep: సరే అండి/ }));
     await waitFor(() =>
-      expect(page.calls.some((c) => c.method === "POST" && c.path.endsWith("/entries"))).toBe(true),
+      expect(page.calls.some((c) => c.method === "POST" && c.path.endsWith("/review"))).toBe(true),
     );
-    const approve = page.calls.find((c) => c.method === "POST" && c.path.endsWith("/entries"));
+    const approve = page.calls.find((c) => c.method === "POST" && c.path.endsWith("/review"));
     expect(JSON.parse(approve?.body ?? "{}")).toEqual({
       kind: "filler",
-      action: "approve",
+      action: "keep",
       key: "sare-andi",
       value: null,
+      // Nobody has changed it: that is a revision too.
+      revision: 0,
     });
     expect(Object.keys(approve?.headers ?? {}).map((h) => h.toLowerCase())).not.toContain("x-confirm-action");
   });
@@ -91,14 +97,15 @@ describe("How agents speak, the words", () => {
     fireEvent.change(screen.getByLabelText(/^What people say/), { target: { value: "thank you అండి" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
-      expect(page.calls.some((c) => c.method === "POST" && c.path.endsWith("/entries"))).toBe(true),
+      expect(page.calls.some((c) => c.method === "POST" && c.path.endsWith("/review"))).toBe(true),
     );
-    const edit = page.calls.find((c) => c.method === "POST" && c.path.endsWith("/entries"));
+    const edit = page.calls.find((c) => c.method === "POST" && c.path.endsWith("/review"));
     expect(JSON.parse(edit?.body ?? "{}")).toEqual({
       kind: "swap",
-      action: "edit",
+      action: "change",
       key: "ధన్యవాదాలు",
       value: { formal: "ధన్యవాదాలు", spoken: "thank you అండి", in_prompt: true, in_speech: false },
+      revision: 4,
     });
   });
 
@@ -108,16 +115,16 @@ describe("How agents speak, the words", () => {
     fireEvent.click(screen.getByLabelText("Say this while a reply is slow"));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
-      expect(page.calls.some((c) => c.method === "POST" && c.path.endsWith("/entries"))).toBe(true),
+      expect(page.calls.some((c) => c.method === "POST" && c.path.endsWith("/review"))).toBe(true),
     );
-    const edit = page.calls.find((c) => c.method === "POST" && c.path.endsWith("/entries"));
+    const edit = page.calls.find((c) => c.method === "POST" && c.path.endsWith("/review"));
     expect(JSON.parse(edit?.body ?? "{}").value).toMatchObject({ text: "సరే అండి", thinking: true });
   });
 
   it("keeps a refused form open with its words, and says the refusal in that form", async () => {
     renderAdminPage(
       <StyleEntries view={TELUGU_STYLE} kinds={EVERY} />,
-      routes({ [`POST ${LANGUAGE_PATH}/entries`]: problem(409, { detail: "Another word already uses it." }) }),
+      routes({ [`POST ${REVIEW_PATH}`]: problem(422, { detail: "Another word already uses it." }) }),
     );
     fireEvent.click(screen.getByRole("button", { name: /^Edit: సరే అండి/ }));
     // A second form open beside it keeps its own words.

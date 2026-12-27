@@ -663,7 +663,7 @@ async def test_a_recording_gone_between_reading_and_deleting_is_not_found(
     async with untenanted_session() as session:
         rows = await session.execute(
             text(
-                "SELECT action FROM audit_log WHERE object_id = 'rec-1' AND at >= :t "
+                "SELECT action FROM audit_log WHERE object_id = 'rec-1' AND created_at >= :t "
                 "AND action LIKE 'platform.carrier_recording_deleted%'"
             ),
             {"t": started},

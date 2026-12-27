@@ -2344,9 +2344,9 @@
     "Outgoing calls are paused for everyone. We are on it.": "Outgoing calls అన్నీ ఆపి ఉన్నాయి. మేము చూస్తున్నాం.",
     "Running, but everyone on the list has been tried.": "నడుస్తోంది, కానీ అందరికీ call చేసేశాం.",
     "Your monthly spending limit is reached. Raise it on Billing, or ask us.": "మీ నెల limit అయిపోయింది. Billing లో పెంచండి, లేదా మమ్మల్ని అడగండి.",
-    "Paused with 1 person still to call.": "ఆగి ఉంది, ఇంకా ఒక్కరికి call చెయ్యాలి.",
+    "Paused with 1 person still to call.": "ఆగి ఉంది, ఇంకా 1 person కి call చెయ్యాలి.",
     "Paused with {pending} people still to call.": "ఆగి ఉంది, ఇంకా {pending} మందికి call చెయ్యాలి.",
-    "Running, but nobody is left to call: 1 number is on the do-not-call list.": "నడుస్తోంది, కానీ call చెయ్యడానికి ఎవరూ మిగల్లేదు. ఒక number do-not-call list లో ఉంది.",
+    "Running, but nobody is left to call: 1 number is on the do-not-call list.": "నడుస్తోంది, కానీ call చెయ్యడానికి ఎవరూ మిగల్లేదు. 1 number do-not-call list లో ఉంది.",
     "Running, but nobody is left to call: {blocked} numbers are on the do-not-call list.": "నడుస్తోంది, కానీ call చెయ్యడానికి ఎవరూ మిగల్లేదు. {blocked} numbers do-not-call list లో ఉన్నాయి."
   }
 }

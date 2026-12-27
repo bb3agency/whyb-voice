@@ -100,7 +100,7 @@ export function ComplianceFloor() {
             <p>{greeting}</p>
             <p>{announcements}</p>
             <p>
-              With a notice on, every call says at its start that it is an AI assistant, or that it is being
+              A notice you switch on is said as a call begins: that it is an AI assistant, or that it is
               recorded.
             </p>
             <p>The honest answer cannot be switched off by you, by us, or by its script.</p>

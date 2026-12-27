@@ -217,6 +217,8 @@ ALLOWED_APPS_MODULES: frozenset[str] = frozenset(
         "apps.api.core.context",
         "apps.api.core.errors",
         "apps.api.core.health",
+        # How a count and a date are written in a refusal: string work, no imports of ours.
+        "apps.api.core.owner_text",
         "apps.api.core.loadshed",
         "apps.api.core.logging",
         "apps.api.core.middleware",

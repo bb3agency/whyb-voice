@@ -107,9 +107,11 @@ function StillForwards({ session, lines }: { session: Session; lines: ForwardedL
   return (
     <NoticeBox tone="warn" title="Switch call forwarding off on your phone">
       <div className="space-y-3">
-        <p className="text-body">
-          Your callers reach nobody until you do, and later a stranger. We cannot switch it off for you.
-        </p>
+        <div className="space-y-1 text-body">
+          <p>Until you do, your callers reach nobody.</p>
+          <p>Later our number may belong to a stranger.</p>
+          <p>We cannot switch it off for you.</p>
+        </div>
         {lines.map((line) => (
           <div key={line.id} className="space-y-1.5">
             <p className="text-body font-semibold tabular-nums text-ink">{formatPhone(line.e164)}</p>

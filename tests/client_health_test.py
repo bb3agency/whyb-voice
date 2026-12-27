@@ -627,7 +627,7 @@ async def test_the_step_named_for_a_reached_limit_is_one_its_reader_can_take() -
         return row.actor, row.next_step
 
     theirs = await step()
-    assert theirs[0] == "client" and "Raise the cap on Billing" in theirs[1]
+    assert theirs[0] == "client" and "Raise your spending limit on Billing" in theirs[1]
     async with tenant_session(account.tenant_id) as session:
         await session.execute(
             text("UPDATE spend_state SET billed_inr = 9000 WHERE tenant_id = :t"),

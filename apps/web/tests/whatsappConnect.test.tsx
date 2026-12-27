@@ -133,7 +133,7 @@ describe("Integrations > WhatsApp", () => {
     await pastTheDetails();
     expect(screen.getByText(/UPI or a card, to pay Meta per message. We add nothing./)).toBeTruthy();
     // Said before the SIM is given up to it, not after a customer has written back.
-    expect(screen.getByText("This number only sends. We do not show you what people write back to it.")).toBeTruthy();
+    expect(screen.getByText("This number only sends. You will not see what people reply.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "See Meta’s prices" }).getAttribute("href")).toContain(
       "developers.facebook.com",
     );

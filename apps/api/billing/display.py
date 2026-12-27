@@ -16,19 +16,9 @@ from __future__ import annotations
 
 from decimal import ROUND_HALF_UP, Decimal
 
+from apps.api.core.owner_text import group_indian
+
 ONE_DECIMAL = Decimal("0.1")
-
-
-def _group_indian(whole: str) -> str:
-    """12,34,567 — the last three digits, then pairs."""
-    if len(whole) <= 3:
-        return whole
-    head, tail = whole[:-3], whole[-3:]
-    pairs: list[str] = []
-    while len(head) > 2:
-        pairs.insert(0, head[-2:])
-        head = head[:-2]
-    return ",".join([head, *pairs, tail])
 
 
 def display_decimal(value: Decimal | int | str) -> str:
@@ -37,7 +27,7 @@ def display_decimal(value: Decimal | int | str) -> str:
     sign = "-" if rounded < 0 else ""
     whole, _, fraction = f"{abs(rounded):f}".partition(".")
     fraction = fraction.rstrip("0")
-    grouped = _group_indian(whole)
+    grouped = group_indian(whole)
     return f"{sign}{grouped}.{fraction}" if fraction else f"{sign}{grouped}"
 
 
@@ -54,7 +44,7 @@ def exact_inr(value: Decimal | int | str) -> str:
     rounded = Decimal(value).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     sign = "-" if rounded < 0 else ""
     whole, _, paise = f"{abs(rounded):f}".partition(".")
-    return f"{sign}₹{_group_indian(whole)}" + ("" if paise == "00" else f".{paise}")
+    return f"{sign}₹{group_indian(whole)}" + ("" if paise == "00" else f".{paise}")
 
 
 def fixed_point(value: Decimal) -> str:

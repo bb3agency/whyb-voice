@@ -38,7 +38,7 @@ pytestmark = [pytest.mark.rls]
                 "callback_at": "2026-12-26T03:30:00+00:00",
             },
             "Call booked for later",
-            "26 Dec at 09:00 (IST)",
+            "26 Dec 2026, 09:00 am IST",
         ),
         ({"kind": "call_deferred", "rule": "follow_up_turn"}, "Call waiting", "their turn"),
         ({"kind": "held", "rule": "held_for_release"}, "Waiting for you", "Release it"),

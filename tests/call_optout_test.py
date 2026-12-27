@@ -663,7 +663,7 @@ async def test_every_person_and_every_call_has_a_record_of_its_own(
         billing_email="o@records.in",
         created_by=None,
     )
-    tenant_id = made["tenant_id"]
+    tenant_id = uuid.UUID(str(made["id"]))
     signal = tool_signal(reason="remove me", language="en")
     calls = [uuid.uuid4(), uuid.uuid4()]
 
