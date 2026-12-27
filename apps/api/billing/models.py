@@ -2,7 +2,7 @@
 (hard rule 7). usage_events is INSERT-only — the immutability trigger ships in the
 same migration; fixes are compensating entries."""
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -396,7 +396,8 @@ MONEY = Numeric(12, 4)
 #: `scripts.reconcile_credit_ledger.LEDGER_UNIQUE_INDEX_CUTOFF`), as SQL. A lookup by
 #: `(tenant_id, reason, ref)` must repeat it or the planner cannot use the key and reads
 #: every ledger row of the tenant instead.
-LEDGER_KEY_SINCE_SQL = "TIMESTAMPTZ '2026-08-11 08:07:00+00'"
+LEDGER_KEY_SINCE = datetime(2026, 8, 11, 8, 7, tzinfo=UTC)
+LEDGER_KEY_SINCE_SQL = f"TIMESTAMPTZ '{LEDGER_KEY_SINCE:%Y-%m-%d %H:%M:%S}+00'"
 
 
 class UsageEvent(PKMixin, Base):
