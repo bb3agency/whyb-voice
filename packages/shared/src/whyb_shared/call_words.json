@@ -17,6 +17,7 @@
     "extraction.spoken_examples": "Hindi digits read aloud, in Latin letters (the Hindi for 'nine eight seven'), and a row for each other language the agents speak: a relative time ('tomorrow morning') and digits read aloud. Until then a Hindi call's prompt shows only the English digits.",
     "call_moments.heard": "As callers say them in each call language: there (are you there?), hear_me (can you hear me?), listening (are you listening?) and back (I am back) in Hindi and the other call languages; the Telugu ones were shown to the founder on 20 Dec 2026. Until then only a bare greeting, a request to wait and 'listen' are known in Hindi, and the greeting alone in the rest.",
     "call_moments.asks": "Every call language but Telugu: all six.",
+    "call_moments.partings": "Every call language but Telugu: the goodbye, the answer to 'I will call you', and the last words to somebody who cannot hear us.",
     "call_moments.confused": "'I do not understand', 'I did not get it' as callers say them, in Hindi and in the other call languages but Telugu. Until then the agent checks 'is it clear now?' there only after the English words.",
     "call_clock.told_now": "The sentence that tells the time now, around {time}, in every call language but Telugu and English. Until then the time is said alone, in figures. The language's own way of saying a time is asked for in spoken_style.json (spoken_times).",
     "call_moments.said": "Every call language but Telugu: all seven. Until a moment has a line in a language the model answers it, about a second later.",
@@ -187,7 +188,7 @@
     "turn_checks._WRAPS_UP": "thank|thanks|anything else|ధన్యవాద|థాంక్స్|థ్యాంక్స్|ఇంకేమైనా|ఇంకా ఏమైనా|धन्यवाद|शुक्रिया|और कुछ",
     "turn_checks._OFFERS_MORE": "anything else|anything more|any other (?:question|doubt|help)|what else can i|ఇంకేమైనా|ఇంకా ఏమైనా|ఇంకా ఏదైనా|ఇంకేదైనా|వేరే ఏమైనా|और कुछ|कुछ और|और कोई (?:सवाल|मदद|बात)",
     "turn_checks._CALLER_DONE_WITH_TOPIC": "thank|that'?s all|nothing else|థాంక్స్|థ్యాంక్స్|ధన్యవాద|అంతే|धन्यवाद|शुक्रिया|थैंक|बस इतना",
-    "turn_checks._GOODBYE": "\\bgood\\s?bye\\b|\\bbye\\b|గుడ్\\s?బై|(?:^|[\\s,.!?])బై(?=[\\s,.!?]|$)|ఉంటాను\\s*మరి|ఉంటానండి|ఉంటాం\\s*మరి|(?:^|[,.!?]\\s*)సెలవు(?:\\s*అండి)?\\s*[.!?]*$|अलविदा|बाय",
+    "turn_checks._GOODBYE": "\\bgood\\s?bye\\b|\\bbye\\b|గుడ్\\s?బై|(?:^|[\\s,.!?])బై(?=[\\s,.!?]|$)|ఉంటాను\\s*మరి|(?:^|[,.!?]\\s*)ఉంటాను(?:\\s*అండి)?\\s*[.!?]*$|ఉంటానండి|ఉంటాం\\s*మరి|(?:^|[,.!?]\\s*)సెలవు(?:\\s*అండి)?\\s*[.!?]*$|अलविदा|बाय",
     "turn_checks._CALLER_CLOSES": "\\bbye\\b|thank|that'?s all|nothing|\\bno\\b|not interested|\\bok(?:ay)?\\b|బై|థాంక్స్|థ్యాంక్స్|ధన్యవాద|లేదు|వద్దు|అంతే|సరే|नहीं|बस|धन्यवाद|शुक्रिया|ठीक है|बाय",
     "turn_checks._SLOWER": "slow(?:ly|er)?|నెమ్మదిగా|మెల్లగా|నిదానంగా|స్లోగా|धीरे",
     "turn_checks._ASKS_REPEAT": "మళ్ళా|మళ్ళీ|మళ్లీ|మరలా|ఇంకోసారి|फिर से|दोबारा|एक बार और",
@@ -850,7 +851,7 @@
     "script_lint._AFTER_CLAUSE": "ాక(?=[\\s,.!?।]|$)|తర్వాత|తరువాత|के बाद|होने पर|हो जाए तो|हो जाने पर",
     "script_lint._HOUR_WORDS": "గంట|बजे",
     "script_lint._PLAIN_ENDINGS": "\\S+ండి|\\S+(?:िए|िये|ें|इए)",
-    "script_lint._TWO_FIELDS": "\\S+\\s+(?:మరియు|ఇంకా)\\s+\\S+(?:\\s+\\S+)?\\s+(?:ఎంటర్|టైప్|రాయండి|నింపండి)|\\S+\\s+(?:और|तथा)\\s+\\S+(?:\\s+\\S+)?\\s+(?:दर्ज|टाइप|भरें|भरिए)",
+    "script_lint._TWO_FIELDS": "\\S+\\s+(?:మరియు|ఇంకా)\\s+\\S+(?:\\s+\\S+)?\\s+(?:ఎంటర్|టైప్|రాయండి|నింపండి|fill|ఫిల్)|\\S+\\s+(?:और|तथा)\\s+\\S+(?:\\s+\\S+)?\\s+(?:दर्ज|टाइप|भरें|भरिए)",
     "script_lint._CALLS_AT_THEIR_TIME": "ఆ\\s*సమయానికి[^.?!]{0,30}కాల్|ఎప్పుడు\\s*(?:కుదురుతుందో|వీలవుతుందో)\\s*(?:చెబితే|చెప్తే|చెప్పండి)[^.?!]{0,40}కాల్|उस\\s*समय\\s*(?:पर\\s*)?(?:फिर\\s*से\\s*)?कॉल|कब\\s*(?:सही|ठीक)\\s*(?:रहेगा|है)[^.?!]{0,40}कॉल",
     "script_lint._ASKS_TO_CALL_US": "మాకు\\s*(?:మళ్ళీ\\s*)?(?:కాల్|ఫోన్)\\s*(?:చే(?:యండి|యగలరు|స్తారా)|చెయ్య(?:ండి|గలరు))|हमें\\s*(?:वापस\\s*)?(?:कॉल|फ़ोन|फोन)\\s*(?:करें|कीजिए|करना)",
     "script_lint._ASSURES": "సురక్షిత|భద్రంగా|భద్రత|గ్యారంటీ|సెక్యూర్|సేఫ్|सुरक्षित|गारंटी|सिक्योर|सेफ़|सेफ",
@@ -2000,6 +2001,16 @@
     "call_moments.offers_to_stop": "ఆపేస్తా|కాల్ చేయకూడద|(?:నంబర్|నెంబర్|number)\\s*తీసేస్తా|తర్వాత\\s+(?:కాల్\\s+)?మాట్లాడ(?:ుకుందా|దా|ుదా)|(?:कॉल|बात)\\s*(?:यहीं\\s*)?(?:बंद|खत्म)\\s*कर|नंबर\\s*हटा|बाद\\s+में\\s+बात\\s+कर",
     "call_moments.sorry": "\\bsorry\\b|\\bapologi[sz]e\\b|\\bapologies\\b|సారీ|క్షమించ|మన్నించ|सॉरी|माफ़|माफ|क्षमा",
     "call_moments.now_suits": "ఇప్పుడు\\s+(?:\\S+\\s+){0,2}(?:వీలుందా|వీలేనా|వీలవుతుందా|కుదురుతుందా|టైమ్\\s+ఉందా|ఖాళీయేనా|ఫ్రీయేనా)|अभी\\s+(?:\\S+\\s+){0,2}(?:समय|टाइम|वक्त)\\s*है",
+    "call_moments.partings": {
+      "en": {"goodbye": "", "will_call": "", "lost": ""},
+      "te": {
+        "goodbye": "సరే అండి, ఉంటాను.",
+        "will_call": "సరే అండి, మీకు వీలైనప్పుడు కాల్ చెయ్యండి. ఉంటాను.",
+        "lost": "నా మాట మీకు వినిపించట్లేదు అనుకుంటా. మీరు ఎప్పుడైనా మాకు కాల్ చెయ్యండి, ఉంటాను అండి."
+      },
+      "hi": {"goodbye": "", "will_call": "", "lost": ""}
+    },
+    "call_moments.no_more_calls.english": "\\b(?:don['’]?t|do not|never|stop) (?:ever )?(?:call|phone|ring|contact)(?:ing)?\\b|\\b(?:remove|delete) my number\\b",
     "call_moments.places": "పైన|కింద|కుడి|ఎడమ|లోపల|top|bottom|left|right|ऊपर|नीचे|दाएँ|दाएं|बाएँ|बाएं",
     "call_moments.claims": {
       "interest": {
@@ -3298,6 +3309,8 @@
     "call_moments.offers_to_stop": "The same in Telugu and Hindi. Listened for in the agent's own lines. Written by a machine (27 Dec 2026): each language needs a native speaker's check.",
     "call_moments.sorry": "How the agent says sorry, in every language. Our call loop lets it be said once in a reply.",
     "call_moments.now_suits": "How the agent asks whether now is a good time, beside the words in turn_checks._ASKS_IF_NOW_SUITS. Asked already on the call, our call loop does not let it be asked again. Written by a machine (27 Dec 2026).",
+    "call_moments.partings": "The last thing the agent says on our own call loop, by language, with no model asked; the line then closes: goodbye = they said goodbye or want the call cut; will_call = they will call us themselves; lost = after two checks and our last point again they still cannot hear us. Said only where the client lets the agent end a call, and not when the caller asks for something in the same breath: the model answers then. With no line the model says its own goodbye, and for lost the 'trouble' line of voice_lines is said. The founder approved the three Telugu lines, letter for letter, on 27 Dec 2026.",
+    "call_moments.no_more_calls.english": "English words of a caller who wants no more calls, beside the lists of optout.patterns: with a goodbye in the same breath the model answers, because it has to take their number off. Heard, never spoken.",
     "call_moments.places": "Words for a place on a screen, in every language. One of them said twice running in a line of the agent's ('at the top top right') is said once. Never spoken from here.",
     "call_moments.claims": "What the agent may tell a person we rang about themselves only when this call's own facts, its opening or the person's own words say it, by kind: said = the agent's words that claim it, backed_by = the words that make it true. In any language. Our call loop cuts such a claim off the sentence, or asks the model for another reply; it is never said. Written by a machine (27 Dec 2026): each language needs a native speaker's check.",
     "turn_taking.listening": "What a caller says over the agent only to show they are listening ('hmm', 'haan ji', 'avunu'), by language. Nothing but these never stops the agent on our own call loop, however many there are; said as the agent finishes, they are taken as an answer. The acknowledgements in turn_checks.stall_words are listened for too. NEEDS NATIVE REVIEW.",

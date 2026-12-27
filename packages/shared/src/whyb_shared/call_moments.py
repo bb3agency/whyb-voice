@@ -197,9 +197,8 @@ def _goodbyes() -> list[tuple[tuple[str, ...], bool]]:
 _GOODBYES: Final = call_words.Live(_goodbyes)
 
 
-def _says_goodbye(said: str, replies: int) -> bool:
-    if checks.says_goodbye(said):
-        return True
+def _past_goodbyes(said: str) -> tuple[str, bool, bool]:
+    """`said` without its goodbyes, whether it held one, and whether that is a greeting too."""
     words, rest, found, greets = checks._words(said), list[str](), False, False
     while words:
         phrase = next((g for g in _GOODBYES() if tuple(words[: len(g[0])]) == g[0]), None)
@@ -207,7 +206,13 @@ def _says_goodbye(said: str, replies: int) -> bool:
             rest.append(words.pop(0))
         else:
             found, greets, words = True, greets or phrase[1], words[len(phrase[0]) :]
-    left = " ".join(rest)
+    return " ".join(rest), found, greets
+
+
+def _says_goodbye(said: str, replies: int) -> bool:
+    if checks.says_goodbye(said):
+        return True
+    left, found, greets = _past_goodbyes(said)
     past_hello = replies >= _PAST_HELLO or bool(left)
     return found and (not left or checks.only_reaction(left)) and (not greets or past_hello)
 
@@ -231,7 +236,65 @@ def leaving(said: str, *, previous: str, replies: int) -> Leaving | None:
     cut = _HANG_UP.search(text)
     if cut is not None and not _NOT_TO.search(text[: cut.start()]):
         return "hang_up"
-    return "goodbye" if replies and _says_goodbye(text, replies) else None
+    said_it = replies and _says_goodbye(text, replies) and not _answers_with_it(text, previous)
+    return "goodbye" if said_it else None
+
+
+def _answers_with_it(said: str, previous: str) -> bool:
+    """The word for goodbye is the verb of the agent's question said back: "will you be at home?",
+    "I will be"."""
+    questions = [part for part in checks.sentences(previous) if checks.is_question(part)]
+    asked = checks.content_words(" ".join(questions))
+    byes = {word for phrase, _ in _GOODBYES() for word in phrase} & checks.content_words(said)
+    return any(checks._same_stem(bye, word) for bye in byes for word in asked)
+
+
+#: What the agent's last words are for: a goodbye or "cut it", "I will call you", and a line on
+#: which they cannot hear.
+Parting = Literal["goodbye", "will_call", "lost"]
+_NO_MORE_CALLS: Final = call_words.LivePattern(
+    lambda: "|".join(
+        (
+            call_words.say("call_moments.no_more_calls.english"),
+            *(
+                f"(?:{pattern})"
+                for rules in call_words.table("optout.patterns").values()
+                for _, pattern in rules
+            ),
+        )
+    ),
+    re.IGNORECASE,
+)
+
+
+def parting_line(parting: Parting, language: str) -> str:
+    """The founder's last words for `parting` in `language`; empty where he wrote none."""
+    by_parting = call_words.table("call_moments.partings").get(language.split("-")[0].lower(), {})
+    return str(by_parting.get(parting, ""))
+
+
+_CLAUSE_END: Final = re.compile(r"[,.!?;\u0964]+\s*")
+
+
+def wants_more(said: str, how: Leaving) -> bool:
+    """Beside ending the call the caller may want something the model has to see to: a call at a
+    time, a message, no more calls. So whatever they say beside the clause that ends it, and is no
+    "okay" or thanks, is the model's to answer, and so is a request in that clause."""
+    text = in_letters(said)
+    left = [_past_goodbyes(clause)[0] for clause in _CLAUSE_END.split(text)]
+    beside = [clause for clause in left if clause and not checks.only_reaction(clause)]
+    rest = text
+    for found in reversed(list(_HANG_UP.finditer(text))):
+        # To the end of the word: its ending alone would read as a request.
+        rest = rest[: found.start()] + " " + rest[found.end() :].partition(" ")[2]
+    return bool(
+        len(beside) > (0 if how == "goodbye" else 1)
+        or checks.asks_our_call(text)
+        or checks._asks_or_requests(rest)
+        or _NO_MORE_CALLS.search(said)
+        or _NO_MORE_CALLS.search(text)
+        or any(ch.isdigit() for ch in text)
+    )
 
 
 _JOKING: Final = _pattern("joking")
@@ -281,6 +344,7 @@ __all__ = [
     "Ask",
     "Leaving",
     "Moment",
+    "Parting",
     "ask_for",
     "asks_if_now_suits",
     "asks_who_or_why",
@@ -293,7 +357,9 @@ __all__ = [
     "line_for",
     "moment_of",
     "offers_to_stop",
+    "parting_line",
     "places_once",
     "says_sorry",
+    "wants_more",
     "will_call_us",
 ]

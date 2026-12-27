@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 from whyb_shared.call_clock import time_now
 
-from voice_worker_tests.conftest import OPENING, Stand, report_of, said_by
+from voice_worker_tests.conftest import Stand, report_of, said_by
 from voice_worker_tests.doubles import CallWorld
 from voice_worker_tests.fake_carrier import FakePhone
 
@@ -20,6 +20,9 @@ ASKED = "సైకిల్ శబ్దం చేస్తోంది"
 POINT = "బ్రేక్ చూడాలి, రేపు తీసుకురండి."
 BYE = "సరే అండి, ఉంటాను."
 HEAR_US = "నా మాట వినిపిస్తోందా అండి?"
+#: The founder's last words (27 Dec 2026).
+LATER = "సరే అండి, మీకు వీలైనప్పుడు కాల్ చెయ్యండి. ఉంటాను."
+LOST = "నా మాట మీకు వినిపించట్లేదు అనుకుంటా. మీరు ఎప్పుడైనా మాకు కాల్ చెయ్యండి, ఉంటాను అండి."
 
 
 async def _talk(stand: Stand, words: tuple[str, ...], *replies: str, **over: Any) -> _Talked:
@@ -56,23 +59,35 @@ async def test_the_time_is_told_from_our_clock_with_no_model_asked(stand: Stand)
 
 
 @pytest.mark.parametrize(
-    "going",
-    ["Okay నమస్తే", "చాల్లే ఇంకా phone పెట్టి", "ప్రస్తుతానికి పెట్టేయండి మళ్ళీ call చేస్తాను నేను రేపు"],
+    ("going", "last"),
+    [
+        ("Okay నమస్తే", BYE),
+        ("చాల్లే ఇంకా phone పెట్టి", BYE),
+        ("ప్రస్తుతానికి పెట్టేయండి మళ్ళీ call చేస్తాను నేను రేపు", LATER),
+    ],
     ids=["goodbye", "hang up", "I will call"],
 )
-async def test_a_goodbye_is_answered_once_and_the_line_closes(stand: Stand, going: str) -> None:
+async def test_a_goodbye_gets_the_founders_and_the_line_closes(
+    stand: Stand, going: str, last: str
+) -> None:
+    phone, call = await _talk(stand, (ASKED, going), POINT)
+    assert await _closed_by_us(phone, call) == [POINT, last]
+    assert len(call.asked) == 1
+
+
+async def test_with_a_wish_beside_it_the_model_says_the_goodbye(stand: Stand) -> None:
     """The model asks for something and never hangs up."""
     asks_on = "మీకు ఇంకేమైనా కావాలా?"
-    phone, call = await _talk(stand, (ASKED, going), POINT, asks_on, BYE)
+    phone, call = await _talk(stand, (ASKED, "వివరాలు పంపండి, ఉంటాను"), POINT, asks_on, BYE)
     assert await _closed_by_us(phone, call) == [POINT, BYE]
     assert len(call.asked) == 3, "asked again for a goodbye in place of the question"
 
 
 async def test_said_again_after_the_goodbye_nothing_more_is_said(stand: Stand) -> None:
     going = (ASKED, "చాల్లే ఇంకా phone పెట్టి", "cut చేసి")
-    phone, call = await _talk(stand, going, POINT, BYE, BYE, manners={"goodbye_wait_ms": 6000})
+    phone, call = await _talk(stand, going, POINT, manners={"goodbye_wait_ms": 6000})
     assert await _closed_by_us(phone, call) == [POINT, BYE]
-    assert len(call.asked) == 2
+    assert len(call.asked) == 1
 
 
 async def test_a_client_who_lets_no_agent_hang_up_keeps_the_line_open(stand: Stand) -> None:
@@ -82,12 +97,12 @@ async def test_a_client_who_lets_no_agent_hang_up_keeps_the_line_open(stand: Sta
     assert not phone.closed.is_set()
     await phone.hang_up()
     assert (await report_of(call))["end_reason"] == "caller_hung_up"
+    assert len(call.asked) == 2, "the model says the goodbye, as before"
 
 
 async def test_a_caller_who_cannot_hear_is_asked_once_told_again_and_let_go(stand: Stand) -> None:
     deaf = ("hello మీ voice రావట్లేదండి", "మీ మాటలు వినిపించట్లేదండి", "లేదు లేదు వినిపించట్లేదండి")
     phone, call = await _talk(stand, (ASKED, *deaf), POINT)
     heard = await _closed_by_us(phone, call)
-    assert heard[:3] == [POINT, HEAR_US, POINT]
-    assert len(heard) == 4 and OPENING not in heard
+    assert heard == [POINT, HEAR_US, POINT, LOST]
     assert len(call.asked) == 1

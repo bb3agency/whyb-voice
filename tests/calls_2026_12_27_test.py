@@ -21,8 +21,9 @@ from whyb_shared.call_clock import (
 )
 from whyb_shared.call_moments import asks_who_or_why, cannot_hear, leaving, will_call_us
 from whyb_shared.engine import THIS_CALL_HEADER, this_call_facts
-from whyb_shared.said_aloud import said_aloud
+from whyb_shared.said_aloud import Wording, said_aloud
 from whyb_shared.speech_stops import NOTE_LINES, SpeechRules, SpeechWatch, Spoken
+from whyb_shared.turn_checks import says_goodbye
 
 #: 2:44 in the night, in India.
 NIGHT = datetime(2026, 12, 26, 21, 14, tzinfo=UTC)
@@ -251,6 +252,55 @@ def test_nothing_is_asked_of_a_caller_who_is_going(said: str, wrote: str, how: s
     assert "one short goodbye" in gate.again_note() and gate.close() == []
     assert heard(spoken, BYE)[0].endswith("ఉంటాను.")
     assert heard(spoken, "సరే అండి, కాల్ ఆపేస్తాను.")[0], "what they asked for is no offer"
+
+
+LINES = {
+    "Okay నమస్తే.": "సరే అండి, ఉంటాను.",
+    "చాల్లే ఇంకా phone పెట్టి.": "సరే అండి, ఉంటాను.",
+    LATER: "సరే అండి, మీకు వీలైనప్పుడు కాల్ చెయ్యండి. ఉంటాను.",
+}
+LOST = "నా మాట మీకు వినిపించట్లేదు అనుకుంటా. మీరు ఎప్పుడైనా మాకు కాల్ చెయ్యండి, ఉంటాను అండి."
+
+
+@pytest.mark.parametrize("said", LINES)
+def test_the_last_words_are_the_founders(said: str) -> None:
+    spoken, watch = talk("చెప్పండి", STEP, said), watching()
+    line = watch.parting(spoken, watch.ending(spoken), "te-IN")
+    assert line == LINES[said] == Wording("te-IN").line(line)
+    assert says_goodbye(line), "the reading after the call knows it for our goodbye"
+    assert watch.parting(spoken, "goodbye", "hi-IN") == "", "where he wrote none the model says it"
+    assert watch.parting(spoken, "said", "te-IN") == watch.parting(spoken, None, "te-IN") == ""
+    assert watch.parting(spoken, "lost", "te-IN") == LOST and says_goodbye(LOST)
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "phone పెట్టేయండి, మళ్ళీ call చేయకండి",
+        "cut the call and never call me again",
+        "call me tomorrow, bye",
+        "వివరాలు పంపండి, ఉంటాను",
+        "phone పెట్టేయండి, details పంపండి",
+        "details WhatsApp చేయండి, నేను రేపు call చేస్తాను",
+    ],
+)
+def test_a_wish_in_the_same_breath_is_the_models_to_answer(said: str) -> None:
+    spoken, watch = talk("చెప్పండి", STEP, said), watching()
+    assert watch.ending(spoken) == "goodbye"
+    assert watch.parting(spoken, "goodbye", "te-IN") == ""
+
+
+def test_the_agents_own_goodbye_is_the_only_one() -> None:
+    for goodbye in ("సరే అండి, ఉంటాను.", LOST, "Okay, goodbye."):
+        for said in ("ok bye", "Okay నమస్తే.", "సరే", "cut చేసి."):
+            assert watching().ending(talk("చెప్పండి", goodbye, said)) == "said"
+        assert watching().ending(talk("చెప్పండి", goodbye, "ఒక్క మాట, ధర ఎంత?")) is None
+
+
+def test_i_will_be_there_is_an_answer_and_no_goodbye() -> None:
+    assert leaving("ఉంటాను.", previous="రేపు ఇంట్లో ఉంటారా?", replies=3) is None
+    assert leaving("నేను ఇంట్లో ఉంటాను.", previous=STEP, replies=3) is None
+    assert leaving("సరే, ఉంటాను.", previous=STEP, replies=3) == "goodbye"
 
 
 def test_after_the_goodbye_the_line_closes_with_no_second_one() -> None:
