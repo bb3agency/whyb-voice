@@ -946,6 +946,27 @@ async def credential_session() -> AsyncIterator[AsyncSession]:
         yield session
 
 
+async def credentials_to_user(session: AsyncSession, user_id: UUID) -> None:
+    """Turn a `credential_session` into that person's `user_session`, inside one transaction
+    (`authn/sessions.verify_session_then`). The credential store closes in the statement that
+    opens the memberships, so no statement ever sees both."""
+    await _turn_from_credentials(session, "app.user_id", str(user_id))
+
+
+async def credentials_to_admin(session: AsyncSession) -> None:
+    """`credentials_to_user` for the operator console: from here an `admin_session`, whose
+    caller must prove the operator from `admin_users` before anything else."""
+    await _turn_from_credentials(session, "app.admin", "on")
+
+
+async def _turn_from_credentials(session: AsyncSession, name: str, value: str) -> None:
+    await session.run_sync(
+        _say,
+        f"SELECT set_config('app.auth', '', true), set_config('{name}', %s, true)",
+        (value,),
+    )
+
+
 @asynccontextmanager
 async def admin_session() -> AsyncIterator[AsyncSession]:
     """A session that can ENUMERATE tenants — the client directory, nothing more.
