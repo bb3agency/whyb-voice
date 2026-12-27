@@ -436,6 +436,29 @@ def test_the_holder_writer_maps_each_ask_to_one_mode() -> None:
     assert flow.mode == "whole" and flow.outline
 
 
+@pytest.mark.parametrize("asked", ["{}", "Step “{}”"])
+def test_a_rewrite_takes_the_step_whose_whole_name_was_asked_for(asked: str) -> None:
+    """ "Book" stands inside "Book a visit", and "opening" inside a step's own name."""
+    script = _script()
+    base = script.model_copy(
+        update={
+            "stages": [
+                script.stages[0].model_copy(update={"id": key, "name": name})
+                for key, name in (
+                    ("book", "Book"),
+                    ("visit", "Book a visit"),
+                    ("account", "Explain account opening"),
+                )
+            ]
+        }
+    )
+    for key, name in (("visit", "Book a visit"), ("account", "Explain account opening")):
+        request = campaign_script.write_request(
+            _context(asked_from=base, part=asked.format(name), part_language="English"), 0.0
+        )
+        assert (request.mode, request.step_ids) == ("steps", (key,))
+
+
 def test_one_lint_context_carries_the_holders_language_details_and_direction() -> None:
     from apps.api.agents.script_builder import JobDetails
     from whyb_shared.call_script import CollectField

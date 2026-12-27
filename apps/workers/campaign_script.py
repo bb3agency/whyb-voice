@@ -377,7 +377,15 @@ def _part_request(context: ScriptContext, base: CallScript, started: float) -> W
     whole script from a fresh outline."""
     part = (context.part or "").strip()
     folded = part.casefold()
-    named = [s.id for s in base.stages if s.name.strip() and s.name.casefold() in folded]
+    # The step with exactly this name, else the longest name in the ask: "Book" is inside "Book a
+    # visit", and a step may have "opening" in its own name.
+    names = {s.id: " ".join(s.name.split()).casefold() for s in base.stages if s.name.strip()}
+    asked = " ".join(folded.split())
+    if asked.startswith("step “"):  # as `script_proposals.part_label` names a step
+        asked = asked.removeprefix("step “").removesuffix("”")
+    exact = [step for step, name in names.items() if name == asked]
+    held = sorted((step for step, n in names.items() if n in folded), key=lambda s: -len(names[s]))
+    named = exact or held
     if context.want == "examples":
         # "Let Pip write examples": only the example turns, of the step named or of every
         # step, the instructions and actions kept word for word.
@@ -391,7 +399,7 @@ def _part_request(context: ScriptContext, base: CallScript, started: float) -> W
         )
     if part == FLOW_PART:
         return WriteRequest("whole", context, started, base=base, outline=True)
-    if "opening" in folded:
+    if "opening" in folded and not exact:
         return WriteRequest("opening", context, started, base=base)
     if named:
         return WriteRequest("steps", context, started, base=base, step_ids=tuple(named[:1]))
