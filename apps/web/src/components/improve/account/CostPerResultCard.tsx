@@ -42,7 +42,7 @@ export function CostPerResultCard() {
       says={says}
       title={COST_TITLE}
       hint="What your calls cost for each goal reached."
-      info="The charges for each campaign's and line's calls, divided by the goals they reached."
+      info="The charges for each campaign's and line's calls, divided by the calls that reached its own goal. Billing counts the call results you chose as your goal, and everything you spent, so its figure can differ."
     >
       <WithAccountImprove label="Working out what each result cost">
         {({ compare, window_days }) => {
