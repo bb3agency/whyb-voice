@@ -5019,6 +5019,9 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # The client's escalation roster (D-695): staff names and mobiles, whose numbers end
         # with the engagement. `agent_handoff_members` cascades from it.
         await session.execute(text("DELETE FROM business_contacts"))
+        # People asked to join the account, by name, mobile and email. Whoever joined has a login,
+        # which stays; whoever did not has nothing here but the invitation.
+        await session.execute(text("DELETE FROM invitations"))
         await session.execute(
             text("UPDATE handoff_attempts SET destination_e164 = :anon, updated_at = now()"),
             {"anon": ANONYMIZED_PHONE},
