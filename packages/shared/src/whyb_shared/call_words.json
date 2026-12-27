@@ -290,7 +290,7 @@
     "turn_checks._EITHER": "(?:^|\\s)(?:or|లేక|లేదా|या)(?:\\s|$)",
     "turn_checks._offered_numbers": "ా",
     "turn_checks._PACE_PROMISE": "\\bi(?:'ll| will| shall)\\s+(?:speak|talk|go)\\s+(?:a bit\\s+|more\\s+)?slow(?:ly|er)?\\b|\\bi(?:'ll| will) slow down\\b|(?:నెమ్మదిగా|మెల్లగా|నిదానంగా|స్లోగా)\\s+(?:\\S+\\s+)?మాట్లాడ(?:తా|ుతా)|धीरे\\s+(?:से\\s+)?बोल(?:ूँ|ूं)",
-    "turn_checks._CALLER_DONE": "\\bdone\\b|\\bdid it\\b|\\bit worked\\b|\\bit(?:\\Ws| is) (?:there|saved|added|open|installed|showing)\\b|\\bi(?:\\Wve| have)? ?(?:added|saved|tapped|clicked|pressed|installed|typed|opened|entered)\\b|అయింది|అయిపోయింది|ఐంది|చేశాను|చేసాను|చేసేశాను|చేసేసాను|నొక్కాను|వచ్చింది|కనిపిస్తోంది|కనిపిస్తుంది|हो\\s*(?:गया|गई|गए)|कर\\s*(?:दिया|लिया|दी|ली)|दबा\\s*(?:दिया|दी)|आ\\s*(?:गया|गई)",
+    "turn_checks._CALLER_DONE": "\\bdone\\b|\\bdid it\\b|\\bit worked\\b|\\bit(?:\\Ws| is) (?:there|saved|added|open|installed|showing)\\b|\\bi(?:\\Wve| have)? ?(?:added|saved|tapped|clicked|pressed|installed|typed|opened|entered)\\b|అయింది|అయ్యింది|అయిపోయింది|ఐంది|చేశాను|చేసాను|చేసేశాను|చేసేసాను|నొక్కాను|వచ్చింది|కనిపిస్తోంది|కనిపిస్తుంది|हो\\s*(?:गया|गई|गए)|कर\\s*(?:दिया|लिया|दी|ली)|दबा\\s*(?:दिया|दी)|आ\\s*(?:गया|गई)",
     "turn_checks._CALLER_NOT": "\\bnot\\b|n\\Wt\\b|\\bnever\\b|లేదు|కాలేదు|రాలేదు|అవ్వలేదు|नहीं|नही",
     "turn_checks._SAID_BEFORE": "\\b(?:as|like) i (?:said|told you|mentioned)\\b|\\bi (?:already |just )?(?:told|said to) you\\b|\\bi (?:already |just )?mentioned\\b|చెప్పాను\\s*(?:కదా|కద|గా)|(?:ముందే|ఇందాకే?|ఇంతకు ముందే?)\\s+(?:\\S+\\s+){0,3}చెప్పాను|मैंने (?:पहले |अभी )?(?:ही )?(?:बताया|कहा)|बताया था (?:ना|न)",
     "turn_checks._PRICE_WORD": "rupee|rupees|price|ధర|రూపాయ\\S*|रुपय\\S*|रुपए|रुपये|कीमत|दाम",
