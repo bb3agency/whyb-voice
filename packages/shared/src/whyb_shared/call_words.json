@@ -1456,6 +1456,8 @@
     "script_lint._DENIES": "n't\\b|\\b(?:not|never|no|nor|yet to|only|without|stopped|unused)\\b",
     "script_lint._DISCOUNT": "\\bdiscounts?\\b|\\d+\\s*%\\s*off\\b|\\bpercent off\\b|\\bconcessions?\\b|\\bcashback\\b|\\bcheaper\\b|\\blower\\s+price\\b|\\bprice\\s+cut\\b",
     "script_lint._EN_CALLER_ACTION": "\\b(?:open|tap|press|click|type|select|choose|scroll|swipe|install|download|enter|go to|log in|sign in)\\b",
+    "script_lint._OPEN_ALREADY.english": "\\b(?:is|are|am|was|were|be|been|being|stays?|remains?|(?:we|they)['’]re|(?:it|that)['’]s)\\s+(?:(?:now|still|also|always|only|already|both|all|fully|not)\\s+)*open\\b|\\b(?:we|they)\\s+open\\b",
+    "script_lint._OPEN_ALREADY": "(?:open|ఓపెన్)\\s*(?:గా\\s*|లో\\s*)?(?:ఉంట|ఉంది|ఉన్న|అయ్యింది|అయింది|అయ్యి|అవుతుంది|అవుతోంది|అవ్వలే|అవ్వట్లే|అవట్లే|అవలే)|open\\s*(?:है|हैं|रहत|रहेग|होत|होग|हुआ|हुई|हुए|हो\\s+गय|था|थी)",
     "script_lint._FREE_FACT": "\\bfree\\b|\\bno\\s+(?:charge|fee|cost)s?\\b|\\bat\\s+no\\s+cost\\b|\\bcosts?\\s+nothing\\b",
     "script_lint._GENERIC_WORDS": [
       "the",
@@ -3212,6 +3214,8 @@
     "script_lint._DENIES": "The \"not\" words in a condition about whether the person uses it.",
     "script_lint._DISCOUNT": "A discount said in a line, and an owner's rule against one.",
     "script_lint._EN_CALLER_ACTION": "English words for what a person does on their own phone. The agent gives one at a time. The other languages' words are under \"caller action\".",
+    "script_lint._OPEN_ALREADY.english": "The same in English: 'we are open from nine'.",
+    "script_lint._OPEN_ALREADY": "'Open' said of something that is open, in Telugu and Hindi: a shop's hours, a page that has come up. Taken out before the actions a person does on their phone are looked for, so 'our shop is open till nine' is not read as 'open the app'. Heard, never spoken. Written by a machine (27 Dec 2026): each language needs a native speaker's check.",
     "script_lint._FREE_FACT": "A fact saying something is free. It backs a line that says so.",
     "script_lint._GENERIC_WORDS": "Words of a lead detail's name that do not say which detail it is.",
     "script_lint._GUARANTEE": "A guarantee said in a line, and an owner's rule against one.",

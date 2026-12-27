@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 from whyb_shared import speech_stops
 from whyb_shared.speech_stops import LISTEN_MARK, SpeechRules, SpeechWatch, Spoken
+from whyb_shared.spoken_moves import names_caller_action
 
 OPENING = "Hello, this is the shop. Is it a good time to talk?"
 POINT = "The new shop is on Station Road."
@@ -129,6 +130,32 @@ def test_silence_is_not_offered_after_thanks_or_a_step(before: str, said: str) -
 
 def test_silence_is_still_offered_after_words_for_somebody_beside() -> None:
     assert LISTEN_MARK in told(talk("yes", POINT, "put it on the table over there"))
+
+
+# --- "open" of a shop ----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "hours",
+    [
+        "We are open from nine to eight.",
+        "The shop is open now.",
+        "మా షాప్ ఉదయం తొమ్మిది నుంచి open ఉంటుంది అండి.",
+        "हमारी दुकान सुबह नौ बजे open होती है।",
+    ],
+)
+def test_an_open_shop_is_nothing_to_do_on_a_phone(hours: str) -> None:
+    assert not names_caller_action(hours)
+    assert "button" not in told(talk("yes", hours, "where are you?"))
+    assert not watching().gave_something_to_do([Spoken("agent", hours)])
+
+
+@pytest.mark.parametrize(
+    "step",
+    ["Now open the app.", "యాప్ open చేయండి.", "Once it is open, tap Save.", "ऐप खोलिए।"],
+)
+def test_a_step_that_opens_something_is_still_a_step(step: str) -> None:
+    assert names_caller_action(step)
 
 
 # --- what a turn costs ---------------------------------------------------------------------
