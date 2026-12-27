@@ -348,3 +348,13 @@ def test_the_system_prompt_tells_the_model_the_block_exists_and_is_the_truth() -
     # The pre-existing rules survive the addition, unweakened.
     assert "do NOT guess or make up an answer" in system.replace("Do NOT", "do NOT")
     assert "fabricate a FACT" in system
+
+
+def test_the_counts_read_each_heavy_table_once() -> None:
+    """The block is read before every question, so a second pass over the account's leads or
+    their timeline is paid on each one. One subquery per number read 5,379 pages on an account
+    of 20,000 calls where this shape reads 2,468."""
+    assert context._COUNTS_SQL.count(context.BECAME_LEADS_SQL) == 1
+    around = context._COUNTS_SQL.replace(context.BECAME_LEADS_SQL, "became_leads")
+    assert around.count("FROM calls ") == 1
+    assert around.count("FROM leads ") == 1

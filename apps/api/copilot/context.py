@@ -152,26 +152,29 @@ LIVE_AGENT_STATUSES: Final[tuple[str, ...]] = ("live", "paused", "draft")
 #:
 #: Archiving a campaign leaves it `paused`, `draft` or `scheduled`, so the archive is left
 #: out by its own column, as the Campaigns screen leaves it out.
+#:
+#: EACH TABLE IS READ ONCE. This runs before every question, so the obvious shape, one
+#: subquery per number, read the account's leads five times and its timeline four times.
+#: Both call counts come from the last seven days' rows, which hold all of today's; both
+#: lead counts from one pass over the timeline; the people counts from one pass by status.
 _COUNTS_SQL: Final = (
-    "SELECT 'calls' AS kind, 'today' AS key, count(*) AS n FROM calls c "
-    f"  WHERE (c.started_at AT TIME ZONE '{IST_ZONE}')::date = {IST_TODAY_SQL} "
-    f"  AND {REAL_CALL_SQL} "
-    "UNION ALL "
-    "SELECT 'calls', 'week', count(*) FROM calls c "
-    f"  WHERE c.started_at >= now() - interval '7 days' AND {REAL_CALL_SQL} "
-    "UNION ALL "
-    "SELECT 'people', 'total', count(*) FROM leads WHERE deleted_at IS NULL "
-    "UNION ALL "
-    "SELECT 'people', 'week', count(*) FROM leads "
-    "  WHERE deleted_at IS NULL AND created_at >= now() - interval '7 days' "
-    "UNION ALL "
-    f"SELECT 'leads', 'total', count(*) FROM {BECAME_LEADS_SQL} AS bl "
-    "UNION ALL "
-    f"SELECT 'leads', 'week', count(*) FROM {BECAME_LEADS_SQL} AS bl "
-    "  WHERE bl.became_lead_at >= now() - interval '7 days' "
-    "UNION ALL "
-    "SELECT 'leads', status, count(*) FROM leads "
-    "  WHERE deleted_at IS NULL AND status = ANY(:waiting) GROUP BY status "
+    "WITH recent_calls AS MATERIALIZED (SELECT count(*) AS week, count(*) FILTER ("
+    f"  WHERE (c.started_at AT TIME ZONE '{IST_ZONE}')::date = {IST_TODAY_SQL}) AS today "
+    "  FROM calls c "
+    f"  WHERE c.started_at >= now() - interval '7 days' AND {REAL_CALL_SQL}), "
+    "people AS MATERIALIZED (SELECT status, count(*) AS total, "
+    "  count(*) FILTER (WHERE created_at >= now() - interval '7 days') AS week "
+    "  FROM leads WHERE deleted_at IS NULL GROUP BY status), "
+    "became AS MATERIALIZED (SELECT count(*) AS total, "
+    "  count(*) FILTER (WHERE bl.became_lead_at >= now() - interval '7 days') AS week "
+    f"  FROM {BECAME_LEADS_SQL} AS bl) "
+    "SELECT 'calls' AS kind, 'today' AS key, today AS n FROM recent_calls "
+    "UNION ALL SELECT 'calls', 'week', week FROM recent_calls "
+    "UNION ALL SELECT 'people', 'total', sum(total) FROM people "
+    "UNION ALL SELECT 'people', 'week', sum(week) FROM people "
+    "UNION ALL SELECT 'leads', 'total', total FROM became "
+    "UNION ALL SELECT 'leads', 'week', week FROM became "
+    "UNION ALL SELECT 'leads', status, total FROM people WHERE status = ANY(:waiting) "
     "UNION ALL "
     "SELECT 'campaigns', status, count(*) FROM campaigns "
     "  WHERE archived_at IS NULL AND status = ANY(:campaign_statuses) GROUP BY status "
