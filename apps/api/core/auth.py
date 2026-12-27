@@ -1369,7 +1369,10 @@ async def current_api_key(request: Request) -> ApiKeyCall:
             code="api_key_address_refused",
             title="Not from this address",
             detail="This key is limited to certain addresses, and this came from another.",
-            remediation="Call from an allowed address, or change the key's allowed addresses.",
+            remediation=(
+                "Call from an allowed address, or make a new key that allows this one in "
+                "Integrations, API keys."
+            ),
         )
     version = effective_version(
         request.headers.get(VERSION_HEADER) or request.headers.get(LEGACY_VERSION_HEADER),
@@ -1429,7 +1432,7 @@ def requires_key(permission: Permission) -> PermissionDependency:
                 title="This key lacks a permission",
                 detail=f"This needs `{permission}`, and this key does not carry it.",
                 remediation=(
-                    "Make a key with that permission in Integrations → Developers. A key "
+                    "Make a key with that permission in Integrations, API keys. A key "
                     "never carries more than the person who made it holds."
                 ),
             )

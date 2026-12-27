@@ -365,7 +365,16 @@ async def _apply(
         if event.kind == "reply":
             from apps.api.follow_ups.runner import stop_for_reply
 
-            sender = event.detail.get("from_e164")
+            sender, answers = event.detail.get("from_e164"), event.detail.get("answers")
+            if sender is None and answers:
+                from apps.api.whatsapp.caller_messages import person_messaged
+
+                sender = await person_messaged(session, ref=answers)
+                if sender is None:
+                    log.warning(
+                        "whatsapp_reply_from_nobody_known",
+                        extra={**ids, "stop": event.detail.get("stop") == "yes"},
+                    )
             stopped = await stop_for_reply(session, phone_e164=sender) if sender else 0
             if sender and event.detail.get("stop"):
                 await _withdraw_messages(session, tenant_id, phone_e164=sender, at=at)

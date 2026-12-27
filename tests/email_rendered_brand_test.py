@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 import pytest
 from apps.api.core import brand
 from apps.workers import (
+    api_key_expiry,
     billing_address_code,
     campaign_archive_notice,
     email_render,
@@ -75,6 +76,15 @@ def _emails() -> list[tuple[str, Email]]:
                 business="Ravi Dental",
                 destination="https://hooks.example.org/in",
                 since=datetime(2026, 12, 18, tzinfo=UTC),
+                slug="ravi",
+            ),
+        ),
+        (
+            "api_key_expiring",
+            api_key_expiry.compose(
+                business="Ravi Dental",
+                key="Our website",
+                expires_at=datetime(2026, 12, 18, tzinfo=UTC),
                 slug="ravi",
             ),
         ),

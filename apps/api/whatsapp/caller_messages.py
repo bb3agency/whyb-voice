@@ -575,6 +575,26 @@ async def note(session: AsyncSession, *, route: Route, answer: Answer) -> None:
 # --- what Meta says later -------------------------------------------------------------
 
 
+async def person_messaged(session: AsyncSession, *, ref: str) -> str | None:
+    """The number a message of this client's went to, by its `message_ref`: who is answering when
+    Meta names nobody. None for one we keep no reference of, such as an action's during a call."""
+    found = (
+        await session.execute(
+            text(
+                "SELECT l.phone_e164 FROM lead_events e JOIN leads l ON l.id = e.lead_id "
+                "WHERE e.type = 'notification' AND e.payload->>'message_ref' = :ref "
+                "UNION ALL "
+                "SELECT CASE WHEN c.direction = 'inbound' AND NOT c.caller_id_hidden "
+                "THEN c.from_e164 WHEN c.direction = 'inbound' THEN l.phone_e164 "
+                "ELSE c.to_e164 END FROM save_number_messages m JOIN calls c ON c.id = m.call_id "
+                "LEFT JOIN leads l ON l.id = c.lead_id WHERE m.message_ref = :ref LIMIT 1"
+            ),
+            {"ref": ref},
+        )
+    ).scalar()
+    return str(found) if found else None
+
+
 async def record_not_delivered(session: AsyncSession, *, ref: str, meta_code: str | None) -> bool:
     """Meta took the message and could not deliver it. The row stays the once-per-person
     claim, so the person is not messaged again; a repeated report changes nothing."""
@@ -651,6 +671,7 @@ __all__ = [
     "keys",
     "last_try",
     "note",
+    "person_messaged",
     "prepare",
     "provider_choice",
     "put",

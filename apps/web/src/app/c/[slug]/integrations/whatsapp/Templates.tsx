@@ -27,7 +27,7 @@ import {
   rejectionReason,
   templateLanguageLabel,
   templateState,
-  useCreateTemplate,
+  useEditTemplate,
   useFinishWhatsApp,
   useWhatsAppTemplates,
   type WhatsAppAccount,
@@ -303,8 +303,8 @@ function LanguageRow({
 
 /**
  * Sends a template Meta never received again, as it was written. Meta being unreachable is
- * not a refusal of the words, so nothing has to be typed again; the server takes the same
- * name back only while the stored copy is unsent (`templates.insert_template`).
+ * not a refusal of the words, so nothing has to be typed again. Sent as an edit: writing a new
+ * message under the same name would make one of our own messages the owner's.
  */
 function SendAgain({
   session,
@@ -315,9 +315,9 @@ function SendAgain({
   template: WhatsAppTemplate;
   canWrite: boolean;
 }) {
-  const create = useCreateTemplate(session);
-  const feedback = useActionFeedback(create, { errorDisplay: "inline" });
-  const stillUnsent = create.data?.status === "submit_failed";
+  const again = useEditTemplate(session);
+  const feedback = useActionFeedback(again, { errorDisplay: "inline" });
+  const stillUnsent = again.data?.status === "submit_failed";
   return (
     <div className="mt-2 space-y-2">
       <ActionButton
@@ -327,15 +327,14 @@ function SendAgain({
         aria-label={`Send ${titleOf(template)} to Meta again`}
         onClick={() =>
           feedback.run({
-            account_id: template.account_id,
-            name: template.name,
-            language: template.language,
-            category: template.category === "MARKETING" ? "MARKETING" : "UTILITY",
-            body: template.body,
-            header: template.header,
-            footer: template.footer,
-            button: template.button,
-            variables: template.variables.map((v) => ({ label: v.label, example: v.example })),
+            id: template.id,
+            change: {
+              header: template.header,
+              body: template.body,
+              footer: template.footer,
+              button: template.button,
+              details: template.variables.map((v) => ({ label: v.label, example: v.example })),
+            },
           })
         }
         pendingLabel="Sending…"

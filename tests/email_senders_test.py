@@ -56,6 +56,7 @@ SENDERS: dict[str, frozenset[EmailPurpose]] = {
     "apps/workers/terms_notice.py": frozenset({EmailPurpose.NOTIFICATIONS}),
     "apps/workers/trial_notices.py": frozenset({EmailPurpose.NOTIFICATIONS}),
     "apps/workers/wallet_alerts.py": frozenset({EmailPurpose.BILLING}),
+    "apps/workers/api_key_expiry.py": frozenset({EmailPurpose.NOTIFICATIONS}),
     "apps/workers/webhooks_breaker.py": frozenset({EmailPurpose.NOTIFICATIONS}),
     "scripts/bootstrap_admin.py": frozenset({EmailPurpose.SECURITY}),
 }

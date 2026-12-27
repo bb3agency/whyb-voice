@@ -24,9 +24,12 @@ import re
 from dataclasses import asdict, dataclass, field, replace
 from typing import Any, Final
 
+from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.ingest.meta import MAX_OBJECT_ID_LEN
 from apps.api.whatsapp import graph
+
+log = get_logger(__name__)
 
 WABA_OBJECT: Final = "whatsapp_business_account"
 #: The most events one delivery may put us to work for. Meta batches "a maximum of 1000
@@ -384,8 +387,18 @@ def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEve
         # The digest still tells two replies apart.
         messages = value.get("messages")
         for message in messages if isinstance(messages, list) else []:
-            sender = _id(message.get("from")) if isinstance(message, dict) else None
-            if sender is None:
+            if not isinstance(message, dict):
+                continue
+            # Meta leaves `from` out when the person writes under a username and their number is
+            # not known to the business ("omitted if user's phone number is unavailable",
+            # embedded-signup/onboarding-business-app-users, read through a search on 27 Dec
+            # 2026). `context.id` then says which of our messages they answered.
+            sender = _id(message.get("from"))
+            context = message.get("context")
+            answered = _s(context.get("id"), 256) if isinstance(context, dict) else None
+            if sender is None and answered is None:
+                if _asks_to_stop(message):
+                    log.warning("whatsapp_stop_from_nobody_known", extra={"waba_id": waba_id})
                 continue
             reply_id = _s(message.get("id"), 256)
             events.append(
@@ -395,7 +408,8 @@ def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEve
                     name,
                     None,
                     _detail(
-                        from_e164=f"+{sender}",
+                        from_e164=f"+{sender}" if sender else None,
+                        answers=message_ref(answered) if answered and not sender else None,
                         stop="yes" if _asks_to_stop(message) else None,
                         message_ref=message_ref(reply_id) if reply_id else None,
                         number_id=number_id,

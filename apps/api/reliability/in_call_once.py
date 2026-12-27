@@ -8,8 +8,8 @@ first one's answer.
 HOW. `SET key "pending" NX EX` claims the run; the winner runs it and stores its answer under
 the same key; a repeat reads the stored answer. A repeat that arrives while the first is
 still running waits for it inside `WAIT_S`, then answers that it is already in hand rather
-than running it again. An answer meaning nothing was done (`NOT_DONE`) is not kept, so a
-later honest retry can still run.
+than running it again. An answer meaning nothing was done (`NOT_DONE`, or one the caller's
+`keep` turns down) is not kept, so a later honest retry can still run.
 
 Redis and not a table: the guard lives for one call, and the answer it stores is the small
 `{status, say, …}` body the agent already heard. If Redis cannot be read the action runs
@@ -98,8 +98,10 @@ async def once_per_call(
     args: Mapping[str, Any],
     run: Callable[[], Awaitable[dict[str, Any]]],
     family: Family | None = None,
+    keep: Callable[[Mapping[str, Any]], bool] = lambda _: True,
 ) -> dict[str, Any]:
-    """`run()`'s answer, run once for this call, action and arguments."""
+    """`run()`'s answer, run once for this call, action and arguments. `keep(answer)` False
+    answers nobody else: a reading of something that changes (a diary) is read again."""
     key = once_key(call_ref, action, args)
     try:
         redis = get_redis()
@@ -110,9 +112,9 @@ async def once_per_call(
         )
         return await run()
     if not claimed:
-        return await _answer_of_first(key, action, run)
+        return await _answer_of_first(key, action, run, keep)
     if family is None:
-        return await _run_claimed(key, action, run)
+        return await _run_claimed(key, action, run, keep)
     members = _family_key(call_ref, family.name)
     try:
         await cast("Awaitable[int]", redis.sadd(members, key))
@@ -126,7 +128,7 @@ async def once_per_call(
             await _supersede(members, key, action)
         return answer
 
-    return await _run_claimed(key, action, _run_in_family)
+    return await _run_claimed(key, action, _run_in_family, keep)
 
 
 async def _supersede(members: str, kept: str, action: str) -> None:
@@ -145,7 +147,10 @@ async def _supersede(members: str, kept: str, action: str) -> None:
 
 
 async def _run_claimed(
-    key: str, action: str, run: Callable[[], Awaitable[dict[str, Any]]]
+    key: str,
+    action: str,
+    run: Callable[[], Awaitable[dict[str, Any]]],
+    keep: Callable[[Mapping[str, Any]], bool],
 ) -> dict[str, Any]:
     """Run as the holder of the claim, then keep or release the answer."""
     try:
@@ -153,7 +158,7 @@ async def _run_claimed(
     except BaseException:
         await _forget(key)
         raise
-    if answer.get("status") in NOT_DONE:
+    if answer.get("status") in NOT_DONE or not keep(answer):
         await _forget(key)
     else:
         try:
@@ -166,7 +171,10 @@ async def _run_claimed(
 
 
 async def _answer_of_first(
-    key: str, action: str, run: Callable[[], Awaitable[dict[str, Any]]]
+    key: str,
+    action: str,
+    run: Callable[[], Awaitable[dict[str, Any]]],
+    keep: Callable[[Mapping[str, Any]], bool],
 ) -> dict[str, Any]:
     loop = asyncio.get_running_loop()
     deadline = loop.time() + WAIT_S
@@ -185,7 +193,7 @@ async def _answer_of_first(
             # still be acting, so keep waiting and answer "in hand" at the deadline.
             held = _PENDING
         if reclaimed:
-            return await _run_claimed(key, action, run)
+            return await _run_claimed(key, action, run, keep)
         if held is not None and held != _PENDING:
             try:
                 answer = json.loads(held)

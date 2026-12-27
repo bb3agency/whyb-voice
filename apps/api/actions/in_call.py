@@ -16,8 +16,9 @@ else runs inside `IN_CALL_BUDGET_S`, because the caller waits in silence while i
 
 ONCE PER CALL. A turn the platform re-runs on its backup model can call an action again, so
 an action runs once per call and arguments and a repeat answers with the first answer
-(`reliability/in_call_once.py`). That is a separate guard from the caps below: a repeat is
-answered without counting against them.
+(`reliability/in_call_once.py`), except where it only read something or booked nothing
+(`_asks_again`): the diary a caller is choosing from changes while they choose. That is a
+separate guard from the caps below: a repeat is answered without counting against them.
 
 LIMITS PER CALL. Where an action reaches the caller or moves money we cap it: two WhatsApp
 messages and two payment links per action per call, counted in Redis. A counter we cannot read
@@ -119,6 +120,8 @@ class InCallAnswer:
     status: str
     say: str
     data: dict[str, Any] = field(default_factory=dict)
+    #: The same request later on the call runs again instead of being answered with this.
+    asks_again: bool = False
 
     def body(self) -> dict[str, Any]:
         return {"status": self.status, "say": self.say, **self.data}
@@ -131,6 +134,19 @@ def runs_in_background(tool: LoadedTool) -> bool:
     if tool.kind == "sheets":
         return SheetsConfig.model_validate(tool.config).operation == "record"
     return False
+
+
+def _asks_again(tool: LoadedTool, result: ExecutionResult) -> bool:
+    """Is asking again on this call harmless, and the first answer perhaps no longer true? A look
+    at a diary, a sheet, a CRM or the client's own system, or a booking that was not made (one
+    that was made is found again by its own event id)."""
+    if tool.kind == "calendar":
+        return result.status != "booked" and not may_have_acted(tool, result.status)
+    if tool.kind == "custom_api":
+        return tool.config.get("method") == "GET"
+    return tool.kind == "caller_lookup" or (
+        tool.kind == "sheets" and tool.config.get("operation") == "lookup"
+    )
 
 
 _ACCEPTED_SAY: Final = (
@@ -301,14 +317,22 @@ async def run_in_call_action(
             tenant_id=tenant_id, agent_id=agent_id, name=name, args=args, call=call, job=job
         )
 
+    asks_again = False
+
     async def _run() -> dict[str, Any]:
+        nonlocal asks_again
         answer = await _run_in_call_action(
             tenant_id=tenant_id, agent_id=agent_id, name=name, args=args, call=call, job=job
         )
+        asks_again = answer.asks_again
         return answer.body()
 
     body = await once_per_call(
-        call_ref=call.call_ref, action=f"client:{agent_id}:{name}", args=args, run=_run
+        call_ref=call.call_ref,
+        action=f"client:{agent_id}:{name}",
+        args=args,
+        run=_run,
+        keep=lambda _: not asks_again,
     )
     status, say = str(body.get("status", "")), str(body.get("say", ""))
     return InCallAnswer(status, say, {k: v for k, v in body.items() if k not in ("status", "say")})
@@ -411,7 +435,7 @@ async def _run_in_call_action(
     )
     data = {k: v for k, v in result.payload.items() if k != "error"}
     said = UNCONFIRMED_SAY if may_have_acted(tool, result.status) else say_for(result)
-    return InCallAnswer(result.status, said, data)
+    return InCallAnswer(result.status, said, data, asks_again=_asks_again(tool, result))
 
 
 __all__ = [

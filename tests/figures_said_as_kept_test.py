@@ -220,6 +220,7 @@ SENTENCES: tuple[tuple[str, str], ...] = (
     ("apps/api/crm/attention.py", f"for {said(days(quiet.QUIET_AFTER))} days"),
     ("apps/api/forwarding/quiet.py", f"for {said(days(quiet.QUIET_AFTER))} days"),
     ("apps/api/integrations/routes.py", f"failed for {said(days(breaker.STREAK))} days"),
+    ("apps/workers/api_key_expiry.py", f"for another {api_keys.LIFETIME.days} days"),
     ("apps/workers/webhooks_breaker.py", f"failing for {said(days(breaker.STREAK))} days"),
     ("apps/api/crm/attention.py", f"after {said(days(breaker.STREAK))} days of failures"),
     ("apps/api/agents/readiness.py", f"in the last {days(readiness.MISSED_WINDOW):.0f} days"),

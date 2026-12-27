@@ -313,7 +313,9 @@ describe("Integrations > WhatsApp", () => {
     await waitFor(() => expect(row.textContent).toContain("This WhatsApp account is disconnected."));
   });
 
-  it("sends an unsent template of the owner's again as written, without typing it twice", async () => {
+  // As an edit, not as a new message: a new one of the same name would make one of our own
+  // messages the owner's, and the switch that sends it to callers would lose it.
+  it("sends an unsent message again as written, as the same message", async () => {
     let answer = "submit_failed";
     const own = { ...TEMPLATES[1], status: "submit_failed", rejection_code: "meta_2" };
     const { calls } = await renderClientPage(
@@ -321,7 +323,7 @@ describe("Integrations > WhatsApp", () => {
       routes({
         "/v1/whatsapp": WHATSAPP_CONNECTED,
         "/v1/whatsapp/templates": [own],
-        "POST /v1/whatsapp/templates": () => ({ ...own, status: answer }),
+        [`PATCH /v1/whatsapp/templates/${own.id}`]: () => ({ ...own, status: answer }),
       }),
     );
     const again = await screen.findByRole("button", { name: "Send order ready to Meta again" });
@@ -331,17 +333,13 @@ describe("Integrations > WhatsApp", () => {
     answer = "pending";
     fireEvent.click(again);
     await waitFor(() => expect(screen.queryByText("Meta did not take it. Try again in a few minutes.")).toBeNull());
-    const sent = calls.filter((c) => c.method === "POST" && c.path === "/v1/whatsapp/templates");
+    const sent = calls.filter((c) => c.method === "PATCH" && c.path === `/v1/whatsapp/templates/${own.id}`);
     expect(JSON.parse(sent[0]?.body ?? "{}")).toEqual({
-      account_id: ACCOUNT.id,
-      name: "order_ready",
-      language: "en",
-      category: "UTILITY",
       header: null,
       body: own.body,
       footer: null,
       button: null,
-      variables: own.variables,
+      details: own.variables,
     });
   });
 
@@ -352,11 +350,11 @@ describe("Integrations > WhatsApp", () => {
       routes({
         "/v1/whatsapp": WHATSAPP_CONNECTED,
         "/v1/whatsapp/templates": [own],
-        "POST /v1/whatsapp/templates": problem(409, { title: "Exists", detail: "A template with this name already exists." }),
+        [`PATCH /v1/whatsapp/templates/${own.id}`]: problem(409, { title: "Meta is checking this message now.", detail: "Meta is checking this message now." }),
       }),
     );
     fireEvent.click(await screen.findByRole("button", { name: "Send order ready to Meta again" }));
-    expect(await screen.findByText("A template with this name already exists.")).toBeTruthy();
+    expect((await screen.findAllByText("Meta is checking this message now.")).length).toBeGreaterThan(0);
   });
 
   it("says why a title in another script holds Send back", async () => {

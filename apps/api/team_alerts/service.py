@@ -534,7 +534,7 @@ def refuse_verify(outcome: VerifyOutcome) -> ProblemError:
         kind="validation",
         code="team_code_wrong",
         title="That code is not right",
-        detail="Check the latest email we sent to this address and enter its six digits.",
+        detail="Check the latest code we sent there and enter its six digits.",
     )
 
 
