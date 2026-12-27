@@ -9,6 +9,7 @@ from collections.abc import AsyncIterator
 import pytest
 from apps.api.core import queue, redis
 from apps.api.core.settings import get_settings
+from apps.api.ops import outbox_view
 from redis.exceptions import TimeoutError as RedisSilent
 
 PEOPLE, QUESTIONS = 6, 4
@@ -86,3 +87,12 @@ async def test_a_job_is_refused_in_time_and_as_an_outage(silent: _Server) -> Non
         asked.cancel()
         pytest.fail("still waiting")
     assert isinstance(asked.exception(), OSError)
+
+
+async def test_the_page_with_the_halt_switch_opens_all_the_same(silent: _Server) -> None:
+    asked = asyncio.create_task(outbox_view._bulk_jobs_held())
+    await asyncio.wait({asked}, timeout=12)
+    if not asked.done():
+        asked.cancel()
+        pytest.fail("still waiting")
+    assert asked.result() == sorted(queue.BULK_JOBS)

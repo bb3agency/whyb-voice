@@ -16,6 +16,7 @@ it does not answer, and the console painted green or blank because of it:
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Final, Literal
@@ -76,11 +77,16 @@ class OutboxBacklog:
     held_for_bulk_worker: int
 
 
+_QUEUE_LOOK_S: Final = 2.0
+
+
 async def _bulk_jobs_held() -> list[str]:
     """Bulk jobs not every live bulk worker runs, as the dispatcher decides it. An
-    unreachable Redis holds them all, as the dispatcher does."""
+    unreachable Redis holds them all, as the dispatcher does; a silent one too, because arq's
+    client has no limit of its own and the page with the halt switch waited for ever."""
     try:
-        served = await bulk_jobs_served(await get_queue())
+        async with asyncio.timeout(_QUEUE_LOOK_S):
+            served = await bulk_jobs_served(await get_queue())
     except (RedisError, OSError):
         return sorted(BULK_JOBS)
     return sorted(BULK_JOBS - served)
