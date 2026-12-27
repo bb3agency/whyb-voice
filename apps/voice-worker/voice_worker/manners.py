@@ -693,10 +693,10 @@ class Conductor:
         """The client lets the agent end a call that is over."""
         return self._manners.end_when_finished
 
-    async def nothing_left_to_say(self, *, lost: bool) -> None:
-        """The goodbye has been said, or, when the line is `lost`, they cannot hear us and are told
-        in our own line that the call has to end."""
-        await self.finish("agent_finished", "trouble" if lost else None)
+    async def nothing_left_to_say(self, *, lost: bool, line: str = "") -> None:
+        """The goodbye has been said, or, when the line is `lost`, they cannot hear us: `line` is
+        said, or our own that the call has to end."""
+        await self.finish("agent_finished", "trouble" if lost else None, words=line)
 
     def may_ask_goodbye(self) -> bool:
         """Once a turn: a model that hangs up again and says nothing would otherwise be asked for
@@ -838,8 +838,11 @@ class Conductor:
 
     # -- ending --------------------------------------------------
 
-    async def finish(self, reason: EndReason, line: LineKey | None = None) -> None:
-        """Say `line`, if any, then close the line. The first reason given is the one kept."""
+    async def finish(
+        self, reason: EndReason, line: LineKey | None = None, *, words: str = ""
+    ) -> None:
+        """Say `line`, if any, or `words` in its place, then close the line. The first reason given
+        is the one kept."""
         if self._closing_at is not None:
             return
         self.end_reason = self.end_reason or reason
@@ -851,7 +854,7 @@ class Conductor:
         if line is None:
             await self._close()
             return
-        self._last_line = self.wording.line(self.line(line))
+        self._last_line = self.wording.line(words or self.line(line))
         if self.failed == "speaking":
             await self._last_words()
         else:

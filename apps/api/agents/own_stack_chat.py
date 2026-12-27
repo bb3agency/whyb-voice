@@ -195,7 +195,11 @@ class _Reply:
             watch.keeps_listening()
         self._watch, self._before, self._language = watch, before, loop.language
         #: What our loop says by itself to words about the call, with no model asked.
-        self.line = watch.line_answer(before, loop.language)
+        ending = watch.ending(before) if loop.hangs_up else None
+        parting = watch.parting(before, ending, loop.language)
+        self.line = parting or watch.line_answer(before, loop.language)
+        #: That line is the agent's last, and the call ends on it.
+        self.ends = bool(parting)
         self.note = watch.note(before)
         #: The model chose silence where it was told it may, or had only a question to let be.
         self.stayed_quiet = False
@@ -554,6 +558,8 @@ class OwnStackChat:
             if spoken is not None and spoken.line:
                 said.append(spoken.line)
                 messages.append({"role": "assistant", "content": spoken.line})
+                if spoken.ends:
+                    used.append(TestChatTool(name=END_CALL, status="ending"))
                 break
             note = spoken.note if spoken is not None else None
             offered = tools if round_no < _MAX_TOOL_ROUNDS else []

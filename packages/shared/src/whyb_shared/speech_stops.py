@@ -68,8 +68,10 @@ from whyb_shared.call_moments import (
     line_for,
     moment_of,
     offers_to_stop,
+    parting_line,
     places_once,
     says_sorry,
+    wants_more,
 )
 from whyb_shared.letters import LATIN, script_of
 from whyb_shared.opening_notices import says_ai, says_recorded
@@ -801,9 +803,21 @@ class SpeechWatch:
             return "lost"
         if not self.rules.guesses:
             return None
-        if talk.left_before and (talk.leaving is not None or checks.bare_line(talk.said)):
+        over = talk.left_before or checks.says_goodbye(talk.previous)
+        if over and (talk.leaving is not None or checks.bare_line(talk.said)):
             return "said"
         return "goodbye" if talk.leaving is not None else None
+
+    def parting(self, spoken: Sequence[Spoken], ending: Ending | None, language: str) -> str:
+        """The founder's last words for a turn that ends the call, said with no model asked. Empty
+        where he wrote none, and where the caller asked for something in the same breath."""
+        talk = _talk(spoken)
+        if ending == "lost":
+            return parting_line("lost", language)
+        how = talk.leaving
+        if ending != "goodbye" or how is None or talk.opening_cut or wants_more(talk.said, how):
+            return ""
+        return parting_line("will_call" if how == "will_call" else "goodbye", language)
 
     def _time_told(self, talk: _Talk, language: str) -> str:
         """The answer to a caller who asks the time and nothing else; empty for any other. Asked

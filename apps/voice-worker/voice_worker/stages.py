@@ -502,7 +502,8 @@ class Turns(FrameProcessor):
         #: The conversation's length when an answer was asked for early; None when none is held.
         self._early: int | None = None
         self._turn_open = False
-        #: The founder's line that answers this turn in the model's place; empty when it is asked.
+        #: The founder's line that answers this turn in the model's place, or ends the call; empty
+        #: when the model is asked.
         self._line = ""
         #: How this turn ends the call; None when it does not.
         self._ending: Ending | None = None
@@ -529,7 +530,7 @@ class Turns(FrameProcessor):
                 if not self._conductor.takes_turns():
                     return
                 self._ending = self._ending_for(frame.context)
-                self._line = "" if self._closes else self._line_for(frame.context)
+                self._line = self._line_for(frame.context)
                 if self._line or self._closes:
                     # The model is not asked: what is said, if anything, is known.
                     if frame.speculation and self._turn_open:
@@ -550,7 +551,9 @@ class Turns(FrameProcessor):
         with never_costs_a_reply("line_check"):
             spoken = self._ledger.conversation(asked.messages)
             language = self._ledger.language or self._watch.language
-            line = self._watch.line_answer(spoken, language)
+            line = self._watch.parting(spoken, self._ending, language)
+            if not (line or self._closes):
+                line = self._watch.line_answer(spoken, language)
         return line
 
     def _forget(self) -> None:
@@ -569,11 +572,11 @@ class Turns(FrameProcessor):
         return self._ending in ("said", "lost")
 
     async def _answer_without_the_model(self) -> None:
+        line, self._line = self._line, ""
         if self._closes:
             lost, self._ending = self._ending == "lost", None
-            await self._conductor.nothing_left_to_say(lost=lost)
+            await self._conductor.nothing_left_to_say(lost=lost, line=line)
             return
-        line, self._line = self._line, ""
         self._begin()
         self._watch.line_said(line)
         await self._conductor.answer(line)
