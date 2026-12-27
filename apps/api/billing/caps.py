@@ -529,6 +529,21 @@ class SpendCounters:
 NO_SPEND_THIS_MONTH = SpendCounters(Decimal("0"), Decimal("0"), False, Decimal("0"))
 
 
+def limit_is_theirs(caps: CapView, counters: SpendCounters) -> bool:
+    """Did the limit the client set for themselves stop them, with ours not reached? Then only
+    they can raise it. The limit we set is raised by us: `apply_client_caps` refuses a client's
+    own above it."""
+
+    def reached(minutes: int | None, spend: Decimal | None) -> bool:
+        return (minutes is not None and counters.minutes_used >= minutes) or (
+            spend is not None and counters.billed_inr >= spend
+        )
+
+    return reached(caps.client_cap_min, caps.client_cap_spend) and not reached(
+        caps.admin_cap_min, caps.admin_cap_spend
+    )
+
+
 async def read_spend_counters(
     session: AsyncSession, *, tenant_id: UUID, month: str | None = None
 ) -> SpendCounters:
@@ -698,6 +713,7 @@ __all__ = [
     "cap_fullness",
     "capped_now",
     "effective_cap",
+    "limit_is_theirs",
     "lock_tenant_spend_state",
     "over_cap_sql",
     "read_caps",

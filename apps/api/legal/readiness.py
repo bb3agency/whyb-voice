@@ -45,6 +45,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import IST
 
+from apps.api.billing.caps import limit_is_theirs, read_caps, read_spend_counters
 from apps.api.billing.dispute_hold import DISPUTE_HOLD_REASON, dispute_hold_active
 from apps.api.billing.platform_fee import (
     PLATFORM_FEE_PAUSE_REASON,
@@ -300,8 +301,17 @@ _UNKNOWN = _Copy(
 )
 
 
-def _row(rule: str, reason: str) -> ReadinessRow:
-    copy = ROW_COPY.get(rule, _UNKNOWN)
+#: The same rule when the limit reached is the one WE set: the client's own limit cannot go
+#: above it, so "raise the cap" is a step they cannot take.
+_OUR_LIMIT = _Copy(
+    title="Monthly spending limit reached",
+    actor="whyb",
+    next_step="Ask us to raise the limit on this account, or wait for the month to roll over.",
+)
+
+
+def _row(rule: str, reason: str, copy: _Copy | None = None) -> ReadinessRow:
+    copy = copy or ROW_COPY.get(rule, _UNKNOWN)
     return ReadinessRow(
         rule=rule, title=copy.title, reason=reason, actor=copy.actor, next_step=copy.next_step
     )
@@ -385,7 +395,11 @@ async def account_readiness(
         rows.append(_row(*agreements))
 
     if await spend_capped(session, tenant_id=tenant_id):
-        rows.append(_row("spend_cap", SPEND_CAP_REASON))
+        theirs = limit_is_theirs(
+            await read_caps(session, tenant_id=tenant_id),
+            await read_spend_counters(session, tenant_id=tenant_id),
+        )
+        rows.append(_row("spend_cap", SPEND_CAP_REASON, None if theirs else _OUR_LIMIT))
     # The dial gate's two outbound-only pauses, in its order (`account_dial_blockers`).
     if await dispute_hold_active(session, tenant_id=tenant_id):
         rows.append(_row("payment_dispute", DISPUTE_HOLD_REASON))
