@@ -54,7 +54,7 @@ afterEach(() => {
 describe("changing the email address of your own login", () => {
   it("asks for the password, then the code, and says what changed and what did not", async () => {
     const { calls } = await open();
-    expect(screen.getByText(/Signs out your other devices and ends sign-in with Google/)).toBeTruthy();
+    expect(screen.getByText(/Signs out your other devices and ends Google sign-in/)).toBeTruthy();
     await askFor();
     expect(await screen.findByText(NEW)).toBeTruthy();
     await typeCode("482913");

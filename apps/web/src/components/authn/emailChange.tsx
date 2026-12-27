@@ -244,10 +244,10 @@ function EmailChangeForm({
         }}
         error={aboutPassword}
       />
-      <p className="text-meta text-ink-muted">
-        Signs out your other devices and ends sign-in with Google. For one day after, you cannot export or do anything
-        else we confirm with an emailed code.
-      </p>
+      <div className="text-meta text-ink-muted">
+        <p>Signs out your other devices and ends Google sign-in.</p>
+        <p>What needs an emailed code, like exports, waits a day.</p>
+      </div>
       <AuthProblemNotice error={aboutAddress === null && aboutPassword === null ? ask.error : null} />
       <div className="flex flex-wrap items-center gap-3">
         <ActionButton type="submit" status={askFeedback.status} pendingLabel="Sending…">

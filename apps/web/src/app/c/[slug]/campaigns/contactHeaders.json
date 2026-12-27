@@ -1,0 +1,20 @@
+{
+  "about": "What the columns of a contact sheet are headed in Telugu and Hindi, read by contactList.ts beside the English words. `phone` words name a phone by themselves; `phoneMaybe` words also head other columns.",
+  "phone": [
+    "ఫోన్",
+    "మొబైల్",
+    "फ़ोन",
+    "फोन",
+    "मोबाइल"
+  ],
+  "phoneMaybe": [
+    "నంబర్",
+    "నెంబర్",
+    "नंबर",
+    "नम्बर"
+  ],
+  "name": [
+    "పేరు",
+    "नाम"
+  ]
+}
