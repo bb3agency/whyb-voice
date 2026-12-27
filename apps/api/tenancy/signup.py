@@ -67,7 +67,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 from typing import Any, Final, Literal
 from uuid import UUID
@@ -106,6 +106,8 @@ SelfServeTier = Literal["self_serve", "trial"]
 # behind one NAT can onboard several sites in an afternoon.
 SIGNUPS_PER_USER_PER_HOUR: int = 5
 SIGNUPS_PER_IP_PER_HOUR: int = 30
+#: Each brings a free trial. An hour's window alone let one login open 120 a day.
+SIGNUPS_PER_USER_PER_MONTH: int = 10
 QUOTA_WINDOW_S: Final = 3600
 
 
@@ -333,9 +335,12 @@ SIGNUP_QUOTA: Final = LimitProfile(
     per_tenant=None,
     window_s=QUOTA_WINDOW_S,
 )
+_MONTH_QUOTA: Final = replace(SIGNUP_QUOTA, name="signup-month", window_s=30 * 24 * 3600)
 
 
-async def _consume(scope: str, subject: str, limit: int) -> None:
+async def _consume(
+    scope: str, subject: str, limit: int, quota: LimitProfile = SIGNUP_QUOTA
+) -> None:
     # BOTH SUBJECTS GO IN AS THEMSELVES. The comment that used to sit here — "identities
     # are hashed before they reach Redis, the limiter needs a stable key, not a directory
     # of who signed up from where" — was a promise the hash could not keep, in two
@@ -353,7 +358,7 @@ async def _consume(scope: str, subject: str, limit: int) -> None:
     # CREDENTIAL — the bearer token in `RateLimitMiddleware._subjects` — and every other
     # bucket subject goes through `bucket_subject`, which bounds the key space by length
     # and charset (hex output bounded it implicitly, which is the only thing lost here).
-    decision = await consume(SIGNUP_QUOTA, scope, bucket_subject(subject), limit, fail_open=False)
+    decision = await consume(quota, scope, bucket_subject(subject), limit, fail_open=False)
     if decision.allowed:
         return
     if decision.reason == "unavailable":
@@ -403,6 +408,7 @@ async def assert_signup_quota(*, user_id: UUID, ip: str | None) -> None:
     scope with `ip_established=false` in the log is the operator's signal.
     """
     await _consume("user", str(user_id), SIGNUPS_PER_USER_PER_HOUR)
+    await _consume("user", str(user_id), SIGNUPS_PER_USER_PER_MONTH, _MONTH_QUOTA)
     if ip is None:
         log.warning("signup_ip_unresolved")
     await _consume("ip", address_bucket(ip) or "unknown", SIGNUPS_PER_IP_PER_HOUR)

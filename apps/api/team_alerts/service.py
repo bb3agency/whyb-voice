@@ -66,6 +66,7 @@ from apps.api.agents import call_outcomes
 from apps.api.authn import codes
 from apps.api.campaigns.job_ref import Job, job_of_call
 from apps.api.compliance.audit import write_audit
+from apps.api.core.alerting import alert
 from apps.api.core.edit_digest import assert_not_changed, digest_of
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -899,6 +900,39 @@ def after_call_reasons(
     return reasons
 
 
+#: Caller alerts one account may have emailed in an IST day. Every email of ours, sign-in codes
+#: among them, comes out of one allowance, and one alert for each of ten addresses after every call
+#: of a long campaign is twenty thousand. Past it the lead, the bell and the owner's own alert are
+#: as they were.
+TEAM_EMAILS_A_DAY: Final = 500
+
+
+async def _emails_used_up(session: AsyncSession, *, tenant_id: UUID, contact_id: UUID) -> bool:
+    used = await session.scalar(
+        text(
+            "SELECT count(*) FROM team_alerts a JOIN team_alert_contacts k ON k.id = a.contact_id "
+            "WHERE a.tenant_id = :tid AND k.channel = 'email' "
+            "AND a.created_at >= date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') "
+            "AT TIME ZONE 'Asia/Kolkata' "
+            "AND EXISTS (SELECT 1 FROM team_alert_contacts t WHERE t.id = :contact "
+            "AND t.channel = 'email')"
+        ),
+        {"tid": tenant_id, "contact": contact_id},
+    )
+    if int(used or 0) < TEAM_EMAILS_A_DAY:
+        return False
+    alert(
+        "CORE_LOGIC",
+        "team_alert_emails_day_used",
+        detail=f"One client's team has been emailed {TEAM_EMAILS_A_DAY} caller alerts today, so no "
+        "more go out for it until midnight. Its alert rule matches nearly every call: tell the "
+        "client to choose fewer outcomes or fewer addresses.",
+        episode=str(tenant_id),
+        tenant_id=str(tenant_id),
+    )
+    return True
+
+
 async def _queue(
     session: AsyncSession,
     *,
@@ -910,7 +944,10 @@ async def _queue(
     reasons: list[dict[str, Any]],
     problem: str | None = None,
 ) -> bool:
-    """One alert per (call, address). False when this call already told this address."""
+    """One alert per (call, address). False when this call already told this address, or the
+    account's emails for the day are used up."""
+    if await _emails_used_up(session, tenant_id=tenant_id, contact_id=contact_id):
+        return False
     alert_id = (
         await session.execute(
             text(

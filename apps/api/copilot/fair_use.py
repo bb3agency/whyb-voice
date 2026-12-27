@@ -148,6 +148,8 @@ async def require_copilot_fair_use(session: AsyncSession, *, tenant_id: UUID) ->
             ),
             remediation="Try again later, or ask us for an update.",
         )
+    if await ai_quota.trials_share_used(session, tenant_id=tenant_id):
+        raise ai_quota.trials_share_refusal()
     usage = await read_fair_use(session, tenant_id=tenant_id)
     # Answers that came to nothing are not in `usage`, and cost us as much.
     if usage.reached or await ai_quota.own_cost_used_today(session, tenant_id=tenant_id):

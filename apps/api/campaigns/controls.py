@@ -48,6 +48,7 @@ from apps.api.campaigns.service import (
     DEFAULT_RETRY_POLICY,
     add_contacts,
     create_campaign,
+    refuse_lists_past_their_size,
     set_campaign_status,
     validated_concurrency,
     validated_window,
@@ -495,6 +496,7 @@ async def leave_out(
     numbers = list(seen)
     if not numbers:
         return {"left_out": 0, "already": 0, "malformed": malformed}
+    await refuse_lists_past_their_size(session, tenant_id=tenant_id, more=len(numbers))
     already = int(
         (
             await session.execute(

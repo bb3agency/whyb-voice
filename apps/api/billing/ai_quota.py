@@ -138,6 +138,7 @@ from decimal import Decimal
 from typing import Any, Final, Literal
 from uuid import UUID
 
+from redis.exceptions import RedisError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -183,6 +184,7 @@ from apps.api.billing.service import (
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.tenancy.members import account_is_open
@@ -905,10 +907,75 @@ async def own_cost_used_today(session: AsyncSession, *, tenant_id: UUID) -> bool
     return True
 
 
+#: What the free trials may take of `PLATFORM_AI_BRAKE_INR` in a month, all of them together. One
+#: person can have many trials, each inside its own bounds; without this enough of them pause AI
+#: help for the clients who pay. A third: some 400 trials that use it as an owner does.
+TRIALS_AI_SHARE_INR: Final = Decimal("8000.00")
+#: Kept past the month it counts. A Redis that lost it starts the month's count again, and the
+#: brake, which is in the database, still holds.
+_TRIALS_SHARE_KEPT_S: Final = 40 * 24 * 3600
+
+
+def _trials_share_key(month: str) -> str:
+    return f"whyb:ai-spend:trials:{month}"
+
+
+async def _count_trials_share(
+    session: AsyncSession, *, tenant_id: UUID, month: str, amount: Decimal
+) -> None:
+    from apps.api.billing.trials import trial_billing_active
+
+    if amount <= 0 or not await trial_billing_active(session, tenant_id=tenant_id):
+        return
+    try:
+        pipe = get_redis().pipeline()
+        pipe.incrbyfloat(_trials_share_key(month), str(amount))  # type: ignore[arg-type]
+        pipe.expire(_trials_share_key(month), _TRIALS_SHARE_KEPT_S)
+        after = Decimal(str((await pipe.execute())[0]))
+    except RedisError as exc:
+        log.warning("ai_trials_share_uncounted", extra={"error": type(exc).__name__})
+        return
+    if after - amount < TRIALS_AI_SHARE_INR <= after:
+        alert(
+            "CORE_LOGIC",
+            "ai_trials_share_used",
+            detail="Free trials have used their share of this month's AI spend, so AI help is off "
+            "for every trial until the month ends. Paying clients are unaffected. Many new trials "
+            "from one person are the likely cause: see the clients added this month.",
+            month=month,
+            share_inr=str(to_paise(TRIALS_AI_SHARE_INR)),
+        )
+
+
+async def trials_share_used(session: AsyncSession, *, tenant_id: UUID) -> bool:
+    """Is this account a trial, and have the trials used their share of the month?"""
+    from apps.api.billing.trials import trial_billing_active
+
+    try:
+        spent = await get_redis().get(_trials_share_key(current_billing_month()))
+    except RedisError as exc:
+        log.warning("ai_trials_share_unread", extra={"error": type(exc).__name__})
+        return False
+    if Decimal(str(spent or 0)) < TRIALS_AI_SHARE_INR:
+        return False
+    return await trial_billing_active(session, tenant_id=tenant_id)
+
+
+def trials_share_refusal() -> ProblemError:
+    return ProblemError.business_rule(
+        "ai_help_trials_paused",
+        "AI help is off for free trials until the end of the month.",
+        remediation="Your agents and test calls still work. Add credit to use AI help now.",
+    )
+
+
 async def absorbed_run_refused(session: AsyncSession, *, tenant_id: UUID) -> bool:
-    """May a run we pay for ourselves not go ahead? The platform's brake, and the account's day."""
-    return await platform_brake_tripped(session) or await own_cost_used_today(
-        session, tenant_id=tenant_id
+    """May a run we pay for ourselves not go ahead? The platform's brake, the trials' share of it,
+    and the account's own day."""
+    return (
+        await platform_brake_tripped(session)
+        or await trials_share_used(session, tenant_id=tenant_id)
+        or await own_cost_used_today(session, tenant_id=tenant_id)
     )
 
 
@@ -1300,6 +1367,7 @@ async def record_ai_assist_usage(
         return AssistMetered(recorded=False, cost_inr=Decimal("0"))
 
     await bump_platform_ai_spend(session, month=landed_month, amount=landed)
+    await _count_trials_share(session, tenant_id=tenant_id, month=landed_month, amount=landed)
     if usage_incomplete:
         alert_usage_incomplete(tenant_id=str(tenant_id), ref=ref, model=model, feature=feature)
     log.info(
@@ -1376,6 +1444,7 @@ async def record_absorbed_stt_usage(
         return AssistMetered(recorded=False, cost_inr=Decimal("0"))
     landed = qty * price
     await bump_platform_ai_spend(session, month=str(inserted[1]), amount=landed)
+    await _count_trials_share(session, tenant_id=tenant_id, month=str(inserted[1]), amount=landed)
     log.info(
         "ai_stt_metered",
         extra={
@@ -1430,6 +1499,9 @@ async def require_ai_assist(session: AsyncSession, *, tenant_id: UUID) -> AiQuot
             ),
             remediation="Try again later, or ask us for an update.",
         )
+
+    if await trials_share_used(session, tenant_id=tenant_id):
+        raise trials_share_refusal()
 
     if await own_cost_used_today(session, tenant_id=tenant_id):
         raise ProblemError.business_rule(
@@ -1717,6 +1789,7 @@ __all__ = [
     # would make this module a second import path for one predicate — which is how it came
     # to have a second SPELLING in the first place. `billing/rates.py` is where it lives.
     "REFERENCE_ASSIST_TOKENS",
+    "TRIALS_AI_SHARE_INR",
     "USAGE_INCOMPLETE_ALARM",
     "AiQuota",
     "AssistMetered",
@@ -1745,4 +1818,6 @@ __all__ = [
     "record_ai_assist_usage",
     "reference_assist_cost_inr",
     "require_ai_assist",
+    "trials_share_refusal",
+    "trials_share_used",
 ]
