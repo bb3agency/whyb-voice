@@ -65,13 +65,13 @@ async def test_a_reading_still_owed_by_the_outbox_is_not_settled_as_failed(
     for status in ("pending", "published"):
         await _set_message(waiting["source_id"], status=status, consumed=False)
         outcome = await interrupted_work.end_interrupted_work({})
-        assert outcome.endswith("readings=0"), status
+        assert " readings=0 " in outcome, status
         assert (await _upload_row(tenant_id, waiting["id"]))["read_state"] == "reading"
 
     # Dead-lettered: nothing will run it, so the row is settled.
     await _set_message(waiting["source_id"], status="failed", consumed=False)
     outcome = await interrupted_work.end_interrupted_work({})
-    assert outcome.endswith("readings=1")
+    assert " readings=1 " in outcome
     assert (await _upload_row(tenant_id, waiting["id"]))["read_state"] in ("ready", "failed")
 
 
