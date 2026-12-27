@@ -360,8 +360,8 @@ def _account_closed(
         todo = "To have it opened again, or to get a copy of your data, contact us now."
     else:
         detail = (
-            f"We delete its calls and leads on {ist_day(erase_after)}. Until then it can be "
-            "opened again."
+            f"This account is closed. We delete its calls and leads on {ist_day(erase_after)}. "
+            "Until then it can be opened again."
         )
         todo = "To have it opened again, or to get a copy of your data, contact us before that day."
     return ProblemError(
