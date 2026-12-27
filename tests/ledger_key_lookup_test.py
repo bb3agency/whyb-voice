@@ -15,7 +15,7 @@ from decimal import Decimal
 from typing import Any
 
 from apps.api.billing.attribution import _WALLET_DEBITS_SQL
-from apps.api.billing.models import LEDGER_KEY_SINCE_SQL
+from apps.api.billing.models import LEDGER_KEY_SINCE, LEDGER_KEY_SINCE_SQL
 from apps.api.billing.service import read_entry_by_ref
 from apps.api.db.session import get_engine, tenant_session
 from scripts.reconcile_credit_ledger import LEDGER_UNIQUE_INDEX_CUTOFF
@@ -59,7 +59,7 @@ async def test_the_bound_is_the_keys_own_cutoff() -> None:
             )
         ).scalar_one()
         bound = (await session.execute(text(f"SELECT {LEDGER_KEY_SINCE_SQL}"))).scalar_one()
-    assert bound == LEDGER_UNIQUE_INDEX_CUTOFF
+    assert bound == LEDGER_UNIQUE_INDEX_CUTOFF == LEDGER_KEY_SINCE
     assert "occurred_at >= '2026-08-11 08:07:00+00'" in predicate, predicate
 
 
@@ -74,7 +74,12 @@ async def test_an_entry_on_either_side_of_the_cutoff_is_found() -> None:
         none = await read_entry_by_ref(session, tenant_id=tenant_id, reason="topup", ref=new_ref)
         debits = (
             await session.execute(
-                text(_WALLET_DEBITS_SQL), {"tid": tenant_id, "refs": [old_ref, new_ref]}
+                text(_WALLET_DEBITS_SQL),
+                {
+                    "tid": tenant_id,
+                    "refs": [old_ref, new_ref],
+                    "since": LEDGER_UNIQUE_INDEX_CUTOFF - timedelta(days=30),
+                },
             )
         ).all()
     assert old is not None and old.entry_id == old_id
@@ -98,7 +103,10 @@ async def test_both_lookups_read_the_key() -> None:
     try:
         async with tenant_session(tenant_id) as session:
             await read_entry_by_ref(session, tenant_id=tenant_id, reason="usage", ref=ref)
-            await session.execute(text(_WALLET_DEBITS_SQL), {"tid": tenant_id, "refs": [ref]})
+            await session.execute(
+                text(_WALLET_DEBITS_SQL),
+                {"tid": tenant_id, "refs": [ref], "since": LEDGER_UNIQUE_INDEX_CUTOFF},
+            )
     finally:
         event.remove(sync_engine, "before_cursor_execute", capture)
     assert len(captured) == 2

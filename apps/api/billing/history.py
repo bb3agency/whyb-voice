@@ -95,6 +95,14 @@ SELECT GROUPING(day) AS per_agent, day, agent_id, agent_name, {DRAWDOWN_BUCKETS_
  GROUP BY GROUPING SETS ((day), (agent_id, agent_name))
 """
 
+#: What left the wallet in a stretch, as one figure: `_SERIES_SQL`'s buckets over the same rows,
+#: with no day and no agent, so no call is looked up.
+_SPENT_SQL: Final = f"""
+SELECT {DRAWDOWN_BUCKETS_SQL}
+  FROM credit_ledger
+ WHERE tenant_id = :tid AND occurred_at >= :start AND occurred_at < :end
+"""
+
 #: Credit added and wallet spend per IST month over a range of months, in one pass.
 _MONTH_TOTALS_SQL: Final = f"""
 SELECT to_char(occurred_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM') AS month,
@@ -290,13 +298,14 @@ async def spent_between(
 ) -> Decimal:
     """What left the wallet in `[start, end)`: `spend_series`' total, for a stretch that is not
     whole IST days."""
-    rows = (
+    row = (
         await session.execute(
-            text(_SERIES_SQL),
+            text(_SPENT_SQL),
             {"tid": tenant_id, "start": start, "end": end, "ai_kind": OVERAGE_META_KIND},
         )
-    ).all()
-    return to_paise(sum((_dec(amount) for row in rows if not row[0] for amount in row[4:8]), _ZERO))
+    ).one()
+    # The first four buckets; the fifth is credit that lapsed, which is not spent.
+    return to_paise(sum((_dec(amount) for amount in row[:4]), _ZERO))
 
 
 @dataclass(frozen=True, slots=True)

@@ -81,11 +81,14 @@ async def posted(session: AsyncSession, *, limit: int) -> list[BellItem]:
 
 _FIRST_LEAD_SQL: Final = text(f"SELECT min(bl.became_lead_at) FROM {BECAME_LEADS_SQL} AS bl")
 _FIRST_GOAL_SQL: Final = text(FIRST_GOAL_SQL)
+#: `NULLS FIRST` changes no answer (a call with no start is left out) and is the order
+#: `ix_calls_tenant_started` holds read backwards, so the read stops at the Nth call instead of
+#: sorting every call the account has.
 _NTH_CALL_SQL: Final = text(
     "SELECT started_at FROM calls WHERE NOT (trial_call OR paid_test_call) "
     "AND forwarding_test_id IS NULL "
     f"AND started_at IS NOT NULL AND {CONNECTED_SQL} "
-    "ORDER BY started_at, id OFFSET :skip LIMIT 1"
+    "ORDER BY started_at NULLS FIRST, id OFFSET :skip LIMIT 1"
 )
 
 
