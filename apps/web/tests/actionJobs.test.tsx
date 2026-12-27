@@ -108,6 +108,24 @@ describe("the values the guided flow derives", () => {
     expect(book.config.hours).toEqual({ mon: { opens: "09:30", closes: "18:00" }, sat: { opens: "10:00", closes: "14:00" } });
   });
 
+  it("keeps both openings of a business that shuts in the afternoon, for bookings and in words", () => {
+    const day = { opens: "10:00", closes: "21:00", shut_from: "13:00", opens_again: "17:00" };
+    const twice = bookingDefaults([
+      { day: "mon", ...day, closed: false },
+      { day: "tue", ...day, closed: false },
+      { day: "wed", opens: "10:00", closes: "21:00", shut_from: null, opens_again: null, closed: false },
+    ]);
+    // The same first opening and last closing on Wednesday is still another day.
+    expect(twice.perDay).toEqual({ 1: day, 2: day, 3: { opens: "10:00", closes: "21:00" } });
+    const draft = { ...twice, credentialId: "" };
+    expect(hoursLabel(draft)).toBe("Mon, Tue 10am – 1pm and 5pm – 9pm · Wed 10am – 9pm");
+    const tools = bookingTools(draft, { check: "a", book: "b" });
+    expect(tools.book.config.hours).toEqual({ mon: day, tue: day, wed: { opens: "10:00", closes: "21:00" } });
+    expect(tools.book.description).toContain("Mon, Tue 10 am – 1 pm and 5 pm – 9 pm");
+    const saved = { config: tools.book.config, credential_id: "c", description: "" };
+    expect(readBooking(undefined, saved as never).perDay).toEqual(twice.perDay);
+  });
+
   it("writes an overnight or whole-day window the server reads past midnight", () => {
     const night = bookingTools(
       { credentialId: "", durationMin: 60, from: 18, to: 2, days: [5], perDay: null, calendarId: "primary" },

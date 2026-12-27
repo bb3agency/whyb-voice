@@ -33,7 +33,7 @@ import hashlib
 import json
 import secrets
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
@@ -64,6 +64,8 @@ from apps.api.actions.credentials import (
 )
 from apps.api.actions.schema import (
     BOOKING_DAYS,
+    BookingDay,
+    BookingWindow,
     CalendarConfig,
     CallerLookupConfig,
     CrmConfig,
@@ -76,7 +78,7 @@ from apps.api.actions.schema import (
     lead_field_key,
 )
 from apps.api.actions.service import LoadedTool
-from apps.api.agents.business_hours import UNTIL_MIDNIGHT
+from apps.api.agents.business_hours import UNTIL_MIDNIGHT, day_sittings
 from apps.api.compliance.trial_access import restricting_trial
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -992,14 +994,91 @@ def _day_windows(config: CalendarConfig, day: date) -> list[tuple[datetime, date
         window = config.hours.get(BOOKING_DAYS[starts_on.weekday()])
         if window is None:
             continue
-        opens = datetime.combine(starts_on, clock.fromisoformat(window.opens), IST)
-        closes = datetime.combine(starts_on, _closing(window.closes), IST)
-        if closes <= opens:
-            closes += timedelta(days=1)
-        if windows and opens <= windows[-1][1]:
-            opens, closes = windows[-1][0], max(windows.pop()[1], closes)
-        windows.append((opens, closes))
+        for opens_at, closes_at in _sittings(window):
+            opens = datetime.combine(starts_on, clock.fromisoformat(opens_at), IST)
+            closes = datetime.combine(starts_on, _closing(closes_at), IST)
+            if closes <= opens:
+                closes += timedelta(days=1)
+            if windows and opens <= windows[-1][1]:
+                opens, closes = windows[-1][0], max(windows.pop()[1], closes)
+            windows.append((opens, closes))
     return windows
+
+
+def _sittings(window: BookingWindow) -> tuple[tuple[str, str], ...]:
+    """The opening and closing pairs of one day: one, or two for a day that shuts in between."""
+    if window.shut_from is None or window.opens_again is None:
+        return ((window.opens, window.closes),)
+    return (window.opens, window.shut_from), (window.opens_again, window.closes)
+
+
+def inside_the_sittings(
+    config: CalendarConfig, business: Mapping[str, Any] | None
+) -> CalendarConfig:
+    """`config` taking no booking while the business is shut between its two openings.
+
+    The booking hours are the action's own, copied from the opening hours when it was set up, so
+    a second opening added since is not in them: read here on every use, a caller is never booked
+    into the afternoon a clinic is shut. A day whose booking hours lie wholly in the gap takes
+    none, and booking hours that all do become the business's own."""
+    openings = {day: day_sittings((business or {}).get(day)) for day in BOOKING_DAYS}
+    shut = {
+        day: (sittings[0][1], sittings[1][0])
+        for day, sittings in openings.items()
+        if sittings is not None and len(sittings) == 2
+    }
+    if not shut:
+        return config
+    whole = BookingWindow(opens=config.opens or "00:00", closes=config.closes or "00:00")
+    held: Mapping[BookingDay, BookingWindow | None] = (
+        config.hours
+        if config.hours is not None
+        else {
+            day: whole
+            for number, day in enumerate(BOOKING_DAYS, start=1)
+            if config.open_days is None or number in config.open_days
+        }
+    )
+    hours = {
+        day: _without(window, shut[day]) if window is not None and day in shut else window
+        for day, window in held.items()
+    }
+    if not any(hours.values()):
+        hours = {
+            day: BookingWindow(
+                opens=f"{sittings[0][0]:%H:%M}",
+                closes=f"{sittings[-1][1]:%H:%M}",
+                shut_from=f"{shut[day][0]:%H:%M}" if day in shut else None,
+                opens_again=f"{shut[day][1]:%H:%M}" if day in shut else None,
+            )
+            for day, sittings in openings.items()
+            if sittings is not None
+        }
+    return config.model_copy(
+        update={"hours": hours, "opens": None, "closes": None, "open_days": None}
+    )
+
+
+def _without(window: BookingWindow, gap: tuple[clock, clock]) -> BookingWindow | None:
+    """One day's booking hours with the business's gap taken out, in place of any gap they were
+    copied with; None when nothing is left."""
+    opens, closes = clock.fromisoformat(window.opens), clock.fromisoformat(window.closes)
+    past_midnight = closes <= opens
+    starts_before = opens < gap[0]
+    ends_after = past_midnight or closes > gap[1]
+    shut_from, opens_again = (f"{at:%H:%M}" for at in gap)
+    if starts_before and ends_after:
+        return BookingWindow(
+            opens=window.opens,
+            closes=window.closes,
+            shut_from=shut_from,
+            opens_again=opens_again,
+        )
+    if starts_before:
+        return BookingWindow(opens=window.opens, closes=min(window.closes, shut_from))
+    if ends_after:
+        return BookingWindow(opens=max(window.opens, opens_again), closes=window.closes)
+    return None
 
 
 def _closing(stored: str) -> clock:
@@ -1039,13 +1118,14 @@ def _hour_text(stored: str, language: str | None) -> str:
 
 
 def _per_day_text(config: CalendarConfig, words: SpokenDates, language: str | None) -> str:
-    """Per-day hours, days that share a window said together in week order."""
+    """Per-day hours, days that share the same hours said together in week order. A day open
+    twice is said once for each opening, in the words the language already has."""
     assert config.hours is not None
-    groups: dict[tuple[str, str], list[str]] = {}
+    groups: dict[tuple[tuple[str, str], ...], list[str]] = {}
     for index, key in enumerate(BOOKING_DAYS):
         window = config.hours.get(key)
         if window is not None:
-            groups.setdefault((window.opens, window.closes), []).append(words.weekdays[index])
+            groups.setdefault(_sittings(window), []).append(words.weekdays[index])
     parts = [
         words.say("day_all_day", days=words.list_separator.join(days))
         if opens == closes or (opens == "00:00" and _closing(closes) == clock(0))
@@ -1055,7 +1135,8 @@ def _per_day_text(config: CalendarConfig, words: SpokenDates, language: str | No
             opens=_hour_text(opens, language),
             closes=_hour_text(closes, language),
         )
-        for (opens, closes), days in groups.items()
+        for sittings, days in groups.items()
+        for opens, closes in sittings
     ]
     return words.say("week_hours", list=words.group_separator.join(parts))
 
@@ -1135,6 +1216,12 @@ async def agent_language(session: AsyncSession, agent_id: UUID) -> str | None:
     return str(found) if found else None
 
 
+async def opening_hours(session: AsyncSession) -> dict[str, Any] | None:
+    """The business's own week, as its profile holds it now. The tenant's session."""
+    found = (await session.execute(text("SELECT hours FROM business_profiles LIMIT 1"))).scalar()
+    return found if isinstance(found, dict) else None
+
+
 async def _run_calendar(
     session: AsyncSession,
     *,
@@ -1178,6 +1265,7 @@ async def _run_calendar(
     # Refused before the calendar is asked: a time the business does not take bookings at
     # is not bookable however free the diary is.
     language = await agent_language(session, tool.agent_id)
+    config = inside_the_sittings(config, await opening_hours(session))
     if config.operation == "book" and not within_booking_hours(config, start_at, end_at):
         return _refused("outside_hours", hours=booking_hours_text(config, language))
 

@@ -11,6 +11,7 @@
 
 import { typedPrice } from "@/lib/api/businessProfile";
 import type { FirstRunAnswer, FirstRunAnswers, FirstRunQuestion } from "@/lib/api/firstRun";
+import { openTimes, secondOpeningProblem } from "@/lib/clock";
 
 export type QuestionKind = FirstRunQuestion["kind"];
 
@@ -35,6 +36,8 @@ export interface HoursAnswer {
   opens: string;
   closes: string;
   closed: Day[];
+  /** The second opening of a business that shuts in the afternoon, or null. */
+  again: { opens: string; closes: string } | null;
 }
 
 /** One question's draft on the screen. */
@@ -57,7 +60,7 @@ export function emptyAnswer(id: string): DraftAnswer {
     choices: [],
     text: "",
     services: [{ name: "", price: "" }],
-    hours: { opens: "09:00", closes: "18:00", closed: ["sun"] },
+    hours: { opens: "09:00", closes: "18:00", closed: ["sun"], again: null },
   };
 }
 
@@ -84,6 +87,7 @@ export function answerProblem(question: FirstRunQuestion, answer: DraftAnswer): 
   if (question.kind === "hours") {
     if (answer.hours.closed.length === DAYS.length) return "Pick a day you are open, or skip this question.";
     if (answer.hours.opens === "" || answer.hours.closes === "") return "Give both times.";
+    return secondOpeningProblem(answer.hours);
   }
   return null;
 }
@@ -114,7 +118,7 @@ export function answerOf(question: FirstRunQuestion, answer: DraftAnswer): First
     case "services":
       return { id: question.id, services: filledServices(answer) };
     case "hours":
-      return { id: question.id, hours: answer.hours };
+      return { id: question.id, hours: { ...openTimes(answer.hours), closed: answer.hours.closed } };
     default:
       return { id: question.id, text: answer.text.trim() };
   }

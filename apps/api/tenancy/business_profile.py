@@ -5,7 +5,9 @@ rules — the shapes, the [T0 FACTS] lines compiled from a profile, and what is 
 missing before an agent may go live. It imports nothing from `agents/` or `kb/`, so both
 can import it; the write path and the fan-out to agents live in `profile_service.py`.
 
-Hours are a map from weekday to `{"opens", "closes"}` or null. Null is CLOSED; an absent
+Hours are a map from weekday to `{"opens", "closes"}` or null, with `{"shut_from",
+"opens_again"}` beside them on a day that shuts in between
+(`agents/business_hours.day_sittings`). Null is CLOSED; an absent
 day is NOT ANSWERED YET. The agent says "we are closed on Sunday" for the first and says
 nothing about Sunday for the second.
 
@@ -15,6 +17,7 @@ a prompt is a number the agent can read out to whoever asks.
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Annotated, Any, Final, Literal
@@ -59,12 +62,30 @@ FACT_VALUE_MAX: Final = 1000
 
 class DayHours(_Strict):
     """One day of the week. `closed` is explicit: "closed on Sunday" and "Sunday not
-    answered yet" are different answers, and a day that is not closed needs both times."""
+    answered yet" are different answers, and a day that is not closed needs both times.
+    `opens` and `closes` are the first opening and the last closing; a day open twice also
+    gives when it shuts in between and when it opens again."""
 
     day: Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
     opens: str | None = Field(default=None, pattern=_HHMM)
     closes: str | None = Field(default=None, pattern=_HHMM)
     closed: bool = False
+    shut_from: str | None = Field(default=None, pattern=_HHMM)
+    opens_again: str | None = Field(default=None, pattern=_HHMM)
+
+
+def openings_problem(
+    opens: str, closes: str, shut_from: str | None, opens_again: str | None
+) -> str | None:
+    """What is wrong with a day's second opening, or None. "HH:MM" compares as time does; a
+    last closing at or before the first opening is past midnight."""
+    if not shut_from and not opens_again:
+        return None
+    if not (shut_from and opens_again):
+        return "Give both times of the second opening, or remove it."
+    if not opens < shut_from < opens_again or opens < closes <= opens_again:
+        return "The two openings overlap. The second starts after the first has closed."
+    return None
 
 
 #: What callers are told is never spaces alone: a blank one counted as answered, so an agent
@@ -213,8 +234,47 @@ def _hours(raw: Any) -> dict[str, dict[str, str] | None]:
             and isinstance(value.get("opens"), str)
             and isinstance(value.get("closes"), str)
         ):
-            hours[day] = {"opens": value["opens"], "closes": value["closes"]}
+            kept = {"opens": value["opens"], "closes": value["closes"]}
+            shut_from, opens_again = value.get("shut_from"), value.get("opens_again")
+            if isinstance(shut_from, str) and isinstance(opens_again, str):
+                kept |= {"shut_from": shut_from, "opens_again": opens_again}
+            hours[day] = kept
     return hours
+
+
+def hours_map(rows: Sequence[DayHours]) -> dict[str, dict[str, str] | None]:
+    """The week as it is stored, from the days as they are sent."""
+    by_day = {row.day: row for row in rows}
+    out: dict[str, dict[str, str] | None] = {}
+    for day in DAYS:
+        row = by_day.get(day)
+        if row is None:
+            continue
+        if row.closed:
+            out[day] = None
+            continue
+        window = {"opens": str(row.opens), "closes": str(row.closes)}
+        if row.shut_from and row.opens_again:
+            window |= {"shut_from": row.shut_from, "opens_again": row.opens_again}
+        out[day] = window
+    return out
+
+
+def hours_rows(hours: Mapping[str, Mapping[str, str] | None]) -> list[DayHours]:
+    """`hours_map` the other way: the stored week as the days a client reads and sends."""
+    return [
+        DayHours(day=day, closed=True)
+        if (window := hours[day]) is None
+        else DayHours(
+            day=day,
+            opens=window["opens"],
+            closes=window["closes"],
+            shut_from=window.get("shut_from"),
+            opens_again=window.get("opens_again"),
+        )
+        for day in DAYS
+        if day in hours
+    ]
 
 
 async def load_profile(session: AsyncSession, *, tenant_id: UUID) -> Profile:
@@ -250,15 +310,30 @@ async def load_profile(session: AsyncSession, *, tenant_id: UUID) -> Profile:
 # ----------------------------------------------------------------- the compiled facts
 
 
-def _open_words(hours: dict[str, str]) -> str:
+def _open_words(hours: Mapping[str, str]) -> str:
     """One day's hours. "23:59" is how an hours box says the end of the day
     (`agents/business_hours.UNTIL_MIDNIGHT`), so an agent must not say "closes at 11:59"."""
-    if hours["closes"] != "23:59":
-        return f"{hours['opens']}-{hours['closes']}"
-    return "open 24 hours" if hours["opens"] == "00:00" else f"{hours['opens']}-midnight"
+    first, again = _gap(hours) or (None, None)
+    closes = "midnight" if hours["closes"] == "23:59" else hours["closes"]
+    if first is not None:
+        return f"{hours['opens']}-{first} and {again}-{closes}"
+    if closes == "midnight" and hours["opens"] == "00:00":
+        return "open 24 hours"
+    return f"{hours['opens']}-{closes}"
 
 
-def hours_line(hours: dict[str, dict[str, str] | None]) -> str | None:
+def _gap(hours: Mapping[str, str] | None) -> tuple[str, str] | None:
+    """When a day open twice shuts in between, and when it opens again."""
+    if not hours or not hours.get("shut_from") or not hours.get("opens_again"):
+        return None
+    return hours["shut_from"], hours["opens_again"]
+
+
+#: Beside the hours an agent is given, so a caller at 3 pm is told the shop is shut until 5.
+CLOSED_BETWEEN: Final = "Closed between the two openings of a day."
+
+
+def hours_line(hours: Mapping[str, Mapping[str, str] | None]) -> str | None:
     if not hours:
         return None
     parts = [
@@ -303,7 +378,8 @@ def fact_lines(profile: Profile, words: FactWords | None = None) -> list[str]:
     lines: list[str] = []
     hours = hours_line(profile.hours)
     if hours:
-        lines.append(hours)
+        twice = any(_gap(day) for day in profile.hours.values())
+        lines.append(f"{hours}. {CLOSED_BETWEEN}" if twice else hours)
     for branch in profile.branches:
         lines.append(f"Address ({_one_line(branch.label)}): {_one_line(branch.address)}")
     for item in profile.services:
@@ -547,7 +623,10 @@ __all__ = [
     "fact_words",
     "go_live_blockers",
     "hours_line",
+    "hours_map",
+    "hours_rows",
     "load_profile",
+    "openings_problem",
     "profile_fact_lines",
     "required_steps",
     "setup_complete",

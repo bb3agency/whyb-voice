@@ -28998,6 +28998,8 @@ export interface components {
          * DayHours
          * @description One day of the week. `closed` is explicit: "closed on Sunday" and "Sunday not
          *     answered yet" are different answers, and a day that is not closed needs both times.
+         *     `opens` and `closes` are the first opening and the last closing; a day open twice also
+         *     gives when it shuts in between and when it opens again.
          */
         DayHours: {
             /**
@@ -29014,6 +29016,10 @@ export interface components {
             day: "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
             /** Opens */
             opens?: string | null;
+            /** Opens Again */
+            opens_again?: string | null;
+            /** Shut From */
+            shut_from?: string | null;
         };
         /** DayReplyTimes */
         DayReplyTimes: {
@@ -33246,6 +33252,10 @@ export interface components {
             closes: string;
             /** Opens */
             opens: string;
+            /** Opens Again */
+            opens_again?: string | null;
+            /** Shut From */
+            shut_from?: string | null;
         };
         /** ImpersonationGrantIn */
         ImpersonationGrantIn: {

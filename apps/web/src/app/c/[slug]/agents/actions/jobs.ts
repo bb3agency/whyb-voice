@@ -14,7 +14,7 @@
 import { formatINR } from "@/components/ui";
 import type { ActionSetup, ActionTool, ActionToolInput, OAuthKind } from "@/lib/api/actions";
 import { PURPOSE_LABELS, templateLanguageLabel } from "@/lib/api/whatsapp";
-import { clockWords, hourWords } from "@/lib/clock";
+import { clockWords, hourWords, type OpenTimes } from "@/lib/clock";
 import { lookup } from "@/lib/lookup";
 import { plainWords } from "@/lib/plainWords";
 import type { VerticalExamples } from "@/lib/verticalExamples";
@@ -438,7 +438,7 @@ export interface BookingDraft {
 }
 
 /** Booking hours per ISO weekday, `HH:MM` India time. */
-export type DayWindows = Partial<Record<number, { opens: string; closes: string }>>;
+export type DayWindows = Partial<Record<number, OpenTimes>>;
 
 export const BOOKING_DEFAULTS: Omit<BookingDraft, "credentialId"> = {
   durationMin: 60,
@@ -490,6 +490,18 @@ function windowLabel(opens: string, closes: string, words = clockWords): string 
   return opens === closes ? "Any time of day" : `${words(opens)} – ${words(closes)}`;
 }
 
+/** The day's hours; one open twice, "10am – 1pm and 5pm – 9pm". */
+function dayLabel(day: OpenTimes, words?: (clock: string) => string): string {
+  if (!day.shut_from || !day.opens_again) return windowLabel(day.opens, day.closes, words);
+  return `${windowLabel(day.opens, day.shut_from, words)} and ${windowLabel(day.opens_again, day.closes, words)}`;
+}
+
+/** One stored day as it is kept: the second opening only where there is one. */
+function dayWindow(day: { opens: string; closes: string; shut_from?: unknown; opens_again?: unknown }): OpenTimes {
+  const { opens, closes, shut_from, opens_again } = day;
+  return isClock(shut_from) && isClock(opens_again) ? { opens, closes, shut_from, opens_again } : { opens, closes };
+}
+
 /** `60` → "1 hour", `90` → "1 hour 30 minutes", `30` → "30 minutes". */
 export function lengthLabel(minutes: number): string {
   const h = Math.floor(minutes / 60);
@@ -538,8 +550,9 @@ function draftOfWindows(windows: DayWindows): Pick<BookingDraft, "from" | "to" |
   const from = hourOf(first.opens) ?? BOOKING_DEFAULTS.from;
   const closes = hourOf(first.closes) ?? BOOKING_DEFAULTS.to;
   const to = closes === 0 ? 24 : closes;
-  const same = days.every((day) => windows[day]?.opens === first.opens && windows[day]?.closes === first.closes);
-  const whole = first.opens.endsWith(":00") && first.closes.endsWith(":00");
+  const same = days.every((day) => JSON.stringify(windows[day]) === JSON.stringify(first));
+  // A day open twice has no single "from" and "to".
+  const whole = !first.shut_from && first.opens.endsWith(":00") && first.closes.endsWith(":00");
   return { from, to, days, perDay: same && whole ? null : windows };
 }
 
@@ -549,13 +562,18 @@ function draftOfWindows(windows: DayWindows): Pick<BookingDraft, "from" | "to" |
  * else 9 am to 6 pm, Monday to Saturday.
  */
 export function bookingDefaults(
-  hours: readonly { day: string; opens?: string | null; closes?: string | null; closed?: boolean | null }[] | undefined,
+  hours:
+    | readonly (Partial<Record<"opens" | "closes" | "shut_from" | "opens_again", string | null>> & {
+        day: string;
+        closed?: boolean | null;
+      })[]
+    | undefined,
 ): Omit<BookingDraft, "credentialId"> {
   const windows: DayWindows = {};
   for (const row of hours ?? []) {
     const day = WEEKDAYS.find((w) => w.key === row.day)?.day;
     if (day !== undefined && !row.closed && isClock(row.opens) && isClock(row.closes)) {
-      windows[day] = { opens: row.opens, closes: row.closes };
+      windows[day] = dayWindow({ ...row, opens: row.opens, closes: row.closes });
     }
   }
   if (Object.keys(windows).length === 0) return { ...BOOKING_DEFAULTS };
@@ -569,14 +587,11 @@ export function hoursLabel(d: BookingDraft | null, words = clockWords): string {
   const groups = new Map<string, number[]>();
   for (const w of WEEKDAYS) {
     const window = d.perDay[w.day];
-    if (window) groups.set(`${window.opens}|${window.closes}`, [...(groups.get(`${window.opens}|${window.closes}`) ?? []), w.day]);
+    if (!window) continue;
+    const said = dayLabel(window, words);
+    groups.set(said, [...(groups.get(said) ?? []), w.day]);
   }
-  return [...groups.entries()]
-    .map(([key, days]) => {
-      const [opens = "", closes = ""] = key.split("|");
-      return `${daysLabel(days)} ${windowLabel(opens, closes, words)}`;
-    })
-    .join(" · ");
+  return [...groups].map(([said, days]) => `${daysLabel(days)} ${said}`).join(" · ");
 }
 
 function hoursSentence(d: BookingDraft): string {
@@ -670,9 +685,9 @@ export function readBooking(check: BookingHalf | undefined, book: BookingHalf | 
   if (stored !== null && typeof stored === "object") {
     const windows: DayWindows = {};
     for (const w of WEEKDAYS) {
-      const window = (stored as Record<string, unknown>)[w.key] as { opens?: unknown; closes?: unknown } | null | undefined;
+      const window = (stored as Record<string, unknown>)[w.key] as Partial<Record<keyof OpenTimes, unknown>> | null | undefined;
       if (window && isClock(window.opens) && isClock(window.closes)) {
-        windows[w.day] = { opens: window.opens, closes: window.closes };
+        windows[w.day] = dayWindow({ ...window, opens: window.opens, closes: window.closes });
       }
     }
     return { ...common, ...draftOfWindows(windows) };

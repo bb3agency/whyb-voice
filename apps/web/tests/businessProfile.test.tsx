@@ -491,6 +491,51 @@ describe("the business profile screen", () => {
     expect(screen.queryByText("Your business")).toBeNull();
   });
 
+  it("lets a shop that shuts in the afternoon give both its openings, and copy them", async () => {
+    const { calls } = await renderClientPage(<SetupWizard />, {
+      "/v1/me": OWNER,
+      "/v1/business-profile": profile({ hours: [{ day: "mon", opens: "10:00", closes: "13:00", closed: false }] }),
+    });
+    await screen.findByRole("heading", { name: "Opening hours" });
+    // One small offer, on the first open day; the others get theirs once they are worked on.
+    fireEvent.click(screen.getByRole("button", { name: /Add a second opening/ }));
+    const again = screen.getByLabelText("Monday, opens again");
+    const until = screen.getByLabelText("Monday, closes for the day");
+    fireEvent.change(until, { target: { value: "21:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save and continue" }));
+    expect(await screen.findByText("Give both times of the second opening, or remove it.")).toBeTruthy();
+    fireEvent.change(again, { target: { value: "12:30" } });
+    expect(await screen.findByText("The two openings overlap. The second starts after the first has closed.")).toBeTruthy();
+    expect(again.getAttribute("aria-invalid")).toBe("true");
+    expect(calls.some((call) => call.method === "PATCH")).toBe(false);
+    fireEvent.change(again, { target: { value: "17:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Copy Monday to every day" }));
+    expect((screen.getByLabelText("Saturday, opens again") as HTMLInputElement).value).toBe("17:00");
+    fireEvent.click(screen.getByRole("button", { name: /Remove the second opening\s*on Sunday/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Save and continue" }));
+    await waitFor(() => expect(calls.some((call) => call.method === "PATCH")).toBe(true));
+    const sent = JSON.parse(calls.find((call) => call.method === "PATCH")!.body!).hours;
+    expect(sent).toHaveLength(7);
+    expect(sent[0]).toEqual({ day: "mon", closed: false, opens: "10:00", closes: "21:00", shut_from: "13:00", opens_again: "17:00" });
+    expect(sent[6]).toEqual({ day: "sun", closed: false, opens: "10:00", closes: "13:00" });
+  });
+
+  it("offers a second opening to nobody without hours, and reads a saved one back", async () => {
+    const day = { day: "tue", opens: "10:00", closes: "21:00", shut_from: "13:00", opens_again: "17:00", closed: false } as const;
+    const draft = draftFromProfile(profile({ hours: [day] }) as never);
+    expect(draft.business_hours[1]).toEqual({
+      day: "tue",
+      closed: false,
+      opens: "10:00",
+      closes: "13:00",
+      again: { opens: "17:00", closes: "21:00" },
+    });
+    expect(toPatch(draft, "hours").hours).toEqual([day]);
+    await renderClientPage(<SetupWizard />, { "/v1/me": OWNER, "/v1/business-profile": profile({ hours: [] }) });
+    await screen.findByRole("heading", { name: "Opening hours" });
+    expect(screen.queryByRole("button", { name: /second opening/ })).toBeNull();
+  });
+
   it("lets a place that never closes answer its hours in one press", async () => {
     window.history.replaceState(null, "", "/c/acme/settings/business?mode=steps&step=hours");
     await renderClientPage(<BusinessProfileScreen />, {
@@ -512,11 +557,13 @@ describe("the business profile screen", () => {
         hours: [
           { day: "mon", opens: "09:00", closes: "18:00", closed: false },
           { day: "tue", opens: "00:00", closes: "23:59", closed: false },
+          { day: "wed", opens: "10:00", closes: "21:00", shut_from: "13:00", opens_again: "17:00", closed: false },
         ],
       }),
     });
     await screen.findByText(/Only an account owner can change the business profile/);
     expect(screen.getByText("24 hours")).toBeTruthy();
+    expect(screen.getByText("10am to 1pm and 5pm to 9pm")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     // The answers are words, not a form nobody here can fill in.
     expect(screen.getByText("9am to 6pm")).toBeTruthy();

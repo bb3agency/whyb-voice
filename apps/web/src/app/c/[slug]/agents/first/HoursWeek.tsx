@@ -2,9 +2,10 @@
 
 import { useId } from "react";
 
+import { TEXT_ACTION } from "@/components/console/section";
 import { PART, STAGE_FIELD } from "@/components/onboarding/stage";
 import { FIELD } from "@/components/ui";
-import { clockRange } from "@/lib/clock";
+import { openTimes, openWords, type TypedOpenings } from "@/lib/clock";
 import { DAYS, type Day, type DraftAnswer, type HoursAnswer } from "@/lib/firstRunQuestions";
 
 import { FIRST } from "../../_ui/copy";
@@ -29,7 +30,9 @@ export function hoursSummary(hours: HoursAnswer): string {
           )
           .join(", ");
   const timed = hours.opens !== "" && hours.closes !== "";
-  return timed ? `${days}, ${clockRange(hours.opens, hours.closes)}` : days;
+  // A second opening still being typed is not said yet.
+  const again = hours.again?.opens && hours.again.closes ? hours.again : null;
+  return timed ? `${days}, ${openWords(openTimes({ ...hours, again }))}` : days;
 }
 
 /** The open hours as the agent will say them. */
@@ -48,12 +51,14 @@ function minutesOf(clock: string): number | null {
 
 /** Where a day's open hours stand in its column, as percentages; a night that runs past midnight
  *  is two pieces, and hours still being typed are none. */
-export function openBlocks(opens: string, closes: string): { top: number; height: number }[] {
-  const from = minutesOf(opens);
-  const to = minutesOf(closes);
-  if (from === null || to === null) return [];
-  const pieces = to > from ? [[from, to]] : [[0, to], [from, MINUTES_IN_DAY]];
-  const start = to > from && from >= USUAL_START ? USUAL_START : 0;
+export function openBlocks({ opens, closes, again }: TypedOpenings): { top: number; height: number }[] {
+  const pieces = [{ opens, closes }, ...(again ? [again] : [])].flatMap((opening) => {
+    const from = minutesOf(opening.opens);
+    const to = minutesOf(opening.closes);
+    if (from === null || to === null) return [];
+    return to > from ? [[from, to]] : [[0, to], [from, MINUTES_IN_DAY]];
+  });
+  const start = pieces.every(([from]) => from! >= USUAL_START) ? USUAL_START : 0;
   const span = MINUTES_IN_DAY - start;
   return pieces
     .filter(([a, b]) => b! > a!)
@@ -67,6 +72,8 @@ export function openBlocks(opens: string, closes: string): { top: number; height
 export function HoursWeek({ answer, onChange }: { answer: DraftAnswer; onChange: (answer: DraftAnswer) => void }) {
   const opens = useId();
   const closes = useId();
+  const opensAgain = useId();
+  const closesAgain = useId();
   const hours = answer.hours;
   const setHours = (next: HoursAnswer) => onChange({ ...answer, hours: next });
   const toggleDay = (day: Day, open: boolean) =>
@@ -74,7 +81,8 @@ export function HoursWeek({ answer, onChange }: { answer: DraftAnswer; onChange:
       ...hours,
       closed: open ? hours.closed.filter((closed) => closed !== day) : [...hours.closed, day],
     });
-  const blocks = openBlocks(hours.opens, hours.closes);
+  const again = hours.again;
+  const blocks = openBlocks(hours);
   return (
     <div className="space-y-7">
       <fieldset className="@container min-w-0">
@@ -128,6 +136,31 @@ export function HoursWeek({ answer, onChange }: { answer: DraftAnswer; onChange:
       <div className="grid max-w-sm grid-cols-2 gap-3 max-[22rem]:grid-cols-1">
         <TimeField id={opens} label="Opens" value={hours.opens} onChange={(value) => setHours({ ...hours, opens: value })} />
         <TimeField id={closes} label="Closes" value={hours.closes} onChange={(value) => setHours({ ...hours, closes: value })} />
+        {again ? (
+          <>
+            <TimeField
+              id={opensAgain}
+              label="Opens again"
+              value={again.opens}
+              onChange={(value) => setHours({ ...hours, again: { ...again, opens: value } })}
+            />
+            <TimeField
+              id={closesAgain}
+              label="Closes"
+              value={again.closes}
+              onChange={(value) => setHours({ ...hours, again: { ...again, closes: value } })}
+            />
+          </>
+        ) : null}
+        <p className="col-span-full">
+          <button
+            type="button"
+            className={TEXT_ACTION}
+            onClick={() => setHours({ ...hours, again: again ? null : { opens: "", closes: "" } })}
+          >
+            {again ? "Remove the second opening" : "Add a second opening"}
+          </button>
+        </p>
         <p className="col-span-full text-sm leading-5 text-ink-muted">{FIRST.hoursLater}</p>
       </div>
       {/* Seen on the agent's card beside the step; read out here, where the hours are changed. */}

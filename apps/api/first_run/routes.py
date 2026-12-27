@@ -375,6 +375,8 @@ async def post_answers(
                     opens=answer.hours.opens,
                     closes=answer.hours.closes,
                     closed=tuple(answer.hours.closed),
+                    shut_from=answer.hours.shut_from,
+                    opens_again=answer.hours.opens_again,
                 ),
             )
             for answer in payload.answers

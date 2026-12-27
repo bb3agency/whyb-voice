@@ -614,8 +614,9 @@ class BusinessProfile(PKMixin, TimestampMixin, Base):
     setup wizard and edits
     it later under Settings; an operator edits it through view-as.
 
-    `hours` maps a weekday to `{"opens", "closes"}` or to null. Null is CLOSED; an absent
-    day is NOT ANSWERED YET. The agent says different things about the two.
+    `hours` maps a weekday to `{"opens", "closes"}` or to null, with `{"shut_from",
+    "opens_again"}` beside them on a day that opens twice. Null is CLOSED; an absent day is
+    NOT ANSWERED YET. The agent says different things about the two.
 
     Escalation contacts are not here: they are `business_contacts`, rows an agent's
     handover list points at. Phone numbers never enter the prompt.

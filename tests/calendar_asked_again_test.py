@@ -149,6 +149,11 @@ async def _check(
     monkeypatch.setattr(execution, "_credential", _credential)
     monkeypatch.setattr(execution, "_access_token", _token)
     monkeypatch.setattr(execution, "agent_language", _english)
+
+    async def _no_hours(session: Any) -> None:
+        return None
+
+    monkeypatch.setattr(execution, "opening_hours", _no_hours)
     monkeypatch.setattr(execution, "_send", _send)
     monkeypatch.setattr(execution, "datetime", _Now)
     async with httpx.AsyncClient() as client:

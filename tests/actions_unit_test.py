@@ -609,6 +609,11 @@ def _calendar_ready(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(execution, "agent_language", _english)
 
+    async def _no_hours(session: Any) -> None:
+        return None
+
+    monkeypatch.setattr(execution, "opening_hours", _no_hours)
+
     async def _public(host: str, port: int) -> tuple[str, ...]:
         return ("142.250.183.10",)
 

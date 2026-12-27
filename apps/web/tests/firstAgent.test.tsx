@@ -461,29 +461,41 @@ describe("the pieces and where an owner resumes", () => {
       answerProblem(of("hours"), { ...emptyAnswer("q"), hours: { ...emptyAnswer("q").hours, ...over } });
     expect(hours({})).toBeNull();
     expect(hours({ opens: "" })).toBe("Give both times.");
+    expect(hours({ again: { opens: "", closes: "" } })).toMatch(/both times of the second opening/);
+    expect(hours({ again: { opens: "17:00", closes: "21:00" } })).toMatch(/openings overlap/);
+    expect(hours({ again: { opens: "19:00", closes: "21:00" } })).toBeNull();
     expect(hours({ closed: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] })).toMatch(/Pick a day/);
   });
 
   it("reads the open days and times back as one sentence", () => {
-    expect(hoursSummary({ opens: "", closes: "18:00", closed: ["sun"] })).toBe("Mon to Sat");
-    expect(hoursSummary({ opens: "09:00", closes: "18:00", closed: ["sun"] })).toBe("Mon to Sat, 9am to 6pm");
-    expect(hoursSummary({ opens: "10:30", closes: "13:00", closed: ["tue", "thu", "sun"] })).toBe(
+    expect(hoursSummary({ opens: "", closes: "18:00", closed: ["sun"], again: null })).toBe("Mon to Sat");
+    expect(hoursSummary({ opens: "09:00", closes: "18:00", closed: ["sun"], again: null })).toBe("Mon to Sat, 9am to 6pm");
+    expect(hoursSummary({ opens: "10:30", closes: "13:00", closed: ["tue", "thu", "sun"], again: null })).toBe(
       "Mon, Wed, Fri, Sat, 10:30am to 1pm",
     );
-    expect(hoursSummary({ opens: "00:00", closes: "23:59", closed: [] })).toBe("Every day, 24 hours");
+    expect(hoursSummary({ opens: "00:00", closes: "23:59", closed: [], again: null })).toBe("Every day, 24 hours");
+    const twice = { opens: "10:00", closes: "13:00", again: { opens: "17:00", closes: "21:00" } };
+    expect(hoursSummary({ ...twice, closed: ["sun"] })).toBe("Mon to Sat, 10am to 1pm and 5pm to 9pm");
+    // Not said while its second time is still to be typed.
+    expect(hoursSummary({ ...twice, again: { opens: "17:00", closes: "" }, closed: [] })).toBe("Every day, 10am to 1pm");
   });
 
   it("draws a day's open hours where they fall, a night past midnight in two pieces", () => {
     // The columns run from six in the morning to midnight: noon is a third of the way down.
-    expect(openBlocks("06:00", "12:00")).toEqual([{ top: 0, height: (6 / 18) * 100 }]);
+    expect(openBlocks({ opens: "06:00", closes: "12:00", again: null })).toEqual([{ top: 0, height: (6 / 18) * 100 }]);
     // Open before six: the whole day is drawn, so nothing falls off the top.
-    expect(openBlocks("00:00", "12:00")).toEqual([{ top: 0, height: 50 }]);
-    expect(openBlocks("18:00", "03:00")).toEqual([
+    expect(openBlocks({ opens: "00:00", closes: "12:00", again: null })).toEqual([{ top: 0, height: 50 }]);
+    expect(openBlocks({ opens: "18:00", closes: "03:00", again: null })).toEqual([
       { top: 0, height: 12.5 },
       { top: 75, height: 25 },
     ]);
-    expect(openBlocks("18:00", "00:00")).toEqual([{ top: 75, height: 25 }]);
-    expect(openBlocks("", "18:00")).toEqual([]);
+    expect(openBlocks({ opens: "18:00", closes: "00:00", again: null })).toEqual([{ top: 75, height: 25 }]);
+    expect(openBlocks({ opens: "", closes: "18:00", again: null })).toEqual([]);
+    // Open twice: both stand on the one scale, the afternoon empty between them.
+    expect(openBlocks({ opens: "06:00", closes: "12:00", again: { opens: "18:00", closes: "24:00" } })).toEqual([
+      { top: 0, height: (6 / 18) * 100 },
+      { top: (12 / 18) * 100, height: (6 / 18) * 100 },
+    ]);
   });
 
   it("names its works by their cards and a language by its own script", () => {

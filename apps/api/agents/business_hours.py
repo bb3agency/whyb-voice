@@ -46,6 +46,12 @@ when Sunday itself is recorded closed, so every evaluation looks at the previous
 window as well as today's. A same-day `opens <= t < closes` comparison — the obvious
 implementation — reports that bar as shut during its busiest hour.
 
+**A day with two openings.** A clinic open 10:00 to 13:00 and 17:00 to 21:00 is stored as
+`{"opens": "10:00", "shut_from": "13:00", "opens_again": "17:00", "closes": "21:00"}`: the day
+as it always was, first opening to last closing, and the gap inside it. A reader that knows
+nothing of the gap (`ingest/starting_hours`, whose hours are for calls we place, not for people
+who come in) goes on reading the whole day; every reader that asks "open now?" asks here.
+
 `opens` is inclusive, `closes` is exclusive: a call landing exactly at closing time is
 after-hours, which is the reading that makes "18:00" mean "we stop at 18:00". "23:59" is
 the one exception: it is the latest time an hours box takes, so it is how a business says
@@ -93,6 +99,20 @@ def _window(raw: Any) -> tuple[time, time] | None:
         return None
 
 
+def day_sittings(raw: Any) -> tuple[tuple[time, time], ...] | None:
+    """One day's opening and closing pairs in order: one, or two for a day that shuts in
+    between. None when the day cannot be read (`_window`). Only the last can run past midnight.
+    A gap that cannot be read, or does not lie inside the day, is no gap."""
+    whole = _window(raw)
+    if whole is None:
+        return None
+    opens, closes = whole
+    gap = _window({"opens": raw.get("shut_from"), "closes": raw.get("opens_again")})
+    if gap is None or not opens < gap[0] < gap[1] or (opens < closes <= gap[1]):
+        return (whole,)
+    return (opens, gap[0]), (gap[1], closes)
+
+
 def _covers(window: tuple[time, time], at: time, *, from_previous_day: bool) -> bool:
     """Does `window` contain the local time `at`?
 
@@ -131,8 +151,8 @@ def is_after_hours(business_hours: Mapping[str, Any] | None, at: datetime) -> bo
 
     # Yesterday's window first: it is the one that can still be running past midnight,
     # and it wins even over a day recorded closed.
-    spill = _window(business_hours.get(yesterday_key))
-    if spill is not None and _covers(spill, clock, from_previous_day=True):
+    spill = day_sittings(business_hours.get(yesterday_key))
+    if spill is not None and any(_covers(s, clock, from_previous_day=True) for s in spill):
         return False
 
     if today_key not in business_hours:
@@ -142,10 +162,10 @@ def is_after_hours(business_hours: Mapping[str, Any] | None, at: datetime) -> bo
     raw_today = business_hours[today_key]
     if raw_today is None:
         return True  # recorded closed, and no window spilled over into it
-    today = _window(raw_today)
+    today = day_sittings(raw_today)
     if today is None:
         return None  # stored shape we cannot read — unknown, never "closed"
-    return not _covers(today, clock, from_previous_day=False)
+    return not any(_covers(s, clock, from_previous_day=False) for s in today)
 
 
 async def count_after_hours_calls(session: AsyncSession, *, since: datetime) -> int:
@@ -188,7 +208,4 @@ async def count_after_hours_calls(session: AsyncSession, *, since: datetime) -> 
     )
 
 
-#: One day's stored window, for a reader outside this module (`ingest.lead_policy`).
-day_window = _window
-
-__all__ = ["DAYS", "UNTIL_MIDNIGHT", "count_after_hours_calls", "day_window", "is_after_hours"]
+__all__ = ["DAYS", "UNTIL_MIDNIGHT", "count_after_hours_calls", "day_sittings", "is_after_hours"]

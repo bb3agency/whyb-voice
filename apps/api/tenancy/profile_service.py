@@ -40,7 +40,6 @@ from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
 from apps.api.forwarding.service import assert_not_forwarded
 from apps.api.tenancy.business_profile import (
-    DAYS,
     MAX_BRANCHES,
     MAX_CONTACTS,
     MAX_FACTS,
@@ -57,7 +56,9 @@ from apps.api.tenancy.business_profile import (
     ServiceItem,
     StaffMember,
     StepId,
+    hours_map,
     load_profile,
+    openings_problem,
 )
 from apps.api.tenancy.models import PROFILE_STEPS
 from apps.api.tenancy.onboarding import complete_onboarding_if_finished
@@ -82,6 +83,10 @@ def _whole_week(rows: list[DayHours]) -> list[DayHours]:
         seen.add(row.day)
         if not row.closed and not (row.opens and row.closes):
             raise ValueError(f"Give {row.day} an opening and a closing time, or mark it closed.")
+        if row.opens and row.closes and not row.closed:
+            problem = openings_problem(row.opens, row.closes, row.shut_from, row.opens_again)
+            if problem is not None:
+                raise ValueError(f"{row.day}: {problem}")
     return rows
 
 
@@ -223,17 +228,6 @@ async def ensure_profile_row(session: AsyncSession, *, tenant_id: UUID) -> None:
     """Create the client's profile row on first write. Reads treat an absent row as an
     empty profile, so nothing creates one before the client answers something."""
     await session.execute(text(_ENSURE_ROW), {"id": uuid7(), "tid": tenant_id})
-
-
-def hours_map(rows: list[DayHours]) -> dict[str, dict[str, str] | None]:
-    by_day = {row.day: row for row in rows}
-    out: dict[str, dict[str, str] | None] = {}
-    for day in DAYS:
-        row = by_day.get(day)
-        if row is None:
-            continue
-        out[day] = None if row.closed else {"opens": str(row.opens), "closes": str(row.closes)}
-    return out
 
 
 def _tidied_facts(rows: list[BusinessFact]) -> list[BusinessFact]:

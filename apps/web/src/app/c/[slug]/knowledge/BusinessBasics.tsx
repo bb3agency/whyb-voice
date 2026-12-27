@@ -4,7 +4,7 @@ import { Store } from "lucide-react";
 
 import { formatCountOf } from "@/components/ui";
 import { DAYS, DAY_LABELS, type BusinessProfile } from "@/lib/api/businessProfile";
-import { clockRange } from "@/lib/clock";
+import { openWords } from "@/lib/clock";
 
 import { EditInDetails, Group, NONE_YET } from "./KnowledgeGroup";
 
@@ -27,7 +27,8 @@ export function profileBasics(profile: BusinessProfile): Basic[] {
   const week = DAYS.flatMap((day) => {
     const hours = profile.hours.find((h) => h.day === day);
     if (!hours) return [];
-    const time = hours.closed || !hours.opens || !hours.closes ? "Closed" : clockRange(hours.opens, hours.closes);
+    const { opens, closes } = hours;
+    const time = hours.closed || !opens || !closes ? "Closed" : openWords({ ...hours, opens, closes });
     return [`${DAY_LABELS[day]} ${time}`];
   });
   if (week.length > 0) basics.push({ label: "Hours", value: week.join("\n") });

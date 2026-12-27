@@ -20,7 +20,7 @@ import {
 import { LANGUAGE_NAMES } from "@/lib/languageNames";
 
 import { Field, LineField, PhoneField, RowList } from "./fields";
-import { HoursEditor, hoursProblems } from "./HoursEditor";
+import { HoursEditor, ONE_TIME, hoursProblems } from "./HoursEditor";
 import { ReadAnswers } from "./ReadAnswers";
 
 /**
@@ -406,8 +406,10 @@ function inOurWords(said: string | undefined, value: string, shape?: string): st
 
 /** Whether the draft for one section can be sent, or the sentence that says why not. */
 export function stepProblem(draft: ProfileDraft, step: SectionId): string | null {
-  if (step === "hours" && Object.keys(hoursProblems(draft)).length > 0) {
-    return "Some days have only one time. Give both, or tick Closed.";
+  if (step === "hours") {
+    const wrong = Object.values(hoursProblems(draft));
+    if (wrong.includes(ONE_TIME)) return "Some days have only one time. Give both, or tick Closed.";
+    if (wrong.length > 0) return "Check the second opening on the days marked.";
   }
   if (step === "facts") {
     const own = draft.facts.filter((row) => !row.fixed);
