@@ -39,12 +39,14 @@ from fastapi import APIRouter, Depends, Header, Request
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.config import OWN_KEY_ENGINES
 from whyb_shared.engine import LlmTier
 
 from apps.api.agents.live_apply import queue_live_apply
 from apps.api.agents.llm_models import (
     QUOTED_CALL_MINUTES,
     LlmModelSource,
+    ResolvedLlmModel,
     available_models,
     resolve_call_model,
     unofferable_reason,
@@ -63,6 +65,7 @@ from apps.api.agents.llm_tiers import (
     tier_of_model,
     tiers_choosable,
 )
+from apps.api.agents.own_model import own_model_for, own_model_of_choice
 from apps.api.agents.roster import AGENT_ROSTER_LIMIT
 from apps.api.billing.plans import NOW_SQL, plan_in_effect_sql
 from apps.api.billing.rates import llm_surcharge_applies
@@ -76,6 +79,7 @@ from apps.api.core.rbac import permission_meta
 from apps.api.core.settings import get_settings
 from apps.api.core.stepup import StepUpGate
 from apps.api.db.session import tenant_session
+from apps.api.engine import get_engine
 
 router = APIRouter(tags=["agents"])
 
@@ -247,8 +251,8 @@ _ORG_DEFAULT = "SELECT id, default_llm_model FROM organizations WHERE deleted_at
 #: The operator's per-agent view. Bounded by the roster's own limit, archived agents left
 #: out as the roster leaves them out.
 _AGENT_MODELS = (
-    "SELECT id, llm_model, engine FROM agents WHERE deleted_at IS NULL AND status <> 'archived' "
-    "ORDER BY created_at LIMIT :limit"
+    "SELECT id, llm_model, engine, engine_model_id FROM agents "
+    "WHERE deleted_at IS NULL AND status <> 'archived' ORDER BY created_at LIMIT :limit"
 )
 
 
@@ -268,17 +272,29 @@ async def _upgrade_surcharge(session: AsyncSession, tenant_id: UUID) -> Decimal:
     return rate_to_display(Decimal(str(plan[0])))
 
 
+def _answers_with(
+    engine: str, *, own: str | None, engine_model: str | None, chosen: str | None
+) -> ResolvedLlmModel:
+    """The model that answers this agent's calls. On our own keys that is ours, chosen for the
+    engine or on the agent's page (`own_model.own_model_for`); `resolve_call_model` says there
+    what a minute is stamped and charged as, which is another question."""
+    if engine in OWN_KEY_ENGINES:
+        model = own_model_for(engine_model)
+        by_agent = own_model_of_choice(engine_model) == model
+        return ResolvedLlmModel(model=model, source="agent" if by_agent else "platform")
+    return resolve_call_model(engine, agent_model=own, organization_model=chosen)
+
+
 async def _read_defaults(session: AsyncSession) -> LlmDefaultsOut:
     """The admin realm's reader: real models, with the operator's ground on a blocked row."""
     tenant_id, chosen = await _org_default(session)
-    resolved = resolve_call_model(
-        get_settings().engine, agent_model=None, organization_model=chosen
-    )
+    here = get_engine().name
+    resolved = _answers_with(here, own=None, engine_model=None, chosen=chosen)
     upgrade = await _upgrade_surcharge(session, tenant_id)
     agent_rows = (await session.execute(text(_AGENT_MODELS), {"limit": AGENT_ROSTER_LIMIT})).all()
     agents = []
-    for agent_id, own, engine in agent_rows:
-        in_force = resolve_call_model(engine, agent_model=own, organization_model=chosen)
+    for agent_id, own, engine, engine_model in agent_rows:
+        in_force = _answers_with(engine or here, own=own, engine_model=engine_model, chosen=chosen)
         agents.append(
             AgentLlmModelOut(
                 agent_id=agent_id,
