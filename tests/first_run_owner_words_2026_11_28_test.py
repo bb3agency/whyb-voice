@@ -37,6 +37,7 @@ from apps.workers.script_assist import JsonAnswer, ScriptBrief
 from apps.workers.script_writer import WriteRequest, keeps_language, outline_task_problems
 from sqlalchemy import text
 from tests.script_writer_rebuild_2026_11_26_test import CAP, _context
+from whyb_shared import verticals
 from whyb_shared.call_script import CallScript, ConversationStage
 from whyb_shared.opening_notices import SaidNotices
 
@@ -106,6 +107,11 @@ def test_what_a_small_business_says_of_itself_is_a_fact() -> None:
         "Ask 3 questions.",
     ]
     assert stated_facts(" ".join([*facts, *wishes])) == facts
+
+
+def test_a_hotels_check_in_time_is_not_filed_as_when_it_is_open() -> None:
+    asked = next(f for f in verticals.of("hospitality").facts if "check-in" in f.question)
+    assert "check-in" in asked.label.lower()
 
 
 @pytest.mark.parametrize(

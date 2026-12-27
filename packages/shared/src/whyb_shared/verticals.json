@@ -1132,7 +1132,7 @@
       "facts": [
         {
           "key": "open_hours",
-          "label": "When you are open",
+          "label": "Check-in or kitchen times",
           "hint": "Check-in and check-out, or kitchen hours.",
           "question": "What are your check-in times or kitchen hours?"
         },
