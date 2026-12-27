@@ -2456,7 +2456,7 @@ export interface paths {
         };
         /**
          * What has been done to this account, and by whom — read from the audit ledger
-         * @description This account's entries from `audit_log`, newest first: every audited act in either realm, with the WHYB Voice operator named where one acted and the view-as grant named where the act came through one. It is a view of the existing tamper-evident ledger and not a second store, so nothing on it can be edited or removed. It carries no personal data: `audit_log` records an action, an object type and an object id, never a phone number, a transcript or a form payload. Filter by `actor_type` to separate what we did from what the client did. Reading this writes an `admin.tenant_read` audit row of its own.
+         * @description This account's entries from `audit_log`, newest first: every audited act in either realm, with the WHYB Voice operator named where one acted and the view-as grant named where the act came through one. It is a view of the existing tamper-evident ledger and not a second store, so nothing on it can be edited or removed. `audit_log` records an action, an object type and an object id, never a phone number, a transcript or a form payload. `reason` is what our admin typed for the act, with phone numbers and email addresses masked. Filter by `actor_type` to separate what we did from what the client did. Reading this writes an `admin.tenant_read` audit row of its own.
          */
         get: operations["read_tenant_activity_v1_admin_tenants__tenant_id__activity_get"];
         put?: never;
@@ -15783,7 +15783,7 @@ export interface paths {
         get?: never;
         /**
          * Set one platform setting (step-up confirmed, audited)
-         * @description Validates the value against the same `Settings` model the application loads at boot — including the field's own constraints — and refuses it here if the app would refuse it there. Requires `X-Confirm-Action: set_config:<key>`. The change reaches every other process within a few seconds without a restart; a field whose `applies` is `on_restart` is the exception and says so.
+         * @description Validates the value against the same `Settings` model the application loads at boot — including the field's own constraints — and refuses it here if the app would refuse it there. Requires `X-Confirm-Action: set_config:<key>`. A typed dollar rate far from the last known one is refused once (`dollar_rate_far_off`), and saved with `X-Confirm-Action: set_config_far_rate:<key>`. The change reaches every other process within a few seconds without a restart; a field whose `applies` is `on_restart` is the exception and says so.
          */
         put: operations["set_config_v1_ops_config__key__put"];
         post?: never;
@@ -19355,6 +19355,8 @@ export interface components {
             object_id: string | null;
             /** Object Type */
             object_type: string | null;
+            /** Reason */
+            reason: string | null;
             /** Via Grant Id */
             via_grant_id: string | null;
         };
@@ -39373,6 +39375,8 @@ export interface components {
             object_label: string | null;
             /** Object Type */
             object_type: string | null;
+            /** Reason */
+            reason: string | null;
         };
         /** PlatformActivityOut */
         PlatformActivityOut: {

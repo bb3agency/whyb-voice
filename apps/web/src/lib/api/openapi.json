@@ -537,6 +537,17 @@
             ],
             "title": "Object Type"
           },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
           "via_grant_id": {
             "anyOf": [
               {
@@ -559,7 +570,8 @@
           "actor_type",
           "actor_id",
           "actor_label",
-          "via_grant_id"
+          "via_grant_id",
+          "reason"
         ],
         "title": "ActivityEntryOut",
         "type": "object"
@@ -58376,6 +58388,17 @@
               }
             ],
             "title": "Object Type"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
           }
         },
         "required": [
@@ -58385,7 +58408,8 @@
           "object_type",
           "object_id",
           "object_label",
-          "actor_label"
+          "actor_label",
+          "reason"
         ],
         "title": "PlatformActivityEntryOut",
         "type": "object"
@@ -98167,7 +98191,7 @@
     },
     "/v1/admin/tenants/{tenant_id}/activity": {
       "get": {
-        "description": "This account's entries from `audit_log`, newest first: every audited act in either realm, with the WHYB Voice operator named where one acted and the view-as grant named where the act came through one. It is a view of the existing tamper-evident ledger and not a second store, so nothing on it can be edited or removed. It carries no personal data: `audit_log` records an action, an object type and an object id, never a phone number, a transcript or a form payload. Filter by `actor_type` to separate what we did from what the client did. Reading this writes an `admin.tenant_read` audit row of its own.",
+        "description": "This account's entries from `audit_log`, newest first: every audited act in either realm, with the WHYB Voice operator named where one acted and the view-as grant named where the act came through one. It is a view of the existing tamper-evident ledger and not a second store, so nothing on it can be edited or removed. `audit_log` records an action, an object type and an object id, never a phone number, a transcript or a form payload. `reason` is what our admin typed for the act, with phone numbers and email addresses masked. Filter by `actor_type` to separate what we did from what the client did. Reading this writes an `admin.tenant_read` audit row of its own.",
         "operationId": "read_tenant_activity_v1_admin_tenants__tenant_id__activity_get",
         "parameters": [
           {
@@ -133570,7 +133594,7 @@
         "x-whyb-permission": "platform:config"
       },
       "put": {
-        "description": "Validates the value against the same `Settings` model the application loads at boot \u2014 including the field's own constraints \u2014 and refuses it here if the app would refuse it there. Requires `X-Confirm-Action: set_config:<key>`. The change reaches every other process within a few seconds without a restart; a field whose `applies` is `on_restart` is the exception and says so.",
+        "description": "Validates the value against the same `Settings` model the application loads at boot \u2014 including the field's own constraints \u2014 and refuses it here if the app would refuse it there. Requires `X-Confirm-Action: set_config:<key>`. A typed dollar rate far from the last known one is refused once (`dollar_rate_far_off`), and saved with `X-Confirm-Action: set_config_far_rate:<key>`. The change reaches every other process within a few seconds without a restart; a field whose `applies` is `on_restart` is the exception and says so.",
         "operationId": "set_config_v1_ops_config__key__put",
         "parameters": [
           {
