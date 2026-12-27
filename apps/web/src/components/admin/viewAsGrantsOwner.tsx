@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { keepViewAsGrantsOf } from "@/lib/api/admin";
+import { keepViewAsGrantsOf } from "@/lib/api/operatorSession";
 import { useAdminSessionRow } from "@/lib/authn/adminSession";
 
 /**

@@ -15,6 +15,7 @@ them.
 
 from __future__ import annotations
 
+import dataclasses
 from typing import Final, Literal
 from uuid import UUID
 
@@ -22,6 +23,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript
+from whyb_shared.opening_notices import OpeningNotices
 
 from apps.api.agents import script_checks
 from apps.api.agents.prompt_size import SCRIPT_TARGET_CHARS, PromptSize
@@ -102,12 +104,21 @@ async def _holder(
 async def holder_findings(
     session: AsyncSession, kind: HolderKind, holder_id: UUID
 ) -> list[script_checks.Finding]:
-    """Every check's findings on the holder's saved script; [] while it has none."""
+    """Every check's findings on the holder's saved script, [] while it has none, and what
+    stops the second opening a campaign is testing."""
     _tenant_id, agent_id, script = await _holder(session, kind, holder_id)
-    if script is None:
-        return []
-    lint = await holder_lint_context(session, kind, holder_id, agent_id)
-    return script_checks.run(script, lint)
+    found: list[script_checks.Finding] = []
+    if script is not None:
+        lint = await holder_lint_context(session, kind, holder_id, agent_id)
+        found = script_checks.run(script, lint)
+    if kind == "campaign":
+        second = (
+            await session.execute(
+                text("SELECT opening_b FROM campaigns WHERE id = :h"), {"h": holder_id}
+            )
+        ).scalar_one_or_none()
+        found += await second_opening_blocks(session, holder_id, str(second or ""))
+    return found
 
 
 def _stage_id(script: CallScript | None, path: str) -> str | None:
@@ -192,6 +203,29 @@ async def blocking_findings(
     return script_checks.blocking(await holder_findings(session, kind, holder_id))
 
 
+async def second_opening_blocks(
+    session: AsyncSession, campaign_id: UUID, line: str
+) -> list[script_checks.Finding]:
+    """What would go wrong on every call that opens with `line`, the second opening a
+    campaign tests on half its people: the checks that stop its own opening going live, read
+    on this one in its place. It is a column of its own, so no check of the script sees it."""
+    if not line.strip():
+        return []
+    _tenant_id, agent_id, script = await _holder(session, "campaign", campaign_id)
+    lint = await holder_lint_context(session, "campaign", campaign_id, agent_id)
+    opening = (script or CallScript(schema_version=2)).model_copy(
+        update={
+            "raw_override": None,
+            "opening_line": line.strip(),
+            "opening_notices": OpeningNotices(),
+        }
+    )
+    return [
+        dataclasses.replace(f, path="second_opening_line")
+        for f in script_checks.blocking(script_checks.run(opening, lint, ["opening_line"]))
+    ]
+
+
 async def refuse_if_blocked(session: AsyncSession, kind: HolderKind, holder_id: UUID) -> None:
     """Refuse putting the holder's saved script on calls while a `block` check faults it."""
     blocking = await blocking_findings(session, kind, holder_id)
@@ -215,5 +249,6 @@ __all__ = [
     "holder_findings",
     "refusal_reason",
     "refuse_if_blocked",
+    "second_opening_blocks",
     "size_out",
 ]

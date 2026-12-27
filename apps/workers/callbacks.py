@@ -24,6 +24,7 @@ from apps.api.agents.service import DialUnconfirmedError, dispatch_call
 from apps.api.callbacks import service as callbacks
 from apps.api.campaigns.contact_details import call_origin
 from apps.api.campaigns.engine_agent import give_back_unneeded
+from apps.api.compliance.optout import DETECTED_POST_CALL, record_call_optout
 from apps.api.compliance.regulated_caller import REGULATED_NUMBER_RULE
 from apps.api.compliance.service import (
     BIG_RED_SWITCH_REASON,
@@ -52,6 +53,7 @@ from apps.api.ingest.lead_policy import (
     retry_still_wanted,
 )
 from apps.api.tenancy.call_lines import CALL_LINES_BUSY_RULE
+from apps.workers.after_call_callbacks import RefusedOnTheCall, refused_on_its_call
 from apps.workers.campaign_engine_agents import TEST_HOLDER_IDLE
 from apps.workers.engine_delivery import askable_handles, can_still_say
 
@@ -312,6 +314,15 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                 )
                 continue
 
+            # Their own words on the call it was promised on, by today's rules (D-1264). Last
+            # before the dial, so only a call back about to ring pays for reading them.
+            if step_call is None and attempt is None:
+                refused = await refused_on_its_call(session, callback)
+                if refused is not None:
+                    await _refused_after_all(session, tenant_id, callback, refused)
+                    blocked += 1
+                    continue
+
             # A campaign that ended since it promised this holds no engine agent now: it is
             # given one for this call (`dial_through` step e), after the gate so a refused
             # call takes no setup, and the tick gives it back once the call is over.
@@ -418,6 +429,39 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
             dialled += 1
     await _give_back_after_calls(tenant_id)
     return {"dialled": dialled, "blocked": blocked, "settled": settled}
+
+
+async def _refused_after_all(
+    session: AsyncSession,
+    tenant_id: UUID,
+    callback: callbacks.DueCallback,
+    refused: RefusedOnTheCall,
+) -> None:
+    """Call off a call back its caller never wanted, and put a "never call me" on the
+    do-not-call list as the reading of a call does, with the same evidence."""
+    # The list first: it takes their Follow-up runs before their call backs, and a call back
+    # settled before it would be locked in the other order (`runner.hold_for_phones`).
+    if refused.never is not None:
+        await record_call_optout(
+            session,
+            tenant_id=tenant_id,
+            raw_phone=callback.phone_e164,
+            call_id=refused.call_id,
+            detected_by=DETECTED_POST_CALL,
+            signal=refused.never,
+        )
+    await callbacks.settle(
+        session, callback.id, status="cancelled", reason=CANCELLED_BY_CALLER_REASON
+    )
+    log.info(
+        "callback_refused_on_its_call",
+        extra={
+            "tenant_id": str(tenant_id),
+            "callback_id": str(callback.id),
+            "call_id": str(refused.call_id),
+            "never": refused.never is not None,
+        },
+    )
 
 
 async def _book_next_try(

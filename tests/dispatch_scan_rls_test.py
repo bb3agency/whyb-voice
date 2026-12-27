@@ -167,6 +167,18 @@ async def test_the_scan_function_is_security_invoker() -> None:
     assert row[1] == "v", "dispatch_scan() must stay VOLATILE — it sets a GUC per tenant"
 
 
+async def test_one_plan_serves_every_client_of_a_scan() -> None:
+    """Left to itself PostgreSQL planned the question anew for each client, nine tenths of the
+    tick's time. The setting is the function's own, and a CREATE OR REPLACE without it drops it."""
+    async with untenanted_session() as session:
+        settings = await session.scalar(
+            text("SELECT proconfig FROM pg_proc WHERE proname = 'dispatch_scan'")
+        )
+    assert "plan_cache_mode=force_generic_plan" in (settings or []), (
+        "a migration that replaces `dispatch_scan` must keep SET plan_cache_mode"
+    )
+
+
 async def test_each_tenant_in_the_loop_is_scoped_to_itself() -> None:
     """Two tenants, deliberately different numbers, both in the same walk.
 

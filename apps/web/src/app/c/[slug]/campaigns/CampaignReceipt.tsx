@@ -8,6 +8,7 @@ import { useCostEstimate, usePlannedFinish, type CampaignProgress } from "@/lib/
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
+import { serverNow } from "@/lib/serverClock";
 
 import { CALL_SETTINGS_SECTION, agentSectionId, peopleSectionId, useOpenCampaignSection } from "./campaignSections";
 import { BASED_ON, fastest, plannedFinish } from "./finishTime";
@@ -54,7 +55,7 @@ export function CampaignReceipt({
     ]),
     write.allowed && people > 0,
   );
-  const finish = people > 0 ? plannedFinish(progress.finish, progress.status, new Date()) : null;
+  const finish = people > 0 ? plannedFinish(progress.finish, progress.status, new Date(serverNow())) : null;
   const most = fastest(progress);
   const amount = estimateAmount(estimate.data);
   const cost = estimate.isError

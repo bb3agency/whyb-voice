@@ -32,8 +32,14 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.platform_config import committed_value
 from apps.api.core.settings import get_settings
+from apps.api.db.holding import clients_holding
 from apps.api.db.result import rowcount_of
-from apps.api.db.session import admin_session, tenant_session
+from apps.api.db.session import (
+    admin_session,
+    enter_tenant,
+    tenant_session,
+    untenanted_session,
+)
 from apps.api.engine.acting import handle_pattern
 from apps.api.engine.number_shapes import renting_carrier
 from apps.api.ops.config_service import current_revision, set_value
@@ -119,10 +125,19 @@ async def _left_in(session: AsyncSession, engine: EngineName) -> Left:
 
 
 async def what_is_left(engine: EngineName) -> Left:
-    """Every account's, each read in its own session."""
+    """Every account's, each read as that account; one with nothing there is not opened."""
     total = Left()
-    for tenant_id in await _accounts():
-        async with tenant_session(tenant_id) as session:
+    params = _params(engine)
+    accounts = await _accounts()
+    async with admin_session() as directory:
+        holding = await clients_holding(
+            directory, "engine_handles", [params["mine"], params["engine"], params["provider"]]
+        )
+    async with untenanted_session() as session:
+        for tenant_id in accounts:
+            if tenant_id not in holding:
+                continue
+            await enter_tenant(session, tenant_id)
             total += await _left_in(session, engine)
     return total
 

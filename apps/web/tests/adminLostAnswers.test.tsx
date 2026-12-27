@@ -230,7 +230,7 @@ describe("finding the right client", () => {
     renderAdminPage(<AdminCommandPalette />, {
       [ADMIN_ME_PATH]: ME,
       "/v1/admin/tenants": page([tenant()]),
-      "/v1/admin/tenants?q=godavari": stillLoading(),
+      "/v1/admin/tenants?q=godavari&limit=8": stillLoading(),
     });
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Find a client or page" })));
     await screen.findByRole("option", { name: /Sri Traders/ });

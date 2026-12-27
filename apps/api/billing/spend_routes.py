@@ -72,7 +72,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
 from apps.api.core.settings import get_settings
-from apps.api.db.session import tenant_session
+from apps.api.db.session import enter_tenant, tenant_session, untenanted_session
 from apps.api.ops.model_pricing import (
     PLAN_BILLED_TTS_PROVIDERS,
     TTS_PROVIDERS,
@@ -1174,10 +1174,11 @@ async def fleet_spend(
     walked: list[_FleetRow] = []
     undecidable: list[FleetUndecidableOut] = []
     attributed = _NO_TTS_ATTRIBUTION
-    for org in rows:
-        tenant_id = UUID(str(org[0]))
-        try:
-            async with tenant_session(tenant_id) as scoped:
+    async with untenanted_session() as scoped:
+        for org in rows:
+            tenant_id = UUID(str(org[0]))
+            try:
+                await enter_tenant(scoped, tenant_id)
                 margin = await billing.margin_for_tenant(scoped, tenant_id=tenant_id, month=period)
                 # Inside the client's own scope, like every other rupee on this board.
                 tts = (
@@ -1201,50 +1202,50 @@ async def fleet_spend(
                 trial_in_month = await trial_overlaps(
                     scoped, tenant_id=tenant_id, start=window_start, end=window_next
                 )
-        except ValueError as exc:
-            # ONE CLIENT'S REFUSAL IS ONE ROW, NOT THE WHOLE BOARD (19 Sep 2026). This walk
-            # had no isolation, so a single tenant `voice_tier_usage` could not price took
-            # every other client's figures down with it — measured on this tree with a
-            # hand-made fixture, not reasoned. An operator opens this page BECAUSE one
-            # client is wrong; a 500 is the one answer that helps nobody.
-            #
-            # `ValueError` and not `Exception`, deliberately: it is the class the money
-            # readers raise when a stored value cannot be placed on a rung
-            # (`billing/service.voice_tier_usage`, `rates.stored_voice_tier`,
-            # `lots.OpenLot.rate_for`), which is a statement ABOUT ONE TENANT'S DATA. A
-            # connection failure, a cancelled request or a programming error is not, and
-            # must still take the board down rather than be published as sixty clients
-            # each "undecidable" for a reason that is really one broken deployment.
-            log.warning(
-                "fleet_spend_tenant_undecidable",
-                # Ids and a reason (hard rule 6). The reason is the reader's own message,
-                # which names the spelling and the remedy and carries no personal data.
-                extra={"tenant_id": str(tenant_id), "month": period, "reason": str(exc)},
-            )
-            undecidable.append(
-                FleetUndecidableOut(
-                    tenant_id=str(tenant_id),
+            except ValueError as exc:
+                # ONE CLIENT'S REFUSAL IS ONE ROW, NOT THE WHOLE BOARD (19 Sep 2026). This walk
+                # had no isolation, so a single tenant `voice_tier_usage` could not price took
+                # every other client's figures down with it — measured on this tree with a
+                # hand-made fixture, not reasoned. An operator opens this page BECAUSE one
+                # client is wrong; a 500 is the one answer that helps nobody.
+                #
+                # `ValueError` and not `Exception`, deliberately: it is the class the money
+                # readers raise when a stored value cannot be placed on a rung
+                # (`billing/service.voice_tier_usage`, `rates.stored_voice_tier`,
+                # `lots.OpenLot.rate_for`), which is a statement ABOUT ONE TENANT'S DATA. A
+                # connection failure, a cancelled request or a programming error is not, and
+                # must still take the board down rather than be published as sixty clients
+                # each "undecidable" for a reason that is really one broken deployment.
+                log.warning(
+                    "fleet_spend_tenant_undecidable",
+                    # Ids and a reason (hard rule 6). The reason is the reader's own message,
+                    # which names the spelling and the remedy and carries no personal data.
+                    extra={"tenant_id": str(tenant_id), "month": period, "reason": str(exc)},
+                )
+                undecidable.append(
+                    FleetUndecidableOut(
+                        tenant_id=str(tenant_id),
+                        name=str(org[1]),
+                        slug=str(org[2]),
+                        plan_tier=str(org[3]),
+                        reason=str(exc),
+                    )
+                )
+                continue
+            attributed = attributed.plus(_dec(tts[0]), _dec(tts[1]) * _CHARS_PER_KCHAR, int(tts[2]))
+            walked.append(
+                _FleetRow(
+                    tenant_id=tenant_id,
                     name=str(org[1]),
                     slug=str(org[2]),
                     plan_tier=str(org[3]),
-                    reason=str(exc),
+                    margin=margin,
+                    ai=absorbed.ai,
+                    absorbed_other_inr=absorbed.absorbed_other_inr,
+                    trial_cost_inr=trial_cost,
+                    trial_in_month=trial_in_month or trial_cost > 0,
                 )
             )
-            continue
-        attributed = attributed.plus(_dec(tts[0]), _dec(tts[1]) * _CHARS_PER_KCHAR, int(tts[2]))
-        walked.append(
-            _FleetRow(
-                tenant_id=tenant_id,
-                name=str(org[1]),
-                slug=str(org[2]),
-                plan_tier=str(org[3]),
-                margin=margin,
-                ai=absorbed.ai,
-                absorbed_other_inr=absorbed.absorbed_other_inr,
-                trial_cost_inr=trial_cost,
-                trial_in_month=trial_in_month or trial_cost > 0,
-            )
-        )
 
     elapsed = perf_counter() - started
     if elapsed > FLEET_BUDGET_S:
@@ -1371,9 +1372,10 @@ async def fleet_tts_speaking_rate(
     )
     rows = (await directory.execute(text(_DIRECTORY), {"ended": list(_ENDED_STATUSES)})).all()
     samples: list[tts_speaking_rate.CallSample] = []
-    for org in rows:
-        tenant_id = UUID(str(org[0]))
-        async with tenant_session(tenant_id) as scoped:
+    async with untenanted_session() as scoped:
+        for org in rows:
+            tenant_id = UUID(str(org[0]))
+            await enter_tenant(scoped, tenant_id)
             samples.extend(await tts_speaking_rate.sample_tenant(scoped, tenant_id=tenant_id))
 
     elapsed = perf_counter() - started

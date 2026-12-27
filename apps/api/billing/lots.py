@@ -828,7 +828,9 @@ async def voice_tier_rates(session: AsyncSession, *, tenant_id: UUID) -> list[Ti
     ]
 
 
-async def runway(session: AsyncSession, *, tenant_id: UUID) -> dict[str, Decimal]:
+async def runway(
+    session: AsyncSession, *, tenant_id: UUID, lots: Sequence[OpenLot] | None = None
+) -> dict[str, Decimal]:
     """How many minutes the wallet still holds, per voice (plan §0 Q7).
 
     Summed LOT BY LOT at each lot's own rate, because one balance divided by one rate is
@@ -838,8 +840,11 @@ async def runway(session: AsyncSession, *, tenant_id: UUID) -> dict[str, Decimal
     Quantised DOWN, for `prepaid_minutes_left`'s reason: a minute quoted that the wallet
     cannot cover is discovered mid-call. This REPLACES nothing yet — `prepaid_minutes_left`
     is still the runway on the screens until Phase B2 re-points them.
+
+    `lots` is `read_open_lots`'s answer, from a caller that holds it already.
     """
-    lots = await read_open_lots(session, tenant_id=tenant_id)
+    if lots is None:
+        lots = await read_open_lots(session, tenant_id=tenant_id)
     # Named for the RUNGS they hold, not for the vendors that happened to serve them when
     # this was written (`sarvam` / `cartesia` until 19 Sep 2026). One of those vendors has
     # since stopped synthesising altogether, and a local whose name disagrees with the key

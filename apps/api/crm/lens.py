@@ -116,6 +116,12 @@ class CallFilters:
 #: was placed or arrived. On `started_at` alone a call still ringing, and one nobody
 #: answered, fell outside every date range and sorted below the whole history.
 CALL_AT: Final = "COALESCE(c.started_at, c.created_at)"
+#: `CALL_AT >= :since`, said over the two columns themselves. PostgreSQL does not take the
+#: COALESCE as an index condition under row security, so a read of the last days written with it
+#: reads every call the account has; this one is served by `ix_calls_tenant_started`.
+CALLED_SINCE_SQL: Final = (
+    "(c.started_at >= :since OR (c.started_at IS NULL AND c.created_at >= :since))"
+)
 
 
 def call_where(filters: CallFilters) -> tuple[str, dict[str, Any]]:
@@ -140,7 +146,7 @@ def call_where(filters: CallFilters) -> tuple[str, dict[str, Any]]:
         clauses.append("c.direction = :direction")
         params["direction"] = filters.direction
     if filters.since:
-        clauses.append(f"{CALL_AT} >= :since")
+        clauses.append(CALLED_SINCE_SQL)
         params["since"] = filters.since
     if filters.until:
         clauses.append(f"{CALL_AT} < :until")

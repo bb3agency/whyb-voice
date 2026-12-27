@@ -96,15 +96,16 @@ services:
       TZ: Asia/Kolkata
     volumes: [redis-data:/data]
     healthcheck:
+      # Asked once on a first start, by what waits for `service_healthy`; see the api's.
       test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
+      interval: 30s
       timeout: 3s
       retries: 5
     logging:
       driver: json-file
       options: {max-size: "10m", max-file: "3"}
 
-  api:
+  api: &api
     <<: *python-service
     command:
       - uvicorn
@@ -123,6 +124,14 @@ services:
       # `finally` (Redis close, span flush) as surely as the old bug did. 25s leaves 5s
       # of the api's 30s grace (`stop_grace_period` below) for that shutdown to complete.
       - --timeout-graceful-shutdown=25
+      # Longer than nginx keeps an idle connection to it (60s, infra/nginx/whyb.conf.template).
+      # uvicorn's own 5s closed them first: a new connection for most requests, and a 502 for the
+      # POST that was sent as one closed.
+      - --timeout-keep-alive=75
+      # Every request already has a line of ours with its status, time taken and trace id
+      # (`apps/api/core/middleware.py`), and one of nginx's. uvicorn's own was
+      # nearly half of this container's log (194 of 432 bytes a request).
+      - --no-access-log
     environment:
       # Per-process pool. DEPLOYMENT §2a's connection budget is arithmetic over the
       # CLUSTER ((DB_POOL_SIZE + 1 overflow) x processes must fit under the host's
@@ -147,17 +156,28 @@ services:
     stop_grace_period: 30s
     healthcheck:
       # /healthz/live, NOT /healthz. Liveness touches no dependency on purpose
-      # (apps/api/core/health.py): a Postgres blip must not make Docker kill and restart
-      # every app container at the exact moment the database is struggling. The
-      # dependency-checking /healthz is polled by the deploy script instead, where a red
-      # answer aborts a deploy rather than starting a restart loop.
+      # (apps/api/core/health.py): a Postgres blip must not turn every container red at the
+      # moment the database is struggling. The dependency-checking /healthz is polled by the
+      # deploy script instead, where a red answer aborts a deploy.
+      #
+      # Nothing acts on the answer (Docker does not restart an unhealthy container, and the outside
+      # alarms ask for themselves): it is for whoever runs `docker ps`. Each asking starts a
+      # process inside the container, so once a minute.
       test: ["CMD", "curl", "-fsS", "http://localhost:8000/healthz/live"]
-      interval: 15s
+      interval: 60s
       timeout: 5s
       retries: 4
       start_period: 60s
 
-  voice-runtime:
+  # The new release of the api beside the live one, only while a deploy replaces that one
+  # (`swap_beside` in scripts/vps-deploy.sh). nginx knows this second address, so no request
+  # meets a closed door. Never started by `up`: it has a profile.
+  api-standby:
+    <<: *api
+    profiles: [standby]
+    ports: ["127.0.0.1:8001:8000"]
+
+  voice-runtime: &voice-runtime
     <<: *python-service
     # LATENCY-CRITICAL. Its deploy is decoupled from api's — `vps-deploy.sh` swaps this
     # service alone with `up -d --no-deps voice-runtime`, and nothing in this file makes
@@ -181,6 +201,8 @@ services:
       # `_DURABLE_DEADLINE_S` is 2s), so waiting longer buys nothing and delays every
       # deploy.
       - --timeout-graceful-shutdown=20
+      # The api's reason, above.
+      - --timeout-keep-alive=75
     environment:
       # 12 is §2a's 4-process production pool; 6 on the starter, the api's reason.
       DB_POOL_SIZE: ${VOICE_RUNTIME_DB_POOL_SIZE:-6}
@@ -212,10 +234,16 @@ services:
     stop_grace_period: 30s
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8100/healthz/live"]
-      interval: 15s
+      interval: 60s
       timeout: 5s
       retries: 4
       start_period: 30s
+
+  # `api-standby`'s reason. Here a closed door is a phone call that is not answered.
+  voice-runtime-standby:
+    <<: *voice-runtime
+    profiles: [standby]
+    ports: ["127.0.0.1:8101:8100"]
 
   workers:
     <<: *python-service

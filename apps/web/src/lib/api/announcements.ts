@@ -19,7 +19,7 @@ import {
   type UseQueryResult,
 } from "@tanstack/react-query";
 
-import { adminSession } from "./admin";
+import { adminSession } from "./operatorSession";
 import { apiRequest, type Session } from "./client";
 import { livePoll } from "@/lib/live/liveStatus";
 import { notificationKeys } from "./notifications";

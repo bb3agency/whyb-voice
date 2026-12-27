@@ -144,7 +144,7 @@ async def read_cases(session: AsyncSession, *, now: datetime | None = None) -> l
         await session.execute(
             text(
                 "SELECT s.scanned_tenant_id, o.slug, s.agent_id, s.call_id, s.call_started_at, "
-                "s.seq, s.kinds, s.turn_idxs FROM checked_call_scan(:since, :handles) s "
+                "s.seq, s.kinds, s.turn_idxs FROM checked_call_scan(:since, :handles, true) s "
                 "JOIN organizations o ON o.id = s.scanned_tenant_id ORDER BY s.call_started_at DESC"
             ),
             {"since": since, "handles": live_handles()},

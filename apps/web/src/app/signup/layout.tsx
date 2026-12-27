@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
-import { LookMarker } from "@/components/lookMarker";
 import { NeedsScript } from "@/components/needsScript";
 import { SignInOptionsFromServer } from "@/components/authn/googleSignIn";
 import { readSignInOptionsOnServer } from "@/lib/authn/signInOptionsServer";
@@ -49,7 +48,6 @@ export default async function SignupLayout({ children }: { children: ReactNode }
   const options = await readSignInOptionsOnServer();
   return (
     <SignInOptionsFromServer options={options}>
-      <LookMarker />
       <NeedsScript />
       {children}
     </SignInOptionsFromServer>

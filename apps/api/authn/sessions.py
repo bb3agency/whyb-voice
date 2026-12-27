@@ -125,12 +125,13 @@ from __future__ import annotations
 
 import hashlib
 import secrets
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Final
+from typing import Final, cast
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import TextClause, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.authn.locks import lock_subject_credentials
@@ -454,6 +455,28 @@ def _session_expired() -> ProblemError:
     return ProblemError.unauthorized("Your session is not valid. Sign in again.")
 
 
+def _find_session(realm: str) -> TextClause:
+    """The presented row, when its family began, and the owner's "Stay signed in" switch as it
+    is now (`_switch_on`'s question, asked in the same round trip)."""
+    switch = (
+        "COALESCE((SELECT a.stay_signed_in FROM admin_users a "
+        "WHERE a.id = auth_sessions.subject_id AND a.deactivated_at IS NULL), false)"
+        if realm == STAY_SIGNED_IN_REALM
+        else "false"
+    )
+    return text(
+        "SELECT id, family_id, subject_id, absolute_expires_at, idle_expires_at, "
+        "last_seen_at, superseded_at, revoked_at, mfa_verified_at, "
+        "(SELECT min(f.created_at) FROM auth_sessions f "
+        "WHERE f.family_id = auth_sessions.family_id) AS family_started_at, "
+        f"{switch} AS switch_on "
+        "FROM auth_sessions WHERE token_hash = :hash AND realm = :realm"
+    )
+
+
+_FIND_SESSION: Final = {realm: _find_session(realm) for realm in REALM_TIMEOUTS}
+
+
 async def verify_session(*, token: str, realm: str, now: datetime | None = None) -> SessionOutcome:
     """Turn a presented token into a live session for THIS realm, or a named refusal.
 
@@ -495,6 +518,38 @@ async def verify_session(*, token: str, realm: str, now: datetime | None = None)
         return await _verify_within(session, token=token, realm=realm, now=now)
 
 
+async def verify_session_then[Found](
+    *,
+    token: str,
+    realm: str,
+    read: Callable[[AsyncSession, VerifiedSession], Awaitable[Found]],
+) -> Found:
+    """`verify_session`, and what the caller reads about that person, in one transaction.
+
+    Every signed-in request asks both questions, one after the other; asked apart they cost
+    a second connection, BEGIN and COMMIT each time. `read` gets the session while it still
+    has the credential store open and turns it to the person's own rows itself
+    (`db/session.credentials_to_user`, `credentials_to_admin`).
+
+    `verify_session`'s rule holds here too: what verifying wrote outlives a refusal. A dead
+    session is refused, and a refusal `read` raises is carried out, only after the commit.
+    """
+    refuse_unknown_realm(realm)
+    refusal: ProblemError | None = None
+    found: Found | None = None
+    async with credential_session() as session:
+        outcome = await _verify_within(session, token=token, realm=realm, now=None)
+        if outcome.session is not None:
+            try:
+                found = await read(session, outcome.session)
+            except ProblemError as exc:
+                refusal = exc
+    outcome.require_live()
+    if refusal is not None:
+        raise refusal
+    return cast(Found, found)
+
+
 async def session_still_live(
     *, token: str, realm: str, now: datetime | None = None
 ) -> VerifiedSession | None:
@@ -520,13 +575,7 @@ async def session_still_live(
     async with credential_session() as session:
         row = (
             await session.execute(
-                text(
-                    "SELECT id, family_id, subject_id, absolute_expires_at, idle_expires_at, "
-                    "last_seen_at, superseded_at, revoked_at, mfa_verified_at, "
-                    "(SELECT min(f.created_at) FROM auth_sessions f "
-                    "WHERE f.family_id = auth_sessions.family_id) AS family_started_at "
-                    "FROM auth_sessions WHERE token_hash = :hash AND realm = :realm"
-                ),
+                _FIND_SESSION[realm],
                 {"hash": token_fingerprint(token, realm), "realm": realm},
             )
         ).first()
@@ -543,10 +592,10 @@ async def session_still_live(
             revoked_at,
             mfa_verified_at,
             family_started_at,
+            switch_on,
         ) = row
         if superseded_at is not None or revoked_at is not None:
             return None
-        switch_on = await _switch_on(session, realm=realm, subject_id=subject_id)
     policy = session_policy(
         realm, switch_on=switch_on, second_factor_proved=mfa_verified_at is not None
     )
@@ -579,13 +628,7 @@ async def _verify_within(
     at = now or datetime.now(UTC)
     row = (
         await session.execute(
-            text(
-                "SELECT id, family_id, subject_id, absolute_expires_at, idle_expires_at, "
-                "last_seen_at, superseded_at, revoked_at, mfa_verified_at, "
-                "(SELECT min(f.created_at) FROM auth_sessions f "
-                "WHERE f.family_id = auth_sessions.family_id) AS family_started_at "
-                "FROM auth_sessions WHERE token_hash = :hash AND realm = :realm"
-            ),
+            _FIND_SESSION[realm],
             {"hash": token_fingerprint(token, realm), "realm": realm},
         )
     ).first()
@@ -604,6 +647,7 @@ async def _verify_within(
         revoked_at,
         mfa_verified_at,
         family_started_at,
+        switch_on,
     ) = row
 
     if superseded_at is not None:
@@ -627,7 +671,6 @@ async def _verify_within(
     # a fourteen-day session on its next request without rewriting its row, and how a
     # session still waiting on its code stays short although it was born with the long
     # bound (`_absolute_ceiling`).
-    switch_on = await _switch_on(session, realm=realm, subject_id=subject_id)
     policy = session_policy(
         realm, switch_on=switch_on, second_factor_proved=mfa_verified_at is not None
     )
@@ -960,6 +1003,7 @@ __all__ = [
     "shorten_subject_sessions",
     "token_fingerprint",
     "verify_session",
+    "verify_session_then",
 ]
 
 

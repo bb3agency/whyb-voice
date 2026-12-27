@@ -48,7 +48,8 @@ from apps.api.core.context import Principal
 from apps.api.core.deps import admin_db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
-from apps.api.db.session import tenant_session
+from apps.api.db.holding import clients_holding
+from apps.api.db.session import enter_tenant, tenant_session, untenanted_session
 
 board_router = APIRouter(prefix="/v1/admin/calling-number-filings", tags=["admin"])
 tenant_router = APIRouter(
@@ -140,13 +141,21 @@ def _client_out(
 async def read_filing_board(directory: AdminSession, principal: BoardReader) -> FilingBoardOut:
     del principal
     clients: list[ClientFilingOut] = []
-    for org in (await directory.execute(text(_DIRECTORY))).all():
-        tenant_id = UUID(str(org[0]))
-        async with tenant_session(tenant_id) as scoped:
+    orgs = (await directory.execute(text(_DIRECTORY))).all()
+    # Only a client with a notice can have authorised a number (`authorised_numbers`).
+    noticed = await clients_holding(directory, "calling_number_notices")
+    async with untenanted_session() as scoped:
+        for org in orgs:
+            tenant_id = UUID(str(org[0]))
+            if tenant_id not in noticed:
+                continue
+            await enter_tenant(scoped, tenant_id)
             status = await filing_status(scoped, tenant_id=tenant_id)
-        row = _client_out(tenant_id=tenant_id, name=str(org[1]), slug=str(org[2]), status=status)
-        if row is not None:
-            clients.append(row)
+            row = _client_out(
+                tenant_id=tenant_id, name=str(org[1]), slug=str(org[2]), status=status
+            )
+            if row is not None:
+                clients.append(row)
     clients.sort(key=lambda c: (c.unfiled == 0, c.authorised_on, c.name))
     return FilingBoardOut(
         enforced_from=enforced_from(),

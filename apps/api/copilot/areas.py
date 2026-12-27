@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final, Literal
@@ -581,6 +582,43 @@ def _objects_from_text(parameters: Mapping[str, Any], args: Mapping[str, Any]) -
     return fixed
 
 
+def _typed(schema: Mapping[str, Any], value: Any) -> Any:
+    """`value` in the type `schema` names, where the model wrote the same value another way.
+
+    A refused call is asked again in a whole new model turn, so a slip with one possible
+    meaning is read rather than sent back: `10.0` for an integer ("Numbers with a zero
+    fractional part are considered integers", json-schema.org/understanding-json-schema/
+    reference/numeric, read 27 Dec 2026), `"10"` for a number and `"true"` for a yes or no,
+    each only where the schema takes no text. Anything else is left for the check to name."""
+    options = [schema, *schema.get("anyOf", ())]
+    kinds = {option.get("type") for option in options}
+    if isinstance(value, float) and "integer" in kinds and value.is_integer():
+        return int(value)
+    if isinstance(value, str) and "string" not in kinds:
+        if "integer" in kinds and re.fullmatch(r"-?[0-9]{1,15}", value):
+            return int(value)
+        if "boolean" in kinds and value in ("true", "false"):
+            return value == "true"
+    if isinstance(value, list):
+        items = _array_items(schema)
+        return [_typed(items, item) for item in value]
+    if isinstance(value, dict):
+        members: Mapping[str, Any] = (_object_schema(schema) or {}).get("properties", {})
+        return {key: _typed(members.get(key, {}), item) for key, item in value.items()}
+    return value
+
+
+def _beside_args(parameters: Mapping[str, Any], body: Mapping[str, Any]) -> dict[str, Any]:
+    """The action's arguments the model wrote next to `args` instead of inside it. Left out,
+    a lookup ran without its filter and answered about everything."""
+    properties: Mapping[str, Any] = parameters.get("properties", {})
+    return {
+        key: value
+        for key, value in body.items()
+        if key in properties and key not in ("action", "because", "args")
+    }
+
+
 def _with_nulls(parameters: Mapping[str, Any], args: Mapping[str, Any]) -> dict[str, Any]:
     """`args` with every omitted argument that may be null set to null.
 
@@ -793,7 +831,11 @@ class AreaSurface:
             raw_args = {}
         if not isinstance(raw_args, dict):
             raise AreaCallError(f"`args` of `{call.name}` must be an object")
-        args = _with_nulls(action.parameters, _objects_from_text(action.parameters, raw_args))
+        raw_args = {**_beside_args(action.parameters, body), **raw_args}
+        args = _with_nulls(
+            action.parameters,
+            _typed(action.parameters, _objects_from_text(action.parameters, raw_args)),
+        )
         found = _problems(action.parameters, args, "")
         if found:
             raise AreaCallError(

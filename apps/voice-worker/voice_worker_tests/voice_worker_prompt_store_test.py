@@ -96,6 +96,22 @@ async def test_what_is_gone_when_a_reply_is_due_costs_that_reply_nothing(stand: 
     assert all("systemInstruction" in body for body in call.asked[1:])
 
 
+@pytest.mark.parametrize("fault", [{"held_fails": 500}, {"held_wait_s": 5.0}])
+async def test_an_answer_does_not_hang_on_what_google_holds(
+    stand: Stand, fault: dict[str, Any]
+) -> None:
+    """Every request that names it fails, or is not answered: the second one is sent whole, and
+    after two such answers none names it. Both used to name it, and the call ended so."""
+    call, report = await _talk(
+        stand, turns=4, thinking={**STORES, "second_after_ms": 500}, asked_beside=True, **fault
+    )
+    assert report["end_reason"] == "caller_hung_up" and report["failed_provider"] == ""
+    assert report["second_requests_won"] == 2
+    whole = [body for body in call.asked if "systemInstruction" in body]
+    assert len(whole) == 4
+    assert call.stored == {}
+
+
 class _Google:
     """What `PromptStore` uses of Google's client."""
 

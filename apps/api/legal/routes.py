@@ -277,12 +277,11 @@ def _verdict(may_operate: bool, outstanding: int) -> str:
 )
 async def read_readiness(session: Session, principal: Reader) -> LegalReadinessOut:
     assert principal.tenant_id is not None
-    accepted = await legal_service.latest_acceptances(session, tenant_id=principal.tenant_id)
-    rows = await readiness.readiness_rows(
+    found = await readiness.account_readiness(
         session, tenant_id=principal.tenant_id, platform=await get_platform_status()
     )
+    accepted, rows, due = found.accepted, found.rows, found.declaration
     outstanding = legal_service.outstanding_slugs(accepted)
-    due = await readiness.a2p_readiness_row(session, tenant_id=principal.tenant_id)
     upcoming = [due[0]] if due is not None and not due[1] else []
     changed = readiness.agreements_upcoming(accepted)
     if changed is not None:

@@ -117,7 +117,7 @@ def _since(now: datetime) -> datetime:
 _DUE: Final = (
     "SELECT tenant_id, agent_id FROM ("
     "SELECT s.scanned_tenant_id AS tenant_id, s.agent_id "
-    "FROM checked_call_scan(:since, :handles) s WHERE cardinality(s.kinds) > 0 "
+    "FROM checked_call_scan(:since, :handles, true) s WHERE cardinality(s.kinds) > 0 "
     "UNION SELECT h.scanned_tenant_id, h.agent_id FROM agent_speech_heal_scan(:since) h "
     "WHERE h.state IN ('watching', 'fixed')) due "
     "WHERE CAST(:after AS text) IS NULL OR "
@@ -383,6 +383,7 @@ async def _judge(
         enough_calls=settings.speech_heal_watch_calls,
         fixed_max_calls=settings.speech_heal_fixed_max_calls,
         worse_per_100_calls=settings.speech_heal_worse_per_100_calls,
+        chance_percent=settings.speech_heal_chance_percent,
     )
     if heal.state == "fixed" and found != "came_back":
         return None, after

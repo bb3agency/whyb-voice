@@ -985,6 +985,13 @@
   }
 }
 
+/* The height of a call's conversation, for that panel alone: inherited, each change of it was worked out
+   again for every line inside. */
+@property --conversation-h {
+  syntax: "*";
+  inherits: false;
+}
+
 /*
  * A horizontal scroller that shows there is more: an edge shadow appears on the side
  * that has content past it and goes when that edge is reached. Pure CSS (the "scrolling
@@ -1108,24 +1115,16 @@
 }
 
 /*
- * The document scrolls BY DEFAULT, and the app shell opts out of that.
+ * The document scrolls BY DEFAULT, and the app shell opts out of that: `data-pinned`, written on `<html>` while
+ * a shell stands (`DocumentMark`, `app/admin/layout.tsx`, `app/c/[slug]/layout.tsx`). A public page is taller
+ * than the window and says so the same way (`data-long`, `components/marketing/pageShell.tsx`).
  *
- * The polarity here used to be the other way round — `html, body { overflow: hidden }`
- * unconditionally, with an `html:has([data-marketing-root])` rule handing the scrollbar
- * back — and it failed in the wrong direction. `:has()` is a selector, so a browser that
- * does not support it does not merely ignore the override, it ignores the whole rule and
- * keeps the pin: the marketing homepage, the one page a stranger reaches, was clipped at
- * the fold with no way to scroll. Tailwind v4's own browser floor already excludes those
- * engines, which is why this was a MINOR and not a blocker — but a rule whose failure
- * mode costs a stranger the homepage is the wrong way round whatever the support matrix
- * says, and the cost of the other way round is some rubber-banding behind an app shell
- * that is `fixed inset-0` and clips its own content anyway.
+ * This way round because the other fails worse. Pinned by default, a page whose script never ran would be cut
+ * at the fold with no way to scroll; without the pin a console only gives a little bounce behind a shell that is
+ * `fixed inset-0` and clips its own content anyway, which is also all there is to see before the mark is written.
  *
- * So: the pin is scoped to the shells that need it, and `:has()` failing now costs the
- * console a little bounce instead of costing the public site its content. `[data-app-shell]`
- * is on the root of both shells (`app/admin/layout.tsx`, `app/c/[slug]/layout.tsx`) —
- * a marker they render, not a class a client effect toggles, which would flash on first
- * paint and leak if a route forgot to clean it up.
+ * Written rather than found with `html:has(...)`, which has the browser work out the style of the whole page
+ * again whenever anything on it comes or goes (`tests/look.test.ts`).
  */
 html,
 body {
@@ -1166,8 +1165,8 @@ textarea {
   --shell-rail: 1600px;
 }
 
-html:has([data-app-shell]),
-html:has([data-app-shell]) body {
+html[data-pinned],
+html[data-pinned] body {
   overflow: hidden;
   /* The shells scroll inner regions; pull-to-refresh on the page behind them would reload
      the console mid-form. Marketing pages keep it — they are documents. */
@@ -1424,8 +1423,8 @@ h6 {
  * got one window of it. On paper the page stands alone and runs as long as it is.
  */
 @media print {
-  html:has([data-app-shell]),
-  html:has([data-app-shell]) body {
+  html[data-pinned],
+  html[data-pinned] body {
     height: auto;
     overflow: visible;
   }
@@ -1463,8 +1462,8 @@ h6 {
  * above is what the shells size against, and a marketing page is taller than the viewport
  * on purpose.
  */
-html:has([data-marketing-root]),
-html:has([data-marketing-root]) body {
+html[data-long],
+html[data-long] body {
   height: auto;
 }
 
@@ -1474,7 +1473,7 @@ html:has([data-marketing-root]) body {
  * is permanently blank when a bundle fails or a crawler runs no script.
  */
 @media (prefers-reduced-motion: reduce) {
-  html:has([data-marketing-root]) * {
+  :is(html[data-long], [data-marketing-root]) * {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -1507,7 +1506,7 @@ html:has([data-marketing-root]) body {
  *
  * All animation here is DECORATIVE and is already neutralised for a reader who asked
  * for reduced motion by the `@media (prefers-reduced-motion: reduce)` reset just above
- * (`html:has([data-marketing-root]) *`), so no keyframe re-checks the preference — the
+ * (`:is(html[data-long], [data-marketing-root]) *`), so no keyframe re-checks the preference — the
  * page is complete and good-looking with every animation frozen at rest.
  */
 

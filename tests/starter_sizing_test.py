@@ -51,6 +51,9 @@ def test_the_default_pools_fit_the_starters_max_connections() -> None:
         (1, int(defaults["WORKERS_DB_POOL_SIZE"])),
         (1, int(defaults["WORKERS_BULK_DB_POOL_SIZE"])),
         (1, MIGRATE_POOL),
+        # The second copies a deploy runs for under a minute (`swap_beside`).
+        (int(defaults["API_WORKERS"]), int(defaults["API_DB_POOL_SIZE"])),
+        (int(defaults["VOICE_RUNTIME_WORKERS"]), int(defaults["VOICE_RUNTIME_DB_POOL_SIZE"])),
     )
     total = sum(n * (pool + per_process_ceiling) for n, pool in services) + OPS_CONNECTIONS
     assert total <= STARTER_MAX_CONNECTIONS - SUPERUSER_RESERVED, total

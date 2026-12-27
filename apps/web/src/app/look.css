@@ -1,8 +1,8 @@
 /*
  * THE WHYB LOOK (D-1129): its colours, sizes and the few rules that differ from the khata look.
  *
- * A SEPARATE FILE, and every rule is scoped to `:root:has([data-look="whyb"])`
- * (`components/lookMarker.tsx`). `globals.css` `:root` keeps the khata values, which
+ * A SEPARATE FILE, and every rule is scoped to `:root[data-look="whyb"]`, which the root layout writes
+ * (`lib/look.ts`). `globals.css` `:root` keeps the khata values, which
  * printed documents, emails and an unmarked page still read. `tests/lookScope.test.ts` refuses a rule
  * here that could reach an unmarked page.
  *
@@ -12,7 +12,7 @@
  * The type sizes and colours stand aside for `.dark`, which nobody sees (D-471) and the browser gate
  * still checks: it has no WHYB half, and light grounds under its own text failed every page.
  */
-:root:has([data-look="whyb"]):not(.dark) {
+:root[data-look="whyb"]:not(.dark) {
   /* Cool canvas, white menu and panels. `--page` is the ground under the content. */
   --app: #f3f7f4;
   --page: #f3f7f4;
@@ -118,7 +118,7 @@
 }
 
 /* Not under `:not(.dark)`: spacing is not a colour, and without it a dark panel has no padding. */
-:root:has([data-look="whyb"]) {
+:root[data-look="whyb"] {
   --weight-emphasis: 600;
   /*
    * SPACING, decided once. A panel keeps `--panel-x` at its sides and `--panel-y` above and below;
@@ -134,19 +134,19 @@
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234a5b53' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 /* Setting up, from the business's name to going live, has the round buttons of the home page. */
-:root:has([data-look="whyb"]) [data-onboarding] .button-words {
+:root[data-look="whyb"] [data-onboarding] .button-words {
   border-radius: 9999px;
 }
 /* Words beside a 44px button are read at its size. */
 @media (pointer: coarse) {
-  :root:has([data-look="whyb"]):not(.dark) {
+  :root[data-look="whyb"]:not(.dark) {
     --button-sm: 0.875rem;
   }
 }
 
 /* A phone whose text is set large (globals.css says why): the same room, in px. */
 @media (width < 18rem) {
-  :root:has([data-look="whyb"]) {
+  :root[data-look="whyb"] {
     --panel-x: 16px;
     --panel-y: 16px;
     --panel-gap: 20px;
@@ -155,7 +155,7 @@
 }
 
 @media (min-width: 40rem) {
-  :root:has([data-look="whyb"]) {
+  :root[data-look="whyb"] {
     --panel-x: 1.25rem;
     --panel-y: 1.125rem;
     --figure-min: 9.5rem;
@@ -180,7 +180,7 @@
 
 /* A state is a soft chip here and a dot with a word in the khata look (D-771). The dot goes only
    when it is the tone's own: one the caller chose (a draft's hollow ring) still says something. */
-:root:has([data-look="whyb"]) [data-pill] {
+:root[data-look="whyb"] [data-pill] {
   border-radius: 7px;
   padding: 0.125rem 0.5rem;
   font-size: 0.8125rem;
@@ -190,65 +190,65 @@
   color: var(--text-muted);
 }
 /* On the canvas itself, beside a page's title, the usual neutral ground all but disappears. */
-:root:has([data-look="whyb"]) [data-slot="page-top"] {
+:root[data-look="whyb"] [data-slot="page-top"] {
   --chip-neutral: var(--line);
 }
-:root:has([data-look="whyb"]) [data-pill][data-tone="ok"] {
+:root[data-look="whyb"] [data-pill][data-tone="ok"] {
   background-color: var(--success-soft);
   color: var(--success);
 }
-:root:has([data-look="whyb"]) [data-pill][data-tone="info"] {
+:root[data-look="whyb"] [data-pill][data-tone="info"] {
   background-color: var(--info-soft);
   color: var(--info);
 }
-:root:has([data-look="whyb"]) [data-pill][data-tone="warn"] {
+:root[data-look="whyb"] [data-pill][data-tone="warn"] {
   background-color: var(--warn-soft);
   color: var(--warn);
 }
-:root:has([data-look="whyb"]) [data-pill][data-tone="stop"] {
+:root[data-look="whyb"] [data-pill][data-tone="stop"] {
   background-color: var(--danger-soft);
   color: var(--danger);
 }
-:root:has([data-look="whyb"]) [data-pill-dot="tone"] {
+:root[data-look="whyb"] [data-pill-dot="tone"] {
   display: none;
 }
 
 /* A notice stays a tone rule and words, never a tinted card. Its white ground goes, because on
    the canvas that was a white strip with no edge. The second selector is the notices written by
    hand from `NOTICE_BASE` and `NOTICE_BAR`. */
-:root:has([data-look="whyb"]) [data-notice],
-:root:has([data-look="whyb"]) .border-l-2.bg-surface {
+:root[data-look="whyb"] [data-notice],
+:root[data-look="whyb"] .border-l-2.bg-surface {
   background-color: transparent;
 }
 
 /* In a panel or a dialog a notice's words stand on the edge every other line begins on, and its tone
    rule in the padding beside them. */
-:root:has([data-look="whyb"]) :is([data-slot="panel"], [data-slot="card-body"], [role="dialog"]) :is([data-notice]:not([data-notice="checklist"]), .border-l-2.bg-surface):where(:not([data-restriction])) {
+:root[data-look="whyb"] :is([data-slot="panel"], [data-slot="card-body"], [role="dialog"]) :is([data-notice]:not([data-notice="checklist"]), .border-l-2.bg-surface):where(:not([data-restriction])) {
   margin-left: -0.625rem;
   padding-left: 0.5rem;
 }
 
 /* A message that is all its panel says needs no rule of its own: the panel is the frame. A red one
    keeps it, or the panel that says every call is down looks like any other. */
-:root:has([data-look="whyb"]) [data-slot="panel"] > [data-notice]:not([data-notice="stop"]):only-child {
+:root[data-look="whyb"] [data-slot="panel"] > [data-notice]:not([data-notice="stop"]):only-child {
   margin-left: 0;
   border: 0;
   padding: 0;
 }
 
 /* The title of a notice is as bold in every tone. */
-:root:has([data-look="whyb"]) [data-notice-title] {
+:root[data-look="whyb"] [data-notice-title] {
   font-weight: 600;
 }
 
 /* The arrow says that a fold opens. */
-:root:has([data-look="whyb"]) summary > [data-fold-words="usual"] {
+:root[data-look="whyb"] summary > [data-fold-words="usual"] {
   display: none;
 }
 
 /* A list to choose from draws its own arrow, and its words start where a text box's do: the browser
    insets them by 4px more and stands its arrow against the edge. */
-:root:has([data-look="whyb"]) select.border-line.bg-surface:not([multiple]) {
+:root[data-look="whyb"] select.border-line.bg-surface:not([multiple]) {
   appearance: none;
   background-image: var(--select-arrow);
   background-position: right 0.75rem center;
@@ -258,12 +258,12 @@
 }
 
 /* Why the controls are off is a plain line, and never a white panel of its own. */
-:root:has([data-look="whyb"]) [data-notice][data-restriction] {
+:root[data-look="whyb"] [data-notice][data-restriction] {
   margin-left: 0;
   border: 0;
   padding: 0;
 }
-:root:has([data-look="whyb"]) [data-slot="panel"]:has(> [data-restriction]:only-child) {
+:root[data-look="whyb"] [data-slot="panel"]:has(> [data-restriction]:only-child) {
   border-color: transparent;
   background-color: transparent;
   padding: 0;
@@ -274,108 +274,108 @@
  * dialog it reaches `--cell-x` past the padding on both sides, so its words stand on the heading's
  * edge while a row's hover ground still has room around them.
  */
-:root:has([data-look="whyb"]) [data-slot="table"]:not(:is([data-slot="panel"], [data-slot="card"], [role="dialog"]) *) {
+:root[data-look="whyb"] [data-slot="table"]:not(:is([data-slot="panel"], [data-slot="card"], [role="dialog"]) *) {
   border: 1px solid var(--line);
   border-radius: var(--card-radius);
   background-color: var(--surface);
   padding: 0.375rem calc(var(--panel-x) - var(--cell-x));
 }
-:root:has([data-look="whyb"]) :is([data-slot="panel"], [data-slot="card-body"], [role="dialog"]) [data-slot="table"] {
+:root[data-look="whyb"] :is([data-slot="panel"], [data-slot="card-body"], [role="dialog"]) [data-slot="table"] {
   margin-inline: calc(-1 * var(--cell-x));
 }
 /* A table that ends a `Section panel`, alone or under a line of words: its last row already brings
    room of its own. */
-:root:has([data-look="whyb"]) [data-slot="panel"] > section > div:last-child > [data-slot="table"]:last-child,
-:root:has([data-look="whyb"]) [data-slot="panel"] > section > div:last-child > div:last-child > [data-slot="table"]:last-child {
+:root[data-look="whyb"] [data-slot="panel"] > section > div:last-child > [data-slot="table"]:last-child,
+:root[data-look="whyb"] [data-slot="panel"] > section > div:last-child > div:last-child > [data-slot="table"]:last-child {
   margin-bottom: -0.5rem;
 }
-:root:has([data-look="whyb"]) [data-slot="table"] tbody tr:last-child {
+:root[data-look="whyb"] [data-slot="table"] tbody tr:last-child {
   border-bottom: 0;
 }
 
 /* A row's line begins and ends with its words, not with its hover ground, as the lines of every other
    list do. It is drawn on the cells, or a pinned one would lie over it. */
-:root:has([data-look="whyb"]) [data-slot="table"] :is(thead, tbody) > tr {
+:root[data-look="whyb"] [data-slot="table"] :is(thead, tbody) > tr {
   border: 0;
 }
-:root:has([data-look="whyb"]) [data-slot="table"] :is(tbody > tr:not(:last-child) > :is(td, th), thead > tr > th) {
+:root[data-look="whyb"] [data-slot="table"] :is(tbody > tr:not(:last-child) > :is(td, th), thead > tr > th) {
   background-image: linear-gradient(var(--line), var(--line));
   background-repeat: no-repeat;
   background-position: left bottom;
   background-size: 100% 1px;
 }
-:root:has([data-look="whyb"]) [data-slot="table"] :is(tbody > tr:not(:last-child) > :is(td, th), thead > tr > th):is(:first-child, :last-child) {
+:root[data-look="whyb"] [data-slot="table"] :is(tbody > tr:not(:last-child) > :is(td, th), thead > tr > th):is(:first-child, :last-child) {
   background-size: calc(100% - var(--cell-x)) 1px;
 }
-:root:has([data-look="whyb"]) [data-slot="table"] :is(tbody > tr:not(:last-child) > :is(td, th), thead > tr > th):first-child:not(:last-child) {
+:root[data-look="whyb"] [data-slot="table"] :is(tbody > tr:not(:last-child) > :is(td, th), thead > tr > th):first-child:not(:last-child) {
   background-position: right bottom;
 }
 /* Where the last columns are hidden (`hideBelow`), the last one in view ends the line. */
 @media (min-width: 40rem) and (max-width: 47.9975rem) {
-  :root:has([data-look="whyb"]) [data-slot="table"] :is(tbody > tr:not(:last-child) > :is(td, th), thead > tr > th):nth-last-child(1 of :not([data-hide="md"]):not([data-hide="lg"]):not([data-hide="xl"]):not([data-hide="2xl"])) {
+  :root[data-look="whyb"] [data-slot="table"] :is(tbody > tr:not(:last-child) > :is(td, th), thead > tr > th):nth-last-child(1 of :not([data-hide="md"]):not([data-hide="lg"]):not([data-hide="xl"]):not([data-hide="2xl"])) {
     background-size: calc(100% - var(--cell-x)) 1px;
   }
 }
 @media (min-width: 48rem) and (max-width: 63.9975rem) {
-  :root:has([data-look="whyb"]) [data-slot="table"] :is(tbody > tr:not(:last-child) > :is(td, th), thead > tr > th):nth-last-child(1 of :not([data-hide="lg"]):not([data-hide="xl"]):not([data-hide="2xl"])) {
+  :root[data-look="whyb"] [data-slot="table"] :is(tbody > tr:not(:last-child) > :is(td, th), thead > tr > th):nth-last-child(1 of :not([data-hide="lg"]):not([data-hide="xl"]):not([data-hide="2xl"])) {
     background-size: calc(100% - var(--cell-x)) 1px;
   }
 }
 @media (min-width: 64rem) and (max-width: 79.9975rem) {
-  :root:has([data-look="whyb"]) [data-slot="table"] :is(tbody > tr:not(:last-child) > :is(td, th), thead > tr > th):nth-last-child(1 of :not([data-hide="xl"]):not([data-hide="2xl"])) {
+  :root[data-look="whyb"] [data-slot="table"] :is(tbody > tr:not(:last-child) > :is(td, th), thead > tr > th):nth-last-child(1 of :not([data-hide="xl"]):not([data-hide="2xl"])) {
     background-size: calc(100% - var(--cell-x)) 1px;
   }
 }
 @media (min-width: 80rem) and (max-width: 95.9975rem) {
-  :root:has([data-look="whyb"]) [data-slot="table"] :is(tbody > tr:not(:last-child) > :is(td, th), thead > tr > th):nth-last-child(1 of :not([data-hide="2xl"])) {
+  :root[data-look="whyb"] [data-slot="table"] :is(tbody > tr:not(:last-child) > :is(td, th), thead > tr > th):nth-last-child(1 of :not([data-hide="2xl"])) {
     background-size: calc(100% - var(--cell-x)) 1px;
   }
 }
 @media (max-width: 39.9375rem) {
-  :root:has([data-look="whyb"]) [data-slot="table"] tbody > tr:not(:last-child) > :is(td, th) {
+  :root[data-look="whyb"] [data-slot="table"] tbody > tr:not(:last-child) > :is(td, th) {
     background-image: none;
   }
-  :root:has([data-look="whyb"]) [data-slot="table"] tbody > tr:not(:last-child) {
+  :root[data-look="whyb"] [data-slot="table"] tbody > tr:not(:last-child) {
     background-image: linear-gradient(var(--line), var(--line));
     background-repeat: no-repeat;
     background-position: center bottom;
     background-size: calc(100% - 2 * var(--cell-x)) 1px;
   }
   /* The cards are the panel's own lines: it is as full above the first as under the last. */
-  :root:has([data-look="whyb"]) [data-slot="panel"] > [data-slot="table"]:first-child {
+  :root[data-look="whyb"] [data-slot="panel"] > [data-slot="table"]:first-child {
     margin-top: -0.75rem;
   }
-  :root:has([data-look="whyb"]) [data-slot="panel"] [data-slot="table"]:last-child {
+  :root[data-look="whyb"] [data-slot="panel"] [data-slot="table"]:last-child {
     margin-bottom: -0.75rem;
   }
 }
 
 /* A sideways scroller on a white sheet covers its edge shadow in white, on the canvas in the canvas. */
-:root:has([data-look="whyb"]) :is([data-slot="panel"], [data-slot="card"], [data-slot="disclosure"], [data-slot="table"], [data-pip="panel"], [role="dialog"]) {
+:root[data-look="whyb"] :is([data-slot="panel"], [data-slot="card"], [data-slot="disclosure"], [data-slot="table"], [data-pip="panel"], [role="dialog"]) {
   --scroll-ground: var(--surface);
 }
 
 /* A list's own outer hairlines are the panel's job once it sits in one. */
-:root:has([data-look="whyb"]) [data-slot="panel"] .divide-y.border-y {
+:root[data-look="whyb"] [data-slot="panel"] .divide-y.border-y {
   border-block-width: 0;
 }
 
 /* A list of settings starts and ends on its panel's own padding. */
-:root:has([data-look="whyb"]) [data-slot="panel"] :is(.divide-y, .divide-y > :first-child) > [data-setting-row]:first-child {
+:root[data-look="whyb"] [data-slot="panel"] :is(.divide-y, .divide-y > :first-child) > [data-setting-row]:first-child {
   padding-top: 0;
 }
-:root:has([data-look="whyb"]) [data-slot="panel"] :is(.divide-y:last-child, .divide-y:last-child > :last-child) > [data-setting-row]:last-child {
+:root[data-look="whyb"] [data-slot="panel"] :is(.divide-y:last-child, .divide-y:last-child > :last-child) > [data-setting-row]:last-child {
   padding-bottom: 0;
 }
 
 /* A row of figures closes its panel; on the bare page it needs its own rule under it. */
-:root:has([data-look="whyb"]) [data-slot="panel"] [data-slot="metric-row"] {
+:root[data-look="whyb"] [data-slot="panel"] [data-slot="metric-row"] {
   border-bottom: 0;
   padding-bottom: 0;
 }
 /* As many figures to a line as fit whole, whatever the panel's width: fixed columns split a rupee
    figure over two lines in the narrower of two columns. */
-:root:has([data-look="whyb"]) [data-slot="panel"] [data-slot="metric-row"] {
+:root[data-look="whyb"] [data-slot="panel"] [data-slot="metric-row"] {
   --figure-gap: 1rem;
   --figure-width: var(--figure-min);
   grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--figure-width)), 1fr));
@@ -384,10 +384,10 @@
 /* Four stand in one line or two and two, never three and one; six in one line, three and three or
    two by two. Below the width that holds the full line the share is a half (a third) of the row,
    less a hair so rounding cannot push the last one down. */
-:root:has([data-look="whyb"]) [data-slot="panel"] [data-slot="metric-row"]:has(> :nth-child(4):last-child) {
+:root[data-look="whyb"] [data-slot="panel"] [data-slot="metric-row"]:has(> :nth-child(4):last-child) {
   --figure-width: clamp(var(--figure-min), (4 * var(--figure-min) + 3 * var(--figure-gap) - 100%) * 999, (100% - var(--figure-gap)) / 2 - 1px);
 }
-:root:has([data-look="whyb"]) [data-slot="panel"] [data-slot="metric-row"]:has(> :nth-child(6):last-child) {
+:root[data-look="whyb"] [data-slot="panel"] [data-slot="metric-row"]:has(> :nth-child(6):last-child) {
   --figure-width: max(
     clamp(var(--figure-min), (6 * var(--figure-min) + 5 * var(--figure-gap) - 100%) * 999, (100% - 2 * var(--figure-gap)) / 3 - 1px),
     clamp(var(--figure-min), (3 * var(--figure-min) + 2 * var(--figure-gap) - 100%) * 999, (100% - var(--figure-gap)) / 2 - 1px)
@@ -395,118 +395,118 @@
 }
 
 /* "Show as table" in a chart that has no heading of its own: its words end on the panel's edge. */
-:root:has([data-look="whyb"]) [data-slot="panel"] [data-chart-toggle] {
+:root[data-look="whyb"] [data-slot="panel"] [data-chart-toggle] {
   margin-inline: -0.5rem;
 }
 
 /* A block's heading inside a panel stands one step under the panel's own. */
-:root:has([data-look="whyb"]) :is([data-slot="panel"], [data-slot="card-body"]) h3.text-heading {
+:root[data-look="whyb"] :is([data-slot="panel"], [data-slot="card-body"]) h3.text-heading {
   font-size: var(--type-body);
   line-height: 1.375rem;
 }
 
 /* The panel's own heading, where the outline above it makes it an h3 (a tab's name is the h2). */
-:root:has([data-look="whyb"]) :is([data-slot="panel"] > section > div:first-child, [data-slot="panel"] > details > summary) h3.text-heading {
+:root[data-look="whyb"] :is([data-slot="panel"] > section > div:first-child, [data-slot="panel"] > details > summary) h3.text-heading {
   font-size: var(--text-heading);
   line-height: var(--text-heading--line-height);
 }
 
 /* An empty state inside a panel: the panel is already the frame, and its padding the room. */
-:root:has([data-look="whyb"]) [data-slot="panel"] [data-empty] {
+:root[data-look="whyb"] [data-slot="panel"] [data-empty] {
   border: 0;
   padding: 0;
 }
 
 /* A text action is taller than its word, for the pointer; the last line of a panel gives that room
    back, or the panel is fuller at the top than at the foot. */
-:root:has([data-look="whyb"]) [data-slot="panel"] > section > div:last-child > :is(a, button).button-words:not(.border):last-child,
-:root:has([data-look="whyb"]) [data-slot="panel"] > section > div:last-child > div:has(> :is(a, button).button-words:not(.border):only-child):last-child,
-:root:has([data-look="whyb"]) [data-slot="panel"] [data-empty] > :is(a, button).button-words:not(.border):last-child {
+:root[data-look="whyb"] [data-slot="panel"] > section > div:last-child > :is(a, button).button-words:not(.border):last-child,
+:root[data-look="whyb"] [data-slot="panel"] > section > div:last-child > div:has(> :is(a, button).button-words:not(.border):only-child):last-child,
+:root[data-look="whyb"] [data-slot="panel"] [data-empty] > :is(a, button).button-words:not(.border):last-child {
   margin-bottom: -0.3125rem;
 }
 @media (pointer: coarse) {
-  :root:has([data-look="whyb"]) [data-slot="panel"] > section > div:last-child > :is(a, button).button-words:not(.border):last-child,
-  :root:has([data-look="whyb"]) [data-slot="panel"] > section > div:last-child > div:has(> :is(a, button).button-words:not(.border):only-child):last-child,
-  :root:has([data-look="whyb"]) [data-slot="panel"] [data-empty] > :is(a, button).button-words:not(.border):last-child {
+  :root[data-look="whyb"] [data-slot="panel"] > section > div:last-child > :is(a, button).button-words:not(.border):last-child,
+  :root[data-look="whyb"] [data-slot="panel"] > section > div:last-child > div:has(> :is(a, button).button-words:not(.border):only-child):last-child,
+  :root[data-look="whyb"] [data-slot="panel"] [data-empty] > :is(a, button).button-words:not(.border):last-child {
     margin-bottom: -0.6875rem;
   }
 }
 @media (pointer: coarse) {
-  :root:has([data-look="whyb"]) [data-slot="panel"] > section > div:last-child > :is(a, button).button-words:not(.border):last-child,
-  :root:has([data-look="whyb"]) [data-slot="panel"] > section > div:last-child > div:has(> :is(a, button).button-words:not(.border):only-child):last-child {
+  :root[data-look="whyb"] [data-slot="panel"] > section > div:last-child > :is(a, button).button-words:not(.border):last-child,
+  :root[data-look="whyb"] [data-slot="panel"] > section > div:last-child > div:has(> :is(a, button).button-words:not(.border):only-child):last-child {
     margin-bottom: -0.6875rem;
   }
 }
 
 /* A bar is flat and round-ended: no groove, no bevel. */
-:root:has([data-look="whyb"]) [data-slot="progress"] {
+:root[data-look="whyb"] [data-slot="progress"] {
   border-radius: 999px;
   background-color: var(--surface-muted);
   padding: 0;
   box-shadow: none;
 }
-:root:has([data-look="whyb"]) [data-slot="progress"] > div,
-:root:has([data-look="whyb"]) [data-slot="progress"] > div > span {
+:root[data-look="whyb"] [data-slot="progress"] > div,
+:root[data-look="whyb"] [data-slot="progress"] > div > span {
   border-radius: 999px;
   box-shadow: none;
 }
-:root:has([data-look="whyb"]) [data-slot="progress"][data-spent] > div > span {
+:root[data-look="whyb"] [data-slot="progress"][data-spent] > div > span {
   background-color: var(--chart-danger);
 }
 
 /* A chart with nothing to draw says so in its panel, without a dashed box inside the box. */
-:root:has([data-look="whyb"]) [data-slot="panel"] figure > .border-dashed {
+:root[data-look="whyb"] [data-slot="panel"] figure > .border-dashed {
   border-width: 0;
 }
 
 /* A chart's hidden table is its last child, so the space above it would hang under the chart. */
-:root:has([data-look="whyb"]) [data-slot="panel"] figure > :has(+ [data-chart-table="hidden"]) {
+:root[data-look="whyb"] [data-slot="panel"] figure > :has(+ [data-chart-table="hidden"]) {
   margin-block-end: 0;
 }
 
 /* `Card` and `Disclosure` measure as a panel does. A card's title sits over its content with
    space, not a rule. A card given its own `bodyClassName` keeps it. */
-:root:has([data-look="whyb"]) [data-slot="card"] > [data-slot="card-header"] {
+:root[data-look="whyb"] [data-slot="card"] > [data-slot="card-header"] {
   border-bottom: 0;
   padding: var(--panel-y) var(--panel-x) 0;
 }
-:root:has([data-look="whyb"]) [data-slot="card"] > [data-slot="card-body"] {
+:root[data-look="whyb"] [data-slot="card"] > [data-slot="card-body"] {
   padding: var(--panel-y) var(--panel-x);
 }
-:root:has([data-look="whyb"]) [data-slot="card-header"] + [data-slot="card-body"] {
+:root[data-look="whyb"] [data-slot="card-header"] + [data-slot="card-body"] {
   padding-top: 0.75rem;
 }
-:root:has([data-look="whyb"]) [data-slot="disclosure"] > :is(summary, div) {
+:root[data-look="whyb"] [data-slot="disclosure"] > :is(summary, div) {
   padding-inline: var(--panel-x);
 }
-:root:has([data-look="whyb"]) [data-slot="panel"] [data-slot="disclosure"] {
+:root[data-look="whyb"] [data-slot="panel"] [data-slot="disclosure"] {
   border-radius: 8px;
 }
 
 /* One folded row that is a panel by itself: the panel's padding is the row's. */
-:root:has([data-look="whyb"]) [data-slot="panel"] > [data-slot="disclosure-row"]:only-child > summary {
+:root[data-look="whyb"] [data-slot="panel"] > [data-slot="disclosure-row"]:only-child > summary {
   isolation: isolate;
   position: relative;
   min-height: 0;
   padding: 0;
 }
 /* A finger still has the panel's own room above and under the line, behind its words. */
-:root:has([data-look="whyb"]) [data-slot="panel"] > [data-slot="disclosure-row"]:only-child > summary::before {
+:root[data-look="whyb"] [data-slot="panel"] > [data-slot="disclosure-row"]:only-child > summary::before {
   content: "";
   position: absolute;
   inset: -0.75rem 0;
   z-index: var(--z-below);
 }
-:root:has([data-look="whyb"]) [data-slot="panel"] > [data-slot="disclosure-row"]:only-child > summary :is(h2, h3) {
+:root[data-look="whyb"] [data-slot="panel"] > [data-slot="disclosure-row"]:only-child > summary :is(h2, h3) {
   font-size: var(--text-heading);
   line-height: var(--text-heading--line-height);
 }
-:root:has([data-look="whyb"]) [data-slot="panel"] > [data-slot="disclosure-row"]:only-child > div {
+:root[data-look="whyb"] [data-slot="panel"] > [data-slot="disclosure-row"]:only-child > div {
   padding: 0.75rem 0 0;
 }
 
 /* The step to do next is a band across its panel, its words in line with the steps above and below. */
-:root:has([data-look="whyb"]) [data-slot="panel"] [data-checklist-row][data-next] {
+:root[data-look="whyb"] [data-slot="panel"] [data-checklist-row][data-next] {
   margin-left: calc(-1 * var(--panel-x));
   margin-right: calc(-1 * var(--panel-x));
   border-radius: 0;
@@ -516,26 +516,26 @@
 
 /* A page of rows, words at the left and a control at the right, stops before the two lose each other
    on a wide window. Its left edge never moves. */
-:root:has([data-look="whyb"]) main:has([data-page="rows"]) :is([data-slot="page-top"], [data-page="rows"]) {
+:root[data-look="whyb"] main[data-page-rows] :is([data-slot="page-top"], [data-page="rows"]) {
   max-width: 72rem;
 }
 
 /* What opens under the pointer says so, on the whole of its row. */
 @media (hover: hover) {
-  :root:has([data-look="whyb"]) :is([data-slot="disclosure"], [data-slot="disclosure-row"]) > summary:hover {
+  :root[data-look="whyb"] :is([data-slot="disclosure"], [data-slot="disclosure-row"]) > summary:hover {
     border-radius: inherit;
     background-color: color-mix(in srgb, var(--text) 5%, transparent);
   }
   /* The row that is a whole panel has no padding of its own to colour. */
-  :root:has([data-look="whyb"]) [data-slot="panel"] > [data-slot="disclosure-row"]:only-child > summary:hover:not(:focus-visible) {
+  :root[data-look="whyb"] [data-slot="panel"] > [data-slot="disclosure-row"]:only-child > summary:hover:not(:focus-visible) {
     border-radius: 2px;
     box-shadow: 0 0 0 0.375rem color-mix(in srgb, var(--text) 5%, transparent);
   }
 }
 
 /* What is chosen wears the selected row's green, like the menu. */
-:root:has([data-look="whyb"]) [data-slot="filter-chip"][aria-pressed="true"],
-:root:has([data-look="whyb"]) [data-slot="settings-link"][aria-current="true"] {
+:root[data-look="whyb"] [data-slot="filter-chip"][aria-pressed="true"],
+:root[data-look="whyb"] [data-slot="settings-link"][aria-current="true"] {
   border-color: transparent;
   background-color: var(--brand-soft);
   color: var(--brand-strong);
@@ -543,26 +543,26 @@
 }
 
 /* The page top draws the title at once, so a loading outline must not draw it a second time. */
-:root:has([data-look="whyb"]) [data-loading-title] {
+:root[data-look="whyb"] [data-loading-title] {
   display: none;
 }
 
 /* A failed or missing page: its words and ways out on one white sheet on the canvas. */
-:root:has([data-look="whyb"]) [data-failure-sheet] {
+:root[data-look="whyb"] [data-failure-sheet] {
   border: 1px solid var(--line);
   border-radius: var(--card-radius);
   background-color: var(--surface);
   padding: 1.75rem var(--panel-x);
 }
 @media (min-width: 40rem) {
-  :root:has([data-look="whyb"]) [data-failure-sheet] {
+  :root[data-look="whyb"] [data-failure-sheet] {
     padding: 2.25rem 2rem;
   }
 }
 
 /* A route's loading outline stands on the same sheet as the page it stands for. It is drawn by the
    server, so it cannot be a `Panel`. */
-:root:has([data-look="whyb"]) [data-loading-sheet] {
+:root[data-look="whyb"] [data-loading-sheet] {
   border: 1px solid var(--line);
   border-radius: var(--card-radius);
   background-color: var(--surface);
@@ -573,29 +573,29 @@
  * PIP. Rules rather than markup, so the panel is one component wherever it opens. What waits for a decision is a card under an amber
  * label; a receipt stays a plain line.
  */
-:root:has([data-look="whyb"]) [data-pip="you"] {
+:root[data-look="whyb"] [data-pip="you"] {
   background-color: var(--brand-soft);
 }
-:root:has([data-look="whyb"]) [data-pip="decide"] {
+:root[data-look="whyb"] [data-pip="decide"] {
   border: 1px solid var(--warn-line);
   border-radius: var(--card-radius);
   background-color: var(--surface);
   padding: 0.75rem;
 }
-:root:has([data-look="whyb"]) [data-pip="decide-label"] {
+:root[data-look="whyb"] [data-pip="decide-label"] {
   width: fit-content;
   border-radius: 7px;
   background-color: var(--warn-soft);
   padding: 0.125rem 0.5rem;
   color: var(--warn);
 }
-:root:has([data-look="whyb"]) :is([data-pip="panel"], [data-pip="decide"]) .text-xs {
+:root[data-look="whyb"] :is([data-pip="panel"], [data-pip="decide"]) .text-xs {
   font-size: var(--type-meta);
   line-height: 1.25rem;
 }
 
 /* A legend mark for bars is a square of the bar's colour; a line keeps its stroke. */
-:root:has([data-look="whyb"]) [data-legend="block"] {
+:root[data-look="whyb"] [data-legend="block"] {
   width: 11px;
   height: 11px;
   border-radius: 3px;
@@ -604,31 +604,31 @@
 /* A finger's 44px target, in 24px of the line it sits in: the extra hangs out at the sides as
    `InfoTip` already lets it hang out above and below. */
 @media (pointer: coarse) {
-  :root:has([data-look="whyb"]) [data-slot="info-tip"] {
+  :root[data-look="whyb"] [data-slot="info-tip"] {
     margin-inline: calc(var(--spacing) * -2.5);
   }
 }
 
 /* A SWITCH: grey when off, so the whole of it is seen on a white panel (3.5:1), and the look's own
    green when on, like everything else that is chosen. */
-:root:has([data-look="whyb"]) [data-switch] {
+:root[data-look="whyb"] [data-switch] {
   border-color: transparent;
   background-color: #7f8b85;
 }
-:root:has([data-look="whyb"]) [data-switch]::after {
+:root[data-look="whyb"] [data-switch]::after {
   background-color: #ffffff;
 }
-:root:has([data-look="whyb"]) .peer:checked ~ [data-switch] {
+:root[data-look="whyb"] .peer:checked ~ [data-switch] {
   background-color: var(--action);
 }
 
 /* One focus ring: 2px of one green, 2px off what it goes round, red where the control deletes. A row
    that would clip it wears the same ring inside its edge, and a box being typed in a pale one. */
-:root:has([data-look="whyb"]) :is(.focus-visible\:ring-brand-strong, .focus-visible\:ring-action):focus-visible,
-:root:has([data-look="whyb"]) .has-\[\:focus-visible\]\:ring-brand-strong:has(:focus-visible) {
+:root[data-look="whyb"] :is(.focus-visible\:ring-brand-strong, .focus-visible\:ring-action):focus-visible,
+:root[data-look="whyb"] .has-\[\:focus-visible\]\:ring-brand-strong:has(:focus-visible) {
   --tw-ring-color: var(--brand);
 }
-:root:has([data-look="whyb"]) .focus-visible\:ring-2:not(.focus-visible\:ring-inset, .focus-visible\:ring-brand\/25):focus-visible {
+:root[data-look="whyb"] .focus-visible\:ring-2:not(.focus-visible\:ring-inset, .focus-visible\:ring-brand\/25):focus-visible {
   --tw-ring-offset-width: 2px;
   --tw-ring-offset-shadow: 0 0 0 2px var(--tw-ring-offset-color);
 }
@@ -636,18 +636,18 @@
 /* The gap inside a focus ring is the colour of what the control stands on. White alone drew a band
    on the page's green-grey. The library registers its own variable as not inherited, hence two. */
 @layer base {
-  :root:has([data-look="whyb"]) {
+  :root[data-look="whyb"] {
     --ring-ground: var(--page);
   }
-  :root:has([data-look="whyb"]) :is([data-slot="panel"], [role="dialog"], [role="alertdialog"], header, aside) {
+  :root[data-look="whyb"] :is([data-slot="panel"], [role="dialog"], [role="alertdialog"], header, aside) {
     --ring-ground: var(--surface);
   }
-  :root:has([data-look="whyb"]) :is(a, button, input, select, textarea, summary, span, [tabindex]) {
+  :root[data-look="whyb"] :is(a, button, input, select, textarea, summary, span, [tabindex]) {
     --tw-ring-offset-color: var(--ring-ground);
   }
   /* What names no ring of its own (a fold, a small link, a tick box, a table that scrolls) wears the
      same one, not the browser's black line. */
-  :root:has([data-look="whyb"]) :focus-visible {
+  :root[data-look="whyb"] :focus-visible {
     outline: 2px solid var(--brand);
     outline-offset: 2px;
   }

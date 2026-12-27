@@ -10,11 +10,12 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { CopilotPanel } from "@/components/copilot/CopilotPanel";
-import { API_BASE, type Session } from "@/lib/api/client";
+import { type Session } from "@/lib/api/client";
 import {
   useCopilotSurface,
   useCopilotSurfaceHolder,
 } from "@/lib/copilot/registry";
+import { requestPath } from "./requestPath";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
@@ -38,6 +39,15 @@ vi.mock("next/navigation", () => ({
  * what it sends when a person says forget it. A test that only checked the bubbles would
  * pass just as well against the state-only version this replaced.
  */
+
+/** Which answers were drawn, in order: each has its rating under it. */
+const drawn: string[] = [];
+vi.mock("@/components/copilot/AnswerRating", () => ({
+  AnswerRating: ({ turnId }: { turnId: string }) => {
+    drawn.push(turnId);
+    return null;
+  },
+}));
 
 const SESSION: Session = { orgSlug: "acme" };
 
@@ -79,7 +89,7 @@ function stubConversation(turns: { role: string; content: string }[]) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const path = String(input).replace(API_BASE, "");
+      const path = requestPath(input);
       calls.push(`${init?.method ?? "GET"} ${path}`);
       if (path.startsWith("/v1/copilot/conversation")) {
         if (init?.method === "DELETE") {
@@ -139,6 +149,29 @@ describe("the durable conversation", () => {
     expect(
       calls.some((call) => call.includes("/v1/copilot/conversation?limit=")),
     ).toBe(true);
+  });
+
+  it("draws no earlier answer again for a letter typed into the box", async () => {
+    stubConversation(
+      Array.from({ length: 8 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `Turn ${i}` })),
+    );
+    await act(async () => {
+      render(
+        withQuery(
+          <>
+            <Screen />
+            <PanelMount />
+          </>,
+        ),
+      );
+    });
+    await waitFor(() => expect(screen.getByText("Turn 7")).toBeTruthy());
+    expect(new Set(drawn).size).toBe(4);
+    drawn.length = 0;
+    const box = screen.getByRole("textbox");
+    for (const typed of ["w", "wh", "who"]) fireEvent.change(box, { target: { value: typed } });
+    expect((box as HTMLTextAreaElement).value).toBe("who");
+    expect(drawn).toEqual([]);
   });
 
   it("IS ENDED ON THE SERVER BY START AGAIN — not only on the device that clicked it", async () => {
@@ -210,7 +243,7 @@ describe("while the stored conversation is still arriving (audit 8 Nov W4-01)", 
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
-        const path = String(input).replace(API_BASE, "");
+        const path = requestPath(input);
         if (path.startsWith("/v1/copilot/conversation")) {
           await new Promise<void>((resolve) => {
             release = resolve;
@@ -267,7 +300,7 @@ describe("a later re-read that fails (audit 10 Nov Y2-04)", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
-        const path = String(input).replace(API_BASE, "");
+        const path = requestPath(input);
         if (path.startsWith("/v1/copilot/conversation")) {
           if (failing) throw new TypeError("Failed to fetch");
           return new Response(
@@ -332,7 +365,7 @@ describe("Try again after a refused question (audit 8 Nov W4-07)", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const path = String(input).replace(API_BASE, "");
+        const path = requestPath(input);
         if (path.startsWith("/v1/copilot/ask")) {
           asks.push(JSON.parse(String(init?.body)) as (typeof asks)[number]);
           if (asks.length === 1) {

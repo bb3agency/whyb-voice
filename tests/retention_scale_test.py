@@ -36,12 +36,14 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
+from apps.api.core.redis import get_redis
 from apps.api.db.session import get_engine, tenant_session
 from apps.workers import retention, storage
 from apps.workers.fleet_walk import WalkBudget
 from apps.workers.retention import REDACTED_MARK, sweep_tenant, sweep_tenants
 from sqlalchemy import event, text
 from tests.conftest import FakeS3, accept_agreements, create_org_with_receptionist
+from whyb_shared.calling_window import IST
 
 SUMMARY = "Caller asked to reschedule Tuesday's appointment"
 EXTRACTED: str = '{"name": "Ravi", "callback": "+919876500099", "intent": "book"}'
@@ -440,6 +442,124 @@ async def test_the_sweep_never_leaves_its_tenant_context(
         neighbour, "SELECT summary FROM calls WHERE id = :c", {"c": neighbour_call}
     )
     assert survived is not None and survived[0] == SUMMARY, "the sweep reached another tenant"
+
+
+async def _words(tenant_id: uuid.UUID, call_id: uuid.UUID) -> str:
+    row = await _row(
+        tenant_id, "SELECT text FROM transcript_turns WHERE call_id = :c", {"c": call_id}
+    )
+    return str(row[0])
+
+
+async def _summaries(tenant_id: uuid.UUID) -> set[uuid.UUID]:
+    async with tenant_session(tenant_id) as session:
+        rows = await session.execute(text("SELECT id FROM calls WHERE summary IS NOT NULL"))
+        return set(rows.scalars())
+
+
+async def _whole_look_was(tenant_id: uuid.UUID, *, days_ago: int) -> None:
+    """Move the client's last whole look back, as that many nights would."""
+    key = retention._WORDS_MARK_KEY.format(tenant=tenant_id)
+    clean_to = json.loads(str(await get_redis().get(key)))[0]
+    day = datetime.now(IST).date() - timedelta(days=days_ago)
+    await get_redis().set(key, json.dumps([clean_to, day.isoformat()]))
+
+
+@pytest.mark.parametrize("action", ["anonymize", "delete"])
+async def test_an_ordinary_night_reads_the_words_that_came_due_and_not_the_whole_history(
+    action: str,
+) -> None:
+    """Every old call was asked again every night for lines already emptied: at two years of
+    calls that alone was longer than the night. What came due is still taken the same night, and
+    a line that came late to an old call the next time the whole history is asked."""
+    tenant_id, agent_id = await _org()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE retention_policies SET action = :a, ttl_days = 365 "
+                "WHERE data_category = 'transcript'"
+            ),
+            {"a": action},
+        )
+    old = await _call(tenant_id, agent_id, days_ago=500)
+    assert (await sweep_tenants([tenant_id]))["transcripts"] == 1, "the first look is whole"
+
+    came_due = await _call(tenant_id, agent_id, days_ago=366)
+    not_yet = await _call(tenant_id, agent_id, days_ago=364)
+    came_late = await _call(tenant_id, agent_id, days_ago=450)
+    with _statements() as seen:
+        assert (await sweep_tenants([tenant_id]))["transcripts"] == 1
+    for asked in ("FROM transcript_turns t JOIN calls c", "c.headline IS NOT NULL"):
+        words = [s for s in seen if asked in s]
+        assert words and all("c.created_at >= " in s for s in words)
+    assert await _words(tenant_id, not_yet) != REDACTED_MARK
+    assert await _words(tenant_id, came_late) != REDACTED_MARK
+    assert await _summaries(tenant_id) == {not_yet, came_late}
+
+    await _whole_look_was(tenant_id, days_ago=retention.WHOLE_LOOK_EVERY_DAYS)
+    assert (await sweep_tenants([tenant_id]))["transcripts"] == 1
+    if action == "anonymize":
+        assert [await _words(tenant_id, c) for c in (old, came_due, came_late)] == (
+            [REDACTED_MARK] * 3
+        )
+    assert await _words(tenant_id, not_yet) != REDACTED_MARK
+    assert await _summaries(tenant_id) == {not_yet}
+
+
+async def test_a_shorter_period_takes_every_call_it_makes_due_the_same_night() -> None:
+    tenant_id, agent_id = await _org()
+    await sweep_tenants([tenant_id])
+    calls = [await _call(tenant_id, agent_id, days_ago=days) for days in (300, 200, 100)]
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE retention_policies SET ttl_days = 90 WHERE data_category = 'transcript'")
+        )
+    assert (await sweep_tenants([tenant_id]))["transcripts"] == 3
+    assert [await _words(tenant_id, c) for c in calls] == [REDACTED_MARK] * 3
+
+
+async def test_a_night_cut_short_does_not_count_as_a_whole_look(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id, agent_id = await _org()
+    for days in (900, 800, 700):
+        await _call(tenant_id, agent_id, days_ago=days)
+    monkeypatch.setattr(retention, "TENANT_ROW_BUDGET", 1)
+    monkeypatch.setattr(retention, "SWEEP_BATCH_ROWS", 1)
+    assert (await sweep_tenants([tenant_id]))["transcripts"] == 1
+    monkeypatch.undo()
+    assert (await sweep_tenants([tenant_id]))["transcripts"] == 2
+
+
+async def test_without_its_mark_a_client_is_looked_at_whole(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A store that is down, or a mark that does not read, costs time and skips nothing."""
+    tenant_id, agent_id = await _org()
+    await sweep_tenants([tenant_id])
+    key = retention._WORDS_MARK_KEY.format(tenant=tenant_id)
+    await get_redis().set(key, "not a mark")
+    await _call(tenant_id, agent_id, days_ago=500)
+    assert (await sweep_tenants([tenant_id]))["transcripts"] == 1
+
+    def _down() -> Any:
+        raise OSError("no store")
+
+    monkeypatch.setattr(retention, "get_redis", _down)
+    await _call(tenant_id, agent_id, days_ago=600)
+    assert (await sweep_tenants([tenant_id]))["transcripts"] == 1
+
+
+async def test_the_clients_whole_looks_fall_on_different_nights() -> None:
+    """All on one night would put the cost back on that night."""
+    today = datetime.now(IST).date()
+    marked = json.dumps([datetime.now(UTC).isoformat(), (today - timedelta(days=1)).isoformat()])
+    whole = 0
+    for n in range(14):
+        tenant_id = uuid.UUID(int=(uuid.uuid4().int // 14) * 14 + n)
+        await get_redis().set(retention._WORDS_MARK_KEY.format(tenant=tenant_id), marked, ex=60)
+        whole += await retention._words_from(tenant_id, today) is None
+    assert whole == 14 // retention.WHOLE_LOOK_EVERY_DAYS
 
 
 # --------------------------------------------------- 2. the derived copies (policy)

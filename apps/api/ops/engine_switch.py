@@ -26,7 +26,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.config import OWN_KEY_ENGINES, EngineName, Settings
 from whyb_shared.languages import find_language
 
-from apps.api.agents.engine_voices import choose_voice_here, keeps_voice
+from apps.api.agents.engine_voices import (
+    VoicesHere,
+    choose_voice_here,
+    keeps_voice,
+    voices_here,
+)
 from apps.api.agents.hosted_voices import (
     HostedVoiceRow,
     offered_hosted_voices,
@@ -47,7 +52,12 @@ from apps.api.campaigns.new_numbers import ToMove, clients_to_move
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import engine_not_chosen, get_settings, is_public_callback_base
-from apps.api.db.session import admin_session, tenant_session, untenanted_session
+from apps.api.db.session import (
+    admin_session,
+    enter_tenant,
+    tenant_session,
+    untenanted_session,
+)
 from apps.api.engine import engine_named, on_engine
 from apps.api.engine.acting import handle_pattern
 from apps.api.engine.dial_lines import ENGINE_LINE_HORIZON
@@ -540,16 +550,29 @@ async def _voice_change(
     voice_id: str | None,
     language: str,
     names: dict[str, HostedVoiceRow],
+    known: VoicesHere | None = None,
+    kept: dict[str, bool] | None = None,
 ) -> _VoiceChange:
-    """What happens to one agent's voice when it moves to `to`."""
+    """What happens to one agent's voice when it moves to `to`. A walk over many agents passes
+    `known`, and `kept`, which this fills: whether `to` has a voice is the same for each of them."""
     if voice_id is None:
         return _VoiceChange(blocked="It has no voice chosen.")
-    if await keeps_voice(session, voice_id=voice_id):
+    keeps = None if kept is None else kept.get(voice_id)
+    if keeps is None:
+        keeps = await keeps_voice(session, voice_id=voice_id)
+        if kept is not None:
+            kept[voice_id] = keeps
+    if keeps:
         return _VoiceChange()
     was = names[voice_id].operator_name if voice_id in names else None
     try:
         chosen = await choose_voice_here(
-            session, tenant_id=tenant_id, agent_id=agent_id, voice_id=voice_id, language=language
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            voice_id=voice_id,
+            language=language,
+            known=known,
         )
     except ProblemError as refused:
         return _VoiceChange(was=was, blocked=refused.detail)
@@ -587,8 +610,7 @@ async def read_its_voices(to: EngineName) -> None:
 
 
 async def preview(to: EngineName) -> SwitchPreview:
-    """What a switch to `to` would do, moving nobody. Each client's rows are read in its own
-    session."""
+    """What a switch to `to` would do, moving nobody. Each client's rows are read as that client."""
     from apps.api.agents.hosted_voices import list_hosted_voices
 
     await read_its_voices(to)
@@ -622,9 +644,12 @@ async def preview(to: EngineName) -> SwitchPreview:
     agents: list[AgentToMove] = []
     async with admin_session() as directory:
         to_move = await clients_to_move(directory, on=to)
-    for tenant_id, ids in by_tenant.items():
-        with on_engine(to):
-            async with tenant_session(tenant_id) as session:
+    kept: dict[str, bool] = {}
+    with on_engine(to):
+        async with untenanted_session() as session:
+            known = await voices_here(session)
+            for tenant_id, ids in by_tenant.items():
+                await enter_tenant(session, tenant_id)
                 for row in (await session.execute(_AGENTS_SQL, {"ids": ids})).all():
                     voice = await _voice_change(
                         session,
@@ -634,6 +659,8 @@ async def preview(to: EngineName) -> SwitchPreview:
                         voice_id=row[3],
                         language=str(row[2]),
                         names=names,
+                        known=known,
+                        kept=kept,
                     )
                     agents.append(
                         AgentToMove(
@@ -869,8 +896,9 @@ async def agents_on(engine: EngineName) -> list[AgentHere]:
     for tenant_id, agent_id in rows:
         by_tenant.setdefault(UUID(str(tenant_id)), []).append(UUID(str(agent_id)))
     found: list[AgentHere] = []
-    for tenant_id, ids in by_tenant.items():
-        async with tenant_session(tenant_id) as session:
+    async with untenanted_session() as session:
+        for tenant_id, ids in by_tenant.items():
+            await enter_tenant(session, tenant_id)
             here = await session.execute(
                 _AGENTS_HERE_SQL, {"ids": ids, "mine": handle_pattern(engine)}
             )

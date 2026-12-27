@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import BillingPage from "@/app/c/[slug]/billing/page";
 import { WALLET_LOTS_PATH } from "@/app/c/[slug]/billing/lots";
-import { PaperworkProvider } from "@/components/paperwork/PaperworkDialog";
+import { PaperworkProvider } from "@/components/paperwork/PaperworkProvider";
 import { ClientRealmProvider } from "@/lib/api/session";
 
 import { hubUsageIdle } from "./billingHub";

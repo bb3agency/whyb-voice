@@ -24,6 +24,11 @@ export function serverNow(): number {
   return Date.now() + (aheadMs !== null && Math.abs(aheadMs) > IGNORED_MS ? aheadMs : 0);
 }
 
+/** The minute it is. Handed to a row that is otherwise drawn once, so its "Yesterday" and "Overdue" keep up. */
+export function thisMinute(): number {
+  return Math.floor(serverNow() / 60_000);
+}
+
 /** For tests. */
 export function forgetServerTime(): void {
   aheadMs = null;

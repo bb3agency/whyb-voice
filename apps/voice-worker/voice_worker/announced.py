@@ -10,6 +10,10 @@ has not been heard. They stay in the call's record, since they were said on it. 
 words are a person's, or a mailbox's own greeting, and are judged as any first words are. Once the
 opening has sounded, everything goes by: a mailbox that starts to talk over it is the model's
 `voicemail_reached` tool's to know.
+
+A phone that screens its calls ("record your name and reason for calling") is told the opening,
+which says both, and its owner is waited for (`manners.Conductor.screening_heard`). Its words are
+known until somebody has answered, because it may begin to ask while the opening is sounding.
 """
 
 from __future__ import annotations
@@ -19,7 +23,7 @@ from collections.abc import Awaitable, Callable
 from loguru import logger
 from pipecat.frames.frames import Frame, InterimTranscriptionFrame, TranscriptionFrame
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
-from whyb_shared.announcements import is_announcement
+from whyb_shared.announcements import is_announcement, is_screening
 
 from voice_worker.ledger import CallLedger
 
@@ -32,17 +36,34 @@ class Announcements(FrameProcessor):
         ledger: CallLedger,
         *,
         unheard: Callable[[], bool],
+        unanswered: Callable[[], bool],
+        on_screening: Callable[[str], Awaitable[bool]],
         on_recording: Callable[[str], Awaitable[None]],
         on_words: Callable[[], Awaitable[None]],
     ) -> None:
         super().__init__(name="announcements")
         self._ledger = ledger
-        #: Whether nobody has heard the opening yet.
-        self._unheard = unheard
+        #: Whether nobody has heard the opening yet, or only a phone that screens its calls, and
+        #: whether nobody has answered it.
+        self._unheard, self._unanswered = unheard, unanswered
+        #: Says whether the opening that is sounding must stop, to be said again after the question.
+        self._on_screening = on_screening
         self._on_recording, self._on_words = on_recording, on_words
 
     async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
         await super().process_frame(frame, direction)
+        if (
+            isinstance(frame, TranscriptionFrame | InterimTranscriptionFrame)
+            and self._unanswered()
+            and is_screening(frame.text)
+        ):
+            if isinstance(frame, TranscriptionFrame):
+                logger.info("screening_answered")
+                self._ledger.words_in()
+                self._ledger.caller_said(frame.text, self._ledger.now_ms())
+                if await self._on_screening(frame.text):
+                    await self.broadcast_interruption()
+            return
         if (
             isinstance(frame, TranscriptionFrame | InterimTranscriptionFrame)
             and frame.text.strip()

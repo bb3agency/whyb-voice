@@ -139,8 +139,7 @@ from apps.api.billing.service import (
     margin_pct,
     plan_tier_of,
     to_paise,
-    usage_summary,
-    voice_tier_usage,
+    usage_with_charges,
 )
 from apps.api.billing.trials import ON_TRIAL_ROW_SQL
 from apps.api.core.logging import get_logger
@@ -278,16 +277,18 @@ SELECT f.per_call, f.call_id, f.unit_type, f.tier, f.llm_model, f.secs, f.qty, f
 #
 # Keyed by the month's own call ids rather than by the ledger entry's `occurred_at`: a
 # call that settles late is debited in the month AFTER the one its minutes belong to, and
-# the charge belongs with the call.
+# the charge belongs with the call. The month's start is a floor only (`service.
+# _CALL_IN_MONTH`: no debit is older than its call), without which one month's page read
+# every debit the account ever took.
 #
 # Split on the ledger key's cutoff so the newer arm reads the key (`LEDGER_KEY_SINCE_SQL`).
 _WALLET_DEBITS_SQL: Final = (
     "SELECT ref, SUM(-delta) FROM ("
     "SELECT ref, delta FROM credit_ledger WHERE tenant_id = :tid AND reason = 'usage' "
-    f"AND ref = ANY(:refs) AND occurred_at >= {LEDGER_KEY_SINCE_SQL} "
+    f"AND ref = ANY(:refs) AND occurred_at >= {LEDGER_KEY_SINCE_SQL} AND occurred_at >= :since "
     "UNION ALL "
     "SELECT ref, delta FROM credit_ledger WHERE tenant_id = :tid AND reason = 'usage' "
-    f"AND ref = ANY(:refs) AND occurred_at < {LEDGER_KEY_SINCE_SQL}"
+    f"AND ref = ANY(:refs) AND occurred_at < {LEDGER_KEY_SINCE_SQL} AND occurred_at >= :since"
     ") e GROUP BY ref"
 )
 
@@ -595,7 +596,7 @@ async def period_attribution(
     was handed) and RLS is what makes another tenant's rows unreachable even if it did not.
     """
     started = perf_counter()
-    usage = await usage_summary(session, tenant_id=tenant_id, month=month)
+    usage, wallet = await usage_with_charges(session, tenant_id=tenant_id, month=month)
     period = str(usage["month"])
     tier = await plan_tier_of(session, tenant_id)
 
@@ -665,9 +666,7 @@ async def period_attribution(
             # buckets this total is spread across the same way, and `service._month_bounds`
             # states the rule — the client's own panel counts from the trial boundary, our
             # attribution and margin reads count the whole month.
-            prepaid_charged_inr=(
-                await voice_tier_usage(session, tenant_id=tenant_id, month=period)
-            ).total_inr,
+            prepaid_charged_inr=wallet.total_inr,
             # While a trial runs, `usage_summary` prices these over the trial's free
             # minutes: what the trial absorbs, not what the client owes, so they are not
             # charged here, as `build_invoice` and `margin_for_tenant` leave them out.
@@ -684,7 +683,12 @@ async def period_attribution(
         )
     )
     charges, basis, residual_reason = await _allocate_charges(
-        session, buckets, tenant_id=tenant_id, plan_tier=tier, period_charge=period_charge
+        session,
+        buckets,
+        tenant_id=tenant_id,
+        month=period,
+        plan_tier=tier,
+        period_charge=period_charge,
     )
 
     by_call = tuple(
@@ -820,6 +824,7 @@ async def _allocate_charges(
     buckets: list[_Bucket],
     *,
     tenant_id: UUID,
+    month: str,
     plan_tier: str,
     period_charge: Decimal,
 ) -> tuple[tuple[Decimal, ...], ChargeBasis, ResidualReason]:
@@ -831,7 +836,7 @@ async def _allocate_charges(
     there is nothing to explain when the parts already add up.
     """
     if plan_tier in PREPAID_TIERS:
-        debits = await _wallet_debits(session, buckets, tenant_id=tenant_id)
+        debits = await _wallet_debits(session, buckets, tenant_id=tenant_id, month=month)
         # `to_paise` per call rather than an allocation: these are FACTS about individual
         # calls, and bending one by a paisa to make a column add up would make the figure
         # disagree with the client's own wallet history — which is the one document a
@@ -891,7 +896,7 @@ def _allocate_managed(buckets: list[_Bucket], *, charge: Decimal) -> tuple[Decim
 
 
 async def _wallet_debits(
-    session: AsyncSession, buckets: list[_Bucket], *, tenant_id: UUID
+    session: AsyncSession, buckets: list[_Bucket], *, tenant_id: UUID, month: str
 ) -> dict[str, Decimal]:
     """The rupees each of this month's calls actually took off the prepaid wallet.
 
@@ -903,7 +908,12 @@ async def _wallet_debits(
     refs = [str(b.call_id) for b in buckets if b.call_id is not None]
     if not refs:
         return {}
-    rows = (await session.execute(text(_WALLET_DEBITS_SQL), {"tid": tenant_id, "refs": refs})).all()
+    since = _month_bounds(month)["month_from"]
+    rows = (
+        await session.execute(
+            text(_WALLET_DEBITS_SQL), {"tid": tenant_id, "refs": refs, "since": since}
+        )
+    ).all()
     return {str(ref): Decimal(str(amount or 0)) for ref, amount in rows}
 
 

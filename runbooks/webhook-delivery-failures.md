@@ -66,7 +66,9 @@ row before blaming delivery.
 dispatch), `published` (handed to ARQ), `failed` (the outbox DLQ — publish failed
 `OUTBOX_MAX_ATTEMPTS = 5` times). The dispatcher (`dispatch_outbox`,
 `apps/workers/dispatcher.py`) runs every 10 seconds (cron
-`second={0, 10, 20, 30, 40, 50}`, `apps/workers/settings.py`).
+`second={0, 10, 20, 30, 40, 50}`, `apps/workers/settings.py`). The commit that
+writes a message also asks for one run at once (`apps/api/reliability/outbox_wake.py`), so in a
+healthy system a message is `pending` for about a second.
 
 ```sql
 SELECT status,

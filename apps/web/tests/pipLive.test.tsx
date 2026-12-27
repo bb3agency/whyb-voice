@@ -20,7 +20,7 @@ import { ScriptDiff, diffBlocks } from "@/components/scriptDraft/ScriptDiff";
 import { ScriptDraftLive } from "@/components/scriptDraft/ScriptDraftLive";
 import { ScriptDraftView } from "@/components/scriptDraft/ScriptDraftView";
 import type { CampaignProposal } from "@/lib/api/campaignWorkspace";
-import { API_BASE, type Session } from "@/lib/api/client";
+import { type Session } from "@/lib/api/client";
 import {
   CLOCK_SKEW_LIMIT_MS,
   IDLE_RUN,
@@ -47,6 +47,7 @@ import {
 import { expectNoA11yViolations } from "./a11y";
 import { FIXTURE_CAMPAIGN_ID, settingsFixture, workspaceFixture } from "./campaignFixtures";
 import { noReply, renderClientPage } from "./harness";
+import { requestPath } from "./requestPath";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
@@ -244,7 +245,7 @@ function renderPanel(stop: () => Response = () => json({}, 202), draftEvents: st
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const path = String(input).replace(API_BASE, "");
+      const path = requestPath(input);
       if (path.startsWith("/v1/copilot/ask")) return held.response;
       if (path.startsWith("/v1/copilot/conversation")) return json({ turns: [], has_more: false });
       if (path.startsWith("/v1/copilot/runs/")) {
@@ -658,7 +659,7 @@ function stubDraftRoutes(events: string[]) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const path = String(input).replace(API_BASE, "");
+      const path = requestPath(input);
       const method = init?.method ?? "GET";
       calls.push(`${method} ${path}`);
       if (path.endsWith("/script-draft/stream")) {
@@ -847,7 +848,7 @@ describe("a script draft a confirmed suggestion started", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const path = String(input).replace(API_BASE, "");
+        const path = requestPath(input);
         const method = init?.method ?? "GET";
         calls.push(`${method} ${path}`);
         if (path.startsWith("/v1/copilot/ask")) return held.response;

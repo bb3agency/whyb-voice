@@ -174,6 +174,8 @@ from pathlib import Path
 
 from sqlalchemy import Engine, create_engine, text
 
+from scripts.tree_walk import mentions, per_source, walk_files
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 # `scripts/` is in here, and it is not padding. It was the ONE directory containing code
 # that reaches `VoiceEngine.start_outbound_call` and that neither this guardrail nor
@@ -500,11 +502,9 @@ def _python_files(roots: Iterable[Path] | None = None) -> Iterator[Path]:
     for root in SCAN_ROOTS if roots is None else roots:
         if not root.exists():
             continue
-        for path in sorted(root.rglob("*.py")):
-            parts = path.parts
-            if "__pycache__" in parts or "alembic" in parts or path.name.endswith("_test.py"):
-                continue
-            yield path
+        for path in walk_files(root, "*.py"):
+            if "alembic" not in path.parts and not path.name.endswith("_test.py"):
+                yield path
 
 
 def _key(path: Path, roots: Iterable[Path] | None = None) -> str:
@@ -574,10 +574,21 @@ def _parse(path: Path) -> ast.AST:
     return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
 
+def _trees_naming(names: Iterable[str], roots: tuple[Path, ...]) -> Iterator[tuple[Path, ast.AST]]:
+    """Every scanned file that holds one of these identifiers, parsed. The others cannot call,
+    define, bind or pass a name they do not spell, so their trees are not read."""
+    wanted = frozenset(names)
+    for path in _python_files(roots):
+        source = path.read_text(encoding="utf-8")
+        if mentions(source, wanted):
+            yield path, ast.parse(source, filename=str(path))
+
+
 def _scan(names: Iterable[str], roots: Iterable[Path] | None = None) -> Iterator[CallSite]:
     root_tuple = tuple(SCAN_ROOTS if roots is None else roots)
-    for path in _python_files(root_tuple):
-        yield from _call_sites(_parse(path), _key(path, root_tuple), names)
+    wanted = frozenset(names)
+    for path, tree in _trees_naming(wanted, root_tuple):
+        yield from _call_sites(tree, _key(path, root_tuple), wanted)
 
 
 # --- 1. the chokepoint ----------------------------------------------------------
@@ -678,35 +689,36 @@ def _agent_state_sites(roots: Iterable[Path] | None = None) -> Iterator[tuple[st
     module's prose out of a compliance failure list.
     """
     for path in _python_files(roots):
-        tree = _parse(path)
-        key = _key(path, roots)
-        stack: list[str] = []
+        yield from _agent_state_sites_in(path, _key(path, roots))
 
-        def walk(
-            node: ast.AST, stack: list[str] = stack, key: str = key
-        ) -> Iterator[tuple[str, str, bool]]:
-            for child in ast.iter_child_nodes(node):
-                if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef):
-                    stack.append(child.name)
-                    yield from walk(child)
-                    stack.pop()
-                    continue
-                if isinstance(child, ast.Expr) and isinstance(child.value, ast.Constant):
-                    continue
-                where = f"{key}::{'.'.join(stack) or '<module>'}"
-                if isinstance(child, ast.Constant) and isinstance(child.value, str):
-                    if _writes_agent_state(child.value):
-                        yield (where, child.value, bool(_STATUS_LIVE.search(child.value)))
-                elif isinstance(child, ast.Call) and any(
-                    keyword.arg == "table"
-                    and isinstance(keyword.value, ast.Constant)
-                    and keyword.value.value == "agents"
-                    for keyword in child.keywords
-                ):
-                    yield (where, "transition_status(table='agents')", False)
+
+@per_source
+def _agent_state_sites_in(path: Path, source: str, key: str) -> tuple[tuple[str, str, bool], ...]:
+    stack: list[str] = []
+
+    def walk(node: ast.AST) -> Iterator[tuple[str, str, bool]]:
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef):
+                stack.append(child.name)
                 yield from walk(child)
+                stack.pop()
+                continue
+            if isinstance(child, ast.Expr) and isinstance(child.value, ast.Constant):
+                continue
+            where = f"{key}::{'.'.join(stack) or '<module>'}"
+            if isinstance(child, ast.Constant) and isinstance(child.value, str):
+                if _writes_agent_state(child.value):
+                    yield (where, child.value, bool(_STATUS_LIVE.search(child.value)))
+            elif isinstance(child, ast.Call) and any(
+                keyword.arg == "table"
+                and isinstance(keyword.value, ast.Constant)
+                and keyword.value.value == "agents"
+                for keyword in child.keywords
+            ):
+                yield (where, "transition_status(table='agents')", False)
+            yield from walk(child)
 
-        yield from walk(tree)
+    return tuple(walk(ast.parse(source, filename=str(path))))
 
 
 def unregistered_agent_state_writers(
@@ -1040,8 +1052,10 @@ def gate_bypasses(roots: Iterable[Path] | None = None) -> list[str]:
     offenders: list[str] = []
     for file_path in _python_files(root_tuple):
         path = _key(file_path, root_tuple)
-        tree = _parse(file_path)
-        for function in _gate_bearing(tree, path, registry):
+        source = file_path.read_text(encoding="utf-8")
+        if path != registry.gate_module_key and not mentions(source, registry.gate_call_names):
+            continue
+        for function in _gate_bearing(ast.parse(source, filename=str(file_path)), path, registry):
             arguments = function.args
             declared = {
                 argument.arg
@@ -1147,9 +1161,9 @@ def truthful_answer_unfalsifiable(roots: Iterable[Path] | None = None) -> list[s
         )
 
     root_tuple = tuple(SCAN_ROOTS if roots is None else roots)
-    for file_path in _python_files(root_tuple):
+    spelled = {*registry.truthful_names, *(name.lower() for name in registry.truthful_names)}
+    for file_path, tree in _trees_naming(spelled, root_tuple):
         path = _key(file_path, root_tuple)
-        tree = _parse(file_path)
         for node in ast.walk(tree):
             # `TRUTHFUL_ANSWER_DIRECTIVE = ...` anywhere but its own home, or a
             # `model_copy(update={"truthful_answer_...": ...})` — both are a rebind of a
@@ -1239,8 +1253,8 @@ def truthful_answer_unfalsifiable(roots: Iterable[Path] | None = None) -> list[s
     # (section 1 is the check that keeps it exactly one). A `CallContext` built without
     # the field would make every dial on an externally-deployed engine refuse — the safe
     # direction, and still a broken product — so it is checked rather than assumed.
-    for file_path in _python_files(root_tuple):
-        dispatch = _function_named(_parse(file_path), registry.dial)
+    for file_path, tree in _trees_naming({registry.dial}, root_tuple):
+        dispatch = _function_named(tree, registry.dial)
         if dispatch is None:
             continue
         contexts = [
@@ -1626,9 +1640,9 @@ def confidentiality_rule_unwithdrawable(roots: Iterable[Path] | None = None) -> 
             "a Final constant so that no column can reach it"
         )
     root_tuple = tuple(SCAN_ROOTS if roots is None else roots)
-    for file_path in _python_files(root_tuple):
+    spelled = {*_CONFIDENTIALITY_NAMES, *(name.lower() for name in _CONFIDENTIALITY_NAMES)}
+    for file_path, tree in _trees_naming(spelled, root_tuple):
         path = _key(file_path, root_tuple)
-        tree = _parse(file_path)
         for node in ast.walk(tree):
             if isinstance(node, ast.Assign):
                 targets = {t.id for t in node.targets if isinstance(t, ast.Name)}

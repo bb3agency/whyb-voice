@@ -503,3 +503,24 @@ async def test_the_stand_ins_characters_are_counted_apart_on_both_sides() -> Non
     counted = gauges.spend()
     assert counted is not None
     assert (counted.spoken_characters, counted.stand_in_characters) == (11, 12)
+
+
+# -- a call that stands still ------------------------------------------------------------------
+
+
+async def test_a_long_line_of_the_agents_is_not_a_stall(stand: Stand) -> None:
+    """Pipecat's mark waits behind the sound still to be played, so each line longer than the wait
+    for it was reported as a stalled call."""
+    said: list[str] = []
+    sink = logger.add(lambda line: said.append(str(line)), level="WARNING", format="{message}")
+    try:
+        key, call = stand.call(LONG, words=("when do you open",), loop={"heartbeat_seconds": 2})
+        phone = await stand.phone(key)
+        await phone.until_agent_stops()
+        phone.say(0.6)
+        await phone.until_agent_stops()
+        await phone.hang_up()
+        await report_of(call)
+    finally:
+        logger.remove(sink)
+    assert not [line for line in said if "call_stalled" in line]

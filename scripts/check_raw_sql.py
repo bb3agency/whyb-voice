@@ -75,9 +75,12 @@ Run: `uv run python -m scripts.check_raw_sql`
 from __future__ import annotations
 
 import ast
+import gc
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from scripts.tree_walk import syntax_nodes, walk_files
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -170,6 +173,11 @@ class Module:
     imported_as: dict[str, str] = field(default_factory=dict)
     #: every function/lambda body node -> the function that owns it.
     owner: dict[int, ast.FunctionDef | ast.AsyncFunctionDef] = field(default_factory=dict)
+    #: every node of `tree`, breadth first.
+    nodes: list[ast.AST] = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.nodes = syntax_nodes(self.tree)
 
 
 def _module_name(rel: str) -> str:
@@ -308,7 +316,7 @@ def load_modules(root: Path = REPO_ROOT, scan_roots: tuple[str, ...] = SCAN_ROOT
         base = root / scan
         if not base.is_dir():
             raise RawSqlError(f"scan root {scan!r} does not exist under {root}")
-        for path in sorted(base.rglob("*.py")):
+        for path in walk_files(base, "*.py"):
             rel = path.relative_to(root).as_posix()
             source = path.read_text(encoding="utf-8")
             try:
@@ -318,9 +326,11 @@ def load_modules(root: Path = REPO_ROOT, scan_roots: tuple[str, ...] = SCAN_ROOT
             module = Module(path=path, rel=rel, tree=tree)
             for stmt in tree.body:
                 _collect_assignments(stmt, module.assignments)
-            for node in ast.walk(tree):
+            for node in module.nodes:
                 if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     module.functions.setdefault(node.name, node)
+                    if id(node) in module.owner:
+                        continue  # inside a function met before, which owns all of this one
                     for child in ast.walk(node):
                         module.owner.setdefault(id(child), node)
                 elif isinstance(node, ast.ImportFrom):
@@ -338,7 +348,7 @@ def load_modules(root: Path = REPO_ROOT, scan_roots: tuple[str, ...] = SCAN_ROOT
             # Second pass: comprehension targets OUTSIDE any function are module-scope
             # names. `_NOT_AI_UNITS = "…" + ", ".join(f"'{u}'" for u in AI_UNITS)` binds `u`
             # here and nowhere else, and without this the constant reads as unsafe.
-            for node in ast.walk(tree):
+            for node in module.nodes:
                 if isinstance(node, ast.comprehension) and id(node) not in module.owner:
                     for name, value in _destructure_iteration(node.target, node.iter):
                         module.assignments.setdefault(name, []).append(value)
@@ -360,7 +370,7 @@ class Resolver:
         # 0.8s, and a guardrail nobody waits for is a guardrail that stays in the loop.
         self._calls_by_name: dict[str, list[tuple[Module, ast.Call]]] = {}
         for module in modules:
-            for node in ast.walk(module.tree):
+            for node in module.nodes:
                 if isinstance(node, ast.Call):
                     callee = node.func
                     name = (
@@ -710,7 +720,7 @@ def sql_sites(module: Module) -> list[ast.Call]:
     statement as the first argument."""
     resolver: Resolver | None = None
     sites: list[ast.Call] = []
-    for node in ast.walk(module.tree):
+    for node in module.nodes:
         if isinstance(node, ast.Call) and node.args:
             callee = node.func
             name = callee.id if isinstance(callee, ast.Name) else getattr(callee, "attr", None)
@@ -754,7 +764,7 @@ def forbidden_sink_uses(modules: list[Module]) -> list[str]:
     """A second raw-SQL door would make every verdict here partial."""
     offenders: list[str] = []
     for module in modules:
-        for node in ast.walk(module.tree):
+        for node in module.nodes:
             if isinstance(node, ast.Call):
                 callee = node.func
                 name = callee.id if isinstance(callee, ast.Name) else getattr(callee, "attr", None)
@@ -774,7 +784,7 @@ def disguised_sink_uses(modules: list[Module]) -> list[str]:
     """Spellings of a sink that `sql_sites` cannot see."""
     offenders: list[str] = []
     for module in modules:
-        for node in ast.walk(module.tree):
+        for node in module.nodes:
             if isinstance(node, (ast.ImportFrom, ast.Import)):
                 for alias in node.names:
                     original = alias.name.rsplit(".", 1)[-1]
@@ -889,4 +899,6 @@ def sql_sites_exist(modules: list[Module]) -> bool:
 
 
 if __name__ == "__main__":
+    # Every syntax tree is kept until the end, so the collector has nothing to find in them.
+    gc.disable()
     raise SystemExit(main())

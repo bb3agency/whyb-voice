@@ -240,6 +240,8 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      // The look every route wears (`lib/look.ts`), for `look.css`.
+      data-look="whyb"
       className={`${nilo.variable} ${niloMore.variable} ${niloItalic.variable} ${jetbrainsMono.variable} ${jetbrainsMonoMore.variable} ${notoTelugu.variable} ${notoDevanagari.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">

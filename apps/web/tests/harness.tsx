@@ -8,8 +8,7 @@ import type { CallingNumberDeclaration } from "@/lib/api/autodialerNotice";
 import { clearImpersonationGrants } from "@/lib/api/admin";
 import { DEFAULT_CAMPAIGN_LIMITS } from "@/lib/api/campaigns";
 import { dismissStepUpPrompt } from "@/lib/authn/stepUpPrompt";
-import { API_BASE } from "@/lib/api/client";
-import { PaperworkProvider } from "@/components/paperwork/PaperworkDialog";
+import { PaperworkProvider } from "@/components/paperwork/PaperworkProvider";
 import { ClientRealmProvider } from "@/lib/api/session";
 import { adminAuthn } from "@/lib/authn/adminAuthn";
 import { clientAuthn } from "@/lib/authn/clientAuthn";
@@ -18,6 +17,7 @@ import { SIGNUP_TERMS_PATH } from "@/lib/api/signup";
 
 import { BUSINESS_TYPES_FIXTURE } from "./businessTypesFixture";
 import { SIGNUP_TERMS_FIXTURE } from "./signupTermsFixture";
+import { requestOf } from "./requestPath";
 import { recordUnanswered } from "./unansweredRoutes";
 
 export { allowUnansweredRoutes } from "./unansweredRoutes";
@@ -332,7 +332,7 @@ export function stubApi(routes: Routes): ApiCall[] {
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === "string" ? input : input.toString();
-      const path = url.startsWith(API_BASE) ? url.slice(API_BASE.length) : url;
+      const { path, org } = requestOf(input);
       // UpdateWatcher asks the web server (not the API) which build it runs. Not a screen's
       // request, so it is answered here, kept out of `calls`, and a 404 means "no newer
       // build", which keeps the page from reloading itself under test.
@@ -342,7 +342,7 @@ export function stubApi(routes: Routes): ApiCall[] {
         path,
         method: init?.method ?? "GET",
         body: typeof init?.body === "string" ? init.body : null,
-        headers: (init?.headers ?? {}) as Record<string, string>,
+        headers: { ...(org === null ? {} : { "X-Org-Slug": org }), ...(init?.headers as Record<string, string>) },
       });
       // A route may be keyed by path alone, or by `"<METHOD> <path>"` when one path
       // answers differently per verb — `/v1/lead-sources` is a list on GET and a

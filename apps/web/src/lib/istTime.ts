@@ -1,5 +1,16 @@
 import { serverNow } from "@/lib/serverClock";
 
+/* Each made once: `toLocaleString` with a time zone makes its formatter again at every call, which costs forty
+   times the formatting itself, and a list says a dozen times and dates on every row. */
+const IST = "Asia/Kolkata";
+const DAY_AND_TIME = { timeZone: IST, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" } as const;
+const IST_WHEN = new Intl.DateTimeFormat("en-IN", DAY_AND_TIME);
+const IST_WHEN_YEAR = new Intl.DateTimeFormat("en-IN", { ...DAY_AND_TIME, year: "numeric" });
+const IST_LONG_DAY = new Intl.DateTimeFormat("en-IN", { timeZone: IST, weekday: "long", day: "numeric", month: "long" });
+const IST_SHORT_DAY = new Intl.DateTimeFormat("en-IN", { timeZone: IST, day: "numeric", month: "short" });
+const IST_DAY_YEAR = new Intl.DateTimeFormat("en-IN", { timeZone: IST, day: "numeric", month: "short", year: "numeric" });
+const IST_STAMP = new Intl.DateTimeFormat("en-CA", { timeZone: IST });
+
 /**
  * Times are stored as instants and shown in IST, the platform's standard time (D-709).
  *
@@ -19,14 +30,7 @@ export function formatIST(value: string | null | undefined, { year = false }: { 
   if (!value) return "—";
   const at = new Date(value);
   if (Number.isNaN(at.getTime())) return "—";
-  const said = at.toLocaleString("en-IN", {
-    timeZone: "Asia/Kolkata",
-    day: "numeric",
-    month: "short",
-    year: year ? "numeric" : undefined,
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  const said = (year ? IST_WHEN_YEAR : IST_WHEN).format(at);
   // The time never parts from its am or pm in a narrow cell.
   return said.replace(/\s(?=[ap]m$)/i, "\u00a0");
 }
@@ -40,12 +44,7 @@ export function formatISTDay(value: string | null | undefined): string | null {
   if (!value) return null;
   const at = new Date(value);
   if (Number.isNaN(at.getTime())) return null;
-  return at.toLocaleDateString("en-IN", {
-    timeZone: "Asia/Kolkata",
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
+  return IST_LONG_DAY.format(at);
 }
 
 /**
@@ -58,19 +57,14 @@ export function formatISTDayShort(value: string | null | undefined): string | nu
   if (!value) return null;
   const at = new Date(value);
   if (Number.isNaN(at.getTime())) return null;
-  return at.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" });
+  return IST_SHORT_DAY.format(at);
 }
 
 export function formatISTDate(value: string | null | undefined): string | null {
   if (!value) return null;
   const at = new Date(value);
   if (Number.isNaN(at.getTime())) return null;
-  return at.toLocaleDateString("en-IN", {
-    timeZone: "Asia/Kolkata",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+  return IST_DAY_YEAR.format(at);
 }
 
 /**
@@ -89,7 +83,8 @@ export function formatISTDate(value: string | null | undefined): string | null {
  * spelling the conversion a second time.
  */
 export function istDateStamp(at: Date = new Date(serverNow())): string {
-  return at.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  // What `toLocaleDateString` says of no date; a formatter throws.
+  return Number.isNaN(at.getTime()) ? "Invalid Date" : IST_STAMP.format(at);
 }
 
 /**

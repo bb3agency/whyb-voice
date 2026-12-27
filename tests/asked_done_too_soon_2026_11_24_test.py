@@ -84,6 +84,30 @@ INVITES = (
     "Now tap the three-dot menu at the top right. Take your time, tell me when it opens.",
 )
 
+#: Said by any business: what it did, or what is so, and then a question about it. None of them
+#: gives the person anything to do.
+REPORTS = (
+    "లింక్ వాట్సాప్‌లో పంపాను. వచ్చిందా అండి?",
+    "మీరు నిన్న ఆర్డర్ చేశారు. ప్యాకెట్ వచ్చిందా అండి?",
+    "మీ రిపోర్ట్ రెడీ అయిందండి. మీకు మెసేజ్ వచ్చిందా?",
+    "मैंने लिंक भेजा था। आ गया?",
+    "आपका पेमेंट कल का है। हो गया?",
+)
+
+#: One choice, asked with one verb twice.
+CHOICES = (
+    "టూ బీహెచ్కే కావాలా, త్రీ బీహెచ్కే కావాలా అండి?",
+    "ఉదయం రావాలా, సాయంత్రం రావాలా అండి?",
+    "తెలుగులో మాట్లాడాలా, హిందీలో మాట్లాడాలా?",
+)
+
+#: The mistake in Telugu and Hindi, with a report beside the action or an obligation for it.
+STILL_TOO_SOON = (
+    "లింక్ పంపాను అండి. దాన్ని ఓపెన్ చేయండి. ఓపెన్ అయిందా?",
+    "అక్కడ నంబర్ బాక్స్ కనిపిస్తుంది, అందులో మీ నంబర్ టైప్ చేయండి. చేశారా అండి?",
+    "नीचे हरा बटन दबाइए। हो गया?",
+)
+
 NOT_ABOUT_DONE = (
     "Is your phone Android or iPhone?",
     "Now open your phone's settings. Is your phone Android or iPhone?",
@@ -115,7 +139,12 @@ def test_the_calls_other_turns_are_not(turn: int) -> None:
     assert asks_done_too_soon(TE_CLEAN[turn]) is None
 
 
-@pytest.mark.parametrize("reply", INVITES + NOT_ABOUT_DONE)
+@pytest.mark.parametrize("reply", STILL_TOO_SOON)
+def test_an_action_beside_a_report_is_still_flagged(reply: str) -> None:
+    assert asks_done_too_soon(reply) is not None
+
+
+@pytest.mark.parametrize("reply", REPORTS + CHOICES + INVITES + NOT_ABOUT_DONE)
 def test_an_invitation_or_a_question_about_something_else_is_not_flagged(reply: str) -> None:
     assert asks_done_too_soon(reply) is None
     assert KIND not in _kinds(reply)

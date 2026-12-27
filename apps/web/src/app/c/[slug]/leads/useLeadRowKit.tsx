@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useCallback, useMemo, useRef } from "react";
 import { ChevronDown } from "lucide-react";
 
-import type { FollowUpActions, FollowUpTarget } from "@/components/calls/followUpActions";
+import type { FollowUpActions, FollowUpTarget, RowActions } from "@/components/calls/followUpActions";
 import { MonoValue, formatCount, formatIST, formatPhone } from "@/components/ui";
 import { useWriteAccess } from "@/lib/api/hooks";
 import {
@@ -11,7 +12,6 @@ import {
   useMembers,
   type Lead,
   type LeadColumn,
-  type LeadStatus,
 } from "@/lib/api/leads";
 
 import { AssigneeSelect } from "./AssigneeSelect";
@@ -20,12 +20,13 @@ import { EMPTY_SELECTION, type BulkSelection } from "./BulkActionBar";
 import { InlineName } from "./InlineName";
 import { RowFailure } from "./RowFailure";
 import { LastCallChip } from "./LastCallChip";
-import { StageChipSelect, StatusSelect } from "./StatusSelect";
+import { StageChipSelect } from "./StatusSelect";
 import { INLINE_EDIT, cellValue } from "./leadsTable";
 import { outcomeWords } from "@/lib/callReview";
 import { leadNextStep, sourceLabel, stageSetBy } from "@/lib/leadLabels";
 import { useStageLabels } from "@/lib/api/leadStages";
-import type { LeadRowKit } from "./leadRowKit";
+import type { StageLabels } from "@/lib/goalStage";
+import type { LeadCells, LeadRowKit } from "./leadRowKit";
 import type { ReadAheadProps } from "@/lib/readAhead";
 
 const lastCallWords = (lead: Lead) =>
@@ -71,7 +72,6 @@ export function useLeadRowKit({
   filtered,
   askTerm,
   onClearFilters,
-  stageCount,
   readAhead,
   oneLine,
 }: {
@@ -91,35 +91,128 @@ export function useLeadRowKit({
   filtered: boolean;
   askTerm: string;
   onClearFilters: () => void;
-  /** The SERVER's count for a stage, or `undefined` when it did not say. */
-  stageCount: (stage: LeadStatus) => number | undefined;
   readAhead?: (leadId: string) => ReadAheadProps;
   /** A row is one line (no columns chosen), rather than a row of the table. */
   oneLine: boolean;
 }): LeadRowKit {
   const stageLabels = useStageLabels();
-  const targetOf = (lead: Lead): FollowUpTarget => ({
-    key: lead.id,
-    name: lead.name ?? formatPhone(lead.phone_e164),
-    phone: lead.phone_e164,
-    leadId: lead.id,
-    leadStatus: lead.status,
-  });
+  const now = useRef({ rows, items, onClearFilters, setSelection });
+  now.current = { rows, items, onClearFilters, setSelection };
+  const { orgSlug } = session;
+  const stageShown = columns.some((column) => column.kind === "fixed" && column.key === "status");
+  const actions = followUp.rows;
+  const [canEdit, editReason, team, teamError] = [mayEditLead.allowed, mayEditLead.reason, members.data, members.error];
+  const cells = useMemo(
+    () =>
+      cellsOf({
+        edits: () => now.current.rows, orgSlug, href, actions, canCall, readOnly, stageLabels, stageShown,
+        canEdit, editReason, team, teamError, readAhead, oneLine,
+      }),
+    [orgSlug, href, actions, canCall, readOnly, stageLabels, stageShown, canEdit, editReason, team, teamError, readAhead, oneLine],
+  );
 
+  const maySelect = canEdit;
+  const ticked = useMemo(
+    () => new Set(selection.wholeQuery ? items.map((lead) => lead.id) : selection.ids),
+    [selection, items],
+  );
+
+  const toggleRow = useCallback((leadId: string) => {
+    const pageIds = now.current.items.map((lead) => lead.id);
+    now.current.setSelection((prev) => {
+      // Ticking a row out of a whole-query selection narrows it back to THIS PAGE, and
+      // says so through the bar's sentence. Silently keeping the query scope while a row
+      // looks unticked would be the scope ambiguity in its most confusing form.
+      const base = prev.wholeQuery ? pageIds : prev.ids;
+      const next = base.includes(leadId)
+        ? base.filter((id) => id !== leadId)
+        : [...base, leadId];
+      return { ids: next, wholeQuery: false };
+    });
+  }, []);
+  // The table's own select-all is page-scoped; narrowing a whole-query selection by
+  // unticking a row lands here too, as an explicit page set (see `toggleRow`).
+  const setTicked = useCallback((next: Set<string>) => {
+    const pageIds = now.current.items.map((lead) => lead.id);
+    now.current.setSelection(() =>
+      next.size === 0 ? EMPTY_SELECTION : { ids: pageIds.filter((id) => next.has(id)), wholeQuery: false },
+    );
+  }, []);
+  const clearFilters = useCallback(() => now.current.onClearFilters(), []);
+  const { marking } = followUp;
+
+  /**
+   * ONE OBJECT FOR A ROW, because the table and the phone list draw the same row. Built here
+   * because every gate on it (`maySelect`, `readOnly`, `canCall`) is an answer from
+   * `/v1/me` that this component already holds — see `leadRowKit.ts`.
+   */
+  return useMemo(
+    () => ({
+      ...cells, columns, items, canCall, maySelect, readOnly, ticked, toggleRow, setTicked, edits: rows,
+      readAhead, actions, marking, filtered, askTerm, onClearFilters: clearFilters,
+    }),
+    [cells, columns, items, canCall, maySelect, readOnly, ticked, toggleRow, setTicked, rows, readAhead, actions, marking, filtered, askTerm, clearFilters],
+  );
+}
+
+const targetOf = (lead: Lead): FollowUpTarget => ({
+  key: lead.id,
+  name: lead.name ?? formatPhone(lead.phone_e164),
+  phone: lead.phone_e164,
+  leadId: lead.id,
+  leadStatus: lead.status,
+});
+
+/**
+ * The cells, as functions that stay the same until something every row is drawn from changes, so typing in the
+ * search box or ticking one person leaves the other rows alone. What belongs to ONE row, an edit on its way or
+ * refused, is read as the cell is drawn (`edits`), and the row is drawn again for it (`editOf`).
+ */
+function cellsOf({
+  edits,
+  orgSlug,
+  href,
+  actions,
+  canCall,
+  readOnly,
+  stageLabels,
+  stageShown,
+  canEdit,
+  editReason,
+  team,
+  teamError,
+  readAhead,
+  oneLine,
+}: {
+  edits: () => ReturnType<typeof useLeadRowEdit>;
+  orgSlug: string;
+  href: (path: string) => string;
+  actions: RowActions;
+  canCall: boolean;
+  readOnly: boolean;
+  stageLabels: StageLabels;
+  stageShown: boolean;
+  canEdit: boolean;
+  editReason: string | null;
+  team: ReturnType<typeof useMembers>["data"];
+  teamError: unknown;
+  readAhead?: (leadId: string) => ReadAheadProps;
+  oneLine: boolean;
+}): LeadCells {
   // Opens Make a call with this lead and the agent chosen under the table.
   const callCell = (lead: Lead, icon = false) =>
-    canCall ? <CallControl icon={icon} href={followUp.callHref(targetOf(lead))} name={lead.name ?? formatPhone(lead.phone_e164)} /> : null;
+    canCall ? <CallControl icon={icon} href={actions.callHref(targetOf(lead))} name={lead.name ?? formatPhone(lead.phone_e164)} /> : null;
 
   const stageChip = (lead: Lead, inColumn = false) => (
     <StageChipSelect
       inColumn={inColumn}
       fit={!inColumn}
-      value={rows.savingFor(lead.id)?.status ?? lead.status}
+      value={edits().savingFor(lead.id)?.status ?? lead.status}
       label={`Stage for ${lead.name ?? lead.phone_e164}`}
       labels={stageLabels}
-      disabled={rows.pendingFor(lead.id) || readOnly}
-      saving={rows.savingFor(lead.id)?.status !== undefined}
-      onChange={(next) => rows.edit(lead.id, { status: next })}
+      disabled={edits().pendingFor(lead.id) || readOnly}
+      saving={edits().savingFor(lead.id)?.status !== undefined}
+      onChange={(next) => edits().edit(lead.id, { status: next })}
     />
   );
 
@@ -136,7 +229,7 @@ export function useLeadRowKit({
         {asked ? <LastCallChip lead={lead} /> : null}
         {line && lead.last_call_id && line === lead.last_call_headline ? (
           <Link
-            href={href(`/c/${session.orgSlug}/calls/${lead.last_call_id}`)}
+            href={href(`/c/${orgSlug}/calls/${lead.last_call_id}`)}
             title={line}
             className="relative z-raised -mx-1 line-clamp-1 rounded-sm px-1 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
           >
@@ -154,19 +247,19 @@ export function useLeadRowKit({
   const ownerCell = (lead: Lead, className: string) => (
     <AssigneeSelect
       lead={lead}
-      members={members.data}
+      members={team}
       // The picker is only offered when the team list actually ARRIVED. An empty
       // `<select>` over a failed `/v1/members` would read as "you have no colleagues",
       // which is a statement about the business made from a request that never landed.
       unavailableReason={
-        members.error
+        teamError
           ? "Your team did not load. Reload to change owner."
-          : mayEditLead.reason
+          : editReason
       }
       // Per-ROW pending, not the mutation's global flag: one saving row must not freeze
       // every other row's controls.
-      disabled={!mayEditLead.allowed || rows.pendingFor(lead.id)}
-      onChange={(userId) => rows.edit(lead.id, { assigned_to: userId })}
+      disabled={!canEdit || edits().pendingFor(lead.id)}
+      onChange={(userId) => edits().edit(lead.id, { assigned_to: userId })}
       className={className}
     />
   );
@@ -183,7 +276,7 @@ export function useLeadRowKit({
         {headline ? chip : null}
         {lead.last_call_id ? (
           <Link
-            href={href(`/c/${session.orgSlug}/calls/${lead.last_call_id}`)}
+            href={href(`/c/${orgSlug}/calls/${lead.last_call_id}`)}
             title={words}
             className="-mx-1 block rounded-sm px-1 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
@@ -211,10 +304,9 @@ export function useLeadRowKit({
    * one failure at a time (one mutation, one error slot), so one place per row is the
    * honest number of places.
    */
-  const stageShown = columns.some((column) => column.kind === "fixed" && column.key === "status");
-  const failure = (lead: Lead) => <RowFailure row={rows} leadId={lead.id} />;
+  const failure = (lead: Lead) => <RowFailure row={edits()} leadId={lead.id} />;
   /** A refused stage says so under its own chip while that column is on screen. */
-  const stageRefused = (lead: Lead) => stageShown && rows.refusedFor(lead.id)?.status !== undefined;
+  const stageRefused = (lead: Lead) => stageShown && edits().refusedFor(lead.id)?.status !== undefined;
   const rowFailure = (lead: Lead) => (stageRefused(lead) ? null : failure(lead));
 
   /**
@@ -235,12 +327,12 @@ export function useLeadRowKit({
         return (
           <InlineName
             lead={lead}
-            href={href(`/c/${session.orgSlug}/leads/${lead.id}`)}
+            href={href(`/c/${orgSlug}/leads/${lead.id}`)}
             readAhead={readAhead?.(lead.id)}
-            canEdit={mayEditLead.allowed}
-            editReason={mayEditLead.reason}
-            saving={rows.savingFor(lead.id)?.name !== undefined}
-            onCommit={(name) => rows.edit(lead.id, { name })}
+            canEdit={canEdit}
+            editReason={editReason}
+            saving={edits().savingFor(lead.id)?.name !== undefined}
+            onCommit={(name) => edits().edit(lead.id, { name })}
             oneLine={oneLine}
           />
         );
@@ -265,8 +357,8 @@ export function useLeadRowKit({
         return (
           // Its words start where the column's name does, and its arrow is the one every other choice has.
           <span className="relative -ml-[5px] inline-flex items-center">
-            {ownerCell(lead, `${INLINE_EDIT} ${members.data ? "appearance-none pr-6!" : ""} hover:border-line`)}
-            {members.data ? (
+            {ownerCell(lead, `${INLINE_EDIT} ${team ? "appearance-none pr-6!" : ""} hover:border-line`)}
+            {team ? (
               <ChevronDown aria-hidden className="pointer-events-none absolute right-1.5 size-3.5 text-ink-muted" />
             ) : null}
           </span>
@@ -284,42 +376,7 @@ export function useLeadRowKit({
     }
   };
 
-  const maySelect = mayEditLead.allowed;
-  // Not memoised: `items` is `leads.data?.items ?? []`, a fresh array every render, so a
-  // `useMemo` keyed on it would recompute every render anyway while implying it did not.
-  const pageIds = items.map((lead) => lead.id);
-  const ticked = new Set(selection.wholeQuery ? pageIds : selection.ids);
-
-  const toggleRow = (leadId: string) =>
-    setSelection((prev) => {
-      // Ticking a row out of a whole-query selection narrows it back to THIS PAGE, and
-      // says so through the bar's sentence. Silently keeping the query scope while a row
-      // looks unticked would be the scope ambiguity in its most confusing form.
-      const base = prev.wholeQuery ? pageIds : prev.ids;
-      const next = base.includes(leadId)
-        ? base.filter((id) => id !== leadId)
-        : [...base, leadId];
-      return { ids: next, wholeQuery: false };
-    });
-
-
-  /**
-   * ONE OBJECT FOR A ROW, because the table and the phone list draw the same row. Built here
-   * because every gate on it (`maySelect`, `readOnly`, `canCall`) is an answer from
-   * `/v1/me` that this component already holds — see `leadRowKit.ts`.
-   */
-  const kit: LeadRowKit = {
-    columns,
-    items,
-    canCall,
-    maySelect,
-    readOnly,
-    ticked,
-    toggleRow,
-    // The table's own select-all is page-scoped; narrowing a whole-query selection by
-    // unticking a row lands here too, as an explicit page set (see `toggleRow`).
-    setTicked: (next) =>
-      setSelection(() => (next.size === 0 ? EMPTY_SELECTION : { ids: pageIds.filter((id) => next.has(id)), wholeQuery: false })),
+  return {
     renderCell,
     rowFailure,
     failure,
@@ -331,26 +388,8 @@ export function useLeadRowKit({
       </span>
     ),
     lastLine,
-    ownerCell,
-    statusCell: (lead, className) => (
-      <StatusSelect
-        value={lead.status}
-        labels={stageLabels}
-        label={`Stage for ${lead.name ?? lead.phone_e164}`}
-        disabled={rows.pendingFor(lead.id) || readOnly}
-        onChange={(next) => rows.edit(lead.id, { status: next })}
-        className={className}
-      />
-    ),
-    hrefFor: (lead) => href(`/c/${session.orgSlug}/leads/${lead.id}`),
-    readAhead,
-    callHref: (callId) => href(`/c/${session.orgSlug}/calls/${callId}`),
-    followUp,
+    hrefFor: (lead) => href(`/c/${orgSlug}/leads/${lead.id}`),
+    callHref: (callId) => href(`/c/${orgSlug}/calls/${callId}`),
     targetOf,
-    stageCount,
-    filtered,
-    askTerm,
-    onClearFilters,
   };
-  return kit;
 }

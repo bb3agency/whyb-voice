@@ -208,6 +208,16 @@ class Call(PKMixin, TimestampMixin, Base):
             "forwarding_test_id",
             postgresql_where=text("forwarding_test_id IS NOT NULL"),
         ),
+        # Calls whose English is still to be made (`workers/call_translation`).
+        Index(
+            "ix_calls_translation_open",
+            "tenant_id",
+            text("(COALESCE(started_at, created_at)) DESC"),
+            text("id DESC"),
+            postgresql_where=text(
+                "status = 'completed' AND translation_state IN ('pending', 'unavailable', 'failed')"
+            ),
+        ),
         # The Make a call screen's recent list: a few rows per account, newest first.
         Index(
             "ix_calls_placed_by_person",
@@ -586,6 +596,13 @@ class CallExtraction(PKMixin, TimestampMixin, Base):
         CheckConstraint(
             "unlisted IS NULL OR jsonb_typeof(unlisted) = 'object'", name="unlisted_shape"
         ),
+        # Readings that failed for the provider's sake (`workers/extraction_reread`).
+        Index(
+            "ix_call_extractions_unread",
+            "tenant_id",
+            "call_id",
+            postgresql_where=text("(errors ->> '_model') IS NOT NULL"),
+        ),
     )
 
     tenant_id: Mapped[UUID] = mapped_column(
@@ -750,6 +767,20 @@ class LeadEvent(PKMixin, TimestampMixin, Base):
     __tablename__ = "lead_events"
     __table_args__ = (
         CheckConstraint(f"type IN {LEAD_EVENT_TYPES!r}", name="type_enum"),
+        # Who became a lead is read from the stage moves (`crm/lead_definition`).
+        Index(
+            "ix_lead_events_status_moves",
+            "tenant_id",
+            "lead_id",
+            postgresql_where=text("type = 'status_change'"),
+        ),
+        # The recent notes, for the bell and "what needs you".
+        Index(
+            "ix_lead_events_notes_recent",
+            "tenant_id",
+            "created_at",
+            postgresql_where=text("type = 'note'"),
+        ),
         # The missed-call messages still open (`workers/caller_messages.sweep_caller_messages`).
         Index(
             "ix_lead_events_caller_message_open",

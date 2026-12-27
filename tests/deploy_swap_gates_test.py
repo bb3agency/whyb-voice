@@ -57,6 +57,9 @@ die()  { printf '[abort] %s\n' "$*" >&2; exit 1; }
 step() { log "$1"; }
 sleep() { :; }
 voice_only() { false; }
+# Replaced in place unless a test says otherwise; `deploy_no_gap_test` has the other way.
+can_run_beside() { return 1; }
+stop_web_beside() { :; }
 """
 
 

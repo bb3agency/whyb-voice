@@ -5,6 +5,8 @@ import { API_BASE, apiRequest, apiUpload, type Session } from "@/lib/api/client"
 import { ROTATION_DRAIN_CAP_MS, createRealmAuthn } from "@/lib/authn/realm";
 import { useRealmSession } from "@/lib/authn/useRealmSession";
 
+import { requestPath } from "./requestPath";
+
 /**
  * The `/v1/**` data requests and the realm whose cookie they carry.
  *
@@ -30,11 +32,10 @@ function deferredFetch(): Pending[] {
   vi.stubGlobal(
     "fetch",
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
       return new Promise<Response>((resolve, reject) => {
         init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
         pending.push({
-          path: url.startsWith(API_BASE) ? url.slice(API_BASE.length) : url,
+          path: requestPath(input),
           resolve: (body, responseInit) =>
             resolve(
               new Response(JSON.stringify(body), {

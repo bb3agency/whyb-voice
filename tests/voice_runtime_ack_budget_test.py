@@ -110,6 +110,11 @@ class _Trips:
         self.enqueues: list[str] = []
 
 
+@pytest.fixture(autouse=True)
+def _slow_acks_page_nobody() -> None:
+    """The budget is this file's subject, so it stands here as it ships."""
+
+
 @pytest.fixture
 def trips(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Trips]:
     """Counts DB statements, Redis commands and ARQ enqueues for the code under test.

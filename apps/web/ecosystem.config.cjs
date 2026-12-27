@@ -25,10 +25,13 @@ module.exports = {
       // The name `vps-deploy.sh` reloads and `runbooks/database-restore.md` starts. It is
       // the identifier, so it is not decorative — changing it here changes two runbooks.
       name: "whyb-web",
-      // `pnpm` rather than `next` directly: the binary lives in the workspace's virtual
-      // store, and resolving it by hand is how a path breaks on the next install.
-      script: "pnpm",
-      args: "start",
+      // `next` itself and not `pnpm start`: pnpm stays in memory for as long as its child runs.
+      // The path is the package's own link in this folder, which every install makes.
+      //
+      // `--keepAliveTimeout` (milliseconds) is above what nginx keeps an idle connection for
+      // (60s, infra/nginx/whyb.conf.template). Node's own five seconds closed them first.
+      script: "node_modules/next/dist/bin/next",
+      args: "start --keepAliveTimeout 75000",
       cwd: __dirname,
 
       // ONE INSTANCE, deliberately. Next's own server is not the bottleneck here — the

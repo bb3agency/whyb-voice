@@ -23751,6 +23751,11 @@
             ],
             "title": "Next Attempt At"
           },
+          "number_gone": {
+            "default": false,
+            "title": "Number Gone",
+            "type": "boolean"
+          },
           "outcome": {
             "enum": [
               "connected",
@@ -94019,7 +94024,7 @@
     },
     "/v1/admin/client-health": {
       "get": {
-        "description": "Every live client account with at least one live signal, ranked by how much is broken: the account with the most `stop` signals first, then the most `warn`. An account with nothing wrong is ABSENT \u2014 this is an exception report, not the client directory (`GET /v1/admin/tenants` is the roster). Signals are composed from the same predicates that refuse the client's dial, so the board cannot say an account is fine while the client is looking at a refusal. `calls_basis` says whether the call-volume comparison is entitled to be made at all; a trend must never be rendered on any value but `measured`. The board is computed by a background job every two minutes; `computed_at` says when. With no fresh board one request computes it and others get a retryable 503 `client_health_computing`.",
+        "description": "Every live client account with at least one live signal, ranked by how much is broken: the account with the most `stop` signals first, then the most `warn`. An account with nothing wrong is ABSENT \u2014 this is an exception report, not the client directory (`GET /v1/admin/tenants` is the roster). Signals are composed from the same predicates that refuse the client's dial, so the board cannot say an account is fine while the client is looking at a refusal. `calls_basis` says whether the call-volume comparison is entitled to be made at all; a trend must never be rendered on any value but `measured`. The board is computed by a background job every two minutes while it is read and every half hour while it is not; `computed_at` says when. With no such board one request computes it and others get a retryable 503 `client_health_computing`.",
         "operationId": "read_client_health_v1_admin_client_health_get",
         "responses": {
           "200": {
@@ -104862,7 +104867,7 @@
     },
     "/v1/agents/stats": {
       "get": {
-        "description": "One row per agent INCLUDING the archived ones, which is the opposite default to the\nroster above and is not an inconsistency.\n\nThe roster answers \"what can I work with\", so the archive is noise. This answers \"what\nhas happened\", and an archived agent's history is the largest part of the answer \u2014 a\nclient who retired their old receptionist last week still needs the 4,000 calls it took\nto be somewhere. Nothing here is unbounded either way: it is one row per agent, and the\nagent list is what the `LIMIT` bounds.\n\nTWO QUERIES, NOT ONE, and the reason is which columns the tag counts would force into a\nGROUP BY. Counting outcomes in the first statement means naming each tag in a\n`FILTER (WHERE outcome_tag = '...')`, which retypes a vocabulary that already exists as\na `Literal` (D-104) \u2014 the second statement groups by the tag instead, so the four names\nappear nowhere in this file's SQL and a fifth outcome needs no edit here at all.\n\nLEFT JOINed from `agents`, so an agent that has never taken a call is a row of zeroes\nrather than a gap the caller has to interpret.",
+        "description": "One row per agent INCLUDING the archived ones, which is the opposite default to the\nroster above and is not an inconsistency.\n\nThe roster answers \"what can I work with\", so the archive is noise. This answers \"what\nhas happened\", and an archived agent's history is the largest part of the answer \u2014 a\nclient who retired their old receptionist last week still needs the 4,000 calls it took\nto be somewhere. Nothing here is unbounded either way: it is one row per agent, and the\nagent list is what the `LIMIT` bounds.\n\nONE PASS OVER THE CALLS, grouped by agent and by tag, and folded here. Grouping by the\ntag keeps its vocabulary out of the SQL (a `Literal`, D-104): a fifth outcome needs no\nedit here, where a `FILTER (WHERE outcome_tag = '...')` each would.\n\nLEFT JOINed from `agents`, so an agent that has never taken a call is a row of zeroes\nrather than a gap the caller has to interpret.",
         "operationId": "agent_stats_v1_agents_stats_get",
         "parameters": [
           {

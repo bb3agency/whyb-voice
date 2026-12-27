@@ -21,6 +21,7 @@ present, and each one is written as the failure it prevents:
 
 from __future__ import annotations
 
+import asyncio
 import json
 import uuid
 from collections.abc import AsyncIterator
@@ -406,6 +407,7 @@ async def test_a_phone_system_that_does_not_answer_is_asked_over_several_runs(
     engine = _StubEngine(refuse={refs[0]})
     monkeypatch.setattr(dial_recall, "get_engine", lambda: engine)
     monkeypatch.setattr(dial_recall, "RECALL_RUN", timedelta(0))
+    monkeypatch.setattr(dial_recall, "RECALLS_AT_ONCE", 1)
     await halt.queue_dial_recall()
     assert await _until_quiet(queue) == 3
     assert engine.stopped == refs[1:]
@@ -449,6 +451,7 @@ async def test_a_second_press_part_way_through_takes_over_at_the_next_dial(
         return await stop(call_id)
 
     monkeypatch.setattr(engine, "end_call", pressed_again_during_the_first)
+    monkeypatch.setattr(dial_recall, "RECALLS_AT_ONCE", 1)
     monkeypatch.setattr(dial_recall, "get_engine", lambda: engine)
     await halt.queue_dial_recall()
     assert await dial_recall.recall_queued_dials({}, queue.pop(0)) == "superseded"
@@ -500,6 +503,35 @@ async def test_a_dial_another_recall_has_stopped_is_not_called_unstoppable(
     await halt.queue_dial_recall()
     await _until_quiet(queue)
     assert told == []
+
+
+async def test_fifty_ringing_phones_are_stopped_before_they_ring_out(
+    monkeypatch: pytest.MonkeyPatch, queue: list[dict[str, Any]], told: list[tuple[str, str]]
+) -> None:
+    """A stop waits on the phone company, so they are asked for several at a time, each once, and
+    one that fails holds up none of the others."""
+    refs = [f"ex-{uuid.uuid4().hex[:8]}" for _ in range(50)]
+    tenant_id, _ = await _tenant_with_dials([{"engine_call_id": ref} for ref in refs])
+    await _only_this_client(monkeypatch, tenant_id)
+    engine = _StubEngine(refuse={refs[3]})
+    stop = engine.end_call
+    at_once = most = 0
+
+    async def slowly(call_id: str) -> RecallOutcome:
+        nonlocal at_once, most
+        at_once += 1
+        most = max(most, at_once)
+        await asyncio.sleep(0.05)
+        at_once -= 1
+        return await stop(call_id)
+
+    monkeypatch.setattr(engine, "end_call", slowly)
+    monkeypatch.setattr(dial_recall, "get_engine", lambda: engine)
+    await halt.queue_dial_recall()
+    await _until_quiet(queue)
+    assert sorted(engine.stopped) == sorted(set(refs) - {refs[3]})
+    assert most == dial_recall.RECALLS_AT_ONCE
+    assert [code for code, _ in told] == ["dial_recall_unstopped"]
 
 
 async def test_a_released_platform_recalls_nothing(monkeypatch: pytest.MonkeyPatch) -> None:

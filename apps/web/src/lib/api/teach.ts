@@ -21,6 +21,7 @@ import { apiRequest, apiUpload, type Session } from "./client";
 import { goneIsDone } from "./gone";
 import { untilRefused } from "./queryRetry";
 import type { components } from "./schema";
+import { knowsKey } from "./sharedKeys";
 import { noteStillInScripts, type Removed } from "./stillInScripts";
 
 type Schemas = components["schemas"];
@@ -36,9 +37,6 @@ export type TestCases = Schemas["TestCasesOut"];
 export type CaseDraft = Schemas["CaseDraftOut"];
 export type TryChatReply = Schemas["TryChatOut"];
 
-
-
-export const knowsKey = (slug: string) => ["kb-knows", slug] as const;
 const teachingKey = (slug: string, id: string | null) => ["kb-teaching", slug, id] as const;
 const casesKey = (slug: string, agentId: string) => ["agent-test-cases", slug, agentId] as const;
 

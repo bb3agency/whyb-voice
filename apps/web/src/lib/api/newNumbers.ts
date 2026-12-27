@@ -8,7 +8,7 @@
 
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 
-import { adminSession, confirmedAdminRequest, lastNumberConfirmation, releaseNumberConfirmation } from "./admin";
+import { adminSession, confirmedAdminRequest, lastNumberConfirmation, releaseNumberConfirmation } from "./operatorSession";
 import { apiRequest, type Session } from "./client";
 import type { components } from "./schema";
 

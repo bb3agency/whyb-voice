@@ -1,7 +1,7 @@
 "use client";
 
 import { Languages } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { AgentMark } from "@/components/console/agentMark";
 import { Section } from "@/components/console/section";
@@ -16,6 +16,7 @@ import { spokenClock } from "@/lib/callMoments";
 import { activeTurnIdx, groupTurns, isEnglishCall, langAttr, languageName, type PressedLine } from "@/lib/callReview";
 import { useLook } from "@/lib/look";
 import { lookup } from "@/lib/lookup";
+import { usePlayhead, type Playhead } from "@/lib/playhead";
 
 import type { CallView } from "./callEnglish";
 import { SPEAKERS } from "./speakers";
@@ -84,24 +85,28 @@ export function TranscriptCard({
   /** A finished call with no audio says so where the player would be. */
   noRecording: boolean;
   audioLoaded: boolean;
-  playhead: number | null;
+  playhead: Playhead | null;
   onSeek: (ms: number) => void;
   /**
    * Inside its own scrolling panel (the call screen from `page-lg`, F-3): the player sticks
    * to the panel's top rather than to `<main>`'s.
    */
   contained?: boolean;
-  /** Drawn under a line: the key moments that belong to it. */
+  /** Drawn under a line: the key moments that belong to it. The same function while they are the same. */
   marker?: (turn: Turn) => ReactNode;
   className?: string;
 }) {
   // The line last pressed, so a line that plays from the one before it is the one lit.
   const [pressed, setPressed] = useState<PressedLine | null>(null);
-  const active = activeTurnIdx(turns, playhead === null ? null : playhead * 1000, pressed);
-  const seekLine = (idx: number, ms: number) => {
-    setPressed({ idx, fromMs: ms });
-    onSeek(ms);
-  };
+  const active = usePlayhead(playhead, (seconds) => activeTurnIdx(turns, seconds === null ? null : seconds * 1000, pressed));
+  const seekLine = useCallback(
+    (idx: number, ms: number) => {
+      setPressed({ idx, fromMs: ms });
+      onSeek(ms);
+    },
+    [onSeek],
+  );
+  const groups = useMemo(() => groupTurns(turns), [turns]);
   const listRef = useFollowAlong(active);
   const look = useLook();
   const englishCall = isEnglishCall(detail.language);
@@ -139,14 +144,13 @@ export function TranscriptCard({
           <div
             className={`sticky -top-4 z-sticky border-b border-line bg-surface pb-3 pt-3 ${look && contained ? "-mx-(--panel-x) px-(--panel-x)" : "-mx-1 px-1"} ${contained ? "lg:top-0" : "lg:-top-8"}`}
           >
-            {beside ? (
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                {player}
-                {languageSwitch}
-              </div>
-            ) : (
-              player
-            )}
+            {/* The player stands in one place whichever way the row is drawn. Taken out and put back as its
+                link was renewed, it forgot that it had renewed it once, and a recording that would not play
+                asked for a new link eight times a second for as long as the page was open. */}
+            <div className={beside ? "flex flex-wrap items-center justify-between gap-x-4 gap-y-2" : undefined}>
+              {player}
+              {beside ? languageSwitch : null}
+            </div>
           </div>
         ) : noRecording ? (
           <p className="text-meta text-ink-faint">There is no recording of this call.</p>
@@ -179,7 +183,7 @@ export function TranscriptCard({
           <EnglishUnavailable state={missing} language={detail.language} retry={english} />
         ) : (
           <ol ref={listRef} className="space-y-5" aria-label="The conversation, line by line">
-            {groupTurns(turns).map((group) => {
+            {groups.map((group) => {
               const agent = group.speaker === "agent";
               return (
                 <li key={group.turns[0].idx} className={agent ? "flex items-start gap-2.5" : "flex justify-end"}>
@@ -201,8 +205,8 @@ export function TranscriptCard({
                         english={showEnglish}
                         seekable={audioLoaded && playFrom(turn) != null}
                         active={active === turn.idx}
-                        onSeek={(ms) => seekLine(turn.idx, ms)}
-                        marker={marker?.(turn)}
+                        onSeek={seekLine}
+                        marker={marker}
                       />
                     ))}
                   </div>
@@ -406,9 +410,10 @@ function lineClock(turn: Turn): string {
 /**
  * One line. A bubble is a button only when it can do something — the audio is loaded AND
  * the line has somewhere to play from; otherwise it is text, never a control that silently
- * does nothing.
+ * does nothing. Drawn again only when something of its own changes: a long call has hundreds,
+ * and playing it moves the light from one to the next.
  */
-function Bubble({
+const Bubble = memo(function Bubble({
   turn,
   agent,
   first,
@@ -427,8 +432,8 @@ function Bubble({
   english: boolean;
   seekable: boolean;
   active: boolean;
-  onSeek: (ms: number) => void;
-  marker?: ReactNode;
+  onSeek: (idx: number, ms: number) => void;
+  marker?: (turn: Turn) => ReactNode;
 }) {
   const clock = lineClock(turn);
   const from = playFrom(turn);
@@ -466,7 +471,7 @@ function Bubble({
         <button
           type="button"
           data-turn={turn.idx}
-          onClick={() => onSeek(from)}
+          onClick={() => onSeek(turn.idx, from)}
           aria-label={playLabel(turn, from)}
           aria-describedby={wordsId}
           aria-current={active ? "true" : undefined}
@@ -485,10 +490,10 @@ function Bubble({
           Caller spoke over this part.
         </p>
       )}
-      {marker}
+      {marker?.(turn)}
     </div>
   );
-}
+});
 
 /**
  * Keeps the line being played in view while the reader is following it. It only moves

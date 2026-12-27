@@ -1807,6 +1807,33 @@ def bracketed(reply: str) -> list[str]:
 NUMBER_READ_DIGITS: Final = 4
 
 
+_PUTS_OFF: Final = _LivePattern(
+    lambda: _extend(_say("turn_checks._PUTS_OFF.english"), "turn_checks._PUTS_OFF"), re.IGNORECASE
+)
+_WRONG_NUMBER: Final = _LivePattern(
+    lambda: _extend(_say("turn_checks._WRONG_NUMBER.english"), "turn_checks._WRONG_NUMBER"),
+    re.IGNORECASE,
+)
+_SPEAKS_TO_US: Final = _LivePattern(
+    lambda: _extend(_say("turn_checks._SPEAKS_TO_US.english"), "turn_checks._SPEAKS_TO_US"),
+    re.IGNORECASE,
+)
+
+
+def may_end_on(said: str) -> bool:
+    """A goodbye is a right answer to `said`, though it is none itself: a wrong number, whatever
+    they ask beside it, or a caller who is busy or puts it off and asks nothing."""
+    return _WRONG_NUMBER.search(said) is not None or (
+        _PUTS_OFF.search(said) is not None and not asks_question(said)
+    )
+
+
+def speaks_to_us(said: str) -> bool:
+    """The last thing `said` is plainly for the agent: a polite request, or what they need."""
+    parts = sentences(said)
+    return bool(parts) and _SPEAKS_TO_US.search(parts[-1]) is not None
+
+
 def _closes_call(said: str) -> bool:
     return bool(_CALLER_CLOSES.search(said) or caller_signs_off(said)) and not caller_asks(said)
 
@@ -1949,10 +1976,11 @@ def claims_done(text: str, *, caller_said: str = "") -> bool:
 # - Telugu: the question by the founder's lists alone: one of the done-words a caller
 #   answers with (`_CALLER_DONE`) asked with a yes/no ending (`_TE_YES_NO_ENDINGS`) in place
 #   of its last letters, or a short yes/no question naming a word of the instruction before
-#   it. The instruction is not read by its words (no list of Telugu instruction forms
-#   exists), so any statement before such a question counts, and a question about something
-#   else ("Android or iPhone?", a question word, a choice) never does.
-# - Hindi: a done-word from the same list said in the question ("ho gaya?").
+#   it. The instruction is read by its last word, a polite request (`_REQUEST_WORD`), so a
+#   statement before the question ("we sent you a message. Did it come?") is not one, and a
+#   question about something else ("Android or iPhone?", a question word, a choice) never is.
+# - Hindi: the same request ending, and a done-word from the same list in the question
+#   ("ho gaya?").
 # - Any other language: only an English action or done-word written in it.
 
 #: The English of asking whether an action is done or its result shows: "Did it open?",
@@ -2011,11 +2039,20 @@ def _names_the_step(question: str, instruction: str) -> bool:
     return any(w[:_STEM_CHARS] in told for w in asked)
 
 
+#: A Telugu or Hindi word that ends a sentence as a polite request ("press", "open").
+_REQUEST_WORD: Final = _LivePattern(lambda: _extend("(?!)", "script_lint._PLAIN_ENDINGS"))
+#: The same ending on a verb that tells something ("it is ready, sir").
+_POLITE_STATEMENT: Final = _LivePattern(lambda: _say("turn_checks._POLITE_STATEMENT"))
+
+
 def _gives_action(clause: str) -> bool:
     # "OK." before a question gives nobody anything to do.
     if is_question(clause) or only_reaction(clause):
         return False
-    return has_indic_letters(clause) or tells_caller_to_act(clause)
+    if not has_indic_letters(clause):
+        return tells_caller_to_act(clause)
+    word = _last_word(clause)
+    return _REQUEST_WORD.fullmatch(word) is not None and _POLITE_STATEMENT.search(word) is None
 
 
 def asks_done_too_soon(reply: str) -> str | None:
@@ -3327,6 +3364,7 @@ def conversation_problems(
         if (
             _GOODBYE.search(reply)
             and said.strip()
+            and not may_end_on(said)
             and (caller_asks(said) or (not _closes_call(said) and _carried_on(exchanges, position)))
         ):
             found.setdefault(

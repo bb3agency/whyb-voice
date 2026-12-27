@@ -27,6 +27,7 @@ from __future__ import annotations
 import ast
 import re
 import unicodedata
+from functools import cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -176,6 +177,7 @@ def indic(text: str) -> bool:
     )
 
 
+@cache
 def hits(path: Path) -> tuple[list[str], list[str]]:
     rel = path.relative_to(ROOT).as_posix()
     trade: list[str] = []

@@ -35,6 +35,7 @@ import pytest
 from apps.api.db.session import untenanted_session
 from apps.api.reliability.service import enqueue_outbox, enqueue_outbox_once
 from apps.workers import retention
+from apps.workers.fleet_walk import WalkBudget
 from sqlalchemy import text
 
 RUN = uuid.uuid4().hex[:12]
@@ -372,3 +373,48 @@ async def test_a_finished_live_apply_is_forgotten_and_one_an_agent_still_shows_i
                 text("DELETE FROM live_apply_runs WHERE id = ANY(:ids)"),
                 {"ids": list(ids.values())},
             )
+
+
+@pytest.mark.asyncio
+async def test_a_day_of_more_than_one_rounds_messages_is_forgotten_the_same_night(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One round is one client's share of the retention night, and every client writes here."""
+    monkeypatch.setattr(retention, "SWEEP_BATCH_ROWS", 2)
+    monkeypatch.setattr(retention, "TENANT_ROW_BUDGET", 2)
+    fired: list[str] = []
+    monkeypatch.setattr(retention, "alert", lambda _kind, code, **_k: fired.append(code))
+    rows = [
+        await _seed_outbox(
+            status="published",
+            age=retention.RELIABILITY_PRUNE_AFTER + timedelta(days=1),
+            dedupe_key=_key(f"rounds-{n}"),
+        )
+        for n in range(5)
+    ]
+    totals = json.loads(await retention.prune_reliability_tables({}))
+    assert [await _survives(row) for row in rows] == [False] * 5
+    assert (totals["outbox_pruned"] >= 5, totals["deferred"], fired) == (True, 0, [])
+
+
+@pytest.mark.asyncio
+async def test_a_night_that_ends_with_messages_left_says_so(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(retention, "SWEEP_BATCH_ROWS", 1)
+    monkeypatch.setattr(retention, "TENANT_ROW_BUDGET", 1)
+    monkeypatch.setattr(retention, "WalkBudget", lambda: WalkBudget(timedelta(0)))
+    fired: list[str] = []
+    monkeypatch.setattr(retention, "alert", lambda _kind, code, **_k: fired.append(code))
+    for n in range(3):
+        await _seed_outbox(
+            status="published",
+            age=retention.RELIABILITY_PRUNE_AFTER + timedelta(days=1),
+            dedupe_key=_key(f"late-{n}"),
+        )
+    totals = json.loads(await retention.prune_reliability_tables({}))
+    assert (totals["outbox_pruned"], totals["deferred"], fired) == (
+        1,
+        1,
+        ["reliability_prune_behind"],
+    )

@@ -63,6 +63,7 @@ PERMISSIONS
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from typing import Annotated
 from uuid import UUID
@@ -80,7 +81,8 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.crm import service as crm
 from apps.api.crm.schemas import CallDetailOut
-from apps.api.db.session import tenant_session
+from apps.api.db.holding import clients_holding
+from apps.api.db.session import enter_tenant, tenant_session, untenanted_session
 from apps.api.quality import sampling
 from apps.api.quality.models import QA_VERDICTS, Verdict
 
@@ -289,41 +291,64 @@ async def list_qa_samples(
         # rather than an exact match that silently finds nothing.
         week -= timedelta(days=week.weekday())
     flt = sampling.QueueFilter(status=status, verdict=verdict, week_start=week)
-    # Each tenant contributes its first `offset + limit` matching rows in the merge order;
-    # the global page is then exactly rows [offset, offset + limit) of the merged list.
     window = offset + limit
     clients: list[QaQueueClient] = []
     weeks: set[date] = set()
     rows: list[QaSampleOut] = []
     total = 0
     waiting_total = 0
+    drawn = await sampling.fleet_counts(session)
+    #: Who has matching calls in one draw week under one name: the queue's own groups.
+    groups: dict[tuple[int, str], list[tuple[UUID, str, str, date, int]]] = {}
+    sign = 1 if order == "oldest" else -1
     for tid, name, slug in await _directory(session):
-        async with tenant_session(tid) as scoped:
-            counts = await sampling.queue_counts(scoped, flt, weeks=QUEUE_WEEKS)
-            wanted = tenant_id is None or tenant_id == tid
-            found = (
-                await sampling.list_samples(scoped, flt=flt, order=order, limit=window)
-                if wanted and counts.matching
-                else []
+        counts = drawn.get(tid)
+        if counts is None:
+            continue
+        clients.append(
+            QaQueueClient(
+                tenant_id=tid,
+                tenant_name=name,
+                tenant_slug=slug,
+                waiting=sum(c.sampled for c in counts if c.verdict is None),
+                sampled=sum(c.sampled for c in counts),
             )
-        if counts.sampled:
-            clients.append(
-                QaQueueClient(
-                    tenant_id=tid,
-                    tenant_name=name,
-                    tenant_slug=slug,
-                    waiting=counts.waiting,
-                    sampled=counts.sampled,
+        )
+        weeks.update(c.week_start for c in counts)
+        waiting_total += clients[-1].waiting
+        if tenant_id is not None and tenant_id != tid:
+            continue
+        for week_start in {c.week_start for c in counts}:
+            matching = sum(c.sampled for c in counts if c.week_start == week_start and flt.takes(c))
+            if matching:
+                total += matching
+                groups.setdefault((sign * week_start.toordinal(), name.casefold()), []).append(
+                    (tid, name, slug, week_start, matching)
                 )
-            )
-        weeks.update(counts.weeks)
-        waiting_total += counts.waiting
-        if wanted:
-            total += counts.matching
-        rows += [_out(row, tenant_id=tid, name=name, slug=slug) for row in found]
+    # Only the groups this page reaches are read, in the queue's order; `passed` counts those
+    # before it, of which no call is.
+    passed = seen = 0
+    async with untenanted_session() as scoped:
+        for _, holders in sorted(groups.items(), key=lambda group: group[0]):
+            size = sum(matching for *_, matching in holders)
+            if seen >= window:
+                break
+            seen += size
+            if seen <= offset:
+                passed += size
+                continue
+            for tid, name, slug, week_start, _matching in holders:
+                await enter_tenant(scoped, tid)
+                found = await sampling.list_samples(
+                    scoped,
+                    flt=replace(flt, week_start=week_start),
+                    order=order,
+                    limit=window,
+                )
+                rows += [_out(row, tenant_id=tid, name=name, slug=slug) for row in found]
     rows.sort(key=_queue_key(order))
     return QaQueuePage(
-        items=rows[offset:window],
+        items=rows[offset - passed : window - passed],
         total=total,
         offset=offset,
         limit=limit,
@@ -342,7 +367,10 @@ async def _locate(
     URL: an id the caller supplies alongside the row it names is a second source of truth
     about ownership, and the two can disagree. RLS answers the question instead.
     """
+    holding = await clients_holding(directory, "qa_sample", [str(sample_id)])
     for tenant_id, name, slug in await _directory(directory):
+        if tenant_id not in holding:
+            continue
         async with tenant_session(tenant_id) as scoped:
             row = await sampling.find_sample(scoped, sample_id)
         if row is not None:

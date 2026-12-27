@@ -2,8 +2,9 @@ import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-quer
 import { act, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { API_BASE, apiRequest, type Session } from "@/lib/api/client";
+import { apiRequest, type Session } from "@/lib/api/client";
 import { useLiveUpdates } from "@/lib/live/useLiveUpdates";
+import { requestPath } from "./requestPath";
 
 /**
  * The live stream's `ready` and a page's first reads (D-774, D-787).
@@ -34,7 +35,7 @@ function fakeApi() {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const path = String(input).replace(API_BASE, "");
+      const path = requestPath(input);
       if (path === "/v1/live") {
         let mine: ReadableStreamDefaultController<Uint8Array> | null = null;
         const body = new ReadableStream<Uint8Array>({

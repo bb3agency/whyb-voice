@@ -1,10 +1,11 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import CallerNoticePage from "@/app/c/[slug]/caller-notice/page";
 import { printableClone } from "@/components/noticeDocument";
 import type { CallerNotice } from "@/lib/api/callerNotice";
 import type { Me } from "@/lib/api/client";
+import { CONSOLE_MARK } from "@/lib/api/early";
 import { endonym } from "@/lib/languageNames";
 
 import { expectNoA11yViolations } from "./a11y";
@@ -271,7 +272,10 @@ describe("the caller-notice draft", () => {
     fireEvent.change(screen.getAllByLabelText("Your registered business name")[0], {
       target: { value: "Sunrise Dental Care" },
     });
-    expect(window.localStorage.length).toBe(0);
+    // Long enough for the draft to have been written, had it been ("keeps typed blanks" above).
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    // Nothing at all but the mark that a console was open here, which says nothing of whose.
+    expect({ ...window.localStorage }).toEqual({ [CONSOLE_MARK]: "1" });
   });
 
   it("has no accessibility violations", async () => {

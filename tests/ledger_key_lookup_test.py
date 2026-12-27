@@ -15,8 +15,10 @@ from decimal import Decimal
 from typing import Any
 
 from apps.api.billing.attribution import _WALLET_DEBITS_SQL
-from apps.api.billing.models import LEDGER_KEY_SINCE_SQL
-from apps.api.billing.service import read_entry_by_ref
+from apps.api.billing.lots import AiAssistDemand
+from apps.api.billing.models import LEDGER_KEY_SINCE, LEDGER_KEY_SINCE_SQL
+from apps.api.billing.number_rental import rental_collected, today_ist
+from apps.api.billing.service import read_entry_by_ref, record_usage_from_lots
 from apps.api.db.session import get_engine, tenant_session
 from scripts.reconcile_credit_ledger import LEDGER_UNIQUE_INDEX_CUTOFF
 from sqlalchemy import event, text
@@ -59,7 +61,7 @@ async def test_the_bound_is_the_keys_own_cutoff() -> None:
             )
         ).scalar_one()
         bound = (await session.execute(text(f"SELECT {LEDGER_KEY_SINCE_SQL}"))).scalar_one()
-    assert bound == LEDGER_UNIQUE_INDEX_CUTOFF
+    assert bound == LEDGER_UNIQUE_INDEX_CUTOFF == LEDGER_KEY_SINCE
     assert "occurred_at >= '2026-08-11 08:07:00+00'" in predicate, predicate
 
 
@@ -74,7 +76,12 @@ async def test_an_entry_on_either_side_of_the_cutoff_is_found() -> None:
         none = await read_entry_by_ref(session, tenant_id=tenant_id, reason="topup", ref=new_ref)
         debits = (
             await session.execute(
-                text(_WALLET_DEBITS_SQL), {"tid": tenant_id, "refs": [old_ref, new_ref]}
+                text(_WALLET_DEBITS_SQL),
+                {
+                    "tid": tenant_id,
+                    "refs": [old_ref, new_ref],
+                    "since": LEDGER_UNIQUE_INDEX_CUTOFF - timedelta(days=30),
+                },
             )
         ).all()
     assert old is not None and old.entry_id == old_id
@@ -83,7 +90,8 @@ async def test_an_entry_on_either_side_of_the_cutoff_is_found() -> None:
     assert {str(r[0]): r[1] for r in debits} == {old_ref: Decimal("2.50"), new_ref: Decimal("2.50")}
 
 
-async def test_both_lookups_read_the_key() -> None:
+async def test_every_lookup_reads_the_key() -> None:
+    """The one before a debit runs on every charged call, the rent's on every number every day."""
     tenant_id = await _tenant()
     ref = str(uuid.uuid4())
     await _debit(tenant_id, ref, before_cutoff=False)
@@ -98,10 +106,23 @@ async def test_both_lookups_read_the_key() -> None:
     try:
         async with tenant_session(tenant_id) as session:
             await read_entry_by_ref(session, tenant_id=tenant_id, reason="usage", ref=ref)
-            await session.execute(text(_WALLET_DEBITS_SQL), {"tid": tenant_id, "refs": [ref]})
+            await session.execute(
+                text(_WALLET_DEBITS_SQL),
+                {"tid": tenant_id, "refs": [ref], "since": LEDGER_UNIQUE_INDEX_CUTOFF},
+            )
+            replay = await record_usage_from_lots(
+                session, tenant_id=tenant_id, ref=ref, demand=AiAssistDemand(credits=Decimal("1"))
+            )
+            await rental_collected(
+                session,
+                tenant_id=tenant_id,
+                number_id=uuid.uuid4(),
+                period_start=today_ist(),
+            )
     finally:
         event.remove(sync_engine, "before_cursor_execute", capture)
-    assert len(captured) == 2
+    assert not replay.charged
+    assert len(captured) == 4
 
     async with tenant_session(tenant_id) as session:
         connection = await session.connection()

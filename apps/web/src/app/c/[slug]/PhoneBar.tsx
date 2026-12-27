@@ -18,11 +18,11 @@
  * every other screen.
  */
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LayoutDashboard, Logs, Menu as MenuIcon, Users } from "lucide-react";
 import type { ComponentType } from "react";
 
+import { AheadLink } from "@/components/console/aheadLink";
 import { SHELL_BAR_ATTR } from "@/components/copilot/useSheetFit";
 import { PipIcon } from "@/components/illustration/pip";
 import { useClientRealm } from "@/lib/api/session";
@@ -93,7 +93,7 @@ export function PhoneBar({ slug, onMore }: { slug: string; onMore: () => void })
         const active = phoneTabActive(pathname, slug, tab.path);
         const open = active && !pipOpen;
         return (
-          <Link
+          <AheadLink
             key={tab.path}
             href={href(`/c/${slug}${tab.path}`)}
             onClick={closeAssistant}
@@ -106,7 +106,7 @@ export function PhoneBar({ slug, onMore }: { slug: string; onMore: () => void })
             {/* Not `aria-current`: the sidebar's row is the page's one "you are here", and
                 two would contradict each other wherever both are in the tree. */}
             {active ? <span className="sr-only"> (this page)</span> : null}
-          </Link>
+          </AheadLink>
         );
       })}
       <button

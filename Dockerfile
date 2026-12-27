@@ -64,9 +64,8 @@ ENV UV_COMPILE_BYTECODE=1 \
 
 WORKDIR /app
 
-# Phase 1: third-party dependencies only. `--no-install-workspace` skips every workspace
-# member, so this layer is invalidated ONLY by uv.lock or a pyproject — not by app code,
-# which is what makes a code-only deploy a sub-minute build instead of a full resolve.
+# The virtualenv, from the lockfile and the members' manifests alone, so this stage is run again
+# only when one of those changes and a code-only deploy finds it in the build cache.
 #
 # THE SYNC TARGET IS THE WORKSPACE ROOT, WHOSE `dependencies` ARE EXACTLY THE THREE
 # MEMBERS THIS IMAGE RUNS (D-667). Not a repeated `--package`: uv only accepts that on sync
@@ -88,15 +87,13 @@ COPY apps/api/pyproject.toml apps/api/pyproject.toml
 COPY apps/voice-runtime/pyproject.toml apps/voice-runtime/pyproject.toml
 COPY apps/workers/pyproject.toml apps/workers/pyproject.toml
 COPY packages/shared/pyproject.toml packages/shared/pyproject.toml
-RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --group errors --no-install-workspace
-
-# Phase 2: the workspace. `whyb-shared` is the only DISTRIBUTION here (hatchling build
-# backend); apps/* are `package = false` virtual members, which is why PYTHONPATH below is
-# /app rather than a site-packages install.
+# `whyb-shared` is the only DISTRIBUTION here (hatchling build backend); apps/* are
+# `package = false` virtual members, which is why PYTHONPATH below is /app rather than a
+# site-packages install. An editable install records where the package is and nothing of what is
+# in it, so an empty one stands in for it here and the `code` stage's tree lands over it.
 #
-# BOTH OF THEM RUN FROM SOURCE, and this comment used to imply otherwise. `uv sync`
-# installs a workspace distribution EDITABLE, so site-packages gets no package — it gets
+# BOTH OF THEM RUN FROM SOURCE. `uv sync` installs a workspace distribution EDITABLE, so
+# site-packages gets no package — it gets
 # `_editable_impl_whyb_shared.pth`, whose whole content is one absolute path:
 #
 #     /app/packages/shared/src
@@ -108,6 +105,19 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # `whyb-shared 0.1.0`, and all four entrypoints die on their first import. That is
 # D-188's shape one layer along, so it is guarded rather than remembered:
 # `scripts/check_image_paths.py`, negative controls in tests/image_paths_guard_test.py.
+RUN --mount=type=cache,target=/root/.cache/uv \
+    mkdir -p packages/shared/src/whyb_shared && touch packages/shared/src/whyb_shared/__init__.py \
+ && uv sync --frozen --no-dev --group errors
+
+# --- our own code ----------------------------------------------------------------
+# Apart from the virtualenv, so a deploy writes this layer and not the 200 MB beside it, and
+# compiled, because the containers cannot keep what they compile themselves
+# (PYTHONDONTWRITEBYTECODE below, a read-only root file system in compose.prod.yml): each start
+# of each process compiled our modules again, about a third of the api's import time.
+# `unchecked-hash`: nothing in an image changes after it is built, so no date is compared.
+FROM python:3.12-slim-bookworm@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df AS code
+
+WORKDIR /app
 COPY packages/shared packages/shared
 COPY apps/api apps/api
 COPY apps/voice-runtime apps/voice-runtime
@@ -126,22 +136,16 @@ COPY alembic.ini alembic.ini
 # half is the defect class it exists to catch. Both are text this repository already
 # publishes — no credential enters a layer, and `.dockerignore` still excludes the real
 # `.env` (the allow-list line there is `!.env.example`, which is what makes this legal).
-#
-# AFTER the sync, deliberately: neither is a workspace member, so copying them first would
-# invalidate the install layer on every edit to a shell script for nothing.
-RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --group errors
 COPY scripts scripts
 COPY .env.example .env.example
 # THE OPERATOR RUNBOOKS, because the admin copilot answers out of them (D-499,
 # `apps/api/copilot/runbooks.py`). Not documentation shipped for its own sake: it is the
 # corpus a running process reads, so leaving it out would make `search_runbooks` work in
 # every test and return nothing in production — the half-wired shape CLAUDE.md names by
-# hand. ~412 KB of markdown, after the sync for the same reason `scripts` is: it is not a
-# workspace member and copying it earlier would invalidate the install layer on every
-# runbook edit. `docs/` is deliberately NOT copied — 5.5 MB of blueprint that nothing
-# reads at runtime.
+# hand. `docs/` is deliberately NOT copied: nothing reads it at runtime.
 COPY runbooks runbooks
+RUN python -m compileall -q --invalidation-mode unchecked-hash \
+    /app/packages /app/apps /app/alembic /app/scripts
 
 # --- runtime -------------------------------------------------------------------
 FROM python:3.12-slim-bookworm@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df AS runtime
@@ -164,6 +168,7 @@ RUN useradd --create-home --uid 10001 whyb
 
 WORKDIR /app
 COPY --from=builder --chown=whyb:whyb /app /app
+COPY --from=code --chown=whyb:whyb /app /app
 
 # IST is the platform's standard time (D-709). TZ sets the process's LOCAL zone, which is
 # what anything that names no zone falls back to. What matters names its own and is not

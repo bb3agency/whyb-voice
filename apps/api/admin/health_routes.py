@@ -225,7 +225,8 @@ class ClientHealthBoardOut(BaseModel):
         "an account is fine while the client is looking at a refusal. `calls_basis` says "
         "whether the call-volume comparison is entitled to be made at all; a trend must "
         "never be rendered on any value but `measured`. The board is computed by a "
-        "background job every two minutes; `computed_at` says when. With no fresh board "
+        "background job every two minutes while it is read and every half hour while it is "
+        "not; `computed_at` says when. With no such board "
         "one request computes it and others get a retryable 503 "
         "`client_health_computing`."
     ),

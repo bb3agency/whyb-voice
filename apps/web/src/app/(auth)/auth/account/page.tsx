@@ -22,7 +22,6 @@ import { PasswordRow } from "@/components/authn/passwordRow";
 import { AccountPageSkeleton } from "@/components/authn/skeletons";
 import { Section } from "@/components/console/section";
 import { SettingRows } from "@/components/console/settingRow";
-import { LookMarker } from "@/components/lookMarker";
 import { SECONDARY_BUTTON } from "@/components/controls";
 import { ProblemNotice } from "@/components/notice";
 import { ApiProblem } from "@/lib/api/client";
@@ -66,7 +65,6 @@ function AccountPage() {
 function OpeningAccount() {
   return (
     <main className="flex flex-1 bg-app">
-      <LookMarker />
       <h1 className="sr-only">Your account</h1>
       <p role="status" className="sr-only">
         Opening your account…

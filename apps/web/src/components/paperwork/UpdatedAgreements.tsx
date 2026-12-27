@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useAgreementsReadiness } from "@/lib/api/agreements";
 import { useClientRealm } from "@/lib/api/session";
 
-import { PaperworkDialog } from "./PaperworkDialog";
+import { LatePaperworkDialog } from "./PaperworkProvider";
 
 const askedKey = (slug: string) => `whyb.terms-asked.${slug}`;
 
@@ -47,12 +47,14 @@ export function UpdatedAgreements() {
   if (askedAlready(session.orgSlug, versions)) return null;
 
   return (
-    <PaperworkDialog
-      kinds={["agreements"]}
-      updated
-      onClose={() => {
-        rememberAsked(session.orgSlug, versions);
-        setClosed(true);
+    <LatePaperworkDialog
+      dialog={{
+        kinds: ["agreements"],
+        updated: true,
+        onClose: () => {
+          rememberAsked(session.orgSlug, versions);
+          setClosed(true);
+        },
       }}
     />
   );

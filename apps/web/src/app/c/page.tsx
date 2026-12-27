@@ -36,7 +36,6 @@ import { AuthPageFrame } from "@/components/authPage";
 import { Panel } from "@/components/console/panel";
 import { StatusPill } from "@/components/console/statusPill";
 import { WayIn } from "@/components/authn/wayIn";
-import { LookMarker } from "@/components/lookMarker";
 import { Avatar, ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
 import { useUnscopedMe } from "@/lib/api/hooks";
 import { ApiProblem, apiRequest } from "@/lib/api/client";
@@ -58,7 +57,6 @@ import { ConsoleOpening } from "./ConsoleOpening";
 export default function ClientConsoleJunction() {
   return (
     <Providers>
-      <LookMarker />
       <ClientSessionProvider>
         {/* Its own document while it says anything (`landmark`), so the gate's rare answers are
             readable; the ordinary wait is the console itself, opening. */}

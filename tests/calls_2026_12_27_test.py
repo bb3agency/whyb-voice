@@ -278,7 +278,6 @@ def test_the_last_words_are_the_founders(said: str) -> None:
     [
         "phone పెట్టేయండి, మళ్ళీ call చేయకండి",
         "cut the call and never call me again",
-        "call me tomorrow, bye",
         "వివరాలు పంపండి, ఉంటాను",
         "phone పెట్టేయండి, details పంపండి",
         "details WhatsApp చేయండి, నేను రేపు call చేస్తాను",

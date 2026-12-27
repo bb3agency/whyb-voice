@@ -28,6 +28,7 @@ import json
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
+from math import comb
 from typing import Any, Final, Literal, Protocol
 from uuid import UUID
 
@@ -272,6 +273,19 @@ def tally(
     return Tally(calls=count, kinds=by, other=other)
 
 
+def rise_by_luck(before: Tally, after: Tally) -> float:
+    """How likely luck alone puts so many of the other mistakes on the calls after: were a call as
+    likely to show one as before, each would fall on either side by the number of calls there (the
+    exact test of two Poisson rates)."""
+    calls, rows = before.calls + after.calls, before.other + after.other
+    if not before.calls or not after.calls:
+        return 1.0
+    share = after.calls / calls
+    return sum(
+        comb(rows, n) * share**n * (1 - share) ** (rows - n) for n in range(after.other, rows + 1)
+    )
+
+
 Verdict = Literal["fixed", "came_back", "worse"]
 
 
@@ -287,16 +301,21 @@ def verdict(
     enough_calls: int,
     fixed_max_calls: int,
     worse_per_100_calls: int,
+    chance_percent: int,
 ) -> Verdict | None:
     """What the watched calls say of a rule against `kind`; None while they say nothing yet. A
     mistake on more calls than a repaired one may show is back at once: no number of calls after
-    that would keep the rule. Whether the agent's other mistakes rose needs `enough_calls`."""
+    that would keep the rule. Whether the agent's other mistakes rose needs `enough_calls`, and a
+    rise that luck seldom explains: a new agent's rule often has one call before it, and one
+    call's count says little of the next eight. Harm is undone on half the proof a win needs, so
+    twice `chance_percent`."""
     if after.kinds.get(kind, 0) > fixed_max_calls:
         return "came_back"
     if after.calls < enough_calls:
         return None
     rise = _per_100(after.other, after.calls) - _per_100(baseline.other, baseline.calls)
-    return "worse" if rise > worse_per_100_calls else "fixed"
+    rose = rise > worse_per_100_calls and rise_by_luck(baseline, after) <= 2 * chance_percent / 100
+    return "worse" if rose else "fixed"
 
 
 # --- the rows ----------------------------------------------------------------------------

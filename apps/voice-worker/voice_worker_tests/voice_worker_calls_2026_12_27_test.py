@@ -12,7 +12,7 @@ import pytest
 from whyb_shared.call_clock import time_now
 
 from voice_worker_tests.conftest import Stand, report_of, said_by
-from voice_worker_tests.doubles import CallWorld
+from voice_worker_tests.doubles import CallWorld, Reply
 from voice_worker_tests.fake_carrier import FakePhone
 
 SPEECH = {"repeats": True, "steps": True, "wording": True, "guesses": True}
@@ -81,6 +81,38 @@ async def test_with_a_wish_beside_it_the_model_says_the_goodbye(stand: Stand) ->
     phone, call = await _talk(stand, (ASKED, "వివరాలు పంపండి, ఉంటాను"), POINT, asks_on, BYE)
     assert await _closed_by_us(phone, call) == [POINT, BYE]
     assert len(call.asked) == 3, "asked again for a goodbye in place of the question"
+
+
+async def test_never_call_again_is_seen_to_before_the_line_closes(stand: Stand) -> None:
+    """The number comes off with the tool, then one goodbye, and no second one."""
+    tool, going = "add_number_to_do_not_call", "phone పెట్టేయండి, మళ్ళీ call చేయకండి"
+    done = "మీ నంబర్ తీసేశాను. ఉంటాను అండి."
+    key, call = stand.call(
+        POINT,
+        Reply([], calls=[(tool, {})]),
+        Reply([done], calls=[("end_call", {})]),
+        words=(ASKED, going),
+        speech=SPEECH,
+    )
+    call.session["tools"] = [
+        {
+            "name": tool,
+            "description": "Take their number off.",
+            "properties": {},
+            "required": [],
+            "url": f"{stand.doubles}/tools/{key}/{tool}",
+            "headers": {},
+        }
+    ]
+    call.tool_answers[tool] = {"status": "recorded", "say": "Done."}
+    phone = await stand.phone(key)
+    for _ in range(2):
+        await phone.until_agent_stops()
+        phone.say(0.6)
+    assert await _closed_by_us(phone, call) == [POINT, done]
+    assert [name for name, *_ in call.tools] == [tool]
+    assert "with a tool if one does it" in str(call.asked[1])
+    assert len(call.asked) == 3, "the hang-up is not refused"
 
 
 async def test_said_again_after_the_goodbye_nothing_more_is_said(stand: Stand) -> None:

@@ -7,10 +7,9 @@ import { Providers } from "@/app/providers";
 import { ToastProvider } from "@/components/arc/toast";
 import { ClientLiveUpdates } from "@/components/live/LiveUpdates";
 import { FrameGuard } from "@/components/frameGuard";
-import { LookMarker } from "@/components/lookMarker";
 import { MaintenanceBanner, MaintenanceGate } from "@/components/maintenance";
 import { OfflineBanner, SlowBanner } from "@/components/offline";
-import { PaperworkProvider } from "@/components/paperwork/PaperworkDialog";
+import { PaperworkProvider } from "@/components/paperwork/PaperworkProvider";
 import { UpdatedAgreements } from "@/components/paperwork/UpdatedAgreements";
 import { OutgoingStoppedNotice, PhoneServiceBanner } from "@/components/phoneService";
 import { ShellNotices } from "@/components/shellNotices";
@@ -19,6 +18,7 @@ import { LeaveGuard } from "@/components/leaveGuard";
 import { MainFocus } from "@/lib/mainFocus";
 import { ClientRealmProvider } from "@/lib/api/session";
 import { GUIDE_MAIN_CLASS, isFirstAgentGuide } from "@/lib/firstAgentGuide";
+import { DocumentMark } from "@/lib/pageMark";
 
 import { AccountDoor } from "./AccountDoor";
 import { AccountTour } from "./AccountTour";
@@ -65,7 +65,6 @@ export default function ClientRealmLayout({
 
   return (
     <Providers>
-      <LookMarker />
       {/* `ToastProvider` app-wide for this realm, so `useToast()` works on any screen the
           shell renders. Its notifications region is `fixed` (bottom middle, top on a phone), renders AFTER the
           shell subtree and is `pointer-events-none` with an empty `aria-live` polite region
@@ -74,9 +73,9 @@ export default function ClientRealmLayout({
           It wraps the shell (rather than sitting inside the scrolling `<main>`) so a toast
           survives navigation between screens and is not clipped by the shell's overflow. */}
       <ToastProvider>
-        {/* `data-app-shell` is what `globals.css` scopes its `overflow: hidden` pin to.
-            The document scrolls by default; a shell that clips its own content is the only
-            thing that needs the document to stop. */}
+        {/* The document scrolls by default; a shell that clips its own content is the only
+            thing that needs the document to stop (`globals.css`). */}
+        <DocumentMark name="data-pinned" />
         <div data-app-shell className="fixed inset-0 flex flex-col overflow-hidden bg-app font-sans">
           {/* FIRST focusable thing in the shell, and outside `ClientRealmProvider` on
               purpose: the sidebar is 21 links, and a reader must be able to bypass them

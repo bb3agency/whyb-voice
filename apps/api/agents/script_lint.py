@@ -2653,6 +2653,10 @@ _WAY_OUT_ACTIONS: Final[tuple[tuple[str, _LivePattern], ...]] = (
 )
 
 
+#: The longest "if" that only points back at the sentence before it ("not", "so", "yes").
+_BARE_CONDITION_CHARS: Final = 3
+
+
 def stated_ways_out(
     stage: ConversationStage, *, last_step: bool, manifest: CapabilityManifest | None
 ) -> list[StageBranch]:
@@ -2678,6 +2682,10 @@ def stated_ways_out(
         # "If they agree, explain it and end politely when they are done": two conditions,
         # and which one the way out hangs on is a guess, so the sentence is left as written.
         if _ACTION_FIRST.match(act) or _ACTION_FIRST.match(cond):
+            continue
+        # "If not, end the call" says when only beside the sentence before it: as a way out it
+        # read "Not", which tells neither the owner nor the agent anything.
+        if len(cond) <= _BARE_CONDITION_CHARS:
             continue
         for target, verb in _WAY_OUT_ACTIONS:
             hit = verb.search(act)

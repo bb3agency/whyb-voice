@@ -6,8 +6,10 @@ import { usePathname } from "next/navigation";
  * WHICH LOOK A ROUTE WEARS (D-1129). The WHYB look is opt-in per route, so screens convert one
  * at a time; a route that is not listed renders exactly as it did before.
  *
- * The answer is a function of the path alone. `LookMarker` puts it in the document and
- * `look.css` reads it from there; components whose MARKUP differs call `useLook`.
+ * Every route has been converted, so the root layout writes it on `<html>` once and `look.css` reads it from
+ * there; components whose MARKUP differs call `useLook`. On the document itself, never found with
+ * `:root:has(...)`: that made the browser work out the style of the whole page again whenever anything
+ * anywhere on it came or went, 60 ms on a phone for each letter typed over a list (`tests/look.test.ts`).
  */
 export type Look = "whyb";
 

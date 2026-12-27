@@ -69,10 +69,13 @@ _CALL_REF = (
 #: `attribution._CALL_ROWS_SQL` records): per IST day, and per agent. Read separately, a
 #: debit committed between the two reads would give a per-agent split that does not add to
 #: the daily total. Half-open on `occurred_at` so the index on (tenant_id, occurred_at)
-#: drives it; the IST day is only computed for the rows already in range. The call is a
-#: LATERAL ... LIMIT 1 so it is a primary-key probe per debit in range: a plain join let the
-#: planner hash every call the account ever had to match one month of debits.
-#: The ref is cast in a MATERIALIZED step of its own, not in the probe: a text cast is not
+#: drives it; the IST day is only computed for the rows already in range.
+#:
+#: A debit is written minutes after its call, so the calls are read once, over the window's own
+#: days and one before it (`near`); a debit whose call is not among them is looked up on its
+#: own, by primary key. A look-up per debit cost four pages of data each, and a plain join let
+#: the planner hash every call the account ever had to match one month of debits.
+#: The ref is cast in a MATERIALIZED step of its own, not in the join: a text cast is not
 #: leakproof, so under RLS it may not run inside an index condition, and the probe then reads
 #: every call of the account once per debit.
 _SERIES_SQL: Final = f"""
@@ -82,17 +85,40 @@ WITH e AS MATERIALIZED (
          CASE WHEN e.reason = 'usage' THEN {_CALL_REF} END AS call_id
     FROM credit_ledger e
    WHERE e.tenant_id = :tid AND e.occurred_at >= :start AND e.occurred_at < :end
+), near AS MATERIALIZED (
+  SELECT c.id, c.agent_id FROM calls c
+   WHERE c.tenant_id = :tid AND c.created_at >= :calls_from AND c.created_at < :end
 ), d AS (
   SELECT e.delta, e.reason, e.meta, e.day, c.agent_id, a.name AS agent_name
     FROM e
+    LEFT JOIN near ON near.id = e.call_id
     LEFT JOIN LATERAL (
-      SELECT c.agent_id FROM calls c WHERE c.id = e.call_id LIMIT 1
-    ) c ON true
+      SELECT o.agent_id FROM calls o WHERE near.id IS NULL AND o.id = e.call_id LIMIT 1
+    ) other ON true
+    CROSS JOIN LATERAL (SELECT COALESCE(near.agent_id, other.agent_id) AS agent_id) c
     LEFT JOIN agents a ON a.id = c.agent_id
 )
 SELECT GROUPING(day) AS per_agent, day, agent_id, agent_name, {DRAWDOWN_BUCKETS_SQL}
   FROM d
  GROUP BY GROUPING SETS ((day), (agent_id, agent_name))
+"""
+
+#: The same days for a reader that shows no agent: no call is read.
+_DAYS_SQL: Final = f"""
+SELECT 0 AS per_agent, day, NULL::uuid AS agent_id, NULL::text AS agent_name,
+       {DRAWDOWN_BUCKETS_SQL}
+  FROM (SELECT delta, reason, meta, (occurred_at AT TIME ZONE 'Asia/Kolkata')::date AS day
+          FROM credit_ledger
+         WHERE tenant_id = :tid AND occurred_at >= :start AND occurred_at < :end) d
+ GROUP BY day
+"""
+
+#: What left the wallet in a stretch, as one figure: `_SERIES_SQL`'s buckets over the same rows,
+#: with no day and no agent, so no call is looked up.
+_SPENT_SQL: Final = f"""
+SELECT {DRAWDOWN_BUCKETS_SQL}
+  FROM credit_ledger
+ WHERE tenant_id = :tid AND occurred_at >= :start AND occurred_at < :end
 """
 
 #: Credit added and wallet spend per IST month over a range of months, in one pass.
@@ -196,22 +222,21 @@ def _dec(value: object) -> Decimal:
 
 
 async def spend_series(
-    session: AsyncSession, *, tenant_id: UUID, start: date, end: date
+    session: AsyncSession, *, tenant_id: UUID, start: date, end: date, agents: bool = True
 ) -> SpendSeries:
     """What left the wallet each IST day from `start` to `end` inclusive. Empty days are
-    explicit zeros. Must run under a tenant-scoped session (`credit_ledger`, `calls` and
-    `agents` are RLS'd)."""
-    rows = (
-        await session.execute(
-            text(_SERIES_SQL),
-            {
-                "tid": tenant_id,
-                "start": _ist_midnight(start),
-                "end": _ist_midnight(end + timedelta(days=1)),
-                "ai_kind": OVERAGE_META_KIND,
-            },
-        )
-    ).all()
+    explicit zeros. `agents=False` leaves `by_agent` empty, for a reader that does not show
+    it: naming each debit's agent is most of this read. Must run under a tenant-scoped
+    session (`credit_ledger`, `calls` and `agents` are RLS'd)."""
+    binds = {
+        "tid": tenant_id,
+        "start": _ist_midnight(start),
+        "end": _ist_midnight(end + timedelta(days=1)),
+        "ai_kind": OVERAGE_META_KIND,
+    }
+    if agents:
+        binds["calls_from"] = _ist_midnight(start - timedelta(days=1))
+    rows = (await session.execute(text(_SERIES_SQL if agents else _DAYS_SQL), binds)).all()
 
     raw_days: dict[date, tuple[Decimal, Decimal, Decimal, Decimal]] = {}
     raw_agents: list[tuple[UUID | None, str | None, Decimal]] = []
@@ -290,13 +315,14 @@ async def spent_between(
 ) -> Decimal:
     """What left the wallet in `[start, end)`: `spend_series`' total, for a stretch that is not
     whole IST days."""
-    rows = (
+    row = (
         await session.execute(
-            text(_SERIES_SQL),
+            text(_SPENT_SQL),
             {"tid": tenant_id, "start": start, "end": end, "ai_kind": OVERAGE_META_KIND},
         )
-    ).all()
-    return to_paise(sum((_dec(amount) for row in rows if not row[0] for amount in row[4:8]), _ZERO))
+    ).one()
+    # The first four buckets; the fifth is credit that lapsed, which is not spent.
+    return to_paise(sum((_dec(amount) for amount in row[:4]), _ZERO))
 
 
 @dataclass(frozen=True, slots=True)

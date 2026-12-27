@@ -57,7 +57,7 @@ from .service import (
     plan_tier_of,
     prepaid_call_statement_lines,
     to_paise,
-    usage_summary,
+    usage_with_charges,
     voice_tier_usage,
 )
 
@@ -328,7 +328,7 @@ async def build_invoice(
     issued = await read_issued(session, tenant_id=tenant_id, month=month or current_billing_month())
     if issued is not None:
         return issued
-    usage = await usage_summary(session, tenant_id=tenant_id, month=month)
+    usage, charges = await usage_with_charges(session, tenant_id=tenant_id, month=month)
     period = str(usage["month"])
 
     org = (
@@ -378,7 +378,9 @@ async def build_invoice(
     #: The calling this document states, by the month the calls ended in (`_charged_since`).
     calling: dict[str, Decimal] = {}
     if prepaid:
-        calls = await prepaid_call_statement_lines(session, tenant_id=tenant_id, month=period)
+        calls = await prepaid_call_statement_lines(
+            session, tenant_id=tenant_id, month=period, charges=charges
+        )
         line_items.extend(calls)
         # Off the lines themselves, so what is remembered is what is printed.
         calling[period] = sum((line["amount_inr"] for line in calls), Decimal("0.00"))

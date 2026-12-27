@@ -43,9 +43,10 @@ import {
   type UseQueryResult,
 } from "@tanstack/react-query";
 
-import { adminSession, viewAsSession } from "./admin";
+import { adminSession, viewAsSession } from "./operatorSession";
 import { apiRequest, type Session } from "./client";
 import { promptHistoryKey } from "./prompts";
+import { publishingKeys } from "./sharedKeys";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -162,14 +163,6 @@ export type ApplyOut = Schemas["ApplyOut"];
 export type UndoOut = Schemas["UndoOut"];
 export type SetCallCapIn = Schemas["SetCallCapIn"];
 export type CallCapOut = Schemas["CallCapOut"];
-
-export const publishingKeys = {
-  /** Static per deployment, but still org-keyed: one cache per session identity. */
-  lanes: (org: string) => ["agent-lanes", org] as const,
-  pending: (org: string, agentId: string) => ["agent-pending", org, agentId] as const,
-  engineState: (org: string, agentId: string) =>
-    ["agent-engine-state", org, agentId] as const,
-};
 
 /**
  * The lane table cannot change without a deploy — `LANES` is a Python tuple, not a

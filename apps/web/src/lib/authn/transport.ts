@@ -40,6 +40,7 @@ import {
   knownOffline,
   problemFrom,
   readBody,
+  send,
   withDeadline,
 } from "@/lib/api/client";
 
@@ -148,7 +149,7 @@ export async function authnRequest<T>(
     // against. Each attempt gets its own clock, which is the correct reading of a retry.
     response = await withDeadline(
       (deadlineSignal) =>
-        fetch(`${API_BASE}${path}`, {
+        send(`${API_BASE}${path}`, {
           method,
           headers,
           body: body === undefined ? undefined : JSON.stringify(body),

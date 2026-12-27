@@ -24,7 +24,7 @@ describe("the console junction for a person whose only account is closed", () =>
     await renderClientPage(<ClientConsoleJunction />, {
       "/v1/me": problem(403, {
         type: "https://whybvoice.com/problems/account_closed",
-        detail: "We delete its calls and leads on 26 Jan 2027. Until then it can be opened again.",
+        detail: "This account is closed. We delete its calls and leads on 26 Jan 2027. Until then it can be opened again.",
       }),
     });
     expect(await screen.findByRole("heading", { name: "This account is closed" })).toBeTruthy();

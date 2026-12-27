@@ -13,12 +13,11 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 
 import { agentKeys } from "./agents";
-import { businessProfileKeys } from "./businessProfile";
 import { apiRequest, apiUpload, type Session, type UploadProgress } from "./client";
 import { untilRefused } from "./queryRetry";
 import type { KbUpload } from "./kb";
 import type { components } from "./schema";
-import { knowsKey } from "./teach";
+import { businessProfileKeys, knowsKey } from "./sharedKeys";
 
 type Schemas = components["schemas"];
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, Info, Undo2, X } from "lucide-react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
@@ -712,41 +712,29 @@ export function CopilotPanel({
             turn.role === "user" ? (
               <UserTurn key={turn.id ?? `at-${index}`} turn={turn} />
             ) : (
-              <PipTurn key={turn.id ?? `at-${index}`}>
-                {turn.content.trim() ? (
-                  <AnswerText
-                    text={turn.content}
-                    // Arrived while the panel was open — streamed here, or finished on
-                    // another device: fade each block in once. A stored turn the panel
-                    // loaded with is simply there.
-                    reveal={turn.fresh !== undefined}
-                  />
-                ) : (
-                  // A turn that only called a tool still says something rather than leaving
-                  // Pip's face beside an empty bubble: for the latest fill, what it changed. Never
-                  // that it is done: a change waiting for Confirm, or one put away, was not made.
-                  <p className="text-body text-ink">
-                    {batch !== null && index === lastAnswer
-                      ? filledReply(surface, batch.labels)
-                      : startedOnly && index === lastAnswer
-                        ? "Started. I'll show it here."
-                        : conversation.proposal !== null && index === lastAnswer
-                          ? "Look this over, then confirm."
-                          : "I showed this on the screen."}
-                  </p>
-                )}
-                {turn.id !== undefined && (turn.content.trim() !== "" || turn.vote != null) && (
-                  <div className={index === lastAnswer ? undefined : EARLIER_RATING}>
-                    <AnswerRating
-                      turnId={turn.id}
-                      session={session}
-                      realm={realm}
-                      vote={turn.vote ?? null}
-                      reason={turn.voteReason ?? null}
-                    />
-                  </div>
-                )}
-              </PipTurn>
+              <AnswerTurn
+                key={turn.id ?? `at-${index}`}
+                turn={turn}
+                latest={index === lastAnswer}
+                // A turn that only called a tool still says something rather than leaving
+                // Pip's face beside an empty bubble: for the latest fill, what it changed. Never
+                // that it is done: a change waiting for Confirm, or one put away, was not made.
+                instead={
+                  turn.content.trim()
+                    ? null
+                    : index !== lastAnswer
+                      ? "I showed this on the screen."
+                      : batch !== null
+                        ? filledReply(surface, batch.labels)
+                        : startedOnly
+                          ? "Started. I'll show it here."
+                          : conversation.proposal !== null
+                            ? "Look this over, then confirm."
+                            : "I showed this on the screen."
+                }
+                session={session}
+                realm={realm}
+              />
             ),
           )}
           {/* PIP AT WORK, LIVE: the header (time and Stop, or the wait on a decision) and,
@@ -1288,10 +1276,56 @@ function PipTurn({ children }: { children: ReactNode }) {
 const EARLIER_RATING =
   "pointer-events-none h-0 opacity-0 focus-within:pointer-events-auto focus-within:opacity-100 group-hover/turn:pointer-events-auto group-hover/turn:opacity-100 has-[[aria-pressed=true]]:pointer-events-auto has-[[aria-pressed=true]]:h-auto has-[[aria-pressed=true]]:opacity-100 touch:not-has-[[aria-pressed=true]]:hidden";
 
+/**
+ * One of Pip's answers that is said and done. Drawn again only when it changes: the whole panel is drawn for
+ * every letter typed into its box and every piece of an answer that arrives.
+ */
+const AnswerTurn = memo(function AnswerTurn({
+  turn,
+  latest,
+  instead,
+  session,
+  realm,
+}: {
+  turn: CopilotTurn;
+  latest: boolean;
+  /** Said in place of an answer with no words of its own. */
+  instead: string | null;
+  session: Session;
+  realm: "client" | "admin";
+}) {
+  return (
+    <PipTurn>
+      {instead === null ? (
+        <AnswerText
+          text={turn.content}
+          // Arrived while the panel was open — streamed here, or finished on
+          // another device: fade each block in once. A stored turn the panel
+          // loaded with is simply there.
+          reveal={turn.fresh !== undefined}
+        />
+      ) : (
+        <p className="text-body text-ink">{instead}</p>
+      )}
+      {turn.id !== undefined && (turn.content.trim() !== "" || turn.vote != null) && (
+        <div className={latest ? undefined : EARLIER_RATING}>
+          <AnswerRating
+            turnId={turn.id}
+            session={session}
+            realm={realm}
+            vote={turn.vote ?? null}
+            reason={turn.voteReason ?? null}
+          />
+        </div>
+      )}
+    </PipTurn>
+  );
+});
+
 /** One of the person's questions: their words as typed (`pre-wrap`, never formatted), and
  *  the files it carried (D-781). A stored turn keeps only the server's "[N files attached]"
  *  marker, which is shown as a count rather than as words they did not type. */
-function UserTurn({ turn }: { turn: CopilotTurn }) {
+const UserTurn = memo(function UserTurn({ turn }: { turn: CopilotTurn }) {
   const { count, text } = splitMarker(turn.content);
   return (
     <div className="ml-auto w-fit max-w-[85%]">
@@ -1311,4 +1345,4 @@ function UserTurn({ turn }: { turn: CopilotTurn }) {
       )}
     </div>
   );
-}
+});

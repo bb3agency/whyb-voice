@@ -44,6 +44,7 @@ from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings, resolve_hmac_key
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
+from apps.api.reliability.outbox_wake import note_written
 
 log = get_logger(__name__)
 
@@ -550,6 +551,7 @@ async def enqueue_outbox(
         ),
         {"id": message_id, "job": job, "payload": json.dumps(payload)},
     )
+    note_written(session.info)
     return message_id
 
 
@@ -612,7 +614,10 @@ async def enqueue_outbox_once(
             },
         )
     ).first()
-    return message_id if row is not None else None
+    if row is None:
+        return None
+    note_written(session.info)
+    return message_id
 
 
 @dataclass(frozen=True, slots=True)

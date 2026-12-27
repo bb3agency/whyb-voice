@@ -12,7 +12,7 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 
 import { accountAction, withAccountCode } from "./accountCode";
-import { adminSession } from "./admin";
+import { adminSession } from "./operatorSession";
 import { apiRequest, type Session } from "./client";
 import { goneIsDone } from "./gone";
 import { untilRefused } from "./queryRetry";

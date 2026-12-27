@@ -69,6 +69,7 @@ from apps.api.agents.script_lint import (
 )
 from apps.api.agents.script_plan import EXAMPLE_LIMITS, PlanStep, ScriptPlan
 from apps.api.agents.turn_checks import without_reaction
+from apps.workers.first_run import fenced_documents
 from apps.workers.script_assist import JsonAnswer, ScriptBrief, UnusableAnswerError, ask_json
 
 if TYPE_CHECKING:
@@ -304,15 +305,16 @@ def _words(text: str) -> set[str]:
     return {w.casefold() for w in _WORD.findall(text)}
 
 
-def passages(text: str, about: str, *, budget: int = PASSAGES_BUDGET) -> str:
-    """The parts of `text` (the sources) that share the most words with `about` (the step),
-    in their own order, within `budget` characters. Picked by word overlap rather than by a
-    second model call: deterministic, free, and a step about logging in gets the passage
-    that names the login screen."""
+def _parts(text: str) -> list[str]:
+    return [" ".join(p.split()) for p in _PARAGRAPH.split(text) if p.strip()]
+
+
+def _picked(parts: Sequence[str], about: str, budget: int) -> list[int]:
+    """The places in `parts` that share the most words with `about`, in their own order,
+    within `budget` characters. Picked by word overlap rather than by a second model call:
+    deterministic, free, and a step about logging in gets the passage that names the login
+    screen."""
     wanted = _words(about)
-    if not text.strip() or not wanted:
-        return ""
-    parts = [" ".join(p.split()) for p in _PARAGRAPH.split(text) if p.strip()]
     scored = sorted(
         ((len(_words(p) & wanted), i) for i, p in enumerate(parts)), key=lambda s: (-s[0], s[1])
     )
@@ -326,7 +328,28 @@ def passages(text: str, about: str, *, budget: int = PASSAGES_BUDGET) -> str:
             continue
         chosen.append(i)
         used += size
-    return "\n".join(f"- {parts[i][:600]}" for i in sorted(chosen))
+    return sorted(chosen)
+
+
+def passages(text: str, about: str, *, shown: str = "", budget: int = PASSAGES_BUDGET) -> str:
+    """The parts of `text` (the owner's own words) about the step (`_picked`), without those
+    the request already prints (`shown`)."""
+    printed = " ".join(shown.split())
+    parts = [p for p in _parts(text) if p not in printed]
+    return "\n".join(f"- {parts[i][:600]}" for i in _picked(parts, about, budget))
+
+
+def document_passages(
+    documents: Sequence[tuple[str, str]], about: str, *, budget: int = PASSAGES_BUDGET
+) -> str:
+    """The parts of the business's documents about the step (`_picked`), between the marks
+    that say they are data, not instructions (`first_run.fenced_documents`): a document may
+    come from anyone, and a line in it that tells the writer what to do must read as text."""
+    parts = [(n, p) for n, (_name, words) in enumerate(documents) for p in _parts(words)]
+    held: dict[int, list[str]] = {}
+    for i in _picked([p for _n, p in parts], about, budget):
+        held.setdefault(parts[i][0], []).append(parts[i][1][:600])
+    return fenced_documents([(documents[n][0], "\n".join(kept)) for n, kept in held.items()])
 
 
 #: Words that tie no fact to a step: every fact and step says them.
@@ -390,7 +413,10 @@ class StepAsk:
     languages: tuple[str, ...]
     opening: str
     main_task: str = ""
+    #: The owner's own words about these calls (`ScriptContext.owner_sources`).
     sources: str = ""
+    #: The business's documents, redacted (`ScriptContext.document_words`).
+    documents: tuple[tuple[str, str], ...] = ()
     instruction: str = ""
     tone: str = ""
     #: The step as it stands, when it is written again.
@@ -437,17 +463,21 @@ def step_request(ask: StepAsk) -> str:
         lines.append(f"How {brief.language} is spoken on these calls: {register}")
     if ask.tone:
         lines.append(f"Tone: {ask.tone}")
-    if ask.main_task.strip():
-        lines.append(f"What the call is for: {' '.join(ask.main_task.split())[:TASK_BUDGET]}")
-    if ask.instruction.strip():
-        lines.append(f"The owner asks: {' '.join(ask.instruction.split())[:TASK_BUDGET]}")
+    task = " ".join(ask.main_task.split())[:TASK_BUDGET]
+    asked = " ".join(ask.instruction.split())[:TASK_BUDGET]
+    if task:
+        lines.append(f"What the call is for: {task}")
+    if asked:
+        lines.append(f"The owner asks: {asked}")
     if shown:
         lines.append(f"The owner's facts: {'; '.join(shown)}")
         if labels := fact_labels_rule(shown):
             lines.append(labels)
-    found = passages(ask.sources, about)
-    if found:
-        lines.append(f"From the business's sources:\n{found}")
+    printed = " ".join((task, asked, " ".join(ask.owner_words.split())))
+    if found := passages(ask.sources, about, shown=printed):
+        lines.append(f"More of what the owner wrote:\n{found}")
+    if found := document_passages(ask.documents, about):
+        lines.append(found)
     if ask.opening.strip():
         lines.append(f"The opening line, already said: {ask.opening.strip()}")
     previous = plan.before(step.key)
@@ -735,11 +765,14 @@ def frame_request(
     main_task: str,
     sources: str,
     answers: Sequence[tuple[str, str]] = (),
+    documents: Sequence[tuple[str, str]] = (),
 ) -> str:
     steps = "\n".join(f"{i}. {s.name}: {s.intent}" for i, s in enumerate(plan.steps, 1))
     owners = "; ".join(f'"{asked}": {said}' for asked, said in answers)
     shown = facts_for(brief.facts, f"{main_task} {steps} {owners}")
-    found = passages(sources, f"{main_task} {steps}")
+    task = " ".join(main_task.split())[:TASK_BUDGET]
+    about = f"{main_task} {steps}"
+    found = passages(sources, about, shown=f"{task} {' '.join(steps.split())}")
     register = register_note(brief.language)
     return "\n".join(
         line
@@ -750,12 +783,11 @@ def frame_request(
             f"Call language: {brief.language}",
             f"How it is spoken on these calls: {register}" if register else "",
             brief.fit.brief_text(),
-            f"What the call is for: {' '.join(main_task.split())[:TASK_BUDGET]}"
-            if main_task.strip()
-            else "",
+            f"What the call is for: {task}" if task else "",
             f"The owner's facts: {'; '.join(shown)}" if shown else "",
             fact_labels_rule(shown),
-            f"From the business's sources:\n{found}" if found else "",
+            f"More of what the owner wrote:\n{found}" if found else "",
+            document_passages(documents, about),
             f"The steps:\n{steps}",
             f"The owner's answers to callers' questions, each an objection: {owners}"
             if owners
@@ -805,11 +837,12 @@ async def write_frame(
     quota_exhausted: bool,
     timeout_s: float,
     answers: Sequence[tuple[str, str]] = (),
+    documents: Sequence[tuple[str, str]] = (),
     allowed: str = "",
 ) -> JsonAnswer[Frame]:
     placed = brief.places_calls()
     return await ask_json(
-        frame_request(brief, plan, main_task, sources, answers),
+        frame_request(brief, plan, main_task, sources, answers, documents),
         FRAME_INSTRUCTION,
         parse=lambda raw: parsed_frame(
             raw, placed=placed, language=brief.language, allowed=allowed
@@ -923,6 +956,7 @@ __all__ = [
     "Frame",
     "StepAsk",
     "StepWords",
+    "document_passages",
     "doubled_particles",
     "everyday",
     "facts_for",

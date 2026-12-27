@@ -96,12 +96,13 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Iterable, Mapping, Sequence
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Final
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import IST
 
 from apps.api.actions.grants import held_grants, withdraw
 from apps.api.callbacks import on_call
@@ -119,6 +120,7 @@ from apps.api.compliance.subject_calls import SUBJECT_CALLS_SQL
 from apps.api.compliance.tenant_erasure import REQUIRED_STATUS, withdraw_open_erasure
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
+from apps.api.core.redis import get_redis
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session, untenanted_session
@@ -145,7 +147,7 @@ from apps.workers.account_words import (
     erase_fixed_words,
     holds_account_words,
 )
-from apps.workers.fleet_walk import WalkBudget, resumed_walk
+from apps.workers.fleet_walk import CURSOR_TTL_S, WalkBudget, resumed_walk
 
 log = get_logger(__name__)
 
@@ -783,32 +785,47 @@ _READING_OF_THE_ERASED: Final = (
 )
 
 
+#: The calls whose words a night asks for when it is not the client's whole look (`_words_from`):
+#: the ones that came due since its last clean night. The clock has no index and `created_at` has;
+#: a call's row is written within `_WORDS_SLACK` of its end, and the whole look finds one that was
+#: not. Both ends are bound values: worked out in SQL from the policy's days, the planner read
+#: every client's calls instead of the index.
+_WORDS_SLACK: Final = timedelta(days=3)
+_HAS_SUMMARY: Final = (
+    "(c.summary IS NOT NULL OR c.summary_local IS NOT NULL OR c.headline IS NOT NULL "
+    "OR c.next_step IS NOT NULL OR c.goal_reason IS NOT NULL OR c.insights IS NOT NULL "
+    "OR c.notes_local IS NOT NULL)"
+)
+_NEWLY_DUE: Final = " AND c.created_at >= :words_from AND c.created_at < :words_to"
+
+
 # The probe. ONE statement that reads the tenant's policies AND answers "is there
 # anything expired under this policy?" for each of them, so a tenant with nothing to do
 # costs a single round trip instead of four blind UPDATEs that match zero rows.
 #
 # Each arm covers the category's OWN table and its derived copies (see DERIVED_COPIES),
 # because a tick that skipped the category would skip those too.
-_PROBE_SQL = f"""
+def _probe_sql(*, words: bool = True) -> str:
+    """`words` False leaves the transcript lines and the summary to `_WORDS_NEWLY_DUE_SQL`."""
+    lines = f"""EXISTS (
+      SELECT 1 FROM transcript_turns t JOIN calls c ON c.id = t.call_id
+      WHERE {_CLOCK} < now() - make_interval(days => r.ttl_days)
+        AND (r.action = 'delete' OR t.text <> :mark))
+      OR EXISTS (
+      SELECT 1 FROM calls c
+      WHERE {_HAS_SUMMARY}
+        AND {_CLOCK} < now() - make_interval(days => r.ttl_days))
+      OR """
+    return f"""
 SELECT r.data_category, r.ttl_days, r.action,
   CASE r.data_category
     WHEN 'recording' THEN EXISTS (
       SELECT 1 FROM calls c
       WHERE (c.recording_url IS NOT NULL OR c.transfer_recording_url IS NOT NULL)
         AND {_CLOCK} < now() - make_interval(days => GREATEST(r.ttl_days, :floor)))
-    WHEN 'transcript' THEN EXISTS (
-      SELECT 1 FROM transcript_turns t JOIN calls c ON c.id = t.call_id
-      WHERE {_CLOCK} < now() - make_interval(days => r.ttl_days)
-        AND (r.action = 'delete' OR t.text <> :mark))
-      OR EXISTS (
+    WHEN 'transcript' THEN {lines if words else ""}EXISTS (
       SELECT 1 FROM recording_hearings rh JOIN calls c ON c.id = rh.call_id
       WHERE {_CLOCK} < now() - make_interval(days => r.ttl_days))
-      OR EXISTS (
-      SELECT 1 FROM calls c
-      WHERE (c.summary IS NOT NULL OR c.summary_local IS NOT NULL
-        OR c.headline IS NOT NULL OR c.next_step IS NOT NULL OR c.goal_reason IS NOT NULL
-        OR c.insights IS NOT NULL OR c.notes_local IS NOT NULL)
-        AND {_CLOCK} < now() - make_interval(days => r.ttl_days))
       -- The vector projection of the TRANSCRIPT scopes, on this same clock (D-503). Asked
       -- in the PROBE and not only in the arm, because a category the probe reports as
       -- having no work is a category whose arms never run: the projection would then be
@@ -988,6 +1005,74 @@ FROM retention_policies r
 """
 
 
+_PROBE_SQL = _probe_sql()
+_PROBE_BUT_LINES_SQL: Final = _probe_sql(words=False)
+_WORDS_NEWLY_DUE_SQL: Final = f"""
+SELECT EXISTS (
+  SELECT 1 FROM transcript_turns t JOIN calls c ON c.id = t.call_id
+  WHERE {_CLOCK} < :cutoff{_NEWLY_DUE} AND (CAST(:every_line AS boolean) OR t.text <> :mark))
+  OR EXISTS (SELECT 1 FROM calls c WHERE {_CLOCK} < :cutoff{_NEWLY_DUE} AND {_HAS_SUMMARY})
+"""
+
+#: One client's transcripts and summaries as the nightly walk last left them:
+#: `[clean_to, whole_on]`, the instant every call before which has no words left, and the IST day
+#: of the last whole look. In Redis beside the walk's own cursor and for its reason: a lost mark
+#: costs one whole look and skips nothing.
+_WORDS_MARK_KEY: Final = "whyb:retention:words:{tenant}"
+#: Every client's old calls are all asked again on one night in this many, its own (`_words_from`).
+WHOLE_LOOK_EVERY_DAYS: Final = 7
+
+
+def _window(words_from: datetime, cutoff: datetime) -> dict[str, Any]:
+    return {"words_from": words_from, "words_to": cutoff + _WORDS_SLACK}
+
+
+async def _words_from(tenant_id: UUID, today: date) -> datetime | None:
+    """Where tonight's look for a call's words starts, or None for every call the client has.
+
+    A line once emptied stays empty, so asking each old call again every night reads the client's
+    whole history to find nothing, and a history only grows. The whole look stays, one night in
+    `WHOLE_LOOK_EVERY_DAYS`, for a line that came late or a database put back from a backup."""
+    try:
+        mark = json.loads(await get_redis().get(_WORDS_MARK_KEY.format(tenant=tenant_id)) or "null")
+        if mark is None:
+            return None
+        clean_to, whole_on = datetime.fromisoformat(mark[0]), date.fromisoformat(mark[1])
+    except Exception as exc:
+        log.warning("retention_words_mark_unreadable", extra={"error": type(exc).__name__})
+        return None
+    turn = (today.toordinal() - tenant_id.int) % WHOLE_LOOK_EVERY_DAYS == 0
+    if (turn and whole_on < today) or (today - whole_on).days >= WHOLE_LOOK_EVERY_DAYS:
+        return None
+    return clean_to - _WORDS_SLACK
+
+
+async def _mark_words(tenant_id: UUID, *, clean_to: datetime, whole_on: date | None) -> None:
+    """Remember a finished look. `whole_on` None keeps the day the mark already names."""
+    key = _WORDS_MARK_KEY.format(tenant=tenant_id)
+    try:
+        if whole_on is None:
+            before = json.loads(await get_redis().get(key) or "null")
+            if before is None:
+                return
+            clean_to = max(clean_to, datetime.fromisoformat(before[0]))
+            whole_on = date.fromisoformat(before[1])
+        await get_redis().set(
+            key, json.dumps([clean_to.isoformat(), whole_on.isoformat()]), ex=CURSOR_TTL_S
+        )
+    except Exception as exc:
+        log.warning("retention_words_mark_unwritable", extra={"error": type(exc).__name__})
+
+
+async def forget_words_marks() -> int:
+    """Have the next nights look through every client whole; how many marks there were. For a
+    database put back from a backup (`scripts/after_restore`): words emptied since are back in it,
+    and the marks, which are not in the database, say they are gone."""
+    redis = get_redis()
+    keys = [key async for key in redis.scan_iter(match=_WORDS_MARK_KEY.format(tenant="*"))]
+    return int(await redis.delete(*keys)) if keys else 0
+
+
 async def apply_retention(ctx: dict[str, Any]) -> str:
     """Nightly. Sweeps the tenants that can hold data, under each one's own policies.
 
@@ -1082,7 +1167,7 @@ async def _catch_up(behind: list[UUID], *, budget: WalkBudget, totals: dict[str,
             if budget.spent():
                 return len(behind) + len(this_round) - place
             try:
-                counts = await sweep_tenant(tenant_id)
+                counts = await sweep_tenant(tenant_id, nightly=True)
             except Exception:
                 log.exception("retention_sweep_tenant_failed", extra={"tenant_id": str(tenant_id)})
                 totals["tenants_failed"] += 1
@@ -1138,7 +1223,7 @@ async def sweep_tenants(
     async for tenant_id in resumed_walk("retention", tenants, walk):
         scanned += 1
         try:
-            counts = await sweep_tenant(tenant_id)
+            counts = await sweep_tenant(tenant_id, nightly=True)
         except Exception:  # one tenant's failure is not the tick's — see the docstring
             log.exception("retention_sweep_tenant_failed", extra={"tenant_id": str(tenant_id)})
             failed += 1
@@ -1156,14 +1241,21 @@ async def sweep_tenants(
     return totals
 
 
-async def sweep_tenant(tenant_id: UUID) -> dict[str, int]:
+async def sweep_tenant(tenant_id: UUID, *, nightly: bool = False) -> dict[str, int]:
     """Apply every expired policy for ONE tenant, inside that tenant's RLS context.
 
     One session, one probe, and a statement only where the probe found work. Counts
     only — no phone number, transcript text or extraction payload is read here or
     logged anywhere (hard rule 6).
+
+    `nightly` is the walk over every client: it asks for transcript words only where some can
+    have come due since its last clean night (`_words_from`). Everything else is always whole.
     """
     totals = dict(_EMPTY_TOTALS)
+    started = datetime.now(UTC)
+    today = started.astimezone(IST).date()
+    words_from = await _words_from(tenant_id, today) if nightly else None
+    words_clean_to: datetime | None = None
     async with tenant_session(tenant_id) as session:
         # FIRST, and outside the policy loop. A scheduled erasure is an obligation this
         # tenant already incurred; it must not be skipped because their `recording` policy
@@ -1202,7 +1294,7 @@ async def sweep_tenant(tenant_id: UUID) -> dict[str, int]:
 
         policies = (
             await session.execute(
-                text(_PROBE_SQL),
+                text(_PROBE_SQL if words_from is None else _PROBE_BUT_LINES_SQL),
                 {
                     "floor": RECORDING_FLOOR_DAYS,
                     "mark": REDACTED_MARK,
@@ -1218,6 +1310,20 @@ async def sweep_tenant(tenant_id: UUID) -> dict[str, int]:
                     detail=f"{ttl_days}d",
                     tenant_id=str(tenant_id),
                 )
+            if str(category) == "transcript":
+                words_clean_to = started - timedelta(days=int(ttl_days))
+                if words_from is not None and not has_work:
+                    has_work = (
+                        await session.execute(
+                            text(_WORDS_NEWLY_DUE_SQL),
+                            {
+                                "cutoff": words_clean_to,
+                                "mark": REDACTED_MARK,
+                                "every_line": str(action) == "delete",
+                                **_window(words_from, words_clean_to),
+                            },
+                        )
+                    ).scalar_one()
             if not has_work:
                 continue
             counts = await _apply_one(
@@ -1226,9 +1332,17 @@ async def sweep_tenant(tenant_id: UUID) -> dict[str, int]:
                 category=str(category),
                 ttl_days=int(ttl_days),
                 action=str(action),
+                words_from=words_from,
             )
+            if str(category) == "transcript" and counts["deferred"]:
+                words_clean_to = None
             for key, value in counts.items():
                 totals[key] += value
+    # Only once the pass is committed: a mark ahead of the rows would skip them.
+    if nightly and words_clean_to is not None:
+        await _mark_words(
+            tenant_id, clean_to=words_clean_to, whole_on=today if words_from is None else None
+        )
     return totals
 
 
@@ -1384,10 +1498,16 @@ _HOLD_MARK_SQL = """
 UPDATE recording_erasure_holds SET erased_at = now() WHERE id = ANY(:ids)
 """
 
+
 _TRANSCRIPT_DELETE_SQL = f"""
 DELETE FROM transcript_turns WHERE id IN (
   SELECT t.id FROM transcript_turns t JOIN calls c ON c.id = t.call_id
   WHERE {_CLOCK} < :cutoff ORDER BY {_CLOCK} LIMIT :batch)
+"""
+_TRANSCRIPT_DELETE_NEWLY_DUE_SQL = f"""
+DELETE FROM transcript_turns WHERE id IN (
+  SELECT t.id FROM transcript_turns t JOIN calls c ON c.id = t.call_id
+  WHERE {_CLOCK} < :cutoff{_NEWLY_DUE} ORDER BY {_CLOCK} LIMIT :batch)
 """
 
 # Anonymize keeps the SHAPE of the conversation (turn count, speakers, timings) for
@@ -1397,6 +1517,8 @@ DELETE FROM recording_hearings WHERE id IN (
   SELECT rh.id FROM recording_hearings rh JOIN calls c ON c.id = rh.call_id
   WHERE {_CLOCK} < :cutoff ORDER BY {_CLOCK} LIMIT :batch)
 """
+
+
 _TRANSCRIPT_ANONYMIZE_SQL = f"""
 UPDATE transcript_turns SET text = :mark, text_redacted = :mark, text_en = NULL,
   updated_at = now()
@@ -1404,6 +1526,14 @@ WHERE id IN (
   SELECT t.id FROM transcript_turns t JOIN calls c ON c.id = t.call_id
   WHERE {_CLOCK} < :cutoff AND t.text <> :mark ORDER BY {_CLOCK} LIMIT :batch)
 """
+_TRANSCRIPT_ANONYMIZE_NEWLY_DUE_SQL = f"""
+UPDATE transcript_turns SET text = :mark, text_redacted = :mark, text_en = NULL,
+  updated_at = now()
+WHERE id IN (
+  SELECT t.id FROM transcript_turns t JOIN calls c ON c.id = t.call_id
+  WHERE {_CLOCK} < :cutoff{_NEWLY_DUE} AND t.text <> :mark ORDER BY {_CLOCK} LIMIT :batch)
+"""
+
 
 # DERIVED COPY of the transcript, on the transcript's clock. Cleared, never marked:
 # `summary` is free prose with no shape worth keeping, and the DPDP erasure path
@@ -1412,10 +1542,16 @@ _SUMMARY_SQL = f"""
 UPDATE calls SET summary = NULL, summary_local = NULL, headline = NULL, next_step = NULL,
   goal_reason = NULL, notes_local = NULL,
   insights = NULL, updated_at = now() WHERE id IN (
-  SELECT c.id FROM calls c WHERE (c.summary IS NOT NULL OR c.summary_local IS NOT NULL
-    OR c.headline IS NOT NULL OR c.next_step IS NOT NULL OR c.goal_reason IS NOT NULL
-    OR c.insights IS NOT NULL OR c.notes_local IS NOT NULL)
+  SELECT c.id FROM calls c WHERE {_HAS_SUMMARY}
     AND {_CLOCK} < :cutoff
+  ORDER BY {_CLOCK} LIMIT :batch)
+"""
+_SUMMARY_NEWLY_DUE_SQL = f"""
+UPDATE calls SET summary = NULL, summary_local = NULL, headline = NULL, next_step = NULL,
+  goal_reason = NULL, notes_local = NULL,
+  insights = NULL, updated_at = now() WHERE id IN (
+  SELECT c.id FROM calls c WHERE {_HAS_SUMMARY}
+    AND {_CLOCK} < :cutoff{_NEWLY_DUE}
   ORDER BY {_CLOCK} LIMIT :batch)
 """
 
@@ -2087,8 +2223,16 @@ async def _sweep_kb_versions(
 
 
 async def _apply_one(
-    session: AsyncSession, *, tenant_id: UUID, category: str, ttl_days: int, action: str
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    category: str,
+    ttl_days: int,
+    action: str,
+    words_from: datetime | None = None,
 ) -> dict[str, int]:
+    """`words_from` narrows the transcript lines and the summary to the newly due calls
+    (`_words_from`)."""
     counts = dict(_EMPTY_TOTALS)
     if category == "consent_log":
         # Append-only ledger (hard rule 4). The category exists in the table so the
@@ -2165,20 +2309,27 @@ async def _apply_one(
         return counts
 
     if category == "transcript":
+        window = {} if words_from is None else _window(words_from, cutoff)
         if action == "delete":
             counts["transcripts"], deferred = await _sweep_in_batches(
-                session, _TRANSCRIPT_DELETE_SQL, {"cutoff": cutoff}
+                session,
+                _TRANSCRIPT_DELETE_NEWLY_DUE_SQL if window else _TRANSCRIPT_DELETE_SQL,
+                {"cutoff": cutoff, **window},
             )
         else:
             counts["transcripts"], deferred = await _sweep_in_batches(
-                session, _TRANSCRIPT_ANONYMIZE_SQL, {"cutoff": cutoff, "mark": REDACTED_MARK}
+                session,
+                _TRANSCRIPT_ANONYMIZE_NEWLY_DUE_SQL if window else _TRANSCRIPT_ANONYMIZE_SQL,
+                {"cutoff": cutoff, "mark": REDACTED_MARK, **window},
             )
         counts["deferred"] += int(deferred)
         # Deleted whatever the action is: the transcript beside it keeps the shape of the call.
         _, deferred = await _sweep_in_batches(session, _SECOND_HEARING_SQL, {"cutoff": cutoff})
         counts["deferred"] += int(deferred)
         counts["summaries"], deferred = await _sweep_in_batches(
-            session, _SUMMARY_SQL, {"cutoff": cutoff}
+            session,
+            _SUMMARY_NEWLY_DUE_SQL if window else _SUMMARY_SQL,
+            {"cutoff": cutoff, **window},
         )
         counts["deferred"] += int(deferred)
         # Both gap tables, ALWAYS marked and never deleted, whatever the category's
@@ -5368,6 +5519,14 @@ DELETE FROM live_apply_runs WHERE id IN (
 """
 
 
+_PRUNES: Final = {
+    "outbox_pruned": _PRUNE_OUTBOX_SQL,
+    "inbox_pruned": _PRUNE_INBOX_SQL,
+    "alerts_pruned": _PRUNE_ALERTS_SQL,
+    "live_applies_pruned": _PRUNE_LIVE_APPLY_SQL,
+}
+
+
 async def prune_reliability_tables(ctx: dict[str, Any]) -> str:
     """Nightly. Forget the completed infra rows nobody can reach any more (P6.7).
 
@@ -5379,33 +5538,40 @@ async def prune_reliability_tables(ctx: dict[str, Any]) -> str:
     `tenant_id`, so there is no tenant to be inside, and the RLS-exempt read this needs
     is a whole-table one by construction. It writes no tenant-scoped table.
 
-    Batched through `_sweep_in_batches` — the same loop, the same budget and the same
-    "deferred" answer as every arm above, so a night that hits the ceiling says so and
-    the next night continues rather than one statement locking a large table for minutes.
+    Batched through `_sweep_in_batches`, and repeated: `TENANT_ROW_BUDGET` is one client's share
+    of a night, and here it is everybody's. At 500 clients of 50 calls a day one message a call is
+    25,000 rows a day, so a single round would leave these tables growing for good. Each round
+    commits, so a night cut short keeps what it did.
 
     Counts only in the log line (hard rule 6): these rows quote leads.
     """
     cutoff = datetime.now(UTC) - RELIABILITY_PRUNE_AFTER
-    async with untenanted_session() as session:
-        outbox, outbox_deferred = await _sweep_in_batches(
-            session, _PRUNE_OUTBOX_SQL, {"cutoff": cutoff}
+    budget = WalkBudget()
+    totals = dict.fromkeys(_PRUNES, 0)
+    waiting = set(_PRUNES)
+    while waiting:
+        async with untenanted_session() as session:
+            for name, statement in _PRUNES.items():
+                if name not in waiting:
+                    continue
+                removed, more = await _sweep_in_batches(session, statement, {"cutoff": cutoff})
+                totals[name] += removed
+                if not more:
+                    waiting.remove(name)
+        if budget.spent():
+            break
+    totals["deferred"] = int(bool(waiting))
+    if waiting:
+        alert(
+            "WORKER_TERMINAL",
+            "reliability_prune_behind",
+            detail=(
+                f"{', '.join(sorted(waiting))}: finished messages older than "
+                f"{RELIABILITY_PRUNE_AFTER.days} days are left after tonight's "
+                f"{int(budget.budget.total_seconds())}s. The next night goes on with the oldest; "
+                "if this returns every night, more is written in a day than a night removes."
+            ),
         )
-        inbox, inbox_deferred = await _sweep_in_batches(
-            session, _PRUNE_INBOX_SQL, {"cutoff": cutoff}
-        )
-        alerts, alerts_deferred = await _sweep_in_batches(
-            session, _PRUNE_ALERTS_SQL, {"cutoff": cutoff}
-        )
-        applied, applied_deferred = await _sweep_in_batches(
-            session, _PRUNE_LIVE_APPLY_SQL, {"cutoff": cutoff}
-        )
-    totals = {
-        "outbox_pruned": outbox,
-        "inbox_pruned": inbox,
-        "alerts_pruned": alerts,
-        "live_applies_pruned": applied,
-        "deferred": int(outbox_deferred or inbox_deferred or alerts_deferred or applied_deferred),
-    }
     log.info("reliability_prune", extra=totals)
     return json.dumps(totals)
 
@@ -5430,6 +5596,7 @@ __all__ = [
     "apply_retention",
     "execute_deletion_request",
     "execute_tenant_erasure",
+    "forget_words_marks",
     "prune_reliability_tables",
     "sweep_tenant",
     "sweep_tenants",

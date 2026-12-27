@@ -57,9 +57,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import upgrade_to_v2
 
 from apps.api.actions.calendar import calendar_configured
+from apps.api.actions.jobs import in_call_tools
 from apps.api.agents import script_builder
 from apps.api.agents.business_fit import business_fit
-from apps.api.agents.capability_manifest import books_visits, lint_context_for
+from apps.api.agents.capability_manifest import books_visits
 from apps.api.agents.jobs import job_count
 from apps.api.agents.reconciliation import DRIFT_STATES_OUT_OF_SYNC
 from apps.api.agents.roster import agent_by_id
@@ -306,31 +307,30 @@ async def advice_for(session: AsyncSession, agent: AgentOut) -> tuple[ReadinessA
     """The calendar reminder for one agent (D-945). Whether it books visits is still read from
     the script it holds, which is what its own calls say until its lines and campaigns carry
     every script."""
-    base = f"/agents/{agent.id}"
+    if not calendar_configured():
+        return ()
+    # The one fact of the agent's manifest this asks (`capability_manifest.manifest_for`).
+    if any(
+        tool.kind == "calendar"
+        for tool in await in_call_tools(session, agent_id=agent.id, job=None)
+    ):
+        return ()
     tenant_id = (
         await session.execute(
             text("SELECT tenant_id FROM agents WHERE id = :aid"), {"aid": agent.id}
         )
     ).scalar_one()
     script = upgrade_to_v2((await script_builder.load_agent_script(session, agent.id)).script)
-    context = await lint_context_for(session, tenant_id=tenant_id, agent_id=agent.id)
-    out: list[ReadinessAdviceOut] = []
-    manifest = context.manifest
-    if (
-        manifest is not None
-        and not manifest.booking_tool
-        and calendar_configured()
-        and books_visits(agent.direction, script, await business_fit(session, tenant_id))
-    ):
-        out.append(
-            ReadinessAdviceOut(
-                kind="calendar",
-                action="Connect a calendar",
-                href=f"{base}?section=actions",
-                detail="Your agent then offers times you are really free.",
-            )
-        )
-    return tuple(out)
+    if not books_visits(agent.direction, script, await business_fit(session, tenant_id)):
+        return ()
+    return (
+        ReadinessAdviceOut(
+            kind="calendar",
+            action="Connect a calendar",
+            href=f"/agents/{agent.id}?section=actions",
+            detail="Your agent then offers times you are really free.",
+        ),
+    )
 
 
 _AGENT_FACTS_SQL: Final = (

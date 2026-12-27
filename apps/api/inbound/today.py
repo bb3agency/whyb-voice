@@ -33,7 +33,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import IST
 
-from apps.api.crm.lens import CALL_AT, CALL_STATUS_GROUPS, day_start
+from apps.api.crm.lens import CALL_AT, CALL_STATUS_GROUPS, CALLED_SINCE_SQL, day_start
 from apps.api.crm.outcomes import said_no_sql
 
 #: The `calls.status` values of a call that never connected: the call log's "missed".
@@ -63,7 +63,7 @@ SELECT c.inbound_line_id,
        count(*) FILTER (WHERE c.status = ANY(:not_reached)) AS missed
 FROM calls c
 WHERE c.inbound_line_id IS NOT NULL AND {_REAL_INBOUND}
-  AND {CALL_AT} >= :since AND {CALL_AT} < :until
+  AND {CALLED_SINCE_SQL} AND {CALL_AT} < :until
 GROUP BY c.inbound_line_id
 """
 
@@ -81,7 +81,7 @@ WITH line_calls AS (
            c.follow_up_state, {_PERSON} AS phone, l.name AS lead_name,
            c.callback_requested, {said_no_sql("c")} AS said_no
     FROM calls c LEFT JOIN leads l ON l.id = c.lead_id
-    WHERE {line} AND {_REAL_INBOUND} AND {CALL_AT} >= :since
+    WHERE {line} AND {_REAL_INBOUND} AND {CALLED_SINCE_SQL}
       AND c.status NOT IN ('queued', 'ringing', 'in_progress')
 ), latest AS (
     SELECT DISTINCT ON (inbound_line_id, phone) *,

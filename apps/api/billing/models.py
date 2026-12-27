@@ -2,7 +2,7 @@
 (hard rule 7). usage_events is INSERT-only — the immutability trigger ships in the
 same migration; fixes are compensating entries."""
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -397,6 +397,8 @@ MONEY = Numeric(12, 4)
 #: `(tenant_id, reason, ref)` must repeat it or the planner cannot use the key and reads
 #: every ledger row of the tenant instead.
 LEDGER_KEY_SINCE_SQL = "TIMESTAMPTZ '2026-08-11 08:07:00+00'"
+#: The same instant for Python (`tests/ledger_key_lookup_test.py` holds the two together).
+LEDGER_KEY_SINCE = datetime(2026, 8, 11, 8, 7, tzinfo=UTC)
 
 
 class UsageEvent(PKMixin, Base):
@@ -785,6 +787,13 @@ class CreditLedgerEntry(PKMixin, Base):
 
     __tablename__ = "credit_ledger"
     __table_args__ = (
+        # What an account paid and was given, without its calls' debits.
+        Index(
+            "ix_credit_ledger_not_usage",
+            "tenant_id",
+            "occurred_at",
+            postgresql_where=text("reason <> 'usage'"),
+        ),
         CheckConstraint(f"reason IN {CREDIT_REASONS!r}", name="reason_enum"),
         # The balance read (`_newest_balance`, and the credits panel behind it) is
         # `WHERE tenant_id = :tid ORDER BY occurred_at DESC, id DESC LIMIT 1`. This index

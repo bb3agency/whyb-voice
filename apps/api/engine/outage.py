@@ -34,6 +34,11 @@ of arriving at the vendor in one burst. Nothing else is special on resume: every
 contact goes back through the ordinary claim, which re-reads calling hours, DNC, the
 compliance gate and the big red switch at the moment it dials.
 
+PICKED UP TO SILENCE. An engine can accept every dial and answer every question while no call
+reaches the loop that speaks. `TRIP_AFTER_FAILURES` calls in a row that a person picked up and
+nobody of ours took hold the dials for `UNTAKEN_HOLD_S`. No read can see this mended, so after the
+hold one dial goes out at a time until a call is taken.
+
 FAILS OPEN on a Redis error: the dial then meets the vendor's own answer, and a dial path
 that stops because Redis hiccuped is an outage of its own (`dial_lines._held_scope` takes
 the same stance).
@@ -53,6 +58,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
 from apps.api.engine import acting_engine_name, get_engine
+from apps.api.engine.dial_lines import start_dial_backoff
 from apps.api.engine.health import SPIKE_WINDOW_MINUTES
 from apps.api.engine.vendor_http import ENGINE_UNREACHABLE_CODE
 from apps.workers.engine_outage import engine_unavailable
@@ -77,13 +83,18 @@ PROBE_INTERVAL_S: Final = 30.0
 HOLD_MAX_S: Final = 3600.0
 RESUME_RAMP_S: Final = 120.0
 
+#: How long dials wait after calls people picked up were taken by nobody.
+UNTAKEN_HOLD_S: Final = 300.0
+#: How long such a run is remembered with no call taken: past it, dialling is at full pace again.
+UNTAKEN_KEPT_S: Final = 1800
+
 #: The reference the probe asks about. No dial carries it: ours are `calls.id` uuids.
 PROBE_REFERENCE: Final = "whyb-dial-hold-probe"
 
 #: One set of keys per engine: while a switch is under way calls go out on two, and one of
 #: them failing must not hold the other's dials.
 _PREFIX: Final = "whyb:engine:outage"
-_PARTS: Final = ("failures", "hold", "probe", "resumed")
+_PARTS: Final = ("failures", "hold", "probe", "resumed", "untaken")
 
 
 def _key(part: str, engine: str | None = None) -> str:
@@ -177,6 +188,28 @@ async def note_dial_success() -> None:
         log.warning("engine_dial_hold_unavailable", extra={"error": type(exc).__name__})
 
 
+async def note_call_untaken() -> None:
+    """A person picked up a call of ours and heard nothing, because nothing of ours took it."""
+    try:
+        redis, key = get_redis(), _key("untaken")
+        count = int(await redis.incr(key))
+        await redis.expire(key, UNTAKEN_KEPT_S)
+    except Exception as exc:
+        log.warning("engine_dial_hold_unavailable", extra={"error": type(exc).__name__})
+        return
+    if count >= TRIP_AFTER_FAILURES:
+        log.warning("engine_calls_untaken", extra={"engine": acting_engine_name(), "calls": count})
+        await start_dial_backoff(UNTAKEN_HOLD_S)
+
+
+async def note_call_taken() -> None:
+    """A call reached our loop, which ends such a run."""
+    try:
+        await get_redis().delete(_key("untaken"))
+    except Exception as exc:
+        log.warning("engine_dial_hold_unavailable", extra={"error": type(exc).__name__})
+
+
 async def hold_is_on() -> bool:
     """Whether dials are held, read without probing. False when Redis cannot say."""
     try:
@@ -264,11 +297,15 @@ async def dial_hold_refusal() -> ProblemError | None:
 
 async def resume_budget(budget: int) -> int:
     """The share of `budget` a tick may spend just after the hold lifted: half, at least
-    one line, for `RESUME_RAMP_S`; all of it otherwise."""
+    one line, for `RESUME_RAMP_S`; all of it otherwise. One dial while the last calls people
+    picked up were taken by nobody."""
     if budget <= 1:
         return budget
     try:
         ramping = bool(await get_redis().exists(_key("resumed")))
+        untaken = int(await get_redis().get(_key("untaken")) or 0)
+        if untaken >= TRIP_AFTER_FAILURES:
+            return 1
     except Exception as exc:
         log.warning("engine_dial_hold_unavailable", extra={"error": type(exc).__name__})
         return budget
@@ -284,11 +321,15 @@ __all__ = [
     "PROBE_REFERENCE",
     "RESUME_RAMP_S",
     "TRIP_AFTER_FAILURES",
+    "UNTAKEN_HOLD_S",
+    "UNTAKEN_KEPT_S",
     "counts_as_engine_down",
     "dial_hold_refusal",
     "hold_is_on",
     "hold_now",
     "hold_started_at",
+    "note_call_taken",
+    "note_call_untaken",
     "note_dial_failure",
     "note_dial_success",
     "outage_hold_error",

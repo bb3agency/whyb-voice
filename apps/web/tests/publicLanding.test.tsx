@@ -385,21 +385,23 @@ describe("the landing page's claims", () => {
     //
     // Lenis drives the WINDOW scroller, so an inner scrolling div would break smooth
     // scroll, browser scroll restoration and the mobile
-    // address-bar collapse all at once. The page now scrolls the document, and the
-    // override in globals.css is scoped by `:has([data-marketing-root])` — so it is
-    // structurally unable to reach a route that does not render this attribute.
+    // address-bar collapse all at once. The page now scrolls the document, which it says on
+    // `<html>` for as long as it stands, so the rule in globals.css cannot reach another route.
     //
     // Asserted on the attribute rather than on a class: the attribute is the actual
     // contract with the stylesheet, and a class name is a detail either side could
     // rename without the other noticing.
-    const { container } = render(await Home());
+    const { container, unmount } = render(await Home());
     const root = container.querySelector("[data-marketing-root]");
     expect(root).not.toBeNull();
-    // And it must be the OUTERMOST element, because `:has()` on <html> only frees the
-    // document when the marketing root is genuinely in this page's tree.
+    expect(document.documentElement.hasAttribute("data-long")).toBe(true);
+    expect(document.documentElement.hasAttribute("data-pinned")).toBe(false);
+    // And it is the OUTERMOST element of the page.
     expect(
       container.firstElementChild?.hasAttribute("data-marketing-root"),
     ).toBe(true);
+    unmount();
+    expect(document.documentElement.hasAttribute("data-long")).toBe(false);
   });
 });
 

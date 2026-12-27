@@ -120,6 +120,42 @@
       "corpus": ["Nothing on file for that."],
       "answer": "You had 40 calls, 40 answered, and 25 booked.",
       "expect_missing": ["40", "25"]
+    },
+    {
+      "id": "phone_spaced_for_reading",
+      "corpus": ["- Anitha Reddy · Goal reached · +919900000101 · updated 2026-12-27"],
+      "answer": "Anitha Reddy's number is +91 99000 00101.",
+      "expect_missing": []
+    },
+    {
+      "id": "phone_without_country_code",
+      "corpus": ["- Anitha Reddy · Goal reached · +919900000101 · updated 2026-12-27"],
+      "answer": "Call Anitha on 9900000101 or 99000-00101.",
+      "expect_missing": []
+    },
+    {
+      "id": "phone_with_one_wrong_digit",
+      "corpus": ["- Anitha Reddy · Goal reached · +919900000101 · updated 2026-12-27"],
+      "answer": "Anitha Reddy's number is +91 99000 00102.",
+      "expect_missing": ["91", "99000", "102"]
+    },
+    {
+      "id": "count_beside_a_phone_is_still_checked",
+      "corpus": ["- Anitha Reddy · 3 calls · +919900000101"],
+      "answer": "You called 99000 00101 on 27 days.",
+      "expect_missing": ["27"]
+    },
+    {
+      "id": "clock_time_with_a_point",
+      "corpus": ["Calling hours 10:30-19:00 IST on Monday."],
+      "answer": "Calls start at 10.30 am and stop at 7.00 pm.",
+      "expect_missing": []
+    },
+    {
+      "id": "clock_time_with_a_point_invented",
+      "corpus": ["Calling hours 09:30-19:00 IST on Monday."],
+      "answer": "Calls start at 10.45 am.",
+      "expect_missing": ["10", "45"]
     }
   ]
 }

@@ -241,10 +241,17 @@ _SPOKEN_ACTION: Final = _LivePattern(
 )
 
 
+#: "Open" of a shop that is open is nothing to do.
+_OPEN_ALREADY: Final = _LivePattern(
+    lambda: _extend(_say_entry("script_lint._OPEN_ALREADY.english"), "script_lint._OPEN_ALREADY"),
+    re.IGNORECASE,
+)
+
+
 def names_caller_action(text: str) -> bool:
     """Whether `text` names something the person does on their phone, in any call language
     the action words cover (`call_rules.task_first_problem`)."""
-    return _SPOKEN_ACTION.search(text) is not None
+    return _SPOKEN_ACTION.search(_OPEN_ALREADY.sub(" ", text)) is not None
 
 
 #: "Once it opens", "after that": said before an action, it hands over the next step before

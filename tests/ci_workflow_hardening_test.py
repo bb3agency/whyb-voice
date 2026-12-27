@@ -5,6 +5,7 @@
 * Every `actions/checkout` sets `persist-credentials: false`, so the job token is not left
   in `.git/config` for dependency install scripts and the test suite to read (Scorecard
   "Token-Permissions", zizmor "artipacked").
+* A job split over machines covers the whole of its suite: parts 1 to N, each named as one of N.
 * The Python advisory gate audits the hash-pinned lockfile export. The earlier
   `pip-audit --local` under `uv run --with` audited only pip-audit's own environment and
   passed a lockfile carrying a published Pillow advisory.
@@ -71,3 +72,16 @@ def test_python_audit_reads_the_hashed_lockfile_export() -> None:
     assert "--require-hashes" in command
     assert "-r " in command
     assert "pip-audit==" in command
+
+
+@pytest.mark.parametrize("job", ["suite", "web-tests"])
+def test_a_suite_split_over_machines_leaves_no_part_out(job: str) -> None:
+    """The backend's checker would refuse a missing part; nothing would notice one of the web's."""
+    ci = next(path for path in WORKFLOWS if path.name == "ci.yml")
+    split = yaml.safe_load(ci.read_text(encoding="utf-8"))["jobs"][job]
+    parts = split["strategy"]["matrix"]["part"]
+    assert parts == list(range(1, len(parts) + 1))
+    assert split["strategy"]["fail-fast"] is False
+    [tests] = [step for step in split["steps"] if step.get("name") == "Tests"]
+    assert tests["env"]["PART"] == f"${{{{ matrix.part }}}}/{len(parts)}"
+    assert '"$PART"' in tests["run"] and "if" not in tests

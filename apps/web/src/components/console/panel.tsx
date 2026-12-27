@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef,
 
 import { SkipPart } from "@/components/console/skipPart";
 import { useLook } from "@/lib/look";
+import { usePageMark } from "@/lib/pageMark";
 
 /** True inside a panel, so a section written as a panel inside one draws no second box. */
 const InPanel = createContext(false);
@@ -58,7 +59,8 @@ export function Panel({
  * within sight of the words it belongs to. Not for tables, charts or two columns.
  */
 export function PageStack({ children, className = "", rows = false }: { children: ReactNode; className?: string; rows?: boolean }) {
-  return <div data-page={rows ? "rows" : undefined} className={`flex min-w-0 flex-col gap-(--panel-gap,1.25rem) pb-12 ${className}`}>{children}</div>;
+  const page = usePageMark<HTMLDivElement>("data-page-rows", rows ? "" : null);
+  return <div ref={page} data-page={rows ? "rows" : undefined} className={`flex min-w-0 flex-col gap-(--panel-gap,1.25rem) pb-12 ${className}`}>{children}</div>;
 }
 
 /**

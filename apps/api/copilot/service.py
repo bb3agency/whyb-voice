@@ -1969,22 +1969,31 @@ def cleared_result(name: str) -> str:
     return f"[Earlier result of `{name}` cleared to save space; call `{name}` again if needed.]"
 
 
-def _exchange_start(messages: Sequence[chat.ChatMessage]) -> int:
+def _exchange_start(messages: Sequence[chat.ChatMessage], question_at: int | None) -> int:
     """Where the oldest of the latest `KEEP_TOOL_RESULT_EXCHANGES` exchanges begins.
 
     An exchange is one QUESTION and everything the loop did to answer it, so it starts at a
     `user` message. Counting each tool-calling turn as an exchange instead cleared what the
     model had fetched one turn earlier for the SAME question: it fetched it again, lost it
     again, and ran out of turns ("I could not finish this in one go").
+
+    `question_at` is where the question being answered stands. The loop's own notes to the
+    model (`grounding.number_check_note` and the two about a call it could not read) are `user`
+    messages too: counted as questions, they cleared the very lookup the note asks the model
+    to copy its figures from. The conversation before the question holds no lookups to clear.
     """
     starts = [index for index, message in enumerate(messages) if message.get("role") == "user"]
     if len(starts) < KEEP_TOOL_RESULT_EXCHANGES:
         return 0
-    return starts[-KEEP_TOOL_RESULT_EXCHANGES]
+    oldest = starts[-KEEP_TOOL_RESULT_EXCHANGES]
+    return oldest if question_at is None else min(oldest, question_at)
 
 
 def clear_old_read_results(
-    messages: Sequence[chat.ChatMessage], read_names: frozenset[str]
+    messages: Sequence[chat.ChatMessage],
+    read_names: frozenset[str],
+    *,
+    question_at: int | None = None,
 ) -> list[chat.ChatMessage]:
     """`messages` with every READ-tool result from before the latest
     `KEEP_TOOL_RESULT_EXCHANGES` exchanges replaced by `cleared_result`. Deterministic, and
@@ -1997,7 +2006,7 @@ def clear_old_read_results(
     tool calls and any Gemini thought signatures they carry are sent back exactly. Results
     pair with their calls by position, never by `tool_call_id`, which may be empty.
     """
-    cutoff = _exchange_start(messages)
+    cutoff = _exchange_start(messages, question_at)
     if cutoff == 0:
         return list(messages)
     out: list[chat.ChatMessage] = []
@@ -2014,10 +2023,12 @@ def clear_old_read_results(
     return out
 
 
-def visible_lookups(messages: Sequence[chat.ChatMessage]) -> set[tuple[str, str]]:
+def visible_lookups(
+    messages: Sequence[chat.ChatMessage], *, question_at: int | None = None
+) -> set[tuple[str, str]]:
     """The (tool, arguments) calls of the exchanges whose results are still sent in full. A
     call that was answered "not run" has no result to read, so it may be made again."""
-    cutoff = _exchange_start(messages)
+    cutoff = _exchange_start(messages, question_at)
     seen: set[tuple[str, str]] = set()
     for index, message in enumerate(messages[cutoff:], start=cutoff):
         if message.get("role") != "assistant":
@@ -2446,8 +2457,8 @@ async def _run_tool_loop(
         # Streaming live was the alternative and is what this replaced: every screen can
         # reach an action, so no screen is one where a claim cannot be wrong.
         held: list[str] = []
-        sent = clear_old_read_results(messages, read_names)
-        lookups_run = visible_lookups(sent)
+        sent = clear_old_read_results(messages, read_names, question_at=run_starts_at - 1)
+        lookups_run = visible_lookups(sent, question_at=run_starts_at - 1)
         try:
             # `live_turn` splits the plan line out as thoughts and races the stream against
             # Stop; the plan never reaches `held` or `outcome.content`.
