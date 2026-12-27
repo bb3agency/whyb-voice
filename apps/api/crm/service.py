@@ -2200,8 +2200,9 @@ async def set_lead_status(
     before = (
         await session.execute(
             text(
+                # Held, so what the timeline says it was before is what this change replaced.
                 "SELECT status, status_set_by, status_set_at FROM leads "
-                f"WHERE id = :lid AND {_LEAD_VISIBLE}"
+                f"WHERE id = :lid AND {_LEAD_VISIBLE} FOR NO KEY UPDATE"
             ),
             {"lid": lead_id},
         )
