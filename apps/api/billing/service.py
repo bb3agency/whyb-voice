@@ -1663,6 +1663,8 @@ async def record_usage_from_lots(
     1. the advisory lock, before the lookup that decides whether to write at all — a
        dedupe check outside it is the check-then-write hole two ARQ retries walk through;
     2. the replay lookup on `(tenant_id, 'usage', ref)`, so a re-run consumes NOTHING.
+       `find_entry_by_ref` is both: it takes the lock, and it reads the ledger's key where
+       one unsplit predicate read every row the tenant ever had, on every charged call.
        This is the guard that makes the whole seam idempotent: a second consumption would
        be silent, permanent and invisible on an append-only ledger;
     3. the walk (`lots.consume`), which mutates lots;
@@ -1670,20 +1672,7 @@ async def record_usage_from_lots(
        `allow_negative=False` it raises and the caller's transaction rolls back — the
        lot decrements with it, because they are one transaction by construction.
     """
-    await lock_tenant_credits(session, tenant_id)
-    already = (
-        await session.execute(
-            # `tenant_id` in the predicate as well as in RLS: it is what makes this an
-            # index scan, and it stops a ref ever being read across a scope this session
-            # was not supposed to be answering for.
-            text(
-                "SELECT 1 FROM credit_ledger WHERE tenant_id = :tid AND ref = :ref "
-                "AND reason = 'usage' LIMIT 1"
-            ),
-            {"tid": tenant_id, "ref": ref},
-        )
-    ).first()
-    if already:
+    if await find_entry_by_ref(session, tenant_id=tenant_id, reason="usage", ref=ref):
         return LotDebit(charged=False, credits_inr=Decimal("0"), splits=[])
     splits = await credit_lots.consume(session, tenant_id=tenant_id, demand=demand)
     if extra_inr > 0:
