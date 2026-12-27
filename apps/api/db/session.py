@@ -539,7 +539,8 @@ def _ping_if_it_speaks(engine: AsyncEngine) -> None:
 
 
 def _speaks(connection: Any) -> bool:
-    if connection.closed:
+    # Windows, where some of us develop, has no `poll`: there every checkout asks Postgres.
+    if connection.closed or not hasattr(select, "poll"):
         return True
     poller = select.poll()
     poller.register(connection.fileno(), select.POLLIN)
