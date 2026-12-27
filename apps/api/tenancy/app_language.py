@@ -13,7 +13,7 @@ screens is who Telugu notes were for (D-1221).
 
 from __future__ import annotations
 
-from typing import Final, Literal
+from typing import Final
 from uuid import UUID
 
 from sqlalchemy import text
@@ -23,9 +23,8 @@ from apps.api.core.errors import ProblemError
 from apps.api.crm import note_language
 from apps.api.flags.registry import FlagName
 from apps.api.flags.service import flag_enabled
+from apps.api.tenancy.models import APP_LANGUAGES, AppLanguage
 
-AppLanguage = Literal["en-IN", "te-IN"]
-APP_LANGUAGES: Final[tuple[AppLanguage, ...]] = ("en-IN", "te-IN")
 ENGLISH: Final[AppLanguage] = "en-IN"
 FLAG: Final[FlagName] = "app_in_telugu"
 
@@ -68,4 +67,4 @@ async def write_language(session: AsyncSession, tenant_id: UUID, *, language: Ap
     return True
 
 
-__all__ = ["APP_LANGUAGES", "ENGLISH", "FLAG", "AppLanguage", "shown_language", "write_language"]
+__all__ = ["ENGLISH", "FLAG", "AppLanguage", "shown_language", "write_language"]

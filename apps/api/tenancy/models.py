@@ -7,7 +7,7 @@ enums, DATA-MODEL §10) — cheaper to evolve than native PG enums.
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal, get_args
 from uuid import UUID
 
 from sqlalchemy import (
@@ -115,7 +115,8 @@ FIRST_PAID_VIA = (
 )
 MEMBER_ROLES = ("owner", "staff")
 #: The languages our screens are written in (`tenancy/app_language.py`).
-APP_LANGUAGES = ("en-IN", "te-IN")
+AppLanguage = Literal["en-IN", "te-IN"]
+APP_LANGUAGES: tuple[AppLanguage, ...] = get_args(AppLanguage)
 #: RE-EXPORTED, NOT RESTATED. `core/rbac.ROLE_PERMISSIONS` is keyed by these two names and
 #: `authn/bootstrap` validates against them; a second literal here is how a role table and
 #: the CHECK constraint built from it come to disagree about what a role is called.

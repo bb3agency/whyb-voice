@@ -435,7 +435,9 @@ CAMPAIGN_TABS_SOURCE = CLIENT_APP / "campaigns/CampaignScreen.tsx"
 #: `script: "Script",` inside `export const AGENT_TABS = { ... } as const;`.
 _AGENT_TAB = re.compile(r"^\s*\w+:\s*\"(?P<label>[^\"]+)\",\s*$", re.M)
 #: `{ value: "usage", label: "Usage" },` inside `BILLING_VIEWS = [ ... ] as const;`.
-_BILLING_VIEW = re.compile(r"\{\s*value:\s*\"\w+\",\s*label:\s*\"(?P<label>[^\"]+)\"\s*\}")
+_BILLING_VIEW = re.compile(
+    r"\{ value: \"\w+\", get label\(\) \{ return say\(\"(?P<label>[^\"]+)\"\); \} \}"
+)
 #: `return "Script";` or `` `Improve (${...})` : "Improve" `` inside the campaign page's `tabLabel`.
 _CAMPAIGN_TAB = re.compile(r"(?:return|:)\s*\"(?P<label>[A-Z][A-Za-z ]*)\";")
 

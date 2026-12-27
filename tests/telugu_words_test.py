@@ -16,8 +16,6 @@ from pathlib import Path
 import pytest
 from apps.api.agents.call_mistakes import LESSONS
 from apps.api.crm.attention import BLOCK_REMEDIES
-from apps.api.tenancy.app_language import APP_LANGUAGES
-from apps.api.tenancy.models import APP_LANGUAGES as KEPT_IN_THE_ROW
 
 ROOT = Path(__file__).resolve().parents[1]
 WORDS = json.loads((ROOT / "apps/web/src/lib/words/te.json").read_text(encoding="utf-8"))
@@ -54,10 +52,6 @@ def test_the_server_still_writes_the_sentence(english: str) -> None:
 
 def test_every_mistake_a_call_page_names_has_its_telugu() -> None:
     assert sorted({lesson.label for lesson in LESSONS.values()} - SERVER.keys()) == []
-
-
-def test_the_screens_and_the_row_know_the_same_languages() -> None:
-    assert APP_LANGUAGES == KEPT_IN_THE_ROW
 
 
 def test_the_everyday_reasons_a_call_was_not_made_have_their_telugu() -> None:

@@ -217,6 +217,13 @@ TAG_SPELLING_ALLOWED: dict[str, str] = {
         "the simulated vendor payload (hard rule 2), not to our offer — a fake that read "
         "our declaration could not model a vendor whose list disagrees with it"
     ),
+    "apps/api/tenancy/models.py": (
+        "the languages OUR SCREENS are written in, which are the ones somebody has written the "
+        "words of (`te.json`): an agent speaking a language more does not put the app in it"
+    ),
+    "apps/web/src/app/c/[slug]/settings/AppLanguage.tsx": (
+        "the same two, as the choice in Settings, typed by the generated union of the write"
+    ),
     "packages/shared/src/whyb_shared/gnani_speech.py": (
         "the languages GNANI documents that its voices read, which decide what is sent to it; "
         "read off our offer, a language we add would be sent to it as one it speaks"
