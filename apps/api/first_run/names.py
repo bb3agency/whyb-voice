@@ -19,9 +19,14 @@ def identity_with_name(identity: str, name: str) -> str:
     """The script's identity section opening with the agent's name, so the name the owner sees
     is the one it gives when it introduces itself or is asked. A name line an earlier build or
     rename wrote is replaced, never stacked."""
-    rest = _NAME_LINE.sub("", identity.strip(), count=1)
+    said = identity.strip()
+    line = f"Your name is {name.strip()}."
+    if said == line or said.startswith(f"{line} "):
+        # A name may hold a full stop ("Dr. Rao's desk"), where the pattern would stop short.
+        return said[:1000]
+    rest = _NAME_LINE.sub("", said, count=1)
     # `CallScript.identity` holds 1000 characters.
-    return f"Your name is {name.strip()}. {rest}".strip()[:1000]
+    return f"{line} {rest}".strip()[:1000]
 
 
 __all__ = ["identity_with_name"]
