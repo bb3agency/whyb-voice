@@ -1942,6 +1942,13 @@ async def launch_campaign(
     await integration_events.emit_campaign_status_changed(
         session, campaign_ids=[campaign_id], change="started"
     )
+    # What it says was published before it started (`put_live_for_start`), and a save in between
+    # leaves the publishing to a start still to come: read once more now that it goes, or the
+    # calls would keep the script, voice or list from before that save. Imported here: this
+    # module is imported by the one that queues it.
+    from apps.api.campaigns.notes_live import queue_put_live
+
+    await queue_put_live(session, tenant_id=tenant_id, jobs=[("campaign", campaign_id)])
 
     dialable = await people_to_call(session, campaign_id=campaign_id)
     log.info(
