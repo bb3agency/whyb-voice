@@ -693,7 +693,11 @@ server {
     # accepted. `tests/edge_route_policy_test.py` holds the two lists to each other.
     client_max_body_size 2m;
 
-    # Uploads the app reads bounded in memory, so nginx buffers them as it does any body.
+    # EVERY UPLOAD IS HANDED TO THE APP AS IT ARRIVES (`proxy_request_buffering off`), here and
+    # below. Buffered, nginx chooses the api when the last byte is in: a file a phone had been
+    # sending for a quarter of a minute met the api a deploy was just replacing, whose port Docker
+    # already holds, and was lost with a 502. Handed on, it is a request the api finishes before it
+    # leaves. A body of a few KB is in before that can happen, so the rest stay buffered.
     # Exact matches win over `/`, so each widens its one route and nothing else. Sizes are
     # the app's limit plus its 64 KiB multipart room, in KiB.
     # Each keeps its zone's `location /` burst. The zone is one bucket per address, so after a
@@ -702,30 +706,35 @@ server {
     location = /v1/kb/uploads {
         limit_req zone=client_api burst=240 nodelay;
         client_max_body_size 20544k;
+        proxy_request_buffering off;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
     location = /v1/compliance/kyc/documents {
         limit_req zone=client_api burst=240 nodelay;
         client_max_body_size 5184k;
+        proxy_request_buffering off;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
     location = /v1/kb/teach/upload {
         limit_req zone=client_api burst=240 nodelay;
         client_max_body_size 3136k;
+        proxy_request_buffering off;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
     location = /v1/first-run/recordings {
         limit_req zone=client_api burst=240 nodelay;
         client_max_body_size 3136k;
+        proxy_request_buffering off;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
     location = /v1/campaigns/contacts/from-excel {
         limit_req zone=client_api burst=240 nodelay;
         client_max_body_size 4160k;
+        proxy_request_buffering off;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
@@ -735,6 +744,7 @@ server {
     location ~ ^/v1/campaigns/[^/]+/sources/upload$ {
         limit_req zone=client_api burst=240 nodelay;
         client_max_body_size 20544k;
+        proxy_request_buffering off;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
@@ -749,6 +759,7 @@ server {
     location ~ ^/v1/inbound-lines/[^/]+/sources/upload$ {
         limit_req zone=client_api burst=240 nodelay;
         client_max_body_size 20544k;
+        proxy_request_buffering off;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
@@ -841,6 +852,7 @@ server {
         location ~ ^/v1/admin/payments/disputes/[^/]+/contest$ {
             limit_req zone=admin_api burst=240 nodelay;
             client_max_body_size 25664k;
+            proxy_request_buffering off;
             proxy_pass http://whyb_api;
             include /etc/nginx/snippets/whyb-proxy.conf;
         }
@@ -848,6 +860,7 @@ server {
         location ~ ^/v1/admin/call-complaints/[^/]+/proof$ {
             limit_req zone=admin_api burst=240 nodelay;
             client_max_body_size 10304k;
+            proxy_request_buffering off;
             proxy_pass http://whyb_api;
             include /etc/nginx/snippets/whyb-proxy.conf;
         }
@@ -901,6 +914,7 @@ server {
         location ~ ^/hooks/v1/plivo/heard/[^/]+/[^/]+$ {
             limit_req zone=webhooks burst=200 nodelay;
             client_max_body_size 8256k;
+            proxy_request_buffering off;
             proxy_pass http://whyb_api;
             include /etc/nginx/snippets/whyb-proxy.conf;
         }
@@ -911,6 +925,7 @@ server {
         error_log /var/log/nginx/error.log crit;
         limit_req zone=webhooks burst=200 nodelay;
         client_max_body_size 3136k;
+        proxy_request_buffering off;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
