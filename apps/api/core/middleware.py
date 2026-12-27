@@ -1206,7 +1206,8 @@ def install_middleware(
             # And, for the text the browser took out of a PDF, the id of that PDF.
             "X-Upload-Text-Of",
         ],
-        expose_headers=[CORRELATION_HEADER, "Idempotent-Replayed", "Retry-After"],
+        # `Date`: the consoles tell a wrong computer clock from it (`lib/serverClock.ts`).
+        expose_headers=[CORRELATION_HEADER, "Date", "Idempotent-Replayed", "Retry-After"],
     )
     app.add_middleware(SecurityHeadersMiddleware)
     # OUTERMOST, so §3's "echo on response" holds for the responses the layers below

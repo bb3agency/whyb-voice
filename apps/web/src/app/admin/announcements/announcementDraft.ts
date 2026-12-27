@@ -5,6 +5,7 @@ import type {
   AnnouncementUpdate,
 } from "@/lib/api/announcements";
 import { plainWords } from "@/lib/plainWords";
+import { serverNow } from "@/lib/serverClock";
 
 /** `announcements/models.MAX_HEADLINE_CHARS` and `MAX_MESSAGE_CHARS`; the server refuses one character more. */
 export const MAX_HEADLINE_CHARS = 32;
@@ -111,7 +112,7 @@ export function validateDraft(draft: AnnouncementDraft): DraftErrors {
   const end = istInputToInstant(draft.endsAt);
   if (end && !errors.endsAt) {
     if (start && end <= start) errors.endsAt = "It must end after it starts.";
-    else if (Date.parse(end) <= Date.now()) errors.endsAt = "Pick an end that is still to come.";
+    else if (Date.parse(end) <= serverNow()) errors.endsAt = "Pick an end that is still to come.";
   }
   return errors;
 }
@@ -147,7 +148,7 @@ export function updateInput(before: AnnouncementDraft, after: AnnouncementDraft)
   }
   if (after.startsAt !== before.startsAt) {
     // Empty means "now", as it does on a new one; the server has no empty start to store.
-    change.starts_at = after.startsAt ? istInputToInstant(after.startsAt) : new Date().toISOString();
+    change.starts_at = after.startsAt ? istInputToInstant(after.startsAt) : new Date(serverNow()).toISOString();
   }
   if (after.endsAt !== before.endsAt) change.ends_at = istInputToInstant(after.endsAt);
   return change;

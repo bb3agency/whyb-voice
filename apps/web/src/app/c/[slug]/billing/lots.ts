@@ -354,6 +354,7 @@ export function formatWhole(value: string): string {
 }
 
 import { formatISTDate } from "@/components/ui";
+import { serverNow } from "@/lib/serverClock";
 
 export { formatISTDate };
 
@@ -380,7 +381,7 @@ export function firstLapse(lots: WalletLots | undefined): WalletLot | null {
  * February, as a person counts it). The server stamps the real `expires_at` when the payment
  * lands; this names the day so nobody pays without having seen it.
  */
-export function lapseDateFromToday(months: number, now: Date = new Date()): string | null {
+export function lapseDateFromToday(months: number, now: Date = new Date(serverNow())): string | null {
   const [year, month, day] = now
     .toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })
     .split("-")

@@ -8,6 +8,7 @@ import { ProblemNotice, TONE_INK } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { useUndoAction } from "@/lib/api/copilot";
 import type { CopilotAction } from "@/lib/copilot/types";
+import { serverNow } from "@/lib/serverClock";
 
 /**
  * What the assistant HAS ALREADY DONE — a receipt, never an offer.
@@ -45,7 +46,7 @@ export function ActionReceipt({
   useEffect(() => {
     setOpen(undoOpen(action));
     if (action.undoable_until == null) return;
-    const remaining = Date.parse(action.undoable_until) - Date.now();
+    const remaining = Date.parse(action.undoable_until) - serverNow();
     if (Number.isNaN(remaining) || remaining <= 0 || remaining > MAX_TIMEOUT_MS) return;
     const timer = setTimeout(() => setOpen(false), remaining);
     return () => clearTimeout(timer);
@@ -107,5 +108,5 @@ const MAX_TIMEOUT_MS = 2_147_483_647;
 function undoOpen(action: CopilotAction): boolean {
   if (action.action_id == null || action.undoable_until == null) return false;
   const until = Date.parse(action.undoable_until);
-  return !Number.isNaN(until) && until > Date.now();
+  return !Number.isNaN(until) && until > serverNow();
 }

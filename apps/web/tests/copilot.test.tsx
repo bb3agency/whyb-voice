@@ -24,6 +24,7 @@ import {
   type SurfaceHolder,
 } from "@/lib/copilot/registry";
 import { forgetOpenOffers } from "@/lib/copilot/useCopilotConversation";
+import { forgetServerTime, noteServerTime } from "@/lib/serverClock";
 import openapi from "@/lib/api/openapi.json";
 import {
   MAX_QUESTION_CHARS,
@@ -1167,6 +1168,20 @@ describe("a proposal", () => {
     expect(
       screen.queryAllByRole("button", { name: CONFIRM  }).length,
     ).toBe(0);
+  });
+
+  it("OFFERS A CONFIRM on a computer whose clock is ten minutes fast", async () => {
+    // The offer still holds for five minutes by the server's clock, which each answer carries.
+    const server = Date.now() - 10 * 60_000;
+    noteServerTime(new Response("{}", { headers: { Date: new Date(server).toUTCString() } }));
+    stubCopilot({
+      chunks: proposalChunks({ ...PROPOSAL, expires_at: new Date(server + 5 * 60_000).toISOString() }),
+    });
+    renderPanel();
+    await ask("stop the campaign");
+
+    expect(await screen.findByRole("button", { name: CONFIRM })).toBeTruthy();
+    forgetServerTime();
   });
 
   /**

@@ -29,6 +29,7 @@ import { ApiProblem } from "@/lib/api/client";
 import { lookFor } from "@/lib/look";
 import { SAVED_GOES_LIVE_LATER, isSavedGoesLiveLater } from "@/lib/api/phoneServiceCodes";
 import { plainWords } from "@/lib/plainWords";
+import { serverNow } from "@/lib/serverClock";
 
 /**
  * The card every panel on every screen is made of.
@@ -2059,7 +2060,7 @@ export function formatISTDate(value: string | null | undefined): string | null {
  * already using, which is why that helper now reads its answer from here rather than
  * spelling the conversion a second time.
  */
-export function istDateStamp(at: Date = new Date()): string {
+export function istDateStamp(at: Date = new Date(serverNow())): string {
   return at.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 }
 

@@ -19,6 +19,7 @@ import type { CopilotProposal } from "@/lib/copilot/types";
 import { PlanCard } from "./PlanCard";
 import { Steps, isLines } from "./stepLines";
 import { AI_CEILING_CODE } from "@/lib/copilot/useCopilotConversation";
+import { serverNow } from "@/lib/serverClock";
 
 /**
  * The confirmation card: what the assistant is OFFERING to change, and the one click that
@@ -137,7 +138,7 @@ function SingleProposalCard({
   // the clock, and one wake-up at the deadline is the whole requirement.
   useEffect(() => {
     setExpired(hasExpired(proposal.expires_at));
-    const remaining = Date.parse(proposal.expires_at) - Date.now();
+    const remaining = Date.parse(proposal.expires_at) - serverNow();
     if (Number.isNaN(remaining) || remaining <= 0) return;
     // `setTimeout` STORES ITS DELAY IN A 32-BIT SIGNED INT, and a larger one does not
     // wait longer — it wraps and the callback runs on the NEXT TICK (WHATWG HTML, "timer
@@ -491,7 +492,7 @@ function hasExpired(expiresAt: string): boolean {
   // An unparseable instant is NOT treated as expired: the token is what the server
   // verifies, and refusing to offer a button because we could not read a display string
   // would break a working proposal over a formatting change.
-  return !Number.isNaN(at) && at <= Date.now();
+  return !Number.isNaN(at) && at <= serverNow();
 }
 
 /**
