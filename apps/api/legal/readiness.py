@@ -52,6 +52,7 @@ from apps.api.billing.platform_fee import (
     platform_fee_paused,
 )
 from apps.api.compliance.autodialer import (
+    A2P_DECLARATION_MISSING_RULE,
     a2p_declaration_blocker,
     enforced_from,
     enforcement_active,
@@ -306,9 +307,29 @@ def _row(rule: str, reason: str) -> ReadinessRow:
     )
 
 
+@dataclass(frozen=True, slots=True)
+class AccountReadiness:
+    """What stands in this client's way, and the two reads it came from that its screen also
+    shows. The console's frame asks for it on every opening, and working out which numbers an
+    account calls from is a round of queries per calling agent and campaign, so each is read
+    once and handed on."""
+
+    rows: list[ReadinessRow]
+    accepted: dict[str, legal_service.Acceptance]
+    #: `a2p_readiness_row`'s answer: the row, and whether it blocks yet.
+    declaration: tuple[ReadinessRow, bool] | None
+
+
 async def readiness_rows(
     session: AsyncSession, *, tenant_id: UUID, platform: PlatformStatus
 ) -> list[ReadinessRow]:
+    """`account_readiness`, for a caller that wants only what is in the way."""
+    return (await account_readiness(session, tenant_id=tenant_id, platform=platform)).rows
+
+
+async def account_readiness(
+    session: AsyncSession, *, tenant_id: UUID, platform: PlatformStatus
+) -> AccountReadiness:
     """Every organisation-level condition currently stopping this client's outbound.
 
     ORDERED THE WAY THE GATES ORDER THEIR REFUSALS, and for their reason rather than for
@@ -358,7 +379,8 @@ async def readiness_rows(
     if declaration is not None and declaration[1]:
         rows.append(declaration[0])
 
-    agreements = await legal_service.agreements_blocker(session, tenant_id=tenant_id)
+    accepted = await legal_service.latest_acceptances(session, tenant_id=tenant_id)
+    agreements = legal_service.agreements_refusal(accepted)
     if agreements is not None:
         rows.append(_row(*agreements))
 
@@ -383,7 +405,7 @@ async def readiness_rows(
             )
         )
 
-    return rows
+    return AccountReadiness(rows=rows, accepted=accepted, declaration=declaration)
 
 
 def agreements_upcoming(accepted: dict[str, legal_service.Acceptance]) -> ReadinessRow | None:
@@ -426,8 +448,12 @@ async def a2p_readiness_row(
     """
     if not await outbound_in_use(session):
         return None
-    numbers = await outbound_presented_numbers(session)
-    blocker = await a2p_declaration_blocker(session, tenant_id=tenant_id, caller_ids=numbers)
+    # Asked with no numbers first: with nothing declared that is already the whole answer, and
+    # finding the numbers is a round of queries per calling agent and campaign.
+    blocker = await a2p_declaration_blocker(session, tenant_id=tenant_id, caller_ids=())
+    if blocker is None or blocker[0] != A2P_DECLARATION_MISSING_RULE:
+        numbers = await outbound_presented_numbers(session)
+        blocker = await a2p_declaration_blocker(session, tenant_id=tenant_id, caller_ids=numbers)
     if blocker is None:
         return None
     if enforcement_active():
@@ -449,4 +475,12 @@ async def a2p_readiness_row(
     )
 
 
-__all__ = ["ROW_COPY", "Actor", "ReadinessRow", "a2p_readiness_row", "readiness_rows"]
+__all__ = [
+    "ROW_COPY",
+    "AccountReadiness",
+    "Actor",
+    "ReadinessRow",
+    "a2p_readiness_row",
+    "account_readiness",
+    "readiness_rows",
+]

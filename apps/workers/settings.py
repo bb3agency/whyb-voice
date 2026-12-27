@@ -55,6 +55,7 @@ copies and metering too, which is a far worse failure than degraded extraction.
 """
 
 import asyncio
+import gc
 import logging
 import os
 import socket
@@ -68,6 +69,10 @@ from typing import Any, Final
 if sys.platform == "win32":
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
+# For the imports only: `core/boot_memory` says what the collector cost here.
+if gc.isenabled():
+    gc.set_threshold(50_000, 20, 1_000)
+
 from arq import cron, func
 from arq.cron import CronJob
 from arq.worker import Function
@@ -76,6 +81,7 @@ from whyb_shared.calling_window import IST
 from apps.api.admin.health import BOARD_REFRESH_S as CLIENT_HEALTH_REFRESH_S
 from apps.api.core.alert_admission import close_admission
 from apps.api.core.alerting import alert
+from apps.api.core.boot_memory import imports_done, settle_memory
 from apps.api.core.fx import fx_scope
 from apps.api.core.logging import ARQ_JOB_FAILED_TEMPLATE, configure_logging, get_logger
 from apps.api.core.observability import (
@@ -2835,6 +2841,7 @@ async def _boot(service: str) -> str:
     # The founder's call words (G-C2), installed before the first post-call job runs
     # its checks, so a fresh worker does not judge its first calls on the file alone.
     await refresh_call_words()
+    settle_memory()
     return observability
 
 
@@ -3059,3 +3066,6 @@ class BulkWorkerSettings:
     # with `job_retries_exhausted` only. Nothing here holds a slot a call is waiting for,
     # so the swap may wait (`compose.prod.yml` grace 330 s, tested).
     job_completion_wait = WORKER_JOB_TIMEOUT_S
+
+
+imports_done()

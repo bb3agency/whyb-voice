@@ -60,7 +60,7 @@ from collections.abc import Awaitable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import partial
-from typing import Any, Literal, Protocol, cast
+from typing import Literal, Protocol, cast
 from uuid import UUID
 
 from fastapi import Depends, Request
@@ -78,8 +78,13 @@ from apps.api.api_keys.service import (
     touch_last_used,
 )
 from apps.api.authn.cookies import read_token
-from apps.api.authn.sessions import session_still_live, verify_session
-from apps.api.authn.subjects import Subject, load_subject, load_subject_in
+from apps.api.authn.sessions import (
+    VerifiedSession,
+    session_still_live,
+    verify_session,
+    verify_session_then,
+)
+from apps.api.authn.subjects import load_subject
 from apps.api.compliance.audit import write_audit
 from apps.api.core.context import (
     IMPERSONATE_HEADER,
@@ -106,7 +111,12 @@ from apps.api.core.rbac import (
 )
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
-from apps.api.db.session import admin_session, user_session
+from apps.api.db.session import (
+    admin_session,
+    credentials_to_admin,
+    credentials_to_user,
+    user_session,
+)
 from apps.api.public_api.version import (
     LEGACY_VERSION_HEADER,
     VERSION_HEADER,
@@ -235,8 +245,9 @@ async def verify_token(token: str, realm: Realm) -> VerifiedCaller:
     """A proved credential for THIS realm — and on the admin realm, only ever one that
     completed a second factor.
 
-    WHY THE MFA GATE IS HERE AND NOT IN `current_admin` OR IN A ROUTE DEPENDENCY.
-    This function is the only way to turn a string into an admin-realm identity. Putting
+    WHY THE MFA GATE IS HERE (in `_dev_caller` and `_proved_caller`, which this and
+    `current_admin` share) AND NOT IN `current_admin` OR IN A ROUTE DEPENDENCY.
+    Those two are the only way to turn a string into an admin-realm identity. Putting
     the check here makes "an admin credential" and "an admin credential that passed MFA"
     the SAME object: there is no `VerifiedCaller(realm="admin")` in existence that skipped
     it, so a dependency written next year is covered by calling the verifier at all, and
@@ -254,6 +265,14 @@ async def verify_token(token: str, realm: Realm) -> VerifiedCaller:
     token revokes the whole family, and that write has to survive the refusal it causes.
     So this function takes no session and opens none — see that function's docstring.
     """
+    dev = _dev_caller(token, realm)
+    if dev is not None:
+        return dev
+    return _proved_caller((await verify_session(token=token, realm=realm)).require_live(), realm)
+
+
+def _dev_caller(token: str, realm: Realm) -> VerifiedCaller | None:
+    """The local `dev:` token's caller, `None` for anything that is not a `dev:` token."""
     dev = _verify_dev_token(token, realm)
     if dev is not None:
         _require_second_factor(realm, dev.mfa_verified_at)
@@ -264,17 +283,20 @@ async def verify_token(token: str, realm: Realm) -> VerifiedCaller:
         # `verify_session` would spend a fingerprint lookup on a string that can never be
         # one of our tokens, and would answer with the same sentence anyway.
         raise ProblemError.unauthorized("This token is not valid for this realm.")
-    verified = (await verify_session(token=token, realm=realm)).require_live()
-    caller = VerifiedCaller(
-        realm=realm,
-        subject_id=verified.subject_id,
-        mfa_verified_at=verified.mfa_verified_at,
-    )
+    return None
+
+
+def _proved_caller(session: VerifiedSession, realm: Realm) -> VerifiedCaller:
+    """The only maker of a `VerifiedCaller` from a real session, so the gate is in it."""
     # AFTER the session is proved live: an unknown or expired credential must answer "sign
     # in again", never "finish two-step verification" — the second sentence would tell an
     # anonymous caller that a valid-looking credential got further than it did.
-    _require_second_factor(realm, caller.mfa_verified_at)
-    return caller
+    _require_second_factor(realm, session.mfa_verified_at)
+    return VerifiedCaller(
+        realm=realm,
+        subject_id=session.subject_id,
+        mfa_verified_at=session.mfa_verified_at,
+    )
 
 
 def _credential(request: Request, realm: Realm) -> str:
@@ -303,20 +325,19 @@ def _credential(request: Request, realm: Realm) -> str:
 
 async def _live_subject(verified: VerifiedCaller) -> UUID:
     """The client-realm subject's id, re-proving on THIS request that they may sign in."""
-    return _require_live(verified, await load_subject(verified.realm, verified.subject_id))
-
-
-def _require_live(verified: VerifiedCaller, subject: Subject | None) -> UUID:
-    """The subject's id, or the refusal every failed credential produces.
-
-    `load_subject` returns `None` for absent, hard-deleted and deactivated alike and has no
-    way to say which (`authn/subjects.py` explains why that uniformity is a property of the
-    return type rather than of whoever remembered).
-    """
-    if subject is None:
-        log.info("auth_subject_not_live", extra={"realm": verified.realm})
-        raise ProblemError.unauthorized("Your session is not valid. Sign in again.")
+    if await load_subject(verified.realm, verified.subject_id) is None:
+        raise _subject_not_live(verified)
     return verified.subject_id
+
+
+def _subject_not_live(verified: VerifiedCaller) -> ProblemError:
+    """The refusal every failed credential produces, for somebody absent, hard-deleted or
+    deactivated alike: which of the three is never said (`authn/subjects.py` explains why)."""
+    log.info(
+        "auth_subject_not_live",
+        extra={"realm": verified.realm, "subject_id": str(verified.subject_id)},
+    )
+    return ProblemError.unauthorized("Your session is not valid. Sign in again.")
 
 
 # --- Principal resolution -----------------------------------------------------
@@ -352,100 +373,99 @@ def _account_closed(
     )
 
 
-async def _load_client_principal(verified: VerifiedCaller, org_slug: str | None) -> Principal:
-    """users + memberships are OURS (D-37) — the session says who, we say what they see.
+_MEMBERSHIP_OF = (
+    "SELECT m.tenant_id, m.role FROM users u "
+    "LEFT JOIN (memberships m JOIN organizations o ON o.id = m.tenant_id "
+    "AND o.deleted_at IS NULL AND o.status <> 'churned'{slug}) ON m.user_id = u.id "
+    "WHERE u.id = :uid AND u.deactivated_at IS NULL ORDER BY m.created_at LIMIT 2"
+)
+_MEMBERSHIPS = text(_MEMBERSHIP_OF.format(slug=""))
+_MEMBERSHIP_OF_SLUG = text(_MEMBERSHIP_OF.format(slug=" AND o.slug = :slug"))
+#: The one that can still be opened again comes first, where a person has several closed.
+_CLOSED_MEMBERSHIP = text(
+    "SELECT o.deleted_at, o.erase_after FROM memberships m "
+    "JOIN organizations o ON o.id = m.tenant_id "
+    "WHERE m.user_id = :uid AND (o.deleted_at IS NOT NULL OR o.status = 'churned') "
+    "AND (CAST(:slug AS text) IS NULL OR o.slug = :slug) "
+    "ORDER BY o.deleted_at IS NOT NULL, o.erase_after DESC NULLS LAST LIMIT 1"
+)
 
-    LIVENESS IS RE-READ ON EVERY REQUEST (BACKEND-PATTERNS §7), and that is what
-    `live_subject` is for: `deactivated_at` set between two requests must take effect on
-    the second one. Revoking the SESSION is now also possible and is strictly better, but
-    it is a different act performed by a different operator, so both survive.
+
+async def _load_client_principal(verified: VerifiedCaller, org_slug: str | None) -> Principal:
+    async with user_session(verified.subject_id) as session:
+        return await _client_principal(session, verified, org_slug)
+
+
+async def _client_principal(
+    session: AsyncSession, verified: VerifiedCaller, org_slug: str | None
+) -> Principal:
+    """users + memberships are OURS (D-37) — the session says who, we say what they see.
+    `session` sees this person's memberships and nothing else (`db/session.user_session`).
+
+    LIVENESS IS RE-READ ON EVERY REQUEST (BACKEND-PATTERNS §7): `deactivated_at` set between
+    two requests must take effect on the second one. Revoking the SESSION is now also
+    possible and is strictly better, but it is a different act performed by a different
+    operator, so both survive. The person and their memberships are one statement, because
+    this runs before every request's own work: no row is a person who may not sign in, and a
+    row without a tenant is one who belongs to no open account.
 
     The Clerk-era translation step is gone. `verified.subject_id` IS `users.id`, so there
     is no mirror to be behind, no Backend API to call, and no `identity_mirror_pending`
     refusal for a member who accepted an invite in one tab and opened the console in
     another (D-124's whole subject).
     """
-    # Set inside the session below when the resolution came back empty BECAUSE the
-    # account is closed; stays None on every other path. Declared here rather than
-    # relied on to exist, so the refusal below reads as one decision instead of two
-    # branches that happen to be in step.
-    closed: Any | None = None
-
-    # A session that can see THIS user's memberships, and nothing is read from them until
-    # the user is proved live. One transaction for both reads rather than a connection
-    # each: this runs on every request, and a checkout is a pre-ping, a BEGIN, the GUCs
-    # and a COMMIT before the one indexed row it exists to read.
-    async with user_session(verified.subject_id) as session:
-        user_id = _require_live(
-            verified, await load_subject_in(session, verified.realm, verified.subject_id)
-        )
-        params: dict[str, object] = {"uid": user_id}
-        sql = (
-            "SELECT m.tenant_id, m.role, o.slug FROM memberships m "
-            "JOIN organizations o ON o.id = m.tenant_id "
-            # ⚠ **`churned` AND NOT `suspended`, AND THAT ASYMMETRY IS A DECISION NOBODY
-            # HAD WRITTEN DOWN (stated 19 Sep 2026).** A SUSPENDED account's people can
-            # still sign in, and must be able to: suspension is what an operator does to a
-            # client who owes money or whose compliance readiness lapsed, and the whole
-            # point of it is that they come back and fix it. Locking them out would hide
-            # the wallet, the invoice, the KYC panel and the reason itself — every surface
-            # that could end the suspension — behind the suspension. What suspension stops
-            # is the DIALLING (`compliance/service._STOPPED_STATUSES` →
-            # `account_suspended`, read by `check_dispatch`), and inbound answering is
-            # deliberately left alive too.
-            #
-            # `churned` is the opposite case and blocks: the account is offboarded, an
-            # erasure is scheduled against it, and there is nothing inside to act on.
-            #
-            # This was found by reading rather than by a failure — it is not asserted
-            # anywhere in prose, which is exactly how a later reader "tightens" it as an
-            # oversight and locks out the clients most likely to pay.
-            # `tests/realm_boundary_test.py` pins BOTH halves so that change fails.
-            "WHERE m.user_id = :uid AND o.deleted_at IS NULL AND o.status <> 'churned'"
-        )
-        if org_slug:
-            sql += " AND o.slug = :slug"
-            params["slug"] = org_slug
-        sql += " ORDER BY m.created_at LIMIT 2"
-        memberships = (await session.execute(text(sql), params)).all()
-
-        if not memberships:
-            # ZERO ROWS IS TWO DIFFERENT FACTS, and only one of them is "you are not a
-            # member" (D-189). The predicate above hides a CLOSED account as well as a
-            # foreign one, so the owner of a business we offboarded — who is still on
-            # `memberships`, still holds the credential, and whose leads export FLOWS §9
-            # puts in the offboarding flow — was told, on their own account, that they
-            # were not a member of it. That sentence is false, it names nothing they can
-            # act on, and `admin.service.assert_account_open` already cites this exact
-            # symptom as the reason an invitation into a closed account is refused; the
-            # people who were ALREADY inside hit the same wall and nobody had named it.
-            #
-            # The second read stays inside `user_session`, so it can only ever see this
-            # caller's own memberships and discloses nothing about anyone else's account
-            # — it is the same row they could see yesterday, not a probe.
-            #
-            # `account_closed` is `compliance.service.account_stopped_blocker`'s and
-            # `assert_account_open`'s own name for this state, deliberately: one
-            # condition explained three ways is how an operator ends up believing they
-            # are three problems.
-            closed_sql = (
-                "SELECT o.deleted_at, o.erase_after FROM memberships m "
-                "JOIN organizations o ON o.id = m.tenant_id "
-                "WHERE m.user_id = :uid AND (o.deleted_at IS NOT NULL OR o.status = 'churned')"
+    # ⚠ **`churned` AND NOT `suspended`, AND THAT ASYMMETRY IS A DECISION NOBODY
+    # HAD WRITTEN DOWN (stated 19 Sep 2026).** A SUSPENDED account's people can
+    # still sign in, and must be able to: suspension is what an operator does to a
+    # client who owes money or whose compliance readiness lapsed, and the whole
+    # point of it is that they come back and fix it. Locking them out would hide
+    # the wallet, the invoice, the KYC panel and the reason itself — every surface
+    # that could end the suspension — behind the suspension. What suspension stops
+    # is the DIALLING (`compliance/service._STOPPED_STATUSES` →
+    # `account_suspended`, read by `check_dispatch`), and inbound answering is
+    # deliberately left alive too.
+    #
+    # `churned` is the opposite case and blocks: the account is offboarded, an
+    # erasure is scheduled against it, and there is nothing inside to act on.
+    #
+    # This was found by reading rather than by a failure — it is not asserted
+    # anywhere in prose, which is exactly how a later reader "tightens" it as an
+    # oversight and locks out the clients most likely to pay.
+    # `tests/realm_boundary_test.py` pins BOTH halves so that change fails.
+    who: dict[str, object] = {"uid": verified.subject_id}
+    if org_slug:
+        who["slug"] = org_slug
+    rows = (await session.execute(_MEMBERSHIP_OF_SLUG if org_slug else _MEMBERSHIPS, who)).all()
+    if not rows:
+        raise _subject_not_live(verified)
+    if rows[0].tenant_id is None:
+        # ZERO ROWS IS TWO DIFFERENT FACTS, and only one of them is "you are not a
+        # member" (D-189). The predicate above hides a CLOSED account as well as a
+        # foreign one, so the owner of a business we offboarded — who is still on
+        # `memberships`, still holds the credential, and whose leads export FLOWS §9
+        # puts in the offboarding flow — was told, on their own account, that they
+        # were not a member of it. That sentence is false, it names nothing they can
+        # act on, and `admin.service.assert_account_open` already cites this exact
+        # symptom as the reason an invitation into a closed account is refused; the
+        # people who were ALREADY inside hit the same wall and nobody had named it.
+        #
+        # The second read stays inside `user_session`, so it can only ever see this
+        # caller's own memberships and discloses nothing about anyone else's account
+        # — it is the same row they could see yesterday, not a probe.
+        #
+        # `account_closed` is `compliance.service.account_stopped_blocker`'s and
+        # `assert_account_open`'s own name for this state, deliberately: one
+        # condition explained three ways is how an operator ends up believing they
+        # are three problems.
+        closed = (
+            await session.execute(
+                _CLOSED_MEMBERSHIP, {"uid": verified.subject_id, "slug": org_slug or None}
             )
-            if org_slug:
-                closed_sql += " AND o.slug = :slug"
-            # The one that can still be opened again, where a person has several closed.
-            closed_sql += (
-                " ORDER BY o.deleted_at IS NOT NULL, o.erase_after DESC NULLS LAST LIMIT 1"
-            )
-            closed = (await session.execute(text(closed_sql), params)).first()
-
-    if not memberships:
+        ).first()
         if closed is not None:
             raise _account_closed(erased=closed[0] is not None, erase_after=closed[1])
         raise ProblemError.forbidden("You are not a member of this account.")
-    if len(memberships) > 1 and not org_slug:
+    if len(rows) > 1 and not org_slug:
         raise ProblemError(
             kind="validation",
             code="org_required",
@@ -453,13 +473,25 @@ async def _load_client_principal(verified: VerifiedCaller, org_slug: str | None)
             detail="You belong to more than one account; name one.",
             remediation=f"Send the {ORG_HEADER} header.",
         )
-    tenant_id, role, _slug = memberships[0]
     return Principal(
         realm="client",
-        user_id=user_id,
-        tenant_id=tenant_id,
-        role=role,
+        user_id=verified.subject_id,
+        tenant_id=rows[0].tenant_id,
+        role=rows[0].role,
     )
+
+
+async def _signed_in_client(token: str, org_slug: str | None) -> Principal:
+    dev = _dev_caller(token, "client")
+    if dev is not None:
+        return await _load_client_principal(dev, org_slug)
+
+    async def read(session: AsyncSession, live: VerifiedSession) -> Principal:
+        caller = _proved_caller(live, "client")
+        await credentials_to_user(session, caller.subject_id)
+        return await _client_principal(session, caller, org_slug)
+
+    return await verify_session_then(token=token, realm="client", read=read)
 
 
 # --- D-22 / D-587 / SEC-COMP §5: BOTH halves of the trail, and what each one means -----
@@ -785,6 +817,54 @@ async def _load_admin_principal(
     ip: str | None = None,
     route: str = "",
 ) -> Principal:
+    async with admin_session() as session:
+        return await _admin_principal(
+            session,
+            verified,
+            impersonate_slug,
+            impersonation_grant=impersonation_grant,
+            ip=ip,
+            route=route,
+        )
+
+
+async def _signed_in_admin(
+    token: str,
+    impersonate_slug: str | None,
+    *,
+    impersonation_grant: str | None,
+    ip: str | None,
+    route: str,
+) -> Principal:
+    dev = _dev_caller(token, "admin")
+    if dev is None and impersonate_slug is None:
+
+        async def read(session: AsyncSession, live: VerifiedSession) -> Principal:
+            caller = _proved_caller(live, "admin")
+            await credentials_to_admin(session)
+            return await _admin_principal(session, caller, None)
+
+        return await verify_session_then(token=token, realm="admin", read=read)
+    # Entering a client writes to the audit ledger, whose lock is not one to wait for while
+    # holding the session row that verifying may have refreshed: two transactions.
+    return await _load_admin_principal(
+        dev or await verify_token(token, "admin"),
+        impersonate_slug,
+        impersonation_grant=impersonation_grant,
+        ip=ip,
+        route=route,
+    )
+
+
+async def _admin_principal(
+    session: AsyncSession,
+    verified: VerifiedCaller,
+    impersonate_slug: str | None,
+    *,
+    impersonation_grant: str | None = None,
+    ip: str | None = None,
+    route: str = "",
+) -> Principal:
     # `admin_session`, not `untenanted_session`: resolving an impersonation slug is a
     # read of the tenant DIRECTORY, and `organizations` is RLS'd on `app.tenant_id` or
     # a membership — an operator has neither. Under the untenanted session the lookup
@@ -792,105 +872,104 @@ async def _load_admin_principal(
     # `app.admin` widens USING on `organizations` alone (migration b57e2f9c4a13) and
     # widens no WITH CHECK anywhere, which is exactly the authority this needs: the
     # admin identity is verified from `admin_users` in the same session, first.
-    async with admin_session() as session:
-        row = (
+    row = (
+        await session.execute(
+            # BY PRIMARY KEY, AND WITH THE LIVENESS PREDICATE — the admin realm's
+            # equivalent of the `deactivated_at IS NULL` `_load_client_principal`
+            # re-reads on every request (BACKEND-PATTERNS §7). This used to be the
+            # bare id lookup, because "no row" was the only revocation the realm had;
+            # eight `ON DELETE RESTRICT` references made that DELETE impossible for
+            # any operator who had done the job, so revocation is now a column
+            # (migration f2c74b81a9d3, `authn/subjects._ADMIN_SELECT`).
+            #
+            # RE-READ HERE rather than trusted from the session, which is what makes
+            # `POST /v1/admin/operators/{id}/revocation` take effect on the revoked
+            # operator's NEXT request rather than whenever their cookie expires. The
+            # session rows are revoked in the same transaction as belt and braces
+            # (ASVS 5.0 V7), but correctness does not depend on that write landing.
+            #
+            # `role` comes from the same row for the same reason: a demotion is a
+            # `requires()` refusal on the next request, not on the next sign-in.
+            text("SELECT id, role FROM admin_users WHERE id = :sid AND deactivated_at IS NULL"),
+            {"sid": verified.subject_id},
+        )
+    ).first()
+    if row is None:
+        raise ProblemError.forbidden("This account has no admin access.")
+    admin_id, role = row[0], row[1]
+
+    tenant_id: UUID | None = None
+    grant: ImpersonationGrant | None = None
+    if impersonate_slug:
+        # `admin:impersonate` gates the ACT of entering a tenant, not just the mint
+        # call that announces it. Checked FIRST, before the slug lookup and before
+        # the grant, so an admin without it cannot use 404-vs-403 to probe which
+        # client slugs exist — and so that a role that lost the permission is
+        # refused even while holding a grant that has not yet expired. That last
+        # property is this repo's whole revocation story: authority is re-read from
+        # `admin_users` on every request, so a grant outlives nothing.
+        if not role_has(role, "admin:impersonate"):
+            raise ProblemError.forbidden("This account may not view client accounts.")
+        org = (
             await session.execute(
-                # BY PRIMARY KEY, AND WITH THE LIVENESS PREDICATE — the admin realm's
-                # equivalent of the `deactivated_at IS NULL` `_load_client_principal`
-                # re-reads on every request (BACKEND-PATTERNS §7). This used to be the
-                # bare id lookup, because "no row" was the only revocation the realm had;
-                # eight `ON DELETE RESTRICT` references made that DELETE impossible for
-                # any operator who had done the job, so revocation is now a column
-                # (migration f2c74b81a9d3, `authn/subjects._ADMIN_SELECT`).
-                #
-                # RE-READ HERE rather than trusted from the session, which is what makes
-                # `POST /v1/admin/operators/{id}/revocation` take effect on the revoked
-                # operator's NEXT request rather than whenever their cookie expires. The
-                # session rows are revoked in the same transaction as belt and braces
-                # (ASVS 5.0 V7), but correctness does not depend on that write landing.
-                #
-                # `role` comes from the same row for the same reason: a demotion is a
-                # `requires()` refusal on the next request, not on the next sign-in.
-                text("SELECT id, role FROM admin_users WHERE id = :sid AND deactivated_at IS NULL"),
-                {"sid": verified.subject_id},
+                text("SELECT id FROM organizations WHERE slug = :slug AND deleted_at IS NULL"),
+                {"slug": impersonate_slug},
             )
         ).first()
-        if row is None:
-            raise ProblemError.forbidden("This account has no admin access.")
-        admin_id, role = row[0], row[1]
-
-        tenant_id: UUID | None = None
-        grant: ImpersonationGrant | None = None
-        if impersonate_slug:
-            # `admin:impersonate` gates the ACT of entering a tenant, not just the mint
-            # call that announces it. Checked FIRST, before the slug lookup and before
-            # the grant, so an admin without it cannot use 404-vs-403 to probe which
-            # client slugs exist — and so that a role that lost the permission is
-            # refused even while holding a grant that has not yet expired. That last
-            # property is this repo's whole revocation story: authority is re-read from
-            # `admin_users` on every request, so a grant outlives nothing.
-            if not role_has(role, "admin:impersonate"):
-                raise ProblemError.forbidden("This account may not view client accounts.")
-            org = (
-                await session.execute(
-                    text("SELECT id FROM organizations WHERE slug = :slug AND deleted_at IS NULL"),
-                    {"slug": impersonate_slug},
-                )
-            ).first()
-            if org is None:
-                raise ProblemError.not_found("Business")
-            tenant_id = org[0]
-            # THE GRANT IS CHECKED AGAINST THE TENANT THIS REQUEST NAMED, which is why
-            # it is checked here and not at the top: the header carries a slug and the
-            # grant carries an id, so there is nothing to compare until the slug has
-            # been resolved. `verify_grant` takes both bindings in one call so the
-            # tenant check cannot be the line somebody forgets — see its docstring.
-            grant = verify_grant(
-                impersonation_grant, admin_id=UUID(str(admin_id)), tenant_id=UUID(str(tenant_id))
-            )
-
-        principal = Principal(
-            realm="admin",
-            user_id=admin_id,
-            tenant_id=tenant_id,
-            role=role,
-            # "View as client": every page view is audit-logged, and since D-587 a
-            # classified subset of writes is permitted and attributed (`rbac.
-            # VIEW_AS_MUTATIONS`).
-            #
-            # DERIVED FROM THE RESOLVED TENANT, not from the header. `tenant_id` is set
-            # on exactly one path — the branch above, which has already checked
-            # `admin:impersonate`, resolved the slug and verified the grant — so this
-            # spelling makes the flag's contract structural: `impersonating=True` cannot
-            # exist without an authorised entry, and the `_record_impersonated_read`
-            # call below (guarded on the same value) cannot be skipped for a principal
-            # that carries it. `impersonate_slug is not None` was one blank header away
-            # from being false on both counts (see `_impersonation_slug`), and the flag
-            # is what every view-as dependency in the app reads.
-            impersonating=tenant_id is not None,
-            # THE ATTRIBUTION, CARRIED FROM THE ONE PLACE THAT VERIFIED IT. `write_audit`
-            # reads this off the actor, so a write performed in a view-as session names
-            # the grant that authorised it whatever route it came down. Set from the same
-            # branch, so it is present exactly when `impersonating` is.
-            impersonation_grant_id=grant.grant_id if grant is not None else None,
+        if org is None:
+            raise ProblemError.not_found("Business")
+        tenant_id = org[0]
+        # THE GRANT IS CHECKED AGAINST THE TENANT THIS REQUEST NAMED, which is why
+        # it is checked here and not at the top: the header carries a slug and the
+        # grant carries an id, so there is nothing to compare until the slug has
+        # been resolved. `verify_grant` takes both bindings in one call so the
+        # tenant check cannot be the line somebody forgets — see its docstring.
+        grant = verify_grant(
+            impersonation_grant, admin_id=UUID(str(admin_id)), tenant_id=UUID(str(tenant_id))
         )
-        if tenant_id is not None and grant is not None:
-            # Recorded HERE, before the route's own permission check runs, so an
-            # operator who enters a tenant and is then refused by the endpoint is still
-            # in the ledger. That is deliberate: "tried to look" is the same question an
-            # investigator is asking, and the alternative (audit only successful reads)
-            # would let a probe of a client's surface leave nothing behind.
-            #
-            # `grant is not None` is a type narrowing, not a condition: the two are set
-            # in the same branch and `verify_grant` raises rather than returning None.
-            await _record_impersonated_read(
-                session,
-                principal=principal,
-                tenant_id=tenant_id,
-                ip=ip,
-                route=route,
-                grant_id=grant.grant_id,
-            )
+
+    principal = Principal(
+        realm="admin",
+        user_id=admin_id,
+        tenant_id=tenant_id,
+        role=role,
+        # "View as client": every page view is audit-logged, and since D-587 a
+        # classified subset of writes is permitted and attributed (`rbac.
+        # VIEW_AS_MUTATIONS`).
+        #
+        # DERIVED FROM THE RESOLVED TENANT, not from the header. `tenant_id` is set
+        # on exactly one path — the branch above, which has already checked
+        # `admin:impersonate`, resolved the slug and verified the grant — so this
+        # spelling makes the flag's contract structural: `impersonating=True` cannot
+        # exist without an authorised entry, and the `_record_impersonated_read`
+        # call below (guarded on the same value) cannot be skipped for a principal
+        # that carries it. `impersonate_slug is not None` was one blank header away
+        # from being false on both counts (see `_impersonation_slug`), and the flag
+        # is what every view-as dependency in the app reads.
+        impersonating=tenant_id is not None,
+        # THE ATTRIBUTION, CARRIED FROM THE ONE PLACE THAT VERIFIED IT. `write_audit`
+        # reads this off the actor, so a write performed in a view-as session names
+        # the grant that authorised it whatever route it came down. Set from the same
+        # branch, so it is present exactly when `impersonating` is.
+        impersonation_grant_id=grant.grant_id if grant is not None else None,
+    )
+    if tenant_id is not None and grant is not None:
+        # Recorded HERE, before the route's own permission check runs, so an
+        # operator who enters a tenant and is then refused by the endpoint is still
+        # in the ledger. That is deliberate: "tried to look" is the same question an
+        # investigator is asking, and the alternative (audit only successful reads)
+        # would let a probe of a client's surface leave nothing behind.
+        #
+        # `grant is not None` is a type narrowing, not a condition: the two are set
+        # in the same branch and `verify_grant` raises rather than returning None.
+        await _record_impersonated_read(
+            session,
+            principal=principal,
+            tenant_id=tenant_id,
+            ip=ip,
+            route=route,
+            grant_id=grant.grant_id,
+        )
 
     return principal
 
@@ -1055,9 +1134,8 @@ async def current_principal(request: Request) -> Principal:
     memoised = _memoised_principal(request, "client")
     if memoised is not None:
         return memoised
-    verified = await verify_token(_credential(request, "client"), "client")
     principal = _remember_principal(
-        request, await _load_client_principal(verified, named_org(request))
+        request, await _signed_in_client(_credential(request, "client"), named_org(request))
     )
     await charge_tenant_quota(request, principal)
     return principal
@@ -1181,9 +1259,8 @@ async def current_admin(request: Request) -> Principal:
         # Including the `admin.impersonation_read` row: one REQUEST is one presence in
         # the ledger, not one per dependency that happened to ask who the caller is.
         return memoised
-    verified = await verify_token(_credential(request, "admin"), "admin")
-    principal = await _load_admin_principal(
-        verified,
+    principal = await _signed_in_admin(
+        _credential(request, "admin"),
         _impersonation_slug(request),
         impersonation_grant=request.headers.get(IMPERSONATION_GRANT_HEADER),
         ip=client_request_ip(request),

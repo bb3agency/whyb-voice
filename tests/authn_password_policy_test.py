@@ -125,7 +125,12 @@ def test_the_loader_drops_entries_below_the_lowest_floor(tmp_path: Path) -> None
 
     loaded = policy.load_common_passwords(corpus, sha256=digest)
 
-    assert loaded == frozenset({unicodedata.normalize("NFC", "café-au-lait"), "longenough"})
+    assert unicodedata.normalize("NFC", "café-au-lait") in loaded
+    assert "longenough" in loaded
+    assert "short" not in loaded
+    # Whole entries only: not a part of one, not two in a row, not the empty line around them.
+    for near in ("longenoug", "ongenough", "", "\n", "café-au-lait\nlongenough"):
+        assert near not in loaded
 
 
 def test_the_loader_refuses_a_corpus_that_does_not_match_its_pin(tmp_path: Path) -> None:

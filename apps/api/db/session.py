@@ -14,6 +14,7 @@ transcript.
 """
 
 import asyncio
+import select
 import weakref
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
@@ -22,7 +23,7 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import TextClause, text
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -30,6 +31,7 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
+from sqlalchemy.orm import Session
 from sqlalchemy.pool import QueuePool
 from whyb_shared.config import Settings
 
@@ -109,9 +111,8 @@ _POOL_TIMEOUT_S = 5.0
 #:    outlive the wait a fresh caller would already accept for a new one.
 #:  * keepalives at 2s idle + 3 probes 1s apart ≈ 5s — the same ceiling for the OTHER half,
 #:    a connection sitting IDLE in the pool behind a NAT that has forgotten it. That is the
-#:    failure `pool_pre_ping` catches one round trip late and at the cost of a round trip;
-#:    this catches it before the checkout, so the two are complementary rather than a
-#:    second mechanism for one job.
+#:    failure `pool_pre_ping` exists for: this marks the socket, and the ping, which looks at
+#:    the socket first (`_ping_if_it_speaks`), replaces the connection.
 _CONNECT_ARGS: dict[str, int] = {
     "connect_timeout": 2,
     "tcp_user_timeout": 5000,
@@ -279,13 +280,25 @@ def long_running_statements(
         _statement_timeout_ms.reset(token)
 
 
-#: Appended to the `SELECT` each factory below already issues, so the bound costs zero
-#: extra round trips on the latency-critical path (hard rule 3).
-_TIMEOUT_SQL = "set_config('statement_timeout', :stmt_timeout_ms, true)"
+async def _declare(session: AsyncSession, opens: str | None = None, **value: str) -> None:
+    """The first statement of every session below: what it may read (`opens`, the one GUC its
+    row level security policies ask for) and, in the same round trip, its statement timeout.
+
+    `opens` is always a literal of this module, written out in full so that the census of these
+    GUCs finds it (`tests/rls_test.py`); its value, where it has one, is the parameter `:value`.
+    Asked of the connection rather than the session, which leaves out the ORM's part of the work
+    on a statement that runs before every unit of work this process does.
+    """
+    bound = "set_config('statement_timeout', :stmt_timeout_ms, true)"
+    values = {**value, "stmt_timeout_ms": str(_statement_timeout_ms_value())}
+    if opens is None:
+        await session.run_sync(_say, text(f"SELECT {bound}"), values)
+    else:
+        await session.run_sync(_say, text(f"SELECT {opens}, {bound}"), values)
 
 
-def _timeout_param() -> dict[str, str]:
-    return {"stmt_timeout_ms": str(_statement_timeout_ms_value())}
+def _say(session: Session, statement: TextClause, values: dict[str, str]) -> None:
+    session.connection().execute(statement, values).close()
 
 
 # --- Migration connection timeouts --------------------------------------------------
@@ -479,12 +492,11 @@ def get_engine(settings: Settings | None = None) -> AsyncEngine:
     the deepest simultaneous holding and fails CI above 2 — `max_overflow + 1`. A third
     nesting is a change to this line, not a change to that file.
 
-    `pool_pre_ping` stays. It costs one round trip per checkout — measured at ~0.5ms of
-    the ~3.5ms of CPU this process spends per webhook, i.e. ~12% of its throughput
-    (232 → 265 acks/s at 128 in flight when disabled) — and it is what keeps a connection
-    severed by an idle NAT/firewall from surfacing as a failed ack on an at-most-once
-    endpoint that never gets a retry (D-31). `pool_recycle` was the alternative and is
-    weaker: it guesses an interval instead of asking.
+    `pool_pre_ping` stays, because it is what keeps a severed connection from surfacing as a
+    failed ack on an at-most-once endpoint that never gets a retry (D-31). It asks Postgres
+    only when the socket has something to say (`_ping_if_it_speaks`): asking on every
+    checkout was a round trip and a sixth of the computing of a whole unit of work.
+    `pool_recycle` was the alternative and is weaker: it guesses an interval.
     """
     global _engine, _sessionmaker
     if _engine is None:
@@ -503,8 +515,35 @@ def get_engine(settings: Settings | None = None) -> AsyncEngine:
             # `APP_SESSION_TIMEZONE` and `IDLE_IN_TRANSACTION_TIMEOUT_MS`.
             connect_args={**_CONNECT_ARGS, "options": _APP_SESSION_OPTIONS},
         )
+        _ping_if_it_speaks(_engine)
         _sessionmaker = async_sessionmaker(_engine, expire_on_commit=False)
     return _engine
+
+
+def _ping_if_it_speaks(engine: AsyncEngine) -> None:
+    """Make the pre-ping free for a healthy connection.
+
+    An idle Postgres connection has nothing to read. One the server ended (a restart, a
+    failover, `pg_terminate_backend`) holds the server's farewell and the end of the stream,
+    and one whose peer went silent has been failed by the keepalives in `_CONNECT_ARGS`
+    within five seconds; both make the socket ready. So a socket that is not ready needs no
+    question, and any other gets SQLAlchemy's own ping, which decides as before.
+    """
+    dialect = engine.sync_engine.dialect
+    ask = dialect.do_ping
+
+    def do_ping(dbapi_connection: Any) -> bool:
+        return not _speaks(dbapi_connection.driver_connection) or ask(dbapi_connection)
+
+    dialect.do_ping = do_ping  # type: ignore[method-assign]
+
+
+def _speaks(connection: Any) -> bool:
+    if connection.closed:
+        return True
+    poller = select.poll()
+    poller.register(connection.fileno(), select.POLLIN)
+    return bool(poller.poll(0))
 
 
 def get_sessionmaker() -> async_sessionmaker[AsyncSession]:
@@ -633,10 +672,7 @@ async def tenant_session(tenant_id: UUID) -> AsyncIterator[AsyncSession]:
     too, so a rolled-back transaction can never be joined by a later caller.
     """
     async with _transaction() as session:
-        await session.execute(
-            text(f"SELECT set_config('app.tenant_id', :tid, true), {_TIMEOUT_SQL}"),
-            {"tid": str(tenant_id), **_timeout_param()},
-        )
+        await _declare(session, "set_config('app.tenant_id', :value, true)", value=str(tenant_id))
         # Which client a committed change belongs to, for its live note (D-774). The same
         # value as the GUC above, so a note can only ever name the tenant RLS wrote under.
         session.info[LIVE_TENANT_INFO_KEY] = tenant_id
@@ -769,10 +805,7 @@ async def user_session(user_id: UUID) -> AsyncIterator[AsyncSession]:
     request's identity into the next.
     """
     async with _transaction() as session:
-        await session.execute(
-            text(f"SELECT set_config('app.user_id', :uid, true), {_TIMEOUT_SQL}"),
-            {"uid": str(user_id), **_timeout_param()},
-        )
+        await _declare(session, "set_config('app.user_id', :value, true)", value=str(user_id))
         yield session
 
 
@@ -789,10 +822,7 @@ async def invite_session(token_hash: str) -> AsyncIterator[AsyncSession]:
     afterwards under `tenant_session`, once the tenant is known.
     """
     async with _transaction() as session:
-        await session.execute(
-            text(f"SELECT set_config('app.invite_hash', :hash, true), {_TIMEOUT_SQL}"),
-            {"hash": token_hash, **_timeout_param()},
-        )
+        await _declare(session, "set_config('app.invite_hash', :value, true)", value=token_hash)
         yield session
 
 
@@ -806,9 +836,10 @@ async def invited_address_session(address: str) -> AsyncIterator[AsyncSession]:
     holding the emailed link would have shown.
     """
     async with _transaction() as session:
-        await session.execute(
-            text(f"SELECT set_config('app.invited_address', :address, true), {_TIMEOUT_SQL}"),
-            {"address": address.strip().lower(), **_timeout_param()},
+        await _declare(
+            session,
+            "set_config('app.invited_address', :value, true)",
+            value=address.strip().lower(),
         )
         yield session
 
@@ -823,9 +854,8 @@ async def ingest_config_session(webhook_id: UUID) -> AsyncIterator[AsyncSession]
     (migration d41f88a2c6e9).
     """
     async with _transaction() as session:
-        await session.execute(
-            text(f"SELECT set_config('app.ingest_webhook_id', :wid, true), {_TIMEOUT_SQL}"),
-            {"wid": str(webhook_id), **_timeout_param()},
+        await _declare(
+            session, "set_config('app.ingest_webhook_id', :value, true)", value=str(webhook_id)
         )
         yield session
 
@@ -841,9 +871,8 @@ async def api_key_session(secret_sha256: str) -> AsyncIterator[AsyncSession]:
     revocation) happens under the owning tenant's `tenant_session`.
     """
     async with _transaction() as session:
-        await session.execute(
-            text(f"SELECT set_config('app.api_key_sha256', :digest, true), {_TIMEOUT_SQL}"),
-            {"digest": secret_sha256, **_timeout_param()},
+        await _declare(
+            session, "set_config('app.api_key_sha256', :value, true)", value=secret_sha256
         )
         yield session
 
@@ -859,10 +888,7 @@ async def whatsapp_waba_session(waba_id: str) -> AsyncIterator[AsyncSession]:
     tenant's own `tenant_session`.
     """
     async with _transaction() as session:
-        await session.execute(
-            text(f"SELECT set_config('app.whatsapp_waba_id', :waba, true), {_TIMEOUT_SQL}"),
-            {"waba": waba_id, **_timeout_param()},
-        )
+        await _declare(session, "set_config('app.whatsapp_waba_id', :value, true)", value=waba_id)
         yield session
 
 
@@ -875,10 +901,7 @@ async def dialled_number_session(e164: str) -> AsyncIterator[AsyncSession]:
     phone company's own statement of the call was checked.
     """
     async with _transaction() as session:
-        await session.execute(
-            text(f"SELECT set_config('app.dialled_number', :number, true), {_TIMEOUT_SQL}"),
-            {"number": e164, **_timeout_param()},
-        )
+        await _declare(session, "set_config('app.dialled_number', :value, true)", value=e164)
         yield session
 
 
@@ -899,10 +922,7 @@ async def voice_call_session(key: str) -> AsyncIterator[AsyncSession]:
     """Read-only view of the ONE call of our own loop that `key` names: our id for it, or the
     phone company's (D-1097). It resolves the tenant; the work is done under that tenant."""
     async with _transaction() as session:
-        await session.execute(
-            text(f"SELECT set_config('app.voice_call_key', :key, true), {_TIMEOUT_SQL}"),
-            {"key": key, **_timeout_param()},
-        )
+        await _declare(session, "set_config('app.voice_call_key', :value, true)", value=key)
         yield session
 
 
@@ -929,11 +949,27 @@ async def credential_session() -> AsyncIterator[AsyncSession]:
     authority into the next request.
     """
     async with _transaction() as session:
-        await session.execute(
-            text(f"SELECT set_config('app.auth', 'on', true), {_TIMEOUT_SQL}"),
-            _timeout_param(),
-        )
+        await _declare(session, "set_config('app.auth', 'on', true)")
         yield session
+
+
+async def credentials_to_user(session: AsyncSession, user_id: UUID) -> None:
+    """Turn a `credential_session` into that person's `user_session`, inside one transaction
+    (`authn/sessions.verify_session_then`). The credential store closes in the statement that
+    opens the memberships, so no statement ever sees both."""
+    await _turn_from_credentials(
+        session, "set_config('app.user_id', :value, true)", value=str(user_id)
+    )
+
+
+async def credentials_to_admin(session: AsyncSession) -> None:
+    """`credentials_to_user` for the operator console: from here an `admin_session`, whose
+    caller must prove the operator from `admin_users` before anything else."""
+    await _turn_from_credentials(session, "set_config('app.admin', 'on', true)")
+
+
+async def _turn_from_credentials(session: AsyncSession, opens: str, **value: str) -> None:
+    await session.run_sync(_say, text(f"SELECT set_config('app.auth', '', true), {opens}"), value)
 
 
 @asynccontextmanager
@@ -960,10 +996,7 @@ async def admin_session() -> AsyncIterator[AsyncSession]:
     that cannot be confused for a general-purpose session.
     """
     async with _transaction() as session:
-        await session.execute(
-            text(f"SELECT set_config('app.admin', 'on', true), {_TIMEOUT_SQL}"),
-            _timeout_param(),
-        )
+        await _declare(session, "set_config('app.admin', 'on', true)")
         yield session
 
 
@@ -982,5 +1015,5 @@ async def untenanted_session() -> AsyncIterator[AsyncSession]:
         # stop the QUERY. It is set for the same reason the others are: a global-table
         # scan is exactly the shape that pins a connection, and "the session with no GUC"
         # must not also be the session with no bound.
-        await session.execute(text(f"SELECT {_TIMEOUT_SQL}"), _timeout_param())
+        await _declare(session)
         yield session

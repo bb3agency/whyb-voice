@@ -104,6 +104,7 @@ from __future__ import annotations
 import hashlib
 import re
 import unicodedata
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Final
 
@@ -169,14 +170,26 @@ COMMON_PASSWORDS_PATH: Final = (
 COMMON_PASSWORDS_SHA256: Final = "c2e5696882c603b76bb67a47ee970897e5a76fc4c3f5547abe3d0ca340c576e0"
 
 
-def load_common_passwords(path: Path, *, sha256: str) -> frozenset[str]:
+class CommonPasswords:
+    """The corpus as one text, a password a line. A set of its 47,000 comparable entries kept
+    5 MB in every api process for a question asked when somebody sets a password; looking
+    through the text answers it in a fraction of a millisecond."""
+
+    def __init__(self, entries: Iterable[str]) -> None:
+        self._lines = "\n" + "\n".join(entries) + "\n"
+
+    def __contains__(self, password: str) -> bool:
+        return bool(password) and "\n" not in password and f"\n{password}\n" in self._lines
+
+
+def load_common_passwords(path: Path, *, sha256: str) -> CommonPasswords:
     """The corpus as comparable entries: NFC, casefolded, at least the lowest realm floor."""
     raw = path.read_bytes()
     if hashlib.sha256(raw).hexdigest() != sha256:
         raise RuntimeError(f"{path.name} does not match its pinned sha256; restore it from git")
     floor = min(MIN_CHARS_BY_REALM.values())
     entries = (normalize(line).casefold() for line in raw.decode("utf-8").splitlines())
-    return frozenset(entry for entry in entries if len(entry) >= floor)
+    return CommonPasswords(entry for entry in entries if len(entry) >= floor)
 
 
 COMMON_PASSWORDS: Final = load_common_passwords(
