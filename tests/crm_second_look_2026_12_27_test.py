@@ -290,3 +290,14 @@ async def test_the_leads_search_finds_a_name_written_in_its_own_script() -> None
             assert page.status_code == 200, page.text
             assert [i["name"] for i in page.json()["items"]] == [name]
             assert page.json()["total"] == 1
+
+
+def test_a_list_headed_in_telugu_fills_the_detail_of_that_name() -> None:
+    def detail(key: str, label: str) -> CapturedFieldOut:
+        return CapturedFieldOut(key=key, label=label, type="text", core=False, current=True)
+
+    filled = with_list_columns(
+        [detail("detail_1", "ఊరు"), detail("detail_2", "గ్రామం"), detail("city", "City")],
+        columns={"ఊరు ": "గుంటూరు", "CITY": "Tenali"},
+    )
+    assert [f.value for f in filled] == ["గుంటూరు", None, "Tenali"]
