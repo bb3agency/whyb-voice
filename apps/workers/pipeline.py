@@ -476,14 +476,18 @@ async def _route_of_call(
     if row is None:
         return None
     tenant_id = UUID(str(row[0]))
+    return None if await _under_erasure(tenant_id) else (tenant_id, UUID(str(row[1])))
+
+
+async def _under_erasure(tenant_id: UUID) -> bool:
+    """The business is closed and its data is being erased, or is."""
     async with tenant_session(tenant_id) as session:
-        erased = (
-            await session.execute(
+        return bool(
+            await session.scalar(
                 text("SELECT EXISTS (SELECT 1 FROM tenant_erasure_requests WHERE tenant_id = :t)"),
                 {"t": tenant_id},
             )
-        ).scalar()
-    return None if erased else (tenant_id, UUID(str(row[1])))
+        )
 
 
 async def _withdrawn_route_tenant(
@@ -1164,6 +1168,11 @@ async def run_post_call_pipeline(ctx: dict[str, Any], payload: dict[str, Any]) -
     execution_hint = str(payload.get("execution_id") or "unknown")
     try:
         tenant_id, call_id, execution_id = _post_call_target(payload)
+        if await _under_erasure(tenant_id):
+            # Asked at the first job too, but an account may be closed between the two: nothing of
+            # its call may be written, or sent to anybody, after the certificate.
+            log.info("post_call_account_erased", extra={"call_id": str(call_id)})
+            return "account_erased"
         return await _post_call_stages(
             tenant_id,
             call_id,
