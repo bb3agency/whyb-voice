@@ -709,11 +709,12 @@ async def test_the_address_answer_sent_again_keeps_one_main_branch() -> None:
 # ------------------------------------------------------------------ the spoken brief
 
 
+@pytest.mark.parametrize("state", ["hearing", "queued"])
 async def test_a_recording_whose_worker_died_reads_failed_and_frees_its_slot(
-    s3: FakeS3,
+    state: str, s3: FakeS3
 ) -> None:
-    """A job cancelled while transcribing is not retried and its claim is spent, so
-    `hearing` would keep the screen waiting forever and hold one of the recording slots."""
+    """A job cancelled while transcribing is not retried and its claim is spent, and one given
+    up on never claims: the screen would wait forever and one of the slots stay taken."""
     from apps.api.first_run import service as first_run_service
 
     tenant_id = await _tenant()
@@ -729,10 +730,10 @@ async def test_a_recording_whose_worker_died_reads_failed_and_frees_its_slot(
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text(
-                "UPDATE first_run_recordings SET status = 'hearing', "
+                "UPDATE first_run_recordings SET status = :state, "
                 "updated_at = now() - make_interval(mins => :m) WHERE id = :id"
             ),
-            {"id": recording_id, "m": first_run_service.HEARING_STALE_MINUTES + 1},
+            {"state": state, "id": recording_id, "m": first_run_service.HEARING_STALE_MINUTES + 1},
         )
         run_id = (
             await session.execute(

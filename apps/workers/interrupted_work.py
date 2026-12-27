@@ -1,5 +1,6 @@
-"""Ends Pip background jobs, teach-box teachings and knowledge readings ("Read it again",
-`kb_uploads.read_state = 'reading'`) that a worker abandoned mid-run.
+"""Ends Pip background jobs, teach-box teachings, spoken pieces of the first run's brief and
+knowledge readings ("Read it again", `kb_uploads.read_state = 'reading'`) that a worker abandoned
+mid-run.
 
 Both workers claim a row by moving it out of `queued` (`copilot/jobs.claim_job`,
 `kb_teach.run_kb_teaching`). A redeploy cancels the attempt and arq retries it, and the
@@ -41,7 +42,9 @@ from apps.api.copilot.jobs import COPILOT_JOB
 from apps.api.core.logging import get_logger
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.first_run.service import HEAR_JOB
 from apps.api.kb.reading import READ_KB_UPLOAD_JOB
+from apps.api.kb.uploads import drop_stored_files
 from apps.api.teach.teaching import TEACH_JOB, drop_voice_note
 from apps.workers.kb_read import SETTLE_STALE_READS_SQL
 
@@ -105,9 +108,27 @@ WHERE (status IN ('reading', 'sorting') AND updated_at < :cutoff)
 RETURNING id, object_key
 """
 
+#: A spoken piece of the brief nobody will hear any more, and one whose sound the store refused to
+#: delete when it was heard (its row goes on naming it). The key is cleared as the deletion is
+#: queued, so the next tick does not ask again.
+_END_RECORDINGS_SQL: Final = """
+UPDATE first_run_recordings r SET
+       status = CASE WHEN old.status IN ('queued', 'hearing') THEN 'failed' ELSE old.status END,
+       error_code = CASE WHEN old.status IN ('queued', 'hearing') THEN 'crashed'
+                         ELSE old.error_code END,
+       object_key = NULL, updated_at = now()
+FROM first_run_recordings old
+WHERE old.id = r.id
+  AND ((r.status = 'queued' AND r.updated_at < :unclaimed)
+       OR (r.status = 'hearing' AND r.updated_at < :cutoff)
+       OR (r.status IN ('heard', 'failed') AND r.object_key IS NOT NULL
+           AND r.updated_at < :cutoff))
+RETURNING r.id, old.object_key IS NOT NULL, old.status IN ('queued', 'hearing')
+"""
+
 
 async def tenants_with_recent_work(now: datetime) -> list[UUID]:
-    """Accounts that queued a Pip job or a teaching inside `TENANT_LOOKBACK`.
+    """Accounts that queued such work inside `TENANT_LOOKBACK`.
 
     A function so a test can drive the tick over a known list: the lane database holds
     other suites' tenants, and the per-tick ceiling could skip the one under test.
@@ -117,7 +138,7 @@ async def tenants_with_recent_work(now: datetime) -> list[UUID]:
             await session.execute(
                 text(_TENANTS_SQL),
                 {
-                    "jobs": [COPILOT_JOB, TEACH_JOB, READ_KB_UPLOAD_JOB],
+                    "jobs": [COPILOT_JOB, TEACH_JOB, READ_KB_UPLOAD_JOB, HEAR_JOB],
                     "since": now - TENANT_LOOKBACK,
                     "limit": MAX_TENANTS_PER_TICK,
                 },
@@ -127,13 +148,13 @@ async def tenants_with_recent_work(now: datetime) -> list[UUID]:
 
 
 async def end_interrupted_work(ctx: dict[str, Any]) -> str:
-    """Fail every job and teaching left in flight past `STALE_AFTER`. Returns counts."""
+    """Fail what was left in flight past `STALE_AFTER`. Returns counts."""
     del ctx
     now = datetime.now(UTC)
     cutoff = now - STALE_AFTER
     unclaimed = now - UNCLAIMED_AFTER
     tenants = await tenants_with_recent_work(now)
-    jobs_ended = teachings_ended = readings_ended = failed = 0
+    jobs_ended = teachings_ended = readings_ended = recordings_ended = failed = 0
     for tenant_id in tenants:
         # One account's lock timeout must not leave every account after it stuck; the
         # failed account is tried again on the next tick.
@@ -164,6 +185,17 @@ async def end_interrupted_work(ctx: dict[str, Any]) -> str:
                 for teaching_id, object_key in ended:
                     if object_key is not None:
                         await drop_voice_note(session, tenant_id=tenant_id, teaching_id=teaching_id)
+                recordings = (
+                    await session.execute(
+                        text(_END_RECORDINGS_SQL), {"cutoff": cutoff, "unclaimed": unclaimed}
+                    )
+                ).all()
+                for recording_id, has_sound, unfinished in recordings:
+                    recordings_ended += bool(unfinished)
+                    if has_sound:
+                        await drop_stored_files(
+                            session, tenant_id=tenant_id, upload_id=recording_id
+                        )
                 readings_ended += rowcount_of(
                     await session.execute(text(SETTLE_STALE_READS_SQL), {"cutoff": cutoff})
                 )
@@ -173,16 +205,21 @@ async def end_interrupted_work(ctx: dict[str, Any]) -> str:
                 "copilot_work_interrupted_sweep_failed",
                 extra={"tenant_id": str(tenant_id), "error": type(failure).__name__},
             )
-    if jobs_ended or teachings_ended or readings_ended:
+    if jobs_ended or teachings_ended or readings_ended or recordings_ended:
         # An operator signal, not a page: each row is one person's request that a hung
         # provider or database call swallowed, and the person has been told on the row.
         log.warning(
             "copilot_work_interrupted",
-            extra={"jobs": jobs_ended, "teachings": teachings_ended, "readings": readings_ended},
+            extra={
+                "jobs": jobs_ended,
+                "teachings": teachings_ended,
+                "readings": readings_ended,
+                "recordings": recordings_ended,
+            },
         )
     return (
         f"tenants={len(tenants)} jobs={jobs_ended} teachings={teachings_ended} "
-        f"failed={failed} readings={readings_ended}"
+        f"failed={failed} readings={readings_ended} recordings={recordings_ended}"
     )
 
 
