@@ -2679,6 +2679,13 @@ async def apply_bulk_leads(
         )
         for lead_id in targets.missing
     ]
+    # Taken in one order before the first write. The ids come in the order of the screen they
+    # were ticked on, so two people changing the same rows would each hold what the other
+    # waits for, and one of them would lose the whole batch.
+    await session.execute(
+        text("SELECT 1 FROM leads WHERE id = ANY(:ids) ORDER BY id FOR NO KEY UPDATE"),
+        {"ids": targets.ids},
+    )
     for lead_id in targets.ids:
         try:
             if action == "status":

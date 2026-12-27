@@ -301,3 +301,25 @@ def test_a_list_headed_in_telugu_fills_the_detail_of_that_name() -> None:
         columns={"ఊరు ": "గుంటూరు", "CITY": "Tenali"},
     )
     assert [f.value for f in filled] == ["గుంటూరు", None, "Tenali"]
+
+
+async def test_two_people_changing_the_same_ticked_rows_both_finish() -> None:
+    """One sees the list newest first, the other after a stage moved: the same rows, in
+    another order, at the same moment."""
+    tenant_id, _slug, _token = await _make_tenant()
+    async with tenant_session(tenant_id) as session:
+        agent_id = await _agent(session)
+        ids = [await _lead(session, tenant_id, agent_id, f"P{n}") for n in range(40)]
+
+    async def change(order: list[uuid.UUID], status: str) -> int:
+        async with tenant_session(tenant_id) as session:
+            targets = await crm.resolve_bulk_targets(session, ids=order)
+            done = await crm.apply_bulk_leads(
+                session, targets=targets, action="status", status=status, actor="system"
+            )
+        return done.changed
+
+    assert await asyncio.gather(change(ids, "contacted"), change(ids[::-1], "interested")) == [
+        40,
+        40,
+    ]
