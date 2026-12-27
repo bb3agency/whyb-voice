@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import csv
 import io
+import json
 import re
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
@@ -2130,6 +2131,41 @@ def _lead_from_statuses(to_status: str) -> tuple[str, ...]:
     return tuple(s for s in LEAD_STATUSES if s != to_status)
 
 
+class _TakenBack(NamedTuple):
+    """The move an undo takes back, and who had set the status it goes back to."""
+
+    event_id: UUID
+    set_by: str
+    set_at: str | None
+
+
+async def _move_taken_back(
+    session: AsyncSession, lead_id: UUID, *, was: str, back_to: str
+) -> _TakenBack | None:
+    """The lead's latest move, when it is the one from `back_to` to `was` that a person made.
+    None for a move from before moves kept what they found: that undo is a plain new move."""
+    row = (
+        await session.execute(
+            text(
+                "SELECT id, payload FROM lead_events WHERE lead_id = :lid "
+                "AND type = 'status_change' ORDER BY created_at DESC, id DESC LIMIT 1"
+            ),
+            {"lid": lead_id},
+        )
+    ).first()
+    payload = row[1] if row is not None and isinstance(row[1], dict) else {}
+    found = payload.get("before")
+    if (
+        row is None
+        or not isinstance(found, dict)
+        or payload.get("undone")
+        or (payload.get("status"), found.get("status")) != (was, back_to)
+        or found.get("set_by") not in ("system", "person")
+    ):
+        return None
+    return _TakenBack(row[0], str(found["set_by"]), found.get("set_at"))
+
+
 async def set_lead_status(
     session: AsyncSession,
     lead_id: UUID,
@@ -2150,8 +2186,25 @@ async def set_lead_status(
     records a button press rather than a change is evidence of the wrong thing.
 
     `expected_status` narrows the move to a lead that holds exactly that status (the undo
-    of a swipe, D-869): any other status answers 409 rather than being overwritten.
+    of a swipe, D-869): any other status answers 409 rather than being overwritten. An undo
+    leaves the lead as the mark found it: who set its status goes back too, or the after-call
+    rules would never move it again for a tap somebody took back, and both moves are marked
+    `undone`, so the person is not counted as a lead for it (`lead_definition`).
     """
+    before = (
+        await session.execute(
+            text(
+                "SELECT status, status_set_by, status_set_at FROM leads "
+                f"WHERE id = :lid AND {_LEAD_VISIBLE}"
+            ),
+            {"lid": lead_id},
+        )
+    ).first()
+    taken_back = (
+        await _move_taken_back(session, lead_id, was=expected_status, back_to=status)
+        if expected_status is not None and expected_status != status
+        else None
+    )
     moved = await transition_status(
         session,
         table="leads",
@@ -2165,16 +2218,39 @@ async def set_lead_status(
         ),
         # A PERSON chose this status, so the after-call rules leave it alone from now on
         # (founder decision 8, `workers/pipeline._advance_lead_status`).
-        extra_set="status_set_by = 'person', status_set_at = now()",
+        extra_set=(
+            "status_set_by = 'person', status_set_at = now()"
+            if taken_back is None
+            else "status_set_by = :set_by, status_set_at = CAST(:set_at AS timestamptz)"
+        ),
         visible_where=_LEAD_VISIBLE,
+        params=None
+        if taken_back is None
+        else {"set_by": taken_back.set_by, "set_at": taken_back.set_at},
     )
     if moved:
+        payload: dict[str, Any] = {"status": status}
+        if taken_back is not None:
+            payload["undone"] = True
+            await session.execute(
+                text(
+                    "UPDATE lead_events SET payload = payload || '{\"undone\": true}'::jsonb, "
+                    "updated_at = now() WHERE id = :eid"
+                ),
+                {"eid": taken_back.event_id},
+            )
+        elif before is not None:
+            payload["before"] = {
+                "status": before[0],
+                "set_by": before[1],
+                "set_at": before[2].isoformat() if before[2] is not None else None,
+            }
         await _write_lead_event(
             session,
             lead_id,
             event_type="status_change",
-            payload_sql="jsonb_build_object('status', CAST(:status AS text))",
-            params={"status": status, "actor": actor},
+            payload_sql="CAST(:payload AS jsonb)",
+            params={"payload": json.dumps(payload), "actor": actor},
         )
         if status in ("won", "lost"):
             from apps.api.follow_ups.runner import stop_for_won_lost

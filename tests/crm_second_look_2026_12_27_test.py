@@ -58,6 +58,63 @@ async def test_a_name_the_owner_cleared_is_filled_by_the_next_call(cleared: str)
     assert kept == "Lakshmi"
 
 
+async def _standing(tenant_id: uuid.UUID, lead_id: uuid.UUID) -> tuple[str, str]:
+    async with tenant_session(tenant_id) as session:
+        row = (
+            await session.execute(
+                text("SELECT status, status_set_by FROM leads WHERE id = :i"), {"i": lead_id}
+            )
+        ).one()
+    return str(row[0]), str(row[1])
+
+
+async def test_a_mark_taken_back_counts_nobody_as_a_lead_and_leaves_the_stage_to_the_calls() -> (
+    None
+):
+    """A thumb on "Won", then Undo: the lead stands as before the tap."""
+    tenant_id, slug, token = await _make_tenant()
+    lead_id = await _the_lead(tenant_id)
+    headers = _headers(slug, token)
+
+    async def leads_counted(http: httpx.AsyncClient) -> str:
+        stats = (await http.get("/v1/analytics/stats", headers=headers)).json()
+        return next(str(m["value"]) for m in stats["metrics"] if m["key"] == "leads")
+
+    async with _client() as http:
+        for body in (
+            {"status": "won"},
+            {"status": "new", "expected_status": "won"},
+        ):
+            answer = await http.patch(f"/v1/leads/{lead_id}", headers=headers, json=body)
+            assert answer.status_code == 200, answer.text
+        assert answer.json()["status_set_by"] == "system"
+        assert await leads_counted(http) == "0"
+        history = (await http.get(f"/v1/leads/{lead_id}/timeline", headers=headers)).json()
+        assert [e["title"] for e in history["items"][:2]] == ["Moved to New", "Moved to Won"]
+
+        # The after-call rules still own the stage, and a mark that stands still counts.
+        assert await _standing(tenant_id, lead_id) == ("new", "system")
+        await http.patch(f"/v1/leads/{lead_id}", headers=headers, json={"status": "won"})
+        assert await leads_counted(http) == "1"
+    assert await _standing(tenant_id, lead_id) == ("won", "person")
+
+
+async def test_an_undo_gives_a_persons_own_earlier_choice_back_as_theirs() -> None:
+    tenant_id, slug, token = await _make_tenant()
+    lead_id = await _the_lead(tenant_id)
+    async with _client() as http:
+        for body in (
+            {"status": "interested"},
+            {"status": "lost"},
+            {"status": "interested", "expected_status": "lost"},
+        ):
+            answer = await http.patch(
+                f"/v1/leads/{lead_id}", headers=_headers(slug, token), json=body
+            )
+            assert answer.status_code == 200, answer.text
+    assert await _standing(tenant_id, lead_id) == ("interested", "person")
+
+
 async def _second_agent(session: AsyncSession, first: uuid.UUID) -> uuid.UUID:
     added = uuid.uuid4()
     await session.execute(
