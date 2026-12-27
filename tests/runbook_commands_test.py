@@ -68,3 +68,16 @@ def test_the_rollback_by_hand_brings_what_every_component_needs() -> None:
     assert by_hand
     for name in ("ROOT_DOMAIN", "TLS_LIVE_DIR", "ORIGIN_CERT_PATH", "ORIGIN_KEY_PATH"):
         assert all(f"{name}=" in c for c in by_hand), name
+
+
+def test_what_needs_the_database_owners_login_runs_in_the_service_that_has_it() -> None:
+    """The migrations, the deploy's checks of the environment and the first administrator."""
+    script = (ROOT / "scripts" / "vps-deploy.sh").read_text(encoding="utf-8")
+    script = re.sub(r"\\\n\s*", " ", re.sub(r"^\s*#.*\n", "", script, flags=re.M))
+    owner = r"alembic|scripts\.(bootstrap_admin|check_deploy_env|deploy_revision_check|seed)\b"
+    used = [
+        *(line for line in script.splitlines() if re.search(r"compose\b.* run ", line)),
+        *(c for c in _all(r"docker compose.* (run|exec) ") if re.search(owner, c)),
+    ]
+    assert len(used) >= 9
+    assert [c for c in used if not re.search(r" migrate\b( |\)|$)", c)] == []

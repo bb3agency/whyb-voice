@@ -144,8 +144,8 @@ again.** The forward path is the supported one.
 
 ```
 cd /var/www/whyb
-sudo -u whyb env WHYB_IMAGE_TAG="$(sudo -u whyb git -C /var/www/whyb rev-parse HEAD | cut -c1-12)" docker compose -p whyb -f compose.prod.yml run --rm --no-deps --entrypoint alembic api current
-sudo -u whyb env WHYB_IMAGE_TAG="$(sudo -u whyb git -C /var/www/whyb rev-parse HEAD | cut -c1-12)" docker compose -p whyb -f compose.prod.yml run --rm --no-deps --entrypoint alembic api history -r-5:
+sudo -u whyb env WHYB_IMAGE_TAG="$(sudo -u whyb git -C /var/www/whyb rev-parse HEAD | cut -c1-12)" docker compose -p whyb -f compose.prod.yml run --rm --no-deps --entrypoint alembic migrate current
+sudo -u whyb env WHYB_IMAGE_TAG="$(sudo -u whyb git -C /var/www/whyb rev-parse HEAD | cut -c1-12)" docker compose -p whyb -f compose.prod.yml run --rm --no-deps --entrypoint alembic migrate history -r-5:
 ```
 
 `WHYB_IMAGE_TAG` names the image this deploy built. Without it Compose looks for `whyb/app:local`,

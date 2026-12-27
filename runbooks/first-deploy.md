@@ -368,8 +368,10 @@ deployment with no way in.
 `uv run` form that used to be documented cannot execute there:
 
 ```sh
-docker compose -p whyb -f compose.prod.yml exec -T \
-  api python -m scripts.bootstrap_admin \
+cd /var/www/whyb
+sudo -u whyb env WHYB_IMAGE_TAG="$(sudo -u whyb git -C /var/www/whyb rev-parse HEAD | cut -c1-12)" \
+  docker compose -p whyb -f compose.prod.yml run --rm --no-deps --entrypoint python \
+  migrate -m scripts.bootstrap_admin \
   --email you@yourdomain.example --role superadmin --name "Your Name"
 ```
 

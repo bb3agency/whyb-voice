@@ -207,8 +207,9 @@ below**, jq, `systemd-timesyncd`
 >   is the same shape the deploy already uses for `scripts.seed`:
 >
 >   ```sh
->   docker compose -p whyb -f compose.prod.yml exec -T \
->     api python -m scripts.bootstrap_admin --email you@example.com --role superadmin
+>   sudo -u whyb env WHYB_IMAGE_TAG="$(sudo -u whyb git -C /var/www/whyb rev-parse HEAD | cut -c1-12)" \
+>     docker compose -p whyb -f compose.prod.yml run --rm --no-deps --entrypoint python \
+>     migrate -m scripts.bootstrap_admin --email you@example.com --role superadmin
 >   ```
 >
 > So: **the host needs Python 3.12 and `uv sync --all-packages` in the deploy root IF the
@@ -1424,7 +1425,8 @@ ranges so the raw IP serves nothing; MX/TXT/DKIM independent of proxy status.
    prints `1` (the newline alone), and the same command against `api` prints more — a
    length, so the key itself never reaches a terminal or a scrollback.
 
-   **`ALEMBIC_DATABASE_URL` reaches `migrate` and `api` only**, by the same means:
+   **`ALEMBIC_DATABASE_URL` reaches `migrate` and `api` only**, by the same means, and
+   whatever needs it runs in `migrate` (the deploy's checks, the first administrator):
    voice-runtime and both workers never migrate, so they do not get the owner's login.
 
    Never in git, never written by scripts; `vps-deploy.sh` aborts if absent, warns if it
@@ -1891,10 +1893,12 @@ deployment with no way in. After the first `vps-deploy.sh` run, once per host:
 ```sh
 # ON THE VPS: through the IMAGE, because §2 puts no Python and no uv on the host and the
 # `uv run` form this block used to carry therefore could not run there at all (D-188).
-# In the api container that deploy started: a `run` without the deploy's WHYB_IMAGE_TAG would
-# build the image again first.
-docker compose -p whyb -f compose.prod.yml exec -T \
-  api python -m scripts.bootstrap_admin \
+# In the `migrate` service, which has the owner's login. WHYB_IMAGE_TAG names the image that
+# deploy built: without it `run` would build the image again first.
+cd /var/www/whyb
+sudo -u whyb env WHYB_IMAGE_TAG="$(sudo -u whyb git -C /var/www/whyb rev-parse HEAD | cut -c1-12)" \
+  docker compose -p whyb -f compose.prod.yml run --rm --no-deps --entrypoint python \
+  migrate -m scripts.bootstrap_admin \
   --email ops@yourdomain.example --role superadmin --name "…"
 
 # ON A DEV BOX, where the venv exists:

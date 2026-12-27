@@ -1046,7 +1046,7 @@ verify_bootstrap_env() {
   # and it is the only question answerable there, since DEPLOYMENT §2 says Python is not
   # installed on the host. One question split by WHEN it can be answered, not two
   # implementations of one check.
-  compose run --rm --no-deps --entrypoint python api -m scripts.check_deploy_env
+  compose --profile migrate run --rm --no-deps --entrypoint python migrate -m scripts.check_deploy_env
 }
 
 # --- 6. migrations ------------------------------------------------------------------
@@ -1094,10 +1094,10 @@ rolling_back_onto_a_newer_database() {
   [[ "$DB_REVISION_BEFORE" =~ ^[0-9a-f]{12}( \([a-z ]+\))*$ ]] || die "'alembic current' printed something that is
      not a revision id, so this deploy cannot tell a rollback from a forward deploy. Refusing
      rather than guessing. Run it by hand and read the output:
-       docker compose -p $COMPOSE_PROJECT -f $COMPOSE_FILE run --rm --no-deps --entrypoint alembic api current"
+       docker compose -p $COMPOSE_PROJECT -f $COMPOSE_FILE run --rm --no-deps --entrypoint alembic migrate current"
 
   local verdict=0
-  compose run --rm --no-deps --entrypoint python api \
+  compose --profile migrate run --rm --no-deps --entrypoint python migrate \
     -m scripts.deploy_revision_check "$revision" || verdict=$?
 
   case "$verdict" in
@@ -1182,7 +1182,7 @@ run_migrations() {
   # This is also why the revision is recorded BEFORE and AFTER: the pair is the only
   # thing that makes a manual `alembic downgrade <before>` a considered action rather
   # than a guess taken under pressure.
-  DB_REVISION_BEFORE=$(compose run --rm --no-deps --entrypoint alembic api current 2>/dev/null \
+  DB_REVISION_BEFORE=$(compose --profile migrate run --rm --no-deps --entrypoint alembic migrate current 2>/dev/null \
                        | tail -1 | tr -d '\r') || DB_REVISION_BEFORE=unreadable
   log "alembic revision before: ${DB_REVISION_BEFORE:-none}"
 
@@ -1208,7 +1208,7 @@ run_migrations() {
   # ON CONFLICT), so it runs on every deploy rather than only the first.
   compose --profile migrate run --rm --no-deps --entrypoint python migrate -m scripts.seed
 
-  DB_REVISION_AFTER=$(compose run --rm --no-deps --entrypoint alembic api current 2>/dev/null \
+  DB_REVISION_AFTER=$(compose --profile migrate run --rm --no-deps --entrypoint alembic migrate current 2>/dev/null \
                       | tail -1 | tr -d '\r') || DB_REVISION_AFTER=unreadable
   log "alembic revision after: ${DB_REVISION_AFTER:-none}"
 }
