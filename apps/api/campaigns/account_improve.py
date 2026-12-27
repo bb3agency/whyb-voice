@@ -37,6 +37,7 @@ from apps.api.campaigns import diagnose
 from apps.api.campaigns.learning import ANSWERED_SQL, chance_better
 from apps.api.core.settings import get_settings
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL
+from apps.api.crm.lens import CALLED_SINCE_SQL
 
 WINDOW_DAYS: Final = diagnose.WINDOW_DAYS
 #: Campaigns and lines compared, most answered calls first.
@@ -143,7 +144,7 @@ async def number_health(
                 f"count(*) FILTER (WHERE {_AT} < :recent AND {_AT} >= :base) AS base_placed, "
                 f"count(*) FILTER (WHERE {_AT} < :recent AND {_AT} >= :base "
                 f"AND {ANSWERED_SQL}) AS base_answered "
-                f"FROM calls c WHERE {_OUTBOUND_REAL} AND {_AT} >= :since "
+                f"FROM calls c WHERE {_OUTBOUND_REAL} AND {CALLED_SINCE_SQL} "
                 "GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT :n"
             ),
             {
@@ -163,7 +164,7 @@ async def number_health(
                 f"SELECT c.from_e164 AS e164, (date_trunc('week', {_AT} AT TIME ZONE "
                 "'Asia/Kolkata'))::date AS wk, count(*) AS placed, "
                 f"count(*) FILTER (WHERE {ANSWERED_SQL}) AS answered "
-                f"FROM calls c WHERE {_OUTBOUND_REAL} AND {_AT} >= :since "
+                f"FROM calls c WHERE {_OUTBOUND_REAL} AND {CALLED_SINCE_SQL} "
                 "AND c.from_e164 = ANY(:numbers) GROUP BY 1, 2 ORDER BY 1, 2"
             ),
             {"since": weeks_since, "numbers": numbers},
@@ -300,7 +301,7 @@ def _figures_sql(kind: HolderKind) -> str:
         f"count(*) FILTER (WHERE {_JUDGED}) AS judged, "
         f"count(*) FILTER (WHERE {_DROPPED}) AS dropped "
         f"FROM calls c WHERE {column} IS NOT NULL AND {real} "
-        f"AND {_AT} >= :since AND {_AT} < :until "
+        f"AND {CALLED_SINCE_SQL} AND {_AT} < :until "
         "GROUP BY 2"
     )
 
@@ -379,7 +380,7 @@ async def compare_holders(
                     "WITH held AS MATERIALIZED (SELECT c.tenant_id, c.id::text AS ref, "
                     "COALESCE(c.campaign_id, c.inbound_line_id) AS hid FROM calls c "
                     "WHERE (c.campaign_id = ANY(:c) OR c.inbound_line_id = ANY(:l)) "
-                    f"AND {_AT} >= :since AND {_AT} < :until) "
+                    f"AND {CALLED_SINCE_SQL} AND {_AT} < :until) "
                     "SELECT k.hid, coalesce(-sum(l.delta), 0) AS spent FROM held k "
                     "JOIN credit_ledger l ON l.tenant_id = k.tenant_id AND l.reason = 'usage' "
                     "AND l.ref = k.ref WHERE l.delta < 0 AND l.occurred_at >= :since GROUP BY 1"
@@ -636,7 +637,7 @@ async def contact_health(session: AsyncSession, *, now: datetime | None = None) 
                 "SELECT count(*) FROM (SELECT c.to_e164 FROM calls c "
                 "WHERE c.direction = 'outbound' AND c.campaign_id IS NOT NULL "
                 "AND c.not_placed_reason IS NULL "
-                f"AND c.to_e164 IS NOT NULL AND {_AT} >= :since "
+                f"AND c.to_e164 IS NOT NULL AND {CALLED_SINCE_SQL} "
                 "GROUP BY 1 HAVING count(DISTINCT c.campaign_id) >= 2) x"
             ),
             {"since": _since(now, TOO_OFTEN_DAYS)},
