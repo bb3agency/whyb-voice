@@ -20,9 +20,14 @@ export function RetentionLine() {
   const recording = kept.data?.recording_days;
   const transcript = kept.data?.transcript_days;
   if (recording == null && transcript == null) return null;
-  const parts = [
-    recording != null ? `recordings for ${days(recording)}` : null,
-    transcript != null ? `transcripts for ${days(transcript)}` : null,
-  ].filter(Boolean);
-  return <p className="text-meta text-ink-muted">{say("We keep {join}.", { join: parts.join(" and ") })}</p>;
+  const said =
+    recording == null
+      ? say("We keep transcripts for {transcripts}.", { transcripts: days(transcript!) })
+      : transcript == null
+        ? say("We keep recordings for {recordings}.", { recordings: days(recording) })
+        : say("We keep recordings for {recordings} and transcripts for {transcripts}.", {
+            recordings: days(recording),
+            transcripts: days(transcript),
+          });
+  return <p className="text-meta text-ink-muted">{said}</p>;
 }

@@ -48,7 +48,7 @@ export function SentimentSplit({ split }: { split: Record<string, number> }) {
       title={TITLE()}
       tone="details"
       icon={Smile}
-      value={total === 0 ? "None rated yet" : said || share("neutral")}
+      value={total === 0 ? say("None rated yet") : said || share("neutral")}
     >
       <DonutChart
         title={TITLE()}

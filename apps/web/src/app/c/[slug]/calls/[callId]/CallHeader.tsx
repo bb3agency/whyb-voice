@@ -37,9 +37,9 @@ export function CallHeader({
   const named = Boolean(detail.lead_name?.trim());
   const source = callSource(detail);
   const facts = [
-    detail.direction === "outbound" ? "Outgoing" : "Incoming",
+    detail.direction === "outbound" ? say("Outgoing") : say("Incoming"),
     formatIST(detail.started_at),
-    detail.duration_s ? `Length ${formatDuration(detail.duration_s)}` : null,
+    detail.duration_s ? say("Length {time}", { time: formatDuration(detail.duration_s) }) : null,
     detail.agent_name ?? null,
   ].filter((fact): fact is string => Boolean(fact));
   return (
@@ -138,9 +138,9 @@ export function CallTop({
   const live = isLive(detail);
   const { words, family } = callResult(detail);
   const facts = [
-    detail.direction === "outbound" ? "Outgoing" : "Incoming",
+    detail.direction === "outbound" ? say("Outgoing") : say("Incoming"),
     formatIST(detail.started_at),
-    detail.duration_s ? `Length ${formatDuration(detail.duration_s)}` : null,
+    detail.duration_s ? say("Length {time}", { time: formatDuration(detail.duration_s) }) : null,
   ].filter((fact): fact is string => Boolean(fact));
   return (
     <PageTop

@@ -1333,7 +1333,9 @@ body {
     cursor: pointer;
   }
 
-  :lang(te) {
+  /* Not the app's own words in Telugu (`lib/words/say`), whose page or frame carries the language:
+     its names, figures and buttons keep the product's face, and only Telugu letters take Noto's. */
+  [lang|="te"]:where(:not(html, [translate="no"])) {
     font-family: var(--font-noto-telugu), var(--font-sans);
   }
   /* Not inside a fixed-width block, which keeps its own face. */
