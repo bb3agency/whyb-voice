@@ -27,6 +27,7 @@ from pipecat.frames.frames import (
 )
 from pipecat.turns.user_stop import BaseUserTurnStopStrategy, NormalizedMatch
 from whyb_shared.indian_mobile import MOBILE_LEADING_DIGITS
+from whyb_shared.turn_checks import asks_question, courtesies, says_no, without_courtesies
 from whyb_shared.voice_session import TurnTaking
 
 _MOBILE_DIGITS: Final = 10
@@ -94,6 +95,8 @@ class CallerWords:
     def __init__(self, cfg: TurnTaking) -> None:
         self._cfg = cfg
         self._listening = _Phrases(cfg.listening)
+        #: "Okay sir" is "okay": respect is no reason to stop the agent.
+        self._listening_or_polite = _Phrases([*cfg.listening, *courtesies()])
         self._stop = _Phrases(cfg.stop)
         self._more = _Phrases(cfg.more_to_come)
         self._digits = {_squeezed(word) for phrase in cfg.digits for word in plain_words(phrase)}
@@ -110,10 +113,16 @@ class CallerWords:
             self._number_question = re.compile("(?!)")
 
     def only_listening(self, text: str) -> bool:
-        return self._listening.cover(plain_words(text))
+        words = plain_words(text)
+        return self._listening_or_polite.cover(words) and self._listening.within(words)
+
+    def wants_answer(self, text: str, agent: str) -> bool:
+        """However short: a no or a question, in no words of the agent's own line, which may be its
+        echo."""
+        return (asks_question(text) or says_no(text)) and not self.repeats(text, agent)
 
     def asks_to_stop(self, text: str) -> bool:
-        words = plain_words(text)
+        words = plain_words(without_courtesies(text))
         return len(words) <= _STOP_WORDS and self._stop.within(words)
 
     def repeats(self, text: str, agent: str) -> bool:
@@ -161,6 +170,9 @@ class CallerWords:
                 break
         if digits.startswith("91") and len(digits) > _MOBILE_DIGITS:
             digits = digits[2:]
+        elif digits.startswith("0"):
+            # A mobile number is said with the 0 it was dialled with too.
+            digits = digits[1:]
         if not digits or digits[0] not in MOBILE_LEADING_DIGITS:
             return False
         asked = self._number_question.search(agent) is not None

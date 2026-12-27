@@ -85,10 +85,12 @@ before a release", says what it covers.
   words change after that. A tool is never run early. What is thrown away is charged and is in the call's cost
   (`call_early_answers` turns it off).
 - **Talking over the agent.** `interrupt_words` of them stop it; a sound with no words never does.
-  Nor do a listener's words, however many ("haan ji, haan ji, okay"), or the agent's own voice
+  Nor do a listener's words, however many and however polite ("haan ji, haan ji, okay sir"), or the agent's own voice
   coming back down the line. "Wait" and "ఆగండి" stop it at once. What did not stop it stays in the
   transcript, except an echo, which nobody said. A short answer spoken over the agent's last two
-  seconds is answered once it stops: "yes" over the end of a question is the answer.
+  seconds is answered once it stops: "yes" over the end of a question is the answer. So is a no or
+  a question of one word, however early in the line it came. "Okay" over a line that only
+  covers a wait is not: as a turn it would call off what is being looked up.
 - **Words taken back.** The recogniser may show words and then say there were none. Where they had
   stopped the agent they are answered as they stood, at once: left alone, the caller heard it break off
   and then three seconds of nothing. On a quiet line a cough gets no answer.

@@ -501,7 +501,9 @@ class Ear(FrameProcessor):
         early = self._held_from_pick_up
         late = not early and self._agent_stopped_ms - self._held_at <= _STILL_AN_ANSWER_MS
         # How many words may stop the agent says nothing of how many are worth an answer.
-        enough = count_spoken_words(text) >= (2 if early else max(self._words, 2))
+        enough = count_spoken_words(text) >= (2 if early else max(self._words, 2)) or (
+            not early and self._rules.wants_answer(text, self._ledger.last_line())
+        )
         if late or (enough and not self._rules.only_listening(text)):
             await self._pass_on(text)
         elif early:
