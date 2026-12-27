@@ -682,6 +682,13 @@ So **20 calls for each process with a CPU of its own**, a third under what was m
 
 ### What to buy
 
+**Nothing yet (founder, 27 Dec 2026).** Calls stay on Pipecat Cloud, with no copy kept ready, until they pass
+about 2,000 minutes a month: below about 2,100 it costs less than a server at ₹2,000 a month. A client who takes
+regular incoming calls is the other reason to look again, because the first caller after a quiet spell waits
+for the loop to start. The founder then starts with the KVM 1 and grows it, not with the KVM 2 recommended
+below. Before a KVM 1 takes calls, releases have to be built somewhere else: its one CPU cannot build an image
+beside live calls.
+
 Prices read on the companies' own pages on 19 Dec 2026. Hostinger's are for 24 months paid at once, then the
 renewal price; its page does not mention GST, which `docs/evidence/cost-per-minute-2026-12-19.md` counts as
 18% on top. A shorter term costs more and its price was not read.

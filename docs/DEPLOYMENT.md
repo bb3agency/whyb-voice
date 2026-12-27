@@ -1117,7 +1117,7 @@ one.
 
 Used when `ENGINE=pipecat`, the production engine (D-1125), and the loop runs on a server of ours.
 **Nothing uses this section yet**: the loop runs on Pipecat Cloud (D-1133, §4f) until the calls are moved to
-a server of the loop's own before going live (founder, 19 Dec 2026; D-1140). That server is set up by
+a server of the loop's own, at about 2,000 call minutes a month (founder, 27 Dec 2026; D-1140). That server is set up by
 `scripts/deploy/voice-server-setup.sh`, and `/etc/whyb/server-role` on it says `voice`: there
 `vps-deploy.sh` plans only `voice-worker` and `nginx`, asks for no `.env` of the application and takes its
 nginx values from the set-up, not from GitHub. This host was prepared for the loop too, on 18 Dec 2026, and
