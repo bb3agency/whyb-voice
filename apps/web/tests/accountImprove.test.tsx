@@ -9,7 +9,7 @@ import { FollowUpsCard } from "@/components/improve/account/FollowUpsCard";
 import { KnowledgeGapsCard } from "@/components/improve/account/KnowledgeGapsCard";
 import { MistakePatternsCard } from "@/components/improve/account/MistakePatternsCard";
 import { NumberHealthCard } from "@/components/improve/account/NumberHealthCard";
-import { PipFixesCard } from "@/components/improve/account/PipFixesCard";
+import { PipFixesCard, fixesSaid } from "@/components/improve/account/PipFixesCard";
 import { WeeklySummaryCard } from "@/components/improve/account/WeeklySummaryCard";
 import type { AccountImprove } from "@/lib/api/accountImprove";
 import type { Me } from "@/lib/api/client";
@@ -411,6 +411,13 @@ describe("Pip's fixes", () => {
     expect(await screen.findByText("No changes made on their own in the last 30 days.")).toBeTruthy();
   });
 
+  it("does not call the newest twenty all of them", () => {
+    expect([0, 3, 20].map((fixes) => fixesSaid(fixes, 30))).toEqual([
+      "None needed lately",
+      "3 in the last 30 days",
+      "20 or more in the last 30 days",
+    ]);
+  });
   it("lists each change with a link to its holder's versions", async () => {
     const { container } = await render(<PipFixesCard slug="acme" />, account({ fixes: FULL_ACCOUNT_IMPROVE.fixes }));
     const rows = within(await screen.findByRole("list", { name: "Pip's fixes" })).getAllByRole("listitem");

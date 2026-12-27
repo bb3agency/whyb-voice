@@ -1177,6 +1177,15 @@ describe("this week", () => {
     expect(row.textContent).toContain("1 running of 2");
   });
 
+  it("does not call the newest hundred campaigns all of them", async () => {
+    await recap({
+      "/v1/dashboard": BUSY_WEEK,
+      "/v1/agents": [agentRow({ direction: "outbound" })],
+      "/v1/campaigns": Array.from({ length: 100 }, (_, n) => ({ id: `c${n}`, name: `List ${n}`, status: "completed" })),
+    });
+    expect((await screen.findByRole("link", { name: /^Campaigns/ })).textContent).toContain("100 or more campaigns");
+  });
+
   it("says how many calls today beside the chart of each day", async () => {
     await recap({ "/v1/dashboard": BUSY_WEEK, "/v1/agents": [agentRow()] });
     const chart = screen.getByRole("heading", { name: "Calls each day" }).closest("figure") as HTMLElement;
