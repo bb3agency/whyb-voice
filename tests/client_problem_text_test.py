@@ -15,16 +15,22 @@ Two halves, because a refusal's words come from two places:
 from __future__ import annotations
 
 import ast
+from datetime import date, datetime, time, timedelta
 from functools import cache
 from pathlib import Path
 from typing import Literal
 
 import pytest
 from apps.api.core.client_copy import backstage_words, for_client, is_client_path, leak_in
-from apps.api.core.errors import InvalidStatusTransitionError, ProblemError, install_error_handlers
+from apps.api.core.errors import (
+    InvalidStatusTransitionError,
+    ProblemError,
+    install_error_handlers,
+    validation_fields,
+)
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError, create_model
 from scripts.tree_walk import mentions
 from tests.plain_language_guard_test import (
     POSITIONAL_TEXT,
@@ -265,7 +271,44 @@ def test_a_key_as_a_noun_is_replaced_by_a_plain_not_found() -> None:
 
 def test_stored_statuses_are_said_in_words() -> None:
     seen = _app().post("/v1/campaigns/move").json()
-    assert seen["detail"] == "A campaign cannot go from in progress to draft review."
+    assert seen["detail"] == "This campaign cannot go from in progress to draft review."
+
+
+@pytest.mark.parametrize(
+    ("what", "title", "detail"),
+    [
+        ("Call", "Call not found", "We could not find that call."),
+        ("credit lot", "Credit lot not found", "We could not find that credit lot."),
+        ("API key", "API key not found", "We could not find that API key."),
+        ("WhatsApp key", "WhatsApp key not found", "We could not find that WhatsApp key."),
+        ("WHYB Voice number", None, "We could not find that WHYB Voice number."),
+        ("Business details", None, "We could not find those business details."),
+    ],
+)
+def test_a_name_with_its_own_capitals_keeps_them(what: str, title: str | None, detail: str) -> None:
+    problem = ProblemError.not_found(what)
+    assert problem.detail == detail
+    if title is not None:
+        assert problem.title == title
+
+
+@pytest.mark.parametrize(
+    ("annotation", "sent", "message"),
+    [
+        (int, None, "Enter GSTIN."),
+        (date, "x", "GSTIN has to be a date."),
+        (time, "x", "GSTIN has to be a time, like 09:30."),
+        (datetime, "x", "GSTIN has to be a date and time."),
+        (timedelta, "x", "GSTIN has to be a length of time."),
+    ],
+)
+def test_a_wrong_answer_is_asked_for_by_its_name_and_its_kind(
+    annotation: type, sent: str | None, message: str
+) -> None:
+    body = create_model("Body", gstin=(annotation, ...))
+    with pytest.raises(ValidationError) as refused:
+        body.model_validate({} if sent is None else {"gstin": sent})
+    assert validation_fields(refused.value)[0]["message"] == message
 
 
 def test_a_choice_list_in_a_validation_message_is_said_in_words() -> None:
