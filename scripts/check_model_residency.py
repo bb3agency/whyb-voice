@@ -201,7 +201,7 @@ from functools import cache
 from pathlib import Path
 from typing import Final
 
-from scripts.tree_walk import walk_files
+from scripts.tree_walk import mentions, syntax_nodes, walk_files
 
 REPO_ROOT: Final = Path(__file__).resolve().parents[1]
 
@@ -939,17 +939,18 @@ def _templates_in(source: str, is_contract: bool) -> tuple[tuple[str, int, bool]
 
 def _scan_templates(source: str, is_contract: bool) -> Iterator[tuple[str, int, bool]]:
     tree = ast.parse(source)
+    nodes = syntax_nodes(tree)
     frozen = _frozen_value_ids(tree)
     skipped = _docstrings(tree) | {
         id(inner)
-        for node in ast.walk(tree)
+        for node in nodes
         if isinstance(node, ast.JoinedStr)
         for inner in ast.walk(node)
         if inner is not node
     }
     if is_contract:
         skipped |= _leg_host_declarations(tree)
-    for node in ast.walk(tree):
+    for node in nodes:
         if isinstance(node, ast.JoinedStr):
             yield _render(node), node.lineno, False
         elif (
@@ -2193,8 +2194,10 @@ def builder_call_sites(roots: Iterable[Path] | None = None) -> dict[str, list[st
     wanted = {leg.builder for leg in KNOWN_LEGS if leg.builder is not None}
     sites: dict[str, list[str]] = {name: [] for name in sorted(wanted)}
     for path in _files(roots, frozenset({".py"})):
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        for node in ast.walk(tree):
+        source = path.read_text(encoding="utf-8")
+        if not mentions(source, wanted):
+            continue
+        for node in ast.walk(ast.parse(source)):
             if not isinstance(node, ast.Call):
                 continue
             function = node.func

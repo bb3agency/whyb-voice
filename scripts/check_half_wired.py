@@ -58,8 +58,9 @@ from __future__ import annotations
 import ast
 import re
 import sys
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
+from typing import NamedTuple
 
 # The column parser, the file walk and the docstring filter come from `check_wiring`
 # rather than being written again. Two parsers of `Mapped[...]` that can disagree about
@@ -72,6 +73,7 @@ from scripts.check_wiring import (
     _model_files,
     _python_files,
 )
+from scripts.tree_walk import per_source, syntax_nodes, walk_files
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCAN_ROOTS = (
@@ -96,9 +98,7 @@ def _every_python_file(roots: Iterable[Path]) -> Iterator[Path]:
     side.
     """
     for root in roots:
-        for path in sorted(root.rglob("*.py")):
-            if "__pycache__" not in path.parts:
-                yield path
+        yield from walk_files(root, "*.py")
 
 
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -172,7 +172,7 @@ WRITE_ONLY_BASELINE: dict[str, str] = {
 #: THE TWO FILES THAT NAME COLUMNS IN ORDER TO EXEMPT THEM, excluded from the evidence.
 #:
 #: This guard blinded itself on its first run: `WRITE_ONLY_BASELINE` below names
-#: `Lead.first_call_id` in a string, `_positions_in` counts string identifiers as reads
+#: `Lead.first_call_id` in a string, `_positions` counts string identifiers as reads
 #: (it must — most column access here is raw `text()` SQL), and so every entry in the
 #: baseline was "read" by the baseline. `stale_baselines()` then reported all three as
 #: fixed and demanded their removal, which would have deleted the record and let the
@@ -261,7 +261,7 @@ def sql_positions(statement: str) -> tuple[set[str], set[str]]:
     return written, read
 
 
-#: The columns `agent_pass._on_slot` builds from a slot's name; see `_positions_in`.
+#: The columns `agent_pass._on_slot` builds from a slot's name; see `_positions`.
 PASS_SLOT_SUFFIXES = ("_state", "_at", "_inputs")
 
 
@@ -274,7 +274,46 @@ def _called_name(node: ast.Call) -> str | None:
     return None
 
 
-def _positions_in(path: Path, *, strings_are_evidence: bool = True) -> tuple[set[str], set[str]]:
+class _FileFacts(NamedTuple):
+    """What every section asks of one file, from one reading of its tree."""
+
+    written: frozenset[str]
+    read: frozenset[str]
+    named: frozenset[str]
+    public: tuple[tuple[str, int], ...]
+    stubs: tuple[tuple[int, str, str], ...]
+    swallowed: tuple[tuple[int, str], ...]
+    handlers: int
+
+
+def _facts(path: Path) -> _FileFacts:
+    """A registry file's STRINGS are not evidence about its own subject; its code still is
+    (`_REGISTRY_FILES`)."""
+    return _facts_of(path, path.resolve() not in _REGISTRY_FILES)
+
+
+@per_source
+def _facts_of(path: Path, source: str, strings_are_evidence: bool) -> _FileFacts:
+    tree = ast.parse(source, filename=str(path))
+    nodes = syntax_nodes(tree)
+    docstrings = _docstring_nodes(nodes)
+    written, read = _positions(nodes, docstrings, strings_are_evidence)
+    handlers = [node for node in nodes if isinstance(node, ast.ExceptHandler)]
+    # One spelling of each name for the whole tree: most files share most of theirs.
+    return _FileFacts(
+        written=frozenset(map(sys.intern, written)),
+        read=frozenset(map(sys.intern, read)),
+        named=frozenset(map(sys.intern, _named(nodes, docstrings, strings_are_evidence))),
+        public=tuple(_undispatched_functions(tree)),
+        stubs=tuple(_stubs(nodes)),
+        swallowed=tuple(_silent_handlers(handlers)),
+        handlers=len(handlers),
+    )
+
+
+def _positions(
+    nodes: Sequence[ast.AST], docstrings: set[int], strings_are_evidence: bool
+) -> tuple[set[str], set[str]]:
     """`(written, read)` names in one Python file, by AST position.
 
     * `x.col = ...` / `f(col=...)` — a constructor keyword, a `.values(col=...)` — WRITE.
@@ -286,11 +325,9 @@ def _positions_in(path: Path, *, strings_are_evidence: bool = True) -> tuple[set
     counting prose as wiring blinds the check exactly where the bug lives —
     `check_wiring`'s reasoning, kept identical so the two agree about what a mention is.
     """
-    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-    docstrings = _docstring_nodes(tree)
     written: set[str] = set()
     read: set[str] = set()
-    for node in ast.walk(tree):
+    for node in nodes:
         if (
             isinstance(node, ast.Call)
             and _called_name(node) == "PassSlot"
@@ -349,13 +386,9 @@ def write_only_columns(
         for path in _python_files(root):
             if path in model_files:
                 continue
-            # A registry file's STRINGS are not evidence about its own subject; its code
-            # still is. See `_REGISTRY_FILES`.
-            file_written, file_read = _positions_in(
-                path, strings_are_evidence=path.resolve() not in _REGISTRY_FILES
-            )
-            written |= file_written
-            read |= file_read
+            facts = _facts(path)
+            written |= facts.written
+            read |= facts.read
 
     offenders = []
     for key in sorted(columns):
@@ -400,7 +433,7 @@ def _read_beside_its_declaration(path: Path) -> set[str]:
         for statement in owner.body
         if isinstance(statement, ast.AnnAssign)
         for node in ast.walk(statement)
-    } | _docstring_nodes(tree)
+    } | _docstring_nodes(syntax_nodes(tree))
     names: set[str] = set()
     for node in ast.walk(tree):
         if id(node) in declared:
@@ -443,7 +476,7 @@ def unconsumed_settings(fields: dict[str, int] | None = None) -> list[str]:
         elif relative in _SETTINGS_DECLARATION_SITES:
             continue
         else:
-            _, read = _positions_in(path)
+            read = _facts_of(path, True).read
         for name in declared:
             if name in read:
                 consumers.setdefault(name, set()).add(relative)
@@ -520,23 +553,25 @@ def _public_functions(roots: Iterable[Path] | None = None) -> dict[str, tuple[st
     duplicated: set[str] = set()
     for root in SCAN_ROOTS if roots is None else tuple(roots):
         for path in _python_files(root):
-            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-            for node in tree.body:
-                if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
-                    continue
-                name = node.name
-                if name.startswith("_") or name.startswith(_DISPATCHED_PREFIXES):
-                    continue
-                roots = _decorator_roots(node)
-                if roots & _DISPATCHED_DECORATORS or roots & _ROUTE_VERBS:
-                    continue
+            for name, line in _facts(path).public:
                 if name in seen:
                     duplicated.add(name)
-                seen[name] = (_display(path), node.lineno)
+                seen[name] = (_display(path), line)
     return {name: place for name, place in seen.items() if name not in duplicated}
 
 
-def _export_list_nodes(tree: ast.AST) -> set[int]:
+def _undispatched_functions(tree: ast.Module) -> Iterator[tuple[str, int]]:
+    for node in tree.body:
+        if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            continue
+        if node.name.startswith("_") or node.name.startswith(_DISPATCHED_PREFIXES):
+            continue
+        roots = _decorator_roots(node)
+        if not (roots & _DISPATCHED_DECORATORS or roots & _ROUTE_VERBS):
+            yield node.name, node.lineno
+
+
+def _export_list_nodes(nodes: Iterable[ast.AST]) -> set[int]:
     """Ids of every node under an `__all__` assignment.
 
     **`__all__` IS NOT A CALLER.** It is a re-export list, so a name whose only mention
@@ -546,7 +581,7 @@ def _export_list_nodes(tree: ast.AST) -> set[int]:
     including the suite.
     """
     ids: set[int] = set()
-    for node in ast.walk(tree):
+    for node in nodes:
         if not isinstance(node, ast.Assign):
             continue
         if not any(
@@ -557,7 +592,7 @@ def _export_list_nodes(tree: ast.AST) -> set[int]:
     return ids
 
 
-def _definition_name_nodes(tree: ast.AST) -> set[int]:
+def _definition_name_nodes(nodes: Iterable[ast.AST]) -> set[int]:
     """Ids of the DECORATOR nodes of every function definition.
 
     A decorator mentions the thing it wraps only in `@name.setter` shapes, but the
@@ -566,12 +601,35 @@ def _definition_name_nodes(tree: ast.AST) -> set[int]:
     A bare `@name` is kept: it calls the function it names.
     """
     ids: set[int] = set()
-    for node in ast.walk(tree):
+    for node in nodes:
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
             for decorator in node.decorator_list:
                 if not isinstance(decorator, ast.Name):
                     ids.update(id(piece) for piece in ast.walk(decorator))
     return ids
+
+
+def _named(nodes: Sequence[ast.AST], docstrings: set[int], strings_are_evidence: bool) -> set[str]:
+    """Every name one file uses.
+
+    Docstrings excluded for the reason `_positions` excludes them: a symbol that is DESCRIBED
+    somewhere is not a symbol that is called, and a dead function is usually described —
+    including, as this check found on its own negative controls, by the test file that exists
+    to prove it is dead."""
+    skip = _export_list_nodes(nodes) | _definition_name_nodes(nodes) | docstrings
+    names: set[str] = set()
+    for node in nodes:
+        if id(node) in skip:
+            continue
+        if isinstance(node, ast.Name):
+            names.add(node.id)
+        elif isinstance(node, ast.Attribute):
+            names.add(node.attr)
+        elif (
+            strings_are_evidence and isinstance(node, ast.Constant) and isinstance(node.value, str)
+        ):
+            names.update(_IDENT.findall(node.value))
+    return names
 
 
 def unreferenced_exports(
@@ -597,31 +655,9 @@ def unreferenced_exports(
         # evidence. Its real calls still are: `sections()` calling `write_only_columns()`
         # is a caller like any other, and dropping the whole file reported this script's
         # own sections as dead code.
-        strings_are_evidence = path.resolve() not in _REGISTRY_FILES
         relative = _display(path)
-        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-        # Docstrings excluded for the reason `_positions_in` excludes them: a symbol that
-        # is DESCRIBED somewhere is not a symbol that is called, and a dead function is
-        # usually described — including, as this check found on its own negative controls,
-        # by the test file that exists to prove it is dead.
-        skip = _export_list_nodes(tree) | _definition_name_nodes(tree) | _docstring_nodes(tree)
-        for node in ast.walk(tree):
-            if id(node) in skip:
-                continue
-            if isinstance(node, ast.Name):
-                found = node.id
-            elif isinstance(node, ast.Attribute):
-                found = node.attr
-            elif isinstance(node, ast.Constant) and isinstance(node.value, str):
-                if strings_are_evidence:
-                    for token in _IDENT.findall(node.value):
-                        if token in functions:
-                            references.setdefault(token, set()).add(relative)
-                continue
-            else:
-                continue
-            if found in functions:
-                references.setdefault(found, set()).add(relative)
+        for found in _facts(path).named & functions.keys():
+            references.setdefault(found, set()).add(relative)
 
     offenders = []
     for name, (file, line) in sorted(functions.items()):
@@ -647,6 +683,37 @@ def _is_protocol_or_abstract(node: ast.ClassDef) -> bool:
     return False
 
 
+def _stubs(nodes: Sequence[ast.AST]) -> Iterator[tuple[int, str, str]]:
+    protocol_members = {
+        id(member)
+        for node in nodes
+        if isinstance(node, ast.ClassDef) and _is_protocol_or_abstract(node)
+        for member in ast.walk(node)
+        if isinstance(member, ast.FunctionDef | ast.AsyncFunctionDef)
+    }
+    for node in nodes:
+        if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            continue
+        if id(node) in protocol_members or ast.get_docstring(node) is not None:
+            continue
+        if len(node.body) != 1:
+            continue
+        statement = node.body[0]
+        if isinstance(statement, ast.Pass):
+            yield node.lineno, node.name, "an empty body"
+        elif (
+            isinstance(statement, ast.Expr)
+            and isinstance(statement.value, ast.Constant)
+            and statement.value.value is Ellipsis
+        ):
+            yield node.lineno, node.name, "an ellipsis outside a Protocol"
+        elif isinstance(statement, ast.Raise):
+            raised = statement.exc
+            target = raised.func if isinstance(raised, ast.Call) else raised
+            if isinstance(target, ast.Name) and target.id == "NotImplementedError":
+                yield node.lineno, node.name, "NotImplementedError"
+
+
 def stub_bodies(roots: Iterable[Path] | None = None) -> list[str]:
     """Functions whose body stands in for logic that is not there.
 
@@ -665,43 +732,9 @@ def stub_bodies(roots: Iterable[Path] | None = None) -> list[str]:
     offenders: list[str] = []
     for root in scan:
         for path in _python_files(root):
-            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-            protocol_members: set[int] = set()
-            for node in ast.walk(tree):
-                if isinstance(node, ast.ClassDef) and _is_protocol_or_abstract(node):
-                    protocol_members.update(
-                        id(member)
-                        for member in ast.walk(node)
-                        if isinstance(member, ast.FunctionDef | ast.AsyncFunctionDef)
-                    )
-            for node in ast.walk(tree):
-                if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
-                    continue
-                if id(node) in protocol_members:
-                    continue
-                documented = ast.get_docstring(node) is not None
-                body = node.body[1:] if documented else list(node.body)
-                if len(body) != 1:
-                    continue
-                statement = body[0]
-                shape: str | None = None
-                if isinstance(statement, ast.Pass):
-                    shape = "an empty body"
-                elif (
-                    isinstance(statement, ast.Expr)
-                    and isinstance(statement.value, ast.Constant)
-                    and statement.value.value is Ellipsis
-                ):
-                    shape = "an ellipsis outside a Protocol"
-                elif isinstance(statement, ast.Raise):
-                    raised = statement.exc
-                    target = raised.func if isinstance(raised, ast.Call) else raised
-                    if isinstance(target, ast.Name) and target.id == "NotImplementedError":
-                        shape = "NotImplementedError"
-                if shape is None or documented:
-                    continue
+            for line, name, shape in _facts(path).stubs:
                 offenders.append(
-                    f"{_display(path)}:{node.lineno} {node.name}(): {shape}, "
+                    f"{_display(path)}:{line} {name}(): {shape}, "
                     "with no docstring saying what it stands in for. Implement it, or say "
                     "in the docstring what closes it (CLAUDE.md: a deferral names its "
                     "closer or it is not a deferral)."
@@ -731,6 +764,19 @@ def _handler_is_observed(handler: ast.ExceptHandler) -> bool:
     return any(isinstance(node, _ACTED_ON) for node in ast.walk(handler))
 
 
+def _silent_handlers(handlers: Iterable[ast.ExceptHandler]) -> Iterator[tuple[int, str]]:
+    for node in handlers:
+        caught = node.type
+        if caught is None:
+            label = "a bare `except:`"
+        elif isinstance(caught, ast.Name) and caught.id in ("Exception", "BaseException"):
+            label = f"`except {caught.id}`"
+        else:
+            continue
+        if not _handler_is_observed(node):
+            yield node.lineno, label
+
+
 def swallowed_exceptions(roots: Iterable[Path] | None = None) -> list[str]:
     """Broad handlers that leave no trace of the failure.
 
@@ -749,21 +795,9 @@ def swallowed_exceptions(roots: Iterable[Path] | None = None) -> list[str]:
     offenders: list[str] = []
     for root in scan:
         for path in _python_files(root):
-            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-            for node in ast.walk(tree):
-                if not isinstance(node, ast.ExceptHandler):
-                    continue
-                caught = node.type
-                if caught is None:
-                    label = "a bare `except:`"
-                elif isinstance(caught, ast.Name) and caught.id in ("Exception", "BaseException"):
-                    label = f"`except {caught.id}`"
-                else:
-                    continue
-                if _handler_is_observed(node):
-                    continue
+            for line, label in _facts(path).swallowed:
                 offenders.append(
-                    f"{_display(path)}:{node.lineno}: {label} whose body does "
+                    f"{_display(path)}:{line}: {label} whose body does "
                     "nothing at all — no log, no alert, no re-raise, no state change. The "
                     "failure reaches nobody and the path reads green. Log it with an "
                     "operator-actionable event name, or narrow the handler to the "
@@ -806,9 +840,7 @@ def unclosed_deferrals(roots: Iterable[Path] | None = None) -> list[str]:
     scan = SCAN_ROOTS if roots is None else tuple(roots)
     offenders: list[str] = []
     for root in scan:
-        for path in sorted(root.rglob("*.py")):
-            if "__pycache__" in path.parts:
-                continue
+        for path in walk_files(root, "*.py"):
             relative = _display(path)
             if relative in _MARKER_VOCABULARY_FILES:
                 continue
@@ -857,12 +889,7 @@ def blind_spots() -> list[str]:
             f"only {len(_public_functions())} public module-level function(s) found — "
             "section 3 has lost its subject"
         )
-    handlers = sum(
-        isinstance(node, ast.ExceptHandler)
-        for root in SCAN_ROOTS
-        for path in _python_files(root)
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"), filename=str(path)))
-    )
+    handlers = sum(_facts(path).handlers for root in SCAN_ROOTS for path in _python_files(root))
     if handlers < 50:
         failures.append(
             f"only {handlers} exception handler(s) parsed — sections 4 and 5 walk the "

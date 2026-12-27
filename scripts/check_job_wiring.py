@@ -70,6 +70,8 @@ from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import NamedTuple
 
+from scripts.tree_walk import mentions, syntax_nodes, walk_files
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 WORKERS_ROOT = REPO_ROOT / "apps" / "workers"
 #: Where a job can be enqueued FROM. `apps/voice-runtime` needs no special handling the
@@ -164,10 +166,9 @@ class EnqueueSite(NamedTuple):
 
 
 def _python_files(root: Path) -> Iterator[Path]:
-    for path in sorted(root.rglob("*.py")):
-        if "__pycache__" in path.parts or path.name.endswith("_test.py"):
-            continue
-        yield path
+    for path in walk_files(root, "*.py"):
+        if not path.name.endswith("_test.py"):
+            yield path
 
 
 def _relative(path: Path) -> str:
@@ -331,9 +332,12 @@ def enqueue_sites(roots: Iterable[Path] | None = None) -> list[EnqueueSite]:
         if not root.exists():
             continue
         for path in _python_files(root):
-            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            source = path.read_text(encoding="utf-8")
+            if not mentions(source, ENQUEUE_SEAMS):
+                continue
+            tree = ast.parse(source, filename=str(path))
             constants = _module_string_constants(tree)
-            for node in ast.walk(tree):
+            for node in syntax_nodes(tree):
                 if not isinstance(node, ast.Call):
                     continue
                 func = node.func
@@ -518,20 +522,27 @@ class HandedPayload(NamedTuple):
     keys: frozenset[str] | None
 
 
+#: The seams whose call spells the payload.
+_PAYLOAD_SEAMS = ("enqueue", "enqueue_outbox", "enqueue_outbox_once")
+
+
 def handed_payloads(roots: Iterable[Path] | None = None) -> list[HandedPayload]:
     """What each producer hands a job, where the call spells it: one dict literal without a
     spread. A payload built elsewhere is not judged."""
     found: list[HandedPayload] = []
     for root in ENQUEUE_SCAN_ROOTS if roots is None else tuple(roots):
         for path in _python_files(root):
-            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            source = path.read_text(encoding="utf-8")
+            if not mentions(source, _PAYLOAD_SEAMS):
+                continue
+            tree = ast.parse(source, filename=str(path))
             constants = _module_string_constants(tree)
-            for node in ast.walk(tree):
+            for node in syntax_nodes(tree):
                 if not isinstance(node, ast.Call):
                     continue
                 func = node.func
                 callee = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
-                if callee not in ("enqueue", "enqueue_outbox", "enqueue_outbox_once"):
+                if callee not in _PAYLOAD_SEAMS:
                     continue
                 argument = _job_argument(node, callee)
                 if isinstance(argument, ast.Constant):

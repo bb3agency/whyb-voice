@@ -81,7 +81,7 @@ from apps.api.core.alarm_severity import MAIL_AT_MOST_EVERY_S as _MAIL_AT_MOST_E
 from apps.api.core.alarm_severity import REPEAT_WHILE_OPEN_S as _REPEAT_WHILE_OPEN_S
 from apps.api.core.alarm_severity import SEVERITIES
 
-from scripts.tree_walk import walk_files
+from scripts.tree_walk import mentions, per_source, syntax_nodes, walk_files
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PY_ROOTS = (REPO_ROOT / "apps", REPO_ROOT / "packages", REPO_ROOT / "scripts")
@@ -280,6 +280,109 @@ def _literal_code(node: ast.expr) -> str | None:
     return None
 
 
+@per_source
+def _raised_in(
+    path: Path, source: str, rel: str, dynamic: tuple[str, ...] | None
+) -> tuple[tuple[tuple[str, str | None], ...], tuple[str, ...]]:
+    """`((code, stage), ...)` one file raises, and the call sites whose code cannot be read.
+    `dynamic` is what `DYNAMIC_ALERT_SITES` says a call site here can raise."""
+    found: list[tuple[str, str | None]] = []
+    failures: list[str] = []
+    try:
+        tree = ast.parse(source)
+    except SyntaxError as exc:  # pragma: no cover - a syntax error fails CI earlier
+        return (), (f"{rel}: could not be parsed ({exc})",)
+    nodes = syntax_nodes(tree)
+    constants = _module_constants(tree)
+
+    def resolve(node: ast.expr | None) -> str | None:
+        if node is None:
+            return None
+        if isinstance(node, ast.Name):
+            return constants.get(node.id)
+        return _literal_code(node)
+
+    for node in nodes:
+        if not isinstance(node, ast.Call):
+            continue
+        # (1)+(2) direct alert() calls.
+        if isinstance(node.func, ast.Name) and node.func.id == "alert":
+            arg = node.args[1] if len(node.args) > 1 else None
+            code = resolve(arg)
+            stage = resolve(node.args[0]) if node.args else None
+            # A `*_code` field read off a frozen descriptor: the literal is declared
+            # where the descriptor is built, and shape (4) below collects it.
+            covered_by_meter = isinstance(arg, ast.Attribute) and arg.attr.endswith("_code")
+            if code is not None:
+                found.append((code, stage))
+            elif covered_by_meter:
+                pass  # shape (4): the literal is on the meter, read below
+            elif dynamic is not None:
+                for named in dynamic:
+                    found.append((named, None))
+            else:
+                failures.append(
+                    f"{rel}:{node.lineno}: alert() is called with a code this scan "
+                    "cannot resolve. Use a literal, or add the site to "
+                    "DYNAMIC_ALERT_SITES with the codes it can raise and why."
+                )
+        # (3) a ProblemError with a failure_stage is relayed into alert() verbatim by
+        # `core/errors.install_error_handlers`, so its `code` IS an alarm code.
+        if isinstance(node.func, ast.Name) and node.func.id == "ProblemError":
+            keywords = {kw.arg: kw.value for kw in node.keywords}
+            # ⚠ **AN OMITTED `failure_stage` IS NOT AN OMITTED ALARM, AND THIS SCAN
+            # USED TO ASSUME IT WAS.** `ProblemError.__init__` DEFAULTS the stage to
+            # `ROUTE_HANDLER`, so a refusal that never names one still reaches
+            # `alert()` through the same relay — provided its `kind` is a 5xx. That
+            # left 44 codes invisible here, unclassified in `alarm_severity.py`, and
+            # therefore `page` by its fail-loud default: `rate_limited` on every
+            # throttled request, `too_many_attempts` on every throttled login,
+            # `service_load_shed` and `platform_maintenance` on every shed one. The
+            # founder's inbox found this, which is the wrong instrument.
+            #
+            # So the KIND decides, not the presence of a keyword. A 4xx refusal is a
+            # conversation with a caller and alarms nobody; the three 5xx kinds are
+            # alarms whether or not the call site says so. A kind this scan cannot
+            # resolve is treated as alarming, for `DEFAULT_SEVERITY`'s reason: an
+            # over-classified code costs one line in a registry, and a missed one
+            # costs the outage it was written for.
+            kind = resolve(keywords.get("kind"))
+            alarms = "failure_stage" in keywords or kind is None or kind in _ALARMING_KINDS
+            if not alarms:
+                continue
+            code = resolve(keywords.get("code"))
+            if code is not None:
+                # `install_error_handlers` relays `alert(exc.failure_stage, exc.code)`
+                # verbatim, so the keyword IS the stage an operator will read.
+                found.append((code, resolve(keywords.get("failure_stage"))))
+            elif dynamic is not None:
+                # THE SAME ESCAPE HATCH SHAPE (2) HAS, because it is the same problem.
+                # A `ProblemError` whose code is a PARAMETER is as unresolvable as an
+                # `alert()` whose code is — `core/settings.py::_unusable_hmac_key` is
+                # one refusal shared by four key resolutions, each passing its own
+                # literal — and having the hatch on only one of the two scans meant
+                # the other could only fail. Registering the site is still a diff that
+                # names the codes and the reason, and they are re-verified below.
+                for named in dynamic:
+                    found.append((named, None))
+            else:
+                failures.append(
+                    f"{rel}:{node.lineno}: a ProblemError carries a failure_stage — "
+                    "so it pages somebody — with a code this scan cannot resolve. Use "
+                    "a literal, or add the site to DYNAMIC_ALERT_SITES with the codes "
+                    "it can raise and why."
+                )
+    # (4) the ack-budget meters: a `*_code` literal on a frozen dataclass rather than
+    # on the call. Matched by the KEYWORD NAME, so a third such field is picked up
+    # without editing this file — which is the property that keeps the scan honest.
+    for node in nodes:
+        if isinstance(node, ast.keyword) and node.arg and node.arg.endswith("_code"):
+            code = _literal_code(node.value)
+            if code is not None:
+                found.append((code, None))
+    return tuple(found), tuple(failures)
+
+
 def raised_codes() -> tuple[dict[str, set[str]], dict[str, set[str]], list[str]]:
     """`(code -> files that raise it, code -> stages it is raised WITH, failures)`.
 
@@ -304,100 +407,11 @@ def raised_codes() -> tuple[dict[str, set[str]], dict[str, set[str]], list[str]]
 
     for path in _python_files():
         rel = path.relative_to(REPO_ROOT).as_posix()
-        try:
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-        except SyntaxError as exc:  # pragma: no cover - a syntax error fails CI earlier
-            failures.append(f"{rel}: could not be parsed ({exc})")
-            continue
-        constants = _module_constants(tree)
-
-        def resolve(node: ast.expr | None, table: dict[str, str] = constants) -> str | None:
-            # `table` is bound as a default so the closure captures THIS module's
-            # constants rather than the loop variable's last value.
-            if node is None:
-                return None
-            if isinstance(node, ast.Name):
-                return table.get(node.id)
-            return _literal_code(node)
-
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.Call):
-                continue
-            # (1)+(2) direct alert() calls.
-            if isinstance(node.func, ast.Name) and node.func.id == "alert":
-                arg = node.args[1] if len(node.args) > 1 else None
-                code = resolve(arg)
-                stage = resolve(node.args[0]) if node.args else None
-                # A `*_code` field read off a frozen descriptor: the literal is declared
-                # where the descriptor is built, and shape (4) below collects it.
-                covered_by_meter = isinstance(arg, ast.Attribute) and arg.attr.endswith("_code")
-                if code is not None:
-                    record(code, path, stage)
-                elif covered_by_meter:
-                    pass  # shape (4): the literal is on the meter, read below
-                elif rel in DYNAMIC_ALERT_SITES:
-                    for named in DYNAMIC_ALERT_SITES[rel][0]:
-                        record(named, path)
-                else:
-                    failures.append(
-                        f"{rel}:{node.lineno}: alert() is called with a code this scan "
-                        "cannot resolve. Use a literal, or add the site to "
-                        "DYNAMIC_ALERT_SITES with the codes it can raise and why."
-                    )
-            # (3) a ProblemError with a failure_stage is relayed into alert() verbatim by
-            # `core/errors.install_error_handlers`, so its `code` IS an alarm code.
-            if isinstance(node.func, ast.Name) and node.func.id == "ProblemError":
-                keywords = {kw.arg: kw.value for kw in node.keywords}
-                # ⚠ **AN OMITTED `failure_stage` IS NOT AN OMITTED ALARM, AND THIS SCAN
-                # USED TO ASSUME IT WAS.** `ProblemError.__init__` DEFAULTS the stage to
-                # `ROUTE_HANDLER`, so a refusal that never names one still reaches
-                # `alert()` through the same relay — provided its `kind` is a 5xx. That
-                # left 44 codes invisible here, unclassified in `alarm_severity.py`, and
-                # therefore `page` by its fail-loud default: `rate_limited` on every
-                # throttled request, `too_many_attempts` on every throttled login,
-                # `service_load_shed` and `platform_maintenance` on every shed one. The
-                # founder's inbox found this, which is the wrong instrument.
-                #
-                # So the KIND decides, not the presence of a keyword. A 4xx refusal is a
-                # conversation with a caller and alarms nobody; the three 5xx kinds are
-                # alarms whether or not the call site says so. A kind this scan cannot
-                # resolve is treated as alarming, for `DEFAULT_SEVERITY`'s reason: an
-                # over-classified code costs one line in a registry, and a missed one
-                # costs the outage it was written for.
-                kind = resolve(keywords.get("kind"))
-                alarms = "failure_stage" in keywords or kind is None or kind in _ALARMING_KINDS
-                if not alarms:
-                    continue
-                code = resolve(keywords.get("code"))
-                if code is not None:
-                    # `install_error_handlers` relays `alert(exc.failure_stage, exc.code)`
-                    # verbatim, so the keyword IS the stage an operator will read.
-                    record(code, path, resolve(keywords.get("failure_stage")))
-                elif rel in DYNAMIC_ALERT_SITES:
-                    # THE SAME ESCAPE HATCH SHAPE (2) HAS, because it is the same problem.
-                    # A `ProblemError` whose code is a PARAMETER is as unresolvable as an
-                    # `alert()` whose code is — `core/settings.py::_unusable_hmac_key` is
-                    # one refusal shared by four key resolutions, each passing its own
-                    # literal — and having the hatch on only one of the two scans meant
-                    # the other could only fail. Registering the site is still a diff that
-                    # names the codes and the reason, and they are re-verified below.
-                    for named in DYNAMIC_ALERT_SITES[rel][0]:
-                        record(named, path)
-                else:
-                    failures.append(
-                        f"{rel}:{node.lineno}: a ProblemError carries a failure_stage — "
-                        "so it pages somebody — with a code this scan cannot resolve. Use "
-                        "a literal, or add the site to DYNAMIC_ALERT_SITES with the codes "
-                        "it can raise and why."
-                    )
-        # (4) the ack-budget meters: a `*_code` literal on a frozen dataclass rather than
-        # on the call. Matched by the KEYWORD NAME, so a third such field is picked up
-        # without editing this file — which is the property that keeps the scan honest.
-        for node in ast.walk(tree):
-            if isinstance(node, ast.keyword) and node.arg and node.arg.endswith("_code"):
-                code = _literal_code(node.value)
-                if code is not None:
-                    record(code, path)
+        dynamic = tuple(DYNAMIC_ALERT_SITES[rel][0]) if rel in DYNAMIC_ALERT_SITES else None
+        found, unresolved = _raised_in(path, rel, dynamic)
+        for code, stage in found:
+            record(code, path, stage)
+        failures.extend(unresolved)
 
     # (5) the host backup chain.
     shell_seen = 0
@@ -544,6 +558,50 @@ def documented_metrics() -> set[str]:
     return _table_rows(INDEX.read_text(encoding="utf-8"), _METRIC_HEADING, _METRIC_ROW)
 
 
+@per_source
+def _recorded_in(path: Path, source: str, rel: str) -> tuple[frozenset[str], tuple[str, ...]]:
+    names: set[str] = set()
+    failures: list[str] = []
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:  # pragma: no cover - reported by raised_codes already
+        return frozenset(), ()
+    for node in syntax_nodes(tree):
+        is_record = (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "_record"
+            and bool(node.args)
+        )
+        if is_record:
+            assert isinstance(node, ast.Call)
+            name = _literal_code(node.args[0])
+            if name is not None:
+                names.add(name)
+            elif rel == "apps/api/core/alerting.py":
+                failures.append(
+                    f"{rel}:{node.lineno}: a metric is recorded under a name this "
+                    "scan cannot resolve, so no index can cover it."
+                )
+        # The direct emission the module docstring forbids, in any module.
+        if isinstance(node, ast.Dict):
+            for key, value in zip(node.keys, node.values, strict=False):
+                if (
+                    isinstance(key, ast.Constant)
+                    and key.value == "metric"
+                    and isinstance(value, ast.Constant)
+                    and isinstance(value.value, str)
+                    and rel != "apps/api/core/alerting.py"
+                ):
+                    failures.append(
+                        f"{rel}:{node.lineno}: emits the metric "
+                        f"'{value.value}' directly. Metrics are named recorders in "
+                        "core/alerting.py (its docstring: 'ad-hoc counters are not "
+                        "accepted') — add a `record_*` function and call it."
+                    )
+    return frozenset(names), tuple(failures)
+
+
 def recorded_metrics() -> tuple[set[str], list[str]]:
     """Metric names, and every place one is emitted outside the named recorders.
 
@@ -555,43 +613,9 @@ def recorded_metrics() -> tuple[set[str], list[str]]:
     failures: list[str] = []
     for path in _python_files():
         rel = path.relative_to(REPO_ROOT).as_posix()
-        try:
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-        except SyntaxError:  # pragma: no cover - reported by raised_codes already
-            continue
-        for node in ast.walk(tree):
-            is_record = (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Name)
-                and node.func.id == "_record"
-                and bool(node.args)
-            )
-            if is_record:
-                assert isinstance(node, ast.Call)
-                name = _literal_code(node.args[0])
-                if name is not None:
-                    names.add(name)
-                elif rel == "apps/api/core/alerting.py":
-                    failures.append(
-                        f"{rel}:{node.lineno}: a metric is recorded under a name this "
-                        "scan cannot resolve, so no index can cover it."
-                    )
-            # The direct emission the module docstring forbids, in any module.
-            if isinstance(node, ast.Dict):
-                for key, value in zip(node.keys, node.values, strict=False):
-                    if (
-                        isinstance(key, ast.Constant)
-                        and key.value == "metric"
-                        and isinstance(value, ast.Constant)
-                        and isinstance(value.value, str)
-                        and rel != "apps/api/core/alerting.py"
-                    ):
-                        failures.append(
-                            f"{rel}:{node.lineno}: emits the metric "
-                            f"'{value.value}' directly. Metrics are named recorders in "
-                            "core/alerting.py (its docstring: 'ad-hoc counters are not "
-                            "accepted') — add a `record_*` function and call it."
-                        )
+        recorded, unreadable = _recorded_in(path, rel)
+        names |= recorded
+        failures.extend(unreadable)
     return names, failures
 
 
@@ -686,6 +710,9 @@ def _operator_docs() -> Iterator[tuple[Path, str]]:
         yield OPERATIONS, operations[start : end if end > 0 else len(operations)]
 
 
+_WORD = re.compile(r"[A-Za-z0-9_]+")
+
+
 def dangling_names(known: Iterable[str]) -> list[str]:
     """Backticked snake_case names in the operator docs that resolve nowhere.
 
@@ -693,15 +720,17 @@ def dangling_names(known: Iterable[str]) -> list[str]:
     `complaint_spike_detected` when nothing raises it sends them hunting for an alarm that
     does not exist, and it reads exactly like a real instruction.
     """
-    corpus: list[str] = []
+    # A `_SNAKE` name can only stand inside an unbroken run of word characters, so the few
+    # hundred names are looked for among the tree's different words, not in all of its text.
+    words: set[str] = set()
     for root in CODE_ROOTS:
         for path in walk_files(root):
             if path.suffix not in {".pyc", ".png", ".jpg", ".lock"}:
                 try:
-                    corpus.append(path.read_text(encoding="utf-8"))
+                    words.update(_WORD.findall(path.read_text(encoding="utf-8")))
                 except (UnicodeDecodeError, OSError):
                     continue
-    blob = "\n".join(corpus)
+    blob = "\n".join(words)
     known_set = set(known)
     failures: list[str] = []
     for path, text in _operator_docs():
@@ -784,23 +813,33 @@ def repeat_failures(
 MAIL_CAPPED: dict[str, float] = dict(_MAIL_AT_MOST_EVERY_S)
 
 
+@per_source
+def _cleared_in(path: Path, source: str) -> tuple[tuple[str, str], ...]:
+    if not mentions(source, {"resolve_alert"}):
+        return ()
+    tree = ast.parse(source, filename=str(path))
+    constants = _module_constants(tree)
+    found: list[tuple[str, str]] = []
+    for node in syntax_nodes(tree):
+        if not isinstance(node, ast.Call) or len(node.args) < 2:
+            continue
+        if getattr(node.func, "id", getattr(node.func, "attr", "")) != "resolve_alert":
+            continue
+        stage, code = (
+            constants.get(arg.id) if isinstance(arg, ast.Name) else _literal_code(arg)
+            for arg in node.args[:2]
+        )
+        if stage is not None and code is not None:
+            found.append((code, stage))
+    return tuple(found)
+
+
 def cleared_codes() -> dict[str, set[str]]:
     """`{code: the stages a `resolve_alert` closes it under}`, for every code spelled there."""
     found: dict[str, set[str]] = {}
     for path in _python_files():
-        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-        constants = _module_constants(tree)
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.Call) or len(node.args) < 2:
-                continue
-            if getattr(node.func, "id", getattr(node.func, "attr", "")) != "resolve_alert":
-                continue
-            stage, code = (
-                constants.get(arg.id) if isinstance(arg, ast.Name) else _literal_code(arg)
-                for arg in node.args[:2]
-            )
-            if stage is not None and code is not None:
-                found.setdefault(code, set()).add(stage)
+        for code, stage in _cleared_in(path):
+            found.setdefault(code, set()).add(stage)
     return found
 
 

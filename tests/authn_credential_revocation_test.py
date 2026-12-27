@@ -39,7 +39,10 @@ lives.
 from __future__ import annotations
 
 import ast
+from functools import cache
 from pathlib import Path
+
+from scripts.tree_walk import mentions
 
 #: The two writes that owe a revocation, and the call that pays it. Spelled as the bare
 #: names because every caller in this tree imports them by name (`from apps.api.authn.
@@ -90,6 +93,7 @@ def _api_root() -> Path:
     return Path(__file__).resolve().parent.parent / "apps" / "api"
 
 
+@cache
 def _callers() -> dict[str, set[str]]:
     """`<relative path>::<function>` → the names it calls, for every guarded caller.
 
@@ -101,7 +105,10 @@ def _callers() -> dict[str, set[str]]:
     for path in sorted(_api_root().rglob("*.py")):
         if path.name == "credentials.py" and path.parent.name == "authn":
             continue
-        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        source = path.read_text(encoding="utf-8")
+        if not mentions(source, _GUARDED_CALLS):
+            continue
+        tree = ast.parse(source, filename=str(path))
         for node in ast.walk(tree):
             if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
                 continue
@@ -123,7 +130,10 @@ def test_the_password_store_is_only_reached_by_name() -> None:
     root = _api_root().parent.parent
     offenders: list[str] = []
     for path in sorted(_api_root().rglob("*.py")):
-        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        source = path.read_text(encoding="utf-8")
+        if not mentions(source, _GUARDED_CALLS):
+            continue
+        tree = ast.parse(source, filename=str(path))
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom):
                 for alias in node.names:

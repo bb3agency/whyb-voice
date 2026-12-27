@@ -269,6 +269,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import gc
 import importlib
 import inspect
 import json
@@ -281,6 +282,8 @@ from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, Final, cast
+
+from scripts.tree_walk import per_source, syntax_nodes, walk_files
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 BASELINE = REPO_ROOT / "tests" / "fixtures" / "coverage_baseline.json"
@@ -610,7 +613,15 @@ def load_report(data_file: Path) -> dict[str, Any]:
         # it into a temp directory keeps it out of the tree entirely, so there is no
         # second file anybody could mistake for the baseline.
         out = Path(directory) / "coverage.json"
-        cov.json_report(outfile=str(out))
+        # Every source file is parsed and its arcs kept until the report is written, so the
+        # collector went through millions of live objects and could free none of them.
+        collecting = gc.isenabled()
+        gc.disable()
+        try:
+            cov.json_report(outfile=str(out))
+        finally:
+            if collecting:
+                gc.enable()
         return dict(json.loads(out.read_text(encoding="utf-8")))
 
 
@@ -1229,8 +1240,8 @@ def _guarded_sources(areas: Iterable[Area] | None = None) -> list[Path]:
 
 
 def _python_files(root: Path) -> Iterator[Path]:
-    for path in sorted(root.rglob("*.py")):
-        if "__pycache__" not in path.parts and not path.name.endswith("_test.py"):
+    for path in walk_files(root, "*.py"):
+        if not path.name.endswith("_test.py"):
             yield path
 
 
@@ -1363,27 +1374,31 @@ def _tenancy_guc_files() -> dict[str, str]:
     """
     from scripts.check_rls_coverage import TENANT_GUC
 
-    found: dict[str, str] = {}
-    for path in _python_files(REPO_ROOT / "apps"):
-        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-        docstrings = {
-            id(node.body[0].value)
-            for node in ast.walk(tree)
-            if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef)
-            and node.body
-            and isinstance(node.body[0], ast.Expr)
-            and isinstance(node.body[0].value, ast.Constant)
-        }
-        for node in ast.walk(tree):
-            if (
-                isinstance(node, ast.Constant)
-                and isinstance(node.value, str)
-                and TENANT_GUC in node.value
-                and id(node) not in docstrings
-            ):
-                found[_rel(path)] = f"sets the tenancy GUC {TENANT_GUC!r} (hard rule 1)"
-                break
-    return found
+    return {
+        _rel(path): f"sets the tenancy GUC {TENANT_GUC!r} (hard rule 1)"
+        for path in _python_files(REPO_ROOT / "apps")
+        if _holds_outside_docstrings(path, TENANT_GUC)
+    }
+
+
+@per_source
+def _holds_outside_docstrings(path: Path, source: str, wanted: str) -> bool:
+    nodes = syntax_nodes(ast.parse(source, filename=str(path)))
+    docstrings = {
+        id(node.body[0].value)
+        for node in nodes
+        if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef)
+        and node.body
+        and isinstance(node.body[0], ast.Expr)
+        and isinstance(node.body[0].value, ast.Constant)
+    }
+    return any(
+        isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and wanted in node.value
+        and id(node) not in docstrings
+        for node in nodes
+    )
 
 
 def required_surfaces() -> dict[str, str]:

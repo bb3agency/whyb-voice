@@ -74,6 +74,8 @@ from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
+from scripts.tree_walk import per_source, syntax_nodes, walk_files
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 API_ROOT = REPO_ROOT / "apps" / "api"
 VOICE_RUNTIME_ROOT = REPO_ROOT / "apps" / "voice-runtime"
@@ -338,10 +340,9 @@ _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
 def _python_files(root: Path) -> Iterator[Path]:
-    for path in sorted(root.rglob("*.py")):
-        if "__pycache__" in path.parts or path.name.endswith("_test.py"):
-            continue
-        yield path
+    for path in walk_files(root, "*.py"):
+        if not path.name.endswith("_test.py"):
+            yield path
 
 
 def _module_name(path: Path) -> str:
@@ -532,10 +533,10 @@ def _declared_columns(model_files: Iterable[Path]) -> dict[str, Path]:
     return columns
 
 
-def _docstring_nodes(tree: ast.AST) -> set[int]:
+def _docstring_nodes(nodes: Iterable[ast.AST]) -> set[int]:
     """Ids of the Constant nodes that are docstrings — prose, not wiring."""
     ids: set[int] = set()
-    for node in ast.walk(tree):
+    for node in nodes:
         if not isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
             continue
         first = node.body[0] if node.body else None
@@ -548,7 +549,8 @@ def _docstring_nodes(tree: ast.AST) -> set[int]:
     return ids
 
 
-def _referenced_names(path: Path) -> set[str]:
+@per_source
+def _referenced_names(path: Path, source: str) -> frozenset[str]:
     """Every name this file could be touching a column by.
 
     Structural, with one deliberate exception. Attribute access, keyword arguments,
@@ -560,10 +562,10 @@ def _referenced_names(path: Path) -> set[str]:
     is usually DESCRIBED somewhere — counting prose as wiring would blind the check
     precisely where the bug lives. Comments never reach the AST at all.
     """
-    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-    docstrings = _docstring_nodes(tree)
+    nodes = syntax_nodes(ast.parse(source, filename=str(path)))
+    docstrings = _docstring_nodes(nodes)
     names: set[str] = set()
-    for node in ast.walk(tree):
+    for node in nodes:
         if isinstance(node, ast.Attribute):
             names.add(node.attr)
         elif isinstance(node, ast.Name):
@@ -578,7 +580,7 @@ def _referenced_names(path: Path) -> set[str]:
             and id(node) not in docstrings
         ):
             names.update(_IDENTIFIER.findall(node.value))
-    return names
+    return frozenset(map(sys.intern, names))
 
 
 def unwired_columns(
