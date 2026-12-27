@@ -5202,6 +5202,11 @@ const ADMIN_SCREENS: Screen[] = [
     realm: "admin",
     element: () => <EngineSwitchPage />,
     routes: {
+      "/v1/admin/me": {
+        ...ADMIN_ME,
+        permissions: [...ADMIN_ME.permissions, "ops:manage", "platform:config"],
+        mfa_verified: true,
+      },
       "/v1/ops/engine-switch": ENGINE_SWITCH,
       "/v1/ops/engine-switch/numbers": SWITCH_NUMBERS,
     },
