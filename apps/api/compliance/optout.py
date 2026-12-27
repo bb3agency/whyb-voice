@@ -328,9 +328,11 @@ def _founder_patterns() -> tuple[tuple[str, str, str], ...]:
     )
 
 
-def _words(entry: str, *kinds: str) -> str:
+def _any_of(entry: str, *kinds: str) -> str:
+    """The alternatives of every language under `kinds`. An emptied list finds nothing: an empty
+    alternative would find itself everywhere, and excuse every refusal."""
     rows = call_words.table(entry).values()
-    return "|".join(str(row[kind]) for kind in kinds for row in rows)
+    return "|".join(str(row[k]) for k in kinds for row in rows if row.get(k)) or "(?!)"
 
 
 def _not_now_english() -> str:
@@ -347,7 +349,7 @@ def _not_now_english() -> str:
 #: "abhi call mat karo" ask for another time. Not "abhi se" ("from now on"), which is the
 #: opposite.
 _NOT_NOW: Final = call_words.LivePattern(
-    lambda: rf"\b(?:{_words('optout.not_now', 'latin')})\b|{_words('optout.not_now', 'native')}"
+    lambda: rf"\b(?:{_any_of('optout.not_now', 'latin')})\b|{_any_of('optout.not_now', 'native')}"
 )
 _NOT_NOW_WINDOW = 25
 
@@ -355,8 +357,8 @@ _NOT_NOW_WINDOW = 25
 #: today too, do not call" is a refusal.
 _ANOTHER_TIME: Final = call_words.LivePattern(
     lambda: (
-        rf"(?<!\S)(?:{_words('optout.another_time', 'latin', 'native')})"
-        rf"(?: (?:{_words('optout.another_time', 'to_me')}))? ?$"
+        rf"(?<!\S)(?:{_any_of('optout.another_time', 'latin', 'native')})"
+        rf"(?: (?:{_any_of('optout.another_time', 'to_me')}))? ?$"
     )
 )
 _ANOTHER_TIME_WINDOW = 40
@@ -364,10 +366,10 @@ _ANOTHER_TIME_WINDOW = 40
 #: "Again" between the two and "never" on either side win over both: a refusal that is missed
 #: gets somebody called again.
 _FOR_GOOD: Final = call_words.LivePattern(
-    lambda: rf"(?<!\S)(?:{_words('optout.for_good', 'again', 'never')})(?!\S)"
+    lambda: rf"(?<!\S)(?:{_any_of('optout.for_good', 'again', 'never')})(?!\S)"
 )
 _NEVER: Final = call_words.LivePattern(
-    lambda: rf"(?<!\S)(?:{_words('optout.for_good', 'never')})(?!\S)"
+    lambda: rf"(?<!\S)(?:{_any_of('optout.for_good', 'never')})(?!\S)"
 )
 
 

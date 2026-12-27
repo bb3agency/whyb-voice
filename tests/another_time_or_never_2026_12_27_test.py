@@ -5,8 +5,11 @@ Sunday" that is filed takes an interested person from the client for good."""
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 import pytest
 from apps.api.compliance.optout import detect_opt_out
+from whyb_shared import call_words
 from whyb_shared.events import TranscriptTurn
 
 ANOTHER_TIME = (
@@ -99,6 +102,31 @@ ANOTHER_TIME = (
     "रात को फोन मत करना",
     "madhyanam call cheyakandi, sayantram cheyandi",
     "subah call mat karna, shaam ko karna",
+    "Don't call me on weekends",
+    "Don't call on Tuesdays, I have classes",
+    "Don't call for the next few days",
+    "Don't call me until the exams are over, call in January",
+    "Not this evening, call tomorrow morning",
+    "Don't call after nine at night",
+    "I'm driving, don't call for some time",
+    "Don't call this month, call me next month",
+    "Please don't call on festival days",
+    "పండగ రోజుల్లో కాల్ చేయొద్దు, తర్వాత చేయండి",
+    "మూడు రోజుల తర్వాత చేయండి, అప్పటి వరకు కాల్ చేయొద్దు",
+    "కాసేపు కాల్ చేయకండి, బిజీగా ఉన్నాను",
+    "సాయంత్రం ఆరు లోపు కాల్ చేయొద్దు",
+    "ఈ నెల కాల్ చేయొద్దు, వచ్చే నెల చేయండి",
+    "రాత్రి తొమ్మిది తర్వాత ఫోన్ చేయొద్దండి",
+    "మండే కాల్ చేయొద్దు, ట్యూస్డే చేయండి",
+    "ఈవెనింగ్ కాల్ చేయకండి, మార్నింగ్ చేయండి",
+    "त्योहार के दिन कॉल मत करना, बाद में करना",
+    "थोड़ी देर कॉल मत करो, मैं बिज़ी हूँ",
+    "अगले महीने तक कॉल मत करना",
+    "शाम छह बजे से पहले कॉल मत करना",
+    "संडे को कॉल मत करना, मंडे को करना",
+    "रात नौ बजे के बाद फोन मत कीजिए",
+    "aadivaram call cheyyoddu, somavaram cheyandi",
+    "ravivar ko call mat karna, somvar ko karna",
 )
 
 NEVER = (
@@ -181,6 +209,33 @@ NEVER = (
     "सोमवार को भी कॉल आया था, मुझे कॉल मत करो",
     "repati nunchi call cheyakandi",
     "kal se call mat karna",
+    "Every evening I get this, don't call me",
+    "Last week also I said don't call me",
+    "Don't call me morning, evening, any time",
+    "It's Sunday and you are calling, don't call me again",
+    "You people call ten times in two days, stop calling",
+    "Don't call me this week or next week or ever",
+    "Tomorrow onwards don't call me",
+    "I don't want any calls from you, not today, not later",
+    "Don't call me, call somebody else tomorrow",
+    "Don't call me for this again",
+    "రోజుకి రెండు సార్లు చేస్తున్నారు, కాల్ చేయొద్దు",
+    "పోయిన వారం కూడా చెప్పాను, మళ్ళీ ఫోన్ చేయొద్దు",
+    "ఆదివారం కూడా కాల్ చేస్తారా, నాకు కాల్ చేయొద్దండి",
+    "ఈరోజే కాదు ఎప్పుడూ కాల్ చేయొద్దు",
+    "రేపటి నుంచి నాకు ఫోన్ చేయకండి",
+    "పొద్దున లేదు సాయంత్రం లేదు, అసలు కాల్ చేయొద్దు",
+    "ఇంక మీదట కాల్ చేయొద్దు",
+    "నాకు కాల్ చేయొద్దు, రేపు వేరే వాళ్ళకి చేయండి",
+    "हफ्ते में तीन बार फोन आता है, फोन मत करो",
+    "पिछले हफ्ते भी बोला था, दोबारा फोन मत करना",
+    "संडे को भी चैन नहीं, मुझे कॉल मत करो",
+    "आज से कॉल मत करना",
+    "सिर्फ आज नहीं, कभी कॉल मत करना",
+    "आइंदा कॉल मत करना",
+    "मुझे कॉल मत करो, कल किसी और को करना",
+    "rojuki rendu sarlu chestunnaru, call cheyyoddu",
+    "aaj se call mat karna",
 )
 
 
@@ -199,3 +254,18 @@ def test_another_time_is_a_call_later(said: str) -> None:
 @pytest.mark.parametrize("said", NEVER)
 def test_a_refusal_is_one_whatever_time_it_mentions(said: str) -> None:
     assert _files(said)
+
+
+@pytest.fixture
+def _file_alone() -> Iterator[None]:
+    yield
+    call_words.install(None)
+
+
+@pytest.mark.parametrize("entry", ["optout.not_now", "optout.another_time", "optout.for_good"])
+def test_a_list_emptied_in_the_console_excuses_no_refusal(_file_alone: None, entry: str) -> None:
+    emptied = {tag: dict.fromkeys(row, "") for tag, row in call_words.shipped()[entry].items()}
+    assert call_words.problems(entry, emptied) == []
+    call_words.install({entry: emptied})
+    assert _files("నాకు కాల్ చేయొద్దు")
+    assert _files("मुझे कॉल मत करना")

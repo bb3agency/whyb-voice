@@ -847,22 +847,22 @@
     },
     "optout.another_time": {
       "te": {
-        "latin": "ee ?roju|iv(?:v)?ala|repu|ellundi|(?:ee )?(?:time|taim|samayam) ?lo|(?:udayam|podduna|madhyahnam|sayantram|ratri)(?: poota)?|(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?|ganta(?:lu)?|gantala? (?:varaku|paatu)|rojulu|ee vaaram|madhyanam",
-        "native": "ఈ ?రోజు|ఇవాళ|ఇవ్వాళ|రేపు|ఎల్లుండి|(?:టైంలో|టైమ్లో|టైమ్\\u200cలో|సమయంలో)|(?:ఉదయం|పొద్దున్నే|పొద్దున్న|పొద్దున|పొద్దునే|మధ్యాహ్నం|సాయంత్రం|రాత్రి)(?: పూట| వేళ)?|(?:సోమ|మంగళ|బుధ|గురు|శుక్ర|శని|ఆది) ?వార(?:ం|ాలు|ాల్లో)|సండే|మండే|(?:గంట|అరగంట|గంటలు|గంటల|నిమిషాలు|నిమిషాల)(?: పాటు| సేపు| వరకు| దాకా)?|కాసేపు|కొంతసేపు|(?:రోజు|రోజులు|వారాలు|ఈ వారం)(?: పాటు| వరకు)?",
+        "latin": "ee ?roju|iv(?:v)?ala|repu|ellundi|(?:ee )?(?:time|taim|samayam) ?lo|(?:udayam|podduna|madhyahnam|sayantram|ratri)(?: poota)?|(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?|ganta(?:lu)?|gantala? (?:varaku|paatu)|rojulu|ee vaaram|madhyanam|(?:soma|mangala|budha|guru|shukra|sukra|shani|sani|aadi|adi)vaa?ram",
+        "native": "ఈ ?రోజు|ఇవాళ|ఇవ్వాళ|రేపు|ఎల్లుండి|(?:టైంలో|టైమ్లో|టైమ్\\u200cలో|సమయంలో)|(?:ఉదయం|పొద్దున్నే|పొద్దున్న|పొద్దున|పొద్దునే|మధ్యాహ్నం|సాయంత్రం|రాత్రి)(?: పూట| వేళ)?|(?:సోమ|మంగళ|బుధ|గురు|శుక్ర|శని|ఆది) ?వార(?:ం|ాలు|ాల్లో)|సండే|మండే|(?:గంట|అరగంట|గంటలు|గంటల|నిమిషాలు|నిమిషాల)(?: పాటు| సేపు| వరకు| దాకా)?|కాసేపు|కొంతసేపు|(?:రోజు|రోజులు|వారాలు|ఈ వారం)(?: పాటు| వరకు)?|అప్పటి (?:వరకు|దాకా)|\\S+ లోపు|ఈ నెల|(?:ఆరు|ఏడు|ఎనిమిది|తొమ్మిది|పది|పదకొండు|పన్నెండు|\\d+)(?: గంటల)? తర్వాత|మార్నింగ్|ఆఫ్టర్నూన్|ఈవెనింగ్|నైట్",
         "to_me": "naaku|naku|నాకు|మాకు"
       },
       "hi": {
-        "latin": "aaj|aj|parso|is (?:time|samay|waqt)(?: par| pe)?|(?:subah|dopahar|dopeher|shaam|sham|raat)(?: ko| mein| me)?|(?:(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?|(?:som|mangal|budh|guru|shukra|shani|ravi|it)vaar)(?: ko)?|(?:ghante|ghanta|minute)(?: tak| ke liye)?|baje(?: ke baad| se pehle| tak)?|(?:din|hafte) tak|is hafte",
-        "native": "आज|परसों|इस (?:समय|वक्त|वक़्त|टाइम)(?: पर| पे)?|(?:सुबह|दोपहर|शाम|रात)(?: को| में| के समय| के वक्त)?|(?:(?:सोम|मंगल|बुध|गुरु|गुरू|बृहस्पति|शुक्र|शनि|रवि|इत)वार|संडे|मंडे)(?: को)?|(?:घंटे|घंटा|मिनट)(?: तक| के लिए)?|बजे(?: के बाद| से पहले| तक)?|थोड़ी देर(?: तक)?|(?:दिन|हफ्ते|हफ़्ते) तक|इस (?:हफ्ते|हफ़्ते|सप्ताह)",
+        "latin": "aaj|aj|parso|is (?:time|samay|waqt)(?: par| pe)?|(?:subah|dopahar|dopeher|shaam|sham|raat)(?: ko| mein| me)?|(?:(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?|(?:som|mangal|budh|guru|shukra|shani|ravi|it)vaa?r)(?: ko)?|(?:ghante|ghanta|minute)(?: tak| ke liye)?|baje(?: ke baad| se pehle| tak)?|(?:din|hafte) tak|is hafte",
+        "native": "आज|परसों|इस (?:समय|वक्त|वक़्त|टाइम)(?: पर| पे)?|(?:सुबह|दोपहर|शाम|रात)(?: को| में| के समय| के वक्त)?|(?:(?:सोम|मंगल|बुध|गुरु|गुरू|बृहस्पति|शुक्र|शनि|रवि|इत)वार|संडे|मंडे)(?: को)?|(?:घंटे|घंटा|मिनट)(?: तक| के लिए)?|बजे(?: के बाद| से पहले| तक)?|थोड़ी देर(?: तक)?|(?:दिन|हफ्ते|हफ़्ते|महीने) तक|इस महीने|इस (?:हफ्ते|हफ़्ते|सप्ताह)",
         "to_me": "mujhe|humein|मुझे|हमें"
       }
     },
     "optout.english_times": {
       "en": {
         "days": "(?:sun|mon|tues|wednes|thurs|fri|satur)days?|weekends?",
-        "not_now": "now|right now|today|tonight|tomorrow|at work|before|after|till|until|during|in the|back|between|ill|i will|i ll|we ll|on this|at this (?:time|hour|moment)|at the moment|at night|at (?:noon|lunch|\\d+)|this (?:week|morning|afternoon|evening)|for (?:now|an?|one|two|three|some|the next|\\d+) ?(?:while|time|hours?|minutes?|days?|weeks?)?",
+        "not_now": "now|right now|today|tonight|tomorrow|at work|before|after|till|until|during|in the|back|between|ill|i will|i ll|we ll|on this|at this (?:time|hour|moment)|at the moment|at night|at (?:noon|lunch|\\d+)|this (?:week|month|morning|afternoon|evening)|for (?:now|an?|one|two|three|some|the next|\\d+) ?(?:while|time|hours?|minutes?|days?|weeks?)?|on (?:festival days|festivals|holidays)",
         "never": "ever|never|any other (?:day|time)",
-        "then": "tomorrow|later|next week|in the|in an?|after|at \\d+"
+        "then": "tomorrow|later|next (?:week|month)|in the|in an?|after|at \\d+"
       }
     },
     "optout.for_good": {
@@ -877,11 +877,11 @@
     },
     "optout.then_call": {
       "te": {
-        "times": "repu|ellundi|udayam|podduna|madhyahnam|sayantram|ratri|tarvata|taruvata|(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?|gantalaki|gantalaku|రేపు|ఎల్లుండి|ఉదయం|పొద్దున్నే|పొద్దున్న|పొద్దున|పొద్దునే|మధ్యాహ్నం|సాయంత్రం|రాత్రి|(?:సోమ|మంగళ|బుధ|గురు|శుక్ర|శని|ఆది) ?వార(?:ం|ాలు|ాల్లో)|సండే|మండే|తర్వాత|తరువాత|(?:గంట|గంటల|గంటన్నర|అరగంట)(?:కు|కి)|(?:గంటలో|గంటల్లో)|నెక్స్ట్ వీక్|వచ్చే వారం",
+        "times": "repu|ellundi|udayam|podduna|madhyahnam|sayantram|ratri|tarvata|taruvata|(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?|gantalaki|gantalaku|రేపు|ఎల్లుండి|ఉదయం|పొద్దున్నే|పొద్దున్న|పొద్దున|పొద్దునే|మధ్యాహ్నం|సాయంత్రం|రాత్రి|(?:సోమ|మంగళ|బుధ|గురు|శుక్ర|శని|ఆది) ?వార(?:ం|ాలు|ాల్లో)|సండే|మండే|తర్వాత|తరువాత|(?:గంట|గంటల|గంటన్నర|అరగంట)(?:కు|కి)|(?:గంటలో|గంటల్లో)|నెక్స్ట్ వీక్|వచ్చే వారం|వచ్చే నెల|మార్నింగ్|ఆఫ్టర్నూన్|ఈవెనింగ్|నైట్|(?:soma|mangala|budha|guru|shukra|sukra|shani|sani|aadi|adi)vaa?ram",
         "asks": "(?:naaku |naku |నాకు )?(?:call |phone |కాల్ |ఫోన్ )?(?:cheyandi|cheyyandi|cheyi|చేయండి|చెయ్యండి|చేయి|చెయ్యి)"
       },
       "hi": {
-        "times": "kal|parso|baad (?:mein|me)|(?:subah|dopahar|shaam|sham|raat)(?: ko| mein| me)?|(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?(?: ko)?|baje(?: ke baad)?|कल|परसों|बाद में|(?:सुबह|दोपहर|शाम|रात)(?: को| में)?|(?:(?:सोम|मंगल|बुध|गुरु|गुरू|बृहस्पति|शुक्र|शनि|रवि|इत)वार|संडे|मंडे)(?: को)?|बजे(?: के बाद)?|घंटे (?:बाद|में)|अगले हफ्ते",
+        "times": "kal|parso|baad (?:mein|me)|(?:subah|dopahar|shaam|sham|raat)(?: ko| mein| me)?|(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?(?: ko)?|baje(?: ke baad)?|कल|परसों|बाद में|(?:सुबह|दोपहर|शाम|रात)(?: को| में)?|(?:(?:सोम|मंगल|बुध|गुरु|गुरू|बृहस्पति|शुक्र|शनि|रवि|इत)वार|संडे|मंडे)(?: को)?|बजे(?: के बाद)?|घंटे (?:बाद|में)|अगले हफ्ते|(?:som|mangal|budh|guru|shukra|shani|ravi)vaa?r(?: ko)?|अगले महीने",
         "asks": "(?:mujhe |मुझे )?(?:call |phone |कॉल |फोन |फ़ोन |फ़ोन )?(?:karna|karo|kijiye|kariye|kar lena|करना|करो|करें|कीजिए|कीजिये|कीजिएगा|करिए|करिये|करिएगा|कर लेना|कर लीजिए)"
       }
     },
