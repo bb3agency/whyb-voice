@@ -21,6 +21,12 @@ shards and changes nothing about how it is scored:
    runs, or missing a measurement (`merge_shards` in that file), so nothing here is
    trusted to say the run was whole.
 
+**On several machines (CI).** `--part 2/4 --run-id R` plans the same split and runs only every
+fourth shard; `--combine` joins the coverage the machines brought together, and the checker
+scores it by its own command, as after a serial run. Nothing
+is trusted between them: every machine collects the whole suite itself, and the checker
+refuses shards that are missing, doubled, of another run, or split from another collection.
+
 The shard databases are dropped and the shard Redis dbs flushed afterwards. Only names
 this script makes (`<database>_ratchet_<i>`) are ever created or dropped, and a Redis db
 that held anything before the run is refused rather than flushed: it is somebody's.
@@ -55,6 +61,7 @@ DATA_FILE = ratchet.DATA_FILE
 LOG_DIR_NAME = "logs"
 #: Seconds between two looks at the running shards; each runs for many minutes.
 POLL_S = 0.5
+LOG_TAIL_CHARS = 20_000
 
 #: Redis databases a shard may use when none are named: the top of the default 16,
 #: never db 0 (the suite's own default) and never the one `REDIS_URL` names.
@@ -92,6 +99,19 @@ def split(weights: Mapping[str, int], count: int) -> list[Shard]:
         Shard(index=index, files=tuple(sorted(members[index])), weight=loads[index])
         for index in range(count)
     ]
+
+
+def part_of(shards: Sequence[Shard], part: tuple[int, int]) -> list[Shard]:
+    """The shards machine `part[0]` of `part[1]` runs: every shard is on exactly one machine."""
+    mine, machines = part
+    return [shard for shard in shards if shard.index % machines == mine - 1]
+
+
+def _part(value: str) -> tuple[int, int]:
+    mine, _, machines = value.partition("/")
+    if not (mine.isdecimal() and machines.isdecimal() and 1 <= int(mine) <= int(machines)):
+        raise argparse.ArgumentTypeError(f"{value!r} is not a part such as 2/4")
+    return int(mine), int(machines)
 
 
 def with_database(url: str, database: str) -> str:
@@ -310,7 +330,7 @@ def _run_shards(
                     stderr=subprocess.STDOUT,
                 )
                 print(
-                    f"ratchet_shards: shard {shard.index + 1}/{len(shards)} started: "
+                    f"ratchet_shards: shard-{shard.index} started: "
                     f"{len(shard.files)} file(s), {shard.weight} test(s)",
                     flush=True,
                 )
@@ -319,7 +339,7 @@ def _run_shards(
                     del running[index]
                     statuses[index] = status
                     print(
-                        f"ratchet_shards: shard {index + 1}/{len(shards)} exited {status}",
+                        f"ratchet_shards: shard-{index} exited {status}",
                         flush=True,
                     )
             time.sleep(POLL_S)
@@ -334,6 +354,22 @@ def _run_shards(
                 process.kill()
         for log in logs:
             log.close()
+
+
+def _show_failed(shards: Sequence[Shard], statuses: Sequence[int], log_dir: Path) -> None:
+    """The end of each red shard's log: on another machine nobody can open the file."""
+    for shard, status in zip(shards, statuses, strict=True):
+        if status:
+            log = (log_dir / f"shard-{shard.index}.log").read_text("utf-8", errors="replace")
+            print(f"--- shard {shard.index} exited {status} ---\n{log[-LOG_TAIL_CHARS:]}")
+
+
+def _combine(data_file: Path) -> int:
+    count = len(list(ratchet.shards_dir(data_file).glob("shard-*")))
+    combined = subprocess.run(combine_command(data_file, count), cwd=REPO_ROOT).returncode
+    if combined:
+        print(f"ratchet_shards: coverage combine exited {combined}; the checker will say why")
+    return combined
 
 
 def _raise_on_term(signum: int, frame: FrameType | None) -> None:
@@ -362,7 +398,22 @@ def main(argv: list[str] | None = None) -> int:
         help="run only these test files: the plumbing proof. The checker REFUSES the "
         "result as a filtered run, which is the correct outcome for a subset.",
     )
+    parser.add_argument(
+        "--part",
+        type=_part,
+        default=None,
+        help="this machine's share of the shards, such as 2/4: run them, leave them for --combine, "
+        "and exit red if one of them is.",
+    )
+    parser.add_argument("--run-id", default="", help="the same word on every machine of one run")
+    parser.add_argument(
+        "--combine", action="store_true", help="run nothing: join the coverage of the shards here"
+    )
     args = parser.parse_args(argv)
+    if bool(args.part) != bool(args.run_id):
+        parser.error("--part and --run-id go together: the checker joins the parts by the run id")
+    if args.combine:
+        return _combine(DATA_FILE)
     # A SIGTERM must still reach the `finally` below, or the shard databases outlive the run.
     signal.signal(signal.SIGTERM, _raise_on_term)
 
@@ -380,7 +431,7 @@ def main(argv: list[str] | None = None) -> int:
     _clear_previous_run(data_file)
     log_dir = ratchet.shards_dir(data_file) / LOG_DIR_NAME
     log_dir.mkdir(parents=True)
-    run_id = uuid.uuid4().hex[:12]
+    run_id = args.run_id or uuid.uuid4().hex[:12]
     started = time.monotonic()
 
     _run_plan(args.files, run_id, data_file, log_dir)
@@ -388,7 +439,8 @@ def main(argv: list[str] | None = None) -> int:
     if not weights:
         # Nothing to split. The checker reads the broken plan and says why.
         return subprocess.run(checker_command(), cwd=REPO_ROOT).returncode
-    shards = split(weights, args.shards)
+    whole = split(weights, args.shards)
+    shards = part_of(whole, args.part) if args.part else whole
 
     if args.redis_dbs:
         redis_dbs = [int(db) for db in args.redis_dbs.split(",")]
@@ -422,27 +474,28 @@ def main(argv: list[str] | None = None) -> int:
             _shard_env(
                 os.environ,
                 {
-                    "DATABASE_URL": with_database(database_url, names[shard.index]),
-                    "ALEMBIC_DATABASE_URL": with_database(owner_url, names[shard.index]),
-                    "REDIS_URL": with_redis_db(redis_url, redis_dbs[shard.index]),
+                    "DATABASE_URL": with_database(database_url, name),
+                    "ALEMBIC_DATABASE_URL": with_database(owner_url, name),
+                    "REDIS_URL": with_redis_db(redis_url, redis_db),
                 },
                 ratchet.shard_data_file(data_file, shard.index),
-                f"{run_id} {shard.index}/{len(shards)}",
+                f"{run_id} {shard.index}/{len(whole)}",
             )
-            for shard in shards
+            for shard, name, redis_db in zip(shards, names, redis_dbs, strict=True)
         ]
         for shard in shards:
             ratchet.shard_data_file(data_file, shard.index).parent.mkdir(parents=True)
-        _run_shards(shards, envs, log_dir, args.at_once or len(shards))
+        statuses = _run_shards(shards, envs, log_dir, args.at_once or len(shards))
     finally:
         drop_databases(owner_url, created)
         flush_redis_dbs(redis_url, redis_dbs)
 
     minutes = (time.monotonic() - started) / 60
     print(f"ratchet_shards: shards finished in {minutes:.1f} min; logs in {log_dir}")
-    combined = subprocess.run(combine_command(data_file, len(shards)), cwd=REPO_ROOT).returncode
-    if combined:
-        print(f"ratchet_shards: coverage combine exited {combined}; the checker will say why")
+    if args.part:
+        _show_failed(shards, statuses, log_dir)
+        return int(any(statuses))
+    _combine(data_file)
     return subprocess.run(checker_command(), cwd=REPO_ROOT).returncode
 
 

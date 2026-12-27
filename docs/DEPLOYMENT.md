@@ -501,10 +501,13 @@ connection sum in `tests/starter_sizing_test.py` against the new values.
 
 ## 3. CI/CD (raghava model, adapted)
 
-**CI workflow** (`.github/workflows/ci.yml`, ubuntu-latest): services postgres:16
-(pgvector image) + redis:7 with healthchecks → `uv sync --all-packages --group errors` →
-`make check` (ruff, mypy strict, pytest incl. RLS zero-rows + engine conformance,
-web typecheck) → alembic upgrade head against the service DB → smoke test.
+**CI workflow** (`.github/workflows/ci.yml`, ubuntu-latest), as jobs side by side: `suite`
+runs the tests on four machines, each with its own postgres:16 (pgvector image), redis:7 and
+MinIO, migrated and seeded; `coverage-ratchet` joins what the four measured and scores it as one
+run (`scripts/ratchet_shards.py`); `guardrails` runs ruff and every `scripts/check_*.py` against
+a migrated database; `web-tests` runs the web's tests on three machines and `frontend` its types,
+lint, browser accessibility gate and build; then `types`, `dependency-audit` and
+`deploy-artefacts`.
 
 **Deploy workflow** (`.github/workflows/deploy.yml` — BUILT, and disabled until a repo
 Variable says otherwise): a push to `production` + `workflow_dispatch` (D-991).

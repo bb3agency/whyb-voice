@@ -4,9 +4,8 @@
 # be violated exactly when the codebase grows fastest." This workflow is where that
 # stops being a sentence in a doc.
 #
-# Order is deliberate: the cheap checks fail fast (lint, types), then the suite, then
-# the guardrails — which need a MIGRATED database, because `check_rls_coverage` reads
-# `pg_policies` rather than trusting the migration that claims to have created them.
+# The checks and the suite are jobs of their own, side by side: a broken test never hides
+# what a guardrail has to say, and the guardrails never wait for the suite.
 #
 # EVERY THIRD-PARTY ACTION IS PINNED TO A FULL COMMIT SHA, not a tag (hard rule 9). A tag
 # is mutable: whoever can move `v4` can run their code inside this job with our
@@ -49,10 +48,18 @@ env:
   ENGINE: fake
 
 jobs:
-  backend:
+  suite:
+    # The whole suite under coverage, shared over four machines: in one process it no longer
+    # ends. Its last green run took 122 min (19 Oct 2026) and the two of 12 and 13 Nov were
+    # stopped at the limit of 150 min, with every check after them.
+    name: suite ${{ matrix.part }}/4
     runs-on: ubuntu-latest
-    # A hung step fails here instead of holding a runner; green runs took 85-88 min (Sep 21-22 2026).
-    timeout-minutes: 150
+    timeout-minutes: 90
+    strategy:
+      # A red part says nothing about the others, and the checker wants all four.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     services:
       postgres:
         image: pgvector/pgvector:pg16
@@ -102,11 +109,9 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq nginx
           nginx -v
-
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           enable-cache: true
-
       - name: Install dependencies
         # `--group errors` IS REQUIRED HERE, not only in the `types` job that already has
         # it. `tests/observability_security_test.py` imports `sentry_sdk` at module scope
@@ -120,7 +125,6 @@ jobs:
         # PII scrubber that is silently unexercised in CI is the shape of defect this
         # whole file exists to refuse.
         run: uv sync --all-packages --group errors
-
       # MinIO publishes no anonymous image any more (quay.io answers "unauthorized";
       # https://www.ibm.com/support/pages/node/7289585), and github.com/minio/minio was
       # archived on 25 Apr 2026. So the server is built from its last release tag,
@@ -167,6 +171,125 @@ jobs:
           echo "MinIO did not become healthy; object-lifecycle checks would silently skip"
           cat "$RUNNER_TEMP/minio.log"
           exit 1
+      - name: Create the unprivileged app role
+        # Migrations grant to this role, so it must exist before `alembic upgrade`.
+        run: |
+          PGPASSWORD=whyb psql -h localhost -U whyb -d whyb -v ON_ERROR_STOP=1 -c \
+            "CREATE ROLE whyb_app LOGIN PASSWORD 'whyb_app' NOSUPERUSER NOBYPASSRLS;"
+          PGPASSWORD=whyb psql -h localhost -U whyb -d whyb -v ON_ERROR_STOP=1 -c \
+            "GRANT ALL ON SCHEMA public TO whyb_app;"
+      - name: Migrate
+        run: uv run alembic upgrade head
+
+      - name: Seed
+        run: uv run python -m scripts.seed
+      - name: Tests
+        # The coverage ratchet's own suite run (`scripts/ratchet_shards.py`): sixteen shards,
+        # each with its own clone of the database and its own empty Redis db, of which this
+        # machine runs every fourth, as many at a time as it has processors. `coverage run`
+        # and `-p scripts.check_coverage_ratchet` are the serial command's: the plugin records
+        # what each shard consisted of, and `coverage-ratchet` below scores nothing without it.
+        #
+        # No `continue-on-error`: a failing shard fails this job by itself, and
+        # `tests/coverage_ratchet_guard_test.py` bans that key.
+        env:
+          PART: ${{ matrix.part }}/4
+        run: >-
+          uv run python -m scripts.ratchet_shards --shards 16 --at-once "$(nproc)"
+          --part "$PART" --run-id "$GITHUB_RUN_ID"
+
+      - name: Pack what the shards measured
+        if: ${{ !cancelled() }}
+        # A tar, because the checker compares when each file was written and an artifact's zip
+        # does not promise to keep that.
+        run: tar -czf suite-part.tgz .coverage-shards
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: suite-part-${{ matrix.part }}
+          path: suite-part.tgz
+          retention-days: 3
+
+  coverage-ratchet:
+    needs: suite
+    # Also after a red part: the checker then refuses and names what is missing.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # `persist-credentials: false` on every checkout: by default the job's GITHUB_TOKEN
+      # is written into .git/config and stays readable by every later step, including
+      # dependency install scripts and the test suite. No step here talks to the remote,
+      # so nothing needs it (OpenSSF Scorecard / zizmor "artipacked").
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --all-packages --group errors
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: suite-part-*
+          path: ${{ runner.temp }}/parts
+
+      - name: Join the four parts
+        run: |
+          set -euo pipefail
+          for part in "$RUNNER_TEMP"/parts/*/suite-part.tgz; do tar -xzf "$part"; done
+          uv run python -m scripts.ratchet_shards --combine
+
+      - name: "Guardrail: coverage ratchet (D-29 coverage:ratchet)"
+        if: ${{ !cancelled() }}
+        # Uncovered units per HARD-RULE SURFACE, each with a budget that only goes down.
+        # Reads the `.coverage` the step above wrote, plus each shard's manifest. Exit 1
+        # = a verdict (cover the branch or argue the budget); exit 2 = REFUSED, the run
+        # was partial, failing, unserviced, or started against stores that were not empty.
+        # No `continue-on-error` on either: a refusal is not a pass, and a step that
+        # cannot judge must not be the step that lets a merge through.
+        run: uv run python -m scripts.check_coverage_ratchet
+
+  guardrails:
+    # The checks have a machine of their own, so they answer in minutes and never wait for the
+    # suite. They need a MIGRATED database: `check_rls_coverage` reads `pg_policies`.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: whyb
+          POSTGRES_PASSWORD: whyb
+          POSTGRES_DB: whyb
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U whyb"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7.4.11-alpine@sha256:d9436322172a5b482c187bf1f363d3c4fea086fcca6b9c8a94de8f0f39ed3193
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    steps:
+      # `persist-credentials: false` on every checkout: by default the job's GITHUB_TOKEN
+      # is written into .git/config and stays readable by every later step, including
+      # dependency install scripts and the test suite. No step here talks to the remote,
+      # so nothing needs it (OpenSSF Scorecard / zizmor "artipacked").
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --all-packages --group errors
 
       - name: Create the unprivileged app role
         # Migrations grant to this role, so it must exist before `alembic upgrade`.
@@ -175,55 +298,16 @@ jobs:
             "CREATE ROLE whyb_app LOGIN PASSWORD 'whyb_app' NOSUPERUSER NOBYPASSRLS;"
           PGPASSWORD=whyb psql -h localhost -U whyb -d whyb -v ON_ERROR_STOP=1 -c \
             "GRANT ALL ON SCHEMA public TO whyb_app;"
-
       - name: Lint
         run: uv run ruff check .
 
       - name: Format check
         run: uv run ruff format --check .
-
       - name: Migrate
         run: uv run alembic upgrade head
 
       - name: Seed
         run: uv run python -m scripts.seed
-
-      - name: Tests
-        # Under `coverage run` so the ratchet below has something to score. ONE suite
-        # run, not two: the gate costs the instrumentation overhead and nothing else
-        # (measured, ENGINEERING-PRACTICES §2). `branch = true` lives in pyproject.
-        #
-        # `-p scripts.check_coverage_ratchet` loads the gate's own plugin, which records
-        # what this run consisted of (outcomes, deselection, whether Postgres and Redis
-        # answered, and whether either already held data before the first test) into
-        # `.coverage-run.json`. The ratchet step below scores nothing without it — which
-        # is deliberate: this job is where "empty stores" is guaranteed rather than
-        # remembered (a migrated+seeded database and a service container Redis that has
-        # never served a suite), and the manifest is how the next step knows it.
-        #
-        # A FAILING SUITE NO LONGER SKIPS THE GUARDRAILS. Every guardrail below is a
-        # later step in this job, so one broken test used to mark all twelve `skipped` —
-        # the run where something broke was the one run that never asked whether RLS
-        # coverage had regressed, whether a ledger had lost its trigger, or whether a
-        # secret had become loggable. CI was red for nine consecutive commits that way.
-        #
-        # The fix is `if: ${{ !cancelled() }}` on each guardrail, NOT
-        # `continue-on-error` here: this step must still fail the job by itself, and
-        # `tests/coverage_ratchet_guard_test.py` bans that key outright — correctly,
-        # because "we re-raise it in a later step" is exactly the argument someone would
-        # make while quietly making the gate ignorable.
-        run: uv run python -m coverage run -m pytest -q -p scripts.check_coverage_ratchet
-
-      - name: "Guardrail: coverage ratchet (D-29 coverage:ratchet)"
-        if: ${{ !cancelled() }}
-        # Uncovered units per HARD-RULE SURFACE, each with a budget that only goes down.
-        # Reads the `.coverage` the step above wrote, plus the manifest beside it. Exit 1
-        # = a verdict (cover the branch or argue the budget); exit 2 = REFUSED, the run
-        # was partial, failing, unserviced, or started against stores that were not empty.
-        # No `continue-on-error` on either: a refusal is not a pass, and a step that
-        # cannot judge must not be the step that lets a merge through.
-        run: uv run python -m scripts.check_coverage_ratchet
-
       # --- The guardrail pack (D-29 §2). A red guardrail blocks merge. -----------
       - name: "Guardrail: engine isolation (hard rule 2)"
         if: ${{ !cancelled() }}
@@ -513,6 +597,36 @@ jobs:
         # not on absolute failure — see scripts/eval.py.
         run: uv run python -m scripts.eval --client=ci
 
+  web-tests:
+    # The web's test files over three machines: on one they took 18 min (13 Nov 2026), and a
+    # failing one kept the accessibility gate and the build from running at all. Vitest sorts
+    # the files by a hash of their path and gives each part its own stretch of that list.
+    name: web tests ${{ matrix.part }}/3
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The frontend's behavioural gate. `tsc` and `next build` both pass on a screen
+      # that renders a lapsed consent as messageable or a null cost as ₹0 — the
+      # suite is the only check that can see the difference (D-29's argument, applied
+      # to the half of the repo that had no executable rules at all).
+      - name: Tests
+        env:
+          PART: ${{ matrix.part }}/3
+        run: pnpm -C apps/web test --shard="$PART"
+
   frontend:
     runs-on: ubuntu-latest
     # A hung step fails here instead of holding a runner; green runs took 6-8 min.
@@ -538,12 +652,6 @@ jobs:
         run: pnpm -C apps/web typecheck
       - name: Lint
         run: pnpm -C apps/web lint
-      # The frontend's behavioural gate. `tsc` and `next build` both pass on a screen
-      # that renders a lapsed consent as messageable or a null cost as ₹0 — the
-      # suite is the only check that can see the difference (D-29's argument, applied
-      # to the half of the repo that had no executable rules at all).
-      - name: Tests
-        run: pnpm -C apps/web test
       # THE BROWSER THE ACCESSIBILITY GATE BELOW DRIVES. Pinned by construction: the
       # revision is a property of the `playwright-core` version in the lockfile, so this
       # step downloads whatever THAT release asks for and nothing else — no floating tag.
@@ -576,6 +684,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           enable-cache: true
@@ -608,6 +717,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           enable-cache: true
