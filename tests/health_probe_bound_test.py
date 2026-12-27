@@ -94,6 +94,38 @@ async def test_a_blackholed_database_is_answered_not_waited_for(
     )
 
 
+@pytest.mark.parametrize("path", ["/healthz", "/healthz/ready"])
+async def test_the_answer_does_not_wait_for_the_statement_to_be_cancelled(
+    path: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """psycopg asks the server to cancel what is given up on, and a server that does not answer
+    is waited for again. Here that never ends until the probe has answered."""
+    monkeypatch.setattr(health_module, "readiness_missing_keys", lambda _service, _settings: [])
+    monkeypatch.setattr(health_module, "_queue_stats", _no_queue)
+    answered = asyncio.Event()
+
+    class _WillNotBeCancelled:
+        async def __aenter__(self) -> None:
+            try:
+                await _hang()
+            except asyncio.CancelledError:
+                await answered.wait()
+                raise
+
+        async def __aexit__(self, *_: object) -> None:
+            return None
+
+    monkeypatch.setattr(health_module, "untenanted_session", lambda: _WillNotBeCancelled())
+    response = await asyncio.wait_for(_get(path), timeout=FOREVER_S / 2)
+    assert response.status_code == 503
+    assert health_module._given_up
+
+    answered.set()
+    await asyncio.gather(*health_module._given_up, return_exceptions=True)
+    await asyncio.sleep(0)
+    assert not health_module._given_up
+
+
 async def test_a_slow_queue_read_is_reported_as_redis_down(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
