@@ -461,12 +461,19 @@ async def test_what_cannot_be_typed_is_refused_by_name(client: AsyncClient) -> N
         ("cartesia", {"kind": "allowance"}),
         ("server", {"kind": "date"}),
         ("plivo", {"kind": "balance", "amount_inr": "5"}),
+        # A year typed short in a date box is still a date, and the page could not read it back.
+        ("gemini", {"kind": "top_up", "amount_inr": "1000", "on": "0001-01-01"}),
+        ("gemini", {"kind": "top_up", "amount_inr": "1000", "on": "0026-12-01"}),
+        ("cartesia", {"kind": "allowance", "limit": "1000", "on": "0027-01-05"}),
+        ("server", {"kind": "date", "on": "0027-01-05"}),
+        ("server", {"kind": "date", "on": "9999-12-31"}),
     ]
     for key, body in wrong:
         answer = await client.post(f"/v1/ops/balances/{key}/entries", json=body)
         assert answer.status_code == 422, (key, body)
         assert "balance_entry_invalid" in answer.text, answer.text
     assert (await client.post("/v1/ops/balances/nobody/check")).status_code == 404
+    assert (await client.get("/v1/ops/balances")).status_code == 200
 
 
 async def test_a_service_has_levels_of_its_own_and_a_warning_can_be_seen(

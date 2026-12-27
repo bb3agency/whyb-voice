@@ -11,7 +11,7 @@ A read asks no vendor: it shows what the hourly watch recorded (`workers/balance
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 from uuid import UUID
@@ -53,6 +53,10 @@ ServiceKey = Annotated[str, Path(min_length=1, max_length=40, pattern=r"^[a-z_]+
 
 _ORDER = {"out": 0, "very_low": 1, "low": 2, "not_known": 3, "fine": 4}
 _MOST = Decimal("100000000")
+#: How far from today a typed date may be. A year typed short is still a date, and the first
+#: year of all is one this page could never read back; a domain is paid ten years ahead at most.
+_DATE_BACK = timedelta(days=366)
+_DATE_AHEAD = timedelta(days=11 * 366)
 
 
 class _Out(BaseModel):
@@ -349,6 +353,8 @@ def _invalid(code: Literal["balance_entry_invalid", "balance_levels_invalid"], d
 
 def _check_entry(service: Service, entry: BalanceEntryIn, now: datetime) -> None:
     today = now.astimezone(IST).date()
+    if entry.on is not None and not today - _DATE_BACK <= entry.on <= today + _DATE_AHEAD:
+        _invalid("balance_entry_invalid", f"Check the year: {entry.on.isoformat()} was typed (on).")
     if entry.kind not in service.can_type:
         _invalid(
             "balance_entry_invalid",
