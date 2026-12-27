@@ -22,6 +22,7 @@ from xml.etree import ElementTree
 
 import carrier_routes
 import httpx
+import psycopg
 import pytest
 import webhook_routes
 from apps.api.agents.engine_moves import leave_engine_agent
@@ -1167,7 +1168,7 @@ async def test_whoever_rang_while_the_database_was_away_is_on_the_clients_list(
 
     @contextlib.asynccontextmanager
     async def refused(*_: Any) -> AsyncIterator[Any]:
-        raise OperationalError("", {}, ConnectionRefusedError())
+        raise OperationalError("", {}, psycopg.OperationalError())
         yield
 
     async def silent(*_: Any, **__: Any) -> Any:
@@ -1204,12 +1205,24 @@ async def test_whoever_rang_while_the_database_was_away_is_on_the_clients_list(
     assert [str(row[0]) for row in seen] == [CALLER]
 
     # A database that says nothing, and a store that is away as well: refused, as before.
+    claims = webhook_routes._claim_and_enqueue
     monkeypatch.setattr(webhook_routes, "_claim_and_enqueue", silent)
     other = {**over, "CallUUID": f"in-{uuid.uuid4()}"}
     assert (await hooks.post(_asks("plivo/hangup"), data=other)).status_code == 202
     monkeypatch.setattr(held_events, "get_redis", lambda: None)
     another = {**over, "CallUUID": f"in-{uuid.uuid4()}"}
     assert (await hooks.post(_asks("plivo/hangup"), data=another)).status_code == 503
+    # Nor is one that refuses, with nowhere to keep the event, answered as if it were taken.
+    monkeypatch.setattr(webhook_routes, "_claim_and_enqueue", claims)
+    monkeypatch.setattr(webhook_routes, "untenanted_session", refused)
+    third = {**over, "CallUUID": f"in-{uuid.uuid4()}"}
+    # The client a phone company is: it gets the answer, not the exception behind it.
+    transport = httpx.ASGITransport(app=voice_app, raise_app_exceptions=False)
+    signs = {"request": [sign_as_plivo]}
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://hooks", event_hooks=signs
+    ) as company:
+        assert (await company.post(_asks("plivo/hangup"), data=third)).status_code == 503
     await get_redis().delete(held_events.KEY)
 
 

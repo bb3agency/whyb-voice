@@ -5,13 +5,18 @@ Without a place kept for the second, as many requests as the pool has connection
 one and wait for another, until every one of them is refused after the pool's five seconds."""
 
 import asyncio
+import select
+import socket
 from collections.abc import AsyncIterator
+from types import SimpleNamespace
 
 import pytest
 from apps.api.db import session as db_session
 from apps.api.db.session import get_engine, untenanted_session
 from sqlalchemy import text
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
+from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.pool import NullPool
 from whyb_shared.config import Settings
 
 #: The starter server's `API_DB_POOL_SIZE`.
@@ -125,3 +130,23 @@ async def test_every_place_comes_back_whatever_ended_the_session(starter_pool: N
     await asyncio.gather(*tasks, return_exceptions=True)
     places = db_session._places(get_engine())
     assert places is not None and places._value == STARTER_POOL
+
+
+def test_a_connection_that_is_closed_or_cannot_be_polled_is_asked_by_the_ordinary_ping(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ours, theirs = socket.socketpair()
+    with ours, theirs:
+        idle = SimpleNamespace(closed=False, fileno=ours.fileno)
+        assert not db_session._speaks(idle), "nothing to read: healthy, and no question asked"
+        assert db_session._speaks(SimpleNamespace(closed=True, fileno=ours.fileno))
+        monkeypatch.delattr(select, "poll")
+        assert db_session._speaks(idle), "Windows has no poll"
+
+
+async def test_a_pool_without_a_ceiling_has_no_places_to_wait_for() -> None:
+    engine = create_async_engine(Settings().database_url, poolclass=NullPool)
+    try:
+        assert db_session._places(engine) is None
+    finally:
+        await engine.dispose()

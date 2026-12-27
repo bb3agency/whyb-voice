@@ -25,6 +25,7 @@ from apps.api.team_alerts import service as team_alerts
 from apps.api.tenancy import signup
 from apps.workers import outbound_webhooks
 from apps.workers.outbound_webhooks import deliver_outbound_webhook
+from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
 from tests.team_alerts_test import _call, _verified_contact
@@ -168,6 +169,30 @@ async def test_the_trials_share_of_the_ai_brake_stops_trials_and_nobody_who_pays
     assert await refused(trial) == {"ai_help_trials_paused"}
     assert await refused(paying) == set()
     assert ai_quota.TRIALS_AI_SHARE_INR < ai_quota.PLATFORM_AI_BRAKE_INR / 2
+
+
+async def test_a_count_of_the_trials_share_that_cannot_be_kept_or_read_stops_nobody(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def away() -> Any:
+        raise RedisConnectionError
+
+    async def on_trial(_session: Any, *, tenant_id: uuid.UUID) -> bool:
+        return True
+
+    trial, _, _ = await _make_tenant("owner")
+    monkeypatch.setattr("apps.api.billing.trials.trial_billing_active", on_trial)
+    monkeypatch.setattr(ai_quota, "get_redis", away)
+    async with tenant_session(trial) as session:
+        await ai_quota._count_trials_share(
+            session,
+            tenant_id=trial,
+            month=ai_quota.current_billing_month(),
+            amount=ai_quota.TRIALS_AI_SHARE_INR,
+        )
+        assert await ai_quota.trials_share_used(session, tenant_id=trial) is False
+    said = {record.message for record in caplog.records}
+    assert {"ai_trials_share_uncounted", "ai_trials_share_unread"} <= said
 
 
 async def test_pip_writes_so_many_answers_at_once_for_one_account() -> None:

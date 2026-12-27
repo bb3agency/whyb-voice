@@ -33,6 +33,7 @@ from apps.api.billing.razorpay_api import (
     RazorpayApi,
 )
 from apps.api.billing.service import get_balance, record_entry, remove_credit_from_lots
+from apps.api.core.alerting import alert_scope
 from apps.api.core.errors import ProblemError, install_error_handlers
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
@@ -413,6 +414,24 @@ async def test_a_409_from_the_refund_api_is_in_progress_and_keeps_the_claim() ->
         )
     assert raised.value.code == "refund_in_progress"
     assert "refund_in_progress" in payments.REFUND_MAY_HAVE_MOVED_CODES
+
+
+async def test_a_refund_our_key_is_refused_for_moves_nothing_and_the_operator_hears_of_it() -> None:
+    api = payments.RazorpayOrders(
+        key_id=KEY_ID,
+        key_secret=KEY_SECRET,
+        client=httpx.AsyncClient(
+            transport=httpx.MockTransport(lambda _: httpx.Response(401, json={"error": {}})),
+            base_url="https://api.razorpay.com",
+        ),
+    )
+    with alert_scope() as raised, pytest.raises(ProblemError) as refused:
+        await api.create_refund(
+            payment_id="pay_x", amount_inr=Decimal("10.00"), notes={}, idempotency_key="rfnd_" * 3
+        )
+    assert raised == [payments.PROVIDER_KEY_REFUSED_CODE]
+    assert refused.value.code == payments.REFUND_REJECTED_CODE
+    assert refused.value.code not in payments.REFUND_MAY_HAVE_MOVED_CODES
 
 
 async def test_the_refundable_amount_is_the_unspent_credit_of_that_payment() -> None:

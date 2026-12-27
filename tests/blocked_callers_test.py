@@ -147,6 +147,25 @@ async def test_the_businesss_own_phone_does_not_ring_for_a_stopped_number(
     assert BUSY in held.text and "<Dial" not in held.text
 
 
+async def test_a_held_numbers_caller_is_put_through_without_a_call_id_and_nothing_is_noted(
+    place: Place, hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from apps.api.reliability.call_claims import forward_claim, sign_call_claim
+
+    noted: list[str] = []
+
+    async def note(call_id: str, _number: str) -> None:
+        noted.append(call_id)
+
+    monkeypatch.setattr("carrier_routes._note_relayed", note)
+    claim = forward_claim(to=STAFF)
+    signed = {"claim": claim, "signature": sign_call_claim(claim)}
+    for call in ("", f"in-{uuid.uuid4()}"):
+        said = await hooks.post(_asks("plivo/forward", **signed), data=_comes_in(place, call))
+        assert "<Dial" in said.text and STAFF.lstrip("+") in said.text
+        assert noted == ([call] if call else [])
+
+
 async def test_a_call_that_was_ringing_while_the_number_was_stopped_is_refused_by_our_api(
     place: Place, owner: httpx.AsyncClient, loop: httpx.AsyncClient, hooks: httpx.AsyncClient
 ) -> None:

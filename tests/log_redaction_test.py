@@ -372,3 +372,10 @@ def test_a_long_digit_run_that_is_not_an_identifier_is_still_masked() -> None:
     masked, which is the safe direction."""
     masked = redact_text("account 12345678901234567890 mentioned")
     assert "12345678901234567890" not in masked
+
+
+def test_a_mapping_nested_deeper_than_the_cap_is_cut_off_there() -> None:
+    deep: dict[str, object] = {"said": "naa number +919876543210"}
+    for _ in range(4):
+        deep = {"in": deep}
+    assert redact_mapping(deep) == {"in": {"in": {"in": {"in": {"…": "[depth-capped]"}}}}}

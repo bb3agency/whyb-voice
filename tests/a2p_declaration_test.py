@@ -17,7 +17,7 @@ import ast
 import hashlib
 import json
 import uuid
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -56,6 +56,8 @@ from whyb_shared.config import Settings
 pytestmark = pytest.mark.rls
 
 PATH = "/v1/compliance/autodialer-notice"
+#: Taken before `conftest` pins the day for every test.
+_REAL_TODAY = autodialer.ist_today
 BEFORE = date(2026, 11, 16)
 ENFORCED = date(2026, 11, 17)
 #: 11:00 IST, so the calling-hours rule is never what refuses.
@@ -254,6 +256,44 @@ async def test_a_declaration_covering_the_agents_number_lets_the_dial_through(
     await _declare(tenant_id, numbers)
     decision = await _gate(tenant_id, agent_id)
     assert decision.allowed is True, decision.rule
+
+
+async def test_a_declared_number_is_dialled_from_after_the_date(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _today(monkeypatch, ENFORCED)
+    tenant_id, agent_id = await _tenant("a2p-dials")
+    await _declare(tenant_id, await _agent_numbers(tenant_id, agent_id))
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE agents SET engine_agent_ref = 'a2p-ref' WHERE id = :a"), {"a": agent_id}
+        )
+    async with tenant_session(tenant_id) as session:
+        await agents_service.dispatch_call(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            lead_id=None,
+            phone_e164=_fresh_phone(),
+        )
+    async with tenant_session(tenant_id) as session:
+        assert (await session.execute(text("SELECT count(*) FROM calls"))).scalar_one() == 1
+
+
+def test_the_day_the_rule_counts_by_turns_at_midnight_in_india(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class _Clock(datetime):
+        at = datetime(2026, 11, 16, 18, 29, tzinfo=UTC)
+
+        @classmethod
+        def now(cls, tz: Any = None) -> datetime:  # type: ignore[override]
+            return cls.at.astimezone(tz)
+
+    monkeypatch.setattr(autodialer, "datetime", _Clock)
+    assert _REAL_TODAY() == BEFORE
+    _Clock.at += timedelta(minutes=1)
+    assert _REAL_TODAY() == ENFORCED
 
 
 async def test_a_number_missing_from_the_declaration_is_refused(
