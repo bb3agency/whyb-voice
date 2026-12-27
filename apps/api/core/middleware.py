@@ -807,7 +807,7 @@ class RateLimitMiddleware:
         address ceiling applied per REQUEST would refuse a whole office at the per-caller
         number while the per-tenant ceiling that is supposed to govern it sat unspent.
         Minting is per distinct credential per window: that office pays one unit per
-        signed-in user per minute against a 240 ceiling, and the flood pays one per
+        signed-in user per minute against that ceiling, and the flood pays one per
         request.
 
         WHAT THIS DOES NOT CLAIM. It is not a defence against a distributed attacker — N
@@ -841,7 +841,7 @@ class RateLimitMiddleware:
         # ordinary case". An unauthenticated attacker sharing that egress address sends 240
         # requests a minute at any `/v1/**` path and every signed-in user behind it takes
         # 429 for the rest of the window; twenty at `/v1/auth/**` locks the address out of
-        # SIGNING IN, the console's own restore poll included. The per-tenant ceiling of 900
+        # SIGNING IN, the console's own restore poll included. The per-tenant ceiling
         # that is supposed to govern a shared office never engages, because the per-client
         # one bites first. No credential is needed and nothing in the app can tell the flood
         # from the office. The paragraph above was true for bearer tokens and was simply not

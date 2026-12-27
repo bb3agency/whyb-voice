@@ -316,9 +316,10 @@ def test_a_cost_weight_is_tighter_than_the_family_it_overrides() -> None:
 
 #: The largest ceilings this platform declares, and which profile establishes each.
 #: `per_client` — `webhook_ingest`, sized for Meta delivering every tenant's leads from
-#: Facebook's own addresses. `per_tenant` — `client_api`, ~50 concurrent users of one SMB.
+#: Facebook's own addresses. `per_tenant` — `client_api`, a team of five each at their own
+#: ceiling (counted in `nginx_dashboard_zone_test`).
 MAX_PER_CLIENT = 600
-MAX_PER_TENANT = 900
+MAX_PER_TENANT = 3_000
 
 
 def test_no_profile_is_so_loose_that_it_is_a_limit_in_name_only() -> None:

@@ -85,8 +85,8 @@ class LimitProfile:
     reached: refused with a 503 rather than let through. Reads fail open, because a
     limiter outage must not take the dashboard down while the edge's zones still stand.
     A profile that spends money or moves data in bulk fails closed, because for those the
-    edge's per-IP zone is no bound at all: one address at nginx's 900r/m `client_api` zone
-    is 54,000 LLM calls, dials or emails an hour (OWASP API Security Top 10 2023, API4 and
+    edge's per-IP zone is no bound at all: one address at nginx's 3000r/m `client_api` zone
+    is 180,000 LLM calls, dials or emails an hour (OWASP API Security Top 10 2023, API4 and
     API6).
     """
 
@@ -99,10 +99,12 @@ class LimitProfile:
 
 
 #: The one place a number is chosen. Sized against what a real screen does: opened or
-#: reloaded, a client page sends 22 to 48 reads (a campaign's page is the 48, counted in a
-#: browser on 26 Dec 2026). 600 is that page twelve times a minute, so somebody opening one
-#: campaign after another in new tabs is not refused; a tenant ceiling of 900 is eighteen such
-#: pages a minute across a team, and still a stop on a runaway client-side loop.
+#: reloaded, a client page sends 17 to 48 reads (a campaign's page is the 48, counted in a
+#: browser on 26 Dec 2026), and one left open while a campaign rings people reads its feeds
+#: again every few seconds, 85 to 200 reads a minute (27 Dec 2026). 600 is the heaviest page
+#: twelve times a minute, so somebody opening one campaign after another in new tabs is not
+#: refused. The tenant's 3,000 is five people each at that ceiling, so a team of five never
+#: meets it before one of them meets their own; past it is a runaway loop.
 PROFILES: dict[str, LimitProfile] = {
     # No app-level limit. `/healthz` must answer an uptime monitor and a load balancer
     # even while the platform is refusing everything else, and the edge's `health` zone
@@ -113,7 +115,7 @@ PROFILES: dict[str, LimitProfile] = {
     # zone. `tenancy/signup.py` additionally spends a per-identity and per-IP hourly
     # quota — this is the per-minute floor under it, not a replacement.
     "auth": LimitProfile("auth", per_client=20, per_tenant=None),
-    "client_api": LimitProfile("client_api", per_client=600, per_tenant=900),
+    "client_api": LimitProfile("client_api", per_client=600, per_tenant=3_000),
     # The operator console's heaviest page (one client's) sends 29 reads when it is opened,
     # counted in a browser on 27 Dec 2026: at 300 the eleventh client opened in a minute was
     # refused, the check of the session with it, which leaves no page at all. No tenant dimension:
