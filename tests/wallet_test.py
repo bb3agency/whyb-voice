@@ -508,6 +508,22 @@ def test_the_warning_email_says_what_has_actually_stopped_and_what_callers_hear(
         assert banned not in body
 
 
+def test_the_empty_wallet_mail_does_not_promise_the_calls_a_dispute_keeps_paused() -> None:
+    """Credit lifts the balance's stop and not the pause a disputed payment puts on dialling."""
+    from apps.workers.wallet_alerts import compose
+
+    body = compose(
+        level=WALLET_LEVEL_EMPTY,
+        balance_inr=Decimal("0"),
+        minutes_left=(),
+        business="Sri Clinic",
+        slug="clinic",
+        payment_disputed=True,
+    ).text
+    assert "both start again" not in body
+    assert "Outgoing calls stay paused until the bank decides" in body
+
+
 def test_the_low_balance_mail_quotes_minutes_per_voice_quality_in_the_clients_words() -> None:
     """D-547. "About N more minutes" is not answerable without saying on WHICH voice.
 
