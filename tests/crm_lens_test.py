@@ -343,7 +343,12 @@ def test_the_lens_names_itself_for_a_plan_card() -> None:
     described = lens.describe_lead_lens(
         LeadLensIn(status="hot", last_outcome="missed", callback_open=False)
     )
-    assert described == "leads stage hot, last call missed, no call-back waiting"
+    assert described == "leads at “Goal reached”, last call missed, no call-back waiting"
+    named = lens.describe_lead_lens(
+        LeadLensIn(status="hot", created_from=date(2026, 12, 1), direction="inbound"),
+        {"hot": "Visit booked"},
+    )
+    assert named == "leads at “Visit booked”, created from 1 Dec 2026, last call incoming"
     assert lens.describe_lead_lens(LeadLensIn()) == "every lead"
 
 

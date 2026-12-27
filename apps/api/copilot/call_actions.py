@@ -54,6 +54,7 @@ from apps.api.crm import lead_dial, lead_message, swipe, translation
 from apps.api.crm import lens as crm_lens
 from apps.api.crm import service as crm_service
 from apps.api.crm.models import CallFollowUpState
+from apps.api.crm.stage_labels import stage_labels
 from apps.api.db.ownership import assert_visible
 from apps.api.whatsapp import templates
 
@@ -550,9 +551,10 @@ async def _chosen_callbacks(
         ),
         {"ids": lead_ids},
     )
+    stages = await stage_labels(session)
     return (
         [UUID(str(r[0])) for r in rows.all()],
-        "waiting call-backs of " + crm_lens.describe_lead_lens(lens),
+        "waiting call-backs of " + crm_lens.describe_lead_lens(lens, stages),
     )
 
 

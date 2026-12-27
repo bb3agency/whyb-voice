@@ -153,7 +153,7 @@ async def test_a_lens_chooses_the_set_and_an_empty_set_is_refused() -> None:
         {"lens": {"status": "hot"}, "action": "status", "status": "won"},
     )
     assert plan.target_count == 2
-    assert plan.lens_text == "leads stage hot"
+    assert plan.lens_text == "leads at “Goal reached”"
     async with tenant_session(tenant_id) as session:
         rows, _ = await plans.targets_page(session, plan, limit=10, offset=0)
     assert {r.target_id for r in rows} == set(hot)

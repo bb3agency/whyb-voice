@@ -16,7 +16,7 @@ Calls screen already uses for `since`/`until`.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from typing import Any, Final, Literal
@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.plans import IST
 from apps.api.core.errors import ProblemError
+from apps.api.crm.lead_definition import stage_name
 from apps.api.crm.note_language import in_callers_words
 from apps.api.crm.schemas import CallLensIn, CapturedFieldFilterIn, LeadLensIn
 from apps.api.db.like import contains_pattern
@@ -427,12 +428,12 @@ async def lead_ids(session: AsyncSession, scope: LeadScope) -> list[UUID]:
     )
 
 
-def describe_lead_lens(lens: LeadLensIn) -> str:
+def describe_lead_lens(lens: LeadLensIn, stages: Mapping[str, str] | None = None) -> str:
     """The lens in the words a person reads on a plan card. Names fields, never values of a
     caller's data beyond what the person typed as the filter."""
     parts: list[str] = []
     if lens.status:
-        parts.append(f"stage {lens.status}")
+        parts.append(f"at “{stage_name(lens.status, stages)}”")
     if lens.search:
         parts.append("matching the search")
     if lens.created_from or lens.created_to:
@@ -442,7 +443,7 @@ def describe_lead_lens(lens: LeadLensIn) -> str:
     if lens.last_outcome:
         parts.append(f"last call {lens.last_outcome.replace('_', ' ')}")
     if lens.direction:
-        parts.append(f"last call {lens.direction}")
+        parts.append(f"last call {'incoming' if lens.direction == 'inbound' else 'outgoing'}")
     if not lens.test_calls:
         parts.append("no test calls")
     if lens.callback_open is not None:
@@ -462,13 +463,17 @@ def describe_lead_lens(lens: LeadLensIn) -> str:
     return "every lead" if not parts else "leads " + ", ".join(parts)
 
 
+def _day(day: date) -> str:
+    return f"{day.day} {day:%b %Y}"
+
+
 def _days(what: str, start: date | None, end: date | None) -> str:
     if start and end:
-        return f"{what} {start.isoformat()} to {end.isoformat()}"
+        return f"{what} {_day(start)} to {_day(end)}"
     if start:
-        return f"{what} from {start.isoformat()}"
+        return f"{what} from {_day(start)}"
     assert end is not None
-    return f"{what} up to {end.isoformat()}"
+    return f"{what} up to {_day(end)}"
 
 
 __all__ = [
