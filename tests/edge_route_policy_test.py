@@ -397,6 +397,12 @@ def _exact_location(path: str) -> Location | None:
     return found[0] if found else None
 
 
+def _hands_on_as_it_arrives(loc: Location) -> bool:
+    """A file held at the edge until its last byte is in goes to whichever api is there then: in
+    a deploy that is one not yet listening, and the file is lost with a 502."""
+    return bool(re.search(r"^\s*proxy_request_buffering off;$", loc.body, re.M))
+
+
 def _location_cap(loc: Location) -> int | None:
     cap = _MAX_BODY.search(loc.body)
     return _size_to_bytes(cap.group(1).strip()) if cap else None
@@ -421,6 +427,7 @@ def test_every_larger_upload_route_has_its_own_edge_cap_at_the_app_wall(
         f"{limit}. Equal, so the edge neither refuses a body the app accepts nor reads one "
         "the app will refuse."
     )
+    assert _hands_on_as_it_arrives(loc), f"`location = {path}` holds the upload back"
 
 
 @pytest.mark.parametrize("entry", ROUTE_BODY_PATTERN_LIMITS, ids=lambda e: e[1].pattern)
@@ -443,6 +450,7 @@ def test_every_larger_upload_pattern_has_a_reachable_edge_cap(
     assert _location_cap(found) == limit, (
         f"{found.path} caps at {_location_cap(found)} bytes; the app's wall is {limit}"
     )
+    assert _hands_on_as_it_arrives(found), f"{found.path} holds the upload back"
     claiming = [
         loc
         for loc in locations

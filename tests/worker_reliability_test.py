@@ -32,6 +32,7 @@ import re
 from pathlib import Path
 
 import pytest
+from apps.api.copilot.service import TOTAL_BUDGET_S
 from apps.workers import notifications
 from apps.workers import settings as worker_settings
 from apps.workers.pipeline import _expected_artifacts
@@ -112,6 +113,11 @@ def test_the_uvicorn_drain_fits_inside_the_grace_docker_gives_it(service: str) -
         f"{grace}s before SIGKILL — the drain is racing the kill, and the lifespan "
         "shutdown hooks after it never run"
     )
+
+
+def test_the_api_finishes_an_answer_of_pips_before_it_leaves() -> None:
+    """At 25 seconds a deploy cut off, half said, every answer that needed longer."""
+    assert _uvicorn_drain_seconds("api") > TOTAL_BUDGET_S
 
 
 def test_the_drain_window_fits_inside_the_grace_docker_gives_it() -> None:

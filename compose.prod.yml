@@ -121,9 +121,13 @@ services:
       # closed sockets and waited; with it fixed, uvicorn waits for open connections
       # INDEFINITELY by default, and the only thing that would ever end a deploy is
       # docker's `stop_grace_period` arriving with SIGKILL — which kills the lifespan's
-      # `finally` (Redis close, span flush) as surely as the old bug did. 25s leaves 5s
-      # of the api's 30s grace (`stop_grace_period` below) for that shutdown to complete.
-      - --timeout-graceful-shutdown=25
+      # `finally` (Redis close, span flush) as surely as the old bug did.
+      #
+      # 95s because one of Pip's answers may take 90 (`copilot/service.TOTAL_BUDGET_S`), and at
+      # 25s a deploy cut it off half said. Nobody waits for it: the other copy of the api answers
+      # meanwhile, and a service replaced in place is given less (`swap_service` in
+      # scripts/vps-deploy.sh). The live change stream ends itself at the signal.
+      - --timeout-graceful-shutdown=95
       # Longer than nginx keeps an idle connection to it (60s, infra/nginx/whyb.conf.template).
       # uvicorn's own 5s closed them first: a new connection for most requests, and a 502 for the
       # POST that was sent as one closed.
@@ -144,16 +148,11 @@ services:
     ports: ["127.0.0.1:8000:8000"]
     depends_on:
       redis: {condition: service_healthy}
-    # THE GRACE THE COMMENT ABOVE HAD ALWAYS ASSUMED AND THE FILE HAD NEVER DECLARED
-    # (D-182). Compose's default when the key is absent is 10 SECONDS
-    # (https://docs.docker.com/reference/compose-file/services/#stop_grace_period), so
-    # every `compose up -d --no-deps api` sent SIGTERM, uvicorn began its 25-second
-    # drain, and SIGKILL arrived at 10 — severing in-flight requests and skipping the
-    # lifespan `finally` that D-101 restored, which is the exact outcome that fix was
-    # for. 30s matches voice-runtime and keeps the 5s of headroom the drain window is
-    # chosen against; `tests/worker_reliability_test.py` now pins the relationship for
-    # all three long-lived services rather than for `workers` alone.
-    stop_grace_period: 30s
+    # Declared, because compose's default is 10 seconds
+    # (https://docs.docker.com/reference/compose-file/services/#stop_grace_period) and SIGKILL at
+    # 10 cuts requests off and skips the lifespan's `finally` (D-182). 10s over the drain above;
+    # `tests/worker_reliability_test.py` pins the relationship for all three long-lived services.
+    stop_grace_period: 105s
     healthcheck:
       # /healthz/live, NOT /healthz. Liveness touches no dependency on purpose
       # (apps/api/core/health.py): a Postgres blip must not turn every container red at the

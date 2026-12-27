@@ -1037,11 +1037,12 @@ What is done about it:
 - **Work a migration queues** carries the migration's revision (`outbox_messages.
   min_revision`): the old release still running between migrate and swap leaves it for the
   new workers (L5-04).
-- **Graceful stop.** `stop_grace_period` is 30s for api and voice-runtime (each longer
-  than its uvicorn `--timeout-graceful-shutdown`, 25s and 20s, so the drain finishes and
-  the lifespan's shutdown hooks still get to run) and 60s for both workers, so in-flight work
-  finishes instead of being killed. The api's was ABSENT until D-182, which meant Docker's
-  10-second default against a 25-second drain: every api deploy ended in SIGKILL.
+- **Graceful stop.** `stop_grace_period` is 105s for the api and 30s for voice-runtime (each longer
+  than its uvicorn `--timeout-graceful-shutdown`, 95s and 20s, so the drain finishes and
+  the lifespan's shutdown hooks still get to run), 60s for the main worker and 330s for the bulk
+  one, so in-flight work finishes instead of being killed. The api's 95s is the longest answer
+  of Pip (90s): the second copy serves meanwhile. Replaced in place, with no second copy, a
+  service gets 30s, because nobody else answers then.
   `tests/worker_reliability_test.py` pins drain < grace for all three services.
 - **The safety net already exists.** A delivery arriving in voice-runtime's gap gets no
   ack; whether Bolna retries it is UNSETTLED and we assume not (D-352 — the OSS deliverer

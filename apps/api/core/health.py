@@ -46,7 +46,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Coroutine
 from pathlib import Path
 from typing import Any, Literal
 
@@ -119,11 +119,50 @@ HealthDetailGate = Callable[[Request], Awaitable[bool]]
 #: queue would report the database as healthy while no caller could reach it.
 _PROBE_BUDGET_S = 2.0
 
+#: Questions given up on, held until they have ended.
+_given_up: set[asyncio.Task[Any]] = set()
+
+
+async def _in_time[Answer](question: Coroutine[Any, Any, Answer]) -> Answer:
+    """What a question to the database answers, or `TimeoutError` after `_PROBE_BUDGET_S`.
+
+    Not `asyncio.timeout`: that waits for the cancelled work to end, and psycopg ends a statement
+    by asking the server to cancel it, for up to five seconds more (`AsyncConnection._try_cancel`,
+    3.3). A Postgres that had stopped answering held `/healthz` for eight. The question ends by
+    itself here, after the answer has gone out."""
+    asked = asyncio.create_task(question)
+    try:
+        done, _ = await asyncio.wait({asked}, timeout=_PROBE_BUDGET_S)
+    finally:
+        if not asked.done():
+            asked.cancel()
+            _given_up.add(asked)
+            asked.add_done_callback(_forget)
+    if not done:
+        raise TimeoutError
+    return asked.result()
+
+
+def _forget(asked: asyncio.Task[Any]) -> None:
+    _given_up.discard(asked)
+    if not asked.cancelled():
+        asked.exception()
+
+
+async def _select_one() -> None:
+    async with untenanted_session() as session:
+        await session.execute(text("SELECT 1"))
+
+
+async def _stored_revisions() -> list[str]:
+    async with untenanted_session() as session:
+        result = await session.execute(text("SELECT version_num FROM alembic_version"))
+        return [str(row[0]) for row in result.fetchall()]
+
 
 async def _check_db() -> bool:
     try:
-        async with asyncio.timeout(_PROBE_BUDGET_S), untenanted_session() as session:
-            await session.execute(text("SELECT 1"))
+        await _in_time(_select_one())
         return True
     except TimeoutError:
         # NOT an exception to the caller: "the database did not answer in two seconds" is
@@ -242,9 +281,7 @@ async def _check_schema_current() -> bool:
         return True
     known, heads = graph
     try:
-        async with asyncio.timeout(_PROBE_BUDGET_S), untenanted_session() as session:
-            result = await session.execute(text("SELECT version_num FROM alembic_version"))
-            stored = [str(row[0]) for row in result.fetchall()]
+        stored = await _in_time(_stored_revisions())
     except TimeoutError:
         # ABSTAIN, which is what the docstring above promises for a question we could not
         # ASK — and this branch used to answer `False` with the rest, i.e. `schema_behind`.

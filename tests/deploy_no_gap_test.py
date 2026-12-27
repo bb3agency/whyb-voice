@@ -91,12 +91,19 @@ sudo() {
 }
 preferred() { grep -oE '127\.0\.0\.1:[0-9]+ max_fails=0;' "$NGINX_CONF_DIR/whyb-site.conf" \
   | grep -oE ':[0-9]+' | tr -d ':\n' | sed 's/..../& /g; s/ $//'; }
+docker() {
+  case "$1" in
+    ps) local service=${*: -1}; service=${service##*=}
+        if [[ "$LIVE$DEAD" == *"<$service>"* ]]; then echo "$service"; fi ;;
+    rm) echo "remove $2" >> "$LOG"; LIVE=${LIVE//"<$2>"/}; DEAD=${DEAD//"<$2>"/} ;;
+  esac
+}
 compose() {
+  if [[ -n "${NO_STANDBY_SERVICE:-}" && "$*" == *standby* ]]; then return 1; fi
   case "$*" in
-    *" ps "*) if [[ " $OLD " == *" ${*: -1} "* ]]; then echo id; fi ;;
-    *" rm "*) echo "remove ${*: -1}" >> "$LOG"; LIVE=${LIVE//"${*: -1}"/} ;;
     *up*) echo "start ${*: -1}" >> "$LOG"
-          if [[ " $BROKEN " == *" ${*: -1} "* ]]; then LIVE=${LIVE//"<${*: -1}>"/}
+          if [[ " $BROKEN " == *" ${*: -1} "* ]]; then
+            LIVE=${LIVE//"<${*: -1}>"/}; DEAD+="<${*: -1}>"
           else LIVE+="<${*: -1}>"; fi ;;
   esac
 }
@@ -109,7 +116,7 @@ curl() {
     8101) [[ "$LIVE" == *"<voice-runtime-standby>"* ]] ;;
   esac
 }
-OLD=""; BROKEN=""; LIVE="<api><voice-runtime>"
+BROKEN=""; DEAD=""; LIVE="<api><voice-runtime>"
 trap 'leave_no_standby; echo ---; cat "$LOG"' EXIT
 """
 
@@ -122,6 +129,7 @@ _BESIDE = (
     "edge_ports",
     "point_edge",
     "start_beside",
+    "standby_container",
     "stop_beside",
     "clear_old_standby",
     "swap_beside",
@@ -177,8 +185,7 @@ def test_the_copy_stays_when_it_is_all_that_answers() -> None:
 
 def test_the_next_deploy_takes_over_from_a_copy_that_is_serving() -> None:
     code, said, log = _deploy(
-        "point_edge second api\nOLD=api-standby; LIVE='<api-standby><voice-runtime>'\n"
-        "clear_old_standby api\n"
+        "point_edge second api\nLIVE='<api-standby><voice-runtime>'\nclear_old_standby api\n"
     )
     assert code == 0, said
     assert log == [
@@ -187,6 +194,47 @@ def test_the_next_deploy_takes_over_from_a_copy_that_is_serving() -> None:
         "nginx prefers 3000 8000 8100",
         "remove api-standby",
     ]
+
+
+#: The part of the main program that replaces the api and the receiver.
+_SWAP = SCRIPT[
+    SCRIPT.index("\nbeside=()\nfor service in api") : SCRIPT.index("\n# After the api and the rec")
+]
+
+
+@pytest.mark.parametrize(
+    ("what", "settings"),
+    [
+        ("a deploy with no room for a second copy", "STANDBY_MIN_AVAILABLE_MB=999999999"),
+        ("a rollback to a release from before the second copy", "NO_STANDBY_SERVICE=1"),
+    ],
+)
+@pytest.mark.parametrize("live", ["", "<api>"])
+def test_what_a_dead_deploy_left_serving_never_outlives_the_next_one(
+    what: str, settings: str, live: str
+) -> None:
+    """nginx still prefers the copy, so a deploy that only replaced the api itself said DEPLOYED
+    while everybody went on reaching the release that had failed."""
+    code, said, log = _deploy(
+        _functions("in_plan", "edge_has_standby", "room_for_standby", "can_run_beside")
+        + f"{settings}\nROOT=$D; echo '  api-standby:' > $D/$COMPOSE_FILE\n"
+        + 'if [[ -n "${NO_STANDBY_SERVICE:-}" ]]; then echo > $D/$COMPOSE_FILE; fi\n'
+        + f"PLAN=(api); point_edge second api; LIVE='{live}<api-standby><voice-runtime>'\n"
+        + _SWAP
+    )
+    assert code == 0, (what, said)
+    assert "remove api-standby" in log, (what, log)
+    assert [line for line in log if line.startswith("nginx")][-1] == "nginx prefers 3000 8000 8100"
+    assert "start api" in log
+    if not live:
+        assert log.index("start api") < log.index("remove api-standby")
+
+
+def test_a_deploy_that_is_stopped_takes_its_second_copy_away() -> None:
+    """A signal ends the script with an exit trap that reads 0."""
+    code, said, log = _deploy("start_beside api\nkill -TERM $$\n")
+    assert code != 0, said
+    assert log == ["start api-standby", "remove api-standby"]
 
 
 def test_moving_the_traffic_there_and_back_leaves_the_installed_file_as_it_was() -> None:
@@ -224,6 +272,7 @@ pm2() {
   case $1 in
     describe) [[ -n "${ON[$name]:-}" ]] ;;
     delete) unset "ON[$name]"; echo "pm2 delete $name" >> "$LOG" ;;
+    save) SAVED=${!ON[*]} ;;
     start|reload) ON[$name]=$(cat "$web/$dir/which"); echo "pm2 $1 $name: ${ON[$name]}" >> "$LOG" ;;
   esac
 }
@@ -250,6 +299,26 @@ def test_the_new_web_serves_from_its_second_address_while_the_live_one_is_replac
         "nginx prefers 3000 8000 8100",
         "pm2 delete whyb-web-standby",
         ".next",
+    ]
+
+
+def test_a_reboot_after_a_deploy_does_not_bring_the_second_web_back() -> None:
+    """pm2 starts what its saved list holds, and the list is saved while both run."""
+    body = _functions(*_WEB) + _WEB_WORLD + 'deploy_web; echo "saved: $SAVED" >> "$LOG"\n'
+    code, said, log = _deploy(body)
+    assert code == 0, said
+    assert log[-1] == "saved: whyb-web"
+
+
+def test_a_second_web_left_serving_goes_when_there_is_no_room_for_a_new_one() -> None:
+    world = "can_run_beside() { return 1; }\nON[whyb-web-standby]=failed\npoint_edge second web\n"
+    code, said, log = _deploy(_functions(*_WEB) + _WEB_WORLD + world + "deploy_web\n")
+    assert code == 0, said
+    assert log == [
+        "nginx prefers 3001 8000 8100",
+        "pm2 reload whyb-web: new",
+        "nginx prefers 3000 8000 8100",
+        "pm2 delete whyb-web-standby",
     ]
 
 

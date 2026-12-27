@@ -1335,7 +1335,12 @@ swap_service() {
   #
   # This is a RECREATE: compose stops the old container and starts the new one, 16 seconds without
   # an api on the production host (27 Dec 2026). `swap_beside` is what fills them.
-  compose up -d --no-deps "$service"
+  #
+  # The api may take 95s to finish what it is answering (compose.prod.yml). With the copy serving,
+  # nobody waits for that. Without one its door is closed meanwhile, so it gets 30.
+  local -a patience=(--timeout 30)
+  if (( STANDBY_SERVES )); then patience=(); fi
+  compose up -d --no-deps ${patience[@]+"${patience[@]}"} "$service"
   wait_healthy "$service"
 }
 
@@ -1408,7 +1413,8 @@ point_edge() {
     program+="s/^( *server 127\\.0\\.0\\.1:$first max_fails=0)( backup)?;/\\1;/;"
     program+="s/^( *server 127\\.0\\.0\\.1:$second max_fails=0)( backup)?;/\\1 backup;/;"
   done
-  if cmp -s <(sed -E "$program" "$site") "$site"; then return 0; fi
+  # No site file: a server's first deploy, before its nginx step.
+  if [[ ! -r "$site" ]] || cmp -s <(sed -E "$program" "$site") "$site"; then return 0; fi
   if [[ "$NGINX_AUTO_RELOAD" != 1 || ! -w "$conf" || ! -w "$snippets" ]] \
      || ! sudo -n -l "$NGINX_APPLY" >/dev/null 2>&1; then
     return 1
@@ -1424,6 +1430,8 @@ point_edge() {
 
 # What stands on the second address right now, for the way out of a deploy that fails.
 STANDBY_UP=()
+# 1 while the copies take the traffic.
+STANDBY_SERVES=0
 
 start_beside() {
   local component
@@ -1434,27 +1442,37 @@ start_beside() {
   done
 }
 
+# The container on a component's second address, if there is one. Asked of Docker and not of
+# compose: a rollback has the older release's compose file, which may not know the service.
+standby_container() {
+  docker ps "${@:2}" -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT" \
+    --filter "label=com.docker.compose.service=$1-standby"
+}
+
 stop_beside() {
-  local component
+  local component id
   # Not a reason to fail a release that is live: the next deploy takes away what is left.
   for component in "$@"; do
-    compose --profile standby rm -sf "$component-standby" || warn "$component-standby is still there"
+    for id in $(standby_container "$component" -a); do
+      { docker stop "$id" && docker rm "$id"; } >/dev/null || warn "$component-standby is still there"
+    done
   done
   STANDBY_UP=()
 }
 
-# Before anything starts on the second address: whatever a deploy that died left behind. Where the
-# first address answers, it takes the traffic; where it does not, the second one is all there is,
-# so the first is brought up before the second is taken away.
+# Before a component is replaced, in whichever way: whatever a deploy that died left behind. Where
+# the first address answers, it takes the traffic; where it does not, the second one is all there
+# is, so the first is brought up before the second is taken away. Left alone, nginx would go on
+# sending everything to the release that failed, however many are deployed or rolled back after it.
 clear_old_standby() {
   local component=$1
   if ! curl -fsS --max-time 5 "$(health_url "$component")" >/dev/null 2>&1; then
-    [[ -n "$(compose --profile standby ps -q "$component-standby")" ]] || return 0
+    [[ -n "$(standby_container "$component")" ]] || return 0
     warn "$component-standby is what serves since a deploy that did not finish"
     swap_service "$component"
   fi
   point_edge first "$component" || warn "nginx could not be told to try $component's first address first"
-  if [[ -n "$(compose --profile standby ps -aq "$component-standby")" ]]; then
+  if [[ -n "$(standby_container "$component" -a)" ]]; then
     stop_beside "$component"
   fi
 }
@@ -1480,10 +1498,10 @@ swap_beside() {
   stop_beside "$@"
 }
 
-# A deploy that fails takes its second copies away, unless they are what is serving.
+# A deploy that fails or is stopped takes its second copies away, unless they are what is serving.
+# Not asked of the exit code: a script ended by a signal arrives here with 0.
 leave_no_standby() {
-  local code=$?
-  if (( code != 0 && ${#STANDBY_UP[@]} )); then
+  if (( ${#STANDBY_UP[@]} )); then
     if (( STANDBY_SERVES )); then
       warn "the site is served by ${STANDBY_UP[*]/%/-standby}, which runs the new release. LEAVE IT
      RUNNING. The next deploy puts the traffic back (runbooks/deploy-failed.md §4)."
@@ -1492,7 +1510,6 @@ leave_no_standby() {
     fi
   fi
 }
-STANDBY_SERVES=0
 
 # Which port each of `compose.voice.yml`'s two services answers on.
 voice_port() { if [[ "$1" == voice-a ]]; then echo 8200; else echo 8201; fi; }
@@ -1644,7 +1661,8 @@ deploy_web() {
   fi
   if ! answers web; then put_web_back "$web"; fi
   rm -rf "$web/.next-prev"
-  if (( beside )); then stop_web_beside "$web"; fi
+  # Also one that a deploy that died left serving, when this one could not start its own.
+  if (( beside )) || pm2 describe whyb-web-standby >/dev/null 2>&1; then stop_web_beside "$web"; fi
 }
 
 # The new build on the second address, and the traffic with it. A build that does not answer
@@ -1674,7 +1692,9 @@ stop_web_beside() {
   local web=$1
   point_edge first web || warn "nginx still tries the second address first; it falls back by itself"
   if pm2 describe whyb-web-standby >/dev/null 2>&1; then
-    pm2 delete whyb-web-standby || warn "whyb-web-standby is still there; the next deploy takes it away"
+    # Saved again: the list was saved while it ran, and a reboot would bring it back with no build.
+    { pm2 delete whyb-web-standby && pm2 save; } \
+      || warn "whyb-web-standby is still there; the next deploy takes it away"
   fi
   rm -rf "$web/.next-standby"
 }
@@ -2114,9 +2134,10 @@ fi
 trap leave_no_standby EXIT
 beside=()
 for service in api voice-runtime; do
-  if in_plan "$service" && can_run_beside "$service"; then
+  if in_plan "$service"; then
+    # First: it also gives back the memory the next question is about.
     clear_old_standby "$service"
-    beside+=("$service")
+    if can_run_beside "$service"; then beside+=("$service"); fi
   fi
 done
 settle=()
