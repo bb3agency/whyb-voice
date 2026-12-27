@@ -23,6 +23,7 @@ import { newNumberKey } from "./newNumbers";
 import { ownNumberKeys } from "./ownNumbers";
 import { readinessKeys } from "./readiness";
 import type { components } from "./schema";
+import { isPhoto, shrinkPhoto } from "@/lib/shrinkPhoto";
 
 type Schemas = components["schemas"];
 
@@ -53,8 +54,10 @@ export const OWNER_ID_KIND = "pan_card";
 export const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
 export const MAX_FILENAME_CHARS = 99;
 const ACCEPTED_EXTENSIONS = ["pdf", "jpg", "jpeg", "png"];
+/** A photo is made smaller before it is sent, so only one no phone takes is refused here. */
+const MAX_PHOTO_BYTES = 40 * 1024 * 1024;
 /** What a KYC upload takes, as `fileProblem` and the server check it. */
-export const KYC_FILE_HINT = "PDF, JPEG or PNG, up to 5 MB.";
+export const KYC_FILE_HINT = "A photo from your phone, or a PDF up to 5 MB.";
 export const ACCEPT_ATTRIBUTE = ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";
 
 /** The PAN shape the Income Tax Department issues: five letters, four digits, a letter. */
@@ -73,8 +76,8 @@ export function fileProblem(file: File): string | null {
     return "Choose a PDF, JPEG or PNG file.";
   }
   if (file.size === 0) return "That file is empty.";
-  if (file.size > MAX_DOCUMENT_BYTES) {
-    return "That file is over 5 MB. Send a smaller scan or a compressed PDF.";
+  if (file.size > (isPhoto(file) ? MAX_PHOTO_BYTES : MAX_DOCUMENT_BYTES)) {
+    return "That file is over 5 MB. Take a photo of the paper and send that.";
   }
   if (file.name.length > MAX_FILENAME_CHARS) {
     return `Shorten the filename to ${MAX_FILENAME_CHARS} characters or fewer.`;
@@ -129,7 +132,7 @@ export function useSaveBusinessDetails(session: Session) {
 export function useUploadKycDocument(session: Session) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       slot,
       kind,
       file,
@@ -143,7 +146,7 @@ export function useUploadKycDocument(session: Session) {
       const form = new FormData();
       form.set("slot", slot);
       form.set("kind", kind);
-      form.set("file", file);
+      form.set("file", await shrinkPhoto(file));
       return apiUpload<KycDocument>(session, `${KYC_PATH}/documents`, form, { onProgress });
     },
     onSuccess: () => invalidate(client, session),
