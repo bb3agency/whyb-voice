@@ -8,7 +8,14 @@ given before was held back and the model was told that it might stay silent."""
 from __future__ import annotations
 
 import pytest
-from whyb_shared.call_moments import asks_who_or_why, cannot_hear, is_confused, leaving, moment_of
+from whyb_shared.call_moments import (
+    asks_who_or_why,
+    cannot_hear,
+    is_confused,
+    leaving,
+    moment_of,
+    will_call_us,
+)
 from whyb_shared.speech_stops import SpeechRules, SpeechWatch, Spoken, wants_it_again
 from whyb_shared.turn_checks import caller_says_done
 
@@ -201,3 +208,17 @@ def test_who_is_ringing_and_why_is_answered_alone(said: str, asks: bool) -> None
 @pytest.mark.parametrize("said", ["మీ వాయిస్ బ్రేక్ అవుతుంది", "आवाज़ कट रही है"])
 def test_a_voice_that_breaks_up_is_a_line_on_which_they_cannot_hear(said: str) -> None:
     assert cannot_hear(said)
+
+
+@pytest.mark.parametrize(
+    ("said", "ours"),
+    [
+        ("ఆ సరే నేనే రిసీవ్ చేస్తాను", True),
+        ("నేనే లిఫ్ట్ చేస్తాను చేయండి", True),
+        ("నేనే చేస్తానండి", False),
+        ("నేనే తర్వాత కాల్ చేస్తాను", False),
+    ],
+)
+def test_i_will_pick_it_up_is_no_i_will_call_myself(said: str, ours: bool) -> None:
+    """Read as "I will call", the call back they had just agreed to was refused."""
+    assert will_call_us(said, "రేపు పది గంటలకు కాల్ చేయనా?") is not ours
