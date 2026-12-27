@@ -881,6 +881,8 @@ class _Accounted(TTSService):
     #: Speech whose first sound has been heard from the voice.
     _sounding: set[str]
     _line: Line | None = None
+    #: Set once the last interruption has been dealt with; None before the first.
+    _cut_over: asyncio.Event | None = None
     _anchor: int = 0
     #: Speaks for a failed voice of the agent's own (`stand_in_behind`).
     _stand_in: bool = False
@@ -920,7 +922,21 @@ class _Accounted(TTSService):
                 return
             await asyncio.sleep(0.05)
 
+    async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
+        if not isinstance(frame, InterruptionFrame):
+            await super().process_frame(frame, direction)
+            return
+        self._cut_over = asyncio.Event()
+        try:
+            await super().process_frame(frame, direction)
+        finally:
+            self._cut_over.set()
+
     async def _handle_tts_speak(self, frame: TTSSpeakFrame) -> None:
+        if self._cut_over is not None:
+            # Pipecat 1.18.0 begins on the line that was waiting before it has dropped what was
+            # cut off, and drops the line's sound with it (`TTSService._interrupt_audio_contexts`).
+            await self._cut_over.wait()
         self._line = frame if isinstance(frame, Line) else None
         try:
             await super()._handle_tts_speak(frame)
