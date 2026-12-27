@@ -2,8 +2,9 @@
 
 import { useMutation } from "@tanstack/react-query";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { NoticeBox, ProblemNotice } from "@/components/ui";
+import { ActionButton } from "@/components/arc/actionButton";
+import { useActionFeedback } from "@/components/arc/feedback";
+import { PlainNotice, ProblemNotice } from "@/components/notice";
 import { dropAnswers } from "@/lib/authn/lastPlace";
 import { SEND_NOW } from "@/lib/authn/sendNow";
 import { joinWaiting, type WaitingInvitation } from "@/lib/authn/waitingInvitations";
@@ -30,7 +31,7 @@ function Invited({ invitation }: { invitation: WaitingInvitation }) {
   const feedback = useActionFeedback(join, { errorDisplay: "inline" });
   const role = lookup(AS, invitation.role);
   return (
-    <NoticeBox
+    <PlainNotice
       tone="info"
       title={`${invitation.business} invited you`}
       action={
@@ -50,6 +51,6 @@ function Invited({ invitation }: { invitation: WaitingInvitation }) {
       {invitation.invited_by ? `${invitation.invited_by} asked you to join` : "Join them"}
       {role ? ` as ${role}` : null}. To work there, you do not need this form.
       <ProblemNotice what="You have not joined yet." error={join.error} />
-    </NoticeBox>
+    </PlainNotice>
   );
 }

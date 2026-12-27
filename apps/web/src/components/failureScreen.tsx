@@ -47,12 +47,14 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 
 import { BrandWordmark } from "@/components/brand";
-import { ActionButton } from "@/components/arc/feedback";
-import { useUnderPageTop } from "@/components/console/pageTop";
+import { ActionButton } from "@/components/arc/actionButton";
+import { useUnderPageTop } from "@/components/console/pageTopFrame";
 import { Panel } from "@/components/console/panel";
 import { WithContactLink } from "@/components/contactUs";
 import { DisconnectedCall } from "@/components/illustration/disconnectedCall";
-import { MonoValue, NoticeBox, PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui";
+import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/controls";
+import { PlainNotice } from "@/components/notice";
+import { MonoValue } from "@/components/small";
 import { recoverFromMissingChunk } from "@/components/UpdateWatcher";
 import { ApiProblem } from "@/lib/api/client";
 
@@ -200,7 +202,7 @@ export function FailureScreen({
   const inShell = useUnderPageTop();
   const Heading = inShell ? "h2" : "h1";
   const said = (
-    <NoticeBox
+    <PlainNotice
       tone="stop"
       className="text-left"
       title={<Heading className="text-base font-semibold">{heading}</Heading>}
@@ -221,7 +223,7 @@ export function FailureScreen({
           Error code <MonoValue>{reference}</MonoValue>
         </p>
       )}
-    </NoticeBox>
+    </PlainNotice>
   );
   const retry = reset && <RetryPage again={again} reset={reset} />;
   // Under a console's own title it is a panel on the title's edge, like every other state of a page.

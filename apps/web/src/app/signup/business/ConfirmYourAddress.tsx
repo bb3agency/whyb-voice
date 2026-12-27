@@ -1,6 +1,6 @@
 "use client";
 
-import { ActionButton } from "@/components/arc/feedback";
+import { ActionButton } from "@/components/arc/actionButton";
 import { EmailVerificationPanel } from "@/components/authn/emailVerificationPanel";
 import { SetupHeading, SetupPanel } from "@/components/authn/setupFrame";
 import { clientAuthn } from "@/lib/authn/clientAuthn";

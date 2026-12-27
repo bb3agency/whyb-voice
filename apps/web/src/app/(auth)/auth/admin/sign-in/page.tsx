@@ -18,7 +18,7 @@
  * `__Host-` cookie minted here.
  */
 
-import { Providers } from "@/app/providers";
+import { QueryProvider } from "@/app/queryProvider";
 import { AuthCard, AuthHeading, AuthPageFrame } from "@/components/authPage";
 import { SignInForm } from "@/components/authn/signInForm";
 import { SignedOutToast } from "@/components/authn/signedOutToast";
@@ -31,7 +31,7 @@ import { AdminGuestOnly } from "@/lib/authn/adminSession";
 
 export default function AdminSignInPage() {
   return (
-    <Providers>
+    <QueryProvider>
       <AuthPageFrame realmLabel="Operator console" about={false}>
         <SignedOutToast realm="admin" realmLabel="operator console" />
         <AuthCard>
@@ -60,6 +60,6 @@ export default function AdminSignInPage() {
           </AdminGuestOnly>
         </AuthCard>
       </AuthPageFrame>
-    </Providers>
+    </QueryProvider>
   );
 }

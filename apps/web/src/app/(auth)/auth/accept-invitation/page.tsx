@@ -25,12 +25,12 @@
 
 import Link from "next/link";
 
-import { Providers } from "@/app/providers";
+import { QueryProvider } from "@/app/queryProvider";
 import { AuthCard, AuthHeading, AuthPageFrame } from "@/components/authPage";
 import { AUTH_BUTTON } from "@/components/authn/fields";
 import { GoogleSignIn } from "@/components/authn/googleSignIn";
 import { MissingLinkCode, SetPasswordForm } from "@/components/authn/setPasswordForm";
-import { PRIMARY_BUTTON } from "@/components/ui";
+import { PRIMARY_BUTTON } from "@/components/controls";
 import { lookup } from "@/lib/lookup";
 import { ROLE_COPY } from "@/lib/api/members";
 import { AUTHN_CODES } from "@/lib/authn/problems";
@@ -44,7 +44,7 @@ import {
 
 export default function AcceptInvitationPage() {
   return (
-    <Providers>
+    <QueryProvider>
       <AuthPageFrame realmLabel="Client dashboard">
         <AuthCard>
           <SetPasswordForm<AcceptedInvitation>
@@ -79,7 +79,7 @@ export default function AcceptInvitationPage() {
           />
         </AuthCard>
       </AuthPageFrame>
-    </Providers>
+    </QueryProvider>
   );
 }
 

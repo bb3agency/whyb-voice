@@ -24,10 +24,11 @@ import { useEffect, useRef, useState } from "react";
 
 import { useMutation } from "@tanstack/react-query";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton } from "@/components/arc/actionButton";
+import { useActionFeedback } from "@/components/arc/feedback";
 import { AuthHeading } from "@/components/authPage";
 import { AUTH_BUTTON, AuthField, AuthProblemNotice } from "@/components/authn/fields";
-import { TEXT_ACTION } from "@/components/console/section";
+import { TEXT_ACTION } from "@/components/console/textAction";
 import { useFormValidation } from "@/components/formValidation";
 import { WrapAddress } from "@/components/wrapAddress";
 import type { RealmAuthn } from "@/lib/authn/realm";

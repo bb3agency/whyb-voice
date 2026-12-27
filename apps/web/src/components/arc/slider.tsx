@@ -19,7 +19,7 @@
 import { useId, type CSSProperties, type InputHTMLAttributes, type ReactNode } from "react";
 import clsx from "clsx";
 
-import { FIELD_HINT, FIELD_LABEL } from "@/components/ui";
+import { FIELD_HINT, FIELD_LABEL } from "@/components/controls";
 
 // The thumb, on both engines. The webkit thumb sits on the 6px track by a negative top
 // margin of −(thumb − track) / 2: −5px for 16px, −9px for 24px; Firefox centres its own.

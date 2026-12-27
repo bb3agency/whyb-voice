@@ -45,9 +45,10 @@ import { createPortal } from "react-dom";
 
 import { LogOut, Timer } from "lucide-react";
 
-import { ActionButton } from "@/components/arc/feedback";
+import { ActionButton } from "@/components/arc/actionButton";
 import { BrandWordmark } from "@/components/brand";
-import { MODAL_ACTIONS, MODAL_PANEL, MODAL_SCRIM, NoticeBox, SECONDARY_BUTTON } from "@/components/ui";
+import { MODAL_ACTIONS, MODAL_PANEL, MODAL_SCRIM, SECONDARY_BUTTON } from "@/components/controls";
+import { PlainNotice } from "@/components/notice";
 import { useFocusTrap } from "@/lib/focusTrap";
 import { ADMIN_SIGN_IN_PATH, adminAuthn } from "@/lib/authn/adminAuthn";
 import { isSessionGone, isUnreachable, NOT_SIGNED_OUT } from "@/lib/authn/problems";
@@ -306,7 +307,7 @@ export function AdminIdleTimeoutModal({ session }: { session: AuthnSession | nul
           </p>
           <p>Unsaved typing will be lost.</p>
           {failure !== null && (
-            <NoticeBox tone="warn" role="alert" title="We could not extend the session">
+            <PlainNotice tone="warn" role="alert" title="We could not extend the session">
               {/* Two sentences, because there are two causes and only one of them is the
                   operator's connection. Claiming the network for a refusal we did not
                   diagnose is the same defect one layer down. */}
@@ -315,7 +316,7 @@ export function AdminIdleTimeoutModal({ session }: { session: AuthnSession | nul
                   ? "The request did not reach WHYB Voice. Check your connection."
                   : "WHYB Voice refused it. If it fails again, sign in again."}
               </p>
-            </NoticeBox>
+            </PlainNotice>
           )}
         </div>
         <div className={MODAL_ACTIONS}>

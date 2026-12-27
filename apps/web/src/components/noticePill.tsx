@@ -14,8 +14,8 @@ import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
 import { Clock, Megaphone, Sparkles, TriangleAlert, X, type LucideIcon } from "lucide-react";
 
-import type { FeedbackStatus } from "@/components/arc/feedback";
-import { TEXT_ACTION } from "@/components/console/section";
+import type { FeedbackStatus } from "@/components/arc/actionButton";
+import { TEXT_ACTION } from "@/components/console/textAction";
 
 /** What a notice asks of the reader, by its colour: nothing, a look, or something now. */
 export type NoticeTone = "news" | "good" | "info" | "look" | "stop";

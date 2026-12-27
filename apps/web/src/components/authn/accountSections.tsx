@@ -14,7 +14,8 @@ import { Fragment, useCallback, useContext, useEffect, useRef, useState } from "
 import { useMutation } from "@tanstack/react-query";
 import { Mail } from "lucide-react";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton } from "@/components/arc/actionButton";
+import { useActionFeedback } from "@/components/arc/feedback";
 import { AccountRow, AccountSentences, ROW_BLOCK } from "@/components/authn/accountRow";
 import type { EmailEditor } from "@/components/authn/emailChange";
 import { EmailVerificationPanel } from "@/components/authn/emailVerificationPanel";
@@ -22,7 +23,8 @@ import { AuthProblemNotice } from "@/components/authn/fields";
 import { Bar } from "@/components/authn/skeletons";
 import { ListCard, OpenUnder, SentenceList, ThingRow } from "@/components/callSentence";
 import { ConfirmDialog } from "@/components/confirmDialog";
-import { Section, TEXT_ACTION } from "@/components/console/section";
+import { Section } from "@/components/console/section";
+import { TEXT_ACTION } from "@/components/console/textAction";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { StatusPill } from "@/components/console/statusPill";
 import { isSessionGone, NOT_SIGNED_OUT } from "@/lib/authn/problems";

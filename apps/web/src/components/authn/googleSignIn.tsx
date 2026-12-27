@@ -12,7 +12,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createContext, useContext, useState, type ReactNode } from "react";
 
-import { ActionButton } from "@/components/arc/feedback";
+import { ActionButton } from "@/components/arc/actionButton";
 import { AUTH_BUTTON, AuthProblemNotice } from "@/components/authn/fields";
 import { rememberPlace } from "@/lib/authn/lastPlace";
 import { readSignInOptions, startGoogleSignIn, type SignInOptions } from "@/lib/authn/clientAuthn";

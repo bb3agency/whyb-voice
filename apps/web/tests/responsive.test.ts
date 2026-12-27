@@ -170,7 +170,7 @@ describe("tap targets", () => {
   });
 
   it("the shared button classes carry it too", () => {
-    const ui = read(join(SRC, "components", "ui.tsx"));
+    const ui = read(join(SRC, "components", "controls.ts"));
     for (const name of [
       "PRIMARY_BUTTON",
       "PRIMARY_BUTTON_SM",
@@ -180,7 +180,7 @@ describe("tap targets", () => {
       "FIELD",
     ]) {
       const literal = new RegExp(`export const ${name} =\\s*\\n?\\s*"([^"]*)"`).exec(ui)?.[1] ?? "";
-      expect(literal, `${name} not found in components/ui.tsx`).not.toEqual("");
+      expect(literal, `${name} not found in components/controls.ts`).not.toEqual("");
       expect(literal, `${name} lost its touch tap-target minimum`).toMatch(/touch:(\[&:not\(textarea\)\]:)?min-h-11/);
     }
   });
@@ -191,7 +191,7 @@ describe("tap targets", () => {
    * was two lines tall on a phone.
    */
   it("leaves a textarea's own taller minimum standing on a phone", () => {
-    const ui = read(join(SRC, "components", "ui.tsx"));
+    const ui = read(join(SRC, "components", "controls.ts"));
     const field = /export const FIELD =\s*\n?\s*"([^"]*)"/.exec(ui)?.[1] ?? "";
     expect(field).toContain("touch:[&:not(textarea)]:min-h-11");
     expect(field.split(/\s+/)).not.toContain("touch:min-h-11");
@@ -372,7 +372,7 @@ describe("every scroll container can be reached from a keyboard", () => {
    * eighteen. A source check is what can go red.
    */
   const NOT_A_SCROLL_REGION: Record<string, string> = {
-    "components/ui.tsx": "`ScrollRegion` itself — this is the definition.",
+    "components/scrollRegion.tsx": "`ScrollRegion` itself — this is the definition.",
     "app/c/[slug]/integrations/DeliveryLog.tsx":
       "The delivered-payload `<pre>` scrolls VERTICALLY (`max-h-80`), which `ScrollRegion` " +
       "does not model — it hardcodes `overflow-x-auto`. It carries the same `role=region` " +
@@ -420,7 +420,7 @@ describe("every scroll container can be reached from a keyboard", () => {
             : key.startsWith("components/marketing/home/") || key.startsWith("components/marketing/why/")
               ? /<(button|Link|a)\b/.test(source.slice(i, i + 28).join(" "))
               : /tabIndex=\{0\}/.test(near);
-        if (key !== "components/ui.tsx" && !reachable) {
+        if (key !== "components/scrollRegion.tsx" && !reachable) {
           unreachable.push(`${rel(file)}:${i + 1} — exempted from ScrollRegion but not focusable`);
         }
       });
@@ -732,7 +732,7 @@ describe("a column is never cut when the table has room", () => {
   });
 
   it("every ScrollRegion shows its edge shadow unless told not to", () => {
-    const ui = read(join(SRC, "components", "ui.tsx"));
+    const ui = read(join(SRC, "components", "scrollRegion.tsx"));
     expect(ui).toMatch(/edgeCue = true/);
     expect(ui).toMatch(/edgeCue && "scroll-shadow-x"/);
   });

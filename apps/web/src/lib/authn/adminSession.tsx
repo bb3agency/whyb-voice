@@ -28,7 +28,7 @@
 import { createContext, useContext, useEffect, type ReactNode } from "react";
 
 import { SessionGate } from "@/components/authn/sessionGate";
-import { Skeleton } from "@/components/ui";
+import { Skeleton } from "@/components/small";
 
 import {
   adminSignedInDestination,

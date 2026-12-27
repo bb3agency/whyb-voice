@@ -22,17 +22,17 @@
 
 import Link from "next/link";
 
-import { Providers } from "@/app/providers";
+import { QueryProvider } from "@/app/queryProvider";
 import { AuthCard, AuthHeading, AuthPageFrame } from "@/components/authPage";
 import { AUTH_BUTTON } from "@/components/authn/fields";
 import { MissingLinkCode, SetPasswordForm } from "@/components/authn/setPasswordForm";
-import { PRIMARY_BUTTON } from "@/components/ui";
+import { PRIMARY_BUTTON } from "@/components/controls";
 import { ADMIN_SIGN_IN_PATH, confirmAdminBootstrap } from "@/lib/authn/adminAuthn";
 import { AUTHN_CODES } from "@/lib/authn/problems";
 
 export default function AdminBootstrapPage() {
   return (
-    <Providers>
+    <QueryProvider>
       <AuthPageFrame realmLabel="Operator console" about={false}>
         <AuthCard>
           <SetPasswordForm
@@ -74,6 +74,6 @@ export default function AdminBootstrapPage() {
           />
         </AuthCard>
       </AuthPageFrame>
-    </Providers>
+    </QueryProvider>
   );
 }

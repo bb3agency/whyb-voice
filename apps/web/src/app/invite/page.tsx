@@ -35,10 +35,10 @@
 
 import { useEffect } from "react";
 
-import { Providers } from "@/app/providers";
+import { QueryProvider } from "@/app/queryProvider";
 import { AuthPageFrame } from "@/components/authPage";
 import { NeedsScript } from "@/components/needsScript";
-import { Skeleton } from "@/components/ui";
+import { Skeleton } from "@/components/small";
 import { INVITE_TOKEN_PARAM, inviteLink } from "@/lib/api/members";
 
 export default function LegacyInvitePage() {
@@ -53,11 +53,11 @@ export default function LegacyInvitePage() {
   }, []);
 
   return (
-    <Providers>
+    <QueryProvider>
       <NeedsScript />
       <AuthPageFrame realmLabel="Client dashboard">
         <Skeleton rows={3} label="Opening your invitation…" />
       </AuthPageFrame>
-    </Providers>
+    </QueryProvider>
   );
 }

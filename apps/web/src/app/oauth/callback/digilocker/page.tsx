@@ -10,10 +10,11 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { Providers } from "@/app/providers";
+import { QueryProvider } from "@/app/queryProvider";
 import { AUTH_BUTTON } from "@/components/authn/fields";
 import { AuthCard, AuthHeading, AuthPageFrame } from "@/components/authPage";
-import { PRIMARY_BUTTON, Skeleton } from "@/components/ui";
+import { PRIMARY_BUTTON } from "@/components/controls";
+import { Skeleton } from "@/components/small";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
 import { keepDigiLockerReturn, readDigiLockerAddress } from "@/lib/digilockerReturn";
 
@@ -40,7 +41,7 @@ export default function DigiLockerCallbackPage() {
   }, []);
 
   return (
-    <Providers>
+    <QueryProvider>
       <AuthPageFrame realmLabel="Client dashboard">
         <AuthCard>
           {stuck ? (
@@ -58,6 +59,6 @@ export default function DigiLockerCallbackPage() {
           )}
         </AuthCard>
       </AuthPageFrame>
-    </Providers>
+    </QueryProvider>
   );
 }

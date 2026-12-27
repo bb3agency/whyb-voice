@@ -65,7 +65,7 @@
 
 import { useCallback, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 
-import { FIELD_NOTE } from "@/components/ui";
+import { FIELD_NOTE } from "@/components/controls";
 
 /** The controls this module can read a rule off. */
 type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;

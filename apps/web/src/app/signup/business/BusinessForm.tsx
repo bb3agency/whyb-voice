@@ -2,7 +2,8 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton } from "@/components/arc/actionButton";
+import { useActionFeedback } from "@/components/arc/feedback";
 import { FIELD_FLUSH, Field } from "@/components/arc/field";
 import {
   BUSINESS_LEAD,
@@ -15,10 +16,11 @@ import {
   SetupLegal,
   useSetupPlate,
 } from "@/components/authn/setupFrame";
-import { TEXT_ACTION } from "@/components/console/section";
+import { TEXT_ACTION } from "@/components/console/textAction";
 import { useFormValidation } from "@/components/formValidation";
 import { STAGE_FIELD, STAGE_PRIMARY, StageBar } from "@/components/onboarding/stage";
-import { FIELD, NoticeBox, ProblemNotice } from "@/components/ui";
+import { FIELD } from "@/components/controls";
+import { PlainNotice, ProblemNotice } from "@/components/notice";
 import { ApiProblem } from "@/lib/api/client";
 import { partnerCodeFromLocation } from "@/lib/api/partners";
 import {
@@ -87,7 +89,7 @@ const OWNED_ELSEWHERE: ReadonlySet<string> = new Set([AGREEMENTS_TICK, PLEDGE_TI
 function AlreadyHere({ names }: { names: readonly string[] }) {
   if (names.length === 0) return null;
   return (
-    <NoticeBox
+    <PlainNotice
       tone="info"
       title={names.length === 1 ? `You already have ${names[0]} here` : "You already have businesses here"}
       action={
@@ -97,7 +99,7 @@ function AlreadyHere({ names }: { names: readonly string[] }) {
       }
     >
       This form makes a new one.
-    </NoticeBox>
+    </PlainNotice>
   );
 }
 
@@ -571,18 +573,18 @@ export function BusinessForm({
          * here only points at them.
          */}
         {stale ? (
-          <NoticeBox tone="stop" title="The agreements have just changed">
+          <PlainNotice tone="stop" title="The agreements have just changed">
             <p role="alert" className="mt-1">
               Read them again and tick both boxes.
             </p>
-          </NoticeBox>
+          </PlainNotice>
         ) : (
           problem &&
           fields.length === 0 &&
           problem.code !== SLUG_TAKEN && <ProblemNotice error={signup.error} />
         )}
         {problem && fields.length > 0 && problem.code !== SLUG_TAKEN && (
-          <NoticeBox tone="stop" title={problem.message}>
+          <PlainNotice tone="stop" title={problem.message}>
             <div role="alert" className="mt-1 space-y-1">
               <p>Check the answers marked above.</p>
               {problem.remediation && <p>{problem.remediation}</p>}
@@ -597,7 +599,7 @@ export function BusinessForm({
                   and a 32-character id beside "check the answers" makes a fixable form look
                   like an outage. `ProblemNotice` above still carries it. */}
             </div>
-          </NoticeBox>
+          </PlainNotice>
         )}
 
         <div className="space-y-3 text-sm leading-5 text-ink-muted">

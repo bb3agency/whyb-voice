@@ -92,7 +92,7 @@ import {
 import clsx from "clsx";
 import { Eye, EyeOff } from "lucide-react";
 
-import { FIELD } from "@/components/ui";
+import { FIELD } from "@/components/controls";
 
 /**
  * The toggle's class string.

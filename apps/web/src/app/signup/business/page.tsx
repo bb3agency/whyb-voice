@@ -4,8 +4,9 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
-import { Providers } from "@/app/providers";
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { QueryProvider } from "@/app/queryProvider";
+import { ActionButton } from "@/components/arc/actionButton";
+import { useActionFeedback } from "@/components/arc/feedback";
 import { AUTH_BUTTON } from "@/components/authn/fields";
 import {
   BusinessFormWait,
@@ -39,13 +40,13 @@ export default function BusinessSetupPage() {
   return (
     // The PROVIDER and not the gate: the gate's own wait and refusals are the dashboard's.
     <ClientSessionProvider>
-      <Providers>
+      <QueryProvider>
         <SetupFrame>
           <SignupGate waiting={<BusinessFormWait />}>
             <SignedInOnly />
           </SignupGate>
         </SetupFrame>
-      </Providers>
+      </QueryProvider>
     </ClientSessionProvider>
   );
 }
