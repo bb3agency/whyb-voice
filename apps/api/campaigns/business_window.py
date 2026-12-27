@@ -1,11 +1,11 @@
 """When a campaign may call: its own hours and days, else the business's (Sources and hours).
 
 The business keeps one set of calling hours and days for the whole account
-(`lead_call_policies`, the "When to call" card). A campaign that set none of its own calls
-inside the business's; one that set its own keeps them, still inside the platform's
-09:00-21:00 IST, which is the law and is enforced per dial by the compliance gate whatever
-either of these says. Hours and days resolve separately: a campaign may keep the
-business's days and narrow the hours, or the other way round.
+(`lead_call_policies`, the "When to call" card; its opening hours until it saves one). A
+campaign that set none of its own calls inside the business's; one that set its own keeps
+them, still inside the platform's 09:00-21:00 IST, which is the law and is enforced per dial
+by the compliance gate whatever either of these says. Hours and days resolve separately: a
+campaign may keep the business's days and narrow the hours, or the other way round.
 
 `effective_hours_sql` is the one place that resolves the two, in the statement that reads
 the campaign, so the dispatcher, the per-dial re-check, the retry spreader, call-backs held
@@ -25,28 +25,28 @@ from typing import Any
 
 from apps.api.core.errors import ProblemError
 from apps.api.ingest.models import WEEKDAYS
-
-
-def _plan_column(column: str, alias: str) -> str:
-    """`column` of the business's row for the campaign aliased `alias`; one row per tenant
-    (`uq_lead_call_policies_tenant`)."""
-    return f"(SELECT {column} FROM lead_call_policies p WHERE p.tenant_id = {alias}.tenant_id)"
+from apps.api.ingest.starting_hours import starting_hours_sql
 
 
 def effective_hours_sql(alias: str = "c") -> str:
     """A jsonb expression: `{start, end, days}` for the campaign aliased `alias`, each key
     the campaign's own or else the business's, the keys neither sets left out, NULL when
-    none is set. `time::text` is `HH:MM:SS`, so its first five characters are the stored
+    none is set. The business's are its saved row's (one per tenant,
+    `uq_lead_call_policies_tenant`), else its opening hours (`ingest/starting_hours`), as every
+    screen shows them. `time::text` is `HH:MM:SS`, so its first five characters are the stored
     `HH:MM`."""
     return (
-        "NULLIF(jsonb_strip_nulls(jsonb_build_object("
-        f"'start', coalesce({alias}.calling_hours->>'start', "
-        f"{_plan_column('substr(p.hours_start::text, 1, 5)', alias)}), "
-        f"'end', coalesce({alias}.calling_hours->>'end', "
-        f"{_plan_column('substr(p.hours_end::text, 1, 5)', alias)}), "
-        f"'days', coalesce(to_jsonb({alias}.calling_days), "
-        f"{_plan_column('to_jsonb(p.days)', alias)})"
-        ")), '{}'::jsonb)"
+        "(SELECT NULLIF(jsonb_strip_nulls(jsonb_build_object("
+        f"'start', coalesce({alias}.calling_hours->>'start', business.plan->>'start'), "
+        f"'end', coalesce({alias}.calling_hours->>'end', business.plan->>'end'), "
+        f"'days', coalesce(to_jsonb({alias}.calling_days), business.plan->'days')"
+        ")), '{}'::jsonb) FROM (SELECT coalesce("
+        "(SELECT jsonb_build_object('start', substr(p.hours_start::text, 1, 5), "
+        "'end', substr(p.hours_end::text, 1, 5), 'days', to_jsonb(p.days)) "
+        f"FROM lead_call_policies p WHERE p.tenant_id = {alias}.tenant_id), "
+        f"(SELECT {starting_hours_sql('b.hours')} "
+        f"FROM business_profiles b WHERE b.tenant_id = {alias}.tenant_id)"
+        ") AS plan) AS business)"
     )
 
 
