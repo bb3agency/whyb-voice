@@ -217,6 +217,8 @@ export function useRealmSession(
           return true;
         },
         leave: () => {
+          // The page is held only for its typing, and leaving gives it up: the sign-in page says so.
+          noteTypingLost();
           adopted.current = false;
           setSession(null);
           setStatus("signed-out");

@@ -10,11 +10,12 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { CopilotPanel } from "@/components/copilot/CopilotPanel";
-import { API_BASE, type Session } from "@/lib/api/client";
+import { type Session } from "@/lib/api/client";
 import {
   useCopilotSurface,
   useCopilotSurfaceHolder,
 } from "@/lib/copilot/registry";
+import { requestPath } from "./requestPath";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
@@ -79,7 +80,7 @@ function stubConversation(turns: { role: string; content: string }[]) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const path = String(input).replace(API_BASE, "");
+      const path = requestPath(input);
       calls.push(`${init?.method ?? "GET"} ${path}`);
       if (path.startsWith("/v1/copilot/conversation")) {
         if (init?.method === "DELETE") {
@@ -210,7 +211,7 @@ describe("while the stored conversation is still arriving (audit 8 Nov W4-01)", 
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
-        const path = String(input).replace(API_BASE, "");
+        const path = requestPath(input);
         if (path.startsWith("/v1/copilot/conversation")) {
           await new Promise<void>((resolve) => {
             release = resolve;
@@ -267,7 +268,7 @@ describe("a later re-read that fails (audit 10 Nov Y2-04)", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
-        const path = String(input).replace(API_BASE, "");
+        const path = requestPath(input);
         if (path.startsWith("/v1/copilot/conversation")) {
           if (failing) throw new TypeError("Failed to fetch");
           return new Response(
@@ -332,7 +333,7 @@ describe("Try again after a refused question (audit 8 Nov W4-07)", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const path = String(input).replace(API_BASE, "");
+        const path = requestPath(input);
         if (path.startsWith("/v1/copilot/ask")) {
           asks.push(JSON.parse(String(init?.body)) as (typeof asks)[number]);
           if (asks.length === 1) {

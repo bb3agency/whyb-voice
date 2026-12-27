@@ -3,10 +3,11 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { CopilotPanel } from "@/components/copilot/CopilotPanel";
-import { API_BASE, type Session } from "@/lib/api/client";
+import { type Session } from "@/lib/api/client";
 import { useCopilotSurface, useCopilotSurfaceHolder } from "@/lib/copilot/registry";
 
 import { expectNoA11yViolations } from "./a11y";
+import { requestPath } from "./requestPath";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
@@ -28,7 +29,7 @@ function stubFetch(): string[] {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL) => {
-      const path = String(input).replace(API_BASE, "");
+      const path = requestPath(input);
       paths.push(path);
       const body = path.startsWith("/v1/copilot/conversation")
         ? { turns: [], has_more: false, answering: false, uploads_available: true }

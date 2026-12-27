@@ -347,7 +347,7 @@ describe("a session that ends under an open form", () => {
   );
   const LIVE = { realm: "client", subject_id: "s1", email_verified: true, mfa_complete: false, idle_timeout_seconds: 1, stay_signed_in: false };
 
-  it("says at the sign-in page that the typing is gone, and keeps none of it", async () => {
+  it("stays for its typing, and once left says at the sign-in page that the typing is gone and keeps none of it", async () => {
     pathname = "/c/sri/leads";
     let over = false;
     await show(console_, {
@@ -359,6 +359,11 @@ describe("a session that ends under an open form", () => {
     fireEvent.change(field, { target: { value: "Lakshmi, 3BHK" } });
     over = true;
     await act(async () => void (await clientAuthn.requestEmailCode().catch(() => undefined)));
+    // Held where it is, words and all, until they sign in elsewhere or give the page up.
+    expect(await screen.findByText("What you typed is kept.", { exact: false })).toBeTruthy();
+    expect((field as HTMLInputElement).value).toBe("Lakshmi, 3BHK");
+    expect(replace).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Leave this page"));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/auth/sign-in?next=%2Fc%2Fsri%2Fleads"));
     expect(screen.queryByText("The form")).toBeNull();
     render(<SignedOutToast realm="client" realmLabel="WHYB Voice" />);

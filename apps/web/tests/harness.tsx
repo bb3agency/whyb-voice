@@ -8,7 +8,6 @@ import type { CallingNumberDeclaration } from "@/lib/api/autodialerNotice";
 import { clearImpersonationGrants } from "@/lib/api/admin";
 import { DEFAULT_CAMPAIGN_LIMITS } from "@/lib/api/campaigns";
 import { dismissStepUpPrompt } from "@/lib/authn/stepUpPrompt";
-import { API_BASE } from "@/lib/api/client";
 import { PaperworkProvider } from "@/components/paperwork/PaperworkProvider";
 import { ClientRealmProvider } from "@/lib/api/session";
 import { adminAuthn } from "@/lib/authn/adminAuthn";
@@ -18,6 +17,7 @@ import { SIGNUP_TERMS_PATH } from "@/lib/api/signup";
 
 import { BUSINESS_TYPES_FIXTURE } from "./businessTypesFixture";
 import { SIGNUP_TERMS_FIXTURE } from "./signupTermsFixture";
+import { requestOf } from "./requestPath";
 import { recordUnanswered } from "./unansweredRoutes";
 
 export { allowUnansweredRoutes } from "./unansweredRoutes";
@@ -311,16 +311,6 @@ function defaultGrant(): Record<string, unknown> {
   };
 }
 
-/**
- * A path without the account's name, which a plain read carries in its address and every other
- * request in `X-Org-Slug` (`client.ts` `plainRead`). A route table and an assertion name the path
- * either way, and a recorded call says the account under the header's name.
- */
-function withoutOrg(path: string): { path: string; org: string | null } {
-  const named = /[?&]org=([^&]*)$/.exec(path);
-  return named ? { path: path.slice(0, named.index), org: decodeURIComponent(named[1]!) } : { path, org: null };
-}
-
 export function stubApi(routes: Routes): ApiCall[] {
   // Both realm runtimes hold a result cache and a generation counter as MODULE state
   // (§5.2's single-flight), and state that survives a test is state one test hands
@@ -342,7 +332,7 @@ export function stubApi(routes: Routes): ApiCall[] {
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === "string" ? input : input.toString();
-      const { path, org } = withoutOrg(url.startsWith(API_BASE) ? url.slice(API_BASE.length) : url);
+      const { path, org } = requestOf(input);
       // UpdateWatcher asks the web server (not the API) which build it runs. Not a screen's
       // request, so it is answered here, kept out of `calls`, and a 404 means "no newer
       // build", which keeps the page from reloading itself under test.

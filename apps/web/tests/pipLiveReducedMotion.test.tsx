@@ -10,8 +10,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { RunHeader } from "@/components/copilot/RunHeader";
 import { RunTimeline } from "@/components/copilot/RunTimeline";
 import { ScriptDraftLive } from "@/components/scriptDraft/ScriptDraftLive";
-import { API_BASE } from "@/lib/api/client";
 import type { ThoughtEntry } from "@/lib/copilot/liveEvents";
+import { requestPath } from "./requestPath";
 
 const motion = vi.hoisted(() => ({ reduce: true }));
 vi.mock("motion/react", async (original) => ({
@@ -57,7 +57,7 @@ describe("reduced motion", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
-        const path = String(input).replace(API_BASE, "");
+        const path = requestPath(input);
         if (!path.endsWith("/script-draft/stream")) throw new Error(`unexpected request: ${path}`);
         return new Response(
           new ReadableStream<Uint8Array>({
