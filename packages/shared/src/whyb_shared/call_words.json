@@ -788,7 +788,7 @@
       "te": [
         [
           "call_cheyakandi",
-          "\\b(call|calls|phone|fone)\\w*\\s+(chey+a?kandi|chey+akandhi|chey+oddu|vad+u|vod+u)\\b"
+          "\\b(call|calls|phone|fone)\\w*\\s+(chey+a?kandi|chey+akandhi|chey+od+(?:u|andi)|v[ao]d+(?:u|andi))\\b"
         ],
         [
           "number_teeseyandi",
@@ -796,11 +796,11 @@
         ],
         [
           "do_not_call_telu",
-          "(కాల్|ఫోన్|call|calls|phone)\\s*((?:చేయ|చెయ్య)(కండి|వద్దు|కూడదు|కు(?= |$))|చేయొద్దు|చెయ్యొద్దు|(?:చేయ|చెయ్య)(?:డం|టం) (?:ఆప|మాన))"
+          "(కాల్స్|కాల్|ఫోన్లు|ఫోన్|call|calls|phone)\\s*((?:చేయ|చెయ్య)(కండి|వద్ద(?:ు|ండి)|కూడద(?:ు|ండి)|కు(?= |$)|ద్ద(?:ు|ండి))|(?:చేయొ|చెయ్యొ)ద్ద(?:ు|ండి)|(?:చేయ|చెయ్య)(?:డం|టం) (?:ఆప|మాన))"
         ],
         [
           "remove_number_telu",
-          "(నంబర్|నెంబర్)[^\\n]{0,20}తీసే"
+          "(నంబర్|నెంబర్)[^\\n]{0,20}(?:తీసే|తీసెయ్|డిలీట్ (?:చేయండి|చెయ్యండి|చేసేయండి))"
         ]
       ],
       "hi": [
@@ -818,11 +818,11 @@
         ],
         [
           "do_not_call_deva",
-          "(?:कॉल|फोन|फ़ोन|फ़ोन)\\s*(मत|न)\\s*(करो|करें|कीजिए|कीजिये|करिए|करना)|(?:मत|न) (?:कॉल|फोन|फ़ोन|फ़ोन) (?:करो|करें|कीजिए|करिए|करना)|(?:कॉल|फोन|फ़ोन|फ़ोन) करना (?:बंद|बन्द) कर"
+          "(?:कॉल|फोन|फ़ोन|फ़ोन)\\s*(मत|न|ना)\\s*(करो|करें|कीजिए|कीजिये|करिए|करिये|करना|किया करो|किया कीजिए|लगाना|लगाइए)|(?:आगे से|अब से|दोबारा|फिर से) (?:कॉल|फोन|फ़ोन|फ़ोन) नहीं (?:करना|करें|करो|कीजिए)|(?:मत|न) (?:कॉल|फोन|फ़ोन|फ़ोन) (?:करो|करें|कीजिए|करिए|करना)|(?:कॉल|फोन|फ़ोन|फ़ोन) करना (?:बंद|बन्द) (?:कर|कीजि)"
         ],
         [
           "remove_number_deva",
-          "(नंबर|नम्बर)[^\\n]{0,20}हटा"
+          "(नंबर|नम्बर)[^\\n]{0,20}(?:हटा|डिलीट (?:करो|करें|कीजिए|कर दो|कर दें|कर दीजिए))"
         ]
       ]
     },
@@ -2026,7 +2026,7 @@
       },
       "hi": {"goodbye": "", "will_call": "", "lost": ""}
     },
-    "call_moments.no_more_calls.english": "\\b(?:don['’]?t|do not|never|stop) (?:ever )?(?:call|phone|ring|contact)(?:ing)?\\b|\\b(?:remove|delete) my number\\b",
+    "call_moments.no_more_calls.english": "\\b(?:don['’]?t|do not|never|stop) (?:ever )?(?:call|phone|ring|contact)(?:ing)?\\b|\\b(?:remove|delete) my number\\b|\\b(?:take|get) me off\\b|\\bno more (?:phone )?calls\\b|\\bunsubscribe\\b|\\b(?:don['’]?t|do not) want (?:(?:any|more|these|your) )+(?:phone )?calls\\b",
     "call_moments.places": "పైన|కింద|కుడి|ఎడమ|లోపల|top|bottom|left|right|ऊपर|नीचे|दाएँ|दाएं|बाएँ|बाएं",
     "call_moments.claims": {
       "interest": {

@@ -297,12 +297,14 @@ _PATTERNS: tuple[tuple[str, str, str], ...] = (
         r"\b(?:(?:dont|do not)(?: ever)? (?:call|ring|phone|contact)"
         r"(?>(?: me| us| this number| my number)?)"
         r"|(?:not|(?:dont|do not) want (?:you|anyone|anybody|them)) to(?: ever)?"
-        r" (?:call|ring|phone|contact) (?:me|us|this number|my number))"
+        r" (?:call|ring|phone|contact) (?:me|us|this number|my number)"
+        r"|(?:dont|do not) want (?:any|any more|more|these|your) (?:phone )?calls)"
         r"(?>(?: again| anymore| any more| ever)?)\b"
         + _NOT_NOW_EN
         + r"|\bnever (?:call|ring|phone|contact)(?: me| us| this number| my number)?"
         r" (?:again|anymore|any more)\b"
         r"|(?<!you )\bnever ever (?:call|ring|phone|contact) (?:me|us)\b"
+        r"|\bnever (?:call|ring|phone|contact) (?:this|my) number\b"
         r"|\bno more (?:calls|calling|phone calls)\b",
     ),
     ("do_not_call_list", "en", r"\bdo not call list\b|\bdnc list\b"),
