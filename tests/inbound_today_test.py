@@ -23,6 +23,7 @@ from apps.api.db.session import tenant_session
 from apps.api.follow_ups import runner, starters
 from apps.api.inbound import lines, today
 from apps.api.main import app
+from apps.api.notifications.preferences import ist_day_start
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _tenant
@@ -68,7 +69,9 @@ async def _call(
     handled: bool = False,
 ) -> UUID:
     call_id = uuid.uuid4()
-    when = at or datetime.now(UTC) - timedelta(minutes=5)
+    now = datetime.now(UTC)
+    # Today also in the first five minutes of an India day.
+    when = at or max(now - timedelta(minutes=5), ist_day_start(now))
     started = when if status == "completed" else None
     async with tenant_session(tenant_id) as session:
         await session.execute(
