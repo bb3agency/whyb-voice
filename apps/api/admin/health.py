@@ -153,8 +153,8 @@ count and the elapsed time.
 
 THE BOARD IS COMPUTED OFF THE REQUEST. At 7.7k accounts a walk per console poll returned a
 500 (pool timeout after 107 s), so `workers/client_health.refresh_client_health` computes it
-every `BOARD_REFRESH_S` into Redis, while an operator reads it, and the route serves that copy
-with its `computed_at`.
+every `BOARD_REFRESH_S` into Redis while an operator reads it, every `BOARD_QUIET_S` while nobody
+does, and the route serves that copy with its `computed_at`.
 Redis rather than a table: the board is a derived, disposable view (BACKEND-PATTERNS §4
 keeps Redis to what can be lost), and a lost copy is recomputed by the next tick. The
 per-client summary (`tenant_health` for one account) is still read live.
@@ -786,14 +786,20 @@ async def read_account(directory: AsyncSession, *, tenant_id: UUID) -> Account |
 BOARD_KEY: Final = "whyb:admin:client_health:v1"
 #: How often the worker recomputes the board. The console polls on the same cadence.
 BOARD_REFRESH_S: Final = 120
-#: A board older than this is not served: the worker has stopped, and an old "nothing
-#: wrong" must not stand in for a current one. Three missed refreshes.
+#: How long a board stands in for a current one while the worker recomputes it on
+#: `BOARD_REFRESH_S`: three missed refreshes.
 BOARD_STALE_AFTER: Final = timedelta(seconds=BOARD_REFRESH_S * 3)
-#: Set by every read of the board. The worker recomputes it only while this stands: the walk is
-#: the console's dearest job, and between two visits of an operator nobody reads its result.
-#: Longer than the slowest poll of an open console (`liveStatus.LIVE_SAFETY_POLL_MS`, 5 minutes).
+#: Set by every read of the board, for longer than the slowest poll of an open console
+#: (`liveStatus.LIVE_SAFETY_POLL_MS`, 5 minutes). While it stands the board is recomputed on
+#: `BOARD_REFRESH_S`; without it on `BOARD_QUIET_S`, because the walk is the console's dearest job
+#: and between two visits of an operator nobody reads its result.
 _WATCHED_KEY: Final = "whyb:admin:client_health:watched"
 WATCHED_FOR_S: Final = 900
+BOARD_QUIET_S: Final = 1800
+#: A board older than this is not served: the worker has stopped, and an old "nothing wrong" must
+#: not stand in for a current one. The first read after a quiet time gets the board of up to half
+#: an hour ago with its `computed_at`, which the page prints, and the next one within two minutes.
+BOARD_KEPT_FOR: Final = timedelta(seconds=BOARD_QUIET_S) + BOARD_STALE_AFTER
 #: Only one request computes the board when it is missing; others are told to try again.
 _BOARD_LOCK: Final = "whyb:admin:client_health:computing"
 _BOARD_LOCK_TTL_S: Final = 300
@@ -879,33 +885,37 @@ async def store_board(board: Board) -> None:
         "computed_at": board.computed_at.isoformat(),
         "rows": [_row_json(row) for row in board.rows],
     }
-    await get_redis().set(BOARD_KEY, json.dumps(payload), ex=int(BOARD_STALE_AFTER.total_seconds()))
+    await get_redis().set(BOARD_KEY, json.dumps(payload), ex=int(BOARD_KEPT_FOR.total_seconds()))
 
 
 async def read_board(*, now: datetime | None = None) -> Board | None:
-    """The last board the worker computed, or None when there is none fresh enough."""
+    """The last board the worker computed, or None when it is older than `BOARD_KEPT_FOR`."""
     raw = await get_redis().get(BOARD_KEY)
     if raw is None:
         return None
     payload = json.loads(raw)
     computed_at = datetime.fromisoformat(payload["computed_at"])
-    if (now or datetime.now(UTC)) - computed_at > BOARD_STALE_AFTER:
+    if (now or datetime.now(UTC)) - computed_at > BOARD_KEPT_FOR:
         return None
     return Board(rows=[_row_of(row) for row in payload["rows"]], computed_at=computed_at)
 
 
 async def refresh_board(directory: AsyncSession) -> Board:
-    """Compute the board and keep it. The worker calls this on `BOARD_REFRESH_S`."""
+    """Compute the board and keep it."""
     board = Board(rows=await compute_client_health(directory), computed_at=datetime.now(UTC))
     await store_board(board)
     return board
 
 
-async def refresh_watched_board(directory: AsyncSession) -> Board | None:
-    """`refresh_board` while somebody reads it, else nothing: the first read after a quiet time
-    computes it (`client_health_board`), and the worker keeps it from then on."""
+async def refresh_board_when_due(directory: AsyncSession) -> Board | None:
+    """`refresh_board` while somebody reads it, and every `BOARD_QUIET_S` while nobody does; None
+    when it is not due. The worker calls this on `BOARD_REFRESH_S`."""
     if not await get_redis().exists(_WATCHED_KEY):
-        return None
+        kept = await read_board()
+        if kept is not None and datetime.now(UTC) - kept.computed_at < timedelta(
+            seconds=BOARD_QUIET_S
+        ):
+            return None
     return await refresh_board(directory)
 
 
@@ -1016,7 +1026,9 @@ def _triage_order(row: ClientHealth) -> tuple[int, int, int, str]:
 
 
 __all__ = [
+    "BOARD_KEPT_FOR",
     "BOARD_KEY",
+    "BOARD_QUIET_S",
     "BOARD_REFRESH_S",
     "BOARD_STALE_AFTER",
     "CAP_WARN_PCT",
@@ -1039,7 +1051,7 @@ __all__ = [
     "compute_client_health",
     "read_board",
     "refresh_board",
-    "refresh_watched_board",
+    "refresh_board_when_due",
     "store_board",
     "tenant_health",
 ]
