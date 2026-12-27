@@ -260,19 +260,40 @@ def seal_carrier_tokens(tokens: str, *, ring: KekRing | None = None) -> dict[str
 
 def open_carrier_tokens(sealed: Mapping[str, Any], *, ring: KekRing | None = None) -> str | None:
     """None for an envelope that is malformed or was not sealed under a key of ours."""
+    return _open_kept(sealed, CARRIER_TOKENS_CONTEXT, ring)
+
+
+def _open_kept(sealed: Mapping[str, Any], context: str, ring: KekRing | None) -> str | None:
     try:
         envelope = _from_json(sealed)
     except (KeyError, TypeError, ValueError, binascii.Error):
         return None
     try:
-        return unseal(envelope, context=CARRIER_TOKENS_CONTEXT, ring=ring or intake_ring())
+        return unseal(envelope, context=context, ring=ring or intake_ring())
     except ProblemError as exc:
         if exc.code == "engine_intake_kek_unusable":
             raise
         return None
 
 
+# --- the businesses' own phones -----------------------------------------------------------
+
+BUSINESS_PHONES_CONTEXT: Final = "business_phones"
+
+
+def seal_business_phones(phones: str) -> dict[str, Any]:
+    """Who takes a caller while the database is away, for voice-runtime
+    (`reliability/kept_phones`)."""
+    return _as_json(seal(phones, context=BUSINESS_PHONES_CONTEXT, ring=intake_ring()))
+
+
+def open_business_phones(sealed: Mapping[str, Any]) -> str | None:
+    """None for an envelope that is malformed or was not sealed under a key of ours."""
+    return _open_kept(sealed, BUSINESS_PHONES_CONTEXT, None)
+
+
 __all__ = [
+    "BUSINESS_PHONES_CONTEXT",
     "CARRIER_TOKENS_CONTEXT",
     "INTAKE_KEK_ENV",
     "INTAKE_KEK_RETIRED_ENV",
@@ -283,8 +304,10 @@ __all__ = [
     "engine_callback_secret",
     "heard_address_signed",
     "intake_ring",
+    "open_business_phones",
     "open_carrier_tokens",
     "open_delivery",
+    "seal_business_phones",
     "seal_carrier_tokens",
     "seal_delivery",
     "sign_call_claim",

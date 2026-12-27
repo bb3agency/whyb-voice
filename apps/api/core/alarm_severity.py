@@ -830,17 +830,17 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # The process that runs every cron has stopped: no campaign call, no lead, no email, and
     # nothing else that could say so. Seen by the api (`reliability/workers_beat`).
     "background_jobs_stopped": "page",
-    # A part of our own site is away: seen by the workers, or by the host when they are gone too.
-    "site_unreachable": "page",
     # The same, and every page with it: PostgreSQL does not answer (`reliability/database_watch`).
     "database_unreachable": "page",
+    # A part of our own site is away: seen by the workers, or by the host when they are gone too.
+    "site_unreachable": "page",
     "application_down": "page",
     # The same stop, before it comes: a full Redis refuses the writes every job begins with.
     "redis_nearly_full": "page",
-    # Bulk work held because no live bulk worker runs it (L5-01): a document read or a walk
-    # a client is waiting on does not start until a person brings the worker back.
     # The one clock every process here reads is wrong (`core/clock_watch`): calling hours are law.
     "server_clock_wrong": "page",
+    # Bulk work held because no live bulk worker runs it (L5-01): a document read or a walk
+    # a client is waiting on does not start until a person brings the worker back.
     "outbox_bulk_consumer_missing": "page",
     # A published message no run finished (L5-03). It is re-published automatically, and
     # the one that spends its budget pages through `outbox_dead_letter`.

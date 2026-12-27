@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextlib
 import json
 import re
 import time
@@ -64,7 +65,13 @@ from apps.api.forwarding.testing import LookupVerdict
 from apps.api.kb import service as kb_service
 from apps.api.main import app
 from apps.api.ops import service_ask
-from apps.api.reliability import call_claims, loop_reading, untaken_callers
+from apps.api.reliability import (
+    call_claims,
+    held_events,
+    kept_phones,
+    loop_reading,
+    untaken_callers,
+)
 from apps.api.reliability.call_claims import (
     came_back_claim,
     forward_claim,
@@ -81,10 +88,13 @@ from apps.api.reliability.engine_intake_keys import (
 )
 from apps.api.worker import voice_service as service
 from apps.workers import dial_recall, line_truth, pipeline, recording_watch, retention, voice_calls
+from apps.workers import held_events as held_worker
+from apps.workers.kept_phones import keep_business_phones
 from apps.workers.storage import StorageUnavailableError, recording_key
 from main import app as voice_app
 from redis.exceptions import RedisError
 from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
 from tests.call_fixtures import forget_outside_services
 from tests.call_mistakes_flow_test import BOARD as MISTAKES_BOARD
 from tests.call_mistakes_flow_test import _operator as mistakes_operator
@@ -1107,6 +1117,100 @@ async def test_a_business_that_gave_a_phone_has_it_rung_and_pays_nothing(
     again = await hooks.post(_asks("plivo/answer"), data=_comes_in(place, "in-again", place.e164))
     themselves = await hooks.post(_asks("plivo/answer"), data=_comes_in(place, "in-self", STAFF))
     assert "<Dial" not in again.text and "<Dial" not in themselves.text
+
+
+async def test_with_the_database_away_a_business_that_gave_a_phone_still_has_it_rung(
+    place: Place, hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Our API can open no call then, so this is every caller of every client. Each of them heard
+    our sentence and was hung up on."""
+    await _loop_is("takes_calls")
+    await _give_a_phone(place)
+    await keep_business_phones({})
+
+    async def after_the_stream(caller: str = CALLER) -> str:
+        closed = _comes_in(place, f"in-{uuid.uuid4()}", caller) | {"CallStatus": "in-progress"}
+        return (await hooks.post(_asks("plivo/stream-over"), data=closed)).text
+
+    @contextlib.asynccontextmanager
+    async def refused(*_: Any) -> AsyncIterator[Any]:
+        raise OperationalError("", {}, ConnectionRefusedError())
+        yield
+
+    with monkeypatch.context() as away:
+        away.setattr(untaken_callers, "dialled_number_session", refused)
+        away.setattr(untaken_callers, "voice_call_session", refused)
+        assert f"<Number>{STAFF[1:]}</Number>" in await after_the_stream()
+        assert "<Dial" not in await after_the_stream(STAFF), "the phone itself is not rung"
+        held = await get_redis().get(kept_phones.KEY)
+        assert held is not None and STAFF[1:] not in str(held), "sealed: it is somebody's number"
+
+    # What the owner took away is gone with the next pass, and the database's own word is first.
+    await _tenant_sql(place, "DELETE FROM heal_fallback_phones WHERE tenant_id = :t")
+    assert "<Dial" not in await after_the_stream()
+    await keep_business_phones({})
+    monkeypatch.setattr(untaken_callers, "dialled_number_session", refused)
+    assert "<Dial" not in await after_the_stream()
+    # Nothing kept, or nothing readable: the sentence, as before.
+    await get_redis().set(kept_phones.KEY, "{")
+    assert "<Dial" not in await after_the_stream()
+    await get_redis().delete(kept_phones.KEY)
+
+
+async def test_whoever_rang_while_the_database_was_away_is_on_the_clients_list(
+    place: Place, hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The phone company's hang-up is the only word of a caller our loop never took, and it is
+    not said again for long."""
+    call = f"in-{uuid.uuid4()}"
+    over = {**_comes_in(place, call), "CallStatus": "completed", "Duration": "4"}
+
+    @contextlib.asynccontextmanager
+    async def refused(*_: Any) -> AsyncIterator[Any]:
+        raise OperationalError("", {}, ConnectionRefusedError())
+        yield
+
+    async def silent(*_: Any, **__: Any) -> Any:
+        await asyncio.sleep(30)
+
+    await get_redis().delete(held_events.KEY)
+    with monkeypatch.context() as away:
+        away.setattr(webhook_routes, "untenanted_session", refused)
+        assert (await hooks.post(_asks("plivo/hangup"), data=over)).status_code == 202
+        assert (await hooks.post(_asks("plivo/hangup"), data=over)).status_code == 202
+        away.setattr(held_worker, "untenanted_session", refused)
+        with pytest.raises(OperationalError):
+            await held_worker.queue_held_events({})
+    kept = str(await get_redis().hgetall(held_events.KEY))
+    assert call in kept and CALLER[1:] not in kept, "the number is sealed"
+    assert await _calls_of(place) == []
+
+    queued: list[dict[str, Any]] = []
+
+    async def enqueue(job: str, payload: dict[str, Any], *, job_id: str) -> str:
+        assert job == "settle_carrier_event"
+        queued.append(payload)
+        return job_id
+
+    monkeypatch.setattr(held_worker, "enqueue", enqueue)
+    assert await held_worker.queue_held_events({}) == "queued=1"
+    assert await held_worker.queue_held_events({}) == "none"
+    await voice_calls.settle_carrier_event({}, queued[0])
+    # Said again by the phone company after all, it changes nothing.
+    await voice_calls.settle_carrier_event({}, queued[0])
+    assert len(await _calls_of(place)) == 1
+    async with tenant_session(place.tenant) as session:
+        seen = (await session.execute(text("SELECT from_e164 FROM calls"))).all()
+    assert [str(row[0]) for row in seen] == [CALLER]
+
+    # A database that says nothing, and a store that is away as well: refused, as before.
+    monkeypatch.setattr(webhook_routes, "_claim_and_enqueue", silent)
+    other = {**over, "CallUUID": f"in-{uuid.uuid4()}"}
+    assert (await hooks.post(_asks("plivo/hangup"), data=other)).status_code == 202
+    monkeypatch.setattr(held_events, "get_redis", lambda: None)
+    another = {**over, "CallUUID": f"in-{uuid.uuid4()}"}
+    assert (await hooks.post(_asks("plivo/hangup"), data=another)).status_code == 503
+    await get_redis().delete(held_events.KEY)
 
 
 async def _phone_of(call: str) -> tuple[int | None, int | None] | None:

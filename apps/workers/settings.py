@@ -328,6 +328,7 @@ from apps.workers.gap_topics import name_gap_topics
 from apps.workers.handover_shifts import PUSH_MINUTES as HANDOVER_PUSH_MINUTES
 from apps.workers.handover_shifts import push_handover_shifts
 from apps.workers.healer import SCORE_MINUTES, healer_sweep, run_healer, score_agent_health
+from apps.workers.held_events import HELD_SECOND, queue_held_events
 from apps.workers.hot_facts import SWEEP_HOUR as HOT_FACTS_SWEEP_HOUR
 from apps.workers.hot_facts import SWEEP_MINUTE as HOT_FACTS_SWEEP_MINUTE
 from apps.workers.hot_facts import recompute_hot_facts, sweep_hot_facts
@@ -356,6 +357,9 @@ from apps.workers.kb_ingest import (
 )
 from apps.workers.kb_read import read_kb_upload
 from apps.workers.kb_teach import run_kb_teaching
+from apps.workers.kept_phones import KEEP_MINUTES as KEEP_PHONES_MINUTES
+from apps.workers.kept_phones import KEEP_SECOND as KEEP_PHONES_SECOND
+from apps.workers.kept_phones import keep_business_phones
 from apps.workers.koyal_upkeep import UPKEEP_MINUTE as KOYAL_UPKEEP_MINUTE
 from apps.workers.koyal_upkeep import USAGE_HOUR as KOYAL_USAGE_HOUR
 from apps.workers.koyal_upkeep import USAGE_MINUTE as KOYAL_USAGE_MINUTE
@@ -1328,6 +1332,22 @@ CRON_JOBS = [
         run_at_startup=True,
         max_tries=WORKER_MAX_TRIES,
     ),
+    # What the phone company told us while the database was away.
+    _cron(
+        traced_job(queue_held_events),
+        walk=bounded("one Redis hash read, one SELECT and one enqueue per event held"),
+        second={HELD_SECOND},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # The phones that take a business's callers while the database is away.
+    _cron(
+        traced_job(keep_business_phones),
+        walk=bounded("one session, two reads per client with a number, one Redis write"),
+        minute=KEEP_PHONES_MINUTES,
+        second={KEEP_PHONES_SECOND},
+        run_at_startup=True,
+        max_tries=WORKER_MAX_TRIES,
+    ),
     # Our Plivo balance, which an India account cannot top up by itself and which stops every
     # call at nothing; alarmed below the console's two figures and when it cannot be read.
     _cron(
@@ -2203,6 +2223,13 @@ CRON_JOBS = [
         minute={2, 12, 22, 32, 42, 52},
         max_tries=WORKER_MAX_TRIES,
     ),
+    # An alarm whose mail could not leave when it was raised, once the mail service is back.
+    _cron(
+        traced_job(mail_unsent_pages),
+        walk=bounded("one claim of UNSENT_BATCH episodes and one email each"),
+        minute=set(range(4, 60, 5)),
+        max_tries=WORKER_MAX_TRIES,
+    ),
     # THE AUTO-HEALER (D-701). Every minute it opens incidents for open alarms a playbook
     # answers, advances every due incident one step, pages the founder and tells clients
     # about their line; the seven repair sweeps above run as its playbooks through
@@ -2221,13 +2248,6 @@ CRON_JOBS = [
         traced_job(score_agent_health),
         walk=fleet_wide("one tenant_session per organization, then one per affected agent"),
         minute=set(SCORE_MINUTES),
-        max_tries=WORKER_MAX_TRIES,
-    ),
-    # An alarm whose mail could not leave when it was raised, once the mail service is back.
-    _cron(
-        traced_job(mail_unsent_pages),
-        walk=bounded("one claim of UNSENT_BATCH episodes and one email each"),
-        minute=set(range(4, 60, 5)),
         max_tries=WORKER_MAX_TRIES,
     ),
     _cron(

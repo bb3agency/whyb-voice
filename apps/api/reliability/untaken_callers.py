@@ -13,10 +13,13 @@ from typing import Final, Literal, get_args
 from uuid import UUID
 
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.core.health import in_time
 from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
 from apps.api.db.session import dialled_number_session, tenant_session, voice_call_session
+from apps.api.reliability.kept_phones import kept_phone
 
 log = get_logger(__name__)
 
@@ -45,13 +48,43 @@ _PHONE_SQL: Final = text(
 )
 
 
+#: How long the database may take to name the phone. Under what the caller of `phone_for` allows,
+#: so that what was kept can still be read inside it.
+_DATABASE_LOOK_S: Final = 1.0
+
+
 async def phone_for(*, caller: str, number: str) -> str | None:
     """Who takes a caller of `number` in our loop's place, or None.
 
     None too for a caller who shows that same number, or who is that phone: a business phone that
-    forwards to us when nobody picks up would bring the same call round for ever."""
+    forwards to us when nobody picks up would bring the same call round for ever.
+
+    While the database is away our API can open no call, so every caller of every client comes
+    here: the phone is then the one the workers last kept (`reliability/kept_phones`)."""
     if not number or caller == number:
         return None
+    try:
+        phone = await in_time(_phone_of(number), _DATABASE_LOOK_S)
+    except Exception as exc:
+        log.warning("untaken_caller_phone_from_kept", extra={"error": type(exc).__name__})
+        phone = await kept_phone(number)
+    return None if phone == caller else phone
+
+
+async def phones_kept_for(session: AsyncSession) -> dict[str, str]:
+    """number -> phone for the one client `session` has entered: what `phone_for` answers now."""
+    numbers = await session.execute(
+        text("SELECT id, e164 FROM phone_numbers WHERE released_at IS NULL")
+    )
+    found: dict[str, str] = {}
+    for number_id, e164 in numbers.all():
+        phone = (await session.execute(_PHONE_SQL, {"id": number_id})).scalar()
+        if phone is not None:
+            found[str(e164)] = str(phone)
+    return found
+
+
+async def _phone_of(number: str) -> str | None:
     async with dialled_number_session(number) as session:
         found = (
             await session.execute(
@@ -66,7 +99,7 @@ async def phone_for(*, caller: str, number: str) -> str | None:
         return None
     async with tenant_session(UUID(str(found[0]))) as session:
         phone = (await session.execute(_PHONE_SQL, {"id": found[1]})).scalar()
-    return None if phone is None or phone == caller else str(phone)
+    return None if phone is None else str(phone)
 
 
 async def loop_has_had(carrier_call_id: str) -> bool:
@@ -170,6 +203,7 @@ __all__ = [
     "note_untaken",
     "phone_for",
     "phone_rung",
+    "phones_kept_for",
     "was_refused",
     "why_untaken",
 ]

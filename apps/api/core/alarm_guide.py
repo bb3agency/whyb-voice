@@ -439,6 +439,11 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Campaigns are not calling, new leads are not appearing and no email or alert goes out. "
         "Calls are still answered, for a day at most.",
     ),
+    "database_unreachable": _s(
+        "The database does not answer",
+        "Every client: no page loads and nothing is saved. A caller hears our stand-in line or "
+        "their business's own phone.",
+    ),
     "redis_nearly_full": _s(
         "The server's short-term memory is nearly full",
         "Nothing yet. Once it is full, campaigns stop calling and no lead, email or alert goes "

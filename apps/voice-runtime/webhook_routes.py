@@ -61,6 +61,7 @@ from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import untenanted_session
+from apps.api.reliability.held_events import hold
 from apps.api.reliability.service import (
     body_hash,
     claim_inbox_event,
@@ -71,6 +72,7 @@ from engine_intake import engine_label, extract, verify_source
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
 from starlette.requests import ClientDisconnect
 from whyb_shared.carrier import CALLBACK_SECRET_PARAM
 from whyb_shared.client_address import client_ip
@@ -805,6 +807,11 @@ async def settle(
     try:
         async with asyncio.timeout(meter.durable_deadline_s):
             claimed, job_id = await _claim_and_enqueue(work, signed=signed)
+    except OperationalError as exc:
+        # The database refused or lost the connection, so nothing was claimed.
+        if not await _held(work, error=type(exc).__name__):
+            raise
+        return _accepted(work, None, response, started, meter)
     except TimeoutError:
         # NOT an ack. The transaction rolled back with the cancellation, so the inbox key
         # is still free and the reconciliation poller can still do this work; saying 202
@@ -820,6 +827,8 @@ async def settle(
             detail=f"{_ack_ms(started):.0f}ms",
             engine=source,
         )
+        if await _held(work, error="TimeoutError"):
+            return _accepted(work, None, response, started, meter)
         raise ProblemError(
             kind="transient",
             code="webhook_claim_unavailable",
@@ -874,17 +883,23 @@ async def settle(
             meter=meter,
         )
 
-    return _ack(
-        response,
-        started,
-        source,
-        {
-            "status": "accepted",
-            "execution_id": work.key_id,
-            "job_id": job_id or "deduped",
-        },
-        meter=meter,
-    )
+    return _accepted(work, job_id or "deduped", response, started, meter)
+
+
+def _accepted(
+    work: InboxWork, job_id: str | None, response: Response, started: float, meter: AckMeter
+) -> dict[str, str]:
+    body = {"status": "accepted", "execution_id": work.key_id, "job_id": job_id or work.job_id}
+    return _ack(response, started, work.provider, body, meter=meter)
+
+
+async def _held(work: InboxWork, *, error: str) -> bool:
+    """Keep the event until the database is back. Not the engine's own: a poller reads every
+    execution again whatever happens here."""
+    if work.job == INGEST_JOB:
+        return False
+    log.warning("webhook_claim_away", extra={"engine": work.provider, "error": error})
+    return await hold(work.job, work.job_payload, job_id=work.job_id)
 
 
 async def _claim_and_enqueue(work: InboxWork, *, signed: bool) -> tuple[bool, str | None]:

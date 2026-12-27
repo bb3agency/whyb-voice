@@ -47,6 +47,7 @@ from xml.sax.saxutils import escape, quoteattr
 
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
+from apps.api.core.health import in_time
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import enqueue, job_id_for
 from apps.api.core.redis import get_redis
@@ -616,8 +617,9 @@ async def _note_relayed(call_id: str, number: str) -> None:
 async def _had(call_id: str) -> bool | None:
     """Has our loop had this person? None when it cannot be said."""
     try:
-        async with asyncio.timeout(UNTAKEN_LOOK_S):
-            return await loop_has_had(call_id)
+        # Not `asyncio.timeout`: with a database that has stopped answering, the caller would wait
+        # five seconds more in silence for the driver to take its question back.
+        return await in_time(loop_has_had(call_id), UNTAKEN_LOOK_S)
     except Exception as exc:
         log.warning("untaken_caller_unread", extra={"error": type(exc).__name__})
         return None
