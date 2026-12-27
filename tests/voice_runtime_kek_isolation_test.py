@@ -50,6 +50,18 @@ def test_no_other_service_loses_the_kek(service: str) -> None:
         assert name not in environment, f"{service} must read {name} from .env"
 
 
+@pytest.mark.parametrize("service", ["voice-runtime", "workers", "workers-bulk"])
+def test_the_database_owners_login_stays_out_of(service: str) -> None:
+    """Only migrations use it."""
+    assert _services()[service]["environment"].get("ALEMBIC_DATABASE_URL") == "", service
+
+
+@pytest.mark.parametrize("service", ["api", "migrate"])
+def test_what_the_deploy_runs_in_keeps_the_database_owners_login(service: str) -> None:
+    """`migrate` migrates; the deploy's checks and the first administrator's set-up run in `api`."""
+    assert "ALEMBIC_DATABASE_URL" not in (_services()[service].get("environment") or {})
+
+
 @pytest.mark.parametrize("service", ["api", "voice-runtime", "workers", "migrate"])
 def test_every_python_service_still_reads_the_one_env_file(service: str) -> None:
     assert _services()[service]["env_file"] == [".env"]

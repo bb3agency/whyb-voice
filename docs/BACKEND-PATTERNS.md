@@ -101,6 +101,8 @@ rows via conditional UPDATE (rowcount 0 = another worker won), publishes, marks;
 attempts → FAILED (= outbox DLQ) + alert; an ops "replay dead letter" action flips
 FAILED→PENDING with an audit note. Emit `outbox_lag_seconds` and DLQ depth as metrics
 — they become SLO recording rules later.
+A job's arguments and results are plain values (ids, text, numbers, dates, `Decimal`, `UUID`):
+`core/queue.write_message` refuses anything else when it is queued.
 
 **Webhook inbox** (formalizes SURFACES §3.1 dedupe): `webhook_inbox_events(provider,
 event_key UNIQUE-with-provider, payload_hash, status PROCESSING|ENQUEUED|PROCESSED|

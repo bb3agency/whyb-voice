@@ -395,6 +395,11 @@ RULES: tuple[Rule, ...] = (
     Rule("/v1/whatsapp/connect", "costly", _m("POST")),
     Rule("/v1/whatsapp/accounts/*/finish", "costly", _m("POST")),
     Rule("/v1/whatsapp/templates", "costly", _m("POST")),
+    # A model's answer each time, and a new PIN at Meta each time.
+    Rule("/v1/whatsapp/wording", "costly", _m("POST")),
+    Rule("/v1/whatsapp/accounts/*/pin", "costly", _m("POST")),
+    # Opens a run at the identity provider.
+    Rule("/v1/compliance/kyc/verification", "costly", _m("POST")),
     # D-1148: each is a read or a write at Meta; the picture is two uploads and a save.
     Rule("/v1/whatsapp/accounts/*/profile", "costly", _m("PATCH")),
     Rule("/v1/whatsapp/accounts/*/picture", "costly", _m("POST")),
@@ -453,6 +458,8 @@ RULES: tuple[Rule, ...] = (
     # reason; this one resolved to `client_api` (240/min), which made an authenticated
     # money-burner and a public-host prober out of the one action surface a person clicks.
     Rule("/v1/agents/*/actions/*/test", "costly", _m("POST")),
+    # The same request, from a campaign's or a line's own page.
+    Rule("/v1/job-integrations/*/*/actions/*/test", "costly", _m("POST")),
     # Proves a stored connection by calling its vendor (Razorpay, an OAuth token endpoint).
     Rule("/v1/integrations/credentials/*/test", "costly", _m("POST")),
     # The client's own apply and undo push the agent to the voice platform: several vendor
