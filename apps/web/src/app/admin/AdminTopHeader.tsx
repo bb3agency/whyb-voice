@@ -18,7 +18,7 @@ import { DEFAULT_WINDOW_DAYS, openCounts, useAlerts } from "@/lib/api/alerts";
 import { useBalances } from "@/lib/api/balances";
 import { callLinesPagePath, useOpenCallLineRequests } from "@/lib/api/callLines";
 import { useWaitingMistakes, waitingMistakePath } from "@/lib/api/callMistakes";
-import { waitBand } from "@/lib/api/holds";
+import { waitBand, waitsOnUs } from "@/lib/api/holds";
 import { useKycReviewQueue } from "@/lib/api/kycReview";
 
 import { AdminAccountMenu } from "./AdminAccountMenu";
@@ -295,8 +295,8 @@ function AttentionBell() {
     {
       label: "Held accounts",
       href: "/admin/holds",
-      count: held.data?.length,
-      late: held.data?.some((account) => isLate(account.signed_up_at)),
+      count: held.data?.filter(waitsOnUs).length,
+      late: held.data?.some((account) => waitsOnUs(account) && isLate(account.signed_up_at)),
       failed: held.error != null,
     },
     {

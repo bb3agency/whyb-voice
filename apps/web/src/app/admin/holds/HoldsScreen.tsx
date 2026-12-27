@@ -16,6 +16,7 @@ import {
   hoursWaiting,
   waitBand,
   waitedFor,
+  waitsOnUs,
   type HeldTenant,
 } from "@/lib/api/holds";
 import { useCopilotSurface } from "@/lib/copilot/registry";
@@ -41,7 +42,9 @@ import { noFill } from "@/lib/copilot/types";
  */
 export function HoldsScreen() {
   const queue = useHeldTenants();
-  const rows = queue.data ?? [];
+  const every = queue.data ?? [];
+  const rows = every.filter(waitsOnUs);
+  const theirs = every.filter((row) => !waitsOnUs(row));
   // One clock for the whole render, so rows cannot land in different bands.
   const now = Date.now();
   const breaching = rows.filter((row) => hoursWaiting(row.signed_up_at, now) >= WAIT_BREACH_HOURS);
@@ -57,7 +60,8 @@ export function HoldsScreen() {
     fields: [],
     facts: queue.data
       ? [
-          { key: "waiting", label: "Accounts waiting on a human", value: String(rows.length) },
+          { key: "waiting", label: "Accounts waiting on us", value: String(rows.length) },
+          { key: "waiting_on_them", label: "Accounts waiting on the client's own step", value: String(theirs.length) },
           {
             key: "breaching",
             label: `Waiting longer than ${WAIT_BREACH_HOURS / 24} days`,
@@ -72,7 +76,7 @@ export function HoldsScreen() {
             key: "rules",
             label: "Which gates are holding accounts",
             value:
-              [...new Set(rows.flatMap((row) => row.holds))]
+              [...new Set(every.flatMap((row) => row.holds))]
                 .map((rule) => holdRule(rule)?.label ?? rule)
                 .sort()
                 .join(", ") || "none",
@@ -119,10 +123,25 @@ export function HoldsScreen() {
       ) : (
         <QueueList label="Accounts held on us">
           {rows.map((row) => (
-            <HoldRow key={row.tenant_id} row={row} now={now} sameName={rows.some((other) => other !== row && other.name === row.name)} />
+            <HoldRow key={row.tenant_id} row={row} now={now} sameName={every.some((other) => other !== row && other.name === row.name)} />
           ))}
         </QueueList>
       )}
+      {theirs.length > 0 ? (
+        <QueueList
+          label="Waiting on the client"
+          before={
+            <>
+              <h2 className="text-heading text-ink">Waiting on the client</h2>
+              <p className="text-body text-ink-muted">Their own step, on Verify your business. Remind them if they are slow.</p>
+            </>
+          }
+        >
+          {theirs.map((row) => (
+            <HoldRow key={row.tenant_id} row={row} now={now} sameName={every.some((other) => other !== row && other.name === row.name)} />
+          ))}
+        </QueueList>
+      ) : null}
     </PageStack>
   );
 }
