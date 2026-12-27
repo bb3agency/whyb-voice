@@ -358,7 +358,7 @@ async def change_callbacks(
                 code="callback_time_missing",
                 title="Say when to move them to",
                 detail="Moving call-backs needs the new time.",
-                remediation="Send `at`, between 9am and 9pm India time.",
+                remediation="Pick a time between 9am and 9pm India time.",
             )
         swipe.check_schedule_time(payload.at, now=datetime.now(UTC))
     results: list[swipe.CallbackChangeOut] = []

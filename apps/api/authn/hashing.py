@@ -309,8 +309,8 @@ def _refuse_unusable(password: str) -> None:
         ),
         remediation=(
             "Use a passphrase of at least "
-            f"{MIN_PASSWORD_CHARS} characters. There are no other rules — no required "
-            "symbols, digits or capitals."
+            f"{MIN_PASSWORD_CHARS} characters. Symbols, digits and capitals are not needed, "
+            "but a password many people use is refused."
         ),
     )
 

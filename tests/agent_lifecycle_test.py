@@ -460,7 +460,7 @@ async def test_restore_refuses_a_live_agent_rather_than_switching_it_off_behind_
     assert code == 409, body
     assert _code(body) == "agent_not_archived", body
     assert "live" in body["detail"], "the conflict did not name the state it found"
-    assert "Deactivate" in body["remediation"], (
+    assert "Switch off" in body["remediation"], (
         "the refusal did not say which button actually switches a live agent off"
     )
     assert (await _status(tenant_id, agent_id))[0] == "live", "restore switched a live agent off"

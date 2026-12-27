@@ -69,6 +69,7 @@ from uuid import UUID
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import counted
 from apps.api.core.redis import get_redis
 
 log = get_logger(__name__)
@@ -188,7 +189,7 @@ def _refused(budget: Budget, retry_after_s: int) -> ProblemError:
         title="Too many attempts",
         detail="Too many failed attempts. Wait before trying again.",
         status=429,
-        remediation=f"Try again in about {max(1, retry_after_s // 60)} minute(s).",
+        remediation=f"Try again in about {counted(max(1, retry_after_s // 60), 'minute')}.",
         headers={"Retry-After": str(retry_after_s)},
     )
 

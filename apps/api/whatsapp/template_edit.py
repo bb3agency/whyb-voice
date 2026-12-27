@@ -27,6 +27,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.errors import ProblemError
+from apps.api.core.owner_text import ist_moment
 from apps.api.core.schemas import Strict
 from apps.api.db.session import tenant_session
 from apps.api.reliability.service import enqueue_outbox
@@ -202,7 +203,7 @@ def _check_state(row: Any, *, now: datetime) -> None:
         raise ProblemError.business_rule(
             "whatsapp_template_edit_limit",
             "Meta lets an approved message be changed once a day, and ten times in 30 days.",
-            remediation=f"You can change it again from {at.isoformat(timespec='minutes')}.",
+            remediation=f"You can change it again from {ist_moment(at)}.",
         )
 
 

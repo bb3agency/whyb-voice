@@ -42,6 +42,12 @@ def ist_day(value: datetime | date) -> str:
     return f"{day.day} {day:%b %Y}"
 
 
+def counted(n: int, one: str, many: str | None = None) -> str:
+    """`1 lead`, `1,204 leads`: a count with its noun, so no sentence says "lead(s)". `many`
+    for a noun whose plural is not an "s", or for the words that follow it ("lead is")."""
+    return f"{n:,} {one if n == 1 else many or one + 's'}"
+
+
 def month_words(period: str) -> str:
     """A billing month `2026-12` as `December 2026`; any other text as it came."""
     match = _MONTH.match(period.strip())
@@ -76,4 +82,12 @@ def shown_or(value: object, fallback: str) -> str:
     return fallback if line.lower() in _EMPTY_WORDS else line
 
 
-__all__ = ["ist_day", "ist_moment", "key_words", "label_or_key", "month_words", "shown_or"]
+__all__ = [
+    "counted",
+    "ist_day",
+    "ist_moment",
+    "key_words",
+    "label_or_key",
+    "month_words",
+    "shown_or",
+]

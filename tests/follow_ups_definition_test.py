@@ -125,7 +125,7 @@ def test_untyped_steps_come_back_as_problems_named_by_step() -> None:
         ({"id": "s1", "kind": "wait", "minutes": 7}, "Wait 7 minutes"),
         (
             {"id": "s1", "kind": "wait", "until_field": "visit_date", "offset_days": -1},
-            "Wait until 1 day(s) before the lead's visit date",
+            "Wait until 1 day before the lead's visit date",
         ),
         (
             {"id": "s1", "kind": "wait", "until_field": "visit_date"},
@@ -251,3 +251,10 @@ def test_the_ceiling_is_code_and_a_lowered_limit_still_loads_what_was_saved(
         d.load_settings({"max_days": 401})
     monkeypatch.setattr(get_settings(), "follow_up_max_days", 7)
     assert d.load_settings({"max_days": 30}).max_days == 30
+
+
+def test_a_day_is_a_day_and_two_are_days() -> None:
+    trigger = d.LeadDateTrigger(kind="lead_date", field="visit_date", offset_days=-1)
+    assert d.starts_when(trigger) == "1 day before the lead's visit date"
+    later = trigger.model_copy(update={"offset_days": 2})
+    assert d.starts_when(later) == "2 days after the lead's visit date"

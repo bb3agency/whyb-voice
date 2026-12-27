@@ -366,7 +366,7 @@ async def test_a_future_dated_declaration_counts_from_its_date(
     )
     decision = await _gate(tenant_id, agent_id)
     assert decision.rule == A2P_DECLARATION_NOT_YET_EFFECTIVE_RULE
-    assert decision.reason is not None and "2026-11-20" in decision.reason
+    assert decision.reason is not None and "20 Nov 2026" in decision.reason
 
 
 async def test_a_future_dated_addition_keeps_the_numbers_already_declared_calling(

@@ -106,7 +106,6 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.billing.plans import IST
 from apps.api.callbacks.service import GRACE, cancel_for_phones
 from apps.api.compliance.models import (
     AGENT_RECORDED_CONSENT_SOURCES,
@@ -130,6 +129,7 @@ from apps.api.compliance.service import (
 )
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import ist_day
 from apps.api.db.base import uuid7
 from apps.api.db.ownership import assert_visible
 from apps.api.ingest.service import normalize_phone
@@ -218,9 +218,8 @@ def reask_locked(until: datetime) -> ProblemError:
         "consent_reask_locked",
         "This person said no recently, so they may not be asked again yet.",
         remediation=(
-            f"Do not ask again before {until.astimezone(IST).date().isoformat()} (IST). "
-            "If they ask you themselves, "
-            "record it where they asked (a form or their own WhatsApp message)."
+            f"Do not ask again before {ist_day(until)}. If they ask you themselves, record it "
+            "where they asked (a form or their own WhatsApp message)."
         ),
     )
 

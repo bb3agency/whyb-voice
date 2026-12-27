@@ -167,8 +167,8 @@ ROW_COPY: dict[str, _Copy] = {
         title="DigiLocker verification requested",
         actor="client",
         next_step=(
-            "Open Verify your business and complete DigiLocker. Outbound calls resume as "
-            "soon as it is done; inbound calls are not affected."
+            "Open Verify your business and complete DigiLocker. Outgoing calls resume as "
+            "soon as it is done. Incoming calls are not affected."
         ),
     ),
     REGULATED_NUMBER_RULE: _Copy(
@@ -244,9 +244,9 @@ ROW_COPY: dict[str, _Copy] = {
         ),
     ),
     "spend_cap": _Copy(
-        title="Monthly spending cap reached",
+        title="Monthly spending limit reached",
         actor="client",
-        next_step=("Raise the cap on Billing, Spending limit, or wait for the month to roll over."),
+        next_step=("Raise your spending limit on Billing, or wait for next month."),
     ),
     "payment_dispute": _Copy(
         title="A payment is disputed",

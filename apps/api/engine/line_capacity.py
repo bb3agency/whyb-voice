@@ -162,7 +162,7 @@ async def note_lines_refused(*, counted: int, about_account: bool = True) -> Non
             "WORKER_STALL",
             ALERT_LIMIT,
             detail=f"Plivo refused {seen} calls for its limit on calls at once while we counted "
-            f"{counted} line(s) on, and our setting is {configured}. We work with {number} for the "
+            f"{counted} lines on, and our setting is {configured}. We work with {number} for the "
             f"next {int(LOWERED_FOR.total_seconds() // 60)} minutes, then try the setting again. "
             "Compare it with Plivo's console (Organization settings, Account limits), and set it "
             "to that number or ask Plivo for more.",

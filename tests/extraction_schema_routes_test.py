@@ -119,11 +119,11 @@ async def test_duplicate_keys_are_refused() -> None:
 
 
 async def test_a_reserved_key_is_refused_by_name() -> None:
-    refused = await _put([_variable("status")])
+    refused = await _put([_variable("status", label="Lead status")])
     assert refused.status_code == 422
     body = refused.json()
     assert body["type"].endswith("/extraction_field_reserved_key")
-    assert "status" in body["detail"]
+    assert "“Lead status”" in body["detail"], "by the name the screen shows, not by its key"
 
 
 async def test_an_enum_with_no_values_is_refused() -> None:
@@ -140,11 +140,13 @@ async def test_a_list_past_the_ceiling_is_refused_and_the_ceiling_saves() -> Non
 
 async def test_an_oversized_reason_is_refused_and_names_the_detail() -> None:
     """The `reason` is read on every call, and the message has to name WHICH detail."""
-    response = await _put([_variable("symptom", reason="x" * (MAX_REASON_LEN + 1))])
+    response = await _put(
+        [_variable("symptom_noted", label="Symptom", reason="x" * (MAX_REASON_LEN + 1))]
+    )
     assert response.status_code == 422
     body = response.json()
     assert body["type"].endswith("/extraction_field_reason_too_long")
-    assert "symptom" in body["detail"]
+    assert "“Symptom”" in body["detail"]
 
 
 async def test_an_oversized_label_is_refused() -> None:

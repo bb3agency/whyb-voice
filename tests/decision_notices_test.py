@@ -103,7 +103,7 @@ async def test_a_won_dispute_tells_the_owners_their_credit_is_back(
     body = mailbox.sent[0]["body"]
     assert "₹400 we held is back in your calling credit" in body
     assert "Your balance is now ₹1,000." in body
-    assert "Outbound calls are back on." in body
+    assert "Outgoing calls are back on." in body
     assert f"/c/{slug}/billing" in body
     assert "razorpay" not in body.lower()
 
@@ -119,7 +119,7 @@ def test_a_lost_dispute_says_the_amount_stays_deducted_and_another_keeps_the_pau
     ).text
     assert "₹400 we held stays removed from your calling credit" in body
     assert "Your balance is now ₹600." in body
-    assert "outbound calls stay paused" in body
+    assert "outgoing calls stay paused" in body
     fee = razorpay_jobs.compose_dispute(
         "dispute_won",
         amount_inr="0.00",

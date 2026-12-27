@@ -92,6 +92,7 @@ from whyb_shared.calling_window import IST
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import counted
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import session_tenant
@@ -147,9 +148,10 @@ def national_dnd_scrub_expired_reason(scrubbed_at: datetime) -> str:
 def national_dnd_scrub_incomplete_reason(added: int) -> str:
     """The refusal for a list that grew after it was scrubbed, naming how much."""
     return (
-        f"{added} contact(s) were added to this list after it was scrubbed against the "
-        "national customer preference register, so the scrub does not cover them. The "
-        "whole list has to be checked again before it dials. Nothing to do at your end."
+        f"{counted(added, 'contact was', 'contacts were')} added to this list "
+        "after it was checked against the national do-not-disturb register, so that check does "
+        "not cover them. The whole list has to be checked again before it dials. Nothing to do "
+        "at your end."
     )
 
 

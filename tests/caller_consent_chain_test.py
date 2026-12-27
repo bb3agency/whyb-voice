@@ -466,7 +466,7 @@ async def test_a_non_indian_number_cannot_be_declared_a_140_or_160_connection() 
                 purpose="campaigns",
             )
     assert raised.value.code == "number_series_mismatch"
-    assert "only within +91" in str(raised.value.remediation)
+    assert "Only Indian numbers" in str(raised.value.remediation)
 
 
 @pytest.mark.asyncio

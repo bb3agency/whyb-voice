@@ -169,16 +169,14 @@ def reject_invisible_characters(value: str, *, field: str) -> None:
     raise ProblemError(
         kind="validation",
         code="kb_invisible_characters",
-        title="That wording contains characters we cannot show a reviewer",
+        title="That wording has hidden characters in it",
         detail=(
-            f"The {field} carries {len(found)} invisible or direction-changing character "
-            f"type(s) ({named}). Knowledge is read by a person before it goes live and "
-            "spoken to callers afterwards, so it may only contain characters both of them "
-            "can see."
+            f"The {field} holds hidden characters that nobody can see on the screen ({named}). "
+            "Your agents say these words to callers, so they may hold only what you can read."
         ),
         remediation=(
-            "Retype the wording in a plain text box, or paste it into a plain-text editor "
-            "first — these characters usually arrive invisibly from a formatted document."
+            "Type the words again here. Hidden characters usually come with text copied from "
+            "another program."
         ),
         status=422,
     )
@@ -598,13 +596,10 @@ async def submit_source(
             kind="validation",
             code="kb_kind_unsupported",
             title="We cannot read that yet",
-            detail=(
-                "Knowledge can only be submitted as text at the moment; documents and "
-                "web pages are not read for you."
-            ),
+            detail="Only written text can be added here.",
             remediation=(
-                "Paste the wording you want the agent to use into the text box. Write it "
-                "the way you would tell a new member of your team."
+                "Type or paste the words. To add a file or a web page, use Photo or file, or "
+                "Website link, on the Knowledge page."
             ),
             status=422,
         )

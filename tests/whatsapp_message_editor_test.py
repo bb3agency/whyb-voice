@@ -327,6 +327,7 @@ async def test_an_approved_message_changes_once_a_day_and_others_any_time(meta: 
     with pytest.raises(ProblemError) as refused:
         await _edit(tenant_id, message, _change(body=NEW + " Bye."))
     assert refused.value.code == "whatsapp_template_edit_limit"
+    assert (refused.value.remediation or "").endswith(" IST."), "a time, as a person says it"
     assert len(meta.edits) == 1
     async with tenant_session(tenant_id) as session:
         await session.execute(

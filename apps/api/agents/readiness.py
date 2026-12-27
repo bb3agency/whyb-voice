@@ -66,6 +66,7 @@ from apps.api.agents.reconciliation import DRIFT_STATES_OUT_OF_SYNC
 from apps.api.agents.roster import agent_by_id
 from apps.api.agents.schemas import AgentOut
 from apps.api.core.errors import ProblemError
+from apps.api.core.owner_text import counted
 
 ComponentKey = Literal["knowledge", "job", "live", "missed"]
 ComponentState = Literal["full", "partial", "none"]
@@ -191,10 +192,6 @@ def _state(points: int, maximum: int) -> ComponentState:
     return "full" if points >= maximum else "none" if points <= 0 else "partial"
 
 
-def _plural(n: int, one: str, many: str) -> str:
-    return f"{n} {one if n == 1 else many}"
-
-
 def _scaled_half_up(value: int, maximum: int, of: int) -> int:
     """`maximum * value / of`, rounded half up, in integers."""
     return (2 * maximum * value + of) // (2 * of)
@@ -236,8 +233,8 @@ def score(i: ReadinessInputs, *, now: datetime) -> AgentReadinessOut:
     add(
         "knowledge",
         _scaled_half_up(stock + gaps, MAX_POINTS["knowledge"], KNOWLEDGE_READING_MAX),
-        f"{_plural(i.knowledge_items, 'thing', 'things')} added for your agents; "
-        f"{_plural(i.open_gaps, 'open question', 'open questions')} to answer.",
+        f"{counted(i.knowledge_items, 'thing', 'things')} added for your agents; "
+        f"{counted(i.open_gaps, 'open question', 'open questions')} to answer.",
         knowledge_fix,
     )
 
@@ -253,7 +250,7 @@ def score(i: ReadinessInputs, *, now: datetime) -> AgentReadinessOut:
         add(
             "job",
             MAX_POINTS["job"],
-            f"Used by {_plural(i.jobs, 'line or campaign', 'lines and campaigns')}.",
+            f"Used by {counted(i.jobs, 'line or campaign', 'lines and campaigns')}.",
             None,
         )
 
@@ -286,7 +283,7 @@ def score(i: ReadinessInputs, *, now: datetime) -> AgentReadinessOut:
     add(
         "missed",
         MAX_POINTS["missed"] - MISSED_POINTS_EACH * i.missed_7d,
-        f"{_plural(i.missed_7d, 'question', 'questions')} it could not answer in the last 7 days.",
+        f"{counted(i.missed_7d, 'question', 'questions')} it could not answer in the last 7 days.",
         ("Teach it the answers callers asked for.", f"{base}?section=training"),
     )
 

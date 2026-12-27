@@ -61,6 +61,7 @@ from apps.api.callbacks.service import time_from as callbacks_time_from
 from apps.api.campaigns.job_ref import job_of_call
 from apps.api.campaigns.notes import account_fields
 from apps.api.core.errors import ProblemError
+from apps.api.core.owner_text import counted, ist_moment
 from apps.api.core.settings import get_settings
 from apps.api.core.spreadsheet_safety import disarm_for_csv
 from apps.api.crm import columns as lead_column_registry
@@ -3168,8 +3169,7 @@ def _new_lead_call_words(payload: dict[str, Any]) -> tuple[str, str | None, UUID
     if kind == "call_deferred":
         when = _timeline_instant(payload, "callback_at")
         if when is not None:
-            said = f"{when.day} {when:%b at %H:%M}"
-            return ("Call booked for later", f"The agent calls them on {said} (IST).", None)
+            return ("Call booked for later", f"The agent calls them on {ist_moment(when)}.", None)
         return ("Call waiting", "The agent calls them when their turn comes.", None)
     if kind == "held":
         return (
@@ -3309,7 +3309,7 @@ def _project_event(
         if said is not None:
             return (said[0], said[1] or None, None)
         attempts = payload.get("attempts")
-        tries = f" after {attempts} attempt(s)" if isinstance(attempts, int) else ""
+        tries = f" after {counted(attempts, 'try', 'tries')}" if isinstance(attempts, int) else ""
         reason = _code(payload, "reason")
         return (
             f"{what} not sent by {channel}",
@@ -4042,17 +4042,17 @@ async def _refuse_when_call_back_booked(session: AsyncSession, call_id: UUID) ->
     if booked is None:
         return False
     due_at, cb_status, _reason = booked
-    when = due_at.astimezone(IST).strftime("%d %b at %H:%M") if due_at else "the agreed time"
+    when = ist_moment(due_at) if due_at else "the agreed time"
     if cb_status in ("scheduled", "dialing"):
         raise ProblemError.business_rule(
             "callback_already_booked",
-            f"A call back is already booked for {when} (IST). It will be placed then.",
+            f"A call-back is already booked for {when}. It will be placed then.",
             remediation="Cancel it first if you want to call now.",
         )
     if cb_status == "completed":
         raise ProblemError.business_rule(
             "callback_already_placed",
-            f"The call back booked for {when} (IST) has been placed.",
+            f"The call-back booked for {when} has been placed.",
         )
     return cb_status in ("refused", "missed", "failed", "cancelled")
 

@@ -18,6 +18,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.errors import ProblemError, ProblemExtension
+from apps.api.core.owner_text import counted
 from apps.api.db.base import uuid7
 from apps.api.follow_ups import definition as d
 from apps.api.follow_ups import runner
@@ -323,7 +324,8 @@ async def _whatsapp_problems(session: AsyncSession, step: d.WhatsAppStep) -> lis
             Problem(
                 step.id,
                 "template_values",
-                f"This message has {wanted} blank(s); say what fills each one.",
+                f"This message has {counted(wanted, 'blank')}. Say what goes in "
+                f"{'it' if wanted == 1 else 'each one'}.",
             )
         ]
     return []

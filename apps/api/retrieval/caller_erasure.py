@@ -59,6 +59,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance.caller_ref import caller_refs, ring_covers
+from apps.api.core.owner_text import counted, ist_day
 from apps.api.db.result import rowcount_of
 from apps.api.retrieval.models import (
     EMBED_ERASED,
@@ -270,12 +271,13 @@ def erasure_sentence(counts: CallerErasureCounts, *, scrubbed_at: datetime | Non
     because "6 embeddings were nulled" tells a data principal nothing about whether their
     words are gone.
     """
-    when = "" if scrubbed_at is None else f" on {scrubbed_at.isoformat()}"
+    when = "" if scrubbed_at is None else f" on {ist_day(scrubbed_at)}"
+    copies = counted(counts.vectors, "searchable copy", "searchable copies")
     return (
-        f"{counts.vectors} searchable projection(s) of this person's words destroyed"
-        f"{when}: the embedding and the keyword index were both emptied, so the sentence "
-        "survives in neither form; "
-        f"{counts.memories} remembered fact(s) about them erased from the agent's "
+        f"{copies} of this person's words destroyed"
+        f"{when}: the search by meaning and the search by word were both emptied, so the "
+        "sentence is left in neither; "
+        f"{counted(counts.memories, 'remembered fact')} about them erased from the agent's "
         "cross-call memory"
     )
 

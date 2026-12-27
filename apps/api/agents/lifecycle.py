@@ -113,6 +113,7 @@ from apps.api.compliance.disclosure import (
 )
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import counted
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.transition import transition_status
@@ -1172,11 +1173,12 @@ async def restore_agent(
     if status not in ("archived", "paused"):
         raise ProblemError.conflict(
             "agent_not_archived",
-            f"This agent is {status}, not archived, so there is nothing to restore.",
-            remediation=(
-                "Restore only brings an agent back out of the archive. To take a live "
-                "agent off the frontline, use Deactivate."
-            ),
+            "This agent is live, not deleted, so there is nothing to bring back."
+            if status == "live"
+            else "This agent is a draft, not deleted, so there is nothing to bring back.",
+            remediation="To stop it taking and making calls, press Switch off."
+            if status == "live"
+            else "To let it take and make calls, switch it on.",
         )
     moved = await transition_status(
         session,
@@ -1280,6 +1282,9 @@ async def assert_agent_retirable(session: AsyncSession, *, agent_id: UUID) -> No
     await _assert_no_line_is_answering(session, agent_id=agent_id)
 
 
+_CAMPAIGNS_NEED = "running or planned campaigns need"
+
+
 async def _assert_no_campaign_is_dialling(session: AsyncSession, *, agent_id: UUID) -> None:
     """Refuse to retire an agent a live campaign is still working through.
 
@@ -1308,11 +1313,11 @@ async def _assert_no_campaign_is_dialling(session: AsyncSession, *, agent_id: UU
     if blocking:
         raise ProblemError.conflict(
             "agent_has_active_campaigns",
-            f"This agent is still being used by {blocking} running or scheduled "
-            "campaign(s), so it cannot be archived.",
+            f"{counted(blocking, 'running or planned campaign needs', _CAMPAIGNS_NEED)} this "
+            "agent, so it cannot be deleted yet.",
             remediation=(
-                "Pause or cancel those campaigns first — or switch the agent off with "
-                "Deactivate, which stops it immediately and keeps it restorable."
+                "Stop the campaign or choose another agent for it, then delete this agent. To "
+                "stop its calls now, switch it off: you can switch it on again."
             ),
         )
 
@@ -1339,7 +1344,8 @@ async def _assert_no_line_is_answering(session: AsyncSession, *, agent_id: UUID)
     if live:
         raise ProblemError.conflict(
             "agent_has_live_lines",
-            f"This agent is answering on {live} live Inbound line(s), so it cannot be deleted yet.",
+            f"This agent is answering on {counted(live, 'live Inbound line')}, so it cannot be "
+            "deleted yet.",
             remediation=(
                 "Choose another agent for those lines, or delete the lines, and then delete "
                 "this agent."

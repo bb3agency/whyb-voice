@@ -156,7 +156,7 @@ async def test_a_reason_that_is_prose_rather_than_a_code_is_dropped() -> None:
     assert "Meta rejected" not in response.text
     item = response.json()["items"][0]
     assert item["title"] == "Alert to you not sent by WhatsApp"
-    assert item["detail"] == "We could not deliver it after 3 attempt(s)."
+    assert item["detail"] == "We could not deliver it after 3 tries."
 
 
 async def test_an_authored_reason_code_is_said_in_words_for_its_reader() -> None:

@@ -116,8 +116,8 @@ TRIAL_CALLBACK_SAY: Final = (
 )
 #: What the CLIENT reads on a call back a trial account could not place.
 TRIAL_CALLBACK_REASON: Final = (
-    "Call backs are not placed during your free trial, so this caller was not rung back. "
-    "Follow up with them yourself; call backs start once you add credit and verify your "
+    "Call-backs are not placed during your free trial, so this caller was not rung back. "
+    "Follow up with them yourself; call-backs start once you add credit and verify your "
     "business."
 )
 #: The dial gate's trial refusals. Waiting cannot lift any of them inside a call back's

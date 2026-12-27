@@ -110,7 +110,7 @@ from apps.api.db.base import uuid7
 KYC_MISSING_REASON = (
     "We have not yet verified this business's identity. Indian telecom rules require "
     "the subscriber of a phone connection to be verified before it can place calls; "
-    "answering inbound calls is unaffected."
+    "your agents still answer incoming calls."
 )
 
 
@@ -124,8 +124,8 @@ def kyc_not_verified_reason(status: str) -> str:
     """
     return (
         f"This business's identity verification is {status.replace('_', ' ')}; only a "
-        "verified business may place outbound calls. Answering inbound calls is "
-        "unaffected."
+        "verified business may place outgoing calls. Your agents still answer incoming "
+        "calls."
     )
 
 
@@ -389,8 +389,8 @@ async def record_kyc(
 #: The admin's "deeper verification" override (D-692), in the client's words.
 DIGILOCKER_REQUIRED_REASON = (
     "We need you to verify the business owner's identity through DigiLocker before this "
-    "account can place outbound calls. Open Verify your business and choose DigiLocker. "
-    "Answering inbound calls is unaffected."
+    "account can place outgoing calls. Open Verify your business and choose DigiLocker. "
+    "Your agents still answer incoming calls."
 )
 
 #: Statuses in which the client may still change what they declared. Once a reviewer is
