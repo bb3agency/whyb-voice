@@ -1003,8 +1003,8 @@ async def create_topup_intent(payload: TopUpIntentIn, principal: TopUpWrite) -> 
     if tier not in PREPAID_TIERS:
         raise ProblemError.business_rule(
             "topup_not_available",
-            "This account is invoiced, not prepaid.",
-            remediation="Your plan is billed on its retainer; there is nothing to top up.",
+            "This account pays by monthly invoice, not from credit.",
+            remediation="There is nothing to top up. What you owe is on your invoice.",
         )
 
     # THE one conversion to the provider's unit, and it refuses rather than rounds

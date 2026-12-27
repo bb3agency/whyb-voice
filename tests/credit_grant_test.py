@@ -410,8 +410,8 @@ async def test_one_reference_for_a_different_amount_is_a_conflict_and_moves_noth
     assert "1000.00" in problem["detail"] and "1500.00" in problem["detail"], (
         "the operator is told what is already there and what they just asked for"
     )
-    assert "/credits/adjustments" in problem["remediation"], (
-        "the refusal points at the route that can put an amount right"
+    assert "Correct a wrong entry" in problem["remediation"], (
+        "the refusal names the screen's own way to put an amount right"
     )
 
     assert await _ledger(tenant_id) == [

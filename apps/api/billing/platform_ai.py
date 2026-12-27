@@ -295,14 +295,13 @@ async def require_platform_ai(session: AsyncSession) -> None:
             code="admin_ai_paused_platform_wide",
             title=f"{ASSISTANT_NAME} is paused platform-wide",
             detail=(
-                "This month's platform-wide AI spend has reached its ceiling, so the "
-                "assistant is paused for everyone including the admin console. Nothing has "
-                "been charged."
+                "This month's AI spending for all accounts has reached our limit, so the "
+                "assistant is paused for everyone, this console included. Nothing has been "
+                "charged."
             ),
             remediation=(
-                "It clears when the IST billing month rolls over. Releasing it sooner is a "
-                "code change to PLATFORM_AI_BRAKE_INR with a review — see "
-                "runbooks/alarm-index.md."
+                "It starts again on the 1st of next month, India time. The limit is written in "
+                "the code: only a new release can raise it sooner."
             ),
         )
 

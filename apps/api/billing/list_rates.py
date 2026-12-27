@@ -81,6 +81,7 @@ from apps.api.billing.rates import (
     VoiceTier,
     stored_voice_tier,
 )
+from apps.api.core.owner_text import ist_moment
 from apps.api.core.settings import get_settings
 
 #: The one key this table carries today: the name of the `Settings` field it dates, so the
@@ -461,12 +462,13 @@ def notice_refusal(effective_from: datetime, *, now: datetime) -> str | None:
         raise ValueError("a card is dated at an aware instant (timestamptz or UTC-aware)")
     earliest = now + timedelta(days=CARD_NOTICE_DAYS)
     if effective_from < earliest:
+        # Said to the minute, so it is rounded up: the time named must itself be accepted.
+        said = ist_moment(earliest + timedelta(minutes=1))
         return (
-            f"a new rate card takes effect no sooner than {CARD_NOTICE_DAYS} days after it "
-            f"is recorded, so the earliest date this card can start is "
-            f"{earliest.isoformat()} — you asked for {effective_from.isoformat()}. This "
-            "holds for a price CUT too: clients are told what a minute will cost them a "
-            "month before it changes, in either direction."
+            f"A new rate card starts no sooner than {CARD_NOTICE_DAYS} days after it is "
+            f"recorded, so the earliest this card can start is {said}. You asked "
+            f"for {ist_moment(effective_from)}. This holds for a lower price too: clients are "
+            "told what a minute will cost them before it changes, up or down."
         )
     return None
 

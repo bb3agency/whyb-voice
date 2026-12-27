@@ -288,7 +288,7 @@ def _calls_after(*, still_paused: bool, out_of_credit: bool, also_stopped: str |
     nothing else is."""
     if still_paused:
         return (
-            "Another payment is still disputed, so outbound calls stay paused until it is "
+            "Another payment is still disputed, so outgoing calls stay paused until it is "
             "resolved. " + _incoming_sentence(out_of_credit=out_of_credit)
         )
     if out_of_credit:
@@ -297,8 +297,8 @@ def _calls_after(*, still_paused: bool, out_of_credit: bool, also_stopped: str |
             "start again as soon as you add credit."
         )
     if also_stopped is not None:
-        return f"The dispute no longer pauses outbound calls, but this does: {also_stopped}"
-    return "Outbound calls are back on."
+        return f"The dispute no longer pauses outgoing calls, but this does: {also_stopped}"
+    return "Outgoing calls are back on."
 
 
 def compose_dispute(
@@ -466,7 +466,7 @@ def compose(
     the steps of the go-live guide its first payment opened are not done yet. `still_to_pay`: its
     payments do not reach the smallest top-up together yet, so the account is not open."""
     known = display_inr(amount_inr) if amount_inr else None
-    amount = known or "the recharge amount"
+    amount = known or "the amount you chose"
     cta: str | None = "Open billing"
     path = "/billing"
     if kind == "recharge_started":
@@ -484,7 +484,7 @@ def compose(
                 if out_of_credit
                 else ", and your calls keep running meanwhile."
             ),
-            "You can change or stop auto-recharge on your billing page.",
+            "You can change or stop auto top-up on your billing page.",
         ]
     elif kind in ("recharge_captured", "payment_received"):
         subject = f"Payment received: {known}" if known else "Payment received"
@@ -531,9 +531,9 @@ def compose(
         ]
         cta = "Add credit"
     elif kind == "auto_recharge_disabled":
-        subject = heading = "Auto-recharge is off"
+        subject = heading = "Auto top-up is off"
         lines = [
-            reason or "Auto-recharge has been turned off.",
+            reason or "Auto top-up has been turned off.",
             "Add credit yourself, or turn it on again on your billing page.",
         ]
     elif kind == "recharge_limit_reached":
@@ -552,13 +552,13 @@ def compose(
         heading = "Your payment method is approved"
         lines = [
             "Your payment method is approved for automatic top-ups.",
-            "Turn auto-recharge on and choose your amounts on your billing page.",
+            "Turn auto top-up on and choose your amounts on your billing page.",
         ]
     else:
         subject = "Your automatic top-up approval has ended"
         heading = "Automatic top-ups are off"
         lines = [
-            f"{reason or 'Your automatic top-up approval has ended.'} Auto-recharge is off.",
+            f"{reason or 'Your automatic top-up approval has ended.'} Auto top-up is off.",
             "Approve a payment method again to keep your balance topped up.",
         ]
     return product_email(

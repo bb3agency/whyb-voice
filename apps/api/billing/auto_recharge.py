@@ -325,14 +325,14 @@ def validate_amounts(threshold: Decimal, amount: Decimal, cap: Decimal) -> None:
     if threshold < 0:
         raise ProblemError.business_rule(
             "auto_recharge_invalid",
-            "The low-balance threshold cannot be negative.",
+            "The amount to top up at cannot be below zero.",
             remediation="Enter ₹0 or more.",
         )
     ceiling = min(topup_max_inr(), MANDATE_MAX_DEBIT_INR)
     if amount < floor or amount > ceiling:
         raise ProblemError.business_rule(
             "auto_recharge_invalid",
-            f"A recharge is between {display_inr(floor)} and {display_inr(ceiling)}.",
+            f"One top-up is between {display_inr(floor)} and {display_inr(ceiling)}.",
             remediation=(
                 f"Automatic payments above {display_inr(MANDATE_MAX_DEBIT_INR)} need you to "
                 "approve each one, so they cannot run unattended."
@@ -341,8 +341,8 @@ def validate_amounts(threshold: Decimal, amount: Decimal, cap: Decimal) -> None:
     if cap < amount:
         raise ProblemError.business_rule(
             "auto_recharge_invalid",
-            "The monthly limit must be at least one recharge.",
-            remediation="Raise the monthly limit or lower the recharge amount.",
+            "The monthly limit must be at least one top-up.",
+            remediation="Raise the monthly limit or lower the top-up amount.",
         )
 
 
@@ -365,7 +365,7 @@ async def save_auto_recharge(
         if row is None or row.mandate_status != "confirmed" or row.token_id is None:
             raise ProblemError.business_rule(
                 "auto_recharge_needs_mandate",
-                "Set up an automatic payment method before turning auto-recharge on.",
+                "Set up an automatic payment method before turning auto top-up on.",
                 remediation="Choose UPI Autopay or a card and approve it once.",
             )
         if row.mandate_max_inr is not None and amount_inr > Decimal(str(row.mandate_max_inr)):
@@ -377,7 +377,7 @@ async def save_auto_recharge(
                 "auto_recharge_over_mandate",
                 f"Your approved limit is {limit} per payment.",
                 remediation=(
-                    f"Lower the recharge amount to {limit} or less. For a higher amount, "
+                    f"Lower the top-up amount to {limit} or less. For a higher amount, "
                     "withdraw the approval, then approve the payment method again with "
                     "the new amount."
                 ),
@@ -464,7 +464,7 @@ async def begin_mandate(
             "auto_recharge_invalid",
             f"The per-payment limit is between {display_inr(floor)} and "
             f"{display_inr(MANDATE_MAX_DEBIT_INR)}.",
-            remediation="Choose the largest single recharge you want to allow.",
+            remediation="Choose the largest single top-up you want to allow.",
         )
     async with tenant_session(tenant_id) as session:
         row = await _settings_row(session, tenant_id)
@@ -1263,7 +1263,7 @@ async def _fail_charge(
 
 
 _DISABLED_REASON: Final = (
-    "Auto-recharge is off because the last automatic payments did not go through."
+    "Auto top-up is off because the last automatic payments did not go through."
 )
 
 

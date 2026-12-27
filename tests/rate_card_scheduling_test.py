@@ -52,6 +52,7 @@ from apps.api.billing.rates import VOICE_TIERS
 from apps.api.billing.service import rate_card_at
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
+from apps.api.core.owner_text import ist_moment
 from apps.api.core.stepup import StepUp
 from apps.api.db.session import untenanted_session
 from apps.api.main import app
@@ -165,8 +166,10 @@ def test_a_date_one_microsecond_inside_the_notice_period_is_refused() -> None:
     asked = now + timedelta(days=CARD_NOTICE_DAYS) - timedelta(microseconds=1)
     refusal = notice_refusal(asked, now=now)
     assert refusal is not None
-    assert asked.isoformat() in refusal
-    assert (now + timedelta(days=CARD_NOTICE_DAYS)).isoformat() in refusal
+    assert ist_moment(asked) in refusal
+    named = now + timedelta(days=CARD_NOTICE_DAYS, minutes=1)
+    assert ist_moment(named) in refusal
+    assert notice_refusal(named.replace(second=0, microsecond=0), now=now) is None
 
 
 def test_the_notice_period_is_measured_from_an_aware_instant_only() -> None:

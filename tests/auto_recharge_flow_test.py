@@ -231,8 +231,8 @@ async def test_a_tenant_with_no_settings_reads_the_defaults_and_a_usage_based_su
 @pytest.mark.parametrize(
     ("threshold", "amount", "cap", "fragment"),
     [
-        ("-1.00", "2000.00", "6000.00", "cannot be negative"),
-        ("500.00", "2000.00", "1999.00", "at least one recharge"),
+        ("-1.00", "2000.00", "6000.00", "cannot be below zero"),
+        ("500.00", "2000.00", "1999.00", "at least one top-up"),
         ("500.00", "99.00", "6000.00", "between"),
     ],
 )
