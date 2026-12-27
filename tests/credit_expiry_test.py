@@ -16,6 +16,7 @@ from apps.api.billing.credit_expiry import (
     expire_lot,
     expires_at_for,
 )
+from apps.api.billing.number_rental import add_months
 from apps.api.billing.plans import IST
 from apps.api.billing.service import (
     LotRates,
@@ -162,7 +163,9 @@ async def test_a_pack_bought_now_lapses_twelve_ist_calendar_months_after_it_open
     # `opened_at` is the database clock and the term the Python one, a moment apart.
     expected = expires_at_for(lot.opened_at, months=12)
     assert abs(lot.expires_at - expected) < timedelta(seconds=5)
-    assert lot.expires_at.astimezone(IST).day == lot.opened_at.astimezone(IST).day
+    # The same day a year on; bought on 29 February, the 28th.
+    opened = lot.opened_at.astimezone(IST).date()
+    assert lot.expires_at.astimezone(IST).date() == add_months(opened, 12)
 
 
 async def test_a_grant_carries_no_term(expiry_on: None) -> None:
