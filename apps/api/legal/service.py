@@ -127,6 +127,11 @@ def stopping_slugs(accepted: dict[str, Acceptance], *, today: date | None = None
     ]
 
 
+def agreements_refusal(accepted: dict[str, Acceptance]) -> tuple[str, str] | None:
+    """`agreements_blocker` for acceptances the caller has read, and no campaign."""
+    return (AGREEMENTS_RULE, AGREEMENTS_REASON) if stopping_slugs(accepted) else None
+
+
 async def agreements_blocker(
     session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID | None = None
 ) -> tuple[str, str] | None:
@@ -150,19 +155,19 @@ async def agreements_blocker(
     per tenant; a second, of the campaign, only while something is outstanding.
     """
     accepted = await latest_acceptances(session, tenant_id=tenant_id)
-    stopping = stopping_slugs(accepted)
-    if not stopping:
+    refusal = agreements_refusal(accepted)
+    if refusal is None:
         return None
     if (
         campaign_id is not None
-        and all(slug in accepted for slug in stopping)
+        and all(slug in accepted for slug in stopping_slugs(accepted))
         and await session.scalar(
             text("SELECT launched_at IS NOT NULL FROM campaigns WHERE id = :cid"),
             {"cid": campaign_id},
         )
     ):
         return None
-    return (AGREEMENTS_RULE, AGREEMENTS_REASON)
+    return refusal
 
 
 async def assert_agreements_accepted(session: AsyncSession, *, tenant_id: UUID) -> None:
@@ -335,6 +340,7 @@ __all__ = [
     "AGREEMENTS_RULE",
     "Acceptance",
     "agreements_blocker",
+    "agreements_refusal",
     "assert_agreements_accepted",
     "latest_acceptances",
     "outstanding_slugs",
