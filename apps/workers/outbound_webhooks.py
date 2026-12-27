@@ -39,16 +39,20 @@ no longer exists would be noise forever.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
-from typing import Any
+import time
+from datetime import UTC, datetime, timedelta
+from typing import Any, Final
 from uuid import UUID
 
+from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.backoff import jittered_delay_s
 
 from apps.api.compliance.deletion import was_emptied
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import enqueue, job_id_for, job_try
+from apps.api.core.redis import get_redis
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.integrations import leadsquared, service
@@ -81,6 +85,47 @@ def _is_transient(result: service.DeliveryResult) -> bool:
     if result.status_code is None:
         return True
     return result.status_code >= 500 or result.status_code in TRANSIENT_CLIENT_STATUS
+
+
+#: A DESTINATION THAT DOES NOT ANSWER IS LEFT ALONE FOR A WHILE. Each try at one holds a place of
+#: the main worker for `service.DELIVERY_TIMEOUT_S`, and that worker has five for everybody's calls,
+#: sign-in codes and scheduled work: 500 leads moved at once, sent to a dead CRM, held all five for
+#: a quarter of an hour, and their first retry five seconds later did it again. After this many
+#: tries that waited and got nothing, the rest wait their turn as rows (`next_attempt_at`), and
+#: these few are made again when the time is over. The first that is taken lets them all go.
+UNANSWERED_MOST: Final = 3
+LEFT_ALONE_S: Final = 300
+#: A refused connection costs nothing; only a try that kept us this long counts.
+_KEPT_WAITING_S: Final = 4.0
+
+
+def _unanswered_key(endpoint_id: UUID) -> str:
+    return f"whyb:delivery:unanswered:{endpoint_id}"
+
+
+async def _left_alone(endpoint_id: UUID) -> str | None:
+    """Why its last tries got nothing, while it is left alone. Without Redis it is tried."""
+    try:
+        held = await get_redis().hgetall(_unanswered_key(endpoint_id))  # type: ignore[misc]
+    except RedisError as exc:
+        log.warning("delivery_wait_unread", extra={"error": type(exc).__name__})
+        return None
+    return str(held["why"]) if int(held.get("tries") or 0) >= UNANSWERED_MOST else None
+
+
+async def _note_answer(endpoint_id: UUID, result: service.DeliveryResult, took_s: float) -> None:
+    key = _unanswered_key(endpoint_id)
+    try:
+        if result.delivered:
+            await get_redis().delete(key)
+        elif took_s >= _KEPT_WAITING_S:
+            pipe = get_redis().pipeline()
+            pipe.hincrby(key, "tries", 1)
+            pipe.hset(key, "why", result.error or "no_answer")
+            pipe.expire(key, LEFT_ALONE_S, nx=True)
+            await pipe.execute()
+    except RedisError as exc:
+        log.warning("delivery_wait_unkept", extra={"error": type(exc).__name__})
 
 
 def _kind_of(endpoint: dict[str, Any]) -> str:
@@ -407,7 +452,27 @@ async def deliver_outbound_webhook(ctx: dict[str, Any], payload: dict[str, Any])
             )
         return f"skipped {skip_reason}"
 
+    if (why := await _left_alone(endpoint_id)) is not None:
+        # Not an attempt, so its schedule is as long as anybody's. Spread, so that they do not all
+        # come back in one second.
+        wait = jittered_delay_s(LEFT_ALONE_S, floor_s=LEFT_ALONE_S)
+        async with tenant_session(tenant_id) as session:
+            await service.record_delivery(
+                session,
+                delivery_id=delivery_id,
+                endpoint_id=endpoint_id,
+                event=event,
+                status=service.RETRYING,
+                attempts=attempt - 1,
+                status_code=None,
+                reason=why,
+                next_attempt_at=datetime.now(UTC) + timedelta(seconds=wait),
+                outbox_message_id=message_id,
+            )
+        return "waits for its destination"
+
     # ── 2. The third party, with nothing checked out. ──────────────────────────────
+    began = time.monotonic()
     result = await _deliver_to_endpoint(
         endpoint=endpoint,
         tenant_id=tenant_id,
@@ -418,6 +483,7 @@ async def deliver_outbound_webhook(ctx: dict[str, Any], payload: dict[str, Any])
         payload_occurred_at=payload.get("occurred_at"),
         event_id=payload.get("event_id"),
     )
+    await _note_answer(endpoint_id, result, time.monotonic() - began)
     # Object storage is a network round trip of its own, and it is best-effort by
     # design — it belongs on this side of the session boundary for the same reason the
     # delivery does.
