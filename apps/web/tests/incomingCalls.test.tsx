@@ -35,6 +35,15 @@ describe("the box of incoming calls on the home page", () => {
     expect(container.textContent).toContain("Missed today");
   });
 
+  it("does not say it is answering when there is no credit to answer with", async () => {
+    const { container } = await renderClientPage(<IncomingCalls slug="acme" noCredit />, routes());
+    expect(await screen.findByText("Stopped: no credit")).toBeTruthy();
+    await screen.findByText("Asha");
+    expect(container.textContent).not.toContain("Answering");
+    expect(container.textContent).not.toMatch(/Asha\s*answers/);
+    expect(screen.getByRole("link", { name: "Add credit" }).getAttribute("href")).toBe("/c/acme/billing?tab=credits");
+  });
+
   it("says nobody answers, and leads to where that is chosen", async () => {
     await renderClientPage(<IncomingCalls slug="acme" />, routes({ answering: false }));
     expect(await screen.findByText("Not answering")).toBeTruthy();
