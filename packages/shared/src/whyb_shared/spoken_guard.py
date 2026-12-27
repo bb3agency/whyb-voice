@@ -314,7 +314,7 @@ def own_script_problem(
         if name.strip():
             plain = plain.replace(name.strip(), " ")
     if not has_indic_letters(plain) or ENGLISH_RUN.search(plain):
-        return f"{where}: write it {OWN_SCRIPT_RULE}"
+        return f"{where}: must be {OWN_SCRIPT_RULE}"
     return None
 
 

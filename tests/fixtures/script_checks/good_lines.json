@@ -1,0 +1,81 @@
+{
+  "about": "Lines a script may say (none may be stopped) and lines that give an action and ask in the same turn whether it is done (each must be). Test inputs, never shown to a model or a caller.",
+  "facts": "Term fee is Rs 12,000 and is due on 5 January. Free home delivery above Rs 500. Free first consultation. Site visit pick up is free from Kondapur. Open 9 am to 8 pm, Sunday closed. EMI from 3 months. Servicing takes 2 hours. The clinic is in Kondapur. Policy renewal is on 10 January. Return within 7 days. 2 BHK from 65 lakhs. Our team visits your home for service.",
+  "lines": {
+    "te-IN": [
+      "మేము నిన్న message పంపాము. మీకు message వచ్చిందా?",
+      "మీ order నిన్న delivery అయ్యింది. parcel వచ్చిందా?",
+      "మీ policy January 10 న renew చెయ్యాలి. ఈ సారి కూడా renew చేసుకుంటారా?",
+      "Term fee January 5 లోపు కట్టాలి. fee కట్టారా?",
+      "మా దగ్గర one kg packets ఉన్నాయి. packets కావాలా?",
+      "site visit కి free pick up ఉంది. Saturday visit వీలవుతుందా?",
+      "half kg కావాలా, one kg కావాలా?",
+      "రేపు పొద్దున appointment ఉంది. వస్తున్నారా?",
+      "మీ bike service time అయ్యింది. ఈ వారం తీసుకొస్తారా?",
+      "2 BHK 65 lakhs నుంచి ఉంది. ఎంత budget అనుకుంటున్నారు?",
+      "first consultation free. ఎప్పుడు వస్తారు?",
+      "ఆదివారం clinic ఉండదు. సోమవారం రావడం కుదురుతుందా?",
+      "return 7 రోజుల లోపు చెయ్యొచ్చు. return చెయ్యాలా?",
+      "మీ పేరు చెప్తారా?",
+      "ఏ area లో చూస్తున్నారు?",
+      "EMI 3 months నుంచి ఉంది. EMI కావాలా?",
+      "ఇప్పుడు ఏ company policy ఉంది?",
+      "పర్లేదు, తర్వాత మాట్లాడదాం. thanks, bye.",
+      "doctor గారు పొద్దున ఉంటారు, సాయంత్రం కూడా ఉంటారు. ఎప్పుడు వస్తారు?",
+      "service కి రెండు గంటలు పడుతుంది. wait చేస్తారా?",
+      "మా team మీ ఇంటికే వస్తుంది. address చెప్తారా?",
+      "OTP వచ్చింది అనుకుంటా. అక్కడ number కనిపిస్తుందా?"
+    ],
+    "hi-IN": [
+      "हमने कल मैसेज भेजा था। मैसेज आ गया?",
+      "आपका ऑर्डर कल डिलीवर हो गया। पार्सल मिल गया?",
+      "पॉलिसी 10 जनवरी को रिन्यू होनी है। इस बार भी रिन्यू करेंगे?",
+      "फीस 5 जनवरी तक भरनी है। फीस भर दी?",
+      "कल सुबह अपॉइंटमेंट है। आ रहे हैं?",
+      "हाफ केजी चाहिए, या वन केजी?",
+      "बाइक की सर्विस का टाइम हो गया। इस हफ्ते ला सकते हैं?",
+      "पहली कंसल्टेशन फ्री है। कब आएंगे?",
+      "साइट विज़िट के लिए पिक अप फ्री है। शनिवार ठीक रहेगा?",
+      "आपका नाम क्या है?",
+      "संडे को क्लिनिक बंद रहता है। सोमवार को आ सकते हैं?",
+      "सर्विस में दो घंटे लगते हैं। वेट करेंगे?",
+      "हमारी टीम आपके घर आती है। पता बताएंगे?"
+    ],
+    "en-IN": [
+      "We sent you a message yesterday. Did the message come?",
+      "Your order was delivered yesterday. Has the parcel come?",
+      "Your policy is due on 10 January. Will you renew it this year too?",
+      "The term fee is due by 5 January. Has the fee been paid?",
+      "Your appointment is tomorrow morning. Are you coming?",
+      "Half kilo or one kilo?",
+      "Your bike is due for service. Can you bring it this week?",
+      "The first consultation is free. When can you come?",
+      "Pick up for the site visit is free from Kondapur. Does Saturday suit you?",
+      "May I know your name?",
+      "We are closed on Sunday. Can you come on Monday?",
+      "Servicing takes two hours. Will you wait?",
+      "Our team visits your home for service. What is your address?",
+      "No problem. We can talk another time. Thank you, bye.",
+      "What budget do you have in mind?",
+      "Did you get a chance to look at the plan?",
+      "Is the pain on one side or both?"
+    ]
+  },
+  "asks_too_soon": {
+    "te-IN": [
+      "యాప్ ఓపెన్ చేయండి. ఓపెన్ అయ్యిందా?",
+      "app open చెయ్యండి, open అయ్యిందా?",
+      "menu నొక్కండి. వచ్చిందా?",
+      "OTP type చెయ్యండి, అయిందా?"
+    ],
+    "hi-IN": [
+      "मेन्यू दबाइए। आ गया?",
+      "फॉर्म भर दीजिए। हो गया?",
+      "OTP डालिए, हो गया?"
+    ],
+    "en-IN": [
+      "Open the app. Did it open?",
+      "Tap the menu, has it opened?"
+    ]
+  }
+}

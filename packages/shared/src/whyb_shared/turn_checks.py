@@ -1949,10 +1949,11 @@ def claims_done(text: str, *, caller_said: str = "") -> bool:
 # - Telugu: the question by the founder's lists alone: one of the done-words a caller
 #   answers with (`_CALLER_DONE`) asked with a yes/no ending (`_TE_YES_NO_ENDINGS`) in place
 #   of its last letters, or a short yes/no question naming a word of the instruction before
-#   it. The instruction is not read by its words (no list of Telugu instruction forms
-#   exists), so any statement before such a question counts, and a question about something
-#   else ("Android or iPhone?", a question word, a choice) never does.
-# - Hindi: a done-word from the same list said in the question ("ho gaya?").
+#   it. The instruction is read by its last word, a polite request (`_REQUEST_WORD`), so a
+#   statement before the question ("we sent you a message. Did it come?") is not one, and a
+#   question about something else ("Android or iPhone?", a question word, a choice) never is.
+# - Hindi: the same request ending, and a done-word from the same list in the question
+#   ("ho gaya?").
 # - Any other language: only an English action or done-word written in it.
 
 #: The English of asking whether an action is done or its result shows: "Did it open?",
@@ -2011,11 +2012,17 @@ def _names_the_step(question: str, instruction: str) -> bool:
     return any(w[:_STEM_CHARS] in told for w in asked)
 
 
+#: A Telugu or Hindi word that ends a sentence as a polite request ("press", "open").
+_REQUEST_WORD: Final = _LivePattern(lambda: _extend("(?!)", "script_lint._PLAIN_ENDINGS"))
+
+
 def _gives_action(clause: str) -> bool:
     # "OK." before a question gives nobody anything to do.
     if is_question(clause) or only_reaction(clause):
         return False
-    return has_indic_letters(clause) or tells_caller_to_act(clause)
+    if not has_indic_letters(clause):
+        return tells_caller_to_act(clause)
+    return _REQUEST_WORD.fullmatch(_last_word(clause)) is not None
 
 
 def asks_done_too_soon(reply: str) -> str | None:
