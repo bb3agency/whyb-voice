@@ -49,6 +49,8 @@ export function AgentSays({
   const { session, href } = useClientRealm();
   const sound = useFirstWordsSound(session, agent.id, work.ready ? work : null, work.opening);
   const voice = useAgentVoice(agent);
+  // The saved opening stands in only until the server says what the call really opens with.
+  const words = sound.words ?? work.opening;
   return (
     <CallCard
       name={agent.name}
@@ -69,8 +71,8 @@ export function AgentSays({
           <p lang={agent.language_primary}>
             <FirstWordsSaid sound={sound} inkAtRest />
           </p>
-        ) : work.opening ? (
-          <p lang={agent.language_primary}>{work.opening}</p>
+        ) : words ? (
+          <p lang={agent.language_primary}>{words}</p>
         ) : (
           // The script is saved without one: said as it is, the words the work's page uses.
           <p className="flex flex-wrap items-center gap-x-3 text-ink-muted">

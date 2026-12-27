@@ -2188,6 +2188,8 @@ describe("Wave A lane A3: hear it, one agreements tick, questions by tap", () =>
     );
     const hear = await screen.findByRole("button", { name: "Hear its first words" });
     expect(screen.getByText("No call, no minutes.")).toBeTruthy();
+    // What the call opens with, its AI notice too, not the saved opening alone.
+    expect(screen.getByText(HEARD.text)).toBeTruthy();
     // Nothing is spoken until it is pressed.
     expect(calls.some((entry) => entry.method === "POST" && entry.path === HEAR_PATH)).toBe(false);
     fireEvent.click(hear);
