@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING, Any, Final
 from apps.api.core import alarm_guide, brand, console_links
 from apps.api.core import email_layout as layout
 from apps.api.core.logging import LOG_TIMEZONE, redact_mapping
+from apps.api.core.owner_text import counted
 
 if TYPE_CHECKING:
     from apps.api.core.alarm_severity import Severity
@@ -160,12 +161,13 @@ def compose_alert(
     notes: list[str] = []
     if notice.suppressed:
         notes.append(
-            f"{notice.suppressed} further occurrence(s) of this alert were suppressed in "
+            f"{counted(notice.suppressed, 'further occurrence')} of this alert not sent in "
             f"the last {repeat_window_s / 60:.0f} minutes."
         )
     if notice.rate_limited:
         notes.append(
-            f"{notice.rate_limited} other alert(s) were dropped by the rate limit "
+            f"{counted(notice.rate_limited, 'other alert was', 'other alerts were')} dropped by "
+            "the rate limit "
             f"({rate_budget_per_hour:.0f}/hour) since the last delivery."
         )
     # The codes are ours, not a caller's, so they need no redaction, and they are the only
@@ -282,7 +284,10 @@ def compose_clear(episode: Any, *, app_env: str, status: str, recovered: bool) -
     timing = [
         ("First seen", ist(episode.first_seen_at)),
         ("Last seen", ist(episode.last_seen_at)),
-        ("Lasted", f"{minutes:.0f} minute(s), {episode.occurrences} occurrence(s)"),
+        (
+            "Lasted",
+            f"{counted(round(minutes), 'minute')}, {counted(episode.occurrences, 'occurrence')}",
+        ),
     ]
     technical = [("code", code), ("stage", str(episode.stage)), ("service", service)]
     link = console_links.ops_alerts_link()

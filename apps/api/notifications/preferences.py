@@ -137,7 +137,7 @@ KINDS: Final[tuple[AlertKind, ...]] = (
         "Your business check",
         ("email",),
         always=True,
-        why="Outbound calls wait on this check.",
+        why="Outgoing calls wait on this check.",
     ),
 )
 KIND_BY_KEY: Final[dict[str, AlertKind]] = {k.key: k for k in KINDS}

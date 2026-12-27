@@ -198,7 +198,7 @@ def script_fix_notice(*, kind: str, name: str, state: str, outcome: str | None =
         if state == "resolved":
             return Notice(
                 headline=f"A fix for {name} is no longer waiting",
-                what_happened="Your AI allowance had run out, so a fix had to wait.",
+                what_happened="Your AI help for the month had run out, so a fix had to wait.",
                 what_we_did="What it knows on the agent's page shows where the fix stands.",
                 your_part="Nothing.",
                 must_act=False,
