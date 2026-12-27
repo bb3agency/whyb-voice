@@ -15,15 +15,10 @@ from decimal import Decimal
 from typing import Any
 
 from apps.api.billing.attribution import _WALLET_DEBITS_SQL
-<<<<<<< HEAD
-from apps.api.billing.models import LEDGER_KEY_SINCE, LEDGER_KEY_SINCE_SQL
-from apps.api.billing.service import read_entry_by_ref
-=======
 from apps.api.billing.lots import AiAssistDemand
-from apps.api.billing.models import LEDGER_KEY_SINCE_SQL
+from apps.api.billing.models import LEDGER_KEY_SINCE, LEDGER_KEY_SINCE_SQL
 from apps.api.billing.number_rental import rental_collected, today_ist
 from apps.api.billing.service import read_entry_by_ref, record_usage_from_lots
->>>>>>> audit/p2-jobs
 from apps.api.db.session import get_engine, tenant_session
 from scripts.reconcile_credit_ledger import LEDGER_UNIQUE_INDEX_CUTOFF
 from sqlalchemy import event, text
@@ -111,12 +106,10 @@ async def test_every_lookup_reads_the_key() -> None:
     try:
         async with tenant_session(tenant_id) as session:
             await read_entry_by_ref(session, tenant_id=tenant_id, reason="usage", ref=ref)
-<<<<<<< HEAD
             await session.execute(
                 text(_WALLET_DEBITS_SQL),
                 {"tid": tenant_id, "refs": [ref], "since": LEDGER_UNIQUE_INDEX_CUTOFF},
-=======
-            await session.execute(text(_WALLET_DEBITS_SQL), {"tid": tenant_id, "refs": [ref]})
+            )
             replay = await record_usage_from_lots(
                 session, tenant_id=tenant_id, ref=ref, demand=AiAssistDemand(credits=Decimal("1"))
             )
@@ -125,7 +118,6 @@ async def test_every_lookup_reads_the_key() -> None:
                 tenant_id=tenant_id,
                 number_id=uuid.uuid4(),
                 period_start=today_ist(),
->>>>>>> audit/p2-jobs
             )
     finally:
         event.remove(sync_engine, "before_cursor_execute", capture)
