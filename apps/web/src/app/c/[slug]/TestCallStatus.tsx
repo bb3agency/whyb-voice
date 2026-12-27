@@ -19,42 +19,10 @@ import { useClientRealm, useClientSession } from "@/lib/api/session";
 import {
   testCallIsLive,
   useTestCall,
-  type RingsFrom,
   type TestCall,
 } from "@/lib/api/trialCalls";
 import { lookup } from "@/lib/lookup";
 import { plainWords } from "@/lib/plainWords";
-
-/**
- * Where a test call rings from, said before the call (D-1020): the account's own number once
- * it has paid and holds one, else our test number, or why it cannot ring right now. Nothing
- * until the server has said.
- */
-export function RingsFromNote({ from }: { from: RingsFrom | undefined }) {
-  if (from === undefined) return null;
-  if (from.unavailable) {
-    return (
-      <p role="status" className="mt-1 text-meta text-warn">
-        {from.unavailable}
-      </p>
-    );
-  }
-  return (
-    <p className="mt-1 text-meta text-ink-muted">
-      {from.own_number ? (
-        <>
-          It rings from your number{" "}
-          <span className="whitespace-nowrap">
-            {formatPhone(from.own_number)}
-          </span>
-          .
-        </>
-      ) : (
-        "It rings from our test number."
-      )}
-    </p>
-  );
-}
 
 /**
  * WHERE A TEST CALL IS, ON THE CARD IT WAS PLACED FROM (D-885; founder, 25 Oct 2026: "I

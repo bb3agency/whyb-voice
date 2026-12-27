@@ -335,7 +335,11 @@ export function useFollowUpActions(
   // An undo answers in its toast alone; there is no control of its own to show it on.
   useActionFeedback(undoLeadMutation, {
     errorDisplay: "inline",
-    successToast: (_lead, vars) => `Changed back to ${stageLabel(vars.status)}`,
+    // Won and Lost end the person's Follow-ups (D-940), and going back does not start them again.
+    successToast: (_lead, vars) =>
+      `Changed back to ${stageLabel(vars.status)}${
+        vars.expectedStatus === "won" || vars.expectedStatus === "lost" ? ". A Follow-up it stopped stays stopped" : ""
+      }`,
   });
   const runUndoLead = (vars: { leadId: string; status: LeadStatus; expectedStatus: LeadStatus }) =>
     // mutateAsync, not mutate with per-call callbacks: TanStack drops an earlier call's

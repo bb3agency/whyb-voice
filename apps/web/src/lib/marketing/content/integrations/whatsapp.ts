@@ -113,7 +113,7 @@ export const page: IntegrationPageCopy = {
         {
           kind: "list",
           items: [
-            "Read or answer replies. They arrive wherever you see messages for that number today.",
+            "Read or answer replies. They arrive wherever you see messages for that number today. A new number you connect through Meta only sends: we do not show you what people write back to it.",
             "Send in bulk. A message after a missed call, or a reminder, is set up separately as a Follow-up.",
             "Read your chats, contacts or groups.",
           ],

@@ -111,7 +111,11 @@ class FollowUpOut(_Strict):
     pause_reason: FollowUpPauseReason | None = None
     starter: MadeFrom | None
     trigger: d.Trigger
+    #: What starts it, as one plain line, everything that narrows it said.
+    starts_when: str
     settings: d.Settings
+    #: How it goes on and ends where that is not how every Follow-up does, one line each.
+    rules: list[str]
     #: The draft if there is one, else the live version's steps.
     steps: list[StepOut]
     has_unpublished_changes: bool
@@ -264,6 +268,7 @@ class FollowUpStarterOut(_Strict):
     name: str
     description: str
     trigger: d.Trigger
+    starts_when: str
     steps: list[StepOut]
     settings: d.Settings
     #: False when the account already has it (only "Call new leads" is one per account).

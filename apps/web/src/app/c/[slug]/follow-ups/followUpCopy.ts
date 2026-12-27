@@ -8,7 +8,6 @@ import type {
   FollowUpStarterNeed,
   FollowUpStatus,
   FollowUpStep,
-  FollowUpTrigger,
 } from "@/lib/api/followUps";
 import { WHATSAPP_ANCHOR } from "@/lib/api/whatsapp";
 import { lookup } from "@/lib/lookup";
@@ -27,39 +26,6 @@ export const STATUS_TONES: Record<FollowUpStatus, NoticeTone> = {
   paused: "warn",
   off: "neutral",
 };
-
-const TRIGGER_WORDS: Record<FollowUpTrigger["kind"], string> = {
-  new_lead: "A new lead arrives",
-  call_ended: "A call ends",
-  manual: "You start it for leads",
-  lead_date: "A date on the lead",
-};
-
-const CALL_DIRECTION: Record<string, string> = {
-  inbound: "An incoming call ends",
-  outbound: "An outgoing call ends",
-  both: "A call ends",
-};
-
-/** "What starts it", one short line. */
-export function triggerWords(trigger: FollowUpTrigger): string {
-  if (trigger.kind === "call_ended") {
-    const base = lookup(CALL_DIRECTION, trigger.calls) ?? TRIGGER_WORDS.call_ended;
-    return trigger.outcomes?.includes("missed") && trigger.outcomes.length === 1
-      ? `${base}, missed`
-      : base;
-  }
-  if (trigger.kind === "lead_date") {
-    const field = trigger.field.replaceAll("_", " ");
-    const offset = trigger.offset_days;
-    const when =
-      offset === 0
-        ? "on"
-        : `${Math.abs(offset)} ${Math.abs(offset) === 1 ? "day" : "days"} ${offset < 0 ? "before" : "after"}`;
-    return `${when} the lead's ${field}`.replace(/^./, (c) => c.toUpperCase());
-  }
-  return wordsFor(TRIGGER_WORDS, trigger.kind);
-}
 
 const EXIT_WORDS: Record<string, string> = {
   answered: "Answered",

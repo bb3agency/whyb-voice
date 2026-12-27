@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import FollowUpPage from "@/app/c/[slug]/follow-ups/[followUpId]/page";
 import FollowUpsPage from "@/app/c/[slug]/follow-ups/page";
 import { NEW_FOLLOW_UP_PROMPT } from "@/app/c/[slug]/follow-ups/Starters";
-import { resultWords, stepLines, triggerWords } from "@/app/c/[slug]/follow-ups/followUpCopy";
+import { resultWords, stepLines } from "@/app/c/[slug]/follow-ups/followUpCopy";
 import type { BulkSelection } from "@/app/c/[slug]/leads/BulkActionBar";
 import {
   StartFollowUp,
@@ -96,7 +96,9 @@ function followUp(overrides: Partial<FollowUpOut> = {}): FollowUpOut {
     status: "live",
     starter: "qualify_new_leads",
     trigger: { kind: "new_lead", source_ids: null },
+    starts_when: "A new lead arrives",
     settings: SETTINGS,
+    rules: [],
     steps: STEPS,
     has_unpublished_changes: false,
     live_version: { number: 2, published_at: "2026-10-29T05:00:00Z" },
@@ -141,6 +143,7 @@ const STARTERS: FollowUpStartersOut = {
       key: "qualify_new_leads",
       name: "Qualify new leads",
       description: "Call each new lead and pass the interested ones on.",
+      starts_when: "A new lead arrives",
       trigger: { kind: "new_lead", source_ids: null },
       steps: STEPS,
       settings: SETTINGS,
@@ -151,6 +154,7 @@ const STARTERS: FollowUpStartersOut = {
       key: "missed_call_callback",
       name: "Call back missed calls",
       description: "Ring back anyone whose call you missed.",
+      starts_when: "An incoming call is missed",
       trigger: { kind: "call_ended", agent_ids: null, calls: "inbound", outcomes: ["missed"] },
       steps: [STEPS[3]],
       settings: SETTINGS,
@@ -161,6 +165,7 @@ const STARTERS: FollowUpStartersOut = {
       key: "appointment_reminder",
       name: "Visit reminder",
       description: "Message the lead the day before their visit.",
+      starts_when: "1 day before the lead's visit date",
       trigger: { kind: "lead_date", field: "visit_date", offset_days: -1, at: "10:00" },
       steps: [STEPS[4]],
       settings: SETTINGS,
@@ -262,15 +267,6 @@ describe("the step tree", () => {
       "goto:b",
       "end:Not reached",
     ]);
-  });
-
-  it("names what starts a Follow-up in plain words", () => {
-    expect(triggerWords({ kind: "lead_date", field: "visit_date", offset_days: -1, at: "10:00" })).toBe(
-      "1 day before the lead's visit date",
-    );
-    expect(triggerWords({ kind: "call_ended", agent_ids: null, calls: "inbound", outcomes: ["missed"] })).toBe(
-      "An incoming call ends, missed",
-    );
   });
 
   it("names what each step came to in the runner's own codes", () => {
@@ -422,6 +418,18 @@ describe("the Follow-ups list", () => {
 });
 
 describe("one Follow-up's steps", () => {
+  it("says which calls start it, and where it does not go on as usual", async () => {
+    await detail({
+      [`/v1/follow-ups/${ID}`]: followUp({
+        starts_when: "A call to the chosen inbound line is missed",
+        rules: ["It goes on when they reply", "At most 20 start in an hour"],
+      }),
+    });
+    expect(await screen.findByText("Starts when: A call to the chosen inbound line is missed")).toBeTruthy();
+    expect(screen.getByText("It goes on when they reply")).toBeTruthy();
+    expect(screen.getByText("At most 20 start in an hour")).toBeTruthy();
+  });
+
   it("draws branches under their outcome, one line per step, and is accessible", async () => {
     const { container } = await detail({});
     expect(await screen.findByRole("heading", { level: 1, name: "Qualify new leads" })).toBeTruthy();

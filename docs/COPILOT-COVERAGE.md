@@ -169,6 +169,7 @@ D-935 troubleshooting and line-protection healer, D-936 proactive notes, D-937 P
 | leads | Change status/owner of many | leads_do:leads_bulk_update | confirm | COVERED |
 | leads | Assign to a team member | leads_do:lead_assign | now | COVERED |
 | leads | Correct a name | leads_do:lead_rename | confirm | COVERED |
+| leads | Add one person by hand | (none) | confirm | MISSING |
 | leads | Save a view | leads_do:lead_view_save | now | COVERED |
 | leads | Rename / delete a saved view | (none) | now | MISSING |
 | leads | Export to a spreadsheet | leads_do:leads_export | confirm | COVERED |
@@ -180,7 +181,7 @@ D-935 troubleshooting and line-protection healer, D-936 proactive notes, D-937 P
 | lead | Call back later | callbacks_do:callback_book | confirm | COVERED |
 | lead | WhatsApp them | calls_do:lead_whatsapp_send | confirm | COVERED |
 | lead | Stop calling this number | leads_do:dnc_add | confirm | COVERED |
-| lead | Edit a captured detail value | (none) | confirm | MISSING |
+| lead | Edit a captured detail value (on the lead's page) | (none) | confirm | MISSING |
 | leads | Start picked or filtered leads on a Follow-up | leads_do:follow_up_start | confirm | BUILT (D-940) |
 
 ### Follow-ups `/follow-ups`, detail `/follow-ups/[followUpId]` (D-940)

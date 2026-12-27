@@ -30,15 +30,9 @@ type SourceChoice = { id: string; name: string; kind: string };
 const SEARCH_FROM = 7;
 
 /**
- * How many of `saved` are still in the pick list: a source removed from What your agents
- * know stays in the saved ids but is not chosen any more. Until the list has loaded, every
- * saved id counts.
+ * The names of the `saved` sources still in the pick list: one removed from What your agents
+ * know stays in the saved ids but is not chosen any more. Null until the list has loaded.
  */
-export function useChosenCount(saved: string[]): number {
-  return useChosenNames(saved)?.length ?? saved.length;
-}
-
-/** The names of those, as `useChosenCount` counts them. Null until the list has loaded. */
 export function useChosenNames(saved: string[]): string[] | null {
   const { choices, ready } = useSourceChoices();
   if (!ready) return null;

@@ -543,7 +543,11 @@ function ConnectSteps({
         <ul className="mt-2 list-disc space-y-1 pl-5 text-body text-ink">
           <li>Your Facebook login.</li>
           {choice === "new" && (
-            <li>A SIM number in your hand, not on WhatsApp yet.</li>
+            <>
+              <li>A SIM number in your hand, not on WhatsApp yet.</li>
+              {/* Send-only (D-784): said before the SIM is given up to it, not after a customer wrote back. */}
+              <li>This number only sends. We do not show you what people write back to it.</li>
+            </>
           )}
           {choice === "business_app" && <li>The WhatsApp Business app, updated.</li>}
           {isExisting && <li>Admin access to your provider&rsquo;s WhatsApp account.</li>}

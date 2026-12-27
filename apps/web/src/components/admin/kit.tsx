@@ -20,7 +20,6 @@ export { StatusPill } from "@/components/console/statusPill";
  *
  * - Lists: `HAIRLINE_LIST` (a hairline above and below, hairlines between rows). Never a
  *   rounded card around a list.
- * - Column labels over a list: `LIST_HEAD`.
  * - A row's state: `StatusPill` (soft tone, no border), the same shape as the client
  *   console's call and lead badges.
  * - Figures across the top of a page: `MetricRow` around `console/metric` `Metric`s.
@@ -28,9 +27,6 @@ export { StatusPill } from "@/components/console/statusPill";
 
 /** A list between hairlines. Rows inside it pad themselves (`py-3`). */
 export const HAIRLINE_LIST = "divide-y divide-line border-y border-line";
-
-/** The column labels above a list, in the size and ink of `DataTable`'s own: visual only, so pass `aria-hidden` when each cell names itself. */
-export const LIST_HEAD = "text-[0.75rem] font-semibold text-ink-faint";
 
 /** A list row's hover wash, the same 3% ink the chooser uses. */
 export const ROW_HOVER = "transition-colors duration-(--duration-fast) hover:bg-ink/[0.03]";

@@ -16,7 +16,7 @@ from decimal import Decimal
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from fastapi import APIRouter, Depends, Header, Path, Query, Request, Response
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.extraction import OutcomeTag
@@ -37,6 +37,7 @@ from apps.api.core.schemas import MAX_OFFSET
 from apps.api.core.stepup import ActionCode, ClientActionCode, client_confirmation
 from apps.api.crm import (
     call_ending,
+    corrections,
     export_tickets,
     lead_search,
     lens,
@@ -48,10 +49,12 @@ from apps.api.crm import (
 )
 from apps.api.crm import columns as lead_column_registry
 from apps.api.crm import find as find_module
+from apps.api.crm.add_lead import AddLeadIn, AddLeadOut, add_lead
 from apps.api.crm.attention import attention_queue
 from apps.api.crm.call_retention import call_retention
 from apps.api.crm.captured import (
     captured_fields,
+    is_name_field,
     lead_holder_fields,
     lead_unlisted,
     with_known_name,
@@ -80,6 +83,7 @@ from apps.api.crm.schemas import (
     CallWordsSoFarOut,
     CapturedFieldsOut,
     DashboardOut,
+    DetailCorrectionIn,
     ExportDownloadIn,
     FindCallOut,
     FindIn,
@@ -1447,6 +1451,33 @@ async def bulk_leads(
     )
 
 
+@router.post(
+    "/leads",
+    response_model=AddLeadOut,
+    openapi_extra=permission_meta("leads:write"),
+    summary="Add one person to the leads by hand; nobody is called",
+)
+async def add_one_lead(
+    payload: AddLeadIn,
+    session: Session,
+    request: Request,
+    principal: Principal = Depends(requires("leads:write")),
+) -> AddLeadOut:
+    assert principal.tenant_id is not None  # client realm; `requires()` resolves it
+    out = await add_lead(session, tenant_id=principal.tenant_id, request=payload)
+    if out.added:
+        await write_audit(
+            session,
+            action="lead.added",
+            actor=principal,
+            tenant_id=principal.tenant_id,
+            object_type="lead",
+            object_id=str(out.lead_id),
+            ip=client_request_ip(request),
+        )
+    return out
+
+
 @router.get("/leads/{lead_id}", response_model=LeadOut, openapi_extra=permission_meta("leads:read"))
 async def get_lead(
     lead_id: UUID, session: Session, _: Principal = Depends(requires("leads:read"))
@@ -1466,6 +1497,10 @@ async def get_lead_captured(
     """The core every lead carries first (`whyb_shared.lead_fields`), then the
     business fields of the version the lead was captured under, then any value from an
     earlier version — so a business moved to new fields still reads its old answers."""
+    return await _lead_captured(session, lead_id)
+
+
+async def _lead_captured(session: AsyncSession, lead_id: UUID) -> CapturedFieldsOut:
     lead = await service.get_lead(session, lead_id)
     agent_id = await service.lead_agent_id(session, lead_id)
     fields = await captured_fields(
@@ -1480,9 +1515,47 @@ async def get_lead_captured(
     # The lead's own name fills an empty name field, as on the call screen (L3-10): "Name:
     # Not said" on a lead called Anitha Reddy reads as a gap that is not there. Then the
     # list row's columns, so a detail the call page fills from the list is filled here too.
-    fields = with_known_name(fields, list_name=None, lead_name=lead.name)
     columns = await service.lead_list_columns(session, lead_id)
-    return CapturedFieldsOut(fields=with_list_columns(fields, columns=columns))
+    # A detail a person took away stays away: neither the name nor the list fills it again.
+    corrected = await corrections.standing(session, lead_id)
+    kept = {f.key: f.model_copy(update={"unlisted": None}) for f in fields if f.key in corrected}
+    filled = with_list_columns(
+        with_known_name(fields, list_name=None, lead_name=lead.name), columns=columns
+    )
+    shown = [kept.get(field.key, field) for field in filled]
+    return CapturedFieldsOut(fields=corrections.with_corrections(shown, corrected))
+
+
+@router.put(
+    "/leads/{lead_id}/captured/{key}",
+    response_model=CapturedFieldsOut,
+    openapi_extra=permission_meta("leads:write"),
+    summary="Correct one captured detail of a lead",
+)
+async def correct_lead_captured(
+    lead_id: UUID,
+    key: Annotated[str, Path(min_length=1, max_length=200)],
+    payload: DetailCorrectionIn,
+    session: Session,
+    principal: Principal = Depends(requires("leads:write")),
+) -> CapturedFieldsOut:
+    """The correction stands over every later call and is on the lead's timeline with who made
+    it (`crm/corrections`). A corrected name renames the lead, which is the name the agent
+    greets them by."""
+    shown = await _lead_captured(session, lead_id)
+    field = next((f for f in shown.fields if f.key == key), None)
+    if field is None:
+        raise ProblemError.not_found("Detail")
+    actor = str(principal.user_id)
+    changed = await corrections.correct(
+        session, lead_id, field, typed=payload.value, expected=payload.expected, actor=actor
+    )
+    if not changed:
+        return shown
+    name = corrections.typed_value(field, payload.value) if is_name_field(field) else None
+    renamed = await service.set_lead_name(session, lead_id, name=str(name)[:120]) if name else []
+    await service.emit_lead_updated(session, list(dict.fromkeys([lead_id, *renamed])))
+    return await _lead_captured(session, lead_id)
 
 
 _NOTES_LANGUAGE = (

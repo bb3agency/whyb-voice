@@ -14395,6 +14395,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/leads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add one person to the leads by hand; nobody is called */
+        post: operations["add_one_lead_v1_leads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/leads/bulk": {
         parameters: {
             query?: never;
@@ -14597,6 +14614,28 @@ export interface paths {
          */
         get: operations["get_lead_captured_v1_leads__lead_id__captured_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/leads/{lead_id}/captured/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Correct one captured detail of a lead
+         * @description The correction stands over every later call and is on the lead's timeline with who made
+         *     it (`crm/corrections`). A corrected name renames the lead, which is the name the agent
+         *     greets them by.
+         */
+        put: operations["correct_lead_captured_v1_leads__lead_id__captured__key__put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -19382,6 +19421,23 @@ export interface components {
             /** Voice Id */
             voice_id: string;
         };
+        /** AddLeadIn */
+        AddLeadIn: {
+            /** Name */
+            name?: string | null;
+            /** Phone */
+            phone: string;
+        };
+        /** AddLeadOut */
+        AddLeadOut: {
+            /** Added */
+            added: boolean;
+            /**
+             * Lead Id
+             * Format: uuid
+             */
+            lead_id: string;
+        };
         /**
          * AddLeadsIn
          * @description Exactly one of: named leads (a selection) or a `lens` (D-893 F2: the one lead
@@ -23074,9 +23130,9 @@ export interface components {
         };
         /**
          * CallGroupOut
-         * @description One caller, outcome or agent and its calls in the range. A caller is its lead, or
-         *     the number when no lead was filed; the number itself is never sent, only its last two
-         *     digits (`number_tail`).
+         * @description One caller, outcome or agent and its calls in the range. A caller is one number,
+         *     whichever agents they spoke with, shown by its latest lead; the number itself is never
+         *     sent, only its last two digits (`number_tail`).
          */
         CallGroupOut: {
             /** Answered */
@@ -25247,8 +25303,11 @@ export interface components {
          *     (D-889); `value` is then null, because the nearest choice would have been wrong.
          */
         CapturedFieldOut: {
+            /** Choices */
+            choices?: string[];
             /** Core */
             core: boolean;
+            correction?: components["schemas"]["CorrectionOut"] | null;
             /** Current */
             current: boolean;
             /** Key */
@@ -28171,6 +28230,25 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /**
+         * CorrectionOut
+         * @description A detail a person corrected on the lead's page (`crm/corrections.py`).
+         */
+        CorrectionOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** By */
+            by?: string | null;
+            /** Heard */
+            heard?: unknown;
+            /** Heard Call Id */
+            heard_call_id?: string | null;
+            /** Value */
+            value?: unknown;
+        };
         /** CostAttestIn */
         CostAttestIn: {
             /** Effective From */
@@ -29441,6 +29519,16 @@ export interface components {
             kind: "campaign" | "line";
             /** Name */
             name: string;
+        };
+        /**
+         * DetailCorrectionIn
+         * @description One captured detail as a person corrects it (`PUT /v1/leads/{id}/captured/{key}`).
+         */
+        DetailCorrectionIn: {
+            /** Expected */
+            expected?: unknown;
+            /** Value */
+            value?: string | null;
         };
         /** DiagnosisStepOut */
         DiagnosisStepOut: {
@@ -31872,9 +31960,13 @@ export interface components {
             pause_reason?: "account_reopened" | null;
             /** Problems */
             problems: components["schemas"]["ProblemOut"][];
+            /** Rules */
+            rules: string[];
             settings: components["schemas"]["Settings"];
             /** Starter */
             starter: ("call_new_leads" | "qualify_new_leads" | "missed_call_callback" | "appointment_reminder" | "payment_reminder" | "win_back") | "campaign_whatsapp" | null;
+            /** Starts When */
+            starts_when: string;
             /**
              * Status
              * @enum {string}
@@ -31991,6 +32083,8 @@ export interface components {
             /** Needs */
             needs: ("outbound_agent" | "whatsapp_template")[];
             settings: components["schemas"]["Settings"];
+            /** Starts When */
+            starts_when: string;
             /** Steps */
             steps: (components["schemas"]["CallStepOut"] | components["schemas"]["DecideStepOut"] | components["schemas"]["WaitStepOut"] | components["schemas"]["WhatsAppStepOut"] | components["schemas"]["AssignStepOut"] | components["schemas"]["SetStatusStepOut"] | components["schemas"]["TellTeamStepOut"] | components["schemas"]["ActionStepOut"] | components["schemas"]["EndStepOut"])[];
             /** Trigger */
@@ -78177,6 +78271,39 @@ export interface operations {
             };
         };
     };
+    add_one_lead_v1_leads_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddLeadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddLeadOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     bulk_leads_v1_leads_bulk_post: {
         parameters: {
             query?: {
@@ -78522,6 +78649,42 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapturedFieldsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    correct_lead_captured_v1_leads__lead_id__captured__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lead_id: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DetailCorrectionIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

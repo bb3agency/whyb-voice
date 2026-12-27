@@ -191,6 +191,7 @@ from apps.api.core.observability import set_span_attributes, span, tracing_enabl
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
+from apps.api.crm.corrections import CORRECTED_KEYS_SQL, CORRECTED_VALUES_SQL
 from apps.api.crm.cut_short import cut_short_sql, was_cut_short
 from apps.api.crm.note_language import ENGLISH, read_language, said_after
 from apps.api.crm.outcomes import CallFacts, derive_outcome, hint_of, talked_through
@@ -4805,11 +4806,14 @@ async def _upsert_lead(
                     "now(), now()) "
                     "ON CONFLICT (tenant_id, phone_e164, agent_id) DO UPDATE SET "
                     f"  data = CASE WHEN {_LEAD_CALL_IS_LATEST} "
-                    "    THEN leads.data || EXCLUDED.data ELSE EXCLUDED.data || leads.data END, "
+                    "    THEN leads.data || EXCLUDED.data ELSE EXCLUDED.data || leads.data END "
+                    # Over both: what a person corrected on the lead stands (`crm/corrections`).
+                    f"    || {CORRECTED_VALUES_SQL}, "
                     # The caller's own words behind a translated detail go with the call
                     # whose detail stood (D-1221).
-                    f"  data_said = CASE WHEN {_LEAD_CALL_IS_LATEST} "
-                    f"    THEN {_SAID_BY_NEWER} ELSE {_SAID_BY_OLDER} END, "
+                    f"  data_said = NULLIF((CASE WHEN {_LEAD_CALL_IS_LATEST} "
+                    f"    THEN {_SAID_BY_NEWER} ELSE {_SAID_BY_OLDER} END) "
+                    f"    - {CORRECTED_KEYS_SQL}, '{{}}'::jsonb), "
                     f"  schema_version = CASE WHEN {_LEAD_CALL_IS_LATEST} "
                     "    THEN EXCLUDED.schema_version ELSE leads.schema_version END, "
                     # A name a call heard only fills a lead that has none. The one it

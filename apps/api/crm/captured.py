@@ -95,7 +95,7 @@ async def holder_fields(
     return {cid: holder.fields for cid, holder in (await call_holders(session, call_ids)).items()}
 
 
-def _humanised(key: str) -> str:
+def humanised(key: str) -> str:
     return key.replace("_", " ").strip().capitalize() or key
 
 
@@ -182,7 +182,7 @@ async def captured_fields(
             _with_choices(
                 CapturedFieldOut(
                     key=key,
-                    label=earlier.label if earlier else _humanised(key),
+                    label=earlier.label if earlier else humanised(key),
                     type=earlier.type if earlier else "text",
                     core=False,
                     current=key in newest_keys,
@@ -195,8 +195,10 @@ async def captured_fields(
 
 
 def _with_choices(out: CapturedFieldOut, field: ExtractionField | None) -> CapturedFieldOut:
-    if field is not None and field.type == "enum":
-        out._choices = tuple(field.enum_values or ())
+    if field is not None:
+        out._reason = field.reason
+        if field.type == "enum":
+            out.choices = list(field.enum_values or [])
     return out
 
 
@@ -313,7 +315,7 @@ def _list_value(field: CapturedFieldOut, cell: str) -> Any:
     if field.type == "bool":
         return _LIST_YES_NO.get(cell.lower())
     if field.type == "enum":
-        return next((c for c in field._choices if c.strip().lower() == cell.lower()), None)
+        return next((c for c in field.choices if c.strip().lower() == cell.lower()), None)
     iso = _LIST_ISO_DATE_RE.fullmatch(cell)
     dmy = _LIST_DMY_DATE_RE.fullmatch(cell)
     try:
@@ -374,7 +376,7 @@ def unclear_fields(errors: Any, fields: list[CapturedFieldOut]) -> list[UnclearF
         out.append(
             UnclearFieldOut(
                 key=key,
-                label=field.label if field is not None else _humanised(key),
+                label=field.label if field is not None else humanised(key),
                 kind=kind,
                 reason=_UNCLEAR_WORDS[kind],
             )
@@ -446,6 +448,7 @@ __all__ = [
     "call_holders",
     "captured_fields",
     "holder_fields",
+    "humanised",
     "is_name_field",
     "lead_holder_fields",
     "lead_unlisted",

@@ -184,24 +184,34 @@ async def _existing_lead(session: AsyncSession, *, phone: str, agent_id: UUID) -
 async def _make_lead(tenant_id: UUID, *, phone: str, agent_id: UUID, name: str | None) -> UUID:
     """The person's lead, committed on its own (see the module docstring)."""
     async with tenant_session(tenant_id) as lead_session:
-        lead_id = uuid7()
-        row = (
-            await lead_session.execute(
-                text(_MAKE_LEAD),
-                {"id": lead_id, "tid": tenant_id, "aid": agent_id, "phone": phone, "name": name},
-            )
-        ).scalar_one_or_none()
-        if row is None:
-            raise ProblemError.business_rule(
-                "one_call_lead_deleted",
-                "This person's record was deleted, so they cannot be called from here.",
-            )
-        made = UUID(str(row))
-        await register_planned_work(lead_session, tenant_id=tenant_id)
-        if made == lead_id:
-            # The client's CRM hears about a new lead the way it does for every other door.
-            await service.emit_lead_created(lead_session, [made])
+        made, _new = await make_lead(
+            lead_session, tenant_id=tenant_id, phone=phone, agent_id=agent_id, name=name
+        )
         return made
+
+
+async def make_lead(
+    session: AsyncSession, *, tenant_id: UUID, phone: str, agent_id: UUID, name: str | None
+) -> tuple[UUID, bool]:
+    """A lead a person of the account typed in, and whether it is new."""
+    lead_id = uuid7()
+    row = (
+        await session.execute(
+            text(_MAKE_LEAD),
+            {"id": lead_id, "tid": tenant_id, "aid": agent_id, "phone": phone, "name": name},
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        raise ProblemError.business_rule(
+            "one_call_lead_deleted",
+            "This person's record was deleted, so they cannot be called from here.",
+        )
+    made = UUID(str(row))
+    await register_planned_work(session, tenant_id=tenant_id)
+    if made == lead_id:
+        # The client's CRM hears about a new lead the way it does for every other door.
+        await service.emit_lead_created(session, [made])
+    return made, made == lead_id
 
 
 async def _gate_new_person(

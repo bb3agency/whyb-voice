@@ -63,6 +63,11 @@ export function CapturedDetails({ detail }: { detail: CallDetail }) {
                   {unlistedWords(field) && (
                     <span className="block text-meta font-normal text-ink-faint">{UNLISTED_NOTE}</span>
                   )}
+                  {field.correction && (
+                    <span className="block text-meta font-normal text-ink-faint">
+                      Corrected on the lead to: {capturedValue({ ...field, value: field.correction.value }) ?? "nothing"}
+                    </span>
+                  )}
                   {from && <span className="block text-meta font-normal text-ink-faint">{from}</span>}
                 </dd>
                 {review && <dd className="text-meta text-warn">{review}</dd>}

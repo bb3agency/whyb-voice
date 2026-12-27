@@ -539,6 +539,10 @@ def _span(minutes: int) -> str:
     return "a minute" if minutes == 1 else f"{minutes} minutes"
 
 
+def _days(offset: int) -> str:
+    return "1 day" if abs(offset) == 1 else f"{abs(offset)} days"
+
+
 def _wait_s(seconds: int) -> str:
     if seconds == 0:
         return "straight away"
@@ -570,7 +574,7 @@ def summary(step: AnyStep, names: Names) -> str:
     if isinstance(step, WaitStep):
         if step.until_field is not None:
             side = "before" if step.offset_days < 0 else "after"
-            when = "" if step.offset_days == 0 else f"{abs(step.offset_days)} day(s) {side} "
+            when = "" if step.offset_days == 0 else f"{_days(step.offset_days)} {side} "
             return f"Wait until {when}the lead's {step.until_field.replace('_', ' ')}"
         minutes = (step.minutes or 0) + (step.hours or 0) * 60 + (step.days or 0) * 1440
         return f"Wait {_span(minutes)}"
@@ -588,25 +592,68 @@ def summary(step: AnyStep, names: Names) -> str:
 
 
 def starts_when(trigger: AnyTrigger) -> str:
-    """What starts a Follow-up, as one plain line for the list and for Pip."""
+    """What starts a Follow-up, as one plain line for the list, its own page and for Pip:
+    everything that narrows it is said, or a person waits for calls it will never make."""
+    return _event(trigger) + _narrowed(trigger.only_if)
+
+
+def _event(trigger: AnyTrigger) -> str:
     if isinstance(trigger, NewLeadTrigger):
         return "A new lead arrives" + ("" if trigger.source_ids is None else " from chosen sources")
     if isinstance(trigger, CallEndedTrigger):
+        which = {"inbound": "An incoming call", "outbound": "A call we made", "both": "A call"}
+        call = which[trigger.calls]
         if trigger.campaign_ids is not None:
             which_campaign = "campaign" if len(trigger.campaign_ids) == 1 else "campaigns"
-            return f"A call of the chosen {which_campaign} ends"
-        if trigger.inbound_line_ids is not None:
+            call = f"A call of the chosen {which_campaign}"
+        elif trigger.inbound_line_ids is not None:
             which_line = "line" if len(trigger.inbound_line_ids) == 1 else "lines"
-            return f"A call to the chosen inbound {which_line} ends"
-        which = {"inbound": "An incoming call", "outbound": "A call we made", "both": "A call"}
-        return f"{which[trigger.calls]} ends"
+            call = f"A call to the chosen inbound {which_line}"
+        elif trigger.agent_ids is not None:
+            call += " of the chosen agent" + ("" if len(trigger.agent_ids) == 1 else "s")
+        if trigger.outcomes == ["missed"]:
+            return f"{call} is missed"
+        return f"{call} ends" + ("" if trigger.outcomes is None else " with a chosen result")
     if isinstance(trigger, LeadDateTrigger):
         field = trigger.field.replace("_", " ")
         if trigger.offset_days == 0:
             return f"On the lead's {field}"
         side = "before" if trigger.offset_days < 0 else "after"
-        return f"{abs(trigger.offset_days)} day(s) {side} the lead's {field}"
+        return f"{_days(trigger.offset_days)} {side} the lead's {field}"
     return "You start it for chosen leads"
+
+
+def _narrowed(only_if: OnlyIf | None) -> str:
+    if only_if is None:
+        return ""
+    held = []
+    if only_if.lead_status is not None:
+        held.append("the lead is at a chosen stage")
+    if only_if.source_ids is not None:
+        held.append("the lead came from a chosen source")
+    if only_if.field is not None:
+        held.append(f"the lead's {only_if.field.key.replace('_', ' ')} is {only_if.field.equals}")
+    return f", only when {' and '.join(held)}" if held else ""
+
+
+def rules(settings: Settings) -> list[str]:
+    """How this one goes on and ends where that is not how every Follow-up does: only Pip sets
+    these, so its page is where a person reads them back."""
+    usual = Settings()
+    said = []
+    if not settings.stop_on_reply:
+        said.append("It goes on when they reply")
+    if not settings.stop_on_won_lost:
+        said.append("It goes on when the lead is won or lost")
+    if settings.again == "never":
+        said.append("Each lead goes through it once")
+    elif settings.again == "after_30_days":
+        said.append("The same lead can start again after 30 days")
+    if settings.max_days != usual.max_days:
+        said.append(f"It ends after {_span(settings.max_days * 1440)} at the latest")
+    if settings.starts_per_hour is not None:
+        said.append(f"At most {settings.starts_per_hour} start in an hour")
+    return said
 
 
 def clock(value: str) -> time:
@@ -649,6 +696,7 @@ __all__ = [
     "load_steps",
     "load_trigger",
     "parse_steps",
+    "rules",
     "shape_problems",
     "starts_when",
     "step_by_id",

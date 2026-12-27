@@ -19,7 +19,7 @@ import {
 import { openAssistant } from "@/lib/copilot/launcher";
 import { lookup } from "@/lib/lookup";
 
-import { NEED_FIXES, triggerWords } from "./followUpCopy";
+import { NEED_FIXES } from "./followUpCopy";
 
 /** What "New Follow-up" puts in Pip's ask box. Prefilled, never sent. */
 export const NEW_FOLLOW_UP_PROMPT = "Make a new Follow-up. Describe what should happen to a lead: ";
@@ -149,7 +149,7 @@ export function Starters({
                       <span className="block text-meta text-ink-muted">{starter.description}</span>
                     </span>
                     <span className="text-meta text-ink-muted sm:max-w-[40%] sm:text-right">
-                      {triggerWords(starter.trigger)} · {starter.steps.length}{" "}
+                      {starter.starts_when} · {starter.steps.length}{" "}
                       {starter.steps.length === 1 ? "step" : "steps"}
                     </span>
                     <span aria-hidden className="shrink-0 font-emphasis text-meta text-brand-strong">

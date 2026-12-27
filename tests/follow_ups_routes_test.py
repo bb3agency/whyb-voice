@@ -68,6 +68,8 @@ async def test_create_edit_publish_and_the_lifecycle() -> None:
         body = edited.json()
         assert body["name"] == "Warm up v2" and body["has_unpublished_changes"] is True
         assert body["steps"][0]["summary"] == "Wait 30 minutes"
+        assert body["starts_when"] == "You start it for chosen leads"
+        assert body["rules"] == ["It ends after 5 days at the latest"]
 
         changed = await http.post(
             f"/v1/follow-ups/{made['id']}/publish",

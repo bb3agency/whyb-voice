@@ -183,6 +183,16 @@ export function useEditLead(session: Session) {
   });
 }
 
+/** One person added by hand; a number already on file answers with the lead it has. */
+export function useAddLead(session: Session) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas["AddLeadIn"]) =>
+      apiRequest<Schemas["AddLeadOut"]>(session, "/v1/leads", { method: "POST", body }),
+    onSuccess: ({ lead_id }) => invalidateEditedLead(client, session.orgSlug, lead_id),
+  });
+}
+
 /**
  * The saved lead on every page and row already on screen, until the re-read `invalidateEditedLead`
  * asks for lands. Without it a control shows its new value while it saves, falls back to the old one

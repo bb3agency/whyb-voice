@@ -85,7 +85,9 @@ async def _out(session: AsyncSession, row: service.Row) -> FollowUpOut:
         pause_reason=row.pause_reason,  # type: ignore[arg-type]
         starter=row.starter,  # type: ignore[arg-type]
         trigger=row.trigger,
+        starts_when=d.starts_when(row.trigger),
         settings=row.settings,
+        rules=d.rules(row.settings),
         steps=[_step_out(s, names) for s in row.steps],
         has_unpublished_changes=row.has_unpublished_changes,
         live_version=(
@@ -167,6 +169,7 @@ async def list_starters(session: Session, _: Reader) -> FollowUpStartersOut:
                 name=s.name,
                 description=s.description,
                 trigger=s.trigger,
+                starts_when=d.starts_when(s.trigger),
                 steps=[_step_out(step, names) for step in s.steps],
                 settings=s.settings,
                 available=s.available,

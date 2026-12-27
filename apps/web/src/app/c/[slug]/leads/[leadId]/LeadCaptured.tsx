@@ -1,11 +1,16 @@
 "use client";
 
+import { useState } from "react";
+
 import { Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { ProblemNotice, Skeleton } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
+import { useWriteAccess } from "@/lib/api/hooks";
 import { useLeadCaptured } from "@/lib/api/leadFields";
 import { UNLISTED_NOTE, capturedValue, expectedButUnsaid, unlistedWords } from "@/lib/leadLabels";
+
+import { CorrectButton, CorrectDetail, CorrectionNote } from "./CorrectDetail";
 
 /**
  * What the agents captured about this person, under the labels the business uses
@@ -19,10 +24,16 @@ import { UNLISTED_NOTE, capturedValue, expectedButUnsaid, unlistedWords } from "
  * listed at all. The lead's own name fills
  * an empty name field on the server (`crm/captured.with_known_name`).
  *
+ * A detail heard wrongly is corrected here, and one learned some other way is filled in from
+ * its "Not mentioned" chip. A detail somebody took away stays listed, or nobody could tell it
+ * from one never given.
+ *
  * Its own read, so a failure here says so in place and leaves the rest of the lead alone.
  */
 export function LeadCaptured({ session, leadId }: { session: Session; leadId: string }) {
   const captured = useLeadCaptured(session, leadId);
+  const write = useWriteAccess(session, "leads:write", "correct a detail");
+  const [open, setOpen] = useState<string | null>(null);
   if (captured.isLoading)
     return (
       <Panel>
@@ -44,8 +55,8 @@ export function LeadCaptured({ session, leadId }: { session: Session; leadId: st
   const fields = captured.data.fields;
   if (!fields.length) return null;
   const shown = (field: (typeof fields)[number]) => capturedValue(field) ?? unlistedWords(field);
-  const given = fields.filter((field) => shown(field) !== null);
-  const unmentioned = fields.filter((field) => expectedButUnsaid(field, shown(field)));
+  const given = fields.filter((field) => shown(field) !== null || field.correction || field.key === open);
+  const unmentioned = fields.filter((field) => !given.includes(field) && expectedButUnsaid(field, shown(field)));
   return (
     <Section panel title="What they told you">
       <div className="space-y-3">
@@ -62,8 +73,16 @@ export function LeadCaptured({ session, leadId }: { session: Session; leadId: st
                   {!field.current && <span className="text-ink-faint"> · No longer asked</span>}
                 </dt>
                 <dd className="break-words text-body font-semibold text-ink">
-                  {shown(field)}
-                  {unlistedWords(field) && <span className="block text-meta font-normal text-ink-faint">{UNLISTED_NOTE}</span>}
+                  {field.key === open ? (
+                    <CorrectDetail session={session} leadId={leadId} field={field} onDone={() => setOpen(null)} />
+                  ) : (
+                    <>
+                      {shown(field) ?? <span className="font-normal text-ink-muted">Taken away</span>}
+                      {write.allowed && <CorrectButton label={field.label} onClick={() => setOpen(field.key)} />}
+                      {unlistedWords(field) && <span className="block text-meta font-normal text-ink-faint">{UNLISTED_NOTE}</span>}
+                      <CorrectionNote field={field} />
+                    </>
+                  )}
                 </dd>
               </div>
             ))}
@@ -73,8 +92,19 @@ export function LeadCaptured({ session, leadId }: { session: Session; leadId: st
           <ul aria-label="Not mentioned" className="flex flex-wrap items-center gap-1.5 text-meta">
             <li className="text-ink-faint">Not mentioned:</li>
             {unmentioned.map((field) => (
-              <li key={field.key} className="rounded-md bg-surface-muted px-2 py-0.5 text-ink-muted">
-                {field.label}
+              <li key={field.key}>
+                {write.allowed ? (
+                  <button
+                    type="button"
+                    aria-label={`Fill in ${field.label}`}
+                    onClick={() => setOpen(field.key)}
+                    className="press rounded-md bg-surface-muted px-2 py-0.5 text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+                  >
+                    {field.label}
+                  </button>
+                ) : (
+                  <span className="rounded-md bg-surface-muted px-2 py-0.5 text-ink-muted">{field.label}</span>
+                )}
               </li>
             ))}
           </ul>

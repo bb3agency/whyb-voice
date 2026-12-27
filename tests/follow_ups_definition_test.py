@@ -125,7 +125,7 @@ def test_untyped_steps_come_back_as_problems_named_by_step() -> None:
         ({"id": "s1", "kind": "wait", "minutes": 7}, "Wait 7 minutes"),
         (
             {"id": "s1", "kind": "wait", "until_field": "visit_date", "offset_days": -1},
-            "Wait until 1 day(s) before the lead's visit date",
+            "Wait until 1 day before the lead's visit date",
         ),
         (
             {"id": "s1", "kind": "wait", "until_field": "visit_date"},
@@ -251,3 +251,66 @@ def test_the_ceiling_is_code_and_a_lowered_limit_still_loads_what_was_saved(
         d.load_settings({"max_days": 401})
     monkeypatch.setattr(get_settings(), "follow_up_max_days", 7)
     assert d.load_settings({"max_days": 30}).max_days == 30
+
+
+@pytest.mark.parametrize(
+    ("trigger", "words"),
+    [
+        ({"kind": "new_lead"}, "A new lead arrives"),
+        (
+            {"kind": "call_ended", "calls": "inbound", "outcomes": ["missed"]},
+            "An incoming call is missed",
+        ),
+        (
+            {"kind": "call_ended", "inbound_line_ids": [str(uuid.uuid4())], "outcomes": ["missed"]},
+            "A call to the chosen inbound line is missed",
+        ),
+        (
+            {"kind": "call_ended", "campaign_ids": [str(uuid.uuid4())], "outcomes": ["hot"]},
+            "A call of the chosen campaign ends with a chosen result",
+        ),
+        (
+            {"kind": "call_ended", "calls": "both", "agent_ids": [str(uuid.uuid4())]},
+            "A call of the chosen agent ends",
+        ),
+        (
+            {"kind": "lead_date", "field": "visit_date", "offset_days": -1},
+            "1 day before the lead's visit date",
+        ),
+        (
+            {
+                "kind": "new_lead",
+                "only_if": {
+                    "lead_status": ["interested"],
+                    "field": {"key": "area", "equals": "Miyapur"},
+                },
+            },
+            "A new lead arrives, only when the lead is at a chosen stage and the lead's area is "
+            "Miyapur",
+        ),
+    ],
+)
+def test_what_starts_it_says_everything_that_narrows_it(
+    trigger: dict[str, object], words: str
+) -> None:
+    assert d.starts_when(d.load_trigger(trigger)) == words
+
+
+def test_its_page_says_where_it_is_not_as_usual() -> None:
+    """Only Pip sets these, so an owner reads them back nowhere else."""
+    assert d.rules(d.Settings()) == []
+    assert d.rules(
+        d.Settings(
+            stop_on_reply=False,
+            stop_on_won_lost=False,
+            again="never",
+            max_days=3,
+            starts_per_hour=20,
+        )
+    ) == [
+        "It goes on when they reply",
+        "It goes on when the lead is won or lost",
+        "Each lead goes through it once",
+        "It ends after 3 days at the latest",
+        "At most 20 start in an hour",
+    ]

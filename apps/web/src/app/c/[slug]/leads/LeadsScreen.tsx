@@ -6,7 +6,7 @@ import { useCallback, useEffect, useId, useMemo, useState, useRef } from "react"
 import { flushSync } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { useIsMutating } from "@tanstack/react-query";
-import { Columns3, Download, ListChecks, SquareKanban, TableProperties } from "lucide-react";
+import { Columns3, Download, ListChecks, SquareKanban, TableProperties, UserPlus } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { FilterToolbar, type ActiveFilter } from "@/components/arc/filter-toolbar";
@@ -59,6 +59,7 @@ import { useReadAhead } from "@/lib/readAhead";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { useStageLabel } from "@/lib/api/leadStages";
 
+import { AddLead } from "./AddLead";
 import { AddToCampaign, AddedNotice, type AddedToCampaign } from "./AddToCampaign";
 import {
   START_FOLLOW_UP_PARAM,
@@ -367,13 +368,21 @@ export function LeadsScreen() {
   });
 
   const { orgSlug } = session;
+  const [adding, setAdding] = useState(false);
   const addSource = useMemo(
     () => (
-      <Link href={href(`/c/${orgSlug}/lead-sources`)} className={SECONDARY_BUTTON}>
-        Set up Sources and hours
-      </Link>
+      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+        <Link href={href(`/c/${orgSlug}/lead-sources`)} className={SECONDARY_BUTTON}>
+          Set up Sources and hours
+        </Link>
+        {mayEditLead.allowed ? (
+          <button type="button" className={TEXT_ACTION} onClick={() => setAdding(true)}>
+            Add one by hand
+          </button>
+        ) : null}
+      </div>
     ),
-    [href, orgSlug],
+    [href, orgSlug, mayEditLead.allowed],
   );
 
   const plan = (planId: string, onDismiss: () => void) => (
@@ -501,6 +510,9 @@ export function LeadsScreen() {
   const besideTabs = !exportAccess.reason && !mayEditLead.reason && unavailable === null;
 
   const more: MenuItem[] = [
+    ...(mayEditLead.allowed
+      ? [{ id: "add", label: `Add a ${nouns.lead}`, icon: <UserPlus className="h-4 w-4" />, onSelect: () => setAdding(true) }]
+      : []),
     {
       id: "export",
       label: "Export CSV",
@@ -564,6 +576,7 @@ export function LeadsScreen() {
   return (
     <PageStack>
       <CampaignTop list />
+      <AddLead open={adding} onClose={() => setAdding(false)} />
       <PageTop
         actions={nobodyYet || (leads.error && !leads.data) ? undefined : (
           <>
