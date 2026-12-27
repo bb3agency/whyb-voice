@@ -97,6 +97,7 @@ from apps.api.kb.models import (
 )
 from apps.api.kb.structured_text import PARSER_VERSION, looks_like_markdown, read_markdown
 from apps.api.kb.uploads import enqueue_ingest
+from apps.api.retrieval.query_terms import WORD
 from apps.workers.document_ocr import OcrImage, PaidOcrUnusableError, ocr_images
 from apps.workers.document_pictures import read_pictures, reading_paused
 from apps.workers.document_text import assemble, read_document
@@ -1609,6 +1610,36 @@ async def _answers_with_the_front_page(url: str, page: bytes) -> bool:
     return held is not None and page_digest(held) == page_digest(page)
 
 
+#: From this share of a page's words already held, it is the page we read before, changed.
+_SAME_PAGE_SHARE: Final = 0.5
+
+_HELD_WORDS_SQL: Final = (
+    "SELECT string_agg(d.content, ' ' ORDER BY d.idx) FROM kb_documents d "
+    "JOIN kb_uploads u ON u.source_id = d.source_id WHERE u.id = :id"
+)
+
+
+def _runs(words: str) -> list[tuple[str, ...]]:
+    """Each three words in a row, so a word two unrelated pages share does not count."""
+    said = [word.casefold() for word in WORD.findall(words)]
+    return [tuple(said[at : at + 3]) for at in range(max(1, len(said) - 2))] if said else []
+
+
+async def _was_the_front_page(*, tenant_id: UUID, upload_id: UUID, page: bytes) -> bool:
+    """Did the owner link another address of the front page (`/index.html`, `/en`, `/?ref=1`)? It
+    then reads the same as `/` on every day, and its changes are changes. Told apart from an
+    address that is gone by the words we hold of it, which a removed price list does not share
+    with a front page beyond its menu."""
+    from apps.workers.kb_read import page_text
+
+    async with tenant_session(tenant_id) as session:
+        held = await session.scalar(text(_HELD_WORDS_SQL), {"id": upload_id})
+    # Taken apart, since a page of many blocks is slow to read and this is the event loop.
+    now = _runs(await asyncio.to_thread(page_text, page))
+    before = set(_runs(held or ""))
+    return bool(now) and sum(run in before for run in now) >= _SAME_PAGE_SHARE * len(now)
+
+
 async def _recheck_link(
     *,
     upload_id: UUID,
@@ -1634,6 +1665,7 @@ async def _recheck_link(
         and known_digest is not None
         and page_digest(fetched) != known_digest
         and await _answers_with_the_front_page(url, fetched)
+        and not await _was_the_front_page(tenant_id=tenant_id, upload_id=upload_id, page=fetched)
     ):
         fetched = None
     async with tenant_session(tenant_id) as session:

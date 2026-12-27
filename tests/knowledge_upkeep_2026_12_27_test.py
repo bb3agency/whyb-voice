@@ -214,6 +214,39 @@ async def test_a_page_that_stops_opening_says_so_until_it_opens_again(
     assert (await check(page))["read_detail"] is None
 
 
+@pytest.mark.parametrize("path", ["index.html", "?ref=whatsapp"])
+async def test_another_address_of_the_front_page_goes_on_being_followed(
+    s3: FakeS3, monkeypatch: pytest.MonkeyPatch, path: str
+) -> None:
+    """It answers like the front page because it is the front page, on the day it was linked too."""
+    tenant_id = await _tenant()
+
+    def page(price: int) -> bytes:
+        words = f"Welcome to Sri Sai Homes in Kompally. A plot costs {price} rupees a yard."
+        return f"<html><body><p>{words}</p></body></html>".encode()
+
+    row = await _link(tenant_id, monkeypatch, page(300))
+
+    async def fetched(url: str) -> bytes | None:
+        return page(350)
+
+    monkeypatch.setattr(kb_ingest, "fetch_page", fetched)
+    async with tenant_session(tenant_id) as session:
+        digest = await session.scalar(
+            text("SELECT content_digest FROM kb_uploads WHERE id = :u"), {"u": row["id"]}
+        )
+    changed = await kb_ingest._recheck_link(
+        upload_id=UUID(str(row["id"])),
+        tenant_id=tenant_id,
+        url=f"https://example.com/{path}",
+        known_digest=digest,
+        name="Opening hours",
+    )
+    assert changed, "the new price never reached the agents"
+    async with tenant_session(tenant_id) as session:
+        assert (await uploads.get_upload(session, UUID(str(row["id"]))))["read_detail"] is None
+
+
 async def test_a_file_with_marks_nobody_can_see_is_read_without_them(s3: FakeS3) -> None:
     """A number copied out of a phone's contacts comes wrapped in U+202A and U+202C."""
     tenant_id = await _tenant()
