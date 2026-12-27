@@ -1335,7 +1335,12 @@ swap_service() {
   #
   # This is a RECREATE: compose stops the old container and starts the new one, 16 seconds without
   # an api on the production host (27 Dec 2026). `swap_beside` is what fills them.
-  compose up -d --no-deps "$service"
+  #
+  # The api may take 95s to finish what it is answering (compose.prod.yml). With the copy serving,
+  # nobody waits for that. Without one its door is closed meanwhile, so it gets 30.
+  local -a patience=(--timeout 30)
+  if (( STANDBY_SERVES )); then patience=(); fi
+  compose up -d --no-deps ${patience[@]+"${patience[@]}"} "$service"
   wait_healthy "$service"
 }
 
