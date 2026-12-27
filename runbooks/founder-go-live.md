@@ -4,6 +4,8 @@ Every key, setting and vendor step left before WHYB Voice takes real calls and p
 top; tick each line when done. **Secrets are typed by the founder, only into the admin console**: never
 in a chat, a file or the server's `.env`. Nothing new goes into `.env`.
 
+Once clients are on it, `everyday.md` says what to press for the ordinary things.
+
 State on 19 Dec 2026. "After the next release" means the live version does not have it yet.
 
 ## A. The first real call

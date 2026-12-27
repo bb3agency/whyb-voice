@@ -6,7 +6,7 @@
 
 The database goes back to a moment, and with it everybody who was erased, asked not to be called
 or withdrew their consent after that moment. The only record of them is the cluster the restore
-replaced (`runbooks/database-restore.md` §3 keeps it, §9 opens it read-only on another port). This
+replaced (`runbooks/database-restore.md` §3 keeps it, §8 opens it read-only on another port). This
 reads that one and writes the restored one, through `DATABASE_URL`'s own role in both, so every row
 is read and written under its client's RLS:
 
