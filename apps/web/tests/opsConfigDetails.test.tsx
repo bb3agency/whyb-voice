@@ -70,3 +70,28 @@ describe("a dollar rate far from the last known one", () => {
     expect(sent).toEqual(["set_config:usd_inr_rate", "set_config_far_rate:usd_inr_rate"]);
   });
 });
+
+describe("a list of choices that holds one the platform no longer has", () => {
+  it("shows it, so it can be taken out and the rest kept", async () => {
+    const paused: ConfigField = {
+      ...FIELD,
+      key: "healer_paused_playbooks",
+      kind: "string",
+      value: "engine_webhooks,outbox_replay",
+      default: "",
+      label: "Paused repairs",
+      options: [{ value: "outbox_replay", label: "Failed background jobs", hint: null, provider: null, unavailable_reason: null }] as ConfigField["options"],
+      control: { ...FIELD.control, kind: "multi_select", multiple: true, risk: "normal", risk_reason: null },
+    };
+    const { calls } = renderAdminPage(<ConfigForm field={paused} basis={'"0"'} onDone={() => {}} onWritten={() => {}} />, {
+      "PUT /v1/ops/config/healer_paused_playbooks": problem(503, { title: "Not now", detail: "Not now." }),
+    });
+    const stray = screen.getByRole<HTMLInputElement>("checkbox", { name: /engine_webhooks/ });
+    expect(stray.checked).toBe(true);
+    fireEvent.click(stray);
+    fireEvent.click(screen.getByRole("button", { name: "Correcting a mistake" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save change" }));
+    await waitFor(() => expect(calls.some((call) => call.method === "PUT")).toBe(true));
+    expect(JSON.parse(calls.find((call) => call.method === "PUT")!.body ?? "{}")).toMatchObject({ value: "outbox_replay" });
+  });
+});
