@@ -40,6 +40,10 @@ company's support desk.
 | A9 | Account address changed | an operator, or an owner (D-1232), changes a client's billing (notice) address (`workers/account_closure.py`) | the PREVIOUS address | SEC |
 | A10 | Billing address code | an owner asks to change the account's billing address (`workers/billing_address_code.py`, D-1232) | the NEW address | SEC |
 | A11 | Password changed | a password is reset by link, or changed while signed in (`authn/service.tell_account_changed`) | the login's own address, both realms | SEC |
+| A13 | New address code | a person asks to move their own login to another address (`authn/email_change.py`) | the NEW address | SEC |
+| A14 | Email change asked | the same, once for each new address | the login's address until then | SEC |
+| A15 | Email changed | the code was entered: the login has the new address, other devices are signed out, Google and old reset links no longer work | the address it had | SEC |
+| A16 | Address already has an account | somebody asks to move their login to an address that has one | that address | SEC |
 | A12 | Google sign-in added | a Google account is linked to a login that existed before (`authn/google._link`) | the login's own address | SEC |
 
 ### Account and product (`NOT`)
@@ -182,6 +186,10 @@ Footer reason lines:
 | A8 | Set up your {Product} administrator account | Set up your administrator account | You have an administrator account on {Product}. Set a password to finish. | Set your password | Works once, expires in one hour; if it expires, ask for another. |
 | A9 | Your {Product} notice address changed | Your notice address changed | Account notices for {business} now go to a different address, so this is the last one sent here. | (none: the reader may no longer have access) | Reply or telephone us straight away; we will change it back and check who asked. Neither address is named. |
 | L3 | Your code for caller alerts | Confirm this address | Someone at {business} added this address. Enter this code on the Tell my team screen. | (code; expires in 30 minutes) | You can ignore this email. Nothing is sent here without the code. |
+| A13 | Confirm your new email address | Confirm your new email address | Enter this code in {Product} to sign in with this address from now on. | (code; expires in 10 minutes, once) | Didn't ask for this? You can ignore this email. Nothing changes without the code. |
+| A14 | Someone asked to change the email of your {Product} account | Your sign-in email is about to change | Someone who knows your {Product} password asked to move your login from this address to another one. If this was you, there is nothing to do. | Choose a new password (the page that asks for a link; the email carries no key) | If this wasn't you, choose a new password now. That signs everybody out, and your email stays as it is. |
+| A15 | The email of your {Product} account was changed | Your sign-in email was changed | Your {Product} account now uses another email address. This one no longer signs in to it, and every other device was signed out. If this was you, there is nothing to do. | (none) | If this wasn't you, reply to this email straight away. |
+| A16 | You already have a {Product} account | You already have an account | Someone asked to use this address for another login. Nothing was changed, because this address has an account already. If this was you, sign in with this address, or use a different one. | (none) | If this wasn't you, you can ignore this email. |
 | A10 | Your code for the billing address | Confirm this billing address | An owner of {business} asked to use this address for its invoices, receipts and account emails. Enter this code in Settings. | (code; expires in 30 minutes) | You can ignore this email. Nothing changes without the code. |
 
 ### Account and product

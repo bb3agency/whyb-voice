@@ -503,3 +503,25 @@ describe("the revocation count, said in words", () => {
     expect(revokedSentence(5)).toBe("We signed you out of 5 other devices.");
   });
 });
+
+describe("a login made with Google, which has no password", () => {
+  it("is told so, with the way to choose one, instead of that its password is wrong", async () => {
+    await renderClientPage(<ClientAccountPage />, {
+      "/v1/me": ME,
+      "POST /v1/auth/client/password/change": problem(422, {
+        type: "urn:whyb:business_rule/password_not_set",
+        title: "You have no password yet",
+        kind: "business_rule",
+      }),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Change your password" }));
+    for (const [label, value] of [["Current password", CURRENT], ["New password", NEXT], ["Type it again", NEXT]]) {
+      fireEvent.change(screen.getByLabelText(label, { selector: "input" }), { target: { value } });
+    }
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save new password" }));
+    });
+    expect(await screen.findByText("You sign in with Google, so you have no password yet.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Choose one" }).getAttribute("href")).toBe("/auth/forgot-password");
+  });
+});

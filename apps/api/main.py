@@ -185,6 +185,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.announcements.routes import router as announcements_router
     from apps.api.api_keys.routes import router as api_keys_router
     from apps.api.authn.client_accounts_routes import router as client_accounts_router
+    from apps.api.authn.email_change_routes import router as email_change_router
     from apps.api.authn.mobile_number_routes import router as mobile_number_router
     from apps.api.authn.own_name_routes import router as own_name_router
     from apps.api.authn.routes import (
@@ -194,6 +195,7 @@ def _mount_routers(application: FastAPI) -> None:
     )
     from apps.api.authn.self_serve_routes import router as self_serve_auth_router
     from apps.api.authn.stay_signed_in_routes import router as stay_signed_in_router
+    from apps.api.authn.waiting_invitations import router as waiting_invitations_router
     from apps.api.billing.ai_quota_routes import router as ai_quota_router
     from apps.api.billing.auto_recharge_routes import router as auto_recharge_router
     from apps.api.billing.cap_routes import router as caps_router
@@ -394,6 +396,8 @@ def _mount_routers(application: FastAPI) -> None:
     # D-976: a client user's own mobile number, client realm only.
     application.include_router(mobile_number_router)
     application.include_router(own_name_router)
+    application.include_router(email_change_router)
+    application.include_router(waiting_invitations_router)
     application.include_router(client_accounts_router)
     application.include_router(admin_router)
     # The ops hold queue. Its own `/v1/admin/compliance/...` prefix rather than a path

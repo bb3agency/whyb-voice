@@ -31120,6 +31120,69 @@
         "title": "EditTenantOut",
         "type": "object"
       },
+      "EmailChangeConfirmIn": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "maxLength": 16,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "email": {
+            "format": "email",
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "code"
+        ],
+        "title": "EmailChangeConfirmIn",
+        "type": "object"
+      },
+      "EmailChangeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "current_password": {
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Current Password",
+            "type": "string"
+          },
+          "email": {
+            "format": "email",
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "current_password"
+        ],
+        "title": "EmailChangeIn",
+        "type": "object"
+      },
+      "EmailChangedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "google_unlinked": {
+            "title": "Google Unlinked",
+            "type": "boolean"
+          },
+          "revoked": {
+            "title": "Revoked",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revoked",
+          "google_unlinked"
+        ],
+        "title": "EmailChangedOut",
+        "type": "object"
+      },
       "EmailHealthOut": {
         "additionalProperties": false,
         "properties": {
@@ -43300,6 +43363,25 @@
           "fields"
         ],
         "title": "JobTeamAlertOut",
+        "type": "object"
+      },
+      "JoinedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "role"
+        ],
+        "title": "JoinedOut",
         "type": "object"
       },
       "JourneyApplicationOut": {
@@ -87118,6 +87200,61 @@
         "title": "WaitingClientOut",
         "type": "object"
       },
+      "WaitingInvitationOut": {
+        "additionalProperties": false,
+        "properties": {
+          "business": {
+            "title": "Business",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invited_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invited By"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "business",
+          "role",
+          "invited_by"
+        ],
+        "title": "WaitingInvitationOut",
+        "type": "object"
+      },
+      "WaitingInvitationsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "invitations": {
+            "items": {
+              "$ref": "#/components/schemas/WaitingInvitationOut"
+            },
+            "maxItems": 5,
+            "title": "Invitations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "invitations"
+        ],
+        "title": "WaitingInvitationsOut",
+        "type": "object"
+      },
       "WaitingMistakeOut": {
         "additionalProperties": false,
         "properties": {
@@ -109595,6 +109732,75 @@
         ]
       }
     },
+    "/v1/auth/client/email/change": {
+      "post": {
+        "description": "Takes the current password, emails the new address a six-digit code and tells the old one. Nothing changes until the code is entered. The answer is the same when the address already has a login; that address is told by email. Ask again for a new code, once a minute. Refused with `password_not_set` for a login that only uses Google.",
+        "operationId": "request_email_change_v1_auth_client_email_change_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailChangeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Ask to sign in with another email address",
+        "tags": [
+          "auth-client"
+        ]
+      }
+    },
+    "/v1/auth/client/email/confirm": {
+      "post": {
+        "description": "Signs every other device out, unlinks Google and tells the old address. The account's billing address and its team's alert addresses do not change.",
+        "operationId": "finish_email_change_v1_auth_client_email_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailChangeConfirmIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailChangedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Enter the code sent to the new address, and sign in with it from now on",
+        "tags": [
+          "auth-client"
+        ]
+      }
+    },
     "/v1/auth/client/google/complete": {
       "post": {
         "operationId": "google_complete_v1_auth_client_google_complete_post",
@@ -109669,6 +109875,33 @@
         ]
       }
     },
+    "/v1/auth/client/invitations": {
+      "get": {
+        "operationId": "waiting_invitations_v1_auth_client_invitations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitingInvitationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Businesses that invited your login's address and wait for you to join",
+        "tags": [
+          "auth-client"
+        ]
+      }
+    },
     "/v1/auth/client/invitations/accept": {
       "post": {
         "description": "THE invitation-redemption endpoint. There is no other (D-177).\n\nIt needs no prior account, because there is no vendor to have made one: it takes the\npassword in the same call, and takes the address from the invitation rather than\ncomparing two. The Clerk-era `POST /v1/invitations/accept` is deleted, and\n`/invite?token=` answers `410 Gone` naming the page that replaced it.",
@@ -109702,6 +109935,46 @@
           }
         },
         "summary": "Redeem an invitation: create the account, set a password, join the workspace",
+        "tags": [
+          "auth-client"
+        ]
+      }
+    },
+    "/v1/auth/client/invitations/{invitation_id}/join": {
+      "post": {
+        "description": "Works only for an invitation to the signed-in person's own verified address, and uses it up, so the emailed link stops working. Refused with `invitation_invalid` when it was used, withdrawn or has run out.",
+        "operationId": "join_waiting_v1_auth_client_invitations__invitation_id__join_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invitation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invitation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Join a business that invited your login's address, without the emailed link",
         "tags": [
           "auth-client"
         ]

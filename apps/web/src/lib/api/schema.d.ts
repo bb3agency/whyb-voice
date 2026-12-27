@@ -6286,6 +6286,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/client/email/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask to sign in with another email address
+         * @description Takes the current password, emails the new address a six-digit code and tells the old one. Nothing changes until the code is entered. The answer is the same when the address already has a login; that address is told by email. Ask again for a new code, once a minute. Refused with `password_not_set` for a login that only uses Google.
+         */
+        post: operations["request_email_change_v1_auth_client_email_change_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/client/email/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enter the code sent to the new address, and sign in with it from now on
+         * @description Signs every other device out, unlinks Google and tells the old address. The account's billing address and its team's alert addresses do not change.
+         */
+        post: operations["finish_email_change_v1_auth_client_email_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/client/google/complete": {
         parameters: {
             query?: never;
@@ -6320,6 +6360,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/client/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Businesses that invited your login's address and wait for you to join */
+        get: operations["waiting_invitations_v1_auth_client_invitations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/client/invitations/accept": {
         parameters: {
             query?: never;
@@ -6339,6 +6396,26 @@ export interface paths {
          *     `/invite?token=` answers `410 Gone` naming the page that replaced it.
          */
         post: operations["accept_invitation_with_password_v1_auth_client_invitations_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/client/invitations/{invitation_id}/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join a business that invited your login's address, without the emailed link
+         * @description Works only for an invitation to the signed-in person's own verified address, and uses it up, so the emailed link stops working. Refused with `invitation_invalid` when it was used, withdrawn or has run out.
+         */
+        post: operations["join_waiting_v1_auth_client_invitations__invitation_id__join_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -29812,6 +29889,33 @@ export interface components {
              */
             tenant_id: string;
         };
+        /** EmailChangeConfirmIn */
+        EmailChangeConfirmIn: {
+            /** Code */
+            code: string;
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+        };
+        /** EmailChangeIn */
+        EmailChangeIn: {
+            /** Current Password */
+            current_password: string;
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+        };
+        /** EmailChangedOut */
+        EmailChangedOut: {
+            /** Google Unlinked */
+            google_unlinked: boolean;
+            /** Revoked */
+            revoked: number;
+        };
         /** EmailHealthOut */
         EmailHealthOut: {
             /** Bouncing */
@@ -34046,6 +34150,13 @@ export interface components {
             saved: boolean;
             /** Team Addresses */
             team_addresses: number;
+        };
+        /** JoinedOut */
+        JoinedOut: {
+            /** Role */
+            role: string;
+            /** Slug */
+            slug: string;
         };
         /** JourneyApplicationOut */
         JourneyApplicationOut: {
@@ -49788,6 +49899,25 @@ export interface components {
              */
             tenant_id: string;
         };
+        /** WaitingInvitationOut */
+        WaitingInvitationOut: {
+            /** Business */
+            business: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Invited By */
+            invited_by: string | null;
+            /** Role */
+            role: string;
+        };
+        /** WaitingInvitationsOut */
+        WaitingInvitationsOut: {
+            /** Invitations */
+            invitations: components["schemas"]["WaitingInvitationOut"][];
+        };
         /** WaitingMistakeOut */
         WaitingMistakeOut: {
             /** Client Name */
@@ -62844,6 +62974,70 @@ export interface operations {
             };
         };
     };
+    request_email_change_v1_auth_client_email_change_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailChangeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    finish_email_change_v1_auth_client_email_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailChangeConfirmIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailChangedOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     google_complete_v1_auth_client_google_complete_post: {
         parameters: {
             query?: never;
@@ -62910,6 +63104,35 @@ export interface operations {
             };
         };
     };
+    waiting_invitations_v1_auth_client_invitations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitingInvitationsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     accept_invitation_with_password_v1_auth_client_invitations_accept_post: {
         parameters: {
             query?: never;
@@ -62930,6 +63153,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InviteAcceptWithPasswordOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    join_waiting_v1_auth_client_invitations__invitation_id__join_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinedOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

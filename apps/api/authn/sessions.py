@@ -67,7 +67,7 @@ of those are not rotations at all: `service.sign_in` ISSUES a new family (a sign
 prior session of ours to rotate, which is what makes it a fixation defence), and a role
 change REVOKES (`operators.set_operator_role` → `revoke_subject_sessions`; the role itself
 is re-read from `admin_users` on every request, so nothing is left to re-mint). The census
-in `tests/authn_session_test.py::test_the_only_rotation_callers_are_the_four_recorded_here`
+in `tests/authn_session_test.py::test_the_only_rotation_callers_are_the_ones_recorded_here`
 reads the tree rather than this sentence, so the list below cannot go stale again:
 
   1. `service.complete_second_factor` — a second factor proved. A privilege change.
@@ -75,7 +75,9 @@ reads the tree rather than this sentence, so the list below cannot go stale agai
   3. `service.change_password`, behind `POST /v1/auth/{realm}/password/change` — the
      current password was re-proved, which ASVS 5.0 7.2.4 treats as authentication; and
      the caller's surviving session must not be the one a thief copied the cookie of.
-  4. `service.refresh`, behind `POST /v1/auth/{realm}/session/refresh` — **NOT a privilege
+  4. `email_change.confirm_email_change` — the login moved to another email address; the
+     same reason as 3.
+  5. `service.refresh`, behind `POST /v1/auth/{realm}/session/refresh` — **NOT a privilege
      change.** It is the console's idle-extension button (`apps/web/src/components/authn/
      adminIdleTimeoutModal.tsx`), so it is the one caller a client can reach at will and
      the one this decision actually rests on.

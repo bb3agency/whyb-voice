@@ -45,6 +45,10 @@ export const AUTHN_CODES = {
   googleSignInUnavailable: "google_sign_in_unavailable",
   /** D-703: Google did not answer while finishing a sign-in (transient). */
   googleUnreachable: "google_unreachable",
+  /** Moving a login to another address: it is the one they have (422). */
+  emailUnchanged: "email_unchanged",
+  /** The same: our emails to the new address came back, so a code would not arrive (422). */
+  emailUndeliverable: "email_undeliverable",
   invalidBootstrapToken: "invalid_bootstrap_token",
   invalidCode: "invalid_code",
   invalidCredentials: "invalid_credentials",
@@ -65,7 +69,11 @@ export const AUTHN_CODES = {
   invitationInvalid: "invitation_invalid",
   /** A mobile number on the login that cannot be read as a phone number (D-976, 422). */
   mobileNumberInvalid: "mobile_number_invalid",
+  /** The name on the login, sent with nothing in it but spaces (422). */
+  ownNameBlank: "own_name_blank",
   passwordLength: "password_length",
+  /** A login made with Google has no password to ask for (422). */
+  passwordNotSet: "password_not_set",
   passwordUnacceptable: "password_unacceptable",
   /** A change that changes nothing — the new password equals the current one (422). */
   passwordUnchanged: "password_unchanged",
@@ -224,7 +232,11 @@ const SIGN_IN_COPY: Record<string, string> = {
   // become a second place that decides what a code means.
   [AUTHN_CODES.invalidCurrentPassword]: "That is not your current password.",
   [AUTHN_CODES.passwordUnchanged]: "That is your current password. Choose a new one.",
+  [AUTHN_CODES.passwordNotSet]: "You sign in with Google, so you have no password yet.",
+  [AUTHN_CODES.emailUnchanged]: "You already sign in with this address.",
+  [AUTHN_CODES.emailUndeliverable]: "Our emails to this address came back. Use another one.",
   [AUTHN_CODES.mobileNumberInvalid]: MOBILE_NUMBER_INVALID,
+  [AUTHN_CODES.ownNameBlank]: "Enter your name.",
   [AUTHN_CODES.invalidResetToken]:
     "This reset link was used or has expired. Ask for a new one.",
   [AUTHN_CODES.invalidBootstrapToken]:

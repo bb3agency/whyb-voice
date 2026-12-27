@@ -999,7 +999,16 @@ async def accept_invitation(session: AsyncSession, *, raw_token: str, user_id: U
     silently eating somebody's single-use link would be a worse defect than the one this
     closes.
     """
-    token_hash = sha256(raw_token.encode()).hexdigest()
+    return await accept_invitation_by_hash(
+        session, token_hash=sha256(raw_token.encode()).hexdigest(), user_id=user_id
+    )
+
+
+async def accept_invitation_by_hash(
+    session: AsyncSession, *, token_hash: str, user_id: UUID
+) -> UUID:
+    """`accept_invitation` for a caller that holds the row and not the link
+    (`authn/waiting_invitations.py`)."""
     row = (
         await session.execute(
             text(
@@ -1386,6 +1395,7 @@ __all__ = [
     "TenantFieldEdit",
     "TenantRootHook",
     "accept_invitation",
+    "accept_invitation_by_hash",
     "assert_account_open",
     "assert_slug_available",
     "create_invitation",
