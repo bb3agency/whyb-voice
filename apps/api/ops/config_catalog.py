@@ -2039,7 +2039,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "calling-limits",
         "limits",
         "Automatic share kept free (when no line count is set)",
-        "Used only while 'Lines kept free for inbound calls' is unset.",
+        "Used only while 'Fewest lines kept for people ringing in' is unset.",
     ),
     # ---- language models -------------------------------------------------------------
     "llm_tier_standard_model": _m(

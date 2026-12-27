@@ -287,3 +287,8 @@ def test_the_longest_call_setting_states_the_ceiling_calls_are_held_to() -> None
 
     stated = catalog.FIELD_META["agent_call_cap_default_seconds"].details
     assert stated == f"At most {call_cap_max_s() // 60} minutes."
+
+
+def test_the_automatic_share_names_the_setting_it_gives_way_to_as_the_console_shows_it() -> None:
+    other = catalog.FIELD_META["inbound_reserved_lines"].label
+    assert f"'{other}'" in catalog.FIELD_META["inbound_reserve_ratio"].description
