@@ -42,7 +42,7 @@ from whyb_shared.lead_fields import core_fields, with_core
 from whyb_shared.spoken_style import CallWhy
 
 from apps.api.agents import script_heal
-from apps.api.agents.business_hours import count_after_hours_calls
+from apps.api.agents.business_hours import TAKEN_CALL_SQL, count_after_hours_calls
 from apps.api.agents.call_mistakes import (
     StoredTurn,
     agent_kind_calls,
@@ -3649,7 +3649,7 @@ async def dashboard(session: AsyncSession) -> DashboardOut:
                 # it in the session's TimeZone, so `+ interval '5:30'` is only IST on a
                 # database that happens to be set to UTC (same fix as performance.py).
                 "  count(*) FILTER ("
-                f"     WHERE {IST_HOUR_SQL} < 9 OR {IST_HOUR_SQL} >= 21"
+                f"     WHERE ({IST_HOUR_SQL} < 9 OR {IST_HOUR_SQL} >= 21) AND {TAKEN_CALL_SQL}"
                 "  ) AS after_hours, "
                 "  count(*) FILTER (WHERE status = ANY(:connected)) AS connected, "
                 "  count(*) FILTER (WHERE status = ANY(:not_connected)) AS not_connected "

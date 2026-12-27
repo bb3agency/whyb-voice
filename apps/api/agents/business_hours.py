@@ -57,7 +57,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import datetime, time
-from typing import Any
+from typing import Any, Final
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -148,6 +148,10 @@ def is_after_hours(business_hours: Mapping[str, Any] | None, at: datetime) -> bo
     return not _covers(today, clock, from_previous_day=False)
 
 
+#: A call an agent took (alias `c`): somebody rang the business and was answered.
+TAKEN_CALL_SQL: Final = "c.direction = 'inbound' AND c.status = 'completed'"
+
+
 async def count_after_hours_calls(session: AsyncSession, *, since: datetime) -> int:
     """The "after-hours captured" tile (FLOWS §3, BRD §2, SURFACES §3), per business hours.
 
@@ -162,7 +166,8 @@ async def count_after_hours_calls(session: AsyncSession, *, since: datetime) -> 
     Runs inside the caller's tenant-scoped session, so RLS decides which profile and which
     calls are visible (hard rule 1). It counts only `True`: with no hours recorded every
     call is UNKNOWN, and the count is zero. Test calls are not captured business: they are
-    left out by the predicate the rest of the dashboard uses (`REAL_CALL_SQL`).
+    left out by the predicate the rest of the dashboard uses (`REAL_CALL_SQL`). Nor is a call
+    an agent placed, or one nobody answered (`TAKEN_CALL_SQL`).
     """
     # Imported here: `crm.schemas` imports the agents package at load, which imports this
     # module through `handoff`, so a top-level import of `crm` would be a cycle.
@@ -177,7 +182,10 @@ async def count_after_hours_calls(session: AsyncSession, *, since: datetime) -> 
     closed = await closed_on(session)
     rows = (
         await session.execute(
-            text(f"SELECT started_at FROM calls c WHERE started_at >= :since AND {REAL_CALL_SQL}"),
+            text(
+                "SELECT started_at FROM calls c WHERE started_at >= :since "
+                f"AND {REAL_CALL_SQL} AND {TAKEN_CALL_SQL}"
+            ),
             {"since": since},
         )
     ).all()
@@ -191,4 +199,11 @@ async def count_after_hours_calls(session: AsyncSession, *, since: datetime) -> 
 #: One day's stored window, for a reader outside this module (`ingest.lead_policy`).
 day_window = _window
 
-__all__ = ["DAYS", "UNTIL_MIDNIGHT", "count_after_hours_calls", "day_window", "is_after_hours"]
+__all__ = [
+    "DAYS",
+    "TAKEN_CALL_SQL",
+    "UNTIL_MIDNIGHT",
+    "count_after_hours_calls",
+    "day_window",
+    "is_after_hours",
+]
