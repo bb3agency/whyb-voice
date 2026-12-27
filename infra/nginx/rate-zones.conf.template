@@ -44,8 +44,8 @@ limit_req_zone $binary_remote_addr zone=auth:10m rate=20r/m;
 limit_req_zone $binary_remote_addr zone=admin_api:10m rate=900r/m;
 
 # Client dashboards and public lead intake. The APP is the limit here (`client_api`,
-# 600/min per caller and 3000/min per account, `apps/api/core/ratelimit.py`), and this zone is
-# never below the account's, because an office's whole team shares one address. It is flood
+# 600/min per caller and 2500/min per account, `apps/api/core/ratelimit.py`), and this zone is
+# above the account's, because an office's whole team shares one address. It is flood
 # defence only. It used to be 120r/m with burst=30, TIGHTER than the
 # app: one dashboard load fans out to about 15 reads, live refreshes and retries add more,
 # and nginx refused them with its own 429. That reply carries no CORS header, so the browser

@@ -101,10 +101,11 @@ class LimitProfile:
 #: The one place a number is chosen. Sized against what a real screen does: opened or
 #: reloaded, a client page sends 17 to 48 reads (a campaign's page is the 48, counted in a
 #: browser on 26 Dec 2026), and one left open while a campaign rings people reads its feeds
-#: again every few seconds, 85 to 200 reads a minute (27 Dec 2026). 600 is the heaviest page
+#: again every five seconds, 84 to 226 reads a minute (27 Dec 2026). 600 is the heaviest page
 #: twelve times a minute, so somebody opening one campaign after another in new tabs is not
-#: refused. The tenant's 3,000 is five people each at that ceiling, so a team of five never
-#: meets it before one of them meets their own; past it is a runaway loop.
+#: refused, and a runaway tab takes a quarter of its account's share at most. The tenant's 2,500
+#: is a team of five, each opening six pages of 29 reads and leaving the busiest page open
+#: (2,000 a minute), and a quarter more (D-1247).
 PROFILES: dict[str, LimitProfile] = {
     # No app-level limit. `/healthz` must answer an uptime monitor and a load balancer
     # even while the platform is refusing everything else, and the edge's `health` zone
@@ -115,7 +116,7 @@ PROFILES: dict[str, LimitProfile] = {
     # zone. `tenancy/signup.py` additionally spends a per-identity and per-IP hourly
     # quota — this is the per-minute floor under it, not a replacement.
     "auth": LimitProfile("auth", per_client=20, per_tenant=None),
-    "client_api": LimitProfile("client_api", per_client=600, per_tenant=3_000),
+    "client_api": LimitProfile("client_api", per_client=600, per_tenant=2_500),
     # The operator console's heaviest page (one client's) sends 29 reads when it is opened,
     # counted in a browser on 27 Dec 2026: at 300 the eleventh client opened in a minute was
     # refused, the check of the session with it, which leaves no page at all. No tenant dimension:
