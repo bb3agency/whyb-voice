@@ -1,6 +1,10 @@
 /** The Integrations page's own list of what agents use on calls, for a link to land on. */
 export const INTEGRATIONS_ON_CALLS = "used-on-calls";
 
+/** One shared set-up, opened to be changed: where Needs attention sends an owner whose spreadsheet,
+ *  tab or calendar is gone (`crm/attention._lost_targets`). */
+export const SETUP_ANCHOR = "setup-";
+
 /** Where a pasted key is added. */
 export const INTEGRATION_KEYS = "keys";
 

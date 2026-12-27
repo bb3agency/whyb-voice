@@ -33897,6 +33897,8 @@ export interface components {
             provider: string | null;
             /** Stopped */
             stopped: string | null;
+            /** Stopped Href */
+            stopped_href?: string | null;
             /**
              * Tool Id
              * Format: uuid
@@ -47645,6 +47647,8 @@ export interface components {
             shared_with: components["schemas"]["AgentRef"][];
             /** Stopped */
             stopped: string | null;
+            /** Stopped Href */
+            stopped_href?: string | null;
             /** Trigger */
             trigger: string;
             /** Used In */

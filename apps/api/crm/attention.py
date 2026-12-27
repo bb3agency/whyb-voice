@@ -44,6 +44,7 @@ from apps.api.billing.plans import IST
 from apps.api.billing.service import low_balance_line
 from apps.api.campaigns import cut_short
 from apps.api.campaigns.cut_short import WAITING_CALLS_SQL
+from apps.api.campaigns.job_ref import CALL_CAMPAIGN_SQL
 from apps.api.campaigns.scheduling import START_REFUSED_RULE, refused_starts
 from apps.api.campaigns.service import campaigns_stopped_by_their_number
 from apps.api.compliance.autodialer import (
@@ -870,6 +871,10 @@ class _Stopped(NamedTuple):
     at: datetime
     #: Each action it stops, with the campaign or line whose own account it is, or None.
     versions: list[_Version]
+    rule: str = "connection"
+    #: None: the account stopped, which `_stopped_detail` words and Integrations mends.
+    detail: str | None = None
+    href: str | None = None
 
 
 async def _stopped_accounts(session: AsyncSession) -> list[_Stopped]:
@@ -974,11 +979,195 @@ async def _stopped_accounts(session: AsyncSession) -> list[_Stopped]:
     return sorted(groups.values(), key=lambda g: (g.at, g.id), reverse=True)
 
 
-async def stopped_actions(session: AsyncSession) -> dict[tuple[UUID, UUID | None], str]:
+#: What a run found instead of the spreadsheet, tab or calendar its action is set up with
+#: (`actions/execution.py`): the run's outcome, then the rule, the title and what to do.
+_LOST: Final[Mapping[str, tuple[str, str, str]]] = {
+    "sheet_not_shared": (
+        "action_spreadsheet",
+        "{names} cannot open {its} spreadsheet",
+        "The spreadsheet was deleted, or your Google account can no longer open it. "
+        "Choose it again.",
+    ),
+    "sheet_tab_missing": (
+        "action_tab",
+        "{names} cannot find {its} tab",
+        "The “{tab}” tab was renamed or deleted. Give it that name again in Google Sheets, or "
+        "choose the tab again.",
+    ),
+    "calendar_not_found": (
+        "action_calendar",
+        "{names} cannot find {its} calendar",
+        "The calendar was deleted, or your Google account can no longer see it. Choose it again.",
+    ),
+    "calendar_read_only": (
+        "action_calendar",
+        "{names} cannot save in {its} calendar",
+        "Your Google account may only look at this calendar. Allow it to make changes in Google "
+        "Calendar, or choose another.",
+    ),
+}
+#: Outcomes of a run that reached what it is set up with, whatever it found there. Any other
+#: outcome (a time in the past, a busy service, a lost account) says nothing about it.
+_REACHED: Final = (
+    "checked",
+    "booked",
+    "slot_taken",
+    "found",
+    "not_found",
+    "row_added",
+    "row_updated",
+    "sheet_column_missing",
+    "sheet_too_large",
+)
+#: The settings that say which spreadsheet, tab or calendar, and as whom it is opened.
+_TARGET_SETTINGS: Final = (
+    "ARRAY['credential_id', 'config.spreadsheet_id', 'config.worksheet', 'config.calendar_id']"
+)
+
+
+def _target_sql(setting: str) -> str:
+    return (
+        f"CASE WHEN 'config.{setting}' = ANY(j.own_settings) "
+        f"THEN j.settings ->> 'config.{setting}' ELSE t.config ->> '{setting}' END"
+    )
+
+
+#: Each switched-on version of an action on a spreadsheet or calendar, with its last two runs
+#: since it was last changed. A run belongs to the campaign or line its call was for (or that
+#: `JOB_REF_PREFIX` names), where that has a target of its own; every other is the agent's.
+_LOST_TARGETS_SQL: Final = text(
+    "WITH versions AS ("
+    "SELECT t.id, CAST(NULL AS uuid) AS job, NULL AS job_kind, NULL AS job_name, "
+    "false AS own_account, t.updated_at, t.config ->> 'spreadsheet_id' AS sheet, "
+    "t.config ->> 'worksheet' AS tab, t.config ->> 'calendar_id' AS calendar FROM action_tools t "
+    "UNION ALL SELECT t.id, COALESCE(c.id, l.id), "
+    "CASE WHEN c.id IS NULL THEN 'line' ELSE 'campaign' END, COALESCE(c.name, l.name), "
+    "'credential_id' = ANY(j.own_settings), j.updated_at, "
+    f"{_target_sql('spreadsheet_id')}, {_target_sql('worksheet')}, {_target_sql('calendar_id')} "
+    "FROM job_actions j JOIN action_tools t ON t.id = j.tool_id "
+    "LEFT JOIN campaigns c ON c.id = j.campaign_id "
+    "LEFT JOIN inbound_lines l ON l.id = j.inbound_line_id "
+    f"WHERE j.enabled AND CAST(j.own_settings AS text[]) && {_TARGET_SETTINGS} "
+    "AND c.archived_at IS NULL AND l.archived_at IS NULL "
+    "AND COALESCE(c.status, '') NOT IN ('completed', 'cancelled')) "
+    "SELECT v.id, v.job, v.job_kind, v.job_name, v.own_account, v.sheet, v.tab, v.calendar, "
+    "t.name, t.setup_id, CAST(t.own_settings AS text[]) "
+    f"&& {_TARGET_SETTINGS} AS agents_own, a.id AS agent_id, a.name AS agent, "
+    "r.newest, r.at FROM versions v "
+    "JOIN action_tools t ON t.id = v.id JOIN agents a ON a.id = t.agent_id "
+    "CROSS JOIN LATERAL (SELECT array_agg(CAST(last.status AS text)) AS statuses, "
+    " max(last.created_at) AS at, "
+    " (array_agg(CAST(last.status AS text) ORDER BY last.created_at DESC))[1] AS newest FROM ("
+    " SELECT i.status, i.created_at FROM action_invocations i "
+    " LEFT JOIN calls c ON c.engine_call_id = i.call_ref "
+    " CROSS JOIN LATERAL (SELECT CASE WHEN i.call_ref LIKE 'job:%' "
+    "  THEN CAST(substr(i.call_ref, 5) AS uuid) "
+    f"  ELSE COALESCE({CALL_CAMPAIGN_SQL}, c.inbound_line_id) END AS id) ran_for "
+    " WHERE i.tool_id = v.id AND i.created_at > v.updated_at "
+    " AND i.created_at > now() - make_interval(days => :window) "
+    " AND i.status = ANY(CAST(:telling AS text[])) "
+    " AND CASE WHEN v.job IS NOT NULL THEN ran_for.id = v.job ELSE ran_for.id IS NULL "
+    "  OR NOT EXISTS (SELECT 1 FROM job_actions o WHERE o.tool_id = v.id "
+    "  AND ran_for.id IN (o.campaign_id, o.inbound_line_id) "
+    f"  AND CAST(o.own_settings AS text[]) && {_TARGET_SETTINGS}) END "
+    " ORDER BY i.created_at DESC LIMIT 2) last) r "
+    "WHERE t.enabled AND a.api_actions_enabled AND a.deleted_at IS NULL "
+    "AND a.archived_at IS NULL AND (t.kind IN ('sheets', 'calendar') "
+    "OR (t.kind = 'caller_lookup' AND t.provider = 'sheet')) "
+    "AND cardinality(r.statuses) = 2 AND r.statuses <@ CAST(:lost AS text[]) "
+    "ORDER BY a.created_at, t.created_at, v.job NULLS FIRST"
+)
+
+
+def _action_name(name: str) -> str:
+    """The name an action is called by on calls ("save_to_sheet"), as words."""
+    words = " ".join(name.replace("_", " ").split())
+    return f"“{words[:1].upper()}{words[1:]}”"
+
+
+async def _lost_targets(session: AsyncSession, stopped: set[_Version]) -> list[_Stopped]:
+    """Switched-on actions whose last two telling runs did not find their spreadsheet, tab or
+    calendar, or may not write in it, one row for each thing lost. Two, because Google answers
+    one odd refusal now and then. Left out where the account itself is what stops it
+    (`stopped`): mending that comes first. It goes with the next run that works (the Test button
+    is one), or once another is chosen."""
+    rows = (
+        await session.execute(
+            _LOST_TARGETS_SQL,
+            {"window": WINDOW_DAYS, "telling": [*_LOST, *_REACHED], "lost": list(_LOST)},
+        )
+    ).all()
+    found: dict[tuple[Any, ...], _Stopped] = {}
+    names: dict[tuple[Any, ...], list[str]] = {}
+    for row in rows:
+        if (row.id, row.job if row.own_account else None) in stopped:
+            continue
+        rule, _, _ = _LOST[row.newest]
+        key = (row.newest, row.sheet, row.tab, row.calendar, row.job)
+        held = found.get(key)
+        agent = str(row.agent) if row.job is None else f"{row.agent} ({row.job_name})"
+        if held is None:
+            if row.job is not None:
+                page = "campaigns" if row.job_kind == "campaign" else "inbound"
+                href = f"/{page}/{row.job}#{row.job_kind}-integrations"
+            elif row.agents_own or row.setup_id is None:
+                href = f"/agents/{row.agent_id}?section=actions"
+            else:
+                href = f"/integrations#setup-{row.setup_id}"
+            held = _Stopped(
+                id=str(row.id) if row.job is None else f"{row.id}:{row.job}",
+                title="",
+                agents=[],
+                at=row.at,
+                versions=[],
+                rule=rule,
+                href=href,
+            )
+        held.agents.append(agent)
+        held.versions.append((row.id, row.job))
+        names.setdefault(key, []).append(_action_name(str(row.name)))
+        found[key] = held._replace(at=max(held.at, row.at))
+    out: list[_Stopped] = []
+    for key, one in found.items():
+        _, title, todo = _LOST[key[0]]
+        called = list(dict.fromkeys(names[key]))
+        its = "its" if len(called) == 1 else "their"
+        agents = list(dict.fromkeys(one.agents))
+        use = "uses" if len(agents) == 1 else "use"
+        out.append(
+            one._replace(
+                title=title.format(names=_names(called), its=its),
+                detail=f"{_names(agents)} {use} it on calls and it does not work. "
+                + todo.format(tab=key[2] or ""),
+            )
+        )
+    return out
+
+
+async def _stopped(session: AsyncSession) -> list[_Stopped]:
+    accounts = await _stopped_accounts(session)
+    lost = await _lost_targets(session, {v for one in accounts for v in one.versions})
+    return sorted([*accounts, *lost], key=lambda g: (g.at, g.id), reverse=True)
+
+
+class StoppedAction(NamedTuple):
+    title: str
+    #: Where the spreadsheet, tab or calendar it lost is chosen again; None when its account is
+    #: what stopped it.
+    href: str | None
+
+
+async def stopped_actions(
+    session: AsyncSession,
+) -> dict[tuple[UUID, UUID | None], StoppedAction]:
     """Each switched-on action that cannot run, with what is wrong: the same answer Needs
-    attention gives. Keyed by the action and None, or the campaign or line whose own account it
-    is."""
-    return {tool: one.title for one in await _stopped_accounts(session) for tool in one.versions}
+    attention gives. Keyed by the action and None, or the campaign or line whose own account,
+    spreadsheet or calendar it is."""
+    return {
+        tool: StoppedAction(one.title, one.href)
+        for one in await _stopped(session)
+        for tool in one.versions
+    }
 
 
 def _stopped_detail(agents: Sequence[str]) -> str:
@@ -992,8 +1181,9 @@ def _stopped_detail(agents: Sequence[str]) -> str:
 
 
 async def broken_actions(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) -> AttentionSource:
-    """Accounts that stop an agent's actions, each naming every agent it stops (D-700, D-1155)."""
-    stopped = await _stopped_accounts(session)
+    """What stops an agent's actions, each naming every agent it stops: a lost account (D-700,
+    D-1155), or a spreadsheet, tab or calendar that is gone or cannot be written."""
+    stopped = await _stopped(session)
     return AttentionSource(
         kind="action_broken",
         items=[
@@ -1001,10 +1191,10 @@ async def broken_actions(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) -
                 kind="action_broken",
                 id=one.id,
                 title=one.title,
-                detail=_stopped_detail(one.agents),
-                rule="connection",
+                detail=one.detail or _stopped_detail(one.agents),
+                rule=one.rule,
                 occurred_at=one.at,
-                href="/integrations",
+                href=one.href or "/integrations",
             )
             for one in stopped[:limit]
         ],

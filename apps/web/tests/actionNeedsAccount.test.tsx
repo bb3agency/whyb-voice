@@ -172,3 +172,18 @@ describe("how an action's account is mended", () => {
     expect(accountFix(CRM, undefined), "not while the accounts load").toBeNull();
   });
 });
+
+describe("an action whose spreadsheet is gone", () => {
+  it("sends the owner to choose it again, not to sign in to an account that works", async () => {
+    const lost = {
+      ...CRM,
+      credential_id: ZOHO.id,
+      stopped: "“Look up the caller” cannot open its spreadsheet",
+      stopped_href: "/integrations#setup-setup-1",
+    };
+    await renderClientPage(<Panel />, routes([ZOHO], { ...EMPTY, tools: [lost] }));
+    const again = await screen.findByRole("link", { name: /^Choose again/ });
+    expect(again.getAttribute("href")).toMatch(/\/integrations#setup-setup-1$/);
+    expect(screen.queryByRole("button", { name: /^Reconnect/ })).toBeNull();
+  });
+});

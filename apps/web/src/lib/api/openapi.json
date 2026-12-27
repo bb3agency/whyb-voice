@@ -42963,6 +42963,17 @@
             ],
             "title": "Stopped"
           },
+          "stopped_href": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped Href"
+          },
           "tool_id": {
             "format": "uuid",
             "title": "Tool Id",
@@ -81195,6 +81206,17 @@
               }
             ],
             "title": "Stopped"
+          },
+          "stopped_href": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped Href"
           },
           "trigger": {
             "title": "Trigger",

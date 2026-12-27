@@ -28,8 +28,8 @@ import { INTEGRATION_KEYS } from "../../integrations/anchors";
 import { useAccountSignIn } from "../../integrations/useAccountSignIn";
 import { accountFix, type SetUpAction } from "./jobs";
 
-/** The button for one action, or null when its account is not the problem. */
-export type FixFor = (tool: (SetUpAction & { stopped?: string | null }) | undefined, title: string, openForm: () => void) => ReactNode;
+/** The button for one action, or null when neither its account nor what that opened is the problem. */
+export type FixFor = (tool: (SetUpAction & { stopped?: string | null; stopped_href?: string | null }) | undefined, title: string, openForm: () => void) => ReactNode;
 
 export function AccountFixes({
   session,
@@ -55,6 +55,25 @@ export function AccountFixes({
   }, [connected]);
 
   const fixFor: FixFor = (tool, title, openForm) => {
+    // The account is well; what it opened is gone. It is chosen again where it was chosen: the
+    // shared set-up, or this campaign's or line's own form. An agent's own older settings have
+    // no form, and its row's menu goes back to the shared ones.
+    if (tool?.stopped_href) {
+      const label = "Choose again";
+      const name = `${label}: ${title}`;
+      if (tool.stopped_href.startsWith("/integrations#")) {
+        return (
+          <Link className={SECONDARY_BUTTON_SM} aria-label={name} href={href(`/c/${session.orgSlug}${tool.stopped_href}`)}>
+            {label}
+          </Link>
+        );
+      }
+      return tool.stopped_href.startsWith("/agents/") ? null : (
+        <button type="button" className={SECONDARY_BUTTON_SM} aria-label={name} onClick={openForm}>
+          {label}
+        </button>
+      );
+    }
     const fix = tool && access.allowed ? accountFix(tool, accounts) : null;
     if (!fix) return null;
     const name = `${fix.label} the account for ${title}`;
