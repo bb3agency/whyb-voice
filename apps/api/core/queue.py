@@ -258,16 +258,24 @@ def job_id_for(job: str, *key_parts: str) -> str:
     return ":".join([job, *[p for p in key_parts if p]])
 
 
+#: How long a Redis that takes the connection and says nothing may hold an `enqueue`. arq bounds
+#: only the connecting, so without this the caller waited for ever, holding its database connection
+#: and locks: a payment being recorded, or the outbox's whole batch until arq killed the job.
+ENQUEUE_BUDGET_S: Final = 4.0
+
+
 async def enqueue(job: str, *args: Any, job_id: str | None = None, **kwargs: Any) -> str | None:
     """Returns the job id, or None when ARQ deduped it against an in-flight job.
 
     The dedupe holds across both queues: arq checks the job and result keys, which are
-    shared, not the queue's sorted set.
+    shared, not the queue's sorted set. A Redis that does not answer raises `TimeoutError`, an
+    `OSError` like the refusals its callers already expect; the job may have been taken.
     """
-    queue = await get_queue()
-    result = await queue.enqueue_job(
-        job, *args, _job_id=job_id, _queue_name=queue_for(job), **kwargs
-    )
+    async with asyncio.timeout(ENQUEUE_BUDGET_S):
+        queue = await get_queue()
+        result = await queue.enqueue_job(
+            job, *args, _job_id=job_id, _queue_name=queue_for(job), **kwargs
+        )
     if result is None:
         log.info("job_deduped", extra={"job": job, "job_id": job_id})
         return None
@@ -281,6 +289,7 @@ __all__ = [
     "BULK_JOBS",
     "BULK_QUEUE",
     "DEFAULT_QUEUE",
+    "ENQUEUE_BUDGET_S",
     "QUEUES",
     "WORKER_JOB_TIMEOUT_S",
     "advertise_bulk_consumer",

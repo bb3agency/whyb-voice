@@ -1,0 +1,85 @@
+"""A Redis that takes the connection and never answers: a page waits for it once, not per question,
+and a job handed to it is refused in time."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import AsyncIterator
+
+import pytest
+from apps.api.core import queue, redis
+from apps.api.core.settings import get_settings
+from redis.exceptions import TimeoutError as RedisSilent
+
+PEOPLE, QUESTIONS = 6, 4
+
+
+class _Server:
+    """Redis' protocol, as far as PONG. Silent until told otherwise."""
+
+    def __init__(self) -> None:
+        self.answers = False
+        self.asked = 0
+
+    async def serve(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        try:
+            while said := await reader.read(4096):
+                self.asked += 1
+                if self.answers:
+                    writer.write(b"+PONG\r\n" * said.count(b"*"))
+                    await writer.drain()
+        except ConnectionError:
+            pass
+        finally:
+            writer.close()
+
+
+@pytest.fixture
+async def silent(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[_Server]:
+    server = _Server()
+    listening = await asyncio.start_server(server.serve, "127.0.0.1", 0)
+    port = listening.sockets[0].getsockname()[1]
+    await redis.close_redis()
+    await queue.close_queue()
+    monkeypatch.setattr(get_settings(), "redis_url", f"redis://127.0.0.1:{port}/0")
+    yield server
+    await redis.close_redis()
+    await queue.close_queue()
+    listening.close()
+
+
+async def _a_page() -> list[type[BaseException]]:
+    met: list[type[BaseException]] = []
+    for _question in range(QUESTIONS):
+        try:
+            await redis.get_redis().get("x")
+        except Exception as exc:
+            met.append(type(exc))
+    return met
+
+
+async def test_people_wait_for_a_silent_store_together_and_once(silent: _Server) -> None:
+    """Six people, four questions each, two seconds a question: it was 48 seconds, in one queue."""
+    pages = await asyncio.wait_for(asyncio.gather(*(_a_page() for _ in range(PEOPLE))), 15)
+    assert pages == [[RedisSilent] * QUESTIONS] * PEOPLE
+
+    silent.answers = True
+    async with asyncio.timeout(30):
+        while True:
+            try:
+                assert await redis.get_redis().ping()
+                break
+            except RedisSilent:
+                await asyncio.sleep(0.1)
+    # From the first answer on, everybody is served.
+    assert all(await asyncio.gather(*(redis.get_redis().ping() for _ in range(PEOPLE))))
+
+
+async def test_a_job_is_refused_in_time_and_as_an_outage(silent: _Server) -> None:
+    """An endless wait here held a database connection and its locks."""
+    asked = asyncio.create_task(queue.enqueue("anything", {}))
+    await asyncio.wait({asked}, timeout=12)
+    if not asked.done():
+        asked.cancel()
+        pytest.fail("still waiting")
+    assert isinstance(asked.exception(), OSError)
