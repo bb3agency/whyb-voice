@@ -117,7 +117,7 @@ def _uv_sync_commands(dockerfile: str) -> list[str]:
 
 def test_the_root_dockerfile_syncs_the_root_target_with_the_errors_group() -> None:
     commands = _uv_sync_commands((REPO / "Dockerfile").read_text(encoding="utf-8"))
-    assert len(commands) == 2, commands
+    assert len(commands) == 1, commands
     for command in commands:
         flags = command[command.index("uv sync") :].split()
         assert "--frozen" in flags and "--no-dev" in flags, command
