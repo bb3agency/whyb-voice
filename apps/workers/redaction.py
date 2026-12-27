@@ -31,13 +31,18 @@ from dataclasses import dataclass, field
 from itertools import pairwise
 from typing import Final
 
-from whyb_shared.call_words import Live, table
+from whyb_shared.call_words import Live, LivePattern, extend, table
 from whyb_shared.extraction import ascii_digits
 
 # --- Number-shaped patterns ---------------------------------------------------
 
 _AADHAAR_RE = re.compile(r"\b(\d{4})[ -]?(\d{4})[ -]?(\d{4})\b")
-_PAN_RE = re.compile(r"\b[A-Z]{5}\d{4}[A-Z]\b", re.IGNORECASE)
+#: Written whole in any case, in its three parts only in capitals ("about 2024 a year" is not
+#: one), or spelled out letter by letter.
+_PAN_RE = re.compile(
+    r"\b(?:(?i:[A-Z]{5}\d{4}[A-Z])|[A-Z]{5}[ -]\d{4}[ -]?[A-Z]|[A-Z]{5}\d{4}[ -][A-Z]"
+    r"|(?i:(?:[A-Z][ .,-]{1,2}){5}(?:\d[ .,-]{0,2}){4}[A-Z]))\b"
+)
 _CARD_RE = re.compile(r"\b(?:\d[ -]?){13,19}\b")
 
 # --- Phones -------------------------------------------------------------------
@@ -89,8 +94,39 @@ _PHONE_SPAN_RE = re.compile(r"(?<![0-9])(\+?)(\d+(?:[ -]\d+)*)(?![0-9])")
 _MIN_GROUP_DIGITS = 2
 _MIN_LAST_GROUP_DIGITS = 3
 _MAX_GROUPS = 4  # a country code plus at most three national groups
-_OTP_RE = re.compile(
-    r"\b(?:otp|o\.?t\.?p|code|pin|password)\b[^0-9]{0,20}(\d{4,8})\b", re.IGNORECASE
+
+
+def _one_time_code() -> str:
+    """'OTP', in Latin letters and as our recogniser writes it in the language's own."""
+    return f"(?:{extend(r'\bo\.?t\.?p\b', 'redaction._ONE_TIME_CODE')})"
+
+
+def _secret_code() -> str:
+    # A letter after it makes it another word: the Telugu for "PIN" opens the one for "aunt".
+    secret = extend(r"\b(?:code|pin|password)\b", "redaction._SECRET_CODE")
+    return rf"(?:{_one_time_code()}|(?:{secret})(?![\u0900-\u0d7f]))"
+
+
+_OTP_RE: Final = LivePattern(lambda: rf"{_secret_code()}[^0-9]{{0,20}}(\d{{4,8}})\b", re.IGNORECASE)
+#: "456789 is my OTP". Not after the end of a sentence: "I paid 4500. The OTP never came."
+_OTP_AFTER_RE: Final = LivePattern(
+    lambda: rf"(?<!\d)(\d{{4,8}})(?!\d)[^0-9.,;:!?\u0964\n]{{0,12}}{_one_time_code()}",
+    re.IGNORECASE,
+)
+_ONE_TIME_CODE_RE: Final = LivePattern(_one_time_code, re.IGNORECASE)
+_SAYS_SECRET_CODE_RE: Final = LivePattern(
+    lambda: rf"{_secret_code()}[^0-9]{{0,20}}\Z", re.IGNORECASE
+)
+_SAYS_ONE_TIME_CODE_AFTER_RE: Final = LivePattern(
+    lambda: rf"[^0-9.,;:!?\u0964\n]{{0,12}}{_one_time_code()}", re.IGNORECASE
+)
+#: The six digits of an Indian address are called a "pin code" too, and the owner needs them.
+_POSTAL_CODE_RE: Final = LivePattern(
+    lambda: (
+        rf"(?:{extend(r'\bpin ?code\b', 'redaction._POSTAL_CODE')})[^0-9]{{0,20}}"
+        r"[1-8]\d{5}\b"
+    ),
+    re.IGNORECASE,
 )
 # These two start only where a run of their characters starts. With `\b` there, a long text of
 # "a-a-a-..." is read to its end from every letter: 28 s for 64 KB, with the event loop held.
@@ -127,6 +163,10 @@ _DIGIT_WORDS: dict[str, str] = {
     # the turn a DNC opt-out lives in.
 }  # fmt: skip
 _SPOKEN_RUN_MIN = 6
+#: Of a code whose name stands beside it, or was said just before it.
+_CODE_DIGITS: Final = range(4, 9)
+#: How far back its name is looked for.
+_CODE_NAME_CHARS: Final = 48
 
 MASK = "[redacted]"
 PHONE_MASK = "[phone ••{last2}]"
@@ -268,7 +308,7 @@ def _digit_alone(text: str, start: int, end: int) -> bool:
     )
 
 
-def spoken_digit_runs(text: str) -> list[tuple[int, int, str]]:
+def spoken_digit_runs(text: str, *, shortest: int = _SPOKEN_RUN_MIN) -> list[tuple[int, int, str]]:
     """Find runs of digits said one at a time, as words or as a recogniser writes them ("9 8 4
     8"), that say six digits or more. Returns (start, end, digits).
 
@@ -283,7 +323,7 @@ def spoken_digit_runs(text: str) -> list[tuple[int, int, str]]:
 
     def close() -> None:
         digits = "".join(digit for _, _, digit in said)
-        if len(digits) >= _SPOKEN_RUN_MIN:
+        if len(digits) >= shortest:
             runs.append((said[0][0], said[-1][1], digits))
         said.clear()
 
@@ -466,6 +506,20 @@ def _edge(text: str, *, at_end: bool) -> list[_Part]:
     return piece if len(_SPOKEN_WORD_RE.findall(beside)) <= 1 else []
 
 
+def _the_code_asked_for(before: str, answer: str) -> tuple[int, int] | None:
+    """Where `answer` is a one-time code read out to a turn that spoke of one ("tell me the
+    OTP" ... "456789"): nothing but the code, give or take a word on either side."""
+    if _ONE_TIME_CODE_RE.search(before) is None:
+        return None
+    pieces = [piece for run in _number_runs(answer) for piece in _joined(answer, run)]
+    if len(pieces) != 1:
+        return None
+    start, end = pieces[0][0].start, pieces[0][-1].end
+    beside = _SPOKEN_WORD_RE.findall(f"{answer[:start]} {answer[end:]}")
+    digits = sum(len(part.digits) for part in pieces[0])
+    return (start, end) if digits in _CODE_DIGITS and len(beside) <= 2 else None
+
+
 def redact_turns(turns: Sequence[tuple[str, str]]) -> list[RedactionResult]:
     """`redact` over the (speaker, words) of a whole call. A number given with a breath in it is
     two turns of one speaker, and neither half is a number by itself."""
@@ -496,6 +550,12 @@ def redact_turns(turns: Sequence[tuple[str, str]]) -> list[RedactionResult]:
     for n, text in enumerate(texts):
         for start, end, words in sorted(masked.get(n, ()), reverse=True):
             text = f"{text[:start]}{words}{text[end:]}"
+        code = _the_code_asked_for(texts[n - 1], text) if n and n not in masked else None
+        if code is not None:
+            result = redact(f"{text[: code[0]]}{MASK}{text[code[1] :]}")
+            result.kinds.append("otp")
+            out.append(result)
+            continue
         result = redact(text)
         if n in masked and "phone" not in result.kinds:
             result.kinds.append("phone")
@@ -540,10 +600,12 @@ def _redact_free_text(text: str, kinds: list[str]) -> str:
 
     # OTP first: it is the highest-harm short number and is context-tagged.
     def _otp(match: re.Match[str]) -> str:
+        if any(at.end() == match.end(1) for at in _POSTAL_CODE_RE.finditer(match.string)):
+            return match.group(0)
         _note("otp")
         return match.group(0).replace(match.group(1), MASK)
 
-    out = _OTP_RE.sub(_otp, out)
+    out = _OTP_AFTER_RE.sub(_otp, _OTP_RE.sub(_otp, out))
 
     def _aadhaar(match: re.Match[str]) -> str:
         digits = "".join(match.groups())
@@ -645,7 +707,12 @@ def _redact_free_text(text: str, kinds: list[str]) -> str:
 
     # Spoken runs last: they operate on word offsets, so they must not be invalidated
     # by earlier substitutions in the same pass — apply right-to-left.
-    for start, end, digits in reversed(spoken_digit_runs(out)):
+    for start, end, digits in reversed(spoken_digit_runs(out, shortest=min(_CODE_DIGITS))):
+        if len(digits) < _SPOKEN_RUN_MIN and not (
+            _SAYS_SECRET_CODE_RE.search(out[max(0, start - _CODE_NAME_CHARS) : start])
+            or _SAYS_ONE_TIME_CODE_AFTER_RE.match(out, end)
+        ):
+            continue
         _note("spoken_digits")
         replacement = PHONE_MASK.format(last2=digits[-2:]) if len(digits) == 10 else MASK
         out = out[:start] + replacement + out[end:]

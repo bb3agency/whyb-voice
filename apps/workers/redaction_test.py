@@ -94,6 +94,57 @@ def test_otp_is_redacted_even_though_it_is_short() -> None:
     assert "otp" in result.kinds
 
 
+@pytest.mark.parametrize(
+    ("said", "left"),
+    [
+        # As our recogniser writes a Telugu or a Hindi call: the words in the language's letters.
+        ("ఓటీపీ 456789 అండి", "ఓటీపీ [redacted] అండి"),
+        ("नंबर है ओटीपी 4567", "नंबर है ओटीपी [redacted]"),
+        ("నా ఓటీపీ నాలుగు ఐదు ఆరు ఏడు", "నా ఓటీపీ [redacted]"),
+        ("పిన్ 1234", "పిన్ [redacted]"),
+        ("पासवर्ड 456789", "पासवर्ड [redacted]"),
+        # The code first, and a code read out one digit at a time.
+        ("456789 is my OTP", "[redacted] is my OTP"),
+        ("OTP vachindi 4 5 6 7", "OTP vachindi [redacted]"),
+        ("the otp is four five six seven", "the otp is [redacted]"),
+    ],
+)
+def test_a_one_time_code_is_masked_however_it_is_said(said: str, left: str) -> None:
+    assert redact(said).text == left
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "pin code 500081",
+        "పిన్ కోడ్ 500081, హైదరాబాద్",
+        "पिन कोड 500081",
+        "I paid 4500. The OTP never came.",
+        "పిన్ని నంబర్ 4567",
+        "four or five of us",
+        "about 2024 a year",
+    ],
+)
+def test_an_address_a_price_and_a_year_beside_such_words_stay(said: str) -> None:
+    assert redact(said).text == said
+
+
+def test_a_code_read_out_when_asked_for_is_masked_without_its_name() -> None:
+    asked = ("agent", "ఓటీపీ చెప్పండి")
+    assert [r.text for r in redact_turns([asked, ("caller", "హా 456789 అండి")])][1] == (
+        "హా [redacted] అండి"
+    )
+    paid = ("caller", "I paid 4500 rupees to them yesterday")
+    assert redact_turns([("agent", "Did the OTP come?"), paid])[1].text == paid[1]
+
+
+@pytest.mark.parametrize("said", ["my PAN is ABCDE 1234 F", "A B C D E 1 2 3 4 F", "abcde1234f"])
+def test_a_pan_is_masked_in_parts_and_letter_by_letter(said: str) -> None:
+    result = redact(said)
+    assert "1234" not in result.text and "1 2 3 4" not in result.text
+    assert "pan" in result.kinds
+
+
 def test_spoken_digits_in_english_and_telugu_are_caught() -> None:
     """The case a regex alone cannot see — callers read numbers aloud, code-mixed."""
     runs = spoken_digit_runs("naa number nine eight seven six tommidi enimidi andi")

@@ -1264,6 +1264,9 @@
       "चार": "4", "पांच": "5", "छह": "6", "सात": "7", "आठ": "8", "नौ": "9",
       "पाँच": "5", "छः": "6"
     },
+    "redaction._ONE_TIME_CODE": "ఓ ?టీ ?పీ|ఓ ?టీ ?పి|ఓ ?టి ?పి|ఓ ?టి ?పీ|ఒ ?టి ?పి|ఒ ?టీ ?పీ|ओ[ .]?टी[ .]?पी|ओटिपी|ओटीपि",
+    "redaction._SECRET_CODE": "పిన్|పాస్ ?\u200c?వర్డ్|పాస్ ?\u200c?కోడ్|వెరిఫికేషన్ కోడ్|पिन|पासवर्ड|पास कोड|पासकोड|वेरिफिकेशन कोड",
+    "redaction._POSTAL_CODE": "పిన్ ?కోడ్|पिन ?कोड",
     "redaction._REPEATS": {
       "double": "2", "డబుల్": "2", "डबल": "2",
       "triple": "3", "ట్రిపుల్": "3", "ट्रिपल": "3"
@@ -3127,6 +3130,9 @@
     "reading_truth._PURPOSE_OPENS": "Words that open what a call back is for ('to share the price list', 'about the visit'), read after a time said as a clause (reading_truth._call_back_purpose). Lower case, matched whole. Emptying it drops the purpose after such a clause.",
     "reading_truth._LEADS_IN": "Words that belong to a time only inside it ('at about 6', 'in the evening'): at the end of the time they lead into the purpose ('about the visit') and go back to it (reading_truth._call_back_purpose). Lower case. Emptying it leaves them with the time.",
     "redaction._DIGIT_WORDS": "One digit said as a word, in Telugu and Hindi letters (the English words written in those letters too), each with its digit. Six or more in a row are a number read aloud, which is hidden in every transcript shown (apps/workers/redaction.py spoken_digit_runs), and they are how a captured phone number is checked against what the caller said. The romanised words are in code. Emptying it shows phone numbers read aloud in Telugu or Hindi to everyone who can open a call.",
+    "redaction._ONE_TIME_CODE": "How 'OTP' is written in Telugu and Hindi letters. Four to eight digits beside it, before or after, are hidden in every transcript shown (apps/workers/redaction.py). Alternatives separated by |, a space followed by ? for one that may be there. Emptying it shows one-time passwords read out on a Telugu or Hindi call to everyone who can open it.",
+    "redaction._POSTAL_CODE": "How 'pin code', the six digits of an address, is written in Telugu and Hindi letters: such six digits stay readable, because the owner needs the address (apps/workers/redaction.py). Emptying it hides the pin code of every address said in Telugu or Hindi.",
+    "redaction._SECRET_CODE": "How 'PIN', 'password' and 'verification code' are written in Telugu and Hindi letters. Four to eight digits after one are hidden in every transcript shown (apps/workers/redaction.py). Emptying it shows a PIN read out on a Telugu or Hindi call to everyone who can open it.",
     "redaction._REPEATS": "How a repeated digit is read aloud ('double nine' is 99), each word with its count in digits, for hiding a number read aloud in a transcript and for checking a captured phone number against what the caller said (apps/workers/redaction.py). Lower case. Emptying it reads 'double nine' as one 9, so such a number can be shown in a transcript, and is marked for review.",
     "script_writer._HAS_THEM_DO": "Words of a step's name that have the person do something on a screen ('tap', 'open', 'show'): an outline whose close has one after the owner's last task gets a repair (apps/workers/script_writer.py outline_task_problems). Ignoring case. Emptying it stops that repair.",
     "step_writer._COMMON": "Words that tie no fact to a step ('the', 'your', 'with'), left out when the facts sent with a step are picked by the words they share with it (apps/workers/step_writer.py facts_for). Lower case. Emptying it lets those words rank the facts.",
