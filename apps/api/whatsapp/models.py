@@ -231,6 +231,24 @@ class CallerMessageProvider(PKMixin, TimestampMixin, Base):
     phone_number_id: Mapped[str | None] = mapped_column(String(64))
 
 
+class WhatsAppPerson(PKMixin, TimestampMixin, Base):
+    """Which number a person's WhatsApp id at this business stands for (`people`, D-1246). Kept
+    while they may be messaged."""
+
+    __tablename__ = "whatsapp_people"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "person_ref"),
+        Index("ix_whatsapp_people_tenant_phone", "tenant_id", "phone_e164"),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
+    )
+    #: `webhooks.person_ref` of Meta's business-scoped user id, never the id.
+    person_ref: Mapped[str] = mapped_column(String(64), nullable=False)
+    phone_e164: Mapped[str] = mapped_column(Text, nullable=False)
+
+
 __all__ = [
     "ACCOUNT_STATUSES",
     "ONBOARDINGS",
@@ -239,5 +257,6 @@ __all__ = [
     "TEMPLATE_STATUSES",
     "CallerMessageProvider",
     "WhatsAppAccount",
+    "WhatsAppPerson",
     "WhatsAppTemplate",
 ]

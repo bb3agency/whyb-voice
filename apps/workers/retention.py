@@ -135,6 +135,7 @@ from apps.api.retrieval.caller_erasure import (
     unreachable_generations,
 )
 from apps.api.retrieval.supermemory_index import purge_tenant_index
+from apps.api.whatsapp.people import forget_lapsed
 from apps.api.worker.voice_service import RECORDING_LINK_S
 from apps.workers import storage
 from apps.workers.account_words import (
@@ -1115,6 +1116,9 @@ async def sweep_tenant(tenant_id: UUID) -> dict[str, int]:
         # row was deleted, nor deferred behind a large expiry batch on a busy tenant.
         totals["recording_holds"], hold_deferred = await _sweep_recording_holds(session)
         totals["deferred"] += int(hold_deferred)
+        # No policy row either: a WhatsApp id is kept only as long as the person's permission to
+        # be messaged, which has its own end (`whatsapp/people`).
+        await forget_lapsed(session)
 
         # CAN THIS DEPLOYMENT STILL ERASE WHAT IT HOLDS? (D-503.) `caller_chunks.
         # subject_ref` is a MAC under a `PLATFORM_KEK`-derived key, so a rotation that
@@ -3630,6 +3634,10 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
             text("DELETE FROM save_number_messages WHERE caller_ref = :ref"),
             {"ref": caller_ref(tenant_id, phone)},
         )
+        # Their WhatsApp id, matched to this number (D-1246).
+        await session.execute(
+            text("DELETE FROM whatsapp_people WHERE phone_e164 = :phone"), {"phone": phone}
+        )
         # A test call to this person saved their number among the account's test numbers,
         # offered under every Test call, whoever's phone it was.
         await session.execute(
@@ -4562,6 +4570,7 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         )
         await session.execute(text("DELETE FROM save_number_messages"))
         await session.execute(text("DELETE FROM caller_message_providers"))
+        await session.execute(text("DELETE FROM whatsapp_people"))
         # The client's own WhatsApp accounts and their templates (D-784): the business's own
         # number and message wording, gone with the account. Templates first (they point at
         # their account); the business token is an `integration_credentials` row.

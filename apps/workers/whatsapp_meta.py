@@ -39,6 +39,7 @@ from apps.api.reliability.service import mark_inbox_failed, mark_inbox_processed
 from apps.api.whatsapp import (
     accounts,
     graph,
+    people,
     sends,
     signup,
     template_return,
@@ -66,8 +67,8 @@ QUALITY_DROPS: Final = frozenset({"FLAGGED", "DOWNGRADE"})
 #: Seconds before each retry of an event that failed to apply.
 _RETRY_AFTER_S: Final = (30.0, 120.0)
 #: A failure Meta reported before the send that it is about was committed, and the seconds before
-#: each look for it again. One still unmatched at the last is no message we keep: an action's, or
-#: one sent outside WHYB Voice.
+#: each look for it again. One still unmatched at the last is no message we keep, such as one
+#: sent outside WHYB Voice.
 UNMATCHED: Final = "send_failure_unmatched"
 _MATCH_AGAIN_S: Final = (3.0, 15.0)
 
@@ -205,6 +206,8 @@ async def _withdraw_messages(
     await record_messaging_consent(
         session, tenant_id=tenant_id, raw_phone=phone_e164, status="withdrawn", source=source
     )
+    # The id served only to find them for this.
+    await people.forget(session, phone_e164=phone_e164)
     await write_audit(
         session,
         action="messaging_consent.recorded",
@@ -230,6 +233,12 @@ async def _apply(
             _about_another_number(event, await accounts.get_account(session, account_id))
         ):
             return "another_number"
+        person_ref = event.detail.get("person_ref")
+        number = event.detail.get("to_e164") or event.detail.get("from_e164")
+        if person_ref and number and not event.detail.get("stop"):
+            await people.learn(
+                session, tenant_id=tenant_id, person_ref=person_ref, phone_e164=number
+            )
         if event.kind in ("template_status", "template_category"):
             update = templates.StatusUpdate(
                 meta_template_id=event.detail.get("template_id"),
@@ -366,10 +375,13 @@ async def _apply(
             from apps.api.follow_ups.runner import stop_for_reply
 
             sender, answers = event.detail.get("from_e164"), event.detail.get("answers")
-            if sender is None and answers:
+            if sender is None:
                 from apps.api.whatsapp.caller_messages import person_messaged
 
-                sender = await person_messaged(session, ref=answers)
+                if person_ref:
+                    sender = await people.number_of(session, person_ref=person_ref)
+                if sender is None and answers:
+                    sender = await person_messaged(session, ref=answers)
                 if sender is None:
                     log.warning(
                         "whatsapp_reply_from_nobody_known",

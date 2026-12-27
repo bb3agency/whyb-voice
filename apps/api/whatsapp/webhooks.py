@@ -8,13 +8,13 @@ updates; Meta retries a failed delivery "for up to 7 days" and asks receivers to
 
 WHAT IS KEPT, WHAT IS DROPPED (hard rule 6). Only what an operator or the client acts on
 leaves this module: a template's verdict, an account or quality event's code, a failed
-delivery's error code and a digest of Meta's message id (`message_ref`). A status's
-`recipient_id` is a person's number and is dropped here, and so is the message id itself,
-which carries the same number; of an inbound customer message only the sender and whether it
-asks to stop are kept, never its words (WHYB Voice keeps no WhatsApp inbox — founder decision 6,
-send-only). Coexistence echoes (`smb_message_echoes`)
-are likewise not stored while coexistence is off; showing them is a condition of turning it
-on (OPERATIONS gate W-6).
+delivery's error code and a digest of Meta's message id (`message_ref`), whose raw form carries
+the person's number. A status's `recipient_id` is that number, and is kept only beside the
+person's WhatsApp id, which is matched to it (`people`); of an inbound customer message only the
+sender and whether it asks to stop are kept, never its words (WHYB Voice keeps no WhatsApp
+inbox — founder decision 6, send-only). Coexistence echoes (`smb_message_echoes`) are likewise
+not stored while coexistence is off; showing them is a condition of turning it on (OPERATIONS
+gate W-6).
 """
 
 from __future__ import annotations
@@ -209,6 +209,20 @@ def message_ref(message_id: str) -> str:
     return hashlib.sha256(message_id.encode("utf-8")).hexdigest()
 
 
+def person_ref(user_id: str) -> str:
+    """The one-way handle we keep in place of a person's business-scoped user id
+    (`people`). Enough to know them again, and of no use to anybody else."""
+    return hashlib.sha256(f"whatsapp-user:{user_id}".encode()).hexdigest()
+
+
+def _pair(number: str | None, user_id: Any) -> dict[str, str | None]:
+    """A report's person: the handle of their WhatsApp id, and their number beside it."""
+    known = _s(user_id, 256)
+    if known is None:
+        return {}
+    return {"person_ref": person_ref(known), "to_e164": f"+{number}" if number else None}
+
+
 def _detail(**values: Any) -> dict[str, str]:
     return {k: v for k, v in values.items() if isinstance(v, str)}
 
@@ -392,11 +406,13 @@ def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEve
             # Meta leaves `from` out when the person writes under a username and their number is
             # not known to the business ("omitted if user's phone number is unavailable",
             # embedded-signup/onboarding-business-app-users, read through a search on 27 Dec
-            # 2026). `context.id` then says which of our messages they answered.
+            # 2026). `from_user_id` is then who they are (`people`), and `context.id` which of
+            # our messages they answered.
             sender = _id(message.get("from"))
             context = message.get("context")
             answered = _s(context.get("id"), 256) if isinstance(context, dict) else None
-            if sender is None and answered is None:
+            wrote = _s(message.get("from_user_id"), 256)
+            if sender is None and answered is None and wrote is None:
                 if _asks_to_stop(message):
                     log.warning("whatsapp_stop_from_nobody_known", extra={"waba_id": waba_id})
                 continue
@@ -410,6 +426,7 @@ def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEve
                     _detail(
                         from_e164=f"+{sender}" if sender else None,
                         answers=message_ref(answered) if answered and not sender else None,
+                        person_ref=person_ref(wrote) if wrote else None,
                         stop="yes" if _asks_to_stop(message) else None,
                         message_ref=message_ref(reply_id) if reply_id else None,
                         number_id=number_id,
@@ -422,13 +439,19 @@ def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEve
             word = _s(status.get("status"), 16) if isinstance(status, dict) else None
             pricing = status.get("pricing") if isinstance(status, dict) else None
             counted = isinstance(pricing, dict) and pricing.get("type") == BILLABLE_PRICING
+            person = (
+                _pair(_id(status.get("recipient_id")), status.get("recipient_user_id"))
+                if isinstance(status, dict)
+                else {}
+            )
             # Meta's price comes with `sent` or with one of `delivered` and `read`, and may be left
             # out of the second (webhooks/reference/messages/status, read 20 Dec 2026), so a
             # billed `sent` counts as paid for and not as delivered.
             if word in DELIVERED_STATUSES or (word == "sent" and counted):
-                # Only that a message from the number reached someone, and whether Meta bills
-                # it: no recipient, and no id but for our own account, whose warnings to
-                # admins are followed until they arrive (`workers/service_warnings`).
+                # That a message from the number reached someone, whether Meta bills it, and
+                # whose WhatsApp id goes with whose number. No message id but for our own
+                # account, whose warnings to admins are followed until they arrive
+                # (`workers/service_warnings`).
                 arrived = _s(status.get("id"), 256) if word in DELIVERED_STATUSES else None
                 ours = waba_id == own_waba_id()
                 events.append(
@@ -441,6 +464,7 @@ def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEve
                             number_id=number_id,
                             counted="yes" if counted else None,
                             message_ref=message_ref(arrived) if ours and arrived else None,
+                            **person,
                         ),
                         _s(status.get("timestamp"), 32),
                     )
@@ -459,7 +483,9 @@ def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEve
                     name,
                     code,
                     _detail(
-                        message_ref=message_ref(failed) if failed else None, number_id=number_id
+                        message_ref=message_ref(failed) if failed else None,
+                        number_id=number_id,
+                        **person,
                     ),
                     _s(status.get("timestamp"), 32),
                 )
@@ -535,4 +561,5 @@ __all__ = [
     "event_from_payload",
     "extract_events",
     "message_ref",
+    "person_ref",
 ]

@@ -323,6 +323,12 @@ class ActionInvocation(PKMixin, TimestampMixin, Base):
         CheckConstraint(f"source IN {INVOCATION_SOURCES!r}", name="source_enum"),
         CheckConstraint("length(status) BETWEEN 1 AND 64", name="status_len"),
         Index("ix_action_invocations_tool_created", "tool_id", "created_at"),
+        Index(
+            "ix_action_invocations_message_ref",
+            "tenant_id",
+            "message_ref",
+            postgresql_where=text("message_ref IS NOT NULL"),
+        ),
     )
 
     tenant_id: Mapped[UUID] = mapped_column(
@@ -338,6 +344,11 @@ class ActionInvocation(PKMixin, TimestampMixin, Base):
     call_ref: Mapped[str | None] = mapped_column(String)
     #: The account it ran on: a campaign or line may use another than its agent's (D-1178).
     credential_id: Mapped[UUID | None] = mapped_column()
+    #: The WhatsApp it sent (`whatsapp/webhooks.message_ref`), which Meta's "not delivered" and
+    #: a reply that answers it name.
+    message_ref: Mapped[str | None] = mapped_column(String(64))
+    #: That WhatsApp went to the person on the call, whose number the call then says.
+    to_caller: Mapped[bool | None] = mapped_column()
 
 
 __all__ = [
