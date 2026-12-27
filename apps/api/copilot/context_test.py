@@ -15,6 +15,7 @@ from apps.api.agents.models import AGENT_STATUSES
 from apps.api.copilot import context
 from apps.api.copilot import prompt as prompt_module
 from apps.api.copilot.schemas import CopilotAskIn
+from apps.api.crm.lead_definition import BECAME_LEADS_SQL
 from apps.workers.redaction import redact
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -348,3 +349,13 @@ def test_the_system_prompt_tells_the_model_the_block_exists_and_is_the_truth() -
     # The pre-existing rules survive the addition, unweakened.
     assert "do NOT guess or make up an answer" in system.replace("Do NOT", "do NOT")
     assert "fabricate a FACT" in system
+
+
+def test_the_counts_read_each_heavy_table_once() -> None:
+    """The block is read before every question, so a second pass over the account's leads or
+    their timeline is paid on each one. One subquery per number read 7,463 pages on an account
+    of 20,000 calls and 5,350 status changes where this shape reads 3,527."""
+    assert context._COUNTS_SQL.count(BECAME_LEADS_SQL) == 1
+    around = context._COUNTS_SQL.replace(BECAME_LEADS_SQL, "became_leads")
+    assert around.count("FROM calls ") == 1
+    assert around.count("FROM leads ") == 1

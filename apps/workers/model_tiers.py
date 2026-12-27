@@ -68,6 +68,11 @@ MODEL_CALLS: Final[Mapping[str, ModelCall]] = MappingProxyType(
             "the daily check's refresh of an account's examples, 15 days after the last; "
             "the copy in use stays on screen until it lands",
         ),
+        "likely_questions_again": ModelCall(
+            "flex",
+            "a changed script read again for what its callers will ask, once its owner has "
+            "stopped changing it; the last reading's questions stay on the list until then",
+        ),
         # --- a person is waiting: standard ---------------------------------------------
         "copilot_chat": ModelCall("standard", "Pip: a person is reading the answer as it streams"),
         "copilot_pdf_turn": ModelCall("standard", "Pip reading an attached PDF, in the chat"),
@@ -82,6 +87,9 @@ MODEL_CALLS: Final[Mapping[str, ModelCall]] = MappingProxyType(
         "kb_teach": ModelCall("standard", "the teach box sorts what the owner just typed"),
         "teach_questions": ModelCall(
             "standard", "queued by the owner opening the questions list, which shows the draft"
+        ),
+        "likely_questions": ModelCall(
+            "standard", "a script just written, read while its owner looks at it"
         ),
         "first_run": ModelCall("standard", "the Meet your agent screen waits on the questions"),
         "lead_fields_draft": ModelCall("standard", "the owner waits on the drafted fields"),

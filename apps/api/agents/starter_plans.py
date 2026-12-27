@@ -136,6 +136,10 @@ async def business_known(session: AsyncSession, *, tenant_id: UUID) -> str | Non
 #: from list A to B and back to A kept the copy written for B, because A had been asked once.
 STAMP_WRITE_SQL: Final = "jsonb_build_object('written_at', to_jsonb(clock_timestamp()))"
 
+#: The description stored plans were written for, beside them, as the wording stores its own.
+STAMP_KNOWN_SQL: Final = "jsonb_build_object('known', CAST(:known AS text))"
+_PLANS_KNOWN_SQL: Final = "SELECT starter_plans->>'known' FROM organizations WHERE id = :tid"
+
 _PLANS_WRITTEN_SQL: Final = "SELECT starter_plans->>'written_at' FROM organizations WHERE id = :tid"
 _WORDING_WRITTEN_SQL: Final = (
     "SELECT profile_wording->>'written_at' FROM organizations WHERE id = :tid"
@@ -165,9 +169,13 @@ async def ask_key(
 async def maybe_write_starter_steps(session: AsyncSession, *, tenant_id: UUID) -> bool:
     """Queue the steps written for this business once anything describes it, again each time
     that changes. Deduped per description and stored write (`ask_key`), so one change asks
-    once and a return to an earlier description asks again."""
+    once and a return to an earlier description asks again. Steps already written for this
+    description are not written again: saving the same brief twice asks once."""
     known = await business_known(session, tenant_id=tenant_id)
     if known is None:
+        return False
+    written_for = (await session.execute(text(_PLANS_KNOWN_SQL), {"tid": tenant_id})).scalar()
+    if written_for == known:
         return False
     queued = await enqueue_outbox_once(
         session,
@@ -186,6 +194,7 @@ async def maybe_write_starter_steps(session: AsyncSession, *, tenant_id: UUID) -
 
 __all__ = [
     "BUSINESS_KNOWN_SQL",
+    "STAMP_KNOWN_SQL",
     "STAMP_WRITE_SQL",
     "STEP_FOCUS_MAX",
     "STEP_TITLE_MAX",

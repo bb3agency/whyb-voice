@@ -2333,6 +2333,28 @@ async def test_a_second_untraced_figure_is_shown_with_a_line_saying_it_was_not_c
     assert said == "You've had 14 calls." + grounding.UNCHECKED_NUMBERS_LINE
 
 
+async def test_an_answer_sent_back_for_a_figure_still_has_the_lookup_to_copy_it_from(
+    azure_only: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FAILS IF: our own note counts as a new question and clears the lookup it points at. The
+    model then had to look the same thing up again, one more whole request, or say it did not
+    know a number it had just been shown."""
+    _fake_tools(monkeypatch, {"business_snapshot": "Last 30 days: 12 calls, 8 connected."})
+    sent = _scripted(
+        monkeypatch,
+        [
+            _tool_turn(("business_snapshot", '{"days": 30}')),
+            _turn(content="You've had 14 calls."),
+            _turn(content="You've had 12 calls."),
+        ],
+    )
+    events = await _drain_with_tools()
+
+    assert "".join(e.text for e in events if e.text) == "You've had 12 calls."
+    results = [m["content"] for m in sent[2] if m["role"] == "tool"]
+    assert results == ["Last 30 days: 12 calls, 8 connected."]
+
+
 # --- every call of a turn is answered ---------------------------------------------------
 
 
