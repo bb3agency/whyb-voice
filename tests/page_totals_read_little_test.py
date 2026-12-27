@@ -1,17 +1,22 @@
 """Totals and milestones on the client's pages read what they need and no more.
 
 A spend TOTAL looks up no call (the per-agent series does), and it is the series' own total;
-"your Nth call" stops at the Nth call instead of sorting the account's whole history.
+"your Nth call" stops at the Nth call instead of sorting the account's whole history; the
+analytics band asks once who became a lead.
 """
 
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import UTC, datetime, time, timedelta
+from pathlib import Path
 from typing import Any
 
+from apps.api.analytics.service import resolve_window, stats
 from apps.api.billing.history import spend_series, spent_between, today_ist
 from apps.api.billing.plans import IST
+from apps.api.crm.lens import CALL_AT, CALLED_SINCE_SQL
 from apps.api.db.session import get_engine, tenant_session
 from apps.api.notifications.sources import _NTH_CALL_SQL
 from sqlalchemy import event, text
@@ -117,3 +122,86 @@ async def test_the_nth_call_is_found_without_sorting_the_history() -> None:
         )
     assert "ix_calls_tenant_started" in plan, plan
     assert "Sort" not in plan, plan
+
+
+async def test_a_debit_whose_call_is_older_than_the_window_still_names_its_agent() -> None:
+    """The series reads the window's calls once; this debit's call is not among them."""
+    tenant_id = await _account()
+    today = today_ist()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "WITH old AS (INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, "
+                "direction, status, created_at, started_at, ended_at, duration_s, updated_at) "
+                "SELECT gen_random_uuid(), :t, a.id, :e, 'inbound', 'completed', "
+                "now() - interval '90 days', now() - interval '90 days', "
+                "now() - interval '90 days', 60, now() FROM agents a LIMIT 1 RETURNING id) "
+                "INSERT INTO credit_ledger (id, tenant_id, delta, reason, ref, balance_after, "
+                "occurred_at, created_at) SELECT gen_random_uuid(), :t, -40, 'usage', "
+                "old.id::text, 0, now(), now() FROM old"
+            ),
+            {"t": tenant_id, "e": uuid.uuid4().hex},
+        )
+        series = await spend_series(
+            session, tenant_id=tenant_id, start=today - timedelta(days=6), end=today
+        )
+        plain = await spend_series(
+            session, tenant_id=tenant_id, start=today - timedelta(days=6), end=today, agents=False
+        )
+    assert [agent.agent_id is None for agent in series.by_agent] == [False], series.by_agent
+    assert series.by_agent[0].calls_inr == series.calls_inr
+    assert plain.by_agent == ()
+    assert (plain.days, plain.spent_inr) == (series.days, series.spent_inr)
+
+
+async def test_the_band_asks_once_who_became_a_lead() -> None:
+    tenant_id = await _account()
+    asked: list[str] = []
+
+    def capture(_c: Any, _cur: Any, statement: str, *_rest: Any) -> None:
+        asked.append(statement)
+
+    async with tenant_session(tenant_id) as session:
+        sync_engine = get_engine().sync_engine
+        event.listen(sync_engine, "before_cursor_execute", capture)
+        try:
+            await stats(
+                session, window=resolve_window(days=7, to=None), agent_id=None, test_calls=False
+            )
+        finally:
+            event.remove(sync_engine, "before_cursor_execute", capture)
+    assert sum(s.count("FROM lead_events") for s in asked) == 1, asked
+
+
+async def test_called_since_is_the_same_question_as_the_coalesce() -> None:
+    tenant_id = await _account()
+    async with tenant_session(tenant_id) as session:
+        # Never started; started long after it was made; made long after it started.
+        for number, (started, made) in enumerate(
+            (("NULL", "2 hours"), ("NULL", "90 days"), ("1 hour", "90 days"), ("90 days", "1 hour"))
+        ):
+            await session.execute(
+                text(
+                    "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, "
+                    "status, started_at, created_at, updated_at) SELECT gen_random_uuid(), :t, "
+                    "a.id, :e, 'outbound', 'no_answer', now() - CAST(NULLIF(:s, 'NULL') AS "
+                    "interval), now() - CAST(:m AS interval), now() FROM agents a LIMIT 1"
+                ),
+                {"t": tenant_id, "e": f"{uuid.uuid4().hex}-{number}", "s": started, "m": made},
+            )
+        binds = {"since": datetime.now(UTC) - timedelta(days=3)}
+        found = [
+            set((await session.execute(text(f"SELECT c.id FROM calls c WHERE {w}"), binds)).all())
+            for w in (CALLED_SINCE_SQL, f"{CALL_AT} >= :since")
+        ]
+    assert found[0] == found[1]
+    assert len(found[0]) == 24 * 3 - 1 + 2
+
+
+def test_no_read_matches_a_debit_to_a_call_it_casts_on_the_way() -> None:
+    """`ref = c.id::text` may not run in an index condition under row security, so each look-up
+    reads every debit of the account. The id is made text in a step before the join."""
+    apps = Path(__file__).resolve().parents[1] / "apps"
+    cast = re.compile(r"\bref = \w+\.(?:id|call_id)::text")
+    found = [str(f.relative_to(apps)) for f in apps.rglob("*.py") if cast.search(f.read_text())]
+    assert found == []

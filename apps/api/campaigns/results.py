@@ -472,9 +472,15 @@ async def summary(
         spent = (
             await session.execute(
                 text(
-                    "SELECT coalesce(-sum(l.delta), 0) FROM calls k JOIN credit_ledger l "
-                    "ON l.tenant_id = k.tenant_id AND l.reason = 'usage' AND l.ref = k.id::text "
-                    "WHERE k.campaign_id = :cid AND l.delta < 0"
+                    # The id is made text before the join: that cast may not run in an index
+                    # condition under row security. No debit is older than its call, so the
+                    # campaign's first call bounds the ledger.
+                    "WITH placed AS MATERIALIZED (SELECT k.tenant_id, k.id::text AS ref, "
+                    "LEAST(k.started_at, k.created_at) AS at FROM calls k "
+                    "WHERE k.campaign_id = :cid) "
+                    "SELECT coalesce(-sum(l.delta), 0) FROM placed k JOIN credit_ledger l "
+                    "ON l.tenant_id = k.tenant_id AND l.reason = 'usage' AND l.ref = k.ref "
+                    "WHERE l.delta < 0 AND l.occurred_at >= (SELECT min(at) FROM placed)"
                 ),
                 {"cid": campaign_id},
             )

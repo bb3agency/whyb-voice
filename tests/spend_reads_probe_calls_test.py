@@ -1,24 +1,33 @@
-"""The month's spend reads find each charged call by primary key.
+"""The month's spend reads touch the month's calls and not the account's history.
 
 `GET /v1/billing/spend` (per-call attribution) and `GET /v1/billing/spend/daily` (per-day
 and per-agent series) match one month of usage rows or debits to their calls. As plain
 joins the planner hashed every call the account ever had to do it (at 60k calls: 15 ms and
-11 ms of hashing for ~2.4k rows of the month). A `LATERAL ... LIMIT 1` makes each match a
-`pk_calls` probe, so the read grows with the month and not with the account's history.
+11 ms of hashing for ~2.4k rows of the month). The first matches each by a `pk_calls` probe;
+the second reads the window's own calls once and probes only for a debit whose call is older.
+Both grow with the month, which is what is counted here: the rows of `calls` each plan read.
 """
 
 from __future__ import annotations
 
 import re
 import uuid
+from datetime import timedelta
 from typing import Any
 
+from apps.api.billing.history import today_ist
 from apps.api.core.settings import get_settings
 from apps.api.db.session import get_engine, tenant_session
 from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import create_async_engine
 from tests.conftest import create_org_with_receptionist, fund_wallet
 from tests.first_run_test import _owner
+
+#: Calls charged today, and as many on one day long ago, beside 2,000 the account made since.
+CHARGED = 3
+#: The day the series is asked for. Every other test's calls are made "now", so a window ending
+#: today is most of the shared table and tells the planner nothing about a month of history.
+LONG_AGO_DAYS = 500
 
 
 async def _account() -> uuid.UUID:
@@ -53,6 +62,20 @@ async def _account() -> uuid.UUID:
                 "'completed', now(), now(), now(), 60, now() FROM generate_series(1, 3) n"
             ),
             params,
+        )
+        await session.execute(
+            text(
+                "WITH made AS (INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, "
+                "direction, status, created_at, started_at, ended_at, duration_s, updated_at) "
+                "SELECT gen_random_uuid(), :t, :a, 'long-ago-' || :run || '-' || n, 'inbound', "
+                "'completed', at, at, at, 60, now() FROM generate_series(1, :n) n, "
+                "LATERAL (SELECT now() - make_interval(days => :days) AS at) w "
+                "RETURNING id, created_at) "
+                "INSERT INTO credit_ledger (id, tenant_id, delta, reason, ref, balance_after, "
+                "occurred_at, created_at) SELECT gen_random_uuid(), :t, -4.50, 'usage', "
+                "id::text, 9000, created_at, now() FROM made"
+            ),
+            params | {"n": CHARGED, "days": LONG_AGO_DAYS},
         )
         await session.execute(
             text(
@@ -104,11 +127,13 @@ async def test_the_months_rows_meet_their_calls_by_primary_key() -> None:
     try:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as http:
             spend = await http.get("/v1/billing/spend", headers=headers)
-            daily = await http.get("/v1/billing/spend/daily", headers=headers)
+            day = (today_ist() - timedelta(days=LONG_AGO_DAYS)).isoformat()
+            daily = await http.get(f"/v1/billing/spend/daily?from={day}&to={day}", headers=headers)
     finally:
         event.remove(sync_engine, "before_cursor_execute", capture)
     assert spend.status_code == 200, spend.text
     assert daily.status_code == 200, daily.text
+    assert [a["calls_inr"] for a in daily.json()["by_agent"]] == ["13.50"], daily.text
     assert len(captured) == 2, [s[:80] for s, _ in captured]
 
     async with tenant_session(tenant_id) as session:
@@ -124,4 +149,19 @@ async def test_the_months_rows_meet_their_calls_by_primary_key() -> None:
             )
             reads = [line for line in plan.splitlines() if " on calls " in line]
             assert reads, plan
-            assert all("pk_calls" in line for line in reads), plan
+            if "FROM folded f" in statement:
+                assert all("pk_calls" in line for line in reads), plan
+            assert _rows_of_calls(plan) <= 2 * CHARGED, plan
+
+
+def _rows_of_calls(plan: str) -> int:
+    """Every row the plan's scans of `calls` read, those a filter threw away included."""
+    read, loops, inside = 0, 0, False
+    for line in plan.splitlines():
+        if found := re.search(r"rows=(\d+) loops=(\d+)", line):
+            inside = " on calls " in line
+            loops = int(found[2])
+            read += int(found[1]) * loops if inside else 0
+        elif inside and (dropped := re.search(r"Rows Removed by \w+(?: \w+)?: (\d+)", line)):
+            read += int(dropped[1]) * max(loops, 1)
+    return read

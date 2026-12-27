@@ -234,59 +234,62 @@ async def agent_stats(
     to be somewhere. Nothing here is unbounded either way: it is one row per agent, and the
     agent list is what the `LIMIT` bounds.
 
-    TWO QUERIES, NOT ONE, and the reason is which columns the tag counts would force into a
-    GROUP BY. Counting outcomes in the first statement means naming each tag in a
-    `FILTER (WHERE outcome_tag = '...')`, which retypes a vocabulary that already exists as
-    a `Literal` (D-104) — the second statement groups by the tag instead, so the four names
-    appear nowhere in this file's SQL and a fifth outcome needs no edit here at all.
+    ONE PASS OVER THE CALLS, grouped by agent and by tag, and folded here. Grouping by the
+    tag keeps its vocabulary out of the SQL (a `Literal`, D-104): a fifth outcome needs no
+    edit here, where a `FILTER (WHERE outcome_tag = '...')` each would.
 
     LEFT JOINed from `agents`, so an agent that has never taken a call is a row of zeroes
     rather than a gap the caller has to interpret.
     """
-    totals = (
+    rows = (
         await session.execute(
             text(
-                "SELECT a.id, a.status, count(c.id), "
-                "count(c.id) FILTER (WHERE c.direction = 'inbound'), "
-                "count(c.id) FILTER (WHERE c.direction = 'outbound'), "
-                "count(c.id) FILTER (WHERE c.status = 'completed'), "
+                "WITH taken AS MATERIALIZED (SELECT c.agent_id, c.outcome_tag, "
+                "count(*) AS calls, "
+                "count(*) FILTER (WHERE c.direction = 'inbound') AS inbound, "
+                "count(*) FILTER (WHERE c.direction = 'outbound') AS outbound, "
+                "count(*) FILTER (WHERE c.status = 'completed') AS connected, "
                 # When the call STARTED, as every call list shows it (L3-18): the end time
                 # put the same call two minutes apart on one screen.
-                "max(coalesce(c.started_at, c.created_at)) "
-                "FROM agents a LEFT JOIN calls c ON c.agent_id = a.id "
-                "AND c.forwarding_test_id IS NULL "
-                "WHERE a.deleted_at IS NULL "
-                "GROUP BY a.id, a.status, a.created_at "
-                "ORDER BY a.created_at LIMIT :limit"
+                "max(coalesce(c.started_at, c.created_at)) AS last_at "
+                "FROM calls c WHERE c.forwarding_test_id IS NULL "
+                "GROUP BY c.agent_id, c.outcome_tag) "
+                "SELECT a.id, a.status, t.outcome_tag, COALESCE(t.calls, 0) AS calls, "
+                "COALESCE(t.inbound, 0) AS inbound, COALESCE(t.outbound, 0) AS outbound, "
+                "COALESCE(t.connected, 0) AS connected, t.last_at FROM (SELECT id, status, "
+                "created_at FROM agents WHERE deleted_at IS NULL "
+                "ORDER BY created_at, id LIMIT :limit) a "
+                "LEFT JOIN taken t ON t.agent_id = a.id ORDER BY a.created_at, a.id"
             ),
             {"limit": limit},
         )
     ).all()
-    tagged = (
-        await session.execute(
-            text(
-                "SELECT c.agent_id, c.outcome_tag, count(*) FROM calls c "
-                "WHERE c.outcome_tag IS NOT NULL AND c.forwarding_test_id IS NULL "
-                "GROUP BY c.agent_id, c.outcome_tag"
-            )
+    agents: dict[UUID, AgentStatsOut] = {}
+    for row in rows:
+        agent = agents.setdefault(
+            row.id,
+            AgentStatsOut(
+                agent_id=row.id,
+                status=row.status,
+                calls_total=0,
+                calls_inbound=0,
+                calls_outbound=0,
+                calls_connected=0,
+                outcomes=dict.fromkeys(OUTCOME_TAGS, 0),
+                last_call_at=None,
+            ),
         )
-    ).all()
-    by_agent: dict[UUID, dict[str, int]] = {}
-    for agent_id, tag, count in tagged:
-        by_agent.setdefault(agent_id, {})[str(tag)] = int(count)
-    return [
-        AgentStatsOut(
-            agent_id=row[0],
-            status=row[1],
-            calls_total=int(row[2]),
-            calls_inbound=int(row[3]),
-            calls_outbound=int(row[4]),
-            calls_connected=int(row[5]),
-            outcomes={tag: by_agent.get(row[0], {}).get(tag, 0) for tag in OUTCOME_TAGS},
-            last_call_at=row[6],
-        )
-        for row in totals
-    ]
+        agent.calls_total += int(row.calls)
+        agent.calls_inbound += int(row.inbound)
+        agent.calls_outbound += int(row.outbound)
+        agent.calls_connected += int(row.connected)
+        if row.outcome_tag in agent.outcomes:
+            agent.outcomes[row.outcome_tag] = int(row.calls)
+        if row.last_at is not None and (
+            agent.last_call_at is None or row.last_at > agent.last_call_at
+        ):
+            agent.last_call_at = row.last_at
+    return list(agents.values())
 
 
 class AgentLanguageOut(BaseModel):

@@ -508,26 +508,35 @@ async def campaign_timelines(
 
 # --- stats band ---------------------------------------------------------------------
 
-_FIGURES_SQL: Final = (
-    "SELECT count(*) AS calls, "
-    f"count(*) FILTER (WHERE {CONNECTED_SQL}) AS answered, "
+#: The band's figures for a window and the one before it, a row each (`now` true and false).
+#: The two windows touch, so one pass over the calls and one over the leads serve both: who is
+#: a lead (`BECAME_LEADS_SQL`) is a question about the whole account, and asking it per figure
+#: and per window asked it four times.
+#:
+#: `reached` and `interested`: of the people whose call was answered in the window, those who
+#: are a lead by its end (`crm/lead_definition`). People over people, so the rate cannot pass
+#: 100%: the band's lead count is dated by when each person became one, and dividing it by
+#: answered CALLS would mix a person count with a call count.
+_BAND_SQL: Final = (
+    f"WITH c AS MATERIALIZED (SELECT started_at >= :mid AS now, lead_id, status, duration_s, "
+    f"{CONNECTED_SQL} AS connected FROM calls WHERE {_CALLS_IN_RANGE}), "
+    f"bl AS MATERIALIZED (SELECT * FROM {_LEADS_FROM}), "
+    "figures AS (SELECT now, count(*) AS calls, count(*) FILTER (WHERE connected) AS answered, "
     "avg(duration_s) FILTER (WHERE status = 'completed') AS avg_duration, "
-    f"COALESCE(sum(duration_s) FILTER (WHERE {CONNECTED_SQL}), 0) AS talk_s "
-    f"FROM calls WHERE {_CALLS_IN_RANGE}"
-)
-_LEAD_FIGURES_SQL: Final = (
-    "SELECT count(*) AS leads, count(*) FILTER (WHERE bl.status = ANY(:hot)) AS hot "
-    f"FROM {_LEADS_FROM} WHERE {_LEADS_IN_RANGE}"
-)
-#: Of the people whose call was answered in the range, those who are a lead by its end
-#: (`crm/lead_definition`). People over people, so the rate cannot pass 100%: the band's
-#: lead count is dated by when each person became one, and dividing it by answered CALLS
-#: would mix a person count with a call count.
-_INTEREST_SQL: Final = (
-    "SELECT count(*) AS reached, count(bl.id) AS interested FROM "
-    f"(SELECT DISTINCT lead_id FROM calls WHERE lead_id IS NOT NULL AND {CONNECTED_SQL} "
-    f"AND {_CALLS_IN_RANGE}) p "
-    f"LEFT JOIN {_LEADS_FROM} ON bl.id = p.lead_id AND bl.became_lead_at < :end"
+    "COALESCE(sum(duration_s) FILTER (WHERE connected), 0) AS talk_s FROM c GROUP BY now), "
+    "leads AS (SELECT bl.became_lead_at >= :mid AS now, count(*) AS leads, "
+    "count(*) FILTER (WHERE bl.status = ANY(:hot)) AS hot "
+    f"FROM bl WHERE {_LEADS_IN_RANGE} GROUP BY 1), "
+    "interest AS (SELECT p.now, count(*) AS reached, count(bl.id) AS interested FROM "
+    "(SELECT DISTINCT now, lead_id FROM c WHERE lead_id IS NOT NULL AND connected) p "
+    "LEFT JOIN bl ON bl.id = p.lead_id "
+    "AND bl.became_lead_at < CASE WHEN p.now THEN :end ELSE :mid END GROUP BY p.now) "
+    "SELECT w.now, COALESCE(f.calls, 0) AS calls, COALESCE(f.answered, 0) AS answered, "
+    "f.avg_duration, COALESCE(f.talk_s, 0) AS talk_s, COALESCE(l.leads, 0) AS leads, "
+    "COALESCE(l.hot, 0) AS hot, COALESCE(i.reached, 0) AS reached, "
+    "COALESCE(i.interested, 0) AS interested FROM (VALUES (true), (false)) w(now) "
+    "LEFT JOIN figures f ON f.now = w.now LEFT JOIN leads l ON l.now = w.now "
+    "LEFT JOIN interest i ON i.now = w.now"
 )
 
 
@@ -564,25 +573,32 @@ async def _figures(
     agent_id: UUID | None,
     test_calls: bool,
     narrow: Narrowing,
-) -> _Figures:
-    params = _params(window, agent_id=agent_id, test_calls=test_calls, narrow=narrow)
-    calls = (await session.execute(text(_FIGURES_SQL), params)).one()
-    lead_row = (
-        await session.execute(text(_LEAD_FIGURES_SQL), {**params, "hot": list(HOT_STATUSES)})
-    ).one()
-    interest = (await session.execute(text(_INTEREST_SQL), params)).one()
-    avg = calls.avg_duration
+) -> tuple[_Figures, _Figures]:
+    """The window's figures and those of the same number of days before it."""
+    both = Window(start=window.previous().start, end=window.end)
+    params = _params(both, agent_id=agent_id, test_calls=test_calls, narrow=narrow)
+    rows = (
+        await session.execute(
+            text(_BAND_SQL), {**params, "mid": window.start_at, "hot": list(HOT_STATUSES)}
+        )
+    ).all()
+    found = {bool(row.now): _figures_of(row) for row in rows}
+    return found[True], found[False]
+
+
+def _figures_of(row: Any) -> _Figures:
+    avg = row.avg_duration
     return _Figures(
-        calls=int(calls.calls),
-        answered=int(calls.answered),
+        calls=int(row.calls),
+        answered=int(row.answered),
         avg_duration_s=None
         if avg is None
         else Decimal(str(avg)).quantize(Decimal("1"), rounding=ROUND_HALF_UP),
-        talk_minutes=(Decimal(int(calls.talk_s)) / 60).quantize(_ONE_DP, rounding=ROUND_HALF_UP),
-        leads=int(lead_row.leads),
-        hot_leads=int(lead_row.hot),
-        reached=int(interest.reached),
-        interested=int(interest.interested),
+        talk_minutes=(Decimal(int(row.talk_s)) / 60).quantize(_ONE_DP, rounding=ROUND_HALF_UP),
+        leads=int(row.leads),
+        hot_leads=int(row.hot),
+        reached=int(row.reached),
+        interested=int(row.interested),
     )
 
 
@@ -635,8 +651,9 @@ async def stats(
     """The band. Spend is the wallet's for the whole account, so it is added only for a
     reader who may see billing and an unnarrowed read (`spend_withheld`)."""
     before = window.previous()
-    now = await _figures(session, window, agent_id=agent_id, test_calls=test_calls, narrow=narrow)
-    then = await _figures(session, before, agent_id=agent_id, test_calls=test_calls, narrow=narrow)
+    now, then = await _figures(
+        session, window, agent_id=agent_id, test_calls=test_calls, narrow=narrow
+    )
     withheld = spend_withheld(
         may_see_spend=may_see_spend and tenant_id is not None, agent_id=agent_id, narrow=narrow
     )
@@ -852,7 +869,7 @@ async def summary(
     total_spent: Decimal | None = None
     if withheld is None:
         series = await spend_series(
-            session, tenant_id=tenant_id, start=window.start, end=window.end
+            session, tenant_id=tenant_id, start=window.start, end=window.end, agents=False
         )
         spent_by_day = {day.day: day.spent_inr for day in series.days}
         total_spent = series.spent_inr
