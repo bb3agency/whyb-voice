@@ -6,10 +6,10 @@ touching `/etc/nginx` (D-167, DEPLOYMENT §11) — the deploy stages files into 
 directory and names one command with no arguments; it composes no privileged command of its
 own. Nothing here is installed by hand in the normal case.
 
-> **This config is live on the production VPS**, installed by hand rather than by
-> `whyb-nginx-apply`: the deploy account has no sudo, so `vps-deploy.sh` stops with the
-> `sudo install` lines and a sudo-capable login installs them, runs `nginx -t` and reloads
-> (DEPLOYMENT §4d step 4). The privileged script itself has not been installed on a host.
+> **This config is live on the production VPS**, installed by `whyb-nginx-apply` on each deploy
+> that changes it (`NGINX_AUTO_RELOAD=1` in the Deploy workflow's log of 27 Dec 2026). A deploy also
+> edits one word of the installed `whyb-site.conf` twice, and leaves it as it was: which of the two
+> addresses of the api, the receiver and the web nginx tries first (DEPLOYMENT §4b).
 
 ---
 

@@ -104,7 +104,7 @@ services:
       driver: json-file
       options: {max-size: "10m", max-file: "3"}
 
-  api:
+  api: &api
     <<: *python-service
     command:
       - uvicorn
@@ -123,6 +123,10 @@ services:
       # `finally` (Redis close, span flush) as surely as the old bug did. 25s leaves 5s
       # of the api's 30s grace (`stop_grace_period` below) for that shutdown to complete.
       - --timeout-graceful-shutdown=25
+      # Longer than nginx keeps an idle connection to it (60s, infra/nginx/whyb.conf.template).
+      # uvicorn's own 5s closed them first: a new connection for most requests, and a 502 for the
+      # POST that was sent as one closed.
+      - --timeout-keep-alive=75
     environment:
       # Per-process pool. DEPLOYMENT §2a's connection budget is arithmetic over the
       # CLUSTER ((DB_POOL_SIZE + 1 overflow) x processes must fit under the host's
@@ -157,7 +161,15 @@ services:
       retries: 4
       start_period: 60s
 
-  voice-runtime:
+  # The new release of the api beside the live one, only while a deploy replaces that one
+  # (`swap_beside` in scripts/vps-deploy.sh). nginx knows this second address, so no request
+  # meets a closed door. Never started by `up`: it has a profile.
+  api-standby:
+    <<: *api
+    profiles: [standby]
+    ports: ["127.0.0.1:8001:8000"]
+
+  voice-runtime: &voice-runtime
     <<: *python-service
     # LATENCY-CRITICAL. Its deploy is decoupled from api's — `vps-deploy.sh` swaps this
     # service alone with `up -d --no-deps voice-runtime`, and nothing in this file makes
@@ -181,6 +193,8 @@ services:
       # `_DURABLE_DEADLINE_S` is 2s), so waiting longer buys nothing and delays every
       # deploy.
       - --timeout-graceful-shutdown=20
+      # The api's reason, above.
+      - --timeout-keep-alive=75
     environment:
       # 12 is §2a's 4-process production pool; 6 on the starter, the api's reason.
       DB_POOL_SIZE: ${VOICE_RUNTIME_DB_POOL_SIZE:-6}
@@ -216,6 +230,12 @@ services:
       timeout: 5s
       retries: 4
       start_period: 30s
+
+  # `api-standby`'s reason. Here a closed door is a phone call that is not answered.
+  voice-runtime-standby:
+    <<: *voice-runtime
+    profiles: [standby]
+    ports: ["127.0.0.1:8101:8100"]
 
   workers:
     <<: *python-service

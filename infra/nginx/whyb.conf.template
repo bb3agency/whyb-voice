@@ -24,9 +24,36 @@
 # of DEPLOYMENT §5's inheritance and both are load-bearing enough that a half-remembered
 # version is worse than none — they are named as not-built rather than approximated.
 
-upstream whyb_web   { server 127.0.0.1:3000; keepalive 16; }
-upstream whyb_api   { server 127.0.0.1:8000; keepalive 16; }
-upstream whyb_hooks { server 127.0.0.1:8100; keepalive 32; }
+# TWO ADDRESSES EACH, and nothing listens on the second except during a deploy: the new release
+# runs there while the first is replaced (`compose.prod.yml`'s `-standby` services,
+# `apps/web/ecosystem.standby.config.cjs`). The deploy moves the word `backup` from one line to the other
+# and back (`point_edge` in scripts/vps-deploy.sh reads these lines, so their shape is its too).
+# A connection that is refused was never sent, so nginx may take the other address for a POST as
+# well; `max_fails=0` keeps it from setting the only live server aside for ten seconds after one
+# slow answer. A slow answer is not asked for twice either: `timeout` is left out below.
+#
+# `keepalive_timeout` is under what the three servers hold an idle connection for
+# (`--timeout-keep-alive`, `--keepAliveTimeout`): the other way round, nginx now and then sends a
+# request down a connection the server is just closing, which is a 502 for a POST.
+upstream whyb_web {
+    server 127.0.0.1:3000 max_fails=0;
+    server 127.0.0.1:3001 max_fails=0 backup;
+    keepalive 16;
+    keepalive_timeout 60s;
+}
+upstream whyb_api {
+    server 127.0.0.1:8000 max_fails=0;
+    server 127.0.0.1:8001 max_fails=0 backup;
+    keepalive 16;
+    keepalive_timeout 60s;
+}
+upstream whyb_hooks {
+    server 127.0.0.1:8100 max_fails=0;
+    server 127.0.0.1:8101 max_fails=0 backup;
+    keepalive 32;
+    keepalive_timeout 60s;
+}
+proxy_next_upstream error;
 
 # --- shared proxy behaviour -----------------------------------------------------
 # Not a `snippets/` include: this file is rendered as one unit and an include that is

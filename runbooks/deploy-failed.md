@@ -246,8 +246,19 @@ that needs a reboot nobody wanted mid-incident. Confirm it at the next planned r
 
 ## 4. Failed at `swap <service>` — the new image is running and unhealthy
 
-This is the only branch where production is degraded. The service was recreated with the
-new image, and it did not answer `/healthz` within 180 seconds.
+**`the new <service> does not answer on its second address`**: nothing people reach was changed.
+The new release is tried beside the live one first (DEPLOYMENT §4b), it did not start, and the last
+lines of its log are in the message. Fix it and deploy again.
+
+**`the site is served by <service>-standby ... LEAVE IT RUNNING`**: the new release answered on its
+second address and then not on its own. People are served by the copy. Do not remove it; read the
+log of the service itself, and deploy again (or roll back): the next deploy brings the service up
+first and only then takes the copy away. To see both:
+`docker compose -p whyb -f compose.prod.yml --profile standby ps`.
+
+Without either sentence the service was replaced in place, and this is the only branch where
+production is degraded: it was recreated with the new image, and it did not answer `/healthz`
+within 180 seconds.
 
 ```
 docker compose -p whyb -f compose.prod.yml logs --tail=200 <service>
@@ -461,6 +472,9 @@ Containers are already swapped and healthy; this is the tail of the deploy.
   into swap. Re-run with a larger value only if `free -m` shows the room for it, e.g.
   `WEB_BUILD_HEAP_MB=2560 scripts/vps-deploy.sh web`. The build runs under `nice -n 19`
   and `ionice -c 3` so the api is scheduled first; slower is expected.
+- **`the new web build does not answer on its second address`**: the site is untouched, on the
+  build from before; the api, workers and voice-runtime are on the new release. The lines of its log
+  are in the message, and the build is in `apps/web/.next-build`. Fix it and deploy again.
 - **`the new web build never came up, so the PREVIOUS one was put back`**: the site is up on the
   build from before, and the api, workers and voice-runtime are on the new release. Read
   `pm2 logs whyb-web --lines 200 --nostream`, fix it, and deploy again. The build that failed is in
