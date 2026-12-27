@@ -284,7 +284,7 @@ class TestTheDriverDoor:
         self, modules: list[guard.Module]
     ) -> None:
         records = next(m for m in modules if m.rel == self.ALERT_RECORDS)
-        assert len(guard.sql_sites(records)) == 5, [
+        assert len(guard.sql_sites(records)) == 7, [
             ast.unparse(call.args[0]) for call in guard.sql_sites(records)
         ]
 
