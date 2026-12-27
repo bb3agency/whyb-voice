@@ -4126,9 +4126,10 @@ WHERE tenant_id = :tid AND active
 
 
 async def _erase_tenant_calls(
-    session: AsyncSession, *, tenant_id: UUID, request_id: UUID
+    session: AsyncSession, *, tenant_id: UUID, request_id: UUID, since: datetime | None = None
 ) -> tuple[dict[str, int], datetime | None]:
-    """Erase the caller data on every call this tenant has. Returns the counts.
+    """Erase the caller data on every call this tenant has, or on those begun after `since`.
+    Returns the counts.
 
     Each page runs the SAME statements `execute_deletion_request` runs for one subject's
     calls — the recording split, the transcript mark, the personal-field clear, the
@@ -4167,7 +4168,7 @@ async def _erase_tenant_calls(
     held_until: datetime | None = None
     # The cursor's floor. `created_at` is NOT NULL on every row, so an epoch start is
     # strictly below every real value and needs no first-page special case.
-    after_at = datetime(1970, 1, 1, tzinfo=UTC)
+    after_at = since or datetime(1970, 1, 1, tzinfo=UTC)
     after_id = UUID(int=0)
 
     while True:
@@ -4310,6 +4311,63 @@ async def _end_intake_and_connections(session: AsyncSession) -> tuple[int, int]:
     return int(rowcount_of(sources) or 0), int(rowcount_of(connections) or 0)
 
 
+#: How long after an account's erasure its last calls can still be written up, and how far back
+#: such a call can have begun. Both far wider than a call and the retries of its after-call work.
+_LATE_WINDOW_DAYS: Final = 7
+_LATE_CALL_LOOKBACK: Final = timedelta(days=1)
+
+#: The erasure of this account and when it ended, when a call or a lead of it holds something
+#: again. An account erased longer ago costs the first condition only.
+_LATE_RECORDS_SQL: Final = f"""
+SELECT e.id, o.deleted_at FROM organizations o
+JOIN tenant_erasure_requests e ON e.tenant_id = o.id AND e.completed_at IS NOT NULL
+WHERE o.id = :tid AND o.deleted_at > now() - make_interval(days => {_LATE_WINDOW_DAYS})
+  AND (EXISTS (SELECT 1 FROM leads l WHERE left(l.phone_e164, length(:anon)) <> :anon)
+    OR EXISTS (
+      SELECT 1 FROM calls c WHERE c.created_at > o.deleted_at - CAST(:lookback AS interval)
+        AND (c.recording_url IS NOT NULL OR c.transfer_recording_url IS NOT NULL
+          OR c.summary IS NOT NULL OR c.from_e164 IS NOT NULL OR c.to_e164 IS NOT NULL
+          OR EXISTS (SELECT 1 FROM transcript_turns t WHERE t.call_id = c.id AND t.text <> :mark)
+          OR EXISTS (SELECT 1 FROM call_extractions x WHERE x.call_id = c.id
+                     AND {_reading_holds_words("x.")}))))
+ORDER BY e.completed_at DESC LIMIT 1
+"""
+
+
+async def _erase_late_records(session: AsyncSession, *, tenant_id: UUID) -> int:
+    """Erase what a call wrote after its account's certificate. Returns the records emptied.
+
+    A call that ended just before the erasure is still being written up while it runs: the
+    transcript, the details and the lead land afterwards, on an account nobody can open and no
+    person's request will ever be filed for.
+    """
+    found = (
+        await session.execute(
+            text(_LATE_RECORDS_SQL),
+            {
+                "tid": tenant_id,
+                "anon": ANONYMIZED_PHONE[:9],
+                "mark": REDACTED_MARK,
+                "lookback": _LATE_CALL_LOOKBACK,
+            },
+        )
+    ).first()
+    if found is None:
+        return 0
+    counts, _held = await _erase_tenant_calls(
+        session,
+        tenant_id=tenant_id,
+        request_id=UUID(str(found[0])),
+        since=found[1] - _LATE_CALL_LOOKBACK,
+    )
+    leads, _bodies = await _erase_tenant_leads(session, tenant_id=tenant_id)
+    await _erase_scheduled_callbacks(session)
+    await _erase_follow_up_runs(session)
+    await _erase_integration_events(session)
+    await session.execute(text("DELETE FROM notification_deliveries"))
+    return leads + counts["transcript_turns_erased"] + counts["call_extractions_erased"]
+
+
 async def clear_erased_account(session: AsyncSession, *, tenant_id: UUID) -> dict[str, int]:
     """End what an already erased account still has open. Call it only for one whose
     `deleted_at` is set, on its own tenant session.
@@ -4318,7 +4376,10 @@ async def clear_erased_account(session: AsyncSession, *, tenant_id: UUID) -> dic
     release that did not has sources still taking people's details in. Those leads arrived
     after the certificate, so they are anonymized here too. Nothing to do costs three
     statements: the leads are read only when a source was found open.
+
+    And what its last calls wrote after the certificate (`_erase_late_records`).
     """
+    late = await _erase_late_records(session, tenant_id=tenant_id)
     sources, connections = await _end_intake_and_connections(session)
     leads = 0
     if sources:
@@ -4331,6 +4392,7 @@ async def clear_erased_account(session: AsyncSession, *, tenant_id: UUID) -> dic
         await erase_account_words(session, tenant_id=tenant_id)
         await erase_fixed_words(session)
     return {
+        "late_records": late,
         "lead_sources": sources,
         "connections": connections,
         "leads": leads,
