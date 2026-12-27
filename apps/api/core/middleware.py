@@ -1039,7 +1039,8 @@ class UnhandledExceptionMiddleware:
 
 
 #: How long a browser may reuse a CORS preflight answer (D-787). The console is a separate
-#: origin and every read carries `X-Org-Slug`, so every read is preflighted, and the cache
+#: origin. A client's plain read names its account in the address and is not preflighted
+#: (`context.named_org`); a write, a view-as read and an upload are, and the cache
 #: is keyed per URL (Fetch Standard §4.9: an entry holds the URL; read 15 Oct 2026). At
 #: Starlette's default of 600 s a dashboard re-sent ~20 OPTIONS every ten minutes. Two
 #: hours is Chromium's ceiling (MDN, Access-Control-Max-Age: "Chromium (starting in v76)
