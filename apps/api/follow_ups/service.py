@@ -1154,12 +1154,16 @@ def _exit_of(kind: str, result: str) -> str:
 async def results(session: AsyncSession, follow_up_id: UUID) -> Results:
     row = await get(session, follow_up_id)
     since = datetime.now(UTC) - timedelta(days=RESULT_DAYS)
+    # Finished and the goal by when a run ended, as the list and this page's own heading count
+    # them (`counts`): a run begun before these days that ended in them is in both.
     totals = (
         await session.execute(
             text(
-                "SELECT count(*), count(*) FILTER (WHERE status = 'done'), "
-                "count(*) FILTER (WHERE goal_reached) FROM follow_up_runs "
-                "WHERE follow_up_id = :fid AND started_at > :since"
+                "SELECT count(*) FILTER (WHERE started_at > :since), "
+                "count(*) FILTER (WHERE status = 'done' AND ended_at > :since), "
+                "count(*) FILTER (WHERE goal_reached AND ended_at > :since) "
+                "FROM follow_up_runs WHERE follow_up_id = :fid "
+                "AND (started_at > :since OR ended_at > :since)"
             ),
             {"fid": follow_up_id, "since": since},
         )
