@@ -246,26 +246,16 @@ def named_clients(ids: Mapping[str, object] | None) -> list[tuple[str, str]]:
     wanted = [found for raw in clients_of(ids or {}) if (found := _uuid(raw)) is not None]
     if not dsn or not wanted:
         return []
-    names: list[tuple[str, str]] = []
     try:
         import psycopg
 
+        from apps.api.db.session import client_names
+
         with psycopg.connect(dsn, **_CONNECT_KWARGS) as conn:
-            for tenant_id in wanted:
-                # Each under its own row security, and in a transaction so that a pooled
-                # connection does not keep the setting.
-                with conn.transaction():
-                    conn.execute(
-                        "SELECT set_config('app.tenant_id', %(id)s, true)", {"id": tenant_id}
-                    )
-                    row = conn.execute(
-                        "SELECT name FROM organizations WHERE id = %(id)s", {"id": tenant_id}
-                    ).fetchone()
-                if row is not None:
-                    names.append((tenant_id, str(row[0])))
+            return client_names(conn, wanted)
     except Exception as exc:
         log.warning("alert_client_unnamed", extra={"error": type(exc).__name__})
-    return names
+        return []
 
 
 def _uuid(raw: str) -> str | None:

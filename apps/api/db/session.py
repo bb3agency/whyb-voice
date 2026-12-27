@@ -16,11 +16,11 @@ transcript.
 import asyncio
 import select
 import weakref
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Iterable, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from sqlalchemy import TextClause, text
@@ -36,6 +36,9 @@ from sqlalchemy.pool import QueuePool
 from whyb_shared.config import Settings
 
 from apps.api.core.settings import get_settings
+
+if TYPE_CHECKING:
+    from psycopg import Connection
 
 _engine: AsyncEngine | None = None
 _sessionmaker: async_sessionmaker[AsyncSession] | None = None
@@ -738,6 +741,22 @@ async def joined_tenant_session(tenant_id: UUID) -> AsyncIterator[AsyncSession]:
         return
     async with tenant_session(tenant_id) as session:
         yield session
+
+
+def client_names(conn: "Connection[Any]", tenant_ids: Iterable[str]) -> list[tuple[str, str]]:
+    """(id, business name) of each of these clients that is there, on a driver connection of the
+    alert thread (`core/alert_records`), which has no session of ours. Each is read under its own
+    row security, in a transaction, so that a pooled connection does not keep the setting."""
+    names: list[tuple[str, str]] = []
+    for tenant_id in tenant_ids:
+        with conn.transaction():
+            conn.execute("SELECT set_config('app.tenant_id', %(id)s, true)", {"id": tenant_id})
+            row = conn.execute(
+                "SELECT name FROM organizations WHERE id = %(id)s", {"id": tenant_id}
+            ).fetchone()
+        if row is not None:
+            names.append((tenant_id, str(row[0])))
+    return names
 
 
 async def enter_tenant(session: AsyncSession, tenant_id: UUID) -> None:

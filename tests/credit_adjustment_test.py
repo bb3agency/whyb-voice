@@ -27,6 +27,7 @@ import contextlib
 import logging
 import uuid
 from decimal import Decimal
+from pathlib import Path
 from typing import Any, cast
 
 import pytest
@@ -892,7 +893,7 @@ async def test_a_zero_or_negative_amount_is_refused_by_name() -> None:
 async def test_the_topup_refusal_points_at_a_route_that_exists() -> None:
     """The lie this slice was opened by: `POST .../credits` refused a negative amount
     with "record a compensating adjustment instead" while no such surface existed
-    anywhere. The remediation now names the path, and the path answers."""
+    anywhere. The remediation names the button that opens it, and what the button calls answers."""
     token = await _make_admin()
     tenant_id = await _tenant()
 
@@ -905,7 +906,10 @@ async def test_the_topup_refusal_points_at_a_route_that_exists() -> None:
         assert refused.status_code == 422, refused.text
         remediation = refused.json()["remediation"]
         path = f"/v1/admin/tenants/{tenant_id}/credits/adjustments"
-        assert path in remediation, remediation
+        assert "open Fix or adjust and choose Correct a wrong entry" in remediation, remediation
+        screens = Path(__file__).parents[1] / "apps/web/src/app/admin/tenants/[tenantId]/credits"
+        drawn = "".join(f.read_text(encoding="utf-8") for f in screens.rglob("*.tsx"))
+        assert "Fix or adjust" in drawn and "Correct a wrong entry" in drawn
 
         # The named route is real: it answers this operator's token with a business
         # answer (no such entry on this empty wallet), never a 404 for the ROUTE.

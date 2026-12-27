@@ -1066,7 +1066,7 @@ async def test_an_acceptance_attributed_to_nobody_is_refused_at_the_handler() ->
             ("account_stopped", "The account is stopped."),
             "account_stopped",
         ),
-        ("kyc_blocker", ("kyc_missing", "No verification on file."), "kyc_missing"),
+        ("kyc_rule", ("kyc_missing", "No verification on file."), "kyc_missing"),
         (
             "outbound_pledge_blocker",
             ("outbound_pledge_missing", "No pledge accepted."),
@@ -1092,7 +1092,9 @@ async def test_every_composed_blocker_reaches_the_screen(
     rendered — which is exactly what the ratchet found nothing was pinning.
     """
     org = await _org(f"blk-{expected_rule.replace('_', '-')[:8]}")
-    monkeypatch.setattr(readiness, attribute, lambda *a, **k: _async(value))
+    # The papers are read once and judged by a plain function; every other blocker is awaited.
+    judged = attribute == "kyc_rule"
+    monkeypatch.setattr(readiness, attribute, lambda *a, **k: value if judged else _async(value))
     async with tenant_session(org["tenant_id"]) as session:
         rows = await readiness.readiness_rows(
             session,
