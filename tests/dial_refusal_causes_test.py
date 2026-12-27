@@ -1,12 +1,15 @@
 """What the phone company's word on a dial nobody answered does to the next one: a number no phone
-has is not rung again (https://www.plivo.com/docs/voice/troubleshooting/hangup-causes.md, read 27 Dec 2026)."""
+has is not rung again, and a dial it would not place for our account holds the ones behind it
+(https://www.plivo.com/docs/voice/troubleshooting/hangup-causes.md, read 27 Dec 2026)."""
 
 from __future__ import annotations
 
 from uuid import UUID
 
 import pytest
+from apps.api.core.redis import get_redis
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.engine import acting_on, dial_lines
 from apps.api.engine.carriers import read_event
 from apps.api.engine.voice_records import CallFacts, insert_call
 from apps.api.follow_ups import runner
@@ -27,6 +30,11 @@ from tests.own_call_loop_test import carrier  # noqa: F401 - fixture
 from tests.shared_lines_plivo_test import World, _business, _people_of, world  # noqa: F401
 from tests.shared_lines_support import only_these_clients
 from whyb_shared.events import CallStatus
+
+
+@pytest.fixture(autouse=True)
+async def _no_hold_left() -> None:
+    await get_redis().delete(f"{dial_lines.ENGINE_BACKOFF_KEY_PREFIX}:pipecat")
 
 
 async def _settled(tenant: UUID, status: CallStatus) -> str | None:
@@ -77,6 +85,43 @@ async def test_a_number_no_phone_has_is_rung_once(
     assert await _settled(tenant, status) == left
     assert await _people_of(tenant) == [(left, 1)]
     assert await _messages_owed(tenant) == 0
+
+
+async def test_an_empty_balance_stops_the_dials_behind_it(
+    monkeypatch: pytest.MonkeyPatch,
+    world: World,  # noqa: F811
+) -> None:
+    tenant = await _business(monkeypatch, people=30, at_once=3)
+    only_these_clients(monkeypatch, {tenant: 0})
+    await world.tick()
+    assert world.plivo.asked_to_dial == 3
+    for call in list(world.plivo.live):
+        await world.hang_up(call, cause="Canceled (Out Of Credits)", code="1010")
+    await world.run_jobs()
+    await world.tick()
+    assert world.plivo.asked_to_dial == 3, "nobody else is tried while every dial is refused"
+    with acting_on("pipecat"):
+        assert 0 < await dial_lines.dial_backoff_remaining_s() <= 300
+
+
+async def test_a_calling_number_refused_holds_its_own_campaign_only(
+    monkeypatch: pytest.MonkeyPatch,
+    world: World,  # noqa: F811
+) -> None:
+    refused = await _business(monkeypatch, people=30, at_once=3)
+    other = await _business(monkeypatch, people=4, at_once=2)
+    only_these_clients(monkeypatch, {refused: 0, other: 0})
+    await world.tick()
+    assert world.plivo.asked_to_dial == 5
+    async with tenant_session(other) as session:
+        theirs = set((await session.execute(text("SELECT to_e164 FROM calls"))).scalars())
+    for call, body in list(world.plivo.live.items()):
+        if f"+{body['to']}" in theirs:
+            await world.hang_up(call)
+        else:
+            await world.hang_up(call, cause="DNO Caller ID", code="3140")
+    await world.run_jobs()
+    assert world.plivo.asked_to_dial == 7, "the other client's next two, and nobody of this one's"
 
 
 @pytest.mark.parametrize("code", ["3040", "3070", "3080", "3090", "3130"])

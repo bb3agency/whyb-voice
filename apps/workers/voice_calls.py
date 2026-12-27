@@ -40,7 +40,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import dialled_number_session, tenant_session, untenanted_session
-from apps.api.engine import plivo_calls
+from apps.api.engine import acting_on, plivo_calls
 from apps.api.engine import voice_records as records
 from apps.api.engine.carriers import (
     Carrier,
@@ -51,8 +51,10 @@ from apps.api.engine.carriers import (
     lines_were_full,
     read_event,
     refused_for_account_lines,
+    refused_for_balance,
     refused_for_our_account,
 )
+from apps.api.engine.dial_lines import start_dial_backoff
 from apps.api.engine.health import count_engine_failure
 from apps.api.engine.line_events import ask_for_refill, lines_refused
 from apps.api.engine.vendor_http import EngineRejectedError
@@ -528,6 +530,31 @@ def _alarm_refused(row: CallRow, cause: str) -> None:
     )
 
 
+#: How long dials wait after the phone company took one and would not place it for our account:
+#: one reading of the balance (`workers/carrier_balance`), so money added is met soon.
+OUR_REFUSAL_HOLD: Final = timedelta(minutes=5)
+
+
+async def _hold_after_refusal(session: AsyncSession, row: CallRow, cause: str) -> None:
+    """Every dial would meet the same refusal, and each one frees its line at once: without a hold
+    a campaign goes down its whole list at our calls a second, leaves a call that rang nobody for
+    each person on it, and starts again. The first dials after the hold find out whether it is
+    mended. Only an empty balance stops everybody: any other refusal can be one number's or one
+    client's, so it holds the campaign it met."""
+    seconds = OUR_REFUSAL_HOLD.total_seconds()
+    if refused_for_balance(row.carrier, cause):
+        with acting_on(records.ENGINE):
+            await start_dial_backoff(seconds)
+        return
+    await session.execute(
+        text(
+            "UPDATE campaigns SET dial_held_until = now() + make_interval(secs => :held) "
+            "WHERE id = (SELECT campaign_id FROM calls WHERE id = :call)"
+        ),
+        {"held": seconds, "call": row.id},
+    )
+
+
 async def _close_unopened(session: AsyncSession, row: CallRow, event: CarrierEvent) -> None:
     """A call the loop never took: nobody picked up, or somebody did and was refused, or met
     silence. A refusal left its reason in `cause`, and only silence is an outage."""
@@ -538,6 +565,7 @@ async def _close_unopened(session: AsyncSession, row: CallRow, event: CarrierEve
         await count_engine_failure(records.ENGINE, kind="unreachable")
     if row.direction == "outbound" and refused_for_our_account(row.carrier, event.cause):
         _alarm_refused(row, event.cause)
+        await _hold_after_refusal(session, row, event.cause)
     await _close(
         session,
         row,

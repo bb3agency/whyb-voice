@@ -279,6 +279,9 @@ _PLIVO_ACCOUNT_CAUSES: Final = frozenset(
         "dno caller id",
     }
 )
+#: The one of them every client's dials meet: there is one balance (D-1126). The others can be one
+#: number's or one client's own account's.
+_PLIVO_NO_BALANCE_CAUSE: Final = "canceled (out of credits)"
 #: Causes that say no phone has the number rung (2000, 3050 and 3120 on the same page: "Fix the
 #: number, then retry"). Calling it again meets the same answer. 2010, "Destination Out Of
 #: Service", is left out: "Retry later". So are the barred numbers and prefixes, which a permission
@@ -351,6 +354,11 @@ def refused_for_account_lines(cause: str | None, ours: str) -> bool:
 def refused_for_our_account(carrier: CarrierName | str | None, cause: str | None) -> bool:
     """Did the carrier take this dial and then not place it, because of our account there?"""
     return carrier == "plivo" and (cause or "").strip().lower() in _PLIVO_ACCOUNT_CAUSES
+
+
+def refused_for_balance(carrier: CarrierName | str | None, cause: str | None) -> bool:
+    """Was it that our balance there has run out, which every dial meets?"""
+    return carrier == "plivo" and (cause or "").strip().lower() == _PLIVO_NO_BALANCE_CAUSE
 
 
 def no_such_number(carrier: CarrierName | str | None, cause: str | None) -> bool:
@@ -1672,6 +1680,7 @@ __all__ = [
     "read_plivo_account",
     "read_plivo_charge",
     "refused_for_account_lines",
+    "refused_for_balance",
     "refused_for_our_account",
     "stranded_carrier",
 ]
