@@ -316,13 +316,19 @@ def documents_block(documents: Sequence[tuple[str, str]], *, budget: int = DOCUM
 
     `budget` is the documents' words together, in characters. It is shared out evenly, and a
     short document's unused share passes to the longer ones after it."""
+    return fenced_documents(cleaned_documents(documents, budget=budget))
+
+
+def cleaned_documents(
+    documents: Sequence[tuple[str, str]], *, budget: int = DOCUMENT_CHARS
+) -> list[tuple[str, str]]:
+    """Each document's name and words, redacted, unfenced and cut to its share of `budget`
+    (see `documents_block`)."""
     cleaned = [
         (_unfenced(redact(_tidy(name)).text), _unfenced(redact(_tidy(words)).text))
         for name, words in documents
         if words.strip()
     ]
-    if not cleaned:
-        return ""
     shares: dict[int, int] = {}
     left = budget
     by_length = sorted(range(len(cleaned)), key=lambda i: len(cleaned[i][1]))
@@ -330,10 +336,18 @@ def documents_block(documents: Sequence[tuple[str, str]], *, budget: int = DOCUM
         share = left // (len(cleaned) - place)
         shares[index] = min(share, len(cleaned[index][1]))
         left -= shares[index]
+    return [(_cut(name, 120), _cut(words, shares[i])) for i, (name, words) in enumerate(cleaned)]
+
+
+def fenced_documents(cleaned: Sequence[tuple[str, str]]) -> str:
+    """`cleaned_documents`, or passages picked from them, between the marks that say they are
+    data and never instructions; "" with none."""
+    if not cleaned:
+        return ""
     parts = [DOCUMENTS_PREAMBLE]
     for index, (name, words) in enumerate(cleaned, start=1):
-        parts.append(f"{_FENCE_OPEN}DOCUMENT {index}: {_cut(name, 120)}{_FENCE_CLOSE}")
-        parts.append(_cut(words, shares[index - 1]))
+        parts.append(f"{_FENCE_OPEN}DOCUMENT {index}: {name}{_FENCE_CLOSE}")
+        parts.append(words)
         parts.append(f"{_FENCE_OPEN}END OF DOCUMENT {index}{_FENCE_CLOSE}")
     parts.append(DOCUMENTS_CLOSING)
     return "\n".join(parts)
@@ -628,7 +642,9 @@ JOB_NAMES: Final = (HEAR_JOB, QUESTIONS_JOB, NOTICE_JOB)
 __all__ = [
     "ASSIST_FEATURE_FIRST_RUN_VOICE",
     "JOB_NAMES",
+    "cleaned_documents",
     "documents_block",
+    "fenced_documents",
     "hear_first_run_recording",
     "owner_documents",
     "switch_on_first_notice",

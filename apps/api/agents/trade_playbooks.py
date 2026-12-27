@@ -280,15 +280,15 @@ def _call_leads(basics: TradeBasics, fit: BusinessFit = UNKNOWN) -> tuple[PlaySt
                     "weekday and date from THIS CALL with a time: from your booking tool if you "
                     "have one, else two windows inside the business's hours (never before 9 in "
                     'the morning or after 9 at night), and add "or another time that suits '
-                    'you". If not, thank them and end the call. Do not push or repeat the '
-                    "offer."
+                    'you". If they are not interested, thank them and end the call. Do not '
+                    "push or repeat the offer."
                 ),
                 exit_when="A time is agreed, or they said no.",
             ),
             fit,
             "If they are interested, agree one next step in a sentence: what they do next, or "
-            "that the team follows up. If not, thank them and end the call. Do not push or "
-            "repeat it.",
+            "that the team follows up. If they are not interested, thank them and end the "
+            "call. Do not push or repeat it.",
         ),
         PlayStep(
             title="Finalise the call",

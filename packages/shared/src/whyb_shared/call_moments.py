@@ -267,6 +267,11 @@ _NO_MORE_CALLS: Final = call_words.LivePattern(
 )
 
 
+def no_more_calls(said: str) -> bool:
+    """The caller asks never to be called again."""
+    return any(_NO_MORE_CALLS.search(text) for text in (said, in_letters(said)))
+
+
 def parting_line(parting: Parting, language: str) -> str:
     """The founder's last words for `parting` in `language`; empty where he wrote none."""
     by_parting = call_words.table("call_moments.partings").get(language.split("-")[0].lower(), {})
@@ -291,8 +296,7 @@ def wants_more(said: str, how: Leaving) -> bool:
         len(beside) > (0 if how == "goodbye" else 1)
         or checks.asks_our_call(text)
         or checks._asks_or_requests(rest)
-        or _NO_MORE_CALLS.search(said)
-        or _NO_MORE_CALLS.search(text)
+        or no_more_calls(said)
         or any(ch.isdigit() for ch in text)
     )
 
@@ -356,6 +360,7 @@ __all__ = [
     "lets_go",
     "line_for",
     "moment_of",
+    "no_more_calls",
     "offers_to_stop",
     "parting_line",
     "places_once",

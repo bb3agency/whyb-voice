@@ -1136,6 +1136,13 @@ async def save_opening_b(
             title="Use plain words in the opening",
             detail="Write the opening as plain spoken words, without symbols.",
         )
+    # A running campaign says it from its next call, with no Put it live in between.
+    if faulted := await script_gate.second_opening_blocks(session, campaign_id, line):
+        raise ProblemError.business_rule(
+            script_gate.SCRIPT_NEEDS_FIX,
+            f"This would go wrong on every call: {script_gate.refusal_reason(faulted)}",
+            remediation="Change the line, then start the test.",
+        )
     # A different second opening is a new test: only calls from now count toward it
     # (`learning.opening_results`), so an earlier test's calls under the same per-contact
     # labels are not counted for this one.

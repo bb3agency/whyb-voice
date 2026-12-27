@@ -48,6 +48,7 @@ from whyb_shared.asked_questions import (
 from whyb_shared.call_clock import (
     asks_the_time,
     beside_the_time,
+    names_a_wait_or_day,
     only_tells_a_time,
     says_now,
     speaks_of_time,
@@ -61,12 +62,14 @@ from whyb_shared.call_moments import (
     asks_if_now_suits,
     asks_who_or_why,
     cannot_hear,
+    in_letters,
     is_confused,
     is_joking,
     leaving,
     lets_go,
     line_for,
     moment_of,
+    no_more_calls,
     offers_to_stop,
     parting_line,
     places_once,
@@ -277,8 +280,12 @@ _CONFUSED_NOTE: Final = (
 #: the call of 20 Dec 2026 (19:02) the answer came each time with a question or a task behind it.
 _ONLY_ANSWER: Final = (
     "They asked who you are, why, or what it is for: answer just that in one or two short "
-    "sentences and stop. Give only the reason THIS CALL has; it has none? Say you do not know. No "
-    "question and nothing to do; the next move is theirs."
+    "sentences and stop. No question and nothing to do; the next move is theirs."
+)
+#: Only on a call we placed, and only of the call: "what is that fee for?" is asked too, and its
+#: answer is among the facts.
+_WHY_WE_RANG: Final = (
+    "Why you rang them? Give only the reason THIS CALL has; it has none? Say you do not know."
 )
 #: The caller is going (`call_moments.leaving`). On the call of 27 Dec 2026 "okay, namaste" was
 #: answered with "any more help?" three times, and "I will call you tomorrow" with "at what time
@@ -291,6 +298,16 @@ _LEAVING: Final[Mapping[Leaving, str]] = {
 }
 _LEAVING_AGAIN: Final = (
     "asks or offers something and they are going. Say one short goodbye and nothing else."
+)
+#: The same caller, who asked for something in that breath ("cut the call and never call me again").
+#: Told "a goodbye and nothing else", the model takes no number off and sends no details.
+_LEAVING_WISH: Final = (
+    "They are going, and asked for something too: do that first, with a tool if one does it, or "
+    "answer it in one short sentence. Then one short goodbye. Ask nothing."
+)
+_LEAVING_WISH_AGAIN: Final = (
+    "asks or offers something and they are going. Do or answer what they asked for, then say one "
+    "short goodbye. Ask nothing."
 )
 _JOKING: Final = (
     "They were joking: take it lightly in a few words and go on. No sorry, no offer to stop or to "
@@ -363,12 +380,15 @@ NOTE_LINES: Final = (
     *_AT_MOMENT.values(),
     *_LEAVING.values(),
     _LEAVING_AGAIN,
+    _LEAVING_WISH,
+    _LEAVING_WISH_AGAIN,
     _JOKING,
     *_SPOKEN_OVER,
     *_OFFERED,
     _LEAVE_IT,
     _CONFUSED_NOTE,
     _ONLY_ANSWER,
+    _WHY_WE_RANG,
     _ONLY_ANSWER_AGAIN,
 )
 
@@ -442,6 +462,9 @@ def _unfinished(talk: _Talk) -> bool:
     was answered with a goodbye on the first real call."""
     said = talk.said
     if not said.strip() or checks.says_goodbye(said) or talk.leaving is not None:
+        return False
+    if no_more_calls(said) or checks.may_end_on(said):
+        # "Why do you keep calling? Never call again" asks for nothing but that.
         return False
     if checks.caller_asks(said):
         return True
@@ -536,8 +559,17 @@ class _Talk:
     #: answered.
     leaving: Leaving | None = None
     left_before: bool = False
+    #: What they asked for as they went: a call from us, which has to be agreed before the line
+    #: closes, or anything else.
+    wants_call: bool = False
+    wish: bool = False
     #: A tool has answered on this call.
     looked_up: bool = False
+
+    @property
+    def going(self) -> Leaving | None:
+        """`leaving`, when nothing is left to agree with them."""
+        return None if self.wants_call else self.leaving
 
     @property
     def replies(self) -> list[str]:
@@ -559,6 +591,10 @@ def _is_deaf(said: str, previous: str) -> bool:
     )
 
 
+def _wants_our_call(said: str) -> bool:
+    return checks.asks_our_call(in_letters(said))
+
+
 def _talk(spoken: Sequence[Spoken]) -> _Talk:
     """As `call_mistakes` folds a transcript: the agent's first words are its opening whoever spoke
     first, lines of one side in a row are one line, and a reply spoken over is no reply."""
@@ -566,6 +602,8 @@ def _talk(spoken: Sequence[Spoken]) -> _Talk:
     said: list[str] = []
     reply: list[str] = []
     opened = cut = tool = notice = False
+    #: Their words before the last reply, what they answered, and how many replies came before.
+    before_this: tuple[str, str, int] | None = None
     for line in spoken:
         words = line.text.strip()
         if line.speaker == "tool":
@@ -590,8 +628,7 @@ def _talk(spoken: Sequence[Spoken]) -> _Talk:
                 else:
                     talk.line_answers, talk.deaf, talk.point = 0, False, "" if cut else text
                 if opened:
-                    gone = leaving(asked, previous=last, replies=len(talk.lines) - 2)
-                    talk.left_before = gone is not None
+                    before_this = (asked, last, len(talk.lines) - 2)
                     if not cut:
                         talk.exchanges.append((asked, text))
                     talk.previous, talk.previous_cut = text, cut
@@ -609,13 +646,20 @@ def _talk(spoken: Sequence[Spoken]) -> _Talk:
     else:
         # Nobody has answered the agent yet: what it has said is its opening.
         talk.opening = " ".join(reply)
+    if before_this is not None:
+        asked, last, replies = before_this
+        gone = leaving(asked, previous=last, replies=replies)
+        talk.left_before = gone is not None and not _wants_our_call(asked)
     talk.said, talk.pieces, talk.tool_answered = " ".join(said), said, tool
     talk.turns.append(("caller", talk.said))
     talk.moment = moment_of(talk.said)
     if opened:
         talk.deaf = talk.deaf or _is_deaf(talk.said, talk.previous)
         last = talk.previous or talk.opening
-        talk.leaving = leaving(talk.said, previous=last, replies=len(talk.lines) - 1)
+        how = leaving(talk.said, previous=last, replies=len(talk.lines) - 1)
+        talk.leaving = how
+        talk.wants_call = how is not None and _wants_our_call(talk.said)
+        talk.wish = how is not None and wants_more(talk.said, how)
     return talk
 
 
@@ -690,6 +734,15 @@ class SpeechWatch:
         self._step_turns = 0
         self._after: list[str] = []
         self._places: checks.Places | None = None
+        #: The conversation last read, and what was read of it: a turn asks for it five times, and
+        #: it is the whole call each time.
+        self._read: tuple[tuple[Spoken, ...], _Talk] | None = None
+
+    def _talk(self, spoken: Sequence[Spoken]) -> _Talk:
+        lines = tuple(spoken)
+        if self._read is None or self._read[0] != lines:
+            self._read = (lines, _talk(lines))
+        return self._read[1]
 
     # -- the count --------------------------------------------------
 
@@ -719,11 +772,11 @@ class SpeechWatch:
         say. Asked as often as the model is: no count moves here. `language`: the
         one the agent speaks now, its own when not given."""
         self._speaks = language or self.language
-        talk = _talk(spoken)
+        talk = self._talk(spoken)
         if not talk.said or talk.so_far or not self.anything_on:
             return None
-        if self.rules.guesses and talk.leaving is not None:
-            return Note(f"{_NOTE_LEAD} {_LEAVING[talk.leaving]}", ())
+        if self.rules.guesses and talk.going is not None:
+            return Note(f"{_NOTE_LEAD} {_LEAVING_WISH if talk.wish else _LEAVING[talk.going]}", ())
         if (stage := self.line_stage(talk)) is not None:
             return Note(f"{_NOTE_LEAD} {_AT_MOMENT['hear_us' if stage == 'lost' else stage]}", ())
         if (moment := self.moment(talk)) is not None and moment != "back":
@@ -734,7 +787,8 @@ class SpeechWatch:
         if self.rules.guesses and is_joking(talk.said):
             return Note(f"{_NOTE_LEAD} {_JOKING}", ())
         if self.only_answers(talk):
-            return Note(f"{_NOTE_LEAD} {_ONLY_ANSWER}{self._offered_line(talk)}", ())
+            why = f" {_WHY_WE_RANG}" if self._placed else ""
+            return Note(f"{_NOTE_LEAD} {_ONLY_ANSWER}{why}{self._offered_line(talk)}", ())
         lines: list[tuple[str, str]] = []
         if self.rules.steps:
             lines += self._step_lines(talk)
@@ -796,7 +850,7 @@ class SpeechWatch:
 
     def ending(self, spoken: Sequence[Spoken]) -> Ending | None:
         """How this turn ends the call, whether or not the model hangs up."""
-        talk = _talk(spoken)
+        talk = self._talk(spoken)
         if talk.so_far or talk.tool_answered or not talk.lines:
             return None
         if self.line_stage(talk) == "lost":
@@ -804,18 +858,18 @@ class SpeechWatch:
         if not self.rules.guesses:
             return None
         over = talk.left_before or checks.says_goodbye(talk.previous)
-        if over and (talk.leaving is not None or checks.bare_line(talk.said)):
+        if over and (talk.going is not None or checks.bare_line(talk.said)):
             return "said"
-        return "goodbye" if talk.leaving is not None else None
+        return "goodbye" if talk.going is not None else None
 
     def parting(self, spoken: Sequence[Spoken], ending: Ending | None, language: str) -> str:
         """The founder's last words for a turn that ends the call, said with no model asked. Empty
         where he wrote none, and where the caller asked for something in the same breath."""
-        talk = _talk(spoken)
+        talk = self._talk(spoken)
         if ending == "lost":
             return parting_line("lost", language)
-        how = talk.leaving
-        if ending != "goodbye" or how is None or talk.opening_cut or wants_more(talk.said, how):
+        how = talk.going
+        if ending != "goodbye" or how is None or talk.opening_cut or talk.wish:
             return ""
         return parting_line("will_call" if how == "will_call" else "goodbye", language)
 
@@ -823,7 +877,7 @@ class SpeechWatch:
         """The answer to a caller who asks the time and nothing else; empty for any other. Asked
         after a line that spoke of a time or a figure, "what is the time?" may be about that."""
         said = talk.said
-        if not self.rules.guesses or talk.leaving is not None:
+        if not self.rules.guesses or talk.going is not None:
             return ""
         english = (
             _since_time_asked(talk.turns[:-1]) < _TIME_LINES
@@ -857,7 +911,7 @@ class SpeechWatch:
     def ask_if_clear(self, spoken: Sequence[Spoken], reply: str, language: str) -> str:
         """The founder's "is it clear now?", for after `reply`, when it explained and asks nothing
         of its own; empty otherwise."""
-        talk = _talk(spoken)
+        talk = self._talk(spoken)
         explained = not checks.only_reaction(reply) and not any(
             checks.is_question(s) or _gives_step(s) or checks.says_goodbye(s) for s in _split(reply)
         )
@@ -878,14 +932,14 @@ class SpeechWatch:
 
     def on_hold(self, spoken: Sequence[Spoken]) -> bool:
         """The caller asked for a minute and has not spoken since."""
-        return _talk(spoken).moment == "hold"
+        return self._talk(spoken).moment == "hold"
 
     def line_answer(self, spoken: Sequence[Spoken], language: str) -> str:
         """What is said at once, with no model asked: the time, the agent's last point again, or the
         founder's own line for a moment about the call itself, when `language` has one. Empty where
         the model answers, as it does until the opening has been heard whole, because the opening
         holds the notices (hard rule 5)."""
-        talk = _talk(spoken)
+        talk = self._talk(spoken)
         if not talk.opening or talk.opening_cut or talk.so_far or talk.tool_answered:
             return ""
         if told := self._time_told(talk, language):
@@ -904,8 +958,9 @@ class SpeechWatch:
 
     def _may_listen(self, talk: _Talk) -> bool:
         """Whether saying nothing can be right after these words. Never after a question, a request,
-        an answer, a goodbye or an "okay", on a step, twice running, or before they have been told
-        anything: a wrong silence is worse than a line too many."""
+        an answer, thanks, "I have done it", a goodbye or an "okay", while they do what they were
+        told to, twice running, or before they have been told anything: a wrong silence is worse
+        than a line too many."""
         said = talk.said
         if (
             not (self._can_listen and self.rules.guesses and talk.previous)
@@ -918,6 +973,12 @@ class SpeechWatch:
             or wants_it_again(said)
             or checks.bare_line(said)
             or has_figure(said)
+            or checks._THANKS.search(said)
+            or checks._CALLER_DONE.search(said)
+            or checks.speaks_to_us(said)
+            or checks.may_end_on(said)
+            or no_more_calls(said)
+            or checks.gives_action(talk.previous)
             or checks.says_goodbye(said)
             or checks.caller_signs_off(said)
             or checks.says_they_will_call(said)
@@ -965,6 +1026,9 @@ class SpeechWatch:
         wants_call = offers_call_back(asked) or bool(checks._CALL_ME_BACK.search(asked))
         if wants_call and not checks.says_they_will_call(said) and not self._named_a_time(talk):
             how = "They named no time for the call back: ask which day and time suit them."
+            if names_a_wait_or_day(said) or checks._number_values(said):
+                # The call-back tool takes "in ten minutes" or a day alone, and offers the rest.
+                how = "They said when to call: take just that, and pick no day or time for them."
             found.append(("picked_for_them", how))
         elif (
             any(checks._offered_numbers(s) for s in _split(talk.previous))
@@ -1008,11 +1072,11 @@ class SpeechWatch:
 
     def ends_too_soon(self, spoken: Sequence[Spoken]) -> bool:
         """The model is hanging up on a caller whose last words do not close the call."""
-        return self.on("goodbye_while_asking") and _unfinished(_talk(spoken))
+        return self.on("goodbye_while_asking") and _unfinished(self._talk(spoken))
 
     def gave_something_to_do(self, spoken: Sequence[Spoken]) -> bool:
         """The caller is quiet because they are doing what the agent asked on their phone."""
-        talk = _talk(spoken)
+        talk = self._talk(spoken)
         last = talk.so_far or ("" if talk.said else talk.opening)
         return self._step is not None or checks.gives_action(last)
 
@@ -1026,7 +1090,7 @@ class SpeechWatch:
     # -- while a reply is written --------------------------------------------------
 
     def reply(self, spoken: Sequence[Spoken]) -> ReplyGate:
-        talk = _talk(spoken)
+        talk = self._talk(spoken)
         if talk.previous_cut:
             self._step, self._next = self._before
         return ReplyGate(self, talk)
@@ -1129,7 +1193,7 @@ class ReplyGate:
         #: "Please wait" is a request too, and a question does not answer it.
         owed = checks._asks_or_requests(said) or checks.bare_line(said)
         self._nothing_owed = self._moment is not None or not owed
-        if talk.leaving is not None:
+        if talk.going is not None:
             self._nothing_owed = True
         self._again = self._again or watch.line_stage(talk) == "point"
         self._time_asked = _since_time_asked(talk.turns)
@@ -1210,8 +1274,8 @@ class ReplyGate:
             return "You only reacted. Go on now with your next question or step, no new reaction."
         held = next(h for h in self._held if h.kind == kind)
         why = _AGAIN.get(kind, _AGAIN["said_again"])
-        if self._talk.leaving is not None:
-            why = _LEAVING_AGAIN
+        if self._talk.going is not None:
+            why = _LEAVING_WISH_AGAIN if self._talk.wish else _LEAVING_AGAIN
         elif held.verdict == "leave":
             why = _ONLY_ANSWER_AGAIN if self._only_answer else _LEAVE_IT
         return (
@@ -1402,7 +1466,7 @@ class ReplyGate:
 
     def _keeps_them(self, text: str) -> _Judged | None:
         """A question or an offer to somebody who is going."""
-        if self._talk.leaving is None or not (checks.is_question(text) or checks.offers_more(text)):
+        if self._talk.going is None or not (checks.is_question(text) or checks.offers_more(text)):
             return None
         return _Judged("leave", text, "offered_more_too_soon")
 

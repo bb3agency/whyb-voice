@@ -552,13 +552,16 @@ async def _kinds(
 async def _rewritten(
     tenant_id: UUID, kind: HolderKind, holder_id: UUID, script: CallScript, notes: dict[str, str]
 ) -> tuple[CallScript, list[Any], list[LeftOut]]:
-    """The steps the findings trace to, written once more by the step writer."""
+    """The steps the findings trace to, written once more by the step writer; one that came
+    back with more faults than it had stays as it was, since nobody tries it again."""
     import time
 
     from apps.workers.script_context import holder_context
     from apps.workers.script_writer import (
         WriteRefusedError,
         WriteRequest,
+        better_steps,
+        checked,
         metered_if_stopped,
         write_script,
     )
@@ -572,7 +575,9 @@ async def _rewritten(
             result = await write_script(request)
     except WriteRefusedError as refused:
         return script, list(refused.spends), []
-    return result.script, list(result.spends), list(result.left_out)
+    kept = better_steps(context, script, result.script, tuple(notes), lambda s: checked(s, context))
+    names = {f"stages.{s.id}" for s in kept.stages if s in result.script.stages}
+    return kept, list(result.spends), [left for left in result.left_out if left.part in names]
 
 
 async def try_script_draft(ctx: dict[str, Any], payload: dict[str, Any]) -> str:

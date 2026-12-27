@@ -144,7 +144,8 @@ before a release", says what it covers.
 - **Goodbye.** `end_call` closes the line 1.5 seconds after the goodbye
   (`own_loop_goodbye_wait_ms`), unless the caller speaks. When the caller's last words do not close
   the call (`speech_stops.SpeechWatch.ends_too_soon`: no goodbye, thanks, "no" or "okay", and no short or
-  negative answer to "anything else?"), the hang-up is refused once and the model thinks again, told to
+  negative answer to "anything else?", no wrong number, no "never call again", nor a caller who is busy
+  or puts it off, D-1262), the hang-up is refused once and the model thinks again, told to
   answer what they raised as its instructions say; what it then says stands. The practice chat does the
   same. Told from words that close, because no
   list holds every worry. It costs one more answer, about a second, on a goodbye our lists do not
@@ -153,7 +154,9 @@ before a release", says what it covers.
   "cut it", "I will call you tomorrow". The loop says the founder's last words for it at once
   (`call_moments.partings`, Telugu so far) with no model asked. Where he wrote none, or the caller asks
   for something in the same breath ("send the details, bye", "never call again"), the model is told to
-  say one short goodbye, and a question or an offer in that reply is not said. The line closes after
+  see to that, with a tool if one does it, and then say one short goodbye; a question or an offer in
+  that reply is not said. One who asks for a call from us as they go ("call me tomorrow, bye") has not
+  ended it yet: the time is agreed first (D-1262). The line closes after
   `own_loop_goodbye_wait_ms` whether or not the model calls `end_call`. After a goodbye of the agent's,
   whoever began, words that only end the call again close the line at once. A greeting that is also a goodbye counts beside an "okay", or from the third
   answer on. Not for a client who lets no agent hang up.
@@ -188,7 +191,8 @@ before a release", says what it covers.
   the "are you there?". After "listen to me" the agent's open question is dropped for the call.
 - **"Who are you?", "why did you call?", "what for?"** (`call_moments.asks_who_or_why`; English, Telugu
   and Hindi, never told in another language): the model is told to give the answer alone, and a question
-  or a task behind the answer is held back (D-1171). Not on an open step, nor when they also ask or
+  or a task behind the answer is held back (D-1171). On a call we placed it is also told to give only
+  THIS CALL's reason for ringing. Not on an open step, nor when they also ask or
   request something else. A reply with no answer in it is asked for again, and said if none comes.
 - **What the agent asks of its own accord** (`call_moments.asks`), each only when it is true.
   *Are you there*: after a question, once `reask_after_ms` has passed with no voice on their line and
@@ -206,8 +210,8 @@ before a release", says what it covers.
   its own words, told never to blame the line.
 - **Words for somebody else**: where silence can be right the request offers the model the mark
   `keep_listening`, and that reply is not spoken, not lost and not asked for again. Never offered after
-  a question, a request, an answer, an "okay" or a goodbye, on an open step, before the first reply or
-  twice running. With no voice for `own_loop_listen_answer_ms` (3,000) after it the model is asked
+  a question, a request, an answer, an "okay", thanks, "done", a goodbye or words plainly for the agent
+  (`turn_checks.speaks_to_us`), on a step, before the first reply or twice running. With no voice for `own_loop_listen_answer_ms` (3,000) after it the model is asked
   once to answer the words after all, and silence is not offered then; while a voice goes on the agent
   keeps listening. A mark and not a tool: Pipecat 1.18 withdraws an early answer that calls a tool and
   asks the model again (`pipecat/services/llm_service.py`, `_run_function_calls_past_extensions`).
