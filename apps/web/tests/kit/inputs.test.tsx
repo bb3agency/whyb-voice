@@ -88,6 +88,15 @@ describe("money is a decimal string end to end", () => {
     expect(box.value).toBe("1,25,000.50");
   });
 
+  it.each(["₹1,500", "Rs. 1,500", "1500/-", "౧,౫౦౦"])("takes an amount as people write and copy it: %s", (typed) => {
+    const onValue = vi.fn();
+    render(<Money onValue={onValue} />);
+    const box = screen.getByLabelText("Add credit") as HTMLInputElement;
+    fireEvent.change(box, { target: { value: typed } });
+    expect(onValue).toHaveBeenLastCalledWith("1500.00");
+    expect(box.value).toBe("1,500");
+  });
+
   it("refuses a keystroke that is not an amount, and a third decimal", () => {
     const onValue = vi.fn();
     render(<Money onValue={onValue} />);

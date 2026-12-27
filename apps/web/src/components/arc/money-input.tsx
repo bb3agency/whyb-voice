@@ -24,9 +24,14 @@ import clsx from "clsx";
 
 import { FIELD_GROUP, FIELD_GROUP_AFFIX, FIELD_GROUP_INPUT, formatINR, formatWholeCount } from "@/components/ui";
 
+import { plainDigits } from "@/lib/phoneNumber";
+
 import { Field } from "./field";
 
 const MAX_WHOLE_DIGITS = 12;
+
+/** An amount as people write and copy it, without what stands round it: "₹1,500", "Rs. 1,500/-". */
+const bareAmount = (typed: string) => plainDigits(typed).replace(/^\s*(?:₹|rs\.?|inr)|\/-\s*$|[,\s]/gi, "");
 
 /** Whole paise of a canonical or typed amount ("1,25,000.5" → 12500050n), or null. */
 export function toPaise(amount: string): bigint | null {
@@ -152,12 +157,12 @@ export function MoneyInput({
 
   const onType = (event: ChangeEvent<HTMLInputElement>) => {
     const typed = event.target.value;
-    const bare = typed.replace(/[,\s]/g, "");
+    const bare = bareAmount(typed);
     // Refuse the keystroke rather than accept text that is not an amount.
     const shape = paise ? /^\d*(?:\.\d{0,2})?$/ : /^\d*$/;
     const whole = bare.split(".")[0] ?? "";
     if (!shape.test(bare) || whole.length > MAX_WHOLE_DIGITS) return;
-    const before = typed.slice(0, event.target.selectionStart ?? typed.length);
+    const before = bareAmount(typed.slice(0, event.target.selectionStart ?? typed.length));
     caret.current = before.replace(/[^\d.]/g, "").length;
     setDraft(groupTyped(bare));
     setRangeProblem(null);

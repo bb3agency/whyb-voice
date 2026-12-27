@@ -49,6 +49,11 @@ export function asciiDigits(text: string): string {
   return out;
 }
 
+/** `text` with every digit in ASCII and everything else as it was: "౧,౫౦౦" is "1,500". */
+export function plainDigits(text: string): string {
+  return text.replace(/\p{Nd}/gu, asciiDigits);
+}
+
 /** Ten digits; toll-free and shared-cost numbers (1800, 1860) have eleven. */
 function indianLength(national: string): boolean {
   return national.length === 10 || (national.length === 11 && national.startsWith("1"));

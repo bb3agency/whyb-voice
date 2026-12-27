@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { ChartPie, Clock, Filter, Timer } from "lucide-react";
 
 import { ActivityHeatmap } from "@/components/arc/activity-heatmap";
@@ -91,8 +91,7 @@ import { PERFORMANCE_COPY as COPY, funnelTitle } from "./copy";
 const MAX_DAYS = 366;
 const TIMELINE_MIN_DAYS = 90;
 
-function defaultRange(): DateRange {
-  const today = todayIST();
+function lastThirtyDays(today: string): DateRange {
   return { start: addDays(today, -29), end: today };
 }
 
@@ -109,9 +108,11 @@ export function PerformanceScreen() {
   const caps = useAccountCapabilities();
   // Found again on the way back from a person or a call this page opened.
   const kept = `performance:${session.orgSlug}`;
-  // Null is the last 30 days, worked out each time so it still ends today tomorrow.
+  // Null is the last 30 days. Worked out from today and not once as the page opens, or a page left
+  // open overnight goes on without the new day's calls.
   const [chosen, setChosen] = useKeptState<DateRange | null>(`${kept}:dates`, null);
-  const [standard] = useState(defaultRange);
+  const today = todayIST();
+  const standard = useMemo(() => lastThirtyDays(today), [today]);
   const range = chosen ?? standard;
   const [testCalls, setTestCalls] = useKeptState(`${kept}:test-calls`, false);
   const [heatmapMetric, setHeatmapMetric] = useKeptState<"calls" | "leads">(`${kept}:busy`, "calls");
@@ -123,7 +124,6 @@ export function PerformanceScreen() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filtersId = useId();
 
-  const today = todayIST();
   const days = Math.min(MAX_DAYS, daysBetween(range.start, range.end));
   const window: AnalyticsRange = { days, to: range.end, testCalls, ...narrow };
 
@@ -255,7 +255,12 @@ export function PerformanceScreen() {
               label={COPY.dates}
               hideLabel
               value={range}
-              onChange={(next) => setChosen(next ? clampRange(next) : null)}
+              // "Last 30 days" picked by hand is the usual range too, and follows the day like it.
+              onChange={(next) =>
+                setChosen(next && (next.start !== standard.start || next.end !== standard.end) ? clampRange(next) : null)
+              }
+              clearable={chosen !== null}
+              clearLabel="Show the last 30 days"
               max={today}
               min={addDays(today, -(MAX_DAYS * 2))}
               className="min-w-0 sm:w-64"

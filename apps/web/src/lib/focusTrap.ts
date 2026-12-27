@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type RefObject } from "react";
 
+import { useCloseRequest } from "@/lib/closeRequest";
 import { chainOf, nearestStanding, rest } from "@/lib/mainFocus";
 
 /**
@@ -32,7 +33,7 @@ import { chainOf, nearestStanding, rest } from "@/lib/mainFocus";
  * 2. **Tab and Shift+Tab cycle** within the panel. The tabbable list is re-queried on
  *    every press: a dialog whose contents change (a `ProblemNotice` with a retry button
  *    appearing after a failed charge) would otherwise cycle against a stale list.
- * 3. **Escape** calls `onEscape`.
+ * 3. **Escape** calls `onEscape`, and so does the Back of an Android phone (`lib/closeRequest`).
  * 4. **On deactivation or unmount**, focus returns to whatever opened it.
  *
  * ## Three details that are easy to get wrong and are load-bearing
@@ -149,6 +150,7 @@ export function useFocusTrap(
   const escape = useRef(onEscape);
   escape.current = onEscape;
   const openedFrom = useRef<HTMLElement[]>([]);
+  useCloseRequest(active, onEscape);
 
   useEffect(() => {
     if (!active) return;

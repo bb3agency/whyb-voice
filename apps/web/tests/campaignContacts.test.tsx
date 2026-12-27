@@ -97,6 +97,14 @@ describe("reading a CSV", () => {
     expect(row.vars).toEqual({ "Customer name": "Ramu" });
   });
 
+  it.each(["పేరు,ఫోన్ నంబర్,ఊరు", "नाम,मोबाइल नंबर,ఊరు", "ఊరు పేరు,మొబైల్,పేరు"])("reads column names in Telugu and Hindi: %s", (header) => {
+    const cells = header.split(",").map((name) => (/పేరు$|नाम/.test(name) && !name.includes(" ") ? "Ravi" : /ఊరు/.test(name) ? "Tenali" : "9876543210"));
+    const list = entries(`${header}\n${cells.join(",")}`);
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ phone: "9876543210", name: "Ravi" });
+    expect(Object.values(list[0].vars)).toEqual(["Tenali"]);
+  });
+
   it("takes the business's own word for its callers as the person", () => {
     const text = "phone,Crop name,Farmer name\n9876543210,Cotton,Ramu";
     expect(rowsToEntries(parseCsv(text), "farmer").entries[0].name).toBe("Ramu");
