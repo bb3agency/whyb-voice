@@ -373,12 +373,16 @@ async def compare_holders(
         for row in (
             await session.execute(
                 text(
-                    "SELECT COALESCE(k.campaign_id, k.inbound_line_id) AS hid, "
-                    "coalesce(-sum(l.delta), 0) AS spent FROM calls k JOIN credit_ledger l "
-                    "ON l.tenant_id = k.tenant_id AND l.reason = 'usage' AND l.ref = k.id::text "
-                    "WHERE (k.campaign_id = ANY(:c) OR k.inbound_line_id = ANY(:l)) "
-                    "AND l.delta < 0 AND COALESCE(k.started_at, k.created_at) >= :since "
-                    "AND COALESCE(k.started_at, k.created_at) < :until GROUP BY 1"
+                    # The id is made text before the join: that cast may not run in an index
+                    # condition under row security. No debit is older than its call, so the
+                    # window's start bounds the ledger as well.
+                    "WITH held AS MATERIALIZED (SELECT c.tenant_id, c.id::text AS ref, "
+                    "COALESCE(c.campaign_id, c.inbound_line_id) AS hid FROM calls c "
+                    "WHERE (c.campaign_id = ANY(:c) OR c.inbound_line_id = ANY(:l)) "
+                    f"AND {_AT} >= :since AND {_AT} < :until) "
+                    "SELECT k.hid, coalesce(-sum(l.delta), 0) AS spent FROM held k "
+                    "JOIN credit_ledger l ON l.tenant_id = k.tenant_id AND l.reason = 'usage' "
+                    "AND l.ref = k.ref WHERE l.delta < 0 AND l.occurred_at >= :since GROUP BY 1"
                 ),
                 {"c": campaign_ids, "l": line_ids, "since": since, "until": until},
             )
