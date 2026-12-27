@@ -3354,6 +3354,23 @@ DELETE FROM copilot_plans WHERE id IN (
 """
 
 
+#: A list somebody saved of this one person: its name or a filter's value holds their number.
+_SAVED_VIEW_ERASE_SQL = """
+DELETE FROM lead_saved_views WHERE id IN (
+  SELECT id FROM lead_saved_views
+  WHERE strpos(regexp_replace(name, '[^0-9]', '', 'g'), :digits) > 0
+     OR strpos(regexp_replace(filters::text, '[^0-9]', '', 'g'), :digits) > 0
+  LIMIT :batch)
+"""
+
+
+async def _erase_saved_views(session: AsyncSession, *, phone: str) -> int:
+    digits = "".join(character for character in phone if character.isdigit())[-10:]
+    if not digits:
+        return 0
+    return await _delete_in_batches(session, _SAVED_VIEW_ERASE_SQL, {"digits": digits})
+
+
 async def _erase_copilot_actions(
     session: AsyncSession, *, phone: str, lead_ids: Sequence[UUID], call_ids: Sequence[UUID]
 ) -> None:
@@ -3883,6 +3900,7 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
 
         # THE CONSOLE CONVERSATION (D-540), reached by the same number. See
         # `_erase_copilot_turns`: turns are stored as said since D-788.
+        await _erase_saved_views(session, phone=phone)
         copilot_turns_erased = await _erase_copilot_turns(session, phone=phone)
         # The assistant's distilled notes (D-893 F4), by the number's digits.
         copilot_memories_erased = await _erase_copilot_memories(session, phone=phone)
