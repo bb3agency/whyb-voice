@@ -170,7 +170,7 @@ def _measure(data: bytes) -> tuple[int, int] | None:
 def _sendable(data: bytes) -> tuple[bytes, str] | None:
     """The picture as the reader takes it: as it is when its type and size already fit,
     else re-encoded as PNG at most `MAX_PICTURE_SIDE_PX` on its longer side."""
-    from PIL import Image
+    from PIL import Image, ImageOps
 
     try:
         with Image.open(io.BytesIO(data)) as image:
@@ -182,7 +182,10 @@ def _sendable(data: bytes) -> tuple[bytes, str] | None:
             ):
                 return data, str(mime)
             image.seek(0)
-            frame = image.convert("RGBA" if "A" in image.getbands() else "RGB")
+            # A phone stores a photo held upright on its side, with a mark to turn it that the
+            # new file does not carry.
+            upright = ImageOps.exif_transpose(image)
+            frame = upright.convert("RGBA" if "A" in upright.getbands() else "RGB")
             frame.thumbnail((MAX_PICTURE_SIDE_PX, MAX_PICTURE_SIDE_PX))
             out = io.BytesIO()
             frame.save(out, format="PNG", optimize=True)
