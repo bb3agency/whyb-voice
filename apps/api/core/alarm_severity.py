@@ -123,6 +123,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "too_many_live_streams": "record",
     # One account's files waiting for each other. The bound working, and its person is told.
     "uploads_in_progress": "record",
+    "copilot_answers_under_way": "record",
     "contact_sheet_being_read": "record",
     "contact_sheet_readers_busy": "record",
     "too_many_attempts": "record",
@@ -1006,6 +1007,10 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # An account reached the in-app assistant's daily fair-use cap (D-694). Bounded, one
     # account, and the client has already been told; an operator decides whether to raise it.
     "copilot_fair_use_reached": "attention",
+    # The free trials' share of the AI brake is gone: AI help is off for them, not for others.
+    "ai_trials_share_used": "attention",
+    # One client's caller alerts reached the day's bound of emails.
+    "team_alert_emails_day_used": "attention",
     "ai_assist_unknown_provider": "attention",
     "kb_gloss_unmeterable": "attention",
     "kb_ocr_unmeterable": "attention",
