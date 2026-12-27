@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Link2, Printer } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { ButtonGroup } from "@/components/arc/button-group";
 import { useActionFeedback } from "@/components/arc/feedback";
@@ -31,6 +31,7 @@ import { momentsByTurn, shownMoments } from "@/lib/callMoments";
 import { callTitle, verdictSaysNothingToDo } from "@/lib/callReview";
 import { useBusinessCapabilities } from "@/lib/businessCapabilities";
 import { useLook } from "@/lib/look";
+import { createPlayhead } from "@/lib/playhead";
 
 import { RecordLoading } from "../../ClientPageTop";
 import { fixDestination } from "../../campaigns/blockerCopy";
@@ -258,9 +259,19 @@ export function CallDetailScreen({
   const caps = useBusinessCapabilities();
   const conversationRef = useRef<HTMLDivElement>(null);
   useConversationHeight(conversationRef, !embedded && call.data != null);
-  const [playhead, setPlayhead] = useState<number | null>(null);
+  const [playhead] = useState(createPlayhead);
   const seekToMs = useCallback((ms: number) => playerRef.current?.seekTo(ms / 1000), []);
   const audioLoaded = recording.data != null;
+  // Read defensively: during a deploy the web can be newer than the API, and a list the
+  // server did not send yet must not take the screen down (L3-06).
+  const moments = useMemo(() => shownMoments(call.data?.moments), [call.data?.moments]);
+  const marker = useMemo(() => {
+    const onTurn = momentsByTurn(moments);
+    return function momentsOf(turn: { idx: number }) {
+      const own = onTurn.get(turn.idx);
+      return own ? <MomentTag moments={own} className="mt-1" /> : null;
+    };
+  }, [moments]);
   // A key moment pressed before the recording is open: open it (one audited request) and
   // start there. Once it is open, seek directly.
   const [startAtS, setStartAtS] = useState<number | null>(startAt);
@@ -426,11 +437,7 @@ export function CallDetailScreen({
   }
 
   const detail = call.data;
-  // Read defensively: during a deploy the web can be newer than the API, and a list the
-  // server did not send yet must not take the screen down (L3-06).
-  const moments = shownMoments(detail.moments);
   const mistakes = detail.mistakes ?? [];
-  const momentsOnTurn = momentsByTurn(moments);
   // The raw view REPLACES the redacted turns only once the raw request has actually
   // answered. While it is in flight, or if it was refused, the redacted turns stay on
   // screen — a transcript that empties itself while someone waits for a permission
@@ -681,14 +688,14 @@ export function CallDetailScreen({
               rawAccess={rawAccess}
               reasonAbove={bothHeld}
               onToggleRaw={toggleRaw}
-              marker={(turn) => <MomentTag moments={momentsOnTurn.get(turn.idx) ?? []} className="mt-1" />}
+              marker={marker}
               player={
                 detail.has_recording ? (
                   <RecordingCard
                     recording={recording}
                     status={listening.status}
                     playerRef={playerRef}
-                    onTimeUpdate={setPlayhead}
+                    onTimeUpdate={playhead.set}
                     durationS={detail.duration_s ?? null}
                     moments={moments}
                     startAtS={startAtS}
