@@ -711,7 +711,7 @@ def _handle_resolve(notice: AlertNotice) -> None:
     first notice back.
     """
     from apps.api.core.alert_email import compose_clear
-    from apps.api.core.alert_records import close_open
+    from apps.api.core.alert_records import close_open, named_clients
     from apps.api.core.settings import get_settings
 
     _forget(notice.fingerprint)
@@ -727,6 +727,7 @@ def _handle_resolve(notice: AlertNotice) -> None:
         app_env=get_settings().app_env,
         status="the condition reported recovery",
         recovered=True,
+        clients=named_clients(closed.ids),
     )
     _local.delivering = True
     try:
@@ -839,13 +840,10 @@ def _compose(notice: AlertNotice, outcome: RecordOutcome | None) -> AlertEmail:
     """The mail for this notice (`core/alert_email`), with the episode the row reports."""
     from datetime import UTC, datetime
 
-    from apps.api.core.alarm_guide import clients_of
     from apps.api.core.alert_email import EpisodeView, compose_alert
-    from apps.api.core.alert_records import client_names
+    from apps.api.core.alert_records import named_clients
     from apps.api.core.settings import get_settings
 
-    about = clients_of(notice.ids)
-    named = client_names(about) if about else {}
     episode = None
     if (
         outcome is not None
@@ -867,7 +865,7 @@ def _compose(notice: AlertNotice, outcome: RecordOutcome | None) -> AlertEmail:
         repeat_window_s=ALERT_REPEAT_INTERVAL_S,
         rate_budget_per_hour=ALERT_BUDGET_PER_HOUR,
         reminder_every_s=repeat_while_open(notice.code),
-        clients=[(tenant_id, named[tenant_id]) for tenant_id in about if tenant_id in named],
+        clients=named_clients(notice.ids),
     )
 
 

@@ -17,6 +17,7 @@ from apps.api.core import transport as transport_module
 from apps.api.core.alarm_severity import ONE_MAIL_EACH, severity_of
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.workers.alerts import sweep_alert_clears
 from sqlalchemy import text
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -93,6 +94,28 @@ async def test_the_mail_names_the_client_and_opens_its_page(inbox: Inbox) -> Non
     assert page in mail["body"]
     assert "Ravi &lt;Coaching&gt;" in mail["html"]
     assert f'href="{page}"' in mail["html"]
+
+
+async def test_the_mail_that_ends_it_names_the_client_too(inbox: Inbox) -> None:
+    """Two clients' disputes end in two mails with one heading: which one is over?"""
+    quiet, repaired = await _client("Sri Lakshmi Clinic"), await _client("Ravi Coaching")
+    _dispute(quiet, "disp_5")
+    _dispute(repaired, "disp_6")
+    assert alerting.flush_alerts(timeout=5.0)
+    inbox.sent.clear()
+
+    alerting.resolve_alert("ROUTE_HANDLER", "payment_dispute_opened", episode="disp_6")
+    assert alerting.flush_alerts(timeout=5.0)
+    async with untenanted_session() as session:
+        await session.execute(
+            text("UPDATE platform_alerts SET last_seen_at = now() - interval '2 hours'")
+        )
+    await sweep_alert_clears({})
+
+    over, silent = inbox.sent
+    assert "Cleared" in over["subject"] and "Client: Ravi Coaching" in over["body"]
+    assert "Quiet" in silent["subject"] and "Client: Sri Lakshmi Clinic" in silent["body"]
+    assert f"/admin/tenants/{quiet}" in silent["html"]
 
 
 async def test_an_alarm_whose_client_cannot_be_named_still_goes(inbox: Inbox) -> None:

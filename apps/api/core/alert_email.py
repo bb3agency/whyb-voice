@@ -128,6 +128,26 @@ def _redacted(detail: str | None, ids: dict[str, str]) -> tuple[str, list[tuple[
     return redacted_detail, [(str(key), str(value)) for key, value in sorted(safe.items())]
 
 
+def _client_lines(clients: Sequence[tuple[str, str]]) -> list[str]:
+    return [
+        line
+        for client_id, name in clients
+        for line in (f"Client: {name}", f"   {console_links.admin_client_link(client_id)}", "")
+    ]
+
+
+def _client_html(clients: Sequence[tuple[str, str]]) -> list[str]:
+    return [
+        layout.paragraph_html(
+            f'Client: <a href="{escape(console_links.admin_client_link(client_id), quote=True)}" '
+            f'style="color:{brand.BRAND_STRONG};font-weight:600">{escape(name)}</a>',
+            size=15,
+            margin=4,
+        )
+        for client_id, name in clients
+    ]
+
+
 def compose_alert(
     notice: AlertNotice,
     *,
@@ -208,8 +228,7 @@ def compose_alert(
     lines = [f"{prefix.upper()} — {_env_tag(app_env, service)}", "", headline, ""]
     if summary is not None:
         lines += [summary.affects, ""]
-    for client_id, name in clients:
-        lines += [f"Client: {name}", f"   {console_links.admin_client_link(client_id)}", ""]
+    lines += _client_lines(clients)
     if row is not None and row.meaning:
         lines += ["What happened", _plain(row.meaning), ""]
     lines.append("What to do now")
@@ -238,16 +257,7 @@ def compose_alert(
     body = [badges, layout.heading(headline)]
     if summary is not None:
         body.append(layout.paragraph(summary.affects, size=15, margin=4))
-    for client_id, name in clients:
-        page = console_links.admin_client_link(client_id)
-        body.append(
-            layout.paragraph_html(
-                f'Client: <a href="{escape(page, quote=True)}" style="color:{brand.BRAND_STRONG};'
-                f'font-weight:600">{escape(name)}</a>',
-                size=15,
-                margin=4,
-            )
-        )
+    body += _client_html(clients)
     if row is not None and row.meaning:
         body += [
             layout.section_label("What happened"),
@@ -289,7 +299,14 @@ def compose_alert(
     return AlertEmail(subject=subject, text=text, html=html)
 
 
-def compose_clear(episode: Any, *, app_env: str, status: str, recovered: bool) -> AlertEmail:
+def compose_clear(
+    episode: Any,
+    *,
+    app_env: str,
+    status: str,
+    recovered: bool,
+    clients: Sequence[tuple[str, str]] = (),
+) -> AlertEmail:
     """The one mail that ends an episode. `episode` is anything with `ClosedEpisode`'s attributes
     (the sweep passes its SQL row); `status` says WHY it is over.
 
@@ -324,6 +341,7 @@ def compose_clear(episode: Any, *, app_env: str, status: str, recovered: bool) -
         "",
         headline,
         "",
+        *_client_lines(clients),
         lead,
         "",
         "When (IST)",
@@ -341,6 +359,7 @@ def compose_clear(episode: Any, *, app_env: str, status: str, recovered: bool) -
         body=(
             layout.badge(word, tone="brand")
             + layout.heading(headline)
+            + "".join(_client_html(clients))
             + layout.paragraph(lead, margin=4)
             + layout.section_label("When (IST)")
             + layout.facts(timing)
