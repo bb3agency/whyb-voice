@@ -6,6 +6,7 @@ import { MessageSquareText } from "lucide-react";
 import { ButtonGroup } from "@/components/arc/button-group";
 import { problemToast, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { InlineEdit } from "@/components/arc/inline-edit";
+import { useStopAnswering } from "@/components/calls/stopAnswering";
 import { NO_DIALER_REASON, NO_DIALER_SETUP, useFollowUpActions } from "@/components/calls/followUpActions";
 
 import {
@@ -123,6 +124,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
           ? "Checking your agents…"
           : undefined,
   });
+  const stopAnswering = useStopAnswering(session, { phone: lead.data?.phone_e164 });
   const mayAssign = useWriteAccess(session, "leads:write", "change who owns a lead");
 
   // The history, flattened across the loaded pages. Deduped by id: newest-first plus
@@ -365,6 +367,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
                       },
                     ]
                     : []),
+                  ...stopAnswering.actions,
                 ]}
               />
               {/* A held call says why on the page: a disabled button's title is out of reach on
@@ -485,6 +488,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
       )}
 
       {followUp.dialogs}
+      {stopAnswering.dialog}
     </PageStack>
   );
 }

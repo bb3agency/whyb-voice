@@ -52,6 +52,7 @@ from apps.api.core.queue import enqueue, job_id_for
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.reliability import warm_hand_over as warm
+from apps.api.reliability.blocked_callers import turned_away, was_turned_away
 from apps.api.reliability.call_claims import (
     CARRIER_PATH,
     CallClaim,
@@ -551,6 +552,20 @@ async def _ring_until_ready(call_id: str) -> float:
     return held
 
 
+async def _not_answered(fields: dict[str, Any], call_id: str, ours: str = "") -> bool:
+    """Did the business stop answering this number (`reliability/blocked_callers`, D-1288)? They
+    are refused while the line is still ringing: "Unanswered calls (busy, no answer, rejected) are
+    not billed" (`own-loop-findings/2026-12-02/plivo/voice_api_calls.md`). Never asked of a call we
+    placed: the business may ring somebody it does not answer."""
+    if ours or _word(fields, "Direction").lower().startswith("outbound"):
+        return False
+    return await turned_away(
+        caller=plus(_word(fields, "From", "CallFrom")),
+        number=plus(_word(fields, "To", "CallTo")),
+        carrier_call_id=call_id,
+    )
+
+
 async def _phone_instead(fields: dict[str, Any]) -> tuple[str, str] | None:
     """(the phone to ring, the number that was rung), when the business gave one."""
     caller = plus(_word(fields, "From", "CallFrom"))
@@ -655,8 +670,13 @@ async def plivo_answer(request: Request, tasks: BackgroundTasks, ref: _RefParam 
     call_id = _word(fields, "CallUUID")
     ours = _known_ref(ref)
     document = _HANG_UP
-    standing, place = await _loop_stands()
-    if call_id and standing != "takes_calls":
+    # Together, so a caller nobody stopped waits no longer for having been asked about.
+    (standing, place), stopped = await asyncio.gather(
+        _loop_stands(), _not_answered(fields, call_id, ours)
+    )
+    if stopped:
+        pass
+    elif call_id and standing != "takes_calls":
         # Somebody we rang is let go at once. Every dial asked the loop first (`engine/pipecat`),
         # so it has gone since.
         document = (
@@ -748,6 +768,10 @@ async def _after_stream(
     seconds."""
     lost = await held(call_id)
     if lost is None and ours and next_place is None:
+        return _OVER
+    if lost is None and not ours and await was_turned_away(call_id):
+        # Stopped while it rang, so our API refused it after the line was picked up. They are told
+        # nothing and the business's own phone does not ring.
         return _OVER
     had = await _had(call_id) if lost is None else None
     if had:
@@ -914,6 +938,8 @@ async def plivo_forward(
         return _measure(Response(_HANG_UP, media_type=_XML), started)
     fields = await carrier_fields(request)
     call_id, number = _word(fields, "CallUUID"), plus(_word(fields, "To"))
+    if await _not_answered(fields, call_id):
+        return _measure(Response(_HANG_UP, media_type=_XML), started)
     document = plivo_forward_document(to=who.to_number.lstrip("+"), caller_id=number)
     if call_id and number:
         tasks.add_task(_note_relayed, call_id, number)
@@ -943,6 +969,8 @@ async def plivo_answer_fallback(request: Request, tasks: BackgroundTasks) -> Res
         "line. Check voice-runtime's health and its answer timings.",
         carrier="plivo",
     )
+    if await _not_answered(fields, _word(fields, "CallUUID")):
+        return _measure(Response(_HANG_UP, media_type=_XML), started)
     line = _trouble_line()
     found = None
     if not _word(fields, "Direction").lower().startswith("outbound"):
@@ -1410,9 +1438,9 @@ async def exotel_hand_over(request: Request, tasks: BackgroundTasks) -> Response
         # Its flow cannot open a second stream for a caller our loop lost, so their business's phone
         # is rung for them as for one it never had.
         lost = await held(call_id)
-        if (lost is not None or not await _was_ours(call_id)) and (
-            found := await _phone_instead(fields)
-        ) is not None:
+        if (
+            lost is not None or not (await was_turned_away(call_id) or await _was_ours(call_id))
+        ) and (found := await _phone_instead(fields)) is not None:
             to, shown = found
             if lost is not None:
                 # Its flow says nothing when a call that came in is over, so what it says of this

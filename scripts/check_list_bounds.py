@@ -826,6 +826,9 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/dnc/{entry_id}/evidence": BoundedByConstruction(
         by="`compliance.dnc.MAX_OPTOUT_EVIDENCE` in the LIMIT, and the schema's `max_length`."
     ),
+    "GET /v1/blocked-callers": BoundedByConstruction(
+        by="`inbound.blocked.MAX_BLOCKED` (500), refused past it and in the LIMIT."
+    ),
     # --- forwarded lines (D-746) ------------------------------------------------------------
     # --- D-1117: one client's way to its new number --------------------------------------
     "GET /v1/new-number": _ONE_JOURNEY,

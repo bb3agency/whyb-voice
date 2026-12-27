@@ -107,6 +107,7 @@ from apps.api.engine.voice_records import CallFacts, CallRow, HeldAgent
 from apps.api.engine.voice_sessions import SessionCall, build_session
 from apps.api.forwarding.testing import queue_early_hang_up, record_lookup_arrival
 from apps.api.reliability import held_callers
+from apps.api.reliability.blocked_callers import flag, is_blocked, note_turned_away
 from apps.api.reliability.call_claims import CallClaim, read_claim
 from apps.api.reliability.carrier_signing import plivo_tokens
 from apps.api.reliability.service import enqueue_outbox
@@ -171,6 +172,7 @@ Refusal = Literal[
     "not_published",
     "not_set_up",
     "business_full",
+    "number_blocked",
 ]
 #: Refusals that mean something of ours is wrong, with what to do about it.
 _ALARMED: Final[dict[Refusal, str]] = {
@@ -411,6 +413,12 @@ async def _answer(request: OpenSession, claim: CallClaim) -> tuple[UUID, UUID]:
         raise _RefusedError("platform_line" if _platform_line(ours) else "number_unknown")
     tenant_id = UUID(str(found[0]))
     async with tenant_session(tenant_id) as session:
+        if await is_blocked(session, person):
+            # Stopped while this call was ringing, or voice-runtime could not see that it was
+            # (`reliability/blocked_callers`). Before an agent, the credit and a record.
+            await flag(person)
+            await note_turned_away(request.carrier_call_id)
+            raise _RefusedError("number_blocked", tenant_id=str(tenant_id))
         answerer = await _answerer(session, tenant_id, UUID(str(found[1])))
         agent = await _held_agent(answerer.ref, session)
         no_credit = await credits_exhausted(session, tenant_id=tenant_id)

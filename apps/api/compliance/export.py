@@ -453,6 +453,23 @@ async def build_subject_export(
         "added_at": _iso(dnc_row[2]) if dnc_row is not None else None,
     }
 
+    # The number may be one this business stopped answering (`blocked_callers`, D-1288).
+    stopped = (
+        await session.execute(
+            text(
+                "SELECT created_at, rang, last_rang_at FROM blocked_callers "
+                "WHERE phone_e164 = :phone"
+            ),
+            {"phone": phone_e164},
+        )
+    ).first()
+    not_answered: dict[str, Any] = {
+        "stopped": stopped is not None,
+        "since": _iso(stopped[0]) if stopped is not None else None,
+        "calls_refused": int(stopped[1]) if stopped is not None else 0,
+        "last_refused_at": _iso(stopped[2]) if stopped is not None else None,
+    }
+
     # THE UPLOADED LIST, which this document omitted — and the omission was worst for the
     # people least likely to know we hold anything.
     #
@@ -611,6 +628,7 @@ async def build_subject_export(
         "transcripts": transcripts,
         "consent": consent,
         "do_not_call": do_not_call,
+        "not_answered": not_answered,
         "campaign_contacts": campaign_contacts,
         "remembered": remembered,
         "callbacks": callbacks,

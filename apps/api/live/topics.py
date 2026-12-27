@@ -184,6 +184,7 @@ TABLE_TOPICS: Final[dict[str, Topic]] = {
     # A request for more calls at once: the client's tile, its bell and the operators' bell.
     "call_line_requests": "numbers",
     "phone_number_holds": "numbers",
+    "blocked_callers": "numbers",
     "number_holders": "numbers",
     "engine_number_purchases": "numbers",
     "new_number_tasks": "numbers",

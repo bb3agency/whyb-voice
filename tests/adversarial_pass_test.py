@@ -518,6 +518,13 @@ async def _seed_one_of_everything(tenant_id: uuid.UUID, user_id: uuid.UUID) -> d
                 "'We sell flats.' FROM r",
                 {},
             ),
+            # D-1288: a number the account does not answer.
+            (
+                "blocked_id",
+                "INSERT INTO blocked_callers (id, tenant_id, phone_e164) "
+                "VALUES (:i, :t, '+919812345679')",
+                {},
+            ),
             # D-746: a published number. Testing a neighbour's would ring their phone.
             (
                 "line_id",
@@ -1151,6 +1158,8 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     ("POST", "/v1/campaigns/{campaign_id}/lead-suggestions/{suggestion_id}/accept", {}, {}),
     ("POST", "/v1/campaigns/{campaign_id}/lead-suggestions/{suggestion_id}/dismiss", {}, {}),
     ("DELETE", "/v1/dnc/{entry_id}", {}, {}),
+    # D-1288: a neighbour's would be answered again.
+    ("DELETE", "/v1/blocked-callers/{blocked_id}", {}, {}),
     ("POST", "/v1/api-keys/{key_id}/revoke", {}, {}),
     ("POST", "/v1/api-keys/{key_id}/renew", {}, {}),
     # A neighbour's opt-out evidence is the caller's own words; restoring one would put a

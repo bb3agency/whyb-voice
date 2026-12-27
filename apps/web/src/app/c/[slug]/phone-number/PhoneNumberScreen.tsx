@@ -36,6 +36,7 @@ import { ExistingNumberSection } from "./ExistingNumber";
 import { AskForANumber, NewNumberTask, NewNumberWords, doneByBuying } from "./NewNumber";
 import { NumberAssignment } from "./NumberAssignment";
 import { OwnNumbersJourney, ReleaseOwnNumber } from "./OwnNumbers";
+import { StoppedNumbersRow } from "./StoppedNumbers";
 import { CampaignTop } from "../campaigns/CampaignTop";
 import { TrialLockNotice } from "../TrialLockNotice";
 import { HeldNumberLine } from "../HeldNumberNotice";
@@ -242,6 +243,7 @@ function WhybNumbers({ wayBack, existingHref }: { wayBack: ReturnType<typeof use
         <KnownNumberRow session={session} href={existingHref} />
         <SaveNumberRow messages={messages} session={session} />
         <SpamRow />
+        <StoppedNumbersRow session={session} />
       </SentenceList>
     </>
   );

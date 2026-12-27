@@ -220,6 +220,7 @@ async def test_one_person_known_everywhere_is_gone_everywhere(
     }
     await _post(owner, "/v1/compliance/messaging-consent", consent)
     await _post(owner, "/v1/dnc", {"numbers": [NATIONAL], "source": "customer_request"})
+    await _post(owner, "/v1/blocked-callers", {"phone": NATIONAL})
     async with tenant_session(tenant) as session:
         asker = await session.scalar(
             text("SELECT user_id FROM memberships WHERE tenant_id = :t LIMIT 1"), {"t": tenant}
@@ -248,6 +249,7 @@ async def test_one_person_known_everywhere_is_gone_everywhere(
         ("integration_events", "data"),
         ("outbox_messages", "payload"),
         ("lead_saved_views", "name"),
+        ("blocked_callers", "phone_e164"),
         *KEPT,
     ):
         assert column in known, f"the walk never put her in {column}, so it proves nothing there"

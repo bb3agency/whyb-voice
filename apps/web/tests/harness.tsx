@@ -359,6 +359,8 @@ export function stubApi(routes: Routes): ApiCall[] {
         // Both homes read their pinned charts (D-934); a test that is not about them gets
         // a home with none, which renders nothing.
         if (PIN_LISTS.has(scoped)) return jsonResponse({ pins: [], max_pins: 12 });
+        // A call, a lead and the phone numbers ask which numbers are not answered (D-1288).
+        if (scoped === "GET /v1/blocked-callers") return jsonResponse([]);
         if (scoped === `GET ${CALLING_NUMBERS_PATH}`) return jsonResponse(CALLING_NUMBERS_NOT_APPLICABLE);
         // BOTH REALMS' SESSION RESTORE, answered by default (D-177) — the same shape as
         // the grant above and for the same reason. Every `/admin` and `/c/<slug>` screen

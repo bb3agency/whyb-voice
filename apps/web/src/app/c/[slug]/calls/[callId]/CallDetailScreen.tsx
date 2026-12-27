@@ -9,6 +9,7 @@ import { useActionFeedback } from "@/components/arc/feedback";
 import { useToast } from "@/components/arc/toast";
 import { CallbackControls } from "@/components/calls/callbackDialogs";
 import { useFollowUpActions } from "@/components/calls/followUpActions";
+import { useStopAnswering } from "@/components/calls/stopAnswering";
 import { ANY_LENGTH_LABEL, Disclosure, NoticeBox, ProblemNotice, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { LiveCallPanel } from "@/components/console/liveCallPanel";
 import { PageHeader } from "@/components/console/pageHeader";
@@ -233,6 +234,10 @@ export function CallDetailScreen({
      conversation), and a second button for the same act would be a second way. */
   const agents = useAgents(session);
   const dialer = agents.data?.find((agent) => agent.id === call.data?.agent_id && canDialOut(agent)) ?? agents.data?.find(canDialOut);
+  const stopAnswering = useStopAnswering(session, {
+    phone: call.data?.test_call ? null : call.data?.caller_e164,
+    hidden: call.data?.caller_id_hidden,
+  });
   const followUp = useFollowUpActions(session, {
     dialerFor: () => (dialer ? { id: dialer.id, name: dialer.name } : null),
     noDialerReason:
@@ -542,6 +547,7 @@ export function CallDetailScreen({
         ...(embedded
           ? []
           : [{ id: "print", label: "Print", icon: <Printer aria-hidden className="h-4 w-4" />, onSelect: () => window.print() }]),
+        ...(embedded ? [] : stopAnswering.actions),
       ]}
       phoneVisible={1}
       primaryFirst={false}
@@ -589,6 +595,7 @@ export function CallDetailScreen({
         <CallHeader detail={detail} sourceHref={(source) => href(sourcePath(slug, source))} actions={actions} />
       )}
       {followUp.dialogs}
+      {stopAnswering.dialog}
 
       {live && (
         <LiveCallPanel
