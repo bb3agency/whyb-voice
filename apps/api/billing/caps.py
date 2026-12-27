@@ -475,15 +475,23 @@ WHERE spend_state.month < EXCLUDED.month
 RETURNING capped
 """
 
-_CEILING_REACHED_AT_ZERO = f"WITH caps AS ({CAPS_CTE}) SELECT {over_cap_sql('0', '0')}"
+#: This month's flag; with no counters for this month yet, whether a ceiling is reached at zero.
+#: Only a zero one is: a stop button armed last month is on a row that reads as stale, and nothing
+#: re-arms at the month roll.
+_CAPPED_NOW = (
+    f"WITH caps AS ({CAPS_CTE}) SELECT COALESCE((SELECT capped FROM spend_state "
+    f"WHERE tenant_id = :tid AND month = :month), {over_cap_sql('0', '0')})"
+)
 
 
-async def ceiling_reached_at_zero(session: AsyncSession, *, tenant_id: UUID) -> bool:
-    """Is an effective ceiling already reached by a month with nothing metered? Only a zero
-    one is. The gate asks it of a month with no counters yet, because a stop button armed
-    last month is on a row the gate reads as stale and nothing re-arms at the month roll."""
+async def capped_now(session: AsyncSession, *, tenant_id: UUID) -> bool:
+    """Is the account at a ceiling of its spend, for the dial gate (`compliance.spend_capped`)?"""
+    from apps.api.billing.service import current_billing_month
+
     return bool(
-        (await session.execute(text(_CEILING_REACHED_AT_ZERO), {"tid": tenant_id})).scalar()
+        await session.scalar(
+            text(_CAPPED_NOW), {"tid": tenant_id, "month": current_billing_month()}
+        )
     )
 
 
@@ -688,7 +696,7 @@ __all__ = [
     "announce_cap_headroom",
     "apply_client_caps",
     "cap_fullness",
-    "ceiling_reached_at_zero",
+    "capped_now",
     "effective_cap",
     "lock_tenant_spend_state",
     "over_cap_sql",

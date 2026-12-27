@@ -520,13 +520,6 @@ async def delete_line(
     )
 
 
-async def has_forwarded_line(session: AsyncSession) -> bool:
-    """Does this client forward a published number? Decides the agents' hidden-caller line."""
-    return bool(
-        (await session.execute(text("SELECT EXISTS (SELECT 1 FROM forwarded_lines)"))).scalar()
-    )
-
-
 def platform_caller_numbers() -> frozenset[str]:
     """The platform numbers a forwarding test rings from."""
     settings = get_settings()
@@ -546,7 +539,6 @@ __all__ = [
     "assert_not_forwarded",
     "create_line",
     "delete_line",
-    "has_forwarded_line",
     "list_lines",
     "normalize_india",
     "platform_caller_numbers",

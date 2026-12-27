@@ -198,7 +198,9 @@ async def _trained(tenant_id: UUID, *, live: str, pips: str | None) -> None:
 
 async def _training(tenant_id: UUID) -> str:
     async with tenant_session(tenant_id) as session:
-        return await company_training.live_text(session)
+        return company_training.text_of(
+            await session.scalar(text("SELECT training FROM company_trainings"))
+        )
 
 
 async def test_a_removed_price_leaves_the_training_at_once_and_the_owners_words_stay() -> None:

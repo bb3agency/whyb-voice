@@ -45,48 +45,33 @@ from apps.api.db.session import tenant_session
 log = get_logger(__name__)
 
 
-#: A campaign with something of its own to say: its own script (D-992) or its own settings
-#: (D-994). One with neither (made before D-992, or a Pip dialling plan) says exactly what
-#: its agent says, so it dials through the agent's own engine agent, as it always did, but
-#: only while that agent still holds one: an
-#: agent holds no engine agent of its own since D-1019, so its campaign publishes one.
-_SPEAKS_ITS_OWN_SQL = (
-    "SELECT script IS NOT NULL OR COALESCE(settings_overrides, '{}'::jsonb) <> '{}'::jsonb "
-    "FROM campaigns WHERE id = :cid"
+#: Three questions of one campaign.
+#:
+#: Whether it has something of its own to say: its own script (D-992) or its own settings (D-994).
+#: One with neither (made before D-992, or a Pip dialling plan) says exactly what its agent says, so
+#: it dials through the agent's own engine agent, as it always did, but only while that agent still
+#: holds one: an agent holds no engine agent of its own since D-1019, so its campaign publishes one.
+#:
+#: Whether it holds an engine agent now. One that does is republished even when it no longer has
+#: anything of its own (its last override cleared while it runs): `dial_for` keeps ringing a held
+#: engine agent, so leaving it unpublished would keep the old settings on its calls.
+#:
+#: Whether its agent holds an engine agent of its own (published before D-1019), the only thing a
+#: campaign can dial through besides its own.
+_NEEDS_ITS_OWN_SQL = (
+    "SELECT c.script IS NOT NULL OR COALESCE(c.settings_overrides, '{}'::jsonb) <> '{}'::jsonb "
+    "OR c.engine_agent_ref IS NOT NULL OR NOT EXISTS (SELECT 1 FROM agents a "
+    "WHERE a.id = c.agent_id AND a.engine_agent_ref IS NOT NULL AND a.engine_agent_ref <> '') "
+    "FROM campaigns c WHERE c.id = :cid"
 )
-
-#: Whether the campaign's agent holds an engine agent of its own (published before D-1019),
-#: the only thing a campaign can dial through besides its own.
-_AGENT_HOLDS_ONE_SQL = (
-    "SELECT a.engine_agent_ref IS NOT NULL AND a.engine_agent_ref <> '' "
-    "FROM campaigns c JOIN agents a ON a.id = c.agent_id WHERE c.id = :cid"
-)
-
-#: Whether the campaign holds an engine agent now. One that does is republished even when it
-#: no longer has anything of its own (its last override cleared while it runs): `dial_for`
-#: keeps ringing a held engine agent, so leaving it unpublished would keep the old settings
-#: on its calls.
-_HOLDS_ONE_SQL = "SELECT engine_agent_ref IS NOT NULL FROM campaigns WHERE id = :cid"
-
-
-async def speaks_its_own(session: AsyncSession, campaign_id: UUID) -> bool:
-    """See `_SPEAKS_ITS_OWN_SQL`."""
-    return bool((await session.execute(text(_SPEAKS_ITS_OWN_SQL), {"cid": campaign_id})).scalar())
-
-
-async def _agent_holds_one(session: AsyncSession, campaign_id: UUID) -> bool:
-    """See `_AGENT_HOLDS_ONE_SQL`."""
-    return bool((await session.execute(text(_AGENT_HOLDS_ONE_SQL), {"cid": campaign_id})).scalar())
 
 
 async def needs_its_own(session: AsyncSession, campaign_id: UUID) -> bool:
     """Whether the campaign must dial through an engine agent of its own: it says something of
-    its own, it already holds one, or its agent holds none to dial through (D-1019)."""
-    return (
-        await speaks_its_own(session, campaign_id)
-        or bool((await session.execute(text(_HOLDS_ONE_SQL), {"cid": campaign_id})).scalar())
-        or not await _agent_holds_one(session, campaign_id)
-    )
+    its own, it already holds one, or its agent holds none to dial through (D-1019). True for a
+    campaign the session cannot see, whose publish then refuses it by name."""
+    needs = await session.scalar(text(_NEEDS_ITS_OWN_SQL), {"cid": campaign_id})
+    return needs is None or bool(needs)
 
 
 async def put_campaign_live(
@@ -96,7 +81,7 @@ async def put_campaign_live(
     campaign's own engine agent is created or brought up to date and read back, in its own
     committed transaction, so the dial that follows rings what the campaign says now. A
     free-trial account is refused with the step that opens campaigns, before anything reaches
-    the calling platform. None for a campaign that says what its agent says (`speaks_its_own`),
+    the calling platform. None for a campaign that says what its agent says,
     holds no engine agent yet and whose agent still holds its own (`needs_its_own`), which it
     dials through until R3 of D-1019.
 

@@ -139,6 +139,7 @@ from apps.api.campaigns.waiting import waiting_reason
 # clock pin THIS check too — the campaign window and the per-dial gate must agree
 # on what time it is.
 from apps.api.compliance import service as compliance_service
+from apps.api.compliance.account_facts import read_account_facts
 from apps.api.compliance.pacing import RECENTLY_CALLED_RULE, recently_called_opens_at
 from apps.api.compliance.service import (
     BIG_RED_SWITCH_RULE,
@@ -1431,6 +1432,9 @@ async def _dispatch_for_campaign(
             # DNC additions must precede. Its DNC read is uncached and per contact, so
             # an opt-out committed by another connection while this batch is mid-flight
             # blocks the very next contact rather than waiting for the next tick.
+            # The account's own row and trial, read by this contact's transaction for this one
+            # dial, its gate and its placing; the next contact reads its own.
+            facts = await read_account_facts(session, tenant_id=tenant_id)
             decision = await check_dispatch(
                 session,
                 tenant_id=tenant_id,
@@ -1440,6 +1444,7 @@ async def _dispatch_for_campaign(
                 campaign_id=campaign_id if via is not None else None,
                 number_id=number_id,
                 running_campaign_id=campaign_id,
+                facts=facts,
             )
             if not decision.allowed:
                 await _refuse_contact(
@@ -1495,6 +1500,7 @@ async def _dispatch_for_campaign(
                     phone_e164=phone,
                     lead_name=name,
                     context_note=reason,
+                    facts=facts,
                     on_reserved=_link_contact_to_call(
                         contact_id, campaign_id, phone, variant=variant
                     ),

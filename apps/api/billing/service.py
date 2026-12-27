@@ -418,6 +418,11 @@ async def _newest_balance(session: AsyncSession, tenant_id: UUID) -> Decimal:
     return Decimal(str(amount)) if amount is not None else Decimal("0")
 
 
+async def wallet_is_empty(session: AsyncSession, *, tenant_id: UUID) -> bool:
+    """`Balance.is_exhausted` alone, for a gate that shows nobody the balance or its line."""
+    return Balance(amount_inr=await _newest_balance(session, tenant_id), is_low=True).is_exhausted
+
+
 async def get_balance(session: AsyncSession, *, tenant_id: UUID) -> Balance:
     """The newest entry's `balance_after`."""
     balance = await _newest_balance(session, tenant_id)

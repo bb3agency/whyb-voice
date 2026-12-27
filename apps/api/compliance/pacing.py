@@ -39,6 +39,7 @@ meets the first's row. That also keeps the pair from both taking the last call u
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Final
 from uuid import UUID
@@ -62,7 +63,7 @@ RECENT_SKIP_MAX_DAYS: Final = 30
 
 #: Outbound calls to one number in the window, newest first. Served by
 #: `ix_calls_outbound_to_person` (tenant, number, created_at; outbound only).
-_PERSON_CALLS_SQL: Final = text(
+_PERSON_CALLS: Final = (
     "SELECT created_at FROM calls WHERE tenant_id = :tid AND to_e164 = :phone "
     "AND direction = 'outbound' AND not_placed_reason IS NULL "
     "AND created_at > now() - make_interval(secs => :window) "
@@ -98,30 +99,6 @@ _WAITING_SQL: Final = text(
 )
 
 
-async def person_pacing_opens_at(
-    session: AsyncSession, *, tenant_id: UUID, phone_e164: str, cap: int
-) -> datetime | None:
-    """When this person may be rung again, or None when the account is under its cap.
-
-    With `cap` calls in the window, the next call waits until the oldest of them is 24 hours
-    old, which is the moment the count drops back under the cap."""
-    rows = (
-        await session.execute(
-            _PERSON_CALLS_SQL,
-            {
-                "tid": tenant_id,
-                "phone": phone_e164,
-                "window": PERSON_PACING_WINDOW.total_seconds(),
-                "cap": cap,
-            },
-        )
-    ).all()
-    if len(rows) < cap:
-        return None
-    oldest: datetime = rows[-1][0]
-    return oldest + PERSON_PACING_WINDOW
-
-
 #: The account is on a call with the person now. Transient: it lifts when that call ends.
 PERSON_ON_A_CALL_RULE: Final = "person_on_a_call"
 PERSON_ON_A_CALL_REASON: Final = (
@@ -130,12 +107,13 @@ PERSON_ON_A_CALL_REASON: Final = (
 
 #: A call with this person that has not ended: one we placed, or one they rang in. The two
 #: arms are separate so each is answered from its own number's index.
-_ON_A_CALL_SQL: Final = text(
-    "SELECT EXISTS (SELECT 1 FROM calls WHERE tenant_id = :tid AND to_e164 = :phone "
+_ON_A_CALL: Final = (
+    "(EXISTS (SELECT 1 FROM calls WHERE tenant_id = :tid AND to_e164 = :phone "
     f"AND direction = 'outbound' AND {_LIVE}) "
     "OR EXISTS (SELECT 1 FROM calls WHERE tenant_id = :tid AND from_e164 = :phone "
-    f"AND direction = 'inbound' AND {_LIVE})"
+    f"AND direction = 'inbound' AND {_LIVE}))"
 )
+_ON_A_CALL_SQL: Final = text(f"SELECT {_ON_A_CALL}")
 
 
 async def person_on_a_call(session: AsyncSession, *, tenant_id: UUID, phone_e164: str) -> bool:
@@ -153,6 +131,39 @@ async def person_on_a_call(session: AsyncSession, *, tenant_id: UUID, phone_e164
             )
         ).scalar_one()
     )
+
+
+@dataclass(frozen=True, slots=True)
+class PersonCalls:
+    on_a_call: bool
+    #: When this person may be rung again, or None when the account is under its cap. With `cap`
+    #: calls in the window, the next one waits until the oldest of them is 24 hours old, which is
+    #: the moment the count drops back under the cap.
+    opens_at: datetime | None
+
+
+_PERSON_CALLS_NOW_SQL: Final = text(f"SELECT {_ON_A_CALL}, ARRAY({_PERSON_CALLS})")
+
+
+async def person_calls_now(
+    session: AsyncSession, *, tenant_id: UUID, phone_e164: str, cap: int
+) -> PersonCalls:
+    """The gate's question about this account's calls with one person. Not the read that counts for
+    a call going on: `hold_person` asks that again under the person's lock."""
+    on_a_call, placed = (
+        await session.execute(
+            _PERSON_CALLS_NOW_SQL,
+            {
+                "tid": tenant_id,
+                "phone": phone_e164,
+                "horizon": ENGINE_LINE_HORIZON.total_seconds(),
+                "window": PERSON_PACING_WINDOW.total_seconds(),
+                "cap": cap,
+            },
+        )
+    ).one()
+    full = len(placed) >= cap
+    return PersonCalls(bool(on_a_call), placed[-1] + PERSON_PACING_WINDOW if full else None)
 
 
 async def hold_person(session: AsyncSession, *, tenant_id: UUID, phone_e164: str) -> None:
@@ -247,8 +258,8 @@ __all__ = [
     "hold_person",
     "next_callable_instant",
     "pacing_reason",
+    "person_calls_now",
     "person_on_a_call",
-    "person_pacing_opens_at",
     "recently_called_opens_at",
     "recently_called_waiting",
     "when_text",
