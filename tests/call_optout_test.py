@@ -109,6 +109,17 @@ class _Turn:
         ("Abhi se call mat karna.", "hi"),
         ("Mere number 9876543210 pe calls band karo.", "hi"),
         ("List lo nunchi naa number teesiveyandi.", "te"),
+        # The same request in the words callers use as often (D-1262).
+        ("I told you not to call me.", "en"),
+        ("I don't want you to call me again.", "en"),
+        ("Never ever call me.", "en"),
+        ("నాకు ఫోన్ చేయకు", "te"),
+        ("మళ్ళీ మళ్ళీ కాల్ చేయకూడదు", "te"),
+        ("కాల్ చేయడం ఆపండి", "te"),
+        ("मुझे फोन मत करना", "hi"),
+        ("फिर से फ़ोन मत कीजिए", "hi"),
+        ("मुझे मत कॉल करो", "hi"),
+        ("कॉल करना बंद करो", "hi"),
     ],
 )
 def test_an_opt_out_is_recognised_in_the_language_it_was_spoken_in(
@@ -162,6 +173,13 @@ def test_the_agent_saying_it_is_not_the_caller_asking_for_it(utterance: str) -> 
         "Don't call me now, call me in the evening.",
         "Don't call me, I'll call you.",
         "You never call me back.",
+        "I asked you not to call me now, call me in the evening.",
+        "I don't want you to call me at work.",
+        "I decided not to call.",
+        "ఇప్పుడు ఫోన్ చేయకు, రేపు చేయండి",
+        "फ़ोन करना, बंद मत करना",
+        "अभी फोन मत करो, शाम को करना",
+        "కాల్ చేయకుండా మెసేజ్ పెట్టండి",
         # ENDING THIS CALL is not asking never to be called. The founder's own test call
         # (11 Oct 2026) was filed as an opt-out on the first of these.
         "ఓకే అండి అంతే ఇంకా కట్ చేసేయండి థ్యాంక్ యూ",
