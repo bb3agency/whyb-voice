@@ -15,7 +15,6 @@ TYPED for what has a date. And NOT KNOWN for everything else, which is never sho
 
 from __future__ import annotations
 
-import calendar
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
@@ -31,6 +30,7 @@ from whyb_shared.calling_window import IST
 
 from apps.api.billing.display import exact_inr
 from apps.api.billing.engine_minutes import client_voice_tier
+from apps.api.billing.number_rental import add_months
 from apps.api.billing.own_stack_costs import (
     SARVAM_HEARING_INR_PER_MIN,
     SARVAM_SPEECH_INR_PER_KCHAR,
@@ -422,18 +422,25 @@ def start_of(entries: Sequence[OutsideServiceEntry]) -> Start | None:
     )
 
 
-def month_after(day: date) -> date:
-    year, month = (day.year + 1, 1) if day.month == 12 else (day.year, day.month + 1)
-    return date(year, month, min(day.day, calendar.monthrange(year, month)[1]))
-
-
 def _period(entry: OutsideServiceEntry, today: date) -> tuple[datetime, Decimal, date | None]:
     """Since when an allowance is counted, what was used by then, and when it is filled again."""
     resets, since, used = entry.on_date, entry.at, entry.used or Decimal(0)
-    while resets is not None and resets <= today:
+    months = 0
+    while entry.on_date is not None and resets is not None and resets <= today:
+        months += 1
         since = datetime(resets.year, resets.month, resets.day, tzinfo=IST)
-        used, resets = Decimal(0), month_after(resets)
+        # Counted from the day typed: from month to month, the 31st would stay at the 28th
+        # after February.
+        used, resets = Decimal(0), add_months(entry.on_date, months)
     return since, used, resets
+
+
+def _filled_on(entry: OutsideServiceEntry, since: datetime, resets: date | None) -> date:
+    """The day the plan was last filled, for a company asked for whole days: the one `_period`
+    counts from, or the month before the next where that day is only when we typed it."""
+    if since != entry.at:
+        return since.astimezone(IST).date()
+    return add_months(resets, -1) if resets is not None else since.astimezone(UTC).date()
 
 
 async def _estimated(
@@ -448,7 +455,7 @@ async def _estimated(
         if not typed or not typed[-1].allowed:
             return Left(pace=pace)
         since, used, resets = _period(typed[-1], now.astimezone(IST).date())
-        counted = await _cartesia_counts(since, resets, now)
+        counted = await _cartesia_counts(_filled_on(typed[-1], since, resets), now)
         if counted is None:
             used += _taken(service, await spent(since, now), chars)
         else:
@@ -490,14 +497,14 @@ async def _bolna(now: datetime) -> Left:
     return Left("read", left_inr=read[0] * usd_inr_rate_now().rate, as_of=now)
 
 
-async def _cartesia_counts(since: datetime, resets: date | None, now: datetime) -> Decimal | None:
-    """The credits Cartesia itself counted since the plan was last filled, in whole UTC days
-    (GET /usage/credits, docs.cartesia.ai/api-reference/usage/credits, read 20 Dec 2026). None
-    without an admin key, or where it does not answer: our own count then stands in."""
+async def _cartesia_counts(start: date, now: datetime) -> Decimal | None:
+    """The credits Cartesia itself counted since `start`, when the plan was last filled, in whole
+    UTC days (GET /usage/credits, docs.cartesia.ai/api-reference/usage/credits, read 20 Dec
+    2026). None without an admin key, or where it does not answer: our own count then stands
+    in."""
     key = (get_settings().cartesia_admin_api_key or "").strip()
     if not key:
         return None
-    start = _month_before(resets) if resets is not None else since.astimezone(UTC).date()
     try:
         answered = await _get(
             f"{cartesia_voices.BASE_URL}/usage/credits"
@@ -642,7 +649,7 @@ async def _resend(now: datetime, entries: Sequence[OutsideServiceEntry]) -> Left
     month = _number(answered.headers.get("x-resend-monthly-quota"))
     typed = [entry for entry in entries if entry.kind == "allowance" and entry.allowed]
     today = now.astimezone(IST).date()
-    first = month_after(now.astimezone(IST).date().replace(day=1))
+    first = add_months(today.replace(day=1), 1)
     limit = typed[-1].allowed if typed else (_RESEND_FREE_A_MONTH if day is not None else None)
     found: list[Allowance] = []
     if day is not None:
@@ -655,11 +662,6 @@ async def _resend(now: datetime, entries: Sequence[OutsideServiceEntry]) -> Left
         return NOT_KNOWN
     nearest = min(found, key=lambda a: (a.limit - a.used) / a.limit)
     return Left("read", allowance=nearest, as_of=now)
-
-
-def _month_before(day: date) -> date:
-    year, month = (day.year - 1, 12) if day.month == 1 else (day.year, day.month - 1)
-    return date(year, month, min(day.day, calendar.monthrange(year, month)[1]))
 
 
 def _number(said: str | None) -> Decimal | None:
@@ -747,7 +749,6 @@ __all__ = [
     "how",
     "judge",
     "levels_for",
-    "month_after",
     "spent",
     "start_of",
     "what_is_left",
