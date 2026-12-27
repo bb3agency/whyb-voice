@@ -837,6 +837,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "redis_nearly_full": "page",
     # Bulk work held because no live bulk worker runs it (L5-01): a document read or a walk
     # a client is waiting on does not start until a person brings the worker back.
+    # The one clock every process here reads is wrong (`core/clock_watch`): calling hours are law.
+    "server_clock_wrong": "page",
     "outbox_bulk_consumer_missing": "page",
     # A published message no run finished (L5-03). It is re-published automatically, and
     # the one that spends its budget pages through `outbox_dead_letter`.

@@ -62,6 +62,7 @@ from typing import Any, Final
 
 import httpx
 
+from apps.api.core.clock_watch import note_answered_at
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger, redact_text
 from apps.api.engine.answering import (
@@ -763,6 +764,7 @@ async def _vendor_response(
             )
             raise unreachable_error(exc) from exc
         response = capped.response
+        note_answered_at(response.headers.get("date"), by=engine)
         if capped.overflowed:
             # Refused rather than truncated: a cut JSON document either fails to parse or,
             # worse, parses as a shorter list than the vendor sent.

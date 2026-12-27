@@ -439,10 +439,10 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Nothing yet. Once it is full, campaigns stop calling and no lead, email or alert goes "
         "out until it is given more room.",
     ),
-    "database_unreachable": _s(
-        "The database does not answer",
-        "Every client: no page loads and nothing is saved. A caller hears our stand-in line or "
-        "their business's own phone.",
+    "server_clock_wrong": _s(
+        "The server's clock is wrong",
+        "Campaigns may call outside the hours the law allows, and sign-in codes can expire as "
+        "they are sent.",
     ),
     "outbox_queue_unreachable": _s(
         "The job queue is unreachable",
