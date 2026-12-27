@@ -132,6 +132,20 @@ describe("LiveConnection", () => {
     expect(reads()).toBe(settled);
   });
 
+  it("goes on reading when the computer's clock is put back an hour", async () => {
+    const h = harness();
+    h.connection.start();
+    h.streams[0].emit("ready");
+    h.streams[0].emit("change", { topic: "calls", at: "x" });
+    await vi.advanceTimersByTimeAsync(400);
+    const told = h.invalidations.length;
+
+    vi.setSystemTime(Date.now() - 3_600_000);
+    h.streams[0].emit("change", { topic: "calls", at: "x" });
+    await vi.advanceTimersByTimeAsync(11_000);
+    expect(h.invalidations.slice(told).some((families) => families.has("calls"))).toBe(true);
+  });
+
   it("paces the operator console by what each answer costs the server", async () => {
     const h = harness({ coalesceMs: 1_500, repeatMs: operatorRepeatMs });
     h.connection.start();
