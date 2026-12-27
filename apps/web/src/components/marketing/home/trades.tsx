@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { INLINE_LINK, LONE_LINK } from "@/components/marketing/pageShell";
+import { INLINE_LINK, LONE_LINK } from "@/components/marketing/classes";
 import { PICKER_TRADES, type TradeCall } from "@/lib/marketing/tradeCalls";
 
 import { Section, TITLE, TRAY, TRAY_EDGE, WORDS } from "./frame";

@@ -5,8 +5,9 @@ import { withEmailLinks } from "@/components/emailLink";
 import { CopyLinkButton } from "@/components/legal/copyLink";
 import { LegalContents } from "@/components/legal/contents";
 import { BackToTop, PrintButton } from "@/components/legal/readerControls";
-import { MarketingPage, PILL_LINK, SHELL } from "@/components/marketing/pageShell";
-import { ScrollRegion } from "@/components/ui";
+import { PILL_LINK, SHELL } from "@/components/marketing/classes";
+import { MarketingPage } from "@/components/marketing/pageShell";
+import { ScrollRegion } from "@/components/scrollRegion";
 
 import { LEGAL_DOCUMENTS } from "./index";
 import {

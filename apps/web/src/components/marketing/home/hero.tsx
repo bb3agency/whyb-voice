@@ -2,7 +2,7 @@ import { AppHostLink } from "@/components/marketing/appHostLink";
 import Link from "next/link";
 
 import type { PublicRateCard } from "@/lib/api/rateCard";
-import { CTA_LABEL, CTA_PRIMARY, CTA_SECONDARY } from "@/components/marketing/pageShell";
+import { CTA_LABEL, CTA_PRIMARY, CTA_SECONDARY } from "@/components/marketing/classes";
 
 import { Section } from "./frame";
 import { HeroCall } from "./mockups/heroCall";

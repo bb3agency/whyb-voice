@@ -15,6 +15,7 @@ import type { components } from "@/lib/api/schema";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
 import { stopAlertsOnThisBrowser } from "@/lib/phoneDevice";
 
+import { CLIENT_CONSOLE_PATH } from "./clientPaths";
 import { nextFromLocation, safeNextPath } from "./nextPath";
 import { isSessionGone } from "./problems";
 import { createRealmAuthn, type RealmAuthn } from "./realm";
@@ -43,26 +44,7 @@ export const clientAuthn: RealmAuthn = {
   signOutEverywhere: () => thenStopAlerts(session.signOutEverywhere()),
 };
 
-export const CLIENT_SIGN_IN_PATH = "/auth/sign-in";
-export const CLIENT_ACCOUNT_PATH = "/auth/account";
-/** The same page inside one business's console, for a person who has a business. */
-export function clientAccountPath(slug: string): string {
-  return `/c/${slug}/account`;
-}
-/**
- * Where a signed-in client user actually WORKS — the destination of a successful sign-in.
- *
- * Not a console URL, because there isn't one until the slug is known: `/c` is the junction
- * that reads `/v1/me` and forwards. Distinct from `CLIENT_ACCOUNT_PATH` for the reason
- * D-441 separated the admin pair — that page says "you are signed in" and offers two
- * sign-out buttons, so landing there after signing in is a dead end with a link on it.
- */
-export const CLIENT_CONSOLE_PATH = "/c";
-/** Setting a business up, for a person signed in who has none yet. */
-export const BUSINESS_SETUP_PATH = "/signup/business";
-export const CLIENT_FORGOT_PATH = "/auth/forgot-password";
-export const CLIENT_RESET_PATH = "/auth/reset-password";
-export const CLIENT_ACCEPT_INVITE_PATH = "/auth/accept-invitation";
+export * from "./clientPaths";
 
 /** What redeeming an invitation gets you — every field the server's own. */
 export interface AcceptedInvitation {

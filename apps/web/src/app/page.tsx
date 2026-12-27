@@ -69,10 +69,9 @@ export const metadata: Metadata = publicPageMetadata({
  *
  * ## Motion
  *
- * `SmoothScroll` installs Lenis and the shared GSAP ticker (D-161). All of it is an
- * enhancement: content renders visible and is animated FROM a displaced state, so a failed
- * bundle or a reader who asked for reduced motion gets the same page, immediately. Each mockup
- * enters as ONE staggered group
+ * `SmoothScroll` smooths a mouse wheel (D-161). All of it is an enhancement: content renders
+ * visible, so a failed bundle or a reader who asked for reduced motion gets the same page,
+ * immediately. Each mockup enters as ONE staggered group
  * (`home/mockups/stage.tsx`) rather than every element animating on its own, and its
  * ambient loops pause while it is off screen. `data-marketing-root` is what lets
  * `globals.css` hand the document its scrollbar back without reaching the app shells.

@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 
 import { LightStage } from "@/components/marketing/lightStage";
-import { PILL_LINK, PageActions, SHELL } from "@/components/marketing/pageShell";
+import { PILL_LINK, SHELL } from "@/components/marketing/classes";
+import { PageActions } from "@/components/marketing/pageShell";
 import type { LightName } from "@/lib/light/palettes";
 
 /**

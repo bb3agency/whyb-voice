@@ -11,7 +11,8 @@ import {
   TeluguBand,
   WorkedMonthBand,
 } from "@/components/marketing/estate/blocks";
-import { ClosingCta, INLINE_LINK, MarketingPage } from "@/components/marketing/pageShell";
+import { INLINE_LINK } from "@/components/marketing/classes";
+import { ClosingCta, MarketingPage } from "@/components/marketing/pageShell";
 import { PageHero } from "@/components/marketing/why/pageHero";
 import { fetchPublicRateCard } from "@/lib/api/rateCard";
 import { JOBS, type JobCopy } from "@/lib/marketing/jobs";

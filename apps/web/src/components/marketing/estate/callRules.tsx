@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import type { Detail } from "@/components/marketing/details";
 import { KeptWords } from "@/components/marketing/keptWords";
-import { INLINE_LINK } from "@/components/marketing/pageShell";
+import { INLINE_LINK } from "@/components/marketing/classes";
 import { COMPLIANCE_INVARIANTS } from "@/lib/marketing/compliance";
 
 /**

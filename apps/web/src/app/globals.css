@@ -1466,11 +1466,9 @@ html:has([data-marketing-root]) body {
 }
 
 /*
- * The reveal primitive's resting state. Elements start visible and GSAP animates FROM
- * a displaced state — never the reverse. A `.reveal { opacity: 0 }` rule is the classic
- * way to ship a page that is permanently blank when JavaScript fails, when a bundle is
- * blocked, or when a crawler renders without executing scripts, and it is exactly the
- * failure `prefers-reduced-motion` users would otherwise hit too.
+ * A reader who asked for less motion gets every entrance at its end state. Content starts visible
+ * and is moved FROM a displaced state, never the reverse: a resting `opacity: 0` ships a page that
+ * is permanently blank when a bundle fails or a crawler runs no script.
  */
 @media (prefers-reduced-motion: reduce) {
   html:has([data-marketing-root]) * {
@@ -1491,18 +1489,6 @@ html:has([data-marketing-root]) body {
      * everywhere else on the page.
      */
     animation-delay: 0.001ms !important;
-  }
-}
-
-/*
- * PRINTING A WEBSITE PAGE. `Reveal` holds a block that is still below the fold at opacity 0
- * until it is scrolled to, so a page printed from the top printed empty bands. Paper has no
- * scroll: every block is drawn finished. `!important` because GSAP writes the opacity inline.
- */
-@media print {
-  [data-marketing-root] [style*="opacity"] {
-    opacity: 1 !important;
-    visibility: visible !important;
   }
 }
 
@@ -1581,7 +1567,7 @@ html:has([data-marketing-root]) body {
  * 2. **It is finished without its bundle**, the rule the whole marketing surface follows
  *    (`components/marketing/motion.tsx`). Every step's 100% frame is its resting state and
  *    the fill mode is `both`, so a browser that ran the CSS and nothing else shows the
- *    completed figure. A GSAP timeline would show an empty card if the bundle failed.
+ *    completed figure. A scripted timeline would show an empty card if the bundle failed.
  * 3. **Reduced motion needs no code at all**: the reset above zeroes both the duration and
  *    the delay, so the same markup paints the end state on frame one.
  *
@@ -1647,8 +1633,8 @@ html:has([data-marketing-root]) body {
  * THE HERO ENTRANCE (home/hero.tsx, why/pageHero.tsx): the first viewport's copy rises in
  * on first paint, from classes in the server HTML.
  *
- * CSS rather than GSAP because anything above the fold is painted by the server before the
- * bundle arrives. A `gsap.from()` there runs at hydration, after that paint, so it snaps the
+ * CSS rather than script because anything above the fold is painted by the server before the
+ * bundle arrives. A scripted entrance there runs at hydration, after that paint, so it snaps the
  * finished hero back to its start frame and plays it again: the page appears, vanishes and
  * appears. A keyframe starts with the first paint, and hydration reuses the same nodes, so
  * there is nothing to replay.

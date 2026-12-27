@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
-import { Eyebrow, SECTION, SHELL } from "@/components/marketing/pageShell";
+import { SECTION, SHELL } from "@/components/marketing/classes";
+import { Eyebrow } from "@/components/marketing/pageShell";
 
 import { TITLE } from "./frame";
 

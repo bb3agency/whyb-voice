@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { ScrollRegion } from "@/components/ui";
+import { ScrollRegion } from "@/components/scrollRegion";
 import type { LightName } from "@/lib/light/palettes";
 
 import { Head, NAME, Section, lightTray, THUMB_WIDTH, TRAY, WORDS } from "./frame";

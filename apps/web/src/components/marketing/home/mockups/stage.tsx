@@ -8,9 +8,8 @@ import { useMotion } from "@/components/marketing/motion";
  * The wrapper every below-the-fold mockup sits in. It owns the two attributes the
  * `.mk-rise` / `.mk-eq` rules in `globals.css` read, and renders nothing else.
  *
- * An IntersectionObserver rather than a GSAP ScrollTrigger: the entrance is a CSS
- * animation (off the main thread, finished without the bundle), so all this needs is a
- * yes/no on visibility. ScrollTrigger would add a scroll listener per mockup to answer it.
+ * An IntersectionObserver, because the entrance is a CSS animation (off the main thread, finished
+ * without the bundle), so all this needs is a yes/no on visibility.
  *
  * Attributes are written to the DOM directly rather than through state: they change no
  * markup React renders, and a re-render per scroll crossing would be work for nothing.
