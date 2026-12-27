@@ -731,13 +731,22 @@ jobs:
       # (GHSA-78g4-xqwv-q3g8). Every group is exported, so the `errors` group that ships
       # and the dev tools CI runs are both covered; workspace members are not on PyPI and
       # are left out. pip-audit is pinned like every other build input (hard rule 9).
+      #
+      # `apps/voice-worker` is a project with a lock of its own. Its list is read apart, because
+      # pip-audit refuses one package in two lists, and both are read before the step fails.
       - name: "pip-audit (Python deps)"
         run: |
           set -euo pipefail
           uv export --frozen --all-packages --all-groups --no-emit-workspace \
-            --format requirements-txt -o "$RUNNER_TEMP/requirements.txt"
-          uvx pip-audit==2.10.1 -r "$RUNNER_TEMP/requirements.txt" \
-            --disable-pip --require-hashes --progress-spinner off
+            --format requirements-txt -o "$RUNNER_TEMP/server.txt"
+          uv export --frozen --project apps/voice-worker --all-groups --no-emit-project \
+            --no-emit-package whyb-shared --format requirements-txt -o "$RUNNER_TEMP/calls.txt"
+          found=0
+          for list in server calls; do
+            uvx pip-audit==2.10.1 -r "$RUNNER_TEMP/$list.txt" \
+              --disable-pip --require-hashes --progress-spinner off || found=1
+          done
+          exit "$found"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:

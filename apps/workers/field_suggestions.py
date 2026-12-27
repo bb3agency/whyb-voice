@@ -78,7 +78,7 @@ from apps.api.agents.models import MAX_FIELD_SUGGESTIONS
 from apps.api.agents.owner_plan_shapes import adoption_call, adoption_reason_field
 from apps.api.agents.owner_plan_text import NotedDetail, noted_details
 from apps.api.agents.script_builder import recompile_collect
-from apps.api.billing.ai_quota import new_assist_ref, platform_brake_tripped, require_ai_assist
+from apps.api.billing.ai_quota import absorbed_run_refused, new_assist_ref, require_ai_assist
 from apps.api.billing.models import (
     ASSIST_FEATURE_FIELD_SUGGESTIONS,
     ASSIST_FEATURE_FIELD_SUGGESTIONS_ABSORBED,
@@ -925,7 +925,7 @@ async def _finish(tenant_id: UUID, kind: JobKind, job_id: UUID, state: str) -> N
 async def _blocked(tenant_id: UUID, *, absorbed: bool) -> bool:
     async with tenant_session(tenant_id) as session:
         if absorbed:
-            return await platform_brake_tripped(session)
+            return await absorbed_run_refused(session, tenant_id=tenant_id)
         try:
             await require_ai_assist(session, tenant_id=tenant_id)
         except ProblemError:

@@ -40,6 +40,7 @@ from apps.api.core.alerting import (
 from apps.api.core.context import note_request_fact
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger, redact_exception, redact_text
+from apps.api.core.queue import BULK_JOBS
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings, resolve_hmac_key
 from apps.api.db.base import uuid7
@@ -59,6 +60,10 @@ OUTBOX_BATCH = 50
 #: are five hundred posts to that client's CRM, which may take ten seconds to answer each. At
 #: twenty, the jobs behind them wait under a minute; the client's own wait here, in their order.
 OUTBOX_CLIENT_SHARE = 20
+#: The same for one job of the slow queue (`core/queue.BULK_JOBS`), whose worker runs one or two at
+#: a time. A document may take over a minute to read, so twenty of one client's would hold every
+#: other client's for half an hour, and twenty more go out before those are done.
+OUTBOX_CLIENT_SLOW_SHARE = 3
 #: How long a published message counts as being with the worker. A run that failed for good leaves
 #: its row unconsumed until `OUTBOX_CONSUME_DEADLINE`, and must not hold its client's others back.
 OUTBOX_WITH_WORKER = timedelta(minutes=10)
@@ -659,9 +664,10 @@ async def claim_outbox_batch(
     """Claim by conditional UPDATE, **committed on its own connection**.
 
     IN TURNS: the oldest message of every client and job, then the second of each, and so on, and
-    of one client's one job no more than `OUTBOX_CLIENT_SHARE` with the worker at once. Oldest
-    first over everybody made a sign-in code or a hot lead wait behind all of one client's bulk
-    change. A message that names no client is not held to the share.
+    of one client's one job no more than `OUTBOX_CLIENT_SHARE` with the worker at once
+    (`OUTBOX_CLIENT_SLOW_SHARE` of a slow one). Oldest first over everybody made a sign-in code or
+    a hot lead wait behind all of one client's bulk change. A message that names no client is not
+    held to the share.
 
     The commit is the point, and it is why `session` is used only for its engine. The
     claim's whole job is to record, DURABLY, that this message has now been attempted:
@@ -730,7 +736,9 @@ async def claim_outbox_batch(
                     "), picked AS MATERIALIZED ("
                     "  SELECT o.id FROM outbox_messages o JOIN waiting w ON w.id = o.id "
                     "  LEFT JOIN at_work a ON a.job = w.job AND a.client = w.client "
-                    "  WHERE (w.client IS NULL OR w.turn + COALESCE(a.held, 0) <= :share) "
+                    "  WHERE (w.client IS NULL OR w.turn + COALESCE(a.held, 0) <= "
+                    "    CASE WHEN w.job = ANY(CAST(:slow AS text[])) THEN CAST(:slow_share AS int)"
+                    "    ELSE CAST(:share AS int) END) "
                     # Asked again of the row itself, which another dispatcher may have taken
                     # since `waiting` was read.
                     "  AND o.status = 'pending' "
@@ -746,6 +754,8 @@ async def claim_outbox_batch(
                 {
                     "limit": limit,
                     "share": OUTBOX_CLIENT_SHARE,
+                    "slow": sorted(BULK_JOBS),
+                    "slow_share": OUTBOX_CLIENT_SLOW_SHARE,
                     **WITH_WORKER_PARAMS,
                     "lease": OUTBOX_CLAIM_LEASE,
                     "jobs": known,

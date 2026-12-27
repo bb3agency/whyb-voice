@@ -131,6 +131,7 @@ from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta
+from apps.api.core.upload_route import UploadRoute
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.reliability.hook_health import (
     carries_any,
@@ -141,7 +142,7 @@ from apps.api.reliability.hook_health import (
 
 log = get_logger(__name__)
 
-router = APIRouter(prefix="/v1/compliance/kyc", tags=["compliance"])
+router = APIRouter(prefix="/v1/compliance/kyc", tags=["compliance"], route_class=UploadRoute)
 
 Session = Annotated[AsyncSession, Depends(db, scope="function")]
 # `Annotated` aliases rather than `Depends(...)` defaults: B008 is waived only for

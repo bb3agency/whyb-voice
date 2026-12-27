@@ -149,7 +149,8 @@ async def require_copilot_fair_use(session: AsyncSession, *, tenant_id: UUID) ->
             remediation="Try again later, or ask us for an update.",
         )
     usage = await read_fair_use(session, tenant_id=tenant_id)
-    if usage.reached:
+    # Answers that came to nothing are not in `usage`, and cost us as much.
+    if usage.reached or await ai_quota.own_cost_used_today(session, tenant_id=tenant_id):
         await _alert_once(tenant_id, usage.day)
         raise ProblemError.business_rule(
             "copilot_daily_limit_reached",

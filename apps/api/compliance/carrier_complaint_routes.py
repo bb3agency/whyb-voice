@@ -31,11 +31,14 @@ from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Instant, Strict
 from apps.api.core.settings import get_settings
 from apps.api.core.stepup import StepUpGate
+from apps.api.core.upload_route import UploadRoute
 from apps.api.db.session import tenant_session
 from apps.api.engine.carrier_complaints import PROOF_MAX_BYTES
 from apps.api.reliability.call_claims import callback_address
 
-admin_router = APIRouter(prefix="/v1/admin/call-complaints", tags=["admin"])
+admin_router = APIRouter(
+    prefix="/v1/admin/call-complaints", tags=["admin"], route_class=UploadRoute
+)
 router = APIRouter(prefix="/v1/call-complaints", tags=["compliance"])
 
 AdminSession = Annotated[AsyncSession, Depends(admin_db, scope="function")]

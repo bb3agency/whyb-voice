@@ -27,6 +27,7 @@ from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
+from apps.api.core.upload_route import UploadRoute
 from apps.api.db.session import tenant_session
 from apps.api.whatsapp import (
     accounts,
@@ -42,7 +43,7 @@ from apps.api.whatsapp import (
 from apps.api.whatsapp.models import DETAIL_EXAMPLE_MAX, DETAIL_LABEL_MAX, TEMPLATE_BODY_MAX
 from apps.api.whatsapp.signup import CONNECTED_ACTION, RECONNECTED_ACTION
 
-router = APIRouter(prefix="/v1/whatsapp", tags=["whatsapp"])
+router = APIRouter(prefix="/v1/whatsapp", tags=["whatsapp"], route_class=UploadRoute)
 Session = Annotated[AsyncSession, Depends(db, scope="function")]
 
 #: Meta's own pricing pages, which the client reads instead of a rate we would have to keep

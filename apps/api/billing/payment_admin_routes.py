@@ -45,10 +45,11 @@ from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict as _Strict
 from apps.api.core.settings import get_settings
 from apps.api.core.stepup import StepUpGate
+from apps.api.core.upload_route import UploadRoute
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.api.ops.alerts_service import alert_report
 
-router = APIRouter(prefix="/v1/admin/payments", tags=["admin"])
+router = APIRouter(prefix="/v1/admin/payments", tags=["admin"], route_class=UploadRoute)
 
 Reader = Annotated[Principal, Depends(requires("org:read", realm="admin"))]
 Operator = Annotated[Principal, Depends(requires("admin:tenants", realm="admin"))]

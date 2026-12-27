@@ -28,6 +28,7 @@ from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Instant, Strict
+from apps.api.core.upload_route import UploadRoute
 from apps.api.db.base import uuid7
 from apps.api.kb.curation import goes_live_without_review, requires_kb_curation
 from apps.api.kb.routes import RemovedOut, still_in_scripts
@@ -45,7 +46,7 @@ from apps.api.teach.models import (
     MAX_PINNED_QUESTION_CHARS,
 )
 
-router = APIRouter(tags=["teach"])
+router = APIRouter(tags=["teach"], route_class=UploadRoute)
 
 Session = Annotated[AsyncSession, Depends(db, scope="function")]
 
@@ -459,6 +460,7 @@ async def teach_upload(
             "We could not play that recording.",
             remediation="Record the voice note again here.",
         )
+    await teaching.refuse_past_the_days_voice_notes(session, tenant_id=principal.tenant_id)
     data = await read_bounded_upload(file, teaching.MAX_VOICE_BYTES)
     # Local import: `apps.workers.storage` holds the object-store client.
     from apps.workers.storage import kb_object_key, store_kb_object

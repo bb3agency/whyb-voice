@@ -121,6 +121,10 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # it through. The outage itself shows on `/healthz/ready` as `redis_down`.
     "rate_limit_unavailable": "record",
     "too_many_live_streams": "record",
+    # One account's files waiting for each other. The bound working, and its person is told.
+    "uploads_in_progress": "record",
+    "contact_sheet_being_read": "record",
+    "contact_sheet_readers_busy": "record",
     "too_many_attempts": "record",
     "resend_too_soon": "record",
     "invitations_too_fast": "record",
