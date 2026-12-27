@@ -87,3 +87,21 @@ async def test_a_confirmed_attestation_is_recorded_audited_and_read_back() -> No
     assert read.json()["attested"] is True
     assert await _rows(source) == 1
     assert await _audits(source) == 1
+
+
+async def test_the_price_every_client_pays_is_a_super_admins_to_set() -> None:
+    """An admin who works on clients reads it; the rate card and every other platform-wide price
+    are held the same way."""
+    token = await _make_admin(role="operator")
+    source = f"A client's request ({uuid.uuid4().hex[:8]})"
+    headers = {"Authorization": f"Bearer {token}"}
+    async with _client() as http:
+        read = await http.get(PATH, headers=headers)
+        refused = await http.post(
+            PATH,
+            headers={**headers, "X-Confirm-Action": ATTEST_NUMBER_PRICE_CONFIRMATION},
+            json={"inr_per_month": "1.00", "source": source},
+        )
+    assert read.status_code == 200, read.text
+    assert refused.status_code == 403, refused.text
+    assert await _rows(source) == 0
