@@ -2454,6 +2454,14 @@ ON CONFLICT (tenant_id, object_key) DO NOTHING
 """
 
 
+#: The audio of these calls still waiting for its day, whichever erasure scheduled it: a second one
+#: finds the pointer cleared, and its certificate has to count what is still there.
+_HOLDS_OUTSTANDING_SQL = """
+SELECT count(*), max(erase_after) FROM recording_erasure_holds
+WHERE call_id = ANY(:ids) AND erased_at IS NULL
+"""
+
+
 async def _erase_recordings(
     session: AsyncSession,
     *,
@@ -2464,7 +2472,8 @@ async def _erase_recordings(
 ) -> tuple[int, int, datetime | None]:
     """Destroy the audio this erasure may destroy; SCHEDULE the audio it may not yet.
 
-    Returns `(within_floor, destroyed, latest_scheduled_destruction)`.
+    Returns `(within_floor, destroyed, latest_scheduled_destruction)`; the first and the last
+    count what an earlier erasure scheduled too.
 
     THE TENSION, AND THE DECISION THIS FUNCTION CARRIES OUT. For a recording younger than
     the retention floor, §4's erasure duty and §1's floor point opposite ways; the founder
@@ -2517,8 +2526,6 @@ async def _erase_recordings(
         # Audio that may land after this has its destruction scheduled unseen.
         if may_arrive or await storage.object_exists(key):
             found.append((call_id, key, lawful_at))
-    if not found:
-        return 0, 0, None
 
     now = datetime.now(UTC)
     destroy_now: list[str] = []
@@ -2544,8 +2551,8 @@ async def _erase_recordings(
                 "erase_after": lawful_at,
             },
         )
-    latest = max((lawful_at for _, _, lawful_at in defer), default=None)
-    return len(defer), len(destroy_now), latest
+    held, latest = (await session.execute(text(_HOLDS_OUTSTANDING_SQL), {"ids": call_ids})).one()
+    return int(held), len(destroy_now), latest
 
 
 #: The campaign contact row, erased in place. Never a DELETE, for `_LEAD_SQL`'s reason
