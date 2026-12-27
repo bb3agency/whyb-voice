@@ -53,6 +53,10 @@ VOICE_CONTENT_TYPES: Final = frozenset(
     {"audio/webm", "audio/ogg", "audio/mpeg", "audio/mp4", "audio/wav", "audio/x-wav", "audio/aac"}
 )
 MIN_TEACH_CHARS: Final = 3
+#: Voice notes one account may have heard in an IST day. Hearing them is our cost
+#: (`workers/kb_teach.ASSIST_FEATURE_KB_VOICE`), outside the account's allowance, and it counts
+#: toward the one brake that pauses AI help for every account (`ai_quota.PLATFORM_AI_BRAKE_INR`).
+VOICE_NOTES_PER_DAY: Final = 50
 
 ItemKind = Literal["fact"]
 #: What a teaching can start from now. Rows from before D-821 may say `photo` or `file`.
@@ -189,6 +193,26 @@ async def start_teaching(
         session, job=TEACH_JOB, payload={"tenant_id": str(tenant_id), "teaching_id": str(row.id)}
     )
     return _teaching_of(row)
+
+
+async def refuse_past_the_days_voice_notes(session: AsyncSession, *, tenant_id: UUID) -> None:
+    heard = await session.scalar(
+        text(
+            "SELECT count(*) FROM kb_teachings WHERE tenant_id = :tid AND input_kind = 'voice' "
+            "AND created_at >= date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') "
+            "AT TIME ZONE 'Asia/Kolkata'"
+        ),
+        {"tid": tenant_id},
+    )
+    if int(heard or 0) >= VOICE_NOTES_PER_DAY:
+        raise ProblemError(
+            kind="business_rule",
+            code="teach_voice_daily_cap",
+            title=f"You have recorded {VOICE_NOTES_PER_DAY} voice notes today",
+            detail=f"We can hear {VOICE_NOTES_PER_DAY} a day for each account.",
+            remediation="Type it here instead, or record it tomorrow.",
+            status=429,
+        )
 
 
 #: A teaching still on its way to review, or waiting in it.

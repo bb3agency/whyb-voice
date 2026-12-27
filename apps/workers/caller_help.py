@@ -34,7 +34,7 @@ from whyb_shared.business_frame import BUSINESS_FRAME
 from apps.api.agents import agent_pass
 from apps.api.agents.assist_leg import google_assist_leg
 from apps.api.agents.caller_help import JOB, REASON_MAX, SLOT, CallerHelp, Judgement
-from apps.api.billing.ai_quota import new_assist_ref, platform_brake_tripped, require_ai_assist
+from apps.api.billing.ai_quota import absorbed_run_refused, new_assist_ref, require_ai_assist
 from apps.api.billing.models import (
     ASSIST_FEATURE_CALLER_HELP,
     ASSIST_FEATURE_CALLER_HELP_ABSORBED,
@@ -208,7 +208,7 @@ def judgement_from_model(raw: dict[str, Any]) -> CallerHelp | None:
 async def _blocked(tenant_id: UUID, *, absorbed: bool) -> bool:
     async with tenant_session(tenant_id) as session:
         if absorbed:
-            return await platform_brake_tripped(session)
+            return await absorbed_run_refused(session, tenant_id=tenant_id)
         try:
             await require_ai_assist(session, tenant_id=tenant_id)
         except ProblemError:

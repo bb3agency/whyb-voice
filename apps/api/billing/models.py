@@ -245,6 +245,21 @@ ABSORBED_ASSIST_FEATURES = (
     ASSIST_FEATURE_COPILOT_MEMORY,
     ASSIST_FEATURE_WEEKLY_SUMMARY,
 )
+#: The absorbed ones somebody at the account can ask for again and again. Together they have a
+#: day's bound (`ai_quota.own_cost_used_today`); the others follow from calls or happen once.
+REPEATABLE_ABSORBED_FEATURES = (
+    ASSIST_FEATURE_STANDBY,
+    ASSIST_FEATURE_UNUSED,
+    ASSIST_FEATURE_BUSINESS_OUTCOMES_ABSORBED,
+    ASSIST_FEATURE_FIELD_SUGGESTIONS_ABSORBED,
+    ASSIST_FEATURE_CALLER_HELP_ABSORBED,
+)
+#: `meta.unused_for` and `meta.standby_for` of work after a call, which nobody asked for.
+AFTER_CALL_FEATURES = (
+    ASSIST_FEATURE_CALL_EXTRACTION,
+    ASSIST_FEATURE_CALL_LANGUAGE,
+    ASSIST_FEATURE_STEP_PROGRESS,
+)
 
 # WHO PAYS FOR A ROW OF THIS UNIT — the one question every reader of `usage_events` has
 # to answer, and until now the only place it was answered was a NEGATIVE predicate in

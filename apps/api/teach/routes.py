@@ -460,6 +460,7 @@ async def teach_upload(
             "We could not play that recording.",
             remediation="Record the voice note again here.",
         )
+    await teaching.refuse_past_the_days_voice_notes(session, tenant_id=principal.tenant_id)
     data = await read_bounded_upload(file, teaching.MAX_VOICE_BYTES)
     # Local import: `apps.workers.storage` holds the object-store client.
     from apps.workers.storage import kb_object_key, store_kb_object

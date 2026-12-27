@@ -144,11 +144,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.billing.lots import AiAssistDemand
 from apps.api.billing.models import (
     ABSORBED_ASSIST_FEATURES,
+    AFTER_CALL_FEATURES,
     AI_ASSIST_CACHED_UNIT_TYPE,
     AI_ASSIST_UNIT_TYPES,
     AI_STT_UNIT_TYPE,
     FREE_ASSIST_FEATURES,
     KB_INGESTION_FEATURES,
+    REPEATABLE_ABSORBED_FEATURES,
 )
 from apps.api.billing.plans import ist_month_end, parse_billing_month
 
@@ -871,6 +873,45 @@ async def platform_brake_tripped(session: AsyncSession, *, month: str | None = N
     return (await read_platform_ai_spend(session, month=month)).tripped
 
 
+#: The most one account's own requests may cost us in an IST day outside its allowance: answers we
+#: could not use, those of the standby model, and a trial's free checks. None of it draws on the
+#: allowance or on Pip's day, so without this one account could spend `PLATFORM_AI_BRAKE_INR`,
+#: which pauses AI help for everybody until the month ends. As much as a trial's whole month.
+OWN_COST_DAILY_INR: Final = Decimal("40.00")
+
+_OWN_COST_TODAY_SQL: Final = (
+    "SELECT COALESCE(SUM(qty * COALESCE(unit_cost_paid, 0)), 0) FROM usage_events "
+    "WHERE tenant_id = :tid AND unit_type = ANY(:units) "
+    "AND meta->>'feature' = ANY(:features) "
+    "AND COALESCE(meta->>'unused_for', meta->>'standby_for', '') <> ALL(:after_call) "
+    "AND occurred_at >= date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') "
+    "AT TIME ZONE 'Asia/Kolkata'"
+)
+
+
+async def own_cost_used_today(session: AsyncSession, *, tenant_id: UUID) -> bool:
+    spent = await session.scalar(
+        text(_OWN_COST_TODAY_SQL),
+        {
+            "tid": tenant_id,
+            "units": list(AI_ASSIST_UNIT_TYPES),
+            "features": list(REPEATABLE_ABSORBED_FEATURES),
+            "after_call": list(AFTER_CALL_FEATURES),
+        },
+    )
+    if Decimal(str(spent or 0)) < OWN_COST_DAILY_INR:
+        return False
+    log.warning("ai_own_cost_day_used", extra={"tenant_id": str(tenant_id), "inr": str(spent)})
+    return True
+
+
+async def absorbed_run_refused(session: AsyncSession, *, tenant_id: UUID) -> bool:
+    """May a run we pay for ourselves not go ahead? The platform's brake, and the account's day."""
+    return await platform_brake_tripped(session) or await own_cost_used_today(
+        session, tenant_id=tenant_id
+    )
+
+
 # The counter moves in ONE statement, so two tenants' assists landing at the same instant
 # cannot both read a pre-increment total and both write it back (BACKEND-PATTERNS §5 —
 # the guard is IN the write). `platform_ai_spend` is a counter and not a ledger, so an
@@ -1390,6 +1431,19 @@ async def require_ai_assist(session: AsyncSession, *, tenant_id: UUID) -> AiQuot
             remediation="Try again later, or ask us for an update.",
         )
 
+    if await own_cost_used_today(session, tenant_id=tenant_id):
+        raise ProblemError.business_rule(
+            "ai_help_day_used",
+            (
+                "This account has asked for a great deal of AI help today, so it is off until "
+                "midnight."
+            ),
+            remediation=(
+                "Your calls, campaigns and leads are unaffected. If you need AI help before "
+                "then, talk to us."
+            ),
+        )
+
     if not quota.at_ceiling:
         return quota
 
@@ -1656,6 +1710,7 @@ __all__ = [
     "NOMINAL_ASSIST_MARGIN",
     "OVERAGE_META_KIND",
     "OVERAGE_REF_PREFIX",
+    "OWN_COST_DAILY_INR",
     "PLATFORM_AI_BRAKE_INR",
     "PLATFORM_BRAKE_WARN_AT",
     # `PREPAID_TIERS` is deliberately NOT re-exported: it is imported here, and listing it
@@ -1667,6 +1722,7 @@ __all__ = [
     "AssistMetered",
     "ExtraPurchase",
     "PlatformAiSpend",
+    "absorbed_run_refused",
     "ai_help_statement_lines",
     "ai_overage_block_inr",
     "alert_usage_incomplete",
@@ -1677,6 +1733,7 @@ __all__ = [
     "month_is_ending",
     "new_assist_ref",
     "overage_ref",
+    "own_cost_used_today",
     "platform_brake_tripped",
     "purchase_ai_overage",
     "quota_payload",

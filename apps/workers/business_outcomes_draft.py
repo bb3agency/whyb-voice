@@ -54,7 +54,7 @@ from apps.api.agents.draft_checks import (
     normalise,
     too_wordy,
 )
-from apps.api.billing.ai_quota import new_assist_ref, platform_brake_tripped, require_ai_assist
+from apps.api.billing.ai_quota import absorbed_run_refused, new_assist_ref, require_ai_assist
 from apps.api.billing.models import (
     ASSIST_FEATURE_BUSINESS_OUTCOMES,
     ASSIST_FEATURE_BUSINESS_OUTCOMES_ABSORBED,
@@ -333,11 +333,11 @@ async def _set_state(tenant_id: UUID, job: Job, state: str) -> None:
 
 
 async def _blocked(tenant_id: UUID, *, absorbed: bool) -> bool:
-    """True when this run may not spend: the allowance decides a client's run, and only the
-    platform AI brake stops one that is ours (`business_copy._may_spend`'s rule)."""
+    """True when this run may not spend: the allowance decides a client's run, and
+    `ai_quota.absorbed_run_refused` one that is ours."""
     async with tenant_session(tenant_id) as session:
         if absorbed:
-            return await platform_brake_tripped(session)
+            return await absorbed_run_refused(session, tenant_id=tenant_id)
         try:
             await require_ai_assist(session, tenant_id=tenant_id)
         except ProblemError:
