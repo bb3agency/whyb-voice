@@ -104,7 +104,7 @@ export function PaidStatusRow({
           : null
       }
       done={state?.paid === true}
-      action={state && !state.paid && write.reason === null ? makePaid("Make this account paid") : undefined}
+      action={state && !state.paid && write.reason === null ? makePaid(`Make paid: ${clientName}`) : undefined}
     >
     {failed ? (
       <ProblemNotice what="The paid status did not load." error={status.error} onRetry={() => status.refetch()} />

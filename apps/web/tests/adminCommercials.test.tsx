@@ -198,6 +198,15 @@ describe("the commercials screen", () => {
     expect(screen.getByRole("button", { name: /Agree new terms/ })).toBeDefined();
   });
 
+  it("does not call a client with a limit of ours unpriced", async () => {
+    await render({
+      [TERMS_PATH]: terms({ state: "unpriced", in_effect: plan({ states_pricing: false }), history: [] }),
+    });
+    await screen.findByText("In effect now");
+    expect(document.body.textContent).toContain("Only limits are agreed");
+    expect(document.body.textContent).not.toContain("No price agreed");
+  });
+
   it("states the absence of terms on an invoiced account as a state to resolve", async () => {
     await render({
       [TENANT_PATH]: { ...tenant(), plan_tier: "managed" },

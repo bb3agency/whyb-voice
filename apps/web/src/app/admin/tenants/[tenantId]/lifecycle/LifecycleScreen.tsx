@@ -134,7 +134,7 @@ function ClosedNotice({ tenantId }: { tenantId: string }) {
       info="Closing, reopening and erasing their data, and the date their records are erased, are all under Close the account."
       infoLabel="a closed account"
     >
-      <p>Users have no access and outgoing calls have stopped. This screen cannot reopen it.</p>
+      <p>Users have no access and outgoing calls have stopped. To reopen it, open Close the account.</p>
       {/* Only ever an addition, never a replacement: a failed or in-flight closure read
           must not leave a closed account looking unclosed. */}
       {closure.data?.restorable && (

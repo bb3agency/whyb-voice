@@ -147,8 +147,8 @@ const PREPAID_TERMS_COPY: Record<TermsState, TermsStateCopy> = {
     tone: "ok",
   },
   unpriced: {
-    label: "Only their own spending limit",
-    detail: "They set a spending limit themselves. Nothing else is agreed: they pay from their credit, at the price a minute above.",
+    label: "Limits only",
+    detail: "Only limits are agreed, not a price: they pay from their credit, at the price a minute above.",
     tone: "ok",
   },
   lapsed: {

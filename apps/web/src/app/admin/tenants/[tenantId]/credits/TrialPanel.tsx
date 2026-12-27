@@ -135,7 +135,7 @@ export function TrialRow({
       action={
         failed || trial.isLoading || active || write.reason !== null
           ? undefined
-          : startButton(state === null ? "Start trial" : "Start again", state === null ? "Start their trial" : "Start their trial again")
+          : state === null ? startButton("Start trial", `Start trial for ${clientName}`) : startButton("Start again", `Start again: ${clientName}'s trial`)
       }
       hint="Free days and test-call minutes, paid by us."
       info={
