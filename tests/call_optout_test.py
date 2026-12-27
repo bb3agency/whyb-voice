@@ -31,6 +31,7 @@ import re
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 from apps.api.campaigns import service as campaigns_service
@@ -41,9 +42,11 @@ from apps.api.compliance.optout import (
     detect_opt_out,
     record_call_optout,
 )
+from apps.api.compliance.service import add_to_dnc
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import reset_engine_cache
 from apps.api.engine.fake import FakeEngine
+from apps.api.integrations import events as integration_events
 from apps.workers import campaign_dispatch
 from apps.workers.campaign_dispatch import dispatch_campaign_tick
 from apps.workers.optout import tool_signal
@@ -54,6 +57,7 @@ from sqlalchemy import text
 # registration, a registered number, an approved DLT template and consent provenance,
 # and a second copy of that setup would drift from the gate it is supposed to satisfy.
 from tests.campaigns_test import _quiesce, _ready_campaign
+from tests.conftest import create_org_with_receptionist
 from whyb_shared.engine import ExecutionSnapshot
 from whyb_shared.events import TranscriptTurn
 
@@ -639,6 +643,74 @@ async def test_an_optout_over_a_hand_typed_entry_is_still_the_callers_to_keep() 
     assert after[1] == added_at
 
 
+async def test_every_person_and_every_call_has_a_record_of_its_own(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """What is already on file for somebody else, for another purpose or from another call never
+    stands in for this caller's request; the same call is written down, and told to the client's
+    own systems, once."""
+    told: list[tuple[uuid.UUID, str, str]] = []
+
+    async def _tell(_session: object, **event: Any) -> None:
+        told.append((event["call_id"], event["phone"], event["status"]))
+
+    monkeypatch.setattr(integration_events, "emit_consent_changed", _tell)
+    phone, neighbour = (f"+9198{uuid.uuid4().int % 10**8:08d}" for _ in range(2))
+    made = await create_org_with_receptionist(
+        name="Records",
+        slug=f"records-{uuid.uuid4().hex[:8]}",
+        vertical_template="healthcare",
+        billing_email="o@records.in",
+        created_by=None,
+    )
+    tenant_id = made["tenant_id"]
+    signal = tool_signal(reason="remove me", language="en")
+    calls = [uuid.uuid4(), uuid.uuid4()]
+
+    async with tenant_session(tenant_id) as session:
+        for call_id in calls:
+            await session.execute(
+                text(
+                    "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, "
+                    "status, created_at, updated_at) VALUES (:id, :t, :a, "
+                    "CAST(:id AS text), 'inbound', 'completed', now(), now())"
+                ),
+                {"id": call_id, "t": tenant_id, "a": made["agent_id"]},
+            )
+        for number, purpose, status in (
+            (neighbour, OPTOUT_PURPOSE, "withdrawn"),
+            (phone, "recording", "withdrawn"),
+            (phone, OPTOUT_PURPOSE, "granted"),
+        ):
+            await session.execute(
+                text(
+                    "INSERT INTO consent_ledger (id, tenant_id, call_id, phone_e164, purpose, "
+                    "status, consent_source, captured_at, evidence, created_at) VALUES "
+                    "(gen_random_uuid(), :t, :c, :p, :purpose, :status, 'inbound_call_verbal', "
+                    "now(), '{}', now())"
+                ),
+                {"t": tenant_id, "c": calls[0], "p": number, "purpose": purpose, "status": status},
+            )
+        await add_to_dnc(session, tenant_id=tenant_id, phone_e164=neighbour, source="manual")
+
+    async def _says_stop(call_id: uuid.UUID) -> tuple[bool, bool]:
+        async with tenant_session(tenant_id) as session:
+            record = await record_call_optout(
+                session,
+                tenant_id=tenant_id,
+                raw_phone=phone,
+                call_id=call_id,
+                detected_by=DETECTED_POST_CALL,
+                signal=signal,
+            )
+        return record.newly_suppressed, record.evidence_written
+
+    assert await _says_stop(calls[0]) == (True, True)
+    assert await _says_stop(calls[0]) == (False, False)
+    assert await _says_stop(calls[1]) == (False, True)
+    assert told == [(call_id, phone, "withdrawn") for call_id in calls]
+
+
 async def test_a_typed_entry_can_never_weaken_a_callers_optout() -> None:
     """The upgrade is MONOTONE, which is the half a one-directional test would miss.
 
@@ -647,7 +719,6 @@ async def test_a_typed_entry_can_never_weaken_a_callers_optout() -> None:
     what an unconditional `DO UPDATE` would have done.
     """
     from apps.api.compliance import dnc as dnc_module
-    from apps.api.compliance.service import add_to_dnc
 
     tenant_id, _agent_id, _campaign = await _ready_campaign(phones=("9876500062",))
     phone = f"+9198765{uuid.uuid4().int % 100000:05d}"
