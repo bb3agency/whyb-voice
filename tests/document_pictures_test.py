@@ -245,6 +245,23 @@ def test_a_logo_on_every_page_is_read_once_and_a_bullet_never() -> None:
     assert reading.pictures.not_read == []
 
 
+def test_a_phone_photo_in_a_document_is_sent_the_right_way_up() -> None:
+    """A price list photographed upright is stored on its side with a mark to turn it; made
+    smaller for the reader, it lost the mark and was read lying down."""
+    photo = Image.new("RGB", (4000, 3000), "white")
+    photo.paste((255, 0, 0), (0, 0, 4000, 300))  # the stored top row is the photo's right side
+    turned = Image.Exif()
+    turned[0x0112] = 6
+    buffer = io.BytesIO()
+    photo.save(buffer, format="JPEG", exif=turned)
+    collector = PictureCollector()
+    collector.offer(buffer.getvalue(), anchor=0, where="")
+    with Image.open(io.BytesIO(collector.kept[0].data)) as sent:
+        assert sent.height > sent.width
+        red, green, _ = sent.convert("RGB").getpixel((sent.width - 20, sent.height // 2))  # type: ignore[misc]
+    assert red > 200 and green < 60
+
+
 def test_the_scanned_page_is_read_whole_and_not_again_as_a_picture() -> None:
     reading = kb_read.read_pdf(_pdf((None, [_png(800, 1000)])))
     assert [number for number, _data, _mime in reading.scans] == [1]

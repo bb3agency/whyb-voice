@@ -42,7 +42,6 @@ import { EarlierTestCalls, TestCallFollow } from "./TestCallStatus";
 import { FreeMinutesMeter } from "./TrialBanner";
 import { HOME, TRIAL } from "./_ui/copy";
 import { Why } from "@/components/why";
-import { windowWords } from "./campaigns/callingWindow";
 
 /**
  * THE FREE TRIAL, on the dashboard (D-697): what is left of it, a test call, and the one
@@ -463,8 +462,8 @@ export function TrialCallCard({
                 </p>
                 {trial.ends_at ? <p>Your trial ends {formatIST(trial.ends_at)} IST.</p> : null}
                 <p>
-                  The do-not-call list still applies. Calls go out {windowWords()} unless the number is your own. The
-                  agent always says it is an AI when asked.
+                  It rings at any hour, because the number is your own. The do-not-call list still applies. The agent
+                  always says it is an AI when asked.
                 </p>
               </Why>
             </div>

@@ -29,7 +29,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.call_script import CallScript
+from whyb_shared.call_script import CallScript, ScriptPolicies
 
 from apps.api.agents.languages import published_extra_languages
 from apps.api.agents.lifecycle import create_agent, first_body_from_facts, update_agent
@@ -263,13 +263,7 @@ async def _rewrite_in_language(
 
     pip_writes = may_spend_ai and await _within_ai_allowance(session, tenant_id)
     line_id, campaign_id = await live_work_ids(session, row)
-    holders: tuple[tuple[HolderKind, UUID | None], ...] = (
-        ("line", line_id),
-        ("campaign", campaign_id),
-    )
-    for kind, holder_id in holders:
-        if holder_id is None:
-            continue
+    for kind, holder_id in _holders(line_id, campaign_id):
         if kind == "line":
             line = await lines.read_line(session, holder_id)
             script, proposal = line.script, line.proposal
@@ -683,8 +677,13 @@ async def save_ready_made(
         language=str(agent.language_primary),
     )
     script = script.model_copy(
-        update={"identity": identity_with_name(script.identity, str(agent.name))}
+        update={
+            "identity": identity_with_name(script.identity, str(agent.name)),
+            "policies": await _with_known_prices(session, script.policies, tenant_id=tenant_id),
+        }
     )
+    if script == current:
+        return False
     if line_id is not None:
         await lines.save_script(session, line_id, script, author="system", reason=READY_MADE_REASON)
     else:
@@ -701,6 +700,62 @@ async def save_ready_made(
         {"state": READY_MADE, "hid": line_id or campaign_id},
     )
     return True
+
+
+async def resave_ready_made(
+    session: AsyncSession, *, tenant_id: UUID, line_id: UUID | None, campaign_id: UUID | None
+) -> None:
+    """The ready-made script again, from what the owner has said since, wherever it still is
+    the holder's script (nobody edited it and Pip has not written one)."""
+    from apps.api.campaigns.script_history import pip_owns
+
+    for kind, holder_id in _holders(line_id, campaign_id):
+        history = (
+            await session.execute(
+                text(_HISTORY_SQL[kind]),
+                {"h": holder_id, "owner": list(_OWNER_ACTS), "ready": READY_MADE_REASON},
+            )
+        ).one()
+        if history.ready_made and not history.touched:
+            if await pip_owns(session, kind, holder_id):
+                continue
+            await save_ready_made(
+                session,
+                tenant_id=tenant_id,
+                line_id=holder_id if kind == "line" else None,
+                campaign_id=holder_id if kind == "campaign" else None,
+                replace=True,
+            )
+
+
+def _holders(line_id: UUID | None, campaign_id: UUID | None) -> list[tuple[HolderKind, UUID]]:
+    held: list[tuple[HolderKind, UUID]] = []
+    if line_id is not None:
+        held.append(("line", line_id))
+    if campaign_id is not None:
+        held.append(("campaign", campaign_id))
+    return held
+
+
+async def _with_known_prices(
+    session: AsyncSession, policies: ScriptPolicies, *, tenant_id: UUID
+) -> ScriptPolicies:
+    """`policies` free to quote prices where the facts the calls carry hold one. The ready-made
+    script of a business nobody has judged yet starts with that switch off, so the agent of an
+    owner who had just typed "AC room is 1800" was told that and "Do not quote prices"."""
+    from apps.api.agents.business_fit import business_fit
+    from apps.api.agents.script_structure import policies_for_job
+    from apps.api.teach.pinned import list_pinned
+    from apps.api.tenancy.business_profile import profile_fact_lines
+
+    fit = await business_fit(session, tenant_id)
+    if policies.share_prices or fit.sells is False or fit.quotes_prices is False:
+        return policies
+    facts = [f"{f.question or ''} {f.answer}" for f in await list_pinned(session)]
+    facts += await profile_fact_lines(session, tenant_id=tenant_id)
+    on = policies.model_copy(update={"share_prices": True})
+    known = policies_for_job(on, sources="\n".join(facts), manifest=None).share_prices
+    return policies.model_copy(update={"share_prices": known})
 
 
 async def _source_ids(session: AsyncSession, upload_ids: list[UUID]) -> list[UUID]:
@@ -722,6 +777,7 @@ __all__ = [
     "NOTICE_JOB",
     "READY_MADE",
     "FirstWork",
+    "resave_ready_made",
     "save_agent",
     "save_ready_made",
     "start_work",

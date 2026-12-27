@@ -25,6 +25,7 @@ from typing import Final
 from whyb_shared.call_words import LivePattern, say
 
 from apps.api.agents.owner_plan import numbered_items
+from apps.api.kb.figures import figures
 
 #: A sentence ends at a full stop, question or exclamation mark followed by a space (so a
 #: web address keeps its dots), or at a line break.
@@ -37,6 +38,9 @@ _CONDITIONAL: Final = LivePattern(lambda: say("owner_words._CONDITIONAL"), re.I)
 _RULE_START: Final = LivePattern(lambda: say("owner_words._RULE_START"), re.I)
 #: Words of a statement about the business rather than an instruction to the agent.
 _STATEMENT: Final = LivePattern(lambda: say("owner_words._STATEMENT"), re.I)
+#: What the business does ("We take 500 advance on PhonePe"), said without one of those words.
+_WE_DO: Final = LivePattern(lambda: say("owner_words._WE_DO"), re.I)
+_OF_THEMSELVES: Final = re.compile(r"(?:i|we)\b", re.I)
 #: A sentence that tells the agent what to do opens with a verb said to it. A statement
 #: opens with its subject, so these never make a fact.
 _INSTRUCTION_START: Final = LivePattern(lambda: say("owner_words._INSTRUCTION_START"), re.I)
@@ -211,9 +215,19 @@ def stated_facts(text: str, *, longest: int = 200) -> list[str]:
             continue
         if _INSTRUCTION_START.match(sentence) or len(_sentence_tasks(sentence)) >= 2:
             continue
-        if _STATEMENT.search(sentence) and calling_window(sentence) is None:
+        says = bool(_STATEMENT.search(sentence) or _WE_DO.match(sentence))
+        if not says and figures(sentence):
+            # Owners write notes: "Fees 85000 per year", "Consultation 300". A figure is a fact
+            # of theirs unless they speak of themselves ("I want 2 agents").
+            says = _OF_THEMSELVES.match(sentence) is None
+        if says and calling_window(sentence) is None:
             out.append(sentence)
     return out
+
+
+def tells_about_it(fact: str) -> bool:
+    """Whether a stated fact says something of the business beyond what it sells or does."""
+    return _STATEMENT.search(fact) is not None
 
 
 def _clock(hour: str, minute: str | None, meridiem: str | None) -> tuple[int, int, str] | None:
@@ -284,4 +298,5 @@ __all__ = [
     "sentences",
     "stated_facts",
     "stated_rules",
+    "tells_about_it",
 ]

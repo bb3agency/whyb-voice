@@ -17,6 +17,7 @@ from apps.api.compliance.call_purpose import (
     script_parts,
 )
 from whyb_shared.call_script import CallScript, FaqEntry
+from whyb_shared.spoken_style import opening_in
 
 
 def _verdict(wording: str, kind: str = "instruction") -> str:
@@ -242,3 +243,13 @@ def test_script_parts_read_every_section_and_its_steps() -> None:
         "Mention our mega sale.",
     ]
     assert lint(parts).verdict == "promotional"
+
+
+@pytest.mark.parametrize("language", ["te-IN", "hi-IN", "en-IN"])
+def test_our_own_ready_made_openings_never_read_as_promotional(language: str) -> None:
+    """The Telugu opening asks "ఫ్రీయేనా?" (are you free?), and every ready-made campaign was
+    marked for a free offer."""
+    for direction in ("inbound", "outbound"):
+        for introduced in (False, True):
+            line = opening_in(language, direction, introduced=introduced)
+            assert line is None or first_finding(line) is None, line

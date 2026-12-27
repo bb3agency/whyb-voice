@@ -244,7 +244,7 @@ async def add_fact(
         added = await fact_store.add_facts(
             session,
             tenant_id=principal.tenant_id,
-            texts=[payload.text],
+            texts=[fact_store.asked_fact(payload.question, payload.text)],
             origin="taught",
             teaching_id=None,
             created_by=principal.user_id,

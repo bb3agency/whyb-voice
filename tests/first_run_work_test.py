@@ -29,7 +29,7 @@ from apps.api.inbound import lines
 from apps.workers import campaign_script
 from sqlalchemy import text
 from tests.first_run_test import LONG_BRIEF, _client, _owner, _tenant
-from whyb_shared.call_script import CallScript
+from whyb_shared.call_script import CallScript, upgrade_to_v2
 from whyb_shared.config import Settings
 
 SCRIPT = CallScript(opening_line="Namaste, Madhav Homes. How can I help?")
@@ -590,3 +590,61 @@ async def test_an_archived_first_work_reads_as_none_and_what_first_drafts_anothe
         tenant_id, f"SELECT agent_id FROM {table} WHERE id = :h", h=again.json()[holder]
     )
     assert str(owner.agent_id) == made["agent_id"]
+
+
+async def test_a_name_with_a_full_stop_is_said_once_after_every_rename() -> None:
+    tenant_id = await _tenant()
+    headers = await _owner(tenant_id)
+    await _made(tenant_id, headers)
+    async with _client() as http:
+        drafted = await http.post(
+            "/v1/first-run/work", headers=headers, json={"job": "answer_calls"}
+        )
+        line_id = uuid.UUID(drafted.json()["line_id"])
+        async with tenant_session(tenant_id) as session:
+            await lines.save_script(
+                session,
+                line_id,
+                upgrade_to_v2(SCRIPT).model_copy(
+                    update={"identity": "Your name is Anjali. You answer calls."}
+                ),
+                author="system",
+                reason=work.READY_MADE_REASON,
+            )
+        for name in ("Dr. Rao's desk", "Mrs. Rao", "Priya"):
+            renamed = await http.put(
+                "/v1/first-run/agent",
+                headers=headers,
+                json={"name": name, "language_primary": "te-IN", "languages_extra": []},
+            )
+            assert renamed.status_code == 200, renamed.text
+            async with tenant_session(tenant_id) as session:
+                script = (await lines.read_line(session, line_id)).script
+            assert script is not None
+            assert script.identity == f"Your name is {name}. You answer calls."
+
+
+async def test_the_ready_made_script_quotes_a_price_the_owner_gave(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Its agent held "AC room is 1800" among its facts and "Do not quote prices" beside it."""
+    _no_allowance(monkeypatch)
+    for brief, quotes in (
+        ("We run a hotel near the bus stand. AC room is 1800 a night.", True),
+        ("We run a hotel near the bus stand. Our rooms are clean.", False),
+    ):
+        tenant_id = await _tenant()
+        headers = await _owner(tenant_id)
+        async with _client() as http:
+            await http.put("/v1/first-run/brief", headers=headers, json={"brief": brief})
+            await http.put(
+                "/v1/first-run/agent",
+                headers=headers,
+                json={"name": "Anjali", "language_primary": "te-IN", "languages_extra": []},
+            )
+            work_out = await http.post(
+                "/v1/first-run/work", headers=headers, json={"job": "answer_calls"}
+            )
+        async with tenant_session(tenant_id) as session:
+            line = await lines.read_line(session, uuid.UUID(work_out.json()["line_id"]))
+        assert line.script is not None and line.script.policies.share_prices is quotes

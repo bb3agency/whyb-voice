@@ -22,6 +22,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.crm.lead_definition import REAL_CALL_SQL
 from apps.api.crm.note_language import quote, quotes_shown, shown_note
 from apps.api.crm.outcomes import HANDOFF_CONNECTED
 
@@ -125,7 +126,7 @@ async def list_struggles(
                 f"SELECT c.id, c.agent_id, a.name, {shown_note('c', 'headline')}, "
                 "  COALESCE(c.ended_at, c.started_at, c.created_at) AS at "
                 "FROM calls c LEFT JOIN agents a ON a.id = c.agent_id "
-                "WHERE c.outcome_tag = 'needs_you' AND c.forwarding_test_id IS NULL "
+                f"WHERE c.outcome_tag = 'needs_you' AND {REAL_CALL_SQL} "
                 # Only the two ways `needs_you` means the agent could not cope: the caller
                 # asked for something it could not handle, or a hand-over reached nobody.
                 # `needs_you` also covers an answered call with a next step for the business

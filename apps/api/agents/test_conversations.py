@@ -108,6 +108,7 @@ from apps.api.agents.turn_checks import (
     turn_problems,
 )
 from apps.api.core.errors import ProblemError
+from apps.api.crm.lead_definition import REAL_CALL_SQL
 from apps.api.db.base import uuid7
 from apps.api.engine import acting_for, engine_for, get_engine
 from apps.api.engine.capabilities import engine_capabilities
@@ -1153,14 +1154,16 @@ class AgentBrief:
 
 
 async def count_real_calls(session: AsyncSession, agent_id: UUID) -> int:
-    """Completed calls this agent took or made in the last `REAL_CALLS_DAYS`."""
+    """Completed calls this agent took or made in the last `REAL_CALLS_DAYS`. The owner's test
+    calls are none: ten of them would end the practice callers offered for want of real ones."""
     return int(
         (
             await session.execute(
                 text(
-                    "SELECT count(*) FROM calls WHERE agent_id = :aid AND status = 'completed' "
-                    "AND erased_subject_ref IS NULL AND forwarding_test_id IS NULL "
-                    "AND created_at > now() - make_interval(days => :days)"
+                    "SELECT count(*) FROM calls c WHERE c.agent_id = :aid "
+                    "AND c.status = 'completed' AND c.erased_subject_ref IS NULL "
+                    f"AND {REAL_CALL_SQL} "
+                    "AND c.created_at > now() - make_interval(days => :days)"
                 ),
                 {"aid": agent_id, "days": REAL_CALLS_DAYS},
             )

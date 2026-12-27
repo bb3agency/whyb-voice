@@ -64,6 +64,15 @@ def clean_fact(value: str) -> str:
     return cleaned
 
 
+def asked_fact(question: str | None, answer: str) -> str:
+    """An answer as a searched fact, led by what it answers: "No" on its own tells an agent
+    nothing, and a second "No" would be skipped as already known. An answer too long to carry
+    its question speaks for itself."""
+    asked = " ".join((question or "").split())
+    led = f"{asked} {answer}"
+    return led if asked and len(" ".join(led.split())) <= MAX_FACT_CHARS else answer
+
+
 async def list_facts(session: AsyncSession, *, pinned: bool | None = None) -> list[Fact]:
     """Live facts: pinned first in their order, then the rest in the order they were taught."""
     clause = "" if pinned is None else ("AND pinned" if pinned else "AND NOT pinned")
@@ -317,6 +326,7 @@ __all__ = [
     "Fact",
     "FactsState",
     "add_facts",
+    "asked_fact",
     "clean_fact",
     "facts_state",
     "is_pinned",

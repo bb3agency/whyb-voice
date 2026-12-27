@@ -13,6 +13,8 @@ import {
   type Weekday,
 } from "@/lib/api/businessProfile";
 
+import { ALL_DAY } from "@/lib/clock";
+
 import { Field } from "./fields";
 
 /** The two times are headed once above the week. On a phone a day is two lines: its name with
@@ -73,6 +75,13 @@ export function HoursEditor({
       ),
     });
   };
+
+  // A hotel or a hospital has no opening time to type, and hours are needed before calls.
+  const neverCloses = () =>
+    onChange({
+      ...draft,
+      business_hours: draft.business_hours.map((row) => ({ ...row, ...ALL_DAY, closed: false })),
+    });
 
   return (
     <div className="space-y-2">
@@ -158,6 +167,9 @@ export function HoursEditor({
         </button>
         <button type="button" onClick={() => copyMonday(DAYS)} disabled={disabled} className={SECONDARY_BUTTON_SM}>
           Copy Monday to every day
+        </button>
+        <button type="button" onClick={neverCloses} disabled={disabled} className={SECONDARY_BUTTON_SM}>
+          Open 24 hours, every day
         </button>
       </div>
     </div>

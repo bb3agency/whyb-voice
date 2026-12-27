@@ -1,7 +1,8 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { RegulatedCallerPanel } from "@/app/admin/tenants/[tenantId]/kyc/RegulatedCallerPanel";
+import { JobChoices } from "@/app/c/[slug]/agents/first/JobChoice";
 import { BLOCKER_COPY } from "@/app/c/[slug]/campaigns/blockerCopy";
 import { CallingOutNotice, NEEDS_1600_COPY } from "@/app/c/[slug]/CallingOutNotice";
 import MakeCallPage from "@/app/c/[slug]/make-a-call/page";
@@ -94,6 +95,16 @@ describe("where such a business would start a call", () => {
     expect(screen.getByRole("button", { name: "Ask us to check" })).toBeTruthy();
     await waitFor(() => expect(page.calls.some((call) => call.path === "/v1/agents")).toBe(true));
     expect(page.calls.filter((call) => call.method === "POST")).toEqual([]);
+  });
+
+  it("says so as the first agent is given calls to make, and nothing where it answers", async () => {
+    const pick = (chosen: "answer_calls" | "call_leads") => <JobChoices name="job" chosen={chosen} onPick={() => {}} />;
+    await renderClientPage(pick("call_leads"), { "/v1/me": BOUND });
+    expect(await screen.findByText(NEEDS_1600_COPY.title)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ask us to check" })).toBeTruthy();
+    cleanup();
+    await renderClientPage(pick("answer_calls"), { "/v1/me": BOUND });
+    expect(screen.queryByText(NEEDS_1600_COPY.title)).toBeNull();
   });
 
   it("says on the campaign why it cannot start, and never asks the owner to fix it", async () => {

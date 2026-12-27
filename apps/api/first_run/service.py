@@ -322,7 +322,12 @@ async def _vertical(session: AsyncSession) -> str | None:
 
 
 async def save_brief(
-    session: AsyncSession, *, tenant_id: UUID, brief: str, job: str | None = None
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    brief: str,
+    job: str | None = None,
+    user_id: UUID | None = None,
 ) -> RunState:
     """Keep the brief and the job picked with it, and find the follow-up questions for them.
 
@@ -360,6 +365,9 @@ async def save_brief(
     await maybe_name_core_details(session, tenant_id=tenant_id)
     await maybe_write_starter_steps(session, tenant_id=tenant_id)
     await maybe_write_profile_wording(session, tenant_id=tenant_id)
+    from apps.api.first_run.changed_words import carry
+
+    await carry(session, tenant_id=tenant_id, before=row, user_id=user_id)
     current = (
         await session.execute(
             text("SELECT questions_brief_hash FROM first_runs WHERE id = :id"), {"id": row.id}
@@ -399,7 +407,7 @@ async def save_brief(
             questions=fixed,
             disclosure=None,
             writing=False,
-            ask_one_thing=not given_in(cleaned).facts,
+            ask_one_thing=not given_in(cleaned).tells_one_thing,
         )
     return await read_state(session, tenant_id=tenant_id)
 
@@ -869,9 +877,14 @@ async def answer_questions(
         ),
         {"id": row.id, "answers": json.dumps(merged)},
     )
-    return await save_answers(
+    sections = await save_answers(
         session, tenant_id=tenant_id, answers=_profile_part(pairs), user_id=user_id
     )
+    # Imported here: the work a run drafts imports this module.
+    from apps.api.first_run.changed_words import carry
+
+    await carry(session, tenant_id=tenant_id, before=row, user_id=user_id)
+    return sections
 
 
 Marker = Literal["finished", "dismissed"]

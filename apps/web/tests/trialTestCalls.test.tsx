@@ -205,6 +205,8 @@ describe("the test-call panel", () => {
     });
     const post = page.calls.find((call) => call.method === "POST" && call.path === "/v1/trial/calls");
     expect(JSON.parse(post!.body!)).toEqual({ agent_id: "agent-out", number: "9876543210", number_is_mine: true });
+    // A number that is one's own rings at any hour, so a shop that closes at nine is not told to wait.
+    expect(screen.getByText(/^Test calls: any time, up to/)).toBeTruthy();
   });
 
   it("offers a Clear voice beside Add credit when the trial's Studio minutes are used", async () => {

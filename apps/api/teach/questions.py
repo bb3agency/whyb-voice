@@ -62,7 +62,12 @@ from apps.api.core.errors import ProblemError
 from apps.api.crm.note_language import quote, quotes_shown
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
-from apps.api.insights.detection import topics_in, withheld_topics
+from apps.api.insights.detection import (
+    GENERAL_TOPIC,
+    WORDED_TOPIC_PREFIX,
+    topics_in,
+    withheld_topics,
+)
 from apps.api.kb.figures import figures
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.retrieval.query_terms import expanded
@@ -745,7 +750,7 @@ async def answer_question(
     added = await fact_store.add_facts(
         session,
         tenant_id=tenant_id,
-        texts=[answer],
+        texts=[fact_store.asked_fact(_asked_in_our_words(question), answer)],
         origin="call_gap" if question.why == "callers" else "taught",
         teaching_id=None,
         created_by=saved_by,
@@ -762,6 +767,15 @@ async def answer_question(
         session, tenant_id=tenant_id, key=key, settled="answered", reason=None, by=client_user_id
     )
     return Settled(key=key, fact_id=added[0] if added else None, gaps_closed=closed)
+
+
+def _asked_in_our_words(question: Question) -> str:
+    """What an answer is kept under: the plain question, or for a gap nothing has worded yet its
+    topic. Never the caller's own words, which an erasure takes back."""
+    if question.why != "callers" or question.question != question.example:
+        return question.question
+    own = question.key == GENERAL_TOPIC[0] or question.key.startswith(WORDED_TOPIC_PREFIX)
+    return "" if own else f"{question.topic}:"
 
 
 def refuse_holding(answer: str) -> None:
@@ -1025,7 +1039,8 @@ async def draft_sources(
             # An answer that became a fact is read as that fact: the owner may have changed or
             # removed it since. The two are written in one transaction, so at one instant.
             "AND NOT EXISTS (SELECT 1 FROM kb_facts f "
-            "WHERE f.created_at = g.resolved_at OR f.text = g.resolution) "
+            "WHERE f.created_at = g.resolved_at "
+            "OR right(f.text, length(g.resolution)) = g.resolution) "
             "ORDER BY g.resolved_at DESC NULLS LAST LIMIT :limit"
         ),
         {"limit": MAX_ANSWERS},

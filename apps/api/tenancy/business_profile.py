@@ -250,11 +250,19 @@ async def load_profile(session: AsyncSession, *, tenant_id: UUID) -> Profile:
 # ----------------------------------------------------------------- the compiled facts
 
 
+def _open_words(hours: dict[str, str]) -> str:
+    """One day's hours. "23:59" is how an hours box says the end of the day
+    (`agents/business_hours.UNTIL_MIDNIGHT`), so an agent must not say "closes at 11:59"."""
+    if hours["closes"] != "23:59":
+        return f"{hours['opens']}-{hours['closes']}"
+    return "open 24 hours" if hours["opens"] == "00:00" else f"{hours['opens']}-midnight"
+
+
 def hours_line(hours: dict[str, dict[str, str] | None]) -> str | None:
     if not hours:
         return None
     parts = [
-        f"{day} {h['opens']}-{h['closes']}" if (h := hours[day]) else f"{day} closed"
+        f"{day} {_open_words(h)}" if (h := hours[day]) else f"{day} closed"
         for day in DAYS
         if day in hours
     ]

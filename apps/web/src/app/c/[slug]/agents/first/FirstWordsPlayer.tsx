@@ -129,6 +129,8 @@ export function useFirstWordsSound(
       work !== null && data?.playable === false && data.unavailable_rule === "first_words_needs_studio_voice"
         ? data.unavailable_reason || null
         : null,
+    /** What a caller hears first, whole: the opening with the notices it carries. */
+    words: work === null ? null : (data?.text ?? null),
     parts,
     at,
     playing,

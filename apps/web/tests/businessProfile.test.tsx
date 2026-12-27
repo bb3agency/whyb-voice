@@ -491,12 +491,32 @@ describe("the business profile screen", () => {
     expect(screen.queryByText("Your business")).toBeNull();
   });
 
+  it("lets a place that never closes answer its hours in one press", async () => {
+    window.history.replaceState(null, "", "/c/acme/settings/business?mode=steps&step=hours");
+    await renderClientPage(<BusinessProfileScreen />, {
+      "/v1/me": OWNER,
+      "/v1/business-profile": profile({ hours: [{ day: "sun", opens: null, closes: null, closed: true }] }),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Open 24 hours, every day" }));
+    for (const day of ["Monday", "Sunday"]) {
+      expect((screen.getByLabelText(`${day}, opens`) as HTMLInputElement).value).toBe("00:00");
+      expect((screen.getByLabelText(`${day}, closes`) as HTMLInputElement).value).toBe("23:59");
+    }
+    expect((screen.getByLabelText(/Closed on Sunday/) as HTMLInputElement).checked).toBe(false);
+  });
+
   it("is read-only for staff, with the reason on screen", async () => {
     const { container } = await renderClientPage(<BusinessProfileScreen />, {
       "/v1/me": { ...OWNER, role: "staff", permissions: ["org:read", "agents:read"] },
-      "/v1/business-profile": profile({ hours: [{ day: "mon", opens: "09:00", closes: "18:00", closed: false }] }),
+      "/v1/business-profile": profile({
+        hours: [
+          { day: "mon", opens: "09:00", closes: "18:00", closed: false },
+          { day: "tue", opens: "00:00", closes: "23:59", closed: false },
+        ],
+      }),
     });
     await screen.findByText(/Only an account owner can change the business profile/);
+    expect(screen.getByText("24 hours")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     // The answers are words, not a form nobody here can fill in.
     expect(screen.getByText("9am to 6pm")).toBeTruthy();

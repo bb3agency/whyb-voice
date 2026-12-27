@@ -277,6 +277,36 @@ async def pin_pairs(
     return added
 
 
+async def unpin_pairs(
+    session: AsyncSession, *, tenant_id: UUID, pairs: Sequence[tuple[str, str]]
+) -> int:
+    """Take each of these (question, answer) off every agent, where still pinned word for word,
+    with one recompile; answers how many. For facts read from words the owner has changed."""
+    if not pairs:
+        return 0
+    await _lock(session, tenant_id)
+    gone = {
+        (" ".join(q.split()).casefold(), _within_section(a.strip()).casefold()) for q, a in pairs
+    }
+    pinned = await list_pinned(session)
+    ids = [
+        str(fact.id)
+        for fact, (q, a) in zip(pinned, pairs_of(pinned), strict=True)
+        if (q.casefold(), a.casefold()) in gone
+    ]
+    if not ids:
+        return 0
+    await session.execute(
+        text(
+            "UPDATE kb_facts SET removed_at = now(), updated_at = now() "
+            "WHERE id = ANY(CAST(:ids AS uuid[]))"
+        ),
+        {"ids": ids},
+    )
+    await request_recompile(session, tenant_id=tenant_id)
+    return len(ids)
+
+
 async def spliced_body(session: AsyncSession, body: str) -> str:
     """`body` carrying the business's pinned facts as its quick-facts section."""
     return splice_quick_facts(body, pairs_of(await list_pinned(session)))
@@ -461,4 +491,5 @@ __all__ = [
     "request_recompile",
     "section_chars",
     "spliced_body",
+    "unpin_pairs",
 ]
