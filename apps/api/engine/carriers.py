@@ -68,6 +68,7 @@ from apps.api.engine.vendor_http import (
     EngineRateLimitedError,
     EngineRejectedError,
     listed_rows,
+    one_record,
     unreadable_answer,
     vendor_request,
 )
@@ -907,7 +908,7 @@ class PlivoCarrier:
             params={"status": "live"},
             absent_is_success=True,
         )
-        if not live.get("call_uuid"):
+        if one_record(live or record, "call_uuid") is None:
             return None
         return CarrierEvent(
             carrier="plivo",

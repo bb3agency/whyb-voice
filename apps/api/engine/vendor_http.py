@@ -241,6 +241,18 @@ def listed_rows(payload: Mapping[str, Any], key: str) -> list[dict[str, Any]]:
     return [row for row in rows if isinstance(row, dict)]
 
 
+def one_record(payload: Mapping[str, Any], key: str) -> Mapping[str, Any] | None:
+    """The one object a route was asked for by its id, or None when the vendor holds no such
+    object (`absent_is_success`, whose 404 comes back as an empty body). An answer that names no
+    object (an error told under a 200, a changed answer) RAISES, for `listed_rows`' reason: read
+    as "there is none", a live call is closed as failed and a client's sub-account made again."""
+    if not payload:
+        return None
+    if not payload.get(key):
+        raise unreadable_answer(f"an answer without its {key}")
+    return payload
+
+
 def request_never_sent(exc: BaseException) -> bool:
     """Is this `engine_unreachable` from a transport failure raised before the request was
     written, so the vendor cannot have acted on it? False for anything else."""
@@ -1065,6 +1077,7 @@ __all__ = [
     "assert_safe_vendor_path",
     "lines_busy_error",
     "listed_rows",
+    "one_record",
     "request_never_sent",
     "throttle_delay_s",
     "unreachable_error",
