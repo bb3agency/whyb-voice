@@ -39,10 +39,10 @@
  * connection" instead of each carrying its own diagnosis.
  */
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
-import { onlineManager } from "@tanstack/react-query";
-import { WifiOff } from "lucide-react";
+import { onlineManager, useQueryClient } from "@tanstack/react-query";
+import { Hourglass, WifiOff } from "lucide-react";
 
 import { NoticePill } from "@/components/noticePill";
 
@@ -67,4 +67,40 @@ export function OfflineBanner() {
   const online = useOnline();
   if (online) return null;
   return <NoticePill icon={WifiOff} tone="stop" title="No internet" brief="Your changes will not save until you reconnect" />;
+}
+
+/** How long a first read may be out before the page says so. */
+export const SLOW_READ_MS = 10_000;
+const LOOK_EVERY_MS = 1_000;
+
+/**
+ * A read that has had no answer for ten seconds. A connection that stalled without dropping (a lift,
+ * a weak signal) leaves the browser calling itself online and every box of the page loading, up to
+ * `REQUEST_TIMEOUT_MS`, with no word about why. Only a box still waiting for its first answer
+ * counts: one that is read again shows what it had.
+ */
+export function SlowBanner() {
+  const client = useQueryClient();
+  const online = useOnline();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const since = new Map<string, number>();
+    const look = () => {
+      const now = Date.now();
+      const out = new Set(
+        client
+          .getQueryCache()
+          .findAll({ type: "active", fetchStatus: "fetching" })
+          .filter((query) => query.state.status === "pending")
+          .map((query) => query.queryHash),
+      );
+      for (const hash of since.keys()) if (!out.has(hash)) since.delete(hash);
+      for (const hash of out) if (!since.has(hash)) since.set(hash, now);
+      setSlow([...since.values()].some((at) => now - at >= SLOW_READ_MS));
+    };
+    const timer = window.setInterval(look, LOOK_EVERY_MS);
+    return () => window.clearInterval(timer);
+  }, [client]);
+  if (!slow || !online) return null;
+  return <NoticePill icon={Hourglass} tone="look" title="Taking longer than usual" brief="Check your internet. We are still trying" />;
 }

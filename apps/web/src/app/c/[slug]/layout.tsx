@@ -9,7 +9,7 @@ import { ClientLiveUpdates } from "@/components/live/LiveUpdates";
 import { FrameGuard } from "@/components/frameGuard";
 import { LookMarker } from "@/components/lookMarker";
 import { MaintenanceBanner, MaintenanceGate } from "@/components/maintenance";
-import { OfflineBanner } from "@/components/offline";
+import { OfflineBanner, SlowBanner } from "@/components/offline";
 import { PaperworkProvider } from "@/components/paperwork/PaperworkDialog";
 import { UpdatedAgreements } from "@/components/paperwork/UpdatedAgreements";
 import { OutgoingStoppedNotice, PhoneServiceBanner } from "@/components/phoneService";
@@ -154,6 +154,7 @@ function Notices({ slug }: { slug: string }) {
   return (
     <>
       <OfflineBanner />
+      <SlowBanner />
       <FrameGuard part="phone service notice">
         <PhoneServiceBanner />
       </FrameGuard>
