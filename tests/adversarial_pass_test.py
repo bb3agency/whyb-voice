@@ -1158,6 +1158,13 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     ("POST", "/v1/campaigns/{campaign_id}/lead-suggestions/{suggestion_id}/accept", {}, {}),
     ("POST", "/v1/campaigns/{campaign_id}/lead-suggestions/{suggestion_id}/dismiss", {}, {}),
     ("DELETE", "/v1/dnc/{entry_id}", {}, {}),
+    # A detail the agent heard wrongly, put right on a neighbour's lead.
+    (
+        "PUT",
+        "/v1/leads/{lead_id}/captured/{key}",
+        {"value": "Not yours", "expected": None},
+        {},
+    ),
     # D-1288: a neighbour's would be answered again.
     ("DELETE", "/v1/blocked-callers/{blocked_id}", {}, {}),
     ("POST", "/v1/api-keys/{key_id}/revoke", {}, {}),
