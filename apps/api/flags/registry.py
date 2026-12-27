@@ -92,7 +92,7 @@ from typing import Final, Literal, get_args
 # names a flag which does not exist is a `mypy` failure at the call site, not a silent
 # `False` at runtime — the same "declared and enforced cannot drift" discipline
 # `core/rbac.py` applies to permissions.
-FlagName = Literal["call_timing_breakdown"]
+FlagName = Literal["app_in_telugu", "call_timing_breakdown"]
 
 # The shape a stored flag name must have. Bounded and lower-snake because it is
 # interpolated into an audit action and a URL path segment, and because the DB CHECK in
@@ -140,6 +140,15 @@ class FlagSpec:
 # is where a typo is a bug rather than a legitimate unknown, and
 # `assert_flag_registry_wellformed` proves at boot that the two lists are the same list.
 FLAGS: Final[dict[str, FlagSpec]] = {
+    "app_in_telugu": FlagSpec(
+        description=(
+            "Let this client's owner choose Telugu for the app, on Settings. Until they choose "
+            "it, nothing changes. Turn it on for our own account to read the Telugu screens; "
+            "for a client, only once the founder has approved the words."
+        ),
+        default=False,
+        consumed_by="apps.api.tenancy.app_language",
+    ),
     "call_timing_breakdown": FlagSpec(
         description=(
             "Show how long each part of a call took on this client's call detail screen. "
