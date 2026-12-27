@@ -43,3 +43,7 @@ The new api, receiver and web answer beside the live ones before they take over 
 - Bolna, the backup engine, was left alone by the founder's word.
 - Of the breaks nobody noticed in the tests, some twenty in opt-outs, the dial gate, pacing and credit
   still have no test of their own; consent, locks, retention, invoices and webhooks were not reached.
+- One-time codes in the shown transcript (`apps/workers/redaction.py`): the agent's next question ends the
+  waiting for a code only from five words on, and Telugu and Hindi ask in three, so a bare number of four to
+  eight digits answered to one is hidden; and a correction in a later turn with more than two words beside
+  it stays readable. The first errs to the hiding side; the original is kept.
