@@ -135,9 +135,34 @@ export const TERMS_STATE_COPY: Record<TermsState, TermsStateCopy> = {
   },
 };
 
+/**
+ * The same states on an account that pays from credit, which is every account since D-707.
+ * Its price is the row above Terms, so no agreement is the usual state and nothing to resolve.
+ */
+const PREPAID_TERMS_COPY: Record<TermsState, TermsStateCopy> = {
+  none: {
+    label: "Standard terms",
+    detail:
+      "Nothing special is agreed. They pay from their credit, at the price a minute above, and only a spending limit of their own stops their calls. Agree terms only to set a limit of ours or a price for an AI model they picked.",
+    tone: "ok",
+  },
+  unpriced: {
+    label: "Only their own spending limit",
+    detail: "They set a spending limit themselves. Nothing else is agreed: they pay from their credit, at the price a minute above.",
+    tone: "ok",
+  },
+  lapsed: {
+    label: "Our limits have ended",
+    detail: "An end date passed with no next agreement, so no limit of ours stops their calls. Agree new terms if one should.",
+    tone: "warn",
+  },
+  set: { label: "Terms in effect", detail: "The agreement below holds today.", tone: "ok" },
+};
+
 /** Fails to a REFUSAL, not to "fine": an unnameable state must not read as priced. */
-export function termsStateCopy(state: string): TermsStateCopy {
+export function termsStateCopy(state: string, prepaid = false): TermsStateCopy {
   return (
+    (prepaid ? lookup(PREPAID_TERMS_COPY, state) : undefined) ??
     lookup(TERMS_STATE_COPY, state) ?? {
       label: `Unrecognised state (${state})`,
       detail:

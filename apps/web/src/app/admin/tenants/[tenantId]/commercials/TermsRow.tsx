@@ -50,7 +50,7 @@ import { money, rate, secondOverageRate } from "./termsFormat";
  * a state or an empty state. A failed read must never render as "no terms" — that is also a
  * real, actionable state — and it withholds the write.
  */
-export function TermsRow({ tenantId, clientName }: { tenantId: string; clientName: string }) {
+export function TermsRow({ tenantId, clientName, prepaid }: { tenantId: string; clientName: string; prepaid: boolean }) {
   const terms = useCommercialTerms(adminSession(), tenantId);
   // Hoisted: a successful write invalidates the read, and a mutation held in a form that
   // the re-read remounts would lose its own receipt.
@@ -71,7 +71,7 @@ export function TermsRow({ tenantId, clientName }: { tenantId: string; clientNam
     resetIfSettled(save);
     setOpen(true);
   };
-  const said = terms.data ? termsStateCopy(terms.data.state) : null;
+  const said = terms.data ? termsStateCopy(terms.data.state, prepaid) : null;
 
   return (
     <>
@@ -87,7 +87,9 @@ export function TermsRow({ tenantId, clientName }: { tenantId: string; clientNam
               ? inEffect.effective_from
                 ? `Since ${shortDay(inEffect.effective_from)}`
                 : "Always in effect"
-              : "None recorded"
+              : prepaid
+                ? "Standard"
+                : "None recorded"
             : null
         }
         chip={said && said.tone !== "ok" ? said.label : undefined}
@@ -125,7 +127,7 @@ export function TermsRow({ tenantId, clientName }: { tenantId: string; clientNam
           ) : (
             <div className="space-y-4">
               <TermsFacts inEffect={inEffect} />
-              <InEffect row={inEffect} state={terms.data.state} />
+              <InEffect row={inEffect} state={terms.data.state} prepaid={prepaid} />
               <button
                 type="button"
                 className={`${SECONDARY_BUTTON_SM} ${write.reason === null ? "sm:hidden" : ""}`}
@@ -194,8 +196,8 @@ function TermsFacts({ inEffect }: { inEffect: PlanRow | null }) {
   return null;
 }
 
-function StateBanner({ state }: { state: string }) {
-  const copy = termsStateCopy(state);
+function StateBanner({ state, prepaid }: { state: string; prepaid: boolean }) {
+  const copy = termsStateCopy(state, prepaid);
   return (
     <NoticeBox tone={copy.tone} title={copy.label}>
       <p className="mt-1 text-meta opacity-90">{copy.detail}</p>
@@ -203,10 +205,10 @@ function StateBanner({ state }: { state: string }) {
   );
 }
 
-function InEffect({ row, state }: { row: PlanRow | null; state: string }) {
+function InEffect({ row, state, prepaid }: { row: PlanRow | null; state: string; prepaid: boolean }) {
   if (!row)
     return (
-      <StateBanner state={state} />
+      <StateBanner state={state} prepaid={prepaid} />
     );
   // Unset terms are ABSENT, never zero: a rate of ₹0 is free minutes, an unset rate is a
   // plan that quotes none.
@@ -238,7 +240,7 @@ function InEffect({ row, state }: { row: PlanRow | null; state: string }) {
       {/* "Terms in effect" is what the title says already; any other state is news. */}
       {state !== "set" && (
         <div className="mb-5">
-          <StateBanner state={state} />
+          <StateBanner state={state} prepaid={prepaid} />
         </div>
       )}
       {/* On a phone the labels are longer than half a line, so a fact is a row, not a cell. */}

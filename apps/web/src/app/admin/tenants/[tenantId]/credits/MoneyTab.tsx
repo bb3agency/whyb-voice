@@ -26,6 +26,7 @@ import { PanelBoundary } from "@/app/admin/PanelBoundary";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 import { ActionButton } from "@/components/arc/feedback";
 import { adminSession, useTenant } from "@/lib/api/admin";
+import { isPrepaid } from "@/lib/api/billing";
 import {
   creditReasonLabel,
   useCredits,
@@ -223,7 +224,7 @@ export function MoneyTab({ tenantId, at }: { tenantId: string; at: string }) {
           </>
         )}
         <PlatformFeeRow tenantId={tenantId} />
-        <TermsRow tenantId={tenantId} clientName={clientName} />
+        <TermsRow tenantId={tenantId} clientName={clientName} prepaid={isPrepaid(tenant.plan_tier)} />
         <SpendCapRow tenantId={tenantId} slug={tenant.slug} directoryCapped={tenant.capped} />
         <SpendRow tenantId={tenantId} month={month} onMonth={setMonth} />
         <MonthMoneyRow tenantId={tenantId} />
