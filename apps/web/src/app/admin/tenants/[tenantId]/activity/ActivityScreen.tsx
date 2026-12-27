@@ -66,8 +66,17 @@ const SHORT_NAMES: Record<string, string> = {
   ops: "Operations",
 };
 
+/** The three that every look at a client writes, whose own names say nothing to the reader. */
+const LOOKS: Record<string, string> = {
+  "admin.tenant_read": "Looked at this client",
+  "admin.impersonation_read": "Looked at a page as the client",
+  "admin.impersonation_started": "Opened view as client",
+};
+
 /** `agent.published` → "Agent published". No table of actions: a new one still reads as itself. */
 export function actionWords(action: string): string {
+  const look = lookup(LOOKS, action);
+  if (look) return look;
   const [subject = "", ...rest] = action.split(".");
   // "admin" only says that one of us did it, which is the column beside this one.
   if (subject === "admin" && rest.length > 0) return plainWords(rest.join("_"));

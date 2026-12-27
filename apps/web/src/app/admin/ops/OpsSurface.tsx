@@ -12,6 +12,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
 import { AuditChainPanel } from "./AuditChainPanel";
+import { PlatformActivityPanel } from "./PlatformActivityPanel";
 import { CallCapacityPanel } from "./CallCapacityPanel";
 import { CarrierRecordingsPanel } from "./CarrierRecordingsPanel";
 import { EngineDriftPanel } from "./EngineDriftPanel";
@@ -360,6 +361,9 @@ export function OpsSurface() {
           {/* Our call loop on Pipecat Cloud: instances, calls, secret set, logs. */}
           <PanelBoundary title="Call loop on Pipecat Cloud">
             <PipecatCloudPanel access={mayRecover} />
+          </PanelBoundary>
+          <PanelBoundary title="What admins did">
+            <PlatformActivityPanel access={mayRecover} />
           </PanelBoundary>
           <PanelBoundary title="Activity-log tamper check">
             <AuditChainPanel access={mayRecover} />

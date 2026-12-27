@@ -1,0 +1,92 @@
+"""What our own admins did to the platform can be read, by name, without a database client."""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import AsyncIterator
+
+import pytest
+from apps.api.compliance.audit import write_audit
+from apps.api.core.context import Principal
+from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.main import app
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
+from tests.dispatch_budget_test import _tenant
+
+
+async def _admin(name: str, role: str = "superadmin") -> uuid.UUID:
+    admin_id = uuid.uuid4()
+    async with untenanted_session() as session:
+        await session.execute(
+            text(
+                "INSERT INTO admin_users (id, name, role, created_at, updated_at) "
+                "VALUES (:id, :name, :role, now(), now())"
+            ),
+            {"id": admin_id, "name": name, "role": role},
+        )
+    return admin_id
+
+
+def _as(admin_id: uuid.UUID) -> dict[str, str]:
+    return {"Authorization": f"Bearer dev:admin:{admin_id}"}
+
+
+@pytest.fixture
+async def http() -> AsyncIterator[AsyncClient]:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as client:
+        yield client
+
+
+async def test_what_an_admin_changed_is_listed_with_who_and_on_what(http: AsyncClient) -> None:
+    asha, ravi = await _admin("Asha"), await _admin("Ravi", "operator")
+    principal = Principal(realm="admin", user_id=asha, tenant_id=None, role="superadmin")
+    tenant_id, _ = await _tenant()
+    async with untenanted_session() as session:
+        for action, kind, held in (
+            ("platform.config_set", "platform_settings", "call_nudge_count"),
+            ("admin.operator_created", "admin_user", str(ravi)),
+        ):
+            await write_audit(
+                session, action=action, actor=principal, object_type=kind, object_id=held
+            )
+        await write_audit(session, action="auth.login_failed", object_type="auth_subject")
+    async with tenant_session(tenant_id) as session:
+        await write_audit(
+            session, action="credit.grant", actor=principal, tenant_id=tenant_id, object_id="x"
+        )
+
+    answer = await http.get("/v1/ops/activity", params={"limit": 2}, headers=_as(asha))
+    assert answer.status_code == 200, answer.text
+    page = answer.json()
+    assert [(e["action"], e["actor_label"], e["object_label"]) for e in page["entries"]] == [
+        ("admin.operator_created", "Asha", "Ravi"),
+        (
+            "platform.config_set",
+            "Asha",
+            "Times to ask a quiet caller if they are still there",
+        ),
+    ], "neither a stranger's sign-in nor one client's entry is among them"
+    assert page["total"] >= 2
+
+    older = await http.get("/v1/ops/activity", params={"limit": 1, "offset": 1}, headers=_as(asha))
+    assert older.json()["entries"][0]["action"] == "platform.config_set"
+    assert (await http.get("/v1/ops/activity", headers=_as(ravi))).status_code == 403
+
+
+async def test_a_clients_activity_shows_what_their_api_key_did(http: AsyncClient) -> None:
+    """One such entry and the whole page answered "something went wrong at our end"."""
+    admin_id = await _admin("Asha")
+    tenant_id, _ = await _tenant()
+    async with tenant_session(tenant_id) as session:
+        await write_audit(
+            session, action="contact.added", actor_type="api_key", tenant_id=tenant_id
+        )
+    path = f"/v1/admin/tenants/{tenant_id}/activity"
+    whole = await http.get(path, headers=_as(admin_id))
+    assert whole.status_code == 200, whole.text
+    assert "api_key" in {e["actor_type"] for e in whole.json()["entries"]}
+    theirs = await http.get(path, params={"actor_type": "user"}, headers=_as(admin_id))
+    assert "contact.added" in {e["action"] for e in theirs.json()["entries"]}
+    ours = await http.get(path, params={"actor_type": "admin"}, headers=_as(admin_id))
+    assert "contact.added" not in {e["action"] for e in ours.json()["entries"]}

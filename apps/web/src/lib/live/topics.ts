@@ -584,6 +584,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
   // Operator-stream only: a client's stream never carries `platform`, so the client
   // screens below that read platform settings keep their own polls.
   platform: [
+    // A setting, a key or a price saved is an act of one of ours.
+    "admin/ops/activity",
     "admin/me",
     "admin/platform",
     "admin/operators",
