@@ -266,6 +266,10 @@ TICK_LEASE_TTL_S = 330
 
 #: Lines freed while a pass was going on: the one holding the lease looks once more after it.
 _ANOTHER_PASS_KEY = "whyb:campaign_dispatch:again"
+#: A phone rung in the last minute of the calling hours is still ringing after them: a dial waits
+#: its turn at the phone company's rate and then rings for half a minute. The law's 21:00 is a
+#: promise to the person, so no pass begins calls in that minute.
+RINGS_OUT_WITHIN: Final = timedelta(minutes=1)
 #: How long a campaign that could call nobody when it had lines is left out of the sharing
 #: (`campaigns.dial_held_until`): two ticks.
 _HELD_FOR_S: Final = 60
@@ -1022,7 +1026,12 @@ async def _plan_tenant(
             # without the visit it would say "running" with nobody left until morning. So is one
             # with nobody due, at its own setting, or waiting for a line: its finished list still
             # completes and its unanswered dials still go back on the ladder.
-            closed = on_holiday or not campaign_hours_open(campaign["calling_hours"], now_ist)
+            hours = campaign["calling_hours"]
+            closed = (
+                on_holiday
+                or not campaign_hours_open(hours, now_ist)
+                or not campaign_hours_open(hours, now_ist + RINGS_OUT_WITHIN)
+            )
             # What it would place now, so a campaign with one person due does not sit on the lines
             # of the client's next one.
             slots = 0 if closed else min(budget, shared.wants(tenant_id, campaign_id))

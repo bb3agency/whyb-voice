@@ -4,6 +4,7 @@ has is not rung again, and a dial it would not place for our account holds the o
 
 from __future__ import annotations
 
+from datetime import datetime
 from uuid import UUID
 
 import pytest
@@ -29,6 +30,7 @@ from tests.follow_ups_runs_test import (
 from tests.own_call_loop_test import carrier  # noqa: F401 - fixture
 from tests.shared_lines_plivo_test import World, _business, _people_of, world  # noqa: F401
 from tests.shared_lines_support import only_these_clients
+from whyb_shared.calling_window import IST
 from whyb_shared.events import CallStatus
 
 
@@ -222,3 +224,21 @@ async def test_people_who_put_the_phone_down_at_once_stop_nothing(
     await world.tick()
     await _picked_up(world, seconds=2)
     assert world.plivo.asked_to_dial == 6
+
+
+@pytest.mark.parametrize(
+    ("at", "dialled"),
+    [((8, 59, 30), 0), ((9, 0, 0), 1), ((20, 58, 50), 1), ((20, 59, 20), 0), ((21, 0, 0), 0)],
+)
+async def test_no_phone_is_left_ringing_past_the_calling_hours(
+    monkeypatch: pytest.MonkeyPatch,
+    world: World,  # noqa: F811
+    at: tuple[int, int, int],
+    dialled: int,
+) -> None:
+    tenant = await _business(monkeypatch, people=1)
+    only_these_clients(monkeypatch, {tenant: 0})
+    clock = datetime(2026, 8, 11, *at, tzinfo=IST)
+    monkeypatch.setattr("apps.api.compliance.service.ist_now", lambda: clock)
+    await world.tick()
+    assert world.plivo.asked_to_dial == dialled
