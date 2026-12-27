@@ -19,6 +19,7 @@ function act(over: Partial<PlatformActivityEntry> = {}): PlatformActivityEntry {
     object_id: "call_nudge_count",
     object_label: "Times to ask a quiet caller",
     actor_label: "Asha",
+    reason: null,
     ...over,
   };
 }
@@ -38,7 +39,7 @@ describe("what admins did to the platform", () => {
   it("says who acted last, then what each did and to what", async () => {
     panel({
       [path(0)]: {
-        entries: [act(), act({ id: "0192f0aa-1111-7000-8000-000000000002", action: "platform.secret_set", object_label: null, object_type: "platform_secrets", actor_label: null })],
+        entries: [act({ reason: "Callers hung up before we asked" }), act({ id: "0192f0aa-1111-7000-8000-000000000002", action: "platform.secret_set", object_label: null, object_type: "platform_secrets", actor_label: null })],
         total: 2,
         limit: PLATFORM_ACTIVITY_PAGE_SIZE,
         offset: 0,
@@ -48,6 +49,7 @@ describe("what admins did to the platform", () => {
     openFold("admin-activity");
     const list = await screen.findByRole("list", { name: "What admins did" });
     expect(list.textContent).toContain("Config set: Times to ask a quiet caller");
+    expect(list.textContent).toContain("“Callers hung up before we asked”");
     expect(list.textContent).toContain("Secret set: Platform secrets");
     expect(list.textContent).toContain("An admin no longer here");
   });

@@ -13,6 +13,8 @@ from uuid import UUID
 
 import pytest
 from apps.api.compliance import tenant_erasure
+from apps.api.compliance.audit import write_audit
+from apps.api.core.context import Principal
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.workers import account_closure, storage
@@ -27,8 +29,9 @@ pytestmark = pytest.mark.anyio
 
 WORDS = "biryani served only on Sundays"
 SHA = "a" * 64
-#: Written once (hard rule 4), and emptied of its words only for an erased account (D-1236).
+#: Written once (hard rule 4), and emptied of its words only for an erased account (D-1236, D-1251).
 WRITTEN_ONCE = {
+    "audit_reasons": "UPDATE audit_reasons SET reason = '[erased]'",
     "agent_config_versions": "UPDATE agent_config_versions SET composed_prompt = '[erased]', "
     "opening_line = '[erased]', model_config = '{}'::jsonb",
     "follow_up_versions": "UPDATE follow_up_versions SET steps = '[]'::jsonb, "
@@ -138,6 +141,14 @@ async def _account() -> UUID:
             text("UPDATE organizations SET status = 'churned', closed_at = now() WHERE id = :t"),
             values,
         )
+        admin = Principal(realm="admin", user_id=uuid.uuid4(), tenant_id=None, role="superadmin")
+        await write_audit(
+            session,
+            action="tenant.closed",
+            actor=admin,
+            tenant_id=tenant_id,
+            summary={"reason": WORDS},
+        )
     return tenant_id
 
 
@@ -220,7 +231,7 @@ async def test_nothing_an_erased_account_wrote_is_left() -> None:
     assert "2 knowledge source(s) deleted" in actions["kb_sources"]
     assert "2 document(s)" in actions["kb_sources"]
     assert "emptied" in actions["agent_scripts"]
-    assert actions["published_versions"].startswith("3 record(s)"), "with the built-in one"
+    assert actions["published_versions"].startswith("4 record(s)"), "with the built-in one"
     async with tenant_session(tenant_id) as session:
         # The rows the calls and the experiment's record hang on stay.
         kept = (
@@ -313,10 +324,12 @@ async def test_the_words_leave_a_fixed_record_only_with_the_whole_account(table:
             text("UPDATE organizations SET deleted_at = now() WHERE id = :t"), {"t": tenant_id}
         )
     words = {
+        "audit_reasons": "UPDATE audit_reasons SET reason = 'other'",
         "agent_config_versions": "UPDATE agent_config_versions SET composed_prompt = 'other'",
         "follow_up_versions": "UPDATE follow_up_versions SET steps = '[\"other\"]'::jsonb",
     }[table]
     moved = {
+        "audit_reasons": ", created_at = '2020-01-01'",
         "agent_config_versions": ", prompt_sha256 = repeat('b', 64)",
         "follow_up_versions": ", number = 9",
     }[table]

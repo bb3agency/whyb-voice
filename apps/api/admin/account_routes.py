@@ -205,6 +205,8 @@ class ActivityEntryOut(BaseModel):
     #: wearing the client's face, and it joins to the `admin.impersonation_started` row
     #: that names who entered and when.
     via_grant_id: UUID | None
+    #: Why, in the words our admin typed; `None` where the act asks for none.
+    reason: str | None
 
 
 class TenantActivityOut(BaseModel):
@@ -227,8 +229,9 @@ class TenantActivityOut(BaseModel):
 #: row. An inner join here would hide from an operator exactly the acts they did not do.
 _ACTIVITY_PAGE = (
     "SELECT a.id, a.at, a.action, a.object_type, a.object_id, a.actor_type, a.actor_id, "
-    "       a.via_grant_id, coalesce(u.name, u.email) AS actor_label "
+    "       a.via_grant_id, coalesce(u.name, u.email) AS actor_label, r.reason "
     "FROM audit_log a "
+    "LEFT JOIN audit_reasons r ON r.entry_id = a.id "
     "LEFT JOIN admin_users u ON u.id = a.actor_id AND a.actor_type = 'admin' "
     "WHERE a.tenant_id = :tid "
     "  AND (CAST(:kinds AS text[]) IS NULL OR a.actor_type = ANY(CAST(:kinds AS text[]))) "
@@ -260,8 +263,9 @@ _ACTORS: Final[dict[str, list[str]]] = {
         "either realm, with the WHYB Voice operator named where one acted and the view-as "
         "grant named where the act came through one. It is a view of the existing "
         "tamper-evident ledger and not a second store, so nothing on it can be edited or "
-        "removed. It carries no personal data: `audit_log` records an action, an object "
-        "type and an object id, never a phone number, a transcript or a form payload. "
+        "removed. `audit_log` records an action, an object type and an object id, never a phone "
+        "number, a transcript or a form payload. `reason` is what our admin typed for the act, "
+        "with phone numbers and email addresses masked. "
         "Filter by `actor_type` to separate what we did from what the client did. Reading "
         "this writes an `admin.tenant_read` audit row of its own."
     ),
@@ -298,6 +302,7 @@ async def read_tenant_activity(
                 actor_id=row.actor_id,
                 actor_label=row.actor_label,
                 via_grant_id=row.via_grant_id,
+                reason=row.reason,
             )
             for row in rows
         ],

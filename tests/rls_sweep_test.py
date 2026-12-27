@@ -63,6 +63,7 @@ from dataclasses import dataclass
 
 import pytest
 from apps.api.compliance.audit import write_audit
+from apps.api.core.context import Principal
 from apps.api.db.registry import RLS_EXEMPT_TENANT_COLUMNS
 from apps.api.db.session import tenant_session, untenanted_session
 from sqlalchemy import text
@@ -226,7 +227,14 @@ async def sweep() -> AsyncIterator[Sweep]:
             )
             # `audit_log` is exempt and onboarding writes no row to it; through its one
             # writer, so the hash chain stays whole.
-            await write_audit(s, action="sweep.fixture", tenant_id=org, object_type="organization")
+            await write_audit(
+                s,
+                action="sweep.fixture",
+                actor=Principal(realm="admin", user_id=uuid.uuid4(), tenant_id=None, role=None),
+                tenant_id=org,
+                object_type="organization",
+                summary={"reason": "a row in audit_reasons"},
+            )
 
     owner_url = Settings().alembic_database_url
     assert owner_url, "ALEMBIC_DATABASE_URL required: ground-truth counts bypass RLS"

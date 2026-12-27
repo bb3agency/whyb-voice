@@ -677,7 +677,8 @@ certificate: any copy at a third-party voice platform; the agents' two notice se
 billing paperwork, which the rules above keep. Two append-only records, `agent_config_versions` (the
 composed prompts of the engine D-763 removed) and `follow_up_versions`, lose their words as well
 (D-1236): their triggers allow that one change, and only for an account marked erased. The empty rows
-stay, because the append-only attestations and runs that name them do.
+stay, because the append-only attestations and runs that name them do. So do `audit_reasons`: why
+one of our admins did something to the account, in the admin's words (D-1251).
 
 **DECIDED (D-810, founder, 18 Oct 2026) — erasure vs. the 90-day recording floor.**
 Surfaced by the DPDP erasure producer (`apps/api/compliance/deletion.py`), because two

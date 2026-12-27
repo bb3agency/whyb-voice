@@ -4899,7 +4899,7 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
                 f"tenant erasure could not set organizations.deleted_at (request_id={request_id})"
             )
 
-        # After the mark: the database lets these two records go only for an erased account.
+        # After the mark: the database lets these records go only for an erased account.
         counts["fixed_records_emptied"] = await erase_fixed_words(session)
 
         proof: dict[str, Any] = {
@@ -5030,8 +5030,9 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
                 ),
                 "published_versions": (
                     f"{counts['fixed_records_emptied']} record(s) of the exact instructions an "
-                    "agent ran with, or of a published follow-up, emptied of their words; which "
-                    "version was in use on which date is kept"
+                    "agent ran with, of a published follow-up, or of why one of our team did "
+                    "something to the account, emptied of their words; which version was in use "
+                    "on which date is kept"
                 ),
                 "memberships": "retained — client account data, and access ends with this erasure",
                 # THE SECOND COPY, STATED AS WHAT IT IS RATHER THAN AS A PROOF. The

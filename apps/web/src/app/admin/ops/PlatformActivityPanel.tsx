@@ -65,6 +65,7 @@ export function PlatformActivityPanel({ access }: { access: OpsAccess }) {
                     {actWords(entry.action)}
                     {onWhat(entry) && <span className="text-ink-muted">: {onWhat(entry)}</span>}
                   </p>
+                  {entry.reason && <p className="text-body text-ink-muted [overflow-wrap:anywhere]">“{entry.reason}”</p>}
                   <p className="text-meta text-ink-muted">
                     {entry.actor_label ?? SOMEBODY} · {formatIST(entry.at, { year: true })}
                   </p>

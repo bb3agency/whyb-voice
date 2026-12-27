@@ -1437,6 +1437,23 @@ class TenantErasureRequest(PKMixin, Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
 
 
+class AuditReason(Base):
+    """Why an admin did what an `audit_log` entry says, in their own words (D-1251). Beside the
+    entry and not on it: the hash chain covers the entry's columns. INSERT-only; the words go with
+    an erased account (`workers/account_words.erase_fixed_words`)."""
+
+    __tablename__ = "audit_reasons"
+
+    entry_id: Mapped[UUID] = mapped_column(
+        ForeignKey("audit_log.id", ondelete="RESTRICT"), primary_key=True
+    )
+    tenant_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), index=True
+    )
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
+
+
 class AuditLogEntry(PKMixin, Base):
     """NOT tenant-RLS'd: admin-realm surface reads it cross-tenant, always audited
     itself. INSERT-only. Includes recording/raw-transcript reads (hard rule 5)."""

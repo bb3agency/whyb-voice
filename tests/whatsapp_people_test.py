@@ -302,6 +302,10 @@ async def test_a_repeat_stuck_for_good_is_ended_and_the_migration_goes_back() ->
     never, ran, waiting, draft = campaigns
     revision = load_revision("e8b3d5f1c7a4_whatsapp_people_and_stuck_repeats")
     with rls_bound_owner() as (connection, become):
+        # A later revision (b7e2c9a4d6f3) refuses such a row; this one met them.
+        connection.execute(
+            text("ALTER TABLE campaigns DROP CONSTRAINT ck_campaigns_scheduled_has_a_start")
+        )
         for campaign, status, schedule, launched in (
             (never, "scheduled", None, None),
             (ran, "scheduled", None, datetime.now(UTC)),

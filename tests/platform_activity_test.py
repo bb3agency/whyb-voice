@@ -74,6 +74,48 @@ async def test_what_an_admin_changed_is_listed_with_who_and_on_what(http: AsyncC
     assert (await http.get("/v1/ops/activity", headers=_as(ravi))).status_code == 403
 
 
+async def test_the_reason_an_admin_typed_is_read_beside_what_they_did(http: AsyncClient) -> None:
+    """It went to the server's log files only, which are overwritten within weeks."""
+    asha = await _admin("Asha")
+    principal = Principal(realm="admin", user_id=asha, tenant_id=None, role="superadmin")
+    mine, _ = await _tenant()
+    other, _ = await _tenant()
+    typed = "Left the team; call 98765 43210 to hand over"
+    async with untenanted_session() as session:
+        await write_audit(
+            session, action="admin.operator_revoked", actor=principal, summary={"reason": typed}
+        )
+    async with tenant_session(mine) as session:
+        for actor, reason in (
+            (principal, "They asked on the phone"),
+            (principal, "platform_maintenance"),
+            (None, "Not a person's words"),
+        ):
+            await write_audit(
+                session,
+                action="tenant.paused",
+                actor=actor,
+                tenant_id=mine,
+                summary={"reason": reason},
+            )
+
+    ours = await http.get("/v1/ops/activity", params={"limit": 1}, headers=_as(asha))
+    said = ours.json()["entries"][0]["reason"]
+    assert said.startswith("Left the team") and "43210" not in said, "a caller's number is masked"
+    page = await http.get(f"/v1/admin/tenants/{mine}/activity", headers=_as(asha))
+    assert [
+        entry["reason"] for entry in page.json()["entries"] if entry["action"] == "tenant.paused"
+    ] == [None, None, "They asked on the phone"]
+
+    count = text("SELECT count(*) FROM audit_reasons WHERE tenant_id IS NULL OR tenant_id = :t")
+    async with tenant_session(other) as session:
+        assert await session.scalar(count, {"t": mine}) == 0, "not a client's to read"
+        held = await session.scalar(text("SELECT count(*) FROM audit_reasons"))
+    assert held == 0
+    async with untenanted_session() as session:
+        assert await session.scalar(count, {"t": mine}) >= 2
+
+
 async def test_a_clients_activity_shows_what_their_api_key_did(http: AsyncClient) -> None:
     """One such entry and the whole page answered "something went wrong at our end"."""
     admin_id = await _admin("Asha")

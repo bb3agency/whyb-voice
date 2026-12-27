@@ -6,7 +6,7 @@ by a release that kept these.
 
 DELETED where nothing that stays refers to the row, EMPTIED where something does: a campaign and
 an agent are what the billed calls hang on, a script version is what an experiment's record names,
-and a follow-up is what its append-only versions name. Two append-only records hold words too, and
+and a follow-up is what its append-only versions name. Three append-only records hold words too, and
 the database lets go of them only once the account is marked erased: `erase_fixed_words`.
 
 Every statement is scoped by RLS, and running it all again changes nothing.
@@ -48,6 +48,7 @@ SELECT EXISTS (SELECT 1 FROM kb_sources)
   OR EXISTS (SELECT 1 FROM lead_field_drafts)
   OR EXISTS (SELECT 1 FROM lead_saved_views)
   OR EXISTS (SELECT 1 FROM agent_config_versions WHERE composed_prompt <> :mark)
+  OR EXISTS (SELECT 1 FROM audit_reasons WHERE reason <> :mark)
   OR EXISTS (SELECT 1 FROM follow_up_versions WHERE steps <> '[]'::jsonb
      OR trigger <> '{}'::jsonb OR settings <> '{}'::jsonb)
 """
@@ -202,10 +203,10 @@ async def erase_account_words(session: AsyncSession, *, tenant_id: UUID) -> Eras
 
 
 async def erase_fixed_words(session: AsyncSession) -> int:
-    """Take the account's words out of the two records that are written once, and say of how many
-    (D-1236). Only once `organizations.deleted_at` is set: their triggers refuse every other
-    change (migration e6b3f0a7d215). The rows stay, empty, because the attestations and the runs
-    that name them are append-only as well."""
+    """Take the account's words out of the records that are written once, and say of how many
+    (D-1236), with what our admins typed about it (D-1251). Only once `organizations.deleted_at`
+    is set: their triggers refuse every other change (migrations e6b3f0a7d215, b7e2c9a4d6f3). The
+    rows stay, empty, because the attestations and the runs that name them are append-only."""
     prompts = await session.execute(
         text(
             "UPDATE agent_config_versions SET composed_prompt = :mark, opening_line = :mark, "
@@ -220,7 +221,11 @@ async def erase_fixed_words(session: AsyncSession) -> int:
             "OR settings <> '{}'::jsonb"
         )
     )
-    return int(rowcount_of(prompts) or 0) + int(rowcount_of(steps) or 0)
+    reasons = await session.execute(
+        text("UPDATE audit_reasons SET reason = :mark WHERE reason <> :mark"),
+        {"mark": EMPTIED_MARK},
+    )
+    return sum(int(rowcount_of(done) or 0) for done in (prompts, steps, reasons))
 
 
 __all__ = [

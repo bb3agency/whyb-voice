@@ -841,7 +841,7 @@ campaigns(id, tenant_id, agent_id, name, classification ENUM[promotional,transac
     -- service (D-773) and the launch gate refuses transactional (`classification_not_campaignable`).
   number_id → phone_numbers, dlt_template_id → dlt_templates,
   status ENUM[draft,scheduled,running,paused,completed,cancelled],
-  schedule JSONB,   -- a pending start: {kind: 'one_time', start_at: <UTC ISO-8601>} or a weekly
+  schedule JSONB,   -- never NULL while `scheduled` (D-1251, a CHECK). A pending start: {kind: 'one_time', start_at: <UTC ISO-8601>} or a weekly
     -- repeat {kind: 'recurring', start_at: <next occurrence>, rule: {...}}
     -- plus an optional {last_blocked: {at, rules[]}} when the gate refused that start.
     -- `kind` is a discriminator: the dispatcher refuses any value it does not know
@@ -1932,6 +1932,12 @@ audit_log(id, actor_type ENUM[admin,user,system], actor_id, tenant_id, action, o
   -- raw-transcript reads. prev_hash/entry_hash are the D-30 hash chain: each entry
   -- commits to its predecessor, so a deleted or edited row breaks verification
   -- (`GET /v1/ops/audit/verify`) instead of disappearing quietly.
+audit_reasons(entry_id PK FK audit_log, tenant_id NULL FK organizations, reason TEXT, created_at)
+  -- INSERT-only (D-1251): the words an admin typed for an `audit_log` entry
+  -- (`write_audit(summary={"reason": …})`), phone numbers and email addresses masked. Beside the
+  -- entry, because the hash chain covers the entry's columns. FORCEd RLS: any session may add
+  -- one; a tenant session reads only its own account's, an untenanted (admin) session all. The one
+  -- UPDATE its trigger allows writes '[erased]' over the reasons of an erased account.
 webhook_deliveries(id, direction ENUM[in,out], source, event_type, status, attempts,
   signature_valid BOOL, payload_ref, endpoint_id NULL → outbound_webhooks ON DELETE SET NULL,
   next_attempt_at NULL, outbox_message_id NULL,
@@ -2058,6 +2064,7 @@ platform_state(id PK CHECK (id = 1), load_shed_mode
   -- definition; written only through the audited admin ops surface (step-up confirm).
 audit_log  -- (defined in §9) exempt because the admin realm reads cross-tenant by
            -- design; every such read is itself audited.
+audit_reasons -- (defined in §9) follows `audit_log`, but no tenant session reads another's row.
 ```
 
 ## 9b. The auto-healer (D-701, migration `b7d4e2a91c3f`)

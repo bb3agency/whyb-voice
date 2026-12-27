@@ -96,6 +96,12 @@ BOUNDED_MUTATIONS: dict[tuple[str, str], str] = {
         "other column unchanged, on a row of an account whose `deleted_at` is set. DELETE stays "
         "refused. Migration e6b3f0a7d215 argues the boundary."
     ),
+    ("apps/workers/account_words.py", "audit_reasons"): (
+        "erasing a whole account takes the free words our admins typed about it (D-1251). The "
+        "trigger permits one UPDATE: the erased mark over the reason, every other column "
+        "unchanged, on a row of an account whose `deleted_at` is set. DELETE stays refused. "
+        "Migration b7e2c9a4d6f3 argues the boundary."
+    ),
     ("apps/workers/account_words.py", "follow_up_versions"): (
         "erasing a whole account takes its own words out of its published follow-ups (D-1236, "
         "founder). The trigger permits one UPDATE: the steps, trigger and settings emptied, every "

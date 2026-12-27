@@ -126,6 +126,7 @@ const COLUMNS: DataColumn<ActivityEntry>[] = [
           <span title={entry.action} className="text-ink [overflow-wrap:anywhere]">{actionWords(entry.action)}</span>
           {entry.via_grant_id && <ViewAsMark />}
         </div>
+        {entry.reason && <p className="mt-0.5 text-body text-ink-muted [overflow-wrap:anywhere]">“{entry.reason}”</p>}
         <p className="mt-1 text-meta text-ink-muted sm:hidden">
           {who(entry)} · {formatIST(entry.at, { year: true })}
         </p>
@@ -154,9 +155,8 @@ const COLUMNS: DataColumn<ActivityEntry>[] = [
 /**
  * What has been done to this account, and by whom, read from `audit_log` — the existing
  * hash-chained, append-only ledger — rather than a second history table that nobody could
- * verify. It answers WHO, WHAT and WHEN, not WHAT CHANGED: the ledger carries no free-form
- * payload (a hashed row holding whatever a caller passed could hold a phone number), so the
- * before-and-after of an act lives on the screen that performed it.
+ * verify. It answers WHO, WHAT, WHEN and, where our admin typed one, WHY, but not WHAT CHANGED:
+ * the before-and-after of an act lives on the screen that performed it.
  */
 export function ActivityScreen({ tenantId }: { tenantId: string }) {
   const [actorType, setActorType] = useState<ActorFilter>("all");
