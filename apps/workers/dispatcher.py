@@ -279,6 +279,8 @@ async def _stalled_calls(session: AsyncSession) -> tuple[int, UUID | None]:
                 "WHERE c.status = 'completed' "
                 "AND c.ended_at < now() - make_interval(mins => :after) "
                 "AND c.ended_at > now() - make_interval(hours => :window) "
+                # Only narrows what is read, by an index; the line above decides.
+                "AND c.created_at > now() - make_interval(hours => :window + 48) "
                 "AND NOT EXISTS (SELECT 1 FROM call_extractions e WHERE e.call_id = c.id "
                 "  AND ((e.errors ->> :model_failure) IS NULL "
                 f"       OR {REREAD_FINISHED_SQL} OR {WAITS_FOR_THE_PROVIDER_SQL})) "
