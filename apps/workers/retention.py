@@ -5368,6 +5368,14 @@ DELETE FROM live_apply_runs WHERE id IN (
 """
 
 
+_PRUNES: Final = {
+    "outbox_pruned": _PRUNE_OUTBOX_SQL,
+    "inbox_pruned": _PRUNE_INBOX_SQL,
+    "alerts_pruned": _PRUNE_ALERTS_SQL,
+    "live_applies_pruned": _PRUNE_LIVE_APPLY_SQL,
+}
+
+
 async def prune_reliability_tables(ctx: dict[str, Any]) -> str:
     """Nightly. Forget the completed infra rows nobody can reach any more (P6.7).
 
@@ -5379,33 +5387,40 @@ async def prune_reliability_tables(ctx: dict[str, Any]) -> str:
     `tenant_id`, so there is no tenant to be inside, and the RLS-exempt read this needs
     is a whole-table one by construction. It writes no tenant-scoped table.
 
-    Batched through `_sweep_in_batches` — the same loop, the same budget and the same
-    "deferred" answer as every arm above, so a night that hits the ceiling says so and
-    the next night continues rather than one statement locking a large table for minutes.
+    Batched through `_sweep_in_batches`, and repeated: `TENANT_ROW_BUDGET` is one client's share
+    of a night, and here it is everybody's. At 500 clients of 50 calls a day one message a call is
+    25,000 rows a day, so a single round would leave these tables growing for good. Each round
+    commits, so a night cut short keeps what it did.
 
     Counts only in the log line (hard rule 6): these rows quote leads.
     """
     cutoff = datetime.now(UTC) - RELIABILITY_PRUNE_AFTER
-    async with untenanted_session() as session:
-        outbox, outbox_deferred = await _sweep_in_batches(
-            session, _PRUNE_OUTBOX_SQL, {"cutoff": cutoff}
+    budget = WalkBudget()
+    totals = dict.fromkeys(_PRUNES, 0)
+    waiting = set(_PRUNES)
+    while waiting:
+        async with untenanted_session() as session:
+            for name, statement in _PRUNES.items():
+                if name not in waiting:
+                    continue
+                removed, more = await _sweep_in_batches(session, statement, {"cutoff": cutoff})
+                totals[name] += removed
+                if not more:
+                    waiting.remove(name)
+        if budget.spent():
+            break
+    totals["deferred"] = int(bool(waiting))
+    if waiting:
+        alert(
+            "WORKER_TERMINAL",
+            "reliability_prune_behind",
+            detail=(
+                f"{', '.join(sorted(waiting))}: finished messages older than "
+                f"{RELIABILITY_PRUNE_AFTER.days} days are left after tonight's "
+                f"{int(budget.budget.total_seconds())}s. The next night goes on with the oldest; "
+                "if this returns every night, more is written in a day than a night removes."
+            ),
         )
-        inbox, inbox_deferred = await _sweep_in_batches(
-            session, _PRUNE_INBOX_SQL, {"cutoff": cutoff}
-        )
-        alerts, alerts_deferred = await _sweep_in_batches(
-            session, _PRUNE_ALERTS_SQL, {"cutoff": cutoff}
-        )
-        applied, applied_deferred = await _sweep_in_batches(
-            session, _PRUNE_LIVE_APPLY_SQL, {"cutoff": cutoff}
-        )
-    totals = {
-        "outbox_pruned": outbox,
-        "inbox_pruned": inbox,
-        "alerts_pruned": alerts,
-        "live_applies_pruned": applied,
-        "deferred": int(outbox_deferred or inbox_deferred or alerts_deferred or applied_deferred),
-    }
     log.info("reliability_prune", extra=totals)
     return json.dumps(totals)
 
