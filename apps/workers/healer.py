@@ -40,7 +40,7 @@ from apps.api.agents.publishing import engine_drift_for
 from apps.api.agents.service import CAMPAIGN_HOLDING_STATUSES, INBOUND_SILENCE_HEALER
 from apps.api.billing.ai_quota import read_ai_quota
 from apps.api.core.alerting import alert
-from apps.api.core.errors import ProblemError
+from apps.api.core.errors import ProblemError, database_away
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import job_try
 from apps.api.core.redis import get_redis
@@ -719,6 +719,9 @@ async def run_healer(ctx: dict[str, Any]) -> str:
             # The step's exception is swallowed so the other three still run, which also
             # keeps it from arq's terminal alerter: without this a step failing every
             # minute — `_page_founder` included — was a warning line and nothing else.
+            # A database that is away fails them all, and `database_unreachable` tells that.
+            if database_away(exc):
+                continue
             if await _count_step_failure(step.__name__) >= STEP_FAILURES_BEFORE_ALARM:
                 alert(
                     "CORE_LOGIC",

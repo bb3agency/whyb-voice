@@ -830,6 +830,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "background_jobs_stopped": "page",
     # A part of our own site is away: seen by the workers, or by the host when they are gone too.
     "site_unreachable": "page",
+    # The same, and every page with it: PostgreSQL does not answer (`reliability/database_watch`).
+    "database_unreachable": "page",
     "application_down": "page",
     # The same stop, before it comes: a full Redis refuses the writes every job begins with.
     "redis_nearly_full": "page",
