@@ -85,6 +85,21 @@ async def _upload_pdf(
         )
 
 
+async def test_a_file_whose_rows_were_refused_is_not_kept(
+    monkeypatch: pytest.MonkeyPatch, s3: FakeS3
+) -> None:
+    """No row names it, so no screen, no removal and no retention clock would reach it."""
+    tenant_id, agent_id = await _tenant_with_published_agent()
+
+    async def _refused(*_args: Any, **_kwargs: Any) -> None:
+        raise RuntimeError("the save failed")
+
+    monkeypatch.setattr(uploads, "enqueue_ingest", _refused)
+    with pytest.raises(RuntimeError, match="the save failed"):
+        await _upload_pdf(tenant_id, agent_id)
+    assert not s3.objects
+
+
 # --- 1. Tenancy (hard rule 1) --------------------------------------------------------
 
 

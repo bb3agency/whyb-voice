@@ -31,6 +31,7 @@ from apps.api.core.schemas import Instant, Strict
 from apps.api.db.base import uuid7
 from apps.api.kb.curation import goes_live_without_review, requires_kb_curation
 from apps.api.kb.routes import RemovedOut, still_in_scripts
+from apps.api.kb.uploads import or_no_file
 from apps.api.teach import facts as fact_store
 from apps.api.teach import knows, questions, teaching, test_cases, try_chat
 from apps.api.teach import pinned as pinned_store
@@ -470,17 +471,18 @@ async def teach_upload(
         suffix=content_type.split("/")[-1][:8],
     )
     await store_kb_object(key=key, data=data, content_type=content_type)
-    started = await teaching.start_teaching(
-        session,
-        tenant_id=principal.tenant_id,
-        input_kind=kind,
-        words=None,
-        object_key=key,
-        content_type=content_type,
-        filename="voice-note",
-        teaching_id=teaching_id,
-        requested_by=principal.user_id,
-    )
+    async with or_no_file(key):
+        started = await teaching.start_teaching(
+            session,
+            tenant_id=principal.tenant_id,
+            input_kind=kind,
+            words=None,
+            object_key=key,
+            content_type=content_type,
+            filename="voice-note",
+            teaching_id=teaching_id,
+            requested_by=principal.user_id,
+        )
     return _teaching_out(started)
 
 

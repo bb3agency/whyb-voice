@@ -13,7 +13,9 @@ from uuid import UUID
 
 import pytest
 from apps.api.copilot import jobs
+from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
+from apps.api.first_run import service as first_run
 from apps.api.teach import teaching
 from apps.workers import interrupted_work
 from apps.workers.settings import CRON_JOBS
@@ -174,3 +176,70 @@ async def test_an_abandoned_voice_note_takes_its_sound_with_it() -> None:
             {"u": str(started.id)},
         )
     assert queued == 1
+
+
+async def _recording(tenant_id: UUID, *, status: str, age: timedelta) -> UUID:
+    """One spoken piece of the first run's brief, `age` after its row last moved."""
+    recording_id = uuid7()
+    async with tenant_session(tenant_id) as session:
+        await first_run.start_recording(
+            session,
+            tenant_id=tenant_id,
+            recording_id=recording_id,
+            language="te-IN",
+            object_key=f"kb-uploads/{tenant_id}/{recording_id}/brief.webm",
+            content_type="audio/webm",
+        )
+        await session.execute(
+            text("UPDATE first_run_recordings SET status = :s, updated_at = :at WHERE id = :id"),
+            {"s": status, "at": datetime.now(UTC) - age, "id": recording_id},
+        )
+    return recording_id
+
+
+async def _sound_dropped(tenant_id: UUID, recording_id: UUID) -> tuple[int, bool]:
+    """How many times its files were queued to be deleted, and whether its row names them."""
+    async with tenant_session(tenant_id) as session:
+        queued = await session.scalar(
+            text(
+                "SELECT count(*) FROM outbox_messages WHERE job = 'delete_kb_upload_objects' "
+                "AND payload->>'upload_id' = :u"
+            ),
+            {"u": str(recording_id)},
+        )
+        named = await session.scalar(
+            text("SELECT object_key IS NOT NULL FROM first_run_recordings WHERE id = :id"),
+            {"id": recording_id},
+        )
+    return int(queued or 0), bool(named)
+
+
+async def test_a_spoken_brief_nobody_will_hear_is_ended_and_its_sound_deleted() -> None:
+    """The owner's voice stayed until the account was erased: only a run that ended by itself
+    deleted it."""
+    tenant_id, _slug, _token = await _make_tenant()
+    crashed = await _recording(tenant_id, status="hearing", age=timedelta(hours=1))
+    unheard = await _recording(tenant_id, status="queued", age=timedelta(hours=7))
+    assert tenant_id in await interrupted_work.tenants_with_recent_work(datetime.now(UTC))
+
+    for _ in range(2):
+        await interrupted_work.end_interrupted_work({})
+
+    for recording_id in (crashed, unheard):
+        assert await _row(tenant_id, "first_run_recordings", recording_id) == ("failed", "crashed")
+        assert await _sound_dropped(tenant_id, recording_id) == (1, False)
+
+
+async def test_a_sound_the_store_would_not_delete_is_asked_for_again() -> None:
+    tenant_id, _slug, _token = await _make_tenant()
+    heard = await _recording(tenant_id, status="heard", age=timedelta(hours=1))
+    waiting = await _recording(tenant_id, status="queued", age=timedelta(hours=1))
+    being_heard = await _recording(tenant_id, status="hearing", age=timedelta(minutes=1))
+
+    await interrupted_work.end_interrupted_work({})
+
+    assert (await _row(tenant_id, "first_run_recordings", heard))[0] == "heard"
+    assert await _sound_dropped(tenant_id, heard) == (1, False)
+    for recording_id, status in ((waiting, "queued"), (being_heard, "hearing")):
+        assert (await _row(tenant_id, "first_run_recordings", recording_id))[0] == status
+        assert await _sound_dropped(tenant_id, recording_id) == (0, True)

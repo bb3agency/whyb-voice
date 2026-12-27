@@ -252,14 +252,16 @@ def due_for(row: Any, agents: list[UUID]) -> bool:
 
 #: A recording still `hearing` this long after it was claimed lost its worker: one
 #: transcription is `STT_TIMEOUT_S` (40 s), and a job cancelled mid-way is not retried while
-#: its claim is spent. It reads as failed so the screen stops waiting and the slot is free.
+#: its claim is spent. One still `queued` had its message given up on. Either reads as failed so
+#: the screen stops waiting and the slot is free; `workers/interrupted_work` ends the row and
+#: deletes its sound.
 HEARING_STALE_MINUTES: Final = 10
 
-#: `status <> 'failed'` for counting, with a dead `hearing` counted as the failure it is.
-_LIVE_RECORDING: Final = (
-    "status <> 'failed' AND NOT (status = 'hearing' "
-    "AND updated_at < now() - make_interval(mins => :stale))"
+_DEAD_RECORDING: Final = (
+    "(status IN ('queued', 'hearing') AND updated_at < now() - make_interval(mins => :stale))"
 )
+#: `status <> 'failed'` for counting, with a dead one counted as the failure it is.
+_LIVE_RECORDING: Final = f"status <> 'failed' AND NOT {_DEAD_RECORDING}"
 
 
 async def _recordings_used(session: AsyncSession, run_id: UUID) -> int:
@@ -568,10 +570,9 @@ async def read_recording(session: AsyncSession, recording_id: UUID) -> Recording
     row = (
         await session.execute(
             text(
-                "SELECT id, CASE WHEN status = 'hearing' AND updated_at < now() - "
-                "make_interval(mins => :stale) THEN 'failed' ELSE status END AS status, words, "
-                "CASE WHEN status = 'hearing' AND updated_at < now() - "
-                "make_interval(mins => :stale) THEN 'crashed' ELSE error_code END AS error_code "
+                f"SELECT id, CASE WHEN {_DEAD_RECORDING} THEN 'failed' ELSE status END AS status, "
+                f"words, CASE WHEN {_DEAD_RECORDING} THEN 'crashed' ELSE error_code END "
+                "AS error_code "
                 "FROM first_run_recordings WHERE id = :id"
             ),
             {"id": recording_id, "stale": HEARING_STALE_MINUTES},

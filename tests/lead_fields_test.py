@@ -482,18 +482,21 @@ async def test_a_failed_draft_may_be_asked_for_again(monkeypatch: pytest.MonkeyP
 
 
 @pytest.mark.rls
-async def test_a_draft_whose_worker_died_reads_failed_and_may_be_asked_for_again() -> None:
-    """A job killed or timed out after its claim is not retried, so `running` would stay
-    forever and the business could never be drafted."""
+@pytest.mark.parametrize("state", ["running", "queued"])
+async def test_a_draft_whose_worker_died_reads_failed_and_may_be_asked_for_again(
+    state: str,
+) -> None:
+    """A job killed or timed out after its claim is not retried, and one given up on never
+    claims at all: either would stay forever and the business could never be drafted."""
     tenant_id, _ = await _tenant("custom")
     await _request(tenant_id)
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text(
-                "UPDATE lead_field_drafts SET status = 'running', "
+                "UPDATE lead_field_drafts SET status = :state, "
                 "updated_at = now() - make_interval(mins => :m)"
             ),
-            {"m": lead_fields.DRAFT_STALE_MINUTES + 1},
+            {"state": state, "m": lead_fields.DRAFT_STALE_MINUTES + 1},
         )
         draft = await lead_fields.read_draft(session, tenant_id=tenant_id)
         assert draft is not None and draft.status == "failed"

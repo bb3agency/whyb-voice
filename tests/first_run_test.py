@@ -709,11 +709,12 @@ async def test_the_address_answer_sent_again_keeps_one_main_branch() -> None:
 # ------------------------------------------------------------------ the spoken brief
 
 
+@pytest.mark.parametrize("state", ["hearing", "queued"])
 async def test_a_recording_whose_worker_died_reads_failed_and_frees_its_slot(
-    s3: FakeS3,
+    state: str, s3: FakeS3
 ) -> None:
-    """A job cancelled while transcribing is not retried and its claim is spent, so
-    `hearing` would keep the screen waiting forever and hold one of the recording slots."""
+    """A job cancelled while transcribing is not retried and its claim is spent, and one given
+    up on never claims: the screen would wait forever and one of the slots stay taken."""
     from apps.api.first_run import service as first_run_service
 
     tenant_id = await _tenant()
@@ -729,10 +730,10 @@ async def test_a_recording_whose_worker_died_reads_failed_and_frees_its_slot(
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text(
-                "UPDATE first_run_recordings SET status = 'hearing', "
+                "UPDATE first_run_recordings SET status = :state, "
                 "updated_at = now() - make_interval(mins => :m) WHERE id = :id"
             ),
-            {"id": recording_id, "m": first_run_service.HEARING_STALE_MINUTES + 1},
+            {"state": state, "id": recording_id, "m": first_run_service.HEARING_STALE_MINUTES + 1},
         )
         run_id = (
             await session.execute(
@@ -918,6 +919,33 @@ async def test_a_fourth_recording_is_refused(s3: FakeS3) -> None:
         )
     assert fourth.json()["type"].endswith("/first_run_recordings_used")
     assert set(s3.objects) == kept, "the refused piece's audio is not kept"
+
+
+async def test_a_piece_that_could_not_be_saved_keeps_no_sound(
+    monkeypatch: pytest.MonkeyPatch, s3: FakeS3
+) -> None:
+    """The sound is stored before the row that names it: without the row nothing would ever
+    delete it."""
+    from apps.api.core.errors import ProblemError
+    from apps.api.first_run import service as first_run_service
+
+    tenant_id = await _tenant()
+    headers = await _owner(tenant_id)
+
+    async def _save_fails(*_args: Any, **_kwargs: Any) -> None:
+        assert s3.objects, "the sound was stored first"
+        raise ProblemError.conflict("save_failed", "The save failed.")
+
+    monkeypatch.setattr(first_run_service, "enqueue_outbox", _save_fails)
+    async with _client() as http:
+        refused = await http.post(
+            "/v1/first-run/recordings",
+            headers=headers,
+            files={"file": ("brief.webm", b"opus", "audio/webm")},
+            data={"language": "te-IN"},
+        )
+    assert refused.status_code == 409
+    assert not s3.objects
 
 
 # ------------------------------------------------------------------ "this number is mine"
