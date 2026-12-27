@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import time
 from collections.abc import Awaitable, Callable
 from contextvars import ContextVar, Token
 from dataclasses import dataclass
@@ -42,6 +43,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.context import Principal
+from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
 from apps.api.db.session import tenant_session
@@ -129,6 +131,44 @@ def _stop_key(run_id: UUID) -> str:
 
 #: Runs streaming in THIS process, so a stop that lands here takes effect without a poll.
 _LOCAL: dict[UUID, RunControl] = {}
+
+
+#: Answers one account may have under way in one process. The day's cap counts an answer once it is
+#: over, so sixty asked in one minute were all let in, on the model and the key that live calls
+#: answer with. A team of five has five.
+ANSWERS_AT_ONCE: Final = 10
+
+
+#: Admitted and not begun yet, by account: when each was let in. One whose person left first is
+#: forgotten after `_BEGINS_WITHIN_S`.
+_ADMITTED: dict[UUID, list[float]] = {}
+_BEGINS_WITHIN_S: Final = 10.0
+
+
+def admit_answer(tenant_id: UUID) -> None:
+    """Let one more answer in, or refuse. Nothing awaits between the count and the entry, so sixty
+    asked together are counted one by one. `RunControl.open` takes the entry over."""
+    since = time.monotonic() - _BEGINS_WITHIN_S
+    waiting = [at for at in _ADMITTED.get(tenant_id, []) if at > since]
+    under_way = len(waiting) + sum(run.tenant_id == tenant_id for run in _LOCAL.values())
+    if under_way >= ANSWERS_AT_ONCE:
+        _ADMITTED[tenant_id] = waiting
+        raise ProblemError(
+            kind="transient",
+            code="copilot_answers_under_way",
+            title="Too many questions at once",
+            detail=f"{ANSWERS_AT_ONCE} answers are being written for your account.",
+            remediation="Wait until one is done, then ask again.",
+            status=429,
+            headers={"Retry-After": "15"},
+        )
+    _ADMITTED[tenant_id] = [*waiting, time.monotonic()]
+
+
+def _begun(tenant_id: UUID | None) -> None:
+    waiting = _ADMITTED.pop(tenant_id, []) if tenant_id is not None else []
+    if tenant_id is not None and len(waiting) > 1:
+        _ADMITTED[tenant_id] = waiting[1:]
 
 
 class RunControl:
@@ -221,6 +261,7 @@ class RunControl:
         """Record the owner and start the stop poll. For a route whose `try` already has a
         `finally`, which calls `close`; everything else uses `async with`."""
         _LOCAL[self.run_id] = self
+        _begun(self.tenant_id)
         try:
             await get_redis().set(_owner_key(self.run_id), self.owner, ex=RUN_TTL_S)
         except Exception as exc:
@@ -329,6 +370,7 @@ __all__ = [
     "RunStoppedError",
     "StartedDraft",
     "activate",
+    "admit_answer",
     "checkpoint",
     "current",
     "deactivate",

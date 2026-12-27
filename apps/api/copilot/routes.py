@@ -407,6 +407,7 @@ async def ask_copilot(
             # THE ASSISTANT IS FREE, UP TO A DAILY FAIR-USE CAP (D-694). The platform brake
             # still applies; the monthly AI allowance and the wallet do not.
             await require_copilot_fair_use(gate_session, tenant_id=tenant_id)
+            run_control.admit_answer(tenant_id)
             # WHICH MODEL ANSWERS — the console's tier for this kind of question (D-694,
             # superseding D-478's "the account's own model" on this surface). A pure read
             # of settings; the rule is `model_tiers.route_tier`.

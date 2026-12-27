@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import math
+import weakref
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -1449,7 +1450,8 @@ class PipecatEngine:
             if koyal_voice_of(voice_id) is not None
             else cartesia_voices.speak
         )
-        audio = await speak(voice_id=voice_id, text=text, language=language, tuning=tuning)
+        async with _sample_place():
+            audio = await speak(voice_id=voice_id, text=text, language=language, tuning=tuning)
         # A Clear voice of Sarvam's or Gnani's has no volume of its own to ask for.
         volume = tuning.volume if tuning is not None else None
         heard = volume if speak in (cartesia_voices.speak, koyal_voices.speak) else None
@@ -1457,6 +1459,19 @@ class PipecatEngine:
 
     async def list_voices(self) -> EngineVoiceListing:
         raise engine_lacks("tts", engine=self.name)
+
+
+#: Samples spoken at once in one process. They are spoken on the keys live calls speak with, whose
+#: companies allow an account only so many requests at a time, and one press asks for several. A
+#: person hears a sample a moment later; a caller would hear a gap.
+SAMPLES_AT_ONCE: Final = 2
+_sample_places: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def _sample_place() -> asyncio.Semaphore:
+    return _sample_places.setdefault(asyncio.get_running_loop(), asyncio.Semaphore(SAMPLES_AT_ONCE))
 
 
 _STATUSES: Final[frozenset[object]] = frozenset(
