@@ -137,7 +137,8 @@ _AGENT_CHARS_PER_CALL: Final[str] = (
     "LEFT JOIN LATERAL (SELECT count(*) AS turns, "
     "COALESCE(SUM(length(COALESCE(tt.text_redacted, tt.text))) "
     "FILTER (WHERE tt.speaker = :agent), 0) AS agent_chars "
-    "FROM transcript_turns tt WHERE tt.call_id = c.id) t ON true "
+    # The transcript is read only where the call's own count is missing: it is the longer read.
+    "FROM transcript_turns tt WHERE tt.call_id = c.id AND e.chars IS NULL) t ON true "
     "WHERE c.duration_s > 0 AND (e.chars IS NOT NULL OR t.turns > 0) "
     "AND NOT COALESCE(e.person_took_it, false)"
 )
