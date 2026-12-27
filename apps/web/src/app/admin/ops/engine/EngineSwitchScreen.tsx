@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeftRight, AudioLines, Hash, History, LifeBuoy, ListChecks } from "lucide-react";
 
+import { useAdminAccess } from "@/app/admin/access";
 import { lastCallWords } from "@/app/admin/lastCall";
 import { CampaignTop } from "@/app/c/[slug]/campaigns/CampaignTop";
 import { FoldGroup, FoldSection } from "@/app/c/[slug]/campaigns/FoldSection";
-import { ReadFailure } from "@/components/admin/readFailure";
+import { ReadFailure, Refused } from "@/components/admin/readFailure";
 import { Checklist } from "@/components/console/checklist";
 import { InfoTip } from "@/components/console/infoTip";
 import { PageStack, Panel } from "@/components/console/panel";
@@ -47,10 +48,21 @@ import { SwitchProgress } from "./SwitchProgress";
  */
 export function EngineSwitchScreen() {
   const query = useEngineSwitch();
+  const access = useAdminAccess("platform:config", "switch the voice engine");
   // A read that fails keeps the last answer. It is put out of sight, because "ready" from a minute
   // ago is exactly what nobody should switch on, but not taken down: the switch may be open with
   // its reason typed, and the server checks everything again.
   const state = query.data;
+  if (access.refused) {
+    return (
+      <PageStack>
+        <CampaignTop list />
+        <Panel>
+          <Refused reason={access.reason} />
+        </Panel>
+      </PageStack>
+    );
+  }
   return (
     <PageStack>
       <CampaignTop list />
