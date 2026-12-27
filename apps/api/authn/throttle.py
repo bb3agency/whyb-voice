@@ -69,6 +69,7 @@ from uuid import UUID
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.ratelimit import Decision, too_many_requests
 from apps.api.core.redis import get_redis
 
 log = get_logger(__name__)
@@ -76,6 +77,9 @@ log = get_logger(__name__)
 #: Redis namespace. Distinct from `ratelimit.KEY_PREFIX` so the two mechanisms cannot
 #: collide and so an operator reading `KEYS whyb:authn:*` sees exactly one thing.
 KEY_PREFIX: Final = "whyb:authn:fail"
+
+#: How long a person is asked to wait when Redis did not answer: a restart takes seconds.
+_UNCOUNTED_RETRY_S: Final = 30
 
 
 @dataclass(frozen=True, slots=True)
@@ -193,6 +197,17 @@ def _refused(budget: Budget, retry_after_s: int) -> ProblemError:
     )
 
 
+def _uncounted(budget: Budget) -> ProblemError:
+    """No counter could be reached, so nothing is verified (module docstring). The person has made
+    no attempt too many, so they are not told they have, nor to wait out a window: the request
+    limiter's own answer for the same outage (503) is given instead. It is the same for a known
+    and an unknown account, because both reach a budget first."""
+    log.warning("authn_throttle_unavailable", extra={"budget": budget.name})
+    return too_many_requests(
+        Decision(allowed=False, retry_after_s=_UNCOUNTED_RETRY_S, reason="unavailable")
+    )
+
+
 #: Refuse when the budget is spent, otherwise count this attempt — in ONE server-side step.
 #:
 #: The alternative is a read (`GET`) before the verification and an `INCR` after it, which is
@@ -240,8 +255,7 @@ async def reserve(budget: Budget, *, realm: str, subject_id: UUID) -> int:
     except Exception:
         # FAIL CLOSED. See the module docstring: with no counter, nothing bounds guessing,
         # and an authentication endpoint that is down beats one that is open.
-        log.warning("authn_throttle_unavailable", extra={"budget": budget.name})
-        raise _refused(budget, budget.window_s) from None
+        raise _uncounted(budget) from None
     if int(admitted):
         count = int(value)
         log.info(
@@ -335,8 +349,7 @@ async def reserve_password(*, realm: str, subject_id: UUID, source: str | None) 
             str(PASSWORD_ACCOUNT_CEILING.window_s),
         )
     except Exception:
-        log.warning("authn_throttle_unavailable", extra={"budget": PASSWORD_BUDGET.name})
-        raise _refused(PASSWORD_BUDGET, PASSWORD_BUDGET.window_s) from None
+        raise _uncounted(PASSWORD_BUDGET) from None
     if int(result[0]):
         here, account = int(result[1]), int(result[2])
         log.info(

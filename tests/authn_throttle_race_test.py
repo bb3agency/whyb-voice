@@ -183,8 +183,36 @@ async def test_an_unreachable_counter_refuses_rather_than_verifying(
 
     with pytest.raises(ProblemError) as refused:
         await service.sign_in(realm=REALM, email=email, password=PASSWORD, ip=None)
-    assert refused.value.code == "too_many_attempts"
-    assert refused.value.status == 429
+    # Nobody made too many attempts, so nobody is told they did or to wait a quarter of an hour.
+    assert (refused.value.code, refused.value.status) == ("rate_limit_unavailable", 503)
+    assert refused.value.headers is not None
+    assert int(refused.value.headers["Retry-After"]) <= 60
+
+
+@pytest.mark.asyncio
+async def test_an_unreachable_counter_reads_the_same_for_a_code_and_for_nobody(
+    live_user: tuple[uuid.UUID, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The known and the unknown address, a password, a code and a reset: one answer."""
+    user_id, email = live_user
+
+    class _Down:
+        async def eval(self, *_args: object) -> object:
+            raise ConnectionError("redis unreachable")
+
+    monkeypatch.setattr(throttle, "get_redis", lambda: _Down())
+    said = set()
+    for asked in (
+        service.sign_in(realm=REALM, email=email, password=PASSWORD, ip=None),
+        service.sign_in(realm=REALM, email="nobody@example.com", password=PASSWORD, ip=None),
+        throttle.reserve(throttle.OTP_BUDGET, realm=REALM, subject_id=user_id),
+        throttle.reserve(throttle.RESET_BUDGET, realm=REALM, subject_id=user_id),
+    ):
+        with pytest.raises(ProblemError) as refused:
+            await asked
+        said.add((refused.value.code, refused.value.status, str(refused.value.detail)))
+    assert len(said) == 1, said
+    assert "attempt" not in said.pop()[2]
 
 
 ATTACKER_IP = "198.51.100.23"
