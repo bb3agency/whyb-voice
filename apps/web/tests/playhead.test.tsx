@@ -7,16 +7,20 @@ import { expect, it, vi } from "vitest";
 import { KeyMomentsCard } from "@/app/c/[slug]/calls/[callId]/KeyMomentsCard";
 import { TranscriptCard } from "@/app/c/[slug]/calls/[callId]/TranscriptCard";
 import type { CallDetail } from "@/lib/api/client";
+import type { CallMoment } from "@/lib/callMoments";
 import { createPlayhead, type Playhead } from "@/lib/playhead";
 
 type Turn = NonNullable<CallDetail["transcript"]>[number];
-const turns = Array.from({ length: 300 }, (_, i) => ({
+const turns = Array.from({ length: 300 }, (_, i): Turn => ({
   idx: i,
   speaker: i % 2 ? "caller" : "agent",
   text: `Line ${i}`,
   start_ms: i * 5000,
-  end_ms: i * 5000 + 4000,
-})) as unknown as Turn[];
+  start_approximate: false,
+  likely_cut_off: false,
+  phone_company: false,
+  redacted: false,
+}));
 const detail = { status: "completed", summary_state: "ready", translation_state: "not_needed", language: "en-IN", agent_name: "Asha", lead_name: "Ravi" } as const;
 const access = { allowed: true, reason: null, unknown: false } as never;
 const nothing = () => undefined;
@@ -66,7 +70,9 @@ it("still lights the line that was pressed, and plays from it", () => {
 
 it("lights the key moment being played", () => {
   const playhead = createPlayhead();
-  const moments = [10_000, 60_000].map((at_ms, i) => ({ turn_idx: i, kind: `k${i}`, at_ms, label: `Moment ${i}`, category: "details", precision: "exact" })) as unknown as CallDetail["moments"];
+  const moments = [10_000, 60_000].map((at_ms, i): CallMoment => ({
+    turn_idx: i, kind: "field_captured", at_ms, label: `Moment ${i}`, category: "details", precision: "exact", source: "derived", importance: 1,
+  }));
   const commits = vi.fn();
   function Card() {
     const [held] = useState(playhead);
