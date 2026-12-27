@@ -1,15 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import { memo } from "react";
 import { CircleAlert, CircleCheck } from "lucide-react";
 
 import { SwipeActions } from "@/components/arc/swipe-actions";
-import type { FollowUpActions, FollowUpTarget } from "@/components/calls/followUpActions";
+import type { FeedbackStatus } from "@/components/arc/feedback";
+import type { FollowUpActions, FollowUpTarget, RowActions } from "@/components/calls/followUpActions";
 import { LiveDot } from "@/components/console/liveCalls";
 import { NO_CONTROL, PERSON_NAME, PersonList, PersonRow } from "@/components/console/personRow";
 import { formatDuration } from "@/components/ui";
 import { callTitle, callbackOverdue } from "@/lib/callReview";
 import type { ReadAheadProps } from "@/lib/readAhead";
+import { thisMinute } from "@/lib/serverClock";
 import { hourOf } from "@/lib/shortWhen";
 
 import { CallResult, LiveResult, TestCallTag, UnopenedFacts, callAt, isLive, wayWord } from "./callColumns";
@@ -44,67 +47,97 @@ export function CallsPhoneList({
 }) {
   return (
     <PersonList label="Calls, newest first" hint="Swipe a call right to call back, left for more.">
-      {rows.map((call) => {
-        const live = call.live ?? null;
-        const running = live?.state === "live";
-        const at = callAt(call);
-        const title = callTitle(call);
-        const waits = live ? null : <Waits call={call} />;
-        // A call nobody answered has no length: its hour stands there, which its own page may not say.
-        const side = running ? (
-          <LiveLength startedAt={live.startedAt} />
-        ) : live ? null : call.duration_s ? (
-          waitsOn(call) ? null : formatDuration(call.duration_s)
-        ) : (
-          hourOf(at)
-        );
-        const row = (
-          <PersonRow
-            name={
-              <span className="flex min-w-0 items-baseline gap-2">
-                <span className="sr-only">{wayWord(call)}:</span>
-                {(call.opens ?? true) ? (
-                  <Link href={callHref(call.id)} {...readAhead?.(call.id)} title={title} className={PERSON_NAME}>
-                    {title}
-                  </Link>
-                ) : (
-                  <span title={title} className="block min-w-0 truncate text-body font-semibold text-ink">
-                    {title}
-                  </span>
-                )}
-                {call.test_call && <TestCallTag />}
-              </span>
-            }
-            when={running ? { words: "Now" } : { at }}
-            side={side}
-          >
-            {(live ? running : isLive(call)) && <LiveDot />}
-            {live ? <LiveResult live={live} /> : <CallResult call={call} oneLine />}
-            {waits}
-            <UnopenedFacts call={call} />
-          </PersonRow>
-        );
-        if (running)
-          return (
-            <li key={call.id} className="relative isolate flex items-center bg-brand-soft/40">
-              <LiveSheen />
-              <div className="min-w-0 flex-1">{row}</div>
-              {NO_CONTROL}
-            </li>
-          );
-        const target = targetOf(call);
-        const { primary, secondary } = actions.actionsFor(target);
-        return (
-          <li key={call.id}>
-            <SwipeActions label={target.name} primary={primary} secondary={secondary} ends="primary">
-              {row}
-            </SwipeActions>
-          </li>
-        );
-      })}
+      {rows.map((call) => (
+        <CallRow
+          key={call.id}
+          call={call}
+          callHref={callHref}
+          readAhead={readAhead}
+          actions={actions.rows}
+          marking={actions.marking(targetOf(call))}
+          targetOf={targetOf}
+          minute={thisMinute()}
+        />
+      ))}
     </PersonList>
   );
 }
+
+/** Drawn again only when something it was handed changes: a hundred stand under every filter and dialog of
+ *  the page. `minute` is what its words go by ("Yesterday", "Overdue"). */
+const CallRow = memo(function CallRow({
+  call,
+  callHref,
+  readAhead,
+  actions,
+  marking,
+  targetOf,
+}: {
+  call: LogCall;
+  callHref: (id: string) => string;
+  readAhead?: (id: string) => ReadAheadProps;
+  actions: RowActions;
+  marking: FeedbackStatus | undefined;
+  targetOf: (call: LogCall) => FollowUpTarget;
+  minute: number;
+}) {
+  const live = call.live ?? null;
+  const running = live?.state === "live";
+  const at = callAt(call);
+  const title = callTitle(call);
+  const waits = live ? null : <Waits call={call} />;
+  // A call nobody answered has no length: its hour stands there, which its own page may not say.
+  const side = running ? (
+    <LiveLength startedAt={live.startedAt} />
+  ) : live ? null : call.duration_s ? (
+    waitsOn(call) ? null : formatDuration(call.duration_s)
+  ) : (
+    hourOf(at)
+  );
+  const row = (
+    <PersonRow
+      name={
+        <span className="flex min-w-0 items-baseline gap-2">
+          <span className="sr-only">{wayWord(call)}:</span>
+          {(call.opens ?? true) ? (
+            <Link href={callHref(call.id)} {...readAhead?.(call.id)} title={title} className={PERSON_NAME}>
+              {title}
+            </Link>
+          ) : (
+            <span title={title} className="block min-w-0 truncate text-body font-semibold text-ink">
+              {title}
+            </span>
+          )}
+          {call.test_call && <TestCallTag />}
+        </span>
+      }
+      when={running ? { words: "Now" } : { at }}
+      side={side}
+    >
+      {(live ? running : isLive(call)) && <LiveDot />}
+      {live ? <LiveResult live={live} /> : <CallResult call={call} oneLine />}
+      {waits}
+      <UnopenedFacts call={call} />
+    </PersonRow>
+  );
+  if (running)
+    return (
+      <li className="relative isolate flex items-center bg-brand-soft/40">
+        <LiveSheen />
+        <div className="min-w-0 flex-1">{row}</div>
+        {NO_CONTROL}
+      </li>
+    );
+  const target = targetOf(call);
+  const { primary, secondary } = actions.actionsFor(target, marking);
+  return (
+    <li>
+      <SwipeActions label={target.name} primary={primary} secondary={secondary} ends="primary">
+        {row}
+      </SwipeActions>
+    </li>
+  );
+});
 
 const waitsOn = (call: LogCall) =>
   callbackOverdue(call.callback) || Boolean(call.follow_up_state) || call.outcome_tag === "needs_you";

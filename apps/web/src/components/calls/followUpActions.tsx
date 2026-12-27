@@ -24,11 +24,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Clock, LoaderCircle, MessageCircle, PhoneOutgoing, Tag } from "lucide-react";
 
-import { ActionButton, failureToast, retryCanCure, useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, failureToast, retryCanCure, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import type { GroupAction } from "@/components/arc/button-group";
 import type { MenuItem } from "@/components/arc/menu";
 import type { SwipeAction } from "@/components/arc/swipe-actions";
@@ -219,7 +219,22 @@ type Dialog = { kind: "mark"; target: FollowUpTarget } | { kind: "whatsapp"; tar
 
 type ActionSet = { primary: SwipeAction; secondary: SwipeAction[] };
 
+/**
+ * A row's actions for a long list. These stay the same functions until who may act, or who rings, changes,
+ * so a row that is handed them is drawn again only for its own reasons; how its mark is getting on
+ * (`FollowUpActions.marking`) is handed to it apart.
+ */
+export type RowActions = {
+  actionsFor: (target: FollowUpTarget, marking: FeedbackStatus | undefined) => ActionSet;
+  menuItems: (target: FollowUpTarget, marking: FeedbackStatus | undefined) => MenuItem[];
+  groupActions: (target: FollowUpTarget, marking: FeedbackStatus | undefined) => GroupAction[];
+  callHref: (target: FollowUpTarget) => string;
+};
+
 export type FollowUpActions = {
+  rows: RowActions;
+  /** How far the last mark made on this row or record has come; undefined for any other. */
+  marking: (target: FollowUpTarget) => FeedbackStatus | undefined;
   /** The swipe's actions for one row: right = primary, left = the rest. */
   actionsFor: (target: FollowUpTarget) => ActionSet;
   /** The same actions as ⋯ menu items, for a row on a desktop. */
@@ -244,7 +259,8 @@ export function useFollowUpActions(
     dialerFor,
     noDialerReason = NO_DIALER_REASON,
   }: {
-    /** The agent that places a call for this row, or null when none can. */
+    /** The agent that places a call for this row, or null when none can. The same function while the
+     *  answers are the same, or every row is drawn again (`RowActions`). */
     dialerFor: (target: FollowUpTarget) => Dialer | null;
     noDialerReason?: string;
   },
@@ -274,14 +290,18 @@ export function useFollowUpActions(
   // --- call now, call back later: both open Make a call, the one form (founder, 5 Nov 2026) ---
   // By the LEAD, with this screen's agent, as these buttons always dialled; following up a
   // call's own conversation is the call screen's "Call back" (`?call=`).
-  const callHref = (target: FollowUpTarget, later = false) =>
-    href(
-      makeCallHref(session.orgSlug, {
-        lead: target.leadId ?? undefined,
-        agent: dialerFor(target)?.id,
-        later,
-      }),
-    );
+  const { orgSlug } = session;
+  const callHref = useCallback(
+    (target: FollowUpTarget, later = false) =>
+      href(
+        makeCallHref(orgSlug, {
+          lead: target.leadId ?? undefined,
+          agent: dialerFor(target)?.id,
+          later,
+        }),
+      ),
+    [href, orgSlug, dialerFor],
+  );
 
   // --- mark (and its undo, kept apart so an undo's toast does not offer another undo) ---
   const conflict = (error: unknown, fallback: string, retry: () => void) => {
@@ -379,97 +399,76 @@ export function useFollowUpActions(
   });
 
   // --- the actions ---
-  const leadless = "No lead from this call, so no one to contact.";
-  const forTarget = (target: FollowUpTarget) => {
-    const dialer = dialerFor(target);
-    const callDisabledHint = !target.leadId
-      ? leadless
-      : !mayDispatch.allowed
-        ? (mayDispatch.reason ?? undefined)
-        : !dialer
-          ? noDialerReason
-          : undefined;
-    const callNow: SwipeAction = {
-      id: "call",
-      label: target.callId ? "Call back" : "Call now",
-      icon: <PhoneOutgoing className="h-4 w-4" />,
-      disabled: callDisabledHint !== undefined,
-      hint: callDisabledHint,
-      onSelect: () => {
-        if (target.leadId && dialer) router.push(callHref(target));
+  const { reset: resetSend } = sendMutation;
+  const [callHeld, callWhy] = [!mayDispatch.allowed, mayDispatch.reason ?? undefined];
+  const [markHeld, markWhy] = [!mayWrite.allowed, mayWrite.reason ?? undefined];
+  const [bookHeld, bookWhy] = [!mayBook.allowed, mayBook.reason ?? undefined];
+  const [sendHeld, sendWhy] = [!maySend.allowed, maySend.reason ?? undefined];
+  const rows = useMemo<RowActions>(() => {
+    const leadless = "No lead from this call, so no one to contact.";
+    const forTarget = (target: FollowUpTarget, marking: FeedbackStatus | undefined) => {
+      const dialer = dialerFor(target);
+      const callDisabledHint = !target.leadId ? leadless : callHeld ? callWhy : !dialer ? noDialerReason : undefined;
+      const callNow: SwipeAction = {
+        id: "call",
+        label: target.callId ? "Call back" : "Call now",
+        icon: <PhoneOutgoing className="h-4 w-4" />,
+        disabled: callDisabledHint !== undefined,
+        hint: callDisabledHint,
+        onSelect: () => {
+          if (target.leadId && dialer) router.push(callHref(target));
+        },
+      };
+      const markHint = markHeld ? markWhy : target.callId || target.leadId ? undefined : leadless;
+      const mark: SwipeAction = {
+        id: "mark",
+        label: "Mark",
+        icon: <Tag className="h-4 w-4" />,
+        disabled: markHint !== undefined,
+        hint: markHint,
+        status: marking,
+        onSelect: () => setDialog({ kind: "mark", target }),
+      };
+      const laterHint = !target.leadId ? leadless : bookHeld ? bookWhy : undefined;
+      const sendHint = !target.leadId ? leadless : sendHeld ? sendWhy : undefined;
+      const laterAction: SwipeAction = {
+        id: "later",
+        // Two short words: the swipe's button is 76px wide. The menu and header say it in full.
+        label: "Call later",
+        icon: <Clock className="h-4 w-4" />,
+        disabled: laterHint !== undefined,
+        hint: laterHint,
+        onSelect: () => {
+          if (target.leadId) router.push(callHref(target, true));
+        },
+      };
+      const whatsapp: SwipeAction = {
+        id: "whatsapp",
+        label: "Send WhatsApp",
+        icon: <MessageCircle className="h-4 w-4" />,
+        disabled: sendHint !== undefined,
+        hint: sendHint,
+        onSelect: () => {
+          resetSend();
+          setDialog({ kind: "whatsapp", target });
+        },
+      };
+      return { callNow, mark, laterAction, whatsapp };
+    };
+    return {
+      actionsFor: (target, marking) => {
+        const a = forTarget(target, marking);
+        return { primary: a.callNow, secondary: [a.mark, a.laterAction, a.whatsapp] };
       },
-    };
-    const markHint = target.callId ? undefined : !target.leadId ? leadless : undefined;
-    const markWrite = !mayWrite.allowed ? (mayWrite.reason ?? undefined) : markHint;
-    const mark: SwipeAction = {
-      id: "mark",
-      label: "Mark",
-      icon: <Tag className="h-4 w-4" />,
-      disabled: markWrite !== undefined,
-      hint: markWrite,
-      status: target.callId
-        ? markCall.variables?.callId === target.callId ? callMark.status : undefined
-        : markLead.variables?.leadId === target.leadId ? leadMark.status : undefined,
-      onSelect: () => setDialog({ kind: "mark", target }),
-    };
-    const heldBy = (access: typeof mayDispatch) =>
-      !target.leadId ? leadless : !access.allowed ? (access.reason ?? undefined) : undefined;
-    const laterHint = heldBy(mayBook);
-    const sendHint = heldBy(maySend);
-    const laterAction: SwipeAction = {
-      id: "later",
-      // Two short words: the swipe's button is 76px wide. The menu and header say it in full.
-      label: "Call later",
-      icon: <Clock className="h-4 w-4" />,
-      disabled: laterHint !== undefined,
-      hint: laterHint,
-      onSelect: () => {
-        if (target.leadId) router.push(callHref(target, true));
-      },
-    };
-    const whatsapp: SwipeAction = {
-      id: "whatsapp",
-      label: "Send WhatsApp",
-      icon: <MessageCircle className="h-4 w-4" />,
-      disabled: sendHint !== undefined,
-      hint: sendHint,
-      onSelect: () => {
-        sendMutation.reset();
-        setDialog({ kind: "whatsapp", target });
-      },
-    };
-    return { callNow, mark, laterAction, whatsapp };
-  };
-
-  const actionsFor = (target: FollowUpTarget): ActionSet => {
-    const a = forTarget(target);
-    return { primary: a.callNow, secondary: [a.mark, a.laterAction, a.whatsapp] };
-  };
-  /** Where there is room for a label's every word: the ⋯ menu and a record's header. */
-  const inFull = (target: FollowUpTarget): SwipeAction[] => {
-    const a = forTarget(target);
-    return [
-      a.callNow,
-      { ...a.mark, label: target.callId ? "Mark this call" : "Mark this lead" },
-      { ...a.laterAction, label: "Call back later" },
-      a.whatsapp,
-    ];
-  };
-  const menuItems = (target: FollowUpTarget): MenuItem[] => {
-    return inFull(target).map(
-      (action) => ({
+      menuItems: (target, marking) => inFull(target, forTarget(target, marking)).map((action) => ({
         id: action.id,
         label: action.label,
         icon: action.icon,
         disabled: action.disabled || action.status === "pending",
         hint: action.hint,
         onSelect: action.onSelect,
-      }),
-    );
-  };
-  const groupActions = (target: FollowUpTarget): GroupAction[] => {
-    return inFull(target).map(
-      (action) => ({
+      })),
+      groupActions: (target, marking) => inFull(target, forTarget(target, marking)).map((action) => ({
         id: action.id,
         label: action.label,
         icon: action.icon,
@@ -477,9 +476,14 @@ export function useFollowUpActions(
         status: action.status,
         disabled: action.disabled,
         hint: action.hint,
-      }),
-    );
-  };
+      })),
+      callHref: (target) => callHref(target),
+    };
+  }, [dialerFor, noDialerReason, callHref, router, resetSend, callHeld, callWhy, markHeld, markWhy, bookHeld, bookWhy, sendHeld, sendWhy]);
+  const marking = (target: FollowUpTarget) =>
+    target.callId
+      ? markCall.variables?.callId === target.callId ? callMark.status : undefined
+      : markLead.variables?.leadId === target.leadId ? leadMark.status : undefined;
 
   const dialogs = dialog ? (
     dialog.kind === "mark" ? (
@@ -517,12 +521,27 @@ export function useFollowUpActions(
   ) : null;
 
   return {
-    actionsFor,
-    menuItems,
-    groupActions,
-    callHref: (target) => callHref(target),
+    rows,
+    marking,
+    actionsFor: (target) => rows.actionsFor(target, marking(target)),
+    menuItems: (target) => rows.menuItems(target, marking(target)),
+    groupActions: (target) => rows.groupActions(target, marking(target)),
+    callHref: rows.callHref,
     dialogs,
   };
+}
+
+/** Where there is room for a label's every word: the ⋯ menu and a record's header. */
+function inFull(
+  target: FollowUpTarget,
+  a: Record<"callNow" | "mark" | "laterAction" | "whatsapp", SwipeAction>,
+): SwipeAction[] {
+  return [
+    a.callNow,
+    { ...a.mark, label: target.callId ? "Mark this call" : "Mark this lead" },
+    { ...a.laterAction, label: "Call back later" },
+    a.whatsapp,
+  ];
 }
 
 // --- the dialogs --------------------------------------------------------------------------

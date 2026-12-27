@@ -7,13 +7,14 @@
 // because the consoles' rows wrap, hold controls and change height, which upstream's
 // fixed-height absolutely-positioned rows cannot.
 
-import { Fragment, isValidElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, isValidElement, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
 import { NewItemsPill } from "@/components/interior/new-items-pill";
 import { continuesFrom, useArrivals } from "@/components/live/arrivals";
 import { FIELD, ScrollRegion } from "@/components/ui";
+import { thisMinute } from "@/lib/serverClock";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 
 import { useInPanel } from "./panel";
@@ -399,6 +400,121 @@ function SelectAll({ checked, mixed, label, onChange }: { checked: boolean; mixe
   );
 }
 
+const ticksArePinned = <T,>(columns: DataColumn<T>[], ticks: boolean) => ticks && columns[0]?.pin === "left-0";
+const pinOf = <T,>(column: DataColumn<T>, index: number, pinnedTicks: boolean) =>
+  column.pin ? (index === 0 && pinnedTicks ? PIN_AFTER_TICKS : PIN[column.pin]) : "";
+
+type RowProps<T> = {
+  id: string;
+  row: T;
+  columns: DataColumn<T>[];
+  arriving: boolean;
+  /** The ids of the columns whose value just changed, joined. */
+  flashing: string;
+  className: string;
+  /** The table has tick boxes; this row has one when it has a label for it. */
+  ticks: boolean;
+  chosen: boolean;
+  tickLabel: string | undefined;
+  tickStop: boolean;
+  onTick: (id: string) => void;
+  onTickKey: (event: KeyboardEvent<HTMLInputElement>, id: string) => void;
+  onReached: (id: string) => void;
+  /** What a cell that says how long ago goes by. */
+  minute: number;
+};
+
+/**
+ * One row, drawn again only when something it is handed changes. That is worth having while `columns` is the
+ * same array between draws (made outside the component, or by `useMemo`): then typing in a search box, ticking
+ * a row or opening a filter leaves the other rows alone.
+ */
+const Row = memo(function Row<T>({
+  id,
+  row,
+  columns,
+  arriving,
+  flashing,
+  className,
+  ticks,
+  chosen,
+  tickLabel,
+  tickStop,
+  onTick,
+  onTickKey,
+  onReached,
+}: RowProps<T>) {
+  const pinnedTicks = ticksArePinned(columns, ticks);
+  const cornered = columns.some((column) => column.card === "corner");
+  const halves = columns.some((column) => column.card === "half");
+  const flashed = flashing === "" ? [] : flashing.split("\u0000");
+  return (
+    <motion.tr
+      variants={ROW_EXIT}
+      exit="leave"
+      onFocus={ticks ? () => onReached(id) : undefined}
+      className={`relative transition-colors duration-(--duration-fast) ease-out group/row ${CARD_ROW} ${halves ? HALVES : ""} ${
+        arriving ? "live-arrive" : ""
+      } ${chosen ? "bg-brand-soft/60" : "hover:bg-ink/[0.04]"} ${className}`}
+    >
+      {ticks ? (
+        <td
+          className={`${pinnedTicks ? `${PINNED} sm:left-0 ${chosen ? PIN_CHOSEN : ""}` : "relative z-raised"} w-10 px-3 py-3 align-middle max-sm:absolute max-sm:right-3 max-sm:top-3 max-sm:w-auto max-sm:p-0 max-sm:touch:right-0 max-sm:touch:top-0`}
+        >
+          {tickLabel === undefined ? null : (
+            <label className="inline-flex cursor-pointer items-center align-middle touch:min-h-11 touch:min-w-11 touch:justify-center">
+              <input
+                type="checkbox"
+                data-tick
+                tabIndex={tickStop ? 0 : -1}
+                onKeyDown={(event) => onTickKey(event, id)}
+                aria-label={tickLabel}
+                checked={chosen}
+                onChange={() => onTick(id)}
+                className={CHECKBOX}
+              />
+            </label>
+          )}
+        </td>
+      ) : null}
+      {columns.map((column, index) => {
+        // The first cell names its row, so a screen reader says whose figure or button the next ones are.
+        const Cell = index === 0 ? "th" : "td";
+        return (
+          <Cell
+            key={column.id}
+            scope={index === 0 ? "row" : undefined}
+            data-label={column.header}
+            data-hide={column.hideBelow}
+            className={`px-3 py-3 align-middle ${column.align === "right" ? "text-right" : index === 0 ? "text-left" : ""} ${
+              index === 0 && !column.className?.includes("font-") ? "font-normal" : ""
+            } ${
+              index === 0 && column.card !== "none"
+                ? // Clear of the tick box, which stands in the card's top corner.
+                  `${CARD_TITLE} ${ticks && cornered ? "max-sm:pr-22" : ticks || cornered ? "max-sm:pr-10" : ""}`
+                : `${cardOf(column)} ${ticks && column.card === "corner" ? "max-sm:right-8 max-sm:touch:right-11" : ""}`
+            } ${column.hideBelow ? HIDE[column.hideBelow] : ""} ${column.width ? WIDTH[column.width] : ""} ${pinOf(column, index, pinnedTicks)} ${column.card === "half" ? "" : halves ? "max-sm:col-span-2" : ""} ${
+              column.pin && chosen ? PIN_CHOSEN : ""
+            } ${column.className ?? ""}`}
+          >
+            {column.flash ? (
+              <span
+                className={`-mx-1 inline-block max-w-full rounded-[4px] px-1 align-middle ${
+                  flashed.includes(column.id) ? "value-flash" : ""
+                }`}
+              >
+                {column.cell(row)}
+              </span>
+            ) : (
+              together(column.cell(row))
+            )}
+          </Cell>
+        );
+      })}
+    </motion.tr>
+  );
+}) as <T>(props: RowProps<T>) => ReactNode;
+
 /**
  * THE CONSOLE'S DATA TABLE. Sortable headers (`aria-sort`, a polite status naming the
  * order), rows that can carry a single link stretched over the row (UX-DOCTRINE §4: one
@@ -501,19 +617,18 @@ export function DataTable<T>({
     else for (const id of choosable) next.add(id);
     selection.onChange(next);
   };
-  const toggleRow = (id: string) => {
-    if (!selection) return;
-    const next = new Set(selection.selected);
+  // Held for the rows, which are handed the same two functions while the table is on the page.
+  const now = useRef({ selection, tickIds: [] as string[] });
+  const toggleRow = useCallback((id: string) => {
+    const ticking = now.current.selection;
+    if (!ticking) return;
+    const next = new Set(ticking.selected);
     if (next.has(id)) next.delete(id);
     else next.add(id);
-    selection.onChange(next);
-  };
+    ticking.onChange(next);
+  }, []);
   const span = columns.length + (selection ? 1 : 0);
-  const pinnedTicks = selection !== undefined && columns[0]?.pin === "left-0";
-  const pinOf = (column: DataColumn<T>, index: number) =>
-    column.pin ? (index === 0 && pinnedTicks ? PIN_AFTER_TICKS : PIN[column.pin]) : "";
-  const cornered = columns.some((column) => column.card === "corner");
-  const halves = columns.some((column) => column.card === "half");
+  const pinnedTicks = ticksArePinned(columns, selection !== undefined);
   const selectAll = selection ? (
     <SelectAll
       checked={choosable.length > 0 && chosenHere === choosable.length}
@@ -532,14 +647,19 @@ export function DataTable<T>({
   const [tickRow, setTickRow] = useState<string | null>(null);
   const tickIds = selection ? ordered.filter((row) => !canSelect || canSelect(row)).map(getRowId) : [];
   const tickStop = tickRow !== null && tickIds.includes(tickRow) ? tickRow : tickIds[0];
-  const moveTick = (event: KeyboardEvent<HTMLInputElement>, id: string) => {
-    const at = tickIds.indexOf(id);
-    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: tickIds.length - 1 }[event.key];
+  useLayoutEffect(() => {
+    now.current = { selection, tickIds };
+  });
+  const moveTick = useCallback((event: KeyboardEvent<HTMLInputElement>, id: string) => {
+    const all = now.current.tickIds;
+    const at = all.indexOf(id);
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[event.key];
     if (to === undefined) return;
     event.preventDefault();
     const ticks = tableRef.current?.querySelectorAll<HTMLInputElement>("tbody [data-tick]");
-    ticks?.[Math.min(Math.max(to, 0), tickIds.length - 1)]?.focus();
-  };
+    ticks?.[Math.min(Math.max(to, 0), all.length - 1)]?.focus();
+  }, []);
+  const minute = thisMinute();
   useEffect(() => {
     const element = frame.current;
     const scroller = tableRef.current?.parentElement;
@@ -624,7 +744,7 @@ export function DataTable<T>({
                     aria-sort={active === "asc" ? "ascending" : active === "desc" ? "descending" : undefined}
                     className={`whitespace-nowrap px-3 py-2 text-[0.75rem] text-ink-faint ${
                       column.align === "right" ? "text-right" : ""
-                    } ${column.hideBelow ? HIDE[column.hideBelow] : ""} ${pinOf(column, index)}`}
+                    } ${column.hideBelow ? HIDE[column.hideBelow] : ""} ${pinOf(column, index, pinnedTicks)}`}
                   >
                     {column.renderHeader ? (
                       <>
@@ -668,75 +788,28 @@ export function DataTable<T>({
                 </td>
               </tr>
             ) : null}
-            <AnimatePresence initial={false} custom={continuous && !reduced}>
+            <AnimatePresence initial={false} custom={continuous && !reduced} presenceAffectsLayout={false}>
             {ordered.map((row) => {
               const id = getRowId(row);
-              const arriving = arrived.has(id) || changed.has(id);
+              const tickable = selection !== undefined && (!canSelect || canSelect(row));
               return (
-                <motion.tr
+                <Row<T>
                   key={id}
-                  variants={ROW_EXIT}
-                  exit="leave"
-                  onFocus={selection ? () => setTickRow(id) : undefined}
-                  className={`relative transition-colors duration-(--duration-fast) ease-out group/row ${CARD_ROW} ${halves ? HALVES : ""} ${
-                    arriving ? "live-arrive" : ""
-                  } ${selection?.selected.has(id) ? "bg-brand-soft/60" : "hover:bg-ink/[0.04]"} ${rowClassName?.(row) ?? ""}`}
-                >
-                  {selection ? (
-                    <td
-                      className={`${pinnedTicks ? `${PINNED} sm:left-0 ${selection.selected.has(id) ? PIN_CHOSEN : ""}` : "relative z-raised"} w-10 px-3 py-3 align-middle max-sm:absolute max-sm:right-3 max-sm:top-3 max-sm:w-auto max-sm:p-0 max-sm:touch:right-0 max-sm:touch:top-0`}
-                    >
-                      {canSelect && !canSelect(row) ? null : (
-                      <label className="inline-flex cursor-pointer items-center align-middle touch:min-h-11 touch:min-w-11 touch:justify-center">
-                        <input
-                          type="checkbox"
-                          data-tick
-                          tabIndex={id === tickStop ? 0 : -1}
-                          onKeyDown={(event) => moveTick(event, id)}
-                          aria-label={selection.rowLabel(row)}
-                          checked={selection.selected.has(id)}
-                          onChange={() => toggleRow(id)}
-                          className={CHECKBOX}
-                        />
-                      </label>
-                      )}
-                    </td>
-                  ) : null}
-                  {columns.map((column, index) => {
-                    // The first cell names its row, so a screen reader says whose figure or button the next ones are.
-                    const Cell = index === 0 ? "th" : "td";
-                    return (
-                    <Cell
-                      key={column.id}
-                      scope={index === 0 ? "row" : undefined}
-                      data-label={column.header}
-                      data-hide={column.hideBelow}
-                      className={`px-3 py-3 align-middle ${column.align === "right" ? "text-right" : index === 0 ? "text-left" : ""} ${
-                        index === 0 && !column.className?.includes("font-") ? "font-normal" : ""
-                      } ${
-                        index === 0 && column.card !== "none"
-                          ? // Clear of the tick box, which stands in the card's top corner.
-                            `${CARD_TITLE} ${selection && cornered ? "max-sm:pr-22" : selection || cornered ? "max-sm:pr-10" : ""}`
-                          : `${cardOf(column)} ${selection && column.card === "corner" ? "max-sm:right-8 max-sm:touch:right-11" : ""}`
-                      } ${column.hideBelow ? HIDE[column.hideBelow] : ""} ${column.width ? WIDTH[column.width] : ""} ${pinOf(column, index)} ${column.card === "half" ? "" : halves ? "max-sm:col-span-2" : ""} ${
-                        column.pin && selection?.selected.has(id) ? PIN_CHOSEN : ""
-                      } ${column.className ?? ""}`}
-                    >
-                      {column.flash ? (
-                        <span
-                          className={`-mx-1 inline-block max-w-full rounded-[4px] px-1 align-middle ${
-                            changed.has(`${id}\u0000${column.id}`) ? "value-flash" : ""
-                          }`}
-                        >
-                          {column.cell(row)}
-                        </span>
-                      ) : (
-                        together(column.cell(row))
-                      )}
-                    </Cell>
-                    );
-                  })}
-                </motion.tr>
+                  id={id}
+                  row={row}
+                  columns={columns}
+                  arriving={arrived.has(id) || changed.has(id)}
+                  flashing={changed.size === 0 ? "" : columns.filter((column) => changed.has(`${id}\u0000${column.id}`)).map((column) => column.id).join("\u0000")}
+                  className={rowClassName?.(row) ?? ""}
+                  ticks={selection !== undefined}
+                  chosen={selection?.selected.has(id) ?? false}
+                  tickLabel={tickable ? selection.rowLabel(row) : undefined}
+                  tickStop={tickable && id === tickStop}
+                  onTick={toggleRow}
+                  onTickKey={moveTick}
+                  onReached={setTickRow}
+                  minute={minute}
+                />
               );
             })}
             </AnimatePresence>
