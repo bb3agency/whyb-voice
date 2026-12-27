@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 from apps.api.campaigns import controls
+from apps.api.campaigns import service as campaigns
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
@@ -143,3 +144,36 @@ async def test_a_draft_checked_against_the_national_list_meanwhile_says_to_archi
     with pytest.raises(ProblemError) as refused:
         await beside(tenant_id, is_checked, delete)
     assert refused.value.code == "campaign_has_history"
+
+
+async def test_two_new_campaigns_on_one_agent_do_not_stop_each_other() -> None:
+    """A new campaign's row holds its agent's (its foreign key does), and then marks the agent for
+    Pip's next reading. Two at once, each holding it and each asking for it alone, waited for each
+    other, and Postgres ended one: its owner read "busy, try again"."""
+    tenant_id, agent_id = await _tenant()
+
+    async def create(session: AsyncSession) -> uuid.UUID:
+        return await campaigns.create_campaign(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            name="Diwali offer",
+            classification="service",
+            number_id=None,
+            dlt_template_id=None,
+            concurrency=1,
+        )
+
+    async def its_row_is_written(session: AsyncSession) -> None:
+        await session.execute(
+            text("SELECT 1 FROM agents WHERE id = :a FOR KEY SHARE"), {"a": agent_id}
+        )
+
+    async def another() -> uuid.UUID:
+        async with tenant_session(tenant_id) as session:
+            return await create(session)
+
+    assert await beside(tenant_id, its_row_is_written, another, then=create)
+
+    async with tenant_session(tenant_id) as session:
+        assert await session.scalar(text("SELECT count(*) FROM campaigns")) == 2
