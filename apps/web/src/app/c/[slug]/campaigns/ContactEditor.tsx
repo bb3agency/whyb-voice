@@ -116,8 +116,6 @@ export function ContactEditor({
   const [reading, setReading] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
   const [pending, setPending] = useState<PendingFile | null>(null);
-  // The list is only in this page until it is added to the campaign.
-  useUnsavedGuard(entries.length > 0 || pending !== null || [pasteText, phone, name].some((typed) => typed.trim() !== ""));
   const savedColumns = savedColumnsOf(useImportColumns(session).data);
   const saveColumns = useSaveImportColumns(session);
   const saveColumnsFeedback = useActionFeedback(saveColumns, {
@@ -125,6 +123,11 @@ export function ContactEditor({
   });
 
   const checked = useMemo(() => checkContacts(entries), [entries]);
+  // The list is only in this page until it is added to the campaign. Rows that cannot be added stay
+  // behind after the others are: warned of those alone, an owner thinks the added people are lost.
+  useUnsavedGuard(
+    checked.counts.ready > 0 || pending !== null || [pasteText, phone, name].some((typed) => typed.trim() !== ""),
+  );
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return checked.rows;
