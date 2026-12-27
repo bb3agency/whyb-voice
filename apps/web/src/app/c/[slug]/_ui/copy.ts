@@ -6,7 +6,6 @@
  * Counts and names are filled in by the screen; a function here returns the line it shows.
  */
 
-import { windowWords } from "../campaigns/callingWindow";
 
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
 
@@ -137,7 +136,8 @@ export const TRIAL = {
   callsToday: (used: number, cap: number) => `${used} of ${cap} test calls today`,
   minutesLeft: (left: string, free: string) => `${left} of ${free} minutes left`,
   minutesUsedUp: "Free minutes used up. Add credit.",
-  rules: (minutes: string) => `Test calls: ${windowWords("–")}, up to ${minutes} each`,
+  // The card rings only a number ticked as one's own, which the calling hours do not hold back.
+  rules: (minutes: string) => `Test calls: any time, up to ${minutes} each`,
   howItWorks: "How test calls work",
   typeInstead: "Type to your agent",
   pledgeTitle: "Accept the no-cold-calls promise",
