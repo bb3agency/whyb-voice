@@ -146,10 +146,11 @@ async def _inbox_rows(event_key: str) -> list[tuple[Any, ...]]:
 async def _seed_outbox(marker: str, *, count: int = 1, status: str = "pending") -> list[uuid.UUID]:
     """Seed outbox rows dated well into the past.
 
-    Both `claim_outbox_batch` and `replay_dead_letters` work oldest-first over the WHOLE
-    table, and this database already carries hundreds of pending rows left by other
-    suites (the oldest several hours back). Backdating far enough to beat all of them
-    makes our rows deterministically the front of the queue, so a SMALL `limit` reaches
+    `replay_dead_letters` works oldest-first over the WHOLE table, and `claim_outbox_batch`
+    takes the oldest message of every client and job before anybody's second. This database
+    already carries hundreds of pending rows left by other suites (the oldest several hours
+    back). A client of its own and a date that beats all of them make each of our rows
+    deterministically the front of the queue, so a SMALL `limit` reaches
     them and — just as important — never reaches anybody else's. The module fixture
     deletes them again as soon as the file is done.
     """
@@ -164,7 +165,11 @@ async def _seed_outbox(marker: str, *, count: int = 1, status: str = "pending") 
                     "created_at, updated_at) VALUES (:id, 'default', 'notify_hot_lead', "
                     "CAST(:p AS jsonb), :st, 0, now() - interval '30 days', now())"
                 ),
-                {"id": mid, "p": json.dumps({"marker": marker}), "st": status},
+                {
+                    "id": mid,
+                    "p": json.dumps({"marker": marker, "tenant_id": str(uuid7())}),
+                    "st": status,
+                },
             )
     return ids
 

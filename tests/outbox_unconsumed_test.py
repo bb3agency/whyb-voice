@@ -63,7 +63,8 @@ async def _row(
     min_revision: str | None = None,
     published_ago_s: int | None = None,
 ) -> UUID:
-    """One outbox row, backdated so it leads the oldest-first claim."""
+    """One outbox row, backdated so it leads the oldest-first claim and, published, the
+    sweep's batch: a long run leaves more overdue messages than one sweep takes."""
     message_id = uuid7()
     async with untenanted_session() as session:
         await session.execute(
@@ -74,7 +75,7 @@ async def _row(
                 "CASE WHEN CAST(:ago AS integer) IS NULL THEN NULL "
                 "ELSE now() - make_interval(secs => CAST(:ago AS integer)) END, "
                 "CASE WHEN CAST(:ago AS integer) IS NULL THEN NULL "
-                "ELSE now() - interval '1 second' END, "
+                "ELSE now() - interval '10 years' END, "
                 "CASE WHEN CAST(:ago AS integer) IS NULL THEN NULL "
                 "ELSE CAST(:job AS text) || ':' || CAST(:id AS text) END, "
                 "now() - interval '10 years', now())"

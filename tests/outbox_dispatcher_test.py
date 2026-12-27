@@ -65,8 +65,9 @@ async def _clean_up_after_ourselves() -> AsyncIterator[None]:
 
 
 async def _outbox_row(job: str, marker: str) -> UUID:
-    """One pending outbox row, backdated so this module's rows lead the oldest-first
-    claim rather than queueing behind whatever another suite left pending."""
+    """One pending outbox row of a client of its own, backdated: the claim takes the oldest
+    message of every client and job before anybody's second, so this module's rows lead it
+    rather than queueing behind whatever another suite left pending."""
     message_id = uuid7()
     async with untenanted_session() as session:
         await session.execute(
@@ -75,7 +76,11 @@ async def _outbox_row(job: str, marker: str) -> UUID:
                 "created_at, updated_at) VALUES (:id, 'default', :job, CAST(:payload AS jsonb), "
                 "'pending', 0, now() - interval '10 years', now())"
             ),
-            {"id": message_id, "job": job, "payload": json.dumps({"marker": marker})},
+            {
+                "id": message_id,
+                "job": job,
+                "payload": json.dumps({"marker": marker, "tenant_id": str(uuid7())}),
+            },
         )
     _WRITTEN.append(message_id)
     return message_id
