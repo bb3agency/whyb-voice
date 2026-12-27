@@ -24,6 +24,8 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.crm.cut_short import party_sql
+from apps.api.crm.lead_definition import REAL_CALL_SQL
 from apps.api.insights.detection import withheld_topics
 from apps.api.tenancy.business_copy import capabilities_for
 
@@ -52,13 +54,15 @@ _ASKED_ABOUT: Final[dict[str, str]] = {
     "booking": "booking",
 }
 
-_GAP_CALLS_SQL: Final = (
-    "SELECT g.topic_key, count(DISTINCT o.call_id) "
-    "FROM knowledge_gap_occurrences o "
+#: Each person who asked, once a topic: several topics lead to one step, and one caller may ring
+#: more than once. A call with no number is its own person. The owner's test calls are no caller's.
+_GAP_CALLERS_SQL: Final = (
+    f"SELECT DISTINCT g.topic_key, COALESCE({party_sql('c')}, c.id::text) AS caller "
+    "FROM knowledge_gap_occurrences o JOIN calls c ON c.id = o.call_id "
     "JOIN knowledge_gaps g ON g.tenant_id = o.tenant_id AND g.agent_id = o.agent_id "
     "  AND g.topic_key = o.topic_key "
     "WHERE o.tenant_id = :tid AND g.status = 'open' AND o.created_at > :since "
-    "GROUP BY g.topic_key"
+    f"AND {REAL_CALL_SQL}"
 )
 #: A test call is the owner ringing their own agent, so it never needed a person
 #: (`crm/attention.calls_needing_you` leaves them out for the same reason).
@@ -86,8 +90,8 @@ def _plural(n: int, one: str, many: str) -> str:
     return f"{n} {one if n == 1 else many}"
 
 
-def _gap_message(step: str, calls: int) -> str:
-    who = _plural(calls, "caller", "callers")
+def _gap_message(step: str, callers: int) -> str:
+    who = _plural(callers, "caller", "callers")
     if step in _ASKED_ABOUT:
         return (
             f"{who} asked about {_ASKED_ABOUT[step]} in the last 14 days and your agent "
@@ -116,14 +120,14 @@ async def setup_nudges(
     # A gap on a topic this business cannot have (filed before its capability profile) asks
     # a common question, never for an address or a price list it does not have.
     withheld = withheld_topics(await capabilities_for(session, tenant_id))
-    by_step: dict[str, int] = {}
-    for topic, calls in (await session.execute(text(_GAP_CALLS_SQL), params)).all():
+    by_step: dict[str, set[str]] = {}
+    for topic, caller in (await session.execute(text(_GAP_CALLERS_SQL), params)).all():
         key = str(topic)
         step = _FALLBACK_STEP if key in withheld else GAP_TOPIC_STEP.get(key, _FALLBACK_STEP)
-        by_step[step] = by_step.get(step, 0) + int(calls)
+        by_step.setdefault(step, set()).add(str(caller))
     nudges = [
-        Nudge(step=step, message=_gap_message(step, calls), cause="unanswered_questions")
-        for step, calls in by_step.items()
+        Nudge(step=step, message=_gap_message(step, len(callers)), cause="unanswered_questions")
+        for step, callers in by_step.items()
         if step in open_steps
     ]
     if "contacts" in open_steps:
