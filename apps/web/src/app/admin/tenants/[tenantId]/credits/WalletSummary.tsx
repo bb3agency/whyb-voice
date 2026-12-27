@@ -22,6 +22,8 @@ export function WalletFigures({ wallet, tenant }: { wallet: Credits | null; tena
   const margin = useMargin(tenant.id);
   const balance = wallet?.balance_inr.trim() ?? "";
   const spent = wallet !== null && (balance.startsWith("-") || isZeroMoney(balance));
+  // Null minutes beside a credit: a trial is running, and nothing of it is paid from this wallet.
+  const onTrial = tenant.minutes_left === null && tenant.credit_inr !== null;
   const losing = margin.data?.paid_margin_inr?.trim().startsWith("-") === true;
   const amount = (value: string | undefined) => (value === undefined ? "—" : formatPayableINR(value));
   return (
@@ -33,7 +35,7 @@ export function WalletFigures({ wallet, tenant }: { wallet: Credits | null; tena
           value={amount(wallet?.balance_inr)}
           tone={spent ? "danger" : wallet?.is_low ? "warn" : "default"}
           hint={
-            tenant.minutes_left === null && tenant.credit_inr !== null
+            onTrial
               ? "No minutes during a trial: the calling is on us."
               : undefined
           }
@@ -61,12 +63,12 @@ export function WalletFigures({ wallet, tenant }: { wallet: Credits | null; tena
           never computed here: a console that decided what counts as low would eventually
           disagree with the gate that actually stops the dialling. EVERY client,
           and BOTH directions (D-551, D-577) — guarded by `tests/credit_stop_copy_test.py`. */}
-      {wallet?.is_low && (
+      {wallet?.is_low && !onTrial && (
         <Panel>
         <NoticeBox
           tone="warn"
           title={`Below the low-balance line of ${formatINRExact(wallet.low_balance_threshold_inr)}`}
-          info="Callers hear a short apology with no reason. A client on a trial is not stopped."
+          info="Callers hear a short apology with no reason."
           infoLabel="the low-balance line"
         >
           At zero or below, outgoing calls are refused and the agents stop answering incoming

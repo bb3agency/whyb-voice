@@ -298,7 +298,7 @@ export function CorrectionForm({
           >
               <p>
                 <span className="font-semibold">There is no undo.</span> The wrong entry stays
-                as the record; the correction is a new line.
+                as the record; the correction is a new line. They are not emailed about it.
               </p>
               {/* Every client (D-707: one pricing model), and both directions; `prepaid` is the default tier
                   and is in `PREPAID_TIERS`, and inbound answering stops too (D-551).

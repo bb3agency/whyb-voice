@@ -996,13 +996,13 @@ function RecordCardForm({
         title={
           recipients === null
             ? "We do not know how many clients would be emailed"
-            : `${recipients} client${recipients === 1 ? "" : "s"} will be emailed as soon as you record this`
+            : `Up to ${recipients} client${recipients === 1 ? "" : "s"} will be emailed as soon as you record this`
         }
       >
         <p className="mt-1">
           {recipients === null
             ? "Count not sent, so no number is shown rather than a guessed one. Every affected client is still emailed."
-            : "They hear the new rates and the day they start."}{" "}
+            : "They hear the new rates and the day they start. A client on a special price that stays the same is not emailed."}{" "}
           Credit already bought is not repriced.
         </p>
       </NoticeBox>

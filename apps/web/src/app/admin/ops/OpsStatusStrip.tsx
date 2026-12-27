@@ -101,7 +101,7 @@ export function driftFact(drift: EngineDrift): FactValue {
     return { value: "Not checked", tone: "unknown" };
   }
   if (unchecked > 0) return { value: `${formatCount(unchecked)} not checked`, tone: "unknown" };
-  return { value: "None", tone: "ok" };
+  return { value: drift.live_agents > 0 ? "None" : "None to check", tone: "ok" };
 }
 
 function Fact({

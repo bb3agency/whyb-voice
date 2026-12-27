@@ -1390,7 +1390,7 @@ describe("recording the next rate card", () => {
 
     // The SERVER's count, in front of the button, before a keystroke is typed.
     await screen.findByText(
-      "3 clients will be emailed as soon as you record this",
+      "Up to 3 clients will be emailed as soon as you record this",
     );
     expect(container.textContent).not.toContain(
       "Clients on an invoiced plan are not emailed",

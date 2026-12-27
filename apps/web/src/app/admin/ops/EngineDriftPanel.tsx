@@ -47,11 +47,11 @@ import { ToolFold, Wrong } from "./ToolFold";
 export function EngineDriftPanel({ drift }: { drift: EngineDriftState }) {
   const read = drift.status === "read" ? drift.drift : null;
   // A platform whose sweep has never run is NOT the same as one whose sweep is healthy
-  // and found nothing, and the difference is `oldest_checked_at`. Note this is true even
-  // when `live_agents` is 0 — an empty platform has nothing to sweep, and saying "no
-  // agent has drifted" there is accurate but says nothing about whether the job is alive.
+  // and found nothing, and the difference is `oldest_checked_at`. With no agent live there is
+  // nothing to sweep, so an empty time is not a check that stopped.
   const swept = read !== null && read.oldest_checked_at !== null;
 
+  const nothingToCheck = read !== null && read.live_agents === 0;
   const unread = read === null ? 0 : read.undetermined + read.never_checked;
   return (
     <ToolFold
@@ -66,6 +66,8 @@ export function EngineDriftPanel({ drift }: { drift: EngineDriftState }) {
             {formatCount(read.out_of_sync)} of {formatCount(read.live_agents)} run something else
             <CallsOutStopped />
           </>
+        ) : nothingToCheck ? (
+          "No live agent to check"
         ) : !swept ? (
           "Not checked yet"
         ) : unread > 0 ? (
@@ -74,8 +76,8 @@ export function EngineDriftPanel({ drift }: { drift: EngineDriftState }) {
           `None of ${formatCount(read.live_agents)}`
         )
       }
-      chip={read !== null && (read.out_of_sync > 0 || !swept || unread > 0) ? "Look" : null}
-      done={swept && read !== null && read.out_of_sync === 0 && unread === 0}
+      chip={read !== null && (read.out_of_sync > 0 || (!swept && !nothingToCheck) || unread > 0) ? "Look" : null}
+      done={(swept || nothingToCheck) && read !== null && read.out_of_sync === 0 && unread === 0}
       description="What the voice platform is running, against what we published."
       info={
         <p>
@@ -99,7 +101,7 @@ export function EngineDriftPanel({ drift }: { drift: EngineDriftState }) {
           </NoticeBox>
         )}
 
-        {read !== null && !swept && (
+        {read !== null && !swept && !nothingToCheck && (
           <NoticeBox
             tone="warn"
             title="No agent has been checked yet"
