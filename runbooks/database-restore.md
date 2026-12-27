@@ -343,7 +343,8 @@ write that down, and tell the founder that erasures and stop requests since the 
 ```sh
 again() { sudo -u whyb env WHYB_IMAGE_TAG="$(sudo -u whyb git -C /var/www/whyb rev-parse HEAD | cut -c1-12)" docker compose -p whyb -f /var/www/whyb/compose.prod.yml run --rm --no-deps --entrypoint python workers -m scripts.after_restore --preserved-port 5433 "$@"; }
 again              # says what it would do, changes nothing
-again --apply      # halts outbound calls, puts back what is missing, files the erasures again
+again --apply      # halts outbound calls, puts back what is missing, files the erasures again, and
+                   # has the next nightly clean-up look through every call
 ```
 
 "Connection refused" or a time-out: the firewall lets containers reach 5432 only. Open 5433 for them
@@ -352,6 +353,7 @@ with the same line and `delete` before `allow`.
 
 - It prints counts and client ids. Write them in the incident record; zeros are a finding too.
 - The erasures run when the workers start, and each makes a new certificate.
+- **"NOT DONE, Redis did not answer"**: start Redis and run `again --apply` once more. Twice is safe.
 - **"ERASED ACCOUNT IS BACK"**: close and erase that client again on the console once it is up.
 - **"client that signed up after the moment you restored to, lost"**: that business has to sign up
   again; its name is in the kept cluster.

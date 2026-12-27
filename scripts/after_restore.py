@@ -19,7 +19,10 @@ is read and written under its client's RLS:
    erasure is filed again for every person who has returned. The workers run it when they start and
    write a new certificate. A request that was still open is put back as it was;
 4. it names the clients whose whole account was erased since. That is filed by an operator, whose
-   reason goes on the certificate.
+   reason goes on the certificate;
+5. it has the next nightly clean-up look through every call. The words of old calls that were
+   emptied after that moment are back, and the note of what is already empty is kept outside the
+   database (`workers/retention.forget_words_marks`).
 
 Counts and ids only are printed (hard rule 6). Running it twice changes nothing the second time.
 """
@@ -40,6 +43,8 @@ from apps.api.core.loadshed import set_platform_status
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.api.reliability.service import enqueue_outbox
+from apps.workers.retention import forget_words_marks
+from redis.exceptions import RedisError
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, create_async_engine
@@ -82,6 +87,8 @@ class Report:
     erasures_filed: int = 0
     accounts_erased: list[str] = field(default_factory=list)
     clients_missing: list[str] = field(default_factory=list)
+    #: The clients whose old calls the next clean-up reads again; None when Redis did not answer.
+    looked_through: int | None = 0
 
 
 def preserved_engine(port: int) -> AsyncEngine:
@@ -260,6 +267,11 @@ async def run(engine: AsyncEngine, *, apply: bool) -> Report:
     report.clients_missing = sorted(str(t) for t in before - now)
     for tenant_id in sorted(before & now):
         await _one_client(engine, tenant_id, report, apply=apply)
+    if apply:
+        try:
+            report.looked_through = await forget_words_marks()
+        except (RedisError, OSError):
+            report.looked_through = None
     return report
 
 
@@ -274,14 +286,23 @@ def _say(report: Report, *, apply: bool) -> None:
         print(f"ERASED ACCOUNT IS BACK, close and erase it on the console: client {tenant_id}")
     for tenant_id in report.clients_missing:
         print(f"client that signed up after the moment you restored to, lost: {tenant_id}")
+    if report.looked_through is None:
+        print(
+            "NOT DONE, Redis did not answer: old calls whose words came back with the restore wait "
+            "up to a week to be emptied. Start Redis and run this again with --apply"
+        )
+    else:
+        print(f"every client's old calls {did}looked through whole by the next clean-up")
     if not apply:
         print("nothing was changed: run it again with --apply")
 
 
-async def _main(port: int, *, apply: bool) -> None:
+async def _main(port: int, *, apply: bool) -> int:
     engine = preserved_engine(port)
     try:
-        _say(await run(engine, apply=apply), apply=apply)
+        report = await run(engine, apply=apply)
+        _say(report, apply=apply)
+        return int(report.looked_through is None)
     finally:
         await engine.dispose()
 
@@ -296,8 +317,7 @@ def main(argv: list[str] | None = None) -> int:
             "that is the port of the restored database itself, not of the kept one", file=sys.stderr
         )
         return 2
-    asyncio.run(_main(args.preserved_port, apply=args.apply))
-    return 0
+    return asyncio.run(_main(args.preserved_port, apply=args.apply))
 
 
 if __name__ == "__main__":

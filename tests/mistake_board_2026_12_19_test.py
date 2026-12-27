@@ -221,6 +221,34 @@ async def test_calls_of_the_removed_engine_are_history(loop_in_use: None) -> Non
     assert old != again
 
 
+async def test_the_sweeps_read_only_clients_with_a_mistake_and_all_of_those(
+    loop_in_use: None,
+) -> None:
+    """The numbers of a client's calls stay the board's: "gone" is counted from them."""
+    (heard, heard_agent), (clean, clean_agent) = await _tenant(), await _tenant()
+    for hours in (9, 7, 5, 3):
+        await _call(clean, clean_agent, ago=timedelta(hours=hours))
+        kinds = (KIND, "another") if hours == 7 else ()
+        await _call(heard, heard_agent, ago=timedelta(hours=hours), kinds=kinds)
+
+    async def read(only_found: str) -> list[tuple[Any, ...]]:
+        async with admin_session() as session:
+            rows = await session.execute(
+                text(f"SELECT * FROM checked_call_scan(:since, '^pipecat:'{only_found})"),
+                {"since": NOW - timedelta(days=30)},
+            )
+            return [tuple(r) for r in rows]
+
+    everybody, found = await read(""), await read(", true")
+    assert {row[0] for row in everybody} == {heard, clean}
+    assert found == [row for row in everybody if row[0] == heard]
+    assert [(row[4], list(row[5])) for row in found] == [
+        (1, []),
+        (2, sorted((KIND, "another"))),
+        (4, []),
+    ]
+
+
 async def test_what_callers_hear_comes_first_and_the_stopped_next(
     loop_in_use: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
