@@ -158,6 +158,11 @@ def _words_of_a_time(language: str) -> frozenset[str]:
     return frozenset(word.casefold() for words in said for word in words.split())
 
 
+def names_a_number(text: str) -> bool:
+    """A number in words is in `text`, on its own or in a time ("at eleven")."""
+    return any(word.strip(".\"'()").casefold() in _NUMBER_WORDS() for word in _WORD.findall(text))
+
+
 def only_tells_a_time(text: str, language: str) -> bool:
     """`text` is a time of day and nothing else ("The time is two forty-four pm")."""
     counted = _NUMBER_WORDS() | _words_of_a_time(language)
@@ -261,6 +266,7 @@ __all__ = [
     "booked_on_this_call",
     "clock_line",
     "dated",
+    "names_a_number",
     "names_a_wait_or_day",
     "on_the_dial",
     "only_tells_a_time",

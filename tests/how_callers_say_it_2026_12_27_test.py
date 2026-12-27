@@ -116,3 +116,40 @@ def test_respect_after_a_way_of_closing_does_not_hide_it() -> None:
 def test_done_and_not_understood_are_heard_when_said_politely() -> None:
     assert is_confused("నాకు అర్థం కాలేదండి")
     assert caller_says_done("చేశానండి")
+
+
+# -- "what is the time?" --------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("told", "asked", "answer", "lang"),
+    [
+        ("Your appointment is tomorrow at eleven.", "what is the time", "Eleven AM.", "en"),
+        ("Your slot is at eleven.", "what is the time", "Eleven AM.", "en"),
+        (BOOKED, "టైమ్ ఎంత", "పదకొండు గంటలకు.", "te"),
+        ("డెలివరీ సోమవారం వస్తుంది.", "టైమ్ చెప్పండి", "పదకొండు గంటలకు.", "te"),
+    ],
+)
+def test_the_time_of_what_was_just_said_is_not_the_clocks(
+    told: str, asked: str, answer: str, lang: str
+) -> None:
+    """Told of an appointment and asked for its time, the agent read out the time of day, and put
+    the clock's in the place of the right one the model gave."""
+    watch, talk = a_call(told, asked, lang)
+    assert watch.line_answer(talk, f"{lang}-IN") == ""
+    note = watch.note(talk)
+    assert note is not None and "of what you just said" in note.text
+    assert watch.reply(talk).offer(answer) == [answer]
+
+
+def test_with_no_time_spoken_of_the_clock_answers() -> None:
+    watch, talk = a_call("We are on Main Road.", "what is the time", "en")
+    assert watch.line_answer(talk, "en-IN").startswith("It is ")
+    watch, talk = a_call("Your slot is at eleven.", "what is the time now", "en")
+    assert watch.line_answer(talk, "en-IN").startswith("It is ")
+
+
+@pytest.mark.parametrize("asked", ["what time is it open", "what time is it on Sunday"])
+def test_when_something_is_is_no_question_about_the_clock(asked: str) -> None:
+    watch, talk = a_call("We are on Main Road.", asked, "en")
+    assert watch.line_answer(talk, "en-IN") == ""
