@@ -4,11 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CopilotPanel } from "@/components/copilot/CopilotPanel";
 import { PipSwitch } from "@/components/copilot/workspace/PipSwitch";
-import { API_BASE, type Session } from "@/lib/api/client";
+import { type Session } from "@/lib/api/client";
 import type { PipConsent } from "@/lib/copilot/conversation";
 import { useCopilotSurface, useCopilotSurfaceHolder } from "@/lib/copilot/registry";
 
 import { expectNoA11yViolations } from "./a11y";
+import { requestPath } from "./requestPath";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
@@ -55,7 +56,7 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const path = String(input).replace(API_BASE, "");
+      const path = requestPath(input);
       if (path.startsWith("/v1/copilot/consent")) {
         consentBodies.push(JSON.parse(String(init?.body)));
         consent = consentOf({ status: "accepted", can_accept: false, accepted_at: "2026-10-15T05:00:00Z" });
@@ -196,7 +197,7 @@ describe("the owner turns Pip off (D-839)", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const path = String(input).replace(API_BASE, "");
+        const path = requestPath(input);
         if (init?.method === "POST" && path === "/v1/copilot/consent/withdraw") {
           posts.push(path);
           return json(afterOff, 201);

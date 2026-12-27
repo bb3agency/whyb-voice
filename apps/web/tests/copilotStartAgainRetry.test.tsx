@@ -4,8 +4,9 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { CopilotPanel } from "@/components/copilot/CopilotPanel";
-import { API_BASE, type Session } from "@/lib/api/client";
+import { type Session } from "@/lib/api/client";
 import { useCopilotSurface, useCopilotSurfaceHolder } from "@/lib/copilot/registry";
+import { requestPath } from "./requestPath";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
@@ -60,7 +61,7 @@ describe("Try again after Start again was refused", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const path = String(input).replace(API_BASE, "");
+        const path = requestPath(input);
         if (path.startsWith("/v1/copilot/conversation")) {
           if (init?.method === "DELETE") {
             deletes += 1;
@@ -138,7 +139,7 @@ describe("a question Pip never took", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
-        const path = String(input).replace(API_BASE, "");
+        const path = requestPath(input);
         if (path.startsWith("/v1/copilot/conversation")) return json({ turns: [], has_more: false });
         if (!path.startsWith("/v1/copilot/ask")) return json({});
         if (refuse) return json({ title: "Busy", detail: "Too many questions at once.", kind: "rate_limited", retryable: true }, 429);
@@ -183,7 +184,7 @@ describe("Try again after an answer that stopped part-way", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const path = String(input).replace(API_BASE, "");
+        const path = requestPath(input);
         if (path.startsWith("/v1/copilot/conversation")) return json({ turns: [], has_more: false });
         if (!path.startsWith("/v1/copilot/ask")) return json({});
         asks.push(JSON.parse(String(init?.body)) as { question: string; history: unknown[] });

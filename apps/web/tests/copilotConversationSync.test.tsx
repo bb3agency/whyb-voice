@@ -11,12 +11,13 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CopilotPanel } from "@/components/copilot/CopilotPanel";
-import { API_BASE, type Session } from "@/lib/api/client";
+import { type Session } from "@/lib/api/client";
 import { useConversation } from "@/lib/copilot/conversation";
 import {
   useCopilotSurface,
   useCopilotSurfaceHolder,
 } from "@/lib/copilot/registry";
+import { requestPath } from "./requestPath";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
@@ -90,7 +91,7 @@ function stubGrowingConversation(pages: { role: string; content: string }[][]) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const path = String(input).replace(API_BASE, "");
+      const path = requestPath(input);
       if (
         path.startsWith("/v1/copilot/conversation") &&
         (init?.method ?? "GET") === "GET"
@@ -200,7 +201,7 @@ describe("coming back to the tab", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
-        const path = String(input).replace(API_BASE, "");
+        const path = requestPath(input);
         if (path.startsWith("/v1/copilot/conversation")) {
           return new Response(JSON.stringify({ title: "no" }), {
             status: 503,
@@ -263,7 +264,7 @@ function stubAskAndConversation(
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const path = String(input).replace(API_BASE, "");
+      const path = requestPath(input);
       if (path.startsWith("/v1/copilot/ask")) {
         const asked = JSON.parse(String(init?.body)) as { turn_ids: Record<string, string> };
         ids.question = asked.turn_ids.question;
@@ -421,7 +422,7 @@ describe("the transcript's keys", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const path = String(input).replace(API_BASE, "");
+        const path = requestPath(input);
         if (
           path.startsWith("/v1/copilot/conversation") &&
           (init?.method ?? "GET") === "GET"
@@ -485,7 +486,7 @@ describe("the transcript's keys", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const path = String(input).replace(API_BASE, "");
+        const path = requestPath(input);
         if (path.startsWith("/v1/copilot/ask")) {
           bodies.push(typeof init?.body === "string" ? init.body : "");
           const encoder = new TextEncoder();

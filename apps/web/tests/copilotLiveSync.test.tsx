@@ -6,11 +6,12 @@ import { act, fireEvent, render, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CopilotPanel } from "@/components/copilot/CopilotPanel";
-import { API_BASE, type Session } from "@/lib/api/client";
+import { type Session } from "@/lib/api/client";
 import { newTurnId } from "@/lib/copilot/conversation";
 import { useCopilotSurface, useCopilotSurfaceHolder } from "@/lib/copilot/registry";
 import { ALL_LIVE_FAMILIES, familiesFor } from "@/lib/live/topics";
 import { useLiveUpdates } from "@/lib/live/useLiveUpdates";
+import { requestPath } from "./requestPath";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
@@ -65,7 +66,7 @@ function fakeApi() {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const path = String(input).replace(API_BASE, "");
+      const path = requestPath(input);
       const method = init?.method ?? "GET";
       if (path === "/v1/live") {
         let mine: ReadableStreamDefaultController<Uint8Array> | null = null;

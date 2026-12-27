@@ -5,11 +5,12 @@ import { describe, expect, it, vi } from "vitest";
 
 import { CopilotDock } from "@/components/copilot/CopilotDock";
 import { MAIN_CONTENT_ID } from "@/components/ui";
-import { API_BASE, type Session } from "@/lib/api/client";
+import { type Session } from "@/lib/api/client";
 import { resolveDestination } from "@/lib/copilot/navigate";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { unsavedWork } from "@/lib/copilot/unsaved";
 import { noFill, type CopilotSurface } from "@/lib/copilot/types";
+import { requestPath } from "./requestPath";
 
 /**
  * THE ASSISTANT TAKES SOMEBODY TO A SCREEN — the browser's half of D-524.
@@ -87,7 +88,7 @@ function stubAsk(chunks: string[]) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL) => {
-      const path = String(input).replace(API_BASE, "");
+      const path = requestPath(input);
       if (path.startsWith("/v1/copilot/ask")) return sse(chunks);
       throw new Error(`unexpected request: ${path}`);
     }),

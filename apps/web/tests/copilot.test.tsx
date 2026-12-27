@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CopilotDock } from "@/components/copilot/CopilotDock";
 import { CopilotPanel } from "@/components/copilot/CopilotPanel";
 import { ToggleSwitch } from "@/components/ui";
-import { API_BASE, type Session } from "@/lib/api/client";
+import { type Session } from "@/lib/api/client";
 import { clickByAccessibleName, fillById } from "@/lib/copilot/dom";
 import { fallbackRoute, fallbackTitle } from "@/lib/copilot/fallback";
 import { applyByPaths, setByPath } from "@/lib/copilot/paths";
@@ -36,6 +36,7 @@ import {
 import { expectNoA11yViolations } from "./a11y";
 import { PLAN_ID, planFixture } from "./planFixture";
 import { stubDownloads } from "./harness";
+import { requestPath } from "./requestPath";
 
 /**
  * `next/navigation` is re-mocked for this file because the PATHNAME is an input here
@@ -210,7 +211,7 @@ function stubCopilot(options: {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const raw = String(input).replace(API_BASE, "");
+      const raw = requestPath(input);
       // The admin realm's routes are the client ones under `/v1/admin`; the stub answers
       // both from one place so a test only has to say which realm it mounted.
       const path = raw.startsWith("/v1/admin/copilot/")
@@ -345,7 +346,7 @@ function renderHeld() {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const path = String(input).replace(API_BASE, "");
+      const path = requestPath(input);
       if (path.startsWith("/v1/copilot/ask")) {
         asks.push(typeof init?.body === "string" ? init.body : "");
         return held.response;
@@ -2187,7 +2188,7 @@ describe("the assistant inside a view-as session", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
-        calls.push(String(input).replace(API_BASE, ""));
+        calls.push(requestPath(input));
         throw new Error(
           "the copilot must not be called inside a view-as session",
         );
@@ -2603,7 +2604,7 @@ describe("closing the drawer while an answer is arriving", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const path = String(input).replace(API_BASE, "");
+        const path = requestPath(input);
         if (path.startsWith("/v1/copilot/ask")) {
           if (init?.signal) signals.push(init.signal);
           return held.response;
