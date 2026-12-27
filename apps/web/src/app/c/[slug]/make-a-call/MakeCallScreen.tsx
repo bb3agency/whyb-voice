@@ -50,6 +50,7 @@ import { AnswersOnlyNotice } from "../CallingOutNotice";
 import { fixDestination } from "../campaigns/blockerCopy";
 import { AskedRows, CallStatusCard, personWords, useArrival, type Asked, type Person } from "./CallStatusCard";
 import { RecentOneCalls, useBookedPanel } from "./RecentOneCalls";
+import { StillWaiting } from "./StillWaiting";
 import { windowWords } from "../campaigns/callingWindow";
 
 /**
@@ -266,7 +267,10 @@ export function MakeCallScreen({
           {placed ? (
             // The call just placed takes the form's place: one thing to watch, where the
             // press was, and the way to the next call under it.
-            <CallStatusCard callId={placed} person={sent?.person ?? person} asked={sent?.asked ?? asked} followUpNumber={result?.follow_up_number} onAnother={startOver} />
+            <div className="space-y-4">
+              <CallStatusCard callId={placed} person={sent?.person ?? person} asked={sent?.asked ?? asked} followUpNumber={result?.follow_up_number} onAnother={startOver} />
+              <StillWaiting key={placed} leadId={result?.lead_id ?? null} phone={(sent?.person ?? person).phone} />
+            </div>
           ) : (
             <section aria-labelledby="make-call-form">
               <Panel className="min-h-(--held)">

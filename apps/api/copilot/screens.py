@@ -581,10 +581,17 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         name=ASSISTANT_NAME,
         group=None,
         summary=(
-            f"{ASSISTANT_NAME}'s own page: past conversations, background "
-            "tasks, approvals waiting for you, routines, and everything it did with an Undo."
+            f"{ASSISTANT_NAME}'s own page: past conversations, tasks, approvals waiting for "
+            "you, routines, and all it did, with an Undo."
         ),
         aliases=("assistant", "approvals", "routines", "activity log", "tasks", "undo"),
+    ),
+    Screen(
+        route="/c/{slug}/account",
+        name="Your account",
+        group=None,
+        summary="Top right, from their own name: name, email, phone.",
+        aliases=("password", "my email", "my number"),
     ),
 )
 
@@ -619,6 +626,9 @@ def render_agent_tabs() -> str:
 
 #: Pip's own page is opened from Ask Pip in the bar, and is no entry of the full sidebar.
 PIP_ROUTE: Final = "/c/{slug}/assistant"
+#: A person's own login is opened from their name at the end of the bar (`AccountMenu.tsx`), and is
+#: no entry of the sidebar either.
+OWN_ACCOUNT_ROUTE: Final = "/c/{slug}/account"
 
 
 def where_is(screen: Screen) -> str:
@@ -631,6 +641,8 @@ def where_is(screen: Screen) -> str:
     """
     if screen.route == PIP_ROUTE:
         return f"{screen.name}'s page, from Ask {screen.name} at the top of every screen"
+    if screen.route == OWN_ACCOUNT_ROUTE:
+        return f"{screen.name}, from your own name at the top right of every screen"
     # The first screen of an entry has the entry's own name.
     if screen.group is None or screen.group == screen.name:
         return f"{screen.name}, in the left sidebar"
@@ -746,10 +758,9 @@ def render_directory() -> str:
     lines = "\n".join(rows)
     return (
         "--- THE SCREENS OF THIS CONSOLE (a complete list; nothing else exists) ---\n"
-        "Every screen a client can open, in sidebar order. If a screen is not on this list "
-        "it does not exist; if it is, it exists, and you never say it does not. Each line: "
-        'the name, what it is for, the words clients use for it, "Owner only." when staff '
-        "cannot open it, and its address in brackets (for matching; never say this aloud).\n"
+        "Every screen a client can open, in sidebar order. One not on this list does not "
+        'exist. Each line: the name, what it is for, the words clients use, "Owner only." when '
+        "staff cannot open it, and its address in brackets (for matching; never say this aloud).\n"
         f"{lines}\n"
         f"{render_agent_tabs()}\n"
         "\n"

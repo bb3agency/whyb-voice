@@ -172,13 +172,20 @@ async def count_after_hours_calls(session: AsyncSession, *, since: datetime) -> 
     hours: Mapping[str, Any] | None = raw if isinstance(raw, dict) and raw else None
     if hours is None:
         return 0
+    from apps.api.tenancy.closed_days import closed_on, hours_in_force
+
+    closed = await closed_on(session)
     rows = (
         await session.execute(
             text(f"SELECT started_at FROM calls c WHERE started_at >= :since AND {REAL_CALL_SQL}"),
             {"since": since},
         )
     ).all()
-    return sum(1 for (started_at,) in rows if is_after_hours(hours, started_at) is True)
+    return sum(
+        1
+        for (started_at,) in rows
+        if is_after_hours(hours_in_force(hours, closed, at=started_at), started_at) is True
+    )
 
 
 #: One day's stored window, for a reader outside this module (`ingest.lead_policy`).

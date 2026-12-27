@@ -67,7 +67,7 @@ of those are not rotations at all: `service.sign_in` ISSUES a new family (a sign
 prior session of ours to rotate, which is what makes it a fixation defence), and a role
 change REVOKES (`operators.set_operator_role` → `revoke_subject_sessions`; the role itself
 is re-read from `admin_users` on every request, so nothing is left to re-mint). The census
-in `tests/authn_session_test.py::test_the_only_rotation_callers_are_the_four_recorded_here`
+in `tests/authn_session_test.py::test_the_only_rotation_callers_are_the_ones_recorded_here`
 reads the tree rather than this sentence, so the list below cannot go stale again:
 
   1. `service.complete_second_factor` — a second factor proved. A privilege change.
@@ -75,7 +75,9 @@ reads the tree rather than this sentence, so the list below cannot go stale agai
   3. `service.change_password`, behind `POST /v1/auth/{realm}/password/change` — the
      current password was re-proved, which ASVS 5.0 7.2.4 treats as authentication; and
      the caller's surviving session must not be the one a thief copied the cookie of.
-  4. `service.refresh`, behind `POST /v1/auth/{realm}/session/refresh` — **NOT a privilege
+  4. `email_change.confirm_email_change` — the login moved to another email address; the
+     same reason as 3.
+  5. `service.refresh`, behind `POST /v1/auth/{realm}/session/refresh` — **NOT a privilege
      change.** It is the console's idle-extension button (`apps/web/src/components/authn/
      adminIdleTimeoutModal.tsx`), so it is the one caller a client can reach at will and
      the one this decision actually rests on.
@@ -806,7 +808,9 @@ async def revoke_subject_sessions(
     except_session_id: UUID | None = None,
     now: datetime | None = None,
 ) -> int:
-    """Sign one person out everywhere, in one realm. Returns how many sessions ended.
+    """Sign one person out everywhere, in one realm. Returns how many sessions that still
+    worked it ended: the account page says it as devices, and a row that a rotation had replaced
+    or that had run out was no device. Those rows are ended all the same.
 
     This is the function every privilege change owes a call to — password change,
     deactivation, role removal — and ASVS 5.0 V7 is explicit that entitlement changes must
@@ -834,7 +838,9 @@ async def revoke_subject_sessions(
             "UPDATE auth_sessions SET revoked_at = :now, revoked_reason = :reason, "
             "updated_at = :now WHERE realm = :realm AND subject_id = :sub "
             "AND revoked_at IS NULL "
-            "AND (CAST(:spare AS uuid) IS NULL OR id <> CAST(:spare AS uuid))"
+            "AND (CAST(:spare AS uuid) IS NULL OR id <> CAST(:spare AS uuid)) "
+            "RETURNING superseded_at IS NULL AND idle_expires_at > :now "
+            "AND absolute_expires_at > :now"
         ),
         {
             "now": at,
@@ -844,7 +850,7 @@ async def revoke_subject_sessions(
             "spare": except_session_id,
         },
     )
-    count = rowcount_of(result)
+    count = sum(1 for worked in result.scalars() if worked)
     log.info(
         "auth_sessions_revoked",
         extra={"realm": realm, "subject_id": str(subject_id), "revoked": count},

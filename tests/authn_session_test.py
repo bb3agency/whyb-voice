@@ -543,6 +543,11 @@ _ROTATION_CALLERS: dict[str, str] = {
         "caller's existing row would spare a stolen cookie, which is a COPY of that same "
         "token. `service.change_password` argues both."
     ),
+    "confirm_email_change": (
+        "the login moved to another email address (POST /v1/auth/client/email/confirm). One "
+        "person answering one emailed code, and it rotates for `change_password`'s reason: "
+        "every other session ends, and the one kept must not be the one a copied cookie holds."
+    ),
     "refresh": (
         "the console's idle-extension button (POST /v1/auth/{realm}/session/refresh). The "
         "ONLY caller reachable at a client's discretion, and therefore the one the "
@@ -552,7 +557,7 @@ _ROTATION_CALLERS: dict[str, str] = {
 }
 
 
-def test_the_only_rotation_callers_are_the_four_recorded_here() -> None:
+def test_the_only_rotation_callers_are_the_ones_recorded_here() -> None:
     """Walk `apps/api` for `rotate_session(` and require the enclosing functions to match.
 
     A source walk rather than a monkeypatch: the property is about which code EXISTS, not

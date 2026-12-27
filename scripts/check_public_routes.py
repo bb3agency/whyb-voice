@@ -432,6 +432,37 @@ UNAUTHENTICATED_ROUTES: dict[str, PublicRoute] = {
         ),
         credential="_authenticated",
     ),
+    "POST /v1/auth/client/email/change": PublicRoute(
+        why=(
+            "A signed-in person asks to move their own login to another email address. Not open: "
+            "it takes the client session cookie and the login's current password, names no "
+            "account, and changes nothing until the code mailed to the new address is entered."
+        ),
+        credential="_authenticated",
+    ),
+    "POST /v1/auth/client/email/confirm": PublicRoute(
+        why=(
+            "The code mailed to that new address, which moves the login. Not open: it takes the "
+            "same person's client session cookie, and the code is keyed on their login and the "
+            "one address it was sent to."
+        ),
+        credential="_authenticated",
+    ),
+    "GET /v1/auth/client/invitations": PublicRoute(
+        why=(
+            "Who invited a signed-in person, for the page that would otherwise have them set up a "
+            "second business. Not open: it takes the client session cookie and reads only live "
+            "invitations to that login's own verified address."
+        ),
+        credential="_authenticated",
+    ),
+    "POST /v1/auth/client/invitations/{invitation_id}/join": PublicRoute(
+        why=(
+            "Joins one of them. Not open: the client session cookie, and only an invitation to "
+            "that login's own verified address, which is what holding the emailed link shows."
+        ),
+        credential="_authenticated",
+    ),
     "GET /v1/auth/client/accounts": PublicRoute(
         why=(
             "The accounts a signed-in person can open, so `/c` offers a choice to someone "

@@ -102,6 +102,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from hashlib import sha256
+from typing import Literal
 from uuid import UUID
 
 from sqlalchemy import text
@@ -508,14 +509,39 @@ async def accept_for_verified_address(
     if str(row[1]).strip().lower() != verified_email.strip().lower():
         log.info("auth_invitation_address_mismatch", extra={"user_id": str(user_id)})
         return None
-    if row[2] == "owner":
-        await assert_may_open_account(email=verified_email, user_id=user_id)
-    tenant_id = UUID(str(row[0]))
+    return await join_as(
+        user_id=user_id,
+        email=verified_email,
+        tenant_id=UUID(str(row[0])),
+        token_hash=token_hash,
+        invited_as=str(row[2]),
+        ip=ip,
+        method="google",
+    )
+
+
+async def join_as(
+    *,
+    user_id: UUID,
+    email: str,
+    tenant_id: UUID,
+    token_hash: str,
+    invited_as: str,
+    ip: str | None,
+    method: Literal["google", "signed_in"],
+) -> JoinedWorkspace:
+    """Burn one invitation for a signed-in person whose address is proved to be the invited one.
+    The caller has shown that; nothing here compares the two."""
+    if invited_as == "owner":
+        await assert_may_open_account(email=email, user_id=user_id)
     async with tenant_session(tenant_id) as scoped:
         # Waits out a password redemption of the same link that is mid-way through its
         # credential writes, rather than burning the invitation under it.
         await _hold_redemption(scoped, token_hash)
-        await admin_service.accept_invitation(scoped, raw_token=token, user_id=user_id)
+        await _assert_can_be_joined(scoped, tenant_id)
+        await admin_service.accept_invitation_by_hash(
+            scoped, token_hash=token_hash, user_id=user_id
+        )
         role = (
             await scoped.execute(
                 text("SELECT role FROM memberships WHERE user_id = :u"), {"u": user_id}
@@ -534,7 +560,7 @@ async def accept_for_verified_address(
             object_type="membership",
             object_id=str(user_id),
             ip=ip,
-            summary={"method": "google"},
+            summary={"method": method},
         )
     return JoinedWorkspace(tenant_id=tenant_id, slug=str(slug), role=str(role or "owner"))
 
@@ -635,4 +661,5 @@ __all__ = [
     "accept_for_verified_address",
     "accept_with_password",
     "invited_address",
+    "join_as",
 ]

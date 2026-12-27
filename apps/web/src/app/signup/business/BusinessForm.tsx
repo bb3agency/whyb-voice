@@ -35,6 +35,7 @@ import {
 } from "@/lib/api/signup";
 import { CLIENT_CONSOLE_PATH } from "@/lib/authn/clientAuthn";
 import { dropAnswers, keepAnswers, keptAnswers, rememberPlace } from "@/lib/authn/lastPlace";
+import type { WaitingInvitation } from "@/lib/authn/waitingInvitations";
 import { businessTypeOption, useBusinessTypes } from "@/lib/businessTypes";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
 import { lookup } from "@/lib/lookup";
@@ -42,6 +43,7 @@ import { lookup } from "@/lib/lookup";
 import { SignupClosed } from "../SignupClosed";
 import { BusinessReady } from "./BusinessReady";
 import { ConfirmYourAddress } from "./ConfirmYourAddress";
+import { InvitedHere } from "./InvitedHere";
 import { KindOfBusiness } from "./KindOfBusiness";
 import { NameOnTheDoor } from "./NameOnTheDoor";
 import { AGREEMENTS_TICK, PLEDGE_TICK, SignupTicks } from "./SignupTicks";
@@ -125,11 +127,14 @@ function useSettled(value: string, ms: number): string {
 export function BusinessForm({
   who,
   already,
+  invitations = [],
   foot,
   onCreated,
 }: {
   who: string;
   already: readonly string[];
+  /** The businesses waiting for them to join, said before they make one of their own. */
+  invitations?: readonly WaitingInvitation[];
   /** The way out for somebody who should not be here, under the form's own words. */
   foot: ReactNode;
   /** The business is made; called with a stable function. */
@@ -377,6 +382,7 @@ export function BusinessForm({
     >
       <div className={SETUP_COLUMN}>
         <SetupHeading title={BUSINESS_TITLE} lead={BUSINESS_LEAD} />
+        <InvitedHere invitations={invitations} />
         <AlreadyHere names={already} />
         <div className={FIRST_TWO}>
           {/* The web address is ours to derive (e2e audit OB-22): a permanent, technical field at

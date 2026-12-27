@@ -31,6 +31,8 @@ from apps.api.db.session import tenant_session
 from apps.api.ingest import lead_policy
 from apps.api.ingest.lead_policy import LeadCallPlan
 from apps.api.ingest.models import HOLIDAYS_MAX
+from apps.api.kb.service import lock_tenant_knowledge
+from apps.api.tenancy import closed_days
 
 router = APIRouter(prefix="/v1/lead-calling", tags=["lead-ingest"])
 
@@ -69,6 +71,9 @@ class LeadCallingIn(Strict):
     hours_end: _IstTime = DEFAULT_WINDOW[1]
     days: list[Weekday] = Field(default_factory=lambda: list(ALL_DAYS), min_length=1, max_length=7)
     holidays: list[date] = Field(default_factory=list, max_length=HOLIDAYS_MAX)
+    #: The agents that answer tell callers the business is closed on `holidays`; null keeps it
+    #: as it is.
+    tell_callers_closed: bool | None = None
     after_hours: AfterHours = "next_open"
     detect_machines: bool = False
     #: How long past its promised time a call-back is still tried, in minutes; null keeps
@@ -100,6 +105,8 @@ class LeadCallingOut(Strict):
     hours_end: time
     days: list[Weekday]
     holidays: list[date]
+    #: Callers are told the business is closed on those days (a fact under Business details).
+    tell_callers_closed: bool
     after_hours: AfterHours
     detect_machines: bool
     callback_grace_minutes: int
@@ -157,6 +164,7 @@ async def _out(
         hours_end=plan.hours_end,
         days=list(plan.days),  # type: ignore[arg-type]
         holidays=list(plan.holidays),
+        tell_callers_closed=await closed_days.callers_are_told(session),
         after_hours=plan.after_hours,  # type: ignore[arg-type]
         detect_machines=plan.detect_machines,
         callback_grace_minutes=callbacks.grace_minutes,
@@ -215,6 +223,7 @@ async def put_lead_calling(
         # The lock a changed machine switch takes anyway (`queue_live_apply`), taken first so
         # nobody saves between the comparison and the write. An account that never saved has no
         # row to lock.
+        await lock_tenant_knowledge(session, tenant_id=tenant_id)
         await lock_tenant_target(session, tenant_id)
         stored = await lead_policy.load_callback_policy(session)
         callbacks = lead_policy.CallbackPolicy(
@@ -229,7 +238,11 @@ async def put_lead_calling(
             detail="Someone else changed these calling settings while you were editing.",
         )
         plan, updating = await lead_policy.save_and_apply(
-            session, tenant_id=tenant_id, plan=wanted, user_id=principal.user_id
+            session,
+            tenant_id=tenant_id,
+            plan=wanted,
+            user_id=principal.user_id,
+            tell_callers=payload.tell_callers_closed,
         )
         if payload.callback_grace_minutes is not None or payload.callback_default_days is not None:
             await lead_policy.save_callback_policy(

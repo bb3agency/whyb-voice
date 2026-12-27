@@ -8,6 +8,8 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { NoticeBox, ProblemNotice, formatCount } from "@/components/ui";
 import { INLINE_LINK } from "@/components/contactUs";
 import { BILLING_ADDRESS_ANCHOR, useOwnsBillingAddress } from "@/lib/api/billingAddress";
+import { useMe } from "@/lib/api/hooks";
+import { clientAccountPath } from "@/lib/authn/clientAuthn";
 import { useEmailHealth, useRetryEmail, type BouncingAddress } from "@/lib/api/emailHealth";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 
@@ -26,11 +28,14 @@ export function EmailBouncing({ canWrite, reason }: { canWrite: boolean; reason:
   const { session, href } = useClientRealm();
   const health = useEmailHealth(session);
   const ownsBilling = useOwnsBillingAddress(session);
+  const me = useMe(session);
   if (health.isError && !health.data) {
     return <ProblemNotice what="We could not check your email addresses." error={health.error} onRetry={() => void health.refetch()} />;
   }
   if (!health.data || health.data.bouncing.length === 0) return null;
   const { bouncing } = health.data;
+  const mine = me.data?.email?.trim().toLowerCase();
+  const signsIn = me.data?.impersonating !== true && bouncing.some((entry) => entry.address.toLowerCase() === mine);
   const only = bouncing.length === 1 ? bouncing[0] : undefined;
   return (
     <NoticeBox
@@ -62,6 +67,15 @@ export function EmailBouncing({ canWrite, reason }: { canWrite: boolean; reason:
           "An owner can change the billing address in Settings"
         )}
         .{" "}
+        {signsIn ? (
+          <>
+            You sign in with one of these: change it on{" "}
+            <Link href={href(clientAccountPath(session.orgSlug))} className={INLINE_LINK}>
+              Your account
+            </Link>
+            .{" "}
+          </>
+        ) : null}
         <AskUs session={session} kind="change_email">
           Ask us to change any other
         </AskUs>

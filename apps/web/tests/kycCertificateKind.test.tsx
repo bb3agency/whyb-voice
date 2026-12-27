@@ -108,6 +108,10 @@ describe("the business certificate's kind", () => {
       client.setQueryData(["kyc", "acme"], { ...GST_YES, gst_registered: false, gstin: null });
     });
     const select = (await screen.findByLabelText("Which certificate")) as HTMLSelectElement;
+    // A small business often has neither paper, and stops here without knowing one is free.
+    expect(screen.getByRole("link", { name: "udyamregistration.gov.in" }).getAttribute("href")).toBe(
+      "https://udyamregistration.gov.in",
+    );
     expect(select.value).toBe("incorporation");
 
     const picker = screen.getByLabelText(/Choose the certificate/) as HTMLInputElement;

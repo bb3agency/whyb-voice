@@ -69,7 +69,7 @@ import asyncio
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from typing import Final, Literal
 from uuid import UUID
@@ -111,6 +111,7 @@ from apps.api.authn.throttle import (
 from apps.api.compliance.audit import write_audit
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import ist_moment
 from apps.api.db.session import credential_session, untenanted_session
 from apps.api.reliability.service import enqueue_outbox
 
@@ -153,6 +154,10 @@ LOGIN_CHALLENGE: Final = "login_challenge"
 #: operator is mid-way through typing to finish signing in — and a login code cannot answer
 #: a step-up prompt.
 STEP_UP: Final = "step_up"
+
+#: Written by `email_change.confirm_email_change`, read by `_refuse_right_after_email_change`.
+EMAIL_CHANGED_AUDIT: Final = "auth.email_changed"
+EMAIL_CHANGE_HOLD: Final = timedelta(days=1)
 
 #: What `sign_in` concluded. A closed vocabulary because the frontend switches on it.
 #: `otp_required` rather than `mfa_required`, because naming it after the MECHANISM is what
@@ -563,6 +568,36 @@ async def refresh(*, verified: VerifiedSession, now: datetime | None = None) -> 
 # ──────────────────────── step-up re-authentication ──────────────────────────
 
 
+async def _refuse_right_after_email_change(subject_id: UUID, *, at: datetime) -> None:
+    """The acts that need an emailed code wait a day after the login's address changed.
+
+    The code proves the mailbox, and moving a login to another one takes only its password. So
+    without the wait, whoever learned a password could move the login to a mailbox of their own
+    and at once export the callers, make themselves another owner or close the account. The old
+    address was told twice (`email_change.py`), and this is the time it has to object.
+    """
+    async with untenanted_session() as session:
+        changed = await session.scalar(
+            text(
+                "SELECT max(at) FROM audit_log WHERE at > :since AND action = :action "
+                "AND object_id = :sub"
+            ),
+            {
+                "since": at - EMAIL_CHANGE_HOLD,
+                "action": EMAIL_CHANGED_AUDIT,
+                "sub": str(subject_id),
+            },
+        )
+    if changed is None:
+        return
+    raise ProblemError.business_rule(
+        "email_changed_recently",
+        "You changed your sign-in email less than a day ago, so this has to wait until "
+        f"{ist_moment(changed + EMAIL_CHANGE_HOLD)}.",
+        remediation="If you did not change it, contact us now.",
+    )
+
+
 async def request_step_up(
     *, verified: VerifiedSession, ip: str | None, now: datetime | None = None
 ) -> None:
@@ -579,6 +614,8 @@ async def request_step_up(
     if subject is None:
         raise _invalid_credentials()
     at = now or datetime.now(UTC)
+    if realm not in MFA_REQUIRED_REALMS:
+        await _refuse_right_after_email_change(subject_id, at=at)
     async with credential_session() as session:
         # The sign-in resend's cooldown, under the same lock: without it every request here
         # mailed a code, bounded only by the 20/min `auth` profile.
@@ -911,6 +948,21 @@ def _wrong_current_password() -> ProblemError:
     )
 
 
+async def require_password(realm: str, subject_id: UUID) -> None:
+    """Refuse a change that asks for the current password when there is none: a login made with
+    Google has no password, and "that is not your current password" would be answered for ever.
+    The caller holds a session for this login, so it learns nothing about anybody else."""
+    if await has_password(realm, subject_id):
+        return
+    raise ProblemError(
+        kind="business_rule",
+        code="password_not_set",
+        title="You have no password yet",
+        detail="You sign in with Google, so this login has no password.",
+        remediation="Choose one with the link we email you, then try again.",
+    )
+
+
 def _password_unchanged() -> ProblemError:
     """Refuse a change that changes nothing.
 
@@ -1004,6 +1056,7 @@ async def change_password(
     subject = await load_subject(realm, subject_id)
     if subject is None:
         raise _invalid_credentials()
+    await require_password(realm, subject_id)
 
     attempt = await reserve_password(realm=realm, subject_id=subject_id, source=ip)
     async with credential_session() as session:
@@ -1196,11 +1249,18 @@ async def enqueue_admin_setup_email(session: AsyncSession, *, to: str, token: st
 async def tell_account_changed(
     session: AsyncSession,
     *,
-    kind: Literal["password_changed", "google_linked"],
+    kind: Literal[
+        "password_changed",
+        "google_linked",
+        "email_change_asked",
+        "email_change_taken",
+        "email_changed",
+    ],
     realm: str,
     to: str,
 ) -> None:
-    """Tell a person the way into their account changed, in the transaction that changed it.
+    """Tell a person the way into their account changed, or is being changed, in the transaction
+    that does it.
 
     The one word an owner gets when somebody else did it (OWASP Forgot Password Cheat Sheet).
     It carries no secret and no link that works by itself.
@@ -1314,6 +1374,8 @@ async def has_password(realm: str, subject_id: UUID) -> bool:
 
 __all__ = [
     "AUTH_EMAIL_JOB",
+    "EMAIL_CHANGED_AUDIT",
+    "EMAIL_CHANGE_HOLD",
     "LOGIN_CHALLENGE",
     "MFA_REQUIRED_REALMS",
     "STEP_UP",
@@ -1333,6 +1395,7 @@ __all__ = [
     "request_otp",
     "request_password_reset",
     "request_step_up",
+    "require_password",
     "resend_second_factor",
     "sign_in",
     "sign_out",

@@ -8,12 +8,14 @@
  * hint, which is how one of six comes to be the unlabelled one.
  */
 
+import Link from "next/link";
 import { useCallback, useLayoutEffect, useRef, type ChangeEvent, type ReactNode } from "react";
 
 import { Check, CircleAlert } from "lucide-react";
 
 import { Field } from "@/components/arc/field";
 import type { FormValidation } from "@/components/formValidation";
+import { INLINE_LINK } from "@/components/contactUs";
 import { PasswordInput } from "@/components/passwordInput";
 import { FIELD, NoticeBox, ProblemNotice } from "@/components/ui";
 import {
@@ -23,7 +25,7 @@ import {
   passwordRule,
   type AuthnRealm,
 } from "@/lib/authn/password";
-import { signInMessage } from "@/lib/authn/problems";
+import { AUTHN_CODES, codeOf, signInMessage } from "@/lib/authn/problems";
 
 /** The full-width button a form ends with, and the Google button above it. Round and a size up on a public door. */
 export const AUTH_BUTTON =
@@ -32,7 +34,7 @@ export const AUTH_BUTTON =
 /** A text box, round on a public door. */
 const DOOR_FIELD = `${FIELD} group-data-door/door:min-h-12! group-data-door/door:rounded-full! group-data-door/door:pl-5! group-data-door/door:text-base!`;
 
-export { INLINE_LINK } from "@/components/contactUs";
+export { INLINE_LINK };
 
 /**
  * The kit's `Field` round a text input or a `PasswordInput`.
@@ -166,6 +168,15 @@ export function AuthProblemNotice({
       <p role="alert" className="mt-1">
         {message}
       </p>
+      {codeOf(error) === AUTHN_CODES.passwordNotSet ? (
+        <p className="mt-1">
+          {/* The client realm's page: only its logins can be made with Google. */}
+          <Link href="/auth/forgot-password" className={INLINE_LINK}>
+            Choose one
+          </Link>{" "}
+          with a link we email you, then come back.
+        </p>
+      ) : null}
     </NoticeBox>
   );
 }

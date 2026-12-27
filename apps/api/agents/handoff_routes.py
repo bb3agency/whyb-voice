@@ -62,6 +62,7 @@ from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
 from apps.api.db.ownership import assert_visible
 from apps.api.engine import engine_named
+from apps.api.tenancy.closed_days import closed_on, hours_in_force
 
 router = APIRouter(prefix="/v1/agents/{agent_id}/handoff", tags=["agents"])
 
@@ -249,6 +250,7 @@ async def _render(session: AsyncSession, agent_id: UUID) -> HandoffOut:
     screen that said nothing.
     """
     row = await _agent(session, agent_id)
+    now = datetime.now(UTC)
     members = await handoff_service.roster(session, agent_id=agent_id)
     # THE PLATFORM IS ASKED THE SAME WAY THE PUBLISH ASKS IT (`agents/handoff.spec_for`).
     # A screen that named somebody as on duty while the publish sends no destination would
@@ -261,8 +263,8 @@ async def _render(session: AsyncSession, agent_id: UUID) -> HandoffOut:
         else handoff_service.resolve_on_duty(
             members,
             enabled=bool(row[1]),
-            agent_hours=row[3],
-            at=datetime.now(UTC),
+            agent_hours=hours_in_force(row[3], await closed_on(session), at=now),
+            at=now,
         )
     )
     return HandoffOut(

@@ -81,7 +81,7 @@ export const page: PlacePageCopy = {
           items: [
             { title: "Two weeks before", body: "Write your festival hours into what the agent knows, with the dates." },
             { title: "When the police announce diversions", body: "Add one sentence on which side to come from and where to leave a vehicle." },
-            { title: "On days you shut", body: "Put them on your holiday list, and your campaigns will call nobody that day. Incoming calls are still answered." },
+            { title: "On days you shut", body: "Put them on your holiday list, and your campaigns will call nobody that day. Incoming calls are still answered, and callers hear that you are closed if you tick it there." },
             { title: "The morning after", body: "Take the festival lines out." },
           ],
         },

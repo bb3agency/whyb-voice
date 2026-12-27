@@ -87,4 +87,17 @@ describe("emails that bounce", () => {
       page.unmount();
     }
   });
+
+  it("sends a person whose own sign-in address bounces to Your account, and nobody else", async () => {
+    for (const [email, offered] of [["Owner@Rytu.in", true], ["someone@rytu.in", false]] as const) {
+      const page = await renderClientPage(<EmailBouncing canWrite reason={null} />, {
+        "/v1/me": { ...OWNER_ME, email },
+        "/v1/notifications/email-health": BOUNCING,
+      });
+      await screen.findByText("Emails to owner@rytu.in are bouncing");
+      const link = screen.queryByRole("link", { name: "Your account" });
+      expect(link?.getAttribute("href") ?? null).toBe(offered ? "/c/acme/account" : null);
+      page.unmount();
+    }
+  });
 });

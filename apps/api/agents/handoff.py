@@ -374,10 +374,13 @@ async def on_duty(
     `at` defaults to now in UTC — aware, because `is_after_hours` refuses a naive instant
     rather than guessing between two timezones 5h30m apart.
     """
+    from apps.api.tenancy.closed_days import closed_on, hours_in_force
+
     members = await roster(session, agent_id=agent_id)
-    return resolve_on_duty(
-        members, enabled=enabled, agent_hours=agent_hours, at=at or datetime.now(UTC)
-    )
+    moment = at or datetime.now(UTC)
+    # A holiday the callers are told about is a day nobody is at the desk.
+    hours = hours_in_force(agent_hours, await closed_on(session), at=moment) if enabled else None
+    return resolve_on_duty(members, enabled=enabled, agent_hours=hours, at=moment)
 
 
 def shift_changed(

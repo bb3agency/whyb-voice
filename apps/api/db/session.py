@@ -797,6 +797,23 @@ async def invite_session(token_hash: str) -> AsyncIterator[AsyncSession]:
 
 
 @asynccontextmanager
+async def invited_address_session(address: str) -> AsyncIterator[AsyncSession]:
+    """Read-only view of the invitations sent to ONE address, in every client.
+
+    `invite_session`'s doctrine for somebody whose link is in an email they have not opened:
+    `app.invited_address` widens READ by the rows addressed to them and by nothing else. Callers
+    open it only with the address of a signed-in person whose mailbox was proved, which is what
+    holding the emailed link would have shown.
+    """
+    async with _transaction() as session:
+        await session.execute(
+            text(f"SELECT set_config('app.invited_address', :address, true), {_TIMEOUT_SQL}"),
+            {"address": address.strip().lower(), **_timeout_param()},
+        )
+        yield session
+
+
+@asynccontextmanager
 async def ingest_config_session(webhook_id: UUID) -> AsyncIterator[AsyncSession]:
     """Read-only view of ONE ingest config: the row whose id is in the URL.
 
