@@ -74,6 +74,10 @@ overrides:
   # their own; all three are fixed in 7.1.1. Reached as `eslint > cross-spawn`. Kept inside
   # major 7, which is what eslint asks for.
   "cross-spawn@>=7 <7.1.1": "^7.1.1"
+  # GHSA-wp8c-jm64-5g84 (high, published 19 Nov 2026): two low surrogates in a row end the
+  # process; fixed in 8.1.1. Reached only as `jsdom > parse5`, the test DOM. Kept inside
+  # major 8, which is what jsdom asks for.
+  "parse5@>=8 <8.1.1": "^8.1.1"
   # GHSA-587h-7wmj-h5pm (high, published 20 Oct 2026): vite 8.2.0-8.2.3 bundles a
   # launch-editor whose `fs.existsSync()` check can be bypassed on Windows; fixed in 8.2.4.
   # Reached only as `vitest > vite`, the test runner. Kept inside the 8.2 line the lockfile
