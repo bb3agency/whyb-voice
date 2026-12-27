@@ -2,11 +2,9 @@ import type { ReactNode } from "react";
 import {
   CalendarCheck,
   Check,
-  FileText,
   Lock,
   MessageCircle,
   Phone,
-  PhoneForwarded,
   PhoneIncoming,
   PhoneMissed,
   UserCheck,
@@ -217,19 +215,6 @@ export function TeachScene() {
         <span className="rounded-2xl rounded-br-sm bg-brand-soft px-4 py-2.5 text-base text-ink">Yes, from 10 to 2.</span>
         <VoiceBubble className="size-10" />
       </span>
-    </Scene>
-  );
-}
-
-/** The caller asks for a person and gets one. */
-export function HandoverScene() {
-  return (
-    <Scene label="A caller asks for a person. The agent puts the call through to your phone and tells you what they want.">
-      <Step title="“Can I speak to someone?”" note="On the line with your agent" />
-      <Then beat={1} />
-      <Step icon={PhoneForwarded} title="Put through to your phone" beat={2} end={<Swap beat={4} from={<Tag>Ringing</Tag>} to={<Tag tone="emerald">Connected</Tag>} />} />
-      <Then beat={5} />
-      <Step icon={FileText} tone="go" title="You already know what they want" note="Asked about the fee" beat={6} />
     </Scene>
   );
 }

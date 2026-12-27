@@ -23,9 +23,5 @@ export const TEXT_ACTION_SM =
 /** The same, for the one destructive action a row may carry ("Remove"). In ink until it is pointed
  * at: red on every row made a page of working accounts look like a page of faults. The question that
  * follows it keeps the red button. */
-/** `TEXT_ACTION_DANGER`'s colours over `ActionButton variant="text"`, whose own brand colours
- * this has to beat, hence `!`. */
-export const TEXT_DANGER_LOOK =
-  "[&:not(:disabled)]:text-ink! [&:not(:disabled)]:hover:text-danger! [&:not(:disabled)]:hover:bg-danger/10! [&:not(:disabled)]:active:bg-danger/15! focus-visible:ring-danger!";
 export const TEXT_ACTION_DANGER =
   "press button-words [text-align:inherit] -mx-2 inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-body font-emphasis text-ink transition-colors duration-(--duration-fast) [&:not(:disabled)]:hover:text-danger [&:not(:disabled)]:hover:bg-danger/10 [&:not(:disabled)]:active:bg-danger/15 disabled:cursor-not-allowed disabled:text-ink-faint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger touch:min-h-11";

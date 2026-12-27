@@ -4,8 +4,6 @@
  * the browser needs a class or two and would bring the whole shell with it.
  */
 
-import { TITLE } from "@/components/marketing/home/frame";
-
 /**
  * The content column, with the two hairlines it stands between: the same column the header,
  * the home page (`home/frame.tsx`) and the footer use, so the lines run the whole page. The
@@ -16,12 +14,6 @@ export const SHELL =
 
 /** A band's vertical rhythm, the same on every public page. It steps down on a phone. */
 export const SECTION = "py-12 sm:py-16 lg:py-20 print:py-8";
-
-/** The heading of a section: one size on every page. */
-export const SECTION_TITLE = `max-w-xl ${TITLE}`;
-
-/** The sentence or two under a section heading. */
-export const SECTION_LEDE = "mt-3 max-w-xl text-base leading-6 text-pretty text-ink-muted";
 
 /** A card on the white ground: the tray's tone, no shadow. */
 export const CARD = "rounded-2xl border border-line bg-app p-5 sm:p-6";
@@ -82,5 +74,3 @@ export const INLINE_LINK =
 
 /** A grid of cards whose last row would have an empty place: the last card takes it. */
 export const FILL_ROW_2 = "sm:[&>*:last-child:nth-child(odd)]:col-span-2";
-export const FILL_ROW_3 =
-  "sm:max-lg:[&>*:last-child:nth-child(odd)]:col-span-2 lg:[&>*:last-child:nth-child(3n+2)]:col-span-2 lg:[&>*:last-child:nth-child(3n+1)]:col-span-3";
