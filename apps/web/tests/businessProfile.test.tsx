@@ -194,6 +194,14 @@ describe("the wire mapping", () => {
     expect(toPatch(draft, "branches").branches?.[0].label).toBe("");
   });
 
+  it("says where a day off goes, beside the opening hours of either mode", async () => {
+    window.history.replaceState(null, "", "/c/acme/settings/business?mode=steps&step=hours");
+    await renderClientPage(<SetupWizard />, { "/v1/me": OWNER, "/v1/business-profile": profile() });
+    expect((await screen.findByRole("link", { name: "Add the day" })).getAttribute("href")).toContain(
+      "/lead-sources#calling-hours",
+    );
+  });
+
   it("puts the typing in the row Add just gave", async () => {
     window.history.replaceState(null, "", "/c/acme/settings/business?mode=steps&step=faqs");
     await renderClientPage(<SetupWizard />, { "/v1/me": OWNER, "/v1/business-profile": profile() });
