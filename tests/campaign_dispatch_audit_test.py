@@ -1172,7 +1172,7 @@ async def test_every_blocked_dial_records_the_rule_the_runbook_sends_operators_t
     with caplog.at_level(logging.INFO, logger="whyb.metric"):
         # Tick one: two dialable, one suppressed. The dials are the positive control.
         first = await _tick_one_campaign(tenant_id, campaign_id)
-        assert first == {"dialled": 2, "blocked": 1, "exhausted": 0}, first
+        assert first == {"dialled": 2, "blocked": 1, "exhausted": 0, "passed_over": 1}, first
         assert _rules() == ["dnc"], _rules()
 
         # Tick two: the same campaign, paused from another connection mid-batch.

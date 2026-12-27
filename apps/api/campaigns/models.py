@@ -7,9 +7,10 @@ Two state machines, both driven by CAS transitions (BACKEND-PATTERNS §5):
   dnc_blocked | cut_short. `cut_short` (D-1149) is a conversation a fault of ours ended: only the
   owner's Call again dials it, and a later conversation with the person makes it `connected`
   (`campaigns/cut_short.py`). `dnc_blocked` is TERMINAL — a number that opted out is not
-  "retryable", it is done. `no_answer` and `completed` are admitted by the CHECK and written by
-  nothing: whether an unconnected attempt was busy, unanswered or voicemail is a fact about its
-  CALL (`last_call_id`), and `campaigns.results` reads it from there.
+  "retryable", it is done; only the number coming off the list, or the permission it lacked,
+  puts them back (`campaigns/passed_over`). `no_answer` and `completed` are admitted by the CHECK
+  and written by nothing: whether an unconnected attempt was busy, unanswered or voicemail is a
+  fact about its CALL (`last_call_id`), and `campaigns.results` reads it from there.
 
 `dlt_templates` ships alongside because the launch gate reads it: an approved template
 is one of the named blockers (SEC-COMP §3), and the 140/160 series-vs-classification
