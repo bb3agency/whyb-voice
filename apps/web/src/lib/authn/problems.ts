@@ -65,6 +65,7 @@ export const AUTHN_CODES = {
   invitationInvalid: "invitation_invalid",
   /** A mobile number on the login that cannot be read as a phone number (D-976, 422). */
   mobileNumberInvalid: "mobile_number_invalid",
+  ownNameBlank: "own_name_blank",
   passwordLength: "password_length",
   passwordUnacceptable: "password_unacceptable",
   /** A change that changes nothing — the new password equals the current one (422). */
@@ -225,6 +226,7 @@ const SIGN_IN_COPY: Record<string, string> = {
   [AUTHN_CODES.invalidCurrentPassword]: "That is not your current password.",
   [AUTHN_CODES.passwordUnchanged]: "That is your current password. Choose a new one.",
   [AUTHN_CODES.mobileNumberInvalid]: MOBILE_NUMBER_INVALID,
+  [AUTHN_CODES.ownNameBlank]: "Enter your name.",
   [AUTHN_CODES.invalidResetToken]:
     "This reset link was used or has expired. Ask for a new one.",
   [AUTHN_CODES.invalidBootstrapToken]:

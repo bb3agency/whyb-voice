@@ -28,6 +28,7 @@ database.
 
 from __future__ import annotations
 
+import json
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
@@ -289,6 +290,42 @@ async def test_one_enormous_tenant_cannot_starve_the_rest(
         {"anon": retention.ANONYMIZED_PHONE[:9]},
     )
     assert remaining is not None and remaining[0] == 0
+
+
+@pytest.mark.parametrize("time_left", [True, False])
+async def test_a_client_with_more_than_one_round_is_finished_the_same_night(
+    monkeypatch: pytest.MonkeyPatch, time_left: bool
+) -> None:
+    """A client that writes more in a day than one round removes fell further behind every
+    night. With time left the night goes on with it; without, somebody is told."""
+    alerts = _Alerts()
+    monkeypatch.setattr(retention, "alert", alerts)
+    huge, huge_agent = await _org()
+    await _leads(huge, huge_agent, count=5, days_ago=1200)
+    monkeypatch.setattr(retention, "TENANT_ROW_BUDGET", 2)
+    monkeypatch.setattr(retention, "SWEEP_BATCH_ROWS", 1)
+
+    async def _tenants() -> list[uuid.UUID]:
+        return [huge]
+
+    monkeypatch.setattr(retention, "_due_tenants", _tenants)
+    if not time_left:
+        walk = retention.sweep_tenants
+
+        async def _uses_the_night_up(tenants: Any, *, budget: WalkBudget, **kw: Any) -> Any:
+            totals = await walk(tenants, budget=budget, **kw)
+            budget.exhausted = True
+            return totals
+
+        monkeypatch.setattr(retention, "sweep_tenants", _uses_the_night_up)
+
+    totals = json.loads(await retention.apply_retention({}))
+
+    fired = [call[1] for call in alerts.calls]
+    if time_left:
+        assert (totals["leads"], fired) == (5, [])
+    else:
+        assert (totals["leads"], fired) == (2, ["retention_sweep_behind"])
 
 
 @pytest.mark.parametrize("held", ["recording", "engine_payload"])

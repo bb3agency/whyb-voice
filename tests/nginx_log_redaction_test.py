@@ -7,6 +7,7 @@ regexes are read out of the template and run (PCRE's `(?<name>` spelled as Pytho
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from urllib.parse import parse_qs
@@ -118,6 +119,46 @@ def test_a_one_time_secret_in_an_address_is_not_in_the_error_log(host: str, uri:
 def test_an_oauth_return_page_does_not_leak_through_the_referer() -> None:
     referer = "https://app.whybvoice.com/oauth/callback/hubspot?code=SECRET&state=SECRET"
     assert "SECRET" not in _logged("whyb_logged_referer", referer)
+
+
+@pytest.mark.parametrize(
+    "uri",
+    [
+        "/v1/campaigns/0190-abc/contacts?q=9812345678&limit=50",
+        "/v1/campaigns/0190-abc/contacts?limit=50&q=Lakshmi%20Devi",
+        "/v1/campaigns/page?offset=0&q=Lakshmi",
+        "/v1/admin/tenants?q=Lakshmi",
+    ],
+)
+def test_what_a_person_types_in_a_search_is_not_logged(uri: str) -> None:
+    """A campaign's people are looked up by name and number (hard rule 6)."""
+    logged = _logged("whyb_logged_uri", uri)
+    assert logged == uri.split("?", 1)[0] + "?q=[withheld]"
+
+
+def test_a_search_for_a_person_is_not_in_the_error_log() -> None:
+    block = VHOSTS[VHOSTS.index("server_name api.") :].split("\nserver {")[0]
+    quiet = [
+        re.compile(pattern)
+        for pattern, body in re.findall(r"location ~ (\S+) \{(.*?)\n    \}", block, re.S)
+        if "error_log /var/log/nginx/error.log crit;" in body and "zone=client_api" in body
+    ]
+    assert any(q.search("/v1/campaigns/0190-abc/contacts") for q in quiet)
+
+
+def test_every_search_in_an_address_goes_by_the_name_the_log_withholds() -> None:
+    """A free-text search a console route takes in its query is called `q`; the vendor's own log
+    search on the operator console (`query`) is about our servers, not people."""
+    spec = json.loads((INFRA.parents[1] / "apps/web/src/lib/api/openapi.json").read_text("utf-8"))
+    named = {
+        (path, field["name"])
+        for path, item in spec["paths"].items()
+        for field in item.get("get", {}).get("parameters", [])
+        if field["in"] == "query"
+        and re.search(r"^(q|query|search|term|find|name|phone|number|email)$", field["name"])
+    }
+    assert {name for _, name in named} == {"q", "query"}
+    assert {path for path, name in named if name == "query"} == {"/v1/ops/pipecat-cloud/logs"}
 
 
 def test_an_honest_query_is_logged_unchanged() -> None:

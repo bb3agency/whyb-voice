@@ -34,7 +34,7 @@ are comma-separated keys; aliases are comma-separated words that would identify 
 |---|---|---|---|---|
 | ThinnestAI | FORMER (D-1124): ran the whole call from 7 Oct 2026 until calls moved to our own program in December 2026; may still hold the recordings, transcripts, numbers, agent instructions and admin-cloned voices of the calls it ran until it deletes them. Stays until its deletion is recorded (`runbooks/processor-erasure.md` §6) | former-voice-platform | no | ThinnestAI, Thinnest |
 | Bolna | Backup hosted voice platform (D-1125): runs the call on our own speech, model and voice keys only while calls are switched to it (`ENGINE=bolna`); configured, not enabled | telephony, voice-platform | no | Bolna |
-| Daily.co | Pipecat Cloud, region `ap-south` (Mumbai), which can host our own call program (`ENGINE=pipecat`); configured, not enabled until calls are moved onto it | voice-platform | no | Daily.co, Pipecat |
+| Daily.co | Pipecat Cloud, region `ap-south` (Mumbai): runs our own call program (`ENGINE=pipecat`) now, and stands in once it runs on our own server | voice-platform | no | Daily.co, Pipecat |
 | Plivo | Phone carrier of our own call program (D-1125), and of Bolna when our account is connected there; rents the numbers in the client business's name and streams each call's sound to our program | telephony | no | Plivo |
 | Plivo | Mayna and Koyal, its speech services: hears callers on every call our own program runs, both voice qualities, and speaks some Clear voices, on a sub-account used only for speech (D-1151, D-1173) | voice-platform, text-to-speech | no | Mayna, Koyal |
 | Exotel | The second phone carrier our own call program or Bolna can use (D-1097); configured, not enabled | telephony | no | Exotel |
@@ -156,7 +156,7 @@ category rows say the same facts without the names. Evidence classes follow hard
   (`own-loop-findings/2026-12-02/pipecat/pipecat-cloud_fundamentals_agent-images.md`).
 - Location: we choose the region; `ap-south` is Mumbai (`pipecat-cloud_guides_regions.md`). Where
   the platform keeps its own logs: NOT ESTABLISHED.
-- Terms: not read; no agreement signed. Status: configured, not enabled.
+- Terms: not read; no agreement signed. Status: runs every call today (confirmed 27 Dec 2026).
 
 ### Plivo (telephony)
 

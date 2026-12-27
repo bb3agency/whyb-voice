@@ -340,8 +340,9 @@ export const ACCEPTABLE_USE: LegalDocument = {
                 "yours, because the obligation is yours. You are the Data Fiduciary for " +
                 "the conversation and the sender of the call. Indian " +
                 "courts have treated recording a call without the other party's knowledge " +
-                "as an interference with the right to privacy, a draft TRAI amendment on " +
-                "commercial communications is under consultation, and if you call anyone " +
+                "as an interference with the right to privacy, TRAI's rules of " +
+                "September 2026 require you to declare automated calls to your phone " +
+                "company before they start, and if you call anyone " +
                 "in the EU the AI Act's transparency duty for AI systems that interact " +
                 "with people has applied since 2 August 2026. Take your own advice. Our " +
                 "default recommendation is to leave both announcements on.",

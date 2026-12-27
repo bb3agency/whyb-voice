@@ -52,7 +52,8 @@ from __future__ import annotations
 
 import hashlib
 import re
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
+from contextlib import asynccontextmanager
 from typing import Any, Final
 from uuid import UUID
 
@@ -483,22 +484,12 @@ async def create_upload(
 ) -> dict[str, Any]:
     """Store one uploaded document and queue its ingestion. Returns the row's public shape.
 
-    ═══ THE ORDER, AND THE ONE RESIDUE IT LEAVES ═══
+    ═══ THE ORDER ═══
 
-    The object is written to storage BEFORE the row is committed, because the row has to
-    carry the key and the key has to name an object that exists. A transaction that then
-    rolls back leaves an object with no row: unreachable, harmless, inside the tenant's own
-    `kb-uploads/{tenant}/{upload}/` prefix. ⚠ **THIS SENTENCE USED TO END "so an offboarding
-    still sweeps it up" AND NOTHING SWEEPS IT** (corrected 18 Sep 2026): `execute_tenant_
-    erasure` enumerates `webhook-bodies/` and `engine-payloads/` and no other prefix, so an
-    orphaned upload — and every uploaded document of a closed account — stays in the bucket
-    until the object-lifecycle ceiling, which `infra/README.md` records as never having been
-    applied to a real bucket. The prefix layout is what MAKES such a sweep possible; it is
-    not the sweep. The gap is disclosed on the tenant certificate rather than implied away
-    (`compliance/tenant_erasure.py`, keyword `uploaded files`), and the arm belongs in
-    `workers/retention.execute_tenant_erasure`. The
-    alternative — commit the row, then store — leaves the strictly worse residue: a row a
-    client can see, a status that says received, and no bytes behind it.
+    The object is written to storage BEFORE the row, because the row has to carry the key and
+    the key has to name an object that exists. A write refused after it takes the object down
+    again (`or_no_file`). The alternative, commit the row and then store, leaves a row a client
+    can see, a status that says received, and no bytes behind it.
 
     ═══ THE ENQUEUE IS AN OUTBOX WRITE ═══
 
@@ -536,7 +527,57 @@ async def create_upload(
     # reviewer opens in a browser.
     served_type = stored_content_type(filename)
     await store_kb_object(key=key, data=data, content_type=served_type)
+    async with or_no_file(key):
+        return await _record_upload(
+            session,
+            tenant_id=tenant_id,
+            upload_id=upload_id,
+            name=source_name,
+            kind=kind,
+            key=key,
+            filename=filename,
+            byte_size=len(data),
+            digest=digest,
+            served_type=served_type,
+            submitted_by=submitted_by,
+            auto_approve=auto_approve,
+        )
 
+
+@asynccontextmanager
+async def or_no_file(key: str) -> AsyncIterator[None]:
+    """Around the writes that name a file just stored: when they fail, the file goes again. No
+    row names it, so no screen, retention clock or removal would ever reach it; only the erasure
+    of the whole account would. What this cannot see is a commit that fails after the route has
+    answered, or a process killed in between."""
+    from apps.workers.storage import StorageUnavailableError, delete_objects
+
+    try:
+        yield
+    except BaseException:
+        try:
+            await delete_objects([key])
+        except StorageUnavailableError as failure:
+            log.error("kb_unrecorded_file_left", extra={"error": type(failure).__name__})
+        raise
+
+
+async def _record_upload(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    upload_id: UUID,
+    name: str,
+    kind: str,
+    key: str,
+    filename: str,
+    byte_size: int,
+    digest: str,
+    served_type: str,
+    submitted_by: UUID | None,
+    auto_approve: bool,
+) -> dict[str, Any]:
+    """The rows and the job of an upload whose file is stored."""
     # A PDF is approved NOW: the file itself is the document. Every other kind has to be
     # READ first — there are no words to approve until the conversion lane has produced
     # text — so the intent travels to the ingest job and the promotion happens there.
@@ -544,7 +585,7 @@ async def create_upload(
     source_id, version, status = await insert_source_version(
         session,
         tenant_id=tenant_id,
-        name=source_name,
+        name=name,
         kind="file",
         # The FILENAME, not the key: `kb_sources.uri` is a human-readable provenance field
         # shown on the review screen, and an object-storage key on a screen is a key one
@@ -567,7 +608,7 @@ async def create_upload(
             "kind": kind,
             "key": key,
             "fname": filename[:512],
-            "bytes": len(data),
+            "bytes": byte_size,
             "sha": digest,
             "ctype": served_type,
             "status": UPLOAD_RECEIVED,
@@ -584,14 +625,14 @@ async def create_upload(
             "upload_id": str(upload_id),
             "source_id": str(source_id),
             "kind": kind,
-            "bytes": len(data),
+            "bytes": byte_size,
             "auto_approved": auto_approve,
         },
     )
     return {
         "id": upload_id,
         "source_id": source_id,
-        "name": source_name,
+        "name": name,
         "source_kind": kind,
         "ingest_status": UPLOAD_RECEIVED,
         "ingest_detail": None,
@@ -599,7 +640,7 @@ async def create_upload(
         "is_live": False,
         "version": version,
         "filename": filename[:512],
-        "byte_size": len(data),
+        "byte_size": byte_size,
         "source_url": None,
         "text_provenance": None,
         "read_state": None,

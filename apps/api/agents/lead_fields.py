@@ -83,14 +83,20 @@ class Draft:
 
 #: A draft still `running` this long after its last write died with its worker (the job
 #: asks the model once, `DRAFT_TIMEOUT_S` 45 s; a timed-out or killed job is not retried and
-#: its claim is spent). It reads as failed, so the owner may ask again.
+#: its claim is spent). One still `queued` had its message given up on. Either reads as failed,
+#: so the owner may ask again; the worker's claim is a compare-and-swap from `queued`, so a late
+#: first run and a re-asked one cannot both draft.
 DRAFT_STALE_MINUTES: Final = 10
 
+_DRAFT_DEAD_SQL: Final = (
+    "(lead_field_drafts.status IN ('queued', 'running') "
+    "AND lead_field_drafts.updated_at < now() - make_interval(mins => :stale))"
+)
+
 _DRAFT_SQL: Final = (
-    "SELECT CASE WHEN status = 'running' AND updated_at < now() - make_interval(mins => :stale) "
-    "THEN 'failed' ELSE status END, fields, requested_at, completed_at, "
-    "CASE WHEN status = 'running' AND updated_at < now() - make_interval(mins => :stale) "
-    "THEN 'draft_crashed' ELSE error_code END, reviewed_at "
+    f"SELECT CASE WHEN {_DRAFT_DEAD_SQL} THEN 'failed' ELSE status END, "
+    "fields, requested_at, completed_at, "
+    f"CASE WHEN {_DRAFT_DEAD_SQL} THEN 'draft_crashed' ELSE error_code END, reviewed_at "
     "FROM lead_field_drafts "
     "WHERE tenant_id = :tid"
 )
@@ -158,9 +164,7 @@ async def request_draft(
                 "ON CONFLICT (tenant_id) DO UPDATE SET status = 'queued', error_code = NULL, "
                 "requested_by = EXCLUDED.requested_by, requested_at = now(), "
                 "completed_at = NULL, updated_at = now() "
-                "WHERE lead_field_drafts.status = 'failed' OR (lead_field_drafts.status = "
-                "'running' AND lead_field_drafts.updated_at "
-                "< now() - make_interval(mins => :stale)) "
+                f"WHERE lead_field_drafts.status = 'failed' OR {_DRAFT_DEAD_SQL} "
                 "RETURNING status, requested_at"
             ),
             {"id": uuid7(), "tid": tenant_id, "by": requested_by, "stale": DRAFT_STALE_MINUTES},

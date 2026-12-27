@@ -3258,7 +3258,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Wallet balance plus the recent ledger entries, newest first */
+        /**
+         * Wallet balance plus the recent ledger entries, newest first
+         * @description `entries` holds the newest `limit` entries of the wallet, then the older ones among the newest `limit` that are not calls. `payments` are the payments behind them.
+         */
         get: operations["read_credits_v1_admin_tenants__tenant_id__credits_get"];
         put?: never;
         /**
@@ -15203,6 +15206,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What our own admins did to the platform, and which of them */
+        get: operations["read_platform_activity_v1_ops_activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ops/alerts": {
         parameters: {
             query?: never;
@@ -19243,7 +19263,7 @@ export interface components {
              * Actor Type
              * @enum {string}
              */
-            actor_type: "admin" | "user" | "system";
+            actor_type: "admin" | "user" | "system" | "api_key";
             /**
              * At
              * Format: date-time
@@ -39216,6 +39236,40 @@ export interface components {
             /** States Pricing */
             states_pricing: boolean;
         };
+        /** PlatformActivityEntryOut */
+        PlatformActivityEntryOut: {
+            /** Action */
+            action: string;
+            /** Actor Label */
+            actor_label: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Object Id */
+            object_id: string | null;
+            /** Object Label */
+            object_label: string | null;
+            /** Object Type */
+            object_type: string | null;
+        };
+        /** PlatformActivityOut */
+        PlatformActivityOut: {
+            /** Entries */
+            entries: components["schemas"]["PlatformActivityEntryOut"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
         /** PlatformFeeOut */
         PlatformFeeOut: {
             /** Amount Inr */
@@ -55434,7 +55488,7 @@ export interface operations {
     list_tenants_v1_admin_tenants_get: {
         parameters: {
             query?: {
-                /** @description Substring of the business name or the slug. */
+                /** @description Part of the business name, its web address or the address its notices go to. */
                 q?: string | null;
                 status?: ("prospect" | "onboarding" | "active" | "suspended" | "churned") | null;
                 plan_tier?: ("managed" | "prepaid" | "self_serve" | "trial") | null;
@@ -79403,6 +79457,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OneCallOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_platform_activity_v1_ops_activity_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformActivityOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

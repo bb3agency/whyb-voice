@@ -132,8 +132,9 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
       "documentation says calls that use our own speech and language accounts are " +
       "processed on its United States servers whatever else is set, and ours always are.",
     status:
-      "Core: every call runs on our program. The cloud service is configured, not " +
-      "enabled, until we move the program onto it. The backup platform is configured, not " +
+      "Core: every call runs on our program. The cloud service runs our call program now, " +
+      "in its Mumbai region. If we move the program to our own server, it stands in when " +
+      "that server cannot run it. The backup platform is configured, not " +
       "enabled: it carries calls only while we have switched them to it, and that switch " +
       "is a change under section 5. No data processing agreement is in place with the " +
       "carrier, the cloud service or the backup platform (section 3.7).",
@@ -1062,7 +1063,7 @@ export const SUBPROCESSORS: LegalDocument = {
                 "Since December 2026 our own program runs every call. The companies that receive " +
                 "something from a call are the phone carrier, the speech company, the " +
                 "language-model provider, the voice-synthesis company where an agent is on the " +
-                "dearer quality, and the cloud service if we move the program onto it. None of " +
+                "dearer quality, and the cloud service that runs our call program. None of " +
                 "them is asked to keep a recording or transcript for us: the recording goes to " +
                 "our own storage and the transcript to our own database. What the phone carrier, " +
                 "the speech company and the language-model provider keep of what they receive is " +

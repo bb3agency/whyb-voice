@@ -69,13 +69,27 @@ overrides:
   # bare `>=4.3.2` lets pnpm satisfy a `^3` consumer with 5.x, and a security override
   # that silently crosses a major is a broken build wearing a patch's clothes.
   "js-yaml@>=4 <4.3.2": "^4.3.2"
+  # GHSA-ghv9-86vm-4v8m (critical), GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f (high),
+  # published 28 Nov 2026: on Windows, arguments given to a batch file could run commands of
+  # their own; all three are fixed in 7.1.1. Reached as `eslint > cross-spawn`. Kept inside
+  # major 7, which is what eslint asks for.
+  "cross-spawn@>=7 <7.1.1": "^7.1.1"
+  # GHSA-wp8c-jm64-5g84 (high, published 19 Nov 2026): two low surrogates in a row end the
+  # process; fixed in 8.1.1. Reached only as `jsdom > parse5`, the test DOM. Kept inside
+  # major 8, which is what jsdom asks for.
+  "parse5@>=8 <8.1.1": "^8.1.1"
   # GHSA-587h-7wmj-h5pm (high, published 20 Oct 2026): vite 8.2.0-8.2.3 bundles a
   # launch-editor whose `fs.existsSync()` check can be bypassed on Windows; fixed in 8.2.4.
   # Reached only as `vitest > vite`, the test runner. Kept inside the 8.2 line the lockfile
   # already resolved, so the patch is the only change it brings (vitest moved 4.1.11 ->
   # 4.1.12 with it, inside apps/web's `^4.1.11`). Drop the entry when a vitest upgrade
   # needs a later vite line.
-  vite: "~8.2.4"
+  # GHSA-p4f5-76q4-ffq7 (critical, published 10 Nov 2026): a request to a development server
+  # opened to the network runs code on it; fixed in 8.2.5. We never start one from vite.
+  vite: "8.2.6"
+  # Vite 8.2.6 takes `~1.2.18`. 1.2.19 adds a WebAssembly fallback with four packages this tree
+  # does not have, for a processor nobody here runs; 1.2.18 brings none.
+  rolldown: "1.2.18"
 
 # braces has NO patched release: GHSA-vfj7-8cjw-p6xm covers "through 3.0.3" and 3.0.3 is
 # the latest version (npm, 8 Oct 2026). It is reached only as

@@ -758,8 +758,8 @@ export const PRIVACY_POLICY: LegalDocument = {
           kind: "para",
           text:
             "Whether the agent announces that at the start of a call — and whether it " +
-            "announces that the call is being recorded — is a setting on each agent that " +
-            "the client controls, on both incoming and outgoing calls. A client may turn " +
+            "announces that the call is being recorded — is a setting on the client's " +
+            "account, for every call, incoming and outgoing. A client may turn " +
             "either announcement off.",
         },
         {
@@ -1155,9 +1155,9 @@ export const PRIVACY_POLICY: LegalDocument = {
                 "Run on a single virtual server at {{PRIMARY_HOSTING_LOCATION}}, with " +
                 "PostgreSQL on the same host. This is the store that holds phone numbers, " +
                 "transcripts, summaries and lead records, and it has run the service " +
-                "since 7 October 2026. Our own call program runs on it too, unless we " +
-                "move the program to the cloud service described in the entry on the " +
-                "call itself.",
+                "since 7 October 2026. Our own call program runs in the cloud service " +
+                "described in the entry on the call itself, and on this server if we move " +
+                "it here.",
             },
             {
               term: "Recordings, exports and archived call documents",

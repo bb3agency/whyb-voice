@@ -246,8 +246,8 @@ SWEEP_BATCH_ROWS = 1_000
 # Rows one tenant may consume PER CATEGORY per tick. The bound is what stops a single
 # enormous tenant (a churned client with two years of calls, whose countdown starts at
 # offboarding — FLOWS §9) from owning the whole tick while everyone else's TTLs slide.
-# What is left over is not lost: it is `deferred`, and the next tick starts with the
-# oldest rows again because every batch is ordered oldest-first.
+# What is left over is not lost: it is `deferred`, taken up again once every tenant has had its
+# turn (`_catch_up`), and otherwise by the next tick, oldest first because every batch is.
 TENANT_ROW_BUDGET = 20_000
 
 # Rows ONE erasure statement may remove. Same order of magnitude as `TENANT_ERASURE_BATCH`
@@ -1013,9 +1013,23 @@ async def apply_retention(ctx: dict[str, Any]) -> str:
     # tenants every night: their expired recordings, transcripts, leads and extractions
     # were held past the TTL the DPA states, indefinitely, with nothing red anywhere.
     budget = WalkBudget()
-    totals = await sweep_tenants(tenants, budget=budget)
+    behind: list[UUID] = []
+    totals = await sweep_tenants(tenants, budget=budget, behind=behind)
+    still_behind = await _catch_up(behind, budget=budget, totals=totals)
     log.info("retention_sweep", extra={**totals, "tenants_scanned": len(tenants)})
     unreached = totals.get("tenants_unreached", 0)
+    if still_behind:
+        alert(
+            "WORKER_TERMINAL",
+            "retention_sweep_behind",
+            detail=(
+                f"{still_behind} client(s) have more to expire than tonight's "
+                f"{int(budget.budget.total_seconds())}s allowed, so the rest of it is held past "
+                "the retention period we publish (DPDP s.8(7)). The next night goes on with the "
+                "oldest. If this returns every night, they collect more in a day than a night "
+                "removes."
+            ),
+        )
     if unreached:
         # ITS OWN ALARM, separate from the failure count below, because the two are
         # different sentences to an operator: a failure is a tenant we tried and could not
@@ -1054,8 +1068,43 @@ async def apply_retention(ctx: dict[str, Any]) -> str:
     return json.dumps(totals)
 
 
+async def _catch_up(behind: list[UUID], *, budget: WalkBudget, totals: dict[str, int]) -> int:
+    """Go on with the clients whose `TENANT_ROW_BUDGET` cut them off, in turns, while the night
+    has time left. Returns how many still have work.
+
+    One round a night is a ceiling on a day's calls: past about a thousand of them a client writes
+    more transcript lines in a day than `TENANT_ROW_BUDGET`, so its words would be held a little
+    further past their period every night, for good. The turns keep one client from taking the time
+    of another, and it runs only once every client has had its first."""
+    while behind and not budget.spent():
+        this_round, behind = behind, []
+        for place, tenant_id in enumerate(this_round):
+            if budget.spent():
+                return len(behind) + len(this_round) - place
+            try:
+                counts = await sweep_tenant(tenant_id)
+            except Exception:
+                log.exception("retention_sweep_tenant_failed", extra={"tenant_id": str(tenant_id)})
+                totals["tenants_failed"] += 1
+                continue
+            for key, value in counts.items():
+                totals[key] += value
+            if _has_more(counts):
+                behind.append(tenant_id)
+    return len(behind)
+
+
+def _has_more(counts: dict[str, int]) -> bool:
+    """Cut off by the row budget, not by a store that refuses: a pass that removed nothing would
+    remove nothing the next time either."""
+    return bool(counts["deferred"]) and any(v for k, v in counts.items() if k != "deferred")
+
+
 async def sweep_tenants(
-    tenant_ids: Iterable[UUID], *, budget: WalkBudget | None = None
+    tenant_ids: Iterable[UUID],
+    *,
+    budget: WalkBudget | None = None,
+    behind: list[UUID] | None = None,
 ) -> dict[str, int]:
     """One tick over an explicit tenant list. Split out from `apply_retention` so the
     resolution step and the sweeping step can be exercised — and costed — separately.
@@ -1065,6 +1114,7 @@ async def sweep_tenants(
     can pin the bound without waiting for one, and a caller that does not gets the default.
     `tenants_unreached` is the number of tenants the budget cost us, and it is the caller's
     to alarm on — see `apply_retention`, which is where the alarm and its wording live.
+    `behind` is filled with the clients left with work by their row budget (`_catch_up`).
 
     **A FAILED TENANT DOES NOT FAIL THE TICK** (P6.2). This loop had no `try`, so a single
     tenant's database error — a lock timeout, a storage refusal, one malformed policy row
@@ -1095,6 +1145,8 @@ async def sweep_tenants(
             continue
         if any(counts.values()):
             swept += 1
+        if behind is not None and _has_more(counts):
+            behind.append(tenant_id)
         for key, value in counts.items():
             totals[key] += value
     totals["tenants_swept"] = swept
@@ -5246,10 +5298,10 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
 #     from (`ops/routes.py`'s replay endpoint), and a `pending` one is work not yet done.
 #     Deleting either would be losing the side effect rather than forgetting a completed
 #     one.
-#   * `status <> 'processed'` inbox rows. A `failed` row is what the client's own ingest
-#     activity screen offers a re-drive from, and a `processing` one may still be in
-#     flight. Only a processed event — whose whole remaining value is deduping a
-#     re-delivery — is prunable.
+#   * `failed` inbox rows: what the client's own ingest activity screen offers a re-drive
+#     from. A `processing` or `enqueued` one past the floor is prunable like a processed one:
+#     its lease (`reliability.service.CLAIM_LEASE`, `ENQUEUED_LEASE`) ended months ago, so
+#     its job was lost and nothing else will ever close it.
 #
 # THE FLOOR IS 90 DAYS, and the number is chosen against the longest thing that still
 # reads these rows, not picked for roundness:
@@ -5276,7 +5328,7 @@ DELETE FROM outbox_messages WHERE id IN (
 _PRUNE_INBOX_SQL = """
 DELETE FROM webhook_inbox_events WHERE id IN (
     SELECT id FROM webhook_inbox_events
-    WHERE status = 'processed' AND created_at < :cutoff
+    WHERE status IN ('processed', 'processing', 'enqueued') AND created_at < :cutoff
     ORDER BY created_at LIMIT :batch
 )
 """
@@ -5290,8 +5342,8 @@ DELETE FROM webhook_inbox_events WHERE id IN (
 #: age, and that is not an oversight: `cleared_at IS NULL` means the condition is still
 #: happening, and the partial unique index that keeps at most one open episode per code
 #: makes deleting one equivalent to letting the next occurrence re-mail a condition nobody
-#: fixed. The same shape as the `status <> 'published'` and `status <> 'processed'`
-#: exclusions above — a row that still has a job to do is not old, it is outstanding.
+#: fixed. The same shape as the `status <> 'published'` exclusion and the `failed` inbox rows
+#: above — a row that still has a job to do is not old, it is outstanding.
 _PRUNE_ALERTS_SQL = """
 DELETE FROM platform_alerts WHERE id IN (
     SELECT id FROM platform_alerts
@@ -5301,14 +5353,27 @@ DELETE FROM platform_alerts WHERE id IN (
 """
 
 
+#: Settings that reached every live agent they were for: one row per save of any client, so the
+#: table grows with every save. One that failed on an agent is kept, whatever its age: it is what
+#: that agent's page says it was held back by (`agents/live_apply.held_back`), and an open one has
+#: work left. A reader that follows a run gone from here takes it for finished
+#: (`agents/speech_heal.published`).
+_PRUNE_LIVE_APPLY_SQL = """
+DELETE FROM live_apply_runs WHERE id IN (
+    SELECT id FROM live_apply_runs
+    WHERE status IN ('done', 'superseded') AND failed = 0 AND retrying = 0
+      AND created_at < :cutoff
+    ORDER BY created_at LIMIT :batch
+)
+"""
+
+
 async def prune_reliability_tables(ctx: dict[str, Any]) -> str:
     """Nightly. Forget the completed infra rows nobody can reach any more (P6.7).
 
-    THREE TABLES SINCE D-591: the outbox, the inbox and `platform_alerts`. The third is
-    here rather than in a retention sweep of its own for this function's founding reason —
-    it is a platform table with no `tenant_id` to sweep inside, on the same floor, in the
-    same untenanted session. A second nightly job for one `DELETE` would be the second way
-    of doing one thing that the quality bar refuses.
+    FOUR TABLES: the outbox, the inbox, `platform_alerts` (D-591) and `live_apply_runs`. The
+    last two are here rather than in a sweep of their own because they too are platform tables
+    with no tenant to sweep inside, on the same floor, in the same untenanted session.
 
     Runs in an `untenanted_session` and not a tenant one: neither table has a
     `tenant_id`, so there is no tenant to be inside, and the RLS-exempt read this needs
@@ -5331,11 +5396,15 @@ async def prune_reliability_tables(ctx: dict[str, Any]) -> str:
         alerts, alerts_deferred = await _sweep_in_batches(
             session, _PRUNE_ALERTS_SQL, {"cutoff": cutoff}
         )
+        applied, applied_deferred = await _sweep_in_batches(
+            session, _PRUNE_LIVE_APPLY_SQL, {"cutoff": cutoff}
+        )
     totals = {
         "outbox_pruned": outbox,
         "inbox_pruned": inbox,
         "alerts_pruned": alerts,
-        "deferred": int(outbox_deferred or inbox_deferred or alerts_deferred),
+        "live_applies_pruned": applied,
+        "deferred": int(outbox_deferred or inbox_deferred or alerts_deferred or applied_deferred),
     }
     log.info("reliability_prune", extra=totals)
     return json.dumps(totals)

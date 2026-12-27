@@ -673,6 +673,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "opt_out_unattributable": "attention",
     # A retention policy that would delete below the regulatory floor. Statutory.
     "retention_below_trai_floor": "page",
+    "retention_sweep_behind": "attention",
     "retention_sweep_truncated": "attention",
     "retention_sweep_incomplete": "attention",
     "retention_objects_refused": "attention",

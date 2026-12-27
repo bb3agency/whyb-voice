@@ -334,9 +334,10 @@ export const DPA: LegalDocument = {
             "You authorise us to engage the sub-processors in the categories listed on " +
             "the sub-processor page, which is incorporated into this Addendum, and named " +
             "in the list of current sub-processors that page makes available to you on " +
-            "request. Each one is engaged under a " +
-            "written contract imposing data protection obligations equivalent to these, " +
-            "and we remain responsible to you for their performance.",
+            "request. Each one works for us under its own published terms, and we remain " +
+            "responsible to you for what it does. Where a signed data-processing " +
+            "agreement with it is in place, we tell you on request; none has been signed " +
+            "yet.",
         },
         {
           // Clause 5's first paragraph is a warranty about EVERY row of the register, and
@@ -351,7 +352,7 @@ export const DPA: LegalDocument = {
             "Exceptions to the paragraph above, stated rather than left for you to discover. " +
             "No data-processing agreement is in place yet with the phone carrier, which also " +
             "hears callers and speaks some voices, with the cloud service our call program " +
-            "can run on, or with the backup voice platform, which runs calls only while we " +
+            "runs on, or with the backup voice platform, which runs calls only while we " +
             "have switched them to it; we do not represent to you that one is in place with " +
             "any of them. The speech company that reads every transcript, speaks most voices " +
             "of the cheaper quality and hears callers when the carrier cannot acts on its " +
@@ -1015,11 +1016,7 @@ export const DPA: LegalDocument = {
                   "procedure is documented and includes " +
                   "replaying erasures that completed after the recovery point.",
                 "Static analysis, type checking, dependency and secret scanning, and a test " +
-                  "suite including cross-tenant isolation tests, run on every change. " +
-                  "Authentication, billing and compliance modules require a second review.",
-                "Staging and production are separated, with separate agents and separate " +
-                  "numbers; promoting configuration to production is an explicit audited " +
-                  "action.",
+                  "suite including cross-tenant isolation tests, run on every change.",
               ],
             },
             {

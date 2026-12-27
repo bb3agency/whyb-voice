@@ -58,7 +58,8 @@ def test_the_database_owners_login_stays_out_of(service: str) -> None:
 
 @pytest.mark.parametrize("service", ["api", "migrate"])
 def test_what_the_deploy_runs_in_keeps_the_database_owners_login(service: str) -> None:
-    """`migrate` migrates; the deploy's checks and the first administrator's set-up run in `api`."""
+    """`migrate` uses it. `api` keeps it while a server may still hold a `vps-deploy.sh` from
+    before 27 Dec 2026, whose checks run there."""
     assert "ALEMBIC_DATABASE_URL" not in (_services()[service].get("environment") or {})
 
 
