@@ -130,6 +130,30 @@ async def test_a_purchase_without_the_tick_leaves_the_number_to_confirm(
     assert read["unconfirmed_rented"] == [bought.json()["e164"]]
 
 
+async def test_a_number_that_could_not_be_put_on_a_line_is_still_bought(
+    vendor: BolnaDouble,  # noqa: F811 - the fixture
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """It answered an error once the money had gone, which reads as "buy again"."""
+
+    async def fails(**_which: UUID) -> UUID | None:
+        raise ConnectionError("the phone system")
+
+    monkeypatch.setattr("apps.api.inbound.publish.onto_first_line", fails)
+    await _attested()
+    tenant_id = await _client()
+    _apply(vendor, "accepted")
+    headers = await _client_headers(tenant_id)
+    async with _http() as http:
+        offer = await _offered(http, headers)
+        body = {"number": offer["number"], "request_key": f"key-{uuid.uuid4().hex}"}
+        bought = await http.post(
+            "/v1/numbers/own/purchase", json=body, headers=_buy_headers(headers)
+        )
+    assert bought.status_code == 201, bought.text
+    assert bought.json()["inbound_line_id"] is None
+
+
 async def test_a_list_that_is_not_the_confirmed_numbers_plus_the_new_one_buys_nothing(
     vendor: BolnaDouble,  # noqa: F811 - the fixture
 ) -> None:

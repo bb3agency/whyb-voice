@@ -388,11 +388,19 @@ async def purchase_own_number(
     from apps.api.inbound.publish import onto_first_line
 
     # A number bought to take calls is answered by a line; one bought only to call out is not.
-    line_id = (
-        await onto_first_line(tenant_id=principal.tenant_id, number_id=bought.number_id)
-        if payload.direction != "outbound"
-        else None
-    )
+    line_id = None
+    if payload.direction != "outbound":
+        try:
+            line_id = await onto_first_line(
+                tenant_id=principal.tenant_id, number_id=bought.number_id
+            )
+        except Exception as exc:
+            # It is bought and paid for: told that it failed, they would buy a second one. The
+            # screen says nobody answers this one yet, and the number's row fixes that.
+            log.error(
+                "number_bought_not_on_a_line",
+                extra={"number_id": str(bought.number_id), "error": type(exc).__name__},
+            )
     return PurchasedOwnNumberOut(
         number_id=bought.number_id,
         e164=bought.e164,
