@@ -1158,6 +1158,10 @@ async def test_no_copy_of_a_staff_members_name_or_number_outlives_the_account() 
         "INSERT INTO handoff_attempts (id, tenant_id, agent_id, started_at, outcome, "
         "source_execution_id, destination_e164) VALUES (:id, :tid, :aid, now(), 'started', "
         "'exec_staff', :phone)",
+        # Asked to join and never did: no login of theirs exists to be kept.
+        "INSERT INTO invitations (id, tenant_id, email, role, token_hash, invitee_name, "
+        "invitee_phone) VALUES (:id, :tid, 'anitha.rao@example.com', 'staff', "
+        "CAST(:id AS text), 'Dr Anitha Rao', :phone)",
     )
     values = {
         "id": uuid.uuid4(),
@@ -1181,12 +1185,13 @@ async def test_no_copy_of_a_staff_members_name_or_number_outlives_the_account() 
                     "(SELECT row_to_json(p)::text FROM business_profiles p), "
                     "(SELECT row_to_json(o)::text FROM organizations o WHERE o.id = :tid), "
                     "(SELECT string_agg(row_to_json(a)::text, ' ') FROM agents a), "
-                    "(SELECT string_agg(row_to_json(h)::text, ' ') FROM handoff_attempts h))"
+                    "(SELECT string_agg(row_to_json(h)::text, ' ') FROM handoff_attempts h), "
+                    "(SELECT string_agg(row_to_json(i)::text, ' ') FROM invitations i))"
                 ),
                 {"tid": tenant_id},
             )
         ).scalar_one()
-    assert "Anitha" not in left
+    assert "anitha" not in left.lower()
     assert phone not in left
 
 

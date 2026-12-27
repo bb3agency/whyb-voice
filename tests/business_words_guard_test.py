@@ -107,9 +107,9 @@ INDIC_ALLOWED: dict[str, tuple[int, str]] = {
         "simulator's scorecard does not read an amount as a code to say digit by digit",
     ),
     "apps/api/crm/find.py": (
-        45,
-        "a detector: each Telugu letter and the Latin letter it reads as, so Find matches a "
-        "Telugu name typed in English letters (W7.4, D-1052); never spoken",
+        97,
+        "a detector: each Telugu and Hindi letter and the Latin letter it reads as, so Find and "
+        "the Leads search match such a name typed in English letters (W7.4, D-1052); never spoken",
     ),
     "apps/api/agents/retired_lines.py": (
         117,

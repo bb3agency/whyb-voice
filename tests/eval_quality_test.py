@@ -454,7 +454,7 @@ async def test_spoken_digits_left_unredacted_fail_the_gate() -> None:
     import apps.workers.redaction as redaction_module
 
     real = redaction_module.spoken_digit_runs
-    redaction_module.spoken_digit_runs = lambda text: []
+    redaction_module.spoken_digit_runs = lambda text, **_kept: []
     try:
         results, _ = await ev.run_suite("test")
     finally:

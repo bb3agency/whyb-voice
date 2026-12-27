@@ -298,15 +298,19 @@ _PATTERNS: tuple[tuple[str, str, str], ...] = (
         r"\b(?:(?:dont|do not)(?: ever)? (?:call|ring|phone|contact)"
         r"(?>(?: me| us| this number| my number)?)"
         r"|(?:not|(?:dont|do not) want (?:you|anyone|anybody|them)) to(?: ever)?"
-        r" (?:call|ring|phone|contact) (?:me|us|this number|my number)"
-        r"|(?:dont|do not) want (?:any|any more|more|these|your) (?:phone )?calls)"
+        r" (?:call|ring|phone|contact) (?:me|us|this number|my number))"
         r"(?>(?: again| anymore| any more| ever)?)\b"
         + _NOT_NOW_EN
         + r"|\bnever (?:call|ring|phone|contact)(?: me| us| this number| my number)?"
         r" (?:again|anymore|any more)\b"
         r"|(?<!you )\bnever ever (?:call|ring|phone|contact) (?:me|us)\b"
         r"|\bnever (?:call|ring|phone|contact) (?:this|my) number\b"
-        r"|\bno more (?:calls|calling|phone calls)\b",
+        r"|\bno more (?:calls|calling|phone calls)\b"
+        r"|\b(?:dont|do not) want (?>(?:(?:any|any more|anymore|more|your|these|such) )?"
+        r"(?:phone )?calls)(?>(?: from (?:you|anyone|anybody|them|your company))?"
+        r"(?: again| anymore| any more| ever)?)\b"
+        + _NOT_NOW_EN
+        + r"|\bno (?:phone )?calls please\b",
     ),
     ("do_not_call_list", "en", r"\bdo not call list\b|\bdnc list\b"),
     ("remove_my_number", "en", r"\b(remove|delete|drop) (my|this|the) (number|phone|contact)\b"),

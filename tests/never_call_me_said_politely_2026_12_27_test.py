@@ -77,6 +77,11 @@ def test_never_call_me_is_heard_in_the_call_and_after_it(said: str) -> None:
         "డోంట్ కాల్ మీ నౌ సార్, రేపు కాల్ చేయండి",
         "డోంట్ కాల్ మీ టుడే, కాల్ టుమారో",
         "डोंट कॉल मी नाउ, कॉल मी टुमारो",
+        "ఇప్పుడు కాల్ వద్దండి, రేపు చేయండి",
+        "ఈరోజు కాల్స్ వద్దు రేపు చేయండి",
+        "अभी कॉल नहीं चाहिए, कल कीजिए",
+        "आज कॉल नहीं करना, कल करना",
+        "I don't want calls at night",
     ],
 )
 def test_another_time_and_another_thing_are_not_never(said: str) -> None:
@@ -94,7 +99,11 @@ def test_another_time_and_another_thing_are_not_never(said: str) -> None:
         "aaj se call mat karna",
         "don't call me at this number",
         "don't call me at all",
+        "నాకు కాల్స్ వద్దండి",
+        "నాకు ఫోన్లు వద్దండి",
+        "मुझे कॉल्स नहीं चाहिए",
+        "no calls please",
     ],
 )
-def test_a_refusal_that_only_mentions_today_or_a_number_is_never(said: str) -> None:
+def test_a_refusal_however_it_is_put_is_never(said: str) -> None:
     assert _files(said)
