@@ -76,6 +76,7 @@ from apps.api.actions.schema import (
     lead_field_key,
 )
 from apps.api.actions.service import LoadedTool
+from apps.api.agents.business_hours import UNTIL_MIDNIGHT
 from apps.api.compliance.trial_access import restricting_trial
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -961,28 +962,39 @@ def _calendar_gone(body: Any, calendar_id: str) -> bool:
 
 
 def _day_windows(config: CalendarConfig, day: date) -> list[tuple[datetime, datetime]]:
-    """The per-day booking windows that cover any of `day`, as IST instants: the window that
-    starts on `day` and the one from the day before that runs past midnight into it. A window
-    closing at or before it opens ends the next day (`agents/business_hours`)."""
+    """The booking hours around `day`, as IST instants: the windows of the day before, of `day`
+    and of the day after, one that begins as another ends joined to it, so a business open round
+    the clock takes a booking across midnight. A window closing at or before it opens ends the
+    next day, and one closing at 23:59 ends at midnight (`agents/business_hours`)."""
     assert config.hours is not None
     windows: list[tuple[datetime, datetime]] = []
-    for starts_on in (day - timedelta(days=1), day):
+    for starts_on in (day - timedelta(days=1), day, day + timedelta(days=1)):
         window = config.hours.get(BOOKING_DAYS[starts_on.weekday()])
         if window is None:
             continue
         opens = datetime.combine(starts_on, clock.fromisoformat(window.opens), IST)
-        closes = datetime.combine(starts_on, clock.fromisoformat(window.closes), IST)
+        closes = datetime.combine(starts_on, _closing(window.closes), IST)
         if closes <= opens:
             closes += timedelta(days=1)
+        if windows and opens <= windows[-1][1]:
+            opens, closes = windows[-1][0], max(windows.pop()[1], closes)
         windows.append((opens, closes))
     return windows
+
+
+def _closing(stored: str) -> clock:
+    """A closing time as the time of day it is; "23:59" is midnight, the end of the day."""
+    at = clock.fromisoformat(stored)
+    return clock(0) if at == UNTIL_MIDNIGHT else at
 
 
 def within_booking_hours(config: CalendarConfig, start: datetime, end: datetime) -> bool:
     """Does `start` to `end` sit inside the business's booking hours and days, in India time?
     Under one window for every day (`opens`/`closes`), a booking that runs past midnight is
-    never inside them; under per-day hours it must sit inside one day's window, which may."""
+    never inside them; under per-day hours it may, where the hours themselves do."""
     local_start, local_end = start.astimezone(IST), end.astimezone(IST)
+    if local_end.year == date.max.year:  # the day after it may not exist
+        return False
     if config.hours is not None:
         return any(
             opens <= local_start and local_end <= closes
@@ -992,12 +1004,12 @@ def within_booking_hours(config: CalendarConfig, start: datetime, end: datetime)
         return False
     if config.opens is None or config.closes is None:
         return True
-    if local_end.date() != local_start.date():
-        return False
-    return (
-        local_start.strftime("%H:%M") >= config.opens
-        and local_end.strftime("%H:%M") <= config.closes
-    )
+    day = local_start.date()
+    opens = datetime.combine(day, clock.fromisoformat(config.opens), IST)
+    closes = datetime.combine(day, _closing(config.closes), IST)
+    if closes <= opens:
+        closes += timedelta(days=1)
+    return opens <= local_start and local_end <= closes
 
 
 def _hour_text(stored: str, language: str | None) -> str:
@@ -1016,7 +1028,7 @@ def _per_day_text(config: CalendarConfig, words: SpokenDates, language: str | No
             groups.setdefault((window.opens, window.closes), []).append(words.weekdays[index])
     parts = [
         words.say("day_all_day", days=words.list_separator.join(days))
-        if opens == closes
+        if opens == closes or (opens == "00:00" and _closing(closes) == clock(0))
         else words.say(
             "day_hours",
             days=words.list_separator.join(days),

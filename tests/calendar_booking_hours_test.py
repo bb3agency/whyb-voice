@@ -18,7 +18,7 @@ from apps.api.actions.execution import (
     spoken_time,
     within_booking_hours,
 )
-from apps.api.actions.schema import CalendarConfig
+from apps.api.actions.schema import BOOKING_DAYS, CalendarConfig
 from pydantic import ValidationError
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -230,3 +230,22 @@ def test_a_language_with_written_words_is_said_in_them(monkeypatch: pytest.Monke
         lambda tag: written if tag == "xx-IN" else real(tag),
     )
     assert spoken_time(_ist(13, 16), "xx-IN") == "13 M10 D2 4.00pm"
+
+
+def test_hours_that_close_at_23_59_end_at_midnight() -> None:
+    """23:59 is the latest time an hours box takes: a business open until midnight takes the
+    booking that ends then, and one open round the clock takes it across midnight too."""
+    one_window = _config(opens="18:00", closes="23:59")
+    assert within_booking_hours(one_window, _ist(13, 23), _ist(14, 0))
+    assert not within_booking_hours(one_window, _ist(13, 23, 30), _ist(14, 0, 30))
+
+    evening = _config(hours={"tue": {"opens": "18:00", "closes": "23:59"}})
+    assert within_booking_hours(evening, _ist(13, 23), _ist(14, 0))
+    assert not within_booking_hours(evening, _ist(13, 23, 30), _ist(14, 0, 30))
+
+    always = _config(hours={day: {"opens": "00:00", "closes": "23:59"} for day in BOOKING_DAYS})
+    assert within_booking_hours(always, _ist(13, 23), _ist(14, 0))
+    assert within_booking_hours(always, _ist(13, 23, 30), _ist(14, 0, 30))
+    assert booking_hours_text(always) == booking_hours_text(
+        _config(hours={day: {"opens": "00:00", "closes": "00:00"} for day in BOOKING_DAYS})
+    )
