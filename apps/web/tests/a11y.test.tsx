@@ -2686,7 +2686,7 @@ const CLIENT_SCREENS: Screen[] = [
       },
       "/v1/leads/lead-a/captured": {
         fields: [
-          { key: "need", label: "What they want", type: "text", core: true, current: true, source: "call", value: "A Tuesday slot" },
+          { key: "need", label: "What they want", type: "text", core: true, current: true, source: "call", value: "A Tuesday slot", correction: { value: "A Tuesday slot", by: "Priya Nair", at: "2026-11-30T05:00:00Z", heard: "A Monday slot", heard_call_id: "call-9" } },
           { key: "notes", label: "Notes", type: "text", core: true, current: true, source: "call", value: null },
         ],
       },
@@ -3857,8 +3857,8 @@ const CLIENT_SCREENS: Screen[] = [
       // One the account can make and one it cannot yet: both card shapes are scanned.
       "/v1/follow-ups/starters": {
         items: [
-          { key: "missed_call_callback", name: "Call back missed calls", description: "Ring back anyone whose call you missed.", trigger: { kind: "call_ended", calls: "inbound", outcomes: ["missed"] }, steps: [], settings: FOLLOW_UP_SETTINGS, available: true, needs: [] },
-          { key: "payment_reminder", name: "Payment reminder", description: "Remind them before a payment is due, then call.", trigger: { kind: "lead_date", field: "due_date", offset_days: -2, at: "11:00" }, steps: [], settings: FOLLOW_UP_SETTINGS, available: false, needs: ["outbound_agent", "whatsapp_template"] },
+          { key: "missed_call_callback", name: "Call back missed calls", description: "Ring back anyone whose call you missed.", starts_when: "An incoming call is missed", trigger: { kind: "call_ended", calls: "inbound", outcomes: ["missed"] }, steps: [], settings: FOLLOW_UP_SETTINGS, available: true, needs: [] },
+          { key: "payment_reminder", name: "Payment reminder", description: "Remind them before a payment is due, then call.", starts_when: "2 days before the lead's due date", trigger: { kind: "lead_date", field: "due_date", offset_days: -2, at: "11:00" }, steps: [], settings: FOLLOW_UP_SETTINGS, available: false, needs: ["outbound_agent", "whatsapp_template"] },
         ],
       } satisfies FollowUpStartersOut,
     },
@@ -3887,6 +3887,8 @@ const CLIENT_SCREENS: Screen[] = [
         live_version: { number: 1, published_at: "2026-10-29T05:00:00Z" },
         counts: { running: 2, waiting: 1, done_30d: 9, goal_30d: 4 },
         problems: [{ step_id: "s4", code: "template_not_approved", message: "This message is not approved yet." }],
+        starts_when: "A new lead arrives",
+        rules: ["It goes on when they reply"],
         updated_at: "2026-10-30T05:00:00Z",
         day_limit: 30,
       } satisfies FollowUpOut,

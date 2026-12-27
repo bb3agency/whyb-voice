@@ -48,6 +48,7 @@ from apps.api.crm import (
 )
 from apps.api.crm import columns as lead_column_registry
 from apps.api.crm import find as find_module
+from apps.api.crm.add_lead import AddLeadIn, AddLeadOut, add_lead
 from apps.api.crm.attention import attention_queue
 from apps.api.crm.call_retention import call_retention
 from apps.api.crm.captured import (
@@ -1445,6 +1446,33 @@ async def bulk_leads(
             for fail in outcome.failures
         ],
     )
+
+
+@router.post(
+    "/leads",
+    response_model=AddLeadOut,
+    openapi_extra=permission_meta("leads:write"),
+    summary="Add one person to the leads by hand; nobody is called",
+)
+async def add_one_lead(
+    payload: AddLeadIn,
+    session: Session,
+    request: Request,
+    principal: Principal = Depends(requires("leads:write")),
+) -> AddLeadOut:
+    assert principal.tenant_id is not None  # client realm; `requires()` resolves it
+    out = await add_lead(session, tenant_id=principal.tenant_id, request=payload)
+    if out.added:
+        await write_audit(
+            session,
+            action="lead.added",
+            actor=principal,
+            tenant_id=principal.tenant_id,
+            object_type="lead",
+            object_id=str(out.lead_id),
+            ip=client_request_ip(request),
+        )
+    return out
 
 
 @router.get("/leads/{lead_id}", response_model=LeadOut, openapi_extra=permission_meta("leads:read"))

@@ -484,3 +484,36 @@ describe("column widths", () => {
     }
   });
 });
+
+describe("a person added by hand", () => {
+  it("saves the number and the name, and says that nobody is called", async () => {
+    const { calls } = await renderClientPage(
+      <LeadsPage />,
+      routes({ "POST /v1/leads": { lead_id: "lead-new", added: true } }),
+    );
+    fireEvent.click(await pageMenuItem("Add a lead"));
+    const sheet = await screen.findByRole("dialog", { name: "Add a lead" });
+    expect(within(sheet).getByText("Nobody is called.")).toBeTruthy();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Add" }));
+    expect(await within(sheet).findByText("Enter their number.")).toBeTruthy();
+
+    fireEvent.change(within(sheet).getByLabelText("Phone number"), { target: { value: "98765 43210" } });
+    fireEvent.change(within(sheet).getByLabelText("Name (optional)"), { target: { value: "Ravi Kumar" } });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Add" }));
+    await vi.waitFor(() =>
+      expect(JSON.parse(calls.find((call) => call.method === "POST" && call.path === "/v1/leads")?.body ?? "null")).toEqual({
+        phone: "98765 43210",
+        name: "Ravi Kumar",
+      }),
+    );
+  });
+
+  it("is offered to nobody who may not change a lead", async () => {
+    await renderClientPage(
+      <LeadsPage />,
+      routes({ "/v1/me": { ...ME, role: "staff", permissions: ["leads:read"] } }),
+    );
+    await pageMenuItem("Choose columns");
+    expect(screen.queryByRole("menuitem", { name: "Add a lead" })).toBeNull();
+  });
+});
