@@ -77,7 +77,7 @@ MIN_PEOPLE_PER_BLOCK: Final = 50
 BLOCK_CHANCE: Final = 0.9875
 
 #: A person picked up: the call connected (`crm/outcomes.CONNECTED_STATUSES`).
-_PICKED_UP: Final = "c.status = 'completed'"
+PICKED_UP_SQL: Final = "c.status = 'completed'"
 #: A call someone answered: it has an outcome, it is not "not answered", and we did not cut it
 #: short ourselves (D-1149), which says nothing of the person or the script.
 ANSWERED_SQL: Final = (
@@ -106,7 +106,7 @@ async def answer_rate_by_hour(session: AsyncSession, campaign_id: UUID) -> list[
                 "SELECT hour, count(*) AS people, count(*) FILTER (WHERE picked_up) AS reached "
                 "FROM (SELECT c.to_e164, EXTRACT(HOUR FROM COALESCE(c.started_at, c.created_at) "
                 "AT TIME ZONE 'Asia/Kolkata')::int AS hour, "
-                f"bool_or({_PICKED_UP}) AS picked_up "
+                f"bool_or({PICKED_UP_SQL}) AS picked_up "
                 "FROM calls c WHERE c.campaign_id = :cid AND c.direction = 'outbound' "
                 # A dial that rang nobody says nothing of the hour.
                 "AND c.to_e164 IS NOT NULL AND c.not_placed_reason IS NULL GROUP BY 1, 2) tried "
@@ -193,7 +193,7 @@ WIN_CHANCE: Final = 0.95
 #: A person stayed: a connected call that ran past the length `crm/outcomes` reads as hung
 #: up early. The opening is said after pickup, so whether a call is answered cannot differ
 #: between openings, and staying is the first thing an opening can change.
-_STAYED: Final = f"({_PICKED_UP} AND c.duration_s >= {HUNG_UP_EARLY_S})"
+_STAYED: Final = f"({PICKED_UP_SQL} AND c.duration_s >= {HUNG_UP_EARLY_S})"
 #: A call that says something of the opening: not one a fault of ours ended (`ANSWERED_SQL`), after
 #: which somebody who may never have heard it would count as not having stayed.
 _TESTED: Final = f"NOT {cut_short_sql('c')}"
@@ -232,10 +232,10 @@ async def opening_results(session: AsyncSession, campaign_id: UUID) -> list[Open
                 "count(*) FILTER (WHERE picked_up) AS answered, "
                 "count(*) FILTER (WHERE stayed) AS stayed, count(*) FILTER (WHERE reached) "
                 "AS reached FROM (SELECT cc.id, cc.opening_variant AS variant, "
-                f"COALESCE(bool_or({_PICKED_UP} AND {_TESTED}), false) AS picked_up, "
+                f"COALESCE(bool_or({PICKED_UP_SQL} AND {_TESTED}), false) AS picked_up, "
                 f"COALESCE(bool_or({_STAYED} AND {_TESTED}), false) AS stayed, "
                 # Among the answered, as `stayed` is: `chance_better` needs a part of the whole.
-                f"COALESCE(bool_or({_PICKED_UP} AND {_TESTED} AND c.goal_reached = 'yes'), "
+                f"COALESCE(bool_or({PICKED_UP_SQL} AND {_TESTED} AND c.goal_reached = 'yes'), "
                 "false) AS reached "
                 "FROM campaigns camp JOIN campaign_contacts cc ON cc.campaign_id = camp.id "
                 "LEFT JOIN calls c ON c.campaign_id = cc.campaign_id "
@@ -331,7 +331,7 @@ async def list_size(session: AsyncSession, campaign_id: UUID) -> ListSize:
                 "(SELECT count(DISTINCT c.to_e164) FROM calls c WHERE c.campaign_id = :cid "
                 "AND c.direction = 'outbound' AND c.not_placed_reason IS NULL) AS tried, "
                 "(SELECT count(DISTINCT c.to_e164) FROM calls c WHERE c.campaign_id = :cid "
-                f"AND c.direction = 'outbound' AND {_PICKED_UP}) AS reached"
+                f"AND c.direction = 'outbound' AND {PICKED_UP_SQL}) AS reached"
             ),
             {"cid": campaign_id},
         )

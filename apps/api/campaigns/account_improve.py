@@ -34,7 +34,8 @@ from apps.api.agents.call_mistakes import LESSONS
 from apps.api.agents.mistake_fixes import HolderKind
 from apps.api.billing.rates import ROUNDING
 from apps.api.campaigns import diagnose
-from apps.api.campaigns.learning import ANSWERED_SQL, chance_better
+from apps.api.campaigns.learning import ANSWERED_SQL, PICKED_UP_SQL, chance_better
+from apps.api.compliance.caller_ref import ANONYMIZED_PREFIX
 from apps.api.core.settings import get_settings
 from apps.api.crm.cut_short import cut_short_sql
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL
@@ -141,10 +142,11 @@ async def number_health(
             text(
                 "SELECT c.from_e164 AS e164, "
                 f"count(*) FILTER (WHERE {_AT} >= :recent) AS recent_placed, "
-                f"count(*) FILTER (WHERE {_AT} >= :recent AND {ANSWERED_SQL}) AS recent_answered, "
+                f"count(*) FILTER (WHERE {_AT} >= :recent AND {PICKED_UP_SQL}) "
+                "AS recent_answered, "
                 f"count(*) FILTER (WHERE {_AT} < :recent AND {_AT} >= :base) AS base_placed, "
                 f"count(*) FILTER (WHERE {_AT} < :recent AND {_AT} >= :base "
-                f"AND {ANSWERED_SQL}) AS base_answered "
+                f"AND {PICKED_UP_SQL}) AS base_answered "
                 f"FROM calls c WHERE {_OUTBOUND_REAL} AND {CALLED_SINCE_SQL} "
                 "GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT :n"
             ),
@@ -164,7 +166,7 @@ async def number_health(
             text(
                 f"SELECT c.from_e164 AS e164, (date_trunc('week', {_AT} AT TIME ZONE "
                 "'Asia/Kolkata'))::date AS wk, count(*) AS placed, "
-                f"count(*) FILTER (WHERE {ANSWERED_SQL}) AS answered "
+                f"count(*) FILTER (WHERE {PICKED_UP_SQL}) AS answered "
                 f"FROM calls c WHERE {_OUTBOUND_REAL} AND {CALLED_SINCE_SQL} "
                 "AND c.from_e164 = ANY(:numbers) GROUP BY 1, 2 ORDER BY 1, 2"
             ),
@@ -196,6 +198,10 @@ class HolderFigures:
     id: UUID
     name: str
     placed: int
+    #: Of them, the ones somebody picked up, whatever became of the call.
+    picked_up: int
+    #: Of those, the ones that say something of the script (`learning.ANSWERED_SQL`), which its
+    #: goal and early hang-ups are out of.
     answered: int
     goals: int
     early: int
@@ -211,7 +217,7 @@ class HolderFigures:
 
     @property
     def answer_rate(self) -> float | None:
-        return _rate(self.answered, self.placed, diagnose.MIN_ANSWERED_CALLS)
+        return _rate(self.picked_up, self.placed, diagnose.MIN_ANSWERED_CALLS)
 
     @property
     def goal_rate(self) -> float | None:
@@ -300,6 +306,7 @@ def _figures_sql(kind: HolderKind) -> str:
     return (
         f"SELECT '{kind}' AS kind, {column} AS hid, "
         "count(*) FILTER (WHERE c.not_placed_reason IS NULL) AS placed, "
+        f"count(*) FILTER (WHERE {PICKED_UP_SQL}) AS picked_up, "
         f"count(*) FILTER (WHERE {ANSWERED_SQL}) AS answered, "
         f"count(*) FILTER (WHERE {ANSWERED_SQL} AND c.goal_reached = 'yes') AS goals, "
         f"count(*) FILTER (WHERE {ANSWERED_SQL} AND c.outcome_tag = 'hung_up_early' "
@@ -407,6 +414,7 @@ async def compare_holders(
                 id=r.hid,
                 name=str(detail.name),
                 placed=int(r.placed),
+                picked_up=int(r.picked_up),
                 answered=int(r.answered),
                 goals=int(r.goals),
                 early=int(r.early),
