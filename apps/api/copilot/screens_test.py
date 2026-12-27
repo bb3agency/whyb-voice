@@ -194,9 +194,9 @@ def test_the_page_of_a_persons_own_login_is_known() -> None:
     for asked in ("Your account", "password", "my email", "my number"):
         found = navigation.find_screen(asked)
         assert found is not None and found.route == screens_module.OWN_ACCOUNT_ROUTE, asked
-    assert screens_module.where_is(found) == (
-        "Your account, from your own name at the top right of every screen"
-    )
+        assert screens_module.where_is(found) == (
+            "Your account, from your own name at the top right of every screen"
+        )
     menu = (CLIENT_APP / "AccountMenu.tsx").read_text(encoding="utf-8")
     assert "clientAccountPath(" in menu
     assert "[/c/{slug}/account]" in screens_module.render_directory()

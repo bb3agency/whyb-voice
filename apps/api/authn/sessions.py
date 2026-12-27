@@ -808,7 +808,9 @@ async def revoke_subject_sessions(
     except_session_id: UUID | None = None,
     now: datetime | None = None,
 ) -> int:
-    """Sign one person out everywhere, in one realm. Returns how many sessions ended.
+    """Sign one person out everywhere, in one realm. Returns how many sessions that still
+    worked it ended: the account page says it as devices, and a row that a rotation had replaced
+    or that had run out was no device. Those rows are ended all the same.
 
     This is the function every privilege change owes a call to — password change,
     deactivation, role removal — and ASVS 5.0 V7 is explicit that entitlement changes must
@@ -836,7 +838,9 @@ async def revoke_subject_sessions(
             "UPDATE auth_sessions SET revoked_at = :now, revoked_reason = :reason, "
             "updated_at = :now WHERE realm = :realm AND subject_id = :sub "
             "AND revoked_at IS NULL "
-            "AND (CAST(:spare AS uuid) IS NULL OR id <> CAST(:spare AS uuid))"
+            "AND (CAST(:spare AS uuid) IS NULL OR id <> CAST(:spare AS uuid)) "
+            "RETURNING superseded_at IS NULL AND idle_expires_at > :now "
+            "AND absolute_expires_at > :now"
         ),
         {
             "now": at,
@@ -846,7 +850,7 @@ async def revoke_subject_sessions(
             "spare": except_session_id,
         },
     )
-    count = rowcount_of(result)
+    count = sum(1 for worked in result.scalars() if worked)
     log.info(
         "auth_sessions_revoked",
         extra={"realm": realm, "subject_id": str(subject_id), "revoked": count},

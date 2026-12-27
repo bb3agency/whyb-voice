@@ -117,7 +117,7 @@ async def test_a_login_moves_to_the_address_that_answered_with_its_code(me: Pers
 
         done = await _confirm(http, here, email=me.new, code=mail["secret"])
         assert done.status_code == 200, done.text
-        assert done.json() == {"revoked": 2, "google_unlinked": True}
+        assert done.json() == {"revoked": 1, "google_unlinked": True}
         fresh = next(iter(done.cookies.values()))
         assert await session_still_live(token=fresh, realm="client") is not None
         assert await session_still_live(token=phone, realm="client") is None
