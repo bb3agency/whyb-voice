@@ -28,6 +28,9 @@ The exception is a code in `REPEAT_WHILE_OPEN_S` (`apps/api/core/alarm_severity.
 re-mails at that interval while its episode stays open, with `Still open:` in the subject.
 Today that is `ai_provider_degraded`, hourly. A condition that can report its own recovery
 closes its episode at once and the mail (`Cleared:`) says "the condition reported recovery".
+A `page` whose mail could not leave (the mail service or our own network was away) is mailed late,
+within some minutes of the mail service being back (`apps/workers/alerts.mail_unsent_pages`): look
+at `First seen` in it, which may be hours ago.
 
 You were paged. The subject line is
 `[whyb/<env>/<service>] Action needed: <plain headline> (<code>)` (`Still open:` on a

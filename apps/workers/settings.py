@@ -133,7 +133,7 @@ from apps.workers.agent_test_conversations import (
     improve_agent_test_run,
     run_agent_test_conversations,
 )
-from apps.workers.alerts import sweep_alert_clears
+from apps.workers.alerts import mail_unsent_pages, sweep_alert_clears
 from apps.workers.api_key_expiry import (
     WARN_HOUR_IST as API_KEY_WARN_HOUR_IST,
 )
@@ -2221,6 +2221,13 @@ CRON_JOBS = [
         traced_job(score_agent_health),
         walk=fleet_wide("one tenant_session per organization, then one per affected agent"),
         minute=set(SCORE_MINUTES),
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # An alarm whose mail could not leave when it was raised, once the mail service is back.
+    _cron(
+        traced_job(mail_unsent_pages),
+        walk=bounded("one claim of UNSENT_BATCH episodes and one email each"),
+        minute=set(range(4, 60, 5)),
         max_tries=WORKER_MAX_TRIES,
     ),
     _cron(
