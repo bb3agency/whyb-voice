@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import io
 import json
+import time
 import wave
 from datetime import datetime
 from typing import Any
@@ -203,6 +204,58 @@ async def test_okay_over_the_line_that_covers_a_wait_calls_nothing_off(
     assert said_by(report, "caller") == ["come on friday", "okay"]
     assert said_by(report, "agent")[1:] in ([f"{wait} {answer}"], [wait, answer])
     assert len(call.tools) == looks_up and len(call.asked) == 1 + looks_up
+
+
+@pytest.mark.parametrize(("status", "reason"), [(200, "handed_over"), (409, "provider_failed")])
+async def test_a_failing_provider_does_not_stop_a_caller_being_put_through(
+    stand: Stand, status: int, reason: str
+) -> None:
+    """Told "I am connecting you", they heard that the call has to end, and the line closed while
+    the phone company was still being asked for the person."""
+    key, call = stand.call(
+        Reply(calls=[("transfer_call_to_team", {})]), words=("a person please", "how long")
+    )
+    call.session["hand_over"] = {"trigger": "When they ask.", "say_before": "Connecting you."}
+    call.hand_over_status, call.hand_over_wait_s = status, 5.0
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    phone.say(0.6)
+    await phone.until_agent_stops(quiet_s=0.3)
+    call.drop_hearing, call.refuse_hearing = 9, True
+    phone.say(0.6)
+    if status == 200:
+        async with asyncio.timeout(8):
+            while not call.handed_over:  # noqa: ASYNC110 - the double counts, it does not signal
+                await asyncio.sleep(0.02)
+        await asyncio.sleep(5.5)
+        assert not phone.closed.is_set()
+        await phone.hang_up()
+    else:
+        await asyncio.wait_for(phone.closed.wait(), 15)
+    report = await report_of(call)
+    assert (report["end_reason"], report["failed_provider"]) == (reason, "hearing")
+    assert (len(said_by(report, "agent")[-1]) > len("Connecting you.")) == (status == 409)
+
+
+async def test_a_voice_that_dies_as_they_are_put_through_does_not_hold_them_up(
+    stand: Stand,
+) -> None:
+    key, call = stand.call(Reply(calls=[("transfer_call_to_team", {})]), words=("a person please",))
+    call.session["hand_over"] = {"trigger": "When they ask.", "say_before": "Connecting you."}
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    call.drop_speech, call.refuse_speech = 9, True
+    phone.say(0.6)
+    began = time.monotonic()
+    async with asyncio.timeout(15):
+        while not call.handed_over:  # noqa: ASYNC110 - the double counts, it does not signal
+            await asyncio.sleep(0.02)
+    assert time.monotonic() - began < 8, "not after the whole wait for a line that never comes"
+    await asyncio.sleep(1)
+    assert not phone.closed.is_set()
+    await phone.hang_up()
+    report = await report_of(call)
+    assert (report["end_reason"], report["failed_provider"]) == ("handed_over", "speaking")
 
 
 async def test_puts_the_caller_through(stand: Stand) -> None:

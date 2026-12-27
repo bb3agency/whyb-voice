@@ -261,6 +261,8 @@ before a release", says what it covers.
   typing a long number is not asked if they are there.
 - **Limit.** Half a minute (`own_loop_wrap_up_seconds`) before `max_call_seconds` the model is told
   to finish. Six seconds before it, the agent says it must stop, so the call ends inside the carrier's own limit.
+  Not while a caller is being put through, whose person may be answering: the limit is looked at again
+  when nobody could take them, and so is a provider that failed meanwhile.
 - **Recorded message.** On a call we place, the model may end it when it hears one
   (`leave_on_voicemail`). It is told by what the voice says, not by a word list,
   except a phone company's own recording ("forwarded to voice mail"), which is known by the list
