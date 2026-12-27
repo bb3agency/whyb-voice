@@ -298,3 +298,23 @@ def test_a_way_out_that_only_points_back_is_not_made_a_way_out() -> None:
         }
     )
     assert wired_ways_out(script, LintContext()).stages[0].branches == []
+
+
+# --- English words are written in English letters (founder, 20 Nov 2026) ------------------------
+
+
+def _faults(line: str) -> set[str]:
+    script = _step_saying(line, "te-IN")
+    first = script.stages[1].model_copy(update={"step": 1, "instruction": "Ask if they use it."})
+    script = script.model_copy(update={"stages": [first, script.stages[2]]})
+    lint = LintContext(language="te-IN", promo=False, places_calls=True)
+    return {f.check for f in script_checks.run(script, lint) if ".examples." in f.path}
+
+
+def test_the_word_call_in_english_letters_is_heard_by_the_checks() -> None:
+    """FAILS IF: only "call" in Telugu letters counts, so a line that says why it rings is sent
+    back for not saying it, and one that asks the person to ring the business goes live."""
+    says_why = "మీరు app వాడుతున్నారో చూద్దామని call చేశాను. వాడుతున్నారా?"
+    assert "reason_unstated" not in _faults(says_why)
+    assert "reason_unstated" in _faults("మీరు app వాడుతున్నారా?")
+    assert "later_promise" in _faults("పర్లేదు, మీరే మాకు call చెయ్యండి.")
