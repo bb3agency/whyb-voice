@@ -150,9 +150,9 @@ export function ErasurePanel({
           </p>
           <Why label="What is deleted and kept" className="mt-1">
             Deleted: call numbers, summaries, transcripts, captured details, CRM leads, the records
-            we sent to their CRM, and audio past its 90-day legal hold. The client is marked
-            deleted. Kept: billing records, consent records, do-not-call entries and the knowledge
-            base; the certificate says so. Nothing here makes the export.
+            we sent to their CRM, their knowledge and scripts, and audio past its 90-day legal
+            hold. The client is marked deleted. Kept: billing records, consent records and
+            do-not-call entries; the certificate says so. Nothing here makes the export.
           </Why>
         </NoticeBox>
 
