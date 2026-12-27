@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useId, useRef } from "react";
 import { Lock } from "lucide-react";
 
 import { Tooltip } from "@/components/arc/tooltip";
+import { AheadLink } from "@/components/console/aheadLink";
 import { PLACE_TAB, PLACE_TAB_ON } from "@/components/interior/tabs";
 import { ScrollRegion } from "@/components/ui";
 import { useOpenInView } from "@/lib/useOpenInView";
@@ -94,7 +94,7 @@ function Row({ place, counts }: { place: AdminPlace; counts: Counts }) {
             }
             const waiting = counts[item.href];
             return (
-              <Link
+              <AheadLink
                 key={item.href}
                 href={item.href}
                 aria-current={on ? "page" : undefined}
@@ -102,7 +102,7 @@ function Row({ place, counts }: { place: AdminPlace; counts: Counts }) {
               >
                 {words(item)}
                 {waiting ? <TabCount value={waiting} /> : null}
-              </Link>
+              </AheadLink>
             );
           })}
         </div>
