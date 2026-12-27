@@ -93,6 +93,7 @@ from whyb_shared.extraction import ExtractionSchemaSpec
 
 from apps.api.campaigns.job_ref import CALL_CAMPAIGN_SQL
 from apps.api.core.logging import get_logger
+from apps.api.crm.lead_definition import REAL_CALL_SQL
 from apps.api.kb.patterns import (
     CallOutcome,
     CallPattern,
@@ -137,6 +138,8 @@ WINDOW_DAYS = 7
 # `status = 'completed'` leaves out a call nobody answered: it has an end time and no details,
 # so a campaign's unanswered calls would read as the agent failing to ask.
 #
+# The owner's own test calls are left out: the digest is headed "What your callers asked".
+#
 # `job_fields` is what the call's own campaign or line notes. The vocabulary is every job's in
 # the agent's voice, and a call is no miss for a detail only another job asks for.
 _OUTCOMES_SQL = (
@@ -149,7 +152,7 @@ _OUTCOMES_SQL = (
     "FROM calls c LEFT JOIN call_extractions e ON e.call_id = c.id "
     "WHERE c.agent_id = :aid AND c.status = 'completed' "
     "AND c.ended_at >= :since AND c.ended_at < :until "
-    "AND c.erased_subject_ref IS NULL AND c.forwarding_test_id IS NULL "
+    f"AND c.erased_subject_ref IS NULL AND {REAL_CALL_SQL} "
     "ORDER BY c.ended_at"
 )
 

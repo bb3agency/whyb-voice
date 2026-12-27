@@ -87,6 +87,23 @@ async def test_a_check_of_a_forwarded_number_changes_nothing_pip_or_training_cou
         assert (await test_cases.draft_from_call(session, real_call)).agent_id == agent_id
 
 
+async def test_the_owners_own_test_calls_are_not_what_callers_did() -> None:
+    """Ten test calls read as ten real ones, which ended the practice callers offered for want
+    of them, and a test call the agent could not help on stood among the callers it failed."""
+    tenant_id, _slug, _token = await _make_tenant()
+    async with tenant_session(tenant_id) as session:
+        agent_id = (await session.execute(text("SELECT id FROM agents LIMIT 1"))).scalar_one()
+    for column in ("trial_call", "paid_test_call"):
+        call_id = await _ring(tenant_id, agent_id, check=None)
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text(f"UPDATE calls SET {column} = true WHERE id = :i"), {"i": call_id}
+            )
+    async with tenant_session(tenant_id) as session:
+        assert await test_conversations.count_real_calls(session, agent_id) == 0
+        assert await struggles.list_struggles(session, agent_id=agent_id) == []
+
+
 async def test_pip_says_nothing_is_sent_for_a_check() -> None:
     tenant_id, _slug, _token = await _make_tenant()
     async with tenant_session(tenant_id) as session:

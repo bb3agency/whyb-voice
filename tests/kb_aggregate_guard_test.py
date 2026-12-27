@@ -749,6 +749,29 @@ async def test_a_call_is_a_miss_only_when_it_was_answered_and_its_own_job_asks()
     assert counts[answer_token("reason_for_call", "fees")] == (len(answered), len(answered))
 
 
+async def test_the_owners_test_calls_are_not_in_what_callers_asked() -> None:
+    asked = [
+        {"outcome_tag": "answered", "data": '{"reason_for_call": "fees"}'}
+        for _ in range(MIN_CALLS_PER_WINDOW + 5)
+    ]
+    tenant_id, agent_id = await _agent_with_calls(outcomes=asked)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE calls SET trial_call = true WHERE id IN "
+                "(SELECT id FROM calls WHERE agent_id = :aid ORDER BY id LIMIT 3)"
+            ),
+            {"aid": agent_id},
+        )
+        result = await insights_module.insights_for_agent(
+            session,
+            agent_id=agent_id,
+            since=datetime.now(UTC) - timedelta(days=7),
+            until=datetime.now(UTC),
+        )
+    assert result is not None and result.calls == MIN_CALLS_PER_WINDOW + 2
+
+
 async def test_one_agents_calls_never_reach_another_agents_aggregate() -> None:
     """Per-agent isolation, asserted rather than assumed. TWO LIVE AGENTS IN ONE TENANT —
     RLS cannot separate them, so the `agent_id` predicate is the whole boundary and it is
