@@ -281,7 +281,7 @@ from apps.workers.moments import (
     prompt_line_turns,
 )
 from apps.workers.reading_truth import CALLED_OFF_SQL
-from apps.workers.redaction import redact
+from apps.workers.redaction import redact, redact_turns
 from apps.workers.set_aside import set_aside, set_aside_ids
 from apps.workers.storage import (
     RecordingNotReadyError,
@@ -1653,8 +1653,10 @@ async def _knowledge_gaps_stage(
     recomputes the aggregate (`apps/api/insights/service.py`), and queues the job that names the
     topics from the business's context (`workers/gap_topics.py`)."""
     redacted_turns = [
-        gap_detection.RedactedTurn(speaker=turn.speaker, text=redact(turn.text).text)
-        for turn in transcript
+        gap_detection.RedactedTurn(speaker=turn.speaker, text=redacted.text)
+        for turn, redacted in zip(
+            transcript, redact_turns([(t.speaker, t.text) for t in transcript]), strict=True
+        )
     ]
     raised, unanswered = await _left_unanswered(tenant_id, call_id, transcript)
     with span("pipeline.knowledge_gaps", call_id=str(call_id), agent_id=str(agent_id)) as stage:
@@ -2987,8 +2989,9 @@ async def _persist_transcript(tenant_id: UUID, call_id: UUID, snapshot: Executio
                 },
             )
         )
-        for turn in snapshot.transcript:
-            redacted = redact(turn.text)
+        # The whole call at once: a number given over two turns is no number in either.
+        read = redact_turns([(turn.speaker, turn.text) for turn in snapshot.transcript])
+        for turn, redacted in zip(snapshot.transcript, read, strict=True):
             now_held[turn.idx] = redacted.text
             await session.execute(
                 text(

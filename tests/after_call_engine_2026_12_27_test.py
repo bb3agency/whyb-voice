@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from typing import Any
 from uuid import UUID
 
 import pytest
 from apps.api.db.session import tenant_session
+from apps.api.engine import get_engine
 from apps.workers import extraction_reread
 from sqlalchemy import text
 from tests.pipeline_audit_test import _completed_call, _outbox_rows, _run_pipeline, _stub_storage
@@ -18,6 +20,8 @@ from tests.postcall_crm_events_test import (
     reads_as,
     subscribe,
 )
+from whyb_shared.engine import ExecutionSnapshot
+from whyb_shared.events import TranscriptTurn
 
 _stub_storage = _stub_storage
 
@@ -61,3 +65,39 @@ async def test_a_result_taken_off_the_list_is_not_withdrawn_from_the_clients_crm
         ).one()
     assert tuple(shown) == ("browsing", "Just looking")
     assert await _told(call_id) == [("call.completed", "browsing")]
+
+
+async def test_a_number_given_with_a_breath_in_it_is_not_in_the_transcript_anybody_reads(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id, execution_id, call_id = await _completed_call("breath")
+    snapshot = await get_engine().get_execution(execution_id)
+    said = [("caller", "my number is 98765"), ("agent", "yes"), ("caller", "43210")]
+    monkeypatch.setattr(
+        get_engine(),
+        "get_execution",
+        _answers(
+            snapshot.model_copy(
+                update={
+                    "transcript": [
+                        TranscriptTurn(call_id=str(call_id), idx=n, speaker=who, text=words)  # type: ignore[arg-type]
+                        for n, (who, words) in enumerate(said)
+                    ]
+                }
+            )
+        ),
+    )
+    await _run_pipeline(tenant_id, call_id, execution_id)
+    async with tenant_session(tenant_id) as session:
+        shown = await session.scalars(
+            text("SELECT text_redacted FROM transcript_turns WHERE call_id = :c ORDER BY idx"),
+            {"c": call_id},
+        )
+    assert list(shown) == ["my number is [redacted]", "yes", "[phone ••10]"]
+
+
+def _answers(snapshot: ExecutionSnapshot) -> Callable[..., Awaitable[ExecutionSnapshot]]:
+    async def fetch(*_a: Any, **_kw: Any) -> ExecutionSnapshot:
+        return snapshot
+
+    return fetch

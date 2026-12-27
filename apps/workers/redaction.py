@@ -26,7 +26,9 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
+from itertools import pairwise
 from typing import Final
 
 from whyb_shared.call_words import Live, table
@@ -313,27 +315,192 @@ def said_digits(text: str, *, shortest: int = 3) -> list[str]:
     seven six five ... four three two one zero") is two runs here and none there. The
     short-run floor keeps a stray "do" or "ek" in ordinary speech from joining a number.
     """
-    repeats = _REPEATS()
-    runs: list[str] = []
-    current: list[str] = []
-    repeat = 1
-    for token in _SPOKEN_WORD_RE.findall(text):
-        word = _word(token)
-        digits = ascii_digits(token) if token.isdecimal() else _digit_of(word)
-        if digits is not None:
-            current.append(digits * repeat)
-            repeat = 1
-            continue
-        if word in repeats:
-            repeat = repeats[word]
-            continue
-        repeat = 1
-        if current:
-            runs.append("".join(current))
-            current = []
-    if current:
-        runs.append("".join(current))
+    runs = ("".join(part.digits for part in run) for run in _number_runs(text))
     return [run for run in runs if len(run) >= shortest]
+
+
+#: "Twenty" to "ninety-nine" as said, by value: the words `number_reading` knows them by. A
+#: number read out in pairs ("ninety-eight forty-eight ...") is said with these.
+_TENS: Final = Live(
+    lambda: {
+        _word(word): str(value)
+        for word, value in table("number_reading.numbers").items()
+        if str(value).isdecimal() and 10 <= int(value) <= 99
+    }
+)
+
+
+@dataclass(frozen=True, slots=True)
+class _Part:
+    """One written group of digits, or one number word, of a number being given."""
+
+    start: int
+    end: int
+    digits: str
+    #: Said one digit at a time, which `spoken_digit_runs` reads.
+    one_by_one: bool = False
+
+
+def _number_runs(text: str) -> Iterator[list[_Part]]:
+    """The digits in `text`, grouped as they were given: every group and digit word up to the
+    next other word. "Double nine" is two nines, and "ninety eight" is 98."""
+    repeats, tens = _REPEATS(), _TENS()
+    run: list[_Part] = []
+    repeat, repeat_at = 1, 0
+    open_ten = False
+    for match in _SPOKEN_WORD_RE.finditer(text):
+        token, word = match.group(0), _word(match.group(0))
+        written = token.isdecimal()
+        digit = ascii_digits(token) if written else _digit_of(word)
+        ten = None if digit is not None else tens.get(word)
+        if digit is None and ten is None:
+            if word in repeats:
+                repeat, repeat_at, open_ten = repeats[word], match.start(), False
+                continue
+            repeat, open_ten = 1, False
+            if run:
+                yield run
+                run = []
+            continue
+        if open_ten and not written and digit not in (None, "0"):
+            run[-1] = _Part(run[-1].start, match.end(), f"{run[-1].digits[0]}{digit}")
+            open_ten = False
+            continue
+        start = repeat_at if repeat > 1 else match.start()
+        said = (digit or ten or "") * repeat
+        run.append(_Part(start, match.end(), said, one_by_one=ten is None and not written))
+        open_ten = ten is not None and ten.endswith("0") and ten != "10" and repeat == 1
+        repeat = 1
+    if run:
+        yield run
+
+
+#: What may stand between two groups of one number as a recogniser writes it: it puts a comma or a
+#: full stop where the caller drew breath. With no space after it, a comma is inside a price, a dot
+#: inside a decimal; a colon or a slash is a time or a date.
+_NUMBER_GAP: Final = re.compile(r"(?:[\s()+\-\u2013]|[,.\u0964]\s)*")
+
+
+def _joined(text: str, run: Sequence[_Part]) -> Iterator[list[_Part]]:
+    """`run`, cut where what stands between two groups does not join one number."""
+    piece: list[_Part] = []
+    for part in run:
+        if piece and _NUMBER_GAP.fullmatch(text[piece[-1].end : part.start]) is None:
+            if not _listed(text, piece):
+                yield piece
+            piece = []
+        piece.append(part)
+    if piece and not _listed(text, piece):
+        yield piece
+
+
+def _listed(text: str, piece: Sequence[_Part]) -> bool:
+    """Two-digit figures with a comma after each ("72, 85, 90, 64, 71") are a list. A phone read
+    in pairs has a comma only at a breath, and often a pair such as "01"."""
+    return len(piece) > 1 and all(
+        len(part.digits) == 2
+        and not part.digits.startswith("0")
+        and (after is None or "," in text[part.end : after.start])
+        for part, after in zip(piece, [*piece[1:], None], strict=True)
+    )
+
+
+def _whole_number(parts: Sequence[_Part]) -> str | None:
+    """The mask for `parts` when together they are one phone, Aadhaar or card number; None when
+    they are figures that only stand beside each other (prices, ages, a count)."""
+    digits = "".join(part.digits for part in parts)
+    if all(len(part.digits) == 4 for part in parts) and (
+        is_valid_aadhaar(digits) or is_valid_luhn(digits)
+    ):
+        return MASK
+    national = national_phone_digits(digits)
+    if national is None:
+        return None
+    if sum(len(p.digits) > 2 and p.digits.endswith("00") for p in parts) > 1:
+        return None
+    values = [int(part.digits) for part in parts]
+    if any(len(part.digits) > 1 for part in parts) and (
+        all(a < b for a, b in pairwise(values)) and all(len(part.digits) <= 2 for part in parts)
+    ):
+        return None
+    if all(len(part.digits) == 2 and int(part.digits) % 5 == 0 for part in parts):
+        return None
+    return PHONE_MASK.format(last2=national[-2:])
+
+
+#: A card number said digit by digit: the longest number read here.
+_MOST_PARTS: Final = 19
+
+
+def _numbers_in(piece: Sequence[_Part]) -> list[tuple[Sequence[_Part], str]]:
+    """`piece` as whole numbers with nothing left over, each with its mask; empty when it is not:
+    a number said twice is two, and "6 7 8 9 10 11 12 13" is none."""
+    # From the end, so each start is judged once however long the piece is.
+    ways: dict[int, tuple[int, str]] = {len(piece): (0, "")}
+    for start in range(len(piece) - 2, -1, -1):
+        for end in range(min(len(piece), start + _MOST_PARTS), start + 1, -1):
+            mask = _whole_number(piece[start:end]) if end in ways else None
+            if mask is not None:
+                ways[start] = (end, mask)
+                break
+    found: list[tuple[Sequence[_Part], str]] = []
+    start = 0
+    while start in ways and start < len(piece):
+        end, mask = ways[start]
+        found.append((piece[start:end], mask))
+        start = end
+    return found
+
+
+#: How many turns one number may be given over.
+_MOST_TURNS_OF_A_NUMBER: Final = 4
+
+
+def _edge(text: str, *, at_end: bool) -> list[_Part]:
+    """The digits `text` ends with, or begins with, one other word aside ("98480 andi")."""
+    pieces = [piece for run in _number_runs(text) for piece in _joined(text, run)]
+    if not pieces:
+        return []
+    piece = pieces[-1] if at_end else pieces[0]
+    beside = text[piece[-1].end :] if at_end else text[: piece[0].start]
+    return piece if len(_SPOKEN_WORD_RE.findall(beside)) <= 1 else []
+
+
+def redact_turns(turns: Sequence[tuple[str, str]]) -> list[RedactionResult]:
+    """`redact` over the (speaker, words) of a whole call. A number given with a breath in it is
+    two turns of one speaker, and neither half is a number by itself."""
+    texts = [text for _, text in turns]
+    masked: dict[int, list[tuple[int, int, str]]] = {}
+    for first, (speaker, text) in enumerate(turns):
+        parts = _edge(text, at_end=True)
+        if not parts or first in masked or _whole_number(parts) is not None:
+            continue
+        given = [(first, parts)]
+        at = first
+        while len(given) < _MOST_TURNS_OF_A_NUMBER:
+            following = next(
+                (n for n in range(at + 1, min(at + 3, len(turns))) if turns[n][0] == speaker), None
+            )
+            head = _edge(texts[following], at_end=False) if following is not None else []
+            if following is None or not head:
+                break
+            given.append((following, head))
+            mask = _whole_number([part for _, held in given for part in held])
+            if mask is not None:
+                for n, held in given:
+                    words = mask if n == following else MASK
+                    masked.setdefault(n, []).append((held[0].start, held[-1].end, words))
+                break
+            at = following
+    out: list[RedactionResult] = []
+    for n, text in enumerate(texts):
+        for start, end, words in sorted(masked.get(n, ()), reverse=True):
+            text = f"{text[:start]}{words}{text[end:]}"
+        result = redact(text)
+        if n in masked and "phone" not in result.kinds:
+            result.kinds.append("phone")
+        out.append(result)
+    return out
 
 
 # --- The pass ------------------------------------------------------------------
@@ -466,6 +633,16 @@ def _redact_free_text(text: str, kinds: list[str]) -> str:
 
     out = _PHONE_SPAN_RE.sub(_phone, out)
 
+    # A number in groups the pattern above does not take: with a comma or a full stop where the
+    # caller drew breath, in pairs, or partly in words.
+    pieces = [piece for run in _number_runs(out) for piece in _joined(out, run)]
+    for parts, mask in reversed([found for piece in pieces for found in _numbers_in(piece)]):
+        if all(part.one_by_one for part in parts):
+            continue
+        _note("aadhaar" if mask == MASK else "phone")
+        before = out[: parts[0].start].rstrip("+(")
+        out = before + mask + out[parts[-1].end :]
+
     # Spoken runs last: they operate on word offsets, so they must not be invalidated
     # by earlier substitutions in the same pass — apply right-to-left.
     for start, end, digits in reversed(spoken_digit_runs(out)):
@@ -484,6 +661,7 @@ __all__ = [
     "is_valid_luhn",
     "national_phone_digits",
     "redact",
+    "redact_turns",
     "said_digits",
     "spoken_digit_runs",
 ]

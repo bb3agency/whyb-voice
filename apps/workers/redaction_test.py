@@ -13,6 +13,7 @@ from apps.workers.redaction import (
     is_valid_aadhaar,
     is_valid_luhn,
     redact,
+    redact_turns,
     said_digits,
     spoken_digit_runs,
 )
@@ -149,6 +150,72 @@ def test_digits_written_one_at_a_time_are_one_number() -> None:
 def test_figures_that_hold_single_digits_are_not_a_number_read_aloud() -> None:
     for said in ("6 7 8 9 10 11 12 13", "2.5, 3.5, 4.5", "1:2, 3:4, 5/6/7", "4 or 5 at 6"):
         assert redact(said).text == said
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        # A comma or a full stop where the caller drew breath, as a punctuating recogniser writes.
+        "98765, 43210",
+        "98765. 43210",
+        "9876, 543, 210",
+        "+91, 98765, 43210",
+        # Read out in pairs, as numbers are given here.
+        "98 76 05 43 10",
+        "9876 05 43 10",
+        "+91 98 76 05 43 10",
+        "(987) 654-3210",
+        "ninety eight seventy six zero five forty three ten",
+        "తొంభై ఎనిమిది డెబ్బై ఆరు సున్నా ఐదు నలభై మూడు పది",
+        # Partly in figures, partly in words.
+        "98765 four three two one zero",
+        "double nine 876 05410",
+    ],
+)
+def test_a_phone_number_is_masked_however_its_digits_are_grouped(said: str) -> None:
+    assert redact(f"my number is {said}").text == "my number is [phone ••10]"
+    assert redact(f"{said}. {said}.").text == "[phone ••10]. [phone ••10]."
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "75,500, 82,250",
+        "95000, 85000",
+        "72, 85, 90, 64, 71",
+        "65 70 72 80 85",
+        "60 70 80 90 50",
+        "9500 3000 25",
+        "9:30, 10:45, 11:15",
+        "order 12 34 56 78 90",
+        "8.5. 9.5. 10.5. 11.5",
+    ],
+)
+def test_figures_beside_each_other_are_not_a_phone_number(said: str) -> None:
+    assert redact(said).text == said
+    assert [r.text for r in redact_turns([("caller", said), ("agent", "ok")])] == [said, "ok"]
+
+
+def test_a_number_given_over_several_turns_is_masked_in_each() -> None:
+    def read(*turns: tuple[str, str]) -> list[str]:
+        return [r.text for r in redact_turns(turns)]
+
+    assert read(
+        ("caller", "నా నంబర్ 98765"), ("agent", "ok"), ("caller", "43210 అండి"), ("agent", "ok")
+    ) == ["నా నంబర్ [redacted]", "ok", "[phone ••10] అండి", "ok"]
+    assert read(("caller", "9876."), ("caller", "543"), ("agent", "hm"), ("caller", "210")) == [
+        "[redacted].",
+        "[redacted]",
+        "hm",
+        "[phone ••10]",
+    ]
+    # Two speakers, two prices, two whole numbers: nothing is joined.
+    for turns in (
+        [("caller", "98765"), ("agent", "43210")],
+        [("caller", "75000"), ("agent", "ok"), ("caller", "85000")],
+        [("caller", "I have 7 acres"), ("agent", "ok"), ("caller", "9 cows")],
+    ):
+        assert read(*turns) == [text for _, text in turns]
 
 
 def test_an_ordinary_telugu_count_is_not_a_number() -> None:
