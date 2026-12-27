@@ -49,6 +49,7 @@ trying to work out why nobody can sign in.
 | password on the blocklist | 422 | `password_unacceptable` |
 | failure budget spent | 429 | `too_many_attempts` |
 | request budget spent | 429 | `rate_limited` (middleware) |
+| no budget could be counted (Redis away) | 503 | `rate_limit_unavailable` |
 
 Every one of them is RFC-9457 problem+json — `ProblemError` is the only thing raised here,
 and `core/errors.install_error_handlers` renders it.

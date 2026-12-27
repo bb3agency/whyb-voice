@@ -30,14 +30,26 @@ from __future__ import annotations
 
 import asyncio
 import json
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import text
 
-from apps.api.core.alarm_severity import mail_at_most_every
-from apps.api.core.alert_email import compose_clear
-from apps.api.core.alerting import ALERT_CLEAR_AFTER_S
+from apps.api.core import transport
+from apps.api.core.alarm_severity import (
+    MAIL_AT_MOST_EVERY_S,
+    mail_at_most_every,
+    repeat_while_open,
+)
+from apps.api.core.alert_email import EpisodeView, compose_alert, compose_clear
+from apps.api.core.alerting import (
+    ALERT_BUDGET_PER_HOUR,
+    ALERT_CLEAR_AFTER_S,
+    ALERT_REPEAT_INTERVAL_S,
+    AlertNotice,
+)
 from apps.api.core.logging import get_logger
+from apps.api.core.settings import get_settings
 from apps.api.db.session import untenanted_session
 
 log = get_logger(__name__)
@@ -56,7 +68,8 @@ _CLOSE_SQL = """
 WITH picked AS MATERIALIZED (
     SELECT id FROM platform_alerts
     WHERE cleared_at IS NULL
-      AND last_seen_at < now() - make_interval(secs => :quiet_s)
+      AND last_seen_at < now() - make_interval(secs => CASE WHEN severity = 'page'
+          AND NOT emailed THEN CAST(:unsent_s AS double precision) ELSE :quiet_s END)
     ORDER BY last_seen_at
     LIMIT :batch
     FOR UPDATE SKIP LOCKED
@@ -78,7 +91,14 @@ async def sweep_alert_clears(ctx: dict[str, Any]) -> str:
     async with untenanted_session() as session:
         rows = (
             await session.execute(
-                text(_CLOSE_SQL), {"quiet_s": ALERT_CLEAR_AFTER_S, "batch": CLEAR_BATCH}
+                text(_CLOSE_SQL),
+                {
+                    "quiet_s": ALERT_CLEAR_AFTER_S,
+                    "unsent_s": UNSENT_KEPT_S
+                    if get_settings().alerts_email
+                    else ALERT_CLEAR_AFTER_S,
+                    "batch": CLEAR_BATCH,
+                },
             )
         ).all()
     # Leaving the block commits the closes before any notice is mailed, so a mail that
@@ -105,9 +125,6 @@ async def _announce_clear(row: Any) -> bool:
     Returns whether it landed. Best effort — a clear notice that cannot be sent is a log line,
     never an exception that leaves the rest of the batch unannounced.
     """
-    from apps.api.core.settings import get_settings
-    from apps.api.core.transport import EmailPurpose, get_transport
-
     settings = get_settings()
     recipient = settings.alerts_email or None
     if not recipient:
@@ -124,7 +141,7 @@ async def _announce_clear(row: Any) -> bool:
         # Off the event loop: `send` is blocking socket I/O (smtplib, or a sync httpx
         # POST) and this job shares its loop with the outbox and dispatch ticks.
         return await asyncio.to_thread(
-            get_transport(EmailPurpose.OPERATOR).send,
+            transport.get_transport(transport.EmailPurpose.OPERATOR).send,
             to=recipient,
             subject=message.subject,
             body=message.text,
@@ -135,4 +152,95 @@ async def _announce_clear(row: Any) -> bool:
         return False
 
 
-__all__ = ["CLEAR_BATCH", "sweep_alert_clears"]
+#: How long a `page` nobody could be mailed stays open to be mailed late.
+UNSENT_KEPT_S = 24 * 3600.0
+#: Older than the delivery thread's own two tries.
+UNSENT_FROM_S = 300.0
+#: A tick's share, under the hourly budget of the onsets (`alerting.ALERT_BUDGET_PER_HOUR`).
+UNSENT_BATCH = 1
+
+_UNSENT_SQL = """
+WITH picked AS MATERIALIZED (
+    SELECT id FROM platform_alerts
+    WHERE cleared_at IS NULL AND severity = 'page' AND NOT emailed
+      AND first_seen_at < now() - make_interval(secs => :from_s)
+      AND code <> ALL (CAST(:capped AS text[]))
+    ORDER BY first_seen_at
+    LIMIT :batch
+    FOR UPDATE SKIP LOCKED
+)
+UPDATE platform_alerts SET emailed = true, emailed_at = now()
+WHERE id IN (SELECT id FROM picked)
+RETURNING id, code, stage, severity, service, detail, ids, occurrences, first_seen_at, last_seen_at
+"""
+
+
+async def mail_unsent_pages(ctx: dict[str, Any]) -> str:
+    """Mail the alarms whose mail could not leave when they were raised.
+
+    `alerting._deliver` tries twice within seconds. For a condition that goes on, the next
+    occurrence mails; an alarm about one event has no next one, so with the mail service or our
+    own network away at that moment nobody ever heard of it. Claimed before it is sent, so two
+    workers cannot both send it, and handed back when it does not leave."""
+    del ctx
+    settings = get_settings()
+    if not settings.alerts_email:
+        return "no_recipient"
+    asked = {
+        "from_s": UNSENT_FROM_S,
+        "capped": list(MAIL_AT_MOST_EVERY_S),
+        "batch": UNSENT_BATCH,
+    }
+    async with untenanted_session() as session:
+        rows = (await session.execute(text(_UNSENT_SQL), asked)).all()
+    sent = 0
+    for row in rows:
+        if await _mail_late(row, to=settings.alerts_email, app_env=settings.app_env):
+            sent += 1
+            log.info("alert_mailed_late", extra={"code": row.code})
+            continue
+        async with untenanted_session() as session:
+            await session.execute(
+                text("UPDATE platform_alerts SET emailed = false, emailed_at = NULL WHERE id = :i"),
+                {"i": row.id},
+            )
+    return f"sent={sent} of {len(rows)}"
+
+
+async def _mail_late(row: Any, *, to: str, app_env: str) -> bool:
+    try:
+        message = compose_alert(
+            AlertNotice(
+                stage=row.stage,
+                code=row.code,
+                severity=row.severity,
+                detail=row.detail,
+                ids={str(k): str(v) for k, v in (row.ids or {}).items()},
+                suppressed=0,
+                rate_limited=0,
+            ),
+            service=row.service,
+            app_env=app_env,
+            episode=EpisodeView(
+                first_seen_at=row.first_seen_at,
+                last_seen_at=row.last_seen_at,
+                occurrences=row.occurrences,
+            ),
+            now=datetime.now(UTC),
+            repeat_window_s=ALERT_REPEAT_INTERVAL_S,
+            rate_budget_per_hour=ALERT_BUDGET_PER_HOUR,
+            reminder_every_s=repeat_while_open(row.code),
+        )
+        return await asyncio.to_thread(
+            transport.get_transport(transport.EmailPurpose.OPERATOR).send,
+            to=to,
+            subject=message.subject,
+            body=message.text,
+            html=message.html,
+        )
+    except Exception as exc:
+        log.warning("alert_late_mail_failed", extra={"code": row.code, "error": type(exc).__name__})
+        return False
+
+
+__all__ = ["CLEAR_BATCH", "mail_unsent_pages", "sweep_alert_clears"]

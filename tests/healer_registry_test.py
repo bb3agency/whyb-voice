@@ -15,12 +15,14 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
+import psycopg
 import pytest
 from apps.api.core.alarm_severity import ALARM_SEVERITY
 from apps.api.core.settings import get_settings
 from apps.api.healer import health, notices, playbooks, proposals
 from apps.workers import healer as healer_jobs
 from apps.workers.settings import CRON_JOBS
+from sqlalchemy.exc import OperationalError
 
 
 def test_every_trigger_is_a_classified_alarm() -> None:
@@ -294,3 +296,20 @@ async def test_a_healer_step_failing_tick_after_tick_alarms(
     await healer_jobs.run_healer({})
     assert fired == [], "a success resets the run of failures"
     assert "healer_step_failing" in ALARM_SEVERITY
+
+
+async def test_an_absent_database_is_not_a_broken_healer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every step fails with it, and `database_unreachable` is the mail that names it."""
+    redis = _CountingRedis()
+    monkeypatch.setattr(healer_jobs, "get_redis", lambda: redis)
+    fired: list[str] = []
+    monkeypatch.setattr(healer_jobs, "alert", lambda stage, code, **k: fired.append(code))
+
+    async def away(tally: Any) -> None:
+        raise OperationalError("", {}, psycopg.OperationalError("connection refused"))
+
+    for name in ("_open_from_alarms", "_advance_due", "_page_founder", "_deliver_client_notices"):
+        monkeypatch.setattr(healer_jobs, name, away)
+    for _ in range(healer_jobs.STEP_FAILURES_BEFORE_ALARM + 2):
+        await healer_jobs.run_healer({})
+    assert fired == []

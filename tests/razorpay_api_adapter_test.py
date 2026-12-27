@@ -21,6 +21,7 @@ from apps.api.billing.razorpay_api import (
     normalize_payment,
     razorpay_api,
 )
+from apps.api.core.alerting import alert_scope
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 
@@ -139,6 +140,14 @@ async def test_a_transport_failure_is_our_unreachable_refusal() -> None:
     with pytest.raises(ProblemError) as refused:
         await Wire(fail).api().fetch_payment("pay_1")
     assert refused.value.code == "payment_provider_unreachable"
+
+
+async def test_a_refused_key_is_told_whatever_was_asked_with_it() -> None:
+    wire = Wire(lambda _: httpx.Response(401, json={"error": {}}))
+    with alert_scope() as raised, pytest.raises(ProblemError) as refused:
+        await wire.api().fetch_payment("pay_1")
+    assert refused.value.code == "payment_provider_key_refused"
+    assert raised == ["payment_provider_key_refused"]
 
 
 async def test_a_vendor_error_status_is_our_rejection_and_its_prose_is_not_forwarded() -> None:

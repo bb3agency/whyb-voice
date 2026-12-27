@@ -878,6 +878,8 @@ class RazorpayOrders:
                     remediation="Try again in a few minutes, or contact us to pay by bank "
                     "transfer.",
                 )
+            if response.status_code in KEY_REFUSED_STATUSES:
+                raise key_refused()
             raise ProblemError(
                 kind="dependency",
                 code="payment_provider_rejected",
@@ -983,6 +985,8 @@ class RazorpayOrders:
                 "razorpay_refund_rejected",
                 extra={"status": response.status_code, "payment_id": payment_id},
             )
+            if response.status_code in KEY_REFUSED_STATUSES:
+                key_refused()
             busy = response.status_code == 429
             raise ProblemError(
                 kind="dependency",
@@ -1043,6 +1047,28 @@ class RazorpayOrders:
 REFUND_REJECTED_CODE: Final = "refund_rejected"
 #: A 429: the provider did nothing, and refused nothing about the request.
 PROVIDER_BUSY_CODE: Final = "payment_provider_busy"
+#: A 401 or 403: our key is wrong, taken back or not allowed this, whatever was asked with it
+#: (RFC 9110 §15.5.2 and §15.5.4), so no client can pay until somebody replaces it.
+PROVIDER_KEY_REFUSED_CODE: Final = "payment_provider_key_refused"
+KEY_REFUSED_STATUSES: Final = frozenset({401, 403})
+
+
+def key_refused() -> ProblemError:
+    """Tells the operator, once however many meet it, and answers what the person reads."""
+    alert(
+        "ROUTE_HANDLER",
+        PROVIDER_KEY_REFUSED_CODE,
+        detail="Razorpay refuses our key, so no client can pay by card or UPI and no automatic "
+        "payment is taken",
+    )
+    return ProblemError(
+        kind="dependency",
+        code=PROVIDER_KEY_REFUSED_CODE,
+        title="Payments are not working just now",
+        detail="We could not start a payment. Nothing was charged.",
+        remediation="Contact us to pay by bank transfer. We have been told about it.",
+    )
+
 
 REFUND_MAY_HAVE_MOVED_CODES: Final[frozenset[str]] = frozenset(
     {"refund_unreadable", "refund_amount_mismatch", "refund_in_progress", "refund_outcome_unknown"}
@@ -2706,6 +2732,7 @@ __all__ = [
     "EVENT_ID_HEADER",
     "INTENT_REPLAY_WINDOW",
     "KEY_ID_PREFIX",
+    "KEY_REFUSED_STATUSES",
     "LEGACY_NOTES_PREFIX",
     "MODE_MISMATCH_REASON",
     "NOTES_PACK_KEY",
@@ -2721,6 +2748,7 @@ __all__ = [
     "PROVIDER",
     "PROVIDER_BUSY_CODE",
     "PROVIDER_CREATES_ORDERS",
+    "PROVIDER_KEY_REFUSED_CODE",
     "PROVIDER_NOT_IMPLEMENTED_REASON",
     "RECEIPT_MAX_LEN",
     "REFUND_CREATED_EVENT",
@@ -2760,6 +2788,7 @@ __all__ = [
     "hold_dashboard_refund",
     "inr_to_paise",
     "issue_refund",
+    "key_refused",
     "note",
     "online_payments_available",
     "paid_at_of",

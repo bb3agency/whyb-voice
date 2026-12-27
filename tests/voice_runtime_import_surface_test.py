@@ -274,6 +274,10 @@ ALLOWED_APPS_MODULES: frozenset[str] = frozenset(
         # reads, asked only while no copy was free.
         "apps.api.reliability.loop_awake",
         "apps.api.reliability.untaken_callers",
+        # The database away: who takes a caller then, and the phone company's word kept until it
+        # is back. One Redis read, or one write, on those requests only.
+        "apps.api.reliability.kept_phones",
+        "apps.api.reliability.held_events",
         # D-1122. Whether our loop still has the caller whose stream has closed: one Redis read,
         # asked only once a stream is over.
         "apps.api.reliability.held_callers",

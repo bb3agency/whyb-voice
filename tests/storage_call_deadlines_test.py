@@ -9,12 +9,15 @@ rest raise `StorageUnavailableError` into the retry ladder.
 
 from __future__ import annotations
 
+import re
 import time
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
+from apps.api.core.context import correlation_id_var
 from apps.workers import storage
 from apps.workers.storage import StorageUnavailableError
 
@@ -102,3 +105,68 @@ def test_the_deadlines_fit_the_worker_budget() -> None:
 
     budget = float(worker_settings.WorkerSettings.job_timeout)
     assert storage.STORE_CALL_DEADLINE_S <= storage.STORE_BULK_DEADLINE_S < budget / 2
+
+
+# --- a person waits for the answer ----------------------------------------------------------------
+
+
+@pytest.fixture
+def asked_by_a_person(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    monkeypatch.setattr(storage, "STORE_PERSON_DEADLINE_S", DEADLINE_S, raising=False)
+    monkeypatch.setattr(storage, "_silent_until", 0.0, raising=False)
+    token = correlation_id_var.set("a-request")
+    yield
+    correlation_id_var.reset(token)
+
+
+async def _refused() -> float:
+    started = time.perf_counter()
+    with pytest.raises(StorageUnavailableError):
+        await storage.store_kb_object(key="kb-uploads/x", data=b"x", content_type="text/plain")
+    return time.perf_counter() - started
+
+
+@pytest.mark.usefixtures("asked_by_a_person")
+async def test_a_person_is_told_soon_and_the_next_one_at_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A request holds one of the api's few database connections while the store is silent."""
+    answering = _StalledClient()
+    monkeypatch.setattr(storage, "_client", lambda: answering)
+    assert DEADLINE_S <= await _refused() < STALL_S * 0.8
+
+    asked: list[str] = []
+
+    class Answering:
+        def put_object(self, **kwargs: Any) -> dict[str, Any]:
+            asked.append(kwargs["Key"])
+            return {}
+
+    monkeypatch.setattr(storage, "_client", Answering)
+    await _refused()
+    assert asked == [], "nobody waits again for what has just not answered"
+
+    # Its half minute over, the store is asked again, and one answer opens it to everybody.
+    monkeypatch.setattr(storage, "_silent_until", time.monotonic() - 1)
+    for _file in range(2):
+        await storage.store_kb_object(key="kb-uploads/x", data=b"x", content_type="text/plain")
+    assert len(asked) == 2
+
+
+@pytest.mark.usefixtures("asked_by_a_person")
+async def test_a_job_is_not_refused_for_what_a_person_met(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(storage, "_silent_until", time.monotonic() + 60)
+    monkeypatch.setattr(storage, "_client", lambda: type("C", (), {"put_object": _taken})())
+    correlation_id_var.set(None)
+    await storage.store_kb_object(key="kb-uploads/x", data=b"x", content_type="text/plain")
+
+
+def _taken(_self: object, **_kwargs: Any) -> dict[str, Any]:
+    return {}
+
+
+def test_a_person_gets_our_sentence_and_not_the_proxys() -> None:
+    template = Path("infra/nginx/whyb.conf.template").read_text(encoding="utf-8")
+    waits = {int(s) for s in re.findall(r"^\s*proxy_read_timeout\s+(\d+)s;", template, re.M)}
+    assert 60 in waits
+    assert storage.STORE_PERSON_DEADLINE_S <= 60 / 2

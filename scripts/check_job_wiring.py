@@ -127,6 +127,10 @@ DYNAMIC_ENQUEUE_SITES: dict[str, str] = {
         "The names are those of `settings.CRON_JOBS`, taken from the registered crons themselves, "
         "so there is none a worker does not answer to"
     ),
+    "apps/workers/held_events.py::job": (
+        "what voice-runtime could not put in the inbox is queued later under the name its caller "
+        "gave `InboxWork`, which the entry below says is checked where it is chosen"
+    ),
     "apps/voice-runtime/webhook_routes.py::work.job": (
         "the shared inbox claim enqueues the job its caller names on `InboxWork`. Every "
         "caller in this file also keys the job with `job_id_for(<module-level constant>, "

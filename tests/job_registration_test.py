@@ -220,6 +220,8 @@ def test_the_dynamic_sites_are_the_named_ones_and_each_is_still_there() -> None:
         "apps/workers/dispatcher.py::message.job",
         # D-662: the shared inbox claim behind the engine and carrier receivers.
         "apps/voice-runtime/webhook_routes.py::work.job",
+        # The same work, queued later when the database was away.
+        "apps/workers/held_events.py::job",
         # The shared agent-pass queue; each slot names its job as a constant.
         "apps/api/agents/agent_pass.py::slot.job",
         # Registered crons, queued by the name arq gave them.

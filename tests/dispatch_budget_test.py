@@ -36,6 +36,7 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import psycopg
 import pytest
 from apps.api.agents.service import UNCONFIRMED_ENGINE_CALL_PREFIX
 from apps.api.campaigns import service as campaigns
@@ -53,6 +54,7 @@ from apps.api.tenancy.models import CALL_LINES_MAX
 from apps.workers import campaign_dispatch
 from apps.workers.campaign_dispatch import ACTIVE_STATUSES, TenantWork
 from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
 from tests.caller_message_support import switch
 from tests.conftest import (
     accept_agreements,
@@ -1131,6 +1133,16 @@ async def test_a_plan_or_callback_step_that_raises_is_isolated_too(
     failed = [detail for _stage, code, detail in fired if code == "dispatch_tenant_failed"]
     assert len(failed) == 1, "one alarm per tick, not one per failure"
     assert f"{first_id}:plan:" in failed[0] and f"{first_id}:callbacks:" in failed[0]
+
+
+def test_a_database_that_went_away_skipped_no_client_of_ours() -> None:
+    """A restart of PostgreSQL mailed that clients were skipped; the next tick dials them all."""
+    failures: list[Any] = []
+    away = OperationalError("SELECT", {}, psycopg.OperationalError("server closed"))
+    campaign_dispatch._tenant_failed(failures, uuid.uuid4(), "campaign", away)
+    assert failures == []
+    campaign_dispatch._tenant_failed(failures, uuid.uuid4(), "campaign", ValueError("a row"))
+    assert len(failures) == 1
 
 
 # ------------------------------------------- an engine holding every dial off (D-678)

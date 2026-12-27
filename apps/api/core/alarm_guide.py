@@ -418,6 +418,11 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Whatever that job does silently did not happen.",
     ),
     # --- the reliability path ---------------------------------------------------------
+    "payment_provider_key_refused": _s(
+        "Razorpay refuses our key",
+        "No client can pay by card or UPI, and no automatic payment is taken. Their wallets run "
+        "down meanwhile.",
+    ),
     "outbox_dead_letter": _s(
         "Background messages failed after every retry",
         "The side effects they carry (emails, syncs, engine updates) have not happened yet.",
@@ -435,10 +440,20 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Campaigns are not calling, new leads are not appearing and no email or alert goes out. "
         "Calls are still answered, for a day at most.",
     ),
+    "database_unreachable": _s(
+        "The database does not answer",
+        "Every client: no page loads and nothing is saved. A caller hears our stand-in line or "
+        "their business's own phone.",
+    ),
     "redis_nearly_full": _s(
         "The server's short-term memory is nearly full",
         "Nothing yet. Once it is full, campaigns stop calling and no lead, email or alert goes "
         "out until it is given more room.",
+    ),
+    "server_clock_wrong": _s(
+        "The server's clock is wrong",
+        "Campaigns may call outside the hours the law allows, and sign-in codes can expire as "
+        "they are sent.",
     ),
     "outbox_queue_unreachable": _s(
         "The job queue is unreachable",

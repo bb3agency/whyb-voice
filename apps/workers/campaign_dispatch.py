@@ -156,7 +156,7 @@ from apps.api.core.alerting import (
     record_dispatch_tick,
     record_reconciliation_repair,
 )
-from apps.api.core.errors import InvalidStatusTransitionError, ProblemError
+from apps.api.core.errors import InvalidStatusTransitionError, ProblemError, database_away
 from apps.api.core.loadshed import get_platform_status
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import enqueue, job_id_for
@@ -677,8 +677,11 @@ def _tenant_failed(
     failures: list[_TenantFailure], tenant_id: UUID, step: str, exc: Exception
 ) -> None:
     """Record a tenant's failure and log it. The exception's TEXT is never logged: a
-    driver error can quote the row it failed on, and these rows hold phone numbers."""
-    failures.append(_TenantFailure(tenant_id, step, type(exc).__name__))
+    driver error can quote the row it failed on, and these rows hold phone numbers. A database
+    that went away is every client's failure and no client's: the next tick dials them all, and
+    if it stays away `database_unreachable` tells it."""
+    if not database_away(exc):
+        failures.append(_TenantFailure(tenant_id, step, type(exc).__name__))
     log.error(
         "dispatch_tenant_failed",
         extra={"tenant_id": str(tenant_id), "step": step, "error": type(exc).__name__},

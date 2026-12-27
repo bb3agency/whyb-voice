@@ -30,6 +30,7 @@ import json
 import math
 import os
 import threading
+import time
 from collections.abc import AsyncGenerator, Callable, Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import aclosing
@@ -46,6 +47,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from apps.api.agents.models import CALL_CAP_MAX_S
 from apps.api.core.alerting import alert, resolve_alert
+from apps.api.core.context import correlation_id_var
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.engine.recording_source import RecordingFetchRules
@@ -123,6 +125,14 @@ STORE_CALL_DEADLINE_S = 60.0
 #: inside `job_timeout`, so an erasure or retention sweep that meets a stalled store fails
 #: into its own retry rather than being killed with its work half recorded.
 STORE_BULK_DEADLINE_S = 120.0
+#: The same, where a person waits for the answer: under the 60 seconds after which nginx gives them
+#: its own page instead of our sentence, and long enough for the largest file we take (20 MB). The
+#: request holds one of the api's few database connections meanwhile.
+STORE_PERSON_DEADLINE_S = 20.0
+#: After a store let a person's call run out, how long the next ones are told so at once. Six
+#: people sending files to a silent store otherwise held every connection the starter server's api
+#: has, and every page of every client was refused with them.
+STORE_SILENT_FOR_S = 30.0
 
 
 class StoreDeadlineError(BotoCoreError):  # type: ignore[misc]  # botocore ships untyped
@@ -182,12 +192,24 @@ def _note_store(failure: BaseException | None) -> None:
         )
 
 
+#: Until when a person's call is not tried, by the monotonic clock.
+_silent_until = 0.0
+
+
 async def _in_thread[T](work: Callable[[], T], *, deadline_s: float) -> T:
-    """`work` (a blocking boto3 call) off the event loop, bounded as a whole.
+    """`work` (a blocking boto3 call) off the event loop, bounded as a whole. Inside a request
+    (the only place with a correlation id) a person waits, and `STORE_PERSON_DEADLINE_S` is the
+    bound; a job has the whole of its own.
 
     The deadline frees the job; the thread it leaves running is ended by the client's own
     timeouts, and can only finish the same idempotent request (a PUT to a fixed key, a
     read, a delete of named keys), so the retry that follows is safe."""
+    global _silent_until
+    person = correlation_id_var.get() is not None
+    if person:
+        deadline_s = min(deadline_s, STORE_PERSON_DEADLINE_S)
+        if time.monotonic() < _silent_until:
+            raise StoreDeadlineError(deadline_s=deadline_s)
     try:
         async with asyncio.timeout(deadline_s):
             # In the caller's context, as `asyncio.to_thread` runs it: a job's settings pin.
@@ -197,11 +219,14 @@ async def _in_thread[T](work: Callable[[], T], *, deadline_s: float) -> T:
     except TimeoutError as exc:
         late = StoreDeadlineError(deadline_s=deadline_s)
         _note_store(late)
+        if person:
+            _silent_until = time.monotonic() + STORE_SILENT_FOR_S
         raise late from exc
     except (BotoCoreError, ClientError) as exc:
         _note_store(exc)
         raise
     _note_store(None)
+    _silent_until = 0.0
     return done
 
 

@@ -123,8 +123,10 @@ _PROBE_BUDGET_S = 2.0
 _given_up: set[asyncio.Task[Any]] = set()
 
 
-async def _in_time[Answer](question: Coroutine[Any, Any, Answer]) -> Answer:
-    """What a question to the database answers, or `TimeoutError` after `_PROBE_BUDGET_S`.
+async def in_time[Answer](
+    question: Coroutine[Any, Any, Answer], within_s: float = _PROBE_BUDGET_S
+) -> Answer:
+    """What a question to the database answers, or `TimeoutError` after `within_s`.
 
     Not `asyncio.timeout`: that waits for the cancelled work to end, and psycopg ends a statement
     by asking the server to cancel it, for up to five seconds more (`AsyncConnection._try_cancel`,
@@ -132,7 +134,7 @@ async def _in_time[Answer](question: Coroutine[Any, Any, Answer]) -> Answer:
     itself here, after the answer has gone out."""
     asked = asyncio.create_task(question)
     try:
-        done, _ = await asyncio.wait({asked}, timeout=_PROBE_BUDGET_S)
+        done, _ = await asyncio.wait({asked}, timeout=within_s)
     finally:
         if not asked.done():
             asked.cancel()
@@ -162,7 +164,7 @@ async def _stored_revisions() -> list[str]:
 
 async def _check_db() -> bool:
     try:
-        await _in_time(_select_one())
+        await in_time(_select_one())
         return True
     except TimeoutError:
         # NOT an exception to the caller: "the database did not answer in two seconds" is
@@ -281,7 +283,7 @@ async def _check_schema_current() -> bool:
         return True
     known, heads = graph
     try:
-        stored = await _in_time(_stored_revisions())
+        stored = await in_time(_stored_revisions())
     except TimeoutError:
         # ABSTAIN, which is what the docstring above promises for a question we could not
         # ASK — and this branch used to answer `False` with the rest, i.e. `schema_behind`.

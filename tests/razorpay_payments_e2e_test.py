@@ -1040,16 +1040,17 @@ async def test_a_debit_request_that_may_have_reached_the_bank_is_not_started_aga
     assert state.month_charged_inr == Decimal("2000.00"), "it still counts against the cap"
 
 
-async def test_a_provider_too_busy_to_ask_the_bank_is_not_the_clients_failure(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("status", [429, 401])
+async def test_a_provider_that_did_not_ask_the_bank_is_not_the_clients_failure(
+    monkeypatch: pytest.MonkeyPatch, status: int
 ) -> None:
-    """A 429 was read as the bank's refusal: the owner was mailed that we could not collect, and
-    a few of them switched the top-ups off."""
+    """A 429, and a refusal of our own key, were read as the bank's refusal: the owner was mailed
+    that we could not collect, and a few of them switched the top-ups off."""
     api = RazorpayApi(
         key_id=KEY_ID,
         key_secret=KEY_SECRET,
         client=httpx.AsyncClient(
-            transport=httpx.MockTransport(lambda _r: httpx.Response(429)),
+            transport=httpx.MockTransport(lambda _r: httpx.Response(status)),
             base_url="https://api.razorpay.com",
         ),
     )

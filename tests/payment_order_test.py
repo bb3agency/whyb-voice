@@ -68,6 +68,8 @@ from apps.api.billing.payments import (
 from apps.api.billing.service import to_paise
 from apps.api.billing.topup_band import topup_max_inr, topup_min_inr
 from apps.api.billing.wallet import settle_attempt
+from apps.api.core.alarm_severity import severity_of
+from apps.api.core.alerting import alert_scope
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
@@ -303,7 +305,8 @@ async def test_the_body_carries_no_float_anywhere() -> None:
     ("status", "code"),
     [
         (400, "payment_provider_rejected"),
-        (401, "payment_provider_rejected"),
+        (401, "payment_provider_key_refused"),
+        (403, "payment_provider_key_refused"),
         (429, "payment_provider_server_error"),
         (500, "payment_provider_server_error"),
         (502, "payment_provider_server_error"),
@@ -325,6 +328,19 @@ async def test_a_refusal_becomes_our_problem_code_and_never_vendor_prose(
     assert "vendor prose" not in raised.value.detail
     # Only a real refusal is told as one: an outage is asked about again.
     assert ("refused" in raised.value.title) is (code == "payment_provider_rejected")
+
+
+async def test_a_refused_key_is_our_trouble_and_the_operator_hears_of_it() -> None:
+    """It read "we could not start a payment for that amount", for every amount, and nobody was
+    mailed while no client could pay."""
+    recorder = _Recorder(lambda _r: httpx.Response(401, json={"error": {}}))
+    with alert_scope() as raised, pytest.raises(ProblemError) as refused:
+        await recorder.orders().create_order(
+            amount_inr=Decimal("500.00"), receipt="whv_x", notes={}
+        )
+    assert "amount" not in refused.value.detail and "Nothing was charged" in refused.value.detail
+    assert raised == ["payment_provider_key_refused"]
+    assert severity_of("payment_provider_key_refused") == "page"
 
 
 async def test_an_unreachable_provider_is_a_dependency_failure_not_a_fabricated_order() -> None:

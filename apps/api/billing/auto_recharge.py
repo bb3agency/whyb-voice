@@ -59,6 +59,7 @@ from apps.api.billing.payment_objects import AUTO_RECHARGE, MANDATE, record_rout
 from apps.api.billing.payments import (
     NOTES_TENANT_KEY,
     PROVIDER_BUSY_CODE,
+    PROVIDER_KEY_REFUSED_CODE,
     inr_to_paise,
     verify_checkout_signature,
 )
@@ -1189,7 +1190,7 @@ async def maybe_start_recharge(tenant_id: UUID) -> str:
                 notes=notes,
             )
         except ProblemError as exc:
-            if exc.code == PROVIDER_BUSY_CODE:
+            if exc.code in (PROVIDER_BUSY_CODE, PROVIDER_KEY_REFUSED_CODE):
                 # The bank was not asked, so this is not the client's failure either.
                 await _drop_unasked(tenant_id, claim_id)
                 raise RechargeNotOpenedError(exc.code) from exc

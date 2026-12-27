@@ -120,6 +120,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # The limiter could not reach Redis on a spend or bulk route and refused rather than let
     # it through. The outage itself shows on `/healthz/ready` as `redis_down`.
     "rate_limit_unavailable": "record",
+    "short_term_store_unavailable": "record",
     "too_many_live_streams": "record",
     # One account's files waiting for each other. The bound working, and its person is told.
     "uploads_in_progress": "record",
@@ -270,6 +271,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # which is a retry and a client who sees an honest failure, not money in limbo.
     "payment_provider_unreachable": "attention",
     "payment_provider_rejected": "attention",
+    # Our key, not one payment: no client can pay until it is replaced.
+    "payment_provider_key_refused": "page",
     "payment_provider_server_error": "attention",
     "payment_provider_busy": "attention",
     "payment_order_unreadable": "attention",
@@ -832,11 +835,15 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # The process that runs every cron has stopped: no campaign call, no lead, no email, and
     # nothing else that could say so. Seen by the api (`reliability/workers_beat`).
     "background_jobs_stopped": "page",
+    # The same, and every page with it: PostgreSQL does not answer (`reliability/database_watch`).
+    "database_unreachable": "page",
     # A part of our own site is away: seen by the workers, or by the host when they are gone too.
     "site_unreachable": "page",
     "application_down": "page",
     # The same stop, before it comes: a full Redis refuses the writes every job begins with.
     "redis_nearly_full": "page",
+    # The one clock every process here reads is wrong (`core/clock_watch`): calling hours are law.
+    "server_clock_wrong": "page",
     # Bulk work held because no live bulk worker runs it (L5-01): a document read or a walk
     # a client is waiting on does not start until a person brings the worker back.
     "outbox_bulk_consumer_missing": "page",
