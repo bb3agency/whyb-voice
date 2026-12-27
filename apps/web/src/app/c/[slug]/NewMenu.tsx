@@ -15,7 +15,7 @@ import { placeOf } from "@/lib/places";
  */
 export function NewMenu({ slug }: { slug: string }) {
   const { session, href } = useClientRealm();
-  const agents = useWriteAccess(session, "agents:write", "make an agent").allowed;
+  const agents = useWriteAccess(session, "org:manage", "make an agent").allowed;
   const dispatch = useWriteAccess(session, "leads:dispatch", "place calls").allowed;
   const teach = useWriteAccess(session, "kb:write", "teach your agents").allowed;
 
