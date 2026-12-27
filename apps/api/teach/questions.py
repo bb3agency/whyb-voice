@@ -1020,8 +1020,13 @@ async def draft_sources(
     behind: list[Source] = []
     answers = await session.execute(
         text(
-            "SELECT topic_label, resolution FROM knowledge_gaps WHERE status = 'taught' "
-            "AND COALESCE(resolution, '') <> '' ORDER BY resolved_at DESC NULLS LAST LIMIT :limit"
+            "SELECT g.topic_label, g.resolution FROM knowledge_gaps g WHERE g.status = 'taught' "
+            "AND COALESCE(g.resolution, '') <> '' "
+            # An answer that became a fact is read as that fact: the owner may have changed or
+            # removed it since. The two are written in one transaction, so at one instant.
+            "AND NOT EXISTS (SELECT 1 FROM kb_facts f "
+            "WHERE f.created_at = g.resolved_at OR f.text = g.resolution) "
+            "ORDER BY g.resolved_at DESC NULLS LAST LIMIT :limit"
         ),
         {"limit": MAX_ANSWERS},
     )
