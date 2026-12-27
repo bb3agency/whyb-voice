@@ -12,8 +12,8 @@ It prints the `unicode-range` the whole files are named for in the layout.
 
 from pathlib import Path
 
-from fontTools import subset
-from fontTools.ttLib import TTFont
+from fontTools import subset  # type: ignore[import-untyped]
+from fontTools.ttLib import TTFont  # type: ignore[import-untyped]
 
 FONTS = Path(__file__).resolve().parent.parent / "src" / "fonts"
 FACES = ("Nilo-Regular", "Nilo-SemiBold", "JetBrainsMono-Regular", "JetBrainsMono-Medium")
