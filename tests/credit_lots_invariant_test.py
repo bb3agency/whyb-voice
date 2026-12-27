@@ -72,6 +72,7 @@ async def test_the_lots_and_the_balance_agree_after_a_random_walk() -> None:
     #: `remove_credit_from_lots`' branch.
     credits_written: list[tuple[UUID, Decimal]] = []
     corrections = 0
+    overdrawn = 0
 
     for step in range(30):
         if credits_written and rng.random() < 0.15:
@@ -125,7 +126,8 @@ async def test_the_lots_and_the_balance_agree_after_a_random_walk() -> None:
             continue
 
         tier: lots.VoiceTier = "studio" if rng.random() < 0.4 else "clear"
-        minutes = Decimal(rng.randrange(1, 400))
+        # The random calls alone never emptied the wallet, so one is made to.
+        minutes = Decimal(rng.randrange(1, 400)) if overdrawn or step < 20 else Decimal(20_000)
         async with tenant_session(tenant) as session:
             # ONE ledger row whose delta is the sum of the splits, allowed to overdraw
             # because the call has already happened — `charge_for_call` is the door the
@@ -147,9 +149,11 @@ async def test_the_lots_and_the_balance_agree_after_a_random_walk() -> None:
             assert remaining == balance, f"step {step}: lots {remaining} vs balance {balance}"
         else:
             # Past empty: every lot is spent and the overdraft is the balance itself.
+            overdrawn += 1
             assert remaining == Decimal("0.0000"), f"step {step}: {remaining}"
 
     # The walk must actually have exercised both sides, or it proved nothing.
+    assert overdrawn > 0, "the walk never went past empty"
     async with tenant_session(tenant) as session:
         counts = (
             await session.execute(

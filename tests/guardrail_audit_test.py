@@ -43,6 +43,9 @@ from sqlalchemy import Engine, create_engine, text
 REPO_ROOT = Path(__file__).resolve().parent.parent
 GUC = f"(tenant_id = NULLIF(current_setting('{check_rls_coverage.TENANT_GUC}', true), '')::uuid)"
 
+#: The tenant setting as Postgres stores it in `pg_policy`.
+SETTING = "(NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid"
+
 
 # --- shared fixtures ----------------------------------------------------------
 
@@ -170,6 +173,32 @@ class TestAPolicyMustBeKeyedOnTheGucNotMerelyMentionIt:
         state = _patched(
             _tenant_state(), "leads", using=global_arm, with_check=global_arm, cmd="ALL"
         )
+        assert check_rls_coverage.evaluate(state) == []
+
+    @pytest.mark.parametrize(
+        "open_to_every_tenant",
+        [
+            f"(tenant_id <> {SETTING})",
+            f"((tenant_id = {SETTING}) OR true)",
+            f"({SETTING} = {SETTING})",
+            f"({SETTING} IS NOT NULL)",
+            f"(created_by = {SETTING})",
+            f"((status = 'live'::text) OR (tenant_id = {SETTING}))",
+            f"((tenant_id = {SETTING}) AND (kind = 'a'::text)) OR (kind = 'b'::text)",
+        ],
+    )
+    @pytest.mark.parametrize("clause", ["using", "with_check"])
+    def test_an_expression_that_names_the_setting_and_ties_no_row_to_it_is_refused(
+        self, open_to_every_tenant: str, clause: str
+    ) -> None:
+        state = _patched(_tenant_state(), "leads", **{clause: open_to_every_tenant})
+        failures = check_rls_coverage.evaluate(state)
+        assert any("leads" in f and "not keyed on it" in f for f in failures), failures
+
+    def test_every_policy_of_the_migrated_database_is_keyed(self, engine: Engine) -> None:
+        """The other side: the shapes the migrations really made are all understood."""
+        state = check_rls_coverage.fetch_state(engine)
+        assert len(state.policies) > len(TENANT_TABLES)
         assert check_rls_coverage.evaluate(state) == []
 
     def test_an_ordinary_is_null_on_a_column_is_not_mistaken_for_the_escape_arm(self) -> None:
@@ -815,6 +844,22 @@ class TestLedgerImmutability:
         ]
         failures = check_ledger_immutability.evaluate_triggers(triggers)
         assert any("consent_ledger" in f and "does not block" in f for f in failures)
+
+    @pytest.mark.parametrize(
+        ("body", "refuses"),
+        [
+            ("BEGIN RAISE EXCEPTION 'no'; END;", True),
+            ("BEGIN RAISE NOTICE 'would RAISE EXCEPTION'; RETURN NEW; END;", False),
+            ("BEGIN -- RAISE EXCEPTION 'no';\n RETURN NEW; END;", False),
+        ],
+    )
+    def test_a_function_that_only_writes_the_words_does_not_refuse(
+        self, body: str, refuses: bool
+    ) -> None:
+        facts = check_ledger_immutability.TriggerFacts.from_row(
+            "audit_log", "audit_log_append_only", "A", 27, "f", body
+        )
+        assert facts.raises is refuses
 
     def test_catches_a_trigger_that_only_covers_update(self, engine: Engine) -> None:
         triggers = [
