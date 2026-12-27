@@ -836,6 +836,10 @@ async def book_next_try(
     step = d.step_by_id((await version(session, run.version_id)).steps, ref.step_id)
     if not isinstance(step, d.CallStep):
         return None
+    now = datetime.now(UTC)
+    due = lead_policy.align(await hours_plan(session), now + timedelta(minutes=step.retry_minutes))
+    if due is not None and await _past_its_day(session, run, wanted=now, due=due):
+        return None
     return await book_retry(
         session,
         tenant_id=run.tenant_id,
@@ -1244,6 +1248,9 @@ async def _book_call_step(
         due = now if timing.kind == "now" else timing.at
     if due is None:
         return StepResult.finish("refused:closed", result="blocked:closed")
+    wanted = (await _first_booked_for(session, key) if rebook else None) or now
+    if await _past_its_day(session, run, wanted=wanted, due=due):
+        return StepResult.go("not_reached", "date_passed")
     if rebook:
         key = callback_key(run.id, step.id, run.attempt, tag=uuid7().hex[-8:])
     await book_callback(
@@ -1269,6 +1276,30 @@ async def _book_call_step(
         attempt=run.attempt,
     )
     return StepResult.wait_for_call()
+
+
+async def _past_its_day(
+    session: AsyncSession, run: Run, *, wanted: datetime, due: datetime
+) -> bool:
+    """Would this call of a Follow-up that comes before (or on) a lead's date, wanted by that day,
+    ring after it? Closed days or a pause moved it: a reminder of Sunday's visit, rung on Monday,
+    is wrong (`start_for_dates`). A step the owner placed after the date is wanted after it."""
+    trigger = (await version(session, run.version_id)).trigger
+    if not isinstance(trigger, d.LeadDateTrigger) or trigger.offset_days > 0:
+        return False
+    day = await _lead_date(session, run.lead_id, trigger.field)
+    return day is not None and _ist_date(wanted) <= day < _ist_date(due)
+
+
+async def _first_booked_for(session: AsyncSession, key: str) -> datetime | None:
+    """When the call a pause called off was to ring."""
+    at = await session.scalar(
+        text(
+            "SELECT min(requested_at) FROM scheduled_callbacks WHERE source_execution_id LIKE :key"
+        ),
+        {"key": key + "%"},
+    )
+    return at if isinstance(at, datetime) else None
 
 
 async def _is_new_lead_first_call(session: AsyncSession, run: Run, step: d.CallStep) -> bool:
