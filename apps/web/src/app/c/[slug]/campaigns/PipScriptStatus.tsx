@@ -17,6 +17,7 @@ import { NoticeBox, PRIMARY_BUTTON_SM, ProblemNotice, SECONDARY_BUTTON_SM } from
 import { ApiProblem } from "@/lib/api/client";
 import { useClientRealm } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
+import { serverNow } from "@/lib/serverClock";
 
 /** What these read of a Pip draft: a campaign's script or the company training. */
 type PipDraft = { status: string; requested_at: string; reason?: string | null; note?: string | null };
@@ -80,9 +81,9 @@ export function PipWriting({
   /** What Pip is writing, as the sentence names it. */
   what?: string;
 }) {
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => serverNow());
   useEffect(() => {
-    const tick = window.setInterval(() => setNow(Date.now()), 1000);
+    const tick = window.setInterval(() => setNow(serverNow()), 1000);
     return () => window.clearInterval(tick);
   }, []);
   return (

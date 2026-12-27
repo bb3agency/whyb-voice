@@ -13,6 +13,7 @@ import { SECONDARY_BUTTON_SM, formatCount, formatDuration, formatIST, formatPhon
 import { useCallingNow, type CampaignProgress, type ContactResult } from "@/lib/api/campaigns";
 import { useClientRealm } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
+import { serverNow } from "@/lib/serverClock";
 
 import { AtOnceHint } from "./CampaignSettings";
 import { campaignRun, runSentence } from "./campaignProgress";
@@ -36,7 +37,7 @@ export function CampaignRun({ progress, campaignId }: { progress: CampaignProgre
   const live = running || progress.status === "paused";
   const calling = run.hold === undefined && running && run.onCallNow > 0;
   const onCall = running && run.onCallNow > 0;
-  const now = new Date();
+  const now = new Date(serverNow());
   const finish = progress.finish;
   // Its end is said only while it calls: a paused or waiting campaign says that instead.
   const ends = running && run.hold === undefined && finish.state === "ready" && finish.at ? endWords(finish.at, now) : null;

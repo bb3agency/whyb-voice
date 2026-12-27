@@ -17,6 +17,7 @@ import { GOAL_STAGE } from "@/lib/goalStage";
 import { languageName as baseLanguageName } from "@/lib/languageNames";
 import { lookup } from "@/lib/lookup";
 import { plainWords } from "@/lib/plainWords";
+import { serverNow } from "@/lib/serverClock";
 
 export type CallOutcome = NonNullable<CallSummary["outcome_tag"]>;
 type Callback = NonNullable<CallSummary["callback"]>;
@@ -414,7 +415,7 @@ export function callOutcome(call: CallOutcomeFields): { words: string; kind: Out
  * `next_try_at` when the server sends it: one the calling hours pushed to the morning is
  * waiting as it should, not late.
  */
-export function callbackOverdue(callback: Callback | null | undefined, now: Date = new Date()): boolean {
+export function callbackOverdue(callback: Callback | null | undefined, now: Date = new Date(serverNow())): boolean {
   if (!callback || callback.status !== "scheduled") return false;
   const due = Date.parse(callback.next_try_at ?? callback.due_at);
   return Number.isFinite(due) && due < now.getTime();
@@ -471,7 +472,7 @@ function callbackWhy(callback: Callback): string {
  */
 export function callbackLine(
   callback: Callback,
-  now: Date = new Date(),
+  now: Date = new Date(serverNow()),
 ): { state: string; words: string; at: string | null; overdue: boolean; why: string | null; reason: string | null; nextTry: string | null } {
   const overdue = callbackOverdue(callback, now);
   const words = lookup(CALLBACK_WORDS, callback.status) ?? callback.status;
@@ -500,7 +501,7 @@ export function callbackLine(
  */
 export function needsAttention(
   call: Pick<CallSummary, "outcome_tag" | "callback">,
-  now: Date = new Date(),
+  now: Date = new Date(serverNow()),
 ): boolean {
   return call.outcome_tag === "needs_you" || callbackOverdue(call.callback, now);
 }

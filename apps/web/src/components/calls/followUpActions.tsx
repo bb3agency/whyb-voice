@@ -54,6 +54,7 @@ import { useWriteAccess } from "@/lib/api/hooks";
 import { useStageLabel } from "@/lib/api/leadStages";
 import { WHATSAPP_ANCHOR } from "@/lib/api/whatsapp";
 import { minuteOfDayWords } from "@/lib/clock";
+import { serverNow } from "@/lib/serverClock";
 import {
   SWIPE_LEAD_STATUS,
   useMarkCallFollowUp,
@@ -114,7 +115,7 @@ const MAX_DAYS_AHEAD = 30;
 
 /** Minutes since midnight India time, now. IST has no daylight saving, so a fixed offset is exact. */
 function istMinutesNow(): number {
-  const ist = new Date(Date.now() + 330 * 60_000);
+  const ist = new Date(serverNow() + 330 * 60_000);
   return ist.getUTCHours() * 60 + ist.getUTCMinutes();
 }
 

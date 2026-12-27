@@ -16,6 +16,7 @@ import { useEffect, useState } from "react";
 import { formatDuration } from "@/components/ui";
 import type { CallSummary } from "@/lib/api/client";
 import type { CallLive } from "@/lib/api/liveCalls";
+import { serverNow } from "@/lib/serverClock";
 
 /** How a running call reads right now. */
 export type LiveView = {
@@ -103,11 +104,11 @@ function secondsSince(from: string, now: number): number | null {
  * before that. A number changing is not motion, so it counts under reduced motion too.
  */
 export function LiveLength({ startedAt }: { startedAt: string | null }) {
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => serverNow());
   useEffect(() => {
     if (!startedAt) return;
-    setNow(Date.now());
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    setNow(serverNow());
+    const timer = window.setInterval(() => setNow(serverNow()), 1000);
     return () => window.clearInterval(timer);
   }, [startedAt]);
   return <>{startedAt ? formatDuration(secondsSince(startedAt, now)) : "—"}</>;
