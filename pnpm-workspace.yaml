@@ -69,6 +69,11 @@ overrides:
   # bare `>=4.3.2` lets pnpm satisfy a `^3` consumer with 5.x, and a security override
   # that silently crosses a major is a broken build wearing a patch's clothes.
   "js-yaml@>=4 <4.3.2": "^4.3.2"
+  # GHSA-ghv9-86vm-4v8m (critical), GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f (high),
+  # published 28 Nov 2026: on Windows, arguments given to a batch file could run commands of
+  # their own; all three are fixed in 7.1.1. Reached as `eslint > cross-spawn`. Kept inside
+  # major 7, which is what eslint asks for.
+  "cross-spawn@>=7 <7.1.1": "^7.1.1"
   # GHSA-587h-7wmj-h5pm (high, published 20 Oct 2026): vite 8.2.0-8.2.3 bundles a
   # launch-editor whose `fs.existsSync()` check can be bypassed on Windows; fixed in 8.2.4.
   # Reached only as `vitest > vite`, the test runner. Kept inside the 8.2 line the lockfile
