@@ -101,13 +101,16 @@ def upgrade() -> None:
 
     op.execute(f"ALTER TABLE {_TABLE} ENABLE ROW LEVEL SECURITY")
     op.execute(f"ALTER TABLE {_TABLE} FORCE ROW LEVEL SECURITY")
-    # One policy per verb, so that INSERT alone is open. UPDATE and DELETE reach the same rows as a
-    # read does, and the trigger below refuses them aloud: with no policy they would find no row
-    # and say nothing.
-    for verb in ("SELECT", "UPDATE", "DELETE"):
+    # One policy per verb, so that INSERT alone is open. An untenanted session reads across accounts
+    # and changes none of their rows; the account's own session reaches them for a change, and the
+    # trigger below refuses it aloud.
+    op.execute(
+        f"CREATE POLICY own_or_untenanted_select ON {_TABLE} FOR SELECT "
+        f"USING (tenant_id = {_TENANT} OR {_TENANT} IS NULL)"
+    )
+    for verb in ("UPDATE", "DELETE"):
         op.execute(
-            f"CREATE POLICY own_or_untenanted_{verb.lower()} ON {_TABLE} FOR {verb} "
-            f"USING (tenant_id = {_TENANT} OR {_TENANT} IS NULL)"
+            f"CREATE POLICY own_{verb.lower()} ON {_TABLE} FOR {verb} USING (tenant_id = {_TENANT})"
         )
     op.execute(f"CREATE POLICY any_insert ON {_TABLE} FOR INSERT WITH CHECK (true)")
 
