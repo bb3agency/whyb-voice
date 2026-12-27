@@ -169,7 +169,7 @@ _MAKE_LEAD: Final = (
     "created_at, updated_at) VALUES (:id, :tid, :aid, :phone, :name, 'manual', 'new', "
     "'{}'::jsonb, now(), now()) "
     "ON CONFLICT (tenant_id, phone_e164, agent_id) DO UPDATE SET "
-    "name = COALESCE(leads.name, EXCLUDED.name), updated_at = now() "
+    "name = COALESCE(NULLIF(btrim(leads.name), ''), EXCLUDED.name), updated_at = now() "
     "WHERE leads.deleted_at IS NULL RETURNING id"
 )
 

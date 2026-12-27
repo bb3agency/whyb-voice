@@ -1934,7 +1934,7 @@ def _lead_out(r: Any) -> LeadOut:
     return LeadOut(
         id=r[0],
         phone_e164=r[1],
-        name=r[2],
+        name=(r[2] or "").strip() or None,
         status=r[3],
         source=r[4],
         data=r[5] or {},
@@ -2246,8 +2246,8 @@ async def set_lead_assignee(
     return True
 
 
-async def set_lead_name(session: AsyncSession, lead_id: UUID, *, name: str) -> bool:
-    """Rename one lead. True when THIS call changed it, False when it already read so.
+async def set_lead_name(session: AsyncSession, lead_id: UUID, *, name: str) -> list[UUID]:
+    """Rename one person. The leads THIS call renamed, none when it already read so.
 
     CAS on the value (`IS DISTINCT FROM`), like `set_lead_assignee` beside it, rather
     than a blanket `SET name = :name`. `_LEAD_VISIBLE`'s own comment condemns the
@@ -2257,44 +2257,54 @@ async def set_lead_name(session: AsyncSession, lead_id: UUID, *, name: str) -> b
     decides whether a `lead.updated` webhook fires: re-saving an unedited row must not
     post to a client's CRM.
 
-    Zero rows is then two facts, so it is disambiguated the same way `set_lead_assignee`
-    does it: the write ran first and unconditionally, and the SELECT that follows writes
-    nothing and cannot reintroduce a race.
+    A person is one lead per agent, and each agent greets them by its own lead's name. So the
+    number's other leads that read the same as this one did are renamed with it; one the owner
+    named differently (a phone two people share) is left alone.
 
     The person's campaign list rows take the new name too, in the same transaction: the
     agent greets a campaign contact by the list's name, so a rename that stopped at the lead
     left the next call saying the name the owner had just corrected. One rule for both
     writes (`campaigns.service.add_contacts`): the newest name the owner gave wins, and a
     row being dialled keeps the name its call is using.
+
+    A name cleared on the screen is stored as none, never as blank words: every later writer
+    fills only a lead whose name IS NULL, so a blank one would keep the name the person gives
+    on their next call from ever being kept.
     """
-    renamed = (
+    given = " ".join(name.split()) or None
+    # Every lead of the number is locked in one order, or two people renaming one person from
+    # two of their leads would each wait for the other's.
+    leads = (
         await session.execute(
             text(
-                "UPDATE leads SET name = :name, updated_at = now() "
-                f"WHERE id = :lid AND {_LEAD_VISIBLE} AND name IS DISTINCT FROM :name "
-                "RETURNING phone_e164"
+                "SELECT id, name, phone_e164 FROM leads WHERE phone_e164 = "
+                f"(SELECT phone_e164 FROM leads WHERE id = :lid AND {_LEAD_VISIBLE}) "
+                f"AND {_LEAD_VISIBLE} ORDER BY id FOR UPDATE"
             ),
-            {"lid": lead_id, "name": name},
+            {"lid": lead_id},
         )
-    ).first()
-    if renamed is not None:
-        await session.execute(
-            text(
-                "UPDATE campaign_contacts SET name = NULLIF(btrim(:name), ''), updated_at = now() "
-                "WHERE phone_e164 = :phone AND status <> 'dialing' "
-                "AND name IS DISTINCT FROM NULLIF(btrim(:name), '')"
-            ),
-            {"phone": renamed[0], "name": name},
-        )
-        return True
-    exists = (
-        await session.execute(
-            text(f"SELECT 1 FROM leads WHERE id = :lid AND {_LEAD_VISIBLE}"), {"lid": lead_id}
-        )
-    ).first()
-    if exists is None:
+    ).all()
+    this = next((row for row in leads if row[0] == lead_id), None)
+    if this is None:
         raise ProblemError.not_found("Lead")
-    return False
+    if this[1] == given:
+        return []
+    alike = [row[0] for row in leads if row[1] == this[1]]
+    await session.execute(
+        text(
+            "UPDATE leads SET name = CAST(:name AS text), updated_at = now() WHERE id = ANY(:ids)"
+        ),
+        {"ids": alike, "name": given},
+    )
+    await session.execute(
+        text(
+            "UPDATE campaign_contacts SET name = CAST(:name AS text), updated_at = now() "
+            "WHERE phone_e164 = :phone AND status <> 'dialing' "
+            "AND name IS DISTINCT FROM CAST(:name AS text)"
+        ),
+        {"phone": this[2], "name": given},
+    )
+    return alike
 
 
 # The `data` keys a `lead.*` outbound event carries (docs/WEBHOOKS.md §1.2), and the
@@ -2394,12 +2404,11 @@ async def update_lead(
         moved |= await set_lead_status(
             session, lead_id, status=status, actor=actor, expected_status=expected_status
         )
-    if name is not None:
-        moved |= await set_lead_name(session, lead_id, name=name)
+    renamed = await set_lead_name(session, lead_id, name=name) if name is not None else []
     if assignee is not None:
         moved |= await set_lead_assignee(session, lead_id, assignee=assignee, actor=actor)
-    if moved:
-        await emit_lead_updated(session, [lead_id])
+    if moved or renamed:
+        await emit_lead_updated(session, list(dict.fromkeys([lead_id, *renamed])))
     # No field asked for: `get_lead` is still the 404, so a PATCH with an empty body
     # against a lead that is not there does not answer 200 with somebody else's silence.
     return await get_lead(session, lead_id)

@@ -1,0 +1,99 @@
+"""Leads and calls as an owner meets them: what a second look on 27 Dec 2026 found wrong."""
+
+from __future__ import annotations
+
+import asyncio
+import csv
+import io
+import uuid
+from datetime import UTC, datetime
+
+import httpx
+import pytest
+from apps.api.analytics import service as analytics
+from apps.api.crm import service as crm
+from apps.api.crm.attention import attention_queue
+from apps.api.crm.captured import with_list_columns
+from apps.api.crm.lens import CallFilters
+from apps.api.crm.schemas import CapturedFieldOut
+from apps.api.db.session import tenant_session
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+from tests.analytics_summary_test import _caller_call, _lead
+from tests.analytics_test import _agent, _ist, _today_ist
+from tests.api_security_test import _make_tenant
+from tests.attention_test import _blocked_lead, _tenant
+from tests.lead_assignment_test import _client, _headers, _the_lead
+from tests.lead_upsert_redrive_test import _call, _file
+
+pytestmark = [pytest.mark.rls]
+
+
+@pytest.mark.parametrize("cleared", ["", "   "])
+async def test_a_name_the_owner_cleared_is_filled_by_the_next_call(cleared: str) -> None:
+    """The wrong name is taken off the lead; the person says their own on the next call."""
+    tenant_id, slug, token = await _make_tenant()
+    lead_id = await _the_lead(tenant_id)
+    async with _client() as http:
+        answer = await http.patch(
+            f"/v1/leads/{lead_id}", headers=_headers(slug, token), json={"name": cleared}
+        )
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["name"] is None
+
+    async with tenant_session(tenant_id) as session:
+        agent_id, phone = (
+            await session.execute(
+                text("SELECT agent_id, phone_e164 FROM leads WHERE id = :i"), {"i": lead_id}
+            )
+        ).one()
+    call_id, snapshot = await _call(
+        tenant_id, agent_id, caller=str(phone), started_at=datetime.now(UTC)
+    )
+    assert await _file(tenant_id, agent_id, call_id, snapshot, {"name": "Lakshmi"}) == lead_id
+    async with tenant_session(tenant_id) as session:
+        kept = (
+            await session.execute(text("SELECT name FROM leads WHERE id = :i"), {"i": lead_id})
+        ).scalar()
+    assert kept == "Lakshmi"
+
+
+async def _second_agent(session: AsyncSession, first: uuid.UUID) -> uuid.UUID:
+    added = uuid.uuid4()
+    await session.execute(
+        text(
+            "INSERT INTO agents (id, tenant_id, name, direction, disclosure_line, "
+            "ai_disclosure_line, recording_notice_line, caller_memory_notice_line, status, "
+            "engine, created_at, updated_at) SELECT :new, tenant_id, 'Caller', 'outbound', "
+            "disclosure_line, ai_disclosure_line, recording_notice_line, "
+            "caller_memory_notice_line, status, engine, now(), now() FROM agents WHERE id = :a"
+        ),
+        {"new": added, "a": first},
+    )
+    return added
+
+
+async def test_a_corrected_name_reaches_every_agent_that_greets_the_person() -> None:
+    """Two agents hold Ravi; the owner corrects him on one row of the Leads table."""
+    tenant_id, slug, token = await _make_tenant()
+    first = await _the_lead(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        reception = await _agent(session)
+        others = [await _second_agent(session, reception) for _ in range(2)]
+        for other, name in zip(others, ("Ravi", "Sita"), strict=True):
+            await session.execute(
+                text(
+                    "INSERT INTO leads (id, tenant_id, agent_id, phone_e164, name, source, status, "
+                    "created_at, updated_at) SELECT gen_random_uuid(), tenant_id, :a, phone_e164, "
+                    ":n, source, status, now(), now() FROM leads WHERE id = :l"
+                ),
+                {"a": other, "n": name, "l": first},
+            )
+    async with _client() as http:
+        answer = await http.patch(
+            f"/v1/leads/{first}", headers=_headers(slug, token), json={"name": "Raghu"}
+        )
+    assert answer.status_code == 200, answer.text
+    async with tenant_session(tenant_id) as session:
+        names = await session.execute(text("SELECT name FROM leads ORDER BY name"))
+        assert list(names.scalars()) == ["Raghu", "Raghu", "Sita"]
