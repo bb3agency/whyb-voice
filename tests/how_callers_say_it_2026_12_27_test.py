@@ -8,8 +8,8 @@ given before was held back and the model was told that it might stay silent."""
 from __future__ import annotations
 
 import pytest
-from whyb_shared.call_moments import is_confused, leaving, moment_of
-from whyb_shared.speech_stops import SpeechRules, SpeechWatch, Spoken
+from whyb_shared.call_moments import asks_who_or_why, cannot_hear, is_confused, leaving, moment_of
+from whyb_shared.speech_stops import SpeechRules, SpeechWatch, Spoken, wants_it_again
 from whyb_shared.turn_checks import caller_says_done
 
 HELLO = "నమస్తే అండి, శ్రీ డెంటల్ నుంచి మాట్లాడుతున్నాను."
@@ -153,3 +153,51 @@ def test_with_no_time_spoken_of_the_clock_answers() -> None:
 def test_when_something_is_is_no_question_about_the_clock(asked: str) -> None:
     watch, talk = a_call("We are on Main Road.", asked, "en")
     assert watch.line_answer(talk, "en-IN") == ""
+
+
+# -- say it again, I did not understand, who is this --------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "said",
+    ["ఏమన్నారు అండి", "ఏం చెప్పారు", "सुनाई नहीं दिया", "क्या बोला आपने", "what did you say", "sorry what"],
+)
+def test_a_caller_who_missed_it_hears_it_again(said: str) -> None:
+    told = "మా క్లినిక్ ఆదివారం కూడా తెరిచి ఉంటుంది."
+    watch, talk = a_call(told, said)
+    assert wants_it_again(said)
+    assert watch.reply(talk).offer(told) == [told]
+
+
+def test_what_somebody_else_said_is_no_such_question() -> None:
+    assert not wants_it_again("డాక్టర్ గారు ఏం చెప్పారు నాకు ఫీజు గురించి")
+
+
+@pytest.mark.parametrize("said", ["समझ नहीं आया", "मुझे समझ में नहीं आया", "what do you mean"])
+def test_not_understood_is_heard_in_hindi_and_english(said: str) -> None:
+    assert is_confused(said)
+    assert not is_confused("समझ आ गया")
+
+
+@pytest.mark.parametrize(
+    ("said", "asks"),
+    [
+        ("ఎక్కడ నుంచి మాట్లాడుతున్నారు", True),
+        ("దేనికి కాల్ చేశారు", True),
+        ("ఏ కంపెనీ అండి", True),
+        ("कहाँ से बोल रहे हैं", True),
+        ("किस कंपनी से", True),
+        ("where are you calling from", True),
+        ("which company is this", True),
+        ("ఏ కంపెనీ ఫోన్ ఉంది మీ దగ్గర", False),
+        ("which company phone do you have", False),
+        ("ఎక్కడ నుంచి రావాలి", False),
+    ],
+)
+def test_who_is_ringing_and_why_is_answered_alone(said: str, asks: bool) -> None:
+    assert asks_who_or_why(said) is asks
+
+
+@pytest.mark.parametrize("said", ["మీ వాయిస్ బ్రేక్ అవుతుంది", "आवाज़ कट रही है"])
+def test_a_voice_that_breaks_up_is_a_line_on_which_they_cannot_hear(said: str) -> None:
+    assert cannot_hear(said)
