@@ -105,10 +105,10 @@ STEP_INSTRUCTION: Final = (
     "its aim only, never its actions listed again. In a step that only talks: what is worth "
     "saying or knowing here, why it helps the person, and to leave it if they are not ready.\n"
     "procedure: when the step walks the person through doing something themselves, the "
-    "actions in order, as short English instructions: one thing to do, "
-    "never two joined by and or then; wait_for says what they see, have or say once that "
+    "actions in order, as short English instructions, one thing each, "
+    "never two joined; wait_for says what they see, have or say once that "
     "action is done, never that they confirm or tell you, never a question the agent asks. "
-    "Empty when there is nothing to do but talk.\n"
+    "Empty in a step that only talks.\n"
     "examples: per call language, as people really say it on the phone, in its own letters, "
     f"English product words as the owner writes them. turns: exactly {MIN_TURNS} different "
     "turns, each with at most ONE action or ONE question, never two joined, then a stop. In a "
@@ -131,7 +131,7 @@ STEP_INSTRUCTION: Final = (
     "Never tell them anything about them or the business that the step, facts or sources do "
     "not say, nor that records show something: the agent looks nothing up. Use only the "
     "facts, figures and names given. "
-    f"{OFFER_RULE} No brackets, markdown, symbols, lists or emoji. Return ONLY JSON."
+    f"{OFFER_RULE} No brackets, markdown, symbols, lists or emoji."
 )
 
 #: What a step that walks the person through a phone, an app or a website is told besides
@@ -371,7 +371,7 @@ def register_note(language: str) -> str:
     lead = " Never the left: "
     for swap in style.word_swaps:
         formal, spoken = swap
-        if swap in style.speech_swaps or spoken.startswith("("):
+        if swap in style.speech_swaps:
             continue
         pair = f"{lead}{formal} -> {spoken}"
         if len(note) + len(pair) >= REGISTER_BUDGET:

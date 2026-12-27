@@ -131,11 +131,16 @@ def spoken_swapped(text: str, tag: str | None, *, allowed: str = "") -> str:
         pieces: list[str] = []
         last = 0
         for start, end in spans:
-            pieces += [out[last:start], spoken]
+            # The line may have the everyday word just before this one ("ఇంకా మరిన్ని").
+            before = out[last:start].rstrip()
+            said_already = bool(spoken) and any(
+                at_end == len(before) < start - last for _, at_end in _word_spans(before, spoken)
+            )
+            pieces += [before if said_already else out[last:start], "" if said_already else spoken]
             last = end
-            # The everyday form may end on the polite word the line goes on with.
-            _, joined, polite = spoken.rpartition(" ")
-            again = re.match(rf"\s+{re.escape(polite)}", out[last:]) if joined else None
+            # The everyday form may end on the word the line goes on with.
+            polite = spoken.rpartition(" ")[2]
+            again = re.match(rf"\s+{re.escape(polite)}", out[last:]) if polite else None
             if again is not None and _ends_word(out, last + again.end()):
                 last += again.end()
         out = "".join(pieces) + out[last:]

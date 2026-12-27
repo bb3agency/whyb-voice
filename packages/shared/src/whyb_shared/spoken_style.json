@@ -485,10 +485,25 @@
         "అదనపు",
         "నిర్ధారించాలనుకుంటున్నారా",
         "ప్రాంతం",
-        "అమ్మకాలు"
+        "అమ్మకాలు",
+        "నమోదు చెయ్యండి",
+        "నమోదు చేయడానికి",
+        "నమోదు చేయడం",
+        "సందేహాలు",
+        "సులభంగా",
+        "స్పష్టంగా",
+        "మరిన్ని",
+        "మిగిలిన",
+        "మొదటగా",
+        "ఆకుపచ్చ రంగులో",
+        "నొక్కండి",
+        "నింపండి",
+        "పది అంకెల",
+        "ఆసక్తి",
+        "ధరలు"
       ],
       "swap_endings": {
-        "note": "How an approved swap is carried over to the same word with an ending joined to it (D-1245). A group is for the swaps whose textbook word ends as `formal` says; each of its `forms` takes that end's place. `spoken`: the everyday word ends the same way, so the end changes on both sides (a verb's persons). Without it the ending follows the everyday word, written apart as the founder writes it after an English word (\"six కి\"), and only where that word is one English word or is named in `also`: a Telugu word would have to change itself. Left out because they can be read two ways: ధరని, వివరాలని (also \"that it is ...\"), ఉంటాం and ఉంటాను (alone, a goodbye), లేరు (alone, may say somebody has died) and, in `except`, ప్రాంతంలో (after an hour, \"around\").",
+        "note": "How an approved swap is carried over to the same word with an ending joined to it (D-1245). A group is for the swaps whose textbook word ends as `formal` says; each of its `forms` takes that end's place. `spoken`: the everyday word ends the same way, so the end changes on both sides (a verb's persons). Without it the ending follows the everyday word, written apart as the founder writes it after an English word (\"six కి\"), but the object ending (ను, ని) is dropped: \"details fill చెయ్యండి\", never \"details ని\" (founder, 27 Dec 2026). It is so only where that word is one English word or is named in `also`: a Telugu word would have to change itself. Left out because they can be read two ways: ధరని, వివరాలని (also \"that it is ...\"), ఉంటాం and ఉంటాను (alone, a goodbye), లేరు (alone, may say somebody has died) and, in `except`, ప్రాంతంలో (after an hour, \"around\"). వినియోగదారులను and ఖాతాదారులను are left as they are: a person who is the object keeps the ending, or \"we ask customers\" says \"customers ask\".",
         "groups": [
           {
             "formal": "తాను",
@@ -522,6 +537,13 @@
             }
           },
           {
+            "formal": "నమోదు చేయడం",
+            "spoken": "చేయడం",
+            "forms": {
+              "నమోదు చేయడంలో": "చేయడంలో"
+            }
+          },
+          {
             "formal": "ం",
             "also": [
               "సమయం"
@@ -530,7 +552,7 @@
               "ప్రాంతంలో"
             ],
             "forms": {
-              "ాన్ని": " ని",
+              "ాన్ని": "",
               "ానికి": " కి",
               "ంలో": " లో",
               "ంతో": " తో"
@@ -540,27 +562,40 @@
             "formal": "లు",
             "forms": {
               "ల": "",
-              "లను": " ని",
+              "లను": "",
               "లకు": " కి",
               "లకి": " కి",
               "లలో": " లో",
               "ల్లో": " లో",
               "లతో": " తో"
-            }
+            },
+            "except": [
+              "వినియోగదారులను",
+              "ఖాతాదారులను"
+            ]
           },
           {
             "formal": "ీ",
             "forms": {
-              "ీని": " ని",
+              "ీని": "",
               "ీకి": " కి",
               "ీలో": " లో",
               "ీతో": " తో"
             }
           },
           {
+            "formal": "ి",
+            "forms": {
+              "ిని": "",
+              "ికి": " కి",
+              "ిలో": " లో",
+              "ితో": " తో"
+            }
+          },
+          {
             "formal": "",
             "forms": {
-              "ను": " ని",
+              "ను": "",
               "కు": " కి",
               "కి": " కి",
               "లో": " లో",
@@ -597,6 +632,18 @@
         [
           "సమాచారం",
           "details"
+        ],
+        [
+          "ఇబ్బంది కలిగించినందుకు",
+          "(say only sorry)"
+        ],
+        [
+          "తెలుసుకోవడానికి",
+          "(say what you will tell)"
+        ],
+        [
+          "అందుబాటులో ఉంటాం",
+          "(say they can call)"
         ],
         [
           "ప్రస్తుతం",
@@ -1009,6 +1056,66 @@
         [
           "అమ్మకాలు",
           "sales"
+        ],
+        [
+          "నమోదు చెయ్యండి",
+          "note చెయ్యండి"
+        ],
+        [
+          "నమోదు చేయడానికి",
+          "note చేయడానికి"
+        ],
+        [
+          "నమోదు చేయడం",
+          "note చేయడం"
+        ],
+        [
+          "సందేహాలు",
+          "doubts"
+        ],
+        [
+          "సులభంగా",
+          "easy గా"
+        ],
+        [
+          "స్పష్టంగా",
+          "clear గా"
+        ],
+        [
+          "మరిన్ని",
+          "ఇంకా"
+        ],
+        [
+          "మిగిలిన",
+          "మిగతా"
+        ],
+        [
+          "మొదటగా",
+          "ముందు"
+        ],
+        [
+          "ఆకుపచ్చ రంగులో",
+          "green color లో"
+        ],
+        [
+          "నొక్కండి",
+          "press చెయ్యండి"
+        ],
+        [
+          "నింపండి",
+          "fill చెయ్యండి"
+        ],
+        [
+          "పది అంకెల",
+          "ten digit"
+        ],
+        [
+          "ఆసక్తి",
+          "interest"
+        ],
+        [
+          "ధరలు",
+          "rates"
         ]
       ],
       "openings": {

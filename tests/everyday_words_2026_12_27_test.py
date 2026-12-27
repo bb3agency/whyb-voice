@@ -3,8 +3,6 @@ what the writers write and in what the call's model is shown (D-1245)."""
 
 from __future__ import annotations
 
-import json
-
 import pytest
 from apps.api.agents.script_lint import LintContext
 from apps.workers import step_writer
@@ -34,16 +32,39 @@ TE, HI = "te-IN", "hi-IN"
     [
         # Lines of the calls of 27 Dec 2026.
         ("రేపు మీకు ఏ సమయంలో కాల్ చేయమంటారు?", "రేపు మీకు ఏ టైమ్ లో కాల్ చేయమంటారు?"),
-        ("అడిగిన వివరాలను నింపండి.", "అడిగిన details ని నింపండి."),
+        ("అడిగిన వివరాలను నింపండి.", "అడిగిన details fill చెయ్యండి."),
         ("దాని గురించి సహాయపడతానని చెప్పాను అండి.", "దాని గురించి help చేస్తానని చెప్పాను అండి."),
-        ("మీ సమయాన్ని తీసుకున్నందుకు sorry అండి.", "మీ టైమ్ ని తీసుకున్నందుకు sorry అండి."),
-        ("ఖర్చులు, అమ్మకాలను రాసుకోవచ్చు.", "ఖర్చులు, sales ని రాసుకోవచ్చు."),
+        ("మీ సమయాన్ని తీసుకున్నందుకు sorry అండి.", "మీ టైమ్ తీసుకున్నందుకు sorry అండి."),
+        ("ఖర్చులు, అమ్మకాలను రాసుకోవచ్చు.", "ఖర్చులు, sales రాసుకోవచ్చు."),
         # The other endings, and each kind of word.
         ("ఈ ధరకు ఇస్తాం.", "ఈ price కి ఇస్తాం."),
         ("మా సేవల గురించి చెప్తాను.", "మా services గురించి చెప్తాను."),
         ("ఆ తేదీకి రండి.", "ఆ date కి రండి."),
         ("రేపు నిర్ధారిస్తాం.", "రేపు confirm చేస్తాం."),
         ("అది ఇప్పుడు అందుబాటులో లేదు.", "అది ఇప్పుడు లేదు."),
+        # The words the founder approved on 27 Dec 2026.
+        ("మీ భూమి details నమోదు చెయ్యండి.", "మీ భూమి details note చెయ్యండి."),
+        ("మీ భూమి details నమోదు చేయండి.", "మీ భూమి details note చెయ్యండి."),
+        ("details నమోదు చేయడంలో help చేస్తాను.", "details note చేయడంలో help చేస్తాను."),
+        ("ఏమైనా సందేహాలు ఉంటే అడగండి.", "ఏమైనా doubts ఉంటే అడగండి."),
+        ("సులభంగా వాడొచ్చు, స్పష్టంగా ఉంది.", "easy గా వాడొచ్చు, clear గా ఉంది."),
+        ("మిగిలిన details, మరిన్ని options.", "మిగతా details, ఇంకా options."),
+        ("మొదటగా యాప్ ఓపెన్ చేసి చూడండి.", "ముందు యాప్ ఓపెన్ చేసి చూడండి."),
+        ("ఆకుపచ్చ రంగులో ఉన్న బటన్ నొక్కండి.", "green color లో ఉన్న బటన్ press చెయ్యండి."),
+        ("మీ పది అంకెల నంబర్ చెప్పండి.", "మీ ten digit నంబర్ చెప్పండి."),
+        ("మీకు ఆసక్తి ఉందా?", "మీకు interest ఉందా?"),
+        ("మా ధరలు ఇవి, ఆ ధరలకు ఇస్తాం.", "మా rates ఇవి, ఆ rates కి ఇస్తాం."),
+        # The everyday word already beside it is not said twice.
+        ("ఇంకా మరిన్ని details కావాలా?", "ఇంకా details కావాలా?"),
+        # Never inside a longer word, and never the word that can mean "register".
+        ("ఆసక్తికరమైన విషయం.", "ఆసక్తికరమైన విషయం."),
+        ("మీ పేరు నమోదు చేసుకోండి.", "మీ పేరు నమోదు చేసుకోండి."),
+        ("మొదటిసారి కాల్ చేస్తున్నాను.", "మొదటిసారి కాల్ చేస్తున్నాను."),
+        ("పది అంకెలు చెప్పండి.", "పది అంకెలు చెప్పండి."),
+        # A person who is the object keeps the ending: without it they are the ones who ask.
+        ("మా వినియోగదారులను అడుగుతాం.", "మా వినియోగదారులను అడుగుతాం."),
+        # Words only a writer can replace, because the sentence around them changes.
+        ("details తెలుసుకోవడానికి కాల్ చేయండి.", "details తెలుసుకోవడానికి కాల్ చెయ్యండి."),
         # A form that means something else, or a word whose swap is not right everywhere.
         ("ఐదు గంటల ప్రాంతంలో వస్తారు.", "ఐదు గంటల ప్రాంతంలో వస్తారు."),
         ("నేను అందుబాటులో ఉంటాను.", "నేను అందుబాటులో ఉంటాను."),
@@ -84,18 +105,18 @@ def test_the_words_already_approved_are_left_as_they_are() -> None:
 
 
 def test_a_word_added_on_the_console_takes_its_endings_too() -> None:
-    value = {"formal": "సందేహాలు", "spoken": "doubts", "in_prompt": False, "in_speech": True}
-    layer = PublishedLanguage(entries={("swap", "సందేహాలు"): PublishedEntry(value, approved=True)})
+    value = {"formal": "కానుకలు", "spoken": "gifts", "in_prompt": False, "in_speech": True}
+    layer = PublishedLanguage(entries={("swap", "కానుకలు"): PublishedEntry(value, approved=True)})
     install_published({TE: layer})
     try:
-        assert spoken_swapped("మీ సందేహాలను అడగండి.", TE) == "మీ doubts ని అడగండి."
+        assert spoken_swapped("మీ కానుకలను అడగండి.", TE) == "మీ gifts అడగండి."
     finally:
         install_published(None)
 
 
 def test_the_writers_other_spoken_parts_come_out_in_everyday_words() -> None:
     row = {"objection": "Not now", "response": "సరే, వివరాలను తర్వాత చెప్తాను."}
-    said = "సరే, details ని తర్వాత చెప్తాను."
+    said = "సరే, details తర్వాత చెప్తాను."
     frame = step_writer.parsed_frame({"objections": [row]}, placed=True, language=TE)
     assert [o.response for o in frame.objections] == [said]
     part = {"parts": [{"path": "objections.0.response", "text": row["response"]}]}
@@ -120,7 +141,7 @@ def test_an_opening_is_put_in_everyday_words_but_never_where_it_says_a_notice() 
     notice = "ఇది AI కాల్, ప్రస్తుతం రికార్డ్ అవుతోంది."
     line = f"నమస్కారం. {notice} మీ సమయాన్ని ఒక నిమిషం ఇస్తారా?"
     said = everyday_opening(line, TE, SaidNotices(ai=notice))
-    assert notice in said and "టైమ్ ని" in said
+    assert notice in said and "మీ టైమ్ ఒక నిమిషం" in said
     # Words that run over a sentence break are kept beside the line, so the line stays whole.
     across = SaidNotices(recording="వివరాలను చెప్తాను. సరేనా")
     assert everyday_opening("వివరాలను చెప్తాను. సరేనా?", TE, across) == "వివరాలను చెప్తాను. సరేనా?"
@@ -137,11 +158,11 @@ def _script(*turns: str) -> CallScript:
 
 
 def test_the_healer_swaps_a_saved_scripts_words_with_no_model() -> None:
-    script = _script("ఆ వివరాలను చెప్పండి.", "ఆ పేరు నమోదు చెయ్యండి.")
+    script = _script("ఆ వివరాలను చెప్పండి.", "ఆ పేరు నమోదు చేసుకోండి.")
     mended = everyday_lines(script, LintContext(language=TE))
     turns = mended.stages[0].examples[TE].turns
     # The second word's swap is not right in every sentence: that line is left for the model.
-    assert turns == ["ఆ details ని చెప్పండి.", "ఆ పేరు నమోదు చెయ్యండి."]
+    assert turns == ["ఆ details చెప్పండి.", "ఆ పేరు నమోదు చేసుకోండి."]
     assert mended.opening_line == script.opening_line
     assert everyday_lines(mended, LintContext(language=TE)) == mended
 
@@ -149,17 +170,20 @@ def test_the_healer_swaps_a_saved_scripts_words_with_no_model() -> None:
 def test_the_call_is_shown_a_steps_turns_in_everyday_words() -> None:
     script = _script("ఆ వివరాలను చెప్పండి.", "మీ పేరు చెప్తారా?")
     compiled = compile_call_script(script, languages=[TE])
-    assert "ఆ details ని చెప్పండి." in compiled and "మీ పేరు చెప్తారా?" in compiled
+    assert "ఆ details చెప్పండి." in compiled and "మీ పేరు చెప్తారా?" in compiled
     assert "వివరాలను చెప్పండి" not in compiled
 
 
 def test_a_step_writer_is_told_the_words_code_cannot_swap() -> None:
     style = style_for(TE)
     note = step_writer.register_note(TE)
-    assert style is not None and "నమోదు -> note" in note
+    assert style is not None and "సమాచారం -> details" in note
     assert len(note) < step_writer.REGISTER_BUDGET
     assert not any(f"{formal} ->" in note for formal, _ in style.speech_swaps)
-    assert json.dumps(note, ensure_ascii=False).count("->") >= 5
+    assert note.count("->") >= 5
+    # The three that change the sentence around them are the writers' alone.
+    for formal in ("ఇబ్బంది కలిగించినందుకు", "తెలుసుకోవడానికి", "అందుబాటులో ఉంటాం"):
+        assert f"{formal} -> (say" in note and formal not in dict(style.speech_swaps)
 
 
 def test_a_step_on_a_screen_names_what_to_enter_and_says_why() -> None:

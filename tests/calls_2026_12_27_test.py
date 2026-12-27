@@ -159,14 +159,18 @@ def test_who_told_you_to_call_is_answered_with_this_calls_reason(said: str) -> N
     assert "Give only the reason THIS CALL has" in told(talk("చెప్పండి", WHO, said))
 
 
+#: The claim as a call says it, with its approved everyday word (D-1245).
+CLAIM_SAID = CLAIM.replace("ఆసక్తి", "interest")
+
+
 def test_you_showed_interest_is_not_said_where_nothing_shows_it() -> None:
     true = "మీకు help చేయడానికి మా టీమ్ ఈ కాల్ చేసింది అండి."
     assert heard(ASKED_WHY, CLAIM) == (true, "")
-    assert heard(ASKED_WHY, CLAIM, facts="They sent an enquiry.")[0] == CLAIM
+    assert heard(ASKED_WHY, CLAIM, facts="They sent an enquiry.")[0] == CLAIM_SAID
     interested = talk("నాకు ఆసక్తి ఉంది", WHO, "ఎందుకు కాల్ చేశారు?")
-    assert heard(interested, CLAIM)[0] == CLAIM
-    assert heard(ASKED_WHY, CLAIM, placed=False)[0] == CLAIM, "they rang us"
-    assert heard(ASKED_WHY, CLAIM, facts=None)[0] == CLAIM
+    assert heard(interested, CLAIM)[0] == CLAIM_SAID
+    assert heard(ASKED_WHY, CLAIM, placed=False)[0] == CLAIM_SAID, "they rang us"
+    assert heard(ASKED_WHY, CLAIM, facts=None)[0] == CLAIM_SAID
 
 
 @pytest.mark.parametrize(
@@ -365,7 +369,7 @@ def test_a_joke_is_no_reason_to_offer_to_stop() -> None:
 
 def test_a_place_or_a_word_cut_off_is_not_said_twice() -> None:
     said, _ = heard(talk("చెప్పండి", WHO, "అయ్యాను"), "స్క్రీన్ పైన పైన కుడి వైపున బటన్ నొక్కండి.")
-    assert said == "స్క్రీన్ పైన కుడి వైపున బటన్ నొక్కండి."
+    assert said == "స్క్రీన్ పైన కుడి వైపున బటన్ press చెయ్యండి."
     cut = talk("ఓయ్", "చెప్పండి,|", "నువ్వు ఏ అయినా.")
     assert heard(cut, "చెప్పండి, మీకు ఏం కావాలి?")[0] == "మీకు ఏం కావాలి?"
     assert heard(cut, "చెప్పండి.")[0] == "చెప్పండి."
