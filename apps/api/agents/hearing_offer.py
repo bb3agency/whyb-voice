@@ -9,7 +9,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 
-from apps.api.db.session import admin_session, tenant_session
+from apps.api.db.session import admin_session, enter_tenant, untenanted_session
 from apps.api.engine.mayna_calls import can_hear
 
 #: The most agents the card lists; the count says how many there are.
@@ -39,16 +39,17 @@ async def agents_sarvam_hears() -> list[AgentSarvamHears]:
             )
         ).all()
     found: list[AgentSarvamHears] = []
-    for tenant_id, tenant_name in tenants:
-        async with tenant_session(tenant_id) as scoped:
+    async with untenanted_session() as scoped:
+        for tenant_id, tenant_name in tenants:
+            await enter_tenant(scoped, tenant_id)
             rows = (await scoped.execute(text(_AGENTS_SQL))).all()
-        found.extend(
-            AgentSarvamHears(tenant_id, str(tenant_name), agent_id, str(name), spoken)
-            for agent_id, name, spoken in (
-                (row[0], row[1], (str(row[2]), *map(str, row[3]))) for row in rows
+            found.extend(
+                AgentSarvamHears(tenant_id, str(tenant_name), agent_id, str(name), spoken)
+                for agent_id, name, spoken in (
+                    (row[0], row[1], (str(row[2]), *map(str, row[3]))) for row in rows
+                )
+                if not can_hear(spoken)
             )
-            if not can_hear(spoken)
-        )
     return found
 
 

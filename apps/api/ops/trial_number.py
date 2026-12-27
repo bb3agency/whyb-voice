@@ -31,7 +31,8 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta
 from apps.api.core.settings import get_settings
-from apps.api.db.session import tenant_session
+from apps.api.db.holding import clients_holding
+from apps.api.db.session import admin_session, enter_tenant, untenanted_session
 from apps.api.engine import get_engine
 from apps.api.engine.hosted_platform import engine_platform_label
 
@@ -65,12 +66,18 @@ def _digits(value: str) -> str:
 
 async def recorded_number_digits() -> set[str]:
     """The digits of every number recorded against a client, across every tenant, each read
-    in that tenant's own session (the directory read is the only wider one)."""
+    as that tenant (the directory read is the only wider one)."""
     from apps.api.campaigns.engine_numbers import live_tenants
 
     recorded: set[str] = set()
-    for tenant_id in await live_tenants():
-        async with tenant_session(tenant_id) as scoped:
+    tenants = await live_tenants()
+    async with admin_session() as directory:
+        holding = await clients_holding(directory, "numbers")
+    async with untenanted_session() as scoped:
+        for tenant_id in tenants:
+            if tenant_id not in holding:
+                continue
+            await enter_tenant(scoped, tenant_id)
             rows = (
                 await scoped.execute(
                     text("SELECT e164 FROM phone_numbers WHERE released_at IS NULL")
@@ -88,8 +95,10 @@ async def _agent_names(refs: set[str]) -> dict[str, str]:
     names: dict[str, str] = {}
     if not refs:
         return names
-    for tenant_id in await live_tenants():
-        async with tenant_session(tenant_id) as scoped:
+    tenants = await live_tenants()
+    async with untenanted_session() as scoped:
+        for tenant_id in tenants:
+            await enter_tenant(scoped, tenant_id)
             rows = await scoped.execute(
                 # Through the routes, which name every holder (an agent's own, its lines',
                 # campaigns' and test copies'), so a handle held for an agent without one

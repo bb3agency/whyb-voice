@@ -42,7 +42,8 @@ from apps.api.core.context import Principal
 from apps.api.core.deps import admin_db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
-from apps.api.db.session import tenant_session
+from apps.api.db.holding import clients_holding
+from apps.api.db.session import enter_tenant, tenant_session, untenanted_session
 
 router = APIRouter(prefix="/v1/ops/vendor-deletions", tags=["ops"])
 
@@ -191,12 +192,18 @@ _TASKS: Final = text(
 async def read_vendor_deletions(directory: AdminSession, _: Operator) -> VendorDeletionsOut:
     rows: list[VendorDeletionOut] = []
     by_hand = _by_hand()
-    for tenant_id, client in (await directory.execute(_DIRECTORY)).all():
-        async with tenant_session(UUID(str(tenant_id))) as scoped:
-            found = (
-                await scoped.execute(_TASKS, {"by_hand": by_hand, "shown": ANSWERED_SHOWN_DAYS})
-            ).all()
-        for row in found:
+    orgs = (await directory.execute(_DIRECTORY)).all()
+    asked = await clients_holding(directory, "vendor_deletions")
+    tasks = []
+    async with untenanted_session() as scoped:
+        for tenant_id, client in orgs:
+            if UUID(str(tenant_id)) not in asked:
+                continue
+            await enter_tenant(scoped, UUID(str(tenant_id)))
+            found = await scoped.execute(_TASKS, {"by_hand": by_hand, "shown": ANSWERED_SHOWN_DAYS})
+            tasks.append((tenant_id, client, found.all()))
+    for tenant_id, client, found_tasks in tasks:
+        for row in found_tasks:
             ask = _ASKS[row.processor]
             everything = row.request_kind == "tenant"
             rows.append(
