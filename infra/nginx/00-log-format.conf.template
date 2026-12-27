@@ -90,6 +90,9 @@ map $request_uri $whyb_logged_uri {
     # The address Plivo sends a recording's words to is proved by its signature alone
     # (`apps/api/reliability/heard_address`), for a day.
     "~^(?<whyb_log_sgpath>[^?]*)\?(?:.*&)?signature="  "$whyb_log_sgpath?signature=[redacted]";
+    # What a person types in a search: a campaign's people are looked up by name or number
+    # (`/v1/campaigns/<id>/contacts`), the operator's clients by name (`/v1/admin/tenants`).
+    "~^(?<whyb_log_qpath>[^?]*)\?(?:.*&)?q="  "$whyb_log_qpath?q=[withheld]";
 }
 
 # THE SAME SECRET ARRIVES THROUGH THE FIELD BESIDE IT, AND THIS FILE USED TO LOG THAT ONE
