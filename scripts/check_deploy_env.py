@@ -32,7 +32,7 @@ question (one way per problem — CLAUDE.md):
                                   answered, not by two implementations of one check.
 
 HOW IT IS RUN. `scripts/vps-deploy.sh::verify_bootstrap_env` runs it INSIDE THE NEW IMAGE
-(`compose run --rm --no-deps --entrypoint python api -m scripts.check_deploy_env`), which
+(`compose run --rm --no-deps --entrypoint python migrate -m scripts.check_deploy_env`), which
 is the same reasoning that step already carried: what matters is what the process about to
 serve traffic can read — `.env` as compose's `env_file` delivers it — not what the deploy
 user happens to have exported. It runs before `run_migrations` and before any swap, so a
@@ -76,6 +76,7 @@ import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Annotated, Final
 from urllib.parse import SplitResult, urlsplit
 
 # `_LEGACY_KEY_TEMPLATE` is private and is imported anyway, deliberately: it is the exact
@@ -99,7 +100,7 @@ from apps.api.core.settings import (
 from apps.api.ops.secret_service import manageable_secret_keys
 from apps.api.reliability.engine_intake_keys import build_intake_ring
 from dotenv import dotenv_values
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 from whyb_shared.config import (
     RETIRED_ENV_KEY_ERROR,
     SDK_OWNED_ENV_KEYS,
@@ -165,6 +166,17 @@ RETIRED_PAIRS: tuple[tuple[str, str], ...] = (
 #: therefore an environment declaration of a console-managed key that is DELIBERATE, and
 #: warning about it would train an operator to ignore the warning that is not.
 COMPOSE_INJECTED: frozenset[str] = frozenset({"DB_POOL_SIZE", "WORKER_MAX_JOBS"})
+
+#: What an operator writes in `.env` to size one service, and the setting `compose.prod.yml`
+#: gives it to there. This runs in one service and sees only that one's own size.
+SERVICE_SIZES: Final[Mapping[str, str]] = {
+    "API_DB_POOL_SIZE": "db_pool_size",
+    "VOICE_RUNTIME_DB_POOL_SIZE": "db_pool_size",
+    "WORKERS_DB_POOL_SIZE": "db_pool_size",
+    "WORKERS_BULK_DB_POOL_SIZE": "db_pool_size",
+    "WORKERS_MAX_JOBS": "worker_max_jobs",
+    "WORKERS_BULK_MAX_JOBS": "worker_max_jobs",
+}
 
 #: Hosts that resolve to the container itself. Every one of them is wrong in the compose
 #: topology: Postgres runs on the HOST and is reached at `host.docker.internal` (D-26), and
@@ -246,6 +258,7 @@ REFUSAL_CODES: frozenset[str] = frozenset(
         "engine_intake_kek_missing",
         "engine_intake_kek_unusable",
         "env_file_missing",
+        "service_size_refused",
         "settings_unbuildable",
     }
 )
@@ -846,6 +859,27 @@ def settings_constructible() -> list[Finding]:
     return []
 
 
+def service_sizes(env: Mapping[str, str]) -> list[Finding]:
+    """A size one service's `Settings()` would refuse, found before that service is swapped."""
+    findings: list[Finding] = []
+    for key, name in SERVICE_SIZES.items():
+        if not env.get(key):
+            continue
+        bounds = Settings.model_fields[name].metadata
+        try:
+            TypeAdapter(Annotated[int, *bounds]).validate_python(env[key])
+        except ValidationError as exc:
+            findings.append(
+                Finding(
+                    "service_size_refused",
+                    (key,),
+                    f"is not a size the service can start with: {exc.errors()[0]['msg']}. It "
+                    "would crash-loop on start, after the swap.",
+                )
+            )
+    return findings
+
+
 # --- composition -----------------------------------------------------------------------
 
 
@@ -863,6 +897,7 @@ def evaluate(env: Mapping[str, str], example: Mapping[str, str] | None) -> list[
     findings.extend(retired_keys(env))
     findings.extend(retired_engine(env))
     findings.extend(voice_engine(env))
+    findings.extend(service_sizes(env))
     if example is None:
         findings.append(
             Finding(

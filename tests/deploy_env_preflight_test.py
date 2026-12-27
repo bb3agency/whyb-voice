@@ -19,19 +19,23 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import re
 from collections.abc import Callable, Mapping
+from pathlib import Path
 
 import pytest
 from apps.api.core.envelope import _local_kek
 from scripts.check_deploy_env import (
     REFUSAL_CODES,
     REFUSE,
+    SERVICE_SIZES,
     WARN,
     WARNING_CODES,
     Finding,
     evaluate,
     load_example,
     main,
+    service_sizes,
     settings_constructible,
 )
 from whyb_shared.config import Settings
@@ -210,7 +214,11 @@ def test_a_platform_key_nobody_can_use_is_refused_with_what_to_do() -> None:
 def test_every_declared_refusal_is_reachable() -> None:
     """`REFUSAL_CODES` is the module's own list of what it can refuse. A code with no row
     above is either dead or unreachable, and both look identical from the outside."""
-    covered = {code for code, _ in MUTATIONS} | {"env_file_missing", "settings_unbuildable"}
+    covered = {code for code, _ in MUTATIONS} | {
+        "env_file_missing",
+        "service_size_refused",
+        "settings_unbuildable",
+    }
     assert covered == REFUSAL_CODES
 
 
@@ -230,6 +238,19 @@ def test_a_type_valid_but_out_of_bounds_value_is_refused_before_the_swap(
     assert [f.code for f in findings] == ["settings_unbuildable"]
     assert "DB_POOL_SIZE" in findings[0].message
     assert "500" not in findings[0].message
+
+
+def test_a_size_one_service_would_refuse_is_found_before_it_is_swapped() -> None:
+    """Every size `compose.prod.yml` takes from `.env`, whichever service this runs in."""
+    compose = (Path(__file__).parents[1] / "compose.prod.yml").read_text(encoding="utf-8")
+    sized = re.findall(r"(DB_POOL_SIZE|WORKER_MAX_JOBS): \$\{([A-Z_]+):-", compose)
+    assert {name: setting.lower() for setting, name in sized} == dict(SERVICE_SIZES)
+
+    for key in SERVICE_SIZES:
+        assert service_sizes({key: "6"}) == []
+        for wrong in ("500", "0", "six"):
+            (found,) = service_sizes({key: wrong})
+            assert found.keys == (key,) and wrong not in found.message
 
 
 def test_a_retired_key_is_reported_once_under_its_own_code(
