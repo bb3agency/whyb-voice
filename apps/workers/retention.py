@@ -5248,14 +5248,27 @@ DELETE FROM platform_alerts WHERE id IN (
 """
 
 
+#: Settings that reached every live agent they were for: one row per save of any client, so the
+#: table grows with every save. One that failed on an agent is kept, whatever its age: it is what
+#: that agent's page says it was held back by (`agents/live_apply.held_back`), and an open one has
+#: work left. A reader that follows a run gone from here takes it for finished
+#: (`agents/speech_heal.published`).
+_PRUNE_LIVE_APPLY_SQL = """
+DELETE FROM live_apply_runs WHERE id IN (
+    SELECT id FROM live_apply_runs
+    WHERE status IN ('done', 'superseded') AND failed = 0 AND retrying = 0
+      AND created_at < :cutoff
+    ORDER BY created_at LIMIT :batch
+)
+"""
+
+
 async def prune_reliability_tables(ctx: dict[str, Any]) -> str:
     """Nightly. Forget the completed infra rows nobody can reach any more (P6.7).
 
-    THREE TABLES SINCE D-591: the outbox, the inbox and `platform_alerts`. The third is
-    here rather than in a retention sweep of its own for this function's founding reason —
-    it is a platform table with no `tenant_id` to sweep inside, on the same floor, in the
-    same untenanted session. A second nightly job for one `DELETE` would be the second way
-    of doing one thing that the quality bar refuses.
+    FOUR TABLES: the outbox, the inbox, `platform_alerts` (D-591) and `live_apply_runs`. The
+    last two are here rather than in a sweep of their own because they too are platform tables
+    with no tenant to sweep inside, on the same floor, in the same untenanted session.
 
     Runs in an `untenanted_session` and not a tenant one: neither table has a
     `tenant_id`, so there is no tenant to be inside, and the RLS-exempt read this needs
@@ -5278,11 +5291,15 @@ async def prune_reliability_tables(ctx: dict[str, Any]) -> str:
         alerts, alerts_deferred = await _sweep_in_batches(
             session, _PRUNE_ALERTS_SQL, {"cutoff": cutoff}
         )
+        applied, applied_deferred = await _sweep_in_batches(
+            session, _PRUNE_LIVE_APPLY_SQL, {"cutoff": cutoff}
+        )
     totals = {
         "outbox_pruned": outbox,
         "inbox_pruned": inbox,
         "alerts_pruned": alerts,
-        "deferred": int(outbox_deferred or inbox_deferred or alerts_deferred),
+        "live_applies_pruned": applied,
+        "deferred": int(outbox_deferred or inbox_deferred or alerts_deferred or applied_deferred),
     }
     log.info("reliability_prune", extra=totals)
     return json.dumps(totals)
