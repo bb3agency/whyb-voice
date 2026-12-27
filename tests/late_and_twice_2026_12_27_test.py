@@ -9,7 +9,8 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from apps.api.agents import call_handling, handoff, write_guard
+from apps.api.agents import call_handling, field_suggestions, handoff, write_guard
+from apps.api.agents import service as agents_service
 from apps.api.campaigns import controls, script_merge, workspace
 from apps.api.campaigns import routes as campaign_routes
 from apps.api.campaigns import service as campaigns
@@ -104,17 +105,19 @@ async def _with_a_line() -> tuple[uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID]:
     return tenant_id, agent_id, line_id, campaign_id
 
 
-@pytest.mark.parametrize("save", ["agent", "line", "stages", "handling"])
+@pytest.mark.parametrize("save", ["publish", "line", "stages", "handling"])
 async def test_a_caller_is_put_through_while_the_owner_saves(save: str) -> None:
     """The row of a call asks for the keys of its agent, its line and its account.
 
     FAILS IF: a save that holds one of them for its edit, a publish while the phone company
     answers among them, holds up every call that begins meanwhile."""
+    _fresh_engine()
     tenant_id, agent_id, line_id, _campaign_id = await _with_a_line()
+    await _write_script(tenant_id, agent_id)
 
     async def saves(session: AsyncSession) -> None:
-        if save == "agent":
-            await write_guard.lock_agent_row(session, agent_id)
+        if save == "publish":
+            await agents_service.publish_agent(session, tenant_id=tenant_id, agent_id=agent_id)
         elif save == "line":
             await lines.save_script(session, line_id, _script("Ask their name."), author="owner")
         elif save == "stages":
@@ -258,6 +261,31 @@ async def test_a_person_taken_off_the_business_while_they_are_put_on_the_hand_ov
     with pytest.raises(ProblemError) as gone:
         await beside(tenant_id, removed, listed)
     assert gone.value.status == 404
+
+
+async def test_two_saves_for_the_whole_account_mark_its_jobs_in_one_order() -> None:
+    tenant_id, agent_id, _token = await _tenant()
+    first, second = sorted((uuid.uuid4(), uuid.uuid4()))
+    async with tenant_session(tenant_id) as session:
+        for campaign_id in (second, first):
+            await session.execute(
+                text(
+                    "INSERT INTO campaigns (id, tenant_id, agent_id, name, classification) "
+                    "VALUES (:c, :t, :a, 'Offer', 'service')"
+                ),
+                {"c": campaign_id, "t": tenant_id, "a": agent_id},
+            )
+
+    async def marks(session: AsyncSession, campaign_id: uuid.UUID) -> None:
+        await session.execute(
+            text("UPDATE campaigns SET updated_at = now() WHERE id = :c"), {"c": campaign_id}
+        )
+
+    async def everything() -> None:
+        async with tenant_session(tenant_id) as session:
+            await field_suggestions.queue_account(session, tenant_id=tenant_id)
+
+    await beside(tenant_id, lambda s: marks(s, first), everything, then=lambda s: marks(s, second))
 
 
 async def test_two_people_moving_one_lead_each_leave_what_they_replaced() -> None:

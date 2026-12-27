@@ -264,7 +264,10 @@ _OPEN_JOBS_SQL: Final = (
     "SELECT 'campaign', id FROM campaigns WHERE archived_at IS NULL "
     "AND (CAST(:aid AS uuid) IS NULL OR agent_id = :aid) "
     "UNION ALL SELECT 'line', id FROM inbound_lines WHERE archived_at IS NULL "
-    "AND (CAST(:aid AS uuid) IS NULL OR agent_id = :aid)"
+    "AND (CAST(:aid AS uuid) IS NULL OR agent_id = :aid) "
+    # Each is marked in turn, in one order for everybody: two saves for the whole account at once
+    # otherwise waited for each other.
+    "ORDER BY 1, 2"
 )
 
 

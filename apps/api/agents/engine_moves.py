@@ -124,7 +124,7 @@ async def leave_if_deleted(
         ref = await session.scalar(
             text(
                 "SELECT engine_agent_ref FROM agents WHERE id = :aid AND status = 'archived' "
-                "FOR UPDATE"
+                "FOR NO KEY UPDATE"
             ),
             {"aid": agent_id},
         )

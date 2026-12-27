@@ -372,7 +372,9 @@ async def set_voice_tuning(
     unknown = set(changes) - set(FIELDS if audience == "operator" else CLIENT_FIELDS)
     if unknown:
         raise ValueError(f"not a voice tuning field: {sorted(unknown)}")
-    row = (await session.execute(text(_READ_SQL + " FOR UPDATE OF a"), {"aid": agent_id})).first()
+    row = (
+        await session.execute(text(_READ_SQL + " FOR NO KEY UPDATE OF a"), {"aid": agent_id})
+    ).first()
     if row is None:
         raise ProblemError.not_found("Agent")
     current = tuning_from_row(tuple(row))
