@@ -401,6 +401,43 @@ def assert_pdf_signature(data: bytes) -> None:
 MAX_UPLOAD_BYTES: Final = 20 * 1024 * 1024
 
 
+#: Bounds nobody's own papers come near; they are for a program that sends files without end, whose
+#: storage and reading we pay for. Files we still hold, every version, count toward the size.
+MAX_UPLOADS_A_DAY: Final = 300
+MAX_KEPT_BYTES: Final = 5 * 1024 * 1024 * 1024
+
+
+async def assert_account_has_room(
+    session: AsyncSession, *, tenant_id: UUID, byte_size: int
+) -> None:
+    today, kept = (
+        await session.execute(
+            text(
+                "SELECT count(*) FILTER (WHERE created_at >= date_trunc('day', now() AT TIME ZONE "
+                "'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'), "
+                "COALESCE(sum(original_bytes) FILTER (WHERE original_key IS NOT NULL), 0) "
+                "FROM kb_uploads WHERE tenant_id = :tid AND source_kind <> 'url'"
+            ),
+            {"tid": tenant_id},
+        )
+    ).one()
+    if int(today) >= MAX_UPLOADS_A_DAY:
+        raise ProblemError(
+            kind="business_rule",
+            code="kb_uploads_day_used",
+            title=f"You have added {MAX_UPLOADS_A_DAY} files today",
+            detail=f"Each account can add {MAX_UPLOADS_A_DAY} files a day.",
+            remediation="Add the rest tomorrow, or ask us if you need more today.",
+            status=429,
+        )
+    if int(kept) + byte_size > MAX_KEPT_BYTES:
+        raise ProblemError.business_rule(
+            "kb_storage_full",
+            f"Your files take up all {MAX_KEPT_BYTES // 1024**3} GB we keep for an account.",
+            remediation="Remove files your agents no longer need, or ask us for more room.",
+        )
+
+
 def assert_within_limit(byte_size: int) -> None:
     """Our ceiling on one uploaded file (`MAX_UPLOAD_BYTES`), refused BEFORE anything is
     stored."""
@@ -504,6 +541,7 @@ async def create_upload(
     kind = classify_upload(filename=filename, content_type=content_type)
     if kind == "pdf":
         assert_pdf_signature(data)
+    await assert_account_has_room(session, tenant_id=tenant_id, byte_size=len(data))
     digest = hashlib.sha256(data).hexdigest()
     await _refuse_live_duplicate(session, tenant_id=tenant_id, digest=digest)
     source_name = await name_for_new_item(
@@ -1028,6 +1066,7 @@ __all__ = [
     "MAX_UPLOAD_BYTES",
     "SUPPORTED_UPLOAD_KINDS",
     "approve_and_publish",
+    "assert_account_has_room",
     "assert_within_limit",
     "classify_upload",
     "confirm_upload",

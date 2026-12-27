@@ -1240,6 +1240,30 @@ def consent_recordable(status: str, *, launched: bool) -> bool:
     return status in PRE_LAUNCH or (status == "cancelled" and not launched)
 
 
+#: People one account may have in its lists, all campaigns together, finished ones too. A list has
+#: no length of its own, a request brings 5,000, and forty a minute would fill the disk everybody's
+#: database is on within a day. At ten lines a list this long takes months to ring.
+MAX_PEOPLE_IN_LISTS: Final = 250_000
+
+
+async def refuse_lists_past_their_size(
+    session: AsyncSession, *, tenant_id: UUID, more: int
+) -> None:
+    held = await session.scalar(
+        text(
+            "SELECT count(*) FROM (SELECT 1 FROM campaign_contacts WHERE tenant_id = :tid "
+            "LIMIT :most) AS held"
+        ),
+        {"tid": tenant_id, "most": MAX_PEOPLE_IN_LISTS},
+    )
+    if int(held or 0) + more > MAX_PEOPLE_IN_LISTS:
+        raise ProblemError.business_rule(
+            "campaign_lists_full",
+            f"Your campaigns hold {MAX_PEOPLE_IN_LISTS:,} people, the most an account can have.",
+            remediation="Delete drafts you do not need, or ask us for more room.",
+        )
+
+
 async def add_contacts(
     session: AsyncSession,
     *,
@@ -1300,6 +1324,7 @@ async def add_contacts(
             ),
         )
 
+    await refuse_lists_past_their_size(session, tenant_id=tenant_id, more=len(contacts))
     added, malformed, duplicate, foreign = 0, 0, 0, 0
     seen: set[str] = set()
     batch: list[tuple[UUID, str, str | None, str]] = []
