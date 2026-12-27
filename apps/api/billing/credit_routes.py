@@ -1723,7 +1723,7 @@ def check_grant_amount(amount: Decimal, confirmation: Decimal | None) -> None:
             "invalid_grant_amount",
             (
                 f"A grant is between {exact_inr(MIN_GRANT_INR)} and {exact_inr(MAX_GRANT_INR)}. "
-                f"This asked for ₹{_paise(amount)}."
+                f"This asked for {exact_inr(_paise(amount))}."
             ),
             remediation="Check the figure and send it again.",
         )
