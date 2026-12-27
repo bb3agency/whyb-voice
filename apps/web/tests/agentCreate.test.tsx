@@ -269,8 +269,8 @@ describe("what the form promises about the agent it is about to build", () => {
     expect(floor.textContent).toContain("Starts every call with its greeting.");
     // D-1021: the notices are one choice of the account for every agent, so no switch of this agent's is named.
     expect(floor.textContent).toContain("The AI and recording notices are in Settings, Call notices.");
-    expect(floor.textContent).toContain("With a notice on, every call says at its start that it is an AI assistant");
-    expect(floor.textContent).toContain("it is being recorded");
+    expect(floor.textContent).toContain("A notice you switch on is said as a call begins: that it is an AI assistant");
+    expect(floor.textContent).toContain("it is recorded");
     expect(container.textContent).not.toContain("agent's own screen");
     // The half that is not switchable by anyone.
     expect(floor.textContent).toContain("cannot be switched off");
