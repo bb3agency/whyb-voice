@@ -19,6 +19,7 @@ import os
 import pickle
 import resource
 import sys
+from collections.abc import AsyncIterator
 from typing import Any, Final, Literal
 
 from apps.api.core.logging import configure_logging, get_logger
@@ -56,6 +57,10 @@ class ReadStoppedError(Exception):
         super().__init__(why)
 
 
+class NoPlaceError(Exception):
+    """Every place was still taken by other files when the wait was over. Nothing was read."""
+
+
 def _place() -> asyncio.Semaphore:
     loop = asyncio.get_running_loop()
     if loop not in _places:
@@ -65,13 +70,29 @@ def _place() -> asyncio.Semaphore:
     return _places[loop]
 
 
-async def read_apart(reader: Reader, *args: Any, seconds: float) -> Any:
+@contextlib.asynccontextmanager
+async def _a_place(wait_s: float | None) -> AsyncIterator[None]:
+    place = _place()
+    try:
+        await asyncio.wait_for(place.acquire(), wait_s)
+    except TimeoutError:
+        raise NoPlaceError from None
+    try:
+        yield
+    finally:
+        place.release()
+
+
+async def read_apart(
+    reader: Reader, *args: Any, seconds: float, wait_s: float | None = None
+) -> Any:
     """`READERS[reader](*args)`, run in a child that is stopped after `seconds`.
 
     What the reader raises is raised here, as if it had been called. `ReadStoppedError` when
-    it was stopped: the caller says it in the words its person needs.
+    it was stopped: the caller says it in the words its person needs. `wait_s`: the longest to
+    wait for a place, for a caller a person waits on (`NoPlaceError`); a job waits its turn.
     """
-    async with _place():
+    async with _a_place(wait_s):
         child = await asyncio.create_subprocess_exec(
             sys.executable,
             "-m",
@@ -149,7 +170,7 @@ def main(reader: Reader) -> None:
         pipe.write(answer)
 
 
-__all__ = ["READERS", "READ_MEMORY_BYTES", "ReadStoppedError", "read_apart"]
+__all__ = ["READERS", "READ_MEMORY_BYTES", "NoPlaceError", "ReadStoppedError", "read_apart"]
 
 
 if __name__ == "__main__":

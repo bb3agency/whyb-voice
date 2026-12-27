@@ -205,3 +205,59 @@ async def test_an_excel_contact_list_that_takes_too_long_is_told_to_the_person(
         )
     assert response.status_code == 422, response.text
     assert response.json()["type"].endswith("/contact_sheet_too_heavy")
+
+
+async def _add_people(slug: str, token: str) -> tuple[int, str]:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as http:
+        response = await http.post(
+            "/v1/campaigns/contacts/from-excel",
+            files={"file": ("people.xlsx", _sheet(2, "A"))},
+            headers={"Authorization": f"Bearer {token}", "X-Org-Slug": slug},
+        )
+    return response.status_code, str(response.json().get("type", "")).rsplit("/", 1)[-1]
+
+
+async def test_one_business_takes_one_of_the_places_everybodys_files_are_read_in(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.api.campaigns import workspace_routes
+
+    reading, done = asyncio.Semaphore(0), asyncio.Event()
+
+    async def slow(*_a: object, **_k: object) -> tuple[str, int]:
+        reading.release()
+        await done.wait()
+        return "phone\r\n", 1
+
+    monkeypatch.setattr(workspace_routes, "read_apart", slow)
+    _, busy, busy_token = await _make_tenant("owner")
+    _, other, other_token = await _make_tenant("owner")
+    first = asyncio.create_task(_add_people(busy, busy_token))
+    await reading.acquire()
+    again = asyncio.create_task(_add_people(busy, busy_token))
+    await asyncio.wait({again}, timeout=20)
+    theirs = asyncio.create_task(_add_people(other, other_token))
+    await asyncio.wait_for(reading.acquire(), 20)
+    done.set()
+    assert await again == (429, "contact_sheet_being_read")
+    assert (await first)[0] == (await theirs)[0] == 200
+    assert (await _add_people(busy, busy_token))[0] == 200
+
+
+async def test_somebody_waiting_for_a_place_is_told_when_none_comes_free(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.api.campaigns import workspace_routes
+
+    monkeypatch.setattr(workspace_routes, "CONTACT_SHEET_WAIT_S", 0.05)
+    _, slug, token = await _make_tenant("owner")
+    places = [read_apart._place() for _ in range(read_apart.MAX_AT_ONCE)]
+    for place in places:
+        await place.acquire()
+    try:
+        told = await asyncio.wait_for(_add_people(slug, token), 20)
+    finally:
+        for place in places:
+            place.release()
+    assert told == (503, "contact_sheet_readers_busy")
+    assert (await _add_people(slug, token))[0] == 200, "a place that is free again is used"

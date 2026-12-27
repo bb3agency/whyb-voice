@@ -70,7 +70,7 @@ from apps.api.teach.routes import read_bounded_upload
 from apps.api.teach.struggles import list_struggles
 from apps.api.tenancy.core_labels import core_labels
 from apps.workers.campaign_script_ask import INSTRUCTION_MAX, Tone
-from apps.workers.read_apart import ReadStoppedError, read_apart
+from apps.workers.read_apart import NoPlaceError, ReadStoppedError, read_apart
 
 log = get_logger(__name__)
 
@@ -1988,6 +1988,12 @@ async def campaign_notes_save(
 CONTACT_SHEET_MAX_BYTES: Final = 4 * 1024 * 1024
 #: The person is waiting, and the edge gives a request 60 seconds.
 CONTACT_SHEET_READ_S: Final = 25.0
+#: The longest to wait for a place to read it in. With the reading itself, inside those 60 s.
+CONTACT_SHEET_WAIT_S: Final = 15.0
+
+#: The accounts whose sheet this process is reading. One each: the places are few
+#: (`read_apart.MAX_AT_ONCE`) and everybody's, and a waiting request holds its whole file.
+_sheets_being_read: set[UUID] = set()
 
 
 class ContactSheetOut(_Out):
@@ -2007,13 +2013,42 @@ async def contacts_from_excel(
 ) -> ContactSheetOut:
     """Nothing is stored: the screen checks the rows as it checks a CSV and adds them to the
     draft the same way, so one set of rules (numbers, duplicates, consent) covers both."""
-    del principal
-    data = await read_bounded_upload(file, CONTACT_SHEET_MAX_BYTES)
+    assert principal.tenant_id is not None
+    if principal.tenant_id in _sheets_being_read:
+        raise ProblemError(
+            kind="transient",
+            code="contact_sheet_being_read",
+            title="Your last file is still being read",
+            detail="We read one Excel file at a time for each business.",
+            remediation="Wait a minute, then add this one again.",
+            status=429,
+            headers={"Retry-After": "30"},
+        )
+    _sheets_being_read.add(principal.tenant_id)
     try:
-        sheet, rows = await read_apart("contact_sheet", data, seconds=CONTACT_SHEET_READ_S)
+        return await _sheet_read(await read_bounded_upload(file, CONTACT_SHEET_MAX_BYTES))
+    finally:
+        _sheets_being_read.discard(principal.tenant_id)
+
+
+async def _sheet_read(data: bytes) -> ContactSheetOut:
+    try:
+        sheet, rows = await read_apart(
+            "contact_sheet", data, seconds=CONTACT_SHEET_READ_S, wait_s=CONTACT_SHEET_WAIT_S
+        )
         return ContactSheetOut(csv=sheet, rows=rows)
     except ProblemError:
         raise
+    except NoPlaceError as busy:
+        raise ProblemError(
+            kind="transient",
+            code="contact_sheet_readers_busy",
+            title="We are reading other files just now",
+            detail="Nothing is wrong with your file.",
+            remediation="Add it again in a minute, or save it as CSV, which we read at once.",
+            status=503,
+            headers={"Retry-After": "30"},
+        ) from busy
     except ReadStoppedError as stopped:
         raise ProblemError(
             kind="validation",
