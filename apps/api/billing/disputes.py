@@ -18,7 +18,9 @@ WHAT HAPPENS HERE, PER EVENT (`webhooks/disputes.md`)
 - `lost`: the hold stands as the final debit; Razorpay has taken the money from us. A
   `lost` seen before any hold writes the debit then, without pausing outbound.
 - An open state arriving after `won`, `lost` or `closed` is a late redelivery and changes
-  nothing, unless the dispute has moved to a pre-arbitration or arbitration phase.
+  nothing, unless the dispute has moved to a pre-arbitration or arbitration phase. Any event
+  of an earlier phase than the one on the row is late too, whatever its state: Razorpay does
+  not promise the order (`webhooks/best-practices`).
 - `under_review`, `action_required`: the row is updated and, for the second, the admin is
   alerted to add evidence.
 - The first time a dispute reaches `won`, `lost` or `closed` (per phase), the client's
@@ -36,7 +38,7 @@ whose `lost` webhook never arrives still settles the hold.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any, Final, Literal
@@ -83,14 +85,13 @@ TERMINAL_STATES: Final = ("won", "lost", "closed")
 ESCALATION_PHASES: Final = ("pre_arbitration", "arbitration")
 
 
+def _phase_rank(phase: str | None) -> int:
+    return ESCALATION_PHASES.index(phase) if phase in ESCALATION_PHASES else -1
+
+
 def _escalated(phase: str | None, *, was: str | None) -> bool:
-    """Is `phase` a LATER challenge than the one on the row? An earlier phase after a later
-    one is a late redelivery, never a new challenge."""
-
-    def rank(name: str | None) -> int:
-        return ESCALATION_PHASES.index(name) if name in ESCALATION_PHASES else -1
-
-    return rank(phase) > rank(was)
+    """Is `phase` a LATER challenge than the one on the row?"""
+    return _phase_rank(phase) > _phase_rank(was)
 
 
 def _round_suffixes(dispute: DisputeFacts) -> list[str]:
@@ -201,16 +202,22 @@ async def apply_dispute_event(
         )
     ).first()
     action_required = event == "payment.dispute.action_required"
-    if (
-        existing is not None
-        and existing.status in TERMINAL_STATES
-        and dispute.status not in TERMINAL_STATES
-        and not _escalated(dispute.phase, was=existing.phase)
-    ):
+    if existing is not None and dispute.phase is None:
+        dispute = replace(dispute, phase=existing.phase)
+    if existing is not None and (
+        # A report of an EARLIER challenge than the row's. Applied, its opening would hold the
+        # money a second time, and its win would give back what the later challenge holds.
+        _phase_rank(dispute.phase) < _phase_rank(existing.phase)
         # A retried delivery of an earlier event arriving after the outcome. Applying it
         # would reopen the dispute and pause outbound calling with no later event to lift
         # the pause, so the outcome stands. A won chargeback challenged again comes back
         # in a later phase and is applied.
+        or (
+            existing.status in TERMINAL_STATES
+            and dispute.status not in TERMINAL_STATES
+            and not _escalated(dispute.phase, was=existing.phase)
+        )
+    ):
         log.info(
             "razorpay_dispute_stale_event",
             extra={"tenant_id": str(tenant_id), "dispute_id": dispute.dispute_id},

@@ -523,18 +523,27 @@ async def read_attempts(
     "how old is too old" has one definition (`PENDING_GRACE_HOURS`).
 
     A window closed with nothing paid is left out: there is nothing to wait for and nothing to
-    put right, and "Don't pay again yet" over it was false.
+    put right, and "Don't pay again yet" over it was false. So is one that came to nothing before
+    a later payment went through: nothing takes it off the list, and "Try again" stood beside
+    credit that had already been added.
     """
     at = now or datetime.now(UTC)
     rows = (
         await session.execute(
             text(
                 "SELECT id, receipt, provider_order_id, provider_payment_id, amount_inr, "
-                "pack_id, status, created_at FROM topup_attempts "
-                "WHERE tenant_id = :tid AND status <> 'closed' "
+                "pack_id, status, created_at FROM topup_attempts a "
+                "WHERE tenant_id = :tid AND status <> 'closed' AND NOT ("
+                "(status = 'failed' OR (status = 'created' AND created_at < :aged)) "
+                "AND EXISTS (SELECT 1 FROM topup_attempts paid WHERE paid.tenant_id = :tid "
+                "AND paid.status = 'captured' AND paid.updated_at > a.updated_at)) "
                 "ORDER BY created_at DESC, id DESC LIMIT :limit"
             ),
-            {"tid": tenant_id, "limit": limit},
+            {
+                "tid": tenant_id,
+                "limit": limit,
+                "aged": at - timedelta(hours=PENDING_GRACE_HOURS),
+            },
         )
     ).all()
     out: list[TopUpAttemptRow] = []

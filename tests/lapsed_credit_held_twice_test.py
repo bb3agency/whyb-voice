@@ -14,6 +14,11 @@ from uuid import UUID
 
 import pytest
 from apps.api.billing import credit_expiry, payments
+from apps.api.billing.credit_routes import (
+    AdjustmentIn,
+    credit_adjustment_confirmation,
+    record_adjustment,
+)
 from apps.api.billing.disputes import DisputeFacts, apply_dispute_event
 from apps.api.billing.service import (
     find_topup,
@@ -23,10 +28,12 @@ from apps.api.billing.service import (
 )
 from apps.api.billing.tier_routes import _period
 from apps.api.core.settings import get_settings
+from apps.api.core.stepup import StepUp
 from apps.api.db.session import tenant_session
 from sqlalchemy import text
 from tests.credit_expiry_test import _accepts_terms
 from tests.credit_lots_helpers import make_tenant
+from tests.payment_operations_test import _admin, _request
 
 pytestmark = [pytest.mark.rls]
 
@@ -187,4 +194,67 @@ async def test_expired_credit_used_for_a_refund_cannot_be_given_back_by_hand(
             assert entry is not None
             left.append(entry.reversible_inr)
     assert left == [Decimal("0"), Decimal("0")]
+    assert await _balance(tenant_id) == Decimal("1000")
+
+
+async def test_expired_credit_two_returns_needed_expires_again_only_as_far_as_none_did(
+    lapsed: tuple[UUID, str],
+) -> None:
+    """A refund of ₹400 on its way used that much of the ₹1,000 that expired, so the dispute of the
+    whole payment found ₹600 there and took ₹400 of live credit. When the refund failed, its ₹400
+    expired again and the live ₹400 stayed gone: the client lost it for nothing."""
+    tenant_id, payment_id = lapsed
+    refund = payments.RefundEvent(_id("rfnd"), payment_id, tenant_id, Decimal("400"), "INR")
+    dispute_id = _id("disp")
+
+    async def dispute(status: str) -> None:
+        async with tenant_session(tenant_id) as session:
+            await apply_dispute_event(
+                session,
+                tenant_id=tenant_id,
+                event=f"payment.dispute.{status}",
+                dispute=DisputeFacts(
+                    dispute_id, payment_id, Decimal("1000"), status, "chargeback", None, None
+                ),
+            )
+
+    async with tenant_session(tenant_id) as session:
+        paid = await find_topup(session, tenant_id=tenant_id, ref=payment_id)
+        assert paid is not None
+        await payments.hold_dashboard_refund(session, refund=refund, paid_entry_id=paid.entry_id)
+    await dispute("open")
+    assert await _balance(tenant_id) == Decimal("600")
+    async with tenant_session(tenant_id) as session:
+        assert await payments.release_dashboard_refund_hold(session, refund=refund)
+    assert await _balance(tenant_id) == Decimal("1000")
+    await dispute("won")
+    async with tenant_session(tenant_id) as session:
+        wallet = await _period(
+            session, tenant_id=tenant_id, period="all_time", start=None, end=None
+        )
+    assert await _balance(tenant_id) == Decimal("1000")
+    assert (wallet.expired_inr, wallet.disputed_inr) == (Decimal("1000"), Decimal("0"))
+
+
+async def test_a_part_we_took_back_by_hand_does_not_make_live_credit_expire(
+    lapsed: tuple[UUID, str],
+) -> None:
+    """₹600 of the expired ₹1,000 was taken back as our mistake. A refund of all of it that fails
+    held the other ₹400 of expired credit and ₹600 of live credit, and gives both back."""
+    tenant_id, payment_id = lapsed
+    async with tenant_session(tenant_id) as session:
+        paid = await find_topup(session, tenant_id=tenant_id, ref=payment_id)
+    assert paid is not None
+    await record_adjustment(
+        tenant_id,
+        AdjustmentIn(
+            amount_inr=Decimal("600"), corrects_entry_id=paid.entry_id, reason="our mistake"
+        ),
+        _request(),
+        _admin(),
+        StepUp(present=False, verified_at=None),
+        credit_adjustment_confirmation(paid.entry_id),
+    )
+    assert await _balance(tenant_id) == Decimal("1000")
+    await _refund_failed(tenant_id, payment_id, "1000")
     assert await _balance(tenant_id) == Decimal("1000")

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, Final
 from uuid import UUID
 
 from sqlalchemy import text
@@ -24,6 +24,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.billing.credit_expiry import CREDIT_EXPIRY_META_KIND, credit_expiry_ref
 from apps.api.billing.lots import LotSplit, read_lot, return_credits, split_meta
 from apps.api.billing.service import (
+    CREDIT_EXPIRY_RESTATED_META_KIND,
+    DISPUTE_HOLD_KIND,
+    DISPUTE_RELEASE_KIND,
+    REFUND_HOLD_KIND,
+    REFUND_HOLD_RELEASED_KIND,
     EntryLot,
     LotRates,
     apply_credit_to_lots,
@@ -33,6 +38,7 @@ from apps.api.billing.service import (
     rate_card_at,
     record_entry,
     remove_credit_from_lots,
+    still_lapsed_inr,
 )
 
 
@@ -110,6 +116,76 @@ async def _return_to_held_lots(
     return returned
 
 
+#: Of one purchase whose lot expired: what expired and nobody gave back by hand, and what else of
+#: its payment has gone back since (this hold apart). A hold made before the expiry is not among
+#: it, so its release is not either.
+_EXPIRED_AND_RETURNED_SQL: Final = f"""
+WITH expiry AS (
+  SELECT -delta AS amount, occurred_at AS at FROM credit_ledger
+   WHERE tenant_id = :tid AND reason = 'adjustment' AND ref = :ref
+), by_hand AS (
+  SELECT COALESCE(SUM(g.delta), 0) AS amount FROM credit_ledger g
+   WHERE g.tenant_id = :tid AND g.reason = 'adjustment' AND g.delta > 0
+     AND g.meta->>'kind' IS DISTINCT FROM '{CREDIT_EXPIRY_RESTATED_META_KIND}'
+     AND g.meta->>'corrects_entry_id' IN (
+         SELECT CAST(x.id AS text) FROM credit_ledger x WHERE x.tenant_id = :tid
+          AND x.reason = 'adjustment' AND x.meta->>'kind' = '{CREDIT_EXPIRY_META_KIND}'
+          AND x.meta->>'lot_id' = :lot)
+)
+SELECT expiry.amount - by_hand.amount, COALESCE((
+  SELECT -SUM(r.delta) FROM credit_ledger r
+   WHERE r.tenant_id = :tid AND r.reason IN ('refund', 'adjustment') AND r.id <> :hold
+     AND (r.meta->>'payment_ref' = :pid OR r.meta->>'corrects_entry_id' = :paid)
+     AND r.occurred_at > expiry.at
+     AND NOT EXISTS (
+       SELECT 1 FROM credit_ledger h
+        WHERE h.tenant_id = :tid AND h.reason = 'adjustment' AND h.occurred_at < expiry.at
+          AND h.ref = CASE r.meta->>'kind'
+            WHEN '{REFUND_HOLD_RELEASED_KIND}' THEN '{REFUND_HOLD_KIND}:' || (r.meta->>'hold_key')
+            WHEN '{DISPUTE_RELEASE_KIND}' THEN
+              '{DISPUTE_HOLD_KIND}:' || substr(r.ref, length('{DISPUTE_RELEASE_KIND}:') + 1) END)
+), 0)
+FROM expiry, by_hand
+"""
+
+
+async def _expires_again(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    lot_id: UUID,
+    payment_id: str,
+    paid_entry_id: UUID,
+    hold_entry_id: UUID,
+    hold: Decimal,
+) -> Decimal:
+    """How much of a hold given back is credit that had expired, and so expires again: what
+    expired, less what the purchase's other returns use, less what is expired already.
+
+    Not simply what this hold took from the expiry. While two returns of one purchase are open
+    (a refund on its way and a dispute), the first uses the expired credit and the second takes
+    live credit in its place; whichever is given back, the client must end where it would have
+    been had only the other been made."""
+    row = (
+        await session.execute(
+            text(_EXPIRED_AND_RETURNED_SQL),
+            {
+                "tid": tenant_id,
+                "ref": credit_expiry_ref(lot_id),
+                "lot": str(lot_id),
+                "pid": payment_id,
+                "paid": str(paid_entry_id),
+                "hold": hold_entry_id,
+            },
+        )
+    ).first()
+    if row is None:
+        return Decimal("0")
+    expired, returned = Decimal(str(row[0])), Decimal(str(row[1]))
+    already, _rows = await still_lapsed_inr(session, tenant_id=tenant_id, lot_id=lot_id)
+    return min(max(expired - returned - already, Decimal("0")), hold)
+
+
 async def release_credit_hold(
     session: AsyncSession,
     *,
@@ -125,11 +201,10 @@ async def release_credit_hold(
     lock, that this hold is not already released."""
     # What the hold actually took: its own row, less any lapsed credit the hold was met
     # from and that a compensating row already gave back.
-    restated, taken, lot_restated = (
+    taken, lot_restated = (
         await session.execute(
             text(
-                "SELECT meta->>'expiry_restated_inr', meta->'lots', meta->>'lot_restated_inr' "
-                "FROM credit_ledger WHERE id = :id"
+                "SELECT meta->'lots', meta->>'lot_restated_inr' FROM credit_ledger WHERE id = :id"
             ),
             {"id": hold_entry_id},
         )
@@ -142,10 +217,21 @@ async def release_credit_hold(
             session, tenant_id=tenant_id, ledger_entry_id=paid.entry_id
         )
     )
-    from_lapse = Decimal(str(restated or 0))
+    from_lapse = (
+        Decimal("0")
+        if lot is None or paid is None
+        else await _expires_again(
+            session,
+            tenant_id=tenant_id,
+            lot_id=lot.lot_id,
+            payment_id=payment_id,
+            paid_entry_id=paid.entry_id,
+            hold_entry_id=hold_entry_id,
+            hold=abs(hold_amount_inr),
+        )
+    )
     amount = abs(hold_amount_inr) - from_lapse
-    if from_lapse > 0:
-        assert lot is not None, "a hold is met from a lapse only through its purchase's lot"
+    if from_lapse > 0 and lot is not None:
         # That credit lapses again, by a row of its own: the hold was met from it by a row that
         # put it back (`service._restate_lapsed_credit`), and the release below gives back the
         # whole hold. Netting the two into one smaller release left the wallet saying for good
