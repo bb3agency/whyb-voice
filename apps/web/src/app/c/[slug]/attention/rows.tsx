@@ -40,7 +40,7 @@ export const KIND_COPY: Record<AttentionKind, { label: string; tone: NoticeTone;
   call_failed: { label: "Call failed", tone: "stop", action: "Open the call", rank: 4 },
   delivery_failed: { label: "Delivery failed", tone: "stop", action: "Check the connection", rank: 5 },
   campaign_stalled: { label: "Campaign stalled", tone: "warn", action: "Open Campaigns", rank: 6 },
-  lead_blocked: { label: "Call blocked", tone: "warn", action: "Open Leads", rank: 7 },
+  lead_blocked: { label: "Call blocked", tone: "warn", action: "Open the lead", rank: 7 },
   kb_rejected: { label: "Upload not accepted", tone: "neutral", action: "See the upload", rank: 8 },
   // D-746: a forwarded number that normally brings calls has had none for three days.
   forwarded_line_quiet: { label: "No calls on your number", tone: "warn", action: "Test forwarding", rank: 1 },

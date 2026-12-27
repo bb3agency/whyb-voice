@@ -163,6 +163,45 @@ async def test_one_person_two_agents_spoke_with_is_one_repeat_caller() -> None:
     assert out.groups[0].label == "Lakshmi" and out.groups[0].lead_id is not None
 
 
+async def test_a_refused_lead_is_one_line_and_none_once_the_person_was_rung() -> None:
+    """They sent the form twice outside the hours; in the morning the agent rang and nobody
+    picked up. The queue said "was not called" twice, for good."""
+    tenant_id, agent_id = await _tenant()
+    lead_id = await _blocked_lead(tenant_id, agent_id, "calling_hours")
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO lead_events (id, tenant_id, lead_id, type, payload, actor, "
+                "created_at, updated_at) VALUES (gen_random_uuid(), :t, :l, 'note', "
+                '\'{"kind": "blocked", "rule": "spend_cap"}\'::jsonb, \'system\', '
+                "now() + interval '1 second', now())"
+            ),
+            {"t": tenant_id, "l": lead_id},
+        )
+        queue = await attention_queue(session)
+        assert queue["counts"] == {"lead_blocked": 1}
+        (item,) = queue["items"]
+        assert (item["rule"], item["href"]) == ("spend_cap", f"/leads/{lead_id}")
+
+        for placed in (False, True):
+            await session.execute(
+                text(
+                    "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, "
+                    "status, lead_id, not_placed_reason, created_at, updated_at) VALUES "
+                    "(gen_random_uuid(), :t, :a, gen_random_uuid()::text, 'outbound', "
+                    "'no_answer', :l, :why, now() + interval '2 seconds', now())"
+                ),
+                {
+                    "t": tenant_id,
+                    "a": agent_id,
+                    "l": lead_id,
+                    "why": None if placed else "lines_full",
+                },
+            )
+            left = (await attention_queue(session))["counts"].get("lead_blocked", 0)
+            assert left == (0 if placed else 1)
+
+
 async def test_a_corrected_name_reaches_every_agent_that_greets_the_person() -> None:
     """Two agents hold Ravi; the owner corrects him on one row of the Leads table."""
     tenant_id, slug, token = await _make_tenant()
