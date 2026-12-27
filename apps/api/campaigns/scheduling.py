@@ -809,6 +809,14 @@ def describe_recurrence(raw: object) -> dict[str, Any] | None:
         return None
     if next_at.tzinfo is None:
         return None
+    now = datetime.now(UTC)
+    if now > next_at + RECURRENCE_CATCHUP:
+        # A run still going past its next time: that one is given up when this run ends
+        # (`_fire_recurrence`), so the screen names the first that can still come.
+        upcoming = rule.next_after(now)
+        if upcoming is None:
+            return None
+        next_at = upcoming
     skipped = raw.get("last_skipped") if isinstance(raw.get("last_skipped"), dict) else None
     return {
         "days": list(rule.days),
