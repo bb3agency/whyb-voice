@@ -32969,6 +32969,12 @@ export interface components {
              * Format: uuid
              */
             tenant_id: string;
+            /**
+             * Waiting On
+             * @description Who clears it: we judge the papers, or the client files or corrects them.
+             * @enum {string}
+             */
+            waiting_on: "whyb" | "client";
         };
         /** HolderDiagnosisOut */
         HolderDiagnosisOut: {

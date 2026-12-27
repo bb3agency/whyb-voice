@@ -27,11 +27,11 @@ KYC record, the release, the refusal — writes its own entry.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.admin.holds import HeldTenant, held_tenants
@@ -66,6 +66,9 @@ class HeldTenantOut(BaseModel):
     # `kyc_digilocker_required` — the same vocabulary the client's screen and the launch
     # preview use, so an operator and a client on the phone name one condition the same way.
     holds: list[str]
+    waiting_on: Literal["whyb", "client"] = Field(
+        description="Who clears it: we judge the papers, or the client files or corrects them."
+    )
 
 
 def _out(row: HeldTenant) -> HeldTenantOut:
@@ -76,6 +79,7 @@ def _out(row: HeldTenant) -> HeldTenantOut:
         plan_tier=row.plan_tier,
         signed_up_at=row.signed_up_at,
         holds=list(row.rules),
+        waiting_on=row.waiting_on,
     )
 
 

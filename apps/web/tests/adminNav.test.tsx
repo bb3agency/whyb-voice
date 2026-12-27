@@ -235,7 +235,7 @@ describe("an account that may not use a screen", () => {
 });
 
 describe("how many wait", () => {
-  const HELD = [1, 2].map((n) => ({ tenant_id: `t${n}`, name: `Client ${n}`, slug: `c${n}`, signed_up_at: null, holds: [] }));
+  const HELD = [1, 2].map((n) => ({ tenant_id: `t${n}`, name: `Client ${n}`, slug: `c${n}`, signed_up_at: null, holds: [], waiting_on: "whyb" }));
   const REVIEWS = [{ tenant_id: "t9", name: "Client 9", submitted_at: null }];
 
   it("is summed on To review and stands on each tab", async () => {

@@ -39862,6 +39862,15 @@
             "format": "uuid",
             "title": "Tenant Id",
             "type": "string"
+          },
+          "waiting_on": {
+            "description": "Who clears it: we judge the papers, or the client files or corrects them.",
+            "enum": [
+              "whyb",
+              "client"
+            ],
+            "title": "Waiting On",
+            "type": "string"
           }
         },
         "required": [
@@ -39870,7 +39879,8 @@
           "slug",
           "plan_tier",
           "signed_up_at",
-          "holds"
+          "holds",
+          "waiting_on"
         ],
         "title": "HeldTenantOut",
         "type": "object"

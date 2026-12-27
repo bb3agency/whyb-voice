@@ -177,6 +177,7 @@ from apps.api.billing.caps import limit_is_theirs, read_caps, read_spend_counter
 from apps.api.campaigns.service import account_outbound_blockers
 from apps.api.compliance.a2p_filing import filing_alarm_active, filing_status
 from apps.api.compliance.autodialer import enforcement_active
+from apps.api.compliance.kyc import SENT_BACK, read_kyc
 from apps.api.compliance.regulated_caller import REGULATED_NUMBER_RULE, read_regulated_caller
 from apps.api.compliance.service import account_dial_blockers, account_stopped_blocker
 from apps.api.compliance.trial_access import restricting_trial
@@ -245,6 +246,7 @@ Owner = Literal["whyb", "client"]
 #: STATE rather than a fault: the account is doing what it is allowed to do, so it is not on
 #: the board for it. A rule missing from this table counts as ours, so a new gate shows up
 #: as broken until somebody decides otherwise rather than disappearing.
+KYC_NOT_VERIFIED: Final = "kyc_not_verified"
 CAUSE_OWNER: Final[dict[str, Owner | None]] = {
     # States. A trial places test calls only (D-697) and meets a daily cap that resets at
     # midnight IST; a suspended or closed account was stopped by us on purpose and carries
@@ -273,7 +275,7 @@ CAUSE_OWNER: Final[dict[str, Owner | None]] = {
     # a spend cap of ours that has bitten is raised from the account page, and one the client
     # set is theirs (`caps.limit_is_theirs`); a payment dispute is ours to settle with the provider.
     REGULATED_NUMBER_RULE: "whyb",
-    "kyc_not_verified": "whyb",
+    KYC_NOT_VERIFIED: "whyb",
     "spend_cap": "whyb",
     "payment_dispute": "whyb",
 }
@@ -520,6 +522,12 @@ async def _outbound_signals(
         rule: "client" if rule == "spend_cap" and limit_is_theirs else cause_owner(rule)
         for rule, _ in refusals
     }
+    # Papers we refused wait for the client to send others, not for a second look of ours.
+    if (
+        KYC_NOT_VERIFIED in owners
+        and (await read_kyc(session, tenant_id=tenant_id)).status in SENT_BACK
+    ):
+        owners[KYC_NOT_VERIFIED] = "client"
     ours = tuple(rule for rule, _ in refusals if owners[rule] == "whyb")
     theirs = tuple(rule for rule, _ in refusals if owners[rule] == "client")
     signals: list[HealthSignal] = []

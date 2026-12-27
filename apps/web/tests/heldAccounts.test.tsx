@@ -53,6 +53,7 @@ function tenant(over: Partial<HeldTenant> = {}): HeldTenant {
     plan_tier: "growth",
     signed_up_at: daysAgo(1),
     holds: ["kyc_missing"],
+    waiting_on: "whyb",
     ...over,
   };
 }
@@ -97,8 +98,10 @@ describe("the hold queue", () => {
   it("does not call a sign-up that filed nothing work of ours, and still lists it", async () => {
     renderAdminPage(<HeldAccountsPage />, {
       [HOLDS_PATH]: [
-        tenant({ holds: ["kyc_missing"] }),
+        tenant({ holds: ["kyc_missing"], waiting_on: "client" }),
         tenant({ tenant_id: "0192f0aa-7777-7000-8000-000000000002", name: "Asha Flowers", slug: "asha", holds: ["kyc_not_verified"] }),
+        // Papers we refused: the rule is the one of papers to judge, and the step is the owner's.
+        tenant({ tenant_id: "0192f0aa-7777-7000-8000-000000000003", name: "Ravi Coaching", slug: "ravi", holds: ["kyc_not_verified"], waiting_on: "client" }),
       ],
     });
     const ours = await screen.findByRole("list", { name: "Accounts held on us" });
@@ -106,6 +109,7 @@ describe("the hold queue", () => {
     expect(within(ours).queryByText("Sri Traders")).toBeNull();
     const theirs = screen.getByRole("list", { name: "Waiting on the client" });
     expect(within(theirs).getByText("Sri Traders")).toBeTruthy();
+    expect(within(theirs).getByText("Ravi Coaching")).toBeTruthy();
   });
 
   it("refuses to call a failed read an empty queue", async () => {

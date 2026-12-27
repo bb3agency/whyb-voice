@@ -97,7 +97,7 @@ export function IdentityRow({ tenantId, tenantName, slug }: { tenantId: string; 
         >
           <div className="space-y-4">
             <p className="text-body text-ink-muted">
-              Verified unlocks numbers, and outgoing calls on self-serve and trial.{" "}
+              Verified unlocks numbers and outgoing calls.{" "}
               <InfoTip label="our identity check">
                 Saving replaces what is on file. Any status but Verified also clears who checked it
                 and when.
