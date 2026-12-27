@@ -34937,6 +34937,8 @@ export interface components {
              * @default 09:00:00
              */
             hours_start: string;
+            /** Tell Callers Closed */
+            tell_callers_closed?: boolean | null;
         };
         /** LeadCallingOut */
         LeadCallingOut: {
@@ -34977,6 +34979,8 @@ export interface components {
              */
             hours_start: string;
             new_leads_follow_up: components["schemas"]["NewLeadsFollowUpOut"] | null;
+            /** Tell Callers Closed */
+            tell_callers_closed: boolean;
             /** Trial Notice */
             trial_notice: string | null;
             /** Updated At */

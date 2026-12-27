@@ -437,17 +437,32 @@ async def save_and_apply(
     plan: LeadCallPlan,
     user_id: UUID | None,
     reason: str = "lead_calling.detect_machines",
+    tell_callers: bool | None = None,
 ) -> tuple[LeadCallPlan, int]:
     """Store the plan and, when the answering-machine switch moved, bring this client's
     live agents onto it through the live-apply seam queued in the same transaction (D-720).
     Returns the plan as stored and how many live agents are being updated.
 
+    `tell_callers`: whether the agents that answer say the business is closed on its holidays
+    (`tenancy/closed_days`); None leaves that as it is and follows the list.
+
     `PUT /v1/lead-calling` and Pip's `lead_calling_rules_set` both call this."""
     from apps.api.agents.dial_through import holder_resolves_sql
     from apps.api.agents.live_apply import queue_live_apply
+    from apps.api.kb.service import lock_tenant_knowledge
+    from apps.api.tenancy import closed_days
 
+    # Before every other lock of the tenant: the holidays reach the agents as knowledge does.
+    await lock_tenant_knowledge(session, tenant_id=tenant_id)
     stored, machine_changed = await save_plan(
         session, tenant_id=tenant_id, plan=plan, user_id=user_id
+    )
+    await closed_days.tell_callers(
+        session,
+        tenant_id=tenant_id,
+        holidays=stored.holidays,
+        tell=tell_callers,
+        user_id=user_id,
     )
     if not machine_changed:
         return stored, 0

@@ -45462,6 +45462,17 @@
             "format": "time",
             "title": "Hours Start",
             "type": "string"
+          },
+          "tell_callers_closed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tell Callers Closed"
           }
         },
         "title": "LeadCallingIn",
@@ -45556,6 +45567,10 @@
               }
             ]
           },
+          "tell_callers_closed": {
+            "title": "Tell Callers Closed",
+            "type": "boolean"
+          },
           "trial_notice": {
             "anyOf": [
               {
@@ -45595,6 +45610,7 @@
           "hours_end",
           "days",
           "holidays",
+          "tell_callers_closed",
           "after_hours",
           "detect_machines",
           "callback_grace_minutes",

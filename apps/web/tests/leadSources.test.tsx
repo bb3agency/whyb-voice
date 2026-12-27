@@ -1523,8 +1523,23 @@ describe("a calling plan that did not load", () => {
     const days = within(await screen.findByRole("dialog")).getAllByRole("gridcell").filter((day) => day.getAttribute("aria-disabled") !== "true" && !day.hasAttribute("disabled"));
     fireEvent.click(days.at(-1)!.querySelector("button") ?? days.at(-1)!);
     expect(await screen.findByRole("list", { name: "Holidays" })).toBeTruthy();
+    // The first holiday ticks the box that has callers told, in sight before the save.
+    expect(screen.getByRole<HTMLInputElement>("checkbox", { name: /We are closed on these days/ }).checked).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT" && c.path === "/v1/lead-calling")).toBe(true));
-    expect(JSON.parse(calls.find((c) => c.method === "PUT")?.body ?? "{}").holidays).toHaveLength(1);
+    const body = JSON.parse(calls.find((c) => c.method === "PUT")?.body ?? "{}");
+    expect(body.holidays).toHaveLength(1);
+    expect(body.tell_callers_closed).toBe(true);
+  });
+
+  it("leaves callers untold where the business is open on those days", async () => {
+    const plan = { ...LEAD_CALLING_ROUTES["/v1/lead-calling"], holidays: ["2027-01-14"], tell_callers_closed: false };
+    const { calls } = await renderPage({ "/v1/lead-calling": plan, "PUT /v1/lead-calling": plan });
+    const box = await screen.findByRole<HTMLInputElement>("checkbox", { name: /We are closed on these days/ });
+    expect(box.checked).toBe(false);
+    fireEvent.click(box);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT" && c.path === "/v1/lead-calling")).toBe(true));
+    expect(JSON.parse(calls.find((c) => c.method === "PUT")?.body ?? "{}").tell_callers_closed).toBe(true);
   });
 });
