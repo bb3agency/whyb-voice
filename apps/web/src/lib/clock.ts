@@ -38,7 +38,12 @@ export function minuteOfDayWords(minutes: number): string {
   return words(Math.floor(minutes / 60), minutes % 60);
 }
 
+/** A day that never closes: 23:59 is the latest time an hours box takes, and the server reads it
+ *  as the end of the day (`agents/business_hours.UNTIL_MIDNIGHT`). */
+export const ALL_DAY = { opens: "00:00", closes: "23:59" } as const;
+
 /** "9am to 9pm" from two "HH:MM" values. */
 export function clockRange(start: string, end: string): string {
+  if (start === ALL_DAY.opens && end === ALL_DAY.closes) return "24 hours";
   return `${clockWords(start)} to ${clockWords(end)}`;
 }

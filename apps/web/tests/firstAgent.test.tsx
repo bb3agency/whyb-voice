@@ -470,7 +470,7 @@ describe("the pieces and where an owner resumes", () => {
     expect(hoursSummary({ opens: "10:30", closes: "13:00", closed: ["tue", "thu", "sun"] })).toBe(
       "Mon, Wed, Fri, Sat, 10:30am to 1pm",
     );
-    expect(hoursSummary({ opens: "00:00", closes: "23:59", closed: [] })).toBe("Every day, 12am to 11:59pm");
+    expect(hoursSummary({ opens: "00:00", closes: "23:59", closed: [] })).toBe("Every day, 24 hours");
   });
 
   it("draws a day's open hours where they fall, a night past midnight in two pieces", () => {
