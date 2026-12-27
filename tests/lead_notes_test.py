@@ -323,6 +323,13 @@ async def test_find_screens_follow_the_role() -> None:
     assert owner and {s.route for s in staff} <= {s.route for s in owner}
 
 
+def test_the_words_of_a_screens_name_find_it_with_one_left_out() -> None:
+    """An owner who means to leave types "close account": the screen is "Close this account"."""
+    close = "/c/{slug}/settings/close-account"
+    assert [s.route for s in find.find_screens("close account", role="owner", limit=8)] == [close]
+    assert find.find_screens("close kitchen", role="owner", limit=8) == []
+
+
 @pytest.mark.parametrize(
     ("typed", "route"),
     [

@@ -244,6 +244,14 @@ async def calls_of(session: AsyncSession, lead_ids: list[UUID], *, limit: int) -
     ]
 
 
+def _named(called: str, words: str) -> bool:
+    """Whether a screen's name holds the words, together or each on its own: "close account" is
+    "Close this account"."""
+    heard = spoken(called)
+    parts = heard.split()
+    return words in heard or all(any(p.startswith(w) for p in parts) for w in words.split())
+
+
 def find_screens(term: str, *, role: str | None, limit: int) -> list[Screen]:
     """The console screens this role may open whose name or a client word for it matches."""
     words = spoken(term)
@@ -251,6 +259,10 @@ def find_screens(term: str, *, role: str | None, limit: int) -> list[Screen]:
         return []
     held = ROLE_PERMISSIONS.get(role or "", frozenset())
     open_to_role = [s for s in CLIENT_SCREENS if s.permission is None or s.permission in held]
-    named = [s for s in open_to_role if words in spoken(s.name)]
-    aliased = [s for s in open_to_role if s not in named and s.called(words)]
+    named = [s for s in open_to_role if _named(s.name, words)]
+    aliased = [
+        s
+        for s in open_to_role
+        if s not in named and any(_named(one, words) for one in (*s.aliases, *s.formerly))
+    ]
     return [*named, *aliased][:limit]

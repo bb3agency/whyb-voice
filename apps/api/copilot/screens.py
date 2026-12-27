@@ -143,10 +143,6 @@ class Screen:
     #: in Pip's directory: nobody new learns these words, and its prompt has no room for them.
     formerly: tuple[str, ...] = ()
 
-    def called(self, words: str) -> bool:
-        """Do `words` (from `spoken`) sit inside a client's word or an earlier name for it?"""
-        return any(words in spoken(one) for one in (*self.aliases, *self.formerly))
-
 
 def spoken(name: str) -> str:
     """How two spellings of a screen's name are compared: "Credits & billing" is
