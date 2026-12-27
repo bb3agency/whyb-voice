@@ -44,7 +44,9 @@ def together(codes: list[int]) -> list[tuple[int, int]]:
 def main() -> None:
     wanted = [code for a, b in LATIN for code in range(a, b + 1)]
     for face in FACES:
-        font = TTFont(FONTS / f"{face}.woff2")
+        # The bounds stay the whole file's: a browser sizes a text box that has no width of its own
+        # by them, and with the cut part's the box for a person's name was a tenth narrower.
+        font = TTFont(FONTS / f"{face}.woff2", recalcBBoxes=False)
         others = together([code for code in font.getBestCmap() if code not in wanted])
         options = subset.Options(flavor="woff2", notdef_outline=True)
         options.drop_tables += ["FFTM"]
