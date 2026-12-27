@@ -276,3 +276,20 @@ async def test_the_words_people_use_find_the_note_that_answers_them() -> None:
                     missed.append(question)
     assert missed == []
     assert expansion("emi cheppandi") == (), "the Telugu for what is no question about instalments"
+
+
+async def test_removed_notes_never_push_a_note_in_use_off_the_page() -> None:
+    tenant_id, _agent_id = await _tenant_with_published_agent()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO kb_sources (id, tenant_id, name, kind, status, is_active, version, "
+                "published_at, created_at, updated_at) SELECT gen_random_uuid(), :t, "
+                "'Note ' || n, 'text', CASE WHEN n = 0 THEN 'approved' ELSE 'archived' END, "
+                "n = 0, 1, now(), now(), now() + make_interval(secs => n) "
+                "FROM generate_series(0, 200) n"
+            ),
+            {"t": tenant_id},
+        )
+        notes = await store.list_notes(session)
+    assert [n.name for n in notes if n.state == "in_use"] == ["Note 0"]
