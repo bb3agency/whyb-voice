@@ -23,7 +23,13 @@ from tests.postcall_crm_events_test import (
 )
 from whyb_shared.engine import ExecutionSnapshot
 from whyb_shared.events import TranscriptTurn
-from whyb_shared.extraction import ExtractionField, ExtractionSchemaSpec, MomentsBrief
+from whyb_shared.extraction import (
+    ExtractionField,
+    ExtractionSchemaSpec,
+    MomentsBrief,
+    coerce_value,
+    validate_extraction,
+)
 
 _stub_storage = _stub_storage
 
@@ -57,6 +63,58 @@ async def test_a_detail_stands_however_its_line_number_is_written(cited: object)
         extractor=Model(),
         moments=MomentsBrief(),
     )
+    assert read.data == {"crop": "chilli"}
+
+
+@pytest.mark.parametrize(
+    ("written", "stored"),
+    [
+        ("0091 98765 43210", "+919876543210"),
+        # Two numbers in one answer are the owner's to choose from, not twenty digits.
+        ("9876543210 / 9123456789", "9876543210 / 9123456789"),
+        ("9876543210, or 9123456789", "9876543210, or 9123456789"),
+        ("9876543210 / 9876543210", "+919876543210"),
+    ],
+)
+def test_a_captured_phone_is_one_number_or_what_was_written(written: str, stored: str) -> None:
+    field = ExtractionField(key="other_number", label="Call back number", type="text")
+    read = validate_extraction(ExtractionSchemaSpec(fields=[field]), {"other_number": written})
+    assert read.data == {"other_number": stored}
+    assert bool(read.needs_review) is not stored.startswith("+91")
+
+
+@pytest.mark.parametrize(
+    ("written", "stored"),
+    [
+        ("2026-12-28", "2026-12-28"),
+        ("2026-12-28T10:00", "2026-12-28"),
+        ("2027-1-5", "2027-01-05"),
+        ("28/12/2026", "2026-12-28"),
+        ("28-12-2026", "2026-12-28"),
+        ("28 December 2026", "2026-12-28"),
+        ("5th Jan, 2027", "2027-01-05"),
+        # Either of two days, no day, or none there is.
+        ("05/01/2027", None),
+        ("28 Ju 2026", None),
+        ("28 Tuesday 2026", None),
+        ("31 February 2027", None),
+        ("repu udayam", None),
+    ],
+)
+def test_a_day_the_reading_wrote_another_way_is_not_lost(written: str, stored: str | None) -> None:
+    field = ExtractionField(key="visit", label="Visit day", type="date")
+    assert coerce_value(field, written) == (stored, None)
+
+
+def test_a_number_the_model_never_finished_costs_only_itself() -> None:
+    """A digit repeated until the answer ends raised out of the check, and the call had no lead."""
+    spec = ExtractionSchemaSpec(
+        fields=[
+            ExtractionField(key="crop", label="Crop", type="text"),
+            ExtractionField(key="acres", label="Acres", type="number"),
+        ]
+    )
+    read = validate_extraction(spec, {"crop": "chilli", "acres": 10**400})
     assert read.data == {"crop": "chilli"}
 
 
