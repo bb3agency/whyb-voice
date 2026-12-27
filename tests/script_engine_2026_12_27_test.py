@@ -242,3 +242,26 @@ async def test_a_whole_script_missing_a_refused_part_is_never_clean(
     result = await write_script(WriteRequest("whole", _context(instruction=OWNER_STEPS)))
     part = "opening_line" if refused == "opening" else "objections"
     assert [left.part for left in result.left_out if "could not write" in left.rule] == [part]
+
+
+# --- the second opening a campaign tests -------------------------------------------------------
+
+
+async def test_a_second_opening_is_held_to_what_stops_the_first() -> None:
+    """FAILS IF: half a campaign's people can be opened with a line that Start refuses as the
+    script's own opening."""
+    tenant_id, agent_id = await _account("second")
+    campaign_id = await _campaign(tenant_id, agent_id, _script())
+    good = "Hello, this is Asha from Heal Homes about your enquiry; is now a good time?"
+    bad = "Hello, please open the app and tap Login; this is Asha from Heal Homes, is that ok?"
+    async with tenant_session(tenant_id) as session:
+        assert await script_gate.second_opening_blocks(session, campaign_id, good) == []
+        before = await script_gate.blocking_findings(session, "campaign", campaign_id)
+        await session.execute(
+            text("UPDATE campaigns SET opening_b = :b WHERE id = :c"),
+            {"b": bad, "c": campaign_id},
+        )
+        after = await script_gate.blocking_findings(session, "campaign", campaign_id)
+    assert not [f for f in before if f.path == "second_opening_line"]
+    assert [f.check for f in after if f.path == "second_opening_line"] == ["task_first_opening"]
+    assert "Second opening line: " in script_gate.refusal_reason(after)
