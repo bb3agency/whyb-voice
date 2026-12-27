@@ -39,7 +39,7 @@ from apps.api.db.session import tenant_session
 from apps.api.first_run.models import KNOWLEDGE_DOCUMENT_CHARS
 from apps.workers.call_language import is_english
 from apps.workers.campaign_script_ask import TONES, situation_block
-from apps.workers.first_run import documents_block
+from apps.workers.first_run import cleaned_documents, fenced_documents
 from apps.workers.script_assist import ScriptBrief
 
 if TYPE_CHECKING:
@@ -131,8 +131,13 @@ class ScriptContext:
         return EXAMPLE_LIMITS
 
     @property
+    def document_words(self) -> tuple[tuple[str, str], ...]:
+        """Each source's name and words as a writer may read them: redacted, in the budget."""
+        return tuple(cleaned_documents(self.words, budget=KNOWLEDGE_DOCUMENT_CHARS))
+
+    @property
     def documents(self) -> str:
-        return documents_block(list(self.words), budget=KNOWLEDGE_DOCUMENT_CHARS)
+        return fenced_documents(self.document_words)
 
     @property
     def owners_words(self) -> str:
@@ -186,10 +191,20 @@ class ScriptContext:
 
     @property
     def grounding(self) -> str:
-        """Every text a figure or a claim in a line may come from."""
-        return "\n".join(
-            p for p in (self.owners_words, self.situation, self.documents) if p.strip()
-        )
+        """Every text a figure or a claim in a line may come from. The sources' own words
+        alone: the marks around them in a prompt (`documents`) speak of documents, rules and
+        changes, and an answer is held to these texts by the words it shares with them
+        (`script_lint.unsupported_answer`)."""
+        sources = (f"{name}\n{words}" for name, words in self.document_words)
+        return "\n".join(p for p in (self.owners_words, self.situation, *sources) if p.strip())
+
+    @property
+    def owner_sources(self) -> str:
+        """What the owner wrote and set about these calls, for the passages a step's request
+        carries. Steps they laid out reach each step as its plan entry, so a request that
+        lays them out is left out here."""
+        asked = "" if self.replans else self.request
+        return "\n".join(p for p in (laid_out(self.main_task), asked, self.situation) if p.strip())
 
     @property
     def owner_plan(self) -> OwnerPlan | None:
