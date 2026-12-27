@@ -10,6 +10,7 @@ from uuid import UUID
 import pytest
 from apps.api.db.base import uuid7
 from apps.api.db.session import untenanted_session
+from apps.api.ops.outbox_view import STALLED_AFTER, read_outbox_backlog
 from apps.api.reliability import service as rel
 from sqlalchemy import text
 
@@ -93,3 +94,29 @@ async def test_runs_that_failed_for_good_do_not_hold_the_client_back_for_long() 
 async def test_messages_that_name_no_client_are_not_held_to_a_share() -> None:
     await _queue(CODE, None, count=45, ago_s=60)
     assert len(await _tick()) == 45
+
+
+async def _stalled() -> tuple[int, int]:
+    async with untenanted_session() as session:
+        backlog = await read_outbox_backlog(session)
+    return backlog.stalled, backlog.stuck
+
+
+async def test_a_message_waiting_for_its_clients_turn_is_not_called_stuck() -> None:
+    """A thousand posts to a CRM that takes ten seconds each go out for over half an hour; the
+    console said the worker may be stopped."""
+    before = await _stalled()
+    ago = int(STALLED_AFTER.total_seconds()) + 60
+    await _queue(CRM, BUSY, count=30, ago_s=ago)
+    await _tick()
+    assert await _stalled() == before, "its first ones are with the worker, so it is moving"
+    # Another client's waits with nothing of its own at work: that queue is not moving.
+    await _queue(CRM, OTHER, count=2, ago_s=ago)
+    stalled, stuck = await _stalled()
+    assert (stalled - before[0], stuck - before[1]) == (2, 2)
+    async with untenanted_session() as session:
+        await session.execute(
+            text("UPDATE outbox_messages SET consume_by = consume_by - :past WHERE job = :job"),
+            {"past": rel.OUTBOX_WITH_WORKER, "job": CRM},
+        )
+    assert (await _stalled())[0] - before[0] == 12, "the worker stopped: all of them are stuck"

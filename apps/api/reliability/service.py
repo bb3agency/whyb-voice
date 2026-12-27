@@ -20,10 +20,11 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any, Literal
+from types import MappingProxyType
+from typing import Any, Final, Literal
 from uuid import UUID, uuid4
 
 from sqlalchemy import text
@@ -133,6 +134,17 @@ KEEP_PAYLOAD_AFTER_RUN_JOBS: frozenset[str] = frozenset({"deliver_outbound_webho
 #: still queued behind a bulk backlog or deferred by a `Retry` is refused as a duplicate on
 #: re-publish and simply waits again.
 OUTBOX_CONSUME_DEADLINE = timedelta(hours=2)
+
+#: How many messages of each job each client has with the worker now, for `WITH_WORKER_PARAMS`.
+WITH_WORKER_SQL: Final = (
+    "SELECT job, payload ->> 'tenant_id' AS client, count(*) AS held FROM outbox_messages "
+    "WHERE status = 'published' AND consumed_at IS NULL "
+    "AND consume_by > now() + CAST(:deadline AS interval) - CAST(:with_worker AS interval) "
+    "GROUP BY 1, 2"
+)
+WITH_WORKER_PARAMS: Final[Mapping[str, timedelta]] = MappingProxyType(
+    {"deadline": OUTBOX_CONSUME_DEADLINE, "with_worker": OUTBOX_WITH_WORKER}
+)
 
 #: How long a migration-queued message may wait for a release that contains its revision
 #: before the hold is alarmed (a rollback onto an older image, or a deploy stopped after
@@ -702,12 +714,7 @@ async def claim_outbox_batch(
                     "  AND NOT (job = ANY(CAST(:held AS text[]))) "
                     "  AND (min_revision IS NULL OR CAST(:revisions AS text[]) IS NULL "
                     "       OR min_revision = ANY(CAST(:revisions AS text[])))"
-                    "), at_work AS MATERIALIZED ("
-                    "  SELECT job, payload ->> 'tenant_id' AS client, count(*) AS held "
-                    "  FROM outbox_messages WHERE status = 'published' AND consumed_at IS NULL "
-                    "  AND consume_by > now() + CAST(:deadline AS interval) "
-                    "                  - CAST(:with_worker AS interval) "
-                    "  GROUP BY 1, 2"
+                    f"), at_work AS MATERIALIZED ({WITH_WORKER_SQL}"
                     "), picked AS MATERIALIZED ("
                     "  SELECT o.id FROM outbox_messages o JOIN waiting w ON w.id = o.id "
                     "  LEFT JOIN at_work a ON a.job = w.job AND a.client = w.client "
@@ -727,8 +734,7 @@ async def claim_outbox_batch(
                 {
                     "limit": limit,
                     "share": OUTBOX_CLIENT_SHARE,
-                    "deadline": OUTBOX_CONSUME_DEADLINE,
-                    "with_worker": OUTBOX_WITH_WORKER,
+                    **WITH_WORKER_PARAMS,
                     "lease": OUTBOX_CLAIM_LEASE,
                     "jobs": known,
                     "held": sorted(held),
@@ -1627,6 +1633,8 @@ __all__ = [
     "OUTBOX_RETRY_BACKOFF_S",
     "OUTBOX_REVISION_HOLD_ALARM",
     "SCRUB_AT_PUBLISH_JOBS",
+    "WITH_WORKER_PARAMS",
+    "WITH_WORKER_SQL",
     "DeadLetterJobDepth",
     "DeadLetterQueue",
     "IdempotencyClaim",
