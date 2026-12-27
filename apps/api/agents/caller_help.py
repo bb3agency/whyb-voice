@@ -163,6 +163,27 @@ async def dismiss(session: AsyncSession, *, agent_id: UUID) -> list[Item]:
     return asked
 
 
+_HOLD_SQL: Final = {
+    "campaign": "SELECT 1 FROM agents WHERE id = :to OR id = "
+    "(SELECT agent_id FROM campaigns WHERE id = :jid) ORDER BY id FOR NO KEY UPDATE",
+    "line": "SELECT 1 FROM agents WHERE id = :to OR id = "
+    "(SELECT agent_id FROM inbound_lines WHERE id = :jid) ORDER BY id FOR NO KEY UPDATE",
+}
+
+
+async def hold_agent(
+    session: AsyncSession,
+    kind: Literal["campaign", "line"],
+    job_id: UUID,
+    *,
+    moving_to: UUID | None = None,
+) -> None:
+    """Take the job's agent, and the one it moves to, before a save locks the job itself: the
+    save ends by marking that agent (`queue_pass`), and a rename of the agent takes the agent and
+    then its jobs. In the other order the two waited for each other and one was refused."""
+    await session.execute(text(_HOLD_SQL[kind]), {"jid": job_id, "to": moving_to})
+
+
 async def queue_pass(
     session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, force: bool = False
 ) -> bool:

@@ -286,6 +286,10 @@ async def update_draft(
     if set(changes) == {"name"}:
         await rename_campaign(session, campaign_id=campaign_id, name=str(changes["name"]))
         return ["name"]
+    if {"purpose", "goal", "agent_id"} & set(changes):
+        await caller_help.hold_agent(
+            session, "campaign", campaign_id, moving_to=changes.get("agent_id")
+        )
     move: _Move | None = None
     was_agent: UUID | None = None
     if "agent_id" in changes:

@@ -1158,10 +1158,11 @@ async def cancel_for_phones(
     Every door but one is a person who may not be called any more; the in-call "don't ring me
     back" is not, and passes its own `runs_end_as` so the client does not read it as that.
     """
-    from apps.api.follow_ups.runner import stop_for_phones
+    from apps.api.follow_ups.runner import hold_for_phones, stop_for_phones
 
     if not phones:
         return 0
+    await hold_for_phones(session, phones=phones)
     result = await session.execute(
         text(
             "UPDATE scheduled_callbacks SET status = 'cancelled', settled_at = now(), "

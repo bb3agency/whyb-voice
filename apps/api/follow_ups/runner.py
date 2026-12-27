@@ -693,7 +693,7 @@ async def stop_runs(
             text(
                 f"SELECT {_RUN_COLUMNS} FROM follow_up_runs r JOIN follow_up_versions v "
                 f"ON v.id = r.version_id WHERE r.status IN ('running', 'waiting') AND {where} "
-                "FOR UPDATE OF r"
+                "ORDER BY r.id FOR UPDATE OF r"
             ),
             params,
         )
@@ -708,6 +708,19 @@ async def stop_runs(
     if runs:
         log.info("follow_up_runs_stopped", extra={"reason": reason, "count": len(runs)})
     return len(runs)
+
+
+async def hold_for_phones(session: AsyncSession, *, phones: Sequence[str]) -> None:
+    """Take these people's live runs before their call-backs, as a run that stops or moves on
+    does (`cancel_callbacks`): in the other order the two waited for each other, and it could be
+    the opt-out that was thrown away."""
+    await session.execute(
+        text(
+            "SELECT 1 FROM follow_up_runs WHERE phone_e164 = ANY(:phones) "
+            "AND status IN ('running', 'waiting') ORDER BY id FOR UPDATE"
+        ),
+        {"phones": list(phones)},
+    )
 
 
 async def stop_for_phones(session: AsyncSession, *, phones: Sequence[str], reason: str) -> int:

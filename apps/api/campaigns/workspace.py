@@ -30,7 +30,7 @@ from whyb_shared.call_script import STANDARD_VARIABLES, CallScript, extract_vari
 from whyb_shared.engine import PLATFORM_CALL_VARIABLES
 from whyb_shared.opening_notices import OpeningNotices
 
-from apps.api.agents import call_outcomes, script_proposals, starters
+from apps.api.agents import call_outcomes, caller_help, script_proposals, starters
 from apps.api.agents.field_suggestions import queue_job
 from apps.api.agents.service import CAMPAIGN_HOLDING_STATUSES
 from apps.api.campaigns import script_history, step_outcomes
@@ -199,6 +199,7 @@ def _clean(value: str, *, limit: int, field: str) -> str:
 async def save_main_task(session: AsyncSession, campaign_id: UUID, value: str) -> str:
     await _campaign_row(session, campaign_id)
     task = _clean(value, limit=MAIN_TASK_MAX, field="main_task")
+    await caller_help.hold_agent(session, "campaign", campaign_id)
     await session.execute(
         text("UPDATE campaigns SET main_task = :t, updated_at = now() WHERE id = :cid"),
         {"t": task or None, "cid": campaign_id},
@@ -228,6 +229,7 @@ async def save_script(
     from apps.api.agents import script_heal
     from apps.api.teach import questions as teach_questions
 
+    await caller_help.hold_agent(session, "campaign", campaign_id)
     row = await _campaign_row(session, campaign_id, lock=True)
     if expected_digest is not None and str(row.script_digest) != expected_digest:
         raise script_history.script_changed_elsewhere()
