@@ -236,6 +236,10 @@ NEVER = (
     "मुझे कॉल मत करो, कल किसी और को करना",
     "rojuki rendu sarlu chestunnaru, call cheyyoddu",
     "aaj se call mat karna",
+    # The day alone would be another time; "never" just after it settles it.
+    "రేపు కాల్ చేయొద్దు, ఎప్పుడూ చేయొద్దు",
+    "आज कॉल मत करो, कभी मत करो",
+    "repu call cheyakandi, eppatiki cheyakandi",
 )
 
 

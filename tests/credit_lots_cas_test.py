@@ -20,7 +20,8 @@ from apps.api.billing import lots
 from apps.api.billing.service import LotRates
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
-from tests.credit_lots_helpers import GROWTH, add_lot, lot_rows, make_tenant
+from sqlalchemy import text
+from tests.credit_lots_helpers import GROWTH, PLUS, add_lot, lot_rows, make_tenant
 
 pytestmark = [pytest.mark.rls]
 
@@ -69,6 +70,36 @@ async def test_a_debit_that_lost_the_race_re_reads_and_takes_what_is_left() -> N
     assert row["closed_at"] is not None
 
 
+async def test_the_lot_read_again_after_a_lost_race_is_the_one_that_was_lost() -> None:
+    """With more than one lot open: the first pays what it has left, then the second at its own
+    rate."""
+    tenant = await make_tenant()
+    await add_lot(tenant, credits_inr="1000.00", rates=GROWTH)
+    await add_lot(tenant, credits_inr="470.00", rates=PLUS)
+
+    async with tenant_session(tenant) as first:
+        stale = await lots.read_open_lots(first, tenant_id=tenant)
+        async with tenant_session(tenant) as second:
+            await lots.consume(
+                second, tenant_id=tenant, demand=lots.AiAssistDemand(credits=Decimal("900.00"))
+            )
+        splits = await lots._consume_call(
+            first,
+            lots=list(stale),
+            demand=lots.CallDemand(
+                minutes=Decimal("30"),
+                voice_tier="clear",
+                fallback_rates=LotRates(Decimal("9.00"), Decimal("9.00")),
+            ),
+        )
+
+    # ₹100 at ₹5.00 is 20 minutes; the other 10 cost ₹4.70 each.
+    assert [(split.lot_id, split.credits) for split in splits] == [
+        (stale[0].lot_id, Decimal("100.0000")),
+        (stale[1].lot_id, Decimal("47.0000")),
+    ]
+
+
 async def test_a_lot_closed_under_us_is_stepped_past_rather_than_retried() -> None:
     """The other outcome of a lost race: the row is gone from the open set entirely, so
     re-reading it yields nothing and the walk moves to the next lot. Without that arm the
@@ -76,6 +107,8 @@ async def test_a_lot_closed_under_us_is_stepped_past_rather_than_retried() -> No
     tenant = await make_tenant()
     await add_lot(tenant, credits_inr="100.00", rates=GROWTH)
     await add_lot(tenant, credits_inr="500.00", rates=GROWTH)
+    # A third, so that the next lot is not also the last one.
+    await add_lot(tenant, credits_inr="700.00", rates=GROWTH)
 
     async with tenant_session(tenant) as first:
         stale = await lots.read_open_lots(first, tenant_id=tenant)
@@ -94,7 +127,63 @@ async def test_a_lot_closed_under_us_is_stepped_past_rather_than_retried() -> No
     assert [row["credits_remaining"] for row in await lot_rows(tenant)] == [
         Decimal("0.0000"),
         Decimal("450.0000"),
+        Decimal("700.0000"),
     ]
+
+
+async def test_a_lot_that_moved_is_not_closed_at_the_figure_read_before() -> None:
+    """A re-price opens the replacement for the figure it read, so closing a lot that a call has
+    drawn on since would hand the client credit that is spent."""
+    tenant = await make_tenant()
+    await add_lot(tenant, credits_inr="1000.00", rates=GROWTH)
+    lot_id = (await lot_rows(tenant))[0]["id"]
+    async with tenant_session(tenant) as session:
+        await lots.consume(
+            session, tenant_id=tenant, demand=lots.AiAssistDemand(credits=Decimal("400.00"))
+        )
+        assert not await lots.close_lot(session, lot_id=lot_id, seen_remaining=Decimal("1000.00"))
+        assert await lots.close_lot(session, lot_id=lot_id, seen_remaining=Decimal("600.00"))
+        # And one that is closed is not closed again.
+        assert not await lots.close_lot(session, lot_id=lot_id, seen_remaining=Decimal("0"))
+
+
+async def test_two_restatements_read_from_one_figure_move_the_purchase_once() -> None:
+    """A lot spent to nothing stays at nothing under a restatement, so what it was SOLD as is
+    the only figure that says another correction came first."""
+    tenant = await make_tenant()
+    await add_lot(tenant, credits_inr="1000.00", rates=GROWTH)
+    lot_id = (await lot_rows(tenant))[0]["id"]
+    async with tenant_session(tenant) as session:
+        await lots.consume(
+            session, tenant_id=tenant, demand=lots.AiAssistDemand(credits=Decimal("1000.00"))
+        )
+
+    async def _another_first(*_: Any) -> None:
+        async with tenant_session(tenant) as second:
+            await second.execute(
+                text("UPDATE credit_lots SET credits_total = credits_total - 300 WHERE id = :l"),
+                {"l": lot_id},
+            )
+
+    with pytest.MonkeyPatch.context() as patch, pytest.raises(ProblemError) as raised:
+        patch.setattr(lots.credit_service, "lock_tenant_credits", _another_first)
+        async with tenant_session(tenant) as session:
+            await lots.adjust_lot_for_restatement(session, lot_id=lot_id, delta=Decimal("-300"))
+    assert raised.value.code == "credit_lots_contended"
+    assert (await lot_rows(tenant))[0]["credits_total"] == Decimal("700.0000")
+
+
+async def test_more_than_was_taken_does_not_go_back_on_a_lot() -> None:
+    """The caller is told it did not go back, and places it elsewhere."""
+    tenant = await make_tenant()
+    await add_lot(tenant, credits_inr="1000.00", rates=GROWTH)
+    lot_id = (await lot_rows(tenant))[0]["id"]
+    async with tenant_session(tenant) as session:
+        await lots.consume(
+            session, tenant_id=tenant, demand=lots.AiAssistDemand(credits=Decimal("250.00"))
+        )
+        assert not await lots.return_credits(session, lot_id=lot_id, credits_inr=Decimal("250.01"))
+        assert await lots.return_credits(session, lot_id=lot_id, credits_inr=Decimal("250.00"))
 
 
 async def test_a_lot_that_keeps_losing_the_race_stops_instead_of_spinning() -> None:
