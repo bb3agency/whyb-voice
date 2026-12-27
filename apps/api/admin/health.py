@@ -183,6 +183,8 @@ from apps.api.compliance.trial_access import restricting_trial
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
+from apps.api.crm.lead_definition import REAL_CALL_SQL
+from apps.api.crm.performance import LAST_DAYS, last_days_start
 from apps.api.db.session import enter_tenant, untenanted_session
 from apps.api.legal.readiness import a2p_readiness_row
 from apps.api.notifications.email_events import (
@@ -385,14 +387,15 @@ _DIRECTORY = (
 # tenant, because it has no RLS policy of its own by design (migration 4be32bf3d12c) and
 # the endpoint is what makes a delivery a tenant's. Copied from
 # `crm/attention.py::failed_deliveries` so both readers scope it identically.
-_FACTS = """
+_FACTS: Final = f"""
 SELECT
-  -- Not our own calls that check a client's forwarding: an account with nothing else is quiet.
-  (SELECT count(*) FROM calls WHERE started_at >= :window_start
-     AND forwarding_test_id IS NULL) AS calls_7d,
-  (SELECT count(*) FROM calls
-     WHERE started_at >= :prev_start AND started_at < :window_start
-     AND forwarding_test_id IS NULL) AS calls_prev_7d,
+  -- The client's own seven days, as their home screen counts them. Not the owner's test calls,
+  -- nor ours that check a client's forwarding: an account with nothing else is quiet.
+  (SELECT count(*) FROM calls c WHERE c.started_at >= :calls_from
+     AND {REAL_CALL_SQL}) AS calls_7d,
+  (SELECT count(*) FROM calls c
+     WHERE c.started_at >= :calls_prev_from AND c.started_at < :calls_from
+     AND {REAL_CALL_SQL}) AS calls_prev_7d,
   (SELECT max(started_at) FROM calls WHERE forwarding_test_id IS NULL) AS last_call_at,
   (SELECT count(*) FROM webhook_deliveries d
      JOIN outbound_webhooks w ON w.id = d.endpoint_id
@@ -657,14 +660,15 @@ async def tenant_health(
     """
     now = now or datetime.now(UTC)
     window_start = now - timedelta(days=WINDOW_DAYS)
-    prev_start = now - timedelta(days=WINDOW_DAYS * 2)
+    calls_from = last_days_start(now)
 
     facts = (
         await session.execute(
             text(_FACTS),
             {
                 "window_start": window_start,
-                "prev_start": prev_start,
+                "calls_from": calls_from,
+                "calls_prev_from": calls_from - timedelta(days=LAST_DAYS),
                 "unmetered_cutoff": now - UNMETERED_GRACE,
             },
         )

@@ -25,13 +25,14 @@ The definitions matter more than the SQL and are stated here once:
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 from typing import Any, Final
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.events import CallStatus
 
+from apps.api.billing.plans import IST
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL
 
 # Statuses that are a dial and never a conversation, whatever the clock says.
@@ -63,6 +64,18 @@ IST_HOUR_SQL = f"EXTRACT(HOUR FROM {IST_STARTED_AT_SQL})"
 # evening half of every working day under the day before.
 IST_DAY_SQL = f"{IST_STARTED_AT_SQL}::date"
 IST_TODAY_SQL = f"(now() AT TIME ZONE '{IST_ZONE}')::date"
+#: "The last 7 days", wherever it is said: seven IST calendar days ending today, the days
+#: `analytics.service.resolve_window` gives the figures that stand beside it. A rolling 168
+#: hours counted part of an eighth day, so two figures under the same words disagreed.
+LAST_DAYS: Final = 7
+#: The instant those days begin: 00:00 IST, six days back.
+IST_WEEK_START_SQL = f"(({IST_TODAY_SQL} - 6)::timestamp AT TIME ZONE '{IST_ZONE}')"
+
+
+def last_days_start(now: datetime) -> datetime:
+    """`IST_WEEK_START_SQL` for a clock held in Python: 00:00 IST, six days before `now`'s day."""
+    first = now.astimezone(IST).date() - timedelta(days=LAST_DAYS - 1)
+    return datetime.combine(first, time.min, tzinfo=IST)
 
 
 #: A call's outcome group, the business's own outcome label first (D-836) and `{platform}` (a
@@ -209,8 +222,11 @@ __all__ = [
     "IST_HOUR_SQL",
     "IST_STARTED_AT_SQL",
     "IST_TODAY_SQL",
+    "IST_WEEK_START_SQL",
     "IST_ZONE",
+    "LAST_DAYS",
     "OUTCOME_GROUP_SQL",
     "OUTCOME_SOURCE_SQL",
+    "last_days_start",
     "performance",
 ]

@@ -41,7 +41,8 @@ from apps.api.compliance.retention_defaults import DEFAULT_RETENTION_POLICIES
 from apps.api.compliance.service import SELF_SERVE_TIERS, spend_capped
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.crm.lead_definition import BECAME_LEADS_SQL
+from apps.api.crm.lead_definition import BECAME_LEADS_SQL, REAL_CALL_SQL
+from apps.api.crm.performance import IST_WEEK_START_SQL
 from apps.api.db.base import uuid7
 from apps.api.db.like import contains_pattern
 from apps.api.db.session import (
@@ -1269,9 +1270,10 @@ async def tenant_overview(
                         "SELECT "
                         "  (SELECT count(*) FROM agents WHERE status = 'live' "
                         "     AND deleted_at IS NULL), "
-                        "  (SELECT count(*) FROM calls "
-                        "     WHERE started_at > now() - interval '7 days' "
-                        "     AND forwarding_test_id IS NULL), "
+                        "  (SELECT count(*) FROM calls c "
+                        f"     WHERE c.started_at >= {IST_WEEK_START_SQL} "
+                        # As the client's own home screen counts them.
+                        f"     AND {REAL_CALL_SQL}), "
                         # Leads, not everyone called (`crm/lead_definition`).
                         f"  (SELECT count(*) FROM {BECAME_LEADS_SQL} AS bl), "
                         "  (SELECT max(started_at) FROM calls WHERE forwarding_test_id IS NULL)"

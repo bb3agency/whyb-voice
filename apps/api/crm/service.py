@@ -90,7 +90,14 @@ from apps.api.crm.note_language import ENGLISH, local_notes_sql, moment_name, no
 from apps.api.crm.notes import OWNER_NOTE_KIND, note_bodies
 from apps.api.crm.outcomes import normalise as normalise_outcome
 from apps.api.crm.outcomes import said_no_sql
-from apps.api.crm.performance import IST_HOUR_SQL, IST_TODAY_SQL, IST_ZONE
+from apps.api.crm.performance import (
+    IST_HOUR_SQL,
+    IST_TODAY_SQL,
+    IST_WEEK_START_SQL,
+    IST_ZONE,
+    LAST_DAYS,
+    last_days_start,
+)
 from apps.api.crm.review_words import stored_field_said, summary_where
 from apps.api.crm.schemas import (
     CallCallbackOut,
@@ -3517,7 +3524,7 @@ def _csv_value(value: Any) -> str:
 
 # --- dashboard ----------------------------------------------------------------
 
-DASHBOARD_DAYS = 7
+DASHBOARD_DAYS = LAST_DAYS
 
 # status → the class the 7-day chart counts it in. A PARTITION of
 # `crm.models.CALL_STATUSES`: every status the CHECK constraint allows appears in
@@ -3555,10 +3562,6 @@ _DAILY_CLASS_COUNTS_SQL = ", ".join(
 # `analytics/` are. A dial that failed before it rang never began and is in no bucket; the call
 # log lists it, and leaves it out of `missed` (`lens.CALL_STATUS_GROUPS`), the page the missed
 # count opens.
-#
-# 8 days is a deliberate SUPERSET of the 7-day window, not an off-by-one: the oldest
-# bucket opens at IST midnight six days back, which is at most 6d23h59m before `now()`,
-# so a 7-day bound could clip it and 8 cannot. The day join discards the surplus.
 _DAILY_7D_SQL = f"""
 WITH days AS (
     SELECT {IST_TODAY_SQL} - days_back AS ist_date
@@ -3567,7 +3570,7 @@ WITH days AS (
 recent AS (
     SELECT status, (c.started_at AT TIME ZONE '{IST_ZONE}')::date AS ist_date
     FROM calls c
-    WHERE c.started_at >= now() - interval '{DASHBOARD_DAYS + 1} days' AND {REAL_CALL_SQL}
+    WHERE c.started_at >= {IST_WEEK_START_SQL} AND {REAL_CALL_SQL}
 )
 SELECT d.ist_date, count(r.status) AS total, {_DAILY_CLASS_COUNTS_SQL}
 FROM days d LEFT JOIN recent r ON r.ist_date = d.ist_date
@@ -3604,7 +3607,7 @@ async def dashboard(session: AsyncSession) -> DashboardOut:
     ones. Seven dated round trips would have been the same rows read seven times and
     would still have needed the zero-fill written by hand.
     """
-    since_7d = datetime.now(UTC) - timedelta(days=7)
+    since_7d = last_days_start(datetime.now(UTC))
 
     # THE WINDOW IS ON THE STATEMENT NOW, not on three of its four columns (D-215).
     #

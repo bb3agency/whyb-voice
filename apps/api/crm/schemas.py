@@ -1643,16 +1643,13 @@ class DashboardOut(Strict):
     #: People who became a lead in the window (`crm/lead_definition`), not everyone called.
     leads_new_7d: int
     hot_leads_open: int
-    # The same two counts over the 7 days BEFORE the window above (days 8 to 14 back), so
-    # the screen can say "12 more than the week before" without a second request. Same
-    # rolling definition as `calls_7d`/`leads_new_7d`, one week earlier.
+    # The same two counts over the seven IST days before those, so the screen can say "12 more
+    # than the week before" without a second request.
     calls_prev_7d: int
     leads_new_prev_7d: int
-    # How `calls_7d` ended, over the SAME rolling window and in the chart's classes
-    # (`service.DAILY_CALL_CLASSES`): connected is `completed`; not connected is the
-    # `no_answer` and `failed` classes. Calls still in flight are in neither, so the two do
-    # not always sum to `calls_7d`. Summing `daily_7d` instead would mix the rolling window
-    # with seven IST calendar days and could show more connected calls than calls.
+    # How `calls_7d` ended, in the chart's classes (`service.DAILY_CALL_CLASSES`): connected
+    # is `completed`; not connected is the `no_answer` and `failed` classes. Calls still in
+    # flight are in neither, so the two do not always sum to `calls_7d`.
     calls_connected_7d: int
     calls_not_connected_7d: int
     # THE WINDOW IS IN THE NAME, like every other bounded number on this model (D-215).
@@ -1709,12 +1706,8 @@ class DashboardOut(Strict):
     # No default: `dashboard()` always emits all seven, so an empty list is a bug that
     # should surface loudly here rather than render as a week of flat bars.
     #
-    # These bars do NOT sum to `calls_7d`, and that is not a defect in either. `calls_7d`
-    # is a rolling 168 hours back from this instant; this is seven IST calendar days
-    # ending tonight, so it holds today's part-day and reaches further back than the
-    # rolling window on every day but one. Two different questions — "how busy has the
-    # last week been" and "what did each day look like" — and a chart that had to agree
-    # with a headline number would have to lie about one of them.
+    # The bars add up to `calls_7d`: every `_7d` figure here covers these seven days
+    # (`performance.last_days_start`), as the stats band over the chart does.
     daily_7d: list[DashboardDayOut]
     # The free-trial card, carried here so it renders with the rest of the dashboard
     # rather than after a second round trip to `GET /v1/trial` (D-787). The same builder
