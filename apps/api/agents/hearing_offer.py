@@ -8,7 +8,9 @@ from typing import Final
 from uuid import UUID
 
 from sqlalchemy import text
+from whyb_shared.languages import LANGUAGES
 
+from apps.api.db.holding import clients_holding
 from apps.api.db.session import admin_session, enter_tenant, untenanted_session
 from apps.api.engine.mayna_calls import can_hear
 
@@ -38,9 +40,15 @@ async def agents_sarvam_hears() -> list[AgentSarvamHears]:
                 text("SELECT id, name FROM organizations WHERE deleted_at IS NULL ORDER BY name")
             )
         ).all()
+        # An agent has at most as many languages as Mayna takes, so only one it does not hear at
+        # all can keep an agent from it.
+        heard = [row.bcp47 for row in LANGUAGES.values() if can_hear([row.bcp47])]
+        holding = await clients_holding(directory, "live_languages_beyond", heard)
     found: list[AgentSarvamHears] = []
     async with untenanted_session() as scoped:
         for tenant_id, tenant_name in tenants:
+            if tenant_id not in holding:
+                continue
             await enter_tenant(scoped, tenant_id)
             rows = (await scoped.execute(text(_AGENTS_SQL))).all()
             found.extend(

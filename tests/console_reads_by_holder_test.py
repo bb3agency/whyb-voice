@@ -13,6 +13,7 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
+from apps.api.agents.voice_curation import count_agents_by_engine_voice
 from apps.api.db.holding import clients_holding
 from apps.api.db.session import (
     admin_session,
@@ -51,6 +52,7 @@ def _statements() -> Iterator[list[str]]:
         "/v1/ops/vendor-deletions",
         "/v1/ops/voices/gnani-voices",
         "/v1/ops/voices/koyal-voices",
+        "/v1/ops/voices/mayna-hearing",
     ],
 )
 async def test_a_client_with_nothing_on_a_board_costs_it_nothing(path: str) -> None:
@@ -129,3 +131,18 @@ async def test_a_page_of_the_queue_is_the_same_rows_whatever_its_size() -> None:
         mine = [r["week_start"] for r in whole if r["tenant_name"] == name]
         assert len(mine) == 10
         assert mine == sorted(mine, reverse=order == "newest")
+
+
+async def test_the_voices_page_counts_every_client_in_one_read() -> None:
+    voice = f"engine:t{uuid.uuid4().hex[:10]}"
+    for status in ("live", "draft"):
+        tenant_id = await _tenant()
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text("UPDATE agents SET engine_voice_id = :v, status = :s"),
+                {"v": voice, "s": status},
+            )
+    with _statements() as seen:
+        used = (await count_agents_by_engine_voice())[voice]
+    assert (used.live, used.ready, used.not_published) == (1, 0, 1)
+    assert len(seen) == 2, "one to open the operator's session and one to count"

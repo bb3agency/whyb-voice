@@ -16,7 +16,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 #: What may be asked about. `wanted` is, by kind: `qa_sample`, its id; `voices`, voice ids;
-#: `voice_prefix`, one prefix; `engine_handles`, a handle pattern, the engine and its number
+#: `voice_prefix`, one prefix; `live_languages_beyond`, the languages a live agent may speak
+#: without being asked for; `engine_handles`, a handle pattern, the engine and its number
 #: provider. The other kinds take none.
 Kind = Literal[
     "whatsapp",
@@ -27,6 +28,7 @@ Kind = Literal[
     "qa_sample",
     "voices",
     "voice_prefix",
+    "live_languages_beyond",
     "engine_handles",
 ]
 
