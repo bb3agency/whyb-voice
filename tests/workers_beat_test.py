@@ -193,3 +193,24 @@ async def test_the_api_watches_outside_a_developers_machine(
         await anext(starting)
         assert began == expected
         await starting.aclose()
+
+
+async def test_redis_gone_for_ten_minutes_is_background_work_stopped(
+    told: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every job waits in Redis. The look stood on its last answer while it was away, so with Redis
+    down nothing ran and nobody was told."""
+
+    async def away() -> float | None:
+        raise RedisDown("away")
+
+    clock = [time.time()]
+    monkeypatch.setattr(workers_beat, "_redis_away_since", None)
+    monkeypatch.setattr(workers_beat, "last_tick", away)
+    monkeypatch.setattr(workers_beat.time, "time", lambda: clock[0])
+    long_ago = clock[0] - 86_400
+    assert await workers_beat.look(since=long_ago, stopped=False) is False
+    clock[0] += workers_beat.SILENT_AFTER_S + 1
+    assert await workers_beat.look(since=long_ago, stopped=False) is True
+    assert len(told) == 1 and "Redis" in told[0]
+    monkeypatch.setattr(workers_beat, "_redis_away_since", None)

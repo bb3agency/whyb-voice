@@ -31,6 +31,9 @@ ALARM: Final = "background_jobs_stopped"
 SILENT_AFTER_S: Final = 600.0
 LOOK_EVERY_S: Final = 60.0
 
+#: Since when Redis has not answered this process, None while it does.
+_redis_away_since: float | None = None
+
 _watcher: asyncio.Task[None] | None = None
 
 
@@ -50,16 +53,19 @@ async def look(*, since: float, stopped: bool | None) -> bool | None:
     """Whether background work has stopped, telling the operator when it has and when it is back.
 
     `stopped` is the last answer, None for a process that has none yet. It stands while there is
-    nothing to say it by: Redis unreachable (its own alarms cover that), or this process looking
-    for less than `SILENT_AFTER_S` (`since`), as a store that lost the note is not work that never
-    ran. Only a tick finished lately says "running". The first of them a process sees closes the
-    alarm, whoever raised it: the process that did may have been restarted since. That costs one
-    statement per start, and only the process whose statement finds it open says it is over."""
+    nothing to say it by: this process looking for less than `SILENT_AFTER_S` (`since`), as a store
+    that lost the note is not work that never ran, or Redis away for less than that. Away longer it
+    is the answer: every job waits in Redis, so none runs. Only a tick finished lately says
+    "running". The first of them a process sees closes the alarm, whoever raised it: the process
+    that did may have been restarted since. That costs one statement per start, and only the process
+    whose statement finds it open says it is over."""
     try:
         ticked = await last_tick()
     except Exception as exc:
         log.warning("workers_beat_unread", extra={"error": type(exc).__name__})
-        return stopped
+        return _redis_away(stopped, wrong=type(exc).__name__)
+    global _redis_away_since
+    _redis_away_since = None
     now = time.time()
     if ticked is not None and now - ticked < SILENT_AFTER_S:
         if stopped is not False:
@@ -75,6 +81,23 @@ async def look(*, since: float, stopped: bool | None) -> bool | None:
         "WORKER_STALL",
         ALARM,
         detail=f"no background job has run for {SILENT_AFTER_S / 60:.0f} minutes; {last}",
+    )
+    return True
+
+
+def _redis_away(stopped: bool | None, *, wrong: str) -> bool | None:
+    global _redis_away_since
+    now = time.time()
+    if _redis_away_since is None:
+        _redis_away_since = now
+    away = now - _redis_away_since
+    if away < SILENT_AFTER_S:
+        return stopped
+    alert(
+        "WORKER_STALL",
+        ALARM,
+        detail=f"Redis, where every job waits, has not answered for {away / 60:.0f} minutes "
+        f"({wrong}), so no background job can run",
     )
     return True
 

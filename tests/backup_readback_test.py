@@ -153,3 +153,16 @@ def test_the_databases_disk_is_watched_every_quarter_of_an_hour(tmp_path: Path) 
     assert code == 1
     code, said = _health(tmp_path, psql=psql, MAX_DISK_USED_PCT="101")
     assert (code, _alarms(said)) == (0, set()), said
+
+
+@requires_posix_shell
+def test_an_application_that_is_gone_is_told_from_outside_it(tmp_path: Path) -> None:
+    """Its own processes watch each other; with all of them gone the backups were healthy, the
+    outside watcher was told so, and nobody heard."""
+    deployed = tmp_path / "deployed-sha"
+    gone = {"APP_URL": "http://127.0.0.1:1/healthz/live", "APP_TRIES": "2", "APP_RETRY_S": "0"}
+    code, said = _health(tmp_path, APP_RECORD=str(deployed), **gone)
+    assert (code, _alarms(said)) == (0, set()), "no release was ever deployed here"
+    deployed.write_text("abc")
+    code, said = _health(tmp_path, APP_RECORD=str(deployed), **gone)
+    assert (code, _alarms(said)) == (1, {"application_down"}), said

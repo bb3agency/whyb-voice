@@ -824,6 +824,9 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # The process that runs every cron has stopped: no campaign call, no lead, no email, and
     # nothing else that could say so. Seen by the api (`reliability/workers_beat`).
     "background_jobs_stopped": "page",
+    # A part of our own site is away: seen by the workers, or by the host when they are gone too.
+    "site_unreachable": "page",
+    "application_down": "page",
     # The same stop, before it comes: a full Redis refuses the writes every job begins with.
     "redis_nearly_full": "page",
     # Bulk work held because no live bulk worker runs it (L5-01): a document read or a walk
@@ -1335,6 +1338,8 @@ ALARM_SEVERITY_FAMILIES: dict[str, Severity] = {
 REPEAT_WHILE_OPEN_S: dict[str, float] = {
     "ai_provider_degraded": 3600.0,
     "background_jobs_stopped": 3600.0,
+    "site_unreachable": 3600.0,
+    "application_down": 3600.0,
 }
 
 

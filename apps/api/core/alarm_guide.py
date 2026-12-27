@@ -421,6 +421,14 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Background messages failed after every retry",
         "The side effects they carry (emails, syncs, engine updates) have not happened yet.",
     ),
+    "site_unreachable": _s(
+        "A part of our site does not answer",
+        "Every client. Which part it is, and what stops without it, is below.",
+    ),
+    "application_down": _s(
+        "The whole application is down",
+        "Every client: no page opens and no call is answered.",
+    ),
     "background_jobs_stopped": _s(
         "Background work has stopped",
         "Campaigns are not calling, new leads are not appearing and no email or alert goes out. "

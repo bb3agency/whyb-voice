@@ -284,6 +284,26 @@ if [[ -n "$data_dir" ]] && disk=$(df -Pk "$data_dir" 2>/dev/null | awk 'NR==2 {p
   fi
 fi
 
+# The application on this host. Its own processes watch each other, so when all of them are gone at
+# once (Docker stopped, a settings file none can start with) nobody else is left to say so. Asked
+# only where a release was deployed; a swap takes less than the three tries.
+APP_URL=${APP_URL:-http://127.0.0.1:8000/healthz/live}
+APP_RECORD=${APP_RECORD:-$here/../../.deploy-state/deployed-sha}
+APP_TRIES=${APP_TRIES:-3}
+APP_RETRY_S=${APP_RETRY_S:-60}
+if [[ -e "$APP_RECORD" ]]; then
+  for (( attempt = 1; attempt <= APP_TRIES; attempt++ )); do
+    if curl -fsS --max-time 10 "$APP_URL" >/dev/null 2>&1; then break; fi
+    if (( attempt == APP_TRIES )); then
+      alert application_down \
+        "the application on this server does not answer: clients cannot use the site and calls are not answered" \
+        "asked=$APP_URL" "tries=$APP_TRIES"
+    else
+      sleep "$APP_RETRY_S"
+    fi
+  done
+fi
+
 # --- 3. The destination ------------------------------------------------------------
 if command -v wal-g >/dev/null && [[ -r "$WALG_CONFIG_PATH" ]]; then
   last_verify=0
