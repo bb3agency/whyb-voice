@@ -748,8 +748,9 @@ async def diagnose_campaign(session: AsyncSession, tenant_id: UUID, campaign_id:
     async def contacts() -> Check:
         label = "People are left to call"
         counts: Mapping[str, int] = progress["contacts"]
-        pending = int(counts.get("pending", 0))
         retrying = int(progress.get("retries_waiting") or 0)
+        # Everyone waiting, those tried once already among them.
+        pending = int(counts.get("pending", 0))
         held = int(progress["recently_called_waiting"])
         if status == "running" and pending and held >= pending:
             days = progress["skip_recent_days"]
@@ -761,7 +762,8 @@ async def diagnose_campaign(session: AsyncSession, tenant_id: UUID, campaign_id:
                 evidence,
             )
         if pending or retrying:
-            return ok("contacts", label, f"{pending} waiting, {retrying} to try again.", evidence)
+            said = f"{pending - retrying} not called yet, {retrying} to try again."
+            return ok("contacts", label, said, evidence)
         if not progress["total"]:
             return problem(
                 "contacts",

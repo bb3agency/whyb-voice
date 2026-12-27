@@ -2419,15 +2419,20 @@ async def campaign_progress(session: AsyncSession, campaign_id: UUID) -> dict[st
     # screen's progress steps ("calling everyone once", then "trying again") need both.
     # A waiting person the owner switched off or left out is never dialled, so they are not
     # "still to be called" nor "waiting for another try": one never tried is not on the list
-    # the campaign calls at all, and one tried already is counted as `switched_off`.
+    # the campaign calls at all, and one tried already is counted as `switched_off`. Once the
+    # campaign has ended nobody waits for another try, and somebody already tried is `given_up`:
+    # left in `pending`, they read as people never called.
     rows = (
         await session.execute(
             text(
-                "SELECT CASE WHEN status = 'pending' AND NOT included THEN 'switched_off' "
-                "  ELSE status END AS bucket, count(*), count(*) FILTER (WHERE attempts > 0), "
-                "  min(next_attempt_at) FILTER (WHERE attempts > 0) "
-                f"FROM campaign_contacts cc WHERE cc.campaign_id = :cid AND {ON_THE_LIST_SQL} "
-                "GROUP BY bucket"
+                "SELECT CASE WHEN cc.status <> 'pending' THEN cc.status "
+                "  WHEN NOT cc.included THEN 'switched_off' "
+                "  WHEN cc.attempts > 0 AND c.status IN ('completed', 'cancelled') "
+                "  THEN 'given_up' ELSE cc.status END AS bucket, count(*), "
+                "  count(*) FILTER (WHERE cc.attempts > 0), "
+                "  min(cc.next_attempt_at) FILTER (WHERE cc.attempts > 0) "
+                "FROM campaign_contacts cc JOIN campaigns c ON c.id = cc.campaign_id "
+                f"WHERE cc.campaign_id = :cid AND {ON_THE_LIST_SQL} GROUP BY bucket"
             ),
             {"cid": campaign_id},
         )
