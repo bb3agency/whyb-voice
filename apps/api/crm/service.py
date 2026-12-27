@@ -75,6 +75,7 @@ from apps.api.crm.captured import (
     with_list_columns,
 )
 from apps.api.crm.cut_short import cut_short_sql, was_cut_short
+from apps.api.crm.find import spelled_like
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL, REAL_CALL_SQL, stage_name
 from apps.api.crm.lens import (
     CALL_AT,
@@ -1435,7 +1436,12 @@ def _lead_scope(
     if search:
         # Name or phone suffix. Never a LIKE on the full number in a logged query
         # string — the route passes this as a bound parameter for that reason.
-        clauses.append("(l.name ILIKE :search OR l.phone_e164 LIKE :phone_suffix)")
+        # A Telugu or Hindi name is found by its English spelling, as Find does.
+        spelled = spelled_like(search, params)
+        clauses.append(
+            "(l.name ILIKE :search OR l.phone_e164 LIKE :phone_suffix"
+            f"{f' OR {spelled}' if spelled else ''})"
+        )
         params["search"] = contains_pattern(search)
         params["phone_suffix"] = phone_suffix_pattern(search)
     if agent_id:

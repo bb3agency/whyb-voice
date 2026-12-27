@@ -225,7 +225,7 @@ async def test_the_tenant_erasure_and_the_lead_clock_delete_the_words() -> None:
 
 
 @pytest.mark.parametrize(
-    ("latin", "telugu"),
+    ("latin", "written"),
     [
         ("Srinivas", "శ్రీనివాస్"),
         ("Sreenivas", "శ్రీనివాస్"),
@@ -236,12 +236,17 @@ async def test_the_tenant_erasure_and_the_lead_clock_delete_the_words() -> None:
         ("Naidu", "నాయుడు"),
         ("Pallavi", "పల్లవి"),
         ("Chaitanya", "చైతన్య"),
+        ("Rajesh", "राजेश"),
+        ("Lakshmi", "लक्ष्मी"),
+        ("Zakir", "ज़ाकिर"),
+        ("Chhaya Pandit", "छाया पंडित"),
+        ("Fatima", "फ़ातिमा"),
     ],
 )
-def test_a_latin_spelling_reads_as_the_telugu_name(latin: str, telugu: str) -> None:
+def test_a_latin_spelling_reads_as_the_name_in_its_script(latin: str, written: str) -> None:
     skeleton = find.latin_skeleton(latin)
     assert skeleton is not None
-    assert skeleton in find.telugu_skeleton(telugu)
+    assert skeleton in find.indic_skeleton(written)
 
 
 def test_digits_and_short_words_get_no_skeleton() -> None:

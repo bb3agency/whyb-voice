@@ -273,3 +273,20 @@ async def test_the_calls_file_says_who_when_and_which_were_tests() -> None:
         ("Ravi", "Wants a visit", "no"),
         ("Ravi", "Wants a visit", "yes"),
     ]
+
+
+async def test_the_leads_search_finds_a_name_written_in_its_own_script() -> None:
+    """Find in the top bar found her by "lakshmi"; the search on Leads itself did not."""
+    tenant_id, slug, token = await _make_tenant()
+    async with tenant_session(tenant_id) as session:
+        agent_id = await _agent(session)
+        for name in ("లక్ష్మి", "राजेश"):
+            await _lead(session, tenant_id, agent_id, name)
+    async with _client() as http:
+        for typed, name in (("Lakshmi", "లక్ష్మి"), ("rajesh", "राजेश"), ("ravi", "Ravi")):
+            page = await http.post(
+                "/v1/leads/search", headers=_headers(slug, token), json={"search": typed}
+            )
+            assert page.status_code == 200, page.text
+            assert [i["name"] for i in page.json()["items"]] == [name]
+            assert page.json()["total"] == 1
