@@ -164,6 +164,19 @@ def test_bounds_come_from_the_field() -> None:
     assert _control("bolna_max_concurrent_calls").minimum_exclusive is False
 
 
+def test_a_length_of_time_says_what_it_is_counted_in() -> None:
+    """ "1200" beside "Wait for a voice to start" is seconds to one reader and thousandths to
+    another."""
+    bare = [
+        key
+        for key, control in ((k, controls.control_for(f)) for k, f in _fields().items())
+        if key.endswith(("_ms", "_seconds", "_minutes", "_hours", "_days"))
+        and control.kind in ("number", "duration")
+        and control.unit is None
+    ]
+    assert bare == []
+
+
 def test_a_share_from_zero_to_one_is_a_percentage() -> None:
     assert _control("inbound_reserve_ratio").kind == "percent"
     assert _control("otel_traces_sample_ratio").kind == "percent"
