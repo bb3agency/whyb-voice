@@ -79,7 +79,9 @@ export function useKekState(): UseQueryResult<KekState> {
   return useQuery({
     queryKey: OPS_KEK_QUERY_KEY,
     queryFn: () => apiRequest<KekState>(adminSession(), `${OPS_SECRETS_PATH}/kek`),
-    refetchInterval: untilRefused(60_000),
+    // The server opens every client's sealed values to count them, and the counts move by
+    // themselves only while a retired key is being replaced.
+    refetchInterval: untilRefused((read) => (read.state.data?.has_retired_kek === false ? false : 60_000)),
   });
 }
 
