@@ -511,7 +511,7 @@ async def test_a_trial_account_books_no_call_back_and_the_agent_is_told_what_to_
     from apps.api.worker import in_call_tools as tools
     from whyb_shared.worker_api import CallbackBookIn
 
-    async def _restricted(session: Any, *, tenant_id: UUID) -> object:
+    async def _restricted(session: Any, *, tenant_id: UUID, facts: Any = None) -> object:
         return object()
 
     async def _never_located(session: Any) -> Any:

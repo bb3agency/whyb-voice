@@ -150,8 +150,11 @@ IDLE = POPULATION - DISPATCHABLE
 # session per dispatchable tenant would still need ~12,000 queries, which 26 absorbs no
 # better than 16 did. 26 keeps the same proportional headroom over the measurement (22.0)
 # that 16 kept over 13.5.
+#
+# LOWERED 26 -> 22: one dial reads its account, its person and its campaign once each
+# (`compliance.account_facts`), 129 queries for 6 sessions where it was 171.
 QUERY_BASE = 8
-QUERIES_PER_SESSION = 26
+QUERIES_PER_SESSION = 22
 
 # Every tenant `_tenant()` builds, so the fixture below can quiet them again.
 _TENANTS: list[uuid.UUID] = []

@@ -55,7 +55,7 @@ async def test_a_saved_name_reaches_every_agent_and_no_other_client() -> None:
     assert business_names_of(cfg.system_prompt) == [NAMES[0]]
     assert any("said_names" in str(reasons) for reasons in runs)
     async with tenant_session(other) as session:
-        assert await company_training.live_names(session) == ()
+        assert not await session.scalar(text("SELECT said_names FROM company_trainings"))
         theirs = await publish_config(
             session, tenant_id=other, agent_id=other_agent, engine=get_engine()
         )

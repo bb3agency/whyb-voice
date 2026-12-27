@@ -82,7 +82,7 @@ async def test_a_tenant_cannot_see_another_tenants_training() -> None:
         await company_training.save_overview(session, tenant_a, "We build flats.")
         await company_training.save_training(session, tenant_a, TRAINING, saved_by=None)
     async with tenant_session(tenant_b) as session:
-        assert await company_training.live_text(session) == ""
+        assert await session.scalar(text("SELECT training FROM company_trainings")) is None
         tenants = (
             (await session.execute(text("SELECT tenant_id FROM company_trainings"))).scalars().all()
         )
