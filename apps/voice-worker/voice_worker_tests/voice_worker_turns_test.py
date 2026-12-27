@@ -23,7 +23,7 @@ from voice_worker_tests.doubles import RATE, VOICE_CHARS_PER_S, CallWorld, Reply
 from voice_worker_tests.fake_carrier import FakePhone
 
 WORDS = {
-    "listening": ["haan", "जी", "haan ji", "హా", "అవును", "okay", "hmm"],
+    "listening": ["haan", "जी", "haan ji", "హా", "అవును", "okay", "yes", "right", "hmm"],
     "stop": ["wait", "ఆగండి"],
     "more_to_come": ["and", "కానీ", "my"],
     "digits": ["nine", "eight", "four", "సున్నా"],
