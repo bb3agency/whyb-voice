@@ -8,7 +8,7 @@ the paging still reads exactly as one ordered list, and the per-row work is page
 
 from __future__ import annotations
 
-import re
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
@@ -96,18 +96,25 @@ async def test_per_row_work_runs_for_one_page_not_the_whole_history() -> None:
     statement, params = captured[0]
     async with tenant_session(tenant_id) as session:
         connection = await session.connection()
-        plan = "\n".join(
-            str(row[0])
-            for row in (
-                await connection.exec_driver_sql(
-                    "EXPLAIN (ANALYZE, COSTS OFF) " + statement, params
-                )
-            ).all()
-        )
-    # Every node under the call-back LATERAL runs once per joined row; with the page chosen
-    # first that is the page, not the 30 calls (nor the whole table) the account holds.
-    loops = [int(n) for n in re.findall(r"loops=(\d+)", plan)]
-    assert max(loops) <= 5, plan
+        plan = (
+            await connection.exec_driver_sql("EXPLAIN (ANALYZE, FORMAT JSON) " + statement, params)
+        ).scalar_one()
+    # What is read for a row of the list runs once per joined row; with the page chosen first
+    # that is the page, not the 30 calls the account holds. In which order the page meets
+    # `calls` and `agents` is the planner's choice, and follows what the tables hold.
+    per_row = [
+        (node["Relation Name"], node["Actual Loops"])
+        for node in _nodes(plan[0]["Plan"])
+        if node.get("Relation Name", "calls") not in {"calls", "agents"}
+    ]
+    assert {"scheduled_callbacks", "campaigns", "organizations"} <= {r for r, _ in per_row}
+    assert max(loops for _, loops in per_row) <= 5, per_row
+
+
+def _nodes(plan: dict[str, Any]) -> Iterator[dict[str, Any]]:
+    yield plan
+    for child in plan.get("Plans", ()):
+        yield from _nodes(child)
 
 
 async def _ledger_history(tenant_id: UUID) -> None:

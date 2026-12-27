@@ -611,6 +611,7 @@ def test_the_module_advertises_every_name_this_package_imports_from_it() -> None
     from pathlib import Path
 
     from apps.api.authn import sessions
+    from scripts.tree_walk import mentions
 
     root = Path(__file__).resolve().parent.parent
     module = "apps.api.authn.sessions"
@@ -618,8 +619,10 @@ def test_the_module_advertises_every_name_this_package_imports_from_it() -> None
     for path in sorted((root / "apps").rglob("*.py")):
         if path.name == "sessions.py" and path.parent.name == "authn":
             continue
-        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-        for node in ast.walk(tree):
+        source = path.read_text(encoding="utf-8")
+        if not mentions(source, {"sessions"}):
+            continue
+        for node in ast.walk(ast.parse(source, filename=str(path))):
             if isinstance(node, ast.ImportFrom) and node.module == module:
                 imported |= {alias.name for alias in node.names}
 

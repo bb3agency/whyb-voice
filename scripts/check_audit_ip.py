@@ -79,6 +79,7 @@ from __future__ import annotations
 
 import ast
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Final
 
@@ -144,22 +145,31 @@ def _is_scope(node: ast.AST) -> bool:
     return isinstance(node, ast.Attribute) and node.attr == "scope"
 
 
-def _peer_reads(tree: ast.AST) -> list[tuple[int, str | None]]:
-    """Every socket-peer read, with the enclosing function's name."""
+def _with_function(
+    nodes: Sequence[ast.AST], found: Sequence[ast.expr]
+) -> list[tuple[int, str | None]]:
+    """The line of each expression, with the innermost function around it: `nodes` are breadth
+    first, so an inner function is met after the one that holds it."""
+    if not found:
+        return []
+    wanted = {id(node) for node in found}
     enclosing: dict[int, str] = {}
-    for node in ast.walk(tree):
+    for node in nodes:
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             for child in ast.walk(node):
-                if is_peer_read(child):
+                if id(child) in wanted:
                     enclosing[id(child)] = node.name
+    return [(node.lineno, enclosing.get(id(node))) for node in found]
 
+
+def _peer_reads(tree: ast.AST) -> list[tuple[int, str | None]]:
+    """Every socket-peer read, with the enclosing function's name."""
     # `ast.expr`, not `ast.AST`: every shape `is_peer_read` matches is an expression, so
     # `lineno` is guaranteed — `ast.AST` alone does not carry position information.
-    return [
-        (node.lineno, enclosing.get(id(node)))
-        for node in ast.walk(tree)
-        if isinstance(node, ast.expr) and is_peer_read(node)
-    ]
+    nodes = list(ast.walk(tree))
+    return _with_function(
+        nodes, [node for node in nodes if isinstance(node, ast.expr) and is_peer_read(node)]
+    )
 
 
 def _human_actor_audits_without_ip(tree: ast.AST) -> list[tuple[int, str | None]]:
@@ -177,15 +187,9 @@ def _human_actor_audits_without_ip(tree: ast.AST) -> list[tuple[int, str | None]
     other expression — `principal`, `actor`, `p.principal` — is a person until proven
     otherwise, which is the direction a compliance guard should fail in.
     """
-    enclosing: dict[int, str] = {}
-    for node in ast.walk(tree):
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
-            for child in ast.walk(node):
-                if _is_write_audit(child):
-                    enclosing[id(child)] = node.name
-
-    found: list[tuple[int, str | None]] = []
-    for node in ast.walk(tree):
+    nodes = list(ast.walk(tree))
+    found: list[ast.expr] = []
+    for node in nodes:
         if not _is_write_audit(node):
             continue
         assert isinstance(node, ast.Call)
@@ -195,8 +199,8 @@ def _human_actor_audits_without_ip(tree: ast.AST) -> list[tuple[int, str | None]
         address = keywords.get("ip")
         if address is not None and not _is_none(address):
             continue
-        found.append((node.lineno, enclosing.get(id(node))))
-    return found
+        found.append(node)
+    return _with_function(nodes, found)
 
 
 def _is_none(node: ast.AST) -> bool:
@@ -232,18 +236,16 @@ def _discarded_addresses(tree: ast.AST) -> list[tuple[int, str | None]]:
     the argument (`write_audit`'s default); spelling `None` out in production code is
     what a caller that had a request and dropped it looks like.
     """
-    enclosing: dict[int, str] = {}
-    for node in ast.walk(tree):
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
-            for child in ast.walk(node):
-                if isinstance(child, ast.Call):
-                    enclosing[id(child)] = node.name
-    return [
-        (node.lineno, enclosing.get(id(node)))
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Call)
-        and any(k.arg == "ip" and _is_none(k.value) for k in node.keywords)
-    ]
+    nodes = list(ast.walk(tree))
+    return _with_function(
+        nodes,
+        [
+            node
+            for node in nodes
+            if isinstance(node, ast.Call)
+            and any(k.arg == "ip" and _is_none(k.value) for k in node.keywords)
+        ],
+    )
 
 
 def _is_test_module(path: Path) -> bool:

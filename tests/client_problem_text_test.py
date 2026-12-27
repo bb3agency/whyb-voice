@@ -15,6 +15,7 @@ Two halves, because a refusal's words come from two places:
 from __future__ import annotations
 
 import ast
+from functools import cache
 from pathlib import Path
 from typing import Literal
 
@@ -24,6 +25,7 @@ from apps.api.core.errors import InvalidStatusTransitionError, ProblemError, ins
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
+from scripts.tree_walk import mentions
 from tests.plain_language_guard_test import (
     POSITIONAL_TEXT,
     REPO_ROOT,
@@ -52,6 +54,7 @@ _OPERATOR_AUDIENCE: dict[str, int] = {
 }
 
 
+@cache
 def _naming_files() -> dict[str, int]:
     pattern = backstage_words()
     counts: dict[str, int] = {}
@@ -98,7 +101,10 @@ def test_not_found_names_a_thing_rather_than_a_sentence_or_a_key() -> None:
         for path in sorted((REPO_ROOT / root).rglob("*.py")):
             if path.name.endswith("_test.py"):
                 continue
-            tree = ast.parse(path.read_text(encoding="utf-8"))
+            source = path.read_text(encoding="utf-8")
+            if not mentions(source, {"not_found"}):
+                continue
+            tree = ast.parse(source)
             for node in ast.walk(tree):
                 if (
                     isinstance(node, ast.Call)

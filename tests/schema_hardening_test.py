@@ -108,8 +108,9 @@ _INSERT_EXTRACTION = (
 
 
 async def _seed_outbox(name: str, *, count: int = 1) -> list[uuid.UUID]:
-    """Outbox rows dated a year back, so the oldest-first claim reaches OURS and — just
-    as important — a small `limit` never reaches anybody else's."""
+    """Outbox rows dated a year back, each of a client of its own: the claim takes the oldest
+    message of every client and job before anybody's second, so it reaches OURS and — just as
+    important — a small `limit` never reaches anybody else's."""
     ids: list[uuid.UUID] = []
     async with untenanted_session() as session:
         for _ in range(count):
@@ -121,7 +122,7 @@ async def _seed_outbox(name: str, *, count: int = 1) -> list[uuid.UUID]:
                     "created_at, updated_at) VALUES (:id, 'default', 'notify_hot_lead', "
                     "CAST(:p AS jsonb), 'pending', 0, now() - interval '400 days', now())"
                 ),
-                {"id": mid, "p": json.dumps({"marker": marker(name)})},
+                {"id": mid, "p": json.dumps({"marker": marker(name), "tenant_id": str(uuid7())})},
             )
     return ids
 

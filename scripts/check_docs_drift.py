@@ -158,8 +158,9 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from functools import cache
 from pathlib import Path
+from typing import NamedTuple
 
-from scripts.tree_walk import walk_files
+from scripts.tree_walk import per_source, syntax_nodes, walk_files
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -781,7 +782,7 @@ def _section(text: str, heading: str, next_heading: str) -> str | None:
     return body.split(next_heading, 1)[0] if next_heading in body else body
 
 
-def _docstring_constants(tree: ast.AST) -> set[int]:
+def _docstring_constants(nodes: Iterable[ast.AST]) -> set[int]:
     """Ids of Constant nodes that are docstrings — prose about the code, not the code.
 
     Excluded from the vocabulary below for the reason `check_wiring` excludes them from
@@ -790,7 +791,7 @@ def _docstring_constants(tree: ast.AST) -> set[int]:
     the drift is.
     """
     ids: set[int] = set()
-    for node in ast.walk(tree):
+    for node in nodes:
         if not isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
             continue
         first = node.body[0] if node.body else None
@@ -820,26 +821,31 @@ def code_vocabulary(roots: Iterable[Path] | None = None) -> set[str]:
     (BACKEND-PATTERNS §3). Identifiers matter because §3 also cites functions
     (`launch_blockers`, `check_dispatch`) in the same backticks.
     """
+    return {name for path in _python_files(roots) for name in _vocabulary_of(path)}
+
+
+@per_source
+def _vocabulary_of(path: Path, source: str) -> frozenset[str]:
+    nodes = syntax_nodes(ast.parse(source, filename=str(path)))
+    docstrings = _docstring_constants(nodes)
     vocabulary: set[str] = set()
-    for path in _python_files(roots):
-        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-        docstrings = _docstring_constants(tree)
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Name):
-                vocabulary.add(node.id)
-            elif isinstance(node, ast.Attribute):
-                vocabulary.add(node.attr)
-            elif isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
-                vocabulary.add(node.name)
-            elif isinstance(node, ast.arg) or (isinstance(node, ast.keyword) and node.arg):
-                vocabulary.add(str(node.arg))
-            elif (
-                isinstance(node, ast.Constant)
-                and isinstance(node.value, str)
-                and id(node) not in docstrings
-            ):
-                vocabulary.update(_IDENTIFIER.findall(node.value))
-    return vocabulary
+    for node in nodes:
+        if isinstance(node, ast.Name):
+            vocabulary.add(node.id)
+        elif isinstance(node, ast.Attribute):
+            vocabulary.add(node.attr)
+        elif isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            vocabulary.add(node.name)
+        elif isinstance(node, ast.arg) or (isinstance(node, ast.keyword) and node.arg):
+            vocabulary.add(str(node.arg))
+        elif (
+            isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and id(node) not in docstrings
+        ):
+            vocabulary.update(_IDENTIFIER.findall(node.value))
+    # One spelling of each name for the whole tree: most files share most of theirs.
+    return frozenset(map(sys.intern, vocabulary))
 
 
 def emitted_rule_names(roots: Iterable[Path] | None = None) -> set[str]:
@@ -863,28 +869,32 @@ def emitted_rule_names(roots: Iterable[Path] | None = None) -> set[str]:
     from apps.api.campaigns.service import LaunchBlocker
     from apps.api.compliance.service import DispatchDecision
 
-    constructors = {LaunchBlocker.__name__, DispatchDecision.__name__}
+    constructors = frozenset({LaunchBlocker.__name__, DispatchDecision.__name__})
+    return {name for path in _python_files(roots) for name in _rules_emitted_in(path, constructors)}
+
+
+@per_source
+def _rules_emitted_in(path: Path, source: str, constructors: frozenset[str]) -> frozenset[str]:
     names: set[str] = set()
-    for path in _python_files(roots):
-        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-        constants = _module_string_constants(tree)
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Call):
-                function = node.func
-                called = (
-                    function.attr
-                    if isinstance(function, ast.Attribute)
-                    else getattr(function, "id", "")
-                )
-                if called in constructors:
-                    if node.args:
-                        names |= _as_rule_name(node.args[0], constants)
-                    for keyword in node.keywords:
-                        if keyword.arg == "rule":
-                            names |= _as_rule_name(keyword.value, constants)
-            elif isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
-                names |= _pair_returns(node, constants)
-    return names
+    tree = ast.parse(source, filename=str(path))
+    constants = _module_string_constants(tree)
+    for node in syntax_nodes(tree):
+        if isinstance(node, ast.Call):
+            function = node.func
+            called = (
+                function.attr
+                if isinstance(function, ast.Attribute)
+                else getattr(function, "id", "")
+            )
+            if called in constructors:
+                if node.args:
+                    names |= _as_rule_name(node.args[0], constants)
+                for keyword in node.keywords:
+                    if keyword.arg == "rule":
+                        names |= _as_rule_name(keyword.value, constants)
+        elif isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            names |= _pair_returns(node, constants)
+    return frozenset(names)
 
 
 def _module_string_constants(tree: ast.Module) -> dict[str, str]:
@@ -2032,23 +2042,10 @@ def llm_cost_curve_drift(text: str | None = None) -> list[str]:
 def _boolean_definitions(roots: Iterable[Path] | None = None) -> dict[str, list[ConstantFact]]:
     """`{name: every module-level boolean definition of it}` — the raw reading."""
     definitions: dict[str, list[ConstantFact]] = {}
-    for path, _, tree in _python_sources(roots):
+    for path in _capability_python(roots):
         module = _rel(path)
-        for node in tree.body:
-            if isinstance(node, ast.Assign):
-                targets: list[ast.expr] = list(node.targets)
-            elif isinstance(node, ast.AnnAssign):
-                targets = [node.target]
-            else:
-                continue
-            value = node.value
-            if not isinstance(value, ast.Constant) or not isinstance(value.value, bool):
-                continue
-            for target in targets:
-                if isinstance(target, ast.Name) and target.id.isupper():
-                    definitions.setdefault(target.id, []).append(
-                        ConstantFact(target.id, module, node.lineno, bool(value.value))
-                    )
+        for name, line, value in _capability_facts(path).booleans:
+            definitions.setdefault(name, []).append(ConstantFact(name, module, line, value))
     return definitions
 
 
@@ -2102,14 +2099,12 @@ def module_level_names(roots: Iterable[Path] | None = None) -> set[str]:
     shield every doc sentence quoting the old name from ever being compared again. Costs
     nothing on today's tree: dropping imports adds zero findings.
     """
-    names: set[str] = set()
-    for _, _, tree in _python_sources(roots):
-        for node in tree.body:
-            if isinstance(node, ast.Assign):
-                names.update(t.id for t in node.targets if isinstance(t, ast.Name))
-            elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
-                names.add(node.target.id)
-    return {name for name in names if name.isupper()}
+    return {
+        name
+        for path in _capability_python(roots)
+        for name in _capability_facts(path).names
+        if name.isupper()
+    }
 
 
 def _capability_python(roots: Iterable[Path] | None = None) -> Iterator[Path]:
@@ -2119,34 +2114,32 @@ def _capability_python(roots: Iterable[Path] | None = None) -> Iterator[Path]:
         yield from walk_files(root, "*.py")
 
 
-@cache
-def _default_python_sources() -> tuple[tuple[Path, str, ast.Module], ...]:
-    """Every Python file section 5 reads, parsed ONCE.
+class _CapabilityFacts(NamedTuple):
+    """What section 5 asks of one Python file."""
 
-    Section 5 asks four questions of the same syntax trees (what booleans are defined,
-    what UPPER names exist at all, what the docstrings say, whether two modules disagree),
-    and `blind_spots()` asks two of them again before `main()` prints the OK line. Parsing
-    ~400 files six times cost more than every other section of this check combined.
-
-    Safe to memoise because this is a one-shot process: it parses, reports and exits.
-    Callers that mutate a tree between calls — the negative controls — pass explicit
-    `roots`, which never touches this cache; `cache_clear()` is there for anything that
-    ever needs to.
-    """
-    return tuple(_parse_python(path) for path in _capability_python())
+    booleans: tuple[tuple[str, int, bool], ...]
+    names: frozenset[str]
+    prose: tuple[tuple[int, str], ...]
 
 
-def _parse_python(path: Path) -> tuple[Path, str, ast.Module]:
-    source = path.read_text(encoding="utf-8")
-    return path, source, ast.parse(source, filename=str(path))
-
-
-def _python_sources(
-    roots: Iterable[Path] | None = None,
-) -> tuple[tuple[Path, str, ast.Module], ...]:
-    if roots is None:
-        return _default_python_sources()
-    return tuple(_parse_python(path) for path in _capability_python(roots))
+@per_source
+def _capability_facts(path: Path, source: str) -> _CapabilityFacts:
+    tree = ast.parse(source, filename=str(path))
+    booleans: list[tuple[str, int, bool]] = []
+    names: set[str] = set()
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            targets: list[ast.expr] = list(node.targets)
+        elif isinstance(node, ast.AnnAssign):
+            targets = [node.target]
+        else:
+            continue
+        assigned = [target.id for target in targets if isinstance(target, ast.Name)]
+        names.update(assigned)
+        value = node.value
+        if isinstance(value, ast.Constant) and isinstance(value.value, bool):
+            booleans += [(name, node.lineno, value.value) for name in assigned if name.isupper()]
+    return _CapabilityFacts(tuple(booleans), frozenset(names), tuple(_python_prose(source, tree)))
 
 
 def _python_prose(text: str, tree: ast.Module) -> Iterator[tuple[int, str]]:
@@ -2163,7 +2156,7 @@ def _python_prose(text: str, tree: ast.Module) -> Iterator[tuple[int, str]]:
     rule — the matcher would go blind at exactly the 100-column margin where a long
     comment wraps, which is where this repo's comments live.
     """
-    for node in ast.walk(tree):
+    for node in syntax_nodes(tree):
         if not isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
             continue
         first = node.body[0] if node.body else None
@@ -2203,8 +2196,8 @@ def prose_blocks(
     """
     for path in doc_files() if docs is None else list(docs):
         yield _rel(path), 1, path.read_text(encoding="utf-8")
-    for path, source, tree in _python_sources(roots):
-        for line, text in _python_prose(source, tree):
+    for path in _capability_python(roots):
+        for line, text in _capability_facts(path).prose:
             yield _rel(path), line, text
     web_root = WEB_SOURCE_ROOT if web is None else web
     if web_root.exists():

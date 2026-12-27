@@ -63,6 +63,36 @@ class TestSplit:
             ratchet_shards.split(_PLAN, 0)
 
 
+class TestPartsOnSeveralMachines:
+    def test_every_shard_is_on_exactly_one_machine(self) -> None:
+        weights = {f"tests/m{index:03}_test.py": index % 7 + 1 for index in range(60)}
+        shards = ratchet_shards.split(weights, 16)
+        parts = [ratchet_shards.part_of(shards, (mine, 4)) for mine in (1, 2, 3, 4)]
+        assert [len(part) for part in parts] == [4, 4, 4, 4]
+        assert sorted(s.index for part in parts for s in part) == list(range(16))
+
+    @pytest.mark.parametrize("value", ["0/4", "5/4", "2", "a/b", "-1/4", ""])
+    def test_a_part_that_is_none_is_refused(self, value: str) -> None:
+        with pytest.raises(SystemExit):
+            ratchet_shards.main(["--part", value, "--run-id", "r"])
+
+    def test_a_part_without_the_runs_name_is_refused(self) -> None:
+        """Its shards would carry a name of their own, and the checker would refuse them only
+        after every machine had run."""
+        with pytest.raises(SystemExit):
+            ratchet_shards.main(["--part", "1/4"])
+
+    def test_a_part_shows_the_log_of_its_red_shard_and_no_other(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        shards = ratchet_shards.split(_PLAN, 2)
+        for shard in shards:
+            (tmp_path / f"shard-{shard.index}.log").write_text(f"log of {shard.index}")
+        ratchet_shards._show_failed(shards, [0, 1], tmp_path)
+        said = capsys.readouterr().out
+        assert "log of 1" in said and "log of 0" not in said
+
+
 class TestShardEnvironment:
     def test_swaps_only_the_database_name(self) -> None:
         url = "postgresql+psycopg://whyb_app:pw@localhost:5432/whyb_g1"

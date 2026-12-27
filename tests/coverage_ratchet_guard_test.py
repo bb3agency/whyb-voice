@@ -56,6 +56,7 @@ mechanism and `partial_coverage_at_the_repo_root` plants the poison to prove it 
 
 from __future__ import annotations
 
+import copy
 import inspect
 import json
 import os
@@ -803,6 +804,7 @@ class _RealRun:
     """A genuine coverage measurement in a scratch directory, plus what it measured."""
 
     data: Path
+    report: dict[str, Any]
     rows: list[ratchet.Measurement]
 
     @property
@@ -866,7 +868,7 @@ def real_run(tmp_path_factory: pytest.TempPathFactory) -> _RealRun:
     assert ratchet.blind_spots(report, rows, data) == [], (
         "the scratch measurement must itself be scoreable, or these controls prove nothing"
     )
-    return _RealRun(data=data, rows=rows)
+    return _RealRun(data=data, report=report, rows=rows)
 
 
 def _module_name(path: Path) -> str:
@@ -951,9 +953,24 @@ class TestRefusalReachesTheExitCode:
     """
 
     def _score(
-        self, run: _RealRun, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *args: str
+        self,
+        run: _RealRun,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        *args: str,
+        read_again: bool = False,
     ) -> int:
+        """`main()` on the real measurement. The six verdicts are about one data file, whose
+        report covers the whole tree and takes longer than everything else here together, so
+        `main()` is handed the one `real_run` got from it; `read_again` makes it read the file."""
         monkeypatch.setattr(ratchet, "BASELINE", tmp_path / "coverage_baseline.json")
+        if not read_again:
+
+            def report_of(data_file: Path) -> dict[str, Any]:
+                assert data_file == run.data, "main() scores another file than it was given"
+                return copy.deepcopy(run.report)
+
+            monkeypatch.setattr(ratchet, "load_report", report_of)
         return ratchet.main(["--data-file", str(run.data), *args])
 
     def test_a_partial_run_refuses_instead_of_reporting_a_regression(
@@ -1038,7 +1055,7 @@ class TestRefusalReachesTheExitCode:
         real_run.baseline(tmp_path / "coverage_baseline.json")
         real_run.manifest()
 
-        code = self._score(real_run, tmp_path, monkeypatch)
+        code = self._score(real_run, tmp_path, monkeypatch, read_again=True)
         out = capsys.readouterr().out
 
         assert code == 0, out
@@ -1160,19 +1177,37 @@ class TestTheRefusalCannotBeSkippedPast:
 
     def test_every_command_that_measures_also_records(self) -> None:
         """Without `-p scripts.check_coverage_ratchet` there is no manifest, so the gate
-        refuses — loudly, but on every push. Dropping the flag from one of these three is
-        the quiet way to make the ratchet unusable, so all three are pinned."""
+        refuses — loudly, but on every push. Dropping the flag from one of these is the quiet
+        way to make the ratchet unusable, so each is pinned: the two make targets here, CI's
+        shards in `ratchet_shards_test.test_each_shard_measures_and_records`."""
         makefile = (REPO_ROOT / "Makefile").read_text(encoding="utf-8")
         workflow = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-        measuring = [
-            line
-            for text in (makefile, workflow)
-            for line in text.splitlines()
-            if "coverage run -m pytest" in line
-        ]
-        assert len(measuring) == 3, f"expected the two make targets and CI's step, got {measuring}"
+        measuring = [line for line in makefile.splitlines() if "coverage run -m pytest" in line]
+        assert len(measuring) == 2, f"expected the two make targets, got {measuring}"
         for line in measuring:
             assert "-p scripts.check_coverage_ratchet" in line, f"records nothing: {line.strip()}"
+        # CI has no measuring command of its own to forget the flag in.
+        assert "coverage run -m pytest" not in workflow
+
+    def test_ci_runs_every_shard_and_scores_them_as_one_run(self) -> None:
+        """Four machines, each with its part of one split under one run id; then one job that
+        waits for them all, joins what they measured and runs the checker with no arguments."""
+        import yaml
+
+        workflow = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        jobs = yaml.safe_load(workflow)["jobs"]
+        suite, score = jobs["suite"], jobs["coverage-ratchet"]
+        parts = suite["strategy"]["matrix"]["part"]
+        [tests] = [step for step in suite["steps"] if step.get("name") == "Tests"]
+        assert parts == list(range(1, len(parts) + 1))
+        assert tests["env"]["PART"] == f"${{{{ matrix.part }}}}/{len(parts)}"
+        for word in ("scripts.ratchet_shards", '--part "$PART"', '--run-id "$GITHUB_RUN_ID"'):
+            assert word in tests["run"], word
+        assert "if" not in tests and suite["strategy"]["fail-fast"] is False
+        assert score["needs"] == "suite" and score["if"] == "${{ !cancelled() }}"
+        commands = [str(step.get("run", "")) for step in score["steps"]]
+        assert commands[-1] == "uv run python -m scripts.check_coverage_ratchet"
+        assert "scripts.ratchet_shards --combine" in commands[-2]
 
     def test_nothing_tolerates_the_ratchet_failing(self) -> None:
         """A refusal that CI is configured to ignore is a refusal that means nothing."""

@@ -20,7 +20,7 @@ halves: the outage must not dead-letter, and the fix must not have bought that b
 the DLQ unreachable.
 
 Cross-suite courtesy: `outbox_messages` is platform-wide, so every row here is backdated
-far enough to lead the oldest-first claim, marked with a run id, and deleted on the way
+far enough to lead the claim, marked with a run id, and deleted on the way
 out. The claim is filtered to this file's own rows — what is under test is the LOOP's
 failure classification, and `reliability_audit_test` is where the claim itself is raced.
 """
@@ -56,7 +56,8 @@ async def _clean_up_after_ourselves() -> AsyncIterator[None]:
 
 
 async def _seed(count: int) -> list[UUID]:
-    """`count` pending rows, backdated so they lead the oldest-first claim."""
+    """`count` pending rows, each of a client of its own and backdated, so all of them lead the
+    claim: it takes the oldest message of every client and job before anybody's second."""
     ids: list[UUID] = []
     async with untenanted_session() as session:
         for _ in range(count):
@@ -71,7 +72,9 @@ async def _seed(count: int) -> list[UUID]:
                 {
                     "id": message_id,
                     "job": PROBE_JOB,
-                    "payload": json.dumps({"marker": f"backpressure-{RUN}"}),
+                    "payload": json.dumps(
+                        {"marker": f"backpressure-{RUN}", "tenant_id": str(uuid7())}
+                    ),
                 },
             )
     return ids

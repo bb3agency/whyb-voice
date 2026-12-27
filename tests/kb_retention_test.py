@@ -56,7 +56,8 @@ from apps.workers.retention import apply_retention, execute_deletion_request, sw
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
 
-SEC_COMP = Path(__file__).resolve().parents[1] / "docs" / "SECURITY-COMPLIANCE.md"
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SEC_COMP = REPO_ROOT / "docs" / "SECURITY-COMPLIANCE.md"
 
 # What a real clinic uploads. Every one of these strings is personal data about a
 # third party, and none of it is a call record — which is why no arm of the retention
@@ -630,7 +631,8 @@ async def test_no_knowledge_base_content_reaches_the_logs_or_the_proof(
     )
     for secret in (KB_STAFF_NAME, KB_STAFF_PHONE, KB_BODY):
         assert secret not in emitted, f"{secret!r} reached the log stream"
-    assert not re.search(r"\+?9\d{9,}", emitted), emitted
+    # botocore logs the paths of its data files, and a checkout's own folder may hold ten digits.
+    assert not re.search(r"\+?9\d{9,}", emitted.replace(str(REPO_ROOT), "")), emitted
 
     async with tenant_session(tenant_id) as session:
         stored = (
