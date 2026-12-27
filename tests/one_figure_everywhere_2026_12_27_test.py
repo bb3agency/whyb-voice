@@ -215,8 +215,8 @@ def _last_week(hours: int = 0) -> datetime:
 
 
 async def test_the_weeks_note_counts_answered_calls_as_performance_does() -> None:
-    """Ten of forty were ended by a fault of ours or never read. The people had picked up, and the
-    note said three in four did."""
+    """Five of forty were never read and five were cut short by us: the note said thirty were
+    answered where Performance said forty, and not a word of why."""
     tenant_id, _slug, _token = await _make_tenant()
     async with tenant_session(tenant_id) as session:
         for n in range(40):
@@ -236,8 +236,8 @@ async def test_the_weeks_note_counts_answered_calls_as_performance_does() -> Non
         shown = await analytics.timeline(session, window=week, agent_id=None, test_calls=False)
         numbers = await account_improve.number_health(session)
     assert (shown.calls, shown.answered) == (40, 40)
-    assert (figures.calls, figures.answered) == (40, 40)
-    assert figures.answer_rate_pct == 100
+    assert (figures.calls, figures.answered, figures.cut_short) == (40, 35, 5)
+    assert "35 were answered. We cut 5 calls short." in weekly_summary.composed_summary(figures)
     # A number is judged by who picks up. Our own bad day read as "answered far less than before".
     assert sum(week.answered for week in numbers[0].weeks) == 40
 

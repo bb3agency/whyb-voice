@@ -699,6 +699,7 @@ def test_the_readers_follow_the_console(monkeypatch: pytest.MonkeyPatch) -> None
             id=uuid4(),
             name=name,
             placed=answered,
+            picked_up=answered,
             answered=answered,
             goals=goals,
             early=0,

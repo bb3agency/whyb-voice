@@ -74,6 +74,9 @@ class WeekFigures:
     #: The best holder's answered calls, the count its goal rate is out of, and the goals.
     best_answered: int = 0
     best_goals: int = 0
+    #: Calls a fault of ours ended, in `calls` and not in `answered`: why this week's answered
+    #: calls are fewer than Performance shows.
+    cut_short: int = 0
     best_goal_rate_pct: int | None = None
 
 
@@ -86,6 +89,8 @@ def closed_week(moment: datetime) -> tuple[date, datetime, datetime]:
 
 
 _AT: Final = "COALESCE(c.started_at, c.created_at)"
+#: A person the week's calls reached, read or not.
+_ANSWERED: Final = f"{CONNECTED_SQL} AND NOT {cut_short_sql('c')}"
 _REAL: Final = (
     "(c.campaign_id IS NOT NULL OR NOT (c.trial_call OR c.paid_test_call)) "
     # Nor our own check that a forwarded number reaches the client.
@@ -179,12 +184,13 @@ async def week_figures(session: AsyncSession, moment: datetime) -> WeekFigures:
         await session.execute(
             text(
                 "SELECT count(*) FILTER (WHERE c.not_placed_reason IS NULL) AS calls, "
-                # Answered as Performance and the daily summary count it. A call we cut short, or
-                # one no reading was made of, was picked up all the same.
-                f"count(*) FILTER (WHERE {CONNECTED_SQL}) AS answered, "
+                # As Performance and the daily summary count it, but for the calls we cut short,
+                # which are no person reached (D-1149) and are said beside it.
+                f"count(*) FILTER (WHERE {_ANSWERED}) AS answered, "
+                f"count(*) FILTER (WHERE {cut_short_sql('c')}) AS cut_short, "
                 "count(*) FILTER (WHERE c.direction = 'outbound' "
                 "AND c.not_placed_reason IS NULL) AS placed_out, "
-                f"count(*) FILTER (WHERE c.direction = 'outbound' AND {CONNECTED_SQL}) "
+                f"count(*) FILTER (WHERE c.direction = 'outbound' AND {_ANSWERED}) "
                 "AS answered_out, "
                 f"count(*) FILTER (WHERE {ANSWERED_SQL} AND c.goal_reached = 'yes') AS goals "
                 f"FROM calls c WHERE {_REAL}"
@@ -219,6 +225,7 @@ async def week_figures(session: AsyncSession, moment: datetime) -> WeekFigures:
         drop_off_judged=judged if step else 0,
         best_answered=best.answered if best else 0,
         best_goals=best.goals if best else 0,
+        cut_short=int(counts.cut_short),
         best_goal_rate_pct=(
             whole_percent(best.goals, best.answered) if best and best_measured else None
         ),
@@ -242,6 +249,8 @@ def insight_facts(figures: WeekFigures) -> dict[str, str]:
         "fixes": _count(figures.fixes),
         "people_word": figures.people_word,
     }
+    if figures.cut_short:
+        facts["cut_short"] = _count(figures.cut_short)
     if figures.goal_name:
         facts["goal_name"] = figures.goal_name
     if figures.answer_rate_pct is not None:
@@ -262,7 +271,7 @@ def insight_facts(figures: WeekFigures) -> dict[str, str]:
 
 #: Facts the paragraph must say whenever they are given: the week's calls are the sample
 #: everything else is out of, and the rest is what the owner reads the note for.
-REQUIRED_FACTS: Final = ("calls", "answer_rate", "drop_off_step", "best_name")
+REQUIRED_FACTS: Final = ("calls", "cut_short", "answer_rate", "drop_off_step", "best_name")
 #: A percentage is never said without the count it is out of.
 PAIRED_FACTS: Final = {"answer_rate": "outgoing_placed", "best_goal_rate": "best_answered"}
 
@@ -278,7 +287,8 @@ SYSTEM_PROMPT: Final = (
     "1. Use only the facts. Copy every number exactly as the facts write it, in digits, with "
     "its % sign where it has one. Never work out a number of your own: no totals, "
     "differences, averages, fractions or percentages, and no number written as a word.\n"
-    "2. Always say how many calls there were (calls).\n"
+    "2. Always say how many calls there were (calls). When cut_short is given, say that we cut "
+    "that many calls short.\n"
     "3. When answer_rate is given, say it with outgoing_placed, the outgoing calls it is "
     "out of.\n"
     "4. When drop_off_step is given, say it is the script step that lost the most people: "
@@ -323,6 +333,8 @@ def composed_summary(figures: WeekFigures) -> str:
         f"Last week your agents had {_plural(facts['calls'], 'call', 'calls')} and {answered} "
         f"{'was' if answered == '1' else 'were'} answered."
     ]
+    if "cut_short" in facts:
+        parts.append(f"We cut {_plural(facts['cut_short'], 'call', 'calls')} short.")
     if "answer_rate" in facts:
         placed = _plural(facts["outgoing_placed"], "outgoing call", "outgoing calls")
         parts.append(f"{facts['answer_rate']} of {placed} were picked up.")

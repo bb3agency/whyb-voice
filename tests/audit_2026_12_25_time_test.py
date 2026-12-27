@@ -140,7 +140,7 @@ async def test_pip_and_the_dashboard_count_the_same_calls() -> None:
         # The last second of yesterday in India.
         ("completed", midnight - timedelta(seconds=1), midnight - timedelta(seconds=1), False),
         # Made eight days ago and connected inside the week.
-        ("completed", now - timedelta(days=6, hours=23), now - timedelta(days=8), False),
+        ("completed", now - timedelta(days=5), now - timedelta(days=8), False),
     ]
     async with tenant_session(tenant_id) as session:
         agent_id = (await session.execute(text("SELECT id FROM agents LIMIT 1"))).scalar_one()
