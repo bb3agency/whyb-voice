@@ -39,7 +39,7 @@ whose `lost` webhook never arrives still settles the hold.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Final, Literal
 from uuid import UUID
@@ -65,6 +65,7 @@ from apps.api.billing.service import (
     to_paise,
 )
 from apps.api.compliance.audit import write_audit
+from apps.api.core.alert_email import ist
 from apps.api.core.alerting import alert
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
@@ -83,6 +84,17 @@ TERMINAL_STATES: Final = ("won", "lost", "closed")
 #: second time" / "a third time", razorpay.com/docs/api/disputes/entity, read 26 Oct 2026).
 #: Whether that reuses the dispute id is not stated there, so both shapes are handled.
 ESCALATION_PHASES: Final = ("pre_arbitration", "arbitration")
+
+
+#: From this long before the bank's last day an unanswered dispute is alarmed every day.
+DUE_SOON: Final = timedelta(days=3)
+
+
+def _by(respond_by: datetime | None) -> str:
+    """The bank's last day as a sentence to add to an alarm; nothing where it set none."""
+    if respond_by is None:
+        return ""
+    return f" The bank waits for an answer until {ist(respond_by)}."
 
 
 def _phase_rank(phase: str | None) -> int:
@@ -274,7 +286,7 @@ async def apply_dispute_event(
                 "ROUTE_HANDLER",
                 "payment_dispute_opened",
                 detail="A client payment is disputed. Outbound calling is paused for that "
-                "account until the dispute is resolved: /admin/payments.",
+                "account until the dispute is resolved: /admin/payments." + _by(dispute.respond_by),
                 tenant_id=str(tenant_id),
                 dispute_id=dispute.dispute_id,
             )
@@ -327,7 +339,8 @@ async def apply_dispute_event(
         alert(
             "ROUTE_HANDLER",
             "payment_dispute_action_required",
-            detail="The bank asked for more evidence on a disputed payment.",
+            detail="The bank asked for more evidence on a disputed payment."
+            + _by(dispute.respond_by),
             tenant_id=str(tenant_id),
             dispute_id=dispute.dispute_id,
         )
@@ -455,7 +468,7 @@ async def _hold(session: AsyncSession, *, tenant_id: UUID, dispute: DisputeFacts
             "platform_fee_payment_disputed",
             detail="A platform-fee payment is disputed. Nothing was taken from the client's "
             "calling credit; outgoing calls are paused while the dispute is open. Decide on the "
-            "fee by hand: /admin/payments.",
+            "fee by hand: /admin/payments." + _by(dispute.respond_by),
             tenant_id=str(tenant_id),
             dispute_id=dispute.dispute_id,
         )
@@ -544,6 +557,29 @@ class DisputeRow:
     respond_by: datetime | None
     action_required: bool
     created_at: datetime
+
+
+async def alarm_unanswered(*, now: datetime) -> int:
+    """Daily (`workers/razorpay_jobs.reconcile_razorpay`): every dispute the bank still waits on
+    from `DUE_SOON` before its last day. The day it opened is mailed once, weeks earlier, and an
+    answer that never comes is decided against us."""
+    owed = [
+        row
+        for row in await list_disputes(limit=500)
+        if row.respond_by is not None
+        and now < row.respond_by <= now + DUE_SOON
+        and (row.status == "open" or row.action_required)
+    ]
+    for row in owed:
+        alert(
+            "WORKER_DELIVERY",
+            "payment_dispute_due_soon",
+            detail="A disputed payment has not been answered: /admin/payments."
+            + _by(row.respond_by),
+            tenant_id=str(row.tenant_id),
+            dispute_id=row.dispute_id,
+        )
+    return len(owed)
 
 
 async def list_disputes(*, include_closed: bool = False, limit: int = 200) -> list[DisputeRow]:

@@ -171,7 +171,7 @@ also the first callers the quiet: Ops > Pipecat Cloud, **Kept warm** 1, **Save c
 - **The certificate**: step 5 again. New calls use the new one at once and those on are not cut.
 - **Cloudflare's addresses** change rarely. After a release that changes them, run step 3 again: it opens the
   new ones and closes the old.
-- **Roll back**: GitHub, Actions, "Deploy call loop server", Run workflow with the former commit. Or on the
+- **Roll back**: GitHub, Actions, "Deploy call loop server", Run workflow, branch `production`, with the former commit. Or on the
   server, `sudo -iu whyb /var/www/whyb/scripts/vps-deploy.sh --checkout <sha> voice-worker`. It took
   7 seconds where the image was still there.
 - **How many calls**: `VOICE_MAX_CALLS` in `/var/www/whyb/.env` there (the set-up wrote it), then a deploy of
@@ -223,7 +223,7 @@ Ops, Switch engine, Set up, the secret's own row, and save; do not press **Make 
 `voice-worker` again after it, between calls.
 
 **3. The loop, then its vhost.** From GitHub, where the deploy may install nginx files by itself:
-Actions, Deploy, Run workflow, components `voice-worker nginx`. Or on the server, where the second
+Actions, Deploy, Run workflow, branch `production`, components `voice-worker nginx`. Or on the server, where the second
 command prints the `sudo install` lines for the new file: run them and then the command again.
 
 ```
@@ -401,7 +401,24 @@ are lost.
 
 ## Roll back
 
-Every commit has an image of its own (`whyb/voice-worker:<first 12 of the commit>`), and the
+**On Pipecat Cloud** (where calls run while **Where our call loop runs** says so). Its GitHub link builds the
+newest commit of the branch it is linked to and no older one, so an older loop is reached through a branch
+that ends there. From their page `pipecat-cloud/guides/deploy-from-github` (mirrored 11 Dec 2026); not tried
+by us yet:
+
+1. GitHub, the repository, **Commits** of `production`: open the last commit that worked, **Browse files**,
+   press the branch menu, type `loop-back` and press *Create branch*.
+2. pipecat.daily.co, the agent, **Settings > GitHub**: branch `loop-back`, save, **Deploy**. Calls that are on
+   go on; new ones use it when the build is done.
+3. Admin console, Operations, **Call loop on Pipecat Cloud**: **Test the call service**, then ring one of our
+   numbers.
+4. When the fixed release is out: the same screen, branch `production` again, **Deploy**. Forgotten, no later
+   release reaches the loop.
+
+With a terminal, one line does the same with a build that is still there:
+`pipecat cloud deploy --build-id <id of the last good build>` (their Builds page lists them).
+
+**On our own server.** Every commit has an image of its own (`whyb/voice-worker:<first 12 of the commit>`), and the
 server keeps the last few:
 
 ```

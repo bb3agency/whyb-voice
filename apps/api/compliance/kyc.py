@@ -93,7 +93,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, Final
 from uuid import UUID
 
 from sqlalchemy import text
@@ -127,6 +127,10 @@ def kyc_not_verified_reason(status: str) -> str:
         "verified business may place outgoing calls. Your agents still answer incoming "
         "calls."
     )
+
+
+#: Filed, and it is the business that has to act: new papers after a refusal, or fresh ones.
+SENT_BACK: Final = ("rejected", "expired")
 
 
 @dataclass(frozen=True, slots=True)
@@ -604,6 +608,7 @@ __all__ = [
     "DIGILOCKER_REQUIRED_REASON",
     "KYC_MISSING_REASON",
     "NOT_RECORDED",
+    "SENT_BACK",
     "KycRecord",
     "kyc_not_verified_reason",
     "lock_kyc",

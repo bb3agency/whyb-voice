@@ -388,6 +388,25 @@ async def test_the_console_read_returns_the_recorded_alert(transport: Any) -> No
 
 
 @pytest.mark.asyncio
+async def test_the_console_says_what_to_do_about_an_alarm_nobody_is_mailed(transport: Any) -> None:
+    """Only a `page` is mailed, with the index's steps in it. The other 200 codes were shown as
+    a code and a stage, and what to do about them stood in a file on GitHub alone."""
+    from apps.api.ops.alerts_service import alert_report
+
+    alerting.alert("CORE_LOGIC", AN_ATTENTION, detail="the rate is old")
+    alerting.alert("ROUTE_HANDLER", "razorpay_refund_failed", tenant_id="019f", refund_id="r1")
+    _drain()
+    async with untenanted_session() as session:
+        report = await alert_report(session)
+    by_code = {episode.code: episode for episode in report.episodes}
+
+    assert by_code[AN_ATTENTION].what_to_do
+    refund = by_code["razorpay_refund_failed"]
+    assert refund.headline == "A refund failed at the payment provider"
+    assert any("/admin/tenants/019f/credits" in step for step in refund.what_to_do)
+
+
+@pytest.mark.asyncio
 async def test_an_open_alarm_last_seen_before_the_window_is_still_listed(transport: Any) -> None:
     """A7-02: the open counts are not windowed, so the list may not be either for an open
     alarm. The board counted 14 alarms "still happening" and then said "No alarms in this

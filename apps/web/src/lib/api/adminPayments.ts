@@ -23,6 +23,11 @@ type Schemas = components["schemas"];
 export type PaymentStatus = Schemas["PaymentStatusOut"];
 export type RecentPayment = Schemas["RecentPaymentOut"];
 export type Dispute = Schemas["DisputeOut"];
+
+/** Waiting on us: the bank wants an answer, or more evidence. */
+export function needsAnswer(dispute: Dispute): boolean {
+  return dispute.status === "open" || (dispute.status === "under_review" && dispute.action_required);
+}
 export type ReconcileReport = Schemas["ReconcileOut"];
 
 const BASE = "/v1/admin/payments";
@@ -57,7 +62,7 @@ export function useRecentPayments(enabled: boolean) {
   });
 }
 
-export function useDisputes(includeClosed: boolean, enabled = true) {
+export function useDisputes(includeClosed: boolean, enabled = true, staleTime = 0) {
   return useQuery({
     queryKey: paymentKeys.disputes(includeClosed),
     queryFn: () =>
@@ -66,6 +71,7 @@ export function useDisputes(includeClosed: boolean, enabled = true) {
         `${BASE}/disputes?limit=${DISPUTES_LIMIT}&include_closed=${includeClosed ? "true" : "false"}`,
       ),
     enabled,
+    staleTime,
   });
 }
 

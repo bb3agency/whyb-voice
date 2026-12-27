@@ -100,8 +100,9 @@ export const UNSCOPED_ME_KEY = ["me", "unscoped"] as const;
  * and `/auth/account` both ask the same question of the same endpoint with the same
  * credential, and two spellings of one read is where the failure handling drifts.
  */
-export function useUnscopedMe(): UseQueryResult<Me> {
+export function useUnscopedMe({ askAgain = true }: { /** False for a part drawn because of this read's refusal: asking again would take that part away, and bring it back, for ever. */ askAgain?: boolean } = {}): UseQueryResult<Me> {
   return useQuery({
+    retryOnMount: askAgain,
     queryKey: UNSCOPED_ME_KEY,
     queryFn: () => apiRequest<Me>(unscopedClientSession(), "/v1/me"),
     // `retry: false`: both callers show the refusal, and a person staring at a spinner

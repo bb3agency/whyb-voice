@@ -324,6 +324,21 @@ one dashboard notice to the client (job `notify_comp`). If a super admin has no 
 notice for a grant, check the worker log for `notify_comp` and the outbox for
 `comp:grant:<tenant>:<ref>`.
 
+### B9. A bank transfer, and putting a wrong entry right
+
+All on Admin → the client → **Money**. Every line there is for good: a mistake is put right by another line.
+
+- **A transfer has arrived** (it is on the bank statement, not only promised): **Record a payment**. Type the
+  bank's reference (UTR or RRN) twice and the amount as the statement prints it. The same reference twice
+  credits nothing. It counts as the client's first payment like an online one, and callers are answered
+  again by themselves if the credit had run out.
+- **Too much was credited, or the wrong client**: **Fix or adjust** → **Correct a wrong entry**, then record it
+  for the right client.
+- **Too little was credited** of a transfer: **Fix or adjust** → **A payment was for more than we recorded**, and
+  type the whole amount the bank moved, not the difference.
+- **Money back for a bank transfer**: send it from the bank, then **Correct a wrong entry** for that much.
+  **Refund a payment** is only for what Razorpay took.
+
 ## What NOT to do
 
 - Do not credit a payment by hand without the payment id as the reference.

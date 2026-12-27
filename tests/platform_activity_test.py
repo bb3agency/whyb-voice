@@ -6,8 +6,10 @@ import uuid
 from collections.abc import AsyncIterator
 
 import pytest
+from apps.api.authn.service import _audit as authn_audit
 from apps.api.compliance.audit import write_audit
 from apps.api.core.context import Principal
+from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
 from httpx import ASGITransport, AsyncClient
@@ -132,3 +134,19 @@ async def test_a_clients_activity_shows_what_their_api_key_did(http: AsyncClient
     assert "contact.added" in {e["action"] for e in theirs.json()["entries"]}
     ours = await http.get(path, params={"actor_type": "admin"}, headers=_as(admin_id))
     assert "contact.added" not in {e["action"] for e in ours.json()["entries"]}
+
+
+async def test_a_sign_in_names_who_signed_in_and_a_failed_one_names_nobody(
+    http: AsyncClient,
+) -> None:
+    """The operator reads this list to see whether somebody else is using an account."""
+    asha = await _admin("Asha")
+    session_id = str(uuid7())
+    for action, held in (("auth.login_succeeded", session_id), ("auth.login_failed", None)):
+        await authn_audit(action=action, realm="admin", subject_id=asha, ip=None, object_id=held)
+
+    answer = await http.get("/v1/ops/activity", params={"limit": 2}, headers=_as(asha))
+    failed, signed_in = answer.json()["entries"]
+    assert (signed_in["action"], signed_in["actor_label"]) == ("auth.login_succeeded", "Asha")
+    assert (failed["action"], failed["actor_label"]) == ("auth.login_failed", None)
+    assert failed["object_label"] == "Asha", "whose account it was tried on"

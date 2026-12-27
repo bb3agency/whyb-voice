@@ -69,9 +69,9 @@ Caller lookup: on calls the agent places it runs before the phone rings (`action
 ## Zoho CRM: founder steps to go live
 
 1. Zoho API console (`https://api-console.zoho.in`) → the server-based client **WHYB
-   Voice** → Client Secret. Copy it, and in the ops console → Integrations → CRM save it
-   as the Zoho client secret. Type it yourself; never paste it into a chat.
-2. Same screen: check **Authorized Redirect URIs** is exactly
+   Voice** → Client Secret. Copy it, and save it in the admin console under **Settings >
+   Platform configuration > Keys** as the Zoho client secret. Type it yourself; never paste it into a chat.
+2. In Zoho, same screen: check **Authorized Redirect URIs** is exactly
    `https://app.whybvoice.com/oauth/callback/zoho`, and the ops console's **Zoho CRM OAuth
    redirect URL** is the same address.
 3. **Settings → Multi DC**: US is on. Zoho's multi-DC page says the secret "differs from

@@ -69,7 +69,7 @@ that discards the three days. Restore to a scratch host (§2 to §7 there) and c
 
 Writes arriving during the restore are writes you will lose or have to reconcile.
 
-First press **Stop all outbound calls** on the console (Ops, or `runbooks/calls-stopped.md` §1).
+First press **Halt all outgoing calls** on the console (Operations, or `runbooks/campaign-stall.md` §1).
 It keeps campaigns quiet until the stop below. The restored database will not remember it: §8 stops
 them again.
 
@@ -360,7 +360,7 @@ with the same line and `delete` before `allow`.
 
 What else went back to the target, for a person to put right on the console afterwards:
 
-- **Ops, Keys**: a vendor key changed since is the old one again. Save the new one again.
+- **Settings, Platform configuration, Keys**: a vendor key changed since is the old one again. Save the new one again.
 - An API key switched off since works again, and a person taken off a client's team is on it again:
 
   ```sh

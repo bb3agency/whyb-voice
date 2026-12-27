@@ -328,6 +328,7 @@ async def write_audit(
     action: str,
     actor: Principal | None = None,
     actor_type: str | None = None,
+    actor_id: UUID | None = None,
     tenant_id: UUID | None = None,
     object_type: str | None = None,
     object_id: str | None = None,
@@ -341,6 +342,8 @@ async def write_audit(
 
     `summary["reason"]`, when an admin typed it, is kept beside the entry (`audit_reasons`,
     D-1251). The rest of `summary` goes to the log stream only.
+
+    `actor_id` names who acted where no `Principal` exists yet (a sign-in); `actor` outranks it.
     """
     # BEFORE the lock, deliberately. A deployment with no usable key cannot write this
     # entry, and discovering that while holding `audit:chain` would queue every other
@@ -362,7 +365,7 @@ async def write_audit(
         if actor is not None and actor.kind == "api_key"
         else actor.user_id
         if actor
-        else None
+        else actor_id
     )
     entry_id = uuid7()
     # WHICH VIEW-AS SESSION THIS ACT CAME THROUGH, or None (D-587).

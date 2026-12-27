@@ -23,7 +23,7 @@ Phone calls on our own Google key (D-817) log the same counts as `own_model_call
 
 ## 2. Price cached input at the cached rate
 
-Ops console → model prices → the model → "Update price". Enter the input, output and
+Settings > Platform configuration, **Model prices**, the model, **Update price**. Enter the input, output and
 **cached input** figures from the same invoice (US$ per million tokens). From then on, when
 the provider reports cached tokens, the ledger writes them as `ai_assist_10ktok_cached_in`
 at the cached rate and the rest as `ai_assist_ktok_in`. With no cached figure attested, all

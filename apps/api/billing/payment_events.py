@@ -124,8 +124,9 @@ def _notes_tenant(entity: dict[str, Any] | None) -> UUID | None:
         return None
 
 
-def _unknown_tenant() -> ProblemError:
-    alert("ROUTE_HANDLER", _UNKNOWN_TENANT)
+def _unknown_tenant(payment_id: str) -> ProblemError:
+    # One mail for each payment: each is money of somebody else's to place.
+    alert("ROUTE_HANDLER", _UNKNOWN_TENANT, episode=payment_id, payment_id=payment_id)
     return ProblemError(
         kind="not_found",
         code=UNKNOWN_TENANT_CODE,
@@ -135,9 +136,9 @@ def _unknown_tenant() -> ProblemError:
     )
 
 
-async def _require_tenant(session: Any, tenant_id: UUID) -> None:
+async def _require_tenant(session: Any, tenant_id: UUID, *, payment_id: str) -> None:
     if not await tenant_exists(session, tenant_id):
-        raise _unknown_tenant()
+        raise _unknown_tenant(payment_id)
 
 
 async def apply_captured(
@@ -163,7 +164,7 @@ async def apply_captured(
     if route is not None and route.purpose == PLATFORM_FEE:
         return await _apply_fee_payment(envelope, event=event, event_id=event_id, payment=payment)
     async with tenant_session(payment.tenant_id) as session:
-        await _require_tenant(session, payment.tenant_id)
+        await _require_tenant(session, payment.tenant_id, payment_id=payment.payment_id)
         claim = None
         if envelope is not None:
             claim = await claim_inbox_event(
@@ -221,7 +222,7 @@ async def apply_captured(
             )
         if payment.international and result.recorded:
             # Credited: the money is real. Alarmed: international cards should be off on
-            # the account (`runbooks/topup-payments.md` §1).
+            # the account (`runbooks/topup-payments.md` A5).
             alert(
                 "ROUTE_HANDLER",
                 "razorpay_international_payment",
@@ -250,7 +251,7 @@ async def _apply_fee_payment(
     Matched to the fee by the order we opened for it, never by the notes alone; a fee
     order we cannot match is real money we cannot place, so it alarms and refuses."""
     async with tenant_session(payment.tenant_id) as session:
-        await _require_tenant(session, payment.tenant_id)
+        await _require_tenant(session, payment.tenant_id, payment_id=payment.payment_id)
         claim = None
         if envelope is not None:
             claim = await claim_inbox_event(
@@ -281,6 +282,7 @@ async def _apply_fee_payment(
                 "ROUTE_HANDLER",
                 "platform_fee_payment_unmatched",
                 detail="A platform-fee payment arrived for an order no fee carries.",
+                tenant_id=str(payment.tenant_id),
                 payment_id=payment.payment_id,
             )
             raise ProblemError.conflict(
@@ -395,7 +397,7 @@ async def apply_refund_processed(
     never credited, moves no credit and is left to the reconciliation and its alarm."""
     refund, ours = await _refund_of(envelope)
     async with tenant_session(refund.tenant_id) as session:
-        await _require_tenant(session, refund.tenant_id)
+        await _require_tenant(session, refund.tenant_id, payment_id=refund.payment_id)
         if not ours and (
             await find_topup(session, tenant_id=refund.tenant_id, ref=refund.payment_id) is None
         ):
@@ -442,7 +444,7 @@ async def apply_refund_created(envelope: Any, *, event: str, event_id: str | Non
     if ours:
         return EventResult(status="ignored", payment_id=refund.payment_id)
     async with tenant_session(refund.tenant_id) as session:
-        await _require_tenant(session, refund.tenant_id)
+        await _require_tenant(session, refund.tenant_id, payment_id=refund.payment_id)
         paid = await find_topup(session, tenant_id=refund.tenant_id, ref=refund.payment_id)
         if paid is None:
             # A refund of a platform-fee payment, or of a payment never credited, moves no
@@ -483,7 +485,7 @@ async def apply_refund_failed(envelope: Any) -> EventResult:
     redelivery for an earlier attempt cannot fail the attempt that replaced it."""
     refund, ours = await _refund_of(envelope)
     async with tenant_session(refund.tenant_id) as session:
-        await _require_tenant(session, refund.tenant_id)
+        await _require_tenant(session, refund.tenant_id, payment_id=refund.payment_id)
         key = await claim_of_failed_refund(
             session, tenant_id=refund.tenant_id, refund=refund, issued_by_us=ours
         )
@@ -558,9 +560,9 @@ async def apply_dispute(envelope: Any, *, event: str, event_id: str | None) -> E
     else:
         tenant_id = notes_tenant
     if tenant_id is None:
-        raise _unknown_tenant()
+        raise _unknown_tenant(dispute.payment_id)
     async with tenant_session(tenant_id) as session:
-        await _require_tenant(session, tenant_id)
+        await _require_tenant(session, tenant_id, payment_id=dispute.payment_id)
         claim = await claim_inbox_event(
             session,
             provider=PROVIDER,

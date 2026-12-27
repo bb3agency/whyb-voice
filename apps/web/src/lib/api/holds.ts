@@ -51,8 +51,6 @@ export interface HoldRule {
   blocks: string;
   /** The action that clears it, in the operator's words. */
   remedy: string;
-  /** The client's own step, which nobody here can take: not in the count of what waits on us. */
-  theirs?: true;
   /** The screen that records that action, relative to a tenant id. */
   screen: (tenantId: string) => string;
   /** Wording on the link to that screen. */
@@ -95,7 +93,6 @@ export const HOLD_RULES: Record<string, HoldRule> = {
     status: "Not filed",
     rowStatus: "not_started",
     action: "Open",
-    theirs: true,
   },
   kyc_not_verified: {
     label: "Identity not verified",
@@ -120,7 +117,6 @@ export const HOLD_RULES: Record<string, HoldRule> = {
     status: "Waiting on the owner",
     rowStatus: "waiting",
     action: "Open",
-    theirs: true,
   },
 };
 
@@ -146,10 +142,10 @@ export function holdRule(rule: string): HoldRule | null {
 /**
  * Is anything holding this account ours to clear? An account that signed up and filed nothing is
  * held too, and stays held until its owner files, so counting it as our work made a number that
- * only grew. An unknown hold is ours: somebody has to look.
+ * only grew. So are papers we refused: the owner sends others. An unknown answer is ours: somebody has to look.
  */
-export function waitsOnUs(row: Pick<HeldTenant, "holds">): boolean {
-  return row.holds.length === 0 || row.holds.some((rule) => holdRule(rule)?.theirs !== true);
+export function waitsOnUs(row: Pick<HeldTenant, "waiting_on">): boolean {
+  return row.waiting_on !== "client";
 }
 
 /**

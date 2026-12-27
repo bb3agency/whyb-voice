@@ -4,10 +4,8 @@
  * A client's prepaid wallet, from the admin side: what is on the ledger, and the one
  * way money gets onto it.
  *
- * `GET|POST /v1/admin/tenants/{tenant_id}/credits` (`apps/api/billing/credit_routes.py`)
- * has existed since M1 with no caller in this console at all, so
- * `runbooks/topup-payments.md` §3 told an operator to hand-assemble the POST against
- * production from a bank statement. This module is that request, typed.
+ * `GET|POST /v1/admin/tenants/{tenant_id}/credits` (`apps/api/billing/credit_routes.py`),
+ * typed: what an operator does with a bank statement in hand (`runbooks/topup-payments.md` B9).
  *
  * ## THREE PROPERTIES OF THE ROUTE THAT THIS MODULE MUST NOT SMOOTH OVER
  *

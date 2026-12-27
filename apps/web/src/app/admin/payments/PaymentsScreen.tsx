@@ -45,6 +45,7 @@ import {
   EVIDENCE_KINDS,
   RECENT_PAYMENTS_LIMIT,
   type Dispute,
+  needsAnswer,
   useAcceptDispute,
   useContestDispute,
   useDisputes,
@@ -483,11 +484,6 @@ export function PaymentsScreen() {
       </div>
     </PageStack>
   );
-}
-
-/** Waiting on us: the bank wants an answer, or more evidence. */
-function needsAnswer(dispute: Dispute): boolean {
-  return dispute.status === "open" || (dispute.status === "under_review" && dispute.action_required);
 }
 
 /** "1 with the bank, 1 won, 1 lost". */

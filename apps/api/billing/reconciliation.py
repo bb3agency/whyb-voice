@@ -536,7 +536,7 @@ def _raise_alarms(report: ReconciliationReport) -> None:
             "WORKER_DELIVERY",
             "razorpay_reconciliation_unexplained",
             detail="Razorpay holds payments or refunds the ledger cannot explain. "
-            "Resolve each by hand: runbooks/topup-payments.md §5.",
+            "Resolve each by hand: runbooks/topup-payments.md B2.",
             ids=",".join(report.unexplained[:_ID_LIMIT]),
         )
 

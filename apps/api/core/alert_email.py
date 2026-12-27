@@ -22,6 +22,7 @@ an operator greps for and a pager gateway forwards: `code:`, `stage:`, the `note
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from html import escape
@@ -29,6 +30,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 from apps.api.core import alarm_guide, brand, console_links
 from apps.api.core import email_layout as layout
+from apps.api.core.alarm_guide import clients_of
 from apps.api.core.logging import LOG_TIMEZONE, redact_mapping
 from apps.api.core.owner_text import counted
 
@@ -79,36 +81,72 @@ def _env_tag(app_env: str, service: str) -> str:
     return f"{brand.SLUG}/{app_env}/{service}"
 
 
+#: A console address or a runbook named in our own text, which a phone cannot open as it stands.
+#: One that goes on with a blank to fill in is left as it is: its first half is no page.
+_PLACE = re.compile(r"/admin(?:/[\w#?=.-]*\w)++(?!/?(?:<[a-z]|&lt;|\{))|runbooks/[\w-]+\.md")
+
+
+def _address(place: str) -> str:
+    if place.startswith("runbooks/"):
+        return console_links.runbook_link(place)
+    return f"{console_links.ADMIN_CONSOLE_BASE}{place}"
+
+
 _BOLD = re.compile(r"\*\*(.+?)\*\*")
+#: A mail app takes the backtick after an address for a part of it.
+_TICKED_ADDRESS = re.compile(r"`(https://[^`\s]+)`")
 _TICKED = re.compile(r"`([^`]+)`")
-#: A sentence ends at . ! or ? followed by space and a capital, a backtick or a bracket.
-_SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z`(])")
+
+
+def _linked(markup: str) -> str:
+    return _PLACE.sub(
+        lambda m: (
+            f'<a href="{_address(m.group())}" style="color:{brand.BRAND_STRONG}">{m.group()}</a>'
+        ),
+        markup,
+    )
 
 
 def _markdown_html(cell: str) -> str:
-    """The index's inline markdown (bold, backticks) as escaped HTML."""
+    """The index's inline markdown (bold, backticks) as escaped HTML, its places as links."""
     escaped = escape(cell)
     escaped = _BOLD.sub(r"<strong>\1</strong>", escaped)
-    return _TICKED.sub(lambda m: layout.inline_code(m.group(1)), escaped)
+    return _linked(_TICKED.sub(lambda m: layout.inline_code(m.group(1)), escaped))
 
 
 def _plain(cell: str) -> str:
     return cell.replace("**", "")
 
 
-def _steps(what_to_do: str) -> list[str]:
-    """The index's "What to do" cell as separate steps, one per sentence, bold dropped:
-    a step list is already the emphasis, and a bold span can straddle a sentence break."""
-    text = _plain(what_to_do).strip()
-    parts = [part.strip() for part in _SENTENCE_END.split(text) if part.strip()] if text else []
-    # Many rows open with a bare runbook path; as a step it needs a verb.
-    return [f"Follow {part}" if part.startswith("`runbooks/") else part for part in parts]
+def _addressed(text: str) -> str:
+    """The text part's own places: the whole address, which a mail app makes a link of."""
+    return _TICKED_ADDRESS.sub(r"\1", _PLACE.sub(lambda m: _address(m.group()), text))
 
 
 def _redacted(detail: str | None, ids: dict[str, str]) -> tuple[str, list[tuple[str, str]]]:
     safe = redact_mapping({"detail": detail or "", **ids})
     redacted_detail = str(safe.pop("detail", ""))
     return redacted_detail, [(str(key), str(value)) for key, value in sorted(safe.items())]
+
+
+def _client_lines(clients: Sequence[tuple[str, str]]) -> list[str]:
+    return [
+        line
+        for client_id, name in clients
+        for line in (f"Client: {name}", f"   {console_links.admin_client_link(client_id)}", "")
+    ]
+
+
+def _client_html(clients: Sequence[tuple[str, str]]) -> list[str]:
+    return [
+        layout.paragraph_html(
+            f'Client: <a href="{escape(console_links.admin_client_link(client_id), quote=True)}" '
+            f'style="color:{brand.BRAND_STRONG};font-weight:600">{escape(name)}</a>',
+            size=15,
+            margin=4,
+        )
+        for client_id, name in clients
+    ]
 
 
 def compose_alert(
@@ -121,9 +159,11 @@ def compose_alert(
     repeat_window_s: float,
     rate_budget_per_hour: float,
     reminder_every_s: float | None,
+    clients: Sequence[tuple[str, str]] = (),
 ) -> AlertEmail:
     """The onset or reminder mail for one alarm. `episode` is None when the alarm record
-    could not be read (the mail fails open and goes anyway); the timing then says so."""
+    could not be read (the mail fails open and goes anyway); the timing then says so. `clients`
+    is the (id, business name) of each client it is about whose name could be read."""
     code = notice.code
     severity: Severity = notice.severity
     summary = alarm_guide.summary_for(code)
@@ -135,7 +175,7 @@ def compose_alert(
     detail, ids = _redacted(notice.detail, notice.ids)
     link = console_links.ops_alerts_link()
 
-    steps = _steps(row.what_to_do) if row is not None else []
+    steps = alarm_guide.steps_for(code, clients_of(notice.ids))
     final_step = (
         f"Open {_OPS_ALERTS_LABEL} to see the full history and whether it is still happening."
     )
@@ -190,10 +230,11 @@ def compose_alert(
     lines = [f"{prefix.upper()} — {_env_tag(app_env, service)}", "", headline, ""]
     if summary is not None:
         lines += [summary.affects, ""]
+    lines += _client_lines(clients)
     if row is not None and row.meaning:
         lines += ["What happened", _plain(row.meaning), ""]
     lines.append("What to do now")
-    lines += [f"{n}. {step}" for n, step in enumerate([*steps, final_step], start=1)]
+    lines += [f"{n}. {_addressed(step)}" for n, step in enumerate([*steps, final_step], start=1)]
     lines += [f"   {link}", "", "When (IST)"]
     lines += [f"{label + ':':<13} {value}" for label, value in timing]
     if notes or dropped:
@@ -205,7 +246,7 @@ def compose_alert(
         lines += ["", "Reference ids"]
         lines += [f"{key}: {value}" for key, value in ids]
         if detail:
-            lines.append(f"detail:  {detail}")
+            lines.append(f"detail:  {_addressed(detail)}")
     lines += ["", "Technical"]
     lines += [f"{label + ':':<8} {value}" for label, value in technical]
     lines.append(f"Search the logs for code={code} for the full context.")
@@ -218,6 +259,7 @@ def compose_alert(
     body = [badges, layout.heading(headline)]
     if summary is not None:
         body.append(layout.paragraph(summary.affects, size=15, margin=4))
+    body += _client_html(clients)
     if row is not None and row.meaning:
         body += [
             layout.section_label("What happened"),
@@ -243,7 +285,7 @@ def compose_alert(
             body.append(layout.facts(ids, mono_values=True))
         if detail:
             body.append(layout.paragraph("Detail, redacted", size=12, margin=4))
-            body.append(layout.mono_block(detail))
+            body.append(_linked(layout.mono_block(detail)))
     body += [
         layout.divider(margin=18),
         layout.paragraph("Technical", color=brand.TEXT, size=13, margin=6),
@@ -259,7 +301,14 @@ def compose_alert(
     return AlertEmail(subject=subject, text=text, html=html)
 
 
-def compose_clear(episode: Any, *, app_env: str, status: str, recovered: bool) -> AlertEmail:
+def compose_clear(
+    episode: Any,
+    *,
+    app_env: str,
+    status: str,
+    recovered: bool,
+    clients: Sequence[tuple[str, str]] = (),
+) -> AlertEmail:
     """The one mail that ends an episode. `episode` is anything with `ClosedEpisode`'s attributes
     (the sweep passes its SQL row); `status` says WHY it is over.
 
@@ -297,6 +346,7 @@ def compose_clear(episode: Any, *, app_env: str, status: str, recovered: bool) -
         "",
         headline,
         "",
+        *_client_lines(clients),
         lead,
         "",
         "When (IST)",
@@ -314,6 +364,7 @@ def compose_clear(episode: Any, *, app_env: str, status: str, recovered: bool) -
         body=(
             layout.badge(word, tone="brand")
             + layout.heading(headline)
+            + "".join(_client_html(clients))
             + layout.paragraph(lead, margin=4)
             + layout.section_label("When (IST)")
             + layout.facts(timing)

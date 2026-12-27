@@ -3,6 +3,34 @@
 Symptom: a consumer complains they were called after opting out; a client forwards a
 complaint; or a TRAI/DLT escalation arrives naming a number and a date.
 
+## 0. Somebody is on the line, angry
+
+1. Say sorry, and take the number that was called. Promise only this: no client of ours will ring it
+   again.
+2. Console, **Messages > Do not call** (`/admin/ops/dnc`), **Add numbers**: the number, who asked, why.
+   It stands above every client's list, and the next call round already obeys it.
+3. Which client rang, and had the person said no before? No screen looks through all clients at once.
+   On the server, paste this and type the number when it asks:
+
+   ```sh
+   read -rp "Number, like +919876543210: " N; sudo -u postgres psql -d whyb -v n="$N" <<'SQL'
+   SELECT o.name AS client, c.direction, c.status, to_char(coalesce(c.started_at, c.created_at) AT TIME ZONE 'Asia/Kolkata', 'DD Mon YYYY HH24:MI') AS ist, c.id AS call FROM calls c JOIN organizations o ON o.id = c.tenant_id WHERE :'n' IN (c.to_e164, c.from_e164) ORDER BY c.created_at DESC LIMIT 20;
+   SELECT coalesce(o.name, 'every client') AS never_called_by, d.source, to_char(d.added_at AT TIME ZONE 'Asia/Kolkata', 'DD Mon YYYY HH24:MI') AS since FROM dnc_list d LEFT JOIN organizations o ON o.id = d.tenant_id WHERE d.phone_e164 = :'n';
+   SQL
+   ```
+
+   `outbound` is a call our side placed; `inbound`, the person rang. A call after the `since` of that
+   same client's line is a breach: go to §7.
+4. Tell that client the same day, and ask for its record that the person agreed to be called. If the
+   person wants their data gone, the client files it under **Data requests** in its own account; we may
+   not do it for them.
+5. A complaint that came through the phone company is on **To review > Complaints**, with its deadline:
+   `runbooks/carriers.md`, UCC complaints.
+
+The rest is the full inquiry, for a letter that needs a written answer.
+
+---
+
 This is the runbook where the answer is a **timeline**, not a fix. The first job is to
 establish what the system knew and when — because the difference between "the
 suppression was recorded and we dialled anyway" (a defect, and a serious one) and "the
@@ -204,7 +232,7 @@ registrar names a number, or we decide this platform will never call it again. I
 ops action: no client can create or remove a global entry, and a client who tries is
 refused by name (`dnc_global_entry`).
 
-**Console: Operations → Do-not-call list (`/admin/ops/dnc`).** Paste the numbers, pick
+**Console: Messages > Do not call (`/admin/ops/dnc`), Add numbers.** Paste the numbers, pick
 the source, write the reason, type ADD. The screen shows the whole list masked, and
 removing one takes its own typed confirmation (REMOVE) on that row. Use it rather than the
 requests below: it sends the confirmation headers for you, states the blast radius before
@@ -264,9 +292,8 @@ Treat as an incident.
 
 Symptom: a client's PROMOTIONAL campaign is refused at launch or mid-dispatch with
 `national_dnd_scrub_missing`, `national_dnd_scrub_expired` or
-`national_dnd_scrub_incomplete`. This is the one procedure in this file that has **no
-console screen and deliberately will not get one** — see the decision log — because the
-work happens on somebody else's platform and only the last step is ours.
+`national_dnd_scrub_incomplete`. The work happens on somebody else's platform and only the last
+step is ours: the client's page, **Compliance > DND scrub**.
 
 **Before anything: is this even possible today?** Running a scrub needs a login to an
 access provider's DLT platform, which comes with the Registered Telemarketer registration
@@ -292,9 +319,9 @@ scrub anyway would be evidence of something that did not happen.
    produced** — a scrub run this morning does not cover tomorrow's dialling, which is why
    the gate is on the dispatch tick as well as on launch.
 
-3. **Record it against the campaign it covers.** `admin:tenants`, step-up confirmed, and
-   the confirmation is bound to the campaign id so a header captured for one campaign
-   cannot green-light another:
+3. **Record it against the campaign it covers**, on the client's **DND scrub** page. The request
+   behind it, for when the console is down (the confirmation is bound to the campaign id, so one
+   campaign's cannot open another):
 
    ```
    POST /v1/admin/tenants/{tenant_id}/campaigns/{campaign_id}/preference-scrub

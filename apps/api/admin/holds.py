@@ -49,7 +49,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from datetime import datetime
-from typing import Final
+from typing import Final, Literal
 from uuid import UUID
 
 from sqlalchemy import text
@@ -65,6 +65,8 @@ class TenantHolds:
 
     # The gates' own rule names, in the order they are asked. Empty = nobody is waiting.
     rules: tuple[str, ...]
+    # Papers to judge wait on us; none filed, or refused ones, wait on the client.
+    waiting_on: Literal["whyb", "client"] = "whyb"
 
     @property
     def held(self) -> bool:
@@ -100,7 +102,11 @@ def _holds(record: KycRecord) -> TenantHolds:
     blockers = (kyc_rule(record),)
     # `blocker[0]` is the rule name; `blocker[1]` is the client-facing reason, which
     # stops here.
-    return TenantHolds(rules=tuple(blocker[0] for blocker in blockers if blocker is not None))
+    filed = record.recorded and record.status in ("submitted", "in_review")
+    return TenantHolds(
+        rules=tuple(blocker[0] for blocker in blockers if blocker is not None),
+        waiting_on="whyb" if filed else "client",
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,6 +122,7 @@ class HeldTenant:
     # question (a KYC record filed later does not restart the account's wait).
     signed_up_at: datetime
     rules: tuple[str, ...]
+    waiting_on: Literal["whyb", "client"]
 
 
 # The self-serve tiers only. Since D-692 `kyc_blocker` applies to every tier, but a
@@ -181,6 +188,7 @@ async def held_tenants(directory: AsyncSession) -> list[HeldTenant]:
                 plan_tier=str(org[3]),
                 signed_up_at=org[4],
                 rules=holds.rules,
+                waiting_on=holds.waiting_on,
             )
         )
     return queue

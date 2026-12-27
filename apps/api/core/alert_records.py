@@ -53,12 +53,14 @@ from __future__ import annotations
 
 import json
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
 import uuid_utils
 
+from apps.api.core.alarm_guide import clients_of
 from apps.api.core.logging import get_logger, redact_mapping
 
 log = get_logger("whyb.alert")
@@ -236,6 +238,43 @@ def mark_emailed(alert_id: str) -> None:
         log.warning("alert_mark_emailed_failed", extra={"error": type(exc).__name__})
 
 
+def named_clients(ids: Mapping[str, object] | None) -> list[tuple[str, str]]:
+    """The clients an alarm's ids name, each with its business name, for the mail about them. A
+    client that is gone, an id that is none and a database that does not answer are simply
+    absent: the mail goes."""
+    dsn = sync_dsn()
+    wanted = [found for raw in clients_of(ids or {}) if (found := _uuid(raw)) is not None]
+    if not dsn or not wanted:
+        return []
+    names: list[tuple[str, str]] = []
+    try:
+        import psycopg
+
+        with psycopg.connect(dsn, **_CONNECT_KWARGS) as conn:
+            for tenant_id in wanted:
+                # Each under its own row security, and in a transaction so that a pooled
+                # connection does not keep the setting.
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT set_config('app.tenant_id', %(id)s, true)", {"id": tenant_id}
+                    )
+                    row = conn.execute(
+                        "SELECT name FROM organizations WHERE id = %(id)s", {"id": tenant_id}
+                    ).fetchone()
+                if row is not None:
+                    names.append((tenant_id, str(row[0])))
+    except Exception as exc:
+        log.warning("alert_client_unnamed", extra={"error": type(exc).__name__})
+    return names
+
+
+def _uuid(raw: str) -> str | None:
+    try:
+        return str(uuid.UUID(raw))
+    except ValueError:
+        return None
+
+
 _LAST_MAILED = """
 SELECT extract(epoch FROM now() - max(emailed_at)) FROM platform_alerts
 WHERE fingerprint = %(fingerprint)s AND emailed
@@ -264,7 +303,7 @@ def last_mailed_age_s(fingerprint: str) -> float | None:
 _CLOSE_OPEN = """
 UPDATE platform_alerts SET cleared_at = now()
 WHERE fingerprint = %(fingerprint)s AND cleared_at IS NULL
-RETURNING code, stage, severity, service, occurrences, emailed, first_seen_at, last_seen_at
+RETURNING code, stage, severity, service, occurrences, emailed, first_seen_at, last_seen_at, ids
 """
 
 
@@ -280,6 +319,7 @@ class ClosedEpisode:
     emailed: bool
     first_seen_at: datetime
     last_seen_at: datetime
+    ids: Mapping[str, object]
 
 
 def close_open(fingerprint: str) -> ClosedEpisode | None:
@@ -315,6 +355,7 @@ def close_open(fingerprint: str) -> ClosedEpisode | None:
         emailed=bool(row[5]),
         first_seen_at=row[6],
         last_seen_at=row[7],
+        ids=row[8] or {},
     )
 
 
@@ -360,6 +401,7 @@ __all__ = [
     "forget_all",
     "last_mailed_age_s",
     "mark_emailed",
+    "named_clients",
     "record",
     "sync_dsn",
 ]

@@ -16,7 +16,10 @@ import {
 } from "@/lib/api/platformActivity";
 import { plainWords } from "@/lib/plainWords";
 
-const SOMEBODY = "An admin no longer here";
+/** A failed sign-in has no known author, and an admin who was removed has no name left. */
+function somebody(entry: PlatformActivityEntry): string {
+  return entry.actor_label ?? (entry.action.startsWith("auth.") ? "Not known who" : "An admin no longer here");
+}
 
 /** "platform.config_set" reads "Config set": the row says where it happened by being here. */
 export function actWords(action: string): string {
@@ -44,7 +47,7 @@ export function PlatformActivityPanel({ access }: { access: OpsAccess }) {
       tone="compliance"
       icon={ScrollText}
       read={activity.error && !page ? "failed" : page ? "read" : "reading"}
-      value={newest ? `Last: ${newest.actor_label ?? SOMEBODY}, ${formatIST(newest.at)}` : "Nothing yet"}
+      value={newest ? `Last: ${somebody(newest)}, ${formatIST(newest.at)}` : "Nothing yet"}
     >
       {!page ? (
         activity.error ? (
@@ -67,7 +70,7 @@ export function PlatformActivityPanel({ access }: { access: OpsAccess }) {
                   </p>
                   {entry.reason && <p className="text-body text-ink-muted [overflow-wrap:anywhere]">“{entry.reason}”</p>}
                   <p className="text-meta text-ink-muted">
-                    {entry.actor_label ?? SOMEBODY} · {formatIST(entry.at, { year: true })}
+                    {somebody(entry)} · {formatIST(entry.at, { year: true })}
                   </p>
                 </li>
               ))}

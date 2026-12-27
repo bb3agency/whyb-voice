@@ -3,6 +3,26 @@
 **Symptom**: `scripts/vps-deploy.sh` printed the `DEPLOY FAILED` banner, or the Deploy
 workflow is red.
 
+## 0. From your phone: a release went live and something is broken
+
+Go back to the release before. No server and no terminal, only some minutes of waiting:
+
+1. GitHub, the repository, **Actions**, **Deploy**. The newest run is the release that broke it. Open the
+   last green one BEFORE it and copy its commit (seven letters and numbers beside the branch name).
+2. Back on **Deploy**, **Run workflow**:
+   - *Use workflow from*: **Branch: production**. With any other branch (it opens on `main`) the run is
+     skipped at once and nothing changes.
+   - *ROLLBACK: deploy this exact commit*: paste it. Leave the rest as it is.
+   - **Run workflow**. If GitHub asks for a review of `production`, approve it.
+3. When the run is green, open `app.whybvoice.com` and ring one of our numbers.
+4. Nothing is deployed by itself from then on, on purpose, until somebody puts the fixed release live the
+   same way or runs `git -C /var/www/whyb checkout production` on the server.
+
+Not to a commit from before 25 Dec 2026 (§4c). If it is the calls that broke and not the site, go back with
+the call loop as well: `voice-worker.md`, "Roll back".
+
+---
+
 **Read the banner first.** It names the STEP. This runbook is ordered by that step,
 because the recovery for a failed build and a failed container swap are not the same
 procedure and doing the wrong one is how a red deploy becomes an outage.
@@ -307,8 +327,7 @@ is the whole rollback, and it replaced the two-command form (`git checkout` then
 `--all --no-pull`) when the deploy workflow needed to reach it. It refuses a branch or tag
 name: a ref names whatever it points at when the line runs.
 
-**You do not need this shell.** The same rollback runs from GitHub → Actions → Deploy →
-*Run workflow* with `commit_sha` set to the previous sha (DEPLOYMENT §3b), which is the
+**You do not need this shell.** The same rollback runs from GitHub (§0, DEPLOYMENT §3b), which is the
 faster path when SSH is the thing that is slow.
 
 **The tree stays detached on purpose**, so the next automatic deploy REFUSES instead of

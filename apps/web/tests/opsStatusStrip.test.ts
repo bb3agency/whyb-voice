@@ -45,5 +45,6 @@ describe("the ops status strip", () => {
     expect(driftFact({ ...DRIFT, never_checked: 5, in_sync: 65 })).toEqual({ value: "5 not checked", tone: "unknown" });
     expect(driftFact({ ...DRIFT, out_of_sync: 2, in_sync: 68 })).toEqual({ value: "2", tone: "warn" });
     expect(driftFact(DRIFT)).toEqual({ value: "None", tone: "ok" });
+    expect(driftFact({ ...DRIFT, live_agents: 0, in_sync: 0 })).toEqual({ value: "None to check", tone: "ok" });
   });
 });

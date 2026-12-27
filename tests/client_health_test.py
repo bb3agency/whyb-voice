@@ -58,10 +58,12 @@ from apps.api.admin.health import (
 from apps.api.billing.service import current_billing_month
 from apps.api.billing.trials import start_trial
 from apps.api.core.errors import ProblemError
+from apps.api.core.loadshed import PlatformStatus
 from apps.api.core.rbac import MUTATING_PERMISSIONS, iter_api_routes
 from apps.api.core.redis import get_redis
 from apps.api.db.base import uuid7
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
+from apps.api.legal.readiness import account_readiness
 from apps.api.main import app
 from apps.api.notifications.email_events import Outcome, apply_outcome
 from httpx import ASGITransport, AsyncClient
@@ -658,6 +660,36 @@ async def test_a_client_our_emails_do_not_reach_is_on_the_board() -> None:
     signal = _signal(await _judge(account), "emails_bouncing")
     assert signal is not None
     assert (signal.severity, signal.count, signal.waiting_on) == ("warn", 1, "client")
+
+
+@pytest.mark.parametrize(
+    ("status", "ours"), [("submitted", True), ("rejected", False), ("expired", False)]
+)
+async def test_papers_we_sent_back_wait_on_the_client(status: str, ours: bool) -> None:
+    """The board and the client's own checklist said they were ours to judge."""
+    account = await _account()
+    await _make_outbound(account)
+    async with tenant_session(account.tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO kyc_records (id, tenant_id, status, rejection_reason, submitted_at, "
+                "created_at, updated_at) VALUES (:id, :tid, :status, :why, now(), now(), now())"
+            ),
+            {
+                "id": uuid.uuid4(),
+                "tid": account.tenant_id,
+                "status": status,
+                "why": "The PAN card is not the owner's" if status == "rejected" else None,
+            },
+        )
+        row = await tenant_health(session, account=account)
+        shown = await account_readiness(
+            session, tenant_id=account.tenant_id, platform=PlatformStatus("normal", False)
+        )
+    signal = _signal(row, "outbound_blocked" if ours else "outbound_waiting_on_client")
+    assert signal is not None and "kyc_not_verified" in signal.causes
+    (papers,) = [each for each in shown.rows if each.rule == "kyc_not_verified"]
+    assert papers.actor == ("whyb" if ours else "client")
 
 
 def test_who_clears_each_cause() -> None:

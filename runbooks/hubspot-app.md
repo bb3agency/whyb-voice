@@ -36,8 +36,8 @@ developer-platform/build-apps/app-configuration and …/create-an-app (read 18 D
    create a project, stop: it is signed in to another account, or the project name changed.
 5. `hs project open` → the app **WHYB Voice** under Project Components → **Auth** tab.
    Under Client credentials copy the **Client ID** and **Client secret**.
-6. Ops console → Integrations → CRM: save **HubSpot OAuth client ID**, the client secret,
-   and **HubSpot OAuth redirect URL** = `https://app.whybvoice.com/oauth/callback/hubspot`.
+6. Admin console, **Settings > Platform configuration**: under Integrations, CRM save **HubSpot OAuth
+   client ID**, under Keys the client secret, and **HubSpot OAuth redirect URL** = `https://app.whybvoice.com/oauth/callback/hubspot`.
 7. Test on a HubSpot portal of your own: Integrations → HubSpot →
    **Connect HubSpot** → choose the portal → allow → **Test** ("connected and we can read
    it"). Add a "Save to CRM" action on a test agent, call it twice: one contact, updated

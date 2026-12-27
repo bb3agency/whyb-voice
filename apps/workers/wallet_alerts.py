@@ -59,6 +59,7 @@ from sqlalchemy import text
 from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.billing.display import display_count, display_inr
+from apps.api.billing.dispute_hold import dispute_hold_active
 from apps.api.billing.rates import PREPAID_TIERS
 from apps.api.billing.service import (
     WALLET_LEVEL_EMPTY,
@@ -119,6 +120,7 @@ def compose(
     business: str,
     slug: str,
     switch_off: str | None = None,
+    payment_disputed: bool = False,
 ) -> Email:
     """The email, in a business owner's words. `switch_off` is how an owner whose own number
     forwards to ours ends that: with no credit, everybody who rings their shop hears the apology.
@@ -151,8 +153,12 @@ def compose(
             "ones, and the incoming ones your agents were answering.",
             "People ringing you now hear a short apology asking them to try again later. It "
             "gives no reason and says nothing about your account.",
-            "Add credit and both start again straight away. There is nothing else to do and "
-            "nobody to call.",
+            # Credit does not lift the pause a dispute puts on outgoing calls (D-699).
+            "Add credit and your agents answer again straight away. Outgoing calls stay "
+            "paused until the bank decides the disputed payment."
+            if payment_disputed
+            else "Add credit and both start again straight away. There is nothing else to do "
+            "and nobody to call.",
         ]
     else:
         subject = f"Your calling credit is low: {money} left"
@@ -240,6 +246,7 @@ async def notify_low_balance(ctx: dict[str, Any], payload: dict[str, Any]) -> st
         # when they are not, the client has just topped up and the larger runway is the
         # true one.
         address = await account_alert_address(session, tenant_id=tenant_id)
+        disputed = await dispute_hold_active(session, tenant_id=tenant_id)
         runway = await tier_minutes(session, tenant_id=tenant_id) if row is not None else ()
         switch_off = await switch_off_words(session)
     if row is None:
@@ -263,6 +270,7 @@ async def notify_low_balance(ctx: dict[str, Any], payload: dict[str, Any]) -> st
         business=str(business),
         slug=str(slug),
         switch_off=switch_off,
+        payment_disputed=disputed,
     )
     transport = get_transport(EmailPurpose.BILLING)
     # OFF THE EVENT LOOP (`notifications._send_email`'s finding, D-159's class): the SMTP

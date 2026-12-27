@@ -540,6 +540,16 @@ describe("the credits screen", () => {
     );
   });
 
+  it("does not say a trial's calls stop: nothing of a trial is paid from the wallet", async () => {
+    await render({
+      [CREDITS_READ]: credits({ balance_inr: "0.00", is_low: true, entries: [] }),
+      [TENANT_PATH]: { ...tenant(), minutes_left: null, credit_inr: "0.00" },
+    });
+
+    await screen.findByText("No minutes during a trial: the calling is on us.");
+    expect(document.body.textContent).not.toContain("low-balance line");
+  });
+
   it("disables the write, with its reason, for a session that may not make it", async () => {
     await render({
       [ADMIN_ME_PATH]: { ...ME, permissions: ["org:read", "billing:read"] },

@@ -60,6 +60,7 @@ from apps.api.compliance.autodialer import (
     outbound_in_use,
     outbound_presented_numbers,
 )
+from apps.api.compliance.kyc import SENT_BACK, read_kyc
 from apps.api.compliance.preference_scrub import campaigns_awaiting_scrub
 from apps.api.compliance.regulated_caller import (
     REGULATED_NUMBER_REMEDIATION,
@@ -71,7 +72,7 @@ from apps.api.compliance.service import (
     SPEND_CAP_REASON,
     account_stopped_blocker,
     credits_exhausted,
-    kyc_blocker,
+    kyc_rule,
     outbound_pledge_blocker,
     spend_capped,
 )
@@ -203,12 +204,9 @@ ROW_COPY: dict[str, _Copy] = {
         next_step="The account owner reads and accepts the new version on Verify your business.",
     ),
     "kyc_not_verified": _Copy(
-        title="Business verification not cleared",
+        title="Business papers in review",
         actor="whyb",
-        next_step=(
-            "The Verify your business page says which state it is in and whether we owe "
-            "you a review or you owe us a correction."
-        ),
+        next_step="Nothing to do at your end. We have the papers and will tell you the outcome.",
     ),
     "tm_registration_missing": _Copy(
         title="WHYB Voice's telemarketer registration",
@@ -303,6 +301,12 @@ _UNKNOWN = _Copy(
 
 #: The same rule when the limit reached is the one WE set: the client's own limit cannot go
 #: above it, so "raise the cap" is a step they cannot take.
+#: `kyc_not_verified` for papers we refused, or that lapsed: the next step is the business's own.
+_PAPERS_SENT_BACK = _Copy(
+    title="Business papers to send again",
+    actor="client",
+    next_step="Open Verify your business, put right what our review said, and send them again.",
+)
 _OUR_LIMIT = _Copy(
     title="Monthly spending limit reached",
     actor="whyb",
@@ -376,9 +380,11 @@ async def account_readiness(
     if regulated is not None and await outbound_in_use(session):
         rows.append(_row(*regulated))
 
-    blocked_on_kyc = await kyc_blocker(session, tenant_id=tenant_id)
+    papers = await read_kyc(session, tenant_id=tenant_id)
+    blocked_on_kyc = kyc_rule(papers)
     if blocked_on_kyc is not None:
-        rows.append(_row(*blocked_on_kyc))
+        sent_back = blocked_on_kyc[0] == "kyc_not_verified" and papers.status in SENT_BACK
+        rows.append(_row(*blocked_on_kyc, _PAPERS_SENT_BACK if sent_back else None))
 
     # D-692: the no-cold-calls pledge, where the DLT entity chain used to be.
     unpledged = await outbound_pledge_blocker(session, tenant_id=tenant_id)

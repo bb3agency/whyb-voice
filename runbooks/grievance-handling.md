@@ -50,9 +50,9 @@ this is the cheapest unmet statutory obligation, `docs/legal/LAUNCH-CHECKLIST.md
 3. **Classify** — is it (a) a service complaint, (b) a data-principal rights request, or
    (c) a telecom/consent complaint (DND, a call they did not consent to)? Route:
    - (b) erasure → the product path, §3 below.
-   - (b) access / correction / withdrawal → `apps/api/compliance/export.py` (access),
-     the lead-edit path (correction of a lead), `apps/api/compliance/optout.py`
-     (withdrawal); a transcript/recording is a record of an event and is not corrected
+   - (b) access / correction / withdrawal → the client's own **Data requests** page (see their data,
+     correct it) and **Do not call** page (withdrawal). We may not file these for a client from
+     view-as: ask its owner, who has 90 days and is reminded; a transcript/recording is a record of an event and is not corrected
      (DP-6 — this is a founder+counsel decision recorded in ROADMAP, not a gap to code).
    - (c) → `runbooks/dnc-complaint.md`.
    - **The rights request is usually the CLIENT's to answer, not ours** — for caller data
@@ -65,6 +65,7 @@ this is the cheapest unmet statutory obligation, `docs/legal/LAUNCH-CHECKLIST.md
 
 ## 3. Erasure (the one track that is a product feature)
 
+The client's owner files it: **Data requests**, erase their data (type ERASE). Behind the button,
 `POST /v1/compliance/deletion-requests` → transactional outbox → the worker locates by
 phone across calls, turns, extractions, leads, recordings, engine payloads and searches
 the knowledge base, writes the proof JSON, and returns a certificate. See

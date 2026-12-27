@@ -91,6 +91,30 @@ def test_the_mail_leads_with_what_happened_who_is_affected_and_what_to_do() -> N
     assert "Action needed" in seen
 
 
+def test_the_places_a_step_names_open_from_a_phone() -> None:
+    """A runbook's path and a console address in our own words were plain text, so at three at
+    night the founder had a file name and nowhere to open it."""
+    client = "019f5f1e-0000-7000-8000-000000000001"
+    message = _compose(
+        _notice(
+            code="razorpay_money_unapplied",
+            ids={"tenant_id": client},
+            detail="Reconcile it by hand: runbooks/topup-payments.md, then /admin/payments.",
+        )
+    )
+    wallet = f"{console_links.ADMIN_CONSOLE_BASE}/admin/tenants/{client}/credits"
+    runbook = f"{console_links.RUNBOOKS_BASE}runbooks/topup-payments.md"
+    payments = f"{console_links.ADMIN_CONSOLE_BASE}/admin/payments"
+    for address in (wallet, runbook, payments):
+        assert f'href="{address}"' in message.html
+        assert address in message.text
+    assert "`https://" not in message.text
+    # Nobody to fill the blank in with: half an address is not made a link.
+    unnamed = _compose(_notice(code="razorpay_money_unapplied", ids={}))
+    assert "/admin/tenants/&lt;" in unnamed.html
+    assert f'href="{console_links.ADMIN_CONSOLE_BASE}/admin/tenants"' not in unnamed.html
+
+
 def test_the_technical_lines_keep_their_greppable_shape() -> None:
     text = _compose().text
     for line in (f"code:    {CODE}", "stage:   CORE_LOGIC", "severity: page", "service: api"):

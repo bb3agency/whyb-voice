@@ -147,7 +147,7 @@ export function checkoutUnavailableProblem(): ApiProblem {
  * The vendor's `error.description` is not shown and is not logged. It is a third-party
  * string of unknown wording rendered to a client of a client, which is the same judgement
  * `payment_capability().reason` makes on the server ("an authored code naming OUR
- * configuration state — never a vendor error string", runbooks/topup-payments.md §1), and
+ * configuration state — never a vendor error string", runbooks/topup-payments.md B1), and
  * the same one `engine/` makes about vendor payloads. It would also be the one place a
  * payment identifier could reach a log line (hard rule 6).
  *

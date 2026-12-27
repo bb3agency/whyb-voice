@@ -943,6 +943,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "payment_dispute_opened": "page",
     "platform_fee_payment_disputed": "page",
     "payment_dispute_action_required": "page",
+    # The last days of a dispute nobody has answered: silence loses the money.
+    "payment_dispute_due_soon": "page",
     # The webhook leg lost a delivery and reconciliation recorded it: the money is right,
     # the webhook set-up needs a look.
     "razorpay_reconciliation_credited": "attention",
@@ -1383,6 +1385,46 @@ MAIL_AT_MOST_EVERY_S: dict[str, float] = {
 }
 
 
+#: ONE MAIL EACH: a `page` about one thing among several of its kind, and the id it is told apart
+#: by. Every other code is one condition, however many clients meet it: its repeats are counted on
+#: the open episode and mailed once (D-591). Two disputes or two refunds that failed are not one
+#: condition. Each waits for an answer of its own, so counted on the first the second would reach
+#: nobody, and `/admin/ops/alerts` would show only one of the two clients. The id becomes the
+#: episode, unless the call names one itself. Only for what a person must do for that one client:
+#: a fault that stops many at once stays one mail, or it would use up the hourly mails of the rest.
+#: `tests/alarm_about_one_client_test.py` refuses an entry whose calls do not pass its id.
+ONE_MAIL_EACH: dict[str, str] = {
+    # Money of one client that a person has to look at.
+    "payment_dispute_opened": "dispute_id",
+    "payment_dispute_action_required": "dispute_id",
+    "payment_dispute_due_soon": "dispute_id",
+    "platform_fee_payment_disputed": "dispute_id",
+    "platform_fee_paid_twice": "payment_id",
+    "platform_fee_payment_unmatched": "payment_id",
+    "payment_on_closed_account": "payment_id",
+    "auto_recharge_capture_unplaced": "payment_id",
+    "razorpay_money_unapplied": "payment_id",
+    "razorpay_refund_failed": "refund_id",
+    "razorpay_refund_unsettled": "tenant_id",
+    # One client's calls, stopped or taken wrongly, until a person acts.
+    "campaign_complaint_spike": "campaign_id",
+    "carrier_number_papers_suspended": "tenant_id",
+    "carrier_account_disabled": "tenant_id",
+    "carrier_account_missing": "tenant_id",
+    "number_bought_but_not_recorded": "tenant_id",
+    "inbound_truthful_answer_silence_unsupported": "agent_id",
+    "agent_line_broken": "agent_id",
+    "healer_line_relapsed": "agent_id",
+    "healer_line_hold_failed": "agent_id",
+    "healer_carrier_forward_not_restored": "number_id",
+    "healer_needs_person": "incident_id",
+    # One client's data and what the law asks of us about it.
+    "retention_below_trai_floor": "tenant_id",
+    "supermemory_index_purge_failed": "tenant_id",
+    "tenant_erasure_mark_failed": "request_id",
+}
+
+
 def mail_at_most_every(code: str) -> float | None:
     """This code's shortest gap between two onset mails, or None (every onset mails)."""
     return MAIL_AT_MOST_EVERY_S.get(code)
@@ -1424,6 +1466,7 @@ __all__ = [
     "DEFAULT_SEVERITY",
     "EMAILED_SEVERITIES",
     "MAIL_AT_MOST_EVERY_S",
+    "ONE_MAIL_EACH",
     "REPEAT_WHILE_OPEN_S",
     "SEVERITIES",
     "Severity",

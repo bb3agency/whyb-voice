@@ -186,6 +186,19 @@ async def test_a_refusal_keeps_the_account_in_the_queue_and_names_the_refusal() 
     assert row["holds"] == ["kyc_not_verified"]
 
 
+async def test_only_papers_to_judge_wait_on_us() -> None:
+    """Papers we sent back were counted as ours to look at for as long as the client was slow."""
+    whose = {}
+    for status in ("nothing filed", "submitted", "rejected"):
+        org = await _tenant("self_serve")
+        if status != "nothing filed":
+            await _record_kyc(org, status=status)
+        row = _row(await _queue(), org)
+        assert row is not None
+        whose[status] = row["waiting_on"]
+    assert whose == {"nothing filed": "client", "submitted": "whyb", "rejected": "client"}
+
+
 async def test_clearing_the_gate_takes_the_account_off_the_queue() -> None:
     """The queue empties itself. A work list that keeps finished work is one an operator
     stops reading."""
@@ -237,7 +250,15 @@ async def test_the_queue_lists_accounts_and_never_a_person() -> None:
 
     row = _row(response, org)
     assert row is not None
-    assert set(row) == {"tenant_id", "name", "slug", "plan_tier", "signed_up_at", "holds"}
+    assert set(row) == {
+        "tenant_id",
+        "name",
+        "slug",
+        "plan_tier",
+        "signed_up_at",
+        "holds",
+        "waiting_on",
+    }
 
 
 # ------------------------------------------------------------------------ hard rule 1

@@ -21261,6 +21261,11 @@ export interface components {
              */
             first_seen_at: string;
             /**
+             * Headline
+             * @description The alarm in plain words, where it has any.
+             */
+            headline?: string | null;
+            /**
              * Id
              * Format: uuid
              */
@@ -21285,6 +21290,11 @@ export interface components {
             severity: "page" | "attention" | "record";
             /** Stage */
             stage: string;
+            /**
+             * What To Do
+             * @description What the alarm index says to do, one step each.
+             */
+            what_to_do?: string[];
         };
         /** AlertKindOut */
         AlertKindOut: {
@@ -33105,6 +33115,12 @@ export interface components {
              * Format: uuid
              */
             tenant_id: string;
+            /**
+             * Waiting On
+             * @description Who clears it: we judge the papers, or the client files or corrects them.
+             * @enum {string}
+             */
+            waiting_on: "whyb" | "client";
         };
         /** HolderDiagnosisOut */
         HolderDiagnosisOut: {

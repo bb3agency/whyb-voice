@@ -114,6 +114,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Literal
 
 from apps.api.core.alarm_severity import (
+    ONE_MAIL_EACH,
     Severity,
     is_emailed,
     mail_at_most_every,
@@ -209,8 +210,9 @@ def alert(
     `episode` splits ONE code into independent conditions — `ai_provider_degraded` for
     copilot/google and for embeddings/azure_openai are two outages with two onsets and two
     clears. It extends the fingerprint (`stage:code:episode`) everywhere the fingerprint is
-    the key: suppression, the shared window and the `platform_alerts` episode. It must be
-    a value of OURS from a small closed set; it is never redacted because it is never data.
+    the key: suppression, the shared window and the `platform_alerts` episode. It must be a
+    value of OURS or a vendor's id for a thing, never a caller's data: it is not redacted.
+    A code in `alarm_severity.ONE_MAIL_EACH` takes it from the id that table names.
     """
     severity = severity_of(code)
     scope = _alert_scope.get()
@@ -372,6 +374,8 @@ def _dispatch(
         # Reached from inside the delivery path. The log line above already happened;
         # queueing here is how a broken transport becomes an infinite loop.
         return
+    if episode is None and code in ONE_MAIL_EACH:
+        episode = ids.get(ONE_MAIL_EACH[code]) or None
     fingerprint = f"{stage}:{code}" if episode is None else f"{stage}:{code}:{episode}"
     verdict = _admit(fingerprint, code, severity)
     if verdict is None:
@@ -707,7 +711,7 @@ def _handle_resolve(notice: AlertNotice) -> None:
     first notice back.
     """
     from apps.api.core.alert_email import compose_clear
-    from apps.api.core.alert_records import close_open
+    from apps.api.core.alert_records import close_open, named_clients
     from apps.api.core.settings import get_settings
 
     _forget(notice.fingerprint)
@@ -723,6 +727,7 @@ def _handle_resolve(notice: AlertNotice) -> None:
         app_env=get_settings().app_env,
         status="the condition reported recovery",
         recovered=True,
+        clients=named_clients(closed.ids),
     )
     _local.delivering = True
     try:
@@ -836,6 +841,7 @@ def _compose(notice: AlertNotice, outcome: RecordOutcome | None) -> AlertEmail:
     from datetime import UTC, datetime
 
     from apps.api.core.alert_email import EpisodeView, compose_alert
+    from apps.api.core.alert_records import named_clients
     from apps.api.core.settings import get_settings
 
     episode = None
@@ -859,6 +865,7 @@ def _compose(notice: AlertNotice, outcome: RecordOutcome | None) -> AlertEmail:
         repeat_window_s=ALERT_REPEAT_INTERVAL_S,
         rate_budget_per_hour=ALERT_BUDGET_PER_HOUR,
         reminder_every_s=repeat_while_open(notice.code),
+        clients=named_clients(notice.ids),
     )
 
 

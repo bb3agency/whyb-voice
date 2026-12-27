@@ -22,7 +22,7 @@ Commands run on the server, logged in as `d_user`. Each is safe to run again.
 
 **Steps 1 to 6 are now `founder-go-live.md`, section A.** The loop runs on Pipecat Cloud (D-1133), so the
 server steps that stood here (start the loop, open `voice.whybvoice.com`) are not needed; they stay in
-`voice-worker.md`, "Start it on our own server".
+`voice-worker.md`, "A server of its own".
 
 - [ ] **7. Numbers.** Admin, New numbers: file the papers for our own number and each client's.
       - Choose **Our own call loop** under "Get new numbers on" if it offers a choice.

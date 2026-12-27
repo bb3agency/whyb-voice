@@ -7,7 +7,7 @@ be given up; the alarms
 ## What a hold is
 
 A client is **stopped** when its account is closed, or its prepaid wallet has been below zero
-for `number_hold_after_negative_days` (Ops console → Billing → Payments; default 7, proposed and
+for `number_hold_after_negative_days` (Settings > Platform configuration, Billing and pricing, "Days below zero before numbers are held"; default 7, proposed and
 not confirmed by the founder). A wallet below zero during an active trial stops nothing.
 
 **A bank dispute (D-1220).** While credit held for a payment dispute is all that keeps the

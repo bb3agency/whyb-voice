@@ -18,7 +18,7 @@ import { clientConsoleUrl } from "@/lib/consoleOrigin";
  * they have none left, or out. The login itself still works, so signing in again only led back here.
  */
 export function ClosedAccountWaysOn() {
-  const own = useUnscopedMe();
+  const own = useUnscopedMe({ askAgain: false });
   const code = own.error instanceof ApiProblem ? own.error.code : null;
   const hasAnother = Boolean(own.data?.organization) || code === "org_required";
   return (

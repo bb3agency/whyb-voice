@@ -235,7 +235,7 @@ describe("an account that may not use a screen", () => {
 });
 
 describe("how many wait", () => {
-  const HELD = [1, 2].map((n) => ({ tenant_id: `t${n}`, name: `Client ${n}`, slug: `c${n}`, signed_up_at: null, holds: [] }));
+  const HELD = [1, 2].map((n) => ({ tenant_id: `t${n}`, name: `Client ${n}`, slug: `c${n}`, signed_up_at: null, holds: [], waiting_on: "whyb" }));
   const REVIEWS = [{ tenant_id: "t9", name: "Client 9", submitted_at: null }];
 
   it("is summed on To review and stands on each tab", async () => {
@@ -246,11 +246,35 @@ describe("how many wait", () => {
     expect(tabs("To review").getByRole("link", { name: /^Identity/ }).textContent).toBe("Identity1");
   });
 
+  it("has the complaints that need their proof and the disputes the bank wants answered", async () => {
+    pathname = "/admin/holds";
+    await renderShell(SUPERADMIN, {
+      "/v1/admin/call-complaints": [
+        { id: "u1", status: "open" },
+        { id: "u2", status: "rejected" },
+        { id: "u3", status: "submitted" },
+      ],
+      "/v1/admin/payments/disputes?limit=200&include_closed=false": [
+        { dispute_id: "d1", status: "open", action_required: false },
+        { dispute_id: "d2", status: "under_review", action_required: false },
+      ],
+    });
+    await waitFor(() => expect(menu().getByRole("link", { name: /To review/ }).textContent).toBe("To review2"));
+    expect(tabs("To review").getByRole("link", { name: /^Complaints/ }).textContent).toBe("Complaints2");
+    expect(menu().getByRole("link", { name: /Money/ }).textContent).toBe("Money1");
+  });
+
   it("counts the alarms that ask for somebody, and not the ones only noted", async () => {
     pathname = "/admin/ops";
     await renderShell();
     await waitFor(() => expect(tabs("Operations").getByRole("link", { name: /Alerts/ }).textContent).toBe("Alerts2"));
     expect(menu().getByLabelText("2 waiting").closest("a")?.getAttribute("href")).toBe("/admin/ops");
+  });
+
+  it("has the problems the healer gave to a person on the healer's own tab", async () => {
+    pathname = "/admin/ops";
+    await renderShell(SUPERADMIN, { "/v1/ops/healer": { escalated_incidents: 3 } });
+    await waitFor(() => expect(tabs("Operations").getByRole("link", { name: /^Auto-healer/ }).textContent).toBe("Auto-healer3"));
   });
 
   it("says nothing for a list that did not load: never a zero", async () => {

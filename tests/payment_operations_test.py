@@ -449,6 +449,43 @@ async def test_a_dispute_first_seen_as_lost_is_debited_and_a_late_opening_change
     assert [r[0] for r in await _ledger(tenant_id)] == ["topup", "adjustment"]
 
 
+async def test_a_dispute_nobody_answered_is_alarmed_in_its_last_days_and_says_the_day(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    said: list[dict[str, Any]] = []
+    monkeypatch.setattr(
+        disputes, "alert", lambda _stage, code, **kw: said.append({"code": code, **kw})
+    )
+    tenant_id = await _tenant()
+    payment_id = _id("pay")
+    await _fund(tenant_id, payment_id, "1000.00")
+    # 23:59:59 IST of 14 December, as a bank counts it.
+    last_day = datetime(2026, 12, 14, 18, 29, 59, tzinfo=UTC)
+    waiting, contested = _id("disp"), _id("disp")
+    async with tenant_session(tenant_id) as session:
+        for did, status in ((waiting, "open"), (contested, "under_review")):
+            await apply_dispute_event(
+                session,
+                tenant_id=tenant_id,
+                event="payment.dispute.created",
+                dispute=_facts(payment_id, status, "100.00", dispute_id=did, respond_by=last_day),
+            )
+    opened = [one for one in said if one["code"] == "payment_dispute_opened"]
+    assert all("14 Dec 2026, 23:59 IST" in one["detail"] for one in opened) and opened
+
+    async def _alarmed(now: datetime) -> list[str]:
+        said.clear()
+        await disputes.alarm_unanswered(now=now)
+        return [one["dispute_id"] for one in said if one["tenant_id"] == str(tenant_id)]
+
+    assert await _alarmed(last_day - timedelta(days=4)) == [], "still weeks to answer"
+    assert await _alarmed(last_day - timedelta(days=2)) == [waiting], (
+        "the answered one is not asked"
+    )
+    assert "14 Dec 2026, 23:59 IST" in said[-1]["detail"]
+    assert await _alarmed(last_day + timedelta(hours=1)) == [], "nothing can be sent any more"
+
+
 async def test_the_dispute_queue_lists_open_ones_and_names_their_tenant() -> None:
     tenant_id = await _tenant("Queue Clinic")
     payment_id = _id("pay")

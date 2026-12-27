@@ -1315,6 +1315,19 @@ async def _enqueue_auth_email(
     )
 
 
+#: What anybody can cause by naming an address: the row says whose account it was aimed at
+#: (`object_id`) and never that its owner did it.
+_ANYBODY: Final = frozenset(
+    {
+        "auth.login_failed",
+        "auth.mfa_failed",
+        "auth.step_up_failed",
+        "auth.password_change_failed",
+        "auth.password_reset_requested",
+    }
+)
+
+
 async def _audit(
     *,
     action: str,
@@ -1342,6 +1355,7 @@ async def _audit(
             session,
             action=action,
             actor_type="admin" if realm == "admin" else "user",
+            actor_id=None if action in _ANYBODY else subject_id,
             object_type="auth_subject",
             object_id=object_id or str(subject_id),
             ip=ip,

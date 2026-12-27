@@ -6312,6 +6312,18 @@
             "title": "First Seen At",
             "type": "string"
           },
+          "headline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The alarm in plain words, where it has any.",
+            "title": "Headline"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -6347,6 +6359,14 @@
           "stage": {
             "title": "Stage",
             "type": "string"
+          },
+          "what_to_do": {
+            "description": "What the alarm index says to do, one step each.",
+            "items": {
+              "type": "string"
+            },
+            "title": "What To Do",
+            "type": "array"
           }
         },
         "required": [
@@ -40079,6 +40099,15 @@
             "format": "uuid",
             "title": "Tenant Id",
             "type": "string"
+          },
+          "waiting_on": {
+            "description": "Who clears it: we judge the papers, or the client files or corrects them.",
+            "enum": [
+              "whyb",
+              "client"
+            ],
+            "title": "Waiting On",
+            "type": "string"
           }
         },
         "required": [
@@ -40087,7 +40116,8 @@
           "slug",
           "plan_tier",
           "signed_up_at",
-          "holds"
+          "holds",
+          "waiting_on"
         ],
         "title": "HeldTenantOut",
         "type": "object"

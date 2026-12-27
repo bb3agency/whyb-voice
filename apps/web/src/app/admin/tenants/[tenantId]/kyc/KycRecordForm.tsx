@@ -371,7 +371,7 @@ function WillRecord({ draft, tenantName }: { draft: KycRecordIn; tenantName: str
               label: "Outcome",
               value: `${KYC_STATUS_COPY[draft.status].label}. ${
                 verified
-                  ? "Unlocks numbers, and outgoing calls on self-serve and trial."
+                  ? "Unlocks numbers and outgoing calls."
                   : "Any verification date and verifier on file are cleared."
               }`,
             },

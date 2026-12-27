@@ -1125,10 +1125,7 @@ RESTATEMENT_REF_PREFIX: Final = "restated"
 # exists: `reason` is constrained to four values by `ck_credit_ledger_reason_enum`, and
 # this row's reason is `topup` because the money genuinely IS a top-up — it is part of a
 # bank transfer that arrived. Filing it as an `adjustment` would understate "payments
-# received this month" by the difference and overstate corrections by the same figure,
-# and `runbooks/topup-payments.md` §5 — whose first query is `WHERE reason = 'topup'` —
-# would stop showing the row that answers "the payment went through and the wallet did
-# not move".
+# received this month" by the difference and overstate corrections by the same figure.
 RESTATEMENT_META_KIND: Final = "topup_restatement"
 
 

@@ -11,7 +11,14 @@ import { useOpenInView } from "@/lib/useOpenInView";
 
 import { adminAccess, useAdminMe } from "./access";
 import type { AdminPlace, NavItem } from "./adminNav";
-import { useChecksCount, useHealthCount, useMenuCounts, useReviewCounts, type Counts } from "./menuCounts";
+import {
+  useChecksCount,
+  useHealerCount,
+  useHealthCount,
+  useMenuCounts,
+  useReviewCounts,
+  type Counts,
+} from "./menuCounts";
 
 const words = (item: NavItem) => item.tab ?? item.label;
 
@@ -39,12 +46,17 @@ export function AdminPlaceTabs({ place }: { place: AdminPlace }) {
   const counts = useMenuCounts();
   if (place.group.heading === "Clients") return <ClientsRow place={place} counts={counts} />;
   if (place.group.heading === "To review") return <ReviewRow place={place} counts={counts} />;
+  if (place.group.heading === "Operations") return <OperationsRow place={place} counts={counts} />;
   if (place.group.heading === "Call quality") return <QualityRow place={place} counts={counts} />;
   return <Row place={place} counts={counts} />;
 }
 
 function ReviewRow({ place, counts }: { place: AdminPlace; counts: Counts }) {
   return <Row place={place} counts={{ ...counts, ...useReviewCounts() }} />;
+}
+
+function OperationsRow({ place, counts }: { place: AdminPlace; counts: Counts }) {
+  return <Row place={place} counts={{ ...counts, "/admin/ops/healer": useHealerCount() }} />;
 }
 
 function QualityRow({ place, counts }: { place: AdminPlace; counts: Counts }) {

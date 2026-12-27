@@ -134,6 +134,7 @@ from apps.api.billing.payments import (
     inr_to_paise,
     issue_refund,
     payment_capability,
+    payment_named,
     payments_not_configured,
     razorpay_api_secret,
     razorpay_orders,
@@ -1062,7 +1063,7 @@ async def create_topup_intent(payload: TopUpIntentIn, principal: TopUpWrite) -> 
     if not capability.creates_orders:
         # No API secret on this deployment (`no_api_secret`), which is every deployment
         # today. The receipt is real and the amount is priced, so the bank-transfer path
-        # in `runbooks/topup-payments.md` §3 has a reference to quote; nothing is
+        # in `runbooks/topup-payments.md` B9 has a reference to quote; nothing is
         # fabricated in `provider_order_id`.
         log.info(
             "topup_intent_without_order",
@@ -1483,6 +1484,7 @@ async def razorpay_webhook(request: Request) -> WebhookAck:
                     "verification, so the money is real and the wallet did not move. "
                     "Reconcile it by hand: runbooks/topup-payments.md."
                 ),
+                payment_id=payment_named(envelope),
                 problem_code=exc.code,
                 event=event,
             )

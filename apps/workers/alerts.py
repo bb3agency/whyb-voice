@@ -42,6 +42,7 @@ from apps.api.core.alarm_severity import (
     repeat_while_open,
 )
 from apps.api.core.alert_email import EpisodeView, compose_alert, compose_clear
+from apps.api.core.alert_records import named_clients
 from apps.api.core.alerting import (
     ALERT_BUDGET_PER_HOUR,
     ALERT_CLEAR_AFTER_S,
@@ -76,7 +77,7 @@ WITH picked AS MATERIALIZED (
 )
 UPDATE platform_alerts SET cleared_at = now()
 WHERE id IN (SELECT id FROM picked)
-RETURNING code, stage, severity, service, occurrences, emailed, first_seen_at, last_seen_at
+RETURNING code, stage, severity, service, occurrences, emailed, first_seen_at, last_seen_at, ids
 """
 
 
@@ -85,8 +86,8 @@ async def sweep_alert_clears(ctx: dict[str, Any]) -> str:
 
     Counts and codes only in the log line. An alarm CODE is ours and carries no personal
     data (hard rule 6 is satisfied at the write, in `core/alert_records.py`), but the
-    `detail` and `ids` on the row are not read here at all — a clear notice says that a
-    condition ended, and the condition's particulars are on the console screen.
+    `detail` on the row is not read here at all and the `ids` only for the client's name — a
+    clear notice says that a condition ended, and its particulars are on the console screen.
     """
     async with untenanted_session() as session:
         rows = (
@@ -137,6 +138,7 @@ async def _announce_clear(row: Any) -> bool:
             app_env=settings.app_env,
             status=f"no further occurrence for {ALERT_CLEAR_AFTER_S / 60:.0f} minutes",
             recovered=False,
+            clients=await asyncio.to_thread(named_clients, row.ids),
         )
         # Off the event loop: `send` is blocking socket I/O (smtplib, or a sync httpx
         # POST) and this job shares its loop with the outbox and dispatch ticks.

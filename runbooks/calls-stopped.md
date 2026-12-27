@@ -1,9 +1,8 @@
 # Runbook — "Our calls have stopped"
 
-Symptom: a client says the phone has gone quiet. That sentence now covers at least eleven
-different conditions, three of which the client caused themselves, one of which is about
-WHYB Voice rather than about them, and two of which are WHYB Voice waiting on itself — an
-account held for a human decision nobody has made yet. This runbook is the ordered way to
+Symptom: a client says the phone has gone quiet. That sentence covers a dozen conditions:
+some the client caused, some are ours, and one is us waiting on ourselves (papers nobody has
+judged yet). This runbook is the ordered way to
 tell them apart.
 
 Two things decide most of it before you run anything.
@@ -23,7 +22,7 @@ because every outbound line in the pool is in use (`carrier_lines_busy`, D-663) 
 
 **Campaign, or every outbound path?** The call-this-lead button, the instant-lead
 callback and the campaign dispatcher all pass the same gate, so a cause that blocks one
-blocks all three. Causes 8 and 10 are campaign-only. If the client's callbacks work and
+blocks all three. Cause 10 is campaign-only. If the client's callbacks work and
 only the campaign is quiet, start at step 5.
 
 Ground rules: production access goes through the audited admin path — distinct role,
@@ -31,6 +30,16 @@ always-audited queries (SECURITY-COMPLIANCE.md §"Admin access path"). Read-only
 Every query below returns ids, counts and flags; never select `phone_e164`, transcript
 text or extraction payloads into a ticket or a terminal you will paste from
 (hard rule 6).
+
+**On a phone, start here.** Three screens name the cause of almost every case, and each reads the
+same rules as the calls do:
+
+1. **Operations** (`/admin/ops`): are outgoing calls halted for everybody, and is a **Slowdown** on?
+2. **Clients > Health** (`/admin/health`): is this client on it, and with which reason? Each row says
+   what is wrong and whether we or the client can put it right.
+3. The client's own page, **Compliance > Before their first call**: every condition of a call, one by one.
+
+Only when these three say that all is well are the steps below needed.
 
 **Use the console first; the curl is the fallback.** Every step below that has an operator
 control names the screen before it prints the request. Prefer the screen: it shows the
@@ -56,14 +65,16 @@ is not, it is the only one.
 |---|---|---|---|
 | 1 | Big red switch | `platform_state.outbound_halted` | ops only, audited |
 | 2 | Load-shed mode | `platform_state.load_shed_mode` | ops only, audited |
-| 3 | WHYB Voice's TM registration | `platform_state.tm_registration_status` | ops only — blocks EVERY tenant's campaign |
-| 4 | Admin spend cap | `plans.hard_cap_min` / `hard_cap_spend` | ops only (SQL on the audited path, then the recompute in step 2) |
+| 3 | *Removed.* No call waits on our telemarketer registration since D-692; it is kept on record only | `platform_state.tm_registration_status` | n/a |
+| 4 | The spending limit WE set | `plans.hard_cap_min` / `hard_cap_spend` | us: the client, Money, **Monthly fee and terms** |
 | 5 | The client's OWN spend cap | `plans.client_cap_min` / `client_cap_spend` | **client, immediately** |
 | 6 | The cap flag itself | `spend_state.capped` | ops (client screen → "Spending limit") or the client — see step 2 |
-| 7 | Prepaid wallet empty — **the only cause here that also stops INBOUND answering (D-551)** | `credit_ledger` balance, every prepaid tier | client (top-up) or ops |
-| 8 | The client's PE registration / TM link | `dlt_registrations` | ops record it; the registrar decides it |
-| 9 | Subscriber KYC not verified | `kyc_records.status`, self-serve/trial only | ops record it (`POST /v1/admin/tenants/{id}/kyc`); the client cannot self-verify |
+| 7 | Wallet empty — **the only cause here that also stops INBOUND answering (D-551)** | `credit_ledger` balance, every client | client (top-up) or ops |
+| 8 | *Removed.* No call waits on the client's DLT registration since D-692 | `dlt_registrations` | n/a |
+| 9 | Identity not verified, the no-cold-calls pledge or the agreements not accepted, on every plan (D-692) | `kyc_records.status`, the pledge, the agreements | the client on **Verify your business**; we decide its papers under **To review > Identity** |
 | 10 | Consent provenance, template, number, DNC | `campaigns.consent_source`, `dlt_templates`, `phone_numbers`, `dnc_list` | mixed — see step 5 |
+| 12 | A payment dispute, or an unpaid platform fee | **Money > Payments**, the client's **Monthly fee and terms** | the bank's decision, or the client paying (`topup-payments.md` B5) |
+| 13 | A free trial: only test calls until the first payment | the client's Money page | the client's first payment |
 | 11 | *Removed.* The first-campaign manual review (D-51) was removed by D-783 (15 Oct 2026); nothing refuses on it now | `first_campaign_reviews`, kept unread until a later release drops it | n/a |
 
 Work them in the order below, which is cheapest-and-most-likely first, not in the order
@@ -71,13 +82,12 @@ of the table.
 
 ---
 
-## 1. One request answers causes 1, 2 and 3
+## 1. One request answers causes 1 and 2
 
-**Console: Operations — `/admin/ops`** (admin realm, `superadmin`; the nav entry is under
-"Platform"). It renders all four fields below and carries the control for each of the
-three causes: the big red switch, the load-shed mode, and our TM registration. If it says
-*"We do not know whether outbound calling is halted"*, the read failed — believe that
-sentence and do not treat it as "running".
+**Console: Operations — `/admin/ops`** (a super admin's). It shows both and carries the control for
+each: **Halt all outgoing calls** (or **Resume outgoing calls**) and **Slowdown**. If it says *"We do
+not know whether outgoing calls are halted"*, the read failed — believe that sentence and do not
+treat it as "running".
 
 The request it makes, for when the console is not available (see the ground rules):
 `GET /v1/ops/platform`, admin realm, `ops:manage` (`apps/api/ops/routes.py`). It is
@@ -93,11 +103,11 @@ GET /v1/ops/platform
                        "verified_at": "...", "is_live": true}}
 ```
 
-Read all four fields, not just the first.
+Read them all, not just the first.
 
 - **`outbound_halted: true`** — the big red switch. Nobody dials, no tenant, no path.
   The dispatch tick returns `halted_by_big_red_switch` and touches nothing. Release it on
-  the **Operations** screen (type `RESUME` plus a reason, which is what the audit row and
+  the **Operations** screen (**Resume outgoing calls**, type `RESUME` plus a reason, which is what the audit row and
   the row's own `halt_reason` will carry); `campaign-stall.md` §1 has the equivalent
   request for when the console is down. Do not flip the row with SQL either way.
 - **`halt_reason`** — WHY it was halted, in the words of whoever halted it. It is
@@ -118,7 +128,7 @@ Read all four fields, not just the first.
   load-shed mode.** So "the launch button 503s but calls are still going out" is
   load-shed, and "no calls at all" is not.
 
-  Moving the mode is the **Load-shed mode** control on the Operations screen: pick the
+  Moving the mode is **Slowdown** on the Operations screen, **Change the mode**: pick the
   target, type it back in capitals, give a reason. The screen prints what the target mode
   sheds before you commit, and it will not submit the mode the platform is already in —
   a re-assert writes an audit row for a change nobody made. Note what that screen also
@@ -135,14 +145,9 @@ Read all four fields, not just the first.
 
   The header names the TARGET mode. `campaign-stall.md` §1 lists every form of it,
   including the `+`-joined string for a request that also moves the halt.
-- **`tm_registration.is_live: false`** — WHYB Voice's own DLT telemarketer registration is
-  not active. This blocks **every tenant's campaign at once**, however complete the
-  client's own paperwork is. It is `is_live`, computed server-side, not `status` read by
-  eye — the console must not decide for itself whether `submitted` is good enough
-  (`_tm_out`, `apps/api/ops/routes.py`). This is a legal fact, not an operational one:
-  it is not "cleared", it is re-obtained from the registrar and then recorded — on the
-  Operations screen's **Our telemarketer registration (DLT)** form, or by hand with
-  `POST /v1/ops/platform/tm-registration` (step-up confirmed, audited).
+- **`tm_registration.is_live: false`** stops no call. Since D-692 no gate asks for our telemarketer
+  registration; the console keeps it on record (**Our telemarketer registration**). The one thing it
+  still decides is a promotional campaign's register scrub (`dnc-complaint.md` §8).
 
 If this step is clean, the platform is not the reason.
 
@@ -176,33 +181,21 @@ constraint from that side", never zero (`billing/caps.py`).
   so the next dial is allowed rather than the dial after the next call happens to meter.
   A value **above** the plan's ceiling is refused by name, `client_cap_exceeds_plan_cap`
   — refused, not silently clamped.
-- **`plan_cap_*` is the smaller one** — this is ours. There is no route that writes
-  `hard_cap_min` / `hard_cap_spend`; raising a plan ceiling is a hand-written UPDATE on
-  the audited admin path against the tenant's **plan IN EFFECT** — which since D-46 is
-  the row whose `[effective_from, effective_to)` window contains the instant, not simply
-  the newest row (`plan_in_effect_sql`, `apps/api/billing/plans.py`). Match that predicate
-  when you pick the row: a tenant with a price change staged for next month has more than
-  one, and updating the wrong one moves a ceiling that is not binding today. If
-  `GET /v1/billing/caps` reports all-NULL ceilings for a tenant that has plan rows, the
-  window has closed with no successor — that is the `warn_no_plan_in_effect` case, and the
-  fix is a successor row or clearing `effective_to`, not a cap edit.
-  **That UPDATE is half the job** — finish it with the recompute below, or the client
-  stays stopped on a ceiling they are no longer over.
+- **`plan_cap_*` is the smaller one** — this is ours. Raise it on the client's page, Money,
+  **Monthly fee and terms** (its spending limit), and save: the flag is worked out again with it.
+  Never by a hand-written UPDATE.
 - **`capped: true`** — outbound is refused right now with rule `spend_cap`. Inbound is
   unaffected.
 
-**The trap in this step, and the button that clears it.** `spend_capped()` reads the
-`spend_state.capped` boolean, not the ceilings (`apps/api/compliance/service.py`). So
-**raising the admin ceiling in SQL does not by itself clear the flag** — it is a derived
-column, a capped outbound-only tenant meters nothing, and nothing recomputes it as a
-side effect of the UPDATE. If you raise `hard_cap_*` and walk away, the client is still
-stopped.
+**The flag is worked out, not switched.** `spend_capped()` reads `spend_state.capped`, a derived
+column (`apps/api/compliance/service.py`). Saving the client's terms or its own limit works it out
+again; if the flag still looks wrong, ask for it by hand:
 
 Three things recompute it, and one of them is not "wait":
 
 1. **ops**, immediately, on the audited path.
 
-   **Console: the client's Spend page — `/admin/tenants/{tenant_id}/spend` → "Spending limit"**
+   **Console: the client's page, Money, Where it went (`/admin/tenants/{tenant_id}/spend`), "Spending limit" → "Check again"**
    (admin realm, `ops:manage`: this is the one control on that page whose route lives
    under `/v1/ops`). It is on the CLIENT's screen rather than on Operations because the
    route names a tenant and binds its confirmation to that tenant's id — the panel puts
@@ -263,10 +256,8 @@ reason, nothing about the account. So a client on this cause is not describing a
 that will not start; their phone is not being answered, and that is what they are ringing
 about. The top-up restores both directions with no human in the loop.
 
-Bites every PREPAID tier — `prepaid`, `self_serve` and `trial` (`billing/rates
-.PREPAID_TIERS`), which since D-521 is nearly every account. A managed client is invoiced
-against a retainer and is never blocked on credit — that is `credits_exhausted()` returning
-False before it looks at any balance (`apps/api/compliance/service.py`).
+Bites every client but one on the old `managed` tier: since D-707 there is one way to pay, prepaid credit. On the console, record a
+bank transfer that has arrived under the client, Money, **Record a payment**.
 
 The client sees it on their usage panel: `GET /v1/usage` (`billing:read`,
 `apps/api/crm/routes.py`) → `credit_balance_inr`
@@ -279,11 +270,10 @@ client "just pay online".
 
 ## 4. Cause 9 — the hold that waits on a human at WHYB Voice
 
-This is different in kind from everything above. Nothing is broken, no ceiling was hit,
-and the client cannot fix it however much they want to: **we have not done something
-yet.** It is an R-11 mitigation, cleared by an audited admin action and by nothing else.
-The queue below lists `self_serve` and `trial` accounts (`SELF_SERVE_TIERS`,
-`apps/api/compliance/service.py`).
+This is different in kind from everything above. Nothing is broken and no ceiling was hit: the client
+sent its papers and **we have not judged them yet.** On the console: **To review > Identity**
+(`/admin/kyc-reviews`) for papers to judge, on every plan, and **To review > Held** for self-service
+accounts that have waited long. `runbooks/kyc-review.md` says how to judge them.
 
 **Ask the queue first — it answers "is a human the blocker?" for every account at once:**
 
@@ -305,14 +295,11 @@ An empty list means no account is waiting on us. If the client is not on it, the
 problem is one of the other causes — the queue is exhaustive for cause 9 on
 self-serve and trial accounts and says nothing about the rest.
 
-### Cause 9 — subscriber KYC
+### Cause 9 — identity, the pledge, the agreements
 
-Only bites `self_serve` and `trial` tenants, the same scope as the wallet above and for
-the same reason: the risk R-11 names is an ANONYMOUS signup, and a managed client is
-contracted with a PE registration an access provider granted only after checking
-PAN/GST/CIN. `kyc_blocker()` in `apps/api/compliance/service.py` is the one
-implementation, shared by `check_dispatch` and the launch preview, so this reason reads
-identically wherever it appears.
+Every plan (D-692): with the DLT requirement gone, the verified record is what proves who may call.
+`kyc_blocker()` in `apps/api/compliance/service.py` is the one implementation, shared by the dial gate
+and the launch preview, so the reason reads the same wherever it appears.
 
 **Inbound is unaffected**, on every plan. Say that first when a client calls: they will
 assume their receptionist is down and it is not.
@@ -323,20 +310,14 @@ GET /v1/compliance/kyc          # the tenant's own state; org:read, absence is a
 
 | reason | What it means | Who clears it |
 |---|---|---|
-| `kyc_missing` | No `kyc_records` row at all | ops, after the client sends the entity documents |
-| `kyc_not_verified` | A row exists in `submitted`, `rejected` or `expired` | ops — `rejected` carries the reason; `expired` needs re-verification |
+| `kyc_missing` | Nothing filed | the client, on **Verify your business** |
+| `kyc_not_verified` | Filed and waiting for us, rejected or expired | waiting: we judge it. Rejected or expired: the client sends new papers |
+| `kyc_digilocker_required` | An operator asked for DigiLocker and no visit has finished since | the client, or we take the requirement back |
+| `outbound_pledge_missing` / `_outdated` | The no-cold-calls pledge is not accepted | the account's owner, on **Verify your business** |
+| `agreements_not_accepted` | The current terms are not accepted | the account's owner, at sign-in |
 
-Recording it is admin-realm and audited: `POST /v1/admin/tenants/{tenant_id}/kyc`
-(`admin:tenants`). There is deliberately NO client-realm write — the client sends us
-documents, we record what we checked. **Never accept an identity document**: the record
-holds a public business-registry reference, and a CHECK refuses a 12-digit string so an
-Aadhaar cannot be filed by accident.
-
-Note the asymmetry, because it decides who you can unblock: DIALLING is gated for
-self-serve and trial only, but BUYING a number is gated for every tier with no
-`plan_tier` test at all — the DoT obligation attaches to the connection, and `plan_tier`
-is admin-settable, so a legal control keyed on it would be one support ticket from being
-switched off. A managed tenant therefore keeps dialling but cannot buy a new number.
+Judging is on the console and audited (`runbooks/kyc-review.md`). A number can only be rented for a
+verified client too.
 
 ### Cause 11 — removed
 
@@ -347,7 +328,7 @@ the agreements and the money gates pass.
 
 ---
 
-## 5. Causes 8 and 10 — one request, per campaign
+## 5. Cause 10 — one request, per campaign
 
 `GET /v1/campaigns/{id}/launch-check`, `leads:read`
 (`apps/api/campaigns/routes.py`). The client sees this on their own launch button; it
@@ -355,7 +336,7 @@ returns every reason by name, exhaustively rather than one at a time.
 
 ```
 GET /v1/campaigns/{campaign_id}/launch-check
-→ {"ready": false, "blockers": [{"rule": "pe_registration_not_active", "reason": "..."}]}
+→ {"ready": false, "blockers": [{"rule": "consent_provenance_missing", "reason": "..."}]}
 ```
 
 The rule names, from `launch_blockers` (`apps/api/campaigns/service.py`):
@@ -363,35 +344,26 @@ The rule names, from `launch_blockers` (`apps/api/campaigns/service.py`):
 | rule | What it means | Who clears it |
 |---|---|---|
 | `status` | Campaign is not `draft`/`scheduled` | n/a — it already launched |
-| `tm_registration_missing` | OUR TM registration (step 1) | ops |
-| `pe_registration_missing` | This business has no DLT PE row at all | client files with the registrar; ops records it |
-| `pe_registration_not_active` | Filed, not active | the registrar |
-| `tm_link_not_active` | The PE has not authorised WHYB Voice as its telemarketer | client, at the registrar — a **different desk** from the line above |
 | `consent_provenance_missing` | Nobody has declared where this list came from | client: `POST /v1/campaigns/{id}/consent-provenance` (`leads:dispatch`, audited, **before the campaign starts**) |
 | `consent_source_refused` | The declared source is `purchased_list` — the only member of `REFUSED_CONSENT_SOURCES` | not clearable by re-declaring: the list itself is the problem |
 | `consent_too_old` | The consent on record is older than `campaign_consent_max_age_days` | client: asks the people again, then the same route with the new date, before or after the start (D-1219) |
 | `agent_not_live` / `agent_missing` / `agent_inbound_only` / `disclosure_missing` | The agent may not place calls | client publishes / fixes the agent |
-| `spend_cap` / `no_credits` | Steps 2 and 3 | see above |
+| `spend_cap` / `no_credits` / `kyc_…` / `outbound_pledge_…` / `agreements_not_accepted` / `payment_dispute` / `platform_fee_overdue` | The account's own: steps 2 to 4 | see above |
+| `script_needs_fix` | A line of its script would go wrong on every call | client, or us in view-as |
 | `dlt_template_missing` / `_not_approved` / `_mismatch` | The registered voice template | registrar; recording approval is an audited admin action |
 | `number_missing` / `number_series_mismatch` / `number_not_registered` | The calling header | ops + TSP |
 | `no_contacts` | Nothing pending | client |
 | `all_contacts_dnc` | Every number on the list has opted out | not clearable — that is the answer |
 
-The client can read this page themselves. `GET /v1/compliance/dlt-registration`
-(`org:read`) shows them what the registrar currently holds for their entity, including
-`tm_link_status` and `is_active` computed the same way the gate computes it — absence is
-`recorded: false` and a 200, not a 404.
-
 ## 6. The campaign is already `running` and quiet
 
 `launch-check` is a launch-time question. A campaign that launched a week ago and has
-gone quiet is a different query, because **the registrar can withdraw any of the step-4
-facts while a campaign runs** and `resume` is a bare CAS with no gate.
+gone quiet is a different query, because a condition can lapse while a campaign runs and `resume` is
+a bare CAS with no gate.
 
 The dispatcher asks the standing subset every tick, once per campaign, inside the
-claiming transaction (`dispatch_blockers`, `apps/workers/campaign_dispatch.py`). It
-carries the DLT entity, PE, TM-link, consent-provenance, template and number rules —
-the same rule names as step 5.
+claiming transaction (`dispatch_blockers`, `apps/api/campaigns/service.py`): the agreements,
+consent provenance, template, number and register-scrub rules, by the same names as step 5.
 
 **This refusal is invisible in the tick's return string.** A campaign blocked here
 contributes `{"dialled": 0, "blocked": 0, "exhausted": 0}`, so the tick reports
@@ -443,7 +415,7 @@ answer is a timeline, not a removal.
 State it in this order: whether the block is ours or theirs, which named rule is in
 force, whether it affects inbound, and whether they can clear it themselves.
 
-**On inbound, there is exactly one exception and it used to be none.** Ten of the eleven
+**On inbound, there is exactly one exception.** All the other
 causes are the dial gate, which is outbound-only, so their receptionist is untouched — say
 that first, because a client who has not been told assumes it is down. Cause 7 is the
 exception since D-551: an empty wallet also stops the agents ANSWERING, and telling that
@@ -452,13 +424,13 @@ their own customers.
 
 The four they can clear without us: their own spend cap (`PUT /v1/billing/caps`), a
 prepaid top-up, consent provenance on the campaign, and publishing the agent. Everything
-else is either ops, the registrar or a TSP — and in the registrar's case, saying so early
+else is ours, or a phone company's — and in the phone company's case, saying so early
 is better than a "we're looking into it" that turns into a week.
 
-## 9. `engine_error_spike` — the twelfth cause, which is not ours
+## 9. `engine_error_spike` — the cause that is not ours
 
-The eleven causes above are all OUR refusals: a switch, a cap, a registration, a hold. The
-twelfth is the voice platform failing, and it looks different — nothing is refused, the
+The causes above are all OUR refusals: a switch, a limit, papers, a hold. This one
+is the voice platform failing, and it looks different — nothing is refused, the
 gate is green, and calls simply do not connect.
 
 **What the alarm measured.** Ten or more engine requests failed inside five minutes,
@@ -550,10 +522,7 @@ the call log and reads "Ended — details coming" once it is past the longest a 
   an account released by nobody.
 - **Never introduce a bypass**, not for a demo, not for one tenant, not for an hour.
   There is no bypass flag on the compliance gate by design (`compliance/service.py` —
-  "no bypass flag, not even for testing"), and a TM registration that is not live means
-  we would be dialling as an unregistered telemarketer.
-- **Never treat `tm_registration_status` as a per-tenant fact.** It is one row, id 1, and
-  moving it moves every client at once.
+  "no bypass flag, not even for testing").
 - **Never quote a client's minutes or spend from the `plans` row alone.** A tenant that
   has changed plan has several rows, and every reader resolves the one whose effective
   window contains the instant being priced (D-46) — so a figure read off "the" plan row
