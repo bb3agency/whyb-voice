@@ -54,7 +54,7 @@ export function exceedsCeiling(amount: string): boolean {
 export function NumberPricePanel() {
   const price = useNumberPrice();
   const me = useAdminMe();
-  const access = adminAccess(me, "admin:tenants", "record what a phone number costs a client");
+  const access = adminAccess(me, "platform:config", "record what a phone number costs a client");
   const form = useInlineForm();
 
   if (isForbidden(price.error)) {

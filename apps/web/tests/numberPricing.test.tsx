@@ -18,10 +18,11 @@ const OPERATOR: AdminMe = {
   user_id: "00000000-0000-7000-8000-0000000000a1",
   realm: "admin",
   role: "superadmin",
-  permissions: ["admin:tenants"],
+  permissions: ["admin:tenants", "platform:config"],
 };
 
-const READ_ONLY: AdminMe = { ...OPERATOR, role: "support", permissions: [] };
+/** An admin who works on clients: reads the price, cannot set it. */
+const READ_ONLY: AdminMe = { ...OPERATOR, role: "operator", permissions: ["admin:tenants"] };
 
 const UNPRICED: NumberPrice = { attested: false };
 const PRICED: NumberPrice = {
