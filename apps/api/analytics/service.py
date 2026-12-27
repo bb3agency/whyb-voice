@@ -23,7 +23,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Any, Final, cast
+from typing import Any, Final, NamedTuple, cast
 from uuid import UUID
 
 from sqlalchemy import text
@@ -431,6 +431,28 @@ async def timeline(
         answered=sum(d.answered for d in days),
         leads=sum(d.leads for d in days),
     )
+
+
+_RUNNING_SQL: Final = (
+    "SELECT " + _IST_OF.format(column="started_at") + "::date AS day, agent_id, campaign_id, "
+    "count(*) AS n FROM calls WHERE status IN ('queued', 'ringing', 'in_progress') "
+    f"AND {_CALLS_IN_RANGE} GROUP BY 1, 2, 3"
+)
+
+
+class StillRunning(NamedTuple):
+    day: date
+    agent_id: UUID
+    campaign_id: UUID | None
+    calls: int
+
+
+async def still_running(session: AsyncSession, *, window: Window) -> list[StillRunning]:
+    """The window's calls that have not ended, by IST day, agent and campaign, test calls left
+    out. They are neither answered nor missed yet: what is not answered, less these, was missed."""
+    params = _params(window, agent_id=None, test_calls=False)
+    rows = (await session.execute(text(_RUNNING_SQL), params)).all()
+    return [StillRunning(r.day, r.agent_id, r.campaign_id, int(r.n)) for r in rows]
 
 
 #: A dial is counted on the IST day it was PLACED (`created_at`): a dial the network never
@@ -915,6 +937,7 @@ __all__ = [
     "MAX_DURATION_GROUPS",
     "MAX_RANGE_DAYS",
     "Narrowing",
+    "StillRunning",
     "Window",
     "call_groups",
     "campaign_timelines",
@@ -924,6 +947,7 @@ __all__ = [
     "resolve_window",
     "spend_withheld",
     "stats",
+    "still_running",
     "summary",
     "summary_buckets",
     "timeline",
