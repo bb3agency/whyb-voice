@@ -43,7 +43,7 @@ from sqlalchemy import text
 from tests.conftest import FakeS3
 from tests.kb_staff_curation_test import _client, _h, _member
 from tests.kb_workflow_test import _tenant_with_published_agent
-from whyb_shared.document_ingest import ExtractedText
+from whyb_shared.document_ingest import ExtractedText, OcrUnansweredError
 
 # --- fixtures ------------------------------------------------------------------------
 
@@ -300,6 +300,40 @@ async def test_a_long_scan_says_which_pages_were_not_tried_and_what_to_do(
         "We read 2 of 3 pages. This file holds more scanned pages than we read at once, so send "
         "the rest as another file."
     )
+
+
+async def test_reading_a_file_again_never_takes_from_agents_what_they_had(
+    s3: FakeS3, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The picture reader is down when the owner presses Read it again: the scanned price page
+    was dropped from live agents, and a file of scans lost every word it had."""
+    _no_ocr(monkeypatch)
+    tenant_id, _agent = await _tenant_with_published_agent()
+    mixed = await _pdf_upload(tenant_id, _pdf(HOURS_PAGE, _png()))
+    scan = await _pdf_upload(tenant_id, _pdf(_png()), name="Scan")
+    for row in (mixed, scan):
+        await _ingest(tenant_id, row["source_id"])
+
+    async def _down(images: Any, **_: Any) -> ExtractedText:
+        raise OcrUnansweredError()
+
+    monkeypatch.setattr(document_ocr, "ocr_images", _down)
+    for row in (mixed, scan):
+        await kb_read.read_kb_upload(
+            {}, {"tenant_id": str(tenant_id), "source_id": str(row["source_id"]), "force": True}
+        )
+        after = await _upload_row(tenant_id, row["id"])
+        assert after["read_state"] == "ready" and after["reaches_agents"] is True
+        assert after["read_detail"] == kb_read.KEPT_DETAIL
+        async with tenant_session(tenant_id) as session:
+            words = await session.execute(
+                text(
+                    "SELECT string_agg(d.content, ' ') FROM kb_chunks c JOIN kb_documents d "
+                    "ON d.id = c.document_id WHERE c.is_active AND c.source_id = :s"
+                ),
+                {"s": row["source_id"]},
+            )
+        assert "dosa costs 80 rupees" in (words.scalar() or "")
 
 
 async def test_a_pdf_that_cannot_be_read_goes_live_and_says_its_agents_do_not_use_it(
