@@ -194,7 +194,11 @@ from apps.workers.caller_messages import (
     sweep_caller_messages,
 )
 from apps.workers.campaign_archive_notice import notify_campaign_archived
-from apps.workers.campaign_dispatch import TICK_SECONDS, dispatch_campaign_tick
+from apps.workers.campaign_dispatch import (
+    TICK_LEASE_KEY,
+    TICK_SECONDS,
+    dispatch_campaign_tick,
+)
 from apps.workers.campaign_engine_agents import sweep_campaign_engine_agents
 from apps.workers.campaign_finish import (
     ESTIMATE_MINUTES as FINISH_ESTIMATE_MINUTES,
@@ -2736,7 +2740,8 @@ async def startup(ctx: dict[str, Any]) -> None:
     # worker starting alongside it would only ask for the same walk again.
     await apply_platform_prompt_on_start()
     await queue_upgrade_on_start()
-    await take_queue(DEFAULT_QUEUE)
+    # A killed worker's dispatch pass kept every campaign and call back waiting five minutes.
+    await take_queue(DEFAULT_QUEUE, leases=(TICK_LEASE_KEY,))
     _log_start(observability, jobs=len(FUNCTIONS), crons=len(CRON_JOBS))
 
 

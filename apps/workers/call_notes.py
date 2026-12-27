@@ -519,7 +519,7 @@ async def _write(
             await session.execute(
                 text(
                     "SELECT id, name, data, data_said FROM leads "
-                    "WHERE id = :lid AND deleted_at IS NULL FOR UPDATE"
+                    "WHERE id = :lid AND deleted_at IS NULL FOR NO KEY UPDATE"
                 ),
                 {"lid": row.lead_id},
             )
@@ -529,7 +529,7 @@ async def _write(
             text(
                 "SELECT erased_subject_ref IS NOT NULL OR EXISTS (SELECT 1 FROM "
                 "tenant_erasure_requests r WHERE r.tenant_id = calls.tenant_id) FROM calls "
-                "WHERE id = :cid AND tenant_id = :tid FOR UPDATE"
+                "WHERE id = :cid AND tenant_id = :tid FOR NO KEY UPDATE"
             ),
             ids,
         )
@@ -540,7 +540,8 @@ async def _write(
         await session.execute(
             text(
                 "SELECT data, unlisted, data_said FROM call_extractions "
-                "WHERE call_id = :cid AND tenant_id = :tid AND scrubbed_at IS NULL FOR UPDATE"
+                "WHERE call_id = :cid AND tenant_id = :tid AND scrubbed_at IS NULL "
+                "FOR NO KEY UPDATE"
             ),
             ids,
         )

@@ -715,7 +715,7 @@ async def _load_agent(
     does not exist until after the side effect, so the lock is the only instrument that
     covers the window.
 
-    `FOR UPDATE` on `agents` only — not on the LEFT JOINed `prompt_versions`, which
+    `FOR NO KEY UPDATE` on `agents` only — not on the LEFT JOINed `prompt_versions`, which
     `agents/prompts.py` keeps immutable and which a lock would needlessly block a
     concurrent version WRITE against. `OF a` is what says so.
 
@@ -783,7 +783,7 @@ async def _load_agent(
                 "LEFT JOIN organizations o ON o.id = a.tenant_id "
                 "LEFT JOIN business_profiles bp ON bp.tenant_id = a.tenant_id "
                 "WHERE a.id = :aid AND a.deleted_at IS NULL"
-                + (" FOR UPDATE OF a" if for_update else "")
+                + (" FOR NO KEY UPDATE OF a" if for_update else "")
             ),
             {"aid": agent_id, "number_provider": ENGINE_NUMBER_PROVIDER.get(acting_engine_name())},
         )
@@ -4392,7 +4392,7 @@ async def publish_line(
         await session.execute(
             text(
                 "SELECT agent_id, engine_agent_ref FROM inbound_lines "
-                "WHERE id = :lid AND archived_at IS NULL FOR UPDATE"
+                "WHERE id = :lid AND archived_at IS NULL FOR NO KEY UPDATE"
             ),
             {"lid": line_id},
         )
@@ -4740,7 +4740,7 @@ async def _campaign_holder(
         await session.execute(
             text(
                 "SELECT id, agent_id, name, status, engine_agent_ref, archived_at IS NOT NULL "
-                "FROM campaigns WHERE id = :cid" + (" FOR UPDATE" if lock else "")
+                "FROM campaigns WHERE id = :cid" + (" FOR NO KEY UPDATE" if lock else "")
             ),
             {"cid": campaign_id},
         )

@@ -22,6 +22,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript
 
+from apps.api.agents import caller_help
 from apps.api.campaigns.script_history import HolderKind, script_changed_elsewhere
 from apps.api.core.errors import ProblemError
 
@@ -30,8 +31,10 @@ _KEYS: Final = ("id", "step")
 _GONE: Final = object()
 
 _CURRENT: Final[dict[HolderKind, str]] = {
-    "campaign": "SELECT script FROM campaigns WHERE id = :h AND archived_at IS NULL FOR UPDATE",
-    "line": "SELECT script FROM inbound_lines WHERE id = :h AND archived_at IS NULL FOR UPDATE",
+    "campaign": "SELECT script FROM campaigns WHERE id = :h AND archived_at IS NULL "
+    "FOR NO KEY UPDATE",
+    "line": "SELECT script FROM inbound_lines WHERE id = :h AND archived_at IS NULL "
+    "FOR NO KEY UPDATE",
 }
 
 
@@ -158,6 +161,7 @@ async def onto_current(
 ) -> CallScript:
     """`script` as it is to be stored, the holder's row locked until the save commits.
     `edited_from` None is a first script or a caller that replaces it whole."""
+    await caller_help.hold_agent(session, kind, holder_id)
     raw = (await session.execute(text(_CURRENT[kind]), {"h": holder_id})).scalar()
     if raw is None or edited_from is None:
         return script
@@ -181,6 +185,7 @@ async def draft_onto_current(
     """A draft Pip wrote, kept as it is, over a script its owner may have edited since Pip
     started. Their own words count as a person's here: keeping a draft is not asking for them
     to go."""
+    await caller_help.hold_agent(session, kind, holder_id)
     raw = (await session.execute(text(_CURRENT[kind]), {"h": holder_id})).scalar()
     if raw is None:
         return draft

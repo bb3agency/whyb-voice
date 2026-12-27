@@ -45,7 +45,7 @@ _CALLS_OF: Final = (
 #: Locked in id order before the facts are read, so a change and the after-call reading
 #: (`pipeline._record_outcome` takes the same lock) settle one after the other and the later
 #: one sees what the earlier one stored.
-_LOCK: Final = "SELECT id FROM calls WHERE id = ANY(:ids) ORDER BY id FOR UPDATE"
+_LOCK: Final = "SELECT id FROM calls WHERE id = ANY(:ids) ORDER BY id FOR NO KEY UPDATE"
 
 #: The call-back `s` of the call `c` was promised and not made, and nobody has talked to them since.
 _BROKEN: Final = (

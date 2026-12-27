@@ -501,7 +501,7 @@ async def translate_call(
                     "WHERE e.id = :completed), "
                     "erased_subject_ref IS NOT NULL OR EXISTS (SELECT 1 FROM "
                     "tenant_erasure_requests r WHERE r.tenant_id = calls.tenant_id) FROM calls "
-                    "WHERE id = :cid AND tenant_id = :tid FOR UPDATE"
+                    "WHERE id = :cid AND tenant_id = :tid FOR NO KEY UPDATE"
                 ),
                 {
                     "cid": call_id,
@@ -729,7 +729,7 @@ async def _already_told(session: AsyncSession, tenant_id: UUID, call_id: UUID) -
             text(
                 "SELECT c.crm_notified_at IS NOT NULL OR EXISTS (SELECT 1 FROM "
                 "integration_events e WHERE e.id = :completed) FROM calls c "
-                "WHERE c.id = :cid AND c.tenant_id = :tid FOR UPDATE"
+                "WHERE c.id = :cid AND c.tenant_id = :tid FOR NO KEY UPDATE"
             ),
             {
                 "cid": call_id,

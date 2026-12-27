@@ -113,9 +113,13 @@ async def lock_agent_row(session: AsyncSession, agent_id: UUID) -> None:
     A statement of its own, because `FOR UPDATE OF a` on that joined read is not enough: when
     it waits for a save that moved the pointer, Postgres re-reads the agent and not the row
     joined to it, so the agent comes back with no script and a recompile writes one over the
-    script just saved. A statement started once the lock is held sees both."""
+    script just saved. A statement started once the lock is held sees both.
+
+    NO KEY, as every lock that guards an edit (docs/BACKEND-PATTERNS.md §5): a publish holds it
+    while the phone company answers, and under `FOR UPDATE` a caller who rang the agent in those
+    seconds waited to be put through, because the call's row asks for the agent's key."""
     await session.execute(
-        text("SELECT 1 FROM agents WHERE id = :aid AND deleted_at IS NULL FOR UPDATE"),
+        text("SELECT 1 FROM agents WHERE id = :aid AND deleted_at IS NULL FOR NO KEY UPDATE"),
         {"aid": agent_id},
     )
 

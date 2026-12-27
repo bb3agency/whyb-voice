@@ -91,7 +91,7 @@ async def _tick(account: Account, clock: MovedClock, luck: random.Random) -> lis
     """One tick, and every call it placed: over two minutes later, one in three answered."""
     # Leases and holds are kept in real seconds; hours have gone by here.
     redis = get_redis()
-    await redis.delete(campaign_dispatch._TICK_LEASE_KEY, campaign_dispatch._ANOTHER_PASS_KEY)
+    await redis.delete(campaign_dispatch.TICK_LEASE_KEY, campaign_dispatch._ANOTHER_PASS_KEY)
     await campaign_dispatch.dispatch_campaign_tick({})
     async with tenant_session(account.tenant_id) as session:
         rung = (

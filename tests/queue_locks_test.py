@@ -20,6 +20,7 @@ from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.workers import queue_locks
 from apps.workers import settings as worker_settings
+from apps.workers.campaign_dispatch import TICK_LEASE_KEY
 from arq import func
 from arq.worker import Worker
 from redis.asyncio import Redis
@@ -185,12 +186,16 @@ async def test_each_worker_frees_its_own_queue_as_it_starts(
     mine, theirs = f"mine:{uuid.uuid4()}", f"theirs:{uuid.uuid4()}"
     await _held(own, mine)
     await _held(others, theirs)
+    # The killed worker was also in the middle of a dispatch pass, which runs alone.
+    await get_redis().set(TICK_LEASE_KEY, "gone", px=330_000)
     ctx: dict[str, Any] = {"redis": await get_queue()}
     await getattr(worker_settings, start)(ctx)
     try:
         assert not await get_redis().exists(_lock(mine))
         assert await get_redis().exists(_lock(theirs))
+        assert bool(await get_redis().exists(TICK_LEASE_KEY)) is (own == BULK_QUEUE)
     finally:
+        await get_redis().delete(TICK_LEASE_KEY)
         await getattr(worker_settings, start.replace("startup", "shutdown"))(ctx)
 
 

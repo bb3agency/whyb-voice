@@ -149,7 +149,7 @@ def _validate_fields(fields: list[ExtractionField]) -> None:
 #: RLS scopes the row to this session's tenant (`agents` policy), so no `WHERE tenant_id`.
 _AGENT_FOR_UPDATE = (
     "SELECT tenant_id, extraction_schema_id FROM agents "
-    "WHERE id = :aid AND deleted_at IS NULL FOR UPDATE"
+    "WHERE id = :aid AND deleted_at IS NULL FOR NO KEY UPDATE"
 )
 
 

@@ -220,7 +220,7 @@ async def _refresh_untouched_script(
     # The plan read the version without a lock; an owner's save since then is theirs.
     untouched = (
         await session.execute(
-            text("SELECT version = 0 FROM inbound_lines WHERE id = :lid FOR UPDATE"),
+            text("SELECT version = 0 FROM inbound_lines WHERE id = :lid FOR NO KEY UPDATE"),
             {"lid": line_id},
         )
     ).scalar()

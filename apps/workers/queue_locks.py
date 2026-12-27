@@ -37,6 +37,8 @@ _FREED_AT_ONCE: Final = 500
 
 #: A worker process reads one queue.
 _queue = ""
+#: What a job of that queue holds in Redis so that it runs alone, for longer than any job lasts.
+_leases: tuple[str, ...] = ()
 _connection: Redis | None = None
 _keeper: asyncio.Task[None] | None = None
 
@@ -60,6 +62,8 @@ async def _free(connection: Redis, queue: str) -> int:
                 *(in_progress_key_prefix + job_id for job_id in due[at : at + _FREED_AT_ONCE])
             )
         )
+    if _leases:
+        freed += int(await connection.delete(*_leases))
     if freed:
         log.info("queue_locks_freed", extra={"queue": queue, "jobs": freed})
     return freed
@@ -72,12 +76,15 @@ async def _keep(connection: Redis) -> None:
             await connection.ping()
 
 
-async def take_queue(queue: str) -> None:
+async def take_queue(queue: str, *, leases: tuple[str, ...] = ()) -> None:
     """At start-up, before the first job is taken. Never raises: without it a job waits for its
-    lock to run out, and a worker that did not start would leave them all waiting."""
-    global _queue, _connection, _keeper
+    lock to run out, and a worker that did not start would leave them all waiting.
+
+    `leases` are freed with the locks: a job killed while it held one runs again at once and
+    would find it taken, by nobody."""
+    global _queue, _leases, _connection, _keeper
     await _let_go()
-    _queue = queue
+    _queue, _leases = queue, leases
     _connection = Redis.from_url(
         get_settings().redis_url,
         client_name=WORKER_NAME_PREFIX + queue,

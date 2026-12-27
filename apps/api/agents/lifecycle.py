@@ -641,7 +641,7 @@ async def update_agent(
     # The knowledge lock before the row lock, for `_lock_knowledge_first`'s reason: a live
     # agent is republished below.
     await _lock_knowledge_first(session, tenant_id=tenant_id)
-    # SELECT FOR UPDATE before the write, not a bare CAS, because two things have to be
+    # A locked read before the write, not a bare CAS, because two things have to be
     # decided from one read: whether the agent is archived (a refusal with its own name)
     # and whether it is live (a republish). A CAS could carry the first and not the second.
     row = (
@@ -649,7 +649,7 @@ async def update_agent(
             text(
                 "SELECT status, engine_agent_ref, engine_voice_id, engine_model_id, "
                 "language_primary, name, studio_voice_speed FROM agents "
-                "WHERE id = :aid AND deleted_at IS NULL FOR UPDATE"
+                "WHERE id = :aid AND deleted_at IS NULL FOR NO KEY UPDATE"
             ),
             {"aid": agent_id},
         )
@@ -679,7 +679,7 @@ async def update_agent(
     # typed in our source. `coalesce(:col, col)` says exactly what the signature says —
     # NULL leaves the column alone — with every column named literally.
     #
-    # No rowcount check: the row is held FOR UPDATE above, so a concurrent delete cannot
+    # No rowcount check: the row is held above, so a concurrent delete cannot
     # commit before this statement runs and zero rows is not a state this can reach.
     await session.execute(
         text(
@@ -1091,7 +1091,7 @@ async def archive_agent(
     # `OUTCOME agent='archived' campaign='running'`, which is precisely the zombie this
     # function's docstring says it refuses to manufacture.
     #
-    # `FOR UPDATE` here conflicts with the `FOR SHARE` that
+    # The row lock here conflicts with the `FOR SHARE` that
     # `agents/lifecycle.hold_agent_for_campaign_start` takes on the two paths that write
     # `campaigns.status = 'running'`, so the two orders both end consistently: a launch in
     # flight makes this block until it commits, and the count then runs on a NEW snapshot
@@ -1251,7 +1251,7 @@ async def hold_agent_for_campaign_start(session: AsyncSession, agent_id: UUID) -
     are given.
 
     `FOR SHARE` and not `FOR UPDATE`: two campaigns starting against one agent do not
-    conflict with each other and must not serialise, while `archive_agent`'s `FOR UPDATE`
+    conflict with each other and must not serialise, while `archive_agent`'s row lock
     conflicts with both. `NOWAIT` is deliberately not used — the correct behaviour of a
     launch that meets an archive in flight is to WAIT and then be refused by name, not to
     fail with a lock error the client cannot act on.
@@ -1374,13 +1374,15 @@ async def _lock_knowledge_first(session: AsyncSession, *, tenant_id: UUID) -> No
 async def _locked_status(session: AsyncSession, agent_id: UUID) -> str:
     """This agent's status under a row lock, or a 404 — the read every mover starts from.
 
-    `FOR UPDATE` for `_load_agent`'s reason: activate reads a status and then publishes,
+    Held for `_load_agent`'s reason: activate reads a status and then publishes,
     which is a read-then-write over `engine_agent_ref`, and two of them interleaving
     manufacture an orphan agent at the vendor that we are billed for and cannot address.
     """
     row = (
         await session.execute(
-            text("SELECT status FROM agents WHERE id = :aid AND deleted_at IS NULL FOR UPDATE"),
+            text(
+                "SELECT status FROM agents WHERE id = :aid AND deleted_at IS NULL FOR NO KEY UPDATE"
+            ),
             {"aid": agent_id},
         )
     ).first()

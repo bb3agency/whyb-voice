@@ -414,7 +414,7 @@ async def refresh_field_reason(
             text(
                 "SELECT es.fields FROM agents a "
                 "LEFT JOIN extraction_schemas es ON es.id = a.extraction_schema_id "
-                "WHERE a.id = :aid AND a.deleted_at IS NULL FOR UPDATE OF a"
+                "WHERE a.id = :aid AND a.deleted_at IS NULL FOR NO KEY UPDATE OF a"
             ),
             {"aid": agent_id},
         )
@@ -455,7 +455,7 @@ async def save_core_labels(
     of `core_labels`), the AI naming landing on them included."""
     named = clean_core_labels({k: v for k, v in labels.items() if v is not None})
     await session.execute(
-        text("SELECT 1 FROM organizations WHERE id = :tid FOR UPDATE"), {"tid": tenant_id}
+        text("SELECT 1 FROM organizations WHERE id = :tid FOR NO KEY UPDATE"), {"tid": tenant_id}
     )
     assert_not_changed(
         await core_labels(session, tenant_id=tenant_id),

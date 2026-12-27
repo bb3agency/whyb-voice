@@ -27,6 +27,7 @@ from whyb_shared.call_script import CallScript
 from whyb_shared.calling_window import DEFAULT_WINDOW
 from whyb_shared.opening_notices import OpeningNotices
 
+from apps.api.agents import caller_help
 from apps.api.agents.turn_checks import TurnProblem, turn_problems
 from apps.api.campaigns import learning, workspace
 from apps.api.campaigns.business_window import effective_hours_sql
@@ -48,6 +49,8 @@ AppliedBy = Literal["owner", "pip"]
 
 
 async def _row(session: AsyncSession, campaign_id: UUID, *, lock: bool = False) -> Any:
+    if lock:
+        await caller_help.hold_agent(session, "campaign", campaign_id)
     row = (
         await session.execute(
             text(
@@ -57,7 +60,7 @@ async def _row(session: AsyncSession, campaign_id: UUID, *, lock: bool = False) 
                 f"a.language_primary) AS language, {effective_hours_sql('c')} AS hours_now "
                 "FROM campaigns c "
                 "JOIN agents a ON a.id = c.agent_id WHERE c.id = :cid AND c.archived_at IS NULL"
-                + (" FOR UPDATE OF c" if lock else "")
+                + (" FOR NO KEY UPDATE OF c" if lock else "")
             ),
             {"cid": campaign_id},
         )

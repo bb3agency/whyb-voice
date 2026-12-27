@@ -80,7 +80,7 @@ async def _agent_state(session: AsyncSession, agent_id: UUID, *, for_update: boo
     row = (
         await session.execute(
             text(
-                "SELECT status FROM agents WHERE id = :aid AND deleted_at IS NULL FOR UPDATE"
+                "SELECT status FROM agents WHERE id = :aid AND deleted_at IS NULL FOR NO KEY UPDATE"
                 if for_update
                 else "SELECT status FROM agents WHERE id = :aid AND deleted_at IS NULL"
             ),

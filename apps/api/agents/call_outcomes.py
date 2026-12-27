@@ -311,7 +311,7 @@ async def save_outcomes(
         await session.execute(
             text(
                 f"SELECT business_outcomes FROM {job_table(job.kind)} "
-                "WHERE id = :jid AND archived_at IS NULL FOR UPDATE"
+                "WHERE id = :jid AND archived_at IS NULL FOR NO KEY UPDATE"
             ),
             {"jid": job.id},
         )

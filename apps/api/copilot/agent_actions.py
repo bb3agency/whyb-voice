@@ -78,6 +78,7 @@ from apps.api.copilot.actions import (
 from apps.api.copilot.sanitize import strip_invisible
 from apps.api.core.errors import ProblemError
 from apps.api.db.ownership import assert_visible
+from apps.api.kb.service import lock_tenant_knowledge
 
 #: The longest an agent's name may be — `AgentCreateIn.name`'s own ceiling, which the
 #: column and the create form already agree on. Stated as a constant so the refusal the
@@ -356,6 +357,8 @@ async def _invert_agent_create(session: AsyncSession, actor: ToolActor, record: 
     """Take the draft away — `lifecycle.archive_agent`, the console's own DELETE (D-527) —
     but only while it is still the untouched draft the assistant made."""
     agent_id = UUID(record.object_id)
+    # Before the agent, which `archive_agent` takes after it (`lifecycle._lock_knowledge_first`).
+    await lock_tenant_knowledge(session, tenant_id=actor.tenant_id)
     row = (
         await session.execute(
             text(
@@ -387,9 +390,12 @@ async def _capture_agent_rename(
 async def _invert_agent_rename(session: AsyncSession, actor: ToolActor, record: UndoRecord) -> str:
     """Rename it back, through `lifecycle.update_agent`, if it still carries the new name."""
     agent_id = UUID(str(record.args["agent_id"]))
+    await lock_tenant_knowledge(session, tenant_id=actor.tenant_id)
     row = (
         await session.execute(
-            text("SELECT name FROM agents WHERE id = :aid AND deleted_at IS NULL FOR UPDATE"),
+            text(
+                "SELECT name FROM agents WHERE id = :aid AND deleted_at IS NULL FOR NO KEY UPDATE"
+            ),
             {"aid": agent_id},
         )
     ).first()

@@ -121,6 +121,13 @@ Used for: outbox claims, inbox claims, idempotency retries, status transitions
 transition table + `INVALID_STATUS_TRANSITION` error (campaigns, calls, leads) with
 explicit compensation jobs.
 
+**A row held for an edit is held `FOR NO KEY UPDATE`.** Every insert of a row that points at it (a
+call at its agent, anything at its organization) takes `FOR KEY SHARE` on it, which `FOR UPDATE`
+refuses: a call began only once the owner's save was through, and two saves that each inserted
+something waited for each other. `FOR UPDATE` is for a row about to be deleted, or whose new
+children the writer must wait for and count (closing an account, deleting an agent). Take rows
+in one order: knowledge, agent, line or campaign, then people; many rows of one table by id.
+
 **Serialization where a chain needs strict ordering** (audit chain §7, `credit_ledger`):
 `pg_advisory_xact_lock(hashtextextended('<key>', 0))`, NOT a Redis mutex. Both chains
 append INSIDE the caller's transaction, and correctness requires that no second writer

@@ -181,8 +181,12 @@ async def get(session: AsyncSession, follow_up_id: UUID, *, lock: bool = False) 
         # A statement of its own: `FOR UPDATE OF f` on the joined read, after waiting for
         # somebody's publish, reads the Follow-up again but not the version it now points at,
         # which then looks like one with no steps (`agents/write_guard.lock_agent_row`).
+        # NO KEY: a run that moves on writes its row twice, and the second write asks for its
+        # Follow-up's key. Under FOR UPDATE a turn-off, which goes on to the runs, and that run
+        # waited for each other, and the turn-off was refused.
         await session.execute(
-            text("SELECT 1 FROM follow_ups WHERE id = :fid FOR UPDATE"), {"fid": follow_up_id}
+            text("SELECT 1 FROM follow_ups WHERE id = :fid FOR NO KEY UPDATE"),
+            {"fid": follow_up_id},
         )
     found = (
         await session.execute(text(_ROW_SQL + "WHERE f.id = :fid"), {"fid": follow_up_id})
@@ -675,6 +679,18 @@ async def _lock_tenant(session: AsyncSession, tenant_id: UUID) -> None:
     )
 
 
+async def _just_published_by(session: AsyncSession, row: Row, user_id: UUID | None) -> bool:
+    """Is this person's own publish the last thing that happened to it? The answer to it was lost
+    and they pressed again: it is live, and nobody else changed it."""
+    if user_id is None or row.has_unpublished_changes or row.updated_at != row.live_published_at:
+        return False
+    by = await session.scalar(
+        text("SELECT published_by FROM follow_up_versions WHERE id = :vid"),
+        {"vid": row.live_version_id},
+    )
+    return by is not None and UUID(str(by)) == user_id
+
+
 async def publish(
     session: AsyncSession,
     follow_up_id: UUID,
@@ -687,7 +703,9 @@ async def publish(
     Runs already going keep their version."""
     await _lock_tenant(session, tenant_id)
     row = await get(session, follow_up_id, lock=True)
-    if row.updated_at != expected_updated_at:
+    if row.updated_at != expected_updated_at and not await _just_published_by(
+        session, row, user_id
+    ):
         raise FollowUpChangedError(row.updated_at)
     if not row.has_unpublished_changes:
         return row
@@ -928,7 +946,11 @@ async def start_leads(
     live = await runner.version(session, row.live_version_id)
     leads = (
         await session.execute(
-            text("SELECT id, phone_e164 FROM leads WHERE id = ANY(:ids) AND deleted_at IS NULL"),
+            # Held in id order, as a change to many leads takes them (`crm.apply_bulk_leads`).
+            text(
+                "SELECT id, phone_e164 FROM leads WHERE id = ANY(:ids) AND deleted_at IS NULL "
+                "ORDER BY id FOR SHARE"
+            ),
             {"ids": lead_ids},
         )
     ).all()

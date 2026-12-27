@@ -397,6 +397,37 @@ async def test_an_agent_that_never_recovers_is_given_up_and_alarmed(
     assert alarms == ["live_apply_agent_failed"]
 
 
+async def test_a_retry_run_again_after_a_kill_does_not_hide_the_next_agents_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id, agent_id, _bearer = await _tenant()
+    await _published(tenant_id, agent_id)
+    second = await _second_agent(tenant_id)
+    await _published(tenant_id, second)
+    alarms: list[str] = []
+    monkeypatch.setattr(worker, "alert", lambda stage, code, **kw: alarms.append(code))
+    converge = worker.converge_agent
+
+    async def down(**_: Any) -> Any:
+        raise ProblemError(kind="dependency", code="engine_unreachable", title="x", detail="y")
+
+    monkeypatch.setattr(worker, "converge_agent", down)
+    run_id = await _queue(tenant_id)
+    await drain_live_apply(tenant_id)
+    assert (await _run(run_id)).retrying == 2
+    ids = {"run_id": str(run_id), "tenant_id": str(tenant_id)}
+    monkeypatch.setattr(worker, "converge_agent", converge)
+    # Killed once its work was saved, so its queue runs it again.
+    for _ in range(2):
+        await worker.apply_live_agent({}, {**ids, "agent_id": str(agent_id)})
+    monkeypatch.setattr(worker, "converge_agent", down)
+    last = {"job_try": WORKER_MAX_TRIES}
+    assert await worker.apply_live_agent(last, {**ids, "agent_id": str(second)}) == "failed"
+    run = await _run(run_id)
+    assert (run.status, run.failed, run.retrying) == ("done", 1, 0)
+    assert alarms == ["live_apply_agent_failed"]
+
+
 async def test_an_outage_longer_than_the_ladder_is_waited_out(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

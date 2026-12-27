@@ -260,7 +260,7 @@ TICK_SECONDS = frozenset(range(0, 60, TICK_INTERVAL_S))
 
 # ONE tick at a time, platform-wide. See `_tick_lease` for why arq does not give us this
 # and why the answer is not `cron(job_id=...)`.
-_TICK_LEASE_KEY = "whyb:campaign_dispatch:tick"
+TICK_LEASE_KEY = "whyb:campaign_dispatch:tick"
 # Longer than `WorkerSettings.job_timeout` (300s), which is the longest a tick can run
 # before arq cancels it: a lease that expired UNDER a still-running tick would hand the
 # shared line pool to a second one, which is the exact failure it exists to prevent.
@@ -458,7 +458,7 @@ async def _tick_lease(*, kind: str = "tick") -> AsyncIterator[bool]:
     token = f"{kind}:{secrets.token_hex(16)}"
     held = False
     try:
-        held = bool(await redis.set(_TICK_LEASE_KEY, token, nx=True, px=TICK_LEASE_TTL_S * 1000))
+        held = bool(await redis.set(TICK_LEASE_KEY, token, nx=True, px=TICK_LEASE_TTL_S * 1000))
     except Exception:
         log.warning("dispatch_tick_lease_unavailable")
         yield True
@@ -469,7 +469,7 @@ async def _tick_lease(*, kind: str = "tick") -> AsyncIterator[bool]:
         if held:
             try:
                 # Compare-and-delete: never release a lease the NEXT tick now holds.
-                await release_lease(redis, _TICK_LEASE_KEY, token)
+                await release_lease(redis, TICK_LEASE_KEY, token)
             except Exception:
                 log.warning("dispatch_tick_lease_release_failed")
 
@@ -477,7 +477,7 @@ async def _tick_lease(*, kind: str = "tick") -> AsyncIterator[bool]:
 async def _refill_holds_the_lease() -> bool:
     """Is it a refill (`workers/line_refill`) that holds it? It does this tick's own work."""
     try:
-        return str(await get_redis().get(_TICK_LEASE_KEY) or "").startswith("refill:")
+        return str(await get_redis().get(TICK_LEASE_KEY) or "").startswith("refill:")
     except Exception as exc:
         log.warning("dispatch_tick_lease_unavailable", extra={"error": type(exc).__name__})
         return False
@@ -2931,6 +2931,7 @@ async def _spread_retry(session: Any, contact_id: UUID, minutes: int) -> None:
 __all__ = [
     "STUCK_DIALING_AFTER",
     "TICK_INTERVAL_S",
+    "TICK_LEASE_KEY",
     "TICK_LEASE_TTL_S",
     "TICK_SECONDS",
     "TenantWork",

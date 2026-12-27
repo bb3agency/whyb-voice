@@ -541,7 +541,13 @@ async def replace_handoff(
     tried), handovers switched on with nobody listed, and a list that changed since the
     editor read it (`expected_digest`, of `config_of`). The numbers are never logged.
     """
+    # Imported here: `kb.service` reaches the agents' modules.
+    from apps.api.kb.service import lock_tenant_knowledge
+
     await assert_visible(session, "agent", agent_id)
+    # A save of the business's details holds this while it writes or removes the people listed
+    # here. It is taken before the agent, as everywhere (`lock_tenant_knowledge`).
+    await lock_tenant_knowledge(session, tenant_id=tenant_id)
     # Two saves at once (a double click, two tabs) would each delete only the rows they can
     # see and then collide on the position and contact unique indexes as a 500. Taking the
     # agent row first runs them one after the other.
@@ -549,7 +555,7 @@ async def replace_handoff(
         await session.execute(
             text(
                 "SELECT handoff_enabled, handoff_trigger FROM agents "
-                "WHERE id = :aid AND deleted_at IS NULL FOR UPDATE"
+                "WHERE id = :aid AND deleted_at IS NULL FOR NO KEY UPDATE"
             ),
             {"aid": agent_id},
         )

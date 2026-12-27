@@ -38,7 +38,7 @@ from whyb_shared.call_script import (
     StepExamples,
 )
 
-from apps.api.agents import script_proposals
+from apps.api.agents import caller_help, script_proposals
 from apps.api.agents.prompt_size import SCRIPT_TARGET_CHARS, PromptSize
 from apps.api.agents.script_plan import EXAMPLE_LIMITS
 from apps.api.campaigns import script_history, workspace
@@ -162,13 +162,16 @@ async def _save_if_asked(session: AsyncSession, holder: _Holder, script: CallScr
     held to the agent's limits; a draft refused there stays for the owner to review."""
     from apps.api.inbound import lines
 
+    await caller_help.hold_agent(
+        session, "line" if holder.table == "inbound_lines" else "campaign", holder.holder_id
+    )
     row = (
         await session.execute(
             text(
                 f"SELECT script IS NULL AS empty, script_proposal->>'auto_save' AS auto "
                 # Locked, so an owner's save in flight is waited for and then seen.
                 f"FROM {_table_of(holder)} WHERE id = :hid AND script_proposal->>'id' = :pid "
-                "FOR UPDATE"
+                "FOR NO KEY UPDATE"
             ),
             {"hid": holder.holder_id, "pid": str(holder.proposal_id)},
         )
@@ -242,13 +245,14 @@ async def _save_if_rewrite(
         return
 
     kind: script_history.HolderKind = "line" if holder.table == "inbound_lines" else "campaign"
+    await caller_help.hold_agent(session, kind, holder.holder_id)
     row = (
         await session.execute(
             text(
                 f"SELECT script, script_proposal->'base_script' AS base, "
                 f"script_proposal->'ask'->>'rewrite' AS rewrite FROM {_table_of(holder)} "
                 # Locked, so an owner's save in flight is waited for and then seen.
-                "WHERE id = :hid AND script_proposal->>'id' = :pid FOR UPDATE"
+                "WHERE id = :hid AND script_proposal->>'id' = :pid FOR NO KEY UPDATE"
             ),
             {"hid": holder.holder_id, "pid": str(holder.proposal_id)},
         )
@@ -316,7 +320,7 @@ async def _ready_made_if_asked(holder: _Holder) -> None:
                 text(
                     f"SELECT script_proposal->>'auto_save' FROM {_table_of(holder)} "
                     "WHERE id = :hid AND script_proposal->>'id' = :pid AND script IS NULL "
-                    "FOR UPDATE"
+                    "FOR NO KEY UPDATE"
                 ),
                 {"hid": holder.holder_id, "pid": str(holder.proposal_id)},
             )

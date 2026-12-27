@@ -106,8 +106,11 @@ _ADVANCE: Final = text(
     "WHERE id = :id AND status = 'running' RETURNING id"
 )
 
+# `retrying` never goes below nothing: a worker killed as an agent's retry ended runs it again,
+# which counts that agent twice, and the last agent's own failure was then refused and never told.
 _FAILED: Final = text(
-    "UPDATE live_apply_runs SET failed = failed + 1, retrying = retrying - :was_retrying, "
+    "UPDATE live_apply_runs SET failed = failed + 1, "
+    "retrying = GREATEST(retrying - :was_retrying, 0), "
     "failures = CASE WHEN jsonb_array_length(failures) < :keep "
     "THEN failures || CAST(:failure AS jsonb) ELSE failures END, updated_at = now() "
     "WHERE id = :id"
@@ -115,7 +118,7 @@ _FAILED: Final = text(
 
 _RETRY_SETTLED: Final = text(
     "UPDATE live_apply_runs SET applied = applied + :applied, total = total - :gone, "
-    "retrying = retrying - 1, updated_at = now() WHERE id = :id"
+    "retrying = GREATEST(retrying - 1, 0), updated_at = now() WHERE id = :id"
 )
 
 _FINISH: Final = text(

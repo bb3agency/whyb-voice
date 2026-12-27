@@ -207,7 +207,7 @@ async def hold_for_direct_call(*, tenant_id: UUID, campaign_id: UUID) -> str:
             await session.execute(
                 text(
                     "SELECT status, archived_at IS NOT NULL FROM campaigns "
-                    "WHERE id = :cid FOR UPDATE"
+                    "WHERE id = :cid FOR NO KEY UPDATE"
                 ),
                 {"cid": campaign_id},
             )

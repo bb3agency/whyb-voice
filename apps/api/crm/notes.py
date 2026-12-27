@@ -96,9 +96,12 @@ def _changed_meanwhile() -> ProblemError:
 
 
 async def _lead_is_open(session: AsyncSession, lead_id: UUID) -> None:
+    # Held: an erasure of this person keeps the lead to its end, so words written meanwhile are
+    # either removed by it or refused.
     found = (
         await session.execute(
-            text("SELECT 1 FROM leads WHERE id = :lid AND deleted_at IS NULL"), {"lid": lead_id}
+            text("SELECT 1 FROM leads WHERE id = :lid AND deleted_at IS NULL FOR SHARE"),
+            {"lid": lead_id},
         )
     ).first()
     if found is None:

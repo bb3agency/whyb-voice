@@ -194,8 +194,8 @@ _HOLDER_SQL: Final[dict[str, str]] = {
 #: (`inbound/lines.save_script`, `campaigns/workspace.save_script`) takes the same lock, so an
 #: owner's save either lands before the re-read, which then sees the new stamp, or waits.
 HOLDER_LOCK_SQL: Final[dict[str, str]] = {
-    "line": "SELECT 1 FROM inbound_lines WHERE id = :hid FOR UPDATE",
-    "campaign": "SELECT 1 FROM campaigns WHERE id = :hid FOR UPDATE",
+    "line": "SELECT 1 FROM inbound_lines WHERE id = :hid FOR NO KEY UPDATE",
+    "campaign": "SELECT 1 FROM campaigns WHERE id = :hid FOR NO KEY UPDATE",
 }
 
 #: Every holder of the account with a script of its own, for a switch flip to re-weave.

@@ -97,7 +97,9 @@ async def save_columns(
     imports at once keep both files' choices."""
     raw = (
         await session.execute(
-            text("SELECT contact_import_columns FROM organizations WHERE id = :tid FOR UPDATE"),
+            text(
+                "SELECT contact_import_columns FROM organizations WHERE id = :tid FOR NO KEY UPDATE"
+            ),
             {"tid": tenant_id},
         )
     ).scalar()

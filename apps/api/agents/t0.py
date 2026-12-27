@@ -94,7 +94,7 @@ async def _agent_state(session: AsyncSession, agent_id: UUID) -> _AgentState:
                 "SELECT a.name, a.status, pv.body, pv.compiled_t0_context, "
                 "(a.system_prompt_id IS DISTINCT FROM a.live_prompt_id), pv.structured_script "
                 "FROM agents a LEFT JOIN prompt_versions pv ON pv.id = a.system_prompt_id "
-                "WHERE a.id = :aid AND a.deleted_at IS NULL FOR UPDATE OF a"
+                "WHERE a.id = :aid AND a.deleted_at IS NULL FOR NO KEY UPDATE OF a"
             ),
             {"aid": agent_id},
         )

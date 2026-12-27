@@ -725,7 +725,7 @@ async def offer_request_details(session: AsyncSession, kind: JobKind, job_id: UU
                 "SELECT j.script, "
                 f"{_aims(kind)}, j.extraction_fields, j.field_suggestions, "
                 f"j.field_suggestions_dismissed FROM {_table(kind)} j "
-                "WHERE j.id = :jid AND j.archived_at IS NULL FOR UPDATE"
+                "WHERE j.id = :jid AND j.archived_at IS NULL FOR NO KEY UPDATE"
             ),
             {"jid": job_id},
         )

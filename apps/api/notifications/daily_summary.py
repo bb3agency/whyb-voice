@@ -365,7 +365,8 @@ async def write_switch(session: AsyncSession, *, enabled: bool) -> bool:
     current = (
         await session.execute(
             text(
-                "SELECT owner_digest_enabled FROM organizations WHERE deleted_at IS NULL FOR UPDATE"
+                "SELECT owner_digest_enabled FROM organizations WHERE deleted_at IS NULL "
+                "FOR NO KEY UPDATE"
             )
         )
     ).first()

@@ -22,7 +22,7 @@ from arq import Retry
 from sqlalchemy import text
 from whyb_shared.backoff import ladder_delay_s
 
-from apps.api.agents import script_builder, script_proposals
+from apps.api.agents import caller_help, script_builder, script_proposals
 from apps.api.agents.assist_leg import account_assist_leg
 from apps.api.agents.opening_notices import (
     HOLDER_LOCK_SQL,
@@ -170,7 +170,7 @@ async def weave_opening_notices(ctx: dict[str, Any], payload: dict[str, Any]) ->
         # written after this check are the ones below.
         current = (
             await session.execute(
-                text("SELECT system_prompt_id FROM agents WHERE id = :aid FOR UPDATE"),
+                text("SELECT system_prompt_id FROM agents WHERE id = :aid FOR NO KEY UPDATE"),
                 {"aid": agent_id},
             )
         ).scalar_one_or_none()
@@ -303,6 +303,7 @@ async def weave_holder_opening_notices(ctx: dict[str, Any], payload: dict[str, A
         # Read again under the holder's lock, taken BEFORE the read and held to commit, as
         # its save takes it: a script the owner saved since is theirs (the stamp moved), and
         # one they save now waits for this commit rather than being written over.
+        await caller_help.hold_agent(session, kind, holder_id)
         await session.execute(text(HOLDER_LOCK_SQL[kind]), {"hid": holder_id})
         current = await holder_weave_state(session, kind, holder_id)
         stale = current is None or current.stamp != stamp

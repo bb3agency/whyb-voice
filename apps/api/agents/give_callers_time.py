@@ -163,7 +163,7 @@ async def apply_give_callers_time(
     chose 20 minutes keeps them. It rides the same live apply rather than
     `publishing.set_call_cap`'s publish in the request, because a longer cap that reaches the
     line a moment after the save ends calls sooner, never later, than the screen says."""
-    row = (await session.execute(text(_AGENT + " FOR UPDATE"), {"aid": agent_id})).first()
+    row = (await session.execute(text(_AGENT + " FOR NO KEY UPDATE"), {"aid": agent_id})).first()
     if row is None:
         raise ProblemError.not_found("Agent")
     own_cap, status = row[1], row[2]
@@ -216,7 +216,7 @@ async def apply_where_default(
     ended at 20 s of quiet while they looked for the app. The caller's republish puts the
     values on the line, so the longest call is written without a live apply of its own.
     Answers the settings that moved, `CALL_CAP_FIELD` among them when the cap was raised."""
-    row = (await session.execute(text(_AGENT + " FOR UPDATE"), {"aid": agent_id})).first()
+    row = (await session.execute(text(_AGENT + " FOR NO KEY UPDATE"), {"aid": agent_id})).first()
     if row is None:
         raise ProblemError.not_found("Agent")
     state = await call_handling.read_agent_call_handling(session, agent_id)

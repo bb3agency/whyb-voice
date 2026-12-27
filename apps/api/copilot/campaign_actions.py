@@ -28,6 +28,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.config import CAMPAIGN_CONCURRENCY_CEILING, CAMPAIGN_RETRY_ATTEMPTS_CEILING
 
+from apps.api.agents import caller_help
 from apps.api.billing.display import display_count
 from apps.api.billing.plans import IST
 from apps.api.callbacks.service import waiting_of_campaign
@@ -204,7 +205,7 @@ async def _snapshot(session: AsyncSession, campaign_id: UUID, *, lock: bool) -> 
             text(
                 "SELECT status, name, agent_id, concurrency, calling_hours, retry_policy, "
                 "purpose, goal "
-                "FROM campaigns WHERE id = :cid" + (" FOR UPDATE" if lock else "")
+                "FROM campaigns WHERE id = :cid" + (" FOR NO KEY UPDATE" if lock else "")
             ),
             {"cid": campaign_id},
         )
@@ -340,6 +341,16 @@ async def _execute_edit(
     written = await campaign_controls.update_draft(
         session, campaign_id=parsed.campaign_id, changes=_edit_changes(parsed, current)
     )
+    # Read while the edit holds the campaign's row: one that started since the card would go on
+    # calling in the old agent's voice, because nothing here publishes the new one.
+    if parsed.agent_id is not None:
+        now = await _snapshot(session, parsed.campaign_id, lock=False)
+        if now["status"] != "draft":
+            raise ProblemError.conflict(
+                "campaign_started",
+                "That campaign has started meanwhile, so its agent was not changed.",
+                remediation="Change the agent on the campaign's Edit page.",
+            )
     saved = (
         "Saved. It is still a draft and calls nobody until it is launched."
         if written
@@ -362,12 +373,16 @@ async def _capture_edit(
 async def _invert_edit(session: AsyncSession, actor: ToolActor, record: UndoRecord) -> str:
     del actor
     campaign_id = UUID(record.object_id)
+    prior = record.prior_state
+    # The agent before the campaign, as every other writer of both takes them.
+    await caller_help.hold_agent(
+        session, "campaign", campaign_id, moving_to=UUID(str(prior["agent_id"]))
+    )
     now = await _snapshot(session, campaign_id, lock=True)
     if now != dict(record.result_state):
         raise UndoRefusedError(
             "that campaign has been changed or launched since, so it was left as it is"
         )
-    prior = record.prior_state
     await campaign_controls.update_draft(
         session,
         campaign_id=campaign_id,

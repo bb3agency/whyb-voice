@@ -124,6 +124,7 @@ from apps.api.core.redis import get_redis
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.follow_ups.runner import hold_for_phones
 from apps.api.insights.detection import WORDED_TOPIC_PREFIX
 from apps.api.insights.service import scrub_quotes_for_calls
 from apps.api.kb.uploads import DELETE_KB_UPLOAD_OBJECTS_JOB, drop_stored_files
@@ -3840,6 +3841,16 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
         # campaign contact this person is on may have been uploaded and never dialled, so
         # there is no call to find them by and no lead either — which is exactly the row
         # that would have been dialled AFTER the certificate was issued.
+        #
+        # Held first, in a statement of its own: a copy of the campaign being made holds them
+        # (`campaigns/controls.duplicate_campaign`), and only a statement that begins after
+        # it is committed sees the copies.
+        await session.execute(
+            text(
+                "SELECT 1 FROM campaign_contacts WHERE phone_e164 = :phone ORDER BY id FOR UPDATE"
+            ),
+            {"phone": phone},
+        )
         contacts_erased = await _erase_campaign_contacts(session, phone=phone)
 
         # AND THE SAME REACH FOR A PROMISE NOBODY HAS KEPT YET (D-514). Keyed on the number
@@ -3848,6 +3859,8 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
         # two scrubs above can find it — and a `scheduled` row is claimed from its own
         # instant onward, which is the row that would ring this person AFTER the certificate
         # was issued.
+        # Their runs are taken before the call-backs, as everybody else takes the two.
+        await hold_for_phones(session, phones=[phone])
         callbacks_erased = await _erase_scheduled_callbacks(session, phone=phone)
         # Their Follow-up runs (D-940): the run's own copy of the number, and any run still
         # going, which would otherwise call or message them after the certificate.

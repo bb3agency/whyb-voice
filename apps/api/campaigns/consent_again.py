@@ -73,7 +73,8 @@ async def record_consent(
         await session.execute(
             text(
                 "SELECT status, launched_at IS NOT NULL, archived_at IS NOT NULL, "
-                "consent_source, consent_collected_at FROM campaigns WHERE id = :cid FOR UPDATE"
+                "consent_source, consent_collected_at FROM campaigns WHERE id = :cid "
+                "FOR NO KEY UPDATE"
             ),
             {"cid": campaign_id},
         )

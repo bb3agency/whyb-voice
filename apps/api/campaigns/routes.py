@@ -1635,7 +1635,8 @@ async def _update_settings(
     """A new voice on a started campaign reaches its engine agent at once, so its next call
     speaks in it. The change is committed in its own transaction first, because the publish
     reads the campaign in another session; if the engine agent cannot take the new voice the
-    old agent is put back and the refusal stands.
+    old agent is put back and the refusal stands. Whether it has started is read once the change
+    holds the campaign's row: a Start that got there first has published the old voice.
 
     The edit publish (`require_holding`), not Start's `put_live_for_start`: Start's gate
     refuses a campaign already running or paused by its status, so through it nothing was
@@ -1647,18 +1648,13 @@ async def _update_settings(
     row = (
         await session.execute(
             text(
-                "SELECT status, agent_id, script, opening_b, opening_test_started_at "
+                "SELECT agent_id, script, opening_b, opening_test_started_at "
                 "FROM campaigns WHERE id = :c"
             ),
             {"c": campaign_id},
         )
     ).first()
-    if (
-        row is None
-        or str(row[0]) not in controls.LIVE_STATUSES
-        or "agent_id" not in changes
-        or changes["agent_id"] == row[1]
-    ):
+    if row is None or "agent_id" not in changes or changes["agent_id"] == row[0]:
         return await controls.update_draft(
             session, campaign_id=campaign_id, changes=changes, made_by=principal.user_id
         )
@@ -1669,6 +1665,11 @@ async def _update_settings(
         written = await controls.update_draft(
             own, campaign_id=campaign_id, changes=changes, made_by=principal.user_id
         )
+        status = await own.scalar(
+            text("SELECT status FROM campaigns WHERE id = :c"), {"c": campaign_id}
+        )
+    if status not in controls.LIVE_STATUSES:
+        return written
     try:
         await campaign_engine_agent.put_campaign_live(
             tenant_id=principal.tenant_id, campaign_id=campaign_id, require_holding=True
@@ -1677,7 +1678,7 @@ async def _update_settings(
         # All or nothing: the refusal is the answer, so nothing sent with it stays saved.
         async with tenant_session(principal.tenant_id) as own:
             await controls.put_back_values(own, campaign_id=campaign_id, values=before_values)
-            before = campaign_workspace.read_call_script(row[2])
+            before = campaign_workspace.read_call_script(row[1])
             now = (await campaign_workspace.read_workspace(own, campaign_id)).script
             if before is not None and before != now:
                 await campaign_workspace.save_script(
@@ -1689,7 +1690,7 @@ async def _update_settings(
                     reason=AGENT_KEPT_REASON,
                 )
             await controls.put_back_opening_test(
-                own, campaign_id=campaign_id, opening_b=row[3], started_at=row[4]
+                own, campaign_id=campaign_id, opening_b=row[2], started_at=row[3]
             )
         raise
     return written

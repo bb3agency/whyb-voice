@@ -2794,7 +2794,8 @@ async def outcome_to_tell(
     `callbacks/on_call` takes, so whichever comes second tells the change."""
     row = (
         await session.execute(
-            text("SELECT outcome_tag FROM calls WHERE id = :cid FOR UPDATE"), {"cid": call_id}
+            text("SELECT outcome_tag FROM calls WHERE id = :cid FOR NO KEY UPDATE"),
+            {"cid": call_id},
         )
     ).first()
     return derived if row is None else cast("OutcomeTag | None", row[0])
@@ -3539,6 +3540,10 @@ async def _persist_extraction(
     the words stored nowhere were lost for good ("could not be written").
     """
     async with tenant_session(tenant_id) as session:
+        # The call before its reading, as an erasure and the translation take them.
+        await session.execute(
+            text("SELECT 1 FROM calls WHERE id = :cid FOR NO KEY UPDATE"), {"cid": call_id}
+        )
         await session.execute(
             text(
                 "INSERT INTO call_extractions (id, tenant_id, call_id, schema_version, data, "
@@ -4079,7 +4084,7 @@ async def _record_outcome(
         # A call back can be moved or called off while the call is being read: the lock
         # `callbacks/on_call` also takes makes the later of the two see the earlier.
         await session.execute(
-            text("SELECT 1 FROM calls WHERE id = :cid FOR UPDATE"), {"cid": call_id}
+            text("SELECT 1 FROM calls WHERE id = :cid FOR NO KEY UPDATE"), {"cid": call_id}
         )
         row = (
             await session.execute(text(_OUTCOME_FACTS_SQL), {"cid": call_id, "tid": tenant_id})
@@ -4790,7 +4795,7 @@ async def _upsert_lead(
             await session.execute(
                 text(
                     "SELECT name, data, source FROM leads WHERE tenant_id = :tid "
-                    "AND phone_e164 = :phone AND agent_id = :aid FOR UPDATE"
+                    "AND phone_e164 = :phone AND agent_id = :aid FOR NO KEY UPDATE"
                 ),
                 {"tid": tenant_id, "phone": caller, "aid": agent_id},
             )

@@ -263,7 +263,7 @@ async def apply(
         )
     # The agent first, as every script change locks it, so none lands between look and rollback.
     await session.execute(
-        text("SELECT 1 FROM agents WHERE id = :a FOR UPDATE"), {"a": proposal.agent_id}
+        text("SELECT 1 FROM agents WHERE id = :a FOR NO KEY UPDATE"), {"a": proposal.agent_id}
     )
     if not await session.scalar(
         text(f"SELECT {_SAME_SCRIPT_SQL} FROM heal_proposals p WHERE p.id = :id"),

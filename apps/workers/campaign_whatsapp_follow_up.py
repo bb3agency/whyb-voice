@@ -293,7 +293,7 @@ async def _run(tenant_id: UUID, campaign_id: UUID) -> str:
             feature=feature,
         )
         await session.execute(
-            text("SELECT 1 FROM campaigns WHERE id = :cid FOR UPDATE"), {"cid": campaign_id}
+            text("SELECT 1 FROM campaigns WHERE id = :cid FOR NO KEY UPDATE"), {"cid": campaign_id}
         )
         result = await cw.install(
             session,

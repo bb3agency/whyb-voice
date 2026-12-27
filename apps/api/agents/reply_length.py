@@ -75,7 +75,7 @@ async def set_reply_length(
     comparison and the write are one step and a repeat of the held value writes and queues
     nothing. The bounds are the route's and the column CHECK's. Answers the new state and
     whether it moved."""
-    row = (await session.execute(text(_READ_SQL + " FOR UPDATE"), {"aid": agent_id})).first()
+    row = (await session.execute(text(_READ_SQL + " FOR NO KEY UPDATE"), {"aid": agent_id})).first()
     if row is None:
         raise ProblemError.not_found("Agent")
     moved = row[0] != tokens

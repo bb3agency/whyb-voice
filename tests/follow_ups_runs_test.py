@@ -1211,7 +1211,10 @@ async def test_do_not_call_a_reply_and_won_lost_stop_runs() -> None:
 
     async with tenant_session(tenant_id) as session:
         await add_to_dnc(session, tenant_id=tenant_id, phone_e164=phone_a, source="manual")
-        assert await runner.stop_for_reply(session, phone_e164=phone_b) == 1
+        # Written before the Follow-up began and handed over late: no answer to it.
+        before = datetime.now(UTC) - timedelta(hours=3)
+        assert await runner.stop_for_reply(session, phone_e164=phone_b, at=before) == 0
+        assert await runner.stop_for_reply(session, phone_e164=phone_b, at=datetime.now(UTC)) == 1
         await crm.set_lead_status(session, lead_c, status="won", actor="test")
         ends = dict(
             (

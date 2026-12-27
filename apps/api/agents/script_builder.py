@@ -450,7 +450,7 @@ async def save_agent_script(
             text(
                 "SELECT a.name, pv.version, pv.body FROM agents a "
                 "LEFT JOIN prompt_versions pv ON pv.id = a.system_prompt_id "
-                "WHERE a.id = :aid AND a.deleted_at IS NULL FOR UPDATE OF a"
+                "WHERE a.id = :aid AND a.deleted_at IS NULL FOR NO KEY UPDATE OF a"
             ),
             {"aid": agent_id},
         )
@@ -699,7 +699,7 @@ async def clear_example_lines(
             text(
                 "SELECT pv.structured_script FROM agents a "
                 "JOIN prompt_versions pv ON pv.id = a.system_prompt_id "
-                "WHERE a.id = :aid AND a.deleted_at IS NULL FOR UPDATE OF a"
+                "WHERE a.id = :aid AND a.deleted_at IS NULL FOR NO KEY UPDATE OF a"
             ),
             {"aid": agent_id},
         )
@@ -786,7 +786,7 @@ async def _rewrite(
                 "SELECT a.name, a.status, a.engine_agent_ref, pv.body, pv.structured_script, "
                 "pv.compiled_t0_context, (a.system_prompt_id IS DISTINCT FROM a.live_prompt_id) "
                 "FROM agents a JOIN prompt_versions pv ON pv.id = a.system_prompt_id "
-                "WHERE a.id = :aid AND a.deleted_at IS NULL FOR UPDATE OF a"
+                "WHERE a.id = :aid AND a.deleted_at IS NULL FOR NO KEY UPDATE OF a"
             ),
             {"aid": agent_id},
         )
@@ -1038,7 +1038,7 @@ async def replace_opening_line(
                 f"a.recording_notice_line, {RECORDING_NOTICE_SQL} AS recording_notice_on, "
                 "a.caller_memory_notice_line, a.caller_memory_enabled, a.language_primary "
                 "FROM agents a JOIN prompt_versions pv ON pv.id = a.system_prompt_id "
-                "WHERE a.id = :aid AND a.deleted_at IS NULL FOR UPDATE OF a"
+                "WHERE a.id = :aid AND a.deleted_at IS NULL FOR NO KEY UPDATE OF a"
             ),
             {"aid": agent_id},
         )
@@ -1137,7 +1137,7 @@ async def put_back_opening_line(
             text(
                 "SELECT pv.structured_script FROM agents a "
                 "JOIN prompt_versions pv ON pv.id = a.system_prompt_id "
-                "WHERE a.id = :aid AND a.deleted_at IS NULL FOR UPDATE OF a"
+                "WHERE a.id = :aid AND a.deleted_at IS NULL FOR NO KEY UPDATE OF a"
             ),
             {"aid": agent_id},
         )
