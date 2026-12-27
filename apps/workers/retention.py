@@ -243,8 +243,8 @@ SWEEP_BATCH_ROWS = 1_000
 # Rows one tenant may consume PER CATEGORY per tick. The bound is what stops a single
 # enormous tenant (a churned client with two years of calls, whose countdown starts at
 # offboarding — FLOWS §9) from owning the whole tick while everyone else's TTLs slide.
-# What is left over is not lost: it is `deferred`, and the next tick starts with the
-# oldest rows again because every batch is ordered oldest-first.
+# What is left over is not lost: it is `deferred`, taken up again once every tenant has had its
+# turn (`_catch_up`), and otherwise by the next tick, oldest first because every batch is.
 TENANT_ROW_BUDGET = 20_000
 
 # Rows ONE erasure statement may remove. Same order of magnitude as `TENANT_ERASURE_BATCH`
@@ -1010,9 +1010,23 @@ async def apply_retention(ctx: dict[str, Any]) -> str:
     # tenants every night: their expired recordings, transcripts, leads and extractions
     # were held past the TTL the DPA states, indefinitely, with nothing red anywhere.
     budget = WalkBudget()
-    totals = await sweep_tenants(tenants, budget=budget)
+    behind: list[UUID] = []
+    totals = await sweep_tenants(tenants, budget=budget, behind=behind)
+    still_behind = await _catch_up(behind, budget=budget, totals=totals)
     log.info("retention_sweep", extra={**totals, "tenants_scanned": len(tenants)})
     unreached = totals.get("tenants_unreached", 0)
+    if still_behind:
+        alert(
+            "WORKER_TERMINAL",
+            "retention_sweep_behind",
+            detail=(
+                f"{still_behind} client(s) have more to expire than tonight's "
+                f"{int(budget.budget.total_seconds())}s allowed, so the rest of it is held past "
+                "the retention period we publish (DPDP s.8(7)). The next night goes on with the "
+                "oldest. If this returns every night, they collect more in a day than a night "
+                "removes."
+            ),
+        )
     if unreached:
         # ITS OWN ALARM, separate from the failure count below, because the two are
         # different sentences to an operator: a failure is a tenant we tried and could not
@@ -1051,8 +1065,43 @@ async def apply_retention(ctx: dict[str, Any]) -> str:
     return json.dumps(totals)
 
 
+async def _catch_up(behind: list[UUID], *, budget: WalkBudget, totals: dict[str, int]) -> int:
+    """Go on with the clients whose `TENANT_ROW_BUDGET` cut them off, in turns, while the night
+    has time left. Returns how many still have work.
+
+    One round a night is a ceiling on a day's calls: past about a thousand of them a client writes
+    more transcript lines in a day than `TENANT_ROW_BUDGET`, so its words would be held a little
+    further past their period every night, for good. The turns keep one client from taking the time
+    of another, and it runs only once every client has had its first."""
+    while behind and not budget.spent():
+        this_round, behind = behind, []
+        for place, tenant_id in enumerate(this_round):
+            if budget.spent():
+                return len(behind) + len(this_round) - place
+            try:
+                counts = await sweep_tenant(tenant_id)
+            except Exception:
+                log.exception("retention_sweep_tenant_failed", extra={"tenant_id": str(tenant_id)})
+                totals["tenants_failed"] += 1
+                continue
+            for key, value in counts.items():
+                totals[key] += value
+            if _has_more(counts):
+                behind.append(tenant_id)
+    return len(behind)
+
+
+def _has_more(counts: dict[str, int]) -> bool:
+    """Cut off by the row budget, not by a store that refuses: a pass that removed nothing would
+    remove nothing the next time either."""
+    return bool(counts["deferred"]) and any(v for k, v in counts.items() if k != "deferred")
+
+
 async def sweep_tenants(
-    tenant_ids: Iterable[UUID], *, budget: WalkBudget | None = None
+    tenant_ids: Iterable[UUID],
+    *,
+    budget: WalkBudget | None = None,
+    behind: list[UUID] | None = None,
 ) -> dict[str, int]:
     """One tick over an explicit tenant list. Split out from `apply_retention` so the
     resolution step and the sweeping step can be exercised — and costed — separately.
@@ -1062,6 +1111,7 @@ async def sweep_tenants(
     can pin the bound without waiting for one, and a caller that does not gets the default.
     `tenants_unreached` is the number of tenants the budget cost us, and it is the caller's
     to alarm on — see `apply_retention`, which is where the alarm and its wording live.
+    `behind` is filled with the clients left with work by their row budget (`_catch_up`).
 
     **A FAILED TENANT DOES NOT FAIL THE TICK** (P6.2). This loop had no `try`, so a single
     tenant's database error — a lock timeout, a storage refusal, one malformed policy row
@@ -1092,6 +1142,8 @@ async def sweep_tenants(
             continue
         if any(counts.values()):
             swept += 1
+        if behind is not None and _has_more(counts):
+            behind.append(tenant_id)
         for key, value in counts.items():
             totals[key] += value
     totals["tenants_swept"] = swept
