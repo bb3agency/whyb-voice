@@ -90,6 +90,12 @@ _TYPES: Final[dict[str, tuple[str, tuple[bytes, ...]]]] = {
 
 _UNSAFE_NAME = re.compile(r"[\x00-\x1f\x7f/\\]+")
 
+#: An ID number in a file's name ("PAN_ABCDE1234F.pdf"). The name is kept after the file is
+#: deleted, and the number is never kept. A GSTIN, which holds a PAN after two digits, is kept
+#: on record anyway and stays as it is.
+_PAN_IN_NAME: Final = re.compile(r"(?<![0-9])[a-z]{5}([0-9]{4})[a-z](?![a-z])", re.IGNORECASE)
+_AADHAAR_IN_NAME: Final = re.compile(r"(?<![0-9])(?:[0-9]{4}[ _-]?){2}([0-9]{4})(?![0-9])")
+
 
 def _refuse(code: str, title: str, detail: str, remediation: str) -> ProblemError:
     return ProblemError(
@@ -171,6 +177,7 @@ def accept_upload(*, filename: str, data: bytes) -> AcceptedFile:
             f"Filenames can be up to {KYC_MAX_FILENAME_CHARS} characters.",
             "Shorten the filename and try again.",
         )
+    cleaned = _AADHAAR_IN_NAME.sub(r"XXXXXXXX\1", _PAN_IN_NAME.sub(r"XXXXX\1X", cleaned))
     _, _, raw_suffix = cleaned.rpartition(".")
     suffix = raw_suffix.lower()
     spec = _TYPES.get(suffix)

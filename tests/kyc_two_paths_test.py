@@ -558,6 +558,21 @@ def test_uploads_are_checked_by_bytes_size_and_name() -> None:
         assert refused.value.code == code
 
 
+@pytest.mark.parametrize(
+    ("named", "kept"),
+    [
+        ("PAN_ABCDE1234F.pdf", "PAN_XXXXX1234X.pdf"),
+        ("myabcde1234f (1).pdf", "myXXXXX1234X (1).pdf"),
+        ("1234 5678 9012.pdf", "XXXXXXXX9012.pdf"),
+        ("27ABCDE1234F1Z5.pdf", "27ABCDE1234F1Z5.pdf"),
+        ("gst-certificate-2026.pdf", "gst-certificate-2026.pdf"),
+    ],
+)
+def test_an_id_number_in_a_file_s_name_is_not_kept(named: str, kept: str) -> None:
+    """The name outlives the file, which is deleted once a reviewer decides."""
+    assert accept_upload(filename=named, data=PDF_BYTES).filename == kept
+
+
 def test_ids_are_masked_and_never_kept_whole() -> None:
     assert mask_pan("abcde1234f") == "XXXXX1234X"
     for bad in ("ABCD1234F", "1234567890"):
