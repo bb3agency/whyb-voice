@@ -18,7 +18,7 @@ const STEPS: CallStep[] = [
 describe("Where the call got to", () => {
   it("lists every step by its names with what came of it", () => {
     render(<CallStepsCard steps={STEPS} turnsOnScreen={new Set([0, 1, 2])} />);
-    const list = screen.getByRole("list", { name: STEPS_TITLE });
+    const list = screen.getByRole("list", { name: STEPS_TITLE() });
     const rows = within(list).getAllByRole("listitem");
     expect(rows.map((row) => row.textContent)).toEqual([
       expect.stringContaining("Remembers the app"),

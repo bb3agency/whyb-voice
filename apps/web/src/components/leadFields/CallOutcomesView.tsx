@@ -321,7 +321,7 @@ export function JobCallOutcomes({ kind, jobId, canWrite }: { kind: CallOutcomesJ
       icon={PhoneOff}
       info={ENDINGS_INFO}
       hint="How its calls can end, and what each does to the lead."
-      value={job ? endingsInWords(job) : outcomes.error ? NOT_LOADED : undefined}
+      value={job ? endingsInWords(job) : outcomes.error ? NOT_LOADED() : undefined}
       done={job !== undefined && !job.starting}
     >
       {outcomes.error && !job ? (

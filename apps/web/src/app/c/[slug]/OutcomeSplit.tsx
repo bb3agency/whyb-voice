@@ -6,10 +6,11 @@ import { BarChart } from "@/components/arc/bar-chart";
 import { formatCount } from "@/components/ui";
 import { OUTCOME_ORDER, endingLabel } from "@/lib/callReview";
 import { callResult, type ResultFamily } from "@/lib/resultTone";
+import { say } from "@/lib/words/say";
 
 import { FoldSection } from "./campaigns/FoldSection";
 
-const TITLE = "How calls ended";
+const TITLE = () => say("How calls ended");
 
 /** Full class names, so the build keeps them. */
 const FILL: Record<ResultFamily, string> = {
@@ -48,24 +49,24 @@ export function OutcomeSplit({ split, spoke, missed }: { split: Record<string, n
   return (
     <FoldSection
       id="how-calls-ended"
-      title={TITLE}
+      title={TITLE()}
       tone="people"
       icon={PieChart}
-      value={spoke + missed > 0 ? `${formatCount(spoke)} spoke, ${formatCount(missed)} missed` : "None yet"}
+      value={spoke + missed > 0 ? say("{spoke} spoke, {missed} missed", { spoke: formatCount(spoke), missed: formatCount(missed) }) : say("None yet")}
     >
       <BarChart
-        title={TITLE}
+        title={TITLE()}
         hideTitle
-        description="Last 7 days"
+        description={say("Last 7 days")}
         orientation="horizontal"
         showValues
-        labelColumn="Outcome"
+        labelColumn={say("Outcome")}
         categories={rows.map(([outcome]) => endingLabel(outcome))}
         categoryFills={rows.map(([outcome]) => outcomeFill(outcome))}
         series={[
-          { label: "Calls", values: rows.map(([, count]) => count), display: rows.map(([, count]) => formatCount(count)) },
+          { label: say("Calls"), values: rows.map(([, count]) => count), display: rows.map(([, count]) => formatCount(count)) },
         ]}
-        empty="No outcomes recorded in the last 7 days yet."
+        empty={say("No outcomes recorded in the last 7 days yet.")}
       />
     </FoldSection>
   );

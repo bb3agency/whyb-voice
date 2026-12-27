@@ -306,7 +306,7 @@ function TrialTestCall({
           waitingFor={
             trial.can_call && number.trim() !== ""
               ? !numberIsMine
-                ? OWN_NUMBER_WAIT
+                ? OWN_NUMBER_WAIT()
                 : calling && callStatus !== "success"
                   ? "One call at a time."
                   : null

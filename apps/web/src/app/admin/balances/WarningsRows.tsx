@@ -76,7 +76,7 @@ export function WarningsRows({ lowDays }: { lowDays: number | null }) {
           icon={BellRing}
           hint="You hear once when a service is low, very low, out, and fine again. Very low and out repeat daily."
           info="If nobody has a way on and calls stop, every admin is emailed."
-          value={data ? <WarnedNow data={data} lowDays={lowDays} /> : warnings.isPending ? undefined : NOT_LOADED}
+          value={data ? <WarnedNow data={data} lowDays={lowDays} /> : warnings.isPending ? undefined : NOT_LOADED()}
         >
           <RowBody>
             {data ? (

@@ -2,6 +2,7 @@
 
 import { Check } from "lucide-react";
 import { useEffect, useState } from "react";
+import { say } from "@/lib/words/say";
 
 /**
  * "SAVED", BESIDE THE BUTTON THAT SAVED (founder, REDESIGN-2): a small tick and one word
@@ -12,7 +13,7 @@ import { useEffect, useState } from "react";
  * shows it again. It is a polite live region, so a screen reader hears "Saved" too. The
  * fade is the one motion it has, and reduced motion removes it.
  */
-export function SavedTick({ at, label = "Saved" }: { at: number; label?: string }) {
+export function SavedTick({ at, label = say("Saved") }: { at: number; label?: string }) {
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     if (!at) return undefined;

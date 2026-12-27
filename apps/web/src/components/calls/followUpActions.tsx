@@ -65,6 +65,7 @@ import {
   type LeadStatus,
 } from "@/lib/api/swipe";
 import { PLATFORM_WINDOW, minutesOf } from "@/app/c/[slug]/campaigns/callingWindow";
+import { say, sayWith } from "@/lib/words/say";
 
 /** One row or record the actions are about. */
 export type FollowUpTarget = {
@@ -88,19 +89,19 @@ export type Dialer = { id: string; name: string };
 
 /** The swipe's three lead outcomes, in the order offered, each under the business's own stage name. */
 const LEAD_MARKS: { status: LeadStatus; hint: string }[] = [
-  { status: SWIPE_LEAD_STATUS.won, hint: "They went ahead: the call did what it was for." },
-  { status: SWIPE_LEAD_STATUS.lost, hint: "They are not going ahead." },
-  { status: SWIPE_LEAD_STATUS.followUp, hint: "Not decided yet. Worth another call." },
+  { status: SWIPE_LEAD_STATUS.won, get hint() { return say("They went ahead: the call did what it was for."); } },
+  { status: SWIPE_LEAD_STATUS.lost, get hint() { return say("They are not going ahead."); } },
+  { status: SWIPE_LEAD_STATUS.followUp, get hint() { return say("Not decided yet. Worth another call."); } },
 ];
 
 const CALL_MARKS: { state: CallFollowUpState | null; label: string; hint: string }[] = [
-  { state: "resolved", label: "Done", hint: "Nothing more to do on this call." },
-  { state: "needs_you", label: "Needs you", hint: "Someone should look at this call." },
-  { state: null, label: "No mark", hint: "Take the mark off." },
+  { state: "resolved", get label() { return say("Done"); }, get hint() { return say("Nothing more to do on this call."); } },
+  { state: "needs_you", get label() { return say("Needs you"); }, get hint() { return say("Someone should look at this call."); } },
+  { state: null, get label() { return say("No mark"); }, get hint() { return say("Take the mark off."); } },
 ];
 
 function callMarkWords(state: CallFollowUpState | null): string {
-  return CALL_MARKS.find((m) => m.state === state)?.label ?? "No mark";
+  return CALL_MARKS.find((m) => m.state === state)?.label ?? say("No mark");
 }
 
 // --- the time a call-back may be booked for -----------------------------------------------
@@ -169,14 +170,14 @@ export function useCallbackWhen(
   const chosen = slots.includes(minutes) ? minutes : (slots[0] ?? null);
   const dayError =
     tried && !day
-      ? "Choose the day to call back."
+      ? say("Choose the day to call back.")
       : tried && day && chosen === null
-        ? "No times left today. Pick another day."
+        ? say("No times left today. Pick another day.")
         : null;
   const fields = (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <DatePicker
-        label="Day"
+        label={say("Day")}
         value={day}
         onChange={setDay}
         min={today}
@@ -184,7 +185,7 @@ export function useCallbackWhen(
         error={dayError}
         hint={hint?.day}
       />
-      <Field label="Time (India time)" hint={hint?.time}>
+      <Field label={say("Time (India time)")} hint={hint?.time}>
         {(control) => (
           <select
             {...control}
@@ -193,7 +194,7 @@ export function useCallbackWhen(
             onChange={(event) => setMinutes(Number(event.target.value))}
             className={FIELD}
           >
-            {slots.length === 0 ? <option value="">No time left that day</option> : null}
+            {slots.length === 0 ? <option value="">{say("No time left that day")}</option> : null}
             {slots.map((slot) => (
               <option key={slot} value={slot}>
                 {minuteOfDayWords(slot)}
@@ -248,15 +249,15 @@ export type FollowUpActions = {
 
 /** Why Call is held when no agent of the account makes calls; a screen showing it offers
  *  the way to set one up beside it (`NO_DIALER_SETUP`). */
-export const NO_DIALER_REASON = "No agent makes calls yet. Set one up first.";
+export const NO_DIALER_REASON = () => say("No agent makes calls yet. Set one up first.");
 /** The button that answers `NO_DIALER_REASON`: the Agents page, where one is switched on. */
-export const NO_DIALER_SETUP = { label: "Set up an agent", path: (slug: string) => `/c/${slug}/agents` };
+export const NO_DIALER_SETUP = { get label() { return say("Set up an agent"); }, path: (slug: string) => `/c/${slug}/agents` };
 
 export function useFollowUpActions(
   session: Session,
   {
     dialerFor,
-    noDialerReason = NO_DIALER_REASON,
+    noDialerReason = NO_DIALER_REASON(),
   }: {
     /** The agent that places a call for this row, or null when none can. The same function while the
      *  answers are the same, or every row is drawn again (`RowActions`). */
@@ -280,11 +281,11 @@ export function useFollowUpActions(
   const closeFor = (target: FollowUpTarget) =>
     setDialog((open) => (open?.kind === "mark" && open.target.key === target.key ? null : open));
 
-  const mayWrite = useWriteAccess(session, "leads:write", "mark calls and leads");
+  const mayWrite = useWriteAccess(session, "leads:write", say("mark calls and leads"));
   // One permission, three acts: each says its own when it is held.
-  const mayDispatch = useWriteAccess(session, "leads:dispatch", "call people");
-  const mayBook = useWriteAccess(session, "leads:dispatch", "book a call-back");
-  const maySend = useWriteAccess(session, "leads:dispatch", "send messages");
+  const mayDispatch = useWriteAccess(session, "leads:dispatch", say("call people"));
+  const mayBook = useWriteAccess(session, "leads:dispatch", say("book a call-back"));
+  const maySend = useWriteAccess(session, "leads:dispatch", say("send messages"));
 
   // --- call now, call back later: both open Make a call, the one form (founder, 5 Nov 2026) ---
   // By the LEAD, with this screen's agent, as these buttons always dialled; following up a
@@ -308,8 +309,8 @@ export function useFollowUpActions(
       // The hooks refresh the lists on settle, so the row already shows what it is now.
       toasts.toast({
         kind: "warning",
-        title: "A colleague changed this first",
-        description: "Nothing was changed. The list now shows what it is set to.",
+        title: say("A colleague changed this first"),
+        description: say("Nothing was changed. The list now shows what it is set to."),
       });
       return;
     }
@@ -325,7 +326,7 @@ export function useFollowUpActions(
   const undoLeadMutation = useMarkLeadStatus(session);
   const leadMark = useActionFeedback(markLead, {
     errorDisplay: "inline",
-    successToast: (_lead, vars) => `Marked as ${stageLabel(vars.status)}`,
+    successToast: (_lead, vars) => say("Marked as {status}", { status: stageLabel(vars.status) }),
     undo: (_lead, vars) => {
       const before = previousLead.current.get(vars.leadId);
       if (!before) return;
@@ -336,17 +337,18 @@ export function useFollowUpActions(
   useActionFeedback(undoLeadMutation, {
     errorDisplay: "inline",
     // Won and Lost end the person's Follow-ups (D-940), and going back does not start them again.
-    successToast: (_lead, vars) =>
-      `Changed back to ${stageLabel(vars.status)}${
-        vars.expectedStatus === "won" || vars.expectedStatus === "lost" ? ". A Follow-up it stopped stays stopped" : ""
-      }`,
+    successToast: (_lead, vars) => {
+      const back = say("Changed back to {status}", { status: stageLabel(vars.status) });
+      const stopped = vars.expectedStatus === "won" || vars.expectedStatus === "lost";
+      return stopped ? `${back}. A Follow-up it stopped stays stopped` : back;
+    },
   });
   const runUndoLead = (vars: { leadId: string; status: LeadStatus; expectedStatus: LeadStatus }) =>
     // mutateAsync, not mutate with per-call callbacks: TanStack drops an earlier call's
     // callbacks when a newer one starts first, so a refusal on one row would be lost.
     void undoLeadMutation
       .mutateAsync(vars)
-      .catch((error: unknown) => conflict(error, "Could not change it back", () => runUndoLead(vars)))
+      .catch((error: unknown) => conflict(error, say("Could not change it back"), () => runUndoLead(vars)))
       .finally(() => refreshLead(vars.leadId));
 
   /** Who each marked call was with: the mark is often made from a long list. */
@@ -357,19 +359,19 @@ export function useFollowUpActions(
     errorDisplay: "inline",
     successToast: (out) => {
       if (!out.changed) return null;
-      const who = callNames.current.get(out.call_id) ?? "This call";
-      return out.state ? `${who}: marked ${callMarkWords(out.state).toLowerCase()}` : `${who}: mark taken off`;
+      const who = callNames.current.get(out.call_id) ?? say("This call");
+      return out.state ? say("{who}: marked {toLowerCase}", { who, toLowerCase: callMarkWords(out.state).toLowerCase() }) : say("{who}: mark taken off", { who });
     },
     undo: (out) => runUndoCall({ callId: out.call_id, state: out.previous_state, expectedState: out.state }),
   });
   useActionFeedback(undoCallMutation, {
     errorDisplay: "inline",
-    successToast: (out) => (out.state ? `Changed back to ${callMarkWords(out.state)}` : "Mark taken off again"),
+    successToast: (out) => (out.state ? say("Changed back to {state}", { state: callMarkWords(out.state) }) : say("Mark taken off again")),
   });
   const runUndoCall = (vars: { callId: string; state: CallFollowUpState | null; expectedState: CallFollowUpState | null }) =>
     void undoCallMutation
       .mutateAsync(vars)
-      .catch((error: unknown) => conflict(error, "Could not change it back", () => runUndoCall(vars)));
+      .catch((error: unknown) => conflict(error, say("Could not change it back"), () => runUndoCall(vars)));
 
   const chooseLeadMark = (target: FollowUpTarget, status: LeadStatus) => {
     if (!target.leadId) return;
@@ -378,7 +380,7 @@ export function useFollowUpActions(
     const vars = { leadId, status };
     void markLead
       .mutateAsync(vars)
-      .catch((error: unknown) => conflict(error, "Could not mark this lead", () => chooseLeadMark(target, status)))
+      .catch((error: unknown) => conflict(error, say("Could not mark this lead"), () => chooseLeadMark(target, status)))
       .finally(() => {
         closeFor(target);
         refreshLead(leadId);
@@ -390,7 +392,7 @@ export function useFollowUpActions(
     const vars = { callId: target.callId, state };
     void markCall
       .mutateAsync(vars)
-      .catch((error: unknown) => conflict(error, "Could not mark this call", () => chooseCallMark(target, state)))
+      .catch((error: unknown) => conflict(error, say("Could not mark this call"), () => chooseCallMark(target, state)))
       .finally(() => closeFor(target));
   };
 
@@ -398,7 +400,7 @@ export function useFollowUpActions(
   const sendMutation = useSendWhatsApp(session);
   const send = useActionFeedback(sendMutation, {
     errorDisplay: "inline",
-    successToast: (out) => (out.status === "sent" ? "WhatsApp message sent" : null),
+    successToast: (out) => (out.status === "sent" ? say("WhatsApp message sent") : null),
   });
 
   // --- the actions ---
@@ -408,13 +410,13 @@ export function useFollowUpActions(
   const [bookHeld, bookWhy] = [!mayBook.allowed, mayBook.reason ?? undefined];
   const [sendHeld, sendWhy] = [!maySend.allowed, maySend.reason ?? undefined];
   const rows = useMemo<RowActions>(() => {
-    const leadless = "No lead from this call, so no one to contact.";
+    const leadless = say("No lead from this call, so no one to contact.");
     const forTarget = (target: FollowUpTarget, marking: FeedbackStatus | undefined) => {
       const dialer = dialerFor(target);
       const callDisabledHint = !target.leadId ? leadless : callHeld ? callWhy : !dialer ? noDialerReason : undefined;
       const callNow: SwipeAction = {
         id: "call",
-        label: target.callId ? "Call back" : "Call now",
+        label: target.callId ? say("Call back") : say("Call now"),
         icon: <PhoneOutgoing className="h-4 w-4" />,
         disabled: callDisabledHint !== undefined,
         hint: callDisabledHint,
@@ -425,7 +427,7 @@ export function useFollowUpActions(
       const markHint = markHeld ? markWhy : target.callId || target.leadId ? undefined : leadless;
       const mark: SwipeAction = {
         id: "mark",
-        label: "Mark",
+        label: say("Mark"),
         icon: <Tag className="h-4 w-4" />,
         disabled: markHint !== undefined,
         hint: markHint,
@@ -437,7 +439,7 @@ export function useFollowUpActions(
       const laterAction: SwipeAction = {
         id: "later",
         // Two short words: the swipe's button is 76px wide. The menu and header say it in full.
-        label: "Call later",
+        label: say("Call later"),
         icon: <Clock className="h-4 w-4" />,
         disabled: laterHint !== undefined,
         hint: laterHint,
@@ -447,7 +449,7 @@ export function useFollowUpActions(
       };
       const whatsapp: SwipeAction = {
         id: "whatsapp",
-        label: "Send WhatsApp",
+        label: say("Send WhatsApp"),
         icon: <MessageCircle className="h-4 w-4" />,
         disabled: sendHint !== undefined,
         hint: sendHint,
@@ -548,8 +550,8 @@ function inFull(
 ): SwipeAction[] {
   return [
     a.callNow,
-    { ...a.mark, label: target.callId ? "Mark this call" : "Mark this lead" },
-    { ...a.laterAction, label: "Call back later" },
+    { ...a.mark, label: target.callId ? say("Mark this call") : say("Mark this lead") },
+    { ...a.laterAction, label: say("Call back later") },
     a.whatsapp,
   ];
 }
@@ -594,19 +596,19 @@ function MarkDialog({
       }));
   return (
     <ModalDialog
-      title={isCall ? "Mark this call" : "Mark this lead"}
+      title={isCall ? say("Mark this call") : say("Mark this lead")}
       description={
         <>
           <span className="block break-words font-semibold text-ink">{target.name}</span>
           {isCall
-            ? "For your team. It doesn't change how the call ended."
-            : "Where does this lead stand? You can undo it."}
+            ? say("For your team. It doesn't change how the call ended.")
+            : say("Where does this lead stand? You can undo it.")}
         </>
       }
       onClose={onClose}
       actions={
         <button type="button" className={SECONDARY_BUTTON} onClick={onClose}>
-          Cancel
+          {say("Cancel")}
         </button>
       }
     >
@@ -632,11 +634,11 @@ function MarkDialog({
                 <span className="block text-meta text-ink-muted">{choice.hint}</span>
               </span>
               {choice.current ? (
-                <span className="shrink-0 text-meta font-emphasis text-ink-muted">Now</span>
+                <span className="shrink-0 text-meta font-emphasis text-ink-muted">{say("Now")}</span>
               ) : pending && chosen === choice.id ? (
                 <span role="status" className="inline-flex shrink-0 items-center gap-1 text-meta text-ink-muted">
                   <LoaderCircle aria-hidden className="size-3.5 motion-safe:animate-spin" />
-                  Saving…
+                  {say("Saving…")}
                 </span>
               ) : null}
             </button>
@@ -702,21 +704,21 @@ function WhatsAppDialog({
   };
 
   let body: ReactNode;
-  if (options.isLoading) body = <Skeleton rows={3} label="Checking whether a message can be sent" />;
-  else if (options.error) body = <ProblemNotice what="Your WhatsApp messages did not load." error={options.error} onRetry={() => void options.refetch()} />;
+  if (options.isLoading) body = <Skeleton rows={3} label={say("Checking whether a message can be sent")} />;
+  else if (options.error) body = <ProblemNotice what={say("Your WhatsApp messages did not load.")} error={options.error} onRetry={() => void options.refetch()} />;
   else if (!options.data) body = null;
   else if (!options.data.available)
     body = (
       <NoticeBox tone="neutral" role="status">
-        {options.data.reason ?? "A WhatsApp message cannot be sent to this person right now."}
+        {options.data.reason ?? say("A WhatsApp message cannot be sent to this person right now.")}
       </NoticeBox>
     );
   else if (templates.length === 0)
     body = (
       <NoticeBox tone="neutral" role="status">
-        <p>No approved WhatsApp messages yet.</p>
+        <p>{say("No approved WhatsApp messages yet.")}</p>
         <Link href={href(`/c/${session.orgSlug}/integrations#${WHATSAPP_ANCHOR}`)} className={`${PRIMARY_BUTTON_SM} mt-2`}>
-          Add a message
+          {say("Add a message")}
         </Link>
       </NoticeBox>
     );
@@ -725,7 +727,7 @@ function WhatsAppDialog({
       <div className="space-y-4">
         {templates.length > 1 ? (
           <RadioGroup
-            label="Message"
+            label={say("Message")}
             options={templates.map((t) => ({
               value: t.id,
               label: t.name,
@@ -733,13 +735,13 @@ function WhatsAppDialog({
             }))}
             value={template?.id ?? null}
             onChange={setTemplateId}
-            error={tried && !template ? "Choose a message to send." : null}
+            error={tried && !template ? say("Choose a message to send.") : null}
           />
         ) : null}
         {template ? (
           <>
             <div>
-              <p className="text-meta text-ink-muted">What they receive</p>
+              <p className="text-meta text-ink-muted">{say("What they receive")}</p>
               <p className="mt-1 whitespace-pre-line break-words rounded-md bg-ink/[0.03] px-3 py-2 text-body text-ink">
                 {filledMessage(template.body, template.variables, filled)}
               </p>
@@ -747,8 +749,8 @@ function WhatsAppDialog({
             {template.variables.map((variable, index) => (
               <Field
                 key={`${template.id}-${index}`}
-                label={variable.label ?? `Blank ${index + 1}`}
-                error={tried && missing[index] ? "Fill this in before sending." : null}
+                label={variable.label ?? say("Blank {index}", { index: index + 1 })}
+                error={tried && missing[index] ? say("Fill this in before sending.") : null}
               >
                 {(control) => (
                   <input
@@ -777,11 +779,10 @@ function WhatsAppDialog({
 
   return (
     <ModalDialog
-      title="Send WhatsApp"
+      title={say("Send WhatsApp")}
       description={
         <>
-          <span className="block break-words font-semibold text-ink">{target.name}</span>
-          Approved messages only, from your WhatsApp number.
+          {sayWith("{part}Approved messages only, from your WhatsApp number.", { part: <span className="block break-words font-semibold text-ink">{target.name}</span> })}
         </>
       }
       // As `ConfirmDialog`: closed while it sends, nobody would learn whether the message went.
@@ -791,11 +792,11 @@ function WhatsAppDialog({
       actions={
         <>
           <ActionButton variant="secondary" onClick={onClose} disabled={status === "pending"}>
-            {canSend ? "Cancel" : "Close"}
+            {canSend ? say("Cancel") : say("Close")}
           </ActionButton>
           {canSend ? (
-            <ActionButton status={answered ? "idle" : status} successLabel="Sent" pendingLabel="Sending…" onClick={submit}>
-              Send
+            <ActionButton status={answered ? "idle" : status} successLabel={say("Sent")} pendingLabel={say("Sending…")} onClick={submit}>
+              {say("Send")}
             </ActionButton>
           ) : null}
         </>
@@ -805,7 +806,7 @@ function WhatsAppDialog({
         {body}
         {answered ? (
           <NoticeBox tone="warn" role="status">
-            {result?.reason ?? "Could not send the message."}
+            {result?.reason ?? say("Could not send the message.")}
           </NoticeBox>
         ) : null}
         <ProblemNotice error={error} />

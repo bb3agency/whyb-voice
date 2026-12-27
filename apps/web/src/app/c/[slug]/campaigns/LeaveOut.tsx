@@ -85,7 +85,7 @@ export function LeaveOut({
     <FoldSection
       title="Leave out"
       tone="people"
-      value={list.data ? (list.data.total > 0 ? `${formatCount(list.data.total)} left out` : "Nobody") : list.error ? NOT_LOADED : undefined}
+      value={list.data ? (list.data.total > 0 ? `${formatCount(list.data.total)} left out` : "Nobody") : list.error ? NOT_LOADED() : undefined}
       hint="Only this campaign. Your do-not-call list still applies to every call."
     >
       <Landlines campaignId={campaignId} disabled={disabled} refusal={refusal} />

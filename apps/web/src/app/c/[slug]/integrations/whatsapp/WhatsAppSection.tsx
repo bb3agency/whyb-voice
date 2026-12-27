@@ -178,7 +178,7 @@ export function WhatsAppSection({
   // Only with nothing to show: a repeat that fails must not take away what the owner is typing.
   if (!overview.data) {
     return (
-      <FoldSection {...ROW} value={<RowValue>{NOT_LOADED}</RowValue>}>
+      <FoldSection {...ROW} value={<RowValue>{NOT_LOADED()}</RowValue>}>
         <ProblemNotice what="Your WhatsApp did not load." error={overview.error} onRetry={() => void overview.refetch()} />
       </FoldSection>
     );

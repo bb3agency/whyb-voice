@@ -7,10 +7,11 @@ import { formatCount, shareText } from "@/components/ui";
 
 import { lookup } from "@/lib/lookup";
 import { sentimentWord } from "@/lib/callReview";
+import { say } from "@/lib/words/say";
 
 import { FoldSection } from "./campaigns/FoldSection";
 
-const TITLE = "How callers sounded";
+const TITLE = () => say("How callers sounded");
 
 /**
  * Each mood in the colour of what it means, whichever is largest this week: green for
@@ -43,21 +44,21 @@ export function SentimentSplit({ split }: { split: Record<string, number> }) {
   return (
     <FoldSection
       id="how-callers-sounded"
-      title={TITLE}
+      title={TITLE()}
       tone="details"
       icon={Smile}
-      value={total === 0 ? "None rated yet" : said || share("neutral")}
+      value={total === 0 ? say("None rated yet") : said || share("neutral")}
     >
       <DonutChart
-        title={TITLE}
+        title={TITLE()}
         hideTitle
-        description="Calls we rated in the last 7 days"
-        labelColumn="Caller mood"
+        description={say("Calls we rated in the last 7 days")}
+        labelColumn={say("Caller mood")}
         segments={rows.map(([mood, count]) => ({ label: sentimentWord(mood), value: count, color: lookup(MOOD_COLOR, mood) }))}
         centerValue={formatCount(total)}
-        centerLabel={total === 1 ? "call rated" : "calls rated"}
+        centerLabel={total === 1 ? say("call rated") : say("calls rated")}
         size={140}
-        empty="No calls rated in the last 7 days."
+        empty={say("No calls rated in the last 7 days.")}
       />
     </FoldSection>
   );

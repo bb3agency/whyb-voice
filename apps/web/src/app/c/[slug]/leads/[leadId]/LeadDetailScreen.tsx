@@ -372,7 +372,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
               {callHeld?.hint ? (
                 <p className="max-w-prose text-meta text-ink-muted">
                   {callHeld.hint}{" "}
-                  {callHeld.hint === NO_DIALER_REASON ? (
+                  {callHeld.hint === NO_DIALER_REASON() ? (
                     <Link href={href(NO_DIALER_SETUP.path(slug))} className={INLINE_LINK}>
                       {NO_DIALER_SETUP.label}
                     </Link>

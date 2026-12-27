@@ -160,7 +160,7 @@ export function LeadDetailsScreen() {
         after={
           <>
             {!stages.data ? (
-              <FoldSection id="stage-names" title="Stage names" tone="people" value={stages.error ? NOT_LOADED : undefined}>
+              <FoldSection id="stage-names" title="Stage names" tone="people" value={stages.error ? NOT_LOADED() : undefined}>
                 {stages.error ? (
                   <ProblemNotice what="Your stage names did not load." error={stages.error} onRetry={() => void stages.refetch()} />
                 ) : (
@@ -180,7 +180,7 @@ export function LeadDetailsScreen() {
               />
             )}
             {!outcomes.data ? (
-              <FoldSection id="how-calls-end" title="How calls end" tone="results" value={outcomes.error ? NOT_LOADED : undefined}>
+              <FoldSection id="how-calls-end" title="How calls end" tone="results" value={outcomes.error ? NOT_LOADED() : undefined}>
                 {outcomes.error ? (
                   <ProblemNotice what="How calls end did not load." error={outcomes.error} onRetry={() => void outcomes.refetch()} />
                 ) : (

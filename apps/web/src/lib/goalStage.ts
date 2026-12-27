@@ -7,16 +7,15 @@
  * importing only `plainWords`, because the shared UI kit reads it too.
  */
 import { plainWords } from "@/lib/plainWords";
-
-export const GOAL_STAGE = "Goal reached";
+import { say, sayGiven } from "@/lib/words/say";
 
 /** A business's own stage names, stage key to name. Empty shows the platform's. */
 export type StageLabels = Readonly<Record<string, string>>;
 
 /** A stage's platform name: `hot` by its goal name, any other capitalised. */
 export function defaultStageLabel(stage: string): string {
-  if (stage === "hot") return GOAL_STAGE;
-  return plainWords(stage);
+  if (stage === "hot") return say("Goal reached");
+  return sayGiven(plainWords(stage));
 }
 
 /** A lead stage as a reader sees it: the business's own name when it has one. */
@@ -30,5 +29,5 @@ export function stageLabel(stage: string, labels: StageLabels = {}): string {
  */
 export function goalReachedWords(labels: StageLabels = {}): string {
   const named = Object.hasOwn(labels, "hot") ? labels.hot : "";
-  return named ? `at ${named}` : "reached a goal";
+  return named ? say("at {named}", { named }) : say("reached a goal");
 }

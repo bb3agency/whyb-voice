@@ -2,6 +2,7 @@
 
 import { useId, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
+import { say } from "@/lib/words/say";
 
 /**
  * The explanation behind a tap: the short line stays on screen and the sentence that argues
@@ -19,7 +20,7 @@ import { ChevronDown } from "lucide-react";
  * true on its own.
  */
 export function Why({
-  label = "Why?",
+  label = say("Why?"),
   about,
   children,
   className = "",

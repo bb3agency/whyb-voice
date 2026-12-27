@@ -647,7 +647,7 @@ def test_the_declared_flag_set_is_pinned() -> None:
     and a rule enforced only by a comment is enforced by whoever remembers to read it.
     This is the line a reviewer sees when somebody adds one.
     """
-    assert sorted(FLAGS) == ["call_timing_breakdown"]
+    assert sorted(FLAGS) == ["app_in_telugu", "call_timing_breakdown"]
 
 
 def test_an_unconsumed_flag_must_say_what_would_consume_it() -> None:

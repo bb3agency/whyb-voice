@@ -1,6 +1,7 @@
 "use client";
 
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { say } from "@/lib/words/say";
 
 /**
  * One card of the call screen, isolated (L3-06). A card that throws while rendering (a
@@ -31,7 +32,7 @@ export class CardBoundary extends Component<{ name: string; children: ReactNode 
     if (!this.state.failed) return this.props.children;
     return (
       <p role="status" className="text-meta text-ink-muted">
-        {this.props.name} could not be shown. Reload the page to try again.
+        {say("{name} could not be shown. Reload the page to try again.", { name: this.props.name })}
       </p>
     );
   }

@@ -7,6 +7,7 @@ import { useAnnouncements, useDismissAnnouncement, type AnnouncementList } from 
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { useKeptAnswer, useLastAnswer } from "@/lib/lastAnswer";
+import { say } from "@/lib/words/say";
 
 /**
  * A feed link: an https address as it is, or a console path ("/billing") inside
@@ -57,9 +58,9 @@ export function ClientAnnouncements({ slug }: { slug: string }) {
   const { session, href } = useClientRealm();
   const announcements = useAnnouncements(session);
   const dismiss = useDismissAnnouncement(session);
-  const feedback = useActionFeedback(dismiss, { errorTitle: "Could not dismiss the announcement" });
+  const feedback = useActionFeedback(dismiss, { errorTitle: say("Could not dismiss the announcement") });
   const toasts = useToast();
-  const access = useWriteAccess(session, "org:manage", "put announcements away");
+  const access = useWriteAccess(session, "org:manage", say("put announcements away"));
   const shown = useLastAnswer(
     keptUnder(slug),
     announcements.isPending ? undefined : (announcements.data ?? null),
@@ -81,12 +82,12 @@ export function ClientAnnouncements({ slug }: { slug: string }) {
           ? () =>
               toasts.toast({
                 kind: "info",
-                title: "Only the account can dismiss this",
-                description: "It stays for this account's people to read.",
+                title: say("Only the account can dismiss this"),
+                description: say("It stays for this account's people to read."),
               })
           : () => feedback.run(current.id)
       }
-      dismissLabel="Dismiss this announcement"
+      dismissLabel={say("Dismiss this announcement")}
     />
   );
 }

@@ -11,6 +11,7 @@ import { ResultChip } from "@/components/console/resultChip";
 import type { CallDetail } from "@/lib/api/client";
 import { callTitle } from "@/lib/callReview";
 import { callResult } from "@/lib/resultTone";
+import { say } from "@/lib/words/say";
 
 import { FollowUpMark, NeedsYouMark, TestCallTag, isLive } from "../callColumns";
 import { type CallSource, CallSourceLabel, callSource } from "../callSource";
@@ -36,9 +37,9 @@ export function CallHeader({
   const named = Boolean(detail.lead_name?.trim());
   const source = callSource(detail);
   const facts = [
-    detail.direction === "outbound" ? "Outgoing" : "Incoming",
+    detail.direction === "outbound" ? say("Outgoing") : say("Incoming"),
     formatIST(detail.started_at),
-    detail.duration_s ? `Length ${formatDuration(detail.duration_s)}` : null,
+    detail.duration_s ? say("Length {time}", { time: formatDuration(detail.duration_s) }) : null,
     detail.agent_name ?? null,
   ].filter((fact): fact is string => Boolean(fact));
   return (
@@ -49,18 +50,18 @@ export function CallHeader({
         <p className={`min-w-0 break-words text-title text-ink ${named ? "" : "tabular-nums"}`}>
           {callTitle(detail)}
         </p>
-        {!named && detail.caller_e164 && <CopyButton value={detail.caller_e164} label="Copy phone number" />}
+        {!named && detail.caller_e164 && <CopyButton value={detail.caller_e164} label={say("Copy phone number")} />}
         {detail.test_call && <TestCallTag />}
       </div>
       {named && detail.caller_e164 && (
         <p className="mt-1 flex items-center gap-1 text-meta tabular-nums text-ink-muted">
           <MonoValue>{formatPhone(detail.caller_e164)}</MonoValue>
-          <CopyButton value={detail.caller_e164} label="Copy phone number" />
+          <CopyButton value={detail.caller_e164} label={say("Copy phone number")} />
         </p>
       )}
       {/* Chips rather than a dotted sentence: each fact wraps whole, and a phone scans
           them without parsing separators. */}
-      <ul aria-label="About this call" className="mt-1.5 flex flex-wrap items-center gap-1.5">
+      <ul aria-label={say("About this call")} className="mt-1.5 flex flex-wrap items-center gap-1.5">
         {facts.map((fact) => (
           <li key={fact} className="min-w-0 rounded-md bg-surface-muted px-2 py-0.5 text-meta tabular-nums text-ink-muted [overflow-wrap:anywhere]">
             {fact}
@@ -92,23 +93,23 @@ function CallerLines({ detail }: { detail: CallDetail }) {
       {/* D-746: a forwarded call that showed your own number, and our forwarding test. */}
       {detail.caller_id_hidden && (
         <span className="mt-1 block text-meta text-ink-muted">
-          Number hidden. Your agent asked for one.
+          {say("Number hidden. Your agent asked for one.")}
         </span>
       )}
       {detail.forwarding_test && (
-        <span className="mt-1 block text-meta text-ink-muted">Forwarding test. Not charged.</span>
+        <span className="mt-1 block text-meta text-ink-muted">{say("Forwarding test. Not charged.")}</span>
       )}
       {/* D-855, D-859: a test call to a number the owner typed, a free trial's or a paying
           account's, so it must not say which of the two pays for it. */}
       {detail.test_call && !detail.forwarding_test && (
         <span className="mt-1 block text-meta text-ink-muted">
-          Your own test call. On a free trial it uses trial minutes.
+          {say("Your own test call. On a free trial it uses trial minutes.")}
         </span>
       )}
       {/* D-835: a whole-line forward put the caller through to a phone. */}
       {detail.forwarded_to_phone && (
         <span className="mt-1 block text-meta text-ink-muted">
-          Put through to your phone. Not recorded.
+          {say("Put through to your phone. Not recorded.")}
         </span>
       )}
       {/* D-842: a call that was waiting to be placed and never rang; the server's sentence. */}
@@ -137,9 +138,9 @@ export function CallTop({
   const live = isLive(detail);
   const { words, family } = callResult(detail);
   const facts = [
-    detail.direction === "outbound" ? "Outgoing" : "Incoming",
+    detail.direction === "outbound" ? say("Outgoing") : say("Incoming"),
     formatIST(detail.started_at),
-    detail.duration_s ? `Length ${formatDuration(detail.duration_s)}` : null,
+    detail.duration_s ? say("Length {time}", { time: formatDuration(detail.duration_s) }) : null,
   ].filter((fact): fact is string => Boolean(fact));
   return (
     <PageTop
@@ -163,14 +164,14 @@ export function CallTop({
       }
       summary={
         <span className="flex flex-col gap-1">
-          <span role="list" aria-label="About this call" className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
+          <span role="list" aria-label={say("About this call")} className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
             {/* With no lead name the number is the title, so only its copy button sits here. */}
             {detail.caller_e164 && (
               <span role="listitem" className="inline-flex items-center gap-1 text-ink">
                 {named ? <MonoValue>{formatPhone(detail.caller_e164)}</MonoValue> : null}
                 {/* Its press area reaches past the line without setting the line's height. */}
                 <span className={`-my-2 -mr-2 inline-flex touch:-my-3 touch:-mr-[15px] ${named ? "touch:-ml-2" : "-ml-2 touch:-ml-[15px]"}`}>
-                  <CopyButton value={detail.caller_e164} label="Copy phone number" />
+                  <CopyButton value={detail.caller_e164} label={say("Copy phone number")} />
                 </span>
               </span>
             )}

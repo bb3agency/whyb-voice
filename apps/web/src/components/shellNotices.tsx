@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { say } from "@/lib/words/say";
 
 /**
  * THE NOTICES AT THE HEAD OF THE PAGE, most urgent first (D-1228). Each decides for itself whether it
@@ -50,12 +51,12 @@ export function ShellNotices({
               className="shrink-0 rounded-full bg-surface-muted px-2.5 py-0.5 text-meta font-semibold text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-9"
             >
               {open ? (
-                "Fewer"
+                say("Fewer")
               ) : (
                 <>
                   {/* On a phone the words beside it need the room. */}
                   <span aria-hidden className="sm:hidden">+{rest}</span>
-                  <span className="max-sm:sr-only">{rest} more</span>
+                  <span className="max-sm:sr-only">{say("{rest} more", { rest })}</span>
                 </>
               )}{" "}
               <span className="sr-only">{rest === 1 ? "notice" : "notices"}</span>

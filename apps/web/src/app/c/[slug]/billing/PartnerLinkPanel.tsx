@@ -35,7 +35,7 @@ export function PartnerLinkPanel({ session }: { session: Session }) {
       tone="settings"
       icon={Handshake}
       /* Nothing is claimed before the answer is in: a link may exist. */
-      value={<RowValue>{link.error && !link.data ? NOT_LOADED : "Refer a business, earn calling credit"}</RowValue>}
+      value={<RowValue>{link.error && !link.data ? NOT_LOADED() : "Refer a business, earn calling credit"}</RowValue>}
       done={code !== null}
     >
       <RowCards>

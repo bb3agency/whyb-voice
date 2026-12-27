@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { FIELD_INLINE } from "@/components/ui";
 import { currentISTMonth } from "@/lib/api/invoice";
+import { say } from "@/lib/words/say";
 
 const WHOLE_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -37,7 +38,7 @@ export function useBillingMonth(): [string, (month: string) => void] {
 export function MonthField({
   month,
   onChange,
-  label = "Billing month",
+  label = say("Billing month"),
 }: {
   month: string;
   onChange: (month: string) => void;

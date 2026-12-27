@@ -90,7 +90,7 @@ function hiddenRanges(file: string, hidden: Hidden): Range[] {
     if (ts.isJsxAttribute(node) && hidden.attrs?.test(node.name.getText())) whole(node);
     // A property, or a destructured prop's default (`why = "…"`), is the same copy either way.
     if (
-      (ts.isPropertyAssignment(node) || ts.isBindingElement(node)) &&
+      (ts.isPropertyAssignment(node) || ts.isBindingElement(node) || ts.isGetAccessorDeclaration(node)) &&
       (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) &&
       hidden.props?.has(node.name.text)
     ) {

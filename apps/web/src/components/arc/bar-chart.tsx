@@ -26,6 +26,7 @@ import {
   usePlotWidth,
   type ChartStateProps,
 } from "./chart-core";
+import { say } from "@/lib/words/say";
 
 export type BarSeries = {
   label: string;
@@ -95,7 +96,7 @@ export function BarChart({
   height = 200,
   maxBarWidth = MAX_BAR,
   formatTick = formatCompact,
-  labelColumn = "Category",
+  labelColumn = say("Category"),
   className,
   ...state
 }: BarChartProps) {

@@ -22,6 +22,7 @@ import {
   usePlotWidth,
   type ChartStateProps,
 } from "./chart-core";
+import { say } from "@/lib/words/say";
 
 export type LineSeries = {
   label: string;
@@ -65,7 +66,7 @@ export function LineChart({
   height = 200,
   axisWidth,
   formatTick = formatCompact,
-  labelColumn = "Period",
+  labelColumn = say("Period"),
   className,
   ...state
 }: LineChartProps) {

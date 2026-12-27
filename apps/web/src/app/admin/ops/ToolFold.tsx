@@ -74,7 +74,7 @@ export function ToolFold({
       icon={icon}
       hint={description}
       info={info}
-      value={read === "reading" ? null : read === "failed" ? <Wrong>{NOT_LOADED}</Wrong> : value}
+      value={read === "reading" ? null : read === "failed" ? <Wrong>{NOT_LOADED()}</Wrong> : value}
       aside={read === "failed" ? "Look" : read === "read" ? (chip ?? undefined) : undefined}
       asideOnPhone={false}
       done={read === "read" && done}

@@ -54,7 +54,7 @@ export function useActionsLine(agent: Agent): { value?: string; chip?: string; d
   const actions = useAgentActions(session, agent.id);
   const accounts = useCredentials(session);
   const eg = useVerticalExamples();
-  if (!actions.data) return { value: actions.error ? NOT_LOADED : undefined, done: false };
+  if (!actions.data) return { value: actions.error ? NOT_LOADED() : undefined, done: false };
   if (!actions.data.api_actions_enabled) return { value: "None on", done: false };
   // What it holds and has on; one it holds only half of is off until the other half is taken.
   const on = asIntegrations(actions.data.tools).filter(

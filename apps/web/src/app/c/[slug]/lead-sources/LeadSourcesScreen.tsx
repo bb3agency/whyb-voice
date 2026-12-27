@@ -259,7 +259,7 @@ export function LeadSourcesScreen() {
             title="Where leads come from"
             tone="materials"
             icon={GitMerge}
-            value={sources.data ? sourcesWords(items) : sources.error ? NOT_LOADED : undefined}
+            value={sources.data ? sourcesWords(items) : sources.error ? NOT_LOADED() : undefined}
             aside={uncalled > 0 ? `${uncalled} not called` : undefined}
           >
               <SourcesList

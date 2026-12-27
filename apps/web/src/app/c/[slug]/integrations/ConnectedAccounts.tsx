@@ -294,7 +294,7 @@ export function ConnectedAccounts({
       hint="Paste a key once. We never show it again."
       value={
         <RowValue>
-          {creds.data ? (keys.length === 0 ? "No keys yet" : `${formatCount(keys.length)} saved`) : creds.isError ? NOT_LOADED : null}
+          {creds.data ? (keys.length === 0 ? "No keys yet" : `${formatCount(keys.length)} saved`) : creds.isError ? NOT_LOADED() : null}
         </RowValue>
       }
     >

@@ -22,6 +22,7 @@ import {
   type Wallet,
   type WalletTrial,
 } from "@/lib/api/wallet";
+import { say, sayCount } from "@/lib/words/say";
 
 import { MoneyRowPending } from "./moneyRow";
 import { HOME } from "./_ui/copy";
@@ -61,8 +62,8 @@ export function CallingCreditTile({
 }) {
   if (wallet.isLoading) {
     return (
-      <MoneyRowPending label="Credit left">
-        <Skeleton rows={2} label="Loading your calling credit" />
+      <MoneyRowPending label={say("Credit left")}>
+        <Skeleton rows={2} label={say("Loading your calling credit")} />
       </MoneyRowPending>
     );
   }
@@ -71,9 +72,9 @@ export function CallingCreditTile({
   // print "—" to a client whose wallet may be empty (§52).
   if (!wallet.data) {
     return (
-      <MoneyRowPending label="Credit left">
+      <MoneyRowPending label={say("Credit left")}>
         <ProblemNotice
-          what="Your calling credit did not load."
+          what={say("Your calling credit did not load.")}
           error={wallet.error ?? new Error(HOME.offline)}
           onRetry={() => void wallet.refetch()}
         />
@@ -95,14 +96,14 @@ export function CallingCreditTile({
   // During a trial nothing is taken from the credit, so how long it lasts is not a question yet.
   const lasts = trial === null ? runwayWords(wallet.data) : null;
   const buys = minutesFigure(minutes);
-  const quoted = noMinutes ? "No minutes left" : lasts && buys ? `${lasts}, ${buys}` : (lasts ?? (buys && `About ${buys}`));
+  const quoted = noMinutes ? say("No minutes left") : lasts && buys ? `${lasts}, ${buys}` : (lasts ?? (buys && say("About {buys}", { buys })));
   // A trial with days to go asks nothing, and its last day says how long is left on the button itself.
   const button = canAddCredit && trial === null;
   const metric = (
     <div className="flex items-start justify-between gap-3">
       <Metric
         className="flex-1"
-        label="Credit left"
+        label={say("Credit left")}
         value={formatINR(wallet.data.balance_inr)}
         flashValue={wallet.data.balance_inr}
         tone={
@@ -138,7 +139,7 @@ export function CallingCreditTile({
           className={`${state === "stopped" ? PRIMARY_BUTTON_SM : SECONDARY_BUTTON_SM} shrink-0`}
         >
           <Plus aria-hidden className="size-4 shrink-0" />
-          Add
+          {say("Add")}
         </Link>
       ) : null}
     </div>
@@ -147,7 +148,7 @@ export function CallingCreditTile({
   return wallet.error ? (
     <div>
       {metric}
-      <ProblemNotice what="Your calling credit did not refresh." error={wallet.error} onRetry={() => void wallet.refetch()} />
+      <ProblemNotice what={say("Your calling credit did not refresh.")} error={wallet.error} onRetry={() => void wallet.refetch()} />
     </div>
   ) : (
     metric
@@ -185,10 +186,10 @@ function trialHint(trial: WalletTrial, canAddCredit: boolean): string {
  * the credit is added on says why.
  */
 function runwayWords({ runway }: Wallet): string | null {
-  if (runway.beyond_horizon) return "More than a year";
+  if (runway.beyond_horizon) return say("More than a year");
   if (runway.basis !== "projected" || runway.days === null) return null;
-  if (runway.days < 1) return "Less than a day";
-  return `About ${formatCount(runway.days)} ${runway.days === 1 ? "day" : "days"}`;
+  if (runway.days < 1) return say("Less than a day");
+  return sayCount(runway.days, "About {days} day", "About {days} days", { days: formatCount(runway.days) });
 }
 
 /**
@@ -200,5 +201,5 @@ function minutesFigure(minutes: number[]): string | null {
   if (minutes.length === 0) return null;
   const low = Math.min(...minutes);
   const high = Math.max(...minutes);
-  return low === high ? `${formatCount(low)} min` : `${formatCount(low)} to ${formatCount(high)} min`;
+  return low === high ? say("{low} min", { low: formatCount(low) }) : say("{low} to {high} min", { low: formatCount(low), high: formatCount(high) });
 }

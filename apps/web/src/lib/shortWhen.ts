@@ -1,5 +1,6 @@
 import { formatIST, istDateStamp } from "@/components/ui";
 import { serverNow } from "@/lib/serverClock";
+import { say } from "@/lib/words/say";
 
 const DAY_MS = 86_400_000;
 const IST = "Asia/Kolkata";
@@ -21,7 +22,7 @@ export function shortWhen(value: string | null | undefined, now: Date = new Date
   if (!at || Number.isNaN(at.getTime())) return formatIST(value);
   const day = istDateStamp(at);
   if (day === istDateStamp(now)) return clockIn(at);
-  if (day === istDateStamp(new Date(now.getTime() - DAY_MS))) return "Yesterday";
+  if (day === istDateStamp(new Date(now.getTime() - DAY_MS))) return say("Yesterday");
   return (day.slice(0, 4) === istDateStamp(now).slice(0, 4) ? DAY : DAY_YEAR).format(at);
 }
 

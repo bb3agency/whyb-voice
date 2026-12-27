@@ -33,6 +33,7 @@ import { useClientRealm } from "@/lib/api/session";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { creditLeftPhrase, minutesLeftPhrase, runwaySentence, useWallet, walletState, type Wallet } from "@/lib/api/wallet";
 import { usePersonDesktopAlerts } from "@/lib/desktopAlerts";
+import { say, sayCount, wordsMark } from "@/lib/words/say";
 
 import { AccountMenu } from "./AccountMenu";
 import { useOnlyOwnerAddsCredit } from "./addCredit";
@@ -66,14 +67,14 @@ export function ClientTopHeader({ slug, onMenuToggle }: { slug: string; onMenuTo
     // The header spans the window, over the sidebar too: the product's name stands over the
     // panel and the rest rides the same rail as the content below (`SHELL_RAIL_CLASS`).
     // On a phone the controls keep their size when the words are set larger, or they do not fit.
-    <header {...{ [SHELL_BAR_ATTR]: "top" }} className="max-sm:[--spacing:4px] sticky top-0 z-header flex h-14 shrink-0 items-center border-b border-line bg-surface">
+    <header {...{ [SHELL_BAR_ATTR]: "top" }} {...wordsMark()} className="max-sm:[--spacing:4px] sticky top-0 z-header flex h-14 shrink-0 items-center border-b border-line bg-surface">
       <FrameGuard part="desktop alerts">
         <DesktopAlerts />
       </FrameGuard>
       <div data-header-brand className="hidden w-[15.9375rem] shrink-0 items-center gap-3 px-[1.125rem] lg:flex">
         <BrandIcon size={36} />
         <div className="min-w-0 flex-1">
-          <span className="block truncate text-body font-semibold leading-5 text-ink">WHYB Voice</span>
+          <span className="block truncate text-body font-semibold leading-5 text-ink">{"WHYB Voice"}</span>
           <BusinessName slug={slug} />
         </div>
       </div>
@@ -88,7 +89,7 @@ export function ClientTopHeader({ slug, onMenuToggle }: { slug: string; onMenuTo
             <button
               type="button"
               onClick={onMenuToggle}
-              aria-label="Open navigation"
+              aria-label={say("Open navigation")}
               {...{ [ACCOUNT_TOUR_ATTR]: ACCOUNT_TOUR_MENU }}
               className="press flex size-9 shrink-0 items-center justify-center rounded-[10px] text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:size-11 max-sm:[@media(min-height:501px)]:hidden lg:hidden"
             >
@@ -122,8 +123,8 @@ export function ClientTopHeader({ slug, onMenuToggle }: { slug: string; onMenuTo
                 part="bell"
                 fallback={(retry) => (
                   <NotificationCenter
-                    heading="Notifications"
-                    label="Notifications: we could not check for new items. Open to try again."
+                    heading={say("Notifications")}
+                    label={say("Notifications: we could not check for new items. Open to try again.")}
                     state="error"
                     onRetry={retry}
                     items={[]}
@@ -176,15 +177,15 @@ function PhoneTitle({ slug }: { slug: string }) {
   const line =
     wallet && (state === "low" || state === "stopped")
       ? {
-          words: state === "stopped" ? "Calls stopped" : shortBalance(wallet),
-          label: state === "stopped" ? "Calls stopped" : creditLeftPhrase(wallet),
+          words: state === "stopped" ? say("Calls stopped") : shortBalance(wallet),
+          label: state === "stopped" ? say("Calls stopped") : creditLeftPhrase(wallet),
           href: href(`/c/${slug}/billing?tab=credits`),
           dot: NOTICE_DOT[state === "stopped" ? "stop" : "warn"],
         }
       : trial !== null
         ? {
-            words: trial.kind === "ended" ? "Trial ended" : `Trial, ${trialLabels(trial.trial).long} left`,
-            label: trial.kind === "ended" ? "Free trial ended" : `Free trial: ${trialLabels(trial.trial).full}`,
+            words: trial.kind === "ended" ? say("Trial ended") : say("Trial, {long} left", { long: trialLabels(trial.trial).long }),
+            label: trial.kind === "ended" ? say("Free trial ended") : say("Free trial: {full}", { full: trialLabels(trial.trial).full }),
             href: href(`/c/${slug}/billing?tab=credits`),
             dot: trial.kind === "ended" ? NOTICE_DOT.warn : "bg-(--place)",
           }
@@ -233,7 +234,7 @@ function NotificationBell({ slug }: { slug: string }) {
   const markFeedback = useActionFeedback(markSeen, { errorDisplay: "inline-only" });
   // Recording "seen" is a write (`leads:write`); a session without it, such as an operator
   // viewing the account, only reads the bell.
-  const mayMark = useOwnAccess(session, "leads:write", "mark notifications read").allowed;
+  const mayMark = useOwnAccess(session, "leads:write", say("mark notifications read")).allowed;
   const data = feed.data;
   const unread = data?.unread;
   const attentionShown = data?.items.filter((item) => item.source === "attention").length ?? 0;
@@ -245,15 +246,15 @@ function NotificationBell({ slug }: { slug: string }) {
 
   return (
     <NotificationCenter
-      heading="Notifications"
+      heading={say("Notifications")}
       label={
         feed.error != null
-          ? "Notifications: we could not check for new items. Open to try again."
+          ? say("Notifications: we could not check for new items. Open to try again.")
           : unread !== undefined && unread > 0
-            ? `Notifications: ${formatCount(unread)} unread`
-            : "Notifications"
+            ? say("Notifications: {unread} unread", { unread: formatCount(unread) })
+            : say("Notifications")
       }
-      title={feed.error != null ? "We could not check for new items. Open to try again." : undefined}
+      title={feed.error != null ? say("We could not check for new items. Open to try again.") : undefined}
       state={feed.error != null && !data ? "error" : data ? "ready" : "loading"}
       partial={feed.error != null && data !== undefined}
       count={unread}
@@ -266,7 +267,7 @@ function NotificationBell({ slug }: { slug: string }) {
         if (shownThrough.current && mayMark) markFeedback.run(shownThrough.current);
         shownThrough.current = undefined;
       }}
-      emptyText="Nothing new."
+      emptyText={say("Nothing new.")}
       items={(data?.items ?? []).map((item) => ({
         id: `${item.source}-${item.id}`,
         title: item.title,
@@ -278,13 +279,13 @@ function NotificationBell({ slug }: { slug: string }) {
       }))}
       shortfall={
         data && data.attention_total > attentionShown
-          ? `${formatCountOf(data.attention_total, "thing")} need${data.attention_total === 1 ? "s" : ""} attention in all.`
+          ? sayCount(data.attention_total, "{attentionTotal} needs attention in all.", "{attentionTotal} need attention in all.", { attentionTotal: formatCountOf(data.attention_total, "thing") })
           : undefined
       }
       seeAll={
         data && data.items.length === 0 && data.attention_total === 0
           ? undefined
-          : { href: href(`/c/${slug}/attention`), label: "Open everything that needs you" }
+          : { href: href(`/c/${slug}/attention`), label: say("Open everything that needs you") }
       }
     />
   );
@@ -336,7 +337,7 @@ export function CreditStrip({ slug }: { slug: string }) {
 function CreditChip({ slug }: { slug: string }) {
   const { session, href } = useClientRealm();
   const wallet = useWallet(session);
-  const billing = useWriteAccess(session, "billing:read", "see what calls cost").allowed;
+  const billing = useWriteAccess(session, "billing:read", say("see what calls cost")).allowed;
   const askOwner = useOnlyOwnerAddsCredit(session);
   if (!wallet.data) return null;
   if (trialView(wallet.data) !== null) return null;
@@ -347,7 +348,7 @@ function CreditChip({ slug }: { slug: string }) {
     return (
       <Link
         href={href(`/c/${slug}/billing`)}
-        aria-label={minutesLeftPhrase(wallet.data) ?? `${formatINR(wallet.data.balance_inr)} left`}
+        aria-label={minutesLeftPhrase(wallet.data) ?? say("{balance} left", { balance: formatINR(wallet.data.balance_inr) })}
         title={minutesLeftPhrase(wallet.data) ?? undefined}
         className={`${BAR_STATUS} text-ink`}
       >
@@ -357,7 +358,7 @@ function CreditChip({ slug }: { slug: string }) {
     );
   }
   const stopped = state === "stopped";
-  const text = stopped ? "Calls stopped" : creditLeftPhrase(wallet.data);
+  const text = stopped ? say("Calls stopped") : creditLeftPhrase(wallet.data);
   return (
     <Link
       href={href(`/c/${slug}/billing?tab=credits`)}
@@ -366,7 +367,7 @@ function CreditChip({ slug }: { slug: string }) {
       className={`${BAR_STATUS} ${stopped ? "bg-danger-soft text-danger hover:bg-danger-soft" : "bg-warn-soft text-warn hover:bg-warn-soft"}`}
     >
       <WalletIcon aria-hidden className="size-4" />
-      {stopped ? "Calls stopped" : shortBalance(wallet.data)}
+      {stopped ? say("Calls stopped") : shortBalance(wallet.data)}
       {askOwner ? null : <span className="font-semibold text-brand-strong">{HOME.creditAction}</span>}
     </Link>
   );
@@ -376,5 +377,5 @@ function CreditChip({ slug }: { slug: string }) {
 function shortBalance(wallet: Wallet): string {
   const counts = wallet.minutes_left?.map((tier) => tier.minutes) ?? [];
   if (counts.length === 0) return formatINR(wallet.balance_inr);
-  return `${formatCount(Math.min(...counts))} min left`;
+  return say("{min} min left", { min: formatCount(Math.min(...counts)) });
 }

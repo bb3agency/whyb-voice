@@ -257,7 +257,7 @@ export function CallingPlan({
   }
   if (!plan.data || !draft) {
     return (
-      <FoldSection {...ROW} value={NOT_LOADED}>
+      <FoldSection {...ROW} value={NOT_LOADED()}>
         <ProblemNotice what="Your calling plan did not load." error={plan.error} onRetry={() => void plan.refetch()} />
       </FoldSection>
     );

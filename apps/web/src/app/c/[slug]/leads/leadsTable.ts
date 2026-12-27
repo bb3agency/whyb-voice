@@ -2,6 +2,7 @@ import { stageLabel } from "@/lib/goalStage";
 import { capturedValue, leadNextStep, sourceLabel } from "@/lib/leadLabels";
 import { lookup } from "@/lib/lookup";
 import { type Lead, type LeadColumn, type LeadLens } from "@/lib/api/leads";
+import { say, sayCount } from "@/lib/words/say";
 
 import { narrowedBeyondStatus } from "./leadFilters";
 import { STATUSES } from "./StatusSelect";
@@ -75,9 +76,14 @@ export const USUAL_COLUMNS = 5;
 export function scopeLabel(lens: LeadLens, total: number, nameOf: (stage: string) => string = stageLabel): string {
   // People, not leads: every row is a person called or calling, and a lead is only one who
   // showed interest (`crm/lead_definition`, L3-01). The stage by the business's own name.
-  const stage = lens.status ? ` at ${nameOf(lens.status)}` : "";
-  const noun = total === 1 ? "person" : "people";
-  return narrowedBeyondStatus(lens) ? `${noun}${stage} matching your filters` : `${noun}${stage}`;
+  const stage = lens.status ? nameOf(lens.status) : null;
+  const narrowed = narrowedBeyondStatus(lens);
+  if (stage === null) {
+    return narrowed ? sayCount(total, "person matching your filters", "people matching your filters") : sayCount(total, "person", "people");
+  }
+  return narrowed
+    ? sayCount(total, "person at {stage} matching your filters", "people at {stage} matching your filters", { stage })
+    : sayCount(total, "person at {stage}", "people at {stage}", { stage });
 }
 
 /**
@@ -101,7 +107,7 @@ export function exportRefusal(
 ): string | null {
   if (askTerm) {
     // A question ranks the best matches rather than selecting a complete set.
-    return "A question cannot be exported. Clear it first.";
+    return say("A question cannot be exported. Clear it first.");
   }
   if (!mayExport) return exportReason;
   return null;
@@ -120,7 +126,7 @@ export function cellValue(lead: Lead, { key, type }: { key: string; type?: LeadC
 /** A column's name on screen. The server's label heads the CSV; here a stage is a "Stage", as it is
  *  on every other part of the console. */
 export function columnName(column: Pick<LeadColumn, "key" | "kind" | "label">): string {
-  return column.kind === "fixed" && column.key === "status" ? "Stage" : column.label;
+  return column.kind === "fixed" && column.key === "status" ? say("Stage") : column.label;
 }
 
 /** Per-column cell styling. A column's LOOK follows its kind, so a client who moves

@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 
 import { useFocusTrap } from "@/lib/focusTrap";
+import { say, wordsMark } from "@/lib/words/say";
 
 /**
  * The mobile navigation drawer, for BOTH shells — `app/admin/layout.tsx` and
@@ -139,12 +140,13 @@ export function NavDrawer({
       {isOpen && (
         <button
           type="button"
-          aria-label="Close navigation"
+          aria-label={say("Close navigation")}
           className="scrim-enter fixed inset-0 z-drawer bg-ink/40 backdrop-blur-sm lg:hidden"
           onClick={onClose}
         />
       )}
       <aside
+        {...wordsMark()}
         ref={panel}
         // Removed from the tab order and the accessibility tree the moment it is an
         // off-screen overlay. The whole point of this file.

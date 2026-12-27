@@ -40,6 +40,7 @@ import {
 import { useLook } from "@/lib/look";
 import { placeOf } from "@/lib/places";
 import { currentNavItem } from "@/lib/nav";
+import { say } from "@/lib/words/say";
 
 import { BalanceRow } from "./BalanceRow";
 
@@ -171,7 +172,7 @@ export function ClientSidebar({
             renders: the sidebar does not get to claim there is nothing outstanding. */}
         {item.badge !== undefined && item.badge > 0 && (
           <span
-            aria-label={`${item.badge} outstanding`}
+            aria-label={say("{badge} outstanding", { badge: item.badge })}
             className={`flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 ${look ? "bg-danger-soft text-meta font-semibold text-danger" : `text-[0.625rem] font-bold text-white ${BADGE_FILL[item.badgeTone ?? "stop"]}`} ${sidebarFadeClass(
               isCollapsed,
             )}`}
@@ -187,15 +188,15 @@ export function ClientSidebar({
     <NavDrawer
       isOpen={isMobileOpen}
       onClose={onClose}
-      label="Navigation"
+      label={say("Navigation")}
       // Width, the width TRANSITION, and the rule that the mobile drawer keeps a base
       // width of its own whatever `isCollapsed` holds — all one expression, shared with
       // the admin shell. See `components/sidebarCollapse.tsx`.
       className={sidebarPanelClass(isCollapsed)}
     >
-      <SidebarBrand onClose={onClose} title="WHYB Voice" subtitle="AI agents" />
+      <SidebarBrand onClose={onClose} title="WHYB Voice" subtitle={say("AI agents")} />
 
-      <nav ref={navRef} aria-label="Main menu" className={sidebarNavClass}>
+      <nav ref={navRef} aria-label={say("Main menu")} className={sidebarNavClass}>
         <div>
           {trialView ? (
             <TrialNav
@@ -290,7 +291,7 @@ function TrialNav({
             aria-expanded={open}
             aria-controls={restId}
             onClick={() => everything.set(!open)}
-            title={isCollapsed ? (open ? "Show less" : "Show everything") : undefined}
+            title={isCollapsed ? (open ? say("Show less") : say("Show everything")) : undefined}
             {...(open ? {} : { [ACCOUNT_TOUR_ATTR]: ACCOUNT_TOUR_MENU })}
             className={`${SIDEBAR_ROW_CLASS} w-full text-ink-muted transition-colors hover:bg-ink/[0.04] hover:text-ink`}
           >
@@ -300,7 +301,7 @@ function TrialNav({
                 open ? "rotate-180" : ""
               }`}
             />
-            <SidebarLabel isCollapsed={isCollapsed}>{open ? "Show less" : "Show everything"}</SidebarLabel>
+            <SidebarLabel isCollapsed={isCollapsed}>{open ? say("Show less") : say("Show everything")}</SidebarLabel>
           </button>
         )}
       </div>

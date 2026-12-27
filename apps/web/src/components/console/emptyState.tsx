@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Lock } from "lucide-react";
 
 import { ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
+import { say } from "@/lib/words/say";
 
 /**
  * NOTHING HERE YET — a small drawing of what will appear, one plain line, an optional
@@ -31,7 +32,7 @@ export function EmptyState({
   illustration,
   variant = "first-use",
   onClear,
-  clearLabel = "Clear filters",
+  clearLabel = say("Clear filters"),
   error,
   onRetry,
   align = "center",
@@ -56,7 +57,7 @@ export function EmptyState({
     return (
       <div data-empty="error" className={`py-6 ${className}`}>
         <ProblemNotice
-          what={typeof message === "string" ? message : "This did not load."}
+          what={typeof message === "string" ? message : say("This did not load.")}
           error={error ?? new Error("Something went wrong.")}
           onRetry={onRetry}
         />

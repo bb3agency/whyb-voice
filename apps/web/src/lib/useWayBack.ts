@@ -2,6 +2,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 
 import { useClientRealm } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
+import { say } from "@/lib/words/say";
 
 /**
  * THE WAY BACK FROM A PAGE OPENED FOR ANOTHER.
@@ -16,21 +17,21 @@ import { lookup } from "@/lib/lookup";
 type Place = { path: string; label: string; onward: string };
 
 const PLACES: Record<string, Place> = {
-  "go-live": { path: "/go-live", label: "Back to going live", onward: "Continue going live" },
-  "phone-number": { path: "/phone-number", label: "Back to Phone numbers", onward: "Continue with your number" },
-  attention: { path: "/attention", label: "Back to Needs attention", onward: "Back to Needs attention" },
-  "make-a-call": { path: "/make-a-call", label: "Back to Make a call", onward: "Continue with your call" },
+  "go-live": { path: "/go-live", get label() { return say("Back to going live"); }, get onward() { return say("Continue going live"); } },
+  "phone-number": { path: "/phone-number", get label() { return say("Back to Phone numbers"); }, get onward() { return say("Continue with your number"); } },
+  attention: { path: "/attention", get label() { return say("Back to Needs attention"); }, get onward() { return say("Back to Needs attention"); } },
+  "make-a-call": { path: "/make-a-call", get label() { return say("Back to Make a call"); }, get onward() { return say("Continue with your call"); } },
 };
 
 /** Places with a record of their own, as `kind.id`. */
 const RECORDS: Record<string, Omit<Place, "path"> & { path: (id: string) => string }> = {
-  campaign: { path: (id) => `/campaigns/${id}?from=list`, label: "Back to your campaign", onward: "Continue with your campaign" },
-  line: { path: (id) => `/inbound/${id}?from=list`, label: "Back to your Inbound line", onward: "Continue with your line" },
-  agent: { path: (id) => `/agents/${id}`, label: "Back to your agent", onward: "Continue with your agent" },
-  call: { path: (id) => `/calls/${id}`, label: "Back to the call", onward: "Go back to the call" },
+  campaign: { path: (id) => `/campaigns/${id}?from=list`, get label() { return say("Back to your campaign"); }, get onward() { return say("Continue with your campaign"); } },
+  line: { path: (id) => `/inbound/${id}?from=list`, get label() { return say("Back to your Inbound line"); }, get onward() { return say("Continue with your line"); } },
+  agent: { path: (id) => `/agents/${id}`, get label() { return say("Back to your agent"); }, get onward() { return say("Continue with your agent"); } },
+  call: { path: (id) => `/calls/${id}`, get label() { return say("Back to the call"); }, get onward() { return say("Go back to the call"); } },
   // A call being asked for: to a lead, or back to somebody who called.
-  "to-lead": { path: (id) => `/make-a-call?lead=${id}`, label: "Back to Make a call", onward: "Continue with your call" },
-  "to-call": { path: (id) => `/make-a-call?call=${id}`, label: "Back to Make a call", onward: "Continue with your call" },
+  "to-lead": { path: (id) => `/make-a-call?lead=${id}`, get label() { return say("Back to Make a call"); }, get onward() { return say("Continue with your call"); } },
+  "to-call": { path: (id) => `/make-a-call?call=${id}`, get label() { return say("Back to Make a call"); }, get onward() { return say("Continue with your call"); } },
 };
 const RECORD = /^([a-z-]+)\.([0-9a-z-]+)$/i;
 

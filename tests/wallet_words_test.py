@@ -23,4 +23,6 @@ def test_every_wallet_reason_has_a_word(file: str, table: str) -> None:
     source = (LIB / file).read_text(encoding="utf-8")
     found = re.search(rf"const {table}: Record<\w+, string> = \{{(.*?)\n\}};", source, re.S)
     assert found is not None
-    assert set(re.findall(r"^\s*(\w+):", found[1], re.M)) == set(CREDIT_REASONS)
+    assert set(re.findall(r"^\s*(?:get )?(\w+)(?::|\(\) \{ return say\()", found[1], re.M)) == set(
+        CREDIT_REASONS
+    )

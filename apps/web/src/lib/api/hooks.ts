@@ -32,6 +32,7 @@ import type { components } from "./schema";
 
 import { unscopedClientSession } from "@/lib/authn/realmSessions";
 import { saveCsv } from "@/lib/csvDownload";
+import { say } from "@/lib/words/say";
 
 import { accountAction, withAccountCode } from "./accountCode";
 
@@ -168,7 +169,7 @@ export function useWriteAccess(
     // that we could not find out rather than implying a refusal we did not receive.
     return {
       allowed: false,
-      reason: `We could not check whether you can ${action}. Reload the page to try again.`,
+      reason: say("We could not check whether you can {action}. Reload the page to try again.", { action }),
       unknown: true,
     };
   }
@@ -191,7 +192,7 @@ export function useWriteAccess(
       allowed: false,
       reason: me.data.impersonating
         ? `This stays with the client, so you cannot ${action} from a view-as session. Do it from the operator console, or ask the account to do it.`
-        : `Only an account owner can ${action}.`,
+        : say("Only an account owner can {action}.", { action }),
       unknown: false,
     };
   }
@@ -403,7 +404,7 @@ export function useExportCalls(session: Session) {
   return useMutation({
     mutationFn: (filters: CallsLogFilters) => {
       const confirmAction = accountAction(session, "export_calls");
-      return withAccountCode(confirmAction, "Exporting your calls.", () =>
+      return withAccountCode(confirmAction, say("Exporting your calls."), () =>
         apiRequest<string>(session, `/v1/calls/export.csv${query(callsLogQuery(filters))}`, {
           confirmAction,
         }),

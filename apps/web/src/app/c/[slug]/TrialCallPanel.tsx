@@ -42,6 +42,7 @@ import { EarlierTestCalls, TestCallFollow } from "./TestCallStatus";
 import { FreeMinutesMeter } from "./TrialBanner";
 import { HOME, TRIAL } from "./_ui/copy";
 import { Why } from "@/components/why";
+import { say, sayCount } from "@/lib/words/say";
 
 /**
  * THE FREE TRIAL, on the dashboard (D-697): what is left of it, a test call, and the one
@@ -102,11 +103,11 @@ export function callWait({
   mine: boolean;
 }): string | null {
   if (!canCall) return null;
-  if (onCall) return "Wait for this call to end";
-  if (agentsLoading) return "Waiting for your agents to load";
-  if (number.trim() === "") return "Type a number to call";
-  if (number.replace(/\D/g, "").length < 10) return "Type the whole number";
-  if (!mine) return OWN_NUMBER_WAIT;
+  if (onCall) return say("Wait for this call to end");
+  if (agentsLoading) return say("Waiting for your agents to load");
+  if (number.trim() === "") return say("Type a number to call");
+  if (number.replace(/\D/g, "").length < 10) return say("Type the whole number");
+  if (!mine) return OWN_NUMBER_WAIT();
   return null;
 }
 
@@ -176,7 +177,7 @@ function TrialMinutes({ trial }: { trial: TrialPanel }) {
 
 function minutesText(seconds: number): string {
   const minutes = Math.max(1, Math.round(seconds / 60));
-  return `${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
+  return sayCount(minutes, "{minutes} minute", "{minutes} minutes", { minutes });
 }
 
 /**
@@ -284,8 +285,8 @@ export function TrialCallCard({
       panel
       title={TRIAL.title}
       action={
-        <ul className="flex flex-wrap gap-2" aria-label="Your trial at a glance">
-          <Chip title={trial.ends_at ? `Ends ${formatIST(trial.ends_at)} IST` : undefined}>
+        <ul className="flex flex-wrap gap-2" aria-label={say("Your trial at a glance")}>
+          <Chip title={trial.ends_at ? say("Ends {endsAt} IST", { endsAt: formatIST(trial.ends_at) }) : undefined}>
             {TRIAL.daysLeft(trial.days_remaining)}
           </Chip>
           <Chip>{TRIAL.callsToday(trial.calls_today, trial.daily_cap)}</Chip>
@@ -357,7 +358,7 @@ export function TrialCallCard({
                   >
                     {dialers?.map((agent) => (
                       <option key={agent.id} value={agent.id}>
-                        {canTestCall(agent) ? agent.name : `${agent.name} (gets ready when you call)`}
+                        {canTestCall(agent) ? agent.name : say("{name} (gets ready when you call)", { name: agent.name })}
                       </option>
                     ))}
                   </select>
@@ -375,7 +376,7 @@ export function TrialCallCard({
                   maxLength={20}
                   inputMode="tel"
                   autoComplete="off"
-                  placeholder="9876543210 or +919876543210"
+                  placeholder={say("9876543210 or +919876543210")}
                   className={`${FIELD_INLINE} mt-1 w-full tabular-nums max-sm:placeholder:text-[0.8125rem] sm:w-72`}
                 />
               </label>
@@ -408,10 +409,10 @@ export function TrialCallCard({
                         disabled={wait === null && !ready}
                         waitingFor={wait}
                         status={callStatus}
-                        pendingLabel={prepare.isPending ? "Getting it ready" : "Starting"}
+                        pendingLabel={prepare.isPending ? say("Getting it ready") : say("Starting")}
                       >
                         <PhoneOutgoing aria-hidden className="h-4 w-4" />
-                        Call me
+                        {say("Call me")}
                       </ActionButton>
                     </div>
                   );
@@ -427,10 +428,10 @@ export function TrialCallCard({
             )}
             {prepareInDialog ? null : <LifecycleError error={prepare.error} />}
             {place.error && errorIsPause && !paused && <TestCallsPausedNote className="" />}
-            {place.error && !errorIsPause && !placeInDialog && <ProblemNotice what="Could not make the test call." error={place.error} />}
+            {place.error && !errorIsPause && !placeInDialog && <ProblemNotice what={say("Could not make the test call.")} error={place.error} />}
             {place.error instanceof ApiProblem && place.error.code === STUDIO_MINUTES_USED && (
               <Link href={href(`/c/${session.orgSlug}/agents/${chosen}?section=voice`)} className={PRIMARY_BUTTON_SM}>
-                Choose a Clear voice
+                {say("Choose a Clear voice")}
               </Link>
             )}
 
@@ -440,11 +441,11 @@ export function TrialCallCard({
                 callId={followedId}
                 callerNumber={followedId === placedId ? place.data?.caller_number : null}
                 paid={false}
-                heading={followedId === placedId ? "This test call" : "Your last test call"}
+                heading={followedId === placedId ? say("This test call") : say("Your last test call")}
               />
             ) : null}
             {recent.isError && !recent.data ? (
-              <ProblemNotice what="Your earlier test calls did not load." error={recent.error} onRetry={() => void recent.refetch()} />
+              <ProblemNotice what={say("Your earlier test calls did not load.")} error={recent.error} onRetry={() => void recent.refetch()} />
             ) : earlier !== undefined ? (
               <EarlierTestCalls calls={earlier} />
             ) : null}
@@ -458,12 +459,11 @@ export function TrialCallCard({
               </p>
               <Why label={TRIAL.howItWorks}>
                 <p>
-                  Pick an agent, type an Indian number. It rings from a shared number.
+                  {say("Pick an agent, type an Indian number. It rings from a shared number.")}
                 </p>
-                {trial.ends_at ? <p>Your trial ends {formatIST(trial.ends_at)} IST.</p> : null}
+                {trial.ends_at ? <p>{say("Your trial ends {endsAt} IST.", { endsAt: formatIST(trial.ends_at) })}</p> : null}
                 <p>
-                  It rings at any hour, because the number is your own. The do-not-call list still applies. The agent
-                  always says it is an AI when asked.
+                  {say("It rings at any hour, because the number is your own. The do-not-call list still applies. The agent always says it is an AI when asked.")}
                 </p>
               </Why>
             </div>
@@ -476,7 +476,7 @@ export function TrialCallCard({
               tone="neutral"
               title={TRIAL.goLive}
               action={creditsHref ? <RowLink href={creditsHref}>{TRIAL.goLiveAction}</RowLink> : undefined}
-              info="Ends the trial. Opens verification, your number, incoming calls and campaigns."
+              info={say("Ends the trial. Opens verification, your number, incoming calls and campaigns.")}
             />
           </div>
         </div>

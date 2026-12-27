@@ -164,7 +164,7 @@ export function SharedSetups({ session, canWrite }: { session: Session; canWrite
               ? rows.map((parts) => integrationTitle(parts, eg)).join(", ") || "Nothing set up yet"
               : setups.isPending
                 ? null
-                : NOT_LOADED}
+                : NOT_LOADED()}
           </RowValue>
         }
         done={rows.length > 0 && toFix === 0}

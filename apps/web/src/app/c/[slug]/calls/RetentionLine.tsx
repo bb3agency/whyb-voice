@@ -10,8 +10,9 @@
 import { formatCount } from "@/components/ui";
 import { useCallRetention } from "@/lib/api/inboundToday";
 import { useClientRealm } from "@/lib/api/session";
+import { say, sayCount } from "@/lib/words/say";
 
-const days = (n: number) => `${formatCount(n)} ${n === 1 ? "day" : "days"}`;
+const days = (n: number) => sayCount(n, "{n} day", "{n} days", { n: formatCount(n) });
 
 export function RetentionLine() {
   const { session } = useClientRealm();
@@ -19,9 +20,14 @@ export function RetentionLine() {
   const recording = kept.data?.recording_days;
   const transcript = kept.data?.transcript_days;
   if (recording == null && transcript == null) return null;
-  const parts = [
-    recording != null ? `recordings for ${days(recording)}` : null,
-    transcript != null ? `transcripts for ${days(transcript)}` : null,
-  ].filter(Boolean);
-  return <p className="text-meta text-ink-muted">We keep {parts.join(" and ")}.</p>;
+  const said =
+    recording == null
+      ? say("We keep transcripts for {transcripts}.", { transcripts: days(transcript!) })
+      : transcript == null
+        ? say("We keep recordings for {recordings}.", { recordings: days(recording) })
+        : say("We keep recordings for {recordings} and transcripts for {transcripts}.", {
+            recordings: days(recording),
+            transcripts: days(transcript),
+          });
+  return <p className="text-meta text-ink-muted">{said}</p>;
 }

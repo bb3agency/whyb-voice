@@ -44,6 +44,7 @@ import { accountAction, withAccountCode } from "./accountCode";
 import { ApiProblem, apiRequest, type Session } from "./client";
 import type { components } from "./schema";
 import { saveCsv } from "@/lib/csvDownload";
+import { say } from "@/lib/words/say";
 
 type Schemas = components["schemas"];
 
@@ -679,7 +680,7 @@ export function useExportLeads(session: Session) {
     // number (see `lensBody`). The gate is unchanged: `calls:read_raw`, and audited.
     mutationFn: (lens: LeadLens) => {
       const confirmAction = accountAction(session, "export_leads");
-      return withAccountCode(confirmAction, "Exporting your leads.", () =>
+      return withAccountCode(confirmAction, say("Exporting your leads."), () =>
         apiRequest<string>(session, "/v1/leads/export.csv", {
           method: "POST",
           body: lensBody(lens),

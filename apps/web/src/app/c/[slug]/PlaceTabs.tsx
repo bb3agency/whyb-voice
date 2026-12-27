@@ -9,11 +9,12 @@ import { useClientRealm } from "@/lib/api/session";
 import { placeOf } from "@/lib/places";
 import type { PlaceOnScreen } from "@/lib/placeTabs";
 import { useOpenInView } from "@/lib/useOpenInView";
+import { say, wordsMark } from "@/lib/words/say";
 
 /** The same row while the session is checked: words, because there is no view-as to carry yet. */
 export function PlaceTabsShape({ place }: { place: PlaceOnScreen }) {
   return (
-    <div aria-hidden data-place={placeOf(place.home)} className="mb-4 flex gap-2 overflow-hidden">
+    <div aria-hidden data-slot="tabs-shape" data-place={placeOf(place.home)} className="mb-4 flex gap-2 overflow-hidden">
       {place.tabs?.map((tab) => (
         <span key={tab.href} className={`${PLACE_TAB} ${tab.href === place.current ? PLACE_TAB_ON : ""}`}>
           {tab.label}
@@ -35,8 +36,8 @@ export function PlaceTabs({ place, count = () => undefined }: { place: PlaceOnSc
   useOpenInView(row, place.current);
   if (!place.tabs) return null;
   return (
-    <nav data-place={placeOf(place.home)} aria-label={`${place.heading}: pages`} className="mb-4">
-      <ScrollRegion label={`${place.heading}: pages`} edgeCue="fade" className="[scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <nav {...wordsMark()} data-place={placeOf(place.home)} aria-label={say("{heading}: pages", { heading: place.heading })} className="mb-4">
+      <ScrollRegion label={say("{heading}: pages", { heading: place.heading })} edgeCue="fade" className="[scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div ref={row} className="flex w-max gap-2">
           {place.tabs.map((tab) => {
             const on = tab.href === place.current;

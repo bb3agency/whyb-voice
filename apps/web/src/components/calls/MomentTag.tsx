@@ -1,4 +1,5 @@
 import { CATEGORY_DOT, CATEGORY_LABEL, type CallMoment } from "@/lib/callMoments";
+import { say } from "@/lib/words/say";
 
 /**
  * The marker under a transcript bubble that holds a key moment: a category dot and the
@@ -15,7 +16,7 @@ export function MomentTag({
 }) {
   if (moments.length === 0) return null;
   return (
-    <ul className={`flex flex-wrap gap-x-3 gap-y-1 ${className}`} aria-label="Key moments in this line">
+    <ul className={`flex flex-wrap gap-x-3 gap-y-1 ${className}`} aria-label={say("Key moments in this line")}>
       {moments.map((moment, i) => (
         <li
           key={`${moment.kind}-${i}`}

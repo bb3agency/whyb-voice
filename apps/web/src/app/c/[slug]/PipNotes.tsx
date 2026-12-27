@@ -8,6 +8,7 @@ import { NOTICE_BAR, NOTICE_BASE, QUIET_ICON_BUTTON, SECONDARY_BUTTON_SM, ANY_LE
 import type { Session } from "@/lib/api/client";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { NOTES_SHOWN, useCopilotNotes, useNoteActions, type CopilotNote } from "@/lib/copilot/notes";
+import { say } from "@/lib/words/say";
 
 import { ReadFailedRow } from "./homeNotices";
 import { HOME } from "./_ui/copy";
@@ -49,7 +50,7 @@ export function PipNotes({
   const actions = useNoteActions(session);
   // The line leaves at once (optimistic), so a refusal that brings it back is said in a
   // toast: there is no control left to say it on.
-  const dismiss = useActionFeedback(actions.dismiss, { errorTitle: "Could not put this note away" });
+  const dismiss = useActionFeedback(actions.dismiss, { errorTitle: say("Could not put this note away") });
   const [expanded, setExpanded] = useState(false);
   const markedSeen = useRef(false);
   // Null until the read arrives: an unread count we never received marks nothing seen.
@@ -72,7 +73,7 @@ export function PipNotes({
           </button>
         }
       >
-        Could not check what {ASSISTANT_NAME} noticed.
+        {say("Could not check what {pip} noticed.", { pip: ASSISTANT_NAME })}
       </ReadFailedRow>
     );
   }
@@ -91,7 +92,7 @@ export function PipNotes({
   }
 
   return (
-    <section aria-label={`${ASSISTANT_NAME} noticed`}>
+    <section aria-label={say("{pip} noticed", { pip: ASSISTANT_NAME })}>
       <ul className="space-y-2">
         {shown.map((note) => (
           <li
@@ -108,8 +109,8 @@ export function PipNotes({
                 <button
                   type="button"
                   onClick={() => dismiss.run(note.id)}
-                  aria-label={`Dismiss: ${note.line}`}
-                  title="Dismiss"
+                  aria-label={say("Dismiss: {line}", { line: note.line })}
+                  title={say("Dismiss")}
                   className={QUIET_ICON_BUTTON}
                 >
                   <X aria-hidden className="h-4 w-4" />
@@ -126,7 +127,7 @@ export function PipNotes({
           onClick={() => setExpanded((open) => !open)}
           className="mt-2 rounded-md px-1 text-meta text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
         >
-          {expanded ? "Show fewer" : `Show ${hidden} more`}
+          {expanded ? say("Show fewer") : say("Show {hidden} more", { hidden })}
         </button>
       )}
     </section>

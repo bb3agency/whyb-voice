@@ -9,6 +9,7 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 
 import { lookup } from "@/lib/lookup";
+import { say } from "@/lib/words/say";
 
 import { accountAction, withAccountCode } from "./accountCode";
 import { actionKeys } from "./actions";
@@ -49,26 +50,26 @@ export const PROVIDER_NAME: Record<string, string> = {
  * the account read differently, because only the second has something to fix.
  */
 const NOT_SENT: Record<string, string> = {
-  whatsapp_not_connected: "Your WhatsApp was not connected.",
-  whatsapp_reconnect_needed: "Your WhatsApp had to be connected again.",
-  whatsapp_account_not_ready: "Your WhatsApp number could not send.",
-  whatsapp_template_waiting: "Meta had not approved the message yet.",
-  whatsapp_template_refused: "Meta did not approve the message.",
-  whatsapp_template_unsent: "The message had not reached Meta.",
-  whatsapp_template_removed: "The message was removed at Meta.",
-  too_late: "A day had passed since the call.",
-  switched_off: "You switched it off.",
-  whatsapp_payment_problem: "Meta could not take payment.",
-  whatsapp_key_refused: "Your provider refused your key. Replace it.",
-  whatsapp_not_reached: "WhatsApp could not be reached.",
-  whatsapp_unanswered: "WhatsApp did not answer. Check the chat.",
-  whatsapp_not_delivered: "WhatsApp could not deliver it to this person.",
-  recipient_not_opted_in: "They have not agreed to messages.",
+  get whatsapp_not_connected() { return say("Your WhatsApp was not connected."); },
+  get whatsapp_reconnect_needed() { return say("Your WhatsApp had to be connected again."); },
+  get whatsapp_account_not_ready() { return say("Your WhatsApp number could not send."); },
+  get whatsapp_template_waiting() { return say("Meta had not approved the message yet."); },
+  get whatsapp_template_refused() { return say("Meta did not approve the message."); },
+  get whatsapp_template_unsent() { return say("The message had not reached Meta."); },
+  get whatsapp_template_removed() { return say("The message was removed at Meta."); },
+  get too_late() { return say("A day had passed since the call."); },
+  get switched_off() { return say("You switched it off."); },
+  get whatsapp_payment_problem() { return say("Meta could not take payment."); },
+  get whatsapp_key_refused() { return say("Your provider refused your key. Replace it."); },
+  get whatsapp_not_reached() { return say("WhatsApp could not be reached."); },
+  get whatsapp_unanswered() { return say("WhatsApp did not answer. Check the chat."); },
+  get whatsapp_not_delivered() { return say("WhatsApp could not deliver it to this person."); },
+  get recipient_not_opted_in() { return say("They have not agreed to messages."); },
 };
 
 export function notSentWords(reason: string | null): string {
-  if (reason?.startsWith("blocked_")) return "This number may not be messaged now.";
-  return (reason ? lookup(NOT_SENT, reason) : undefined) ?? "WhatsApp did not accept it.";
+  if (reason?.startsWith("blocked_")) return say("This number may not be messaged now.");
+  return (reason ? lookup(NOT_SENT, reason) : undefined) ?? say("WhatsApp did not accept it.");
 }
 
 export function useCallerMessages(session: Session): UseQueryResult<CallerMessages> {
@@ -94,7 +95,7 @@ export function useSwitchCallerMessage(session: Session, message: CallerMessageN
   return useMutation({
     mutationFn: (enabled: boolean) => {
       const confirmAction = accountAction(session, SWITCH_VERB[message]);
-      return withAccountCode(confirmAction, "Changing what we send to your callers.", () =>
+      return withAccountCode(confirmAction, say("Changing what we send to your callers."), () =>
         apiRequest<CallerMessage>(session, `${CALLER_MESSAGES_PATH}/${message}`, {
           method: "PUT",
           body: { enabled },

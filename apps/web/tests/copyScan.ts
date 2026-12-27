@@ -182,6 +182,17 @@ const NON_COPY_ATTRS = new Set([
   "aria-disabled",
 ]);
 
+/** The sentences of a `say("…")`, `sayCount(n, "…", "…")` or `sayWith("…")` (`lib/words/say`), read
+ *  as the plain string each stands for. */
+function saidIn(node: ts.Node): ts.StringLiteralLike[] {
+  if (!ts.isCallExpression(node) || !ts.isIdentifier(node.expression)) return [];
+  if (!/^say(Count|With)?$/.test(node.expression.text)) return [];
+  return node.arguments.slice(0, 3).filter(ts.isStringLiteralLike);
+}
+
+/** "{n} calls today" as a template would be read, each value as `12`. */
+const filledIn = (sentence: string): string => sentence.replace(/\{\w+\}/g, "12");
+
 /** Options for {@link copyIn}. */
 export interface CopyScanOptions {
   /**
@@ -230,6 +241,10 @@ function isNonCopyContext(node: ts.Node): boolean {
     parent = parent.parent;
   }
   if (!parent) return false;
+  if (saidIn(parent).length > 0) {
+    const getter = parent.parent?.parent?.parent;
+    if (getter && ts.isGetAccessorDeclaration(getter) && NON_COPY_KEYS.has(getter.name.getText())) return true;
+  }
   if (
     ts.isPropertyAssignment(parent) &&
     ts.isIdentifier(parent.name) &&
@@ -283,7 +298,7 @@ function literals(node: ts.Expression): ts.Node[] {
   if (ts.isTemplateExpression(node)) {
     return [node.head, ...node.templateSpans.map((span) => span.literal)];
   }
-  return [];
+  return saidIn(node);
 }
 
 /** A `+` chain or template as the text it renders, each substitution read as `12`. */
@@ -344,6 +359,11 @@ export function copyIn(file: string, options: CopyScanOptions = {}): CopyString[
   };
   /** Every literal of an expression, or with `chains` the expression as one string. */
   const takeAll = (expression: ts.Expression): void => {
+    const said = saidIn(expression);
+    if (said.length > 0) {
+      for (const sentence of said) take(sentence, filledIn(sentence.text));
+      return;
+    }
     const parts = literals(expression);
     if (options.chains && parts.length > 0) {
       take(expression, chainText(expression));
@@ -372,6 +392,13 @@ export function copyIn(file: string, options: CopyScanOptions = {}): CopyString[
       COPY_KEYS.has(node.name.text)
     ) {
       takeAll(node.initializer);
+    }
+
+    // A copy table whose words are made as they are read: `{ get title() { return say("…"); } }`.
+    if (ts.isGetAccessorDeclaration(node) && COPY_KEYS.has(node.name.getText())) {
+      for (const line of node.body?.statements ?? []) {
+        if (ts.isReturnStatement(line) && line.expression) takeAll(line.expression);
+      }
     }
 
     if (ts.isJsxAttribute(node) && COPY_ATTRS.has(node.name.getText()) && node.initializer) {
@@ -403,7 +430,11 @@ export function copyIn(file: string, options: CopyScanOptions = {}): CopyString[
       ) {
         const whole = options.chains ? outerChain(node) : node;
         const text =
-          whole === node ? (node as ts.LiteralLikeNode).text : chainText(whole as ts.Expression);
+          whole !== node
+            ? chainText(whole as ts.Expression)
+            : saidIn(node.parent).length > 0
+              ? filledIn((node as ts.LiteralLikeNode).text)
+              : (node as ts.LiteralLikeNode).text;
         if (readsAsProse(text)) take(whole, text);
       }
     }

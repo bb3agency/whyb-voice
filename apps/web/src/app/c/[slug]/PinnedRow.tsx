@@ -8,10 +8,11 @@ import type { Session } from "@/lib/api/client";
 import { usePins } from "@/lib/api/pins";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import type { ChartRealm } from "@/lib/copilot/charts";
+import { say } from "@/lib/words/say";
 
 import { FoldSection, NOT_LOADED } from "./campaigns/FoldSection";
 
-const ROW = { id: "your-charts", title: "Your charts", tone: "test", icon: Pin } as const;
+const ROW = { id: "your-charts", get title() { return say("Your charts"); }, tone: "test", icon: Pin } as const;
 
 /** The charts people kept from the assistant (D-934), in one row, in either console. No row until one is pinned. */
 export function PinnedRow({
@@ -32,8 +33,8 @@ export function PinnedRow({
   // while it is asked, and a read that keeps failing would then be asked for without end.
   if (!pins.data) {
     return (
-      <FoldSection {...ROW} value={NOT_LOADED}>
-        <ProblemNotice what="Your pinned charts did not load." error={pins.error} onRetry={() => void pins.refetch()} />
+      <FoldSection {...ROW} value={NOT_LOADED()}>
+        <ProblemNotice what={say("Your pinned charts did not load.")} error={pins.error} onRetry={() => void pins.refetch()} />
       </FoldSection>
     );
   }
@@ -42,8 +43,8 @@ export function PinnedRow({
   return (
     <FoldSection
       {...ROW}
-      value={named ? pins.data.pins.map((pin) => pin.title).join(", ") : `${formatCount(count)} pinned`}
-      hint={`Kept here from ${ASSISTANT_NAME}. Always up to date.`}
+      value={named ? pins.data.pins.map((pin) => pin.title).join(", ") : say("{n} pinned", { n: formatCount(count) })}
+      hint={say("Kept here from {pip}. Always up to date.", { pip: ASSISTANT_NAME })}
     >
       <PinnedCards session={session} realm={realm} canEdit={canEdit} />
     </FoldSection>

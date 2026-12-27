@@ -9,6 +9,7 @@ import type { Lead } from "@/lib/api/leads";
 import { calledTimes, leadTitle } from "@/lib/leadLabels";
 import { isImeComposing } from "@/lib/imeEnter";
 import type { ReadAheadProps } from "@/lib/readAhead";
+import { say } from "@/lib/words/say";
 
 const ICON =
   "inline-flex size-7 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:size-11";
@@ -110,7 +111,7 @@ export function InlineName({
           value={draft}
           // The API caps the column at 120 characters and 422s beyond it.
           maxLength={120}
-          aria-label={`Name for the lead on ${lead.phone_e164}`}
+          aria-label={say("Name for the lead on {phoneE164}", { phoneE164: lead.phone_e164 })}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={commit}
           onKeyDown={(e) => {
@@ -128,10 +129,10 @@ export function InlineName({
           }}
           className={`${FIELD_INLINE} w-full px-2! font-normal`}
         />
-        <button type="button" aria-label="Save the name" title="Save (Enter)" onMouseDown={(e) => e.preventDefault()} onClick={commit} className={ICON}>
+        <button type="button" aria-label={say("Save the name")} title={say("Save (Enter)")} onMouseDown={(e) => e.preventDefault()} onClick={commit} className={ICON}>
           <Check aria-hidden className="size-4" />
         </button>
-        <button type="button" aria-label="Cancel" title="Cancel (Escape)" onMouseDown={(e) => e.preventDefault()} onClick={cancel} className={ICON}>
+        <button type="button" aria-label={say("Cancel")} title={say("Cancel (Escape)")} onMouseDown={(e) => e.preventDefault()} onClick={cancel} className={ICON}>
           <X aria-hidden className="size-4" />
         </button>
       </span>
@@ -163,8 +164,8 @@ export function InlineName({
             }}
             // Names the LEAD, like every other per-row control here: a screen reader
             // meeting a hundred buttons called "Edit" cannot tell which row it is on.
-            aria-label={`Edit the name for the lead on ${lead.phone_e164}`}
-            title={editReason ?? "Edit this name"}
+            aria-label={say("Edit the name for the lead on {phoneE164}", { phoneE164: lead.phone_e164 })}
+            title={editReason ?? say("Edit this name")}
             className={`rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 text-ink-faint touch:inline-flex touch:min-h-11 touch:min-w-11 touch:items-center touch:justify-center ${
               oneLine && !saving ? "opacity-0 transition-opacity duration-(--duration-fast) group-hover/row:opacity-100 group-focus-within/row:opacity-100 touch:opacity-100" : ""
             } ${
@@ -183,7 +184,7 @@ export function InlineName({
         <span className="block text-meta font-normal text-ink-faint">{calledTimes(lead.call_count)}</span>
       )}
       {saving && (
-        <span className="mt-0.5 block text-meta font-normal text-ink-faint">Saving…</span>
+        <span className="mt-0.5 block text-meta font-normal text-ink-faint">{say("Saving…")}</span>
       )}
     </span>
   );

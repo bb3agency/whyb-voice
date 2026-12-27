@@ -25,6 +25,7 @@ import { NOTICE_DOT, STATE_DOT, StatusPill } from "@/components/console/statusPi
 
 import { MAIN_CONTENT_ID } from "@/lib/mainContent";
 import { plainWords } from "@/lib/plainWords";
+import { say, sayCount, sayGiven } from "@/lib/words/say";
 
 /**
  * The card every panel on every screen is made of.
@@ -294,7 +295,7 @@ export function ToggleSwitch({
               role="status"
               className={cramped ? "sr-only" : "absolute ml-2 whitespace-nowrap text-meta leading-[inherit]! font-normal text-ink-muted"}
             >
-              {status === "pending" ? "Saving" : status === "success" ? "Saved" : null}
+              {status === "pending" ? say("Saving") : status === "success" ? say("Saved") : null}
             </span>
           </span>
           {hint && <span className="block text-meta text-ink-muted">{typeof hint === "function" ? hint(on) : hint}</span>}
@@ -419,8 +420,8 @@ export function Disclosure({
   className,
   onToggle,
   name,
-  showLabel = "Show",
-  hideLabel = "Hide",
+  showLabel = say("Show"),
+  hideLabel = say("Hide"),
   narrow = false,
 }: {
   title: string;
@@ -1050,7 +1051,7 @@ export function NoticeBox({
   /** What the ⓘ is about ("About <infoLabel>"); defaults to the title when it is text. */
   infoLabel?: string;
 }) {
-  const label = infoLabel ?? (typeof line.title === "string" ? line.title : "this notice");
+  const label = infoLabel ?? (typeof line.title === "string" ? line.title : say("this notice"));
   const tip = (afterWords: boolean) => (
     <InfoTip label={label} afterWords={afterWords}>
       {info}
@@ -1178,9 +1179,9 @@ export function formatCallCap(seconds: number): string {
   if (!Number.isFinite(seconds)) return "—";
   const minutes = Math.floor(seconds / 60);
   const rest = seconds % 60;
-  if (minutes === 0) return `${rest} second${rest === 1 ? "" : "s"}`;
-  if (rest === 0) return `${minutes} minute${minutes === 1 ? "" : "s"}`;
-  return `${minutes} min ${rest} s`;
+  if (minutes === 0) return sayCount(rest, "{rest} second", "{rest} seconds", { rest });
+  if (rest === 0) return sayCount(minutes, "{minutes} minute", "{minutes} minutes", { minutes });
+  return say("{minutes} min {rest} s", { minutes, rest });
 }
 
 const METRO_LANDLINE = /^\+91(11|20|22|33|40|44)(\d{4})(\d{4})$/;
@@ -1225,7 +1226,7 @@ export function formatCountOf(
   singular: string,
   plural: string = `${singular}s`,
 ): string {
-  return `${formatCount(value)} ${value === 1 ? singular : plural}`;
+  return `${formatCount(value)} ${sayGiven(value === 1 ? singular : plural)}`;
 }
 
 // Rupees and other figures: the display rule, its exceptions and why live in

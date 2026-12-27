@@ -30,10 +30,11 @@ import { openFold } from "../campaigns/FoldSection";
 import { NEAR, SPEND_LIMIT_ID } from "./SpendLimit";
 import { SpendPanel } from "./SpendPanel";
 import { Why } from "@/components/why";
+import { say, sayWith } from "@/lib/words/say";
 import { voiceUsage } from "./lots";
 
 /** Said wherever a staff session meets the owner's spending figures. */
-export const OWNER_ONLY_SPENDING = "Only an account owner can see spending.";
+export const OWNER_ONLY_SPENDING = () => say("Only an account owner can see spending.");
 
 
 /**
@@ -74,16 +75,15 @@ export function CappedNotice({ session }: { session: Session }) {
       {/* The cap is a safety rail the client chose; explaining it beats a silent
           stop, which reads as an outage. Inbound is unaffected — the gate is
           outbound-only — and saying so prevents a needless support call. */}
-      <p className="font-semibold">Outgoing calls paused. Spending limit reached.</p>
-      <p className="text-ink-muted">People calling you still get through.</p>
+      <p className="font-semibold">{say("Outgoing calls paused. Spending limit reached.")}</p>
+      <p className="text-ink-muted">{say("People calling you still get through.")}</p>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
         <a href={`#${SPEND_LIMIT_ID}`} onClick={() => openFold(SPEND_LIMIT_ID)} className={`${SECONDARY_BUTTON} w-full justify-center sm:w-auto`}>
-          Raise my limit
+          {say("Raise my limit")}
         </a>
         <Why>
           <p>
-            This month&apos;s limit is reached. If it is your plan&apos;s limit, talk to
-            us.
+            {say("This month's limit is reached. If it is your plan's limit, talk to us.")}
           </p>
         </Why>
       </div>
@@ -95,7 +95,7 @@ export function CappedNotice({ session }: { session: Session }) {
 export function planMinutesState(data: UsagePanel | undefined): string | null {
   if (!data || !(data.included_minutes > 0)) return null;
   const share = Number(data.minutes_used) / data.included_minutes;
-  return share > 1 ? "Extra minutes" : share >= NEAR ? "Plan nearly used" : null;
+  return share > 1 ? say("Extra minutes") : share >= NEAR ? say("Plan nearly used") : null;
 }
 
 /** The month's figures, and how much of the plan's minutes they are. */
@@ -103,13 +103,13 @@ export function MonthSoFar({ session }: { session: Session }) {
   const usage = useUsage(session);
   const data = usage.data;
   return (
-    <Section headingLevel={3} title={data ? `${formatBillingMonth(data.month)} so far (IST)` : "This month's usage"}>
-      {usage.error && <ProblemNotice what="This month's usage did not load." error={usage.error} onRetry={() => void usage.refetch()} />}
+    <Section headingLevel={3} title={data ? say("{month} so far (IST)", { month: formatBillingMonth(data.month) }) : say("This month's usage")}>
+      {usage.error && <ProblemNotice what={say("This month's usage did not load.")} error={usage.error} onRetry={() => void usage.refetch()} />}
 
       {/* A skeleton is not a number and a failure is not a zero: when the request has
           not landed, the row shows neither figures nor a reassuring blank. */}
       {!data ? (
-        usage.error ? null : <Skeleton rows={6} label="Loading this month's usage" />
+        usage.error ? null : <Skeleton rows={6} label={say("Loading this month's usage")} />
       ) : (
         <div className="space-y-5">
           {data.minutes_left !== null && !isPrepaid(data.plan_tier) && (
@@ -126,33 +126,31 @@ export function MonthSoFar({ session }: { session: Session }) {
                is on the calling credit card, from the lot queue; here a prepaid account gets
                nothing rather than a minute count nobody is charged at. */
             <p className="text-body text-ink-muted">
-              About{" "}
-              <strong className="font-semibold tabular-nums text-ink">
-                {formatCount(data.minutes_left)} minutes
-              </strong>{" "}
-              of calling left this month.
+              {sayWith("About {bold} of calling left this month.", { bold: <strong className="font-semibold tabular-nums text-ink">
+                {say("{minutesLeft} minutes", { minutesLeft: formatCount(data.minutes_left) })}
+              </strong> })}
             </p>
           )}
 
           {/* Minutes arrive as the invoice's decimal strings and are shown under the display
               rule (at most one decimal). The extra-charges figure carries its rate,
               so an owner can check how it was arrived at and what the next minute costs. */}
-          <StatsBand label="This month so far" items={monthTiles(data)} />
+          <StatsBand label={say("This month so far")} items={monthTiles(data)} />
 
           {/* `Number()` sizes the bar only; every figure read is the server's string. The bar of
               the minutes LIMIT stands with the limit itself (`SpendLimit`). */}
           {data.included_minutes > 0 ? (
             <UsageMeter
-              label="Minutes in your plan"
+              label={say("Minutes in your plan")}
               used={Number(data.minutes_used)}
               limit={data.included_minutes}
-              usedText={`${formatDecimal(data.minutes_used)} min`}
-              limitText={`${formatCount(data.included_minutes)} min`}
+              usedText={say("{minutesUsed} min", { minutesUsed: formatDecimal(data.minutes_used) })}
+              limitText={say("{includedMinutes} min", { includedMinutes: formatCount(data.included_minutes) })}
               overTone="warn"
-              stateWords={{ near: "Nearly used", over: "Extra minutes" }}
+              stateWords={{ near: say("Nearly used"), over: say("Extra minutes") }}
               hint={
                 hasNonZeroDigit(data.overage_minutes)
-                  ? `Minutes past your plan are charged at ${formatINRExact(data.overage_rate_inr)} each.`
+                  ? say("Minutes past your plan are charged at {overageRate} each.", { overageRate: formatINRExact(data.overage_rate_inr) })
                   : undefined
               }
             />
@@ -179,12 +177,12 @@ export function MonthCharges({ session, slug }: { session: Session; slug: string
     <Disclosure
       variant="inline"
       headingLevel={3}
-      title="This month's charges"
+      title={say("This month's charges")}
       // A prepaid month's total is the "Spent on calls" figure just above it.
       subtitle={
         isPrepaid(data.plan_tier)
-          ? "What the month's spending is made of"
-          : `Total so far ${formatINR(data.month_charges_inr)}`
+          ? say("What the month's spending is made of")
+          : say("Total so far {monthCharges}", { monthCharges: formatINR(data.month_charges_inr) })
       }
     >
       <dl className="-mt-2 divide-y divide-line text-body">
@@ -192,12 +190,12 @@ export function MonthCharges({ session, slug }: { session: Session; slug: string
             has neither, and a ₹0 row of each read as "calls are free" (OB-4). */}
         {!isPrepaid(data.plan_tier) && (
           <>
-            <Row label="Plan fee" value={formatINR(data.monthly_fee_inr)} />
+            <Row label={say("Plan fee")} value={formatINR(data.monthly_fee_inr)} />
             {/* During a trial the overage is what the trial absorbs, not a charge:
                 the statement and "Total so far" leave it out, so this does too. */}
             {!data.trial.active && (
               <Row
-                label={`Extra usage (${formatDecimal(data.overage_minutes)} min × ${formatINRExact(data.overage_rate_inr)})`}
+                label={say("Extra usage ({overageMinutes} min × {overageRate})", { overageMinutes: formatDecimal(data.overage_minutes), overageRate: formatINRExact(data.overage_rate_inr) })}
                 value={formatINR(data.overage_cost_inr)}
               />
             )}
@@ -223,7 +221,7 @@ export function MonthCharges({ session, slug }: { session: Session; slug: string
           hasNonZeroDigit(voice.minutes) ? (
             <Row
               key={voice.provider}
-              label={`${voice.label} voice (${formatDecimal(voice.minutes)} min)`}
+              label={say("{label} voice ({minutes} min)", { label: voice.label, minutes: formatDecimal(voice.minutes) })}
               value={formatINR(voice.charges_inr)}
             />
           ) : null,
@@ -267,7 +265,7 @@ export function MonthCharges({ session, slug }: { session: Session; slug: string
           />
         )}
         <Row
-          label="Total so far"
+          label={say("Total so far")}
           /* THE SERVER'S OWN TOTAL, not a sum taken here. It carries the retainer,
              the overage and the model surcharge, and it is the same expression the
              admin margin panel books as revenue — so "what this costs me" and "what
@@ -283,7 +281,7 @@ export function MonthCharges({ session, slug }: { session: Session; slug: string
           is a suggestion to spend money. */}
       {hasNonZeroDigit(data.llm_surcharge_inr) && <ModelUpgradeLink slug={slug} />}
       <p className="mt-3 text-meta text-ink-muted">
-        Each call shows a few minutes after it ends.
+        {say("Each call shows a few minutes after it ends.")}
       </p>
     </Disclosure>
   );
@@ -311,11 +309,11 @@ export function ByAgentAndCall({
     <Disclosure
       variant="inline"
       headingLevel={3}
-      title="By agent and by call"
-      subtitle="Which agent and which call cost what"
+      title={say("By agent and by call")}
+      subtitle={say("Which agent and which call cost what")}
     >
       <div className="space-y-5 pt-1">
-        <MonthField month={month} onChange={onMonthChange} label="Billing month for the breakdown" />
+        <MonthField month={month} onChange={onMonthChange} label={say("Billing month for the breakdown")} />
         <SpendPanel session={session} slug={slug} month={month} />
       </div>
     </Disclosure>
@@ -332,14 +330,13 @@ function ModelUpgradeLink({ slug }: { slug: string }) {
   const { href } = useClientRealm();
   return (
     <div className="mt-3 space-y-2">
-      <p className="text-meta text-ink-muted">Charged for the AI model you chose.</p>
+      <p className="text-meta text-ink-muted">{say("Charged for the AI model you chose.")}</p>
       <Link href={href(`/c/${slug}/settings/models`)} className={SECONDARY_BUTTON_SM}>
-        Change AI model
+        {say("Change AI model")}
       </Link>
       <Why>
         <p>
-          Charged per minute your agents ran on it. You can also change it per agent, in
-          Agents.
+          {say("Charged per minute your agents ran on it. You can also change it per agent, in Agents.")}
         </p>
       </Why>
     </div>
@@ -355,19 +352,19 @@ function ModelUpgradeLink({ slug }: { slug: string }) {
  */
 export function monthTiles(data: UsagePanel): StatItem[] {
   const minutes: StatItem = {
-    label: "Minutes used",
+    label: say("Minutes used"),
     value: formatDecimal(data.minutes_used),
-    hint: data.included_minutes > 0 ? `${formatCount(data.included_minutes)} included` : "Pay as you go",
+    hint: data.included_minutes > 0 ? say("{includedMinutes} included", { includedMinutes: formatCount(data.included_minutes) }) : say("Pay as you go"),
   };
-  const calls: StatItem = { label: "Calls", value: formatCount(data.calls), hint: "Billed this month" };
+  const calls: StatItem = { label: say("Calls"), value: formatCount(data.calls), hint: say("Billed this month") };
   if (isPrepaid(data.plan_tier)) {
     return [
       minutes,
       calls,
       {
-        label: "Spent on calls",
+        label: say("Spent on calls"),
         value: formatINR(data.month_charges_inr),
-        hint: data.trial.active ? "Free trial: nothing charged" : "Taken from your credit",
+        hint: data.trial.active ? say("Free trial: nothing charged") : say("Taken from your credit"),
       },
     ];
   }
@@ -375,14 +372,14 @@ export function monthTiles(data: UsagePanel): StatItem[] {
     minutes,
     calls,
     {
-      label: "Extra minutes",
+      label: say("Extra minutes"),
       value: formatDecimal(data.overage_minutes),
-      hint: hasNonZeroDigit(data.overage_minutes) ? "Beyond your plan" : "Within your plan",
+      hint: hasNonZeroDigit(data.overage_minutes) ? say("Beyond your plan") : say("Within your plan"),
     },
     {
-      label: "Extra charges",
+      label: say("Extra charges"),
       value: formatINR(data.overage_cost_inr),
-      hint: `${formatINRExact(data.overage_rate_inr)} per extra minute`,
+      hint: say("{overageRate} per extra minute", { overageRate: formatINRExact(data.overage_rate_inr) }),
     },
   ];
 }

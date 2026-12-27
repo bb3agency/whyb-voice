@@ -38,6 +38,7 @@ import { NoticeBox } from "@/components/ui";
 import { isSessionGone, NOT_SIGNED_OUT } from "@/lib/authn/problems";
 import { SEND_NOW } from "@/lib/authn/sendNow";
 import { forgetSession } from "@/lib/authn/signedOutNotice";
+import { say } from "@/lib/words/say";
 
 export interface SidebarSignOutProps {
   /** The realm's session object: how to sign out, and which realm's tab mark goes with it. */
@@ -111,8 +112,8 @@ export function SidebarSignOut({ authn, signInPath, isCollapsed, children, besid
           onClick={() => {
             if (!busy) signOut();
           }}
-          title="Sign out"
-          aria-label={busy ? "Signing out…" : "Sign out"}
+          title={say("Sign out")}
+          aria-label={busy ? say("Signing out…") : say("Sign out")}
           className={SIDEBAR_STRIP_BUTTON_CLASS}
         >
           {busy ? (
@@ -140,7 +141,7 @@ export function SidebarSignOut({ authn, signInPath, isCollapsed, children, besid
               }}
               className={TEXT_ACTION}
             >
-              Try again
+              {say("Try again")}
             </button>
           }
         >

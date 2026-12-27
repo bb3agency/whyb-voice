@@ -5,6 +5,7 @@ import type { CallDetail } from "@/lib/api/client";
 import { UNLISTED_NOTE, capturedValue, expectedButUnsaid, unlistedWords } from "@/lib/leadLabels";
 import { useLook } from "@/lib/look";
 import { lookup } from "@/lib/lookup";
+import { say } from "@/lib/words/say";
 
 /**
  * WHAT THE CALLER GAVE, as label–value rows under the labels the business uses.
@@ -29,8 +30,8 @@ export function CapturedDetails({ detail }: { detail: CallDetail }) {
   if (!fields.length || (detail.status !== "completed" && !given.length)) return null;
   if (detail.summary_state === "pending" && !given.length) {
     return (
-      <Section title="What they told you" panel={panel}>
-        <p className="text-body text-ink-muted">These are filled in once the call has been read.</p>
+      <Section title={say("What they told you")} panel={panel}>
+        <p className="text-body text-ink-muted">{say("These are filled in once the call has been read.")}</p>
       </Section>
     );
   }
@@ -39,9 +40,9 @@ export function CapturedDetails({ detail }: { detail: CallDetail }) {
   const unclear = new Set(unclearFields.map((field) => field.key));
   const unmentioned = fields.filter((field) => expectedButUnsaid(field, said(field)) && !unclear.has(field.key));
   return (
-    <Section title="What they told you" panel={panel}>
+    <Section title={say("What they told you")} panel={panel}>
       {given.length === 0 ? (
-        <p className="text-body text-ink-muted">The caller did not give any details on this call.</p>
+        <p className="text-body text-ink-muted">{say("The caller did not give any details on this call.")}</p>
       ) : (
         // dt/dd are direct children of one wrapper div each: a <dl> accepts a div that groups
         // a dt/dd pair and nothing deeper (axe definition-list / dlitem).
@@ -55,13 +56,13 @@ export function CapturedDetails({ detail }: { detail: CallDetail }) {
                 <dt className="text-meta text-ink-muted [overflow-wrap:anywhere]">
                   {field.label}
                   {!field.current && (
-                    <span className="block text-meta text-ink-faint">No longer asked</span>
+                    <span className="block text-meta text-ink-faint">{say("No longer asked")}</span>
                   )}
                 </dt>
                 <dd className={`min-w-0 break-words text-body ${panel ? "font-semibold" : "font-emphasis"} text-ink`}>
                   {said(field)}
                   {unlistedWords(field) && (
-                    <span className="block text-meta font-normal text-ink-faint">{UNLISTED_NOTE}</span>
+                    <span className="block text-meta font-normal text-ink-faint">{UNLISTED_NOTE()}</span>
                   )}
                   {field.correction && (
                     <span className="block text-meta font-normal text-ink-faint">
@@ -77,8 +78,8 @@ export function CapturedDetails({ detail }: { detail: CallDetail }) {
         </dl>
       )}
       {given.length > 0 && unmentioned.length > 0 && (
-        <ul aria-label="Not mentioned" className="mt-3 flex flex-wrap items-center gap-1.5 text-meta">
-          <li className="text-ink-faint">Not mentioned:</li>
+        <ul aria-label={say("Not mentioned")} className="mt-3 flex flex-wrap items-center gap-1.5 text-meta">
+          <li className="text-ink-faint">{say("Not mentioned:")}</li>
           {unmentioned.map((field) => (
             <li key={field.key} className="rounded-md bg-surface-muted px-2 py-0.5 text-ink-muted">
               {field.label}
@@ -93,8 +94,8 @@ export function CapturedDetails({ detail }: { detail: CallDetail }) {
 
 /** Where a detail came from when the caller did not say it (only a name is ever filled). */
 const SOURCE_WORDS: Record<string, string> = {
-  list: "From your list",
-  lead: "From your leads",
+  get list() { return say("From your list"); },
+  get lead() { return say("From your leads"); },
 };
 
 /**
@@ -105,11 +106,11 @@ const SOURCE_WORDS: Record<string, string> = {
 function Unclear({ detail, fields }: { detail: CallDetail; fields: CallDetail["unclear_fields"] }) {
   if (detail.extraction_valid) return null;
   if (!fields.length) {
-    return <p className="mt-3 text-meta text-warn">We could not read the details. Read the conversation.</p>;
+    return <p className="mt-3 text-meta text-warn">{say("We could not read the details. Read the conversation.")}</p>;
   }
   return (
     <div className="mt-3">
-      <p className="text-meta font-emphasis text-warn">Unclear, worth a check:</p>
+      <p className="text-meta font-emphasis text-warn">{say("Unclear, worth a check:")}</p>
       <ul className="mt-1 space-y-1 text-meta">
         {fields.map((field) => (
           <li key={field.key}>

@@ -63,6 +63,7 @@ import {
 
 import { PipIcon } from "@/components/illustration/pip";
 import type { LeadNouns } from "@/lib/businessCapabilities";
+import { sayGiven } from "@/lib/words/say";
 
 export interface NavItem {
   href: string;
@@ -107,7 +108,7 @@ export interface NavGroup {
  * Every screen keeps its own address, so a link in an email, a bookmark and Pip still land on it.
  */
 export function clientNavigation(slug: string): NavGroup[] {
-  return [
+  return inAccountLanguage([
     {
       heading: null,
       items: [
@@ -240,7 +241,17 @@ export function clientNavigation(slug: string): NavGroup[] {
         { href: `/c/${slug}/assistant`, label: "Pip", icon: PipIcon },
       ],
     },
-  ];
+  ]);
+}
+
+/** The list above in the language the account reads. The words above stay English, for the test that
+ *  parses them and for Pip. */
+function inAccountLanguage(groups: NavGroup[]): NavGroup[] {
+  return groups.map((group) => ({
+    ...group,
+    heading: group.heading && sayGiven(group.heading),
+    items: group.items.map((item) => ({ ...item, label: sayGiven(item.label) })),
+  }));
 }
 
 /** One entry of the sidebar: where it opens, and every address it is the menu's word for. */
@@ -283,7 +294,7 @@ export function trialNavigation(groups: NavGroup[], slug: string): NavItem[] {
   return TRIAL_NAV_PATHS.flatMap((path) => {
     const item = byHref.get(`/c/${slug}${path}`);
     if (!item) return [];
-    return [path === "/agents" ? { ...item, label: TRIAL_AGENTS_LABEL } : item];
+    return [path === "/agents" ? { ...item, label: sayGiven(TRIAL_AGENTS_LABEL) } : item];
   });
 }
 

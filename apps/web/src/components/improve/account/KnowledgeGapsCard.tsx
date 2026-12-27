@@ -27,7 +27,7 @@ export function KnowledgeGapsCard({ slug }: AccountCardProps) {
   const questions = useTeachQuestions(session);
   const asked = (questions.data?.items ?? []).filter((q) => q.why === "callers");
   const says: RowSays = !questions.data
-    ? { value: questions.isLoading ? null : NOT_LOADED }
+    ? { value: questions.isLoading ? null : NOT_LOADED() }
     : asked[0]
       ? { value: asked[0].question, chip: { tone: "warn", words: `${formatCount(asked.length)} to answer` } }
       : { value: "None open", done: true };

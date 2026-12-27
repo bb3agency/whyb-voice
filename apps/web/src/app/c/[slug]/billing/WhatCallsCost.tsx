@@ -10,6 +10,7 @@ import type { CreditPacks } from "@/lib/api/billing";
 import { headlineVoice } from "@/lib/api/rateCard";
 import { stepExample } from "@/lib/billingStep";
 import { WORKED_MONTH_CAVEAT, workedMonthRows } from "@/lib/workedMonth";
+import { say } from "@/lib/words/say";
 
 import type { TierLabels } from "./lots";
 
@@ -121,48 +122,39 @@ export function WhatCallsCost({
       ? workedMonthRows(card.worked_month, headlineVoice(card), labels).slice(0, 1)
       : [];
   return (
-    <ListCard title="What calls cost" info={<p>1 credit is ₹1.</p>}>
-      <SentenceList bare label="What calls cost">
+    <ListCard title={say("What calls cost")} info={<p>{say("1 credit is ₹1.")}</p>}>
+      <SentenceList bare label={say("What calls cost")}>
         {step && (
-          <Fact claim={`Billed in ${step}-second steps`}>
-            {/* `stepExample` is the pricing page's worked pair, so both read the same. */}
-            Each part-step is rounded up
-            {stepExample(step) ? `: ${stepExample(step)}.` : "."}
+          <Fact claim={say("Billed in {step}-second steps", { step })}>
+            {say("Each part-step is rounded up{step}", { step: stepExample(step) ? `: ${stepExample(step)}.` : "." })}
           </Fact>
         )}
-        <Fact claim="A call nobody answers costs nothing">
-          No answer, engaged or unreachable: no charge, and no entry in your history.
+        <Fact claim={say("A call nobody answers costs nothing")}>
+          {say("No answer, engaged or unreachable: no charge, and no entry in your history.")}
         </Fact>
-        <Fact claim="Your rate stays the same until that credit is spent">
-          The two per-minute rates shown when you buy stay with that credit until it is spent, even if our prices change.
-          Your oldest credit is used first.
+        <Fact claim={say("Your rate stays the same until that credit is spent")}>
+          {say("The two per-minute rates shown when you buy stay with that credit until it is spent, even if our prices change. Your oldest credit is used first.")}
         </Fact>
-        <Fact claim="No charge per AI message">
-          {/* `billing/ai_quota.py`: script writing, teaching and Pip meter against the
-              included allowance; past it the feature blocks and a person may accept ONE
-              fixed block a month, never per-request billing (G-4). Test calls are calls
-              (`agents/paid_test_calls.py`), billed at the normal rates. */}
-          Writing scripts, teaching your agent and asking Pip use the AI help included with your account, never a charge
-          per message. If a month&rsquo;s help runs out, we ask before adding more, and nothing is taken until you accept.
-          After your first payment, test calls are billed like any other call.
+        <Fact claim={say("No charge per AI message")}>
+          {say("Writing scripts, teaching your agent and asking Pip use the AI help included with your account, never a charge per message. If a month’s help runs out, we ask before adding more, and nothing is taken until you accept. After your first payment, test calls are billed like any other call.")}
         </Fact>
-        <Fact claim={months ? `Credit you buy lasts ${months} months` : "What uses your credit"}>
+        <Fact claim={months ? say("Credit you buy lasts {months} months", { months }) : say("What uses your credit")}>
           {/* Calls are not the only drawdown: a block of extra dashboard AI is one
               `credit_ledger` debit against this wallet (`apps/api/billing/ai_quota.py`) and
               a correction we post is another (`WhereItWent`&rsquo;s "Corrections" row), and
               that panel is on this screen too. Without the card (staff, or still
               loading) the term is not stated rather than guessed. */}
-          Calls, the monthly rent for your phone numbers
-          {card?.number_inr_per_month ? ` (${formatINR(card.number_inr_per_month)} each)` : ""} and any extra dashboard AI
-          you accept use it — nothing else does.{" "}
+          {card?.number_inr_per_month
+            ? say("Calls, the monthly rent for your phone numbers ({rent} each) and any extra dashboard AI you accept use it — nothing else does.", {
+                rent: formatINR(card.number_inr_per_month),
+              })
+            : say("Calls, the monthly rent for your phone numbers and any extra dashboard AI you accept use it — nothing else does.")}{" "}
           {months ? (
             <>
-              Each purchase lasts {months} months from the day it is added, and any of it still unused then lapses and is
-              not refunded. Your oldest credit is used first, and your list of purchases shows when each one lapses. Credit
-              bought before 27 October 2026 does not expire.{" "}
+              Each purchase lasts {months} months from the day it is added, and any of it still unused then lapses and is not refunded. Your oldest credit is used first, and your list of purchases shows when each one lapses. Credit bought before 27 October 2026 does not expire.{" "}
             </>
           ) : null}
-          If we ever bill you wrongly, the correction shows here too.
+          {say("If we ever bill you wrongly, the correction shows here too.")}
         </Fact>
         <Fact claim="No GST, and no tax invoice">
           {GST_STATUS_SENTENCE} The price you see is what you pay.{" "}
@@ -196,7 +188,7 @@ function Month({ headline, children }: { headline: string; children: ReactNode }
   return (
     <ThingRow>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`${TEXT_ACTION} -my-1.5`}>
-        What a month could cost
+        {say("What a month could cost")}
       </button>
       <OpenUnder open={open}>
         <div className="space-y-1 text-body leading-normal text-ink-muted">

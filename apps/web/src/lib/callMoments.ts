@@ -1,5 +1,6 @@
 import { formatClock } from "@/components/callAudioPlayer";
 import type { CallDetail } from "@/lib/api/client";
+import { say } from "@/lib/words/say";
 
 /**
  * Key moments, shared by the call page (list, player markers, transcript bubbles) and the
@@ -16,9 +17,9 @@ export type MomentCategory = CallMoment["category"];
 export const MOMENT_LEAD_IN_MS = 2_000;
 
 export const CATEGORY_LABEL: Record<MomentCategory, string> = {
-  details: "What they said",
-  attention: "Needs attention",
-  buying: "Next step",
+  get details() { return say("What they said"); },
+  get attention() { return say("Needs attention"); },
+  get buying() { return say("Next step"); },
 };
 
 /**
@@ -40,7 +41,7 @@ export function turnClock(startMs: number, approximate: boolean): string {
 /** The time as a screen reader should say it: "about 0:21" rather than "tilde 0:21". */
 export function spokenClock(startMs: number, approximate: boolean): string {
   const clock = formatClock(startMs / 1000);
-  return approximate ? `about ${clock}` : clock;
+  return approximate ? say("about {clock}", { clock }) : clock;
 }
 
 export function momentClock(moment: Pick<CallMoment, "at_ms" | "precision">): string {

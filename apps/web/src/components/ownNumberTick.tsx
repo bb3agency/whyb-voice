@@ -6,6 +6,7 @@ import { useActionFeedback } from "@/components/arc/feedback";
 import { useGetReadyForTestCall } from "@/lib/api/callService";
 import { useClientRealm } from "@/lib/api/session";
 import { useOwnNumberCheck } from "@/lib/api/trialCalls";
+import { say } from "@/lib/words/say";
 
 /**
  * "THIS NUMBER IS MY OWN", REQUIRED WHEREVER A TEST CALL IS PLACED. The dial gate refuses a
@@ -13,10 +14,10 @@ import { useOwnNumberCheck } from "@/lib/api/trialCalls";
  * as what it is: the call button waits for it. A number this account already said was its
  * own starts ticked; the request still sends the tick, so the server's rule is unchanged.
  */
-export const OWN_NUMBER_LABEL = "This number is my own";
-export const OWN_NUMBER_REASON = "Test calls can only ring a phone that is yours.";
+export const OWN_NUMBER_LABEL = () => say("This number is my own");
+export const OWN_NUMBER_REASON = () => say("Test calls can only ring a phone that is yours.");
 /** The call button's wait while the box is unticked. */
-export const OWN_NUMBER_WAIT = "Tick that this number is your own.";
+export const OWN_NUMBER_WAIT = () => say("Tick that this number is your own.");
 
 /** The last ten digits, which is how an Indian number is the same however it was typed. */
 function digitsOf(number: string): string {
@@ -83,8 +84,8 @@ export function OwnNumberTick({
         className={brief ? "touch:-mt-0.5" : "mt-0.5"}
       />
       <span>
-        <span className="block">{OWN_NUMBER_LABEL}</span>
-        {brief && mine ? null : <span className="block text-meta text-ink-muted">{OWN_NUMBER_REASON}</span>}
+        <span className="block">{OWN_NUMBER_LABEL()}</span>
+        {brief && mine ? null : <span className="block text-meta text-ink-muted">{OWN_NUMBER_REASON()}</span>}
       </span>
     </label>
   );

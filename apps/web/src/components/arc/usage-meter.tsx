@@ -19,6 +19,7 @@ import type { ReactNode } from "react";
 import clsx from "clsx";
 
 import { StatusPill } from "@/components/console/statusPill";
+import { say } from "@/lib/words/say";
 
 import { seriesColor } from "./chart-core";
 
@@ -72,7 +73,7 @@ export function UsageMeter({
   segments,
   hint,
   variant = "block",
-  noLimitText = "No limit",
+  noLimitText = say("No limit"),
   stateWords,
   wordsLead = false,
   className,
@@ -89,8 +90,8 @@ export function UsageMeter({
       : "bg-brand";
   const words =
     caption ??
-    (unlimited ? `${usedText} used · ${noLimitText}` : limitText ? `${usedText} of ${limitText} used` : `${usedText} used`);
-  const spoken = valueText ?? (typeof words === "string" ? words : `${usedText} used`);
+    (unlimited ? say("{usedText} used · {noLimitText}", { usedText, noLimitText }) : limitText ? say("{usedText} of {limitText} used", { usedText, limitText }) : say("{usedText} used", { usedText }));
+  const spoken = valueText ?? (typeof words === "string" ? words : say("{usedText} used", { usedText }));
   const near = !unlimited && !over && share >= warnAt;
   const state =
     stateWords && over ? (

@@ -1,6 +1,7 @@
 "use client";
 
 import { ProblemNotice } from "@/components/ui";
+import { say } from "@/lib/words/say";
 
 /**
  * Over what is already on the screen when a later read of it failed. What is there stays, and with
@@ -19,7 +20,7 @@ export function ReadAgainFailed({
   if (!read.error) return null;
   return (
     <div className={className}>
-      <ProblemNotice what={what} note="What is below is from a moment ago." error={read.error} onRetry={() => void read.refetch()} />
+      <ProblemNotice what={what} note={say("What is below is from a moment ago.")} error={read.error} onRetry={() => void read.refetch()} />
     </div>
   );
 }

@@ -18,6 +18,7 @@ import { ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import clsx from "clsx";
 
 import { SECONDARY_BUTTON, formatCount } from "@/components/ui";
+import { say } from "@/lib/words/say";
 
 export type ActiveFilter = {
   id: string;
@@ -49,7 +50,7 @@ export type FilterToolbarProps = {
 function countSentence({ shown, total, noun, nounPlural }: NonNullable<FilterToolbarProps["count"]>): string {
   const plural = nounPlural ?? `${noun}s`;
   if (total === undefined || total === shown) return `${formatCount(shown)} ${shown === 1 ? noun : plural}`;
-  return `${formatCount(shown)} of ${formatCount(total)} ${total === 1 ? noun : plural}`;
+  return say("{shown} of {total} {noun}", { shown: formatCount(shown), total: formatCount(total), noun: total === 1 ? noun : plural });
 }
 
 export function FilterToolbar({
@@ -59,10 +60,10 @@ export function FilterToolbar({
   active = [],
   onClearAll,
   count,
-  filtersLabel = "Filters",
-  clearAllLabel = "Clear all",
-  activeLabel = "Filters in use",
-  removeLabel = (filter) => `Remove filter ${filter.label}`,
+  filtersLabel = say("Filters"),
+  clearAllLabel = say("Clear all"),
+  activeLabel = say("Filters in use"),
+  removeLabel = (filter) => say("Remove filter {label}", { label: filter.label }),
   className,
 }: FilterToolbarProps) {
   const [open, setOpen] = useState(false);
@@ -204,7 +205,7 @@ export function SelectionBar({
   nounPlural,
   children,
   onClear,
-  clearLabel = "Clear selection",
+  clearLabel = say("Clear selection"),
 }: SelectionBarProps) {
   const bar = useRef<HTMLDivElement>(null);
   const shown = count > 0;
@@ -227,7 +228,7 @@ export function SelectionBar({
     return () => page.removeEventListener("focusin", clear);
   }, [shown]);
   if (!shown) return null;
-  const words = `${formatCount(count)} ${count === 1 ? noun : (nounPlural ?? `${noun}s`)} selected`;
+  const words = say("{count} {noun} selected", { count: formatCount(count), noun: count === 1 ? noun : (nounPlural ?? `${noun}s`) });
   return (
     <div
       ref={bar}

@@ -40,6 +40,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { GST_STATUS_SENTENCE } from "@/lib/gstStatus";
 import { asText } from "@/lib/copilot/types";
 import { unanswered, useHold } from "@/lib/useHold";
+import { say } from "@/lib/words/say";
 
 import { CampaignTop } from "../campaigns/CampaignTop";
 import { AddCreditDrawer, OWNER_ADDS_CREDIT } from "./AddCredit";
@@ -421,7 +422,7 @@ export function BillingScreen({ slug }: { slug: string }) {
   if (refused) {
     return (
       <Panel>
-        <RestrictionNote reason="Only an account owner can open billing." />
+        <RestrictionNote reason={say("Only an account owner can open billing.")} />
       </Panel>
     );
   }
@@ -443,10 +444,10 @@ export function BillingScreen({ slug }: { slug: string }) {
       return (
         <Panel>
           {wallet.isLoading ? (
-            <Skeleton rows={3} label="Loading your balance" />
+            <Skeleton rows={3} label={say("Loading your balance")} />
           ) : (
             <ProblemNotice
-              what="Your calling credit did not load."
+              what={say("Your calling credit did not load.")}
               error={wallet.error ?? new Error("Your balance did not load.")}
               onRetry={() => void wallet.refetch()}
             />
@@ -457,7 +458,7 @@ export function BillingScreen({ slug }: { slug: string }) {
     // A re-read that failed keeps the balance that was read, and says so.
     return (
       <>
-        <ReadAgainFailed className="mb-(--panel-gap)" what="Your calling credit did not load again." read={wallet} />
+        <ReadAgainFailed className="mb-(--panel-gap)" what={say("Your calling credit did not load again.")} read={wallet} />
         {money ? <WalletHero wallet={money} lots={lots} spentThisMonth={spent?.month_charges_inr} /> : <InvoicedAccount />}
       </>
     );
@@ -512,12 +513,12 @@ export function BillingScreen({ slug }: { slug: string }) {
           prepaid && !billingRefused ? (
             <button type="button" onClick={() => setAddingCredit(true)} className={PRIMARY_BUTTON}>
               <Plus aria-hidden className="h-4 w-4" />
-              Add credit
+              {say("Add credit")}
             </button>
           ) : undefined
         }
       />
-      {prepaid && billingRefused ? <RestrictionNote reason={OWNER_ADDS_CREDIT} /> : null}
+      {prepaid && billingRefused ? <RestrictionNote reason={OWNER_ADDS_CREDIT()} /> : null}
       {/* What stops calls leads the page. */}
       {money ? <WalletNotice wallet={money} funded={funded} /> : null}
       <div>{credit()}</div>
@@ -547,14 +548,14 @@ export function BillingScreen({ slug }: { slug: string }) {
       {/* A block of its own, so it goes rather than moves when what stands above arrives. */}
       {arriving ? (
         <Panel>
-          <Skeleton rows={6} label="Loading your spending" />
+          <Skeleton rows={6} label={say("Loading your spending")} />
         </Panel>
       ) : null}
       {/* D-525 + D-655: three peer views of the account's money. Hidden, not held back, while it
           waits: its own reads start with the page's. */}
       <div hidden={arriving} data-place="green">
         <Tabs
-          label="Billing"
+          label={say("Billing")}
           variant="pills"
           value={view}
           onValueChange={selectView}

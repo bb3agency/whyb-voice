@@ -14,6 +14,7 @@ import { useState } from "react";
 
 import { ChartFrame, seriesColor, type ChartStateProps } from "./chart-core";
 import { formatCount, shareText } from "@/components/ui";
+import { say } from "@/lib/words/say";
 
 export type DonutSegment = {
   label: string;
@@ -60,10 +61,10 @@ export function DonutChart({
   segments,
   centerValue,
   centerLabel,
-  otherLabel = "Other",
+  otherLabel = say("Other"),
   size = 168,
-  labelColumn = "Part",
-  shareColumn = "Share",
+  labelColumn = say("Part"),
+  shareColumn = say("Share"),
   className,
   ...state
 }: DonutChartProps) {
@@ -87,7 +88,7 @@ export function DonutChart({
       height={size}
       tableButton={false}
       isEmpty={total <= 0}
-      table={{ columns: [labelColumn, "Value", shareColumn], rows: parts.map((s) => [s.label, text(s), shareText(s.value, total)]) }}
+      table={{ columns: [labelColumn, say("Value"), shareColumn], rows: parts.map((s) => [s.label, text(s), shareText(s.value, total)]) }}
       className={className}
       {...state}
     >

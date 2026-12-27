@@ -19,6 +19,7 @@ import { QUIET_ICON_BUTTON } from "@/components/ui";
 import { useFocusTrap } from "@/lib/focusTrap";
 import { isImeComposing } from "@/lib/imeEnter";
 import { useMediaQuery } from "@/lib/useMediaQuery";
+import { say, sayCount } from "@/lib/words/say";
 
 const BOUNDARY = /[\s\-_/.:]/;
 
@@ -97,8 +98,8 @@ export function CommandPalette({
   onQueryChange,
   onSelect,
   label,
-  placeholder = "Search",
-  emptyLabel = "Nothing matches",
+  placeholder = say("Search"),
+  emptyLabel = say("Nothing matches"),
   footer,
 }: CommandPaletteProps) {
   const uid = useId();
@@ -132,7 +133,7 @@ export function CommandPalette({
   useEffect(() => {
     const timer = setTimeout(() => {
       setAnnouncement(
-        flat.length === 0 ? emptyLabel : `${flat.length} ${flat.length === 1 ? "result" : "results"}`,
+        flat.length === 0 ? emptyLabel : sayCount(flat.length, "{n} result", "{n} results", { n: flat.length }),
       );
     }, 400);
     return () => clearTimeout(timer);
@@ -204,7 +205,7 @@ export function CommandPalette({
           <kbd className="hidden shrink-0 rounded border border-line px-1.5 font-mono text-meta text-ink-faint sm:inline touch:hidden">
             Esc
           </kbd>
-          <button type="button" aria-label="Close" onClick={onClose} className={`${QUIET_ICON_BUTTON} -mr-2 sm:hidden touch:inline-flex`}>
+          <button type="button" aria-label={say("Close")} onClick={onClose} className={`${QUIET_ICON_BUTTON} -mr-2 sm:hidden touch:inline-flex`}>
             <X aria-hidden className="h-4 w-4" />
           </button>
         </div>

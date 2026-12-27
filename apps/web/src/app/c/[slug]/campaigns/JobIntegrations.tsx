@@ -78,7 +78,7 @@ export function JobIntegrations({ kind, jobId, jobName }: { kind: JobRef["kind"]
       icon={Plug}
       hint="What it uses on calls, and where its results go."
       info={`Changes here are for this ${kind === "campaign" ? "campaign" : "line"} alone.`}
-      value={page.data ? inUse(page.data, eg) : page.error ? NOT_LOADED : undefined}
+      value={page.data ? inUse(page.data, eg) : page.error ? NOT_LOADED() : undefined}
     >
       {page.data ? (
         <RowCards>

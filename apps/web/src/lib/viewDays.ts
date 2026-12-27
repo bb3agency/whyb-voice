@@ -1,6 +1,7 @@
 import type { DateRange } from "@/components/arc/calendar";
 import { daysBetween, formatDateRange, formatDateShort } from "@/components/arc/ist-dates";
 import type { components } from "@/lib/api/schema";
+import { say } from "@/lib/words/say";
 
 /** A saved view's day range: fixed India days, or the last N days (`crm.schemas.ViewDaysIn`). */
 export type ViewDays = components["schemas"]["ViewDaysIn"];
@@ -42,9 +43,9 @@ export function fromViewDays(days: ViewDays | null | undefined, today: string): 
 /** "the last 7 days", "today" or "3 Nov – 9 Nov 2026", for a view's description. */
 export function describeViewDays(days: ViewDays | null | undefined): string | null {
   if (!days) return null;
-  if (days.last_days) return days.last_days === 1 ? "today" : `the last ${days.last_days} days`;
+  if (days.last_days) return days.last_days === 1 ? say("today") : say("the last {lastDays} days", { lastDays: days.last_days });
   if (days.from_day && days.to_day) return formatDateRange(days.from_day, days.to_day);
-  if (days.from_day) return `from ${formatDateShort(days.from_day)}`;
-  if (days.to_day) return `up to ${formatDateShort(days.to_day)}`;
+  if (days.from_day) return say("from {fromDay}", { fromDay: formatDateShort(days.from_day) });
+  if (days.to_day) return say("up to {toDay}", { toDay: formatDateShort(days.to_day) });
   return null;
 }

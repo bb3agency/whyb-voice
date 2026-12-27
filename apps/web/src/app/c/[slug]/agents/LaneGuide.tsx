@@ -44,7 +44,7 @@ export function HowChangesTakeEffect({ session }: { session: Session }) {
       tone="materials"
       icon={Clock}
       // On a phone the name takes the line.
-      value={lanes.error ? NOT_LOADED : <span className="max-sm:hidden">From the next call</span>}
+      value={lanes.error ? NOT_LOADED() : <span className="max-sm:hidden">From the next call</span>}
     >
       <LaneBody lanes={lanes} />
     </FoldSection>

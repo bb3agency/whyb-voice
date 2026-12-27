@@ -152,7 +152,7 @@ function SetupRow({ enabled }: { enabled: boolean }) {
       icon={KeyRound}
       value={
         setup.error ? (
-          <RowValue chip={NOT_LOADED} tone="stop" />
+          <RowValue chip={NOT_LOADED()} tone="stop" />
         ) : data ? (
           <RowValue chip={missing.length > 0 ? `${missing.join(", ")} not ready` : null}>
             {ready.length > 0 ? `${ready.join(", ")} ready` : "None ready"}

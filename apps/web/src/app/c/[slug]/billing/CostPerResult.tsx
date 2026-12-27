@@ -13,6 +13,7 @@ import { useStageLabel } from "@/lib/api/leadStages";
 
 import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
 import { RowValue } from "@/components/console/rowValue";
+import { say } from "@/lib/words/say";
 
 /**
  * WHAT EACH RESULT COST (D-944): rupees per answered call, per lead and per goal reached,
@@ -42,17 +43,16 @@ export function CostPerResult({
   return (
     <FoldSection
       id="cost-per-result"
-      title="Cost per result"
+      title={say("Cost per result")}
       tone="test"
       icon={Target}
-      value={<RowValue>{window ? inOneLine(window, labels) : cost.error ? NOT_LOADED : null}</RowValue>}
-      hint={cost.data ? `Calls billed in ${cost.data.billing_step_seconds}-second steps.` : undefined}
+      value={<RowValue>{window ? inOneLine(window, labels) : cost.error ? NOT_LOADED() : null}</RowValue>}
+      hint={cost.data ? say("Calls billed in {billingStepSeconds}-second steps.", { billingStepSeconds: cost.data.billing_step_seconds }) : undefined}
       info={
         <>
-          <p>All credit used in these days (calls, number rental, AI help), divided by results.</p>
+          <p>{say("All credit used in these days (calls, number rental, AI help), divided by results.")}</p>
           <p>
-            A lead is a person who reached {stageLabel("interested")}, {stageLabel("hot")} or {stageLabel("won")}, counted once. Everyone else
-            your agent spoke to is not counted as a lead.
+            {say("A lead is a person who reached {stageLabel}, {stageLabel2} or {stageLabel3}, counted once. Everyone else your agent spoke to is not counted as a lead.", { stageLabel: stageLabel("interested"), stageLabel2: stageLabel("hot"), stageLabel3: stageLabel("won") })}
           </p>
           {labels.length > 0 && <p>{goalSentence(labels)}</p>}
         </>
@@ -60,19 +60,19 @@ export function CostPerResult({
     >
       <div className="mb-4 flex">
         <SegmentedControl
-          label="Period"
+          label={say("Period")}
           value={String(days)}
           onValueChange={(next) => setDays(next === "7" ? 7 : 30)}
           options={[
-            { value: "7", label: "7 days" },
-            { value: "30", label: "30 days" },
+            { value: "7", label: say("7 days") },
+            { value: "30", label: say("30 days") },
           ]}
         />
       </div>
       {cost.error ? (
-        <ProblemNotice what="What each result cost did not load." error={cost.error} onRetry={() => void cost.refetch()} />
+        <ProblemNotice what={say("What each result cost did not load.")} error={cost.error} onRetry={() => void cost.refetch()} />
       ) : !window ? (
-        <Skeleton rows={2} label="Working out what each result cost" />
+        <Skeleton rows={2} label={say("Working out what each result cost")} />
       ) : (
         <CostFigures window={window} labels={labels} goalsHref={goalsHref} />
       )}
@@ -84,25 +84,27 @@ export function CostPerResult({
 function inOneLine(window: CostWindow, labels: readonly string[]): string {
   if (!hasNonZeroDigit(window.spent_inr)) return NOTHING_CHARGED.hint;
   const figures = [
-    window.per_answered_call_inr != null ? `${formatINR(window.per_answered_call_inr)} an answered call` : null,
-    window.per_lead_inr != null ? `${formatINR(window.per_lead_inr)} a lead` : null,
+    window.per_answered_call_inr != null ? say("{cost} an answered call", { cost: formatINR(window.per_answered_call_inr) }) : null,
+    window.per_lead_inr != null ? say("{cost} a lead", { cost: formatINR(window.per_lead_inr) }) : null,
     labels.length > 0 && window.per_goal_inr != null
-      ? `${formatINR(window.per_goal_inr)} a ${labels.length === 1 ? midSentence(labels[0]!) : "goal reached"}`
+      ? labels.length === 1
+        ? say("{cost} a {goal}", { cost: formatINR(window.per_goal_inr), goal: midSentence(labels[0]!) })
+        : say("{cost} a goal reached", { cost: formatINR(window.per_goal_inr) })
       : null,
   ].filter((figure) => figure !== null);
-  return figures.length > 0 ? figures.join(", ") : `${formatINR(window.spent_inr)} spent, no results yet`;
+  return figures.length > 0 ? figures.join(", ") : say("{spent} spent, no results yet", { spent: formatINR(window.spent_inr) });
 }
 
 function goalSentence(labels: readonly string[]): string {
-  return `A goal is a call that ended as ${labels.map((l) => `"${l}"`).join(" or ")}.`;
+  return say("A goal is a call that ended as {join}.", { join: labels.map((l) => `"${l}"`).join(say(" or ")) });
 }
 
 /** Said in place of a per-result rupee figure when nothing was charged: "₹0 per lead" read
  *  as "leads are free" (e2e audit OB-14). */
-export const NOTHING_CHARGED = { value: "—", hint: "No charges in this period" } as const;
+export const NOTHING_CHARGED = { value: "—", get hint() { return say("No charges in this period"); } } as const;
 
-function each(value: string | null | undefined, count: number, one: string, many: string, charged: boolean, none = `No ${many} in this period`) {
-  if (value == null) return { value: "None yet", hint: none };
+function each(value: string | null | undefined, count: number, one: string, many: string, charged: boolean, none = say("No {many} in this period", { many })) {
+  if (value == null) return { value: say("None yet"), hint: none };
   if (!charged) return NOTHING_CHARGED;
   return { value: formatINR(value), hint: `${formatCount(count)} ${count === 1 ? one : many}` };
 }
@@ -117,23 +119,23 @@ function CostFigures({
   goalsHref: string;
 }) {
   const charged = hasNonZeroDigit(window.spent_inr);
-  const call = each(window.per_answered_call_inr, window.answered_calls, "answered call", "answered calls", charged);
+  const call = each(window.per_answered_call_inr, window.answered_calls, say("answered call"), say("answered calls"), charged);
   const lead = each(window.per_lead_inr, window.leads, "lead", "leads", charged);
   return (
     <MetricRow className="gap-y-4">
-      <Metric label="Spent" value={formatINR(window.spent_inr)} hint={`Last ${window.days} days`} />
-      <Metric label="Per answered call" value={call.value} hint={call.hint} />
-      <Metric label="Per lead" value={lead.value} hint={lead.hint} />
+      <Metric label={say("Spent")} value={formatINR(window.spent_inr)} hint={say("Last {days} days", { days: window.days })} />
+      <Metric label={say("Per answered call")} value={call.value} hint={call.hint} />
+      <Metric label={say("Per lead")} value={lead.value} hint={lead.hint} />
       {labels.length === 0 ? (
         <Metric
-          label="Per goal reached"
-          value="No goal set"
+          label={say("Per goal reached")}
+          value={say("No goal set")}
           hint={
             <Link
               href={goalsHref}
               className="underline decoration-ink/30 underline-offset-2 hover:text-ink touch:inline-flex touch:min-h-11 touch:items-center"
             >
-              Choose your goal
+              {say("Choose your goal")}
             </Link>
           }
         />
@@ -150,7 +152,7 @@ function midSentence(label: string): string {
 }
 
 function GoalFigure({ window, labels }: { window: CostWindow; labels: readonly string[] }) {
-  const goal = each(window.per_goal_inr, window.goals_reached, "call", "calls", hasNonZeroDigit(window.spent_inr), "None in this period");
-  const label = labels.length === 1 ? `Per ${midSentence(labels[0]!)}` : "Per goal reached";
+  const goal = each(window.per_goal_inr, window.goals_reached, "call", "calls", hasNonZeroDigit(window.spent_inr), say("None in this period"));
+  const label = labels.length === 1 ? say("Per {labels}", { labels: midSentence(labels[0]!) }) : say("Per goal reached");
   return <Metric label={label} value={goal.value} hint={goal.hint} />;
 }

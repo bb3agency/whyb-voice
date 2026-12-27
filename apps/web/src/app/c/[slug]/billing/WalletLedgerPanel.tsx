@@ -30,6 +30,7 @@ import {
 } from "@/lib/api/wallet";
 import { takesCreditAway } from "@/lib/api/credits";
 import type { Session } from "@/lib/api/client";
+import { say } from "@/lib/words/say";
 
 import { ReceiptSheet } from "./ReceiptSheet";
 import { readLotSplits, type LotSplit, type TierLabels } from "./lots";
@@ -38,10 +39,10 @@ type LedgerKind = "all" | "topups" | "calls" | "corrections";
 
 /** The chips above the ledger, each the server reasons it shows. */
 const LEDGER_KINDS: Record<LedgerKind, { label: string; reasons: readonly string[] }> = {
-  all: { label: "All", reasons: [] },
-  topups: { label: "Credit added", reasons: ["topup"] },
-  calls: { label: "Calls and rentals", reasons: ["usage"] },
-  corrections: { label: "Corrections and refunds", reasons: ["adjustment", "refund"] },
+  all: { get label() { return say("All"); }, reasons: [] },
+  topups: { get label() { return say("Credit added"); }, reasons: ["topup"] },
+  calls: { get label() { return say("Calls and rentals"); }, reasons: ["usage"] },
+  corrections: { get label() { return say("Corrections and refunds"); }, reasons: ["adjustment", "refund"] },
 };
 
 /**
@@ -105,10 +106,10 @@ export function WalletLedgerPanel({
   const shown = entries.filter((entry) => LEDGER_KINDS[kind].reasons.includes(entry.reason) || kind === "all");
 
   return (
-    <Section panel title="Credit history" action={action?.(shown)}>
-      {ledger.isLoading && <Skeleton rows={5} label="Loading your credit history" />}
+    <Section panel title={say("Credit history")} action={action?.(shown)}>
+      {ledger.isLoading && <Skeleton rows={5} label={say("Loading your credit history")} />}
       {ledger.error && (
-        <ProblemNotice what="Your credit history did not load." error={ledger.error} onRetry={() => void ledger.refetch()} />
+        <ProblemNotice what={say("Your credit history did not load.")} error={ledger.error} onRetry={() => void ledger.refetch()} />
       )}
       {ledger.data &&
         (ledger.data.entries.length === 0 ? (
@@ -116,42 +117,42 @@ export function WalletLedgerPanel({
              designed rather than defaulted: it says what will appear here and why the
              table is empty, instead of showing headers over nothing. */
           <EmptyState illustration={<EmptySketch kind="deliveries" />}
-            message="Nothing has moved on your credit yet."
-            hint="Payments and calls will show here."
+            message={say("Nothing has moved on your credit yet.")}
+            hint={say("Payments and calls will show here.")}
           />
         ) : (
           <>
-            <div role="group" aria-label="Show entries of one kind" className="mb-3 flex flex-wrap gap-2">
+            <div role="group" aria-label={say("Show entries of one kind")} className="mb-3 flex flex-wrap gap-2">
               {(Object.keys(LEDGER_KINDS) as LedgerKind[]).map((key) => (
                 <FilterChip key={key} label={LEDGER_KINDS[key].label} active={kind === key} onClick={() => setKind(key)} />
               ))}
             </div>
             {shown.length === 0 ? (
               <p className="py-6 text-body text-ink-muted">
-                None in your latest {formatCountOf(entries.length, "entry", "entries")}.
+                {say("None in your latest {n}.", { n: formatCountOf(entries.length, "entry", "entries") })}
               </p>
             ) : (
-            <ScrollRegion label="Credit history">
+            <ScrollRegion label={say("Credit history")}>
               <table className={`relative w-full border-collapse text-body sm:min-w-[32rem] ${CARD.table}`}>
                 <caption className="sr-only">
-                  Your credit history, newest first — {formatCountOf(entries.length, "entry", "entries")}
+                  {say("Your credit history, newest first — {n}", { n: formatCountOf(entries.length, "entry", "entries") })}
                 </caption>
                 <thead className={CARD.head}>
                   <tr className={CARD.headRow}>
                     <th scope="col" className="py-2 pr-3">
-                      When
+                      {say("When")}
                     </th>
                     <th scope="col" className="py-2 pr-3">
-                      What
+                      {say("What")}
                     </th>
                     <th scope="col" className="py-2 pr-3 text-right">
-                      Amount
+                      {say("Amount")}
                     </th>
                     <th scope="col" className="py-2 pr-3 text-right">
-                      Balance after
+                      {say("Balance after")}
                     </th>
                     <th scope="col" className="py-2">
-                      <span className="sr-only">Receipt</span>
+                      <span className="sr-only">{say("Receipt")}</span>
                     </th>
                   </tr>
                 </thead>
@@ -172,15 +173,15 @@ export function WalletLedgerPanel({
                 is not missing, and where to get it. */}
             {ledger.data.has_older && !mayOpenOlder ? (
               <p className="mt-3 text-meta text-ink-muted">
-                Your latest {WALLET_LEDGER_LIMIT} entries.{" "}
+                {say("Your latest {limit} entries.", { limit: WALLET_LEDGER_LIMIT })}{" "}
                 <AskUs session={session} kind="older_credit_history">
-                  Ask us for older ones
+                  {say("Ask us for older ones")}
                 </AskUs>
               </p>
             ) : null}
             {older.error ? (
               <div className="mt-3">
-                <ProblemNotice what="Your older entries did not load." error={older.error} onRetry={() => void older.refetch()} />
+                <ProblemNotice what={say("Your older entries did not load.")} error={older.error} onRetry={() => void older.refetch()} />
               </div>
             ) : null}
             {moreToOpen && !older.error ? (
@@ -188,13 +189,13 @@ export function WalletLedgerPanel({
                 <ActionButton
                   variant="secondary-sm"
                   status={older.isFetching ? "pending" : "idle"}
-                  pendingLabel="Loading…"
+                  pendingLabel={say("Loading…")}
                   onClick={() => {
                     if (wantsOlder) void older.fetchNextPage();
                     else setWantsOlder(true);
                   }}
                 >
-                  Show older entries
+                  {say("Show older entries")}
                 </ActionButton>
               </div>
             ) : null}
@@ -280,10 +281,10 @@ function LedgerRow({
               /* The accessible name carries the AMOUNT: a column of buttons all reading
                  "Receipt" is a column of identically-named controls in a screen reader's
                  list, and the one thing that tells them apart is the row's figure. */
-              aria-label={`Receipt for the payment of ${formatPayableINR(entry.delta_inr)}`}
+              aria-label={say("Receipt for the payment of {delta}", { delta: formatPayableINR(entry.delta_inr) })}
             >
               <Receipt className="mr-1 inline h-3.5 w-3.5" aria-hidden />
-              Receipt
+              {say("Receipt")}
             </button>
           )}
         </td>
@@ -326,9 +327,9 @@ function EntryName({ entry }: { entry: WalletEntry }) {
 /** How many purchases paid for a row, and whether part of it was owed. */
 function drawnFrom(splits: readonly LotSplit[]): string {
   const paid = splits.filter((split) => split.lot_id !== undefined).length;
-  const purchases = paid === 1 ? "1 purchase" : `${paid} purchases`;
+  const purchases = paid === 1 ? say("1 purchase") : say("{paid} purchases", { paid });
   if (paid === splits.length) return purchases;
-  return paid === 0 ? "no credit left" : `${purchases}, then no credit left`;
+  return paid === 0 ? say("no credit left") : say("{purchases}, then no credit left", { purchases });
 }
 
 /**
@@ -350,16 +351,22 @@ function splitSentence(
   // A phone number rental draws rupees the way an AI block does, so its splits are
   // `ai_assist` on the wire; the entry's own label is what tells the two apart (D-665).
   if (split.kind === "ai_assist" && split.lot_id === undefined) {
-    return `${formatINR(split.credits)} with no credit left, owed until you add credit`;
+    return say("{credits} with no credit left, owed until you add credit", { credits: formatINR(split.credits) });
   }
   if (split.kind === "ai_assist" && labelled) {
-    return `${formatINR(split.credits)} from credit bought earlier`;
+    return say("{credits} from credit bought earlier", { credits: formatINR(split.credits) });
   }
   if (split.kind === "ai_assist") {
-    return `${formatINR(split.credits)} of extra AI help, from credit bought earlier`;
+    return say("{credits} of extra AI help, from credit bought earlier", { credits: formatINR(split.credits) });
   }
-  const quality = labels ? ` on ${labels[split.voice_tier]}` : "";
-  return `${formatINR(split.credits)} · ${formatDecimal(split.minutes)} min at ${formatINRExact(
-    split.inr_per_min,
-  )} a minute${quality}${split.lot_id === undefined ? ", with no credit left, owed until you add credit" : ""}`;
+  const parts = {
+    credits: formatINR(split.credits),
+    minutes: formatDecimal(split.minutes),
+    rate: formatINRExact(split.inr_per_min),
+    voice: labels?.[split.voice_tier],
+  };
+  const said = labels
+    ? say("{credits} · {minutes} min at {rate} a minute on {voice}", parts)
+    : say("{credits} · {minutes} min at {rate} a minute", parts);
+  return split.lot_id === undefined ? `${said}, ${say("with no credit left, owed until you add credit")}` : said;
 }

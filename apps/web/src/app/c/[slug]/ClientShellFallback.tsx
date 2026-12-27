@@ -19,6 +19,7 @@ import { GUIDE_MAIN_CLASS, isFirstAgentGuide } from "@/lib/firstAgentGuide";
 import { useLook } from "@/lib/look";
 import { placeOf } from "@/lib/places";
 import { placeOnScreen } from "@/lib/placeTabs";
+import { say } from "@/lib/words/say";
 
 import { KeptAnnouncement } from "./ClientAnnouncements";
 import { clientPlace, opensRecord, PageLoading } from "./ClientPageTop";
@@ -62,7 +63,7 @@ export function ClientShellFallback({
   return (
     <>
       <header className={`max-sm:[--spacing:4px] sticky top-0 z-header flex ${look ? "h-14" : "h-[72px]"} shrink-0 items-center border-b border-line bg-surface`}>
-        <HeaderBrand title="WHYB Voice" subtitle="AI agents" />
+        <HeaderBrand title="WHYB Voice" subtitle={say("AI agents")} />
         <div className="min-w-0 flex-1 px-4 lg:px-8">
           <div className={`${SHELL_RAIL_CLASS} flex items-center gap-3`}>
             <span className="sm:hidden">
@@ -96,7 +97,7 @@ export function ClientShellFallback({
                 <div key={entry.href} data-place={placeOf(entry.href)} className={entry.divider ? MENU_PART : undefined}>
                   <span className={`${SIDEBAR_ROW_CLASS} ${active ? SELECTED_ROW : "text-ink-muted"}`}>
                     <PlaceIcon icon={entry.icon} active={active} />
-                    <span className="truncate">{entry.label}</span>
+                    <span data-frame-words className="truncate">{entry.label}</span>
                   </span>
                 </div>
               );
@@ -124,6 +125,7 @@ export function ClientShellFallback({
               {look && opensRecord(pathname) ? (
                 <PageLoading at={at} />
               ) : (
+                <div data-frame-words className="contents">
                 <PageTopFrame
                   on={look !== undefined}
                   title={clientPageHeading(slug, pathname)}
@@ -132,6 +134,7 @@ export function ClientShellFallback({
                 >
                   <PageLoading at={at} />
                 </PageTopFrame>
+                </div>
               )}
             </div>
           </main>

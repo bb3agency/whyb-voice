@@ -22,6 +22,7 @@ import { HOME } from "./_ui/copy";
 import { CallPreview, TestCallTag, callAt, isLive, wayWord } from "./calls/callColumns";
 import { HOME_ROW, HOME_ROW_LINK, HomeRows } from "./homeRows";
 import { serverNow } from "@/lib/serverClock";
+import { say } from "@/lib/words/say";
 
 /**
  * The six most recent calls, one line each: which way, who, how it ended, what it cost (for a role
@@ -45,10 +46,10 @@ export function LatestCalls({
   return (
     <Section
       panel
-      title="Latest calls"
+      title={say("Latest calls")}
       action={
         <Link href={allHref} className={TEXT_ACTION}>
-          See all
+          {say("See all")}
         </Link>
       }
     >
@@ -56,7 +57,7 @@ export function LatestCalls({
           and this says they may be behind. */}
       {recent.error && recent.data ? (
         <div className="mb-4">
-          <ProblemNotice what="The latest calls did not refresh." error={recent.error} onRetry={() => void recent.refetch()} />
+          <ProblemNotice what={say("The latest calls did not refresh.")} error={recent.error} onRetry={() => void recent.refetch()} />
         </div>
       ) : null}
       {recent.isLoading ? (
@@ -65,18 +66,18 @@ export function LatestCalls({
         /* Both non-answers — a refusal and a paused (offline) query — are this arm, so
            "No calls yet" is only ever printed over a list the server sent (§52). */
         <ProblemNotice
-          what="The latest calls did not load."
+          what={say("The latest calls did not load.")}
           error={recent.error ?? new Error(HOME.offline)}
           onRetry={() => void recent.refetch()}
         />
       ) : !recent.data.length ? (
         <EmptyState
           illustration={<EmptySketch kind="calls" />}
-          message="No calls yet."
-          hint="Calls show here a few minutes after they end."
+          message={say("No calls yet.")}
+          hint={say("Calls show here a few minutes after they end.")}
         />
       ) : (
-        <HomeRows as="ol" label="Latest calls">
+        <HomeRows as="ol" label={say("Latest calls")}>
           {recent.data.map((call) => (
             <CallRow
               key={call.id}
@@ -106,7 +107,7 @@ function shortWhen(at: string): string {
   const on = istDateStamp(new Date(at));
   if (on === istDateStamp()) return time ?? day!;
   // India has no daylight saving, so a day back is always 24 hours.
-  return on === istDateStamp(new Date(serverNow() - 86_400_000)) ? "Yesterday" : day!;
+  return on === istDateStamp(new Date(serverNow() - 86_400_000)) ? say("Yesterday") : day!;
 }
 
 /**
@@ -123,9 +124,9 @@ function CallChip({ call }: { call: CallSummary }) {
     );
   }
   const waits = callbackOverdue(call.callback)
-    ? "Call-back overdue"
+    ? say("Call-back overdue")
     : call.follow_up_state === "needs_you" || (call.outcome_tag === "needs_you" && !call.follow_up_state)
-      ? "Needs you"
+      ? say("Needs you")
       : null;
   if (waits) {
     return (
@@ -139,7 +140,7 @@ function CallChip({ call }: { call: CallSummary }) {
   return (
     <ResultChip family={family} mark={done ? "done" : undefined} className="whitespace-normal!">
       {words}
-      {done ? <span className="sr-only">, marked done</span> : null}
+      {done ? <span className="sr-only">{`, ${say("marked done")}`}</span> : null}
     </ResultChip>
   );
 }
@@ -191,7 +192,7 @@ function CallRow({
           {live ? (
             link
           ) : (
-            <HoverCard trigger={link} label={`Preview of the call with ${callTitle(call)}`}>
+            <HoverCard trigger={link} label={say("Preview of the call with {call}", { call: callTitle(call) })}>
               <CallPreview call={call} />
             </HoverCard>
           )}
@@ -210,7 +211,7 @@ function CallRow({
         <span className="whitespace-nowrap text-right text-meta tabular-nums text-ink-muted">
           {hasCost(call) ? (
             <>
-              <span className="sr-only">Cost </span>
+              <span className="sr-only">{say("Cost")}{" "}</span>
               <span>{formatINR(call.credits_used_inr!)}</span>
             </>
           ) : null}
@@ -218,7 +219,7 @@ function CallRow({
       ) : null}
       <span className="whitespace-nowrap text-right text-meta tabular-nums text-ink-muted @max-xl:sr-only">
         {live ? (
-          "Now"
+          say("Now")
         ) : at ? (
           <time dateTime={at} title={formatIST(at)}>
             {shortWhen(at)}

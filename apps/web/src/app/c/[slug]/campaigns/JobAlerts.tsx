@@ -39,7 +39,7 @@ export function JobAlerts({ kind, jobId }: { kind: AlertJobKind; jobId: string }
       icon={Bell}
       hint="Which calls you and your team hear about."
       info={`Only this ${NOUN[kind]}'s calls. Who hears is set once, on Settings, Alerts.`}
-      value={chosen === undefined ? (read.error ? NOT_LOADED : undefined) : chosen > 0 ? `${chosen} on` : "None on"}
+      value={chosen === undefined ? (read.error ? NOT_LOADED() : undefined) : chosen > 0 ? `${chosen} on` : "None on"}
     >
       <RowCards>
         <JobAlertsBody kind={kind} jobId={jobId} />

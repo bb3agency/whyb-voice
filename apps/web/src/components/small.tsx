@@ -2,6 +2,7 @@
 
 import clsx from "clsx";
 import type { ReactNode } from "react";
+import { say } from "@/lib/words/say";
 
 /** Missing in browsers from before 2024, where a name's first code point has to do. */
 const letters = "Segmenter" in Intl ? new Intl.Segmenter("und", { granularity: "grapheme" }) : null;
@@ -81,7 +82,7 @@ export function MonoValue({
  */
 export function Skeleton({
   rows = 3,
-  label = "Loading…",
+  label = say("Loading…"),
 }: {
   rows?: number;
   label?: string;

@@ -3,12 +3,13 @@
 import { FootedDrawer } from "@/components/formFoot";
 import { RestrictionNote } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
+import { say } from "@/lib/words/say";
 
 import { TopUp } from "./TopUp";
 import type { TopUpPayment } from "./useTopUpPayment";
 
 /** Said to staff, who may see the balance and not spend the account's money. */
-export const OWNER_ADDS_CREDIT = "Only an account owner can add credit.";
+export const OWNER_ADDS_CREDIT = () => say("Only an account owner can add credit.");
 
 /**
  * Adding credit, in a drawer over the summary card: the pack picker and the payment outcome
@@ -38,12 +39,12 @@ export function AddCreditDrawer({
     <FootedDrawer
       open={open}
       onClose={close}
-      title="Add credit"
-      description={payment.order ? "1 credit = ₹1." : "1 credit = ₹1. Pick a pack."}
+      title={say("Add credit")}
+      description={payment.order ? say("1 credit = ₹1.") : say("1 credit = ₹1. Pick a pack.")}
       width="lg"
     >
       {billingRefused ? (
-        <RestrictionNote reason={OWNER_ADDS_CREDIT} />
+        <RestrictionNote reason={OWNER_ADDS_CREDIT()} />
       ) : (
         <TopUp session={session} payment={payment} onClose={close} />
       )}

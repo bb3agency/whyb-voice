@@ -18232,6 +18232,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organization/app-language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose the language this account's screens are in
+         * @description English for every account until its owner chooses another; what is written about its calls moves to the same language. What is in force is `organization.app_language` of `GET /v1/me`, which is null for an account with no choice of one.
+         */
+        put: operations["set_app_language_v1_organization_app_language_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organization/call-handling": {
         parameters: {
             query?: never;
@@ -21711,6 +21731,22 @@ export interface components {
             grantable_scopes: string[];
             /** Keys */
             keys: components["schemas"]["ApiKeyOut"][];
+        };
+        /** AppLanguageIn */
+        AppLanguageIn: {
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "en-IN" | "te-IN";
+        };
+        /** AppLanguageOut */
+        AppLanguageOut: {
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "en-IN" | "te-IN";
         };
         /** AppliedHoursOut */
         AppliedHoursOut: {
@@ -38268,6 +38304,8 @@ export interface components {
         };
         /** OrganizationOut */
         OrganizationOut: {
+            /** App Language */
+            app_language?: ("en-IN" | "te-IN") | null;
             /**
              * Id
              * Format: uuid
@@ -85316,6 +85354,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebhookTestOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    set_app_language_v1_organization_app_language_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppLanguageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppLanguageOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

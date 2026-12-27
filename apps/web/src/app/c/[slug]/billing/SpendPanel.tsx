@@ -33,6 +33,7 @@ import { lookup } from "@/lib/lookup";
 import type { Session } from "@/lib/api/client";
 
 import { Why } from "@/components/why";
+import { say } from "@/lib/words/say";
 
 /**
  * WHERE THE MONEY WENT — one month's calling charge, per agent and per call.
@@ -80,12 +81,12 @@ export function SpendPanel({
   const spend = useSpend(session, month);
 
   if (spend.error) {
-    return <ProblemNotice what="This breakdown did not load." error={spend.error} onRetry={() => void spend.refetch()} />;
+    return <ProblemNotice what={say("This breakdown did not load.")} error={spend.error} onRetry={() => void spend.refetch()} />;
   }
   /* §52: loading is a skeleton and failure is a refusal, and neither is ₹0.00. "You
      spent nothing this month" is a claim about a month's business, and a 503 is not
      evidence for it. */
-  if (!spend.data) return <Skeleton rows={8} label="Loading this month's breakdown" />;
+  if (!spend.data) return <Skeleton rows={8} label={say("Loading this month's breakdown")} />;
   return <SpendBreakdown data={spend.data} slug={slug} />;
 }
 
@@ -101,7 +102,7 @@ function SpendBreakdown({ data, slug }: { data: Spend; slug: string }) {
      and is never printed: each figure a person reads is the server's string. */
   const topCharge = Math.max(0, ...data.by_agent.map((agent) => Number(agent.charged_inr) || 0));
   const basis = lookup(CHARGE_BASIS_COPY, data.charge_basis) ?? {
-    label: "What each call added to this month",
+    label: say("What each call added to this month"),
     hint: "",
   };
 
@@ -111,14 +112,14 @@ function SpendBreakdown({ data, slug }: { data: Spend; slug: string }) {
         {/* The month's CALLING charge, which is what the rows below itemise. The retainer
             is published separately and on purpose — see the file header. */}
         <Metric
-          label={`Calling charge · ${formatBillingMonth(data.month)}`}
+          label={say("Calling charge · {month}", { month: formatBillingMonth(data.month) })}
           value={formatINR(data.period_charge_inr)}
-          hint={data.retainer_inr === null ? undefined : "Before the monthly fee"}
+          hint={data.retainer_inr === null ? undefined : say("Before the monthly fee")}
         />
         <Metric
-          label="Monthly fee"
+          label={say("Monthly fee")}
           value={data.retainer_inr === null ? "None" : formatINR(data.retainer_inr)}
-          hint={data.retainer_inr === null ? "You pay for what you use" : "Not split across calls"}
+          hint={data.retainer_inr === null ? say("You pay for what you use") : say("Not split across calls")}
         />
         {/* THE MONTH IS IN THE LABEL, and that is not decoration. This panel sits under
             the month's own totals on Overview (D-525), which report the OPEN month
@@ -126,12 +127,12 @@ function SpendBreakdown({ data, slug }: { data: Spend; slug: string }) {
             used" with two different figures is the kind of screen a client screenshots
             and asks us to explain, so each says which month it means. */}
         <Metric
-          label={`Minutes used · ${formatBillingMonth(data.month)}`}
+          label={say("Minutes used · {month}", { month: formatBillingMonth(data.month) })}
           value={formatDecimal(data.minutes_used)}
-          hint="Exact figure on your statement"
+          hint={say("Exact figure on your statement")}
         />
         <Metric
-          label={`Calls · ${formatBillingMonth(data.month)}`}
+          label={say("Calls · {month}", { month: formatBillingMonth(data.month) })}
           value={formatCount(data.calls)}
         />
       </div>
@@ -140,8 +141,8 @@ function SpendBreakdown({ data, slug }: { data: Spend; slug: string }) {
           than repeated as a column header nobody reads. */}
       <div className="text-body text-ink-muted">
         <p className="font-semibold text-ink">{basis.label}</p>
-        <Why label="How this works">
-          <p>{basis.hint || "Ask us how this month is priced."}</p>
+        <Why label={say("How this works")}>
+          <p>{basis.hint || say("Ask us how this month is priced.")}</p>
         </Why>
       </div>
 
@@ -151,22 +152,22 @@ function SpendBreakdown({ data, slug }: { data: Spend; slug: string }) {
         // Once for both lists, and by the month chosen above, which need not be this one.
         <EmptyState
           illustration={<EmptySketch kind="deliveries" />}
-          message={`No calls in ${formatBillingMonth(data.month)}`}
-          hint="Each agent's share and your costliest calls show here."
+          message={say("No calls in {month}", { month: formatBillingMonth(data.month) })}
+          hint={say("Each agent's share and your costliest calls show here.")}
         />
       ) : (
         <>
           {data.by_agent.length > 0 ? (
-            <Section headingLevel={3} title="By agent">
-              <ScrollRegion label="Charge by agent">
+            <Section headingLevel={3} title={say("By agent")}>
+              <ScrollRegion label={say("Charge by agent")}>
                 <table className={`w-full text-body sm:min-w-[560px] ${CARD.table}`}>
-                  <caption className="sr-only">Charge by agent</caption>
+                  <caption className="sr-only">{say("Charge by agent")}</caption>
                   <thead className={CARD.head}>
                     <tr className={CARD.headRow}>
-                      <th scope="col" className="px-3 py-2 font-semibold first:pl-0 last:pr-0">Agent</th>
-                      <th scope="col" className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Calls</th>
-                      <th scope="col" className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Minutes</th>
-                      <th scope="col" className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Charge</th>
+                      <th scope="col" className="px-3 py-2 font-semibold first:pl-0 last:pr-0">{say("Agent")}</th>
+                      <th scope="col" className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">{say("Calls")}</th>
+                      <th scope="col" className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">{say("Minutes")}</th>
+                      <th scope="col" className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">{say("Charge")}</th>
                     </tr>
                   </thead>
                   <tbody className={`divide-y divide-line ${CARD.body}`}>
@@ -187,26 +188,25 @@ function SpendBreakdown({ data, slug }: { data: Spend; slug: string }) {
           {data.top_calls.length > 0 ? (
             <Section
               headingLevel={3}
-              title="Your costliest calls"
+              title={say("Your costliest calls")}
               action={
                 data.top_calls_truncated ? (
                   <span className="text-meta text-ink-muted">
-                    The {formatCount(data.top_calls.length)} most expensive, of{" "}
-                    {formatCount(data.calls)}.
+                    {say("The {n} most expensive, of {calls}.", { n: formatCount(data.top_calls.length), calls: formatCount(data.calls) })}
                   </span>
                 ) : undefined
               }
             >
-              <ScrollRegion label="Your costliest calls">
+              <ScrollRegion label={say("Your costliest calls")}>
                 <table className={`w-full text-body sm:min-w-[640px] ${CARD.table}`}>
-                  <caption className="sr-only">Your costliest calls</caption>
+                  <caption className="sr-only">{say("Your costliest calls")}</caption>
                   <thead className={CARD.head}>
                     <tr className={CARD.headRow}>
-                      <th scope="col" className="px-3 py-2 font-semibold first:pl-0 last:pr-0">When</th>
-                      <th scope="col" className="px-3 py-2 font-semibold first:pl-0 last:pr-0">Agent</th>
-                      <th scope="col" className="px-3 py-2 font-semibold first:pl-0 last:pr-0">Direction</th>
-                      <th scope="col" className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Minutes</th>
-                      <th scope="col" className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Charge</th>
+                      <th scope="col" className="px-3 py-2 font-semibold first:pl-0 last:pr-0">{say("When")}</th>
+                      <th scope="col" className="px-3 py-2 font-semibold first:pl-0 last:pr-0">{say("Agent")}</th>
+                      <th scope="col" className="px-3 py-2 font-semibold first:pl-0 last:pr-0">{say("Direction")}</th>
+                      <th scope="col" className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">{say("Minutes")}</th>
+                      <th scope="col" className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">{say("Charge")}</th>
                     </tr>
                   </thead>
                   <tbody className={`divide-y divide-line ${CARD.body}`}>
@@ -236,15 +236,14 @@ function Residual({ data }: { data: Spend }) {
   if (data.residual_reason === null) return null;
   const sentence =
     lookup(RESIDUAL_REASON_COPY, data.residual_reason) ??
-    "We can explain this month's breakdown. Ask us about it.";
+    say("We can explain this month's breakdown. Ask us about it.");
   return (
     <div className={`${NOTICE_BASE} ${NOTICE_BAR.neutral}`}>
       <p className="font-semibold">
-        The calls below add up to {formatINR(data.itemised_charge_inr)} of{" "}
-        {formatINR(data.period_charge_inr)}
+        {say("The calls below add up to {itemisedCharge} of {periodCharge}", { itemisedCharge: formatINR(data.itemised_charge_inr), periodCharge: formatINR(data.period_charge_inr) })}
       </p>
       <p className="mt-1 text-ink-muted">
-        Difference: {formatINR(data.itemisation_residual_inr)}
+        {say("Difference: {itemisationResidual}", { itemisationResidual: formatINR(data.itemisation_residual_inr) })}
       </p>
       <Why>
         <p>{sentence}</p>
@@ -274,11 +273,11 @@ function AgentRow({ agent, slug, top }: { agent: AgentCharge; slug: string; top:
           <span className="inline-flex min-w-0 items-center gap-2">
             <AgentMark id={agent.agent_id} name={agent.agent_name} />
             <Link href={href(`/c/${slug}/agents/${agent.agent_id}`)} className={ROW_LINK}>
-              {agent.agent_name ?? "Unnamed agent"}
+              {agent.agent_name ?? say("Unnamed agent")}
             </Link>
           </span>
         ) : (
-          <span className="text-ink-muted">No agent</span>
+          <span className="text-ink-muted">{say("No agent")}</span>
         )}
       </th>
       <td data-label="Calls" className={`px-3 py-3 first:pl-0 last:pr-0 text-right tabular-nums ${CARD.field}`}>{formatCount(agent.calls)}</td>
@@ -309,7 +308,7 @@ function ShareBar({ value, top }: { value: number; top: number }) {
   );
 }
 
-const DIRECTION_WORD: Record<string, string> = { outbound: "Outgoing", inbound: "Incoming" };
+const DIRECTION_WORD: Record<string, string> = { get outbound() { return say("Outgoing"); }, get inbound() { return say("Incoming"); } };
 
 /** One call, and what it added to this month's bill. */
 function CallRow({ call, slug }: { call: CallCharge; slug: string }) {
@@ -321,7 +320,7 @@ function CallRow({ call, slug }: { call: CallCharge; slug: string }) {
           href={href(`/c/${slug}/calls/${call.call_id}`)}
           className={ROW_LINK}
         >
-          {call.started_at ? formatIST(call.started_at) : "Time not known"}
+          {call.started_at ? formatIST(call.started_at) : say("Time not known")}
         </Link>
       </th>
       <td data-label="Agent" className={`px-3 py-3 first:pl-0 last:pr-0 text-ink-muted ${CARD.field}`}>
@@ -330,7 +329,7 @@ function CallRow({ call, slug }: { call: CallCharge; slug: string }) {
             <AgentName id={call.agent_id} name={call.agent_name} />
           </span>
         ) : (
-          "No agent"
+          say("No agent")
         )}
       </td>
       <td data-label="Direction" className={`px-3 py-3 first:pl-0 last:pr-0 text-ink-muted ${CARD.field}`}>{lookup(DIRECTION_WORD, call.direction ?? "") ?? "—"}</td>

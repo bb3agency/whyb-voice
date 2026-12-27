@@ -22,6 +22,7 @@ import { useLook } from "@/lib/look";
 import { placeOf } from "@/lib/places";
 import { placeOnScreen, type PlaceOnScreen } from "@/lib/placeTabs";
 import { useTabTitle } from "@/lib/tabTitle";
+import { say } from "@/lib/words/say";
 
 import { currentItem } from "./ClientSidebar";
 import { PlaceTabs } from "./PlaceTabs";
@@ -92,16 +93,16 @@ function CallsRow({ place, slug }: { place: PlaceOnScreen; slug: string }) {
 export function recordTabTitle(words: readonly string[], nouns: LeadNouns): string | null {
   const [list = "", id] = words;
   if (id === undefined || NOT_A_RECORD.has(id)) return null;
-  if (list === "leads") return `One ${nouns.lead}`;
+  if (list === "leads") return say("One {lead}", { lead: nouns.lead });
   return lookup(RECORD_TITLES, list) ?? null;
 }
 
 const RECORD_TITLES: Readonly<Record<string, string>> = {
-  agents: "One agent",
-  calls: "One call",
-  campaigns: "One campaign",
-  "follow-ups": "One Follow-up",
-  inbound: "One Inbound line",
+  get agents() { return say("One agent"); },
+  get calls() { return say("One call"); },
+  get campaigns() { return say("One campaign"); },
+  get "follow-ups"() { return say("One Follow-up"); },
+  get inbound() { return say("One Inbound line"); },
 };
 
 /**
@@ -129,11 +130,11 @@ function shapeOf(words: readonly string[]): Shape {
 
 /** The record a list opens: the words of its page's own way back, and its page's shape. */
 const RECORDS = {
-  agents: { back: "All agents", opening: "Opening the agent…", shape: "columns" },
-  campaigns: { back: "All campaigns", opening: "Opening the campaign…", shape: "page" },
-  calls: { back: "All calls", opening: "Opening the call…", shape: "columns" },
-  "follow-ups": { back: "All Follow-ups", opening: "Opening the Follow-up…", shape: "page" },
-  inbound: { back: "All Inbound lines", opening: "Opening the line…", shape: "page" },
+  agents: { get back() { return say("All agents"); }, get opening() { return say("Opening the agent…"); }, shape: "columns" },
+  campaigns: { get back() { return say("All campaigns"); }, get opening() { return say("Opening the campaign…"); }, shape: "page" },
+  calls: { get back() { return say("All calls"); }, get opening() { return say("Opening the call…"); }, shape: "columns" },
+  "follow-ups": { get back() { return say("All Follow-ups"); }, get opening() { return say("Opening the Follow-up…"); }, shape: "page" },
+  inbound: { get back() { return say("All Inbound lines"); }, get opening() { return say("Opening the line…"); }, shape: "page" },
 } as const;
 type RecordList = keyof typeof RECORDS | "leads";
 
@@ -166,7 +167,7 @@ export function opensRecord(pathname: string): boolean {
 }
 
 /** Any page of the console while its code arrives, in its own shape. Reads no session. */
-export function PageLoading({ label = "Opening…", at }: { label?: string; at?: string }) {
+export function PageLoading({ label = say("Opening…"), at }: { label?: string; at?: string }) {
   const here = usePathname();
   const [, , slug = "", ...words] = addressWords(at ?? here);
   const list = recordList(words);
@@ -197,7 +198,7 @@ function RecordOpening({
 }) {
   const { back, opening, shape } =
     list === "leads"
-      ? { back: `All ${nouns.leads}`, opening: `Opening the ${nouns.lead}…`, shape: "columns" as const }
+      ? { back: say("All {leads}", { leads: nouns.leads }), opening: say("Opening the {lead}…", { lead: nouns.lead }), shape: "columns" as const }
       : RECORDS[list];
   return (
     <>

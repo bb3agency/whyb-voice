@@ -305,7 +305,7 @@ function SettingsRow({
             {facts.value}
           </RowValue>
         ) : state?.status === "unreadable" ? (
-          <Wrong>{NOT_LOADED}</Wrong>
+          <Wrong>{NOT_LOADED()}</Wrong>
         ) : (
           "Not shown to your account"
         )
@@ -357,7 +357,7 @@ function KeysRow({ section: { id, label, hint }, access, onShown }: { section: S
             {formatCount(held.length - missing)} of {formatCount(held.length)} saved
           </RowValue>
         ) : keys.error ? (
-          <Wrong>{NOT_LOADED}</Wrong>
+          <Wrong>{NOT_LOADED()}</Wrong>
         ) : null
       }
       done={held !== undefined && missing === 0}

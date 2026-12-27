@@ -13,6 +13,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest, type Session } from "./client";
 import { untilRefused } from "./queryRetry";
 import type { components } from "./schema";
+import { say } from "@/lib/words/say";
 
 type Schemas = components["schemas"];
 
@@ -97,10 +98,10 @@ export function useWithdrawMandate(session: Session) {
 
 /** What the client reads for each mandate state, in their words. */
 export const MANDATE_STATUS_TEXT: Readonly<Record<string, string>> = {
-  none: "No automatic payment method yet.",
-  pending: "Waiting for your bank or UPI app to confirm the approval.",
-  confirmed: "Approved for automatic top-ups.",
-  rejected: "Your bank or UPI app did not approve it. Try again or use another method.",
-  cancelled: "The approval was withdrawn. Set it up again to use auto top-up.",
-  paused: "Paused in your UPI app. Resume it there to use auto top-up again.",
+  get none() { return say("No automatic payment method yet."); },
+  get pending() { return say("Waiting for your bank or UPI app to confirm the approval."); },
+  get confirmed() { return say("Approved for automatic top-ups."); },
+  get rejected() { return say("Your bank or UPI app did not approve it. Try again or use another method."); },
+  get cancelled() { return say("The approval was withdrawn. Set it up again to use auto top-up."); },
+  get paused() { return say("Paused in your UPI app. Resume it there to use auto top-up again."); },
 };

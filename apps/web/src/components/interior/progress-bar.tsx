@@ -6,6 +6,7 @@
 import type { AriaAttributes } from "react";
 import { useId } from "react";
 import { motion, useReducedMotion } from "motion/react";
+import { say, wordsInForce } from "@/lib/words/say";
 
 const FILL = { type: "spring", stiffness: 210, damping: 34, mass: 0.9 } as const;
 const CROSSFADE = { type: "spring", stiffness: 260, damping: 34, mass: 0.8 } as const;
@@ -25,9 +26,9 @@ export type ProgressBarProps = {
 export function ProgressBar({
   value,
   max = 100,
-  label = "Progress",
-  pendingLabel = "Working",
-  completeLabel = "Complete",
+  label = say("Progress"),
+  pendingLabel = say("Working"),
+  completeLabel = say("Complete"),
   className = "",
   spent = false,
 }: ProgressBarProps) {
@@ -40,7 +41,7 @@ export function ProgressBar({
   const percent = Math.round(fraction * 100);
   const complete = !indeterminate && fraction >= 1;
   // "8 of 8 answered" is the figure already; "100%" beside it says it a second time.
-  const counted = !indeterminate && /\d of \d/.test(label);
+  const counted = !indeterminate && (wordsInForce() ? /\d\D+\d/ : /\d of \d/).test(label);
 
   const measured: AriaAttributes = indeterminate
     ? {}

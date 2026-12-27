@@ -124,7 +124,7 @@ export function CampaignDays({ campaignId, launchedAt }: { campaignId: string; l
       title="By day"
       tone="test"
       icon={ChartLine}
-      value={timelines.data ? `${formatCount(calls)} ${calls === 1 ? "call" : "calls"} ${today ? "today" : "in all"}` : timelines.error ? NOT_LOADED : undefined}
+      value={timelines.data ? `${formatCount(calls)} ${calls === 1 ? "call" : "calls"} ${today ? "today" : "in all"}` : timelines.error ? NOT_LOADED() : undefined}
     >
       <CampaignTimeline campaignId={campaignId} launchedAt={launchedAt} />
     </FoldSection>

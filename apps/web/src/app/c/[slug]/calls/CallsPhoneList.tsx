@@ -13,6 +13,7 @@ import { formatDuration, istDateStamp } from "@/components/ui";
 import { callTitle, callbackOverdue } from "@/lib/callReview";
 import type { ReadAheadProps } from "@/lib/readAhead";
 import { hourOf } from "@/lib/shortWhen";
+import { say, sayWith } from "@/lib/words/say";
 
 import { CallResult, LiveResult, TestCallTag, UnopenedFacts, callAt, isLive, wayWord } from "./callColumns";
 import { type LogCall, LiveLength, LiveSheen } from "./liveRows";
@@ -46,7 +47,7 @@ export function CallsPhoneList({
 }) {
   const today = istDateStamp();
   return (
-    <PersonList label="Calls, newest first" hint="Swipe a call right to call back, left for more.">
+    <PersonList label={say("Calls, newest first")} hint={say("Swipe a call right to call back, left for more.")}>
       {rows.map((call) => (
         <CallRow
           key={call.id}
@@ -113,7 +114,7 @@ const CallRow = memo(function CallRow({
           {call.test_call && <TestCallTag />}
         </span>
       }
-      when={running ? { words: "Now" } : { at }}
+      when={running ? { words: say("Now") } : { at }}
       side={side}
     >
       {(live ? running : isLive(call)) && <LiveDot />}
@@ -153,7 +154,7 @@ function Waits({ call }: { call: LogCall }) {
     return (
       <span className="inline-flex shrink-0 items-center gap-1 text-meta text-ink-muted">
         <CircleCheck aria-hidden className="size-3.5 text-brand-strong" />
-        <span className="sr-only">Marked </span>Done
+        {sayWith("{marked}Done", { marked: <span className="sr-only">Marked </span> })}
       </span>
     );
   if (!waitsOn(call)) return null;
@@ -162,10 +163,10 @@ function Waits({ call }: { call: LogCall }) {
       <CircleAlert aria-hidden className="size-3.5" />
       {callbackOverdue(call.callback) ? (
         <>
-          <span className="sr-only">Call-back </span>Overdue
+          {sayWith("{callback}Overdue", { callback: <span className="sr-only">Call-back </span> })}
         </>
       ) : (
-        "Needs you"
+        say("Needs you")
       )}
     </span>
   );

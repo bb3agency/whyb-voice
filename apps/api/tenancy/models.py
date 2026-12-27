@@ -7,7 +7,7 @@ enums, DATA-MODEL §10) — cheaper to evolve than native PG enums.
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal, get_args
 from uuid import UUID
 
 from sqlalchemy import (
@@ -114,6 +114,9 @@ FIRST_PAID_VIA = (
     "complimentary",
 )
 MEMBER_ROLES = ("owner", "staff")
+#: The languages our screens are written in (`tenancy/app_language.py`).
+AppLanguage = Literal["en-IN", "te-IN"]
+APP_LANGUAGES: tuple[AppLanguage, ...] = get_args(AppLanguage)
 #: RE-EXPORTED, NOT RESTATED. `core/rbac.ROLE_PERMISSIONS` is keyed by these two names and
 #: `authn/bootstrap` validates against them; a second literal here is how a role table and
 #: the CHECK constraint built from it come to disagree about what a role is called.
@@ -129,6 +132,7 @@ class Organization(PKMixin, TimestampMixin, Base):
         CheckConstraint(
             f"notes_language IN {built_language_tags()!r}", name="notes_language_built"
         ),
+        CheckConstraint(f"app_language IN {APP_LANGUAGES!r}", name="app_language_built"),
         # How an account first paid (D-697, migration a2f7c4e9d61b), and the two together.
         CheckConstraint(
             f"first_paid_via IS NULL OR first_paid_via IN {FIRST_PAID_VIA!r}",
@@ -355,8 +359,11 @@ class Organization(PKMixin, TimestampMixin, Base):
     owner_digest_slot: Mapped[str] = mapped_column(Text, nullable=False, server_default="evening")
     #: The language this account reads what we write about its calls in (D-1221): the summary,
     #: the details, the next step. English until its owner chooses another. Not the language its
-    #: agents speak, and not the screens', which are English.
+    #: agents speak, and not the screens' (`app_language`).
     notes_language: Mapped[str] = mapped_column(Text, nullable=False, server_default="en-IN")
+    #: The language this account's own screens are in. English until its owner chooses another,
+    #: and English whatever this holds while `app_in_telugu` is off (`tenancy/app_language.py`).
+    app_language: Mapped[str] = mapped_column(Text, nullable=False, server_default="en-IN")
     #: THE ACCOUNT'S OUTBOUND IS SERVICE/TRANSACTIONAL, AND THE GATE ENFORCES IT (D-624).
     #:
     #: ⚠ **THIS COLUMN EXISTS BECAUSE A BACKSTOP WAS REMOVED, AND IT IS THE ONLY THING THAT

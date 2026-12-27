@@ -6,6 +6,7 @@ import { ProblemNotice, Skeleton, formatCount, formatDecimal, formatINR } from "
 import { FlashValue } from "@/components/console/valueFlash";
 import { isPrepaid } from "@/lib/api/billing";
 import type { UsagePanel, useUsage } from "@/lib/api/hooks";
+import { say } from "@/lib/words/say";
 
 import { MoneyRowPending } from "./moneyRow";
 import { HOME } from "./_ui/copy";
@@ -26,16 +27,16 @@ export function SpendThisMonth({
 }) {
   if (usage.isLoading) {
     return (
-      <MoneyRowPending label="Spend this month">
+      <MoneyRowPending label={say("Spend this month")}>
         <Skeleton rows={2} />
       </MoneyRowPending>
     );
   }
   if (!usage.data) {
     return (
-      <MoneyRowPending label="Spend this month">
+      <MoneyRowPending label={say("Spend this month")}>
         <ProblemNotice
-          what="Your spend did not load."
+          what={say("Your spend did not load.")}
           error={usage.error ?? new Error(HOME.offline)}
           onRetry={() => void usage.refetch()}
         />
@@ -47,7 +48,7 @@ export function SpendThisMonth({
       <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-body">
         {/* On credit this is the calls alone: a number's rent leaves the same credit and is not in it,
             so "spend" beside the credit left would not add up. */}
-        <span className="text-ink-muted">{isPrepaid(usage.data.plan_tier) ? "Spent on calls this month" : "Spend this month"}</span>
+        <span className="text-ink-muted">{isPrepaid(usage.data.plan_tier) ? say("Spent on calls this month") : say("Spend this month")}</span>
         <span className="font-semibold tabular-nums text-ink">
           <FlashValue value={usage.data.month_charges_inr}>{formatINR(usage.data.month_charges_inr)}</FlashValue>
         </span>
@@ -63,7 +64,7 @@ export function SpendThisMonth({
   return usage.error ? (
     <div>
       {metric}
-      <ProblemNotice what="Your spend did not refresh." error={usage.error} onRetry={() => void usage.refetch()} />
+      <ProblemNotice what={say("Your spend did not refresh.")} error={usage.error} onRetry={() => void usage.refetch()} />
     </div>
   ) : (
     metric
@@ -78,8 +79,8 @@ export function SpendThisMonth({
  */
 function minutesHint(usage: UsagePanel): string {
   if (usage.trial.active) {
-    return `${formatDecimal(usage.minutes_used)} min free in trial (worth ${formatINR(usage.trial_absorbed_inr)})`;
+    return say("{minutesUsed} min free in trial (worth {trialAbsorbed})", { minutesUsed: formatDecimal(usage.minutes_used), trialAbsorbed: formatINR(usage.trial_absorbed_inr) });
   }
-  if (usage.included_minutes === 0) return `${formatDecimal(usage.minutes_used)} min used`;
-  return `${formatDecimal(usage.minutes_used)} min used of ${formatCount(usage.included_minutes)} included`;
+  if (usage.included_minutes === 0) return say("{minutesUsed} min used", { minutesUsed: formatDecimal(usage.minutes_used) });
+  return say("{minutesUsed} min used of {includedMinutes} included", { minutesUsed: formatDecimal(usage.minutes_used), includedMinutes: formatCount(usage.included_minutes) });
 }

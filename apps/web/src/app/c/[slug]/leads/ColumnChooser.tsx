@@ -4,6 +4,7 @@ import { TEXT_ACTION } from "@/components/console/section";
 import { ModalDialog } from "@/components/modalDialog";
 import { PRIMARY_BUTTON } from "@/components/ui";
 import type { LeadColumn } from "@/lib/api/leads";
+import { say } from "@/lib/words/say";
 
 import { columnName } from "./leadsTable";
 
@@ -50,17 +51,17 @@ export function ColumnChooser({
 
   return (
     <ModalDialog
-      title="Columns"
-      description={`Shown here and in the CSV. The CSV holds ${exportNote}`}
+      title={say("Columns")}
+      description={say("Shown here and in the CSV. The CSV holds {exportNote}", { exportNote })}
       onClose={onClose}
       actions={
         <button type="button" onClick={onClose} className={PRIMARY_BUTTON}>
-          Done
+          {say("Done")}
         </button>
       }
     >
       <fieldset className="mt-3">
-        <legend className="sr-only">Columns shown here and in the CSV</legend>
+        <legend className="sr-only">{say("Columns shown here and in the CSV")}</legend>
         {/* The names fade out at the foot while more of them wait below it. */}
         <div className="max-h-72 space-y-1 overflow-y-auto pb-4 [mask-image:linear-gradient(to_bottom,#000_calc(100%-1.5rem),transparent)]">
           {available.map((column) => (
@@ -75,10 +76,10 @@ export function ColumnChooser({
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1">
           <button type="button" onClick={() => onChange(available.map((c) => c.key))} className={TEXT_ACTION}>
-            Show every column
+            {say("Show every column")}
           </button>
           <button type="button" onClick={() => onChange(undefined)} className={TEXT_ACTION}>
-            Back to one line each
+            {say("Back to one line each")}
           </button>
         </div>
       </fieldset>

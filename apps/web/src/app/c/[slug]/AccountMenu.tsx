@@ -11,11 +11,12 @@ import { seatLabel } from "@/lib/api/members";
 import { useClientRealm } from "@/lib/api/session";
 import { CLIENT_SIGN_IN_PATH, clientAccountPath, clientAuthn } from "@/lib/authn/clientAuthn";
 import { useMediaQuery } from "@/lib/useMediaQuery";
+import { say } from "@/lib/words/say";
 
 import { businessItems, openBusiness, useOtherBusinesses } from "./BusinessSwitch";
 import { useHelpItems } from "./HelpMenu";
 
-export const ACCOUNT_LABEL = "Your account";
+export const ACCOUNT_LABEL = () => say("Your account");
 
 /**
  * THE PERSON, at the end of the bar: who is signed in, their own page, this page as a phone shows it and
@@ -39,9 +40,9 @@ export function AccountMenu({ slug }: { slug: string }) {
   const unread = me.data === undefined && me.error != null;
   const icon = "size-4";
   const items: MenuItem[] = [
-    ...(viewing ? [] : [{ id: "account", label: ACCOUNT_LABEL, icon: <UserRound className={icon} />, href: clientAccountPath(slug) }]),
+    ...(viewing ? [] : [{ id: "account", label: ACCOUNT_LABEL(), icon: <UserRound className={icon} />, href: clientAccountPath(slug) }]),
     ...(phone.offered
-      ? [{ id: "phone", label: "See this page on a phone", icon: <Smartphone className={icon} />, onSelect: phone.open }]
+      ? [{ id: "phone", label: say("See this page on a phone"), icon: <Smartphone className={icon} />, onSelect: phone.open }]
       : []),
     ...(small && businesses
       ? businessItems(businesses, slug, openBusiness).map((item, at) => ({ ...item, icon: <Building2 className={icon} />, separated: at === 0 }))
@@ -49,7 +50,7 @@ export function AccountMenu({ slug }: { slug: string }) {
     ...(small ? help.map((item, at) => ({ ...item, separated: at === 0 })) : []),
     {
       id: "sign-out",
-      label: busy ? "Signing out…" : "Sign out",
+      label: busy ? say("Signing out…") : say("Sign out"),
       icon: <LogOut className={icon} />,
       separated: true,
       disabled: busy,
@@ -60,7 +61,7 @@ export function AccountMenu({ slug }: { slug: string }) {
   return (
     <>
       <Menu
-        label={ACCOUNT_LABEL}
+        label={ACCOUNT_LABEL()}
         items={items}
         heading={
           <span className="flex min-w-0 items-center gap-2.5">
@@ -68,11 +69,11 @@ export function AccountMenu({ slug }: { slug: string }) {
             <span className="min-w-0">
               {/* A failed read is said, so two dashes never stand for a name. */}
               <span className={`block text-body font-semibold [overflow-wrap:anywhere] ${unread ? "text-warn" : "text-ink"}`}>
-                {unread ? "Account not read" : (name ?? "—")}
+                {unread ? say("Account not read") : (name ?? "—")}
               </span>
               <span className="block text-meta text-ink-muted [overflow-wrap:anywhere]">
                 {unread
-                  ? "Reload to see whose account this is"
+                  ? say("Reload to see whose account this is")
                   : [seatLabel(me.data), business === name ? null : business].filter(Boolean).join(", ") || "—"}
               </span>
             </span>
@@ -81,8 +82,8 @@ export function AccountMenu({ slug }: { slug: string }) {
         trigger={
           <button
             type="button"
-            aria-label={name ? `${ACCOUNT_LABEL}: ${name}` : ACCOUNT_LABEL}
-            title={ACCOUNT_LABEL}
+            aria-label={name ? `${ACCOUNT_LABEL()}: ${name}` : ACCOUNT_LABEL()}
+            title={ACCOUNT_LABEL()}
             className="press flex size-9 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:size-11"
           >
             {me.data === undefined && me.error == null ? (

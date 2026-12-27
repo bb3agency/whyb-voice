@@ -28,6 +28,7 @@
 
 import type { Agent, LifecycleMove } from "@/lib/api/agents";
 import { lookup } from "@/lib/lookup";
+import { say } from "@/lib/words/say";
 
 /**
  * The status a retired agent carries.
@@ -102,16 +103,16 @@ export function canTestCall(agent: Agent): boolean {
  */
 export const DIRECTION_COPY: Record<string, { label: string; hint: string }> = {
   inbound: {
-    label: "Answers calls",
-    hint: "Picks up when someone rings your number.",
+    get label() { return say("Answers calls"); },
+    get hint() { return say("Picks up when someone rings your number."); },
   },
   outbound: {
-    label: "Makes calls",
-    hint: "Dials people for campaigns and follow-ups.",
+    get label() { return say("Makes calls"); },
+    get hint() { return say("Dials people for campaigns and follow-ups."); },
   },
   both: {
-    label: "Answers and makes calls",
-    hint: "Picks up incoming calls and dials out for campaigns.",
+    get label() { return say("Answers and makes calls"); },
+    get hint() { return say("Picks up incoming calls and dials out for campaigns."); },
   },
 };
 
@@ -122,18 +123,18 @@ export { LANGUAGE_NAMES } from "@/lib/languageNames";
 
 export const STATUS_COPY: Record<string, { label: string; hint: string }> = {
   draft: {
-    label: "Draft",
-    hint: "Still being put together.",
+    get label() { return say("Draft"); },
+    get hint() { return say("Still being put together."); },
   },
-  live: { label: "Switched on", hint: "Cleared to take calls." },
-  paused: { label: "Not taking calls", hint: "Switched off: it answers no calls and makes none." },
+  live: { get label() { return say("Switched on"); }, get hint() { return say("Cleared to take calls."); } },
+  paused: { get label() { return say("Not taking calls"); }, get hint() { return say("Switched off: it answers no calls and makes none."); } },
   /* "Deleted", not "Archived" (D-527): the console calls the move Delete, in the founder's
      word, and a badge that names the state by the OTHER word leaves an owner unable to
      connect the button they pressed to the row in front of them. The hint carries the
      honest half the old label carried implicitly — the history is kept. */
   [ARCHIVED_STATUS]: {
-    label: "Deleted",
-    hint: "Deleted. It takes no calls and makes none, and its call history is kept.",
+    get label() { return say("Deleted"); },
+    get hint() { return say("Deleted. It takes no calls and makes none, and its call history is kept."); },
   },
 };
 

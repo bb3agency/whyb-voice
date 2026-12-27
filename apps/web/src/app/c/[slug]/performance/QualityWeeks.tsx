@@ -77,7 +77,7 @@ export function QualityWeeks() {
         <RowValue chip={open > 0 ? `${formatCount(open)} to answer` : null}>
           {!data
             ? quality.error
-              ? NOT_LOADED
+              ? NOT_LOADED()
               : null
             : !read
               ? QUALITY_COPY.none

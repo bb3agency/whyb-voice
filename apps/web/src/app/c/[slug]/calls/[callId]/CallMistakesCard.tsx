@@ -10,6 +10,7 @@ import { callMistakeFix, fixInScriptPrompt, type CallMistake } from "@/lib/api/c
 import type { components } from "@/lib/api/schema";
 import { useClientRealm } from "@/lib/api/session";
 import { useLook } from "@/lib/look";
+import { say, sayGiven } from "@/lib/words/say";
 
 type FixScript = components["schemas"]["CallFixScriptOut"];
 
@@ -42,8 +43,8 @@ export function CallMistakesCard({
   const more = mistakes.length > visible.length || all;
 
   return (
-    <Section title="What went wrong on this call" panel={Boolean(look)}>
-      <ul id={listId} className={`${look ? "" : "mt-1"} divide-y divide-line`} aria-label="What went wrong on this call">
+    <Section title={say("What went wrong on this call")} panel={Boolean(look)}>
+      <ul id={listId} className={`${look ? "" : "mt-1"} divide-y divide-line`} aria-label={say("What went wrong on this call")}>
         {visible.map((mistake) => {
           const fix = callMistakeFix(mistake.fix);
           return (
@@ -52,22 +53,22 @@ export function CallMistakesCard({
               className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2.5 first:pt-0 last:pb-0"
             >
               <p className="min-w-0 flex-1 basis-48 text-body text-ink [overflow-wrap:anywhere]">
-                {mistake.label}
+                {sayGiven(mistake.label)}
               </p>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 {turnsOnScreen.has(mistake.turn_idx) ? (
                   <button
                     type="button"
                     className={`${TEXT_ACTION_SM} -mx-2`}
-                    aria-label={`Show where it happened: ${mistake.label}`}
+                    aria-label={say("Show where it happened: {label}", { label: sayGiven(mistake.label) })}
                     onClick={() => jumpToTurn(mistake.turn_idx)}
                   >
-                    Show where
+                    {say("Show where")}
                   </button>
                 ) : null}
                 {mistake.fix === "in_script" && script ? (
                   <AskAssistant
-                    label="Fix in script"
+                    label={say("Fix in script")}
                     prompt={fixInScriptPrompt(script, mistake.label)}
                   />
                 ) : (
@@ -90,7 +91,7 @@ export function CallMistakesCard({
             aria-controls={listId}
             onClick={() => setAll((current) => !current)}
           >
-            {all ? "Show fewer" : `Show all ${mistakes.length}`}
+            {all ? say("Show fewer") : say("Show all {n}", { n: mistakes.length })}
           </button>
         ) : null}
       </div>

@@ -11,6 +11,7 @@ import { useDraftHold } from "@/components/draftHold";
 import { ScrollRegion } from "@/components/ui";
 import { useOpenInView } from "@/lib/useOpenInView";
 import { UnsavedRegistry } from "@/lib/useUnsavedGuard";
+import { say } from "@/lib/words/say";
 
 export type TabItem = {
   value: string;
@@ -226,7 +227,7 @@ export function Tabs({
   activation = "automatic",
   renderPanel,
   keepMounted = [],
-  label = "Tabs",
+  label = say("Tabs"),
   panelClassName = "",
   className = "",
   listClassName = "",

@@ -15,6 +15,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import clsx from "clsx";
+import { say } from "@/lib/words/say";
 
 export type GaugeBand = {
   /** The band applies from this score upward (inclusive). */
@@ -38,9 +39,9 @@ export type ReadinessFix = {
 
 /** Default bands for readiness; a screen may pass its own. */
 export const READINESS_BANDS: GaugeBand[] = [
-  { from: 0, label: "Needs work", tone: "danger" },
-  { from: 50, label: "Nearly there", tone: "warn" },
-  { from: 80, label: "Well set up", tone: "good" },
+  { from: 0, get label() { return say("Needs work"); }, tone: "danger" },
+  { from: 50, get label() { return say("Nearly there"); }, tone: "warn" },
+  { from: 80, get label() { return say("Well set up"); }, tone: "good" },
 ];
 
 const TONE_STROKE = { danger: "var(--danger)", warn: "var(--chart-warn)", good: "var(--brand)" } as const;
@@ -73,11 +74,11 @@ export function Gauge({
   value,
   label,
   bands = READINESS_BANDS,
-  pendingText = "No score yet",
+  pendingText = say("No score yet"),
   fixes,
-  fixesTitle = "What to fix",
+  fixesTitle = say("What to fix"),
   fixesHeadingLevel = 3,
-  allDoneText = "Nothing left to fix.",
+  allDoneText = say("Nothing left to fix."),
   pointsLabel = (p) => `+${p}`,
   size = 132,
   className,
@@ -102,7 +103,7 @@ export function Gauge({
               "aria-valuemin": 0,
               "aria-valuemax": 100,
               "aria-valuenow": score,
-              "aria-valuetext": `${score} out of 100, ${band?.label ?? ""}`,
+              "aria-valuetext": say("{value} out of 100{label}", { value: score, label: `, ${band?.label ?? ""}` }),
             })}
         className="relative shrink-0"
         style={{ width: size, height: size }}

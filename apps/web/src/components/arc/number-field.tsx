@@ -18,6 +18,7 @@ import clsx from "clsx";
 
 import { FIELD_GROUP } from "@/components/ui";
 import { plainDigits } from "@/lib/phoneNumber";
+import { say } from "@/lib/words/say";
 
 import { Field } from "./field";
 
@@ -65,9 +66,9 @@ export function NumberField({
   largeStep = step * 10,
   unit,
   optional = false,
-  decreaseLabel = (what) => `Decrease ${what}`,
-  increaseLabel = (what) => `Increase ${what}`,
-  clampedMessage = (limit) => `Kept to ${limit}, the limit here.`,
+  decreaseLabel = (what) => say("Decrease {what}", { what }),
+  increaseLabel = (what) => say("Increase {what}", { what }),
+  clampedMessage = (limit) => say("Kept to {limit}, the limit here.", { limit }),
   disabled = false,
   className,
 }: NumberFieldProps) {

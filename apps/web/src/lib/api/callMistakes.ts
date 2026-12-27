@@ -32,6 +32,7 @@ import { adminSession, confirmedAdminRequest } from "./operatorSession";
 import { apiRequest, type Session } from "./client";
 import { invalidateScript } from "./script";
 import type { components } from "./schema";
+import { say } from "@/lib/words/say";
 
 type Schemas = components["schemas"];
 
@@ -388,18 +389,18 @@ export const FIX_FOUND_BY_WORDS: Record<FleetFix["found_by"], string> = {
 type CallMistakeFix = CallMistake["fix"];
 
 const CALL_MISTAKE_FIX_WORDS: Record<CallMistakeFix, { words: string; tone: "ok" | "neutral" | "warn" }> = {
-  repaired: { words: "Fixed in your script", tone: "ok" },
-  repairing: { words: "Fixing it in your script", tone: "neutral" },
-  in_script: { words: "In your script", tone: "warn" },
-  agent_repaired: { words: "Fixed in your agent", tone: "ok" },
-  watching: { words: "Fix put in, watching calls", tone: "neutral" },
-  testing: { words: "Testing a fix", tone: "neutral" },
-  unseen: { words: "Watching calls", tone: "neutral" },
-  gone: { words: "Not seen since", tone: "ok" },
-  earlier: { words: "An older call", tone: "neutral" },
-  owner_question: { words: "Needs an answer from you", tone: "warn" },
-  needs_pip: { words: `Needs ${ASSISTANT_NAME} turned on`, tone: "warn" },
-  with_team: { words: "Our team is looking at it", tone: "neutral" },
+  repaired: { get words() { return say("Fixed in your script"); }, tone: "ok" },
+  repairing: { get words() { return say("Fixing it in your script"); }, tone: "neutral" },
+  in_script: { get words() { return say("In your script"); }, tone: "warn" },
+  agent_repaired: { get words() { return say("Fixed in your agent"); }, tone: "ok" },
+  watching: { get words() { return say("Fix put in, watching calls"); }, tone: "neutral" },
+  testing: { get words() { return say("Testing a fix"); }, tone: "neutral" },
+  unseen: { get words() { return say("Watching calls"); }, tone: "neutral" },
+  gone: { get words() { return say("Not seen since"); }, tone: "ok" },
+  earlier: { get words() { return say("An older call"); }, tone: "neutral" },
+  owner_question: { get words() { return say("Needs an answer from you"); }, tone: "warn" },
+  needs_pip: { get words() { return say("Needs {pip} turned on", { pip: ASSISTANT_NAME }); }, tone: "warn" },
+  with_team: { get words() { return say("Our team is looking at it"); }, tone: "neutral" },
 };
 
 /** What a list says beside a mistake on a call (`CallMistakeOut.fix`): who has it now. */

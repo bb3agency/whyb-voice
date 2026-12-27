@@ -21,6 +21,7 @@ import { useClientRealm } from "@/lib/api/session";
 import { DIRECTIONS, FOLLOW_UP, OUTCOMES } from "@/lib/callFilters";
 import { describeViewDays, endsToday } from "@/lib/viewDays";
 import { daysBetween } from "@/components/arc/ist-dates";
+import { say } from "@/lib/words/say";
 
 import { FacetPanel } from "./FacetPanel";
 
@@ -83,12 +84,12 @@ export function MoreFilters({
     (range): range is DateRange => range !== null && endsToday(range, today),
   );
   return (
-    <div role="group" aria-label="More filters" className="space-y-5 border-t border-line py-4">
+    <div role="group" aria-label={say("More filters")} className="space-y-5 border-t border-line py-4">
       {myUserId && (
         <div className="space-y-1">
-          <div role="group" aria-label="Filter by owner">
+          <div role="group" aria-label={say("Filter by owner")}>
             <FilterChip
-              label="Assigned to me"
+              label={say("Assigned to me")}
               active={assignedToMe}
               onClick={() => onAssignedToMe(!assignedToMe)}
             />
@@ -97,7 +98,7 @@ export function MoreFilters({
               cannot match, because leads are owned by the client's own team. */}
           {impersonating && (
             <p className="text-meta text-ink-muted">
-              Operator view: no leads are yours.
+              {"Operator view: no leads are yours."}
             </p>
           )}
         </div>
@@ -116,7 +117,7 @@ export function MoreFilters({
       {order ? (
         <div className="flex flex-wrap items-center gap-2 text-meta text-ink-muted">
           <span aria-hidden className="shrink-0">
-            Order
+            {say("Order")}
           </span>
           {order}
         </div>
@@ -133,12 +134,12 @@ export function MoreFilters({
         session={session}
         useSave={useSaveView}
         useRemove={useDeleteView}
-        allLabel="Everyone (no view)"
+        allLabel={say("Everyone (no view)")}
         describe={(view) => describeLeadView(view.filters)}
         notice={staleNotice}
         rollingNote={
           moving.length
-            ? `saved as the last ${moving.map((range) => daysBetween(range.start, range.end)).join(" and ")} days, so it stays up to date`
+            ? say("saved as the last {join} days, so it stays up to date", { join: moving.map((range) => daysBetween(range.start, range.end)).join(" and ") })
             : null
         }
       />
@@ -151,27 +152,32 @@ export function MoreFilters({
 function staleNotice(view: SavedView): string | null {
   const lost = [...view.stale_filter_keys, ...view.stale_column_keys];
   if (!lost.length) return null;
-  return `Skipping removed fields: ${lost.join(", ")}. Update “${view.name}” to drop them.`;
+  return say("Skipping removed fields: {join}. Update “{name}” to drop them.", { join: lost.join(", "), name: view.name });
 }
 
 /** "came in the last 7 days, last call missed, not marked done" — the call half of a view. */
 export function describeLeadView(filters: SavedViewFilters): string | null {
   const parts: string[] = [];
   const created = describeViewDays(filters.created);
-  if (created) parts.push(`leads that came in ${created}`);
+  if (created) parts.push(say("leads that came in {when}", { when: created }));
   const lastCall = describeViewDays(filters.last_call);
-  if (lastCall) parts.push(`last called ${lastCall}`);
+  if (lastCall) parts.push(say("last called {when}", { when: lastCall }));
   const outcome = OUTCOMES.find((o) => o.value === filters.last_outcome);
-  if (outcome) parts.push(`last call ended: ${outcome.label.toLowerCase()}`);
+  if (outcome) parts.push(say("last call ended: {how}", { how: outcome.label.toLowerCase() }));
   const direction = DIRECTIONS.find((d) => d.value === filters.direction);
-  if (direction) parts.push(`${direction.label.toLowerCase()} calls`);
+  if (direction) parts.push(say("{which} calls", { which: direction.label.toLowerCase() }));
   const followUp = FOLLOW_UP.find((f) => f.value === filters.follow_up);
   if (followUp) parts.push(followUp.label.toLowerCase());
-  if (filters.callback_open === true) parts.push("a call-back waiting");
-  if (filters.callback_open === false) parts.push("no call-back waiting");
-  if (filters.test_calls === false) parts.push("no test calls");
+  if (filters.callback_open === true) parts.push(say("a call-back waiting"));
+  if (filters.callback_open === false) parts.push(say("no call-back waiting"));
+  if (filters.test_calls === false) parts.push(say("no test calls"));
   for (const c of filters.captured ?? []) parts.push(`${c.key.replaceAll("_", " ")} ${c.op} “${c.value}”`);
   return parts.length ? parts.join(", ") : null;
+}
+
+/** "Budget contains “20 lakh”": one filter on what people told the agent. */
+export function capturedWords(detail: string, { op, value }: { op: string; value: string }): string {
+  return op === "equals" ? say("{detail} is “{value}”", { detail, value }) : say("{detail} contains “{value}”", { detail, value });
 }
 
 /** The details this account captures, from a lens list response, for "Detail contains". */
@@ -230,44 +236,44 @@ function CallFilters({
   const today = istDateStamp();
   return (
     <div className="space-y-3">
-      <div role="group" aria-label="Filter by when and by calls" className="grid grid-cols-2 items-end gap-3 sm:grid-cols-4">
+      <div role="group" aria-label={say("Filter by when and by calls")} className="grid grid-cols-2 items-end gap-3 sm:grid-cols-4">
         <DateRangePicker
-          label="Came in"
+          label={say("Came in")}
           value={created}
           onChange={onCreated}
           max={today}
-          placeholder="Any time"
-          clearLabel="Show leads from any time"
+          placeholder={say("Any time")}
+          clearLabel={say("Show leads from any time")}
           className="min-w-0"
         />
         <DateRangePicker
-          label="Last called"
+          label={say("Last called")}
           value={lastCall}
           onChange={onLastCall}
           max={today}
-          placeholder="Any time"
-          clearLabel="Show leads called at any time"
+          placeholder={say("Any time")}
+          clearLabel={say("Show leads called at any time")}
           className="min-w-0"
         />
         <Choice
-          label="Last call ended"
+          label={say("Last call ended")}
           value={lastOutcome}
           options={OUTCOMES}
           onChange={(next) => onLastOutcome(next)}
         />
         <Choice
-          label="Which way"
+          label={say("Which way")}
           value={direction}
           options={DIRECTIONS}
           onChange={(next) => onDirection(DIRECTIONS.find((d) => d.value === next)?.value)}
         />
         <Choice
-          label="Marked done"
+          label={say("Marked done")}
           value={followUp}
           options={FOLLOW_UP}
           onChange={(next) => onFollowUp(FOLLOW_UP.find((f) => f.value === next)?.value)}
         />
-        <Field label="Call-back">
+        <Field label={say("Call-back")}>
           {(control) => (
             <select
               {...control}
@@ -275,13 +281,13 @@ function CallFilters({
               onChange={(e) => onCallbackOpen(e.target.value === "" ? undefined : e.target.value === "true")}
               className={FIELD}
             >
-              <option value="">Any</option>
-              <option value="true">Waiting</option>
-              <option value="false">None waiting</option>
+              <option value="">{say("Any")}</option>
+              <option value="true">{say("Waiting")}</option>
+              <option value="false">{say("None waiting")}</option>
             </select>
           )}
         </Field>
-        <Field label="Test calls">
+        <Field label={say("Test calls")}>
           {(control) => (
             <select
               {...control}
@@ -289,8 +295,8 @@ function CallFilters({
               onChange={(e) => onTestCalls(e.target.value === "include")}
               className={FIELD}
             >
-              <option value="include">Include</option>
-              <option value="leave_out">Leave out</option>
+              <option value="include">{say("Include")}</option>
+              <option value="leave_out">{say("Leave out")}</option>
             </select>
           )}
         </Field>
@@ -320,7 +326,7 @@ function Choice({
           onChange={(e) => onChange(e.target.value || undefined)}
           className={FIELD}
         >
-          <option value="">Any</option>
+          <option value="">{say("Any")}</option>
           {options.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
@@ -358,17 +364,17 @@ function CapturedFilters({
   return (
     <div className="space-y-2">
       {captured.length > 0 && (
-        <ul aria-label="Detail filters" className="flex flex-wrap gap-2">
+        <ul aria-label={say("Detail filters")} className="flex flex-wrap gap-2">
           {captured.map((c, index) => (
             <li key={`${c.key}-${index}`}>
               <button
                 type="button"
                 onClick={() => onCaptured(captured.filter((_, i) => i !== index))}
-                aria-label={`Remove filter: ${labelOf(c.key)} contains ${c.value}`}
+                aria-label={say("Remove filter: {key} contains {value}", { key: labelOf(c.key), value: c.value })}
                 className="press inline-flex max-w-full items-center gap-1.5 rounded-full border border-ink bg-ink/[0.06] px-3 py-1.5 text-xs font-emphasis text-ink touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
               >
                 <span className="min-w-0 text-left [overflow-wrap:anywhere]">
-                  {labelOf(c.key)} {c.op === "equals" ? "is" : "contains"} “{c.value}”
+                  {capturedWords(labelOf(c.key), c)}
                 </span>
                 <X aria-hidden className="h-3 w-3 shrink-0" />
               </button>
@@ -389,7 +395,7 @@ function CapturedFilters({
           }}
         >
           {/* Two columns: a business's own words were cut under the arrow. */}
-          <Field label="Detail" className="col-span-2">
+          <Field label={say("Detail")} className="col-span-2">
             {(control) => (
                 <select {...control} value={chosenKey} onChange={(e) => setKey(e.target.value)} className={FIELD}>
                   {fields.map((f) => (
@@ -400,7 +406,7 @@ function CapturedFilters({
                 </select>
             )}
           </Field>
-          <Field label="Contains">
+          <Field label={say("Contains")}>
             {(control) => (
                 <input
                   {...control}
@@ -413,7 +419,7 @@ function CapturedFilters({
             )}
           </Field>
           <button type="submit" disabled={!value.trim()} className={`${SECONDARY_BUTTON} justify-self-start`}>
-            Add filter
+            {say("Add filter")}
           </button>
         </form>
       )}

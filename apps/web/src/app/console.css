@@ -6,3 +6,11 @@
 @layer theme, base, components, site, utilities;
 @import "tailwindcss";
 @import "./globals.css";
+
+/* An account that reads Telugu opens on the frame alone, never on its English words
+   (`lib/words/kept`). */
+html[data-words-wait] span[data-frame-words],
+html[data-words-wait] [data-frame-words] > [data-slot="page-top"],
+html[data-words-wait] [data-frame-words] [data-slot="tabs-shape"] {
+  visibility: hidden;
+}

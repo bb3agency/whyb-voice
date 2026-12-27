@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { formatDuration } from "@/components/ui";
 import { serverNow } from "@/lib/serverClock";
+import { say } from "@/lib/words/say";
 
 import { LiveDot } from "./liveCalls";
 
@@ -44,11 +45,11 @@ export function LiveCallPanel({
       <div className="flex items-center justify-between gap-3">
         <h2 id="live-call-heading" className="flex items-center gap-2 text-sm font-semibold text-ink">
           <LiveDot />
-          Live call{agentName ? ` with ${agentName}` : ""}
+          {agentName ? say("Live call with {agentName}", { agentName }) : say("Live call")}
         </h2>
         {elapsed !== null && (
           <span className="text-[0.8125rem] tabular-nums text-ink-muted">
-            <span className="sr-only">Running for </span>
+            <span className="sr-only">{say("Running for")}{" "}</span>
             {formatDuration(elapsed)}
           </span>
         )}

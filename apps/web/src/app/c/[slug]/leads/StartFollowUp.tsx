@@ -16,6 +16,7 @@ import {
   type FollowUpSummaryOut,
 } from "@/lib/api/followUps";
 import type { LeadLens } from "@/lib/api/leads";
+import { say, sayCount } from "@/lib/words/say";
 
 import type { BulkSelection } from "./BulkActionBar";
 import { useBulkConfirm } from "./useBulkConfirm";
@@ -75,7 +76,7 @@ export function StartFollowUp({
   useEffect(() => resetStart(), [selection, resetStart]);
 
   const chosen = startable.find((item) => item.id === chosenId) ?? startable[0];
-  const noun = count === 1 ? "person" : "people";
+  const noun = sayCount(count ?? 0, "person", "people");
 
   // More than one request starts is not refused: the server approves a plan and a worker
   // starts them in batches, which the plan card below follows.
@@ -99,7 +100,7 @@ export function StartFollowUp({
   return (
     <>
       <select
-        aria-label="Follow-up"
+        aria-label={say("Follow-up")}
         value={chosen?.id ?? ""}
         onChange={(event) => setChosenId(event.target.value)}
         // As the campaign picker: its name whole on a phone.
@@ -117,15 +118,15 @@ export function StartFollowUp({
         title={startReason ?? undefined}
         onClick={ask}
       >
-        {count === undefined ? "Start for these people" : `Start for ${formatCount(count)} ${noun}`}
+        {count === undefined ? say("Start for these people") : say("Start for {count} {noun}", { count: formatCount(count), noun })}
       </ActionButton>
 
       {confirming && chosen && count !== undefined ? (
         <ConfirmDialog
-          title={`Start “${chosen.name}” for ${formatCount(count)} ${noun}?`}
-          confirmLabel={`Start for ${formatCount(count)}`}
+          title={say("Start “{name}” for {count} {noun}?", { name: chosen.name, count: formatCount(count), noun })}
+          confirmLabel={say("Start for {count}", { count: formatCount(count) })}
           tone="primary"
-          pendingLabel="Starting…"
+          pendingLabel={say("Starting…")}
           status={feedback.status}
           confirmDisabled={!armed}
           error={start.error}
@@ -133,11 +134,11 @@ export function StartFollowUp({
           onConfirm={run}
         >
           <p className="font-emphasis text-ink">
-            {selection.wholeQuery ? "Everyone matching, not just this page." : "The people you ticked."}
+            {selection.wholeQuery ? say("Everyone matching, not just this page.") : say("The people you ticked.")}
           </p>
-          <p>Calls keep to your calling hours.</p>
-          <p>Anyone already in it is skipped.</p>
-          {batched && <p>{`They start in batches of ${FOLLOW_UP_START_MAX}; you can follow them here.`}</p>}
+          <p>{say("Calls keep to your calling hours.")}</p>
+          <p>{say("Anyone already in it is skipped.")}</p>
+          {batched && <p>{say("They start in batches of {followUpStartMax}; you can follow them here.", { followUpStartMax: FOLLOW_UP_START_MAX })}</p>}
           {gate}
         </ConfirmDialog>
       ) : null}
@@ -166,16 +167,16 @@ export function StartedNotice({
       action={
         <span className="flex flex-wrap gap-x-3">
           <Link href={href(`/c/${slug}/follow-ups/${followUp.id}`)} className={TEXT_ACTION}>
-            Open it
+            {say("Open it")}
           </Link>
           <button type="button" onClick={onDismiss} className={`${TEXT_ACTION} touch:min-h-11`}>
-            Dismiss
+            {say("Dismiss")}
           </button>
         </span>
       }
     >
-      Started “{followUp.name}” for {formatCount(result.started)}
-      {result.skipped > 0 ? ` · ${formatCount(result.skipped)} already in it or cannot start` : ""}
+      {say("Started “{followUp}” for {n}", { followUp: followUp.name, n: formatCount(result.started) })}
+      {result.skipped > 0 ? ` · ${say("{skipped} already in it or cannot start", { skipped: formatCount(result.skipped) })}` : ""}
     </NoticeBox>
   );
 }

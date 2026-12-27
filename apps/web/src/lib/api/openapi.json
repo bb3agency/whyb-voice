@@ -7786,6 +7786,42 @@
         "title": "ApiKeysOut",
         "type": "object"
       },
+      "AppLanguageIn": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "enum": [
+              "en-IN",
+              "te-IN"
+            ],
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "language"
+        ],
+        "title": "AppLanguageIn",
+        "type": "object"
+      },
+      "AppLanguageOut": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "enum": [
+              "en-IN",
+              "te-IN"
+            ],
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "language"
+        ],
+        "title": "AppLanguageOut",
+        "type": "object"
+      },
       "AppliedHoursOut": {
         "additionalProperties": false,
         "properties": {
@@ -54623,6 +54659,21 @@
       "OrganizationOut": {
         "additionalProperties": false,
         "properties": {
+          "app_language": {
+            "anyOf": [
+              {
+                "enum": [
+                  "en-IN",
+                  "te-IN"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Language"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -140432,6 +140483,45 @@
           "ops"
         ],
         "x-whyb-permission": "ops:manage"
+      }
+    },
+    "/v1/organization/app-language": {
+      "put": {
+        "description": "English for every account until its owner chooses another; what is written about its calls moves to the same language. What is in force is `organization.app_language` of `GET /v1/me`, which is null for an account with no choice of one.",
+        "operationId": "set_app_language_v1_organization_app_language_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppLanguageIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppLanguageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Choose the language this account's screens are in",
+        "tags": [
+          "tenancy"
+        ],
+        "x-whyb-permission": "org:manage"
       }
     },
     "/v1/organization/call-handling": {

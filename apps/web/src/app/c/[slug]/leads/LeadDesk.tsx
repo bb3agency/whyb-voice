@@ -15,6 +15,7 @@ import { leadNextStep } from "@/lib/leadLabels";
 import { stageResult } from "@/lib/resultTone";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { useStageLabel, useStageLabels } from "@/lib/api/leadStages";
+import { say } from "@/lib/words/say";
 
 import { RowFailure } from "./RowFailure";
 import { LastCallChip } from "./LastCallChip";
@@ -65,7 +66,7 @@ export function LeadDesk(props: DeskProps) {
   if (phone) return <DeskColumn {...props} stage={props.phoneStage} />;
 
   return (
-    <ScrollRegion label={`${nouns.Leads} by stage`} className="relative overscroll-x-contain pb-2">
+    <ScrollRegion label={say("{Leads} by stage", { Leads: nouns.Leads })} className="relative overscroll-x-contain pb-2">
       <div className="grid min-w-[70rem] auto-cols-[minmax(0,1fr)] grid-flow-col gap-3">
         {STATUSES.map((s) => (
           <DeskColumn key={s} {...props} stage={s} />
@@ -129,11 +130,11 @@ function DeskColumn({
       <div className="min-h-24 flex-1 space-y-2">
         {/* A later read that failed leaves the people already here; the page says it once. */}
         {column.error && !answer ? (
-          <ProblemNotice what="This stage did not load." error={column.error} onRetry={() => void column.refetch()} />
+          <ProblemNotice what={say("This stage did not load.")} error={column.error} onRetry={() => void column.refetch()} />
         ) : !answer ? (
-          <Skeleton rows={2} label={`Loading ${stageLabel(stage)}`} />
+          <Skeleton rows={2} label={say("Loading {stage}", { stage: stageLabel(stage) })} />
         ) : answer.items.length === 0 ? (
-          <p className="px-1 py-3 text-meta text-ink-faint">Nobody here.</p>
+          <p className="px-1 py-3 text-meta text-ink-faint">{say("Nobody here.")}</p>
         ) : (
           <ul className="space-y-2">
             {answer.items.map((lead) => (
@@ -152,7 +153,7 @@ function DeskColumn({
         )}
         {answer && total !== undefined && total > answer.items.length && answer.items.length > 0 && (
           <button type="button" className={`${TEXT_ACTION} mx-1`} onClick={() => onOpenStage(stage)}>
-            See all {formatCount(total)} in the table
+            {say("See all {total} in the table", { total: formatCount(total) })}
           </button>
         )}
       </div>
@@ -203,7 +204,7 @@ function DeskCard({
       <dl className="mt-1 space-y-0.5 text-meta">
         {outcome && (
           <div className="flex gap-1">
-            <dt className="sr-only">Last call</dt>
+            <dt className="sr-only">{say("Last call")}</dt>
             <dd>
               <LastCallChip lead={lead} />
             </dd>
@@ -212,13 +213,13 @@ function DeskCard({
         {need !== "—" && (
           // One run of words: a long name for the detail, in a box of its own, ran out over the next stage.
           <div className="line-clamp-2 [overflow-wrap:anywhere]" title={`${needLabel ?? "Wants"}: ${need}`}>
-            <dt className="inline text-ink-faint">{needLabel ?? "Wants"}: </dt>
+            <dt className="inline text-ink-faint">{needLabel ?? say("Wants")}: </dt>
             <dd className="inline text-ink">{need}</dd>
           </div>
         )}
         {next && (
           <div className="flex gap-1">
-            <dt className="sr-only">Next</dt>
+            <dt className="sr-only">{say("Next")}</dt>
             <dd className={lead.next_callback_at ? "text-ink" : "text-ink-muted"}>{next}</dd>
           </div>
         )}
@@ -227,14 +228,14 @@ function DeskCard({
         <StageChipSelect
           value={lead.status}
           labels={stageLabels}
-          label={`Move ${name} to another stage`}
+          label={say("Move {name} to another stage", { name })}
           disabled={saving || readOnly}
           onChange={(next) => rows.edit(lead.id, { status: next })}
         />
         {saving && (
           <span className="inline-flex items-center gap-1 text-meta text-ink-faint">
             <LoaderCircle aria-hidden className="size-3.5 motion-safe:animate-spin" />
-            Moving…
+            {say("Moving…")}
           </span>
         )}
       </div>

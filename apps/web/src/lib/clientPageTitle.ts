@@ -10,14 +10,15 @@ import { clientNavigation, inAccountWords } from "./clientNav";
 import { lookup } from "./lookup";
 import { currentNavItem } from "./nav";
 import { placeOnScreen } from "./placeTabs";
+import { say } from "@/lib/words/say";
 
 /** Screens reached from a flow rather than the sidebar, by the path segment after the slug. */
 const UNLISTED: Readonly<Record<string, string>> = {
-  "go-live": "Go live",
+  get "go-live"() { return say("Go live"); },
   // The Help menu's pages (W12.3): reached from the header, not the sidebar.
-  help: "How WHYB Voice works",
+  get help() { return say("How WHYB Voice works"); },
   // Opened from the person's name at the foot of the sidebar.
-  account: "Your account",
+  get account() { return say("Your account"); },
 };
 
 /**
@@ -39,6 +40,6 @@ export function clientPageTitle(slug: string, pathname: string, nouns?: LeadNoun
   const items = (nouns ? inAccountWords(groups, slug, nouns) : groups).flatMap((group) => group.items);
   const item = currentNavItem(items, pathname);
   // Every path starts with the dashboard's, so an address no screen has would be called by its name.
-  if (item?.href === `/c/${slug}` && pathname.startsWith(`/c/${slug}/`)) return "Page not found";
-  return item?.label ?? "Dashboard";
+  if (item?.href === `/c/${slug}` && pathname.startsWith(`/c/${slug}/`)) return say("Page not found");
+  return item?.label ?? say("Dashboard");
 }

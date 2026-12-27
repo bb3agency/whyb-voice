@@ -45,6 +45,7 @@ import { onlineManager, useQueryClient } from "@tanstack/react-query";
 import { Hourglass, WifiOff } from "lucide-react";
 
 import { NoticePill } from "@/components/noticePill";
+import { say } from "@/lib/words/say";
 
 /** Whether this browser can currently reach the network, as query-core believes it. */
 export function useOnline(): boolean {
@@ -66,7 +67,7 @@ export function useOnline(): boolean {
 export function OfflineBanner() {
   const online = useOnline();
   if (online) return null;
-  return <NoticePill icon={WifiOff} tone="stop" title="No internet" brief="Your changes will not save until you reconnect" />;
+  return <NoticePill icon={WifiOff} tone="stop" title={say("No internet")} brief={say("Your changes will not save until you reconnect")} />;
 }
 
 /** How long a first read may be out before the page says so. */
@@ -102,5 +103,5 @@ export function SlowBanner() {
     return () => window.clearInterval(timer);
   }, [client]);
   if (!slow || !online) return null;
-  return <NoticePill icon={Hourglass} tone="look" title="Taking longer than usual" brief="Check your internet. We are still trying" />;
+  return <NoticePill icon={Hourglass} tone="look" title={say("Taking longer than usual")} brief={say("Check your internet. We are still trying")} />;
 }

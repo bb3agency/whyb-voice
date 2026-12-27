@@ -4,6 +4,7 @@ import { Section } from "@/components/console/section";
 import { ScrollRegion, formatDecimal } from "@/components/ui";
 import { useLook } from "@/lib/look";
 import type { CallDetail } from "@/lib/api/client";
+import { say } from "@/lib/words/say";
 
 /**
  * "How the call went": the voice platform's own figures for the call.
@@ -21,7 +22,7 @@ import type { CallDetail } from "@/lib/api/client";
  */
 
 /** The card's title, which its error boundary on the call screen names too. */
-export const QUALITY_TITLE = "How the call went";
+export const QUALITY_TITLE = () => say("How the call went");
 
 type Quality = NonNullable<CallDetail["quality"]>;
 type Signal = CallDetail["signals"][number];
@@ -105,7 +106,7 @@ function operatorFigures(q: Quality): Row[] {
     { label: "Of which thinking (typical)", value: seconds(q.first_token_ms_median) },
     { label: "Replies that looked up knowledge", value: count(q.knowledge_turns) },
     { label: "Replies that needed a lookup", value: count(q.lookups_needed) },
-    { label: WHEN_NEEDED, value: whenNeeded(q) },
+    { label: WHEN_NEEDED(), value: whenNeeded(q) },
     {
       label: "Long silences",
       value:
@@ -125,8 +126,8 @@ function operatorFigures(q: Quality): Row[] {
   ];
 }
 
-const WHEN_NEEDED = "Answered from your information";
-const NONE_NEEDED = "No reply needed a lookup";
+const WHEN_NEEDED = () => say("Answered from your information");
+const NONE_NEEDED = () => say("No reply needed a lookup");
 
 /**
  * Of the replies that needed a lookup, how many had one. The platform counts lookups per
@@ -140,8 +141,8 @@ function whenNeeded(q: Quality): string | null {
   const high = q.lookups_needed_done_max;
   if (needed === null || needed === undefined || needed === 0) return null;
   if (low === null || low === undefined || high === null || high === undefined) return null;
-  if (low === high) return `${low} of ${needed}`;
-  return low === 0 ? `Up to ${high} of ${needed}` : `${low} to ${high} of ${needed}`;
+  if (low === high) return say("{low} of {needed}", { low, needed });
+  return low === 0 ? say("Up to {high} of {needed}", { high, needed }) : say("{low} to {high} of {needed}", { low, high, needed });
 }
 
 function noneNeeded(q: Quality): boolean {
@@ -152,13 +153,13 @@ function noneNeeded(q: Quality): boolean {
 function atLeast(q: Quality): string | null {
   const low = q.lookups_needed_done_min;
   const high = q.lookups_needed_done_max;
-  return low && high && low < high && q.lookups_needed ? `At least ${low} of ${q.lookups_needed}` : whenNeeded(q);
+  return low && high && low < high && q.lookups_needed ? say("At least {low} of {needed}", { low, needed: q.lookups_needed }) : whenNeeded(q);
 }
 
 function clientFigures(q: Quality): Row[] {
   return [
-    { label: "Typical wait for an answer", value: seconds(q.answer_ms_median) },
-    { label: WHEN_NEEDED, value: atLeast(q) },
+    { label: say("Typical wait for an answer"), value: seconds(q.answer_ms_median) },
+    { label: WHEN_NEEDED(), value: atLeast(q) },
   ];
 }
 
@@ -246,7 +247,7 @@ export function CallQualityCard({
     return null;
   }
   return (
-    <Section title={QUALITY_TITLE} panel={Boolean(look)}>
+    <Section title={QUALITY_TITLE()} panel={Boolean(look)}>
       {problems.length > 0 && (
         <ul aria-label="Problems on this call" className="mb-3 space-y-1 text-body text-ink">
           {problems.map((p) => (
@@ -255,7 +256,7 @@ export function CallQualityCard({
         </ul>
       )}
       {rows.length > 0 && <Figures rows={rows} />}
-      {nothingNeeded && <p className="mt-1 text-meta text-ink-muted">{NONE_NEEDED}.</p>}
+      {nothingNeeded && <p className="mt-1 text-meta text-ink-muted">{NONE_NEEDED()}.</p>}
       {turns.length > 0 && <TurnTable turns={turns} />}
       {notes.length > 0 && (
         <ul aria-label="Noted on this call" className="mt-3 space-y-1 text-meta text-ink-muted">

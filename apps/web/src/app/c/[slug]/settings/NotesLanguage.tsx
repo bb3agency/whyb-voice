@@ -31,7 +31,7 @@ export function NotesLanguageRow() {
       title="Language of notes"
       tone="settings"
       icon={Languages}
-      value={<RowValue>{held ? notesLanguageName(held) : read.isError ? NOT_LOADED : null}</RowValue>}
+      value={<RowValue>{held ? notesLanguageName(held) : read.isError ? NOT_LOADED() : null}</RowValue>}
     >
       {held ? (
         <div className="space-y-3">

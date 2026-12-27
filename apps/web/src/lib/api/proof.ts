@@ -10,6 +10,7 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 
 import { languageName } from "@/lib/callReview";
+import { say } from "@/lib/words/say";
 
 import { adminSession } from "./operatorSession";
 import { apiRequest, type Session } from "./client";
@@ -97,7 +98,7 @@ export function useSetDailySummary(session: Session) {
 
 /** A roll-up's language key as a name: "te-IN" → "Telugu", `unknown` → "Language not known". */
 export function speedLanguageName(key: string): string {
-  if (key === UNKNOWN_LANGUAGE) return "Language not known";
+  if (key === UNKNOWN_LANGUAGE) return say("Language not known");
   return languageName(key) ?? key;
 }
 

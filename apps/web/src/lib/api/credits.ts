@@ -66,6 +66,7 @@ import { paidKey } from "./paidStatus";
 import { trialKey } from "./trials";
 
 import type { components } from "./schema";
+import { say } from "@/lib/words/say";
 
 type Schemas = components["schemas"];
 
@@ -163,12 +164,12 @@ export type CreditReason = "topup" | "usage" | "adjustment" | "refund" | "grant"
 
 /** What an entry IS, for the operator reading the ledger. */
 export const CREDIT_REASON_LABEL: Record<CreditReason, string> = {
-  topup: "Payment recorded",
-  usage: "Calls",
-  adjustment: "Correction",
-  refund: "Refund",
-  grant: "Credit we gave",
-  bonus: "Pack bonus",
+  get topup() { return say("Payment recorded"); },
+  get usage() { return say("Calls"); },
+  get adjustment() { return say("Correction"); },
+  get refund() { return say("Refund"); },
+  get grant() { return say("Credit we gave"); },
+  get bonus() { return say("Pack bonus"); },
 };
 
 /**
@@ -186,21 +187,21 @@ export function creditReasonLabel(reason: string): string {
  * names itself in its reference (`RENTAL_REF_PREFIX`, `OVERAGE_REF_PREFIX`, `refund_hold.py`,
  * `disputes.py`, `CREDIT_EXPIRY_REF_PREFIX`, `LOT_REPRICE_REF_PREFIX`).
  */
-const ENTRY_KINDS: readonly (readonly [prefix: string, words: string])[] = [
-  ["number_rental:", "Number rent"],
-  ["ai_assist:", "Extra AI help"],
-  ["refund_hold:", "Set aside for a refund"],
-  ["refund_hold_release:", "Refund set-aside ended"],
-  ["dispute_hold:", "Set aside for a dispute"],
-  ["dispute_release:", "Dispute set-aside ended"],
-  ["credit_expiry:", "Credit that lapsed"],
-  ["lot_rates:", "Held credit priced again"],
+const ENTRY_KINDS: readonly (readonly [prefix: string, words: () => string])[] = [
+  ["number_rental:", () => say("Number rent")],
+  ["ai_assist:", () => say("Extra AI help")],
+  ["refund_hold:", () => say("Set aside for a refund")],
+  ["refund_hold_release:", () => say("Refund set-aside ended")],
+  ["dispute_hold:", () => say("Set aside for a dispute")],
+  ["dispute_release:", () => say("Dispute set-aside ended")],
+  ["credit_expiry:", () => say("Credit that lapsed")],
+  ["lot_rates:", () => say("Held credit priced again")],
 ];
 
 export function entryLabel(entry: Pick<LedgerEntry, "reason" | "ref">): string {
   const kind = ENTRY_KINDS.find(([prefix]) => entry.ref?.startsWith(prefix));
-  if (kind) return kind[1];
-  return entry.reason === "usage" ? "Call" : creditReasonLabel(entry.reason);
+  if (kind) return kind[1]();
+  return entry.reason === "usage" ? say("Call") : creditReasonLabel(entry.reason);
 }
 
 /**

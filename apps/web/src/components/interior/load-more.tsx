@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import { motion, useReducedMotion } from "motion/react";
+import { say } from "@/lib/words/say";
 
 const CROSSFADE = { type: "spring", stiffness: 260, damping: 34, mass: 0.8 } as const;
 const INSTANT = { duration: 0 } as const;
@@ -229,10 +230,10 @@ function SpinnerMark({ spinning }: { spinning: boolean }) {
 export type LoadMoreLabels = Record<LoadMoreStatus, string>;
 
 const DEFAULT_LABELS: LoadMoreLabels = {
-  idle: "Load more",
-  loading: "Loading",
-  error: "This did not load. Try again",
-  end: "You’re all caught up",
+  get idle() { return say("Load more"); },
+  get loading() { return say("Loading"); },
+  get error() { return say("This did not load. Try again"); },
+  get end() { return say("You’re all caught up"); },
 };
 
 const ORDER: LoadMoreStatus[] = ["idle", "loading", "error", "end"];

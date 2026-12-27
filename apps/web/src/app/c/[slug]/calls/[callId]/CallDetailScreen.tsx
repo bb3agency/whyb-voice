@@ -33,6 +33,7 @@ import { useBusinessCapabilities } from "@/lib/businessCapabilities";
 import { useLook } from "@/lib/look";
 import { createPlayhead } from "@/lib/playhead";
 import { useMediaQuery } from "@/lib/useMediaQuery";
+import { say } from "@/lib/words/say";
 
 import { RecordLoading } from "../../ClientPageTop";
 import { fixDestination } from "../../campaigns/blockerCopy";
@@ -207,11 +208,11 @@ export function CallDetailScreen({
    * while impersonating" (D-22): D-587 made `leads:dispatch` writable in a view-as
    * session, so an operator now gets a working button and an audit row naming them.
    */
-  const write = useWriteAccess(session, "leads:dispatch", "call them back");
+  const write = useWriteAccess(session, "leads:dispatch", say("call them back"));
   // The save's own permission (`POST /v1/calls/{call_id}/test-case`), which Pip's
   // `call_test_prepare` also holds (D-822).
-  const testWrite = useWriteAccess(session, "agents:write", "save a call as a test");
-  const englishWrite = useActAccess(session, "org:manage", "billing.ai_assist", "prepare the English of a call");
+  const testWrite = useWriteAccess(session, "agents:write", say("save a call as a test"));
+  const englishWrite = useActAccess(session, "org:manage", "billing.ai_assist", say("prepare the English of a call"));
   const retryEnglish = useRetryEnglish(session, callId);
   // Its failure is drawn in the transcript card, beside the control that asked.
   useActionFeedback(retryEnglish, { errorDisplay: "inline" });
@@ -237,9 +238,9 @@ export function CallDetailScreen({
     dialerFor: () => (dialer ? { id: dialer.id, name: dialer.name } : null),
     noDialerReason:
       agents.error != null
-        ? "Your agents did not load. Reload to call."
+        ? say("Your agents did not load. Reload to call.")
         : !agents.data
-          ? "Checking your agents…"
+          ? say("Checking your agents…")
           : undefined,
   });
   /**
@@ -262,7 +263,7 @@ export function CallDetailScreen({
     raw.mutate();
   };
   const wayBack = useWayBack();
-  const back = wayBack ?? { href: href(`/c/${slug}/calls`), label: "All calls" };
+  const back = wayBack ?? { href: href(`/c/${slug}/calls`), label: say("All calls") };
   // Shared between the two panels: the player publishes where it is, the transcript
   // reads it to highlight the turn being spoken and writes back when a turn is clicked.
   const playerRef = useRef<CallAudioPlayerHandle>(null);
@@ -395,7 +396,7 @@ export function CallDetailScreen({
   // call inside a campaign's list, which stays as it was.
   const look = Boolean(useLook()) && !embedded;
   const toasts = useToast();
-  const header = embedded ? null : look ? <PageTop back={back} title="This call" /> : <PageHeader back={back} />;
+  const header = embedded ? null : look ? <PageTop back={back} title={say("This call")} /> : <PageHeader back={back} />;
 
   if (call.isLoading)
     return look ? <RecordLoading list="calls" /> : <CallDetailSkeleton />;
@@ -408,7 +409,7 @@ export function CallDetailScreen({
         {header}
         <Panel>
           <ProblemNotice
-            what={look ? "This call did not load." : undefined}
+            what={look ? say("This call did not load.") : undefined}
             error={call.error}
             onRetry={() => void call.refetch()}
           />
@@ -423,14 +424,14 @@ export function CallDetailScreen({
     const missing = (
       <NoticeBox
         tone="neutral"
-        title="This call did not load"
+        title={say("This call did not load")}
         action={
           <span className="flex flex-wrap gap-2">
             <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => void call.refetch()}>
-              Try again
+              {say("Try again")}
             </button>
             <Link href={href(`/c/${slug}/calls`)} className={SECONDARY_BUTTON_SM}>
-              Back to calls
+              {say("Back to calls")}
             </Link>
           </span>
         }
@@ -458,7 +459,7 @@ export function CallDetailScreen({
 
   const leadHref = detail.lead_id ? href(`/c/${slug}/leads/${detail.lead_id}`) : null;
   const leadName = detail.lead_name?.trim();
-  const leadLabel = leadName ? `Open ${leadName}'s lead` : "Open the lead";
+  const leadLabel = leadName ? say("Open {leadName}'s lead", { leadName }) : say("Open the lead");
 
   const live = isLive(detail);
   const viewing = Boolean(session.impersonateOrg);
@@ -466,18 +467,18 @@ export function CallDetailScreen({
     const copied = await copyText(`${window.location.origin}/c/${slug}/calls/${callId}`);
     toasts.toast(
       copied
-        ? { kind: "success", title: "Link copied", description: "Opens only for people on your team." }
-        : { kind: "error", title: "The link was not copied" },
+        ? { kind: "success", title: say("Link copied"), description: say("Opens only for people on your team.") }
+        : { kind: "error", title: say("The link was not copied") },
     );
   };
 
   const notes = (
-      <CardBoundary name="Team notes">
+      <CardBoundary name={say("Team notes")}>
         <CallNotesCard session={session} callId={callId} leadId={detail.lead_id} />
       </CardBoundary>
   );
   const talk = (
-      <CardBoundary name={TALK_TITLE}>
+      <CardBoundary name={TALK_TITLE()}>
         <CallTalkShare
           turns={detail.transcript ?? []}
           agentName={detail.agent_name ?? null}
@@ -493,13 +494,13 @@ export function CallDetailScreen({
     </>
   );
   const quality = (
-    <CardBoundary name={QUALITY_TITLE}>
+    <CardBoundary name={QUALITY_TITLE()}>
       <CallQualityCard detail={detail} operator={viewAsRequested} />
     </CardBoundary>
   );
   const steps =
     detail.steps.length > 0 ? (
-      <CardBoundary name={STEPS_TITLE}>
+      <CardBoundary name={STEPS_TITLE()}>
         <CallStepsCard steps={detail.steps} turnsOnScreen={new Set(turns.map((turn) => turn.idx))} />
       </CardBoundary>
     ) : null;
@@ -520,8 +521,8 @@ export function CallDetailScreen({
   const column = look ? "flex flex-col gap-(--panel-gap)" : "space-y-8";
   const actions = (
     <ButtonGroup
-      label={`Actions for the call with ${callTitle(detail)}`}
-      moreLabel={`More actions for the call with ${callTitle(detail)}`}
+      label={say("Actions for the call with {detail}", { detail: callTitle(detail) })}
+      moreLabel={say("More actions for the call with {detail}", { detail: callTitle(detail) })}
       actions={[
         ...followUp
           .groupActions({
@@ -536,12 +537,12 @@ export function CallDetailScreen({
           // Nobody is called back while they are still on the line.
           .filter((action) => action.id !== "call" && !(live && action.id === "later")),
         ...(look && !viewing
-          ? [{ id: "link", label: SHARE_LABEL, icon: <Link2 aria-hidden className="h-4 w-4" />, onSelect: () => void copyLink() }]
+          ? [{ id: "link", label: SHARE_LABEL(), icon: <Link2 aria-hidden className="h-4 w-4" />, onSelect: () => void copyLink() }]
           : []),
         // The whole page, conversation included: `globals.css` stands it alone on paper.
         ...(embedded
           ? []
-          : [{ id: "print", label: "Print", icon: <Printer aria-hidden className="h-4 w-4" />, onSelect: () => window.print() }]),
+          : [{ id: "print", label: say("Print"), icon: <Printer aria-hidden className="h-4 w-4" />, onSelect: () => window.print() }]),
       ]}
       phoneVisible={1}
       primaryFirst={false}
@@ -554,7 +555,7 @@ export function CallDetailScreen({
   const buttonAbove = look && !live && eligibility.data?.eligible === true;
   // Why this person may not, said once and beside the actions: it stood in two panels, in two sentences.
   const bothHeld = buttonAbove && !write.allowed && !write.unknown && !rawAccess.allowed && turns.length > 0;
-  const heldNote = bothHeld ? "Call back and the full transcript are for account owners." : buttonAbove ? write.reason : null;
+  const heldNote = bothHeld ? say("Call back and the full transcript are for account owners.") : buttonAbove ? write.reason : null;
 
   return (
     <div className={embedded ? "space-y-6" : look ? "flex flex-col gap-(--panel-gap) pb-12" : "space-y-8 pb-12"}>
@@ -563,10 +564,10 @@ export function CallDetailScreen({
       {call.error ? (
         look ? (
           <Panel>
-            <ProblemNotice what="This call may be out of date." error={call.error} onRetry={() => void call.refetch()} />
+            <ProblemNotice what={say("This call may be out of date.")} error={call.error} onRetry={() => void call.refetch()} />
           </Panel>
         ) : (
-          <ProblemNotice what="This call may be out of date." error={call.error} onRetry={() => void call.refetch()} />
+          <ProblemNotice what={say("This call may be out of date.")} error={call.error} onRetry={() => void call.refetch()} />
         )
       ) : null}
 
@@ -598,7 +599,7 @@ export function CallDetailScreen({
       )}
 
       {live && viewAsRequested && (
-        <CardBoundary name={SO_FAR_TITLE}>
+        <CardBoundary name={SO_FAR_TITLE()}>
           <WordsSoFarCard session={session} callId={callId} />
         </CardBoundary>
       )}
@@ -660,7 +661,7 @@ export function CallDetailScreen({
           <Sheet on={look}>
             <DisclosureNotice played={detail.disclosure_played} callId={detail.id} />
           </Sheet>
-          <CardBoundary name="What they told you">
+          <CardBoundary name={say("What they told you")}>
             <CapturedDetails detail={detail} />
           </CardBoundary>
           {look ? null : notesAndTalk}
@@ -672,11 +673,11 @@ export function CallDetailScreen({
           // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a region that scrolls must take focus, or no key can scroll it (WCAG 2.1.1)
           tabIndex={0}
           role="region"
-          aria-label="Conversation"
+          aria-label={say("Conversation")}
           data-slot={look ? "panel" : undefined}
           className={embedded ? EMBEDDED_CONVERSATION_CLASS : `${CONVERSATION_PANEL_CLASS} ${look ? CONVERSATION_SHEET_CLASS : ""}`}
         >
-          <CardBoundary name="The conversation">
+          <CardBoundary name={say("The conversation")}>
             <TranscriptCard
               contained
               className={look ? "pt-(--panel-y)" : undefined}
@@ -721,18 +722,18 @@ export function CallDetailScreen({
           </CardBoundary>
         </div>
 
-        <aside aria-label="More about this call" className={`min-w-0 page-lg:col-start-2 page-lg:row-start-2 ${column}`}>
+        <aside aria-label={say("More about this call")} className={`min-w-0 page-lg:col-start-2 page-lg:row-start-2 ${column}`}>
           {/* How it went, from the voice platform's own figures: all of it, turn by turn, for
               an operator viewing as the client; the wait for an answer for the client. */}
           {detail.insights && (
-            <CardBoundary name={INSIGHTS_TITLE}>
+            <CardBoundary name={INSIGHTS_TITLE()}>
               <InsightsCard insights={detail.insights} caps={caps} />
             </CardBoundary>
           )}
           {look ? null : quality}
           {look ? null : steps}
           {mistakes.length > 0 && (
-            <CardBoundary name="Mistakes on this call">
+            <CardBoundary name={say("Mistakes on this call")}>
               <CallMistakesCard
                 mistakes={mistakes}
                 shown={detail.mistakes_shown}
@@ -742,7 +743,7 @@ export function CallDetailScreen({
             </CardBoundary>
           )}
           {moments.length > 0 && (
-            <CardBoundary name="Key moments">
+            <CardBoundary name={say("Key moments")}>
               <KeyMomentsCard
                 moments={moments}
                 playhead={playhead}
@@ -756,7 +757,7 @@ export function CallDetailScreen({
               {notes}
               {/* Told apart from the facts above: how the call ran, and what can be made of it. */}
               <Panel>
-                <Disclosure variant="row" title="More about this call" defaultOpen={viewAsRequested}>
+                <Disclosure variant="row" title={say("More about this call")} defaultOpen={viewAsRequested}>
                   <div className="space-y-6">
                     {talk}
                     {quality}

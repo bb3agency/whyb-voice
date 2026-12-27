@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type CSSProperties, type ReactNode, t
 import { PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 
 import { BrandIcon } from "@/components/brand";
+import { say } from "@/lib/words/say";
 
 /**
  * The desktop sidebar collapse — its state, its geometry, and its ANIMATION — for BOTH
@@ -289,7 +290,7 @@ export function SidebarCollapseRow({
   /** The version, dropped on the collapsed rail. */
   children: ReactNode;
 }) {
-  const label = isCollapsed ? "Expand sidebar" : "Collapse sidebar";
+  const label = isCollapsed ? say("Expand sidebar") : say("Collapse sidebar");
   return (
     <div className={`mt-1 flex items-center justify-between gap-2 pl-2 ${isCollapsed ? "lg:justify-center lg:pl-0" : ""}`}>
       {isCollapsed ? null : children}
@@ -325,7 +326,7 @@ export function SidebarBrand({
       <button
         type="button"
         onClick={onClose}
-        aria-label="Close navigation"
+        aria-label={say("Close navigation")}
         className="flex shrink-0 items-center justify-center rounded-md p-1.5 text-ink-faint hover:bg-black/5 touch:-mr-2.5 touch:h-11 touch:w-11 dark:hover:bg-white/5"
       >
         <X className="h-5 w-5" />

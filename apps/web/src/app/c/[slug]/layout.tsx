@@ -13,7 +13,7 @@ import { PaperworkProvider } from "@/components/paperwork/PaperworkProvider";
 import { UpdatedAgreements } from "@/components/paperwork/UpdatedAgreements";
 import { OutgoingStoppedNotice, PhoneServiceBanner } from "@/components/phoneService";
 import { ShellNotices } from "@/components/shellNotices";
-import { MAIN_CONTENT_ID, SHELL_MAIN_CLASS, SHELL_RAIL_CLASS, SkipLink } from "@/components/ui";
+import { MAIN_CONTENT_ID, SHELL_MAIN_CLASS, SHELL_RAIL_CLASS } from "@/components/ui";
 import { LeaveGuard } from "@/components/leaveGuard";
 import { MainFocus } from "@/lib/mainFocus";
 import { ClientRealmProvider } from "@/lib/api/session";
@@ -22,6 +22,7 @@ import { DocumentMark } from "@/lib/pageMark";
 
 import { AccountDoor } from "./AccountDoor";
 import { AccountTour } from "./AccountTour";
+import { AccountWords, WordedSkipLink } from "./AccountWords";
 import { ClientAnnouncements } from "./ClientAnnouncements";
 import { ClientAgentRoster, ClientPageTop } from "./ClientPageTop";
 import { ClientShellFallback } from "./ClientShellFallback";
@@ -81,7 +82,7 @@ export default function ClientRealmLayout({
               purpose: the sidebar is 21 links, and a reader must be able to bypass them
               even while the session is still resolving and the fallback skeleton is what
               is on screen (WCAG 2.4.1, Level A). */}
-          <SkipLink />
+          <WordedSkipLink />
           <MainFocus />
           <LeaveGuard />
           <ClientRealmProvider
@@ -90,6 +91,8 @@ export default function ClientRealmLayout({
             // skeleton only where the page goes; its `<main>` carries the skip link's id.
             fallback={<ClientShellFallback slug={slug} />}
           >
+            {/* The screens in the language the account chose; English passes straight through. */}
+            <AccountWords waiting={<ClientShellFallback slug={slug} />}>
             {/* Every feed on every screen refetches when the change stream says it moved
                 (D-774). Inside the realm provider, so it uses this tab's session. */}
             <ClientLiveUpdates />
@@ -141,6 +144,7 @@ export default function ClientRealmLayout({
             </AccountDoor>
             </PaperworkProvider>
             </ClientAgentRoster>
+            </AccountWords>
           </ClientRealmProvider>
         </div>
       </ToastProvider>

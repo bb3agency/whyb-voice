@@ -56,17 +56,18 @@ import { wordsFor } from "@/lib/plainWords";
 
 import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
 import { RowValue } from "@/components/console/rowValue";
+import { say, sayCount, sayWith } from "@/lib/words/say";
 import { MoneySetting } from "./MoneySetting";
 import { answeredBy } from "./unconfirmed";
 
-const ROW = { id: "auto-top-up", title: "Auto top-up", tone: "agent", icon: RefreshCw } as const;
+const ROW = { id: "auto-top-up", get title() { return say("Auto top-up"); }, tone: "agent", icon: RefreshCw } as const;
 
 /** The approval's refusal while the approver's login has no mobile number. */
 const NEEDS_CONTACT = "auto_recharge_needs_contact";
 
 /** How long credit an automatic top-up adds lasts. */
 export function autoTopUpLasts(months: number): string {
-  return `Each top-up lasts ${months} ${months === 1 ? "month" : "months"} from the day it is added.`;
+  return sayCount(months, "Each top-up lasts {months} month from the day it is added.", "Each top-up lasts {months} months from the day it is added.", { months });
 }
 
 /**
@@ -98,7 +99,7 @@ export function AutoRechargePanel({
   /** Whether this account can pay online is still being read: nothing is claimed before it is. */
   waiting?: boolean;
 }) {
-  const write = useOwnAccess(session, "org:manage", "change auto top-up");
+  const write = useOwnAccess(session, "org:manage", say("change auto top-up"));
   const canManage = write.allowed;
   const charges = useRechargeCharges(session);
   const save = useSaveAutoRecharge(session);
@@ -119,16 +120,16 @@ export function AutoRechargePanel({
     errorDisplay: "inline",
     // The bank can take a while to confirm, and nothing can be switched on until it has.
     successToast: (saved) =>
-      saved.mandate_status === "confirmed" ? "Payment method approved" : "Sent to your bank or UPI app",
+      saved.mandate_status === "confirmed" ? say("Payment method approved") : say("Sent to your bank or UPI app"),
     successDescription: (saved) =>
       saved.mandate_status === "confirmed"
-        ? "Switch on auto top-up when you are ready."
-        : "You can switch on auto top-up once they confirm it.",
+        ? say("Switch on auto top-up when you are ready.")
+        : say("You can switch on auto top-up once they confirm it."),
   });
   const withdrawFeedback = useActionFeedback(withdraw, {
     errorDisplay: "inline",
-    successToast: "Approval withdrawn",
-    successDescription: "We will not top up your credit automatically.",
+    successToast: say("Approval withdrawn"),
+    successDescription: say("We will not top up your credit automatically."),
   });
   const [withdrawing, setWithdrawing] = useState(false);
   /** What the last save was of: the sums and the switch go in one request. */
@@ -156,13 +157,13 @@ export function AutoRechargePanel({
   if (!data || waiting) {
     const loading = waiting || settings.isLoading;
     return (
-      <FoldSection {...ROW} value={<RowValue>{loading ? null : NOT_LOADED}</RowValue>}>
+      <FoldSection {...ROW} value={<RowValue>{loading ? null : NOT_LOADED()}</RowValue>}>
         {loading ? (
-          <Skeleton rows={1} label="Loading auto top-up" />
+          <Skeleton rows={1} label={say("Loading auto top-up")} />
         ) : (
           <ProblemNotice
             error={settings.error ?? new Error("Your auto top-up settings did not load.")}
-            what="Your auto top-up did not load."
+            what={say("Your auto top-up did not load.")}
             onRetry={() => void settings.refetch()}
           />
         )}
@@ -173,11 +174,11 @@ export function AutoRechargePanel({
   const hasApproval = data.mandate_status !== "none";
   if (!available && !hasApproval && !data.enabled) {
     return (
-      <FoldSection {...ROW} value={<RowValue>Off</RowValue>}>
+      <FoldSection {...ROW} value={<RowValue>{say("Off")}</RowValue>}>
         <RowCards>
           <SentenceList>
             <SentenceRow icon={CreditCard} place="festival" plain>
-              <span role="note">{UNAVAILABLE}</span>
+              <span role="note">{UNAVAILABLE()}</span>
             </SentenceRow>
           </SentenceList>
         </RowCards>
@@ -212,7 +213,7 @@ export function AutoRechargePanel({
       canChange={canManage}
       paise={false}
       hint={hint}
-      problem={(draft) => (rupeeFault(draft) === null ? null : "Enter an amount above zero.")}
+      problem={(draft) => (rupeeFault(draft) === null ? null : say("Enter an amount above zero."))}
       status={saving === which ? saveFeedback.status : "idle"}
       error={saving === which ? save.error : null}
       onChanged={which === "amount_inr" ? setAmountUnsaved : undefined}
@@ -250,11 +251,11 @@ export function AutoRechargePanel({
         confirmFeedback.run(response);
       },
       onDismissed: () => {
-        if (!answered) setWindowNote("The approval window was closed. Nothing was set up.");
+        if (!answered) setWindowNote(say("The approval window was closed. Nothing was set up."));
       },
       onFailed: () => {
         answered = true;
-        setWindowNote("The approval did not go through. You can try again or use another method.");
+        setWindowNote(say("The approval did not go through. You can try again or use another method."));
       },
     }).catch((problem: unknown) => setCheckoutProblem(problem));
   };
@@ -266,7 +267,7 @@ export function AutoRechargePanel({
     (confirm.isSuccess && (data.mandate_status === "pending" || !hasApproval)) ||
     (unchecked && (data.mandate_status === "pending" || !hasApproval));
   const approvalProblem = checkoutProblem ?? latestFailure(start, confirm);
-  const methodName = data.mandate_method === "card" ? "Card" : "UPI Autopay";
+  const methodName = data.mandate_method === "card" ? say("Card") : say("UPI Autopay");
   const known = (confirmed || data.mandate_status === "paused") && data.mandate_method !== null;
   const setUp = canManage && available && !confirmed && !withTheBank;
   const needsContact = start.error instanceof ApiProblem && start.error.code === NEEDS_CONTACT;
@@ -279,15 +280,15 @@ export function AutoRechargePanel({
          look at, and its row says so before it is opened. */
       value={
         unchecked && withTheBank ? (
-          <RowValue chip="Being checked">Do not approve again yet</RowValue>
+          <RowValue chip={say("Being checked")}>{say("Do not approve again yet")}</RowValue>
         ) : data.enabled ? (
           <RowValue>
-            {formatPayableINR(data.amount_inr)} when below {formatPayableINR(data.threshold_inr)}
+            {say("{amount} when below {threshold}", { amount: formatPayableINR(data.amount_inr), threshold: formatPayableINR(data.threshold_inr) })}
           </RowValue>
         ) : data.disabled_reason ? (
-          <RowValue chip="Off">{data.disabled_reason}</RowValue>
+          <RowValue chip={say("Off")}>{data.disabled_reason}</RowValue>
         ) : (
-          <RowValue>Off</RowValue>
+          <RowValue>{say("Off")}</RowValue>
         )
       }
       done={data.enabled && !(unchecked && withTheBank)}
@@ -295,14 +296,14 @@ export function AutoRechargePanel({
       <RowCards>
         {data.disabled_reason && <NoticeBox tone="warn" title={data.disabled_reason} />}
         <OneEditorOpen>
-          <SentenceCard title="Auto top-up">
+          <SentenceCard title={say("Auto top-up")}>
             <SentenceRow
               icon={RefreshCw}
               place="garden"
               end={
                 canManage && available ? (
                   <ToggleSwitch
-                    label={<span className="sr-only">Top up automatically</span>}
+                    label={<span className="sr-only">{say("Top up automatically")}</span>}
                     checked={data.enabled}
                     // Off is never held back: it is what stops the next debit.
                     disabled={!data.enabled && !confirmed}
@@ -312,42 +313,43 @@ export function AutoRechargePanel({
                 ) : null
               }
             >
-              Add{" "}
-              {sum(
+              {sayWith("Add {amount} when credit falls below {line}", {
+                amount: sum(
                 "amount_inr",
-                "Top up by",
+                say("Top up by"),
                 /* Once approved, the approval's own limit is the ceiling: switching on above it is
                    refused (`auto_recharge_over_mandate`), so the platform's maximum would invite
                    exactly that refusal. */
-                `At most ${formatINR(confirmed && data.mandate_max_inr ? data.mandate_max_inr : data.max_debit_inr)} each time.`,
-              )}{" "}
-              when credit falls below{" "}
-              {sum(
+                say("At most {mandateMax} each time.", { mandateMax: formatINR(confirmed && data.mandate_max_inr ? data.mandate_max_inr : data.max_debit_inr) }),
+                ),
+                line: sum(
                 "threshold_inr",
-                "When credit falls below",
+                say("When credit falls below"),
                 data.suggested_threshold_inr
-                  ? `We suggest at least ${formatINR(data.suggested_threshold_inr)}.`
-                  : "About two days of calling.",
-              )}
-              <RowInfo about="auto top-up">
+                  ? say("We suggest at least {suggestedThreshold}.", { suggestedThreshold: formatINR(data.suggested_threshold_inr) })
+                  : say("About two days of calling."),
+                ),
+              })}
+              <RowInfo about={say("auto top-up")}>
                 <p>
-                  Your bank or UPI app tells you at least a day before each debit, so the credit arrives one to two days
-                  later. Calls run while you have credit.
+                  {say("Your bank or UPI app tells you at least a day before each debit, so the credit arrives one to two days later. Calls run while you have credit.")}
                 </p>
-                <p>Switch it off or withdraw the approval at any time.</p>
+                <p>{say("Switch it off or withdraw the approval at any time.")}</p>
               </RowInfo>
               {/* D-840: the credit term is stated wherever credit is sold, and an automatic top-up
                   is a purchase like any other (`apply_credit_to_lots(source="topup")`) (OB-18). */}
               {expiryMonths ? <Under>{autoTopUpLasts(expiryMonths)}</Under> : null}
-              {canManage && available && !known && !data.enabled ? <Under>Approve a payment method first.</Under> : null}
-              {canManage ? null : <Under>{write.reason ?? "Only an account owner can change auto top-up."}</Under>}
+              {canManage && available && !known && !data.enabled ? <Under>{say("Approve a payment method first.")}</Under> : null}
+              {canManage ? null : <Under>{write.reason ?? say("Only an account owner can change auto top-up.")}</Under>}
               <OpenUnder open={saving === "switch" && save.error != null}>
                 <ProblemNotice error={save.error} />
               </OpenUnder>
             </SentenceRow>
             <SentenceRow icon={Calendar} place="sea">
-              Never more than {sum("monthly_cap_inr", "Most in a month", "Counts automatic top-ups only.")} in a month
-              <Under>{formatINR(data.month_charged_inr)} used this month</Under>
+              {sayWith("Never more than {most} in a month", {
+                most: sum("monthly_cap_inr", say("Most in a month"), say("Counts automatic top-ups only.")),
+              })}
+              <Under>{say("{monthCharged} used this month", { monthCharged: formatINR(data.month_charged_inr) })}</Under>
             </SentenceRow>
             {/* The approval our payment provider holds; we never see card or UPI details. Nothing above
                 can be switched on without it. */}
@@ -355,18 +357,18 @@ export function AutoRechargePanel({
               <span ref={paidWith} tabIndex={-1} className="outline-none">
                 {known ? (
                   <>
-                    Paid with{" "}
-                    <ValueChip name="payment method" verb="Open" open={methodOpen} onPress={() => setMethodOpen(!methodOpen)}>
+                    {say("Paid with")}{" "}
+                    <ValueChip name={say("payment method")} verb="Open" open={methodOpen} onPress={() => setMethodOpen(!methodOpen)}>
                       {methodName}
                     </ValueChip>{" "}
-                    {confirmed ? <StatusPill tone="ok">Approved</StatusPill> : <StatusPill tone="warn">Paused</StatusPill>}
+                    {confirmed ? <StatusPill tone="ok">{say("Approved")}</StatusPill> : <StatusPill tone="warn">{say("Paused")}</StatusPill>}
                   </>
                 ) : (
                   wordsFor(MANDATE_STATUS_TEXT, withTheBank ? "pending" : data.mandate_status)
                 )}
               </span>
               {known && !confirmed ? <Under>{wordsFor(MANDATE_STATUS_TEXT, data.mandate_status)}</Under> : null}
-              {available ? null : <Under>{UNAVAILABLE}</Under>}
+              {available ? null : <Under>{UNAVAILABLE()}</Under>}
               <OpenUnder open={windowNote !== null || checking || problem !== null || setUp || needsContact}>
                 <div ref={approval} tabIndex={-1} className="space-y-3 outline-none">
                   {windowNote && (
@@ -375,33 +377,33 @@ export function AutoRechargePanel({
                     </p>
                   )}
                   {checking ? (
-                    <NoticeBox tone="warn" role="alert" title="Do not approve again yet">
-                      We could not check your approval. If it went through, it shows here by itself.
+                    <NoticeBox tone="warn" role="alert" title={say("Do not approve again yet")}>
+                      {say("We could not check your approval. If it went through, it shows here by itself.")}
                     </NoticeBox>
                   ) : null}
                   <ProblemNotice error={problem} />
                   {setUp ? (
                     <>
                       {/* What the button asks the bank for, before it is pressed. */}
-                      <p className="text-body text-ink-muted">You approve up to {formatPayableINR(kept.amount_inr)} a time.</p>
+                      <p className="text-body text-ink-muted">{say("You approve up to {amount} a time.", { amount: formatPayableINR(kept.amount_inr) })}</p>
                       <div className="flex flex-wrap items-center gap-3">
                         <SegmentedControl
-                          label="Payment method to approve"
+                          label={say("Payment method to approve")}
                           value={method}
                           onValueChange={(next) => setMethod(next === "card" ? "card" : "upi")}
                           options={[
-                            { value: "upi", label: "UPI Autopay" },
-                            { value: "card", label: "Card" },
+                            { value: "upi", label: say("UPI Autopay") },
+                            { value: "card", label: say("Card") },
                           ]}
                         />
                         <ActionButton
                           variant="secondary"
                           status={approveStatus}
-                          successLabel="Sent"
-                          waitingFor={amountUnsaved ? "Save the amount above first." : null}
+                          successLabel={say("Sent")}
+                          waitingFor={amountUnsaved ? say("Save the amount above first.") : null}
                           onClick={() => void approve()}
                         >
-                          Approve a payment method
+                          {say("Approve a payment method")}
                         </ActionButton>
                       </div>
                     </>
@@ -409,7 +411,7 @@ export function AutoRechargePanel({
                   {needsContact && (
                     // The approval needs the approver's mobile, added on Your account (D-976).
                     <Link className={SECONDARY_BUTTON_SM} href={addMobileNumberPath(session.orgSlug)}>
-                      Add your mobile number
+                      {say("Add your mobile number")}
                     </Link>
                   )}
                 </div>
@@ -417,11 +419,11 @@ export function AutoRechargePanel({
               <OpenUnder open={known && methodOpen}>
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                   <p className="text-body text-ink">
-                    {data.mandate_max_inr ? `Up to ${formatPayableINR(data.mandate_max_inr)} per top-up.` : methodName}
+                    {data.mandate_max_inr ? say("Up to {mandateMax} per top-up.", { mandateMax: formatPayableINR(data.mandate_max_inr) }) : methodName}
                   </p>
                   {canManage ? (
                     <button type="button" className={`${TEXT_ACTION_DANGER} mx-0 max-sm:-ml-2`} onClick={() => setWithdrawing(true)}>
-                      Withdraw approval
+                      {say("Withdraw approval")}
                     </button>
                   ) : null}
                 </div>
@@ -434,9 +436,9 @@ export function AutoRechargePanel({
 
       {withdrawing && (
         <ConfirmDialog
-          title="Withdraw the payment approval?"
-          confirmLabel="Withdraw approval"
-          pendingLabel="Withdrawing…"
+          title={say("Withdraw the payment approval?")}
+          confirmLabel={say("Withdraw approval")}
+          pendingLabel={say("Withdrawing…")}
           status={withdrawFeedback.status}
           error={withdraw.error}
           onCancel={() => {
@@ -445,8 +447,7 @@ export function AutoRechargePanel({
           }}
           onConfirm={() => withdraw.mutate(undefined, { onSuccess: () => setWithdrawing(false) })}
         >
-          Your credit stops refilling when it runs low. To restart, approve a payment
-          method again.
+          {say("Your credit stops refilling when it runs low. To restart, approve a payment method again.")}
         </ConfirmDialog>
       )}
     </FoldSection>
@@ -465,23 +466,23 @@ function Under({ children }: { children: ReactNode }) {
 const LATEST = 3;
 
 const CHARGE: Readonly<Record<string, { said: string; dot: string }>> = {
-  captured: { said: "added", dot: "bg-brand" },
-  pending: { said: "in progress", dot: "bg-warn" },
+  captured: { get said() { return say("added"); }, dot: "bg-brand" },
+  pending: { get said() { return say("in progress"); }, dot: "bg-warn" },
 };
-const NOT_THROUGH = { said: "did not go through", dot: "bg-warn" };
+const NOT_THROUGH = { get said() { return say("did not go through"); }, dot: "bg-warn" };
 
 function LatestTopUps({ charges }: { charges: RechargeCharge[] }) {
   const [all, setAll] = useState(false);
   return (
-    <ListCard title="Latest top-ups">
+    <ListCard title={say("Latest top-ups")}>
       <SentenceList
         bare
-        label="Latest top-ups"
+        label={say("Latest top-ups")}
         foot={
           !all && charges.length > LATEST ? (
             <div className="border-t border-line py-1.5">
               <button type="button" className={TEXT_ACTION} onClick={() => setAll(true)}>
-                Show all {formatCount(charges.length)}
+                {say("Show all {n}", { n: formatCount(charges.length) })}
               </button>
             </div>
           ) : null
@@ -502,7 +503,7 @@ function LatestTopUps({ charges }: { charges: RechargeCharge[] }) {
 }
 
 /** Said wherever the card would otherwise offer a payment method this account cannot use. */
-const UNAVAILABLE = "Needs online payment, which isn't on yet.";
+const UNAVAILABLE = () => say("Needs online payment, which isn't on yet.");
 
 /**
  * The server's amount as `MoneyInput`'s canonical form ("500.00"), so an untouched box

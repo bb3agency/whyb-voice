@@ -265,7 +265,7 @@ export function TestCallForm({
               // offered; the words under the number say why, in the server's words (W1.7).
               disabled={!canCall}
               title={refusal}
-              waitingFor={paused ? TEST_CALLS_PAUSED : typed && !mine ? OWN_NUMBER_WAIT : null}
+              waitingFor={paused ? TEST_CALLS_PAUSED : typed && !mine ? OWN_NUMBER_WAIT() : null}
               onClick={callMe}
             >
               Call me
@@ -726,7 +726,7 @@ export function AgentSection({
       title="Agent"
       tone="agent"
       hint="Who makes these calls."
-      value={shown ? <AgentName id={shown.id} name={shown.name} /> : agents.error ? NOT_LOADED : undefined}
+      value={shown ? <AgentName id={shown.id} name={shown.name} /> : agents.error ? NOT_LOADED() : undefined}
       done={shown !== undefined}
     >
       <div className="space-y-4">
@@ -784,7 +784,7 @@ export function TestCallSection(props: Common) {
       tone="test"
       hint="The chosen agent rings your phone."
       info="It rings with this campaign's own script and settings, so you hear exactly what people will hear. The agent's own script is not changed."
-      value={first ? formatPhone(first) : saved.error ? NOT_LOADED : "Hear it on your phone"}
+      value={first ? formatPhone(first) : saved.error ? NOT_LOADED() : "Hear it on your phone"}
       reveal={press}
       actionWhileShut
       action={

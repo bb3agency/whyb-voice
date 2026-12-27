@@ -72,7 +72,7 @@ function Caught({ detail }: { detail: CallDetail }) {
               <dd className="ml-auto min-w-0 max-w-full text-right text-base leading-6 font-emphasis text-ink [overflow-wrap:anywhere]">
                 {said(field)}
                 {unlistedWords(field) ? (
-                  <span className="block text-meta font-normal text-ink-faint">{UNLISTED_NOTE}</span>
+                  <span className="block text-meta font-normal text-ink-faint">{UNLISTED_NOTE()}</span>
                 ) : null}
                 {from ? <span className="block text-meta font-normal text-ink-faint">{from}</span> : null}
               </dd>

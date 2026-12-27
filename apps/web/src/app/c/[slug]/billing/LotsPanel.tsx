@@ -9,6 +9,7 @@ import { formatINR, formatISTDate } from "@/components/ui";
 import type { CreditPacks } from "@/lib/api/billing";
 import { voiceNotOffered, voiceNotOfferedNotice } from "@/lib/api/rateCard";
 import { formatINRExact } from "@/lib/numberDisplay";
+import { say, sayWith } from "@/lib/words/say";
 
 import { isVoiceTier, lotRate, type TierLabels, type WalletLot, type WalletLots } from "./lots";
 
@@ -46,16 +47,18 @@ export function LotsPanel({
 }) {
   const notOffered = notOfferedSentence(card, labels);
   return (
-    <SentenceCard title="Your credit and voices" listId="credit-by-purchase">
+    <SentenceCard title={say("Your credit and voices")} listId="credit-by-purchase">
       {lots?.lots.map((lot, index) => (
         <SentenceRow key={lot.lot_id} icon={RefreshCw} place="green" plain>
-          <span className="font-semibold tabular-nums">{formatINR(lot.credits_remaining)}</span> left from{" "}
-          {formatISTDate(lot.opened_at) ?? "an earlier purchase"}
+          {sayWith("{credit} left from {day}", {
+            credit: <span className="font-semibold tabular-nums">{formatINR(lot.credits_remaining)}</span>,
+            day: formatISTDate(lot.opened_at) ?? say("an earlier purchase"),
+          })}
           {index === 0 ? (
             <>
-              , spent first
-              <RowInfo about="your credit, by purchase">
-                <p>Each purchase keeps its own rates. Your oldest credit is used first.</p>
+              {`, ${say("spent first")}`}
+              <RowInfo about={say("your credit, by purchase")}>
+                <p>{say("Each purchase keeps its own rates. Your oldest credit is used first.")}</p>
               </RowInfo>
             </>
           ) : null}
@@ -63,7 +66,7 @@ export function LotsPanel({
             {ratesOf(lots, lot)}
             {/* Each purchase keeps the term it was bought on (Terms 6.1): one bought before expiry
                 was switched on has none, and says so beside one that does. */}
-            {lot.expires_at ? `Expires ${formatISTDate(lot.expires_at) ?? "—"}.` : "No expiry."}
+            {lot.expires_at ? say("Expires {expiresAt}.", { expiresAt: formatISTDate(lot.expires_at) ?? "—" }) : say("No expiry.")}
           </span>
         </SentenceRow>
       ))}
@@ -73,21 +76,20 @@ export function LotsPanel({
         plain
         end={
           <Link href={agentsHref} className={`${TEXT_ACTION} mx-0 -mr-2`}>
-            Open Agents
+            {say("Open Agents")}
           </Link>
         }
       >
-        Each agent has its own voice
-        <RowInfo about="voices and their rates">
+        {say("Each agent has its own voice")}
+        <RowInfo about={say("voices and their rates")}>
           {/* The client holds this control themselves (D-586), so the sentence names the screen it is
               on and never an account manager. */}
           <p>
-            {labels ? `Two voices, ${labels.clear} and ${labels.studio}. ` : null}
-            Each call is charged at its agent&rsquo;s rate. You choose it yourself on the agent&rsquo;s screen, under
-            &ldquo;Voice&rdquo;.
+            {labels ? `${say("Two voices, {clear} and {studio}.", { clear: labels.clear, studio: labels.studio })} ` : null}
+            {say("Each call is charged at its agent’s rate. You choose it yourself on the agent’s screen, under “Voice”.")}
           </p>
           <p>
-            Moving an agent to the other voice costs you nothing: the same purchase is drawn down at its other fixed rate.
+            {say("Moving an agent to the other voice costs you nothing: the same purchase is drawn down at its other fixed rate.")}
           </p>
           {notOffered ? <p>{notOffered}</p> : null}
         </RowInfo>
@@ -101,7 +103,7 @@ function ratesOf(lots: WalletLots, lot: WalletLot): string {
   const rates = lots.tiers.flatMap((tier) =>
     isVoiceTier(tier.voice_tier) ? [`${tier.label} ${formatINRExact(lotRate(lot, tier.voice_tier))}`] : [],
   );
-  return rates.length > 0 ? `${rates.join(", ")} a minute. ` : "";
+  return rates.length > 0 ? `${say("{rates} a minute.", { rates: rates.join(", ") })} ` : "";
 }
 
 /** The server's sentence for the voice no agent can be put on, led by that voice's name. */

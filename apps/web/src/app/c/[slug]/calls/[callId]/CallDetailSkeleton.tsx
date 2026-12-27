@@ -4,11 +4,13 @@
  * arrives. One announcement for the whole screen; the bars are hidden from the
  * accessibility tree, as `Skeleton`'s are.
  */
+import { say } from "@/lib/words/say";
+
 export function CallDetailSkeleton() {
   const bar = "animate-pulse rounded bg-ink/[0.06] motion-reduce:animate-none";
   return (
     <div role="status" aria-live="polite" className="space-y-8 pb-12">
-      <span className="sr-only">Loading this call</span>
+      <span className="sr-only">{say("Loading this call")}</span>
       <div aria-hidden className="space-y-8">
         <div className={`${bar} h-4 w-24`} />
         <div className="space-y-2">

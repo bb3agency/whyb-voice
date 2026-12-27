@@ -9,6 +9,7 @@ import { ProblemNotice, Skeleton, formatCount, formatDecimal, formatINR, hasNonZ
 import type { Session } from "@/lib/api/client";
 import { useVoiceTierComparison, type VoiceTierCompare } from "@/lib/api/voiceTiers";
 import { formatINRExact } from "@/lib/numberDisplay";
+import { say } from "@/lib/words/say";
 import { useState } from "react";
 
 /**
@@ -24,15 +25,15 @@ export function VoiceTiers({ session }: { session: Session }) {
     return (
       <Panel>
         {comparison.error ? (
-          <ProblemNotice what="The voice prices did not load." error={comparison.error} onRetry={() => void comparison.refetch()} />
+          <ProblemNotice what={say("The voice prices did not load.")} error={comparison.error} onRetry={() => void comparison.refetch()} />
         ) : (
-          <Skeleton rows={4} label="Loading the voice comparison" />
+          <Skeleton rows={4} label={say("Loading the voice comparison")} />
         )}
       </Panel>
     );
   }
   return (
-    <ul aria-label="Clear or Studio" className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
+    <ul aria-label={say("Clear or Studio")} className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
       {data.tiers.map((tier) => (
         <li key={tier.tier}>
           <VoiceTierCard
@@ -71,26 +72,26 @@ export function VoiceTierCard({
       <SettingLine className="leading-snug!">
         <h3 className="flex min-h-6 flex-wrap items-center gap-x-2.5 text-body font-semibold text-ink">
           {tier.label}
-          {suits ? <StatusPill tone="ok">Suits you</StatusPill> : null}
+          {suits ? <StatusPill tone="ok">{say("Suits you")}</StatusPill> : null}
         </h3>
         <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5">
           <span className="text-figure tabular-nums text-ink">{formatINRExact(tier.your_inr_per_min ?? tier.from_inr_per_min)}</span>
-          <span className="text-body text-ink-muted">a minute</span>
+          <span className="text-body text-ink-muted">{say("a minute")}</span>
         </p>
         <p className="mt-0.5 text-meta text-ink-muted">
           {tier.offered ? (
             <>
-              {used ? `${formatDecimal(tier.minutes_this_month)} minutes this month` : "Not used this month"}
-              {tier.minutes_left === null ? null : `, about ${formatCount(tier.minutes_left)} left`}
+              {used ? say("{minutesThisMonth} minutes this month", { minutesThisMonth: formatDecimal(tier.minutes_this_month) }) : say("Not used this month")}
+              {tier.minutes_left === null ? null : `, ${say("about {minutesLeft} left", { minutesLeft: formatCount(tier.minutes_left) })}`}
             </>
           ) : (
-            "Not open yet."
+            say("Not open yet.")
           )}
         </p>
         {more ? (
           <div className="mt-1.5 -ml-2">
             <RowOpener
-              label={tier.offered ? "What you get" : "Why not"}
+              label={tier.offered ? say("What you get") : say("Why not")}
               about={tier.label}
               open={open}
               onPress={() => setOpen(!open)}
@@ -110,9 +111,9 @@ export function VoiceTierCard({
                     </li>
                   ))}
                 </ul>
-                <p>Best for: {tier.best_for}</p>
-                {used ? <p>{formatINR(tier.charged_this_month_inr)} spent this month.</p> : null}
-                <p>{tier.your_inr_per_min === null ? "The price on credit you buy today." : "The rate your next call is charged at."}</p>
+                <p>{say("Best for: {bestFor}", { bestFor: tier.best_for })}</p>
+                {used ? <p>{say("{chargedThisMonth} spent this month.", { chargedThisMonth: formatINR(tier.charged_this_month_inr) })}</p> : null}
+                <p>{tier.your_inr_per_min === null ? say("The price on credit you buy today.") : say("The rate your next call is charged at.")}</p>
               </>
             ) : (
               <p>{notOffered}</p>

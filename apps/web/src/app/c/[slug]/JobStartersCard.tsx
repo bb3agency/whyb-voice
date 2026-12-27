@@ -22,11 +22,12 @@ import { useBusinessCopy } from "@/lib/api/businessCopy";
 import { capabilitiesOf } from "@/lib/businessCapabilities";
 import { holdCardPick } from "@/lib/firstAgent";
 import { jobStarters, type JobStarter } from "@/lib/jobStarters";
+import { say } from "@/lib/words/say";
 
 import { BRIEF_TITLE } from "./agents/first/BriefStep";
 import { FoldSection } from "./campaigns/FoldSection";
 
-export const NEW_JOB_TITLE = "Give an agent a new job";
+export const NEW_JOB_TITLE = () => say("Give an agent a new job");
 
 export function JobStartersCard({
   session,
@@ -50,17 +51,17 @@ export function JobStartersCard({
     return (
       <FoldSection
         id="new-job"
-        title={NEW_JOB_TITLE}
+        title={NEW_JOB_TITLE()}
         tone="agent"
         icon={BriefcaseBusiness}
-        value={copy ? `${starters.length} to pick from` : undefined}
+        value={copy ? say("{n} to pick from", { n: starters.length }) : undefined}
       >
         <StarterGrid starters={starters} slug={slug} href={href} firstAgent={firstAgent} />
       </FoldSection>
     );
   }
   return (
-    <Section panel title={BRIEF_TITLE} description="Pick a job to start.">
+    <Section panel title={BRIEF_TITLE} description={say("Pick a job to start.")}>
       <StarterGrid starters={starters} slug={slug} href={href} firstAgent={firstAgent} />
     </Section>
   );

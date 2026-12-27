@@ -17,6 +17,7 @@ import { activeTurnIdx, groupTurns, isEnglishCall, langAttr, languageName, type 
 import { useLook } from "@/lib/look";
 import { lookup } from "@/lib/lookup";
 import { usePlayhead, type Playhead } from "@/lib/playhead";
+import { say } from "@/lib/words/say";
 
 import type { CallView } from "./callEnglish";
 import { SPEAKERS } from "./speakers";
@@ -124,7 +125,7 @@ export function TranscriptCard({
   return (
     <Section
       className={className}
-      title="Conversation"
+      title={say("Conversation")}
       action={
         hasWords ? (
           <RawTranscriptControl
@@ -153,7 +154,7 @@ export function TranscriptCard({
             </div>
           </div>
         ) : noRecording ? (
-          <p className="text-meta text-ink-faint">There is no recording of this call.</p>
+          <p className="text-meta text-ink-faint">{say("There is no recording of this call.")}</p>
         ) : null}
 
         {/* WHY THE CONTROL ABOVE IS DEAD, on the screen and not only in a tooltip.
@@ -164,14 +165,14 @@ export function TranscriptCard({
         {/* Which transcript this is, said before it is read. Quiet in the default view,
             louder in the raw one, which carries personal details. */}
         {showingRaw ? (
-          <NoticeBox tone="warn" title="Full transcript">
-            Personal details included.
+          <NoticeBox tone="warn" title={say("Full transcript")}>
+            {say("Personal details included.")}
           </NoticeBox>
         ) : hasWords ? (
-          <p className="text-meta text-ink-faint">Personal details are hidden here.</p>
+          <p className="text-meta text-ink-faint">{say("Personal details are hidden here.")}</p>
         ) : null}
 
-        {showRaw && rawError != null && <ProblemNotice what="The full transcript did not open." error={rawError} onRetry={onRetryRaw} />}
+        {showRaw && rawError != null && <ProblemNotice what={say("The full transcript did not open.")} error={rawError} onRetry={onRetryRaw} />}
 
         {beside ? null : languageSwitch}
 
@@ -182,7 +183,7 @@ export function TranscriptCard({
         ) : missing ? (
           <EnglishUnavailable state={missing} language={detail.language} retry={english} />
         ) : (
-          <ol ref={listRef} className="space-y-5" aria-label="The conversation, line by line">
+          <ol ref={listRef} className="space-y-5" aria-label={say("The conversation, line by line")}>
             {groups.map((group) => {
               const agent = group.speaker === "agent";
               return (
@@ -229,17 +230,17 @@ export interface EnglishRetry {
 }
 
 function emptyTranscript(detail: Pick<CallDetail, "status" | "summary_state">): { message: string; hint?: string } {
-  if (detail.status === "in_progress") return { message: "The call is still going.", hint: "It shows here when the call ends." };
-  if (detail.status !== "completed") return { message: "Nobody spoke on this call." };
-  if (detail.summary_state === "empty") return { message: "Nothing was said on this call." };
-  return { message: "No transcript yet.", hint: "It arrives a few minutes after the call." };
+  if (detail.status === "in_progress") return { message: say("The call is still going."), hint: say("It shows here when the call ends.") };
+  if (detail.status !== "completed") return { message: say("Nobody spoke on this call.") };
+  if (detail.summary_state === "empty") return { message: say("Nothing was said on this call.") };
+  return { message: say("No transcript yet."), hint: say("It arrives a few minutes after the call.") };
 }
 
 function speakerName(speaker: string, detail: Pick<CallDetail, "agent_name" | "lead_name">): string {
-  if (speaker === "agent") return detail.agent_name?.trim() || "Agent";
+  if (speaker === "agent") return detail.agent_name?.trim() || say("Agent");
   if (speaker === "caller") {
     const lead = detail.lead_name?.trim();
-    return lead && !isAgentsOwnName(lead, detail.agent_name) ? lead : "Caller";
+    return lead && !isAgentsOwnName(lead, detail.agent_name) ? lead : say("Caller");
   }
   // A speaker this build has never heard of keeps its own name rather than vanishing.
   return lookup(SPEAKERS, speaker)?.label ?? speaker;
@@ -296,16 +297,16 @@ function LanguageSwitch({
   onChange: (view: CallView) => void;
 }) {
   if (englishCall) {
-    return <p className="text-meta text-ink-faint">This call was in English.</p>;
+    return <p className="text-meta text-ink-faint">{say("This call was in English.")}</p>;
   }
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <SegmentedControl
-        label="Language of the conversation"
+        label={say("Language of the conversation")}
         value={view}
         onValueChange={(next) => onChange(next === "english" ? "english" : "original")}
         options={[
-          { value: "original", label: languageName(language) ?? "As spoken" },
+          { value: "original", label: languageName(language) ?? say("As spoken") },
           { value: "english", label: "English" },
         ]}
       />
@@ -318,7 +319,7 @@ function EnglishPreparing() {
   const bar = "animate-pulse rounded-2xl bg-ink/[0.06] motion-reduce:animate-none";
   return (
     <div role="status" aria-live="polite" className="space-y-4">
-      <p className="text-body text-ink-muted">English is being prepared. Usually under a minute.</p>
+      <p className="text-body text-ink-muted">{say("English is being prepared. Usually under a minute.")}</p>
       <div aria-hidden className="space-y-3">
         <div className="flex items-start gap-2.5">
           <div className="h-7 w-7 shrink-0 rounded-full bg-ink/[0.06]" />
@@ -346,28 +347,28 @@ function EnglishUnavailable({
   language: string;
   retry: EnglishRetry;
 }) {
-  const spoken = languageName(language) ?? "the language it was spoken in";
+  const spoken = languageName(language) ?? say("the language it was spoken in");
   return (
     <div className="space-y-3 rounded-md border border-line px-4 py-4">
       <p className="text-body text-ink">
         {state === "failed"
-          ? "Could not prepare the English."
-          : "English is not available for older calls."}
+          ? say("Could not prepare the English.")
+          : say("English is not available for older calls.")}
       </p>
       <p className="text-meta text-ink-muted">
-        Complete in {spoken}. English uses a little AI help.
+        {say("Complete in {spoken}. English uses a little AI help.", { spoken })}
       </p>
       {retry.error != null && <ProblemNotice error={retry.error} />}
       <RestrictionNote reason={retry.access.allowed ? null : retry.access.reason} />
       <ActionButton
         variant="secondary"
         status={retry.pending ? "pending" : "idle"}
-        pendingLabel="Asking…"
+        pendingLabel={say("Asking…")}
         disabled={!retry.access.allowed}
         onClick={retry.onRetry}
       >
         <Languages aria-hidden className="h-4 w-4" />
-        {state === "failed" ? "Try again" : "Prepare the English"}
+        {state === "failed" ? say("Try again") : say("Prepare the English")}
       </ActionButton>
     </div>
   );
@@ -397,8 +398,8 @@ function playFrom(turn: Turn): number | null {
 
 /** The control's name: the line's own time, or what it plays from when it has none. */
 function playLabel(turn: Turn, from: number): string {
-  if (turn.start_ms != null) return `Play from ${spokenClock(turn.start_ms, turn.start_approximate)}`;
-  return from === 0 ? "Play from the start" : "Play from the line before";
+  if (turn.start_ms != null) return say("Play from {startMs}", { startMs: spokenClock(turn.start_ms, turn.start_approximate) });
+  return from === 0 ? say("Play from the start") : say("Play from the line before");
 }
 
 /** `~0:21` when the platform's time for the line is approximate, `0:21` when exact. */
@@ -487,7 +488,7 @@ const Bubble = memo(function Bubble({
       )}
       {agent && turn.likely_cut_off && (
         <p className="max-w-full text-meta text-ink-faint">
-          Caller spoke over this part.
+          {say("Caller spoke over this part.")}
         </p>
       )}
       {marker?.(turn)}

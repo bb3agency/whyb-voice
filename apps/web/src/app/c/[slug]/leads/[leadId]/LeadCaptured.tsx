@@ -79,7 +79,7 @@ export function LeadCaptured({ session, leadId }: { session: Session; leadId: st
                     <>
                       {shown(field) ?? <span className="font-normal text-ink-muted">Taken away</span>}
                       {write.allowed && <CorrectButton label={field.label} onClick={() => setOpen(field.key)} />}
-                      {unlistedWords(field) && <span className="block text-meta font-normal text-ink-faint">{UNLISTED_NOTE}</span>}
+                      {unlistedWords(field) && <span className="block text-meta font-normal text-ink-faint">{UNLISTED_NOTE()}</span>}
                       <CorrectionNote field={field} />
                     </>
                   )}

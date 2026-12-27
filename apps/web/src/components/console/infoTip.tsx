@@ -4,6 +4,7 @@ import { createContext, useContext, type ReactNode } from "react";
 import { Info } from "lucide-react";
 
 import { Popover, type PopoverAlign } from "@/components/arc/popover";
+import { say } from "@/lib/words/say";
 
 /** Which side of the ⓘ its note lines up with, for every tip in one place: a page's own line sits at
  *  the page's left edge, where a centred note stands out past it. */
@@ -51,7 +52,7 @@ export function InfoTip({
         <button
           type="button"
           data-slot="info-tip"
-          aria-label={`About ${label}`}
+          aria-label={say("About {label}", { label })}
           className={`press inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full align-middle text-ink-faint hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand data-[state=open]:bg-ink/[0.06] data-[state=open]:text-ink touch:-my-2.5 touch:h-11 touch:w-11 ${afterWords ? "-my-1 ml-1" : className}`}
         >
           <Info aria-hidden className="h-4 w-4" />

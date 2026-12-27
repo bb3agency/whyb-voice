@@ -5,6 +5,7 @@ import { Moon } from "lucide-react";
 
 import { SECONDARY_BUTTON_SM, formatCount } from "@/components/ui";
 import type { Dashboard } from "@/lib/api/client";
+import { say, sayWith } from "@/lib/words/say";
 
 import { FoldSection } from "./campaigns/FoldSection";
 import { HOME } from "./_ui/copy";
@@ -28,15 +29,18 @@ export function AfterHours({
   return (
     <FoldSection
       id="captured-after-hours"
-      title="Captured after hours"
+      title={say("Captured after hours")}
       tone="results"
       icon={Moon}
-      value={`${formatCount(count)}, ${own ? "outside your opening hours" : "outside 9am to 9pm"}`}
-      aside={!own && hoursHref ? "Hours not added" : undefined}
+      value={
+        own
+          ? say("{n}, outside your opening hours", { n: formatCount(count) })
+          : say("{n}, outside 9am to 9pm", { n: formatCount(count) })
+      }
+      aside={!own && hoursHref ? say("Hours not added") : undefined}
     >
       <p className="text-body text-ink">
-        <span className="font-semibold tabular-nums">{formatCount(count)}</span> in the last 7 days.{" "}
-        <span className="text-ink-muted">{own ? HOME.afterHoursOwn : HOME.afterHoursDefault}.</span>
+        {sayWith("{part} in the last 7 days. {part2}", { part: <span className="font-semibold tabular-nums">{formatCount(count)}</span>, part2: <span className="text-ink-muted">{own ? HOME.afterHoursOwn : HOME.afterHoursDefault}.</span> })}
       </p>
       {!own && hoursHref ? (
         <Link href={hoursHref} className={`${SECONDARY_BUTTON_SM} mt-3`}>

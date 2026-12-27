@@ -17,6 +17,7 @@ import { formatDuration } from "@/components/ui";
 import type { CallSummary } from "@/lib/api/client";
 import type { CallLive } from "@/lib/api/liveCalls";
 import { serverNow } from "@/lib/serverClock";
+import { say } from "@/lib/words/say";
 
 /** How a running call reads right now. */
 export type LiveView = {
@@ -82,15 +83,15 @@ export function endedReads(reads: readonly CallLive[] | undefined): CallLive[] {
 
 /** The outcome cell's words while the call runs. */
 export function liveWords(live: LiveView): string {
-  if (live.state === "unreported") return "Ended — details coming";
-  if (live.status === "in_progress") return "On the line";
-  if (live.status === "ringing") return "Ringing…";
-  return "Dialling…";
+  if (live.state === "unreported") return say("Ended — details coming");
+  if (live.status === "in_progress") return say("On the line");
+  if (live.status === "ringing") return say("Ringing…");
+  return say("Dialling…");
 }
 
 /** The second line of a live row; none while it runs, which "Live" and the outcome already say. */
 export function liveLine(live: LiveView): string | null {
-  return live.state === "unreported" ? "Details are on their way" : null;
+  return live.state === "unreported" ? say("Details are on their way") : null;
 }
 
 /** Seconds since `from`, never negative (a clock a little behind the server's). */
@@ -117,7 +118,7 @@ export function LiveLength({ startedAt }: { startedAt: string | null }) {
 /** "Live", said in words beside the pulsing dot, so the row reads without the motion. */
 export function LiveMark() {
   return (
-    <span className="shrink-0 whitespace-nowrap text-meta font-emphasis text-brand-strong dark:text-brand-bright">Live</span>
+    <span className="shrink-0 whitespace-nowrap text-meta font-emphasis text-brand-strong dark:text-brand-bright">{say("Live")}</span>
   );
 }
 

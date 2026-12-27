@@ -20,6 +20,7 @@ import {
   type Wallet,
   type WalletTrial,
 } from "@/lib/api/wallet";
+import { say, sayCount } from "@/lib/words/say";
 
 import { useOnlyOwnerAddsCredit } from "./addCredit";
 import { HOME, TRIAL } from "./_ui/copy";
@@ -81,13 +82,13 @@ export function trialUrgency(view: TrialView | null, now: Date = new Date()): Tr
 function urgencyHeadline(urgency: TrialUrgency): string {
   switch (urgency.kind) {
     case "ended":
-      return "Your free trial has ended";
+      return say("Your free trial has ended");
     case "last-day":
       // The last 24 hours can cross midnight in India, so "today" is said only when it is.
-      return urgency.endsToday ? "Your trial ends today" : "Your trial ends tomorrow";
+      return urgency.endsToday ? say("Your trial ends today") : say("Your trial ends tomorrow");
     case "low-minutes":
-      if (urgency.minutesLeft <= 0) return "Your free minutes are used up";
-      return `Only ${urgency.minutesLeft} free ${urgency.minutesLeft === 1 ? "minute" : "minutes"} left`;
+      if (urgency.minutesLeft <= 0) return say("Your free minutes are used up");
+      return sayCount(urgency.minutesLeft, "Only {minutesLeft} free minute left", "Only {minutesLeft} free minutes left", { minutesLeft: urgency.minutesLeft });
   }
 }
 
@@ -95,12 +96,12 @@ function urgencyHeadline(urgency: TrialUrgency): string {
 function urgencyBrief(urgency: TrialUrgency): string {
   switch (urgency.kind) {
     case "ended":
-      return "Has ended";
+      return say("Has ended");
     case "last-day":
-      return urgency.endsToday ? "Ends today" : "Ends tomorrow";
+      return urgency.endsToday ? say("Ends today") : say("Ends tomorrow");
     case "low-minutes":
-      if (urgency.minutesLeft <= 0) return "Minutes used up";
-      return `${urgency.minutesLeft} ${urgency.minutesLeft === 1 ? "minute" : "minutes"} left`;
+      if (urgency.minutesLeft <= 0) return say("Minutes used up");
+      return sayCount(urgency.minutesLeft, "{minutesLeft} minute left", "{minutesLeft} minutes left", { minutesLeft: urgency.minutesLeft });
   }
 }
 
@@ -168,16 +169,16 @@ export function TrialStrip({
   // that they keep answering.
   const testCallsOnly = view.kind === "ended" || view.testCallsOnly;
   const tail = !asksForCredit
-    ? "After that, calls go on your monthly invoice."
+    ? say("After that, calls go on your monthly invoice.")
     : testCallsOnly
-      ? "Add credit to go live with your own number."
-      : "Add credit to keep your agents answering.";
+      ? say("Add credit to go live with your own number.")
+      : say("Add credit to keep your agents answering.");
 
   return (
     <NoticePill
       icon={Sparkles}
       tone="look"
-      title="Free trial"
+      title={say("Free trial")}
       brief={urgencyBrief(urgency)}
       details={
         <>
@@ -186,7 +187,7 @@ export function TrialStrip({
         </>
       }
       action={asksForCredit && !askOwner ? { href: creditsHref, label: HOME.creditAction } : undefined}
-      dismissLabel="Close until tomorrow"
+      dismissLabel={say("Close until tomorrow")}
       onDismiss={() => {
         writeClosed(key);
         setClosed(true);
@@ -235,7 +236,7 @@ export function TrialChip({ slug }: { slug: string }) {
 export function FreeMinutesMeter({ free, left, usedUp }: { free: number; left: number; usedUp: string }) {
   return (
     <UsageMeter
-      label="Free minutes"
+      label={say("Free minutes")}
       used={left}
       limit={free}
       // Amber in the last tenth, however short the bar: a full one is a good sign here.
@@ -243,7 +244,7 @@ export function FreeMinutesMeter({ free, left, usedUp }: { free: number; left: n
       usedText={formatCount(left)}
       limitText={formatCount(free)}
       caption={TRIAL.minutesLeft(formatCount(left), formatCount(free))}
-      noLimitText="No minute limit"
+      noLimitText={say("No minute limit")}
       hint={free > 0 && left === 0 ? usedUp : undefined}
     />
   );
@@ -272,9 +273,9 @@ export function TrialChipView({
   // not a panel to open first.
   if (view.kind === "ended") {
     return (
-      <Link data-trial href={creditsHref} aria-label={`Free trial ended. ${askOwner ? HOME.creditOwner : HOME.creditAction}`} title={askOwner ? HOME.creditOwner : undefined} className={`${BAR_STATUS} bg-warn-soft text-warn hover:bg-warn-soft`}>
+      <Link data-trial href={creditsHref} aria-label={say("Free trial ended. {creditOwner}", { creditOwner: askOwner ? HOME.creditOwner : HOME.creditAction })} title={askOwner ? HOME.creditOwner : undefined} className={`${BAR_STATUS} bg-warn-soft text-warn hover:bg-warn-soft`}>
         <TrialMeter left={0} className="h-4 w-4" />
-        <span>Trial ended</span>
+        <span>{say("Trial ended")}</span>
         {askOwner ? null : <span className="font-semibold text-brand-strong">{HOME.creditAction}</span>}
       </Link>
     );
@@ -289,7 +290,7 @@ export function TrialChipView({
 
   return (
     <Popover
-      label="Your free trial"
+      label={say("Your free trial")}
       align="end"
       open={open}
       onOpenChange={onOpenChange}
@@ -298,52 +299,52 @@ export function TrialChipView({
         <button
           type="button"
           data-trial
-          aria-label={`Free trial: ${long}. Show details`}
+          aria-label={say("Free trial: {long}. Show details", { long })}
           data-place="evening"
           className={`${BAR_STATUS} bg-(--place-tint) text-(--place) hover:bg-(--place-tint)`}
         >
           <TrialMeter left={trialShareLeft(running.trial)} className="h-4 w-4" />
-          Trial, {labels.long} left
+          {say("Trial, {long} left", { long: labels.long })}
         </button>
       }
     >
       <div className="space-y-3 text-body">
-        <p className="font-semibold text-ink">Your free trial</p>
+        <p className="font-semibold text-ink">{say("Your free trial")}</p>
         <dl className="space-y-2">
           <div className="flex items-baseline justify-between gap-3">
-            <dt className={FIELD_LABEL}>Ends</dt>
+            <dt className={FIELD_LABEL}>{say("Ends")}</dt>
             <dd className="text-right text-ink">{trialEndsAt(running.trial)}</dd>
           </div>
           {running.testCallsOnly && callsToday === "loading" && (
             <div className="flex items-baseline justify-between gap-3">
-              <dt className={FIELD_LABEL}>Test calls today</dt>
-              <dd className="text-right text-ink">Checking…</dd>
+              <dt className={FIELD_LABEL}>{say("Test calls today")}</dt>
+              <dd className="text-right text-ink">{say("Checking…")}</dd>
             </div>
           )}
         </dl>
         {freeMinutes !== null ? (
           // Its own button says Add credit, so the line under the bar does not.
-          <FreeMinutesMeter free={freeMinutes} left={minutesLeft} usedUp="Your free minutes are used up." />
+          <FreeMinutesMeter free={freeMinutes} left={minutesLeft} usedUp={say("Your free minutes are used up.")} />
         ) : null}
         {running.testCallsOnly && callsToday !== null && callsToday !== undefined && callsToday !== "loading" ? (
           <UsageMeter
-            label="Test calls today"
+            label={say("Test calls today")}
             used={callsToday.used}
             limit={callsToday.cap}
             usedText={formatCount(callsToday.used)}
             limitText={formatCount(callsToday.cap)}
-            hint={callsToday.used >= callsToday.cap ? "Today's limit. More tomorrow." : undefined}
+            hint={callsToday.used >= callsToday.cap ? say("Today's limit. More tomorrow.") : undefined}
           />
         ) : null}
         <p className="text-ink-muted">
           {!running.testCallsOnly
-            ? "Free until then. Your credit isn't used."
-            : "Add credit to open your number, incoming calls, campaigns and verification."}
+            ? say("Free until then. Your credit isn't used.")
+            : say("Add credit to open your number, incoming calls, campaigns and verification.")}
         </p>
         {asksForCredit && askOwner ? <p className="text-ink-muted">{HOME.creditOwner}</p> : null}
         {asksForCredit && !askOwner && (
           <Link href={creditsHref} className={`${PRIMARY_BUTTON} w-full justify-center`}>
-            Add credit
+            {say("Add credit")}
           </Link>
         )}
       </div>

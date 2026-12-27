@@ -4,6 +4,7 @@ import { Check, ChevronRight } from "lucide-react";
 
 import { FoldGroup } from "@/app/c/[slug]/campaigns/FoldSection";
 import type { Place } from "@/lib/places";
+import { say } from "@/lib/words/say";
 
 import { OPEN_ROW_QUIET } from "./openRowQuiet";
 import { EVEN_ROWS } from "./rowValue";
@@ -70,7 +71,7 @@ export function LinkRow({
             {chip}
           </span>
         ) : null}
-        {done ? <Check role="img" aria-label="Done" className="size-4 shrink-0 text-brand" /> : null}
+        {done ? <Check role="img" aria-label={say("Done")} className="size-4 shrink-0 text-brand" /> : null}
         <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-faint" />
       </Link>
     </li>

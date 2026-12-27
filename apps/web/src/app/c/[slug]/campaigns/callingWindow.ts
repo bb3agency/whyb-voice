@@ -4,6 +4,7 @@
  * time input that states the window reads it from here.
  */
 import { clockWords } from "@/lib/clock";
+import { say } from "@/lib/words/say";
 
 export const PLATFORM_WINDOW = { start: "09:00", end: "21:00" } as const;
 
@@ -19,9 +20,9 @@ export function minutesOf(hhmm: string): number {
 }
 
 export function windowRefusal(start: string, end: string): string | null {
-  if (start >= end) return "The hours must start before they end.";
+  if (start >= end) return say("The hours must start before they end.");
   if (start < PLATFORM_WINDOW.start || end > PLATFORM_WINDOW.end) {
-    return `Pick hours between ${windowWords(" and ")} IST.`;
+    return say("Pick hours between {windowWords} IST.", { windowWords: windowWords(" and ") });
   }
   return null;
 }
@@ -78,14 +79,14 @@ export function daysWords(days: readonly Weekday[]): string | null {
   const indexes = ordered.map((d) => ALL_DAYS.indexOf(d));
   const unbroken = indexes.every((at, i) => i === 0 || at === indexes[i - 1] + 1);
   const short = (d: Weekday) => CALLING_DAYS[ALL_DAYS.indexOf(d)].short;
-  if (unbroken && ordered.length >= 3) return `${short(ordered[0])} to ${short(ordered[ordered.length - 1])}`;
+  if (unbroken && ordered.length >= 3) return say("{ordered} to {ordered2}", { ordered: short(ordered[0]), ordered2: short(ordered[ordered.length - 1]) });
   return ordered.map(short).join(", ");
 }
 
 /** "9am to 6pm IST", or "9am to 6pm IST, Mon to Fri" when it does not call every day. */
 export function whenWords(facts: WindowFacts, joiner: " to " | " and " | "–" = " to "): string {
   const window = resolvedWindow(facts);
-  const hours = `${clockWords(window.start)}${joiner}${clockWords(window.end)} IST`;
+  const hours = say("{start}{joiner}{end} IST", { start: clockWords(window.start), joiner, end: clockWords(window.end) });
   const days = daysWords(window.days);
   return days ? `${hours}, ${days}` : hours;
 }

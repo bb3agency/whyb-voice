@@ -23,6 +23,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 
 import { FailureScreen } from "@/components/failureScreen";
 import { VIEW_AS_ADMIN, VIEW_AS_PARAM } from "@/lib/api/session";
+import { say } from "@/lib/words/say";
 
 export default function ClientRealmError({
   error,
@@ -53,10 +54,10 @@ export default function ClientRealmError({
 
   return (
     <FailureScreen
-      heading="This screen stopped."
+      heading={say("This screen stopped.")}
       error={error}
       reset={reset}
-      exits={[{ href: dashboard, label: "Go to Dashboard" }]}
+      exits={[{ href: dashboard, label: say("Go to Dashboard") }]}
     />
   );
 }

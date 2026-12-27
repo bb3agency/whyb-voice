@@ -15,6 +15,7 @@ import { useInboundLines, type InboundLine } from "@/lib/api/inboundLines";
 import { useInboundToday } from "@/lib/api/inboundToday";
 import { useClientRealm } from "@/lib/api/session";
 import type { Place } from "@/lib/places";
+import { say, sayWith } from "@/lib/words/say";
 
 /** More lines than this are on the Inbound page, one press away. */
 const LINES_SHOWN = 3;
@@ -35,7 +36,7 @@ export function IncomingCalls({ slug }: { slug: string }) {
   if (forwarding.isError && !forwarding.data)
     return (
       <Panel>
-        <ProblemNotice what="Incoming calls did not load." error={forwarding.error} onRetry={() => void forwarding.refetch()} />
+        <ProblemNotice what={say("Incoming calls did not load.")} error={forwarding.error} onRetry={() => void forwarding.refetch()} />
       </Panel>
     );
   if (!forwarding.data || forwarding.data.whyb_numbers.length === 0) return null;
@@ -63,11 +64,11 @@ export function IncomingCalls({ slug }: { slug: string }) {
         </span>
         <div className="min-w-0 flex-1">
           <h2 id="incoming-calls" className="text-heading text-ink">
-            Incoming calls
+            {say("Incoming calls")}
           </h2>
-          <p className="text-body text-ink-muted">When people ring you</p>
+          <p className="text-body text-ink-muted">{say("When people ring you")}</p>
         </div>
-        <StatusPill tone={answering.length > 0 ? "ok" : "warn"}>{answering.length > 0 ? "Answering" : "Not answering"}</StatusPill>
+        <StatusPill tone={answering.length > 0 ? "ok" : "warn"}>{answering.length > 0 ? say("Answering") : say("Not answering")}</StatusPill>
       </div>
 
       <div className="space-y-4 px-4 py-4 sm:px-5">
@@ -78,36 +79,36 @@ export function IncomingCalls({ slug }: { slug: string }) {
         </ul>
         {own.map((line) => (
           <p key={line.id} className="text-body text-ink-muted">
-            Calls to your own number <span className="whitespace-nowrap text-ink">{formatPhone(line.e164)}</span> come here too.
+            {sayWith("Calls to your own number {part} come here too.", { part: <span className="whitespace-nowrap text-ink">{formatPhone(line.e164)}</span> })}
           </p>
         ))}
         {numbers.length > shown.length ? (
           <Link href={inbound} className={TEXT_ACTION}>
-            {`All ${formatCount(numbers.length)} numbers`}
+            {say("All {n} numbers", { n: formatCount(numbers.length) })}
           </Link>
         ) : null}
 
         {today.isError && !today.data ? (
-          <ProblemNotice what="Today's incoming calls did not load." error={today.error} onRetry={() => void today.refetch()} />
+          <ProblemNotice what={say("Today's incoming calls did not load.")} error={today.error} onRetry={() => void today.refetch()} />
         ) : (
           <dl className="grid grid-cols-3 gap-2 sm:gap-3">
-            <Today place="garden" icon={PhoneCall} label="Answered today" value={totals?.answered} />
-            <Today place="sunrise" icon={PhoneMissed} label="Missed today" value={totals?.missed} />
-            <Today place="festival" icon={PhoneIncoming} label="To call back" value={totals?.waiting} />
+            <Today place="garden" icon={PhoneCall} label={say("Answered today")} value={totals?.answered} />
+            <Today place="sunrise" icon={PhoneMissed} label={say("Missed today")} value={totals?.missed} />
+            <Today place="festival" icon={PhoneIncoming} label={say("To call back")} value={totals?.waiting} />
           </dl>
         )}
       </div>
 
       {offer.shown && ownLines.length === 0 ? (
         <div className="border-t border-line px-4 py-4 sm:px-5">
-          <p className="text-body font-semibold text-ink">Already have a business number?</p>
-          <p className="text-body text-ink-muted">Keep it. Your agent can answer its calls too.</p>
+          <p className="text-body font-semibold text-ink">{say("Already have a business number?")}</p>
+          <p className="text-body text-ink-muted">{say("Keep it. Your agent can answer its calls too.")}</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Link href={href(`/c/${slug}/phone-number/existing-number`)} className={SECONDARY_BUTTON_SM}>
-              Connect my number
+              {say("Connect my number")}
             </Link>
             <button type="button" className={TEXT_ACTION} onClick={offer.dismiss}>
-              Not now
+              {say("Not now")}
             </button>
           </div>
         </div>
@@ -120,10 +121,10 @@ function NumberRow({ e164, line, answering, href }: { e164: string; line: Inboun
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
       <span className="min-w-0">
-        <span className="block text-meta text-ink-muted">People ring</span>
+        <span className="block text-meta text-ink-muted">{say("People ring")}</span>
         <span className="flex items-center gap-1 text-heading tabular-nums text-ink">
           <span className="whitespace-nowrap">{formatPhone(e164)}</span>
-          <CopyButton value={e164} label="Copy the number" />
+          <CopyButton value={e164} label={say("Copy the number")} />
         </span>
       </span>
       <Link
@@ -133,12 +134,12 @@ function NumberRow({ e164, line, answering, href }: { e164: string; line: Inboun
         {line && answering ? (
           <>
             <AgentName id={line.agent_id} name={line.agent_name} />
-            <span className="text-ink-muted">answers</span>
+            <span className="text-ink-muted">{say("answers")}</span>
           </>
         ) : answering ? (
-          "Answered"
+          say("Answered")
         ) : (
-          "Choose who answers"
+          say("Choose who answers")
         )}
         <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-faint" />
       </Link>
@@ -153,7 +154,7 @@ function Today({ place, icon: Icon, label, value }: { place: Place; icon: Lucide
       <dt className="order-2 text-meta text-ink-muted">{label}</dt>
       <dd className="flex items-center gap-1.5 text-title tabular-nums text-(--place)">
         <Icon aria-hidden className="size-4 shrink-0" />
-        {value === undefined ? <span className="sr-only">Loading</span> : formatCount(value)}
+        {value === undefined ? <span className="sr-only">{say("Loading")}</span> : formatCount(value)}
       </dd>
     </div>
   );

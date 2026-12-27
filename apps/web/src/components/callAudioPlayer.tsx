@@ -13,6 +13,7 @@ import {
 
 import { TEXT_ACTION_SM } from "@/components/console/section";
 import { SECONDARY_BUTTON_SM, formatClock } from "@/components/ui";
+import { say } from "@/lib/words/say";
 
 /**
  * The player for one call recording — built rather than borrowed, and the reasons are
@@ -248,13 +249,13 @@ export function CallAudioPlayer({
           role="alert"
           className="flex flex-wrap items-center gap-x-2 border-l-2 border-chart-warn bg-surface py-1 pl-3 text-xs text-ink"
         >
-          <span>Playback stopped. The recording is still saved.</span>
+          <span>{say("Playback stopped. The recording is still saved.")}</span>
           <button
             type="button"
             onClick={() => window.location.reload()}
             className={TEXT_ACTION_SM}
           >
-            Reload page
+            {say("Reload page")}
           </button>
         </p>
       )}
@@ -263,7 +264,7 @@ export function CallAudioPlayer({
         <button
           type="button"
           onClick={toggle}
-          aria-label={playing ? "Pause recording" : "Play recording"}
+          aria-label={playing ? say("Pause recording") : say("Play recording")}
           className="press inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-action text-on-action hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-11 touch:w-11 dark:bg-brand-bright dark:text-black"
         >
           {playing ? (
@@ -301,8 +302,8 @@ export function CallAudioPlayer({
                 setCurrent(next);
                 if (el) el.currentTime = next;
               }}
-              aria-label="Seek within the recording"
-              aria-valuetext={`${formatClock(current)} of ${formatClock(duration)}`}
+              aria-label={say("Seek within the recording")}
+              aria-valuetext={say("{current} of {duration}", { current: formatClock(current), duration: formatClock(duration) })}
               className="relative w-full cursor-pointer appearance-none bg-transparent [&::-moz-range-thumb]:h-3 [&::-moz-range-thumb]:w-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-brand-strong [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-brand-strong dark:[&::-moz-range-thumb]:bg-brand-bright dark:[&::-webkit-slider-thumb]:bg-brand-bright"
             />
             {duration > 0 &&
@@ -351,7 +352,7 @@ export function CallAudioPlayer({
           type="button"
           onClick={() => nudge(-SKIP_S)}
           className={SECONDARY_BUTTON_SM}
-          aria-label={`Back ${SKIP_S} seconds`}
+          aria-label={say("Back {skipS} seconds", { skipS: SKIP_S })}
         >
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           {SKIP_S}s
@@ -360,7 +361,7 @@ export function CallAudioPlayer({
           type="button"
           onClick={() => nudge(SKIP_S)}
           className={SECONDARY_BUTTON_SM}
-          aria-label={`Forward ${SKIP_S} seconds`}
+          aria-label={say("Forward {skipS} seconds", { skipS: SKIP_S })}
         >
           <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
           {SKIP_S}s
@@ -369,7 +370,7 @@ export function CallAudioPlayer({
           type="button"
           onClick={cycleRate}
           className={SECONDARY_BUTTON_SM}
-          aria-label={`Playback speed, currently ${rate} times. Press to change.`}
+          aria-label={say("Playback speed, currently {rate} times. Press to change.", { rate })}
         >
           <Gauge className="h-3.5 w-3.5" aria-hidden="true" />
           {rate}×
@@ -383,7 +384,7 @@ export function CallAudioPlayer({
             if (el) el.muted = next;
           }}
           className={`${SECONDARY_BUTTON_SM} self-stretch`}
-          aria-label={muted ? "Unmute" : "Mute"}
+          aria-label={muted ? say("Unmute") : say("Mute")}
         >
           {muted ? (
             <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />

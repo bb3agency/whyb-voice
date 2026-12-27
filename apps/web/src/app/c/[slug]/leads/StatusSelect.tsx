@@ -6,6 +6,7 @@ import { RESULT_CHIP, ResultChip } from "@/components/console/resultChip";
 import type { LeadStatus } from "@/lib/api/leads";
 import { stageLabel, type StageLabels } from "@/lib/goalStage";
 import { stageResult } from "@/lib/resultTone";
+import { say } from "@/lib/words/say";
 
 /**
  * ONE spelling of the pipeline stages, shared by the table, the desk and the lead's own
@@ -86,7 +87,7 @@ export function StageChipSelect({
           {saving ? (
             <span role="status" className="flex shrink-0">
               <LoaderCircle aria-hidden className="size-3.5 motion-safe:animate-spin" />
-              <span className="sr-only">Saving</span>
+              <span className="sr-only">{say("Saving")}</span>
             </span>
           ) : props.disabled ? null : (
             <ChevronDown aria-hidden className="size-3.5 shrink-0" />
@@ -115,7 +116,7 @@ export function StageChipSelect({
       {saving ? (
         <span role="status" className="pointer-events-none absolute right-1.5 flex">
           <LoaderCircle aria-hidden className="size-3.5 motion-safe:animate-spin" />
-          <span className="sr-only">Saving</span>
+          <span className="sr-only">{say("Saving")}</span>
         </span>
       ) : props.disabled ? null : (
         <ChevronDown

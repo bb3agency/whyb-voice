@@ -251,7 +251,7 @@ function CreditFirst({ status, stage }: { status: OwnNumbersStatus; stage: "tria
             Add credit
           </Link>
         ) : (
-          <p className="text-body text-ink-muted">{ASK_OWNER}</p>
+          <p className="text-body text-ink-muted">{ASK_OWNER()}</p>
         )}
 
         <div className="border-t border-line pt-4">

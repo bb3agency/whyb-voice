@@ -39,6 +39,7 @@ from apps.api.core.settings import get_settings
 from apps.api.core.stepup import ClientActionCode, client_confirmation
 from apps.api.kb.curation import CURATE_PERMISSION, may_curate_knowledge
 from apps.api.tenancy import members as members_service
+from apps.api.tenancy.app_language import AppLanguage, shown_language, write_language
 from apps.api.tenancy.members import TAKES_CALLS_AS_SQL
 
 router = APIRouter(prefix="/v1", tags=["tenancy"])
@@ -54,6 +55,9 @@ class OrganizationOut(BaseModel):
     slug: str
     status: str
     vertical_template: str | None = None
+    #: The language the screens are in, or None while this account has no choice of one
+    #: (`tenancy/app_language.py`): the screens are then English and Settings offers nothing.
+    app_language: AppLanguage | None = None
 
 
 class MeOut(BaseModel):
@@ -129,12 +133,20 @@ async def me(session: Session, principal: Principal = Depends(requires("org:read
     org = None
     row = (
         await session.execute(
-            text("SELECT id, name, slug, status, vertical_template FROM organizations LIMIT 1")
+            text(
+                "SELECT id, name, slug, status, vertical_template, app_language "
+                "FROM organizations LIMIT 1"
+            )
         )
     ).first()
     if row is not None:
         org = OrganizationOut(
-            id=row[0], name=row[1], slug=row[2], status=row[3], vertical_template=row[4]
+            id=row[0],
+            name=row[1],
+            slug=row[2],
+            status=row[3],
+            vertical_template=row[4],
+            app_language=await shown_language(session, row[0], held=row[5]),
         )
     # THE EFFECTIVE SET, NOT THE ROLE'S SET, AND THE DIFFERENCE IS EXACTLY ONE PERMISSION.
     #
@@ -206,6 +218,51 @@ async def me(session: Session, principal: Principal = Depends(requires("org:read
         name=name,
         phone=phone,
     )
+
+
+class AppLanguageIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    language: AppLanguage
+
+
+class AppLanguageOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    language: AppLanguage
+
+
+@router.put(
+    "/organization/app-language",
+    response_model=AppLanguageOut,
+    openapi_extra=permission_meta("org:manage"),
+    summary="Choose the language this account's screens are in",
+    description=(
+        "English for every account until its owner chooses another; what is written about its "
+        "calls moves to the same language. What is in force is `organization.app_language` of "
+        "`GET /v1/me`, which is null for an account with no choice of one."
+    ),
+)
+async def set_app_language(
+    payload: AppLanguageIn,
+    session: Session,
+    request: Request,
+    principal: Principal = Depends(requires("org:manage")),
+) -> AppLanguageOut:
+    assert principal.tenant_id is not None  # client realm; `requires()` resolves it
+    tenant_id = principal.tenant_id
+    if await write_language(session, tenant_id, language=payload.language):
+        await write_audit(
+            session,
+            action="organization.app_language_set",
+            actor=principal,
+            tenant_id=tenant_id,
+            object_type="organization",
+            object_id=str(tenant_id),
+            ip=client_request_ip(request),
+            summary={"app_language": payload.language},
+        )
+    return AppLanguageOut(language=payload.language)
 
 
 class SupportContactOut(BaseModel):

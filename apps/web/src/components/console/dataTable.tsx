@@ -16,6 +16,7 @@ import { continuesFrom, useArrivals } from "@/components/live/arrivals";
 import { FIELD, ScrollRegion } from "@/components/ui";
 import { thisMinute } from "@/lib/serverClock";
 import { useMediaQuery } from "@/lib/useMediaQuery";
+import { say, sayCount } from "@/lib/words/say";
 
 import { useInPanel } from "./panel";
 import { SkipPart } from "./skipPart";
@@ -165,7 +166,7 @@ function together(cell: ReactNode): ReactNode {
 
 /** A column of actions needs no name beside them in a card: its buttons say what they do. */
 function cardOf(column: { header: string; card?: DataColumn<unknown>["card"] }) {
-  return CARD_CELL[column.card ?? (/^actions?$/i.test(column.header) ? "block" : "field")];
+  return CARD_CELL[column.card ?? (/^actions?$/i.test(column.header) || column.header === say("Actions") ? "block" : "field")];
 }
 
 /**
@@ -357,17 +358,17 @@ const CHECKBOX =
   "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2";
 
 const SORTED: Record<SortKind, Record<SortDirection, string>> = {
-  text: { asc: "A to Z", desc: "Z to A" },
-  number: { asc: "lowest first", desc: "highest first" },
-  decimal: { asc: "lowest first", desc: "highest first" },
-  time: { asc: "oldest first", desc: "newest first" },
+  text: { get asc() { return say("A to Z"); }, get desc() { return say("Z to A"); } },
+  number: { get asc() { return say("lowest first"); }, get desc() { return say("highest first"); } },
+  decimal: { get asc() { return say("lowest first"); }, get desc() { return say("highest first"); } },
+  time: { get asc() { return say("oldest first"); }, get desc() { return say("newest first"); } },
 };
 
 /** A phone's cards have no headings to press, so the order is chosen from a list above them. */
 function PhoneSort<T>({ columns, sort, onChange }: { columns: DataColumn<T>[]; sort: SortState; onChange: (next: SortState) => void }) {
   return (
     <label className="flex min-w-0 flex-1 items-center gap-2 text-meta text-ink-muted">
-      Sort
+      {say("Sort")}
       <select
         className={`${FIELD} mt-0! min-w-0 flex-1`}
         value={sort ? `${sort.id} ${sort.direction}` : ""}
@@ -376,7 +377,7 @@ function PhoneSort<T>({ columns, sort, onChange }: { columns: DataColumn<T>[]; s
           onChange(id ? { id, direction: direction === "desc" ? "desc" : "asc" } : null);
         }}
       >
-        <option value="">As listed</option>
+        <option value="">{say("As listed")}</option>
         {columns.flatMap((column) => {
           if (!column.sort) return [];
           const first = column.sort.first ?? "asc";
@@ -647,7 +648,7 @@ export function DataTable<T>({
     <SelectAll
       checked={choosable.length > 0 && chosenHere === choosable.length}
       mixed={chosenHere > 0 && chosenHere < choosable.length}
-      label={selection.allLabel ?? "Select all rows"}
+      label={selection.allLabel ?? say("Select all rows")}
       onChange={toggleAll}
     />
   ) : null;
@@ -712,7 +713,7 @@ export function DataTable<T>({
           {selection ? (
             // Its box stands over the cards' own.
             <span className="ml-auto flex shrink-0 items-center gap-2 text-meta text-ink-muted touch:-my-2 touch:-mr-3 touch:gap-0">
-              <span aria-hidden>Select all</span>
+              <span aria-hidden>{say("Select all")}</span>
               {selectAll}
             </span>
           ) : null}
@@ -726,7 +727,7 @@ export function DataTable<T>({
           <NewItemsPill
             count={unseen}
             onJump={showArrivals}
-            label={(count, over) => `${count}${over ? "+" : ""} new ${count === 1 && !over ? "row" : "rows"}`}
+            label={(count, over) => (over ? say("{count}+ new rows", { count }) : sayCount(count, "{count} new row", "{count} new rows", { count }))}
           />
         </div>
       )}
@@ -836,9 +837,11 @@ export function DataTable<T>({
           otherwise believe they had the longest call of all of them. */}
       <p aria-live="polite" className="sr-only">
         {sort && sortedColumn
-          ? `Sorted by ${sortedColumn.header}, ${sort.direction === "asc" ? "ascending" : "descending"}.${
-              partialNote ? ` ${partialNote}` : ""
-            }`
+          ? `${
+              sort.direction === "asc"
+                ? say("Sorted by {column}, ascending.", { column: sortedColumn.header })
+                : say("Sorted by {column}, descending.", { column: sortedColumn.header })
+            }${partialNote ? ` ${partialNote}` : ""}`
           : ""}
       </p>
       {/* Its own region: an arrival worth announcing must not replace the sort status. */}

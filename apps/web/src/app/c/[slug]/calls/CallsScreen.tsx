@@ -27,7 +27,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Download, PhoneOutgoing } from "lucide-react";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { DateRangePicker, type DateRange } from "@/components/arc/calendar";
 import { useActionFeedback } from "@/components/arc/feedback";
@@ -100,6 +100,7 @@ import { CallsPhoneList } from "./CallsPhoneList";
 import { callSource, sourcePath } from "./callSource";
 import { endedReads, liveIds, withLive } from "./liveRows";
 import { wordsFor } from "@/lib/plainWords";
+import { say, sayCount, sayWith } from "@/lib/words/say";
 
 /** Below `sm` the log is a swipeable list, not a table (different markup, so a query). */
 const PHONE = "(max-width: 639px)";
@@ -120,19 +121,19 @@ function describeCallView(
 ): string | null {
   const parts: string[] = [];
   const when = describeViewDays(filters.when);
-  if (when) parts.push(`calls from ${when}`);
+  if (when) parts.push(say("calls from {when}", { when }));
   const outcome = OUTCOMES.find((o) => o.value === filters.outcome);
   if (outcome) parts.push(outcome.label.toLowerCase());
   const way = DIRECTIONS.find((d) => d.value === filters.direction);
   if (way) parts.push(way.label.toLowerCase());
   const follow = FOLLOW_UP.find((f) => f.value === filters.follow_up);
   if (follow) parts.push(follow.label.toLowerCase());
-  if (filters.callback_open === true) parts.push("a call-back waiting");
-  if (filters.callback_open === false) parts.push("no call-back waiting");
-  if (filters.test_calls === false) parts.push("no test calls");
-  if (filters.agent_id) parts.push(`agent ${names.agent ?? "no longer here"}`);
-  if (filters.campaign_id) parts.push(`campaign ${names.campaign ?? "no longer here"}`);
-  if (filters.inbound_line_id) parts.push(`line ${names.line ?? "no longer here"}`);
+  if (filters.callback_open === true) parts.push(say("a call-back waiting"));
+  if (filters.callback_open === false) parts.push(say("no call-back waiting"));
+  if (filters.test_calls === false) parts.push(say("no test calls"));
+  if (filters.agent_id) parts.push(say("agent {name}", { name: names.agent ?? say("no longer here") }));
+  if (filters.campaign_id) parts.push(say("campaign {name}", { name: names.campaign ?? say("no longer here") }));
+  if (filters.inbound_line_id) parts.push(say("line {name}", { name: names.line ?? say("no longer here") }));
   return parts.length ? parts.join(", ") : null;
 }
 
@@ -140,7 +141,7 @@ function describeCallView(
 const IN_SIGHT: ReadonlySet<string> = new Set(["", "needs_you", "missed", "call_back_booked"]);
 const IN_SIGHT_ON_A_PHONE: ReadonlySet<string> = new Set(["", "needs_you"]);
 const QUICK = [
-  { value: "", label: "All" },
+  { value: "", get label() { return say("All"); } },
   ...(["needs_you", "missed", "call_back_booked", "answered", "transferred", "hung_up_early"] as const).flatMap((value) =>
     OUTCOMES.filter((outcome) => outcome.value === value),
   ),
@@ -148,11 +149,11 @@ const QUICK = [
 
 /** The orders the rows can be put in, over the calls loaded. The log itself is newest first. */
 const ORDERS = [
-  { value: "started asc", label: "Oldest first" },
-  { value: "duration desc", label: "Longest first" },
-  { value: "duration asc", label: "Shortest first" },
-  { value: "status asc", label: "Outcome, A to Z" },
-  { value: "status desc", label: "Outcome, Z to A" },
+  { value: "started asc", get label() { return say("Oldest first"); } },
+  { value: "duration desc", get label() { return say("Longest first"); } },
+  { value: "duration asc", get label() { return say("Shortest first"); } },
+  { value: "status asc", get label() { return say("Outcome, A to Z"); } },
+  { value: "status desc", get label() { return say("Outcome, Z to A"); } },
 ];
 function orderOf(value: string): SortState {
   const [id, direction] = value.split(" ");
@@ -171,7 +172,7 @@ const CALLS_PAGE_SIZE = 100;
 const STATUS_WORDS: Record<string, string> = {
   // The home screen's "missed calls": unanswered, busy, voicemail and failed together.
   missed: "missed",
-  in_progress: "in progress",
+  get in_progress() { return say("in progress"); },
   completed: "completed",
   no_answer: "unanswered",
   busy: "busy",
@@ -310,11 +311,11 @@ export function CallsScreen({ slug }: { slug: string }) {
   const exportCalls = useExportCalls(session);
   // Pressed in a menu, which has closed by the time the file is ready: a toast says it arrived.
   const exporting = useActionFeedback(exportCalls, {
-    errorTitle: "Could not export your calls",
-    successToast: "Your calls are downloaded",
+    errorTitle: say("Could not export your calls"),
+    successToast: say("Your calls are downloaded"),
   });
-  const exportAccess = useWriteAccess(session, "calls:read_raw", "export your calls");
-  const dispatch = useWriteAccess(session, "leads:dispatch", "call people again");
+  const exportAccess = useWriteAccess(session, "calls:read_raw", say("export your calls"));
+  const dispatch = useWriteAccess(session, "leads:dispatch", say("call people again"));
   const filtered = Boolean(
     status ||
     agentId ||
@@ -350,7 +351,7 @@ export function CallsScreen({ slug }: { slug: string }) {
     callbackOpen,
     activeViewId,
   } satisfies Partial<CallsMemory>);
-  const mayView = useActAccess(session, "leads:write", "leads.saved_view", "save a view");
+  const mayView = useActAccess(session, "leads:write", "leads.saved_view", say("save a view"));
   const callViewFilters = (rolling: boolean): CallViewFilters => ({
     status: status ?? null,
     agent_id: agentId ?? null,
@@ -396,9 +397,9 @@ export function CallsScreen({ slug }: { slug: string }) {
     // "None of your agents places calls" only once the list has arrived and says so.
     noDialerReason:
       agents.error != null
-        ? "Your agents did not load. Reload to call."
+        ? say("Your agents did not load. Reload to call.")
         : !agents.data
-          ? "Checking your agents…"
+          ? say("Checking your agents…")
           : undefined,
   });
 
@@ -585,7 +586,7 @@ export function CallsScreen({ slug }: { slug: string }) {
               ? [
                   {
                     id: "source",
-                    label: source.kind === "campaign" ? "Open the campaign" : "Open the Inbound line",
+                    label: source.kind === "campaign" ? say("Open the campaign") : say("Open the Inbound line"),
                     hint: source.name,
                     href: href(sourcePath(slug, source)),
                     separated: true,
@@ -620,17 +621,17 @@ export function CallsScreen({ slug }: { slug: string }) {
       ? [{ id: "follow-up", label: FOLLOW_UP.find((f) => f.value === followUpFilter)?.label ?? followUpFilter, onRemove: () => setFollowUpFilter(undefined) }]
       : []),
     ...(callbackOpen !== undefined
-      ? [{ id: "callback", label: callbackOpen ? "Call-back waiting" : "No call-back waiting", onRemove: () => setCallbackOpen(undefined) }]
+      ? [{ id: "callback", label: callbackOpen ? say("Call-back waiting") : say("No call-back waiting"), onRemove: () => setCallbackOpen(undefined) }]
       : []),
-    ...(!testCalls ? [{ id: "tests", label: "Test calls left out", onRemove: () => setTestCalls(true) }] : []),
-    ...(agentId ? [{ id: "agent", label: `Agent: ${agentName ?? "the chosen agent"}`, onRemove: () => setAgentId(undefined) }] : []),
+    ...(!testCalls ? [{ id: "tests", label: say("Test calls left out"), onRemove: () => setTestCalls(true) }] : []),
+    ...(agentId ? [{ id: "agent", label: agentName ? say("Agent: {agentName}", { agentName }) : say("Agent: the chosen agent"), onRemove: () => setAgentId(undefined) }] : []),
     ...(campaignId
-      ? [{ id: "campaign", label: campaignName ? `Campaign: ${campaignName}` : "One campaign's calls", onRemove: () => setSource({}) }]
+      ? [{ id: "campaign", label: campaignName ? say("Campaign: {campaignName}", { campaignName }) : say("One campaign's calls"), onRemove: () => setSource({}) }]
       : []),
     ...(inboundLineId
-      ? [{ id: "line", label: lineName ? `Inbound line: ${lineName}` : "One Inbound line's calls", onRemove: () => setSource({}) }]
+      ? [{ id: "line", label: lineName ? say("Inbound line: {lineName}", { lineName }) : say("One Inbound line's calls"), onRemove: () => setSource({}) }]
       : []),
-    ...(status ? [{ id: "status", label: `Only ${wordsFor(STATUS_WORDS, status)} calls`, onRemove: () => setStatus(undefined) }] : []),
+    ...(status ? [{ id: "status", label: say("Only {statusWords} calls", { statusWords: wordsFor(STATUS_WORDS, status) }), onRemove: () => setStatus(undefined) }] : []),
   ];
 
   /* Offered only where the list IS the unanswered: with another way of ending, or another status, chosen
@@ -688,7 +689,7 @@ export function CallsScreen({ slug }: { slug: string }) {
       session={session}
       useSave={useSaveCallView}
       useRemove={useDeleteCallView}
-      allLabel="All calls"
+      allLabel={say("All calls")}
       describe={(view) =>
         describeCallView(view.filters, {
           agent: agents.data?.find((one) => one.id === view.filters.agent_id)?.name,
@@ -698,7 +699,7 @@ export function CallsScreen({ slug }: { slug: string }) {
       }
       rollingNote={
         dates && endsToday(dates, today)
-          ? `saved as the last ${daysBetween(dates.start, dates.end)} days, so it stays up to date`
+          ? say("saved as the last {start} days, so it stays up to date", { start: daysBetween(dates.start, dates.end) })
           : null
       }
     />
@@ -708,20 +709,18 @@ export function CallsScreen({ slug }: { slug: string }) {
      statement about our query, not their business, so it is not called a total. */
   const says = calls.data ? (
     <p role="status" className="text-meta text-ink-muted">
-      {calls.hasNextPage ? "Showing the " : ""}
-      <b className="font-semibold tabular-nums text-ink">{formatCount(rows.length)}</b>{" "}
-      {calls.hasNextPage ? "most recent" : rows.length === 1 ? "call" : "calls"}
-      {filtered ? " matching these filters" : ""}
-      {!calls.hasNextPage && tests > 0 && tests < rows.length
-        ? `, ${formatCount(tests)} of them ${tests === 1 ? "a test" : "tests"}`
-        : ""}
-      .
+      {callsShown(formatCount(rows.length), {
+        one: rows.length === 1,
+        more: calls.hasNextPage,
+        filtered,
+        tests: !calls.hasNextPage && tests > 0 && tests < rows.length ? sayCount(tests, "{tests} of them a test", "{tests} of them tests", { tests: formatCount(tests) }) : null,
+      })}
       {!calls.hasNextPage && needYou + toCallBack > 0 ? (
         <>
           {" "}
           {[
-            needYou > 0 ? `${formatCount(needYou)} ${needYou === 1 ? "needs" : "need"} you` : null,
-            toCallBack > 0 ? `${formatCount(toCallBack)} to call back` : null,
+            needYou > 0 ? sayCount(needYou, "{n} needs you", "{n} need you", { n: formatCount(needYou) }) : null,
+            toCallBack > 0 ? say("{n} to call back", { n: formatCount(toCallBack) }) : null,
           ]
             .filter(Boolean)
             .join(", ")}
@@ -748,18 +747,18 @@ export function CallsScreen({ slug }: { slug: string }) {
                 className={`${PRIMARY_BUTTON} min-h-9 max-sm:w-11 max-sm:border-(--button-line)! max-sm:bg-surface! max-sm:px-0! max-sm:text-ink! max-sm:shadow-(--button-shadow)!`}
               >
                 <PhoneOutgoing aria-hidden className="h-4 w-4" />
-                <span className="max-sm:sr-only">Make a call</span>
+                <span className="max-sm:sr-only">{say("Make a call")}</span>
               </Link>
             ) : null}
             {/* With no call yet there is nothing to summarise or export. */}
             {nothingYet ? null : (
               <PageMenu
-                label="More for your calls"
+                label={say("More for your calls")}
                 busy={exporting.status === "pending"}
                 items={[
                   {
                     id: "summarise",
-                    label: "Summarise my calls",
+                    label: say("Summarise my calls"),
                     icon: <PipMark size={16} />,
                     onSelect: () => openAssistant({ prompt: SUMMARISE }),
                   },
@@ -767,9 +766,9 @@ export function CallsScreen({ slug }: { slug: string }) {
                     ? [
                         {
                           id: "export",
-                          label: "Export CSV",
+                          label: say("Export CSV"),
                           icon: <Download className="h-4 w-4" />,
-                          hint: exporting.status === "pending" ? "Preparing…" : undefined,
+                          hint: exporting.status === "pending" ? say("Preparing…") : undefined,
                           disabled: exporting.status === "pending",
                           onSelect: () => exporting.run(filters),
                         },
@@ -800,8 +799,8 @@ export function CallsScreen({ slug }: { slug: string }) {
           <div className="flex flex-col gap-3 px-(--panel-x) py-3.5">
             <div className="flex items-start justify-between gap-2">
               <QuickFilters
-                label="Show calls by how they ended"
-                moreLabel="More ways a call ended"
+                label={say("Show calls by how they ended")}
+                moreLabel={say("More ways a call ended")}
                 options={QUICK.map((each) => ({ ...each, count: countFor(each.value) }))}
                 inSight={phone ? IN_SIGHT_ON_A_PHONE : IN_SIGHT}
                 value={outcome ?? ""}
@@ -809,51 +808,51 @@ export function CallsScreen({ slug }: { slug: string }) {
               />
               <FiltersButton open={filtersOpen} panelId={panelId} count={active.length} onToggle={() => setFiltersOpen(!filtersOpen)} />
             </div>
-            <div id={panelId} hidden={!filtersOpen} role="group" aria-label="Filters">
+            <div id={panelId} hidden={!filtersOpen} role="group" aria-label={say("Filters")}>
               <div className="space-y-3 border-t border-line pt-3.5">
                 {/* Two to a row on a phone, all one width: each on its own row was a ragged stack. The
                     longest words get a whole row, so no choice is cut. */}
                 <div className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:grid-cols-2">
                   <DateRangePicker
-                    label="Dates"
+                    label={say("Dates")}
                     hideLabel
                     value={dates}
                     onChange={setDates}
                     max={today}
-                    placeholder="Any time"
-                    clearLabel="Show calls from any time"
+                    placeholder={say("Any time")}
+                    clearLabel={say("Show calls from any time")}
                     className="max-sm:col-span-2 max-sm:w-full [&>div]:mt-0"
                   />
                   {offerSource ? (
                     <label className="block min-w-0 max-w-full max-sm:col-span-2">
-                      <span className="sr-only">From a campaign or an Inbound line</span>
+                      <span className="sr-only">{say("From a campaign or an Inbound line")}</span>
                       <select
                         value={sourceValue({ campaignId, inboundLineId })}
                         onChange={(e) => setSource(sourceOf(e.target.value))}
                         className={`${FIELD} mt-0 w-full max-w-full sm:w-auto`}
                       >
-                        <option value="">Any campaign or line</option>
+                        <option value="">{say("Any campaign or line")}</option>
                         {lineChoices.length > 0 || inboundLineId ? (
-                          <optgroup label="Inbound lines">
+                          <optgroup label={say("Inbound lines")}>
                             {lineChoices.map((l) => (
                               <option key={l.id} value={`line:${l.id}`}>
                                 {l.name}
                               </option>
                             ))}
                             {inboundLineId && !lineChoices.some((l) => l.id === inboundLineId) ? (
-                              <option value={`line:${inboundLineId}`}>{lineName ?? "The chosen line"}</option>
+                              <option value={`line:${inboundLineId}`}>{lineName ?? say("The chosen line")}</option>
                             ) : null}
                           </optgroup>
                         ) : null}
                         {campaignChoices.length > 0 || campaignId ? (
-                          <optgroup label="Campaigns">
+                          <optgroup label={say("Campaigns")}>
                             {campaignChoices.map((c) => (
                               <option key={c.id} value={`campaign:${c.id}`}>
                                 {c.name}
                               </option>
                             ))}
                             {campaignId && !campaignChoices.some((c) => c.id === campaignId) ? (
-                              <option value={`campaign:${campaignId}`}>{campaignName ?? "The chosen campaign"}</option>
+                              <option value={`campaign:${campaignId}`}>{campaignName ?? say("The chosen campaign")}</option>
                             ) : null}
                           </optgroup>
                         ) : null}
@@ -862,24 +861,24 @@ export function CallsScreen({ slug }: { slug: string }) {
                   ) : null}
                   {sourcesUnread ? (
                     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink-muted max-sm:col-span-2">
-                      Your lines and campaigns did not load.
+                      {say("Your lines and campaigns did not load.")}
                       <button
                         type="button"
                         className={SECONDARY_BUTTON_SM}
                         onClick={() => [campaigns, lines].forEach((list) => list.isError && void list.refetch())}
                       >
-                        Try again
+                        {say("Try again")}
                       </button>
                     </p>
                   ) : null}
                   <label className="block">
-                    <span className="sr-only">Which way</span>
+                    <span className="sr-only">{say("Which way")}</span>
                     <select
                       value={direction ?? ""}
                       onChange={(e) => setDirection(DIRECTIONS.find((d) => d.value === e.target.value)?.value)}
                       className={`${FIELD} mt-0 w-full max-sm:px-2 sm:w-auto`}
                     >
-                      <option value="">Both ways</option>
+                      <option value="">{say("Both ways")}</option>
                       {DIRECTIONS.map((d) => (
                         <option key={d.value} value={d.value}>
                           {d.label}
@@ -888,13 +887,13 @@ export function CallsScreen({ slug }: { slug: string }) {
                     </select>
                   </label>
                   <label className="block">
-                    <span className="sr-only">Marked done</span>
+                    <span className="sr-only">{say("Marked done")}</span>
                     <select
                       value={followUpFilter ?? ""}
                       onChange={(e) => setFollowUpFilter(FOLLOW_UP.find((f) => f.value === e.target.value)?.value)}
                       className={`${FIELD} mt-0 w-full max-sm:px-2 sm:w-auto`}
                     >
-                      <option value="">Done or not</option>
+                      <option value="">{say("Done or not")}</option>
                       {FOLLOW_UP.map((f) => (
                         <option key={f.value} value={f.value}>
                           {f.label}
@@ -903,7 +902,7 @@ export function CallsScreen({ slug }: { slug: string }) {
                     </select>
                   </label>
                   <label className="block">
-                    <span className="sr-only">Call-back</span>
+                    <span className="sr-only">{say("Call-back")}</span>
                     <select
                       value={callbackOpen === undefined ? "" : String(callbackOpen)}
                       onChange={(e) =>
@@ -911,19 +910,19 @@ export function CallsScreen({ slug }: { slug: string }) {
                       }
                       className={`${FIELD} mt-0 w-full max-sm:px-2 sm:w-auto`}
                     >
-                      <option value="">Any call-back</option>
-                      <option value="true">Call-back waiting</option>
-                      <option value="false">No call-back waiting</option>
+                      <option value="">{say("Any call-back")}</option>
+                      <option value="true">{say("Call-back waiting")}</option>
+                      <option value="false">{say("No call-back waiting")}</option>
                     </select>
                   </label>
                   <label className="block">
-                    <span className="sr-only">Order</span>
+                    <span className="sr-only">{say("Order")}</span>
                     <select
                       value={order}
                       onChange={(e) => setOrder(e.target.value)}
                       className={`${FIELD} mt-0 w-full max-sm:px-2 sm:w-auto`}
                     >
-                      <option value="">Newest first</option>
+                      <option value="">{say("Newest first")}</option>
                       {ORDERS.map((each) => (
                         <option key={each.value} value={each.value}>
                           {each.label}
@@ -933,7 +932,7 @@ export function CallsScreen({ slug }: { slug: string }) {
                   </label>
                   <label className="inline-flex cursor-pointer items-center gap-2 text-meta text-ink-muted max-sm:col-span-2 sm:ml-2 touch:min-h-11">
                     <input type="checkbox" checked={testCalls} onChange={(e) => setTestCalls(e.target.checked)} />
-                    Include test calls
+                    {say("Include test calls")}
                   </label>
                 </div>
                 {savedViews}
@@ -941,9 +940,9 @@ export function CallsScreen({ slug }: { slug: string }) {
             </div>
             {filtersUnread && !filtersOpen ? (
               <p role="status" className="flex flex-wrap items-center gap-x-3 text-meta text-ink-muted">
-                Some filters did not load.
+                {say("Some filters did not load.")}
                 <button type="button" className={TEXT_ACTION} onClick={() => setFiltersOpen(true)}>
-                  Open filters
+                  {say("Open filters")}
                 </button>
               </p>
             ) : null}
@@ -952,12 +951,12 @@ export function CallsScreen({ slug }: { slug: string }) {
                 className="space-y-0!"
                 active={chips}
                 onClearAll={clearAll}
-                removeLabel={(filter) => (filter.id === "order" ? `Back to newest first, not ${filter.label}` : `Remove the filter: ${filter.label}`)}
+                removeLabel={(filter) => (filter.id === "order" ? say("Back to newest first, not {label}", { label: filter.label }) : say("Remove the filter: {label}", { label: filter.label }))}
               />
             ) : null}
             {filtered ? says : null}
             {order && calls.hasNextPage ? (
-              <p className="text-meta text-ink-muted">{`Sorted within the ${formatCount(rows.length)} calls loaded.`}</p>
+              <p className="text-meta text-ink-muted">{say("Sorted within the {n} calls loaded.", { n: formatCount(rows.length) })}</p>
             ) : null}
           </div>
         )}
@@ -965,12 +964,12 @@ export function CallsScreen({ slug }: { slug: string }) {
           <div className="space-y-3 px-(--panel-x) pb-3.5 first:pt-3.5">
             {live.isError ? (
               <p role="status" className="text-meta text-ink-muted">
-                Live status paused. Rows update when calls end.
+                {say("Live status paused. Rows update when calls end.")}
               </p>
             ) : null}
             {calls.error ? (
               <ProblemNotice
-                what={calls.data ? undefined : "Your calls did not load."}
+                what={calls.data ? undefined : say("Your calls did not load.")}
                 error={calls.error}
                 onRetry={() => void calls.refetch()}
               />
@@ -1008,22 +1007,22 @@ export function CallsScreen({ slug }: { slug: string }) {
               // `isolate` keeps the live sheen (`LiveSheen`, `z-below`) above the row's own
               // background and below its content.
               rowClassName={(call) => (liveOf(call)?.state === "live" ? "isolate bg-brand-soft/40" : "")}
-              label="Calls, newest first"
+              label={say("Calls, newest first")}
               className={LIST_TABLE}
             />
           </div>
         ) : (
           <Panel className={IN_CARD}>
             {filtered ? (
-              <EmptyState variant="filtered" message="No calls match these filters." onClear={clearAll} clearLabel="Show all calls" />
+              <EmptyState variant="filtered" message={say("No calls match these filters.")} onClear={clearAll} clearLabel={say("Show all calls")} />
             ) : (
               <EmptyState
                 illustration={<EmptySketch kind="calls" />}
-                message="No calls yet."
-                hint="Calls show here as they happen."
+                message={say("No calls yet.")}
+                hint={say("Calls show here as they happen.")}
                 action={
                   <Link href={href(`/c/${slug}/agents`)} className={SECONDARY_BUTTON_SM}>
-                    Open Agents
+                    {say("Open Agents")}
                   </Link>
                 }
               />
@@ -1037,7 +1036,7 @@ export function CallsScreen({ slug }: { slug: string }) {
             <LoadMore
               auto={false}
               hasMore={calls.hasNextPage}
-              labels={{ idle: "Show older calls" }}
+              labels={{ idle: say("Show older calls") }}
               onLoad={async () => {
                 const result = await calls.fetchNextPage();
                 if (result.isError) throw result.error;
@@ -1054,4 +1053,23 @@ export function CallsScreen({ slug }: { slug: string }) {
       {followUp.dialogs}
     </PageStack>
   );
+}
+
+/** "Showing the 100 most recent calls matching these filters." The figure is drawn, the rest is worded:
+ *  each shape is a sentence of its own, because Telugu puts the words in another order. */
+function callsShown(
+  figure: string,
+  { one, more, filtered, tests }: { one: boolean; more: boolean; filtered: boolean; tests: string | null },
+): ReactNode {
+  const n = <b className="font-semibold tabular-nums text-ink">{figure}</b>;
+  if (more) {
+    return filtered
+      ? sayWith("Showing the {n} most recent matching these filters.", { n })
+      : sayWith("Showing the {n} most recent.", { n });
+  }
+  if (tests !== null) {
+    return filtered ? sayWith("{n} calls matching these filters, {tests}.", { n, tests }) : sayWith("{n} calls, {tests}.", { n, tests });
+  }
+  if (one) return filtered ? sayWith("{n} call matching these filters.", { n }) : sayWith("{n} call.", { n });
+  return filtered ? sayWith("{n} calls matching these filters.", { n }) : sayWith("{n} calls.", { n });
 }

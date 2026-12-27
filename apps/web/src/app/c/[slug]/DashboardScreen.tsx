@@ -35,6 +35,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 import { isDeleted } from "@/lib/agentState";
 import { unanswered, useHold } from "@/lib/useHold";
+import { say, sayCount } from "@/lib/words/say";
 
 import { AfterHours } from "./AfterHours";
 import { AgentsAtAGlance } from "./AgentsAtAGlance";
@@ -86,7 +87,7 @@ export function DashboardScreen({ slug }: { slug: string }) {
   const dashboard = useDashboard(session);
   // This month's spend is owners' (`billing:read`); staff see the credit left, not the bill.
   const me = useMe(session);
-  const seesSpend = useWriteAccess(session, "billing:read", "see this month's spend").allowed;
+  const seesSpend = useWriteAccess(session, "billing:read", say("see this month's spend")).allowed;
   const usage = useUsage(session, seesSpend);
   // A held number (D-860): calls to it have stopped and it is released on a date.
   const numbers = useCampaignNumbers(session);
@@ -123,8 +124,8 @@ export function DashboardScreen({ slug }: { slug: string }) {
   const readiness = useAccountReadiness(session);
   // "This week" offers only the actions this reader may take; the endpoints still refuse.
   const campaigns = useCampaigns(session);
-  const creditAccess = useWriteAccess(session, "org:manage", "add credit");
-  const agentAccess = useWriteAccess(session, "org:manage", "create an agent");
+  const creditAccess = useWriteAccess(session, "org:manage", say("add credit"));
+  const agentAccess = useWriteAccess(session, "org:manage", say("create an agent"));
   // A NEW OWNER MEETS THEIR AGENT FIRST (D-855). The sign-in junction sends a due first run
   // there, but an owner can reach the dashboard without passing it (a bookmark, a link in an
   // email, the address typed), so the dashboard asks too. Only a run never started is sent
@@ -138,10 +139,10 @@ export function DashboardScreen({ slug }: { slug: string }) {
   useEffect(() => {
     if (firstRunUnstarted) router.replace(href(`/c/${slug}/agents/first`));
   }, [firstRunUnstarted, router, href, slug]);
-  const campaignAccess = useWriteAccess(session, "leads:dispatch", "start or run campaigns");
-  const setupAccess = useWriteAccess(session, "org:manage", "hide the setup step");
+  const campaignAccess = useWriteAccess(session, "leads:dispatch", say("start or run campaigns"));
+  const setupAccess = useWriteAccess(session, "org:manage", say("hide the setup step"));
   const goLive = useGoLive(session);
-  const pinAccess = useWriteAccess(session, "copilot:use", "change the pinned charts");
+  const pinAccess = useWriteAccess(session, "copilot:use", say("change the pinned charts"));
   /*
    * THE NOTICES' READS START WITH THE DASHBOARD'S, not after it. The line notice, the setup
    * checklist, the existing-number prompt and the unanswered-questions row each read their
@@ -322,7 +323,7 @@ export function DashboardScreen({ slug }: { slug: string }) {
     return (
       <Panel>
         <ProblemNotice
-          what="Your dashboard did not load."
+          what={say("Your dashboard did not load.")}
           error={dashboard.error ?? new Error(HOME.offline)}
           onRetry={() => void dashboard.refetch()}
         />
@@ -409,7 +410,7 @@ export function DashboardScreen({ slug }: { slug: string }) {
         <Panel className="space-y-2 py-3! empty:hidden">
           {/* A poll that failed after the figures arrived: they stay (they were true when read)
               and this says they may be behind. */}
-          {dashboard.error ? <ProblemNotice what="These figures did not refresh." error={dashboard.error} onRetry={() => void dashboard.refetch()} /> : null}
+          {dashboard.error ? <ProblemNotice what={say("These figures did not refresh.")} error={dashboard.error} onRetry={() => void dashboard.refetch()} /> : null}
           <LineNotice session={session} href={path("/settings/line-protection")} />
           {numbers.isError ? (
             <ReadFailedRow
@@ -480,7 +481,7 @@ export function DashboardScreen({ slug }: { slug: string }) {
                     its own loading and failure arm (§52); a failed read is never a dash. */}
                 {showsMoney ? (
                   <Panel as="section">
-                    <h2 className="sr-only">Credit and spend</h2>
+                    <h2 className="sr-only">{say("Credit and spend")}</h2>
                     <PanelSections>
                       <CallingCreditTile
                         wallet={wallet}
@@ -533,7 +534,7 @@ export function DashboardScreen({ slug }: { slug: string }) {
                         href={path(campaignsRow.href)}
                         icon={Megaphone}
                         place="rose"
-                        title="Campaigns"
+                        title={say("Campaigns")}
                         value={campaignsSaid(campaigns.data)}
                       />
                     </ul>
@@ -556,7 +557,7 @@ function campaignsSaid(campaigns: CampaignSummary[] | undefined): string | undef
   if (!campaigns) return undefined;
   const running = campaigns.filter((campaign) => campaign.status === "running").length;
   // The read holds the newest hundred, so a full one is not a count of them all.
-  const full = campaigns.length >= CAMPAIGNS_READ ? " or more" : "";
-  const all = `${formatCount(campaigns.length)}${full} ${campaigns.length === 1 ? "campaign" : "campaigns"}`;
-  return running > 0 ? `${formatCount(running)} running of ${formatCount(campaigns.length)}${full}` : all;
+  const n = formatCount(campaigns.length) + (campaigns.length >= CAMPAIGNS_READ ? "+" : "");
+  const all = sayCount(campaigns.length, "{n} campaign", "{n} campaigns", { n });
+  return running > 0 ? say("{running} running of {n}", { running: formatCount(running), n }) : all;
 }

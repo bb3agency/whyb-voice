@@ -10,6 +10,7 @@ import { useMe, useWriteAccess } from "@/lib/api/hooks";
 import { NOTE_MAX_CHARS, useAddNote, useEditNote, useRemoveNote, type TimelineNote } from "@/lib/api/leadNotes";
 import { isImeComposing } from "@/lib/imeEnter";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+import { say } from "@/lib/words/say";
 
 /** Within this many characters of the limit, the box says how many are left. */
 const NEAR_LIMIT = 200;
@@ -24,7 +25,7 @@ function CharsLeft({ text }: { text: string }) {
   if (left > NEAR_LIMIT) return null;
   return (
     <span className={`text-meta tabular-nums ${left < 0 ? "text-danger" : "text-ink-faint"}`}>
-      {left < 0 ? `${-left} too many` : `${left} left`}
+      {left < 0 ? say("{value} too many", { value: -left }) : say("{left} left", { left })}
     </span>
   );
 }
@@ -47,8 +48,8 @@ export function NoteComposer({
   const id = useId();
   const [text, setText] = useState("");
   const add = useAddNote(session);
-  const adding = useActionFeedback(add, { errorTitle: "Could not save the note" });
-  const write = useWriteAccess(session, "leads:write", "write a note");
+  const adding = useActionFeedback(add, { errorTitle: say("Could not save the note") });
+  const write = useWriteAccess(session, "leads:write", say("write a note"));
   const trimmed = text.trim();
   const tooLong = text.length > NOTE_MAX_CHARS;
   useUnsavedGuard(trimmed !== "");
@@ -76,7 +77,7 @@ export function NoteComposer({
       }}
     >
       <label htmlFor={`${id}-note`} className="sr-only">
-        A note for your team
+        {say("A note for your team")}
       </label>
       <textarea
         id={`${id}-note`}
@@ -90,7 +91,7 @@ export function NoteComposer({
           }
         }}
         aria-invalid={tooLong || undefined}
-        placeholder={callId ? "What should your team know about this call?" : "What should your team know?"}
+        placeholder={callId ? say("What should your team know about this call?") : say("What should your team know?")}
         className={`${FIELD} mt-0 min-h-16 resize-y [overflow-wrap:anywhere]`}
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -100,11 +101,11 @@ export function NoteComposer({
           variant="secondary-sm"
           status={adding.status}
           retryable={adding.retryable}
-          successLabel="Saved"
+          successLabel={say("Saved")}
           disabled={!trimmed || tooLong}
           className="ml-auto"
         >
-          Add note
+          {say("Add note")}
         </ActionButton>
       </div>
     </form>
@@ -130,11 +131,11 @@ export function NoteBody({
   note: TimelineNote;
 }) {
   const me = useMe(session);
-  const write = useWriteAccess(session, "leads:write", "change a note");
+  const write = useWriteAccess(session, "leads:write", say("change a note"));
   const edit = useEditNote(session);
-  const editing = useActionFeedback(edit, { errorTitle: "Could not change the note", successToast: "Note saved" });
+  const editing = useActionFeedback(edit, { errorTitle: say("Could not change the note"), successToast: say("Note saved") });
   const remove = useRemoveNote(session);
-  const removing = useActionFeedback(remove, { errorTitle: "Could not remove the note" });
+  const removing = useActionFeedback(remove, { errorTitle: say("Could not remove the note") });
   const [draft, setDraft] = useState<string | null>(null);
   const [from, setFrom] = useState(note.version);
   const changedMeanwhile = draft !== null && note.version !== from;
@@ -176,7 +177,7 @@ export function NoteBody({
         }}
       >
         <label htmlFor={`${id}-edit`} className="sr-only">
-          Change this note
+          {say("Change this note")}
         </label>
         <textarea
           id={`${id}-edit`}
@@ -213,12 +214,12 @@ export function NoteBody({
         ) : null}
         {discarding ? (
           <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink">
-            <span className="basis-full">Discard your change?</span>
+            <span className="basis-full">{say("Discard your change?")}</span>
             <button type="button" className={TEXT_ACTION} onClick={stopEditing}>
-              Discard
+              {say("Discard")}
             </button>
             <button type="button" className={TEXT_ACTION} onClick={() => setDiscarding(false)}>
-              Keep editing
+              {say("Keep editing")}
             </button>
           </div>
         ) : null}
@@ -228,13 +229,13 @@ export function NoteBody({
             variant="secondary-sm"
             status={editing.status}
             retryable={editing.retryable}
-            successLabel="Saved"
+            successLabel={say("Saved")}
             disabled={!draft.trim() || draft.length > NOTE_MAX_CHARS || changedMeanwhile}
           >
-            Save
+            {say("Save")}
           </ActionButton>
           <button type="button" className={TEXT_ACTION} onClick={stopEditing}>
-            Cancel
+            {say("Cancel")}
           </button>
           <CharsLeft text={draft} />
         </div>
@@ -246,32 +247,32 @@ export function NoteBody({
     <div className="mt-1.5 space-y-1">
       <p className="whitespace-pre-line text-body text-ink [overflow-wrap:anywhere]">{note.body}</p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink-faint">
-        {note.edited_at && <span>Edited {formatIST(note.edited_at)}</span>}
+        {note.edited_at && <span>{say("Edited {editedAt}", { editedAt: formatIST(note.edited_at) })}</span>}
         {mayChange && !confirming && (
           <>
             <button type="button" className={TEXT_ACTION} onClick={startEditing}>
-              Edit
+              {say("Edit")}
             </button>
             <button type="button" className={TEXT_ACTION} onClick={() => setConfirming(true)}>
-              Remove
+              {say("Remove")}
             </button>
           </>
         )}
         {mayChange && confirming && (
-          <span role="group" aria-label="Remove this note?" className="flex flex-wrap items-center gap-2">
-            <span className="basis-full text-ink-muted">Remove this note?</span>
+          <span role="group" aria-label={say("Remove this note?")} className="flex flex-wrap items-center gap-2">
+            <span className="basis-full text-ink-muted">{say("Remove this note?")}</span>
             <ActionButton
               variant="danger"
               className="min-h-8 px-2.5 text-meta"
               status={removing.status}
               retryable={removing.retryable}
-              successLabel="Removed"
+              successLabel={say("Removed")}
               onClick={() => removing.run({ leadId, noteId: note.id, callId })}
             >
-              Remove
+              {say("Remove")}
             </ActionButton>
             <button type="button" className={TEXT_ACTION} onClick={() => setConfirming(false)}>
-              Keep
+              {say("Keep")}
             </button>
           </span>
         )}
