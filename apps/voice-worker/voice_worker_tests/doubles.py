@@ -214,6 +214,9 @@ class CallWorld:
     store_asked: list[dict[str, Any]] = field(default_factory=list)
     store_fails: list[int] = field(default_factory=list)
     store_kept: list[str] = field(default_factory=list)
+    #: The status every request that names what is held fails with, and how late its answer is.
+    held_fails: int = 0
+    held_wait_s: float = 0.0
     #: The HTTP statuses the next requests of a model are failed with, by model.
     model_fails: dict[str, list[int]] = field(default_factory=dict)
     #: The session asks the model twice where it is slow, so a request dropped is no early answer.
@@ -484,6 +487,12 @@ def build(world: World) -> FastAPI:
             if {"systemInstruction", "tools", "toolConfig"} & set(body):
                 call.refused.append("sent beside the cache")
                 return _refusal(400, "in the cache and the request", "INVALID_ARGUMENT")
+            await asyncio.sleep(call.held_wait_s)
+            if call.held_wait_s and await request.is_disconnected():
+                return Response(status_code=499)
+            if call.held_fails:
+                call.asked.append({"model": model, **body})
+                return _refusal(call.held_fails, "no", "UNAVAILABLE")
         if (wrong := refused_by_google(model, body)) is not None:
             call.refused.append(wrong)
             return _refusal(400, wrong, "INVALID_ARGUMENT")

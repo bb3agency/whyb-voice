@@ -12,7 +12,7 @@ from voice_worker.ambience import Ambience, office
 from voice_worker.letters import in_the_letters_of, language_of
 from voice_worker.manners import Conductor
 from voice_worker.providers import _without_lead_in
-from voice_worker.stages import answered_words
+from voice_worker.stages import Turns, answered_words
 from voice_worker.turn_taking import CallerWords
 from whyb_shared.said_aloud import said_aloud
 from whyb_shared.voice_session import TurnTaking, VoiceSession
@@ -183,6 +183,42 @@ async def test_the_model_starts_before_the_last_words_are_in(stand: Stand) -> No
     for timing in (late, soon):
         assert timing["decided_ms"] <= timing["first_sentence_ms"] <= timing["answer_audio_ms"]
         assert timing["asked_ms"] < timing["first_token_ms"] <= timing["first_sentence_ms"]
+
+
+async def test_an_early_answer_does_not_wait_for_words_already_written(
+    stand: Stand, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A recogniser that gives the end of speech and the last words together has the turn written
+    before the early request reaches the model: a wait for one more message is then for nothing."""
+    waits: list[float] = []
+    let_it_out = Turns._let_it_out
+
+    async def timed(self: Turns, *asked: Any) -> None:
+        began = time.monotonic()
+        await let_it_out(self, *asked)
+        waits.append(time.monotonic() - began)
+
+    monkeypatch.setattr(Turns, "_let_it_out", timed)
+    key, call = stand.call(
+        "One.",
+        "Two.",
+        "Three.",
+        words=("when are you open", "and on sunday please", "thank you so much"),
+        hearing={"provider": "plivo", "model": "mayna-v1", "stand_in_model": "saaras:v4"},
+    )
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    for _ in range(3):
+        phone.say(0.8)
+        await phone.until_agent_speaks()
+        await phone.until_agent_stops()
+    await phone.hang_up()
+    report = await report_of(call)
+    assert said_by(report, "agent")[1:] == ["One.", "Two.", "Three."]
+    assert len(waits) == 3 and max(waits) < 0.1, waits
+    # Each answer still stands behind the words it answers.
+    said = [turn["speaker"] for turn in report["turns"]]
+    assert said == ["agent", *["caller", "agent"] * 3]
 
 
 async def test_an_early_answer_to_other_words_is_never_said(stand: Stand) -> None:
