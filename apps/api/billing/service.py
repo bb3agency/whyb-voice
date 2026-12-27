@@ -850,7 +850,9 @@ async def credit_totals(session: AsyncSession, *, tenant_id: UUID) -> CreditTota
                 "  WHERE delta > 0 AND reason = ANY(CAST(:paid AS text[]))), 0), "
                 "COALESCE(SUM(delta) FILTER ("
                 "  WHERE delta > 0 AND reason = ANY(CAST(:granted AS text[]))), 0) "
-                "FROM credit_ledger WHERE tenant_id = :tid"
+                # A call's debit is on neither side; leaving it out here too is what lets the
+                # small index of everything else be read (`ix_credit_ledger_not_usage`).
+                "FROM credit_ledger WHERE tenant_id = :tid AND reason <> 'usage'"
             ),
             {
                 "tid": tenant_id,
