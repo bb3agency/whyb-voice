@@ -6441,6 +6441,10 @@ _RECORDED_USE_SQL: Final = (
     "AND (unit_type <> 'other' OR meta->>'kind' IN (:late, :backup)) GROUP BY 1, 2"
 )
 
+_METERED_AT_SQL: Final = (
+    "SELECT min(occurred_at) FROM usage_events WHERE call_id = :cid AND tenant_id = :tid"
+)
+
 #: Tokens in one unit of each of the call's own model rows.
 _TOKENS_IN_UNIT: Final[Mapping[str, Decimal]] = {
     "llm_ktok_in": _THOUSAND,
@@ -6488,7 +6492,12 @@ async def _meter_what_came_late(
             )
         ).all()
     }
-    at = snapshot.ended_at or datetime.now(UTC)
+    # The call's own instant, not this report's: Bolna dates a call's end by its record's last
+    # change, so a report from after midnight on the 1st put the call, and its charge, in both
+    # months (`billing/service._CALL_IN_MONTH`).
+    at: datetime = (
+        await session.execute(text(_METERED_AT_SQL), {"cid": call_id, "tid": tenant_id})
+    ).scalar_one()
     owed: list[tuple[str, str, Decimal, Decimal | None]] = []
 
     def owe(who: str, rows: Sequence[tuple[str, Decimal, Decimal | None]]) -> None:

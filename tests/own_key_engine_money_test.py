@@ -23,11 +23,13 @@ from apps.api.billing.engine_minutes import (
     client_rungs,
     client_voice_tier,
 )
+from apps.api.billing.plans import ist_billing_month, ist_month_window
 from apps.api.billing.rates import cost_floor_inr_per_min, own_model_floor_inr_per_min
 from apps.api.billing.service import (
     current_billing_month,
     margin_for_tenant,
     unpriced_usage_rows,
+    voice_tier_usage,
 )
 from apps.api.billing.tts_speaking_rate import sample_tenant
 from apps.api.core.errors import ProblemError
@@ -774,6 +776,31 @@ async def test_what_a_late_report_adds_is_our_cost_once_and_never_the_clients(
         margin = await margin_for_tenant(session, tenant_id=tenant_id)
     # 1.5 minutes at 3.90, the tokens, and both voices: the same as one whole report costs.
     assert margin["cost_inr"] == Decimal("11.32")
+
+
+async def test_a_late_report_after_midnight_on_the_first_leaves_a_call_in_its_own_month(
+    clean_prices: None,
+) -> None:
+    """Bolna dates a call's end by its record's last change. A report from the new month, of a
+    call whose charge was written after midnight too, showed that one charge in both months."""
+    await _attest("bolna", "studio", "3.90")
+    tenant_id, call_id, ref = await _call_on("bolna", "studio")
+    this_month = current_billing_month()
+    begins = ist_month_window(this_month)[0]
+    last_month = ist_billing_month(begins - timedelta(seconds=1))
+    base = _snapshot("bolna", ref, call_id, 65)
+    first = base.model_copy(update={"ended_at": begins - timedelta(seconds=20), "llm_usage": None})
+    later = base.model_copy(update={"ended_at": begins + timedelta(seconds=90)})
+
+    assert await pipeline._meter(tenant_id, call_id, first) > 0
+    assert await pipeline._meter(tenant_id, call_id, later) > 0
+
+    async with tenant_session(tenant_id) as session:
+        then, now = [
+            (await voice_tier_usage(session, tenant_id=tenant_id, month=month)).total_inr
+            for month in (last_month, this_month)
+        ]
+    assert (then, now) == (-(await _debits(tenant_id)), Decimal(0))
 
 
 async def test_a_late_report_of_a_clear_call_adds_no_voice(clean_prices: None) -> None:
