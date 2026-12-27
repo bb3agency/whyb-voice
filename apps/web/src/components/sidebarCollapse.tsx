@@ -186,7 +186,7 @@ export function SidebarLabel({
  * laptop screen without scrolling; a longer list tightens them with `--row-y`.
  */
 export const SIDEBAR_ROW_CLASS =
-  "mb-px flex items-center gap-3.5 overflow-hidden rounded-lg px-4 py-(--row-y,0.375rem) text-[0.875rem] leading-5 [:root:has([data-look=whyb])_&]:text-body touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand";
+  "mb-px flex items-center gap-3.5 overflow-hidden rounded-lg px-4 py-(--row-y,0.375rem) text-[0.875rem] leading-5 [:root[data-look=whyb]_&]:text-body touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand";
 
 /** An icon button at the end of the identity strip: switch business, sign out. */
 export const SIDEBAR_STRIP_BUTTON_CLASS =
@@ -242,7 +242,7 @@ function BrandWords({ title, subtitle }: { title: string; subtitle: string }) {
           {title}
         </span>
       </span>
-      <span className="block text-[0.6875rem] text-ink-muted [:root:has([data-look=whyb])_&]:text-meta">{subtitle}</span>
+      <span className="block text-[0.6875rem] text-ink-muted [:root[data-look=whyb]_&]:text-meta">{subtitle}</span>
     </span>
   );
 }

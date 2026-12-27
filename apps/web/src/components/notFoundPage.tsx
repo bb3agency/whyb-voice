@@ -20,7 +20,6 @@
 import { usePathname } from "next/navigation";
 
 import { NotFoundScreen, type Exit } from "@/components/failureScreen";
-import { LookMarker } from "@/components/lookMarker";
 import { ADMIN_SIGN_IN_PATH } from "@/lib/authn/adminAuthn";
 import { CLIENT_SIGN_IN_PATH } from "@/lib/authn/clientAuthn";
 import { adminConsoleUrl, clientConsoleUrl } from "@/lib/consoleOrigin";
@@ -67,7 +66,6 @@ function exitsFor(path: string | null): Exit[] {
 export function NotFoundPage() {
   return (
     <>
-      <LookMarker anywhere />
       <NotFoundScreen
         detail="The address is wrong, or the page has moved."
         exits={exitsFor(usePathname())}

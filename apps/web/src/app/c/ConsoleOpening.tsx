@@ -1,6 +1,5 @@
 "use client";
 
-import { LookMarker } from "@/components/lookMarker";
 
 import { ClientShellFallback } from "./[slug]/ClientShellFallback";
 
@@ -19,7 +18,6 @@ export function ConsoleOpening({ at, over = false }: { at?: string | null; over?
   const path = IN_AN_ACCOUNT.test(page) ? page : "/c/-";
   const frame = (
     <div data-app-shell inert={over} className="fixed inset-0 z-modal flex flex-col overflow-hidden bg-app font-sans">
-      <LookMarker />
       <ClientShellFallback slug={path.split("/")[2] ?? "-"} at={path} />
     </div>
   );

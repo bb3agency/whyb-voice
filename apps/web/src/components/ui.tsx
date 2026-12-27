@@ -279,7 +279,7 @@ export function ToggleSwitch({
           {saving ? (
             <span
               className={clsx(
-                "absolute left-0.5 top-0.5 z-raised grid h-3.5 w-3.5 place-items-center text-surface transition-transform [:root:has([data-look=whyb])_&]:text-ink",
+                "absolute left-0.5 top-0.5 z-raised grid h-3.5 w-3.5 place-items-center text-surface transition-transform [:root[data-look=whyb]_&]:text-ink",
                 on && "translate-x-4 text-ink",
               )}
             >

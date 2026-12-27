@@ -8,7 +8,6 @@ import { AuthCard, AuthFoot, AuthHeading } from "@/components/authPage";
 import { BLANK_PLATE, LineUnder, PlateCard, PlateLine, type Plate } from "@/components/authn/nameplate";
 import { Bar } from "@/components/authn/skeletons";
 import { TEXT_ACTION } from "@/components/console/section";
-import { LookMarker } from "@/components/lookMarker";
 import { OfflineBanner } from "@/components/offline";
 import { OnboardingStage, PART, QUESTION, SAID, STAGE_COLUMN, STAGE_FIELD, StageBar } from "@/components/onboarding/stage";
 import { FIELD } from "@/components/ui";
@@ -50,7 +49,6 @@ export function SetupFrame({ children }: { children: ReactNode }) {
   const [plate, setPlate] = useState<Plate>(BLANK_PLATE);
   return (
     <>
-      <LookMarker />
       <OfflineBanner />
       <OnboardingStage
         home

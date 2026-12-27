@@ -1115,7 +1115,7 @@
  * The document scrolls BY DEFAULT, and the app shell opts out of that.
  *
  * The polarity here used to be the other way round — `html, body { overflow: hidden }`
- * unconditionally, with an `html:has([data-marketing-root])` rule handing the scrollbar
+ * unconditionally, with an `html:has(> body > [data-marketing-root])` rule handing the scrollbar
  * back — and it failed in the wrong direction. `:has()` is a selector, so a browser that
  * does not support it does not merely ignore the override, it ignores the whole rule and
  * keeps the pin: the marketing homepage, the one page a stranger reaches, was clipped at
@@ -1170,8 +1170,8 @@ textarea {
   --shell-rail: 1600px;
 }
 
-html:has([data-app-shell]),
-html:has([data-app-shell]) body {
+html:has(> body > [data-app-shell]),
+html:has(> body > [data-app-shell]) body {
   overflow: hidden;
   /* The shells scroll inner regions; pull-to-refresh on the page behind them would reload
      the console mid-form. Marketing pages keep it — they are documents. */
@@ -1428,8 +1428,8 @@ h6 {
  * got one window of it. On paper the page stands alone and runs as long as it is.
  */
 @media print {
-  html:has([data-app-shell]),
-  html:has([data-app-shell]) body {
+  html:has(> body > [data-app-shell]),
+  html:has(> body > [data-app-shell]) body {
     height: auto;
     overflow: visible;
   }
@@ -1448,7 +1448,7 @@ h6 {
     padding: 0 !important;
   }
 
-  body:has([data-app-shell]) > :not(:has(main)),
+  body:has(> [data-app-shell]) > :not(:has(main)),
   [data-app-shell] :not(main, main *, :has(main)) {
     display: none !important;
   }
@@ -1467,8 +1467,8 @@ h6 {
  * above is what the shells size against, and a marketing page is taller than the viewport
  * on purpose.
  */
-html:has([data-marketing-root]),
-html:has([data-marketing-root]) body {
+html:has(> body > [data-marketing-root]),
+html:has(> body > [data-marketing-root]) body {
   height: auto;
 }
 
@@ -1480,7 +1480,7 @@ html:has([data-marketing-root]) body {
  * failure `prefers-reduced-motion` users would otherwise hit too.
  */
 @media (prefers-reduced-motion: reduce) {
-  html:has([data-marketing-root]) * {
+  html:has(> body > [data-marketing-root]) * {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -1525,7 +1525,7 @@ html:has([data-marketing-root]) body {
  *
  * All animation here is DECORATIVE and is already neutralised for a reader who asked
  * for reduced motion by the `@media (prefers-reduced-motion: reduce)` reset just above
- * (`html:has([data-marketing-root]) *`), so no keyframe re-checks the preference — the
+ * (`html:has(> body > [data-marketing-root]) *`), so no keyframe re-checks the preference — the
  * page is complete and good-looking with every animation frozen at rest.
  */
 

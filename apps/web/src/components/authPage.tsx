@@ -21,7 +21,6 @@ import Link from "next/link";
 
 import { BuildStamp } from "@/components/UpdateWatcher";
 import { BrandIcon, BrandWordmark } from "@/components/brand";
-import { LookMarker } from "@/components/lookMarker";
 import { DoorPicture } from "@/components/authn/doorPicture";
 import { OfflineBanner } from "@/components/offline";
 
@@ -67,7 +66,6 @@ export function AuthPageFrame({
       {/* Offline matters MORE here than inside the consoles: a sign-in that cannot reach
           the API fails with a message about the request, and a person who cannot see that
           their connection is gone reads it as "my password is wrong". */}
-      <LookMarker />
       <OfflineBanner />
       {inside}
     </div>

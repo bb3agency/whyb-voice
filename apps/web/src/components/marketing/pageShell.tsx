@@ -31,7 +31,6 @@ import { ArrowRight } from "lucide-react";
 import { BrandLockup } from "@/components/brand";
 import { TITLE } from "@/components/marketing/home/frame";
 import { EmailLink } from "@/components/emailLink";
-import { LookMarker } from "@/components/lookMarker";
 import { SkipLink } from "@/components/ui";
 import { MAIN_CONTENT_ID } from "@/lib/mainContent";
 import { LEGAL_DOCUMENTS } from "@/lib/legal";
@@ -310,7 +309,6 @@ export function MarketingPage({ children }: { children: ReactNode }) {
       <div data-marketing-root className={`flex min-h-dvh flex-col bg-surface text-ink ${PRINTED}`}>
         {/* The column fills the window, so a short page keeps its footer at the bottom. */}
         {/* At `xl` the header puts ten links ahead of the content on every page. */}
-        <LookMarker />
         <SkipLink />
         <SiteHeader />
         <main id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 focus:outline-none">

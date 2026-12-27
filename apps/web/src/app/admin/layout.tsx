@@ -32,7 +32,6 @@ import {
 import { FrameGuard } from "@/components/frameGuard";
 import { PageTopFrame } from "@/components/console/pageTop";
 import { PlaceIcon } from "@/components/console/placeMark";
-import { LookMarker } from "@/components/lookMarker";
 import { OfflineBanner } from "@/components/offline";
 import {
   Card,
@@ -481,7 +480,6 @@ export default function AdminLayout({
   return (
     <AdminSessionProvider>
       {/* Above the gate, so its waiting and refusal screens wear the page's look. */}
-      <LookMarker />
       {/* `landmark`: the gate replaces the entire shell, so it owns the document's
           `main` and its heading while it is on screen. See `SessionGate`. */}
       <AdminConsoleGate>

@@ -7,7 +7,6 @@ import { Providers } from "@/app/providers";
 import { ToastProvider } from "@/components/arc/toast";
 import { ClientLiveUpdates } from "@/components/live/LiveUpdates";
 import { FrameGuard } from "@/components/frameGuard";
-import { LookMarker } from "@/components/lookMarker";
 import { MaintenanceBanner, MaintenanceGate } from "@/components/maintenance";
 import { OfflineBanner, SlowBanner } from "@/components/offline";
 import { PaperworkProvider } from "@/components/paperwork/PaperworkDialog";
@@ -65,7 +64,6 @@ export default function ClientRealmLayout({
 
   return (
     <Providers>
-      <LookMarker />
       {/* `ToastProvider` app-wide for this realm, so `useToast()` works on any screen the
           shell renders. Its notifications region is `fixed` (bottom middle, top on a phone), renders AFTER the
           shell subtree and is `pointer-events-none` with an empty `aria-live` polite region
