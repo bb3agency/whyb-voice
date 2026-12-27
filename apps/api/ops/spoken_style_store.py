@@ -119,6 +119,21 @@ async def newest_revisions(
     return [_revision(r) for r in rows]
 
 
+async def changed_by_another(
+    session: AsyncSession, *, language: str, kind: str, key: str, after: int, actor_id: UUID
+) -> bool:
+    """Has anybody but `actor_id` changed this entry since revision `after` (0: ever)?"""
+    row = await session.execute(
+        text(
+            "SELECT 1 FROM spoken_style_revisions "
+            "WHERE language = :language AND kind = :kind AND entry_key = :key "
+            "AND seq > :after AND created_by <> :actor LIMIT 1"
+        ),
+        {"language": language, "kind": kind, "key": key, "after": after, "actor": actor_id},
+    )
+    return row.first() is not None
+
+
 def _revision(r: Any) -> Revision:
     return Revision(
         seq=int(r[0]),

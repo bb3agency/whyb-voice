@@ -378,6 +378,32 @@ async def test_a_review_waits_undoes_resumes_and_publishes_part_way() -> None:
     } <= set(actions)
 
 
+async def test_an_answer_about_words_somebody_else_changed_is_refused() -> None:
+    """Keep approves the words that stand now, so the second reviewer would have approved words
+    that were never on their screen. Their own save sent again is no such change."""
+    first, _ = await _make_admin()
+    second, _ = await _make_admin()
+    async with _client() as http:
+        review = await _read(http, second)
+        opened = [
+            next(i for i in review["items"] if i["kind"] == kind and i["source"] != "missing")
+            for kind in ("filler", "line")
+        ]
+        for item in opened:
+            seen = item["revision"] or 0
+            value = {"text": "సరే అండి", "use": "A short yes."}
+            changed = await _decide(http, first, item, "change", value=value, revision=seen)
+            assert changed.status_code == 200, changed.text
+            again = await _decide(http, first, item, "change", value=value, revision=seen)
+            assert again.status_code == 200, again.text
+            for action in ("keep", "change"):
+                late = await _decide(http, second, item, action, value=value, revision=seen)
+                assert late.status_code == 409, (item["kind"], action, late.text)
+                assert late.json()["type"].endswith("spoken_style_changed_since")
+            now = again.json()["item"]["revision"]
+            assert (await _decide(http, second, item, "keep", revision=now)).status_code == 200
+
+
 async def test_undo_goes_back_to_the_decision_before_it() -> None:
     token, _ = await _make_admin()
     async with _client() as http:
