@@ -24,6 +24,7 @@ import { useMemo, useState } from "react";
 
 import { STEPS_MODE } from "@/lib/businessProfileMode";
 import { fieldsOntoLatest, rowsOntoLatest } from "@/lib/ontoLatest";
+import { openTimes, typedOpenings } from "@/lib/clock";
 import { asciiDigits, normalizePhone } from "@/lib/phoneNumber";
 
 import { adminSession } from "./operatorSession";
@@ -154,6 +155,8 @@ export interface DayDraft {
   opens: string;
   closes: string;
   closed: boolean;
+  /** The second opening of a day open twice, or null. */
+  again: { opens: string; closes: string } | null;
 }
 
 export interface BranchDraft {
@@ -250,8 +253,12 @@ export function draftFromProfile(profile: BusinessProfile): ProfileDraft {
   return {
     business_hours: DAYS.map((day) => {
       const row = byDay.get(day);
-      if (!row) return { day, opens: "", closes: "", closed: false };
-      return { day, opens: text(row.opens), closes: text(row.closes), closed: Boolean(row.closed) };
+      if (!row) return { day, opens: "", closes: "", closed: false, again: null };
+      return {
+        day,
+        closed: Boolean(row.closed),
+        ...typedOpenings({ ...row, opens: text(row.opens), closes: text(row.closes) }),
+      };
     }),
     branches: profile.branches.map((row) => ({ label: row.label, address: row.address })),
     services: profile.services.map((row) => ({
@@ -321,6 +328,7 @@ export function toPatch(draft: ProfileDraft, step: SectionId): ProfilePatch {
             closed: day.closed,
             opens: day.closed ? null : trimmed(day.opens),
             closes: day.closed ? null : trimmed(day.closes),
+            ...(day.closed || day.again === null ? {} : openTimes(day)),
           })),
       };
     case "branches":

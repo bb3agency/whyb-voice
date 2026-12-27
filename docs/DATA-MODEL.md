@@ -213,7 +213,8 @@ signup_blocks(id, tenant_id FK, kind IN (login, email), subject_ref, kek_id, lif
 
 ONE profile per client, the single source of what every agent says about the business:
 each agent's [T0 FACTS] is compiled from it (`tenancy/business_profile.fact_lines`), the
-after-hours flag and the handover rota are judged against its hours, and its languages are
+after-hours flag and the handover rota are judged against its hours (a day is `{opens, closes}`,
+plus `{shut_from, opens_again}` when it opens twice, or null for closed), and its languages are
 where a NEW agent's reply languages start (D-815); each agent then keeps its own list
 (`agents.languages_extra`, below), which a later profile save does not rewrite. Contacts never enter a
 prompt. `agent_handoff_members.contact_id` (NOT NULL, CASCADE) makes each agent's handover

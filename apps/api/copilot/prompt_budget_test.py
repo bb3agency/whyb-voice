@@ -45,8 +45,8 @@ from apps.api.copilot.schemas import (
 #: actions), and `business_profile_set`'s `facts`, the business's own facts beside the common
 #: sections, which Pip sets like any other section (measured 17,743, a shorter tool
 #: description paying for part of it), and the five webhook events Pip could not name (measured
-#: 17,769).
-PREFIX_BUDGET_TOKENS = {"client": 17_775, "admin_account": 11_050, "admin_console": 6_700}
+#: 17,769), and the second opening of a day in `business_hours_set` (measured 17,787).
+PREFIX_BUDGET_TOKENS = {"client": 17_790, "admin_account": 11_050, "admin_console": 6_700}
 
 #: The client tool array alone (PIP-AGENT-PLAN §2a): every read and action of every area.
 TOOL_ARRAY_BUDGET_TOKENS = 12_000

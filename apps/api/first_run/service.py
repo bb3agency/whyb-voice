@@ -68,6 +68,7 @@ from apps.api.tenancy.business_profile import (
     ServiceItem,
     fact_slots,
     load_profile,
+    openings_problem,
 )
 from apps.api.tenancy.profile_service import ProfilePatch, save_profile
 
@@ -601,6 +602,8 @@ class OpenHours:
     opens: str
     closes: str
     closed: tuple[str, ...] = ()
+    shut_from: str | None = None
+    opens_again: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -717,7 +720,13 @@ async def save_answers(
             DayHours.model_validate(
                 {"day": day, "closed": True}
                 if day in closed
-                else {"day": day, "opens": answers.hours.opens, "closes": answers.hours.closes}
+                else {
+                    "day": day,
+                    "opens": answers.hours.opens,
+                    "closes": answers.hours.closes,
+                    "shut_from": answers.hours.shut_from,
+                    "opens_again": answers.hours.opens_again,
+                }
             )
             for day in DAYS
         ]
@@ -787,6 +796,15 @@ def _checked(index: int, answer: GivenAnswer, question: Question) -> None:
             raise _mismatch(index, "pick exactly one")
     if kind == "address" and answer.text is not None and len(answer.text) > MAX_ADDRESS_CHARS:
         raise _mismatch(index, f"at most {MAX_ADDRESS_CHARS} characters")
+    if answer.hours is not None:
+        problem = openings_problem(
+            answer.hours.opens,
+            answer.hours.closes,
+            answer.hours.shut_from,
+            answer.hours.opens_again,
+        )
+        if problem is not None:
+            raise _mismatch(index, problem)
     facts = question.maps_to == "facts"
     if facts and answer.text is not None and len(answer.text.strip()) > FAQ_ANSWER_MAX:
         raise _mismatch(index, f"at most {FAQ_ANSWER_MAX} characters")
@@ -834,6 +852,8 @@ def _stored(answer: GivenAnswer, question: Question) -> dict[str, Any]:
             "opens": answer.hours.opens,
             "closes": answer.hours.closes,
             "closed": list(answer.hours.closed),
+            "shut_from": answer.hours.shut_from,
+            "opens_again": answer.hours.opens_again,
         },
     }
 
@@ -922,7 +942,14 @@ def answers_for_script(stored: Sequence[object]) -> str:
         hours = item.get("hours")
         if isinstance(hours, dict):
             closed = ", ".join(hours.get("closed") or []) or "none"
-            said.append(f"{hours.get('opens')} to {hours.get('closes')}, closed on: {closed}")
+            between = (
+                f"{hours['shut_from']} and {hours['opens_again']} to "
+                if hours.get("shut_from") and hours.get("opens_again")
+                else ""
+            )
+            said.append(
+                f"{hours.get('opens')} to {between}{hours.get('closes')}, closed on: {closed}"
+            )
         if said:
             lines.append(f"Q: {item.get('prompt')}\nA: {'; '.join(said)}")
     return "\n".join(lines)

@@ -23,6 +23,7 @@ export function Field({
   hint,
   error,
   labelClassName = FIELD_LABEL,
+  className = "",
   children,
 }: {
   id: string;
@@ -30,13 +31,14 @@ export function Field({
   hint?: string;
   error?: string;
   labelClassName?: string;
+  className?: string;
   children: (props: { id: string; "aria-describedby"?: string; "aria-invalid"?: true }) => ReactNode;
 }) {
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? `${id}-error` : undefined;
   const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
   return (
-    <div className="min-w-0">
+    <div className={`min-w-0 ${className}`}>
       <label htmlFor={id} className={labelClassName}>
         {label}
       </label>

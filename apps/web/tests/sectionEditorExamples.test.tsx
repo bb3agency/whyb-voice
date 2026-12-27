@@ -38,7 +38,7 @@ const FARM_APP: ProfileWording = {
 
 function draft(services = [blankService()]): ProfileDraft {
   return {
-    business_hours: DAYS.map((day) => ({ day, opens: "", closes: "", closed: false })),
+    business_hours: DAYS.map((day) => ({ day, opens: "", closes: "", closed: false, again: null })),
     branches: [],
     services,
     faqs: [],

@@ -2,8 +2,12 @@
 
 The days its profile says it is open, at the hours it is open inside the permitted calling
 window (`DEFAULT_WINDOW`, which bounds every plan). A day nobody filled in is not known to be
-closed, so it stays. In SQL because two readers need it: `lead_policy.load_plan`, for a new
-lead's call and the screens, and `campaigns.business_window.effective_hours_sql`, inside the
+closed, so it stays. On a day open twice (`business_hours.day_sittings`) it runs from the first
+opening to the last closing: these are hours for ringing people, who are not in the shop, so the
+gap in the afternoon closes nothing.
+
+In SQL because two readers need it: `lead_policy.load_plan`, for a new lead's call and the
+screens, and `campaigns.business_window.effective_hours_sql`, inside the
 statements that dial. When only the first knew it, a campaign told its owner "10am to 7pm, Mon
 to Sat" and rang people until 9pm and on Sunday.
 """

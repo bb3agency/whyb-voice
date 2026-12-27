@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { TEXT_ACTION } from "@/components/console/section";
 import { FieldMessage } from "@/components/formValidation";
 import { FIELD, FIELD_LABEL, SECONDARY_BUTTON_SM } from "@/components/ui";
 import {
@@ -13,7 +14,7 @@ import {
   type Weekday,
 } from "@/lib/api/businessProfile";
 
-import { ALL_DAY } from "@/lib/clock";
+import { ALL_DAY, secondOpeningProblem } from "@/lib/clock";
 
 import { Field } from "./fields";
 
@@ -22,6 +23,8 @@ import { Field } from "./fields";
 const WEEK_COLUMNS = "sm:grid-cols-[9rem_1fr_1fr_5rem]";
 /** The browser's clock button cuts the time short on a narrow phone, where a tap opens it anyway. */
 const TIME = `${FIELD} max-sm:[&::-webkit-calendar-picker-indicator]:hidden`;
+/** A day given one of its two times. */
+export const ONE_TIME = "Give both times, or tick Closed.";
 const WEEKDAYS: readonly Weekday[] = ["tue", "wed", "thu", "fri"];
 
 /**
@@ -42,7 +45,12 @@ export function HoursEditor({
 }) {
   // A day with one time is unfinished, not wrong, until the person has gone on from it.
   const [left, setLeft] = useState<ReadonlySet<Weekday>>(new Set());
+  // The days worked on here, each offered a second opening once it has its times. The first open
+  // day always is; seven offers would stand in the way of a shop that opens once.
+  const [touched, setTouched] = useState<ReadonlySet<Weekday>>(new Set());
   const problems = hoursProblems(draft);
+  const timed = (row: DayDraft) => !row.closed && row.opens !== "" && row.closes !== "";
+  const firstOpen = draft.business_hours.find(timed)?.day;
   const list = useRef<HTMLUListElement>(null);
 
   // A save asked for with a day unfinished marks it and goes to its empty box.
@@ -70,7 +78,7 @@ export function HoursEditor({
       ...draft,
       business_hours: draft.business_hours.map((row) =>
         to.includes(row.day)
-          ? { ...row, opens: monday.opens, closes: monday.closes, closed: monday.closed }
+          ? { ...monday, day: row.day }
           : row,
       ),
     });
@@ -80,7 +88,7 @@ export function HoursEditor({
   const neverCloses = () =>
     onChange({
       ...draft,
-      business_hours: draft.business_hours.map((row) => ({ ...row, ...ALL_DAY, closed: false })),
+      business_hours: draft.business_hours.map((row) => ({ ...row, ...ALL_DAY, closed: false, again: null })),
     });
 
   return (
@@ -95,11 +103,15 @@ export function HoursEditor({
           const problem = left.has(row.day) ? problems[row.day] : undefined;
           const problemId = profileFieldId(`business_hours.${row.day}.error`);
           /** Only the box still empty is the wrong one. */
-          const wrong = (value: string) =>
-            problem && value === "" ? { "aria-invalid": true as const, "aria-describedby": problemId } : {};
+          const marked = { "aria-invalid": true as const, "aria-describedby": problemId };
+          const wrong = (value: string) => (problem && value === "" ? marked : {});
+          const again = row.closed ? null : row.again;
+          const overlaps = problem && again !== null && again.opens !== "" && again.closes !== "" && row.opens !== "" && row.closes !== "";
+          const offered = again !== null || (timed(row) && (row.day === firstOpen || touched.has(row.day)));
           return (
             <li
               key={row.day}
+              onFocus={() => setTouched((days) => (days.has(row.day) ? days : new Set(days).add(row.day)))}
               onBlur={(event) => {
                 // Only on the way to another day: gone to a button, the message would push that
                 // button from under the press. A save marks every day itself.
@@ -151,6 +163,58 @@ export function HoursEditor({
                   Closed<span className="sr-only"> on {DAY_LABELS[row.day]}</span>
                 </span>
               </label>
+              {again !== null ? (
+                <>
+                  <Field
+                    id={profileFieldId(`business_hours.${row.day}.opens_again`)}
+                    label={`${DAY_LABELS[row.day]}, opens again`}
+                    labelClassName="sr-only"
+                    className="sm:col-start-2"
+                  >
+                    {(props) => (
+                      <input
+                        {...props}
+                        {...(overlaps ? marked : wrong(again.opens))}
+                        type="time"
+                        value={again.opens}
+                        disabled={disabled}
+                        onChange={(e) => setDay(row.day, { again: { ...again, opens: e.target.value } })}
+                        className={TIME}
+                      />
+                    )}
+                  </Field>
+                  <Field
+                    id={profileFieldId(`business_hours.${row.day}.closes_again`)}
+                    label={`${DAY_LABELS[row.day]}, closes for the day`}
+                    labelClassName="sr-only"
+                  >
+                    {(props) => (
+                      <input
+                        {...props}
+                        {...wrong(again.closes)}
+                        type="time"
+                        value={again.closes}
+                        disabled={disabled}
+                        onChange={(e) => setDay(row.day, { again: { ...again, closes: e.target.value } })}
+                        className={TIME}
+                      />
+                    )}
+                  </Field>
+                </>
+              ) : null}
+              {offered ? (
+                <div className="col-span-full sm:col-start-2">
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => setDay(row.day, { again: again === null ? { opens: "", closes: "" } : null })}
+                    className={TEXT_ACTION}
+                  >
+                    {again === null ? "Add a second opening" : "Remove the second opening"}
+                    <span className="sr-only"> on {DAY_LABELS[row.day]}</span>
+                  </button>
+                </div>
+              ) : null}
               {problem ? (
                 <div className="col-span-full sm:col-start-2">
                   <FieldMessage id={problemId}>{problem}</FieldMessage>
@@ -176,14 +240,17 @@ export function HoursEditor({
   );
 }
 
-/** A day that has one of its two times, by day: a save would be refused for it. */
+/** What is wrong with a day's times, by day: a save would be refused for it. */
 export function hoursProblems(draft: ProfileDraft): Partial<Record<Weekday, string>> {
   const out: Partial<Record<Weekday, string>> = {};
   for (const row of draft.business_hours) {
     if (row.closed) continue;
     if ((row.opens === "") !== (row.closes === "")) {
-      out[row.day] = "Give both times, or tick Closed.";
+      out[row.day] = ONE_TIME;
+      continue;
     }
+    const second = secondOpeningProblem(row);
+    if (second !== null) out[row.day] = second;
   }
   return out;
 }

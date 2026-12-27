@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { formatPhone } from "@/components/ui";
 import type { LanguageChoice } from "@/lib/api/agentLanguages";
 import { DAY_LABELS, showsPrice, type DayDraft, type ProfileDraft, type ProfileWording, type SectionId } from "@/lib/api/businessProfile";
-import { clockRange } from "@/lib/clock";
+import { openTimes, openWords } from "@/lib/clock";
 import { LANGUAGE_NAMES } from "@/lib/languageNames";
 import { formatPayableINR } from "@/lib/numberDisplay";
 
@@ -91,7 +91,7 @@ export function ReadAnswers({
 /** A day in words; null while nobody has said. */
 function hoursWords(day: DayDraft): string | null {
   if (day.closed) return "Closed";
-  return day.opens && day.closes ? clockRange(day.opens, day.closes) : null;
+  return day.opens && day.closes ? openWords(openTimes(day)) : null;
 }
 
 function Nothing({ children }: { children: ReactNode }) {

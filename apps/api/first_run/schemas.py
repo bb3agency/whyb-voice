@@ -171,6 +171,9 @@ class HoursIn(Strict):
     opens: str = Field(pattern=_HHMM)
     closes: str = Field(pattern=_HHMM)
     closed: list[Day] = Field(default_factory=list, max_length=7)
+    #: A business open twice a day: when it shuts in between, and when it opens again.
+    shut_from: str | None = Field(default=None, pattern=_HHMM)
+    opens_again: str | None = Field(default=None, pattern=_HHMM)
 
 
 class AnswerIn(Strict):

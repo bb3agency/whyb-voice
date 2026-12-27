@@ -28828,7 +28828,7 @@
       },
       "DayHours": {
         "additionalProperties": false,
-        "description": "One day of the week. `closed` is explicit: \"closed on Sunday\" and \"Sunday not\nanswered yet\" are different answers, and a day that is not closed needs both times.",
+        "description": "One day of the week. `closed` is explicit: \"closed on Sunday\" and \"Sunday not\nanswered yet\" are different answers, and a day that is not closed needs both times.\n`opens` and `closes` are the first opening and the last closing; a day open twice also\ngives when it shuts in between and when it opens again.",
         "properties": {
           "closed": {
             "default": false,
@@ -28871,6 +28871,30 @@
               }
             ],
             "title": "Opens"
+          },
+          "opens_again": {
+            "anyOf": [
+              {
+                "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opens Again"
+          },
+          "shut_from": {
+            "anyOf": [
+              {
+                "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shut From"
           }
         },
         "required": [
@@ -40802,6 +40826,30 @@
             "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$",
             "title": "Opens",
             "type": "string"
+          },
+          "opens_again": {
+            "anyOf": [
+              {
+                "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opens Again"
+          },
+          "shut_from": {
+            "anyOf": [
+              {
+                "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shut From"
           }
         },
         "required": [

@@ -309,16 +309,19 @@ async def test_new_business_hours_can_be_undone_while_unchanged() -> None:
     def hours(opens: str) -> list[dict[str, Any]]:
         return [{"day": d, "opens": opens, "closes": "18:00", "closed": False} for d in week]
 
-    first = await _propose(tenant_id, token, "business_hours_set", {"hours": hours("09:00")})
+    twice = [{**day, "shut_from": "13:00", "opens_again": "16:00"} for day in hours("09:00")]
+    first = await _propose(tenant_id, token, "business_hours_set", {"hours": twice})
+    assert "09:00-13:00 and 16:00-18:00" in first.proposed
     await _confirm(tenant_id, _user_of(token), first.token)
     second = await _propose(tenant_id, token, "business_hours_set", {"hours": hours("10:00")})
     await _confirm(tenant_id, _user_of(token), second.token)
     action = await _latest_action(tenant_id, "business_hours_set")
-    assert action[1]["hours"]["mon"] == {"opens": "09:00", "closes": "18:00"}
+    before = {"opens": "09:00", "shut_from": "13:00", "opens_again": "16:00", "closes": "18:00"}
+    assert action[1]["hours"]["mon"] == before
     response = await _undo(token, slug, str(action[0]))
     assert response.status_code == 200, response.text
     stored = await _one(tenant_id, "SELECT hours FROM business_profiles")
-    assert stored[0]["mon"]["opens"] == "09:00"
+    assert stored[0]["mon"] == before
     again = await _undo(token, slug, str(action[0]))
     assert again.status_code == 409
 

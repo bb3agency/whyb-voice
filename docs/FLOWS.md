@@ -342,7 +342,9 @@ caller dials the client's number → the engine answers with the published agent
 7. SLO: lead + summary visible in client dashboard < 2 min after hangup.
 
 After-hours: agent runs 24/7 by default; "after_hours" flag set from business_hours →
-dashboard "after-hours captured" metric; escalation rules can differ after hours.
+dashboard "after-hours captured" metric; escalation rules can differ after hours. On a day open
+twice the time between the two openings is after hours: nobody is put through and nothing is
+booked in it. Calls we place run through it, from the first opening to the last closing.
 Closed account: closing an account detaches every number from its agent
 (`agents/lifecycle.release_account_numbers`) and the undo re-attaches them (D-671, §9). A
 rented number is held (D-860, §9): detached, charged nothing, and released before its next

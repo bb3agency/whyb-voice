@@ -2630,6 +2630,8 @@ class _HoursDay(BaseModel):
     opens: str | None
     closes: str | None
     closed: bool
+    shut_from: str | None = None
+    opens_again: str | None = None
 
 
 class _HoursArgs(BaseModel):
@@ -2643,7 +2645,7 @@ async def _plan_business_hours(
 ) -> Plan:
     from pydantic import ValidationError
 
-    from apps.api.tenancy.business_profile import hours_line, load_profile
+    from apps.api.tenancy.business_profile import hours_line, hours_map, load_profile
     from apps.api.tenancy.profile_service import ProfilePatch
 
     parsed = parse_args(_HoursArgs, args)
@@ -2652,14 +2654,12 @@ async def _plan_business_hours(
     except ValidationError as exc:
         raise WriteRefusedError(
             "the hours must name all seven days once, each either closed or with opening and "
-            "closing times like 09:30"
+            "closing times like 09:30; a day open twice gives shut_from and opens_again too, "
+            "in order between the two"
         ) from exc
     assert patch.hours is not None
     profile = await load_profile(session, tenant_id=actor.tenant_id)
-    proposed: dict[str, dict[str, str] | None] = {
-        day.day: None if day.closed else {"opens": str(day.opens), "closes": str(day.closes)}
-        for day in patch.hours
-    }
+    proposed = hours_map(patch.hours)
     return Plan(
         object_id=str(actor.tenant_id),
         title="Change your business hours",
@@ -2712,7 +2712,7 @@ async def _invert_hours(session: AsyncSession, actor: ToolActor, record: UndoRec
     this change set (read under the lock every profile save takes; the profile row first would
     close a cycle with a save that holds the lock and waits for the row)."""
     from apps.api.kb.service import lock_tenant_knowledge
-    from apps.api.tenancy.business_profile import hours_line, load_profile
+    from apps.api.tenancy.business_profile import hours_line, hours_rows, load_profile
     from apps.api.tenancy.profile_service import ProfilePatch, save_profile
 
     await lock_tenant_knowledge(session, tenant_id=actor.tenant_id)
@@ -2725,19 +2725,7 @@ async def _invert_hours(session: AsyncSession, actor: ToolActor, record: UndoRec
             "the hours were not set for every day before, so there is nothing exact to put "
             "back; change them on the Business details screen"
         )
-    patch = ProfilePatch.model_validate(
-        {
-            "hours": [
-                {
-                    "day": day,
-                    "opens": None if prior[day] is None else prior[day]["opens"],
-                    "closes": None if prior[day] is None else prior[day]["closes"],
-                    "closed": prior[day] is None,
-                }
-                for day in _WEEK
-            ]
-        }
-    )
+    patch = ProfilePatch(hours=hours_rows(prior))
     await save_profile(session, tenant_id=actor.tenant_id, patch=patch, user_id=actor.user_id)
     return f"Your hours are back to {hours_line(prior)}."
 
@@ -2773,8 +2761,15 @@ BUSINESS_HOURS_SET: Final = ActionTool(
                             "description": "HH:MM",
                         },
                         "closed": {"type": "boolean"},
+                        "shut_from": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                            "description": "Only if open twice",
+                        },
+                        "opens_again": {
+                            "anyOf": [{"type": "string"}, {"type": "null"}],
+                        },
                     },
-                    "required": ["day", "opens", "closes", "closed"],
+                    "required": ["day", "opens", "closes", "closed", "shut_from", "opens_again"],
                     "additionalProperties": False,
                 },
                 "description": "Exactly seven entries, one per day.",

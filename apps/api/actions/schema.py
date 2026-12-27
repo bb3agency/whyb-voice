@@ -190,12 +190,24 @@ BOOKING_DAYS: tuple[BookingDay, ...] = ("mon", "tue", "wed", "thu", "fri", "sat"
 class BookingWindow(BaseModel):
     """One day's booking hours, India time, in the business profile's shape. `closes` at or
     before `opens` runs past midnight into the next day (`agents/business_hours`), so
-    `18:00`-`02:00` is an evening into the night and `00:00`-`00:00` is the whole day."""
+    `18:00`-`02:00` is an evening into the night and `00:00`-`00:00` is the whole day. A day
+    open twice also gives when it shuts in between (`shut_from`) and when it `opens_again`."""
 
     model_config = ConfigDict(extra="forbid")
 
     opens: str = Field(pattern=HHMM_PATTERN)
     closes: str = Field(pattern=HHMM_PATTERN)
+    shut_from: str | None = Field(default=None, pattern=HHMM_PATTERN)
+    opens_again: str | None = Field(default=None, pattern=HHMM_PATTERN)
+
+    @model_validator(mode="after")
+    def _openings_in_order(self) -> BookingWindow:
+        from apps.api.tenancy.business_profile import openings_problem
+
+        problem = openings_problem(self.opens, self.closes, self.shut_from, self.opens_again)
+        if problem is not None:
+            raise ValueError(problem)
+        return self
 
 
 class CalendarConfig(BaseModel):

@@ -81,7 +81,7 @@ import { useClientRealm } from "@/lib/api/session";
 import { useFromHere, useWayBack } from "@/lib/useWayBack";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
 import { endingLabel } from "@/lib/callReview";
-import { clockRange } from "@/lib/clock";
+import { openWords } from "@/lib/clock";
 import { languageLabel } from "@/lib/languageNames";
 import { callResult } from "@/lib/resultTone";
 
@@ -885,7 +885,7 @@ export function OpeningHours({ hours }: { hours: readonly DayHours[] }) {
     if (!entry) unset.push(day);
     else if (entry.closed) closed.push(day);
     else {
-      const when = clockRange(entry.opens ?? "?", entry.closes ?? "?");
+      const when = openWords({ ...entry, opens: entry.opens ?? "?", closes: entry.closes ?? "?" });
       open.set(when, [...(open.get(when) ?? []), day]);
     }
   }

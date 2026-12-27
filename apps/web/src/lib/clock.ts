@@ -47,3 +47,46 @@ export function clockRange(start: string, end: string): string {
   if (start === ALL_DAY.opens && end === ALL_DAY.closes) return "24 hours";
   return `${clockWords(start)} to ${clockWords(end)}`;
 }
+
+/** One day's opening hours as the server keeps them: `opens` and `closes` are the first opening
+ *  and the last closing, and a day open twice also says when it shuts in between. */
+export interface OpenTimes {
+  opens: string;
+  closes: string;
+  shut_from?: string | null;
+  opens_again?: string | null;
+}
+
+/** "10am to 9pm", or "10am to 1pm and 5pm to 9pm" for a day open twice. */
+export function openWords(day: OpenTimes): string {
+  if (!day.shut_from || !day.opens_again) return clockRange(day.opens, day.closes);
+  return `${clockRange(day.opens, day.shut_from)} and ${clockRange(day.opens_again, day.closes)}`;
+}
+
+/** Two openings as they are typed, one after the other. */
+export interface TypedOpenings {
+  opens: string;
+  closes: string;
+  /** The second opening, or null for a day open once. */
+  again: { opens: string; closes: string } | null;
+}
+
+export function typedOpenings(day: OpenTimes): TypedOpenings {
+  if (!day.shut_from || !day.opens_again) return { opens: day.opens, closes: day.closes, again: null };
+  return { opens: day.opens, closes: day.shut_from, again: { opens: day.opens_again, closes: day.closes } };
+}
+
+/** The day as the server keeps it. */
+export function openTimes({ opens, closes, again }: TypedOpenings): OpenTimes {
+  return again === null ? { opens, closes } : { opens, closes: again.closes, shut_from: closes, opens_again: again.opens };
+}
+
+/** What is wrong with a second opening, or null. The last closing may be past midnight, but not
+ *  as late as the next opening's hour. */
+export function secondOpeningProblem({ opens, closes, again }: TypedOpenings): string | null {
+  if (again === null) return null;
+  if (again.opens === "" || again.closes === "") return "Give both times of the second opening, or remove it.";
+  if (opens === "" || closes === "") return null;
+  const inOrder = opens < closes && closes < again.opens && (again.opens < again.closes || again.closes <= opens);
+  return inOrder ? null : "The two openings overlap. The second starts after the first has closed.";
+}

@@ -154,20 +154,6 @@ class ProfileSetupIn(BaseModel):
     step: bp.StepId | None = None
 
 
-def _hours_out(hours: dict[str, dict[str, str] | None]) -> list[bp.DayHours]:
-    out: list[bp.DayHours] = []
-    for day in bp.DAYS:
-        if day not in hours:
-            continue
-        window = hours[day]
-        out.append(
-            bp.DayHours(day=day, closed=True)
-            if window is None
-            else bp.DayHours(day=day, opens=window["opens"], closes=window["closes"])
-        )
-    return out
-
-
 async def render(session: AsyncSession, *, tenant_id: UUID) -> dict[str, Any]:
     """The whole read, as the fields both realms' models share."""
     profile = await bp.load_profile(session, tenant_id=tenant_id)
@@ -197,7 +183,7 @@ async def render(session: AsyncSession, *, tenant_id: UUID) -> dict[str, Any]:
         "business_name": str(org[0]),
         "wording": await read_wording(session, tenant_id=tenant_id),
         "legal_name": kyc.legal_business_name,
-        "hours": _hours_out(profile.hours),
+        "hours": bp.hours_rows(profile.hours),
         "branches": profile.branches,
         "services": profile.services,
         "faqs": profile.faqs,
