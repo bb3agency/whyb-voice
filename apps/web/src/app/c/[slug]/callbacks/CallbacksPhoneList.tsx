@@ -64,11 +64,11 @@ export function CallbacksPhoneList({
           const who = whoFor(row);
           const said = (
             <>
-              {/* The chip is cut before it can run under the hour; the note gives way first. */}
+              {/* The chip is cut before it can run under the hour. The note gives way first: on the narrowest phones it was one letter, and the sheet has it whole. */}
               <ResultChip family={family} className="min-w-0">
                 <span className="truncate">{words}</span>
               </ResultChip>
-              {row.note ? <span className="min-w-0 shrink-[99] truncate text-meta text-ink-muted">{row.note}</span> : null}
+              {row.note ? <span className="min-w-0 shrink-[99] truncate text-meta text-ink-muted max-[22rem]:hidden">{row.note}</span> : null}
             </>
           );
           const at = { when: { at: row.requested_at }, side: hourOf(row.requested_at) };
