@@ -113,7 +113,8 @@ _OTP_AFTER_RE: Final = LivePattern(
     lambda: rf"(?<!\d)(\d{{4,8}})(?!\d)[^0-9.,;:!?\u0964\n]{{0,12}}{_one_time_code()}",
     re.IGNORECASE,
 )
-_SECRET_CODE_NAME_RE: Final = LivePattern(_secret_code, re.IGNORECASE)
+_ONE_TIME_CODE_RE: Final = LivePattern(_one_time_code, re.IGNORECASE)
+_SECRET_CODE_RE: Final = LivePattern(_secret_code, re.IGNORECASE)
 _SAYS_SECRET_CODE_RE: Final = LivePattern(
     lambda: rf"{_secret_code()}[^0-9]{{0,20}}\Z", re.IGNORECASE
 )
@@ -507,15 +508,25 @@ def _edge(text: str, *, at_end: bool) -> list[_Part]:
     return piece if len(_SPOKEN_WORD_RE.findall(beside)) <= 1 else []
 
 
-#: A code asked for is listened for over so many turns ("one minute" ... "okay" ... "456789"),
-#: and over so many more once it was given, for a correction.
-_TURNS_TO_A_CODE: Final = 8
+#: A one-time code asked for is waited for over so many turns ("one minute" ... "okay" ...
+#: "456789"); what else is called a code or a PIN over fewer, for shops have codes too; and one
+#: that was given over so many more, for a correction.
+_TURNS_TO_A_ONE_TIME_CODE: Final = 8
+_TURNS_TO_A_CODE: Final = 3
 _TURNS_AFTER_A_CODE: Final = 4
+_ANOTHER_QUESTION_RE: Final = re.compile(r"[.?!\u0964].*\?", re.DOTALL)
 
 
-def _speaks_of_a_code(text: str) -> bool:
-    """Is a one-time code, a PIN or a password named here? The "pin code" of an address is not."""
-    return _SECRET_CODE_NAME_RE.search(_POSTAL_NAME_RE.sub(" ", text)) is not None
+def _turns_to_wait(text: str) -> int:
+    """Over how many turns the code that `text` speaks of is waited for; 0 where it names none.
+    The "pin code" of an address is none, nor is one the same turn has left for another
+    question ("Coupon code applied. How many pieces?")."""
+    if _ONE_TIME_CODE_RE.search(text) is not None:
+        return _TURNS_TO_A_ONE_TIME_CODE
+    named = [match.end() for match in _SECRET_CODE_RE.finditer(_POSTAL_NAME_RE.sub(" ", text))]
+    if not named or _ANOTHER_QUESTION_RE.search(_POSTAL_NAME_RE.sub(" ", text)[named[-1] :]):
+        return 0
+    return _TURNS_TO_A_CODE
 
 
 def _asks_something_else(speaker: str, text: str) -> bool:
@@ -581,19 +592,24 @@ def redact_turns(turns: Sequence[tuple[str, str]]) -> list[RedactionResult]:
                 break
             at = following
     out: list[RedactionResult] = []
-    waiting = 0
+    waiting, length = 0, 0
     known: set[str] = set()
     for n, (speaker, text) in enumerate(turns):
-        codes = [] if n in masked else _codes_given(text, known) if waiting or known else []
-        if not waiting:
+        codes = _codes_given(text, known) if (waiting or known) and n not in masked else []
+        # After one was given another is a correction, as long as it was; a price is seldom so.
+        lengths = {len(digits) for _, _, digits in codes}
+        lengths.add(sum(len(digits) for _, _, digits in codes))
+        if not waiting or (length and length not in lengths):
             codes = [code for code in codes if code[2] in known]
-        if _speaks_of_a_code(text):
-            waiting = _TURNS_TO_A_CODE
+        if asked := _turns_to_wait(text):
+            waiting, length = asked, 0
         elif codes:
-            waiting = min(waiting, _TURNS_AFTER_A_CODE)
+            whole = [digits for _, _, digits in codes if len(digits) in _CODE_DIGITS]
+            known.update(whole)
+            waiting = _TURNS_AFTER_A_CODE
+            length = len(whole[0] if whole else "".join(digits for _, _, digits in codes))
         else:
             waiting = 0 if _asks_something_else(speaker, text) else max(waiting - 1, 0)
-        known.update(digits for _, _, digits in codes if len(digits) in _CODE_DIGITS)
         hidden = masked.get(n) or [(start, end, MASK) for start, end, _ in codes]
         for start, end, words in sorted(hidden, reverse=True):
             text = f"{text[:start]}{words}{text[end:]}"

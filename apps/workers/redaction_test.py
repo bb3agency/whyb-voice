@@ -105,6 +105,8 @@ def test_otp_is_redacted_even_though_it_is_short() -> None:
         ("నా ఓటీపీ నాలుగు ఐదు ఆరు ఏడు", "నా ఓటీపీ [redacted]"),
         ("పిన్ 1234", "పిన్ [redacted]"),
         ("पासवर्ड 456789", "पासवर्ड [redacted]"),
+        ("కోడ్ 4567 అండి", "కోడ్ [redacted] అండి"),
+        ("कोड है 4567", "कोड है [redacted]"),
         # The code first, and a code read out one digit at a time.
         ("456789 is my OTP", "[redacted] is my OTP"),
         ("OTP vachindi 4 5 6 7", "OTP vachindi [redacted]"),
@@ -353,7 +355,13 @@ ASKED_FOR_A_CODE = ("agent", "Tell me the OTP.")
     ],
 )
 @pytest.mark.parametrize(
-    "asked", [ASKED_FOR_A_CODE, ("agent", "What is the PIN?"), ("agent", "Your password, please")]
+    "asked",
+    [
+        ASKED_FOR_A_CODE,
+        ("agent", "What is the PIN?"),
+        ("agent", "కోడ్ ఏమిటి?"),
+        ("agent", "कोड क्या है?"),
+    ],
 )
 def test_a_code_said_twice_put_right_or_in_pieces_is_masked(
     asked: tuple[str, str], said: str
@@ -397,6 +405,21 @@ def test_a_code_is_waited_for_and_known_over_several_turns(turns: list[tuple[str
         [("agent", "మీ పిన్ కోడ్ చెప్పండి"), ("caller", "500081")],
         [("agent", "What is your budget?"), ("caller", "నాలుగు లక్షల యాభై వేలు")],
         [ASKED_FOR_A_CODE, ("caller", "between 10 and 12")],
+        [ASKED_FOR_A_CODE, ("caller", "call me at 10 30")],
+        [("agent", "Do you have a coupon code?"), ("caller", "No, I just want 1200 pieces")],
+        [("agent", "Coupon code applied. How many pieces?"), ("caller", "1200 pieces")],
+        [
+            ("agent", "The dress code is formal."),
+            ("agent", "How many of you are coming?"),
+            ("caller", "1200"),
+        ],
+        [
+            ("agent", "What is the product code?"),
+            ("caller", "I do not know it"),
+            ("agent", "No problem at all."),
+            ("agent", "Your budget then"),
+            ("caller", "45000"),
+        ],
         # The agent has moved on.
         [
             ASKED_FOR_A_CODE,
@@ -408,3 +431,19 @@ def test_a_code_is_waited_for_and_known_over_several_turns(turns: list[tuple[str
 )
 def test_what_is_no_code_stays_beside_the_question_for_one(turns: list[tuple[str, str]]) -> None:
     assert [r.text for r in redact_turns(turns)] == [words for _, words in turns]
+
+
+def test_only_a_correction_of_the_same_length_follows_a_code() -> None:
+    turns = [
+        ASKED_FOR_A_CODE,
+        ("caller", "456789"),
+        ("agent", "Thank you. Your budget?"),
+        ("caller", "45000"),
+        ("caller", "sorry, 456, then 798"),
+    ]
+    assert [r.text for r in redact_turns(turns)][3:] == [
+        "45000",
+        "sorry, [redacted], then [redacted]",
+    ]
+    again = [("agent", "Now the PIN, please"), ("caller", "4567")]
+    assert redact_turns([*turns, *again])[-1].text == "[redacted]"
