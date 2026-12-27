@@ -46,6 +46,7 @@ const RECEPTIONIST = {
 
 const RECENT = "/v1/calls?placed_by_person=true&limit=10&test_calls=false";
 const BOOKED = "/v1/callbacks?limit=200&open_only=true&booked_by_person=true";
+const WAITING = "/v1/callbacks?limit=200&open_only=true";
 
 function recentCall(over: Partial<CallSummary> = {}): CallSummary {
   return {
@@ -77,6 +78,7 @@ function routes(over: Record<string, unknown> = {}) {
     "/v1/agents": [RECEPTIONIST, DIALER],
     [RECENT]: [],
     [BOOKED]: [],
+    [WAITING]: [],
     ...over,
   };
 }
@@ -448,5 +450,70 @@ describe("the recent list and who may use the screen", () => {
     await renderClientPage(page, routes({ "/v1/me": STAFF }));
     expect(await screen.findByText(/Only an account owner can place calls/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Call now" })).toBeNull();
+  });
+});
+
+describe("a call-back already promised to the person just called", () => {
+  const waiting = (over: Record<string, unknown> = {}) => ({
+    id: "cb-1",
+    agent_id: "agent-out",
+    lead_id: "lead-1",
+    name: "Ravi",
+    phone_e164: "+919876543210",
+    requested_at: "2026-12-27T10:30:00Z",
+    status: "scheduled",
+    attempts: 0,
+    explanation: "",
+    last_call_id: null,
+    settled_at: null,
+    note: null,
+    held: false,
+    follow_up: null,
+    ...over,
+  });
+  const place = async (over: Record<string, unknown>) => {
+    const rendered = await renderClientPage(
+      page,
+      routes({
+        "POST /v1/one-calls": { status: "queued", call_id: "call-1", lead_id: "lead-1" },
+        "/v1/calls/live?ids=call-1": [],
+        ...over,
+      }),
+    );
+    await fillNumberForm();
+    fireEvent.click(screen.getByRole("button", { name: "Call now" }));
+    await screen.findByRole("region", { name: /^Calling/ });
+    return rendered;
+  };
+
+  it("asks once the call is placed, and cancels only theirs", async () => {
+    const { calls } = await place({
+      [WAITING]: [waiting(), waiting({ id: "cb-2", lead_id: "lead-2", phone_e164: "+919000000001" })],
+      "POST /v1/callbacks/bulk": { results: [], changed: 1 },
+    });
+    expect(await screen.findByText("A call-back to them is still waiting")).toBeTruthy();
+    expect(screen.getByText(/It rings them again on .*4:00 pm/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel the call-back" }));
+    expect(await screen.findByText("Cancelled. They will not be called again for it.")).toBeTruthy();
+    const asked = calls.filter((c) => c.path === "/v1/callbacks/bulk").map((c) => JSON.parse(c.body ?? "{}"));
+    expect(asked).toEqual([{ action: "cancel", callback_ids: ["cb-1"] }]);
+  });
+
+  it("leaves it alone when told to keep it", async () => {
+    const { calls } = await place({ [WAITING]: [waiting({ lead_id: null })] });
+    fireEvent.click(await screen.findByRole("button", { name: "Keep it" }));
+    expect(screen.queryByText("A call-back to them is still waiting")).toBeNull();
+    expect(calls.some((c) => c.path === "/v1/callbacks/bulk")).toBe(false);
+  });
+
+  it("does not say Cancelled for one that is being called", async () => {
+    await place({ [WAITING]: [waiting()], "POST /v1/callbacks/bulk": { results: [], changed: 0 } });
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel the call-back" }));
+    expect(await screen.findByText(/It could not be cancelled/)).toBeTruthy();
+  });
+
+  it("asks nothing for somebody nobody promised a call, or one being called now", async () => {
+    await place({ [WAITING]: [waiting({ status: "dialing" }), waiting({ lead_id: "lead-2", phone_e164: "+919000000001" })] });
+    await waitFor(() => expect(screen.queryByText(/still waiting/)).toBeNull());
   });
 });
