@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { NoticeBox, ProblemNotice, SECONDARY_BUTTON_SM, formatIST } from "@/components/ui";
+import { NoticeBox, ProblemNotice, formatIST } from "@/components/ui";
 import { useCallbacks, useChangeCallbacks } from "@/lib/api/callbacks";
 import { useClientRealm } from "@/lib/api/session";
 
@@ -70,9 +70,9 @@ export function StillWaiting({ leadId, phone }: { leadId: string | null; phone: 
         >
           {several ? "Cancel them" : "Cancel the call-back"}
         </ActionButton>
-        <button type="button" className={SECONDARY_BUTTON_SM} disabled={change.isPending} onClick={() => setKept(true)}>
+        <ActionButton variant="secondary-sm" disabled={change.isPending} onClick={() => setKept(true)}>
           Keep {several ? "them" : "it"}
-        </button>
+        </ActionButton>
       </div>
     </NoticeBox>
   );
