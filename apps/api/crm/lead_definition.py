@@ -64,49 +64,59 @@ _BAND_SQL: Final = "(" + ", ".join(f"'{status}'" for status in LEAD_BAND) + ")"
 #: `status`, `became_lead_at`. A derived table: `FROM {BECAME_LEADS_SQL} AS bl WHERE
 #: bl.became_lead_at >= :start AND bl.became_lead_at < :end`. RLS on `leads` and
 #: `lead_events` scopes it; the timeline read is one grouped pass over the account's
-#: status moves, joined by hash rather than probed per lead.
+#: status moves (`ix_lead_events_status_moves`), joined by hash rather than probed per lead.
 #: A call that is not a test call: not a free-trial call and not a paid test call (D-697,
 #: D-859), the same predicate `analytics/service._CALLS_IN_RANGE` leaves test calls out by.
 #: Nor our own check that a forwarded number reaches the agent (D-746), which nobody made.
 REAL_CALL_SQL: Final = "NOT (c.trial_call OR c.paid_test_call) AND c.forwarding_test_id IS NULL"
 
-#: Each lead's first real call, by when it was made.
-_FIRST_REAL_CALL = (
-    "(SELECT c.lead_id, min(c.created_at) AS first_real_at FROM calls c "
-    f"WHERE c.lead_id IS NOT NULL AND {REAL_CALL_SQL} GROUP BY c.lead_id)"
+#: The account's test calls, by the three partial indexes that hold only them. A call is never
+#: deleted, so "not one of these" is "a real call" without reading every call there is.
+_TEST_CALLS = (
+    "(SELECT t.id FROM calls t WHERE t.trial_call "
+    "UNION SELECT t.id FROM calls t WHERE t.paid_test_call "
+    "UNION SELECT t.id FROM calls t WHERE t.forwarding_test_id IS NOT NULL)"
 )
 
-#: The moves in the timeline (`e`, beside `_FIRST_REAL_CALL` as `fr`) that a test call did not
-#: make: a person's own, or the after-call rules' for a real call.
-_REAL_MOVES = (
-    "FROM lead_events e "
-    f"LEFT JOIN {_FIRST_REAL_CALL} fr ON fr.lead_id = e.lead_id "
-    "WHERE e.type = 'status_change' "
-    "AND (e.payload ->> 'by' IS DISTINCT FROM 'after_call_rules' "
-    "OR (e.payload ->> 'call_id' IS NULL AND fr.first_real_at <= e.created_at) "
-    "OR EXISTS (SELECT 1 FROM calls c WHERE c.id = CAST(e.payload ->> 'call_id' AS uuid) "
-    f"AND {REAL_CALL_SQL})) "
+#: The timeline's moves (`m`) into the stages `{band}` names, each beside the test call that
+#: caused it, if one did (`tc`). The call's id is read out of the payload in a step of its own
+#: (`OFFSET 0`): that cast is not leakproof, so under row security it may not run inside a
+#: join's index condition. Only a move the after-call rules made names a call to look at.
+_MOVES = (
+    "(SELECT e.lead_id, e.created_at, e.payload ->> 'by' = 'after_call_rules' AS after_call, "
+    "CASE WHEN e.payload ->> 'by' = 'after_call_rules' "
+    "THEN CAST(e.payload ->> 'call_id' AS uuid) END AS call_id "
+    "FROM lead_events e WHERE e.type = 'status_change' AND {band} OFFSET 0) m "
+    f"LEFT JOIN {_TEST_CALLS} tc ON tc.id = m.call_id"
+)
+
+#: A move a test call did not make: a person's own, or the after-call rules' for a real call.
+#: One from before moves named their call asks for a real call at or before it.
+_REAL_MOVE = (
+    "(m.after_call IS NOT TRUE OR (m.call_id IS NOT NULL AND tc.id IS NULL) "
+    "OR (m.call_id IS NULL AND EXISTS (SELECT 1 FROM calls c WHERE c.lead_id = m.lead_id "
+    f"AND c.created_at <= m.created_at AND {REAL_CALL_SQL})))"
 )
 
 #: When the account first reached its goal, the owner's own test calls left out. Bind
 #: `:goal` to `GOAL_BAND`.
 FIRST_GOAL_SQL: Final = (
-    f"SELECT min(e.created_at) {_REAL_MOVES}AND e.payload ->> 'status' = ANY(:goal)"
+    "SELECT min(m.created_at) FROM "
+    + _MOVES.format(band="e.payload ->> 'status' = ANY(:goal)")
+    + f" WHERE {_REAL_MOVE}"
 )
 
 BECAME_LEADS_SQL: Final = (
     "(SELECT l.id, l.agent_id, l.first_call_id, l.status, "
     "COALESCE(r.reached_at, l.status_set_at, l.created_at) AS became_lead_at "
     "FROM leads l LEFT JOIN ("
-    f"SELECT e.lead_id, min(e.created_at) AS reached_at {_REAL_MOVES}"
-    f"AND e.payload ->> 'status' IN {_BAND_SQL} "
-    "GROUP BY e.lead_id) r ON r.lead_id = l.id "
+    f"SELECT m.lead_id, min(m.created_at) FILTER (WHERE {_REAL_MOVE}) AS reached_at FROM "
+    + _MOVES.format(band=f"e.payload ->> 'status' IN {_BAND_SQL}")
+    + " GROUP BY m.lead_id) r ON r.lead_id = l.id "
     # A row standing in the band with no timeline move into it (written before the timeline
     # existed) still counts; one whose only moves in were test calls' does not.
     "WHERE l.deleted_at IS NULL AND (r.reached_at IS NOT NULL OR ("
-    f"l.status IN {_BAND_SQL} AND NOT EXISTS (SELECT 1 FROM lead_events t "
-    f"WHERE t.lead_id = l.id AND t.type = 'status_change' "
-    f"AND t.payload ->> 'status' IN {_BAND_SQL}))))"
+    f"l.status IN {_BAND_SQL} AND r.lead_id IS NULL)))"
 )
 
 __all__ = [
