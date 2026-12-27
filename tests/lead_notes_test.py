@@ -241,6 +241,9 @@ async def test_the_tenant_erasure_and_the_lead_clock_delete_the_words() -> None:
         ("Zakir", "ज़ाकिर"),
         ("Chhaya Pandit", "छाया पंडित"),
         ("Fatima", "फ़ातिमा"),
+        # The "m" ends one word and the "p" or "b" begins the next.
+        ("Lakshmi", "లక్ష్మి ప్రసాద్"),
+        ("Lakshmi Prasad", "లక్ష్మి ప్రసాద్"),
     ],
 )
 def test_a_latin_spelling_reads_as_the_name_in_its_script(latin: str, written: str) -> None:

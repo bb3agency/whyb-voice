@@ -280,10 +280,17 @@ async def test_the_leads_search_finds_a_name_written_in_its_own_script() -> None
     tenant_id, slug, token = await _make_tenant()
     async with tenant_session(tenant_id) as session:
         agent_id = await _agent(session)
-        for name in ("లక్ష్మి", "राजेश"):
+        for name in ("లక్ష్మి ప్రసాద్", "राजेश", "రాంబాబు"):
             await _lead(session, tenant_id, agent_id, name)
     async with _client() as http:
-        for typed, name in (("Lakshmi", "లక్ష్మి"), ("rajesh", "राजेश"), ("ravi", "Ravi")):
+        for typed, name in (
+            ("Lakshmi", "లక్ష్మి ప్రసాద్"),
+            ("lakshmi prasad", "లక్ష్మి ప్రసాద్"),
+            ("rajesh", "राजेश"),
+            ("ram", "రాంబాబు"),
+            ("rambabu", "రాంబాబు"),
+            ("ravi", "Ravi"),
+        ):
             page = await http.post(
                 "/v1/leads/search", headers=_headers(slug, token), json={"search": typed}
             )

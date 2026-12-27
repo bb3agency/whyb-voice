@@ -12,9 +12,9 @@ spellings are reduced to a consonant skeleton and compared. Vowels are where rom
 disagree ("Sreenivas", "Srinivas", "Shrinivaas" all read శ్రీనివాస్), so they are dropped;
 aspiration is dropped (`h`, ఖ = క); the sibilants శ ష స are one `s`; retroflex and dental
 pairs fold together (ట త, డ ద, ణ న, ళ ల); `y` is dropped, because "Naidu" spells నాయుడు's
-య as a vowel; an anusvara is `n`, and `m` before `p`/`b` is `n` on both sides ("Sampath" for
-సంపత్). A Hindi name is read the same way: its letters are the same sounds in
-another script. The Indic half runs in SQL as one `translate()` plus three regex passes over the
+య as a vowel; an anusvara is `n`, and `m` before `p`/`b` in one word is `n` on both sides ("Sampath"
+for సంపత్). A Hindi name is read the same way: its letters are the same sounds in
+another script. The Indic half runs in SQL as one `translate()` plus a few passes over the
 name, so the match happens in the database under RLS and its LIMIT; the Latin half is
 `latin_skeleton` below, and `tests/lead_notes_test.py` pins that the two agree on real names.
 The Leads search matches the same way (`crm/service._lead_scope`), so the box and the table
@@ -85,10 +85,10 @@ _SKELETON_KEEP: Final = "bcdgjklmnprstv"
 
 #: The name's skeleton, in SQL. Mirrors `_skeleton` below step for step.
 NAME_SKELETON_SQL: Final = (
-    "regexp_replace(regexp_replace(regexp_replace("
+    "regexp_replace(replace(regexp_replace(regexp_replace("
     "lower(translate(l.name, :indic_from, :indic_to)), "
-    f"'[^{_SKELETON_KEEP}]', '', 'g'), "
-    r"'m([pb])', 'n\1', 'g'), "
+    f"'[^{_SKELETON_KEEP} ]', '', 'g'), "
+    r"'m([pb])', 'n\1', 'g'), ' ', ''), "
     r"'(.)\1+', '\1', 'g')"
 )
 
@@ -103,8 +103,10 @@ MIN_PHONE_DIGITS: Final = 4
 
 
 def _skeleton(latin: str) -> str:
-    kept = re.sub(f"[^{_SKELETON_KEEP}]", "", latin)
-    nasal = re.sub(r"m([pb])", r"n\1", kept)
+    # The spaces stay until the nasals are read: the "m" of "Lakshmi Prasad" is before
+    # another word's "p", and is an "m".
+    kept = re.sub(f"[^{_SKELETON_KEEP} ]", "", latin)
+    nasal = re.sub(r"m([pb])", r"n\1", kept).replace(" ", "")
     return re.sub(r"(.)\1+", r"\1", nasal)
 
 
@@ -133,8 +135,10 @@ def spelled_like(term: str, params: dict[str, Any]) -> str | None:
     skeleton = latin_skeleton(term)
     if skeleton is None:
         return None
-    params.update(skeleton=f"%{skeleton}%", indic_from=TRANSLATE_FROM, indic_to=TRANSLATE_TO)
-    return f"({_INDIC_SQL} AND {NAME_SKELETON_SQL} LIKE :skeleton)"
+    # Typed no further than "ram", రాంబాబు is still to be found: its "m" was read as "n".
+    pattern = f"{skeleton[:-1]}(m|n[pb])" if skeleton.endswith("m") else skeleton
+    params.update(skeleton=pattern, indic_from=TRANSLATE_FROM, indic_to=TRANSLATE_TO)
+    return f"({_INDIC_SQL} AND {NAME_SKELETON_SQL} ~ :skeleton)"
 
 
 def indic_skeleton(name: str) -> str:
