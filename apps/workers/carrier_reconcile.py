@@ -51,6 +51,7 @@ from apps.api.engine import voice_records as records
 from apps.api.engine.carriers import PlivoCarrier, carrier
 from apps.api.engine.plivo_paging import ListPlace
 from apps.api.engine.voice_records import CallRow
+from apps.api.reliability.blocked_callers import was_turned_away
 from apps.api.reliability.call_claims import plus
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 from apps.workers.voice_calls import GIVE_UP_AFTER, SWEEP_CAP
@@ -604,6 +605,7 @@ _COUNTERS: Final = (
     "matched",
     "legs",
     "other_engine",
+    "turned_away",
     "unrecorded",
     "unrecorded_answered",
     "foreign",
@@ -761,6 +763,9 @@ async def _classify(
         # A person rung for a caller: the caller's own call is matched in its own right.
         return "legs", None
     holder = await numbers.of_call(record.from_number, record.to_number)
+    if holder == "ours" and await was_turned_away(record.call_id):
+        # A number the client stopped answering has no call of ours to match.
+        return "turned_away", None
     return _RECORD_KINDS[holder], None
 
 

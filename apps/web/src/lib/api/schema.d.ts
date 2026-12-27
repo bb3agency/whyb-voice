@@ -7529,6 +7529,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/blocked-callers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every number this account stopped answering, newest first */
+        get: operations["list_blocked_v1_blocked_callers_get"];
+        put?: never;
+        /**
+         * Stop answering a number: its calls end while they ring, and cost nothing
+         * @description For the whole account. Calls the account makes to the number go on: that is the do-not-call list. Refused for the account's own numbers, the people calls are put through to and WHYB Voice's test line. Stopping it twice changes nothing.
+         */
+        post: operations["stop_answering_v1_blocked_callers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/blocked-callers/{blocked_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Answer a number again */
+        delete: operations["answer_again_v1_blocked_callers__blocked_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/business-copy": {
         parameters: {
             query?: never;
@@ -22244,6 +22282,11 @@ export interface components {
             /** Problem */
             problem: ("bounced" | "spam" | "blocked") | null;
         };
+        /** BlockIn */
+        BlockIn: {
+            /** Phone */
+            phone: string;
+        };
         /** BlockOut */
         BlockOut: {
             /** Chance */
@@ -22258,6 +22301,29 @@ export interface components {
             reached: number;
             /** Start */
             start: string;
+        };
+        /** BlockedCallerOut */
+        BlockedCallerOut: {
+            /**
+             * Blocked At
+             * Format: date-time
+             */
+            blocked_at: string;
+            /** Blocked By */
+            blocked_by: string | null;
+            /** By Whyb Voice */
+            by_whyb_voice: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Rang At */
+            last_rang_at: string | null;
+            /** Phone E164 */
+            phone_e164: string;
+            /** Rang */
+            rang: number;
         };
         /** BlockerOut */
         BlockerOut: {
@@ -37572,7 +37638,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "attention" | "announcement" | "plan" | "call_lines" | "client_request" | "campaign" | "posted" | "milestone" | "reminder" | "opt_out";
+            source: "attention" | "announcement" | "plan" | "call_lines" | "client_request" | "campaign" | "posted" | "milestone" | "reminder" | "opt_out" | "rings_often";
             /** Title */
             title: string;
             /**
@@ -45955,6 +46021,20 @@ export interface components {
             label: string;
         };
         /**
+         * SubjectExportNotAnsweredOut
+         * @description Whether the business stopped answering calls from this number, and what it refused since.
+         */
+        SubjectExportNotAnsweredOut: {
+            /** Calls Refused */
+            calls_refused: number;
+            /** Last Refused At */
+            last_refused_at: string | null;
+            /** Since */
+            since: string | null;
+            /** Stopped */
+            stopped: boolean;
+        };
+        /**
          * SubjectExportNoteOut
          * @description A note one of the business's people typed about the subject (`lead_notes`). `body` has
          *     any other phone number masked; who wrote it is not said.
@@ -45995,6 +46075,7 @@ export interface components {
             lead: components["schemas"]["SubjectExportLeadOut"] | null;
             /** Leads */
             leads: components["schemas"]["SubjectExportLeadOut"][];
+            not_answered: components["schemas"]["SubjectExportNotAnsweredOut"];
             /** Notes */
             notes: components["schemas"]["SubjectExportNoteOut"][];
             /** Phone E164 */
@@ -65255,6 +65336,97 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TopUpAttemptOut"][];
                 };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_blocked_v1_blocked_callers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockedCallerOut"][];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    stop_answering_v1_blocked_callers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockedCallerOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    answer_again_v1_blocked_callers__blocked_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                blocked_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description RFC-9457 problem+json */
             default: {

@@ -55,6 +55,7 @@ NotificationSource = Literal[
     "milestone",
     "reminder",
     "opt_out",
+    "rings_often",
 ]
 
 #: Realm-relative: the Phone numbers screen, where the "Calls at once" tile is.
@@ -369,6 +370,9 @@ async def feed(
         own += [("reminder", b) for b in await sources.reminders(session, words=words)]
     if on_bell("opt_out"):
         own += [("opt_out", b) for b in await sources.opt_outs(session)]
+    if sends_papers:
+        # The owner's: they are who decides that a number is not answered.
+        own += [("rings_often", b) for b in await sources.rings_often(session)]
     items += [
         NotificationOut(
             id=b.id,

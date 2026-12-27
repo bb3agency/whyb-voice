@@ -9342,6 +9342,22 @@
         "title": "BillingAddressOut",
         "type": "object"
       },
+      "BlockIn": {
+        "additionalProperties": false,
+        "properties": {
+          "phone": {
+            "maxLength": 32,
+            "minLength": 8,
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "phone"
+        ],
+        "title": "BlockIn",
+        "type": "object"
+      },
       "BlockOut": {
         "additionalProperties": false,
         "properties": {
@@ -9386,6 +9402,67 @@
           "chance"
         ],
         "title": "BlockOut",
+        "type": "object"
+      },
+      "BlockedCallerOut": {
+        "additionalProperties": false,
+        "properties": {
+          "blocked_at": {
+            "format": "date-time",
+            "title": "Blocked At",
+            "type": "string"
+          },
+          "blocked_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked By"
+          },
+          "by_whyb_voice": {
+            "title": "By Whyb Voice",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_rang_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Rang At"
+          },
+          "phone_e164": {
+            "title": "Phone E164",
+            "type": "string"
+          },
+          "rang": {
+            "title": "Rang",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "phone_e164",
+          "blocked_at",
+          "blocked_by",
+          "by_whyb_voice",
+          "rang",
+          "last_rang_at"
+        ],
+        "title": "BlockedCallerOut",
         "type": "object"
       },
       "BlockerOut": {
@@ -52560,7 +52637,8 @@
               "posted",
               "milestone",
               "reminder",
-              "opt_out"
+              "opt_out",
+              "rings_often"
             ],
             "title": "Source",
             "type": "string"
@@ -76260,6 +76338,50 @@
         "title": "SubjectExportMomentOut",
         "type": "object"
       },
+      "SubjectExportNotAnsweredOut": {
+        "additionalProperties": false,
+        "description": "Whether the business stopped answering calls from this number, and what it refused since.",
+        "properties": {
+          "calls_refused": {
+            "title": "Calls Refused",
+            "type": "integer"
+          },
+          "last_refused_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Refused At"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "stopped": {
+            "title": "Stopped",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "stopped",
+          "since",
+          "calls_refused",
+          "last_refused_at"
+        ],
+        "title": "SubjectExportNotAnsweredOut",
+        "type": "object"
+      },
       "SubjectExportNoteOut": {
         "additionalProperties": false,
         "description": "A note one of the business's people typed about the subject (`lead_notes`). `body` has\nany other phone number masked; who wrote it is not said.",
@@ -76394,6 +76516,9 @@
             "title": "Leads",
             "type": "array"
           },
+          "not_answered": {
+            "$ref": "#/components/schemas/SubjectExportNotAnsweredOut"
+          },
           "notes": {
             "items": {
               "$ref": "#/components/schemas/SubjectExportNoteOut"
@@ -76431,6 +76556,7 @@
           "transcripts",
           "consent",
           "do_not_call",
+          "not_answered",
           "campaign_contacts",
           "remembered",
           "callbacks",
@@ -112614,6 +112740,108 @@
           "billing"
         ],
         "x-whyb-permission": "wallet:read"
+      }
+    },
+    "/v1/blocked-callers": {
+      "get": {
+        "operationId": "list_blocked_v1_blocked_callers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BlockedCallerOut"
+                  },
+                  "title": "Response List Blocked V1 Blocked Callers Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Every number this account stopped answering, newest first",
+        "tags": [
+          "inbound"
+        ],
+        "x-whyb-permission": "leads:read"
+      },
+      "post": {
+        "description": "For the whole account. Calls the account makes to the number go on: that is the do-not-call list. Refused for the account's own numbers, the people calls are put through to and WHYB Voice's test line. Stopping it twice changes nothing.",
+        "operationId": "stop_answering_v1_blocked_callers_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlockedCallerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Stop answering a number: its calls end while they ring, and cost nothing",
+        "tags": [
+          "inbound"
+        ],
+        "x-whyb-permission": "leads:write"
+      }
+    },
+    "/v1/blocked-callers/{blocked_id}": {
+      "delete": {
+        "operationId": "answer_again_v1_blocked_callers__blocked_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "blocked_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Blocked Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Answer a number again",
+        "tags": [
+          "inbound"
+        ],
+        "x-whyb-permission": "leads:write"
       }
     },
     "/v1/business-copy": {

@@ -61,6 +61,7 @@ from apps.api.engine.outage import note_call_taken, note_call_untaken
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.engine.voice_records import CallFacts, CallRow
 from apps.api.integrations import service as integrations
+from apps.api.reliability.blocked_callers import count_ring, was_turned_away
 from apps.api.reliability.engine_intake_keys import open_delivery
 from apps.api.reliability.loop_awake import rings_no_more
 from apps.api.reliability.service import mark_inbox_processed
@@ -616,7 +617,8 @@ async def _close(
 async def _unopened_caller(event: CarrierEvent) -> str:
     """Somebody rang a client's number and our loop never saw the call. It is recorded, so the
     client sees who rang and can ring back, also when their own phone was rung in its place. It is
-    never charged: no agent of ours was on it."""
+    never charged: no agent of ours was on it. A number the client stopped answering (D-1288) is
+    only counted: no call, no lead, no call-back and no missed call."""
     if event.direction == "outbound" or not event.to_number:
         return "unknown"
     held = await _tenant_of_number(event.to_number)
@@ -625,7 +627,13 @@ async def _unopened_caller(event: CarrierEvent) -> str:
     tenant_id, number_id = held
     call_id = uuid7()
     why = await why_untaken(event.carrier_call_id)
+    turned_away = await was_turned_away(event.carrier_call_id)
     async with tenant_session(tenant_id) as session:
+        counted = await count_ring(
+            session, caller=event.from_number, carrier_call_id=event.carrier_call_id
+        )
+        if counted or turned_away:
+            return "turned_away"
         found_answer = await answering(session, number_id)
         # An account being erased or closed records nothing more (`retention._WITHDRAW_ROUTES_SQL`),
         # and a call nothing of ours could have answered has nobody to record it against.

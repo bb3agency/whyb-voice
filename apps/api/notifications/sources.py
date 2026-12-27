@@ -6,6 +6,9 @@
 * `reminders`: a person who reached the goal at least an hour ago (and at most two days ago)
   whom nobody has rung since. The nudge is dated one hour after they reached it.
 * `opt_outs`: people who asked not to be called, one item per IST day.
+* `rings_often`: for the owner, one number answered `OFTEN_CALLS` times or for `OFTEN_SECONDS` in
+  one IST day (D-1288). It offers to stop answering it and never does: a hospital or an office may
+  show one number for all its people.
 * `needs_you_split`: the queue's "needs you" calls, told apart into a call-back request and a
   message for the owner (W4.3). A call where the caller asked for a call back, or one was
   booked, is a call-back; any other "needs you" call is a message: something the caller wants
@@ -31,6 +34,7 @@ from apps.api.compliance.optout import OPTOUT_PURPOSE
 from apps.api.crm.cut_short import party_sql
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL, FIRST_GOAL_SQL, GOAL_BAND, REAL_CALL_SQL
 from apps.api.crm.performance import CONNECTED_SQL
+from apps.api.reliability.blocked_callers import OWN_PHONES_SQL
 from apps.api.tenancy.caller_words import CallerWords
 
 #: How long a milestone stays on the bell.
@@ -44,6 +48,8 @@ REMINDER_WINDOW_HOURS: Final = 48
 MAX_REMINDERS: Final = 20
 OPT_OUT_DAYS: Final = 7
 POSTED_DAYS: Final = 7
+OFTEN_CALLS: Final = 30
+OFTEN_SECONDS: Final = 2 * 3600
 
 
 @dataclass(frozen=True, slots=True)
@@ -234,6 +240,49 @@ async def opt_outs(session: AsyncSession) -> list[BellItem]:
     ]
 
 
+#: The moment the number passed either mark dates the item, so its later calls do not make it new.
+_RINGS_OFTEN_SQL: Final = text(
+    "SELECT day, count(*), sum(duration_s), "
+    "min(started_at) FILTER (WHERE nth >= :calls OR talked >= :seconds) AS passed_at, "
+    "(array_agg(id ORDER BY started_at DESC))[1] FROM ("
+    "SELECT c.id, c.from_e164, c.duration_s, c.started_at, "
+    "(c.started_at AT TIME ZONE 'Asia/Kolkata')::date AS day, "
+    "row_number() OVER w AS nth, sum(c.duration_s) OVER w AS talked FROM calls c "
+    "WHERE c.direction = 'inbound' AND NOT c.caller_id_hidden AND c.duration_s > 0 "
+    "AND c.started_at > now() - interval '1 day' AND c.from_e164 IS NOT NULL "
+    "AND NOT EXISTS (SELECT 1 FROM blocked_callers b WHERE b.phone_e164 = c.from_e164) "
+    f"AND c.from_e164 NOT IN (SELECT o.phone FROM ({OWN_PHONES_SQL}) o) "
+    "WINDOW w AS (PARTITION BY c.from_e164, (c.started_at AT TIME ZONE 'Asia/Kolkata')::date "
+    "ORDER BY c.started_at, c.id)) x GROUP BY from_e164, day "
+    "HAVING count(*) >= :calls OR sum(duration_s) >= :seconds "
+    "ORDER BY passed_at DESC LIMIT 1"
+)
+
+
+async def rings_often(session: AsyncSession) -> list[BellItem]:
+    row = (
+        await session.execute(_RINGS_OFTEN_SQL, {"calls": OFTEN_CALLS, "seconds": OFTEN_SECONDS})
+    ).first()
+    if row is None:
+        return []
+    day, calls, seconds, passed_at, call_id = row
+    return [
+        BellItem(
+            id=f"rings_often:{day.isoformat()}",
+            kind="rings_often",
+            title=(
+                f"One number rang you {int(calls)} times in a day"
+                if int(calls) >= OFTEN_CALLS
+                else f"One number talked to you for {int(seconds) // 3600} hours in a day"
+            ),
+            detail="Look at its last call. You can stop answering this number there.",
+            href=f"/calls/{call_id}",
+            occurred_at=passed_at,
+            tone="warning",
+        )
+    ]
+
+
 #: Not somebody on the do-not-call list: they asked, and have since asked never to be rung.
 _CALLBACK_ASKED_SQL: Final = text(
     "SELECT c.id FROM calls c WHERE c.id = ANY(:ids) "
@@ -259,4 +308,5 @@ __all__ = [
     "opt_outs",
     "posted",
     "reminders",
+    "rings_often",
 ]

@@ -181,6 +181,7 @@ D-935 troubleshooting and line-protection healer, D-936 proactive notes, D-937 P
 | lead | Call back later | callbacks_do:callback_book | confirm | COVERED |
 | lead | WhatsApp them | calls_do:lead_whatsapp_send | confirm | COVERED |
 | lead | Stop calling this number | leads_do:dnc_add | confirm | COVERED |
+| lead | Stop answering this number, and answer it again (D-1288; also on a call and under Phone numbers) | (none) | confirm | MISSING |
 | lead | Edit a captured detail value (on the lead's page) | (none) | confirm | MISSING |
 | leads | Start picked or filtered leads on a Follow-up | leads_do:follow_up_start | confirm | BUILT (D-940) |
 

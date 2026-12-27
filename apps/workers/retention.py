@@ -128,6 +128,7 @@ from apps.api.follow_ups.runner import hold_for_phones
 from apps.api.insights.detection import WORDED_TOPIC_PREFIX
 from apps.api.insights.service import scrub_quotes_for_calls
 from apps.api.kb.uploads import DELETE_KB_UPLOAD_OBJECTS_JOB, drop_stored_files
+from apps.api.reliability.blocked_callers import unflag
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.retrieval.cache import invalidate_tenant
 from apps.api.retrieval.caller_erasure import (
@@ -3880,6 +3881,12 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
         await session.execute(
             text("DELETE FROM whatsapp_people WHERE phone_e164 = :phone"), {"phone": phone}
         )
+        # The account answers this number again: a block cannot be kept without the number (D-1288).
+        blocks = await session.execute(
+            text("DELETE FROM blocked_callers WHERE phone_e164 = :phone"), {"phone": phone}
+        )
+        blocks_erased = int(rowcount_of(blocks) or 0)
+        await unflag([phone])
         # A test call to this person saved their number among the account's test numbers,
         # offered under every Test call, whoever's phone it was.
         await session.execute(
@@ -4111,6 +4118,10 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
                     f"{callbacks_erased} promised call-back(s): phone anonymized, the "
                     "note about what was wanted cleared, and any call still to be placed "
                     "called off so nobody rings this person"
+                ),
+                "blocked_callers": (
+                    f"{blocks_erased} entry(ies) on the list of numbers this business stopped "
+                    "answering deleted; calls from this number are answered again"
                 ),
                 "kb_sources": (
                     f"searched: {kb_matches} uploaded knowledge document(s) mention this "
@@ -4884,6 +4895,8 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         await session.execute(text("DELETE FROM save_number_messages"))
         await session.execute(text("DELETE FROM caller_message_providers"))
         await session.execute(text("DELETE FROM whatsapp_people"))
+        stopped = await session.scalars(text("DELETE FROM blocked_callers RETURNING phone_e164"))
+        await unflag([str(phone) for phone in stopped])
         # The client's own WhatsApp accounts and their templates (D-784): the business's own
         # number and message wording, gone with the account. Templates first (they point at
         # their account); the business token is an `integration_credentials` row.

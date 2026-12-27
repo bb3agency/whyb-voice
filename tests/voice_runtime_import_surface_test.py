@@ -278,6 +278,9 @@ ALLOWED_APPS_MODULES: frozenset[str] = frozenset(
         # is back. One Redis read, or one write, on those requests only.
         "apps.api.reliability.kept_phones",
         "apps.api.reliability.held_events",
+        # D-1288. Has the business stopped answering this caller: one Redis read for every call that
+        # comes in, and the database only for a number somebody stopped.
+        "apps.api.reliability.blocked_callers",
         # D-1122. Whether our loop still has the caller whose stream has closed: one Redis read,
         # asked only once a stream is over.
         "apps.api.reliability.held_callers",

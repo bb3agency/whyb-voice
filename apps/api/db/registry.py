@@ -32,6 +32,7 @@ from apps.api.follow_ups import models as follow_ups_models
 from apps.api.forwarding import models as forwarding_models
 from apps.api.go_live import models as go_live_models
 from apps.api.healer import models as healer_models
+from apps.api.inbound import blocked_models as inbound_blocked_models
 from apps.api.ingest import models as ingest_models
 from apps.api.insights import models as insights_models
 from apps.api.integrations import models as integrations_models
@@ -79,6 +80,7 @@ __all__ = [
     "forwarding_models",
     "go_live_models",
     "healer_models",
+    "inbound_blocked_models",
     "ingest_models",
     "insights_models",
     "integrations_models",
@@ -634,6 +636,9 @@ TENANT_TABLES = [
     "caller_message_providers",
     # Which number a person's WhatsApp id stands for, while they may be messaged (D-1246).
     "whatsapp_people",
+    # Numbers an account stopped answering (D-1288, migration a1f7c3e8d592). NOT append-only: an
+    # entry counts its calls, and goes when the number is answered again or its person erased.
+    "blocked_callers",
     # D-869 (migration b9e4d2a7c513): which announcements an account has put away, and how
     # far each person has read the bell's feed. Neither holds a caller's data; both are an
     # account's own state and FORCE-RLS'd like every other one.

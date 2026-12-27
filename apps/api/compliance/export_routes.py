@@ -258,6 +258,15 @@ class SubjectExportDoNotCallOut(Strict):
     added_at: str | None
 
 
+class SubjectExportNotAnsweredOut(Strict):
+    """Whether the business stopped answering calls from this number, and what it refused since."""
+
+    stopped: bool
+    since: str | None
+    calls_refused: int
+    last_refused_at: str | None
+
+
 class SubjectExportCampaignContactOut(Strict):
     """This number on a client's uploaded calling list, whether or not it was ever called.
 
@@ -378,6 +387,7 @@ class SubjectExportOut(Strict):
     transcripts: list[SubjectExportTranscriptOut]
     consent: list[SubjectExportConsentOut]
     do_not_call: SubjectExportDoNotCallOut
+    not_answered: SubjectExportNotAnsweredOut
     campaign_contacts: list[SubjectExportCampaignContactOut]
     remembered: list[SubjectExportRememberedOut]
     callbacks: list[SubjectExportCallbackOut]
