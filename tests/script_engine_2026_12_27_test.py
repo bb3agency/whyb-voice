@@ -140,3 +140,105 @@ def test_what_the_checks_read_as_the_business_holds_no_words_of_ours() -> None:
     grounding = _context(words=(("Guide", "Opens at nine."),)).grounding
     assert "Opens at nine." in grounding
     assert "DOCUMENT" not in grounding and "instructions" not in grounding
+
+
+# --- a repair is kept only where it is better --------------------------------------------------
+
+WORSE = [
+    "Open the app, tap Login and type your number. Did it open? Is it done?",
+    "Now [your name], open the app then tap the menu.",
+    "Our free support team will help you with it.",
+]
+
+
+async def test_a_repair_that_makes_a_step_worse_is_not_kept(
+    fake: FakeModel, caplog: pytest.LogCaptureFixture
+) -> None:
+    """FAILS IF: the last answer wins whatever it broke."""
+    caplog.set_level("INFO")
+
+    def answer(name: str, request: str) -> dict[str, Any]:
+        raw = _good(name)
+        if name == "Login":
+            repairing = "failed these checks" in request
+            raw["examples"][LANG]["turns"] = (
+                WORSE
+                if repairing
+                else [
+                    "Start Login now. Tell me once it is done.",
+                    *raw["examples"][LANG]["turns"][1:],
+                ]
+            )
+        return raw
+
+    fake.answer = answer
+    result = await write_script(WriteRequest("whole", _context(instruction=OWNER_STEPS)))
+    login = next(s for s in result.script.stages if s.name == "Login")
+    assert login.examples[LANG].turns[0] == "Start Login now. Tell me once it is done."
+    assert len([left for left in result.left_out if left.name == "Login"]) == 1
+    told = next(r for r in caplog.records if r.message == "script_steps_checked")
+    assert told.found_first == told.found_last == ["asks_when_done=1"]  # type: ignore[attr-defined]
+    assert told.prompt  # type: ignore[attr-defined]
+
+
+async def test_a_saved_scripts_step_is_replaced_only_by_one_with_fewer_faults(
+    fake: FakeModel,
+) -> None:
+    """FAILS IF: the hourly repair of one example line saves a step whose other lines, written
+    again with it, now carry faults of their own."""
+    lint = LintContext(language=LANG, promo=False, places_calls=True)
+    base = _script()
+    lines = StepExamples(
+        turns=["Log in now. Tell me once it is done.", "Have a look.", "Any luck?"]
+    )
+    faulty = base.stages[1].model_copy(update={"examples": {LANG: lines}})
+    base = base.model_copy(update={"stages": [base.stages[0], faulty, base.stages[2]]})
+    found = [f for f in heal_findings(base, lint) if f.startswith("stages.1.")]
+    assert [f.partition(": ")[0] for f in found] == [f"stages.1.examples.{LANG}.turns.0"]
+
+    def answer(name: str, _request: str) -> dict[str, Any]:
+        raw = _good(name)
+        raw["examples"][LANG]["turns"] = ["Log in now.", *WORSE[1:]]
+        return raw
+
+    fake.answer = answer
+    result = await write_script(
+        WriteRequest(
+            "lines",
+            _context(saved=base, asked_from=base),
+            base=base,
+            problems=tuple(found),
+            check=lambda script: heal_findings(script, lint),
+        )
+    )
+    assert result.script.stages[1] == faulty
+
+    fake.answer = lambda name, _request: _good(name)
+    result = await write_script(
+        WriteRequest(
+            "lines",
+            _context(saved=base, asked_from=base),
+            base=base,
+            problems=tuple(found),
+            check=lambda script: heal_findings(script, lint),
+        )
+    )
+    assert result.script.stages[1] != faulty
+    assert not [f for f in heal_findings(result.script, lint) if f.startswith("stages.1.")]
+
+
+@pytest.mark.parametrize("refused", ["opening", "frame"])
+async def test_a_whole_script_missing_a_refused_part_is_never_clean(
+    fake: FakeModel, monkeypatch: pytest.MonkeyPatch, refused: str
+) -> None:
+    """FAILS IF: a rewrite whose opening or frame was refused has nothing left to fix, which is
+    what lets it be saved over a live script and put on calls."""
+
+    async def refuses(*_args: Any, **_kw: Any) -> Any:
+        raise ProblemError.business_rule("assist_answer_unusable", "Not this time.")
+
+    name = "write_opening" if refused == "opening" else "write_frame"
+    monkeypatch.setattr(script_writer, name, refuses)
+    result = await write_script(WriteRequest("whole", _context(instruction=OWNER_STEPS)))
+    part = "opening_line" if refused == "opening" else "objections"
+    assert [left.part for left in result.left_out if "could not write" in left.rule] == [part]

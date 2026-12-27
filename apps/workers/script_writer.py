@@ -37,6 +37,7 @@ import asyncio
 import json
 import re
 import time
+from collections import Counter
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
@@ -166,6 +167,7 @@ from apps.workers.campaign_script_ask import (
     task_steps_text,
 )
 from apps.workers.extraction import ASSIST_LADDER_LEGS, PaidTurn
+from apps.workers.generation import prompt_fingerprint
 from apps.workers.opening_line import WrittenOpening, opening_problems, write_opening
 from apps.workers.script_assist import (
     ANSWER_UNUSABLE_CODE,
@@ -179,6 +181,7 @@ from apps.workers.script_assist import (
 )
 from apps.workers.script_context import ScriptContext
 from apps.workers.step_writer import (
+    STEP_INSTRUCTION,
     Frame,
     StepAsk,
     StepWords,
@@ -1517,6 +1520,87 @@ class _Checked:
     left: list[str]
 
 
+@dataclass(frozen=True, slots=True)
+class _Faults:
+    """One step's faults: those that stop the script going live, how many checks made them,
+    and how many there are."""
+
+    stops: int = 0
+    kinds: int = 0
+    total: int = 0
+
+    def worse_than(self, was: _Faults) -> bool:
+        """More that stop it, or more of both: one fault said on three lines where another
+        was on two is as good a place to repair from."""
+        if self.stops != was.stops:
+            return self.stops > was.stops
+        return self.kinds > was.kinds and self.total > was.total
+
+    def fewer_than(self, was: _Faults) -> bool:
+        return (self.stops, self.total) < (was.stops, was.total)
+
+
+def _made(context: ScriptContext, script: CallScript) -> dict[str, script_checks.Finding]:
+    """The registry's findings on `script`, by their text."""
+    registry = script_checks.CheckContext(lint=writer_lint(context), plan=context.owner_plan)
+    return {f.text: f for f in script_checks.run(script, registry)}
+
+
+def _faults(
+    context: ScriptContext, script: CallScript, problems: Sequence[str]
+) -> dict[str, _Faults]:
+    """Each step's faults among `problems`, by step id."""
+    made = _made(context, script)
+    return {
+        key: _Faults(
+            stops=sum(p in made and made[p].severity == "block" for p in found),
+            kinds=len({made[p].check if p in made else p.partition(": ")[2] for p in found}),
+            total=len(found),
+        )
+        for key, found in by_step(problems, script).items()
+    }
+
+
+def better_steps(
+    context: ScriptContext,
+    before: CallScript,
+    after: CallScript,
+    keys: Sequence[str],
+    check: Callable[[CallScript], list[str]],
+    *,
+    asked: Sequence[str] | None = None,
+) -> CallScript:
+    """`after` with each step of `keys` that is worse than `before`'s put back (`_Faults`);
+    with `asked`, the faults a saved script's step was to be cleared of, each that has not
+    fewer than those. A repair that clears one fault and brings two is not kept: later rounds
+    of self-repair drift worse as often as better, so the best version so far is what a round
+    starts from."""
+    was = _faults(context, before, check(before) if asked is None else asked)
+    now = _faults(context, after, check(after))
+    old = {s.id: s for s in before.stages}
+    none = _Faults()
+
+    def kept(key: str) -> bool:
+        new, had = now.get(key, none), was.get(key, none)
+        return new.fewer_than(had) if asked is not None else not new.worse_than(had)
+
+    back = {k for k in keys if k in old and not kept(k)}
+    if not back:
+        return after
+    log.info("script_repair_not_kept", extra={"steps": len(back)})
+    return after.model_copy(
+        update={"stages": [old[s.id] if s.id in back else s for s in after.stages]}
+    )
+
+
+def _by_check(context: ScriptContext, script: CallScript, problems: Sequence[str]) -> list[str]:
+    """How many of `problems` each check made ("several_actions=2"), "writer" for those read
+    here rather than in the registry: names and counts for the log, never a line."""
+    made = _made(context, script)
+    counts = Counter(made[p].check if p in made else "writer" for p in problems)
+    return [f"{check}={n}" for check, n in sorted(counts.items())]
+
+
 async def _rounds(
     context: ScriptContext,
     plan: ScriptPlan,
@@ -1528,10 +1612,11 @@ async def _rounds(
     only: Mapping[str, frozenset[str]] | None = None,
 ) -> _Checked:
     """Each target step checked, and a failing one written again alone with its exact
-    problems, at most the console's `campaign_script_repair_rounds` times (DESIGN §3.2); the
-    findings still there are returned."""
+    problems, at most the console's `campaign_script_repair_rounds` times (DESIGN §3.2), each
+    kept only where it is no worse (`better_steps`); the findings still there are returned."""
     spends: list[Spent] = []
     left = [p for p in check(script) if by_step([p], script).keys() & set(targets)]
+    first = _by_check(context, script, left)
     for _round in range(get_settings().campaign_script_repair_rounds):
         failing = by_step([p for p in left if not _owners_instruction(p, plan, script)], script)
         keys = [k for k in targets if k in failing]
@@ -1544,9 +1629,21 @@ async def _rounds(
         rewritten = laid(script, again.words, only=only)
         if rewritten == script:
             break
+        rewritten = better_steps(context, script, rewritten, keys, check)
         script = rewritten
         left = [p for p in check(script) if by_step([p], script).keys() & set(targets)]
-    log.info("script_steps_checked", extra={"steps": len(targets), "left": len(left)})
+    # What the first answers got wrong and what the repairs left, beside the prompt that wrote
+    # them, so a changed prompt or model is judged on every real draft, at no cost.
+    log.info(
+        "script_steps_checked",
+        extra={
+            "steps": len(targets),
+            "left": len(left),
+            "found_first": first,
+            "found_last": _by_check(context, script, left),
+            "prompt": prompt_fingerprint(STEP_INSTRUCTION),
+        },
+    )
     return _Checked(script, spends, left)
 
 
@@ -1764,7 +1861,7 @@ async def _opening_written(
         ask_line = answer.value.line
         ask_problems = [
             own_script_problem(name, ask_line, brief.language, names=names)
-            or f"{name}: write it {OWN_SCRIPT_RULE}"
+            or f"{name}: must be {OWN_SCRIPT_RULE}"
         ]
     return None, spends
 
@@ -1897,11 +1994,35 @@ async def _whole(request: WriteRequest) -> WriteResult:
     script, fixed = await _frame_fixed(context, done.script, started)
     script = _policies(context, script, base)
     left = [
+        *_unwritten(context, script),
         *_warnings(done.left, script),
         *_off_step_warnings(context, script),
         *owner_parts_left(context, plan),
     ]
     return WriteResult(script, [*spends, *done.spends, *fixed], left, plan, read)
+
+
+#: A part of a whole script whose own request was refused, as the owner reads it.
+OPENING_UNWRITTEN_RULE: Final = (
+    "Pip could not write the opening line this time, and a call with none opens with nothing; "
+    "ask Pip again, or write it."
+)
+FRAME_UNWRITTEN_RULE: Final = (
+    "Pip could not write the answers to worries, the goal and the ending this time; ask Pip "
+    "again, or write them."
+)
+
+
+def _unwritten(context: ScriptContext, script: CallScript) -> list[LeftOut]:
+    """The opening and the frame where their request was refused and there was no earlier one
+    to keep. No check names a part that is not there, so without this a rewrite of a live
+    script counted as clean and was saved over it (`campaign_script._save_if_rewrite`)."""
+    left = []
+    if not spoken_opening(context, script).strip():
+        left.append(LeftOut("opening_line", "", OPENING_UNWRITTEN_RULE, unfixed=True))
+    if not (script.identity.strip() or script.goal.strip()):
+        left.append(LeftOut("objections", "", FRAME_UNWRITTEN_RULE, unfixed=True))
+    return left
 
 
 #: The parts outside the steps a whole script's own findings are repaired in, once.
@@ -2015,7 +2136,9 @@ async def _steps(request: WriteRequest) -> WriteResult:
 async def _lines(request: WriteRequest) -> WriteResult:
     """The lines at the findings' paths repaired: a step's through the step writer, with
     only the fields the paths name taken from the answer; any other line by one small parts
-    request. Held to `request.check` when given."""
+    request. Held to `request.check` when given: a saved script's step or line is then
+    replaced only by one with fewer faults, counted over every line the repair wrote and not
+    the faulted ones alone, since a step's example lines are all written again for one."""
     context, started = request.context, request.started
     base = request.base or CallScript(schema_version=2)
     plan = plan_from_script(base)
@@ -2034,6 +2157,7 @@ async def _lines(request: WriteRequest) -> WriteResult:
             # No faulted step could be written: the refusal, its spends to be metered.
             raise WriteRefusedError(first.refused, spends)
         script = laid(base, first.words, only=only)
+    laid_script = script
     off = [p for p in request.problems if not by_step([p], base)]
     lines = [
         (path, said, [p.partition(": ")[2] for p in off if p.partition(": ")[0] == path])
@@ -2053,17 +2177,35 @@ async def _lines(request: WriteRequest) -> WriteResult:
             )
             spends.append(answer)
             script = with_parts(script, answer.value)
+            if request.check is not None:
+                still = {p.partition(": ")[0] for p in request.check(script)}
+                cleared = {k: v for k, v in answer.value.items() if k not in still}
+                script = with_parts(laid_script, cleared)
         except ProblemError as refused:
             spends.append(refused)
     keys = frozenset(script_proposals.finding_key(p, base) for p in request.problems)
+    held = request.check
+    had = {_where(p, base) for p in held(base)} if held is not None else set()
+
+    def wrote(problem: str, s: CallScript) -> bool:
+        return any(
+            _field_of(problem) in only[key] for key in by_step([problem], s).keys() & only.keys()
+        )
 
     def check(s: CallScript) -> list[str]:
-        found = request.check(s) if request.check is not None else checked(s, context, before=base)
-        return [p for p in found if script_proposals.finding_key(p, s) in keys]
+        found = held(s) if held is not None else checked(s, context, before=base)
+        return [
+            p
+            for p in found
+            if script_proposals.finding_key(p, s) in keys
+            or (held is not None and wrote(p, s) and _where(p, s) not in had)
+        ]
 
     done = await _rounds(context, plan, script, list(on_steps), started, check=check, only=only)
-    left = check(done.script)
-    return WriteResult(done.script, [*spends, *done.spends], _warnings(left, done.script), plan)
+    script = done.script
+    if held is not None:
+        script = better_steps(context, base, script, list(on_steps), check, asked=request.problems)
+    return WriteResult(script, [*spends, *done.spends], _warnings(check(script), script), plan)
 
 
 def _string_at(script: CallScript, path: str) -> str | None:
@@ -2460,6 +2602,7 @@ __all__ = [
     "WriteRequest",
     "WriteResult",
     "adopting",
+    "better_steps",
     "by_step",
     "checked",
     "example_problems",
