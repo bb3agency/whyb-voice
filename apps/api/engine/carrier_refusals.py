@@ -42,7 +42,7 @@ from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
 from apps.api.db.session import joined_tenant_session, tenant_session
 from apps.api.engine.acting import acting_engine_name
-from apps.api.engine.vendor_http import CarrierFullError
+from apps.api.engine.vendor_http import CarrierFullError, EngineRejectedError
 
 log = get_logger(__name__)
 
@@ -190,6 +190,11 @@ def plivo_papers_refusal(status: int, envelope: dict[str, Any] | None) -> Proble
     return None
 
 
+#: A dial answered with one of these was refused for the account that made it: "Invalid Auth ID or
+#: Auth Token", and "Account not verified, feature not enabled"
+#: (`own-loop-findings/2026-12-02/plivo/account_api_overview.md`, Errors).
+_ACCOUNT_STATUSES: Final = frozenset({401, 403})
+
 _OWN_NUMBER_SQL: Final = (
     "SELECT EXISTS (SELECT 1 FROM phone_numbers WHERE e164 = :e AND released_at IS NULL)"
 )
@@ -217,6 +222,16 @@ async def note_setup_refusal(exc: ProblemError, *, tenant_id: UUID, caller_id: s
     Only the business's OWN number holds it: a refusal of one of our shared lines (a trial line)
     is our application's, which no client's row stands for, so it is alarmed and not held."""
     if exc.code not in SETUP_REFUSAL_CODES:
+        if isinstance(exc, EngineRejectedError) and exc.vendor_status in _ACCOUNT_STATUSES:
+            alert(
+                "CORE_LOGIC",
+                "engine_dial_setup_refused",
+                detail=f"Plivo refused a dial before it was placed (HTTP {exc.vendor_status}: "
+                "401 is our key, 403 is what the account may do). Nobody was "
+                "rung, and every dial from that account meets the same until it is fixed "
+                "(runbook: carriers, Plivo).",
+                episode=f"plivo:{exc.vendor_status}",
+            )
         return
     held = False
     if exc.code == NUMBER_PAPERS_SUSPENDED:

@@ -1191,7 +1191,7 @@ async def test_a_vendor_refusal_about_our_account_refunds_the_attempt_under_its_
         tenant_id, campaign_id, 3, campaigns.DEFAULT_RETRY_POLICY
     )
 
-    assert result == {"dialled": 0, "blocked": 1, "exhausted": 0}, result
+    assert result == {"dialled": 0, "blocked": 1, "exhausted": 0, "shut_out": 1}, result
     assert rules == ["engine_rejected_401"], "the metric names our code and the status"
     assert await _contacts(tenant_id, campaign_id) == [("pending", 0)], (
         "a refusal about the account must not spend the person's attempt"

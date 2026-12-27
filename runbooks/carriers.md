@@ -72,6 +72,9 @@ The steps only a person can take are gathered in `plivo-founder-checklist.md`.
       press **Check** on the client's New numbers page; that clears the hold. If the client had no
       application recorded, record it by hand there with its id and status accepted. A second suspension
       is TRAI blacklisting of every number for a year.
+    Refused outright, `engine_dial_setup_refused` pages with the status: `401`, our Auth ID or token is wrong
+    or was changed (Console, API Keys); `403`, the account is not verified, a feature is off, or this server's
+    address is not on its allowed list. A campaign that meets it asks for one person a minute until it is fixed.
     A fourth kind comes after Plivo has taken the call: it hangs up before ringing and gives a cause about
     our account. `engine_dial_setup_refused` names it, and nobody's attempt is spent. `Canceled (Out Of
     Credits)`: add money in Plivo's console. `Destination Country Barred`: switch India on under Voice, Geo

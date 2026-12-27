@@ -97,6 +97,7 @@ from whyb_shared.events import NotPlacedReason
 from apps.api.agents.dial_through import campaign_holder
 from apps.api.agents.models import CALL_CAP_MAX_S
 from apps.api.agents.service import (
+    DIAL_NOT_PLACED_CODES,
     UNCONFIRMED_ENGINE_CALL_PREFIX,
     CampaignDial,
     DialUnconfirmedError,
@@ -169,6 +170,7 @@ from apps.api.engine import (
     get_engine,
     on_engine,
 )
+from apps.api.engine.capabilities import DIAL_PRECONDITION_FAILED
 from apps.api.engine.dial_lines import (
     ENGINE_BACKOFF_DEFAULT_S,
     dial_backoff_remaining_s,
@@ -1356,6 +1358,9 @@ async def _dispatch_for_campaign(
     # Set once the account's lines refuse a dial: every contact claimed behind it would be
     # refused the same way, so they wait for a line instead of each spending a request.
     lines_full = False
+    # Set once a dial is refused for our account, the number or the agent: the rule, which every
+    # contact behind it would meet too.
+    turned_down: str | None = None
     # Set once the voice platform's hold-off refuses a dial: the rule and the hold's length,
     # which every contact behind it waits out the same way.
     held: tuple[str, float] | None = None
@@ -1368,9 +1373,12 @@ async def _dispatch_for_campaign(
                 )
                 blocked += 1
                 continue
-            if unavailable is not None or lines_full:
+            if unavailable or turned_down or lines_full:
                 await _refuse_contact(
-                    session, contact_id, rule=unavailable or LINES_BUSY_CODE, prior=prior
+                    session,
+                    contact_id,
+                    rule=unavailable or turned_down or LINES_BUSY_CODE,
+                    prior=prior,
                 )
                 blocked += 1
                 continue
@@ -1575,6 +1583,9 @@ async def _dispatch_for_campaign(
                         wait_s=held[1] if held is not None else None,
                     )
                     lines_full = lines_full or rule in _LINE_LIMIT_RULES
+                    if _refuses_everybody(exc):
+                        turned_down = rule
+                        shut_out = True
                     blocked += 1
                     passed_over += rule in _ABOUT_THE_PERSON
                     log.warning(
@@ -1915,6 +1926,15 @@ def _refused_on_our_side(exc: BaseException) -> bool:
     )
 
 
+def _refuses_everybody(exc: BaseException) -> bool:
+    """Would whoever is next on this campaign be refused the same? True for a refusal of our key,
+    our balance, the calling number or its papers. Asked for each person, a list of thousands is
+    one refused request a head, on lines another client waits for."""
+    if isinstance(exc, EngineRejectedError):
+        return True
+    return isinstance(exc, ProblemError) and exc.code in _ABOUT_EVERYBODY
+
+
 def _refusal_rule(exc: BaseException) -> str:
     """The rule a refunded refusal is recorded under: our code, never vendor text. A refusal
     of the calling hours carries the gate's own rule as its code (D-872), so the contact
@@ -1989,6 +2009,11 @@ _HOLD_RULES: Final = frozenset({"engine_rate_limited", *ENGINE_DOWN_CODES})
 _PACING_RULES: Final = frozenset({PERSON_CONTACT_PACING_RULE, RECENTLY_CALLED_RULE})
 #: Refusals that say nothing about the next person on the list, whose turn it is then.
 _ABOUT_THE_PERSON: Final = PERSON_LEVEL_REFUSALS | _PACING_RULES | {PERSON_ON_A_CALL_RULE}
+#: Our own refusals of a dial that the next person on the list would meet too: all but those above,
+#: a full line, a hold, and one the person's own columns can cause (too many of them).
+_ABOUT_EVERYBODY: Final = DIAL_NOT_PLACED_CODES - (
+    _ABOUT_THE_PERSON | _LINE_LIMIT_RULES | _HOLD_RULES | {DIAL_PRECONDITION_FAILED}
+)
 _SETTLE_HOLD_WAIT = (
     "status = 'pending', next_attempt_at = now() + make_interval(secs => :wait), "
     "attempts = attempts - 1"
