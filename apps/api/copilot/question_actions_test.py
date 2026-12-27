@@ -103,7 +103,9 @@ async def test_answering_a_question_through_pip_saves_the_fact_and_closes_the_ga
     )
     assert proposal.proposed == "We deliver across Hyderabad."
     await _confirm(tenant_id, user_id, proposal.token)
-    assert [f.text for f in await _facts(tenant_id)] == ["We deliver across Hyderabad."]
+    assert [f.text for f in await _facts(tenant_id)] == [
+        "Do you deliver, and where? We deliver across Hyderabad."
+    ]
     async with tenant_session(tenant_id) as session:
         status = (
             await session.execute(

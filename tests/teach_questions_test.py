@@ -248,6 +248,27 @@ async def test_answering_saves_a_fact_closes_every_gap_on_the_topic_and_republis
     assert again.value.code == "question_not_open"
 
 
+async def test_a_short_answer_is_kept_with_the_question_it_answers() -> None:
+    """The fact was the answer alone, so "No" to refunds told every agent only "No", and "No"
+    to a second question was skipped as already known."""
+    tenant_id, agent_id, _ = await _tenant()
+    await _gap(tenant_id, agent_id, "Can I get a refund?")
+    await _gap(tenant_id, agent_id, "What about the warranty?")
+    await _gap(tenant_id, agent_id, "Zumba classes for grandmother Lakshmi?")
+    raw = next(q for q in (await _list(tenant_id)).items if q.key.startswith("q_"))
+    await _answer(tenant_id, "refund", "No")
+    await _answer(tenant_id, "warranty", "No")
+    await _answer(tenant_id, raw.key, "Yes, on Sundays")
+    async with tenant_session(tenant_id) as session:
+        facts = [f.text for f in await fact_store.list_facts(session)]
+    assert facts == [
+        f"{questions.TOPIC_QUESTIONS['refund']} No",
+        f"{questions.TOPIC_QUESTIONS['warranty']} No",
+        # Words only the caller said are not copied out of their call.
+        "Yes, on Sundays",
+    ]
+
+
 async def test_a_dismissed_setup_question_stays_dismissed_until_a_caller_asks_it() -> None:
     tenant_id, agent_id, _ = await _tenant()
     async with tenant_session(tenant_id) as session:
@@ -728,7 +749,7 @@ async def test_a_draft_never_quotes_an_answer_the_owner_took_back_or_corrected()
             auto_approve=True,
         )
     assert settled.fact_id is not None
-    assert [s for s in await sources() if old in s] == [old]
+    assert len([s for s in await sources() if old in s]) == 1
     async with tenant_session(tenant_id) as session:
         await fact_store.update_fact(
             session,
