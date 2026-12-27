@@ -941,7 +941,11 @@ Start from the call, not the log: open its page as an operator and read **How it
 | `stream_lost` | The carrier sent no audio for 20 seconds and did not close | The carrier's own status. The call was closed |
 | `machine_answered`, on calls a person picked up | The mailbox check took a person for a mailbox | Raise **Quiet before deciding** a little; the person was hung up on |
 | `person_answered`, then the agent talks over a greeting | The check took a mailbox for a person. The agent's model hangs up when it hears the greeting | Raise **Quiet before deciding** a little |
-| `call_stalled` | A call's frames stopped moving for **Report a stalled call** seconds | One: note its `engine_call_id`. Many: the process is overloaded, see "More calls at once" |
+| `call_stalled` | A call's frames stopped moving for **Report a stalled call** seconds, and the agent was not sounding (its long lines hold them up) | One: note its `engine_call_id`. Many: the process is overloaded, see "More calls at once" |
+| `agent_played`, at the end of a Plivo call | Plivo said it had played `answered` of the agent's `asked` stretches of speech; `slowest_ms` is the longest it took to say so, which is how far behind us the caller hears | A caller who could not hear the agent on such a call: the phone company or their phone, not the loop |
+| `agent_not_played` | Plivo never said it had played anything of the agent | The caller may have heard nothing. Ask Plivo about the call by its `carrier_call_id` |
+| `screening_answered` | A phone we rang asked who was calling before ringing its owner, and was told the opening | Nothing |
+| `prompt_store_left`, `why=passed_over`, often | Requests that name the instructions Google holds are slower than whole ones, or fail | Google's status page. **Off** for keeping instructions with Google costs only money |
 | `call_idle` | Nothing was said either way for **End a call where nothing is said** | Nothing; the call ended `silence` |
 | `call_clock_failed`, `call_failed` | A defect of ours | Find the `engine_call_id` and the `exception` in the line and open an issue. Other calls are unaffected |
 

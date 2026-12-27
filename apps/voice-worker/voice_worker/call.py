@@ -490,6 +490,10 @@ class Call:
 
         @worker.event_handler("on_heartbeat_timeout")
         async def stalled(_worker: Any) -> None:
+            # Its mark waits its turn behind the sound still to be played (1.18.0; pipecat pull
+            # 7331), so a long line of the agent's is not a stall while it goes on sounding.
+            if self.ledger.sounding(_SOUNDS_ON_MS):
+                return
             # Pipecat raises it every few seconds for as long as the stall lasts.
             now = asyncio.get_running_loop().time()
             if now - self._stalled_at >= _STALL_EVERY_S:
