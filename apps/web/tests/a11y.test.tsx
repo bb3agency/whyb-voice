@@ -5201,8 +5201,8 @@ const ADMIN_SCREENS: Screen[] = [
     realm: "admin",
     element: () => <EngineSwitchPage />,
     routes: {
-      // Without `ops:manage` the page says so instead of showing the switch.
-      "/v1/admin/me": { ...ADMIN_ME, permissions: [...ADMIN_ME.permissions, "ops:manage"] },
+      // Without `platform:config` the page says so instead of showing the switch.
+      "/v1/admin/me": { ...ADMIN_ME, permissions: [...ADMIN_ME.permissions, "platform:config"] },
       "/v1/ops/engine-switch": ENGINE_SWITCH,
       "/v1/ops/engine-switch/numbers": SWITCH_NUMBERS,
     },
