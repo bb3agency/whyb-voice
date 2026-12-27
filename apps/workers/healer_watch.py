@@ -101,7 +101,12 @@ async def repeat_callers(session: AsyncSession) -> dict[UUID, RingBacks]:
                 f"b.from_e164 IS NOT NULL AND b.from_e164 = {first} AND "
                 "b.started_at > coalesce(a.ended_at, a.started_at) AND b.started_at <= "
                 "coalesce(a.ended_at, a.started_at) + make_interval(mins => :within) "
-                "WHERE b.created_at > now() - make_interval(mins => :window) AND NOT a.trial_call "
+                "WHERE b.created_at > now() - make_interval(mins => :window) "
+                # Only narrows what is read: the earlier call ended at most `within` before one
+                # recorded in the window, and no call and no late record takes two days. Without
+                # it every call the agent ever had was read, 96 times a day.
+                "AND a.created_at > now() - make_interval(mins => :window + :within, days => 2) "
+                "AND NOT a.trial_call "
                 "AND (coalesce(a.duration_s, 0) < :short OR "
                 + silent_call_sql("a")
                 + " OR coalesce(a.ended_before_agent, false)) GROUP BY b.agent_id"
