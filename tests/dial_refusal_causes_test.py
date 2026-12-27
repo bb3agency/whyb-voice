@@ -4,16 +4,20 @@ has is not rung again, and a dial it would not place for our account holds the o
 
 from __future__ import annotations
 
+import json
 from datetime import datetime
 from uuid import UUID
 
 import pytest
 from apps.api.core.redis import get_redis
+from apps.api.core.settings import get_settings
+from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import acting_on, dial_lines, outage
 from apps.api.engine.carriers import read_event
 from apps.api.engine.voice_records import CallFacts, insert_call
 from apps.api.follow_ups import runner
+from apps.api.ingest.models import WEEKDAYS
 from apps.workers.campaign_dispatch import resolve_campaign_contact
 from sqlalchemy import text
 from tests.campaign_escalation_test import ESCALATION_JOB_NAME
@@ -242,3 +246,30 @@ async def test_no_phone_is_left_ringing_past_the_calling_hours(
     monkeypatch.setattr("apps.api.compliance.service.ist_now", lambda: clock)
     await world.tick()
     assert world.plivo.asked_to_dial == dialled
+
+
+async def test_a_closed_business_keeps_no_line_from_the_others(
+    monkeypatch: pytest.MonkeyPatch,
+    world: World,  # noqa: F811
+) -> None:
+    """It saved no calling hours and opens in the evening, so its campaign waits; the lines are the
+    other client's to use."""
+    monkeypatch.setattr(get_settings(), "plivo_max_concurrent_calls", 5)
+    closed = await _business(monkeypatch, people=20)
+    other = await _business(monkeypatch, people=20)
+    evening = {day: {"opens": "18:00", "closes": "20:00"} for day in WEEKDAYS}
+    async with tenant_session(closed) as session:
+        await session.execute(text("DELETE FROM lead_call_policies"))
+        await session.execute(text("DELETE FROM business_profiles"))
+        await session.execute(
+            text(
+                "INSERT INTO business_profiles (id, tenant_id, hours) "
+                "VALUES (:id, :tid, CAST(:hours AS jsonb))"
+            ),
+            {"id": uuid7(), "tid": closed, "hours": json.dumps(evening)},
+        )
+    only_these_clients(monkeypatch, {closed: 0, other: 0})
+    await world.tick()
+    await world.run_jobs()
+    assert await _people_of(closed) == [("pending", 0)] * 20
+    assert world.plivo.on == 4, "every line for calls out is on the client that is open"

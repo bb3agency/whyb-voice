@@ -1004,6 +1004,7 @@ async def _plan_tenant(
     the next."""
     planned: list[tuple[UUID, UUID, int, dict[str, Any]]] = []
     settling: list[_Settling] = []
+    shut: list[UUID] = []
     async with tenant_session(tenant_id) as session:
         # The campaign may have been paused between the scan and this read — that is
         # a race the client WINS, and it costs one session, not a dial.
@@ -1034,12 +1035,22 @@ async def _plan_tenant(
             )
             # What it would place now, so a campaign with one person due does not sit on the lines
             # of the client's next one.
-            slots = 0 if closed else min(budget, shared.wants(tenant_id, campaign_id))
+            wants = shared.wants(tenant_id, campaign_id)
+            if closed and wants:
+                shut.append(campaign_id)
+            slots = 0 if closed else min(budget, wants)
             if slots <= 0:
                 settling.append(_Settling(tenant_id, campaign_id, retry_policy))
                 continue
             budget -= slots
             planned.append((tenant_id, campaign_id, slots, retry_policy))
+    # The sharing took it for one that calls now: it counts by the hours a business saved
+    # (`call_line_scan`), not by its opening hours nor the last minute of either. Left in, it is
+    # dealt lines it never uses and every other client's dial is refused for its turn.
+    for campaign_id in shut:
+        await _hold_out_of_sharing(tenant_id, campaign_id)
+    if shut:
+        await ask_for_refill()
     return planned, settling
 
 
