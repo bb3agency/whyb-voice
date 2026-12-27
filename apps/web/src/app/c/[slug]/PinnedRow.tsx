@@ -43,7 +43,7 @@ export function PinnedRow({
   return (
     <FoldSection
       {...ROW}
-      value={named ? pins.data.pins.map((pin) => pin.title).join(", ") : `${formatCount(count)} pinned`}
+      value={named ? pins.data.pins.map((pin) => pin.title).join(", ") : say("{n} pinned", { n: formatCount(count) })}
       hint={say("Kept here from {pip}. Always up to date.", { pip: ASSISTANT_NAME })}
     >
       <PinnedCards session={session} realm={realm} canEdit={canEdit} />

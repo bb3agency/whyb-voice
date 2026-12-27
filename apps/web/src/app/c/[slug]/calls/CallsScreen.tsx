@@ -121,19 +121,19 @@ function describeCallView(
 ): string | null {
   const parts: string[] = [];
   const when = describeViewDays(filters.when);
-  if (when) parts.push(`calls from ${when}`);
+  if (when) parts.push(say("calls from {when}", { when }));
   const outcome = OUTCOMES.find((o) => o.value === filters.outcome);
   if (outcome) parts.push(outcome.label.toLowerCase());
   const way = DIRECTIONS.find((d) => d.value === filters.direction);
   if (way) parts.push(way.label.toLowerCase());
   const follow = FOLLOW_UP.find((f) => f.value === filters.follow_up);
   if (follow) parts.push(follow.label.toLowerCase());
-  if (filters.callback_open === true) parts.push("a call-back waiting");
-  if (filters.callback_open === false) parts.push("no call-back waiting");
-  if (filters.test_calls === false) parts.push("no test calls");
-  if (filters.agent_id) parts.push(`agent ${names.agent ?? "no longer here"}`);
-  if (filters.campaign_id) parts.push(`campaign ${names.campaign ?? "no longer here"}`);
-  if (filters.inbound_line_id) parts.push(`line ${names.line ?? "no longer here"}`);
+  if (filters.callback_open === true) parts.push(say("a call-back waiting"));
+  if (filters.callback_open === false) parts.push(say("no call-back waiting"));
+  if (filters.test_calls === false) parts.push(say("no test calls"));
+  if (filters.agent_id) parts.push(say("agent {name}", { name: names.agent ?? say("no longer here") }));
+  if (filters.campaign_id) parts.push(say("campaign {name}", { name: names.campaign ?? say("no longer here") }));
+  if (filters.inbound_line_id) parts.push(say("line {name}", { name: names.line ?? say("no longer here") }));
   return parts.length ? parts.join(", ") : null;
 }
 

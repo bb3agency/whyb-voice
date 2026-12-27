@@ -80,7 +80,7 @@ describe("the Telugu words", () => {
     const wanted = [...menu, TRIAL_AGENTS_LABEL].filter((label): label is string => label !== null && label !== "Pip");
     expect(wanted.filter((label) => !Object.hasOwn(te.menu, label))).toEqual([]);
     const held = (english: string) =>
-      english === SAVED_GOES_LIVE_LATER || literals.has(english) || literals.has(english.replace(/\{\w+\}/g, "{}")) || /^(New|Contacted|Interested|Won|Lost)$/.test(english);
+      english === SAVED_GOES_LIVE_LATER || literals.has(english) || literals.has(english.replace(/\{\w+\}/g, "{}")) || literals.has(english.replace(/s$/, "")) || /^(New|Contacted|Interested|Won|Lost)$/.test(english);
     expect(Object.keys(te.menu).filter((english) => !held(english))).toEqual([]);
   });
 

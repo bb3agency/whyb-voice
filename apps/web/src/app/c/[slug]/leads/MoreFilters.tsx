@@ -159,20 +159,25 @@ function staleNotice(view: SavedView): string | null {
 export function describeLeadView(filters: SavedViewFilters): string | null {
   const parts: string[] = [];
   const created = describeViewDays(filters.created);
-  if (created) parts.push(`leads that came in ${created}`);
+  if (created) parts.push(say("leads that came in {when}", { when: created }));
   const lastCall = describeViewDays(filters.last_call);
-  if (lastCall) parts.push(`last called ${lastCall}`);
+  if (lastCall) parts.push(say("last called {when}", { when: lastCall }));
   const outcome = OUTCOMES.find((o) => o.value === filters.last_outcome);
-  if (outcome) parts.push(`last call ended: ${outcome.label.toLowerCase()}`);
+  if (outcome) parts.push(say("last call ended: {how}", { how: outcome.label.toLowerCase() }));
   const direction = DIRECTIONS.find((d) => d.value === filters.direction);
-  if (direction) parts.push(`${direction.label.toLowerCase()} calls`);
+  if (direction) parts.push(say("{which} calls", { which: direction.label.toLowerCase() }));
   const followUp = FOLLOW_UP.find((f) => f.value === filters.follow_up);
   if (followUp) parts.push(followUp.label.toLowerCase());
-  if (filters.callback_open === true) parts.push("a call-back waiting");
-  if (filters.callback_open === false) parts.push("no call-back waiting");
-  if (filters.test_calls === false) parts.push("no test calls");
+  if (filters.callback_open === true) parts.push(say("a call-back waiting"));
+  if (filters.callback_open === false) parts.push(say("no call-back waiting"));
+  if (filters.test_calls === false) parts.push(say("no test calls"));
   for (const c of filters.captured ?? []) parts.push(`${c.key.replaceAll("_", " ")} ${c.op} “${c.value}”`);
   return parts.length ? parts.join(", ") : null;
+}
+
+/** "Budget contains “20 lakh”": one filter on what people told the agent. */
+export function capturedWords(detail: string, { op, value }: { op: string; value: string }): string {
+  return op === "equals" ? say("{detail} is “{value}”", { detail, value }) : say("{detail} contains “{value}”", { detail, value });
 }
 
 /** The details this account captures, from a lens list response, for "Detail contains". */
@@ -369,7 +374,7 @@ function CapturedFilters({
                 className="press inline-flex max-w-full items-center gap-1.5 rounded-full border border-ink bg-ink/[0.06] px-3 py-1.5 text-xs font-emphasis text-ink touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
               >
                 <span className="min-w-0 text-left [overflow-wrap:anywhere]">
-                  {labelOf(c.key)} {c.op === "equals" ? "is" : "contains"} “{c.value}”
+                  {capturedWords(labelOf(c.key), c)}
                 </span>
                 <X aria-hidden className="h-3 w-3 shrink-0" />
               </button>

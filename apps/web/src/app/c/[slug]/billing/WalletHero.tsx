@@ -109,7 +109,7 @@ export function WalletHero({
             )}
             {/* One figure per voice quality, from the lot queue (D-547). */}
             {pricedTiers(lots).map((tier) => (
-              <Figure key={tier.voice_tier} label={say("On {label}", { label: tier.label })} value={`About ${formatWhole(tier.minutes_left ?? "")} min`} />
+              <Figure key={tier.voice_tier} label={say("On {label}", { label: tier.label })} value={say("About {n} min", { n: formatWhole(tier.minutes_left ?? "") })} />
             ))}
             {spentThisMonth !== undefined && <Figure label={say("Spent on calls this month")} value={formatINR(spentThisMonth)} />}
           </dl>

@@ -77,7 +77,7 @@ import { LeadDesk } from "./LeadDesk";
 import { LINE_ORDERS, LeadTable } from "./LeadTable";
 import { LeadsFooter } from "./LeadsFooter";
 import { LeadsSearch } from "./LeadsSearch";
-import { MoreFilters, capturedFieldsOf } from "./MoreFilters";
+import { MoreFilters, capturedFieldsOf, capturedWords } from "./MoreFilters";
 import { STATUSES } from "./StatusSelect";
 import { anyFilterInForce, narrowedBeyondStatus } from "./leadFilters";
 import { LEADS_AS_LIST, PAGE_SIZE, exportRefusal } from "./leadsTable";
@@ -451,7 +451,7 @@ export function LeadsScreen() {
       })),
     ...f.captured.map((one, index) => ({
       id: `captured-${index}`,
-      label: `${calls.capturedFields.find((field) => field.key === one.key)?.label ?? choiceWords(one.key)} ${one.op === "equals" ? "is" : "contains"} “${one.value}”`,
+      label: capturedWords(calls.capturedFields.find((field) => field.key === one.key)?.label ?? choiceWords(one.key), one),
       onRemove: () => f.setCaptured(f.captured.filter((_, at) => at !== index)),
     })),
   ];

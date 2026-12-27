@@ -16,7 +16,7 @@ import {
   type FollowUpSummaryOut,
 } from "@/lib/api/followUps";
 import type { LeadLens } from "@/lib/api/leads";
-import { say } from "@/lib/words/say";
+import { say, sayCount } from "@/lib/words/say";
 
 import type { BulkSelection } from "./BulkActionBar";
 import { useBulkConfirm } from "./useBulkConfirm";
@@ -76,7 +76,7 @@ export function StartFollowUp({
   useEffect(() => resetStart(), [selection, resetStart]);
 
   const chosen = startable.find((item) => item.id === chosenId) ?? startable[0];
-  const noun = count === 1 ? "person" : "people";
+  const noun = sayCount(count ?? 0, "person", "people");
 
   // More than one request starts is not refused: the server approves a plan and a worker
   // starts them in batches, which the plan card below follows.

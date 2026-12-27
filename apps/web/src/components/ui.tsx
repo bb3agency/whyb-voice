@@ -25,7 +25,7 @@ import { NOTICE_DOT, STATE_DOT, StatusPill } from "@/components/console/statusPi
 
 import { MAIN_CONTENT_ID } from "@/lib/mainContent";
 import { plainWords } from "@/lib/plainWords";
-import { say, sayCount } from "@/lib/words/say";
+import { say, sayCount, sayGiven } from "@/lib/words/say";
 
 /**
  * The card every panel on every screen is made of.
@@ -1226,7 +1226,7 @@ export function formatCountOf(
   singular: string,
   plural: string = `${singular}s`,
 ): string {
-  return `${formatCount(value)} ${value === 1 ? singular : plural}`;
+  return `${formatCount(value)} ${sayGiven(value === 1 ? singular : plural)}`;
 }
 
 // Rupees and other figures: the display rule, its exceptions and why live in

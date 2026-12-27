@@ -112,7 +112,7 @@ const EDGE_LEFT = `${EDGE} after:left-full after:border-l after:bg-linear-to-r s
 const EDGE_RIGHT = `${EDGE} after:right-full after:border-r after:bg-linear-to-l sm:[[data-more-end]_&]:after:block`;
 const PIN: Record<NonNullable<DataColumn<unknown>["pin"]>, string> = {
   "left-0": `${PINNED} ${EDGE_LEFT} left-0`,
-  get "left-12"() { return `${PINNED} ${EDGE_LEFT} left-12`; },
+  "left-12": `${PINNED} ${EDGE_LEFT} left-12`,
   "right-0": `${PINNED} ${EDGE_RIGHT} right-0`,
 };
 /** After the ticks, which stay in view with the name they choose. */

@@ -43,7 +43,7 @@ export function fromViewDays(days: ViewDays | null | undefined, today: string): 
 /** "the last 7 days", "today" or "3 Nov – 9 Nov 2026", for a view's description. */
 export function describeViewDays(days: ViewDays | null | undefined): string | null {
   if (!days) return null;
-  if (days.last_days) return days.last_days === 1 ? "today" : say("the last {lastDays} days", { lastDays: days.last_days });
+  if (days.last_days) return days.last_days === 1 ? say("today") : say("the last {lastDays} days", { lastDays: days.last_days });
   if (days.from_day && days.to_day) return formatDateRange(days.from_day, days.to_day);
   if (days.from_day) return say("from {fromDay}", { fromDay: formatDateShort(days.from_day) });
   if (days.to_day) return say("up to {toDay}", { toDay: formatDateShort(days.to_day) });

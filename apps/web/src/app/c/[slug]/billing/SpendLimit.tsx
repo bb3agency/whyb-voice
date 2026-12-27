@@ -357,8 +357,8 @@ function overruled(caps: Caps, typed: CapsChange | undefined): boolean {
 /** "no limit", "500 minutes", "₹5,000.00", or both — never an empty cell. */
 function describeLimit(minutes: number | null, spend: string | null): string {
   const parts: string[] = [];
-  if (minutes !== null) parts.push(`${formatCount(minutes)} minutes`);
+  if (minutes !== null) parts.push(say("{minutes} minutes", { minutes: formatCount(minutes) }));
   // To the paisa: a limit is a line somebody set, and the box beside it says the same digits.
   if (spend !== null) parts.push(formatPayableINR(spend));
-  return parts.length > 0 ? parts.join(" or ") : say("no limit");
+  return parts.length > 0 ? parts.join(say(" or ")) : say("no limit");
 }

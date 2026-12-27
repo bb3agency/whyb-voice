@@ -54,7 +54,7 @@ export function JobStartersCard({
         title={NEW_JOB_TITLE()}
         tone="agent"
         icon={BriefcaseBusiness}
-        value={copy ? `${starters.length} to pick from` : undefined}
+        value={copy ? say("{n} to pick from", { n: starters.length }) : undefined}
       >
         <StarterGrid starters={starters} slug={slug} href={href} firstAgent={firstAgent} />
       </FoldSection>

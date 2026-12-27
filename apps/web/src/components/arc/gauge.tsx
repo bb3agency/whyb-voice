@@ -103,7 +103,7 @@ export function Gauge({
               "aria-valuemin": 0,
               "aria-valuemax": 100,
               "aria-valuenow": score,
-              "aria-valuetext": `${score} out of 100, ${band?.label ?? ""}`,
+              "aria-valuetext": say("{value} out of 100{label}", { value: score, label: `, ${band?.label ?? ""}` }),
             })}
         className="relative shrink-0"
         style={{ width: size, height: size }}

@@ -126,7 +126,7 @@ export function FacetPanel({
                   onClick={() => toggle(facet.key, value.value)}
                   // A value the data holds and the capture list no longer declares. Said out
                   // loud rather than hidden: it still filters, the agent just stopped asking.
-                  label={`${choiceWords(value.value)}${value.declared ? "" : " (no longer asked)"}`}
+                  label={value.declared ? choiceWords(value.value) : say("{choice} (no longer asked)", { choice: choiceWords(value.value) })}
                   // The count is the server's, over every OTHER filter, so it answers "what
                   // would this give me" before the press.
                   count={value.count}

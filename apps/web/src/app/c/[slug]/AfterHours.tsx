@@ -32,7 +32,11 @@ export function AfterHours({
       title={say("Captured after hours")}
       tone="results"
       icon={Moon}
-      value={`${formatCount(count)}, ${own ? "outside your opening hours" : "outside 9am to 9pm"}`}
+      value={
+        own
+          ? say("{n}, outside your opening hours", { n: formatCount(count) })
+          : say("{n}, outside 9am to 9pm", { n: formatCount(count) })
+      }
       aside={!own && hoursHref ? say("Hours not added") : undefined}
     >
       <p className="text-body text-ink">

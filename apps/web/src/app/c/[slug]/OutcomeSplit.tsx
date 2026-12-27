@@ -52,7 +52,7 @@ export function OutcomeSplit({ split, spoke, missed }: { split: Record<string, n
       title={TITLE()}
       tone="people"
       icon={PieChart}
-      value={spoke + missed > 0 ? `${formatCount(spoke)} spoke, ${formatCount(missed)} missed` : "None yet"}
+      value={spoke + missed > 0 ? say("{spoke} spoke, {missed} missed", { spoke: formatCount(spoke), missed: formatCount(missed) }) : say("None yet")}
     >
       <BarChart
         title={TITLE()}

@@ -15,7 +15,7 @@ import {
 } from "@/lib/api/campaigns";
 import type { Session } from "@/lib/api/client";
 import type { LeadLens } from "@/lib/api/leads";
-import { say, sayWith } from "@/lib/words/say";
+import { say, sayCount, sayWith } from "@/lib/words/say";
 
 import type { BulkSelection } from "./BulkActionBar";
 import { useBulkConfirm } from "./useBulkConfirm";
@@ -73,7 +73,7 @@ export function AddToCampaign({
 
   const open = campaigns.data ? campaigns.data.filter((c) => OPEN_STATUSES.has(c.status)) : [];
   const chosen = open.find((c) => c.id === campaignId) ?? open[0];
-  const noun = count === 1 ? "person" : "people";
+  const noun = sayCount(count ?? 0, "person", "people");
 
   const run = () => {
     if (!chosen || count === undefined) return;
@@ -171,8 +171,8 @@ export function AddedNotice({
 }) {
   if (added.plan_id) return <div>{renderPlan(added.plan_id, onDismiss)}</div>;
   const left = [
-    added.duplicate > 0 ? `${formatCount(added.duplicate)} already in it` : null,
-    added.malformed > 0 ? `${formatCount(added.malformed)} with a bad number` : null,
+    added.duplicate > 0 ? say("{n} already in it", { n: formatCount(added.duplicate) }) : null,
+    added.malformed > 0 ? say("{n} with a bad number", { n: formatCount(added.malformed) }) : null,
     (added.foreign ?? 0) > 0 ? say("{n} with a number outside India", { n: formatCount(added.foreign) }) : null,
   ].filter(Boolean);
   return (

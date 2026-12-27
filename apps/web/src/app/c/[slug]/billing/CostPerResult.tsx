@@ -84,17 +84,19 @@ export function CostPerResult({
 function inOneLine(window: CostWindow, labels: readonly string[]): string {
   if (!hasNonZeroDigit(window.spent_inr)) return NOTHING_CHARGED.hint;
   const figures = [
-    window.per_answered_call_inr != null ? `${formatINR(window.per_answered_call_inr)} an answered call` : null,
-    window.per_lead_inr != null ? `${formatINR(window.per_lead_inr)} a lead` : null,
+    window.per_answered_call_inr != null ? say("{cost} an answered call", { cost: formatINR(window.per_answered_call_inr) }) : null,
+    window.per_lead_inr != null ? say("{cost} a lead", { cost: formatINR(window.per_lead_inr) }) : null,
     labels.length > 0 && window.per_goal_inr != null
-      ? `${formatINR(window.per_goal_inr)} a ${labels.length === 1 ? midSentence(labels[0]!) : "goal reached"}`
+      ? labels.length === 1
+        ? say("{cost} a {goal}", { cost: formatINR(window.per_goal_inr), goal: midSentence(labels[0]!) })
+        : say("{cost} a goal reached", { cost: formatINR(window.per_goal_inr) })
       : null,
   ].filter((figure) => figure !== null);
   return figures.length > 0 ? figures.join(", ") : say("{spent} spent, no results yet", { spent: formatINR(window.spent_inr) });
 }
 
 function goalSentence(labels: readonly string[]): string {
-  return say("A goal is a call that ended as {join}.", { join: labels.map((l) => `"${l}"`).join(" or ") });
+  return say("A goal is a call that ended as {join}.", { join: labels.map((l) => `"${l}"`).join(say(" or ")) });
 }
 
 /** Said in place of a per-result rupee figure when nothing was charged: "₹0 per lead" read

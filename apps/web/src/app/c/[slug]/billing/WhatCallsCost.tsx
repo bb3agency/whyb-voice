@@ -151,7 +151,7 @@ export function WhatCallsCost({
             : say("Calls, the monthly rent for your phone numbers and any extra dashboard AI you accept use it — nothing else does.")}{" "}
           {months ? (
             <>
-              {`Each purchase lasts ${months} months from the day it is added, and any of it still unused then lapses and is not refunded. Your oldest credit is used first, and your list of purchases shows when each one lapses. Credit bought before 27 October 2026 does not expire.`}{" "}
+              Each purchase lasts {months} months from the day it is added, and any of it still unused then lapses and is not refunded. Your oldest credit is used first, and your list of purchases shows when each one lapses. Credit bought before 27 October 2026 does not expire.{" "}
             </>
           ) : null}
           {say("If we ever bill you wrongly, the correction shows here too.")}
