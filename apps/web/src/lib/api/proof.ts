@@ -11,7 +11,7 @@ import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tan
 
 import { languageName } from "@/lib/callReview";
 
-import { adminSession } from "./admin";
+import { adminSession } from "./operatorSession";
 import { apiRequest, type Session } from "./client";
 import type { components } from "./schema";
 

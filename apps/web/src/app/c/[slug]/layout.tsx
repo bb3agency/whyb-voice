@@ -10,7 +10,7 @@ import { FrameGuard } from "@/components/frameGuard";
 import { LookMarker } from "@/components/lookMarker";
 import { MaintenanceBanner, MaintenanceGate } from "@/components/maintenance";
 import { OfflineBanner, SlowBanner } from "@/components/offline";
-import { PaperworkProvider } from "@/components/paperwork/PaperworkDialog";
+import { PaperworkProvider } from "@/components/paperwork/PaperworkProvider";
 import { UpdatedAgreements } from "@/components/paperwork/UpdatedAgreements";
 import { OutgoingStoppedNotice, PhoneServiceBanner } from "@/components/phoneService";
 import { ShellNotices } from "@/components/shellNotices";

@@ -37,10 +37,9 @@ import {
 } from "@tanstack/react-query";
 
 import { attentionKey } from "./attention";
-import { callHandlingKeys, callerHelpKeys } from "./callHandling";
 import { apiRequest, type AgentSummary, type Session } from "./client";
 import { useHeldKeys } from "./heldKeys";
-import { publishingKeys } from "./publishing";
+import { callHandlingKeys, callerHelpKeys, publishingKeys } from "./sharedKeys";
 import type { components } from "./schema";
 
 export type Agent = AgentSummary;

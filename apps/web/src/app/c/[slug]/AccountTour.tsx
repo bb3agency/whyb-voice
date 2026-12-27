@@ -13,10 +13,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { MAIN_CONTENT_ID } from "@/components/ui";
 import { ACCOUNT_TOUR_STEPS, ACCOUNT_TOUR_VALUE } from "@/lib/accountTour";
+import { useLatePart } from "@/lib/latePart";
 
-import { TourLayer } from "./agents/[agentId]/tour/AgentTour";
 import { TOUR_PARAM } from "./agents/[agentId]/tour/tourModel";
 import { HELP_LABEL } from "./HelpMenu";
+
+const loadLayer = () => import("./agents/[agentId]/tour/AgentTour").then((module) => module.TourLayer);
 
 export function AccountTour() {
   const params = useSearchParams();
@@ -47,6 +49,7 @@ export function AccountTour() {
     });
   }, []);
 
-  if (step === null) return null;
+  const TourLayer = useLatePart(loadLayer, step !== null, close);
+  if (step === null || !TourLayer) return null;
   return <TourLayer steps={ACCOUNT_TOUR_STEPS} step={step} onStep={setStep} onClose={close} />;
 }

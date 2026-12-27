@@ -36,7 +36,7 @@ import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { withActionCode } from "@/lib/authn/stepUpPrompt";
 import { lookup } from "@/lib/lookup";
 
-import { undoCopilotConfirmation } from "./admin";
+import { undoCopilotConfirmation } from "./operatorSession";
 import { apiRequest, type Session } from "./client";
 import { untilRefused } from "./queryRetry";
 import { DNC_DEPENDENT_KEYS } from "./dnc";

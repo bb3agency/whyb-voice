@@ -19,7 +19,7 @@ import {
   type UseQueryResult,
 } from "@tanstack/react-query";
 
-import { adminSession } from "./admin";
+import { adminSession } from "./operatorSession";
 import type { JobKind, JobNotes, JobNotesInput } from "./campaignWorkspace";
 import { apiRequest, type Session } from "./client";
 import { untilRefused } from "./queryRetry";

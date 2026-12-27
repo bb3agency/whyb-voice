@@ -10,7 +10,7 @@
 
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 
-import { viewAsSession } from "./admin";
+import { viewAsSession } from "./operatorSession";
 import { apiRequest, type Session } from "./client";
 import type { components } from "./schema";
 

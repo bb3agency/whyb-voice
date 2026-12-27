@@ -9,7 +9,7 @@ import { clearImpersonationGrants } from "@/lib/api/admin";
 import { DEFAULT_CAMPAIGN_LIMITS } from "@/lib/api/campaigns";
 import { dismissStepUpPrompt } from "@/lib/authn/stepUpPrompt";
 import { API_BASE } from "@/lib/api/client";
-import { PaperworkProvider } from "@/components/paperwork/PaperworkDialog";
+import { PaperworkProvider } from "@/components/paperwork/PaperworkProvider";
 import { ClientRealmProvider } from "@/lib/api/session";
 import { adminAuthn } from "@/lib/authn/adminAuthn";
 import { clientAuthn } from "@/lib/authn/clientAuthn";

@@ -36,7 +36,7 @@
 import { formatCount, formatCountOf, type NoticeTone } from "@/components/ui";
 import { lookup } from "@/lib/lookup";
 
-import { viewAsStartUrl } from "./admin";
+import { viewAsStartUrl } from "./operatorSession";
 import { holdRule } from "./holds";
 import type { components } from "./schema";
 

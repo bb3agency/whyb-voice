@@ -18,6 +18,24 @@ const SRC = join(WEB_ROOT, "src");
 
 const SPLITS: { route: string; lazy: string[] }[] = [
   {
+    // The frame is under every client page, so what it imports every page waits for.
+    route: "app/c/[slug]/layout.tsx",
+    lazy: [
+      "components/copilot/CopilotPanel.tsx",
+      "components/paperwork/PaperworkDialog.tsx",
+      "components/authn/stepUpPrompt.tsx",
+      "components/interior/command-palette.tsx",
+      "app/c/[slug]/agents/[agentId]/tour/AgentTour.tsx",
+      // The operator's screens' hooks, and three big modules that came in for one query key each.
+      "lib/api/admin.ts",
+      "lib/api/callHandling.ts",
+      "lib/api/publishing.ts",
+      "lib/api/businessProfile.ts",
+      "lib/api/campaigns.ts",
+      "lib/callReview.ts",
+    ],
+  },
+  {
     route: "app/c/[slug]/agents/[agentId]/page.tsx",
     lazy: [
       "app/c/[slug]/agents/[agentId]/sections/training.tsx",

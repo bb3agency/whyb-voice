@@ -60,7 +60,7 @@ import { needsReauthentication } from "@/lib/authn/problems";
 import { withActionCode } from "@/lib/authn/stepUpPrompt";
 import { lookup } from "@/lib/lookup";
 
-import { recordPaymentConfirmation } from "./admin";
+import { recordPaymentConfirmation } from "./operatorSession";
 import { apiRequest, type Session } from "./client";
 import { paidKey } from "./paidStatus";
 import { trialKey } from "./trials";
