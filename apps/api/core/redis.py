@@ -62,7 +62,7 @@ class _Heard(Connection):
 
     async def connect(self) -> None:
         try:
-            await super().connect()
+            await super().connect()  # type: ignore[no-untyped-call]
         except RedisSilent:
             _silence.noticed()
             raise
@@ -90,7 +90,7 @@ class _Pool(ConnectionPool):
     ) -> AbstractConnection:
         if not _silence.may_ask():
             raise RedisSilent("Redis did not answer a moment ago")
-        connection = self.get_available_connection()
+        connection: AbstractConnection = self.get_available_connection()  # type: ignore[no-untyped-call]
         try:
             await self.ensure_connection(connection)
         except BaseException:

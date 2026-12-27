@@ -35,14 +35,17 @@ class _Server:
 
 
 @pytest.fixture
-async def silent(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[_Server]:
+async def silent() -> AsyncIterator[_Server]:
     server = _Server()
     listening = await asyncio.start_server(server.serve, "127.0.0.1", 0)
     port = listening.sockets[0].getsockname()[1]
     await redis.close_redis()
     await queue.close_queue()
-    monkeypatch.setattr(get_settings(), "redis_url", f"redis://127.0.0.1:{port}/0")
-    yield server
+    # Put back here and not by the shared `monkeypatch`: other fixtures ask Redis as they end, and
+    # would leave a client of this server behind for the next test.
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(get_settings(), "redis_url", f"redis://127.0.0.1:{port}/0")
+        yield server
     await redis.close_redis()
     await queue.close_queue()
     listening.close()
