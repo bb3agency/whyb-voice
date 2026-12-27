@@ -621,7 +621,7 @@ async def test_the_answers_land_in_the_business_profile_merged() -> None:
     back = {a["id"]: a for a in later.json()["questions"]["answers"]}
     assert list(back) == ["q1", "q2", "q3", "q4", "q5", "q6"]
     assert back["q1"]["choices"] == ["Apartments", "Villas"]
-    assert back["q2"]["text"] == "Plot 4, Kondapur, Hyderabad"
+    assert back["q2"]["words"] == "Plot 4, Kondapur, Hyderabad"
     assert [(s["name"], s["price_inr"]) for s in back["q3"]["services"]] == [("Villas", "9500000")]
     assert back["q4"]["hours"]["opens"] == "09:30" and back["q4"]["hours"]["closed"] == ["sun"]
     async with tenant_session(tenant_id) as session:

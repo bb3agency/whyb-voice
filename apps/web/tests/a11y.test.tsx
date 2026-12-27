@@ -4279,6 +4279,8 @@ const CLIENT_SCREENS: Screen[] = [
     element: () => <CloseAccountPage />,
     routes: {
       "/v1/me": ME,
+      "/v1/forwarding": WITH_LINE,
+      "/v1/forwarding/codes": CODES,
       "/v1/account-closure": {
         business_name: "Sri Traders",
         live_agents: 2,

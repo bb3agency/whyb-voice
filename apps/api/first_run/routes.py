@@ -53,7 +53,7 @@ from apps.api.first_run.models import (
 )
 from apps.api.first_run.schemas import (
     AgentIn,
-    AnswerIn,
+    AnswerOut,
     AnswersIn,
     BriefIn,
     BuildOut,
@@ -98,10 +98,10 @@ def _step_out(step: BuildStep, found: dict[str, Any], names: dict[str, str]) -> 
     )
 
 
-def _answer_out(kept: dict[str, Any]) -> AnswerIn:
-    """A stored answer in the shape it was sent in: beside it is kept the question it answered."""
-    given = {key: kept[key] for key in AnswerIn.model_fields if kept.get(key) is not None}
-    return AnswerIn.model_validate(given)
+def _answer_out(kept: dict[str, Any]) -> AnswerOut:
+    """A stored answer without the question that is kept beside it."""
+    given = {key: kept[key] for key in ("id", "choices", "services", "hours") if kept.get(key)}
+    return AnswerOut.model_validate(given | {"words": kept.get("text")})
 
 
 async def _out(session: AsyncSession, tenant_id: UUID) -> FirstRunOut:

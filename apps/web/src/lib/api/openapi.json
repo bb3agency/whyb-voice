@@ -7393,6 +7393,56 @@
         "title": "AnswerIn",
         "type": "object"
       },
+      "AnswerOut": {
+        "additionalProperties": false,
+        "description": "An answer the owner gave, read back. What they typed is `words`: a response field called\n`text` is a transcript's (`scripts/check_redaction_exposure`), and these are the owner's own.",
+        "properties": {
+          "choices": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "hours": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HoursIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/ServiceItem"
+            },
+            "title": "Services",
+            "type": "array"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "AnswerOut",
+        "type": "object"
+      },
       "AnswerQuestionIn": {
         "additionalProperties": false,
         "properties": {
@@ -64969,7 +65019,7 @@
         "properties": {
           "answers": {
             "items": {
-              "$ref": "#/components/schemas/AnswerIn"
+              "$ref": "#/components/schemas/AnswerOut"
             },
             "title": "Answers",
             "type": "array"

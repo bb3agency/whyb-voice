@@ -27,6 +27,8 @@ export type FirstRunBuildStep = Schemas["BuildStepOut"];
 export type FirstRunRecording = Schemas["RecordingOut"];
 export type FirstRunAnswers = Schemas["AnswersIn"];
 export type FirstRunAnswer = Schemas["AnswerIn"];
+/** An answer given before, as the server reads it back. */
+export type FirstRunHeldAnswer = Schemas["AnswerOut"];
 /** A file added on the brief step: an ordinary knowledge upload (D-918). */
 export type FirstRunDocument = Schemas["DocumentOut"];
 /** One agent does every job picked (D-863). */

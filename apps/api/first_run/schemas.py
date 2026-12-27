@@ -59,12 +59,23 @@ class AnswerIn(Strict):
     hours: HoursIn | None = None
 
 
+class AnswerOut(Strict):
+    """An answer the owner gave, read back. What they typed is `words`: a response field called
+    `text` is a transcript's (`scripts/check_redaction_exposure`), and these are the owner's own."""
+
+    id: str
+    choices: list[str] = Field(default_factory=list)
+    words: str | None = None
+    services: list[ServiceItem] = Field(default_factory=list)
+    hours: HoursIn | None = None
+
+
 class QuestionsOut(Strict):
     #: `idle` (no brief yet) · `writing` · `ready` · `failed`.
     status: str
     items: list[QuestionOut]
     #: What the owner answered already, so coming back shows it and does not ask again.
-    answers: list[AnswerIn] = Field(default_factory=list)
+    answers: list[AnswerOut] = Field(default_factory=list)
     #: The fallback model's disclosure when it chose them (D-127 G-6).
     disclosure: str | None
 
@@ -214,6 +225,7 @@ class RecordingOut(Strict):
 __all__ = [
     "AgentIn",
     "AnswerIn",
+    "AnswerOut",
     "AnswersIn",
     "BriefIn",
     "BuildOut",
