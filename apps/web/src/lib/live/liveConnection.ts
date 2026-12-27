@@ -142,7 +142,10 @@ export class LiveConnection {
   private wait(family: string): number {
     const { repeatMs } = this.deps;
     const least = typeof repeatMs === "number" ? repeatMs : repeatMs(family);
-    return Math.max(0, (this.readAt.get(family) ?? -Infinity) + least - this.deps.now());
+    const now = this.deps.now();
+    // The device's clock was put back since: counted from here, or the feed would wait for the old time.
+    if ((this.readAt.get(family) ?? now) > now) this.readAt.set(family, now);
+    return Math.max(0, (this.readAt.get(family) ?? -Infinity) + least - now);
   }
 
   /** The next flush, for the first of the waiting families that is due. */

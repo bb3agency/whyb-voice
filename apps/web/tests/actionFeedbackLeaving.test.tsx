@@ -6,7 +6,7 @@
 import { QueryClient, QueryClientProvider, useMutation } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useRef, useState } from "react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ToastProvider, useToast } from "@/components/arc/toast";
@@ -153,6 +153,24 @@ it("rests focus beside a row that left, and on the page when a page opens", asyn
   act(() => screen.getByRole("button", { name: "a" }).focus());
   rerender(<Rows rows={["b"]} />);
   await waitFor(() => expect(document.activeElement?.tagName).toBe("UL"));
+});
+
+/** React's own answer to a focus on a part of the page it has not woken yet (`react-dom`, `dispatchEvent`). */
+const asleep = (event: Event) => event.stopPropagation();
+
+it("rests on the page that takes the place of the waiting one, though React had not woken that one", async () => {
+  document.addEventListener("focusin", asleep, true);
+  onTestFinished(() => document.removeEventListener("focusin", asleep, true));
+  const page = (what: string) => (
+    <>
+      <main key={what} id="main-content" tabIndex={-1} aria-label={what} />
+      <MainFocus />
+    </>
+  );
+  const { rerender } = render(page("Loading"));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("main", { name: "Loading" })));
+  rerender(page("Calls"));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("main", { name: "Calls" })));
 });
 
 it("brings a box of several lines into view whole when Tab reaches it, and never under a press", () => {

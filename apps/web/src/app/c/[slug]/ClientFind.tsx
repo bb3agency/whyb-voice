@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Search } from "lucide-react";
+import { LoaderCircle, Search } from "lucide-react";
 
 import { useToast } from "@/components/arc/toast";
 import { useLatePart } from "@/lib/latePart";
@@ -40,6 +40,8 @@ export function ClientFind({ slug, keys = true }: { slug: string; /** False for 
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [keys]);
 
+  // Pressed as the page came up on a slow line, the box is a second or two away: the press shows that it was taken.
+  const waiting = open && !FindBody;
   const shortcut = isMac ? "⌘K" : "Ctrl K";
 
   return (
@@ -48,11 +50,16 @@ export function ClientFind({ slug, keys = true }: { slug: string; /** False for 
         type="button"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
+        aria-busy={waiting || undefined}
         aria-keyshortcuts={keys ? "Control+K Meta+K" : undefined}
         aria-label="Find a person, call or screen"
         className="press flex size-9 shrink-0 items-center justify-center gap-2.5 rounded-[10px] text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:size-11 xl:h-9.5 xl:w-full xl:shrink xl:justify-start xl:bg-ink/[0.04] xl:pl-3 xl:pr-2 xl:hover:bg-ink/[0.07]"
       >
-        <Search aria-hidden className="size-4.75 shrink-0 xl:size-4" />
+        {waiting ? (
+          <LoaderCircle aria-hidden className="size-4.75 shrink-0 motion-safe:animate-spin xl:size-4" />
+        ) : (
+          <Search aria-hidden className="size-4.75 shrink-0 xl:size-4" />
+        )}
         <span className="hidden min-w-0 flex-1 truncate text-left text-body xl:block">Find a person, call or page</span>
         <kbd aria-hidden className="hidden shrink-0 rounded-md border border-line bg-surface px-1.5 font-mono text-meta text-ink-muted xl:inline">
           {shortcut}

@@ -196,13 +196,15 @@ export function MainFocus(): null {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(check);
     });
-    document.addEventListener("focusin", remember);
+    // On the way down: React stops a focus on the way up while the part it fell on is not woken yet, and
+    // the page's first focus falls on the server's waiting shape.
+    document.addEventListener("focusin", remember, true);
     document.addEventListener("keydown", pressed, true);
     document.addEventListener("pointerdown", pressed, true);
     watch.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "hidden"] });
     return () => {
       cancelAnimationFrame(frame);
-      document.removeEventListener("focusin", remember);
+      document.removeEventListener("focusin", remember, true);
       document.removeEventListener("keydown", pressed, true);
       document.removeEventListener("pointerdown", pressed, true);
       watch.disconnect();
