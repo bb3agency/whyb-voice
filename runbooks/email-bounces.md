@@ -38,11 +38,8 @@ one within that window.
 ## When `email_address_bouncing` fires
 
 The alarm names the recipient's domain and which of our senders it was (`alerts`, `billing`,
-`notifications`, `security`). Find the address:
-
-```
-sudo -u postgres psql whyb -c "SELECT address, state, purpose, bounce_type, bounce_subtype, blocked_at FROM email_suppressions WHERE state IN ('hard_bounce','complaint','suppressed') ORDER BY blocked_at DESC LIMIT 20"
-```
+`notifications`, `security`). Which client: Admin > Clients > **Health** lists it under "Our emails
+do not reach them"; press **See which address**. An admin's own address shows on Admins.
 
 - `hard_bounce`: the mailbox does not exist or refuses mail. The owner fixes or replaces it.
 - `complaint`: someone marked our email as spam. Ask the owner before sending there again.

@@ -172,7 +172,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.billing.caps import read_caps, read_spend_counters
+from apps.api.billing.caps import CapView, SpendCounters, read_caps, read_spend_counters
 from apps.api.campaigns.service import account_outbound_blockers
 from apps.api.compliance.a2p_filing import filing_alarm_active, filing_status
 from apps.api.compliance.autodialer import enforcement_active
@@ -184,6 +184,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
 from apps.api.db.session import tenant_session
 from apps.api.legal.readiness import a2p_readiness_row
+from apps.api.notifications.email_events import account_addresses, blocked_among
 from apps.workers.pipeline import PIPELINE_STALL_AFTER
 
 log = get_logger(__name__)
@@ -264,8 +265,8 @@ CAUSE_OWNER: Final[dict[str, Owner | None]] = {
     "platform_fee_overdue": "client",
     # Ours. An operator checks whether a finance regulator really licenses the client
     # (D-1181); a filed identity record waits for our review;
-    # a spend cap that has bitten is raised from the account page; a payment dispute is
-    # ours to settle with the provider.
+    # a spend cap of ours that has bitten is raised from the account page, and one the client
+    # set is theirs (`_limit_is_theirs`); a payment dispute is ours to settle with the provider.
     REGULATED_NUMBER_RULE: "whyb",
     "kyc_not_verified": "whyb",
     "spend_cap": "whyb",
@@ -476,8 +477,22 @@ def _dials_out(*, outbound_agents: int, campaigns: int) -> bool:
     return outbound_agents > 0 or campaigns > 0
 
 
+def _limit_is_theirs(caps: CapView, counters: SpendCounters) -> bool:
+    """Did the limit the client set for themselves stop them, with ours not reached? Then only
+    they can raise it."""
+
+    def reached(minutes: int | None, spend: Decimal | None) -> bool:
+        return (minutes is not None and counters.minutes_used >= minutes) or (
+            spend is not None and counters.billed_inr >= spend
+        )
+
+    return reached(caps.client_cap_min, caps.client_cap_spend) and not reached(
+        caps.admin_cap_min, caps.admin_cap_spend
+    )
+
+
 async def _outbound_signals(
-    session: AsyncSession, *, tenant_id: UUID, on_trial: bool
+    session: AsyncSession, *, tenant_id: UUID, on_trial: bool, limit_is_theirs: bool
 ) -> list[HealthSignal]:
     """Can this account place the outbound calls it is allowed to, and if not, on whose
     desk is it?
@@ -510,8 +525,12 @@ async def _outbound_signals(
             checked = await read_regulated_caller(session, tenant_id=tenant_id)
             if checked.decision is not None:
                 refusals = [r for r in refusals if r[0] != REGULATED_NUMBER_RULE]
-    ours = tuple(rule for rule, _ in refusals if cause_owner(rule) == "whyb")
-    theirs = tuple(rule for rule, _ in refusals if cause_owner(rule) == "client")
+    owners = {
+        rule: "client" if rule == "spend_cap" and limit_is_theirs else cause_owner(rule)
+        for rule, _ in refusals
+    }
+    ours = tuple(rule for rule, _ in refusals if owners[rule] == "whyb")
+    theirs = tuple(rule for rule, _ in refusals if owners[rule] == "client")
     signals: list[HealthSignal] = []
     if ours:
         signals.append(HealthSignal(rule="outbound_blocked", severity="stop", causes=ours))
@@ -643,8 +662,15 @@ async def tenant_health(
         signals.append(volume_signal)
 
     on_trial = await restricting_trial(session, tenant_id=account.tenant_id) is not None
+    counters = await read_spend_counters(session, tenant_id=account.tenant_id)
+    caps = await read_caps(session, tenant_id=account.tenant_id)
     if _dials_out(outbound_agents=int(facts[5] or 0), campaigns=int(facts[6] or 0)):
-        signals += await _outbound_signals(session, tenant_id=account.tenant_id, on_trial=on_trial)
+        signals += await _outbound_signals(
+            session,
+            tenant_id=account.tenant_id,
+            on_trial=on_trial,
+            limit_is_theirs=_limit_is_theirs(caps, counters),
+        )
         if not on_trial:
             declaration = await _declaration_signal(session, tenant_id=account.tenant_id)
             if declaration is not None:
@@ -660,8 +686,6 @@ async def tenant_health(
         # the poller has already called them settled. It cannot self-correct.
         signals.append(HealthSignal(rule="calls_unmetered", severity="stop", count=unmetered))
 
-    counters = await read_spend_counters(session, tenant_id=account.tenant_id)
-    caps = await read_caps(session, tenant_id=account.tenant_id)
     cap_spend = caps.effective_cap_spend
     utilisation = _cap_utilisation(
         minutes_used=counters.minutes_used,
@@ -682,6 +706,16 @@ async def tenant_health(
     kb_waiting = int(facts[4] or 0)
     if kb_waiting:
         signals.append(HealthSignal(rule="knowledge_waiting", severity="warn", count=kb_waiting))
+    # Their invoices and lead alerts go to nobody. The alarm for it names a domain and no client.
+    blocked = await blocked_among(
+        session, sorted(await account_addresses(session, account.tenant_id))
+    )
+    if blocked:
+        signals.append(
+            HealthSignal(
+                rule="emails_bouncing", severity="warn", count=len(blocked), waiting_on="client"
+            )
+        )
 
     if not signals:
         return None

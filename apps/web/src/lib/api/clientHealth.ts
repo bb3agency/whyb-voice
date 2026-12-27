@@ -128,6 +128,13 @@ export const SIGNAL_COPY: Record<string, SignalCopy> = {
     screen: (tenantId) => `/admin/tenants/${tenantId}`,
     cta: "Approve knowledge",
   },
+  emails_bouncing: {
+    label: "Our emails do not reach them",
+    meaning:
+      "An address they gave us sends our email back, so invoices and lead alerts go to nobody. Their alerts page names it and tries it again.",
+    screen: (_tenantId, slug) => viewAsStartUrl(slug, "/settings/alerts"),
+    cta: "See which address",
+  },
   calling_numbers_undeclared: {
     label: "Calling numbers not confirmed",
     meaning:
@@ -345,6 +352,8 @@ export function signalCount(signal: HealthSignal): string | null {
       return `${formatCount(signal.count)} failed ${signal.count === 1 ? "delivery" : "deliveries"}`;
     case "knowledge_waiting":
       return `${formatCountOf(signal.count, "source")} waiting`;
+    case "emails_bouncing":
+      return signal.count === 1 ? "1 address" : `${formatCount(signal.count)} addresses`;
     case "spend_cap_near":
       return `${signal.count}% of the limit used`;
     case "calls_stopped":

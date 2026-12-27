@@ -112,6 +112,9 @@ describe("what is wrong with a client", () => {
     expect(signalCopy("deliveries_failing")?.screen(TENANT, "sri-traders")).toBe(
       "/admin/view-as?slug=sri-traders&path=%2Fintegrations",
     );
+    expect(signalCopy("emails_bouncing")?.screen(TENANT, "sri-traders")).toBe(
+      "/admin/view-as?slug=sri-traders&path=%2Fsettings%2Falerts",
+    );
   });
 
   it("sends each money cause to the page that settles it", () => {
