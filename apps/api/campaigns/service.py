@@ -64,9 +64,9 @@ from apps.api.agents.service import (
     NUMBER_NOT_ON_CARRIER_REASON,
     NUMBER_NOT_ON_CARRIER_RULE,
     caller_lines,
-    number_stayed_behind,
     outbound_number_provider,
     presented_caller_ids,
+    stayed_behind,
 )
 from apps.api.agents.where_it_works import engine_of_holder
 from apps.api.billing.dispute_hold import DISPUTE_HOLD_REASON, dispute_hold_active
@@ -369,7 +369,8 @@ async def _campaign_facts(session: AsyncSession, campaign_id: UUID) -> _Campaign
                 # the tenant's own decision, and never a launch blocker.
                 "  a.status AS agent_status, a.ai_disclosure_line, "
                 "  a.direction AS agent_direction, a.deleted_at AS agent_deleted_at, "
-                "  c.consent_source, c.consent_collected_at, c.launched_at IS NOT NULL "
+                "  c.consent_source, c.consent_collected_at, c.launched_at IS NOT NULL, "
+                "  n.provider, n.released_at IS NOT NULL "
                 "FROM campaigns c "
                 "LEFT JOIN phone_numbers n ON n.id = c.number_id "
                 "JOIN agents a ON a.id = c.agent_id "
@@ -385,7 +386,7 @@ async def _campaign_facts(session: AsyncSession, campaign_id: UUID) -> _Campaign
         if outbound_number_provider() is not None
         else None
     )
-    stood_in = row[2] is not None and await number_stayed_behind(session, row[2])
+    stood_in = row[2] is not None and stayed_behind(provider=row[13], given_up=bool(row[14]))
     return _CampaignFacts(
         status=str(row[0]),
         launched=bool(row[12]),
@@ -1102,7 +1103,8 @@ async def campaign_dialable_now(
     row = (
         await session.execute(
             text(
-                f"SELECT {effective_hours_sql('c')} FROM campaigns c "
+                f"SELECT {effective_hours_sql('c')}, "
+                "(SELECT p.holidays FROM lead_call_policies p LIMIT 1) FROM campaigns c "
                 "WHERE c.id = :cid AND c.status = 'running'"
             ),
             {"cid": campaign_id},
@@ -1112,7 +1114,7 @@ async def campaign_dialable_now(
         return CAMPAIGN_STOPPED_RULE
     if not campaign_window_open(row[0], now_ist):
         return CAMPAIGN_WINDOW_CLOSED_RULE
-    if await holiday_today(session, now_ist):
+    if now_ist.astimezone(IST).date() in (row[1] or ()):
         return CAMPAIGN_HOLIDAY_RULE
     return None
 

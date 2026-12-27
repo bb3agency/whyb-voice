@@ -295,30 +295,15 @@ async def national_dnd_blocker(
     # happened to the totals. `scrubbed_at` rather than `recorded_at` because that is
     # the instant the provider's verdict describes; a contact added while we were still
     # typing the reference into the console is one the register never scored.
-    pending = int(
-        (
-            await session.execute(
-                text(
-                    "SELECT count(*) FROM campaign_contacts "
-                    "WHERE campaign_id = :cid AND status = 'pending'"
-                ),
-                {"cid": campaign_id},
-            )
-        ).scalar()
-        or 0
-    )
-    late = int(
-        (
-            await session.execute(
-                text(
-                    "SELECT count(*) FROM campaign_contacts "
-                    "WHERE campaign_id = :cid AND status = 'pending' AND created_at > :scrubbed"
-                ),
-                {"cid": campaign_id, "scrubbed": state.scrubbed_at},
-            )
-        ).scalar()
-        or 0
-    )
+    pending, late = (
+        await session.execute(
+            text(
+                "SELECT count(*), count(*) FILTER (WHERE created_at > :scrubbed) "
+                "FROM campaign_contacts WHERE campaign_id = :cid AND status = 'pending'"
+            ),
+            {"cid": campaign_id, "scrubbed": state.scrubbed_at},
+        )
+    ).one()
     # The count comparison is KEPT as a backstop rather than replaced, and it is one
     # rule with two witnesses rather than two rules: `created_at` is `now()`, i.e.
     # TRANSACTION-start time, so an upload whose transaction opened before the provider

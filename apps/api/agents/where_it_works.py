@@ -31,13 +31,15 @@ AGENT_REF_COLUMN: Final = (
 )
 _AGENT_REF_SQL: Final = text(f"SELECT {AGENT_REF_COLUMN} FROM agents a WHERE a.id = :aid")
 
+#: A line's or a campaign's own engine agent while it is live or going, and its agent's.
+_ITS_AGENTS_REF: Final = f"(SELECT {AGENT_REF_COLUMN} FROM agents a WHERE a.id = h.agent_id)"
 _LINE_ENGINE_SQL: Final = text(
-    "SELECT agent_id, CASE WHEN published_at IS NOT NULL THEN engine_agent_ref END "
-    "FROM inbound_lines WHERE id = :id"
+    "SELECT CASE WHEN h.published_at IS NOT NULL THEN h.engine_agent_ref END, "
+    f"{_ITS_AGENTS_REF} FROM inbound_lines h WHERE h.id = :id"
 )
 _CAMPAIGN_ENGINE_SQL: Final = text(
-    "SELECT agent_id, CASE WHEN status IN ('running', 'paused') THEN engine_agent_ref END "
-    "FROM campaigns WHERE id = :id"
+    "SELECT CASE WHEN h.status IN ('running', 'paused') THEN h.engine_agent_ref END, "
+    f"{_ITS_AGENTS_REF} FROM campaigns h WHERE h.id = :id"
 )
 #: Everything of the session's account that answers or calls.
 _ACCOUNT_REFS_SQL: Final = text(
@@ -93,9 +95,7 @@ async def engine_of_holder(
             )
         ).first()
         if found is not None:
-            if (own := engine_in_reach(found[1])) is not None:
-                return own
-            agent_id = UUID(str(found[0]))
+            return engine_in_reach(found[0]) or engine_of_ref(found[1])
     if agent_id is None:
         return get_settings().engine
     return await engine_of_agent(session, agent_id=agent_id)

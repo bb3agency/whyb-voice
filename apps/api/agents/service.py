@@ -5502,17 +5502,19 @@ async def number_stayed_behind(session: AsyncSession, number_id: UUID) -> bool:
     given up (a client's old number, once its new one answers, D-1117)? Another of the
     client's numbers then stands in for it. A started campaign's number cannot be changed, so
     refusing every dial instead would leave it running and ringing nobody for good."""
-    carrier = outbound_number_provider()
     row = (
         await session.execute(
             text("SELECT provider, released_at IS NOT NULL FROM phone_numbers WHERE id = :id"),
             {"id": number_id},
         )
     ).first()
-    if row is None:
-        return False
-    provider, given_up = row
-    return bool(given_up) or (
+    return row is not None and stayed_behind(provider=row[0], given_up=bool(row[1]))
+
+
+def stayed_behind(*, provider: str | None, given_up: bool) -> bool:
+    """`number_stayed_behind`, of a number already read."""
+    carrier = outbound_number_provider()
+    return given_up or (
         carrier is not None and provider != carrier and engine_holding(provider) is not None
     )
 
