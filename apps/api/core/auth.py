@@ -60,7 +60,7 @@ from collections.abc import Awaitable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import partial
-from typing import Literal, Protocol, cast
+from typing import Any, Literal, Protocol, cast
 from uuid import UUID
 
 from fastapi import Depends, Request
@@ -94,6 +94,7 @@ from apps.api.core.context import (
 from apps.api.core.errors import ProblemError
 from apps.api.core.impersonation import ImpersonationGrant, verify_grant
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import ist_day
 from apps.api.core.ratelimit import Decision, consume, profile_for, too_many_requests
 from apps.api.core.rbac import (
     MUTATING_PERMISSIONS,
@@ -320,6 +321,36 @@ def _require_live(verified: VerifiedCaller, subject: Subject | None) -> UUID:
 # --- Principal resolution -----------------------------------------------------
 
 
+def _account_closed(
+    *, erased: bool, erase_after: datetime | None, now: datetime | None = None
+) -> ProblemError:
+    """Said to somebody who was on the account's team: until when it can be opened again.
+
+    The date is the one the closing email gives (`workers/account_closure`). Reopening is refused
+    only once the data is gone (`tenancy/closure.restore_account`), so a date that has passed
+    asks them to hurry and states no day.
+    """
+    if erased:
+        detail = "This account was closed, and its calls and leads have been deleted."
+        todo = "If you have a question about it, contact us."
+    elif erase_after is None or erase_after <= (now or datetime.now(UTC)):
+        detail = "This account is closed, and its calls and leads are about to be deleted."
+        todo = "To have it opened again, or to get a copy of your data, contact us now."
+    else:
+        detail = (
+            f"We delete its calls and leads on {ist_day(erase_after)}. Until then it can be "
+            "opened again."
+        )
+        todo = "To have it opened again, or to get a copy of your data, contact us before that day."
+    return ProblemError(
+        kind="permission",
+        code="account_closed",
+        title="Account closed",
+        detail=detail,
+        remediation=todo,
+    )
+
+
 async def _load_client_principal(verified: VerifiedCaller, org_slug: str | None) -> Principal:
     """users + memberships are OURS (D-37) — the session says who, we say what they see.
 
@@ -337,7 +368,7 @@ async def _load_client_principal(verified: VerifiedCaller, org_slug: str | None)
     # account is closed; stays None on every other path. Declared here rather than
     # relied on to exist, so the refusal below reads as one decision instead of two
     # branches that happen to be in step.
-    closed: object | None = None
+    closed: Any | None = None
 
     # A session that can see THIS user's memberships, and nothing is read from them until
     # the user is proved live. One transaction for both reads rather than a connection
@@ -397,25 +428,21 @@ async def _load_client_principal(verified: VerifiedCaller, org_slug: str | None)
             # condition explained three ways is how an operator ends up believing they
             # are three problems.
             closed_sql = (
-                "SELECT 1 FROM memberships m JOIN organizations o ON o.id = m.tenant_id "
+                "SELECT o.deleted_at, o.erase_after FROM memberships m "
+                "JOIN organizations o ON o.id = m.tenant_id "
                 "WHERE m.user_id = :uid AND (o.deleted_at IS NOT NULL OR o.status = 'churned')"
             )
             if org_slug:
                 closed_sql += " AND o.slug = :slug"
-            closed_sql += " LIMIT 1"
+            # The one that can still be opened again, where a person has several closed.
+            closed_sql += (
+                " ORDER BY o.deleted_at IS NOT NULL, o.erase_after DESC NULLS LAST LIMIT 1"
+            )
             closed = (await session.execute(text(closed_sql), params)).first()
 
     if not memberships:
         if closed is not None:
-            raise ProblemError(
-                kind="permission",
-                code="account_closed",
-                title="Account closed",
-                detail="This account has been closed and can no longer be signed in to.",
-                remediation=(
-                    "Contact WHYB Voice support if you still need an export of its calls and leads."
-                ),
-            )
+            raise _account_closed(erased=closed[0] is not None, erase_after=closed[1])
         raise ProblemError.forbidden("You are not a member of this account.")
     if len(memberships) > 1 and not org_slug:
         raise ProblemError(
