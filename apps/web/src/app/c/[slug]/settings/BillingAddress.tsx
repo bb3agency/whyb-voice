@@ -62,7 +62,7 @@ export function BillingAddressRow() {
       title="Billing address"
       tone="settings"
       icon={Mail}
-      value={<RowValue>{held ? (held.address ?? "None yet") : read.isError ? NOT_LOADED : null}</RowValue>}
+      value={<RowValue>{held ? (held.address ?? "None yet") : read.isError ? NOT_LOADED() : null}</RowValue>}
       aside={held ? waitingOn(held) : null}
     >
       {held ? (

@@ -24,6 +24,7 @@ import { noFill } from "@/lib/copilot/types";
 import { placeOf } from "@/lib/places";
 
 import { stepStatuses } from "../verify-business/Steps";
+import { AppLanguageRow } from "./AppLanguage";
 import { BillingAddressRow } from "./BillingAddress";
 import { NotesLanguageRow } from "./NotesLanguage";
 
@@ -35,7 +36,7 @@ const PARTS: readonly { heading: string; fold?: ReactNode; rows: readonly string
   { heading: "Business", rows: ["business", "team", "alerts"] },
   { heading: "Calls", fold: <NotesLanguageRow />, rows: ["call-notices", "models", "do-not-call", "messaging-consent"] },
   { heading: "Papers", rows: ["agreements", "verify-business", "data-rights", "caller-notice", "breach-playbook"] },
-  { heading: "Account", fold: <BillingAddressRow />, rows: ["close-account"] },
+  { heading: "Account", fold: <><AppLanguageRow /><BillingAddressRow /></>, rows: ["close-account"] },
 ];
 export const SETTINGS_ROWS = PARTS.flatMap((part) => part.rows);
 

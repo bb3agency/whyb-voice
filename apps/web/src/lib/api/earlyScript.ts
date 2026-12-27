@@ -17,6 +17,8 @@
  * page, and could not hold a stream open.
  */
 
+import { WORDS_KEPT, WORDS_WAIT } from "@/lib/words/kept";
+
 import { CONSOLE_MARK } from "./early";
 
 /** What the frame round every page reads (`app/c/[slug]/layout.tsx`). */
@@ -168,6 +170,7 @@ export function earlyScript(apiBase: string): string {
   return `(function () {
   try {
     var at = /^\\/c\\/([a-z0-9-]+)(\\/[^?#]*)?$/.exec(location.pathname);
+    if (at && localStorage.getItem(${JSON.stringify(WORDS_KEPT)} + at[1]) === "te") document.documentElement.setAttribute(${JSON.stringify(WORDS_WAIT)}, "");
     if (!at || /[?&]view=/.test(location.search) || !localStorage.getItem(${JSON.stringify(CONSOLE_MARK)})) return;
     var id = "", page = (at[2] || "").replace(/\\/$/, "").replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/, function (found) { id = found; return "{id}"; });
     if (page === "/agents/first") return;
