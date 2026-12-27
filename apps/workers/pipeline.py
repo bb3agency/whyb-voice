@@ -3089,6 +3089,21 @@ def extractor_transcript(turns: Sequence[TranscriptTurn]) -> str:
     )
 
 
+def opt_out_subject(
+    direction: str, from_e164: str | None, to_e164: str | None, *, caller_id_hidden: bool
+) -> str | None:
+    """Whose number an opt-out said on a call is about, or None when it cannot be told.
+
+    A forwarded call that showed the business's own number (D-746, marked by STEP 1e) cannot:
+    suppressing that would put the business on its own list and leave the caller, who did ask,
+    dialable. Nor can a number that cannot be keyed: handed on, the writer refuses it, and that
+    refusal ended the whole pipeline."""
+    if direction == "inbound" and caller_id_hidden:
+        return None
+    subject = from_e164 if direction == "inbound" else to_e164
+    return normalize_phone(subject) if subject else None
+
+
 async def _maybe_record_opt_out(
     tenant_id: UUID,
     call_id: UUID,
@@ -3115,22 +3130,13 @@ async def _maybe_record_opt_out(
     """
     if signal is None:
         return "none"
-    subject = snapshot.from_e164 if snapshot.direction == "inbound" else snapshot.to_e164
-    if subject and snapshot.direction == "inbound":
-        # A forwarded call that showed the business's own number (D-746, marked by STEP 1e):
-        # suppressing it would put the business on its own list and leave the caller, who
-        # did ask, dialable. It is the unattributable case.
-        async with tenant_session(tenant_id) as session:
-            hidden = (
-                await session.execute(
-                    text("SELECT caller_id_hidden FROM calls WHERE id = :cid"), {"cid": call_id}
-                )
-            ).scalar()
-        if hidden:
-            subject = None
-    # A number that cannot be keyed is the same case. Handed on, the writer refuses it, and
-    # that refusal ended the whole pipeline: no lead, no minutes, no CRM event for the call.
-    subject = normalize_phone(subject) if subject else None
+    async with tenant_session(tenant_id) as session:
+        hidden = await session.scalar(
+            text("SELECT caller_id_hidden FROM calls WHERE id = :cid"), {"cid": call_id}
+        )
+    subject = opt_out_subject(
+        snapshot.direction, snapshot.from_e164, snapshot.to_e164, caller_id_hidden=bool(hidden)
+    )
     if subject is None:
         # A completed call whose other end we cannot key. Loud, because the caller DID
         # ask and this is the one failure on this path that leaves them dialable.
