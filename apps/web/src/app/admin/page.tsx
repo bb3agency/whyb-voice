@@ -284,13 +284,13 @@ export default function AdminClientsPage() {
       {/* THE SEARCH AND THE FILTERS ARE THE SERVER'S: the roster is paged, so a filter over
           the loaded page would narrow 25 accounts and claim to have searched the platform. */}
       <SearchField
-        label="Search clients by name or address"
+        label="Search clients by name, web address or email"
         hideLabel
         slashToFocus
         value={q}
         onValueChange={setQ}
         onSearch={(settled) => narrow(() => setTerm(settled.trim()))}
-        placeholder="Search by name or address"
+        placeholder="Name, web address or email"
         className="sm:absolute sm:right-0 sm:-top-13 sm:w-72"
       />
       {/* State is what a list of clients is narrowed by; the account type waits behind a press,

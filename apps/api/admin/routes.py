@@ -391,7 +391,7 @@ async def list_tenants(
     q: str | None = Query(
         None,
         max_length=200,
-        description="Substring of the business name or the slug.",
+        description="Part of the business name, its web address or the address its notices go to.",
     ),
     status: OrgStatusFilter | None = Query(None),
     plan_tier: PlanTierFilter | None = Query(None),

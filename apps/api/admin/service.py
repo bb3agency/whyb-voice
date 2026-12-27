@@ -1066,7 +1066,9 @@ _DIRECTORY_WHERE = (
     "  AND (CAST(:tid AS uuid) IS NULL OR id = CAST(:tid AS uuid)) "
     "  AND (CAST(:status AS text) IS NULL OR status = :status) "
     "  AND (CAST(:plan_tier AS text) IS NULL OR plan_tier = :plan_tier) "
-    "  AND (CAST(:like AS text) IS NULL OR name ILIKE :like OR slug ILIKE :like)"
+    # Somebody who writes in is known by their address, not by their business.
+    "  AND (CAST(:like AS text) IS NULL OR name ILIKE :like OR slug ILIKE :like "
+    "       OR billing_email ILIKE :like)"
 )
 
 
