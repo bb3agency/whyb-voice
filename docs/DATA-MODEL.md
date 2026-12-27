@@ -1958,7 +1958,7 @@ webhook_deliveries(id, direction ENUM[in,out], source, event_type, status, attem
 -- Reliability triad (D-30, BACKEND-PATTERNS §4; all claims via conditional-UPDATE CAS):
 outbox_messages(id, queue, job, payload JSONB, status ENUM[pending,published,failed],
   attempt_count INT, locked_until, job_id, published_at, last_error)  -- written in the
-  -- SAME txn as the domain write; ARQ dispatcher polls oldest-first; >=5 attempts ->
+  -- SAME txn as the domain write; ARQ dispatcher polls in turns per client and job, oldest first; >=5 attempts ->
   -- failed(DLQ). INDEX ix_outbox_pending (status, created_at) serves the claim.
   -- locked_until = the claim LEASE (D-42, migration 7c04ab5f9e26), nullable: NULL means
   -- never claimed or the claim is resolved. It exists because the attempt bump has to

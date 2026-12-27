@@ -96,7 +96,7 @@ execution. TTL ~24h.
 **Outbox** (reliable side effects — notifications, outbound webhooks D-23, engine
 calls triggered by domain writes): `outbox_messages(queue, job, payload, status
 PENDING|PUBLISHED|FAILED, attempt_count, last_error)` written IN THE SAME TRANSACTION
-as the domain write. ARQ dispatcher polls PENDING (oldest-first, batch 50), claims
+as the domain write. ARQ dispatcher polls PENDING (batch 50, in turns: the oldest of each client and job, then the next; at most 20 of one client's one job with the worker), claims
 rows via conditional UPDATE (rowcount 0 = another worker won), publishes, marks; ≥5
 attempts → FAILED (= outbox DLQ) + alert; an ops "replay dead letter" action flips
 FAILED→PENDING with an audit note. Emit `outbox_lag_seconds` and DLQ depth as metrics

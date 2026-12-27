@@ -71,7 +71,7 @@ async def run_late_crons(ctx: dict[str, Any]) -> str:
     del ctx
     now = datetime.now(IST)
     redis = get_redis()
-    await cast("Any", redis.hsetnx(KEY, SINCE, to_unix_ms(now)))
+    await cast("Any", redis.hsetnx(KEY, SINCE, str(to_unix_ms(now))))
     noted: dict[str, str] = await cast("Any", redis.hgetall(KEY))
     late: list[str] = []
     for name, job in AT_AN_HOUR.items():
