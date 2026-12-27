@@ -403,5 +403,5 @@ function placesInWords(live: readonly Endpoint[]): string {
     crm > 0 ? "LeadSquared" : null,
     addresses > 0 ? `${formatCount(addresses)} web ${addresses === 1 ? "address" : "addresses"}` : null,
   ].filter((part) => part !== null);
-  return parts.join(", ") || "Results stay in WHYB";
+  return parts.join(", ") || "Results stay in WHYB Voice";
 }

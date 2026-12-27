@@ -111,7 +111,7 @@ export function ParamEditor({
                       <select
                         className={FIELD}
                         value={p.lead_var}
-                        aria-label={`Value ${i + 1} lead variable`}
+                        aria-label={`Value ${i + 1} lead detail`}
                         onChange={(e) => patch(i, { lead_var: e.target.value })}
                       >
                         {leadVarOptions(fields, p.lead_var).map((v) => (

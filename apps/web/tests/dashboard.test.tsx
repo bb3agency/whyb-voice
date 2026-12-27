@@ -795,6 +795,7 @@ describe("a held number (D-860)", () => {
     );
     expect(await screen.findByText("Calls stopped. Add credit to keep your numbers.")).toBeTruthy();
     expect(screen.getByText("The first is released on Saturday, 7 November.")).toBeTruthy();
+    expect(screen.getByText("Once released, we cannot get them back.")).toBeTruthy();
   });
 
   it("says it could not check, rather than nothing, when the numbers do not load", async () => {

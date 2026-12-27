@@ -35,7 +35,7 @@ export function HowItWorks() {
           <Rule
             title="Agreeing to a call is not agreeing to a message."
           >
-            Asking for a callback is not opting in to WhatsApp. Nothing fills this in from
+            Asking for a call-back is not opting in to WhatsApp. Nothing fills this in from
             your campaign lists or call records.
           </Rule>
           <Rule

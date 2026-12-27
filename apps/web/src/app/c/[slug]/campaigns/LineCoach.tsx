@@ -90,7 +90,7 @@ function Hear({ agent, language, line, access }: HearProps & { agent: FlowAgent 
         <Play aria-hidden className="h-3.5 w-3.5" />
         {`Hear it in ${agent.name}'s voice`}
       </ActionButton>
-      {left != null && <span className="text-[0.6875rem] text-ink-faint">{left} samples left today</span>}
+      {left != null && <span className="text-[0.6875rem] text-ink-faint">{left} {left === 1 ? "sample" : "samples"} left today</span>}
       {src && (
         // eslint-disable-next-line jsx-a11y/media-has-caption -- a spoken sample of the line written just above it
         <audio ref={audio} src={src} controls className="h-8 max-w-full" />

@@ -250,8 +250,8 @@ export const NEW_AGENT = {
   createdOff: "Created switched off.",
   floorTitle: "What it says about itself",
   floor: [
-    "Starts every call with its greeting only.",
-    "AI and recording notices: off until you switch them on.",
+    "Starts every call with its greeting.",
+    "The AI and recording notices are in Settings, Call notices.",
     "Always answers honestly if asked: AI? Recorded?",
   ] as const,
   jobHint: "What it says is written on its job.",

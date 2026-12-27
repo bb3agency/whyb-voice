@@ -128,7 +128,7 @@ export function MonthSoFar({ session }: { session: Session }) {
             <p className="text-body text-ink-muted">
               About{" "}
               <strong className="font-semibold tabular-nums text-ink">
-                {formatCount(data.minutes_left)} minutes
+                {formatCount(data.minutes_left)} {data.minutes_left === 1 ? "minute" : "minutes"}
               </strong>{" "}
               of calling left this month.
             </p>

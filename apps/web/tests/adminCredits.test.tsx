@@ -1115,10 +1115,10 @@ describe("restating an under-recorded payment", () => {
         type: "https://whybvoice.com/problems/restatement_not_an_increase",
         title: "Request rejected by a business rule",
         detail:
-          "That reference already credits ₹50000.00, and this restates it to ₹47500.00.",
+          "That reference already credits ₹50000.00, and ₹47500.00 is not more than that.",
         kind: "business_rule",
         remediation:
-          "Send the TOTAL the bank moved, not the difference — the amount to credit is worked out here.",
+          "Type the total the bank moved, not the difference: we work out what to add.",
       }),
     });
 

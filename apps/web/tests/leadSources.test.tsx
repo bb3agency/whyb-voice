@@ -1322,14 +1322,14 @@ describe("the fields a lead source reads", () => {
     await renderPage({
       [SOURCES_PATH]: sourceList(leadSource({ id: FORM_SOURCE_ID, source: "website_form" })),
       [MAPPING_PATH]: problem(422, {
-        title: "Too many field mappings",
-        detail: "A lead source maps at most 50 fields.",
+        title: "Too many details",
+        detail: "A lead source can have at most 50 details.",
       }),
     });
     await chooseRowAction(FORM_SOURCE_ID, "Change field names");
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }));
 
-    expect(await screen.findByText("A lead source maps at most 50 fields.")).toBeTruthy();
+    expect(await screen.findByText("A lead source can have at most 50 details.")).toBeTruthy();
     expect(screen.getByLabelText("Phone")).toBeTruthy();
   });
 });
