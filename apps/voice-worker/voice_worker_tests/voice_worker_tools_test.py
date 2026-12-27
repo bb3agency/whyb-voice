@@ -174,6 +174,37 @@ async def test_okay_while_it_looks_does_not_call_the_tool_off(stand: Stand) -> N
     assert "Booked for Friday." in json.dumps(call.asked[1]["contents"])
 
 
+@pytest.mark.parametrize("looks_up", [True, False])
+async def test_okay_over_the_line_that_covers_a_wait_calls_nothing_off(
+    stand: Stand, looks_up: bool
+) -> None:
+    """Said over "one minute, I am checking" and not after it: once the line was over the okay was
+    taken for a turn, and what was being looked up or written was thrown away."""
+    wait, answer = "One minute please, I am checking that.", "It is booked for Friday."
+    replies = (
+        (Reply(calls=[("book_visit", {"day": "Friday"})]), Reply([answer]))
+        if looks_up
+        else (Reply([answer], wait_s=2.6),)
+    )
+    key, call = with_tools(stand, *replies, "Not this.", words=("come on friday", "okay"))
+    call.session["turn_taking"] = {"listening": ["okay"]}
+    call.session["manners"] |= {"filler_lines": [wait], "filler_after_ms": 600}
+    call.session["tools"][0]["say_before"] = wait
+    call.tool_wait_s = 3.0
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    phone.say(0.6)
+    await phone.until_agent_speaks()
+    await asyncio.sleep(0.7)
+    phone.say(0.4)
+    await phone.until_agent_stops(quiet_s=2.5)
+    await phone.hang_up()
+    report = await report_of(call)
+    assert said_by(report, "caller") == ["come on friday", "okay"]
+    assert said_by(report, "agent")[1:] in ([f"{wait} {answer}"], [wait, answer])
+    assert len(call.tools) == looks_up and len(call.asked) == 1 + looks_up
+
+
 async def test_puts_the_caller_through(stand: Stand) -> None:
     key, call = stand.call(
         Reply(calls=[("transfer_call_to_team", {"reason": "Wants to move an order to Friday."})]),
