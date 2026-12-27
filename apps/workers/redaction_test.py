@@ -134,6 +134,13 @@ def test_a_code_read_out_when_asked_for_is_masked_without_its_name() -> None:
     assert [r.text for r in redact_turns([asked, ("caller", "హా 456789 అండి")])][1] == (
         "హా [redacted] అండి"
     )
+    for said, left in (
+        ("456789, sorry, 456798", "[redacted], sorry, [redacted]"),
+        ("456789 no no it is 456798", "[redacted] no no it is [redacted]"),
+        ("It has not come yet", "It has not come yet"),
+        ("456789, my flat is 12", "456789, my flat is 12"),
+    ):
+        assert redact_turns([asked, ("caller", said)])[1].text == left
     paid = ("caller", "I paid 4500 rupees to them yesterday")
     assert redact_turns([("agent", "Did the OTP come?"), paid])[1].text == paid[1]
 
@@ -308,3 +315,13 @@ def test_a_uuid_whose_digits_look_like_a_phone_survives_and_the_phone_beside_it_
     assert record_id in result.text
     assert "9876543210" not in result.text
     assert result.kinds == ["phone"]
+
+
+def test_an_aadhaar_given_over_two_turns_is_masked_in_both() -> None:
+    given = [("caller", "2341 2341"), ("agent", "Go on"), ("caller", "2346")]
+    assert [r.text for r in redact_turns(given)] == ["[redacted]", "Go on", "[redacted]"]
+
+
+def test_figures_over_many_turns_that_make_no_number_stay() -> None:
+    rows = [("caller", f"row {row}") for row in (12, 34, 56, 78, 91)]
+    assert [r.text for r in redact_turns(rows)] == [words for _, words in rows]

@@ -506,18 +506,20 @@ def _edge(text: str, *, at_end: bool) -> list[_Part]:
     return piece if len(_SPOKEN_WORD_RE.findall(beside)) <= 1 else []
 
 
-def _the_code_asked_for(before: str, answer: str) -> tuple[int, int] | None:
-    """Where `answer` is a one-time code read out to a turn that spoke of one ("tell me the
-    OTP" ... "456789"): nothing but the code, give or take a word on either side."""
+def _codes_asked_for(before: str, answer: str) -> list[tuple[int, int]]:
+    """Where `answer` reads a one-time code out to a turn that spoke of one ("tell me the OTP"
+    ... "456789"): nothing but the code, give or take a word on either side. Said again or put
+    right ("456789, sorry, 456798"), each of them is one."""
     if _ONE_TIME_CODE_RE.search(before) is None:
-        return None
+        return []
     pieces = [piece for run in _number_runs(answer) for piece in _joined(answer, run)]
-    if len(pieces) != 1:
-        return None
-    start, end = pieces[0][0].start, pieces[0][-1].end
-    beside = _SPOKEN_WORD_RE.findall(f"{answer[:start]} {answer[end:]}")
-    digits = sum(len(part.digits) for part in pieces[0])
-    return (start, end) if digits in _CODE_DIGITS and len(beside) <= 2 else None
+    spans = [(piece[0].start, piece[-1].end) for piece in pieces]
+    if any(sum(len(part.digits) for part in piece) not in _CODE_DIGITS for piece in pieces):
+        return []
+    beside = answer
+    for start, end in reversed(spans):
+        beside = f"{beside[:start]} {beside[end:]}"
+    return spans if len(_SPOKEN_WORD_RE.findall(beside)) <= 2 * len(spans) else []
 
 
 def redact_turns(turns: Sequence[tuple[str, str]]) -> list[RedactionResult]:
@@ -550,9 +552,11 @@ def redact_turns(turns: Sequence[tuple[str, str]]) -> list[RedactionResult]:
     for n, text in enumerate(texts):
         for start, end, words in sorted(masked.get(n, ()), reverse=True):
             text = f"{text[:start]}{words}{text[end:]}"
-        code = _the_code_asked_for(texts[n - 1], text) if n and n not in masked else None
-        if code is not None:
-            result = redact(f"{text[: code[0]]}{MASK}{text[code[1] :]}")
+        codes = _codes_asked_for(texts[n - 1], text) if n and n not in masked else []
+        if codes:
+            for start, end in reversed(codes):
+                text = f"{text[:start]}{MASK}{text[end:]}"
+            result = redact(text)
             result.kinds.append("otp")
             out.append(result)
             continue
