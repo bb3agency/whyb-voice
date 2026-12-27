@@ -164,6 +164,8 @@ async def estimate_campaign_cost(session: AsyncSession, campaign_id: UUID) -> Co
             text(
                 "SELECT status, duration_s, coalesce(ended_at, created_at) FROM calls "
                 "WHERE direction = 'outbound' AND NOT trial_call AND NOT paid_test_call "
+                # A dial that rang nobody says nothing of who answers.
+                "AND not_placed_reason IS NULL "
                 "AND status = ANY(:ended) AND created_at >= :since "
                 "ORDER BY created_at DESC LIMIT :n"
             ),

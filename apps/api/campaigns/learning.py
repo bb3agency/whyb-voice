@@ -194,6 +194,9 @@ WIN_CHANCE: Final = 0.95
 #: up early. The opening is said after pickup, so whether a call is answered cannot differ
 #: between openings, and staying is the first thing an opening can change.
 _STAYED: Final = f"({_PICKED_UP} AND c.duration_s >= {HUNG_UP_EARLY_S})"
+#: A call that says something of the opening: not one a fault of ours ended (`ANSWERED_SQL`), after
+#: which somebody who may never have heard it would count as not having stayed.
+_TESTED: Final = f"NOT {cut_short_sql('c')}"
 
 
 @dataclass(frozen=True)
@@ -229,10 +232,11 @@ async def opening_results(session: AsyncSession, campaign_id: UUID) -> list[Open
                 "count(*) FILTER (WHERE picked_up) AS answered, "
                 "count(*) FILTER (WHERE stayed) AS stayed, count(*) FILTER (WHERE reached) "
                 "AS reached FROM (SELECT cc.id, cc.opening_variant AS variant, "
-                f"COALESCE(bool_or({_PICKED_UP}), false) AS picked_up, "
-                f"COALESCE(bool_or({_STAYED}), false) AS stayed, "
+                f"COALESCE(bool_or({_PICKED_UP} AND {_TESTED}), false) AS picked_up, "
+                f"COALESCE(bool_or({_STAYED} AND {_TESTED}), false) AS stayed, "
                 # Among the answered, as `stayed` is: `chance_better` needs a part of the whole.
-                f"COALESCE(bool_or({_PICKED_UP} AND c.goal_reached = 'yes'), false) AS reached "
+                f"COALESCE(bool_or({_PICKED_UP} AND {_TESTED} AND c.goal_reached = 'yes'), "
+                "false) AS reached "
                 "FROM campaigns camp JOIN campaign_contacts cc ON cc.campaign_id = camp.id "
                 "LEFT JOIN calls c ON c.campaign_id = cc.campaign_id "
                 "AND c.to_e164 = cc.phone_e164 AND c.direction = 'outbound' "
