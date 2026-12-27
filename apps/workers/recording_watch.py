@@ -112,6 +112,8 @@ PAST_DELETION_DAYS: Final = 3
 #:   an erasure cleared it, not because a copy is missing.
 #: * The platform's deletion is taken as `engine_recording_keep_days` after the call. The clock is
 #:   `workers/retention._call_clock`'s.
+#: * `created_at` only narrows what is read: the end below decides, no call lasts three days, and
+#:   without it each hour read every call the client ever had, whose copies are long gone.
 _MISSING_SQL: Final = """
 WITH missing AS (
   SELECT c.id,
@@ -120,6 +122,8 @@ WITH missing AS (
     CAST(:plan_floor AS integer) AS keep_days
   FROM calls c
   WHERE c.status = 'completed'
+    AND c.created_at > CAST(:now AS timestamptz)
+      - make_interval(days => CAST(:plan_floor AS integer) + :past_days + 3)
     AND c.recording_url IS NULL
     AND NOT c.forwarded_to_phone
     AND c.engine_content_deleted_at IS NULL
