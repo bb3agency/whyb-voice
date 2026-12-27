@@ -71,6 +71,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import job_try
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import tenant_session
+from apps.api.forwarding.switch_off import switch_off_words
 from apps.api.team_alerts.departed import account_alert_address
 from apps.workers.auth_email import CONSOLE_BASE
 from apps.workers.email_render import Email, billing_reason, product_email
@@ -117,8 +118,10 @@ def compose(
     minutes_left: Sequence[TierMinutes] | None,
     business: str,
     slug: str,
+    switch_off: str | None = None,
 ) -> Email:
-    """The email, in a business owner's words.
+    """The email, in a business owner's words. `switch_off` is how an owner whose own number
+    forwards to ours ends that: with no credit, everybody who rings their shop hears the apology.
 
     ⚠ **THE FIRST SENTENCE OF THE EMPTY-WALLET MAIL IS STILL THE ONE THAT MATTERS, AND IT
     IS NOW THE OPPOSITE SENTENCE.** It used to be a reassurance — "people who call your
@@ -165,6 +168,12 @@ def compose(
         preheader=preheader,
         heading=heading,
         lines=lines,
+        note=(
+            "Does your own number forward its calls here? To answer them yourself until you add "
+            f"credit, switch call forwarding off. {switch_off}"
+            if switch_off and level == WALLET_LEVEL_EMPTY
+            else None
+        ),
         cta="Add credit",
         url=f"{CONSOLE_BASE}/c/{slug}/credits",
         reason=billing_reason(business),
@@ -232,6 +241,7 @@ async def notify_low_balance(ctx: dict[str, Any], payload: dict[str, Any]) -> st
         # true one.
         address = await account_alert_address(session, tenant_id=tenant_id)
         runway = await tier_minutes(session, tenant_id=tenant_id) if row is not None else ()
+        switch_off = await switch_off_words(session)
     if row is None:
         # Closed or erased: credit still lapses on a closed account, and nobody can open the
         # page this email asks them to add credit on.
@@ -252,6 +262,7 @@ async def notify_low_balance(ctx: dict[str, Any], payload: dict[str, Any]) -> st
         minutes_left=runway,
         business=str(business),
         slug=str(slug),
+        switch_off=switch_off,
     )
     transport = get_transport(EmailPurpose.BILLING)
     # OFF THE EVENT LOOP (`notifications._send_email`'s finding, D-159's class): the SMTP

@@ -69,6 +69,7 @@ from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
 from apps.api.core.transport import EmailPurpose, _domain, get_transport
 from apps.api.db.session import admin_session, tenant_session
+from apps.api.forwarding.switch_off import switch_off_words
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.team_alerts.departed import departed_billing_address
 from apps.api.tenancy.closure import (
@@ -306,6 +307,7 @@ def _compose(
     paused_follow_ups: int = 0,
     out_of_credit: bool = False,
     also_stopped: str | None = None,
+    switch_off: str | None = None,
 ) -> Email:
     """The email, in the client's terms and with nothing they cannot act on.
 
@@ -398,6 +400,13 @@ def _compose(
             "retention periods already set on your account.",
         ]
         preheader = "What has stopped, and what happens to your records."
+    if switch_off:
+        # Nothing here ends the forward on their own phone, and their number is soon somebody
+        # else's: first, because it is the one thing left for them to do.
+        numbers = (
+            "Does your own number forward its calls to us? People who ring it now reach nobody. "
+            f"Switch call forwarding off today. {switch_off}\n\n{numbers}"
+        )
     if by_owner:
         # The code went to one owner's mailbox; this goes to all of them, so an account closed
         # by somebody in the wrong mailbox is still heard about while it can be undone.
@@ -570,6 +579,7 @@ async def notify_account_closed(ctx: dict[str, Any], payload: dict[str, Any]) ->
             also_stopped=await _also_stopped(session, tenant_id=tenant_id)
             if event == NOTICE_SUSPENSION_LIFTED
             else None,
+            switch_off=await switch_off_words(session) if event == NOTICE_CLOSED else None,
         )
         transport = get_transport(
             EmailPurpose.SECURITY if event == NOTICE_ADDRESS_CHANGED else EmailPurpose.NOTIFICATIONS
