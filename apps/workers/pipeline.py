@@ -4127,8 +4127,10 @@ async def _record_business_outcome(
     tenant_id: UUID, call_id: UUID, outcomes: list[BusinessOutcome], *, learned: bool = True
 ) -> BusinessOutcome | None:
     """STEP 3e, second half: write `calls.business_outcome` and its label from the stored
-    model choice. A key the job no longer offers (the owner removed it before a re-drive)
-    leaves what the call already says alone, so a past call keeps its label.
+    model choice. A key the job no longer offers (the owner removed it, or the job's first
+    draft replaced the starting set, before a re-drive) leaves what the call already says
+    alone and returns it: an empty answer here would tell the client's systems, through
+    `call.updated`, that a result the call still shows is gone.
 
     Not `learned` (the facts say the caller hung up early): no outcome and no goal reached,
     whatever the reading chose. A model reading a 28-second call where the caller only asked
@@ -4151,16 +4153,25 @@ async def _record_business_outcome(
         row = (
             await session.execute(
                 text(
-                    "SELECT ce.business_outcome FROM call_extractions ce "
+                    "SELECT ce.business_outcome, c.business_outcome, c.business_outcome_label "
+                    "FROM call_extractions ce "
+                    "JOIN calls c ON c.id = ce.call_id AND c.tenant_id = ce.tenant_id "
                     "WHERE ce.call_id = :cid AND ce.tenant_id = :tid"
                 ),
                 {"cid": call_id, "tid": tenant_id},
             )
         ).first()
-        key = row[0] if row is not None else None
+        key, held, held_label = row if row is not None else (None, None, None)
         chosen = next((o for o in outcomes if o.key == key), None)
         if key is not None and chosen is None:
-            return None
+            if not held or not held_label:
+                return None
+            listed = [o.model_dump() for o in outcomes]
+            return BusinessOutcome(
+                key=held,
+                label=held_label,
+                lead_status=call_outcomes.outcome_lead_move(listed, held) or "contacted",
+            )
         await session.execute(
             text(
                 "UPDATE calls SET business_outcome = :key, business_outcome_label = :label, "
