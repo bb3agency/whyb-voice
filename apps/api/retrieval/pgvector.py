@@ -8,13 +8,13 @@ voice-runtime, and `tests/kb_tiers_test.py` pins its routes so none appears ther
 --------------------------------------------------------------------------------
 THE QUERY: ONE STATEMENT, TWO ARMS, RECIPROCAL RANK FUSION
 --------------------------------------------------------------------------------
-A dense arm (`embedding <=> $q`, cosine) and a sparse arm (`ts_rank_cd`), each to
+A dense arm (`embedding <=> $q`, cosine) and a sparse arm (the words, by idf), each to
 `_ARM_DEPTH`, fused by RRF at `k = 60` and cut to the caller's `k`. One statement and one
 round trip, which is the shape the bake-off measured (§2.1) — so the numbers in that
 document describe THIS query rather than a relative of it.
 
 **RRF RATHER THAN A WEIGHTED SCORE BLEND, and the reason is that the two arms are not
-commensurable.** Cosine distance and `ts_rank_cd` are different quantities on different
+commensurable.** Cosine distance and a sum of idf are different quantities on different
 scales with different distributions; any weighted sum of them has two magic constants that
 have never been tuned on this corpus and would silently favour one arm as the corpus grows.
 RRF reads only the RANK each arm assigned, so it needs no normalisation and no tuning.
@@ -42,35 +42,19 @@ makes every vector query a FILTERED vector query, which is normally pgvector's w
 before 0.8.0 an HNSW scan walks the graph and the filter is applied to whatever the walk
 produced, so a scoped query can silently return fewer rows than asked for.
 
-**It does not happen at our sizes, and that was MEASURED rather than reasoned**
-(`kb-retrieval-bakeoff.md` §2.3(b), 500 trials at each of three corpus sizes, zero short
-results). The `(tenant_id, agent_id, is_active)` btree is selective enough — one agent held
-~1% of a 50-tenant table — that Postgres prefers it and then sorts EXACTLY, never entering
-the HNSW graph. The tenancy filter hard rule 1 requires and the recall hazard turn out to be
-the same mechanism pointed in opposite directions. Since D-689 the scope is the TENANT, the
-index's `tenant_id` prefix, and a tenant's share of the table is larger than one agent's by
-its agent count — not separately measured, so the condition below is the one to watch.
+**It cannot happen here, because the graph is never walked.** `scope` is read by both arms and by
+the final join, so Postgres materialises it: one read of the tenant's rows through the
+`(tenant_id, ...)` btree, then an EXACT distance to each. pgvector's own advice for a filter that
+keeps a small share of the table is this ("exact nearest neighbor search, which provides perfect
+recall"; README, "Filtering"), and it holds whatever version the server has, so neither
+`hnsw.ef_search` nor `hnsw.iterative_scan` is set: they would tune an index this statement does
+not use.
 
-⚠ **THE CONDITION, because it is a property of a RATIO and not of pgvector.** It holds while
-one tenant's corpus is small relative to the table. Index the resolved-call transcripts TRD
-§6 contemplates, or give one tenant a very large knowledge base, and the planner switches to
-HNSW and the hazard is live again. Re-run `scripts/spike/kb_pgvector_latency.py` — it
-reports the chosen plan and the row yield precisely so this is checkable — or upgrade past
-pgvector 0.8.0, which removes it by construction.
-
-**AND `hnsw.iterative_scan` IS NOT THE ANSWER TODAY, FOR A REASON WORSE THAN "TOO OLD".**
-That GUC arrived in 0.8.0; this server has 0.6.0 (MEASURED-HERE 1 Sep 2026,
-`pg_available_extensions`). On 0.6.0 `SET hnsw.iterative_scan = 'relaxed_order'` **succeeds
-and does nothing** — it is an unvalidated GUC placeholder, exactly as `SET
-hnsw.total_nonsense = 'banana'` is (both measured here the same day). So writing it would
-put a safety control in the code that reads as applied, appears in review as protection,
-and protects nothing. It is deliberately absent, and this paragraph is what a reader who
-comes to add it should find first.
-
-`hnsw.ef_search` IS set, and always with `SET LOCAL` inside the caller's transaction.
-Session-level would be a defect rather than a style choice: these connections come out of a
-pool, so a session-level `SET` outlives the request that made it and silently re-tunes every
-later query on that connection, including ones belonging to another tenant.
+THE COST IS THE TENANT'S OWN SIZE, not the table's. Measured 27 Dec 2026 with 200 clients and
+32,000 passages in the table: 150 passages 5 ms at the median and 8 ms at the 95th percentile,
+2,000 passages 54 and 94 ms, inside the 0.9 s a caller is kept
+(`worker/in_call_knowledge.FULL_SEARCH_S`). A client of tens of thousands of passages is where
+an approximate index would begin to pay for the answers it misses.
 
 --------------------------------------------------------------------------------
 HARD RULES
@@ -129,14 +113,8 @@ _ARM_DEPTH: Final = 20
 #: difference between rank 1 and rank 2 so a single arm cannot dominate the fusion.
 _RRF_K: Final = 60
 
-#: `hnsw.ef_search` for a query that DOES enter the graph. 100 rather than pgvector's
-#: default 40 because the port's `k` can be 20 and a candidate list of 40 leaves almost no
-#: headroom for the filter — and at our corpus sizes the graph is usually not entered at
-#: all, so the extra work is bounded by how rarely it is paid.
-#:
-#: ⚠ ALWAYS `SET LOCAL`. See the module docstring: a pooled connection makes a session-level
-#: set a cross-request side effect.
-_EF_SEARCH: Final = 100
+#: What a word of the widening (`query_terms`) counts for beside one the caller said.
+_WIDENED_WEIGHT: Final = 0.3
 
 #: The text-search configuration. It MUST equal migration `dc1aaeeeff02.TS_CONFIG`: a
 #: `tsvector` stored under one configuration and a `tsquery` built under another do not
@@ -146,8 +124,9 @@ TS_CONFIG: Final = "english"
 
 #: THE ONE STATEMENT. Read it as: scope, then two arms over the scope, then fusion.
 #:
-#: `scope` is a CTE rather than a repeated predicate so the tenancy filter is written ONCE
-#: and both arms provably see the same rows — the alternative is two WHERE clauses that can
+#: `scope` is a CTE rather than a repeated predicate so the tenancy filter is written ONCE,
+#: Postgres reads the rows once and exactly (module docstring), and both arms provably see the
+#: same rows — the alternative is two WHERE clauses that can
 #: drift, on the predicate that is hard rule 1.
 #:
 #: The dense arm is skipped entirely when no question vector was bought (`:qvec IS NULL`),
@@ -176,38 +155,66 @@ dense AS (
   ORDER BY embedding <=> CAST(:qvec AS vector)
   LIMIT {_ARM_DEPTH}
 ),
+asked AS (
+  -- The question's words, and the English its Indian-language words stand for
+  -- (`query_terms`), which counts for less: "zip entha" finds the zip passage before every
+  -- one that merely mentions a price.
+  SELECT lexeme, bool_or(own) AS own
+  FROM (SELECT lexeme, true AS own FROM unnest(to_tsvector('{TS_CONFIG}', :question))
+        UNION ALL
+        SELECT lexeme, false FROM unnest(to_tsvector('{TS_CONFIG}', :expanded))) words
+  GROUP BY lexeme
+),
+held AS (
+  -- ANY of the words matches: asking for all of them found nothing for a natural question
+  -- carrying one word the chunk does not.
+  SELECT s.id, s.document_id, a.lexeme
+  FROM scope s CROSS JOIN LATERAL unnest(tsvector_to_array(s.tsv)) AS chunk(lexeme)
+  JOIN asked a ON a.lexeme = chunk.lexeme
+),
+weighed AS (
+  -- BM25's idf: a word few of the client's passages hold says which one is meant, and a word
+  -- they all hold says nothing. Postgres' own `ts_rank` reads one passage at a time and cannot
+  -- know that.
+  SELECT a.lexeme, a.own,
+         (CASE WHEN a.own THEN 1.0 ELSE {_WIDENED_WEIGHT} END)
+           * ln(1 + (n.passages - coalesce(h.passages, 0) + 0.5) / (coalesce(h.passages, 0) + 0.5))
+           AS weight
+  FROM asked a
+  CROSS JOIN (SELECT count(*) AS passages FROM scope) n
+  LEFT JOIN (SELECT lexeme, count(*) AS passages FROM held GROUP BY lexeme) h USING (lexeme)
+),
+matched AS (
+  SELECT h.id, h.document_id, sum(w.weight) AS weight
+  FROM held h JOIN weighed w USING (lexeme) GROUP BY h.id, h.document_id
+),
 sparse AS (
-  SELECT id, row_number() OVER (
-           ORDER BY coalesce(ts_rank_cd(tsv, q), 0) DESC, ts_rank_cd(tsv, qx) DESC, id
-         ) AS rnk
-  -- ANY of the question's lexemes matches (`&` turned into `|`, as `kb/store.py` does) and
-  -- `ts_rank_cd` orders by how many and how close: AND found nothing for a natural
-  -- question carrying one word the chunk does not.
-  --
-  -- `qx` is the question widened by the English its Indian-language words stand for
-  -- (`query_terms`). It decides what MAY match; the question's own words (`q`) rank first
-  -- and the widening only orders what they tie on, so "zip entha" finds the zip passage
-  -- before every chunk that merely mentions a price.
-  FROM scope,
-       CAST(NULLIF(replace(CAST(plainto_tsquery('{TS_CONFIG}', :question) AS text), '&', '|'),
-                   '') AS tsquery) q,
-       CAST(NULLIF(replace(CAST(plainto_tsquery('{TS_CONFIG}', :expanded) AS text), '&', '|'),
-                   '') AS tsquery) qx
-  WHERE tsv @@ qx
-  ORDER BY coalesce(ts_rank_cd(tsv, q), 0) DESC, ts_rank_cd(tsv, qx) DESC, id
+  -- Of two that match alike, the newer first (a uuid7 begins with its time): last year's
+  -- price list may still be live beside this year's.
+  SELECT id, row_number() OVER (ORDER BY weight DESC, document_id DESC) AS rnk,
+         least(1.0, weight / (SELECT coalesce(sum(weight) FILTER (WHERE own), sum(weight))
+                              FROM weighed)) AS share
+  FROM matched
+  ORDER BY weight DESC, document_id DESC
   LIMIT {_ARM_DEPTH}
 ),
 fused AS (
-  SELECT id, sum(1.0 / ({_RRF_K} + rnk)) AS score
-  FROM (SELECT id, rnk FROM dense UNION ALL SELECT id, rnk FROM sparse) arms
+  -- A passage found by words counts for as much of the question as its words cover. A Telugu
+  -- question over English knowledge shares a digit or a brand name with some passage or other,
+  -- and at full weight that passage outranked the one the meaning had found.
+  SELECT id, sum(part) AS score, min(by_words) AS by_words
+  FROM (SELECT id, 1.0 / ({_RRF_K} + rnk) AS part, NULL AS by_words FROM dense
+        UNION ALL
+        SELECT id, share / ({_RRF_K} + rnk), rnk FROM sparse) arms
   GROUP BY id
 )
-SELECT d.content, s.name, c.source_id, f.score, (SELECT min(distance) FROM dense)
+SELECT d.content, s.name, c.source_id, f.score, (SELECT min(distance) FROM dense),
+       d.meta->>'heading'
 FROM fused f
 JOIN scope c ON c.id = f.id
 JOIN kb_documents d ON d.id = c.document_id
 JOIN kb_sources s ON s.id = c.source_id
-ORDER BY f.score DESC, d.id
+ORDER BY f.score DESC, f.by_words, d.id DESC
 LIMIT :k
 """
 
@@ -333,9 +340,6 @@ class PgVectorRetriever:
         widened = expanded(f"{request.question} {self._also}")
         if self._words_only or self._asked is not None:
             widened = " ".join([widened, *native(request.question)])
-        # `SET LOCAL`, inside the caller's transaction, for the pooled-connection reason in
-        # the module docstring. It reverts at COMMIT or ROLLBACK whichever way this goes.
-        await self._session.execute(text(f"SET LOCAL hnsw.ef_search = {_EF_SEARCH}"))
         rows = (
             await self._session.execute(
                 text(_SEARCH_SQL),
@@ -359,7 +363,8 @@ class PgVectorRetriever:
 
         passages = tuple(
             Passage(
-                text=str(row[0])[:4000],
+                # The second half of a long list says what it is a list of.
+                text=(f"{row[5]}\n{row[0]}" if row[5] else str(row[0]))[:4000],
                 provenance=Provenance(
                     # The SOURCE's own name — what the client called this thing when they
                     # uploaded it, which is what makes a citation checkable by them. Bounded
