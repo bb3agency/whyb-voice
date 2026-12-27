@@ -45,6 +45,16 @@ describe("the sentences of Alerts", () => {
     expect(await screen.findByRole("button", { name: "Remove team@rytu.in" })).toBeTruthy();
   });
 
+  it("say under a WhatsApp that looks on that nothing is sent yet, and open what puts it right", async () => {
+    await render([], { [WHATSAPP_ALERTS_PATH]: problem(422, { type: "urn:whyb:error/alert_optin_needs_a_number", title: "No number" }) });
+    expect((await screen.findByText(/WhatsApp is not on yet: it needs your mobile number\./)).closest("[role=row]")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Set it up" }));
+    expect(await screen.findByRole("link", { name: "Add your mobile number" })).toBeTruthy();
+    // Switched off, it promises nothing, so nothing is said.
+    fireEvent.click(screen.getByRole("checkbox", { name: /by WhatsApp$/ }));
+    expect(screen.queryByText(/WhatsApp is not on yet/)).toBeNull();
+  });
+
   it("read as a page with every part open", async () => {
     const { container } = await render([contact({ verified: false })]);
     for (const name of ["Change: Who hears", "Change: Daily summary", "Open: Alerts on answers", "Change: Alert emails in a day", "Send me a sample"]) {

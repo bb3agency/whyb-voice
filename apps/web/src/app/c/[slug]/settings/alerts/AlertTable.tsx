@@ -9,6 +9,7 @@ import { SentenceRow } from "@/components/callSentence";
 import { InfoTip } from "@/components/console/infoTip";
 import { Panel } from "@/components/console/panel";
 import { SaveBar } from "@/components/console/saveBar";
+import { INLINE_LINK } from "@/components/contactUs";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { FIELD, FIELD_LABEL, ProblemNotice, Skeleton, ToggleSwitch } from "@/components/ui";
 import {
@@ -86,7 +87,13 @@ export function useAlertSettings() {
   };
 }
 
-export function AlertTable({ settings }: { settings: AlertSettings }) {
+/** Why the owner's WhatsApp gets nothing yet though its button is on, and the way to put it right. */
+export interface WhatsAppWaits {
+  why: string;
+  onSetUp: () => void;
+}
+
+export function AlertTable({ settings, whatsAppWaits = null }: { settings: AlertSettings; whatsAppWaits?: WhatsAppWaits | null }) {
   const { read } = settings;
   const card = useRef<HTMLDivElement>(null);
   const there = read.data !== undefined;
@@ -103,7 +110,7 @@ export function AlertTable({ settings }: { settings: AlertSettings }) {
         ) : !read.data ? (
           <Skeleton rows={14} label="Loading your alerts" />
         ) : (
-          <Places prefs={read.data} settings={settings} />
+          <Places prefs={read.data} settings={settings} whatsAppWaits={whatsAppWaits} />
         )}
       </Panel>
     </div>
@@ -111,9 +118,17 @@ export function AlertTable({ settings }: { settings: AlertSettings }) {
 }
 
 /** A named grid: the places stand in one column down the rows, and close up on a phone. */
-const ROW = "flex flex-wrap items-center gap-2 sm:flex-nowrap";
+const ROW = "flex flex-wrap items-center gap-2";
 
-function Places({ prefs, settings }: { prefs: AlertPreferences; settings: AlertSettings }) {
+function Places({
+  prefs,
+  settings,
+  whatsAppWaits,
+}: {
+  prefs: AlertPreferences;
+  settings: AlertSettings;
+  whatsAppWaits: WhatsAppWaits | null;
+}) {
   const words = leadWords(useAccountCapabilities());
   const [off, setOff] = useState<Set<string>>(() => new Set(offCells(prefs)));
   const account = prefs.account_editable;
@@ -186,6 +201,16 @@ function Places({ prefs, settings }: { prefs: AlertPreferences; settings: AlertS
                 onChange={(on) => toggle(`${row.key}:${channel.key}`, on)}
               />
             ))}
+            {/* Said under the button that looks on: the reason stood folded away in "Who hears", and
+                an owner counted on a message that nothing was sending. */}
+            {whatsAppWaits && (row.cells.whatsapp ?? "none") !== "none" && !off.has(`${row.key}:whatsapp`) ? (
+              <p role="cell" className="basis-full text-meta text-ink">
+                WhatsApp is not on yet: {whatsAppWaits.why}.{" "}
+                <button type="button" className={INLINE_LINK} onClick={whatsAppWaits.onSetUp}>
+                  Set it up
+                </button>
+              </p>
+            ) : null}
           </div>
         ))}
       </div>

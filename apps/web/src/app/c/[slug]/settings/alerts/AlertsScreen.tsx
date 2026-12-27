@@ -107,6 +107,14 @@ export function AlertsScreen() {
   const emailOff = emailCell === undefined ? undefined : emailCell === "off";
 
   const current = state.data;
+  // Nothing is said while it is not known.
+  const whatsAppWhy = !forOwner
+    ? null
+    : needsANumber(state.error)
+      ? "it needs your mobile number"
+      : current && !current.messageable
+        ? "you have not agreed to it"
+        : null;
   // The read `TeamList` makes, from the cache.
   const contacts = useTeamContacts(session);
   const health = useEmailHealth(session);
@@ -177,7 +185,22 @@ export function AlertsScreen() {
         <RestrictionNote
           reason={write.reason ?? (viewing ? "Each person sets their own alerts in their own sign-in." : null)}
         />
-        {viewing ? null : <AlertTable settings={settings} />}
+        {viewing ? null : (
+          <AlertTable
+            settings={settings}
+            whatsAppWaits={
+              whatsAppWhy
+                ? {
+                    why: whatsAppWhy,
+                    onSetUp: () => {
+                      setWhoOpen(true);
+                      whoRow.current?.scrollIntoView?.({ block: "start" });
+                    },
+                  }
+                : null
+            }
+          />
+        )}
         <SentenceList>
           {viewing ? null : <QuietHoursRow settings={settings} />}
           {viewing ? null : <EmailLimitRow settings={settings} />}
