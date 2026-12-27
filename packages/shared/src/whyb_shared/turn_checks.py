@@ -1539,6 +1539,10 @@ _NOT_OUR_CALL: Final = _LivePattern(
 )
 
 
+#: "Not now, do it in the evening": the second half names no call, and asks for one.
+_CALL_THEN: Final = _LivePattern(lambda: _say("turn_checks._CALL_THEN"), re.IGNORECASE)
+
+
 def past_not_our_call(said: str) -> str:
     """`said` without the words that tell us not to ring: "not now, call me in the evening" asks
     all the same."""
@@ -1564,7 +1568,8 @@ def plainly_will_call_us(said: str) -> bool:
 
 def asks_our_call(said: str) -> bool:
     """The caller asks us to ring them."""
-    return bool(_ASKS_OUR_CALL.search(past_not_our_call(said)))
+    left = past_not_our_call(said)
+    return bool(_ASKS_OUR_CALL.search(left) or (left != said and _CALL_THEN.search(left)))
 
 
 _ASKS_WHEN_TO_CALL: Final = _LivePattern(
