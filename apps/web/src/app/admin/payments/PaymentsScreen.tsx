@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { CreditCard, GitCompare, History, ReceiptText, RefreshCw, Scale } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
+import { useClientNames } from "@/app/admin/ops/useClientNames";
 import { FoldGroup, FoldSection, NOT_LOADED, openFold } from "@/app/c/[slug]/campaigns/FoldSection";
 import { StatusPill, sentenceCase } from "@/components/admin/kit";
 import { LeaveDraftDialog } from "@/components/admin/leaveDraft";
@@ -358,11 +359,8 @@ export function PaymentsScreen() {
                             </div>
                             <div className="shrink-0 text-right text-meta text-ink-muted">
                               <p className="text-body font-semibold tabular-nums text-ink">{formatINRExact(p.amount_inr)}</p>
-                              {/* Razorpay's row carries our order's client id and no name, so it links. */}
                               {p.tenant_id ? (
-                                <Link href={`/admin/tenants/${encodeURIComponent(p.tenant_id)}/credits`} className={TEXT_LINK}>
-                                  Open their credits
-                                </Link>
+                                <PayerLink tenantId={p.tenant_id} />
                               ) : (
                                 "No order record"
                               )}
@@ -510,6 +508,16 @@ function olderWords(older: Dispute[]): string {
 /** The bank's date has gone by. */
 function isLate(respondBy: string): boolean {
   return Date.parse(respondBy) <= Date.now();
+}
+
+/** Who paid. Razorpay's row carries our order's client id and no name. */
+function PayerLink({ tenantId }: { tenantId: string }) {
+  const nameOf = useClientNames();
+  return (
+    <Link href={`/admin/tenants/${encodeURIComponent(tenantId)}/credits`} className={TEXT_LINK}>
+      {nameOf(tenantId) ?? "Open their credits"}
+    </Link>
+  );
 }
 
 const DISPUTE_TONE: Record<string, "warn" | "stop" | "neutral" | "ok"> = {
