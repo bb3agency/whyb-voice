@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/console/emptyState";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { ArrowRight, CalendarDays, Download, Users } from "lucide-react";
 
-import { SECONDARY_BUTTON_SM, Skeleton, ToggleSwitch, formatCount, formatINR, formatIST } from "@/components/ui";
+import { SECONDARY_BUTTON_SM, Skeleton, ToggleSwitch, formatCount, formatCountOf, formatINR, formatIST } from "@/components/ui";
 import {
   useActivitySummary,
   useCallGroups,
@@ -279,7 +279,7 @@ export function CallGroupsTable({ range }: { range: AnalyticsRange }) {
             ? COPY.groupsNoRepeat
             : `${formatCount(data.repeat_groups)} ${data.repeat_groups === 1 ? "person" : "people"} had more than one call.`
         }`
-      : `${formatCount(data.calls)} ${data.calls === 1 ? "call" : "calls"} across ${formatCount(data.groups_total)} ${by === "outcome" ? "outcomes" : "agents"}.`;
+      : `${formatCount(data.calls)} ${data.calls === 1 ? "call" : "calls"} across ${formatCountOf(data.groups_total, by)}.`;
 
   const download =
     by !== "caller" && data && data.groups.length > 0 ? (
@@ -303,7 +303,7 @@ export function CallGroupsTable({ range }: { range: AnalyticsRange }) {
         ? data.repeat_groups === 0
           ? "Nobody more than once"
           : `${formatCount(data.repeat_groups)} ${data.repeat_groups === 1 ? "person" : "people"} more than once`
-        : `${formatCount(data.groups_total)} ${by === "outcome" ? "outcomes" : "agents"}`;
+        : formatCountOf(data.groups_total, by);
 
   return (
     <FoldSection id="performance-who" title={COPY.groupsTitle} tone="test" icon={Users} value={<RowValue>{folded}</RowValue>}>
