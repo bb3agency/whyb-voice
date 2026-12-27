@@ -453,6 +453,15 @@ longer has is ended the way its callback would have, and lines only it knows of 
 `429` from the engine holds every dial off for its `Retry-After` (`start_dial_backoff`, at most 15
 minutes), account-wide.
 
+**When it takes a dial and does not place it (D-1265).** An empty balance (hang-up cause 1010) holds
+every dial for five minutes; any other refusal about our account or the calling number holds only
+the campaign that met it. A number no phone has (2000, 3050, 3120) is rung once: the person ends as
+failed with no message sent, and a Follow-up goes on as not reached.
+
+**When people pick up to silence (D-1265).** Two calls in a row that somebody was on for five
+seconds and our loop never took hold every dial for five minutes; then one goes out at a time until
+a call is taken (`engine/outage.note_call_untaken`).
+
 **How fast, and when it ends.** The campaign's page says how many calls at once it has and can have
 now, and why not more (`campaigns/speed`), and when it will be over with a range
 (`campaigns/finish`): a worker runs the rest of the campaign two hundred times from how calls like
