@@ -185,22 +185,23 @@ async def _patience() -> float:
 
 async def _vector(
     tenant_id: UUID, question: str, *, paid_by: Payer | None = None
-) -> QuestionVector:
+) -> tuple[QuestionVector, bool]:
+    """The question's vector, and whether the provider was asked for it now."""
     key = _vector_key(tenant_id, question)
     async with tenant_session(tenant_id) as session:
         leg = await question_leg(session, tenant_id=tenant_id, feature=ASSIST_FEATURE_KB_SEARCH)
     if leg is None:
-        return NO_VECTOR
+        return NO_VECTOR, False
     kept = await _kept_vector(key)
     if kept is not None:
-        return QuestionVector(vector=kept)
+        return QuestionVector(vector=kept), False
     bought = await buy_question_vector(
         leg, question, feature=ASSIST_FEATURE_KB_SEARCH, timeout_s=ABANDON_S
     )
     _start(_settle(tenant_id, bought, paid_by), kind="bill")
     if bought.vector is not None:
         _start(_keep_vector(key, bought.vector), kind="keep")
-    return bought
+    return bought, True
 
 
 async def _full(
@@ -210,11 +211,11 @@ async def _full(
     search by, or it could not be had."""
     started = time.monotonic()
     asked = NO_VECTOR
-    found = False
+    found = provider_asked = False
     try:
         async with asyncio.timeout(ABANDON_S):
             asked = QuestionVector(vector=None, failed=True)
-            asked = await _vector(tenant_id, question, paid_by=paid_by)
+            asked, provider_asked = await _vector(tenant_id, question, paid_by=paid_by)
             if asked.vector is None:
                 return None
             result = await _search(tenant_id, question, caller_words, asked=asked)
@@ -224,7 +225,10 @@ async def _full(
         # The alarm is about callers kept waiting, and a replay has none.
         if paid_by is None and (asked.vector is not None or asked.failed):
             in_time = found and time.monotonic() - started <= FULL_SEARCH_S
-            _start(_note_meaning(in_time=in_time), kind="count")
+            # A vector we held is quick whatever the provider is: a question asked often would
+            # otherwise end the short wait, and the alarm, of a provider that is still down.
+            if provider_asked or not in_time:
+                _start(_note_meaning(in_time=in_time), kind="count")
 
 
 async def _words(tenant_id: UUID, question: str, caller_words: str) -> RetrievalResult:

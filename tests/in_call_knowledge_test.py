@@ -239,6 +239,34 @@ async def test_while_meaning_keeps_coming_late_a_caller_is_answered_by_the_words
     assert await in_call_knowledge._patience() == in_call_knowledge.FULL_SEARCH_S
 
 
+async def test_a_question_we_hold_the_meaning_of_says_nothing_of_the_provider(
+    meaning: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With Google down, one caller in five asking the price again made every other caller wait the
+    whole of the longer time for nothing, and no operator was ever told."""
+    raised: list[str] = []
+    monkeypatch.setattr(in_call_knowledge, "alert", lambda _stage, code, **_: raised.append(code))
+    await get_redis().delete(in_call_knowledge._MISSES_KEY)
+    t = await _tenant()
+    await turn_pip_on_for_tests(t.tenant_id)
+    await _teach(t.tenant_id, "Visits", "Leave your car behind the temple.", axis=0)
+
+    async def ask(question: str) -> None:
+        await in_call_knowledge.search_knowledge(tenant_id=t.tenant_id, question=question)
+        await _settled()
+
+    async def refused(*_: object, **__: object) -> QuestionVector:
+        return QuestionVector(vector=None, failed=True)
+
+    await ask("Any parking?")
+    monkeypatch.setattr(in_call_knowledge, "buy_question_vector", refused)
+    for n in range(in_call_knowledge.MISSES_BEFORE_ALARM):
+        await ask(f"Where do I leave my car {n}?")
+        await ask("Any parking?")
+    assert raised == ["in_call_meaning_search_failing"]
+    assert await in_call_knowledge._patience() == in_call_knowledge.LATE_SEARCH_S
+
+
 async def test_an_answer_ranked_without_its_meaning_is_not_kept() -> None:
     from apps.api.retrieval import cache
     from whyb_shared.retrieval import Passage, Provenance, RetrievalRequest, RetrievalResult
