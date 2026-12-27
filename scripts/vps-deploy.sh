@@ -55,6 +55,9 @@
 #   --web-build FILE      a .tar.gz of apps/web's build made in CI for this same commit;
 #                         the web step unpacks it instead of building here. Ignored, with a
 #                         warning, when it names another commit; the web is then built here.
+#   --build-only SHA      make that commit's image and stop: no pull, no swap. The deploy that
+#                         follows finds it and does not wait for a build. deploy.yml runs it
+#                         while GitHub builds the web.
 #   --dry-run             resolve and print the plan; touch nothing
 #   -h, --help            this text
 #
@@ -84,6 +87,9 @@ HEALTH_INTERVAL_S=${HEALTH_INTERVAL_S:-2}
 # container is "running" most of the time, so one look is not enough: every sample in this
 # window must show the SAME container running with RestartCount 0.
 SETTLE_S=${SETTLE_S:-30}
+
+# The free memory a second copy of a service asks for before a deploy starts one (`swap_beside`).
+STANDBY_MIN_AVAILABLE_MB=${STANDBY_MIN_AVAILABLE_MB:-500}
 
 # V8 heap ceiling, in MB, for each Node process of the web build. The production host has one
 # vCPU and 3.8GB, and the build runs beside the live api; a build that grows without bound
@@ -224,8 +230,9 @@ EXPECTED_SHA=""
 CHECKOUT_SHA=""
 SELECTED=()
 WEB_BUILD=""
+BUILD_ONLY=""
 
-usage() { sed -n '2,65p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,68p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -235,6 +242,10 @@ while [[ $# -gt 0 ]]; do
     --no-pull)      DO_PULL=0; shift ;;
     --expected-sha) EXPECTED_SHA=${2:?--expected-sha needs a value}; shift 2 ;;
     --web-build)    WEB_BUILD=${2:?--web-build needs a file}; shift 2 ;;
+    --build-only)
+      BUILD_ONLY=${2:?--build-only needs a commit}
+      [[ "$BUILD_ONLY" =~ ^[0-9a-f]{40}$ ]] || die "--build-only takes a whole commit sha, not '$BUILD_ONLY'"
+      shift 2 ;;
     --checkout)
       CHECKOUT_SHA=${2:?--checkout needs a value}
       # A COMMIT, never a ref. `--checkout main` would deploy whatever the branch points
@@ -997,14 +1008,41 @@ build_images() {
   # (DEPLOYMENT §10) and the OOM kills the runner, not the build, so it reads as a CI
   # infrastructure flake rather than as a memory ceiling.
   #
-  # All three services share one image (see Dockerfile), so in practice the first build
-  # populates the layer cache and the rest are near-instant. The loop exists so that a
-  # future split into per-service images does not need a new mechanism.
-  local service
+  # All four services share one image (see Dockerfile), so the first build makes it for the rest.
+  # A service that one day has an image of its own is still built: the question is asked of
+  # compose, not assumed.
+  local service image built=" "
   for service in "${services[@]}"; do
-    log "building $service"
+    image=$(compose config --images "$service" | head -n 1)
+    [[ "$built" == *" $image "* ]] && continue
+    log "building $image for $service"
     compose build "$service"
+    built+="$image "
   done
+}
+
+# The image of a commit before its deploy begins. From a copy of that commit's own files, because
+# the checkout still belongs to the release that is live: its compose file is read by hand
+# commands and its scripts by timers. The same context and Dockerfile as `compose build` uses
+# (`tests/deploy_no_gap_test.py`), so the deploy cannot tell which of the two made it.
+build_ahead() {
+  local sha=$1 ref="$IMAGE_REPO:${1:0:12}" last tree
+  step "build $ref ahead of its deploy"
+  git -C "$ROOT" fetch --quiet origin
+  git -C "$ROOT" cat-file -e "${sha}^{commit}" || die "$sha is not a commit of this repository"
+  if docker image inspect "$ref" >/dev/null 2>&1; then log "$ref already exists"; return 0; fi
+  last=$(last_deployed_sha)
+  if [[ -n "$last" ]] && ! git -C "$ROOT" diff --name-only "$last" "$sha" | components_for_paths \
+      | grep -E '^(api|voice-runtime|workers|workers-bulk)$' >/dev/null; then
+    log "nothing in that image changed since ${last:0:12}"
+    return 0
+  fi
+  reclaim_disk
+  tree=$(mktemp -d "$STATE_DIR/build-ahead.XXXXXX")
+  # shellcheck disable=SC2064  # the path as it is now
+  trap "rm -rf '$tree'" EXIT
+  git -C "$ROOT" archive "$sha" | tar -x -C "$tree"
+  docker build --tag "$ref" "$tree"
 }
 
 # The call loop's image, from its own lock and its own Dockerfile target.
@@ -1220,6 +1258,9 @@ health_url() {
     api)           printf 'http://127.0.0.1:8000/healthz' ;;
     voice-runtime) printf 'http://127.0.0.1:8100/healthz' ;;
     web)           printf 'http://127.0.0.1:3000/' ;;
+    api-standby)           printf 'http://127.0.0.1:8001/healthz' ;;
+    voice-runtime-standby) printf 'http://127.0.0.1:8101/healthz' ;;
+    web-standby)           printf 'http://127.0.0.1:3001/' ;;
     *)             return 1 ;;
   esac
 }
@@ -1292,14 +1333,166 @@ swap_service() {
   # would restart redis — and through it, everything else — for a single-service deploy.
   # With it, deploying `api` provably cannot restart the container answering live calls.
   #
-  # This is a RECREATE, not a blue/green rollout: compose stops the old container and
-  # starts the new one, so there is a gap of a few seconds. That is stated rather than
-  # hidden — see DEPLOYMENT §4b for the size of the gap, what absorbs it for each
-  # service, and why a third-party rollout plugin on the production host was not adopted
-  # without a decision-log entry.
+  # This is a RECREATE: compose stops the old container and starts the new one, 16 seconds without
+  # an api on the production host (27 Dec 2026). `swap_beside` is what fills them.
   compose up -d --no-deps "$service"
   wait_healthy "$service"
 }
+
+# --- no gap: the new release answers beside the live one while that one is replaced -----------
+#
+# nginx knows two addresses for the api, the receiver and the web, the second marked `backup`
+# (infra/nginx/whyb.conf.template). The new release starts on the second one, is proven healthy
+# there, takes the traffic, and only then is the live one replaced on its own address, which then
+# takes the traffic back. Two extra things follow: a release that cannot start is found while
+# nothing has been touched, and the live container ends its last requests with none arriving.
+#
+# Not the usual blue and green, where the two sides trade places for good: every health check,
+# runbook and older release knows these services by their first address.
+
+# The second address of a component, beside its first (`health_url` holds both).
+edge_ports() {
+  case "$1" in
+    api)           echo "8000 8001" ;;
+    voice-runtime) echo "8100 8101" ;;
+    web)           echo "3000 3001" ;;
+    *)             return 1 ;;
+  esac
+}
+
+# Does the nginx that is running know the second address, and does this release have something to
+# start on it? Not on the first deploy that brings the two, nor in a release from before them.
+edge_has_standby() {
+  local first second
+  case "$1" in
+    web) [[ -f "$ROOT/apps/web/ecosystem.standby.config.cjs" ]] || return 1 ;;
+    *)   grep -q "^  $1-standby:" "$ROOT/$COMPOSE_FILE" || return 1 ;;
+  esac
+  read -r first second <<<"$(edge_ports "$1")"
+  [[ -r "$NGINX_CONF_DIR/whyb-site.conf" ]] || return 1
+  grep -qE "^ *server 127\\.0\\.0\\.1:$first max_fails=0( backup)?;" "$NGINX_CONF_DIR/whyb-site.conf" \
+    && grep -qE "^ *server 127\\.0\\.0\\.1:$second max_fails=0( backup)?;" "$NGINX_CONF_DIR/whyb-site.conf"
+}
+
+# Is there room for a second copy? The api is 260 MB and the receiver 90 MB, for under a minute.
+room_for_standby() {
+  local available_kb
+  available_kb=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
+  (( available_kb >= STANDBY_MIN_AVAILABLE_MB * 1024 ))
+}
+
+can_run_beside() {
+  local component=$1
+  if ! edge_has_standby "$component"; then
+    log "no second address for $component in this release or in the running nginx: replaced in place"
+    return 1
+  fi
+  if ! room_for_standby; then
+    warn "under ${STANDBY_MIN_AVAILABLE_MB}MB of memory is free: $component is replaced in place"
+    return 1
+  fi
+}
+
+# point_edge first|second <component>...: which address nginx tries first. It edits the installed
+# file and nothing else, so a release's other nginx changes still arrive with its nginx step.
+# False when this account may not change nginx, or nginx refused. `backup` alone then keeps pages
+# and lists answering, but a POST can still be lost: Docker holds the port of a container that is
+# starting or stopping, so the request is sent before the refusal, and nginx never sends one twice.
+point_edge() {
+  local side=$1 component first second program="" site="$NGINX_CONF_DIR/whyb-site.conf"
+  local conf="$NGINX_STAGING_ROOT/conf.d" snippets="$NGINX_STAGING_ROOT/snippets"
+  shift
+  for component in "$@"; do
+    read -r first second <<<"$(edge_ports "$component")"
+    if [[ "$side" == second ]]; then read -r second first <<<"$first $second"; fi
+    program+="s/^( *server 127\\.0\\.0\\.1:$first max_fails=0)( backup)?;/\\1;/;"
+    program+="s/^( *server 127\\.0\\.0\\.1:$second max_fails=0)( backup)?;/\\1 backup;/;"
+  done
+  if cmp -s <(sed -E "$program" "$site") "$site"; then return 0; fi
+  if [[ "$NGINX_AUTO_RELOAD" != 1 || ! -w "$conf" || ! -w "$snippets" ]] \
+     || ! sudo -n -l "$NGINX_APPLY" >/dev/null 2>&1; then
+    return 1
+  fi
+  find "$conf" "$snippets" -maxdepth 1 -type f -delete
+  sed -E "$program" "$site" > "$conf/whyb-site.conf"
+  # The privileged script installs from both folders or from neither.
+  cp "$NGINX_SNIPPET_DIR/whyb-proxy.conf" "$snippets/"
+  sudo -n "$NGINX_APPLY" || return 1
+  # The workers nginx is retiring take a moment to stop accepting.
+  sleep 1
+}
+
+# What stands on the second address right now, for the way out of a deploy that fails.
+STANDBY_UP=()
+
+start_beside() {
+  local component
+  for component in "$@"; do
+    step "start $component beside the live one"
+    compose --profile standby up -d --no-deps "$component-standby"
+    STANDBY_UP+=("$component")
+  done
+}
+
+stop_beside() {
+  local component
+  # Not a reason to fail a release that is live: the next deploy takes away what is left.
+  for component in "$@"; do
+    compose --profile standby rm -sf "$component-standby" || warn "$component-standby is still there"
+  done
+  STANDBY_UP=()
+}
+
+# Before anything starts on the second address: whatever a deploy that died left behind. Where the
+# first address answers, it takes the traffic; where it does not, the second one is all there is,
+# so the first is brought up before the second is taken away.
+clear_old_standby() {
+  local component=$1
+  if ! curl -fsS --max-time 5 "$(health_url "$component")" >/dev/null 2>&1; then
+    [[ -n "$(compose --profile standby ps -q "$component-standby")" ]] || return 0
+    warn "$component-standby is what serves since a deploy that did not finish"
+    swap_service "$component"
+  fi
+  point_edge first "$component" || warn "nginx could not be told to try $component's first address first"
+  if [[ -n "$(compose --profile standby ps -aq "$component-standby")" ]]; then
+    stop_beside "$component"
+  fi
+}
+
+# The components are already on their second address (`start_beside`).
+swap_beside() {
+  local component
+  for component in "$@"; do
+    answers "$component-standby" || {
+      compose --profile standby logs --tail=60 "$component-standby" >&2
+      die "the new $component does not answer on its second address, so the live one was left alone
+     and still serves. Nothing that people reach was changed.
+     Its last lines are above. Then:  runbooks/deploy-failed.md §4"
+    }
+  done
+  point_edge second "$@" \
+    || warn "nginx was not told to prefer the second address; it takes it when the first fails"
+  STANDBY_SERVES=1
+  for component in "$@"; do swap_service "$component"; done
+  point_edge first "$@" || warn "nginx still tries the second address first; it falls back by itself"
+  STANDBY_SERVES=0
+  step "stop the second address"
+  stop_beside "$@"
+}
+
+# A deploy that fails takes its second copies away, unless they are what is serving.
+leave_no_standby() {
+  local code=$?
+  if (( code != 0 && ${#STANDBY_UP[@]} )); then
+    if (( STANDBY_SERVES )); then
+      warn "the site is served by ${STANDBY_UP[*]/%/-standby}, which runs the new release. LEAVE IT
+     RUNNING. The next deploy puts the traffic back (runbooks/deploy-failed.md §4)."
+    else
+      stop_beside "${STANDBY_UP[@]}"
+    fi
+  fi
+}
+STANDBY_SERVES=0
 
 # Which port each of `compose.voice.yml`'s two services answers on.
 voice_port() { if [[ "$1" == voice-a ]]; then echo 8200; else echo 8201; fi; }
@@ -1401,6 +1594,15 @@ deploy_web() {
     mkdir -p "$web/.next-build/static"
     cp -an "$web/.next/static/." "$web/.next-build/static/"
   fi
+  # Nobody waits for the web to start: the new build answers on the second address while the live
+  # process is replaced (`swap_beside` has the argument). Until it does, nothing is touched.
+  local beside=0
+  if can_run_beside web; then
+    # A live web that does not answer has nothing to protect, and a second one left by a deploy
+    # that died may be what serves: it is replaced in place then.
+    if curl -fsS --max-time 5 "$(health_url web)" >/dev/null 2>&1; then start_web_beside "$web"; fi
+    beside=1
+  fi
   if [[ -d "$web/.next" ]]; then mv "$web/.next" "$web/.next-prev"; fi
   mv "$web/.next-build" "$web/.next"
   if ! find "$web/.next/static" -type f -mtime +2 -delete; then
@@ -1419,7 +1621,15 @@ deploy_web() {
   #
   # `pm2 save` after a start so `pm2 startup`'s resurrect actually has a list to restore;
   # without it a host reboot brings the containers back and leaves the web tier down.
-  if pm2 describe whyb-web >/dev/null 2>&1; then
+  #
+  # With the new build answering beside it, the process is deleted and started again from its
+  # definition: a reload keeps the script and arguments it was first started with, so a change to
+  # ecosystem.config.cjs never reached the server.
+  if (( beside )) && pm2 describe whyb-web >/dev/null 2>&1; then
+    if ! { pm2 delete whyb-web && pm2 start "$web/ecosystem.config.cjs" --update-env && pm2 save; }; then
+      put_web_back "$web"
+    fi
+  elif pm2 describe whyb-web >/dev/null 2>&1; then
     # `--update-env` so a changed .env is actually picked up; without it pm2 re-executes
     # with the environment it was first started with, and an operator who rotated a key
     # watches the old one keep working.
@@ -1434,6 +1644,39 @@ deploy_web() {
   fi
   if ! answers web; then put_web_back "$web"; fi
   rm -rf "$web/.next-prev"
+  if (( beside )); then stop_web_beside "$web"; fi
+}
+
+# The new build on the second address, and the traffic with it. A build that does not answer
+# there stops the deploy with the live web untouched.
+start_web_beside() {
+  local web=$1
+  step "start the new web beside the live one"
+  point_edge first web || warn "nginx could not be told to try the web's first address first"
+  if pm2 describe whyb-web-standby >/dev/null 2>&1; then pm2 delete whyb-web-standby; fi
+  rm -rf "$web/.next-standby"
+  # Hard links: the same bytes under a second name, in no space and no time.
+  cp -al "$web/.next-build" "$web/.next-standby"
+  if ! pm2 start "$web/ecosystem.standby.config.cjs" --update-env || ! answers web-standby; then
+    pm2 logs whyb-web-standby --lines 60 --nostream >&2 || warn "pm2 has no log of it"
+    pm2 delete whyb-web-standby || warn "pm2 could not take whyb-web-standby away"
+    rm -rf "$web/.next-standby"
+    die "the new web build does not answer on its second address, so the live one was left alone
+     and still serves. Everything else in this deploy is live on the new release. The build that
+     failed is in $web/.next-build until the next deploy.
+     Its last lines are above. Then:  runbooks/deploy-failed.md §5"
+  fi
+  point_edge second web \
+    || warn "nginx was not told to prefer the second address; it takes it when the first fails"
+}
+
+stop_web_beside() {
+  local web=$1
+  point_edge first web || warn "nginx still tries the second address first; it falls back by itself"
+  if pm2 describe whyb-web-standby >/dev/null 2>&1; then
+    pm2 delete whyb-web-standby || warn "whyb-web-standby is still there; the next deploy takes it away"
+  fi
+  rm -rf "$web/.next-standby"
 }
 
 # The new web build does not answer, so every page of the site is down while the build that
@@ -1448,10 +1691,17 @@ put_web_back() {
   warn "the new web build did not come up; putting the previous one back"
   mv "$web/.next" "$web/.next-build"
   mv "$web/.next-prev" "$web/.next"
-  pm2 reload whyb-web --update-env || warn "pm2 refused the reload (above)"
+  # Not registered where the swap had deleted it to start it from its definition.
+  if pm2 describe whyb-web >/dev/null 2>&1; then
+    pm2 reload whyb-web --update-env || warn "pm2 refused the reload (above)"
+  else
+    pm2 start "$web/ecosystem.config.cjs" --update-env || warn "pm2 refused the start (above)"
+    pm2 save
+  fi
   answers web || die "neither the new web build nor the previous one answers at $(health_url web).
      The site is down. The new build is in $web/.next-build.
      $logs"
+  if pm2 describe whyb-web-standby >/dev/null 2>&1; then stop_web_beside "$web"; fi
   die "the new web build never came up, so the PREVIOUS one was put back and serves the site.
      Everything else in this deploy is live on the new release. The build that failed is in
      $web/.next-build until the next deploy.
@@ -1799,6 +2049,11 @@ if ! take_host_lock vps-deploy; then
      never the problem."
 fi
 
+if [[ -n "$BUILD_ONLY" ]]; then
+  build_ahead "$BUILD_ONLY"
+  exit 0
+fi
+
 preflight
 sync_checkout
 resolve_plan
@@ -1854,7 +2109,16 @@ fi
 
 # The two workers are swapped in the order above, then watched TOGETHER: the 30s each must
 # stay up is the same wait, and taking it one after the other cost 30s on every deploy that
-# carried both. A worker that dies still stops the deploy before api is touched.
+# carried both. The new api and receiver start on their second address inside the same wait, where
+# they take no traffic yet. A worker that dies still stops the deploy before a live one is touched.
+trap leave_no_standby EXIT
+beside=()
+for service in api voice-runtime; do
+  if in_plan "$service" && can_run_beside "$service"; then
+    clear_old_standby "$service"
+    beside+=("$service")
+  fi
+done
 settle=()
 for component in workers-bulk workers; do
   if in_plan "$component"; then
@@ -1863,9 +2127,13 @@ for component in workers-bulk workers; do
     settle+=("$component")
   fi
 done
+if (( ${#beside[@]} )); then start_beside "${beside[@]}"; fi
 if (( ${#settle[@]} )); then wait_settled "${settle[@]}"; fi
+if (( ${#beside[@]} )); then swap_beside "${beside[@]}"; fi
 for component in api voice-runtime; do
-  if in_plan "$component"; then swap_service "$component"; fi
+  if in_plan "$component" && [[ " ${beside[*]-} " != *" $component "* ]]; then
+    swap_service "$component"
+  fi
 done
 
 # After the api and the receiver it talks to. Each side ignores what it does not know in what it

@@ -91,6 +91,7 @@ apps/api/_ratchet_probe/
 outpero_onboarding_screenshots/
 .next-build/
 .next-prev/
+.next-standby/
 
 # The hearing test's recordings, transcripts and results: what real callers said.
 apps/voice-worker/hearing-test/

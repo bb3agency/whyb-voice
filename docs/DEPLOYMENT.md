@@ -531,14 +531,15 @@ permissions on the production host; the cost of avoiding that entirely is two li
 
 **The web is built on a GitHub runner, not on the host** (founder, 16 Nov 2026: deploys in
 one to two minutes). `next build` on the host took 4-5 minutes at the lowest priority beside
-live traffic. Three jobs now run: `web-env` (on the host) reads the `NEXT_PUBLIC_*` lines of
+live traffic. Four jobs now run: `web-env` (on the host) reads the `NEXT_PUBLIC_*` lines of
 `apps/web/.env.local`, which are inlined into every visitor's JavaScript and so are not
 secret, and passes nothing if the file holds any other key; `web-build` (GitHub runner,
 actions pinned to commits as in CI) builds this commit with lint and type checks skipped
 (CI's frontend job runs them) and uploads it; `deploy` (on the host) fetches it through the
 REST API and runs `vps-deploy.sh --web-build <tgz>`, which uses it only if it names this
 exact commit. Any failure in the first two, or a rollback, leaves the host building the web
-itself as before. Either way the build is made in `apps/web/.next-build` and swapped in for
+itself as before. A fourth job, `image` (on the host, `vps-deploy.sh --build-only <sha>`), makes the
+server image meanwhile, so the deploy finds it made; that was 49 seconds of waiting. Either way the build is made in `apps/web/.next-build` and swapped in for
 `.next` by two renames, keeping the last build's static files for two days, so the live
 site never serves a half-written build (the blank pages of 15-16 Nov 2026).
 
@@ -994,18 +995,37 @@ confused: only a clean `3` skips, and anything else stops the deploy, because gu
 "rollback" on a forward deploy would swap new code onto an old schema — the one direction
 rule 8 does not protect.
 
-### 4b. The swap is low-downtime, not zero-downtime — and what absorbs the gap
+### 4b. What a deploy costs the people using the product, and what absorbs it
 
-`compose up -d --no-deps <service>` **recreates** the container: the old one stops, the new
-one starts. That is a gap of a few seconds per service, and the honest thing is to name it
-rather than to claim a rollout mechanism this repo does not have.
+`compose up -d --no-deps <service>` **recreates** a container: the old one stops, the new one
+starts. On the production host that was 16 seconds without an api, 6 without the receiver and 10
+without the web on every deploy (run 52055638982, 27 Dec 2026). Since that day the three are
+replaced with the new release already answering beside them (`swap_beside` and `start_web_beside`
+in `vps-deploy.sh`):
+
+1. The new release starts on a second address (api 8001, voice-runtime 8101, web 3001) while the
+   deploy watches the workers, and must answer there. **A release that cannot start stops the
+   deploy here, with the live one untouched.**
+2. nginx, which knows both addresses, is told to try the second one first: the word `backup` moves
+   from one `server` line to the other in the installed file, through `whyb-nginx-apply`.
+3. The live container finishes what it holds and is replaced on its own address.
+4. nginx is told to try the first address again, and the second copy is taken away.
+
+The second copies need about 350 MB for under a minute; with less than `STANDBY_MIN_AVAILABLE_MB`
+(500) free, on the first deploy that brings the nginx lines, or after a rollback to a release from
+before them, the service is replaced in place as before. **Without `NGINX_AUTO_RELOAD=1`** (a hand
+deploy that does not set it) step 2 is left out: pages and lists still answer, because nginx takes
+the second address when the first fails, but a POST that meets a container just starting is a 502.
+
+The addresses of the live services do not change, so every check, runbook and older release finds
+them where they were. That is why this is not the usual blue and green, where the sides trade
+places for good.
 
 What is done about it:
 
 - **Order.** workers-bulk, then workers (no reader waits on them; a job landing in their
   gap sits in Redis, and the bulk queue has a reader before a new api routes jobs onto it),
-  then api, then **voice-runtime last** — its gap is the only one that costs a call, so it
-  is the shortest-lived and the last thing to happen. The bulk worker goes FIRST because the
+  then api, then **voice-runtime last** — a gap there is the only one that costs a call. The bulk worker goes FIRST because the
   new main worker's outbox dispatcher publishes at startup, and an old bulk worker fails a
   job it lacks as "function not found" with no retry (L5-01, 5 Nov 2026); the dispatcher
   also holds a bulk job until every live bulk worker advertises it
@@ -1026,12 +1046,9 @@ What is done about it:
   guarantee either way); the reconciliation poller recovers it on a 10-minute
   tick regardless, which is why the gap is survivable under either reading. Leads appear late, not never. This is the same net OPERATIONS §5 leans on.
 
-**Rejected: a blue/green rollout plugin** (`docker rollout` and friends — scale to two,
-wait for healthy, drop the old). It is the right shape and it would close the gap, but it
-is a third-party CLI plugin installed on the production host, which is a supply-chain
-surface (hard rule 9) and a new deployable-shaped dependency. Adopting one needs a
-decision-log entry, not a line in a script. Until then the gap is measured at the first
-attended deploy and recorded here.
+**Rejected: a blue/green rollout plugin** (`docker rollout` and friends). It does the same with a
+third-party program on the production host, which is a supply-chain surface (hard rule 9); two
+compose services, two nginx lines and the script do it with what is already there.
 
 ### 4c. How voice-runtime stays decoupled from api (hard rule 3)
 

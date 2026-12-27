@@ -92,6 +92,7 @@ dump.rdb
 *.pdf
 apps/web/.next-build
 apps/web/.next-prev
+apps/web/.next-standby
 apps/voice-worker/voice_worker_tests
 
 # The hearing test's recordings, transcripts and results: what real callers said.

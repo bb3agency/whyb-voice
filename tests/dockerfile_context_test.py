@@ -117,3 +117,25 @@ def test_the_exclusion_check_actually_detects_an_excluded_path() -> None:
         "runbooks is excluded again — the admin copilot's search_runbooks tool reads it at "
         "runtime and the deploy fails at COPY without it"
     )
+
+
+def test_a_deploy_writes_its_own_code_and_not_the_virtualenv_again() -> None:
+    """The virtualenv (about 200 MB) comes from a stage that sees only the lockfile and the
+    manifests, so a code change leaves its layer alone; our code arrives after it, compiled,
+    because a read-only container that may not write bytecode compiles it on every start."""
+    text = (REPO / "Dockerfile").read_text(encoding="utf-8")
+    stages = re.split(r"^FROM \S+ AS (\w+)$", text, flags=re.MULTILINE)
+    body = dict(zip(stages[1::2], stages[2::2], strict=True))
+    from_context = [
+        source
+        for line in body["builder"].splitlines()
+        if line.startswith("COPY ") and not _FROM_ANOTHER_STAGE.match(line)
+        for source in line.split()[1:-1]
+    ]
+    assert from_context, "the builder stage copies nothing, so this checks nothing"
+    assert all(source.endswith(("pyproject.toml", "uv.lock")) for source in from_context), (
+        from_context
+    )
+    assert re.search(r"^RUN python -m compileall ", body["code"], re.MULTILINE)
+    copied = re.findall(r"^COPY --from=(\w+) ", body["runtime"], re.MULTILINE)
+    assert copied == ["builder", "code"], copied
