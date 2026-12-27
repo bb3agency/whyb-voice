@@ -54,7 +54,7 @@ from apps.api.analytics.schemas import (
     TimelineDayOut,
     TimelineOut,
 )
-from apps.api.billing.history import spend_series
+from apps.api.billing.history import spend_series, spent_between
 from apps.api.billing.plans import IST
 from apps.api.core.errors import ProblemError
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL, GOAL_BAND
@@ -642,15 +642,13 @@ async def stats(
     )
     spend: list[StatsMetricOut] = []
     if withheld is None and tenant_id is not None:
-        spent_now = await spend_series(
-            session, tenant_id=tenant_id, start=window.start, end=window.end
+        spent_now = await spent_between(
+            session, tenant_id=tenant_id, start=window.start_at, end=window.end_at
         )
-        spent_then = await spend_series(
-            session, tenant_id=tenant_id, start=before.start, end=before.end
+        spent_then = await spent_between(
+            session, tenant_id=tenant_id, start=before.start_at, end=before.end_at
         )
-        spend.append(
-            _metric("spent_inr", spent_now.spent_inr, spent_then.spent_inr, higher_is_better=False)
-        )
+        spend.append(_metric("spent_inr", spent_now, spent_then, higher_is_better=False))
 
     def count(value: int) -> Decimal:
         return Decimal(value)

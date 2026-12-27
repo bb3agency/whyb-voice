@@ -42,7 +42,7 @@ from whyb_shared.languages import find_language
 
 from apps.api.agents.call_outcomes import account_outcomes, outcome_lead_move, outcomes_in_use
 from apps.api.agents.lead_fields import MAX_JOBS
-from apps.api.billing.history import spend_series
+from apps.api.billing.history import spent_between
 from apps.api.billing.plans import IST
 from apps.api.billing.rates import CLIENT_PULSE_SECONDS
 from apps.api.billing.service import to_paise
@@ -391,9 +391,13 @@ async def cost_window(
     session: AsyncSession, *, tenant_id: UUID, days: int, today: date
 ) -> CostWindowOut:
     start = today - timedelta(days=days - 1)
-    series = await spend_series(session, tenant_id=tenant_id, start=start, end=today)
+    spent = await spent_between(
+        session,
+        tenant_id=tenant_id,
+        start=_ist_midnight(start),
+        end=_ist_midnight(today + timedelta(days=1)),
+    )
     counts = await result_counts(session, start=start, end=today)
-    spent = series.spent_inr
     return CostWindowOut(
         days=days,
         from_date=start,
