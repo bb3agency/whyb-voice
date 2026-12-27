@@ -24,6 +24,10 @@ Each line is `<utc> <sha> image=<ref> migrations=<applied|skipped-rollback|none>
 the image ref is the artefact you can roll back onto without a rebuild, and the migration
 verdict answers "did that deploy move the schema?" without reading anything else.
 
+**A change to `scripts/vps-deploy.sh` counts from the deploy after the one that brings it.** The
+script moves the checkout while it runs and goes on as it was, so a mend of the script itself is
+seen, and can be judged, one deploy later.
+
 **Use `-f compose.prod.yml`, always.** A bare `docker compose` in that directory picks
 `docker-compose.yml`, which is the DEV file. It declares its own project name
 (`whyb-dev`) so it can no longer collide with the production project, but it also
