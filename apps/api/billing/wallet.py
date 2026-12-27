@@ -73,7 +73,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.billing.ai_quota import OVERAGE_META_KIND
 from apps.api.billing.credit_expiry import CREDIT_EXPIRY_META_KIND
 from apps.api.billing.engine_minutes import client_voice_tier
-from apps.api.billing.lots import read_open_lots
+from apps.api.billing.lots import OpenLot, read_open_lots
 from apps.api.billing.lots import runway as lot_runway
 from apps.api.billing.number_rental import RENTAL_CHARGE_META_KIND
 from apps.api.billing.rates import VOICE_TIERS, VoiceTier, voice_tier_label
@@ -720,7 +720,9 @@ async def mark_window(
     )
 
 
-async def tier_minutes(session: AsyncSession, *, tenant_id: UUID) -> tuple[TierMinutes, ...]:
+async def tier_minutes(
+    session: AsyncSession, *, tenant_id: UUID, lots: Sequence[OpenLot] | None = None
+) -> tuple[TierMinutes, ...]:
     """The runway pair, labelled for a client. THE ONE PLACE it is composed.
 
     Public, and read by both surfaces that quote a client minutes: this module's own
@@ -734,7 +736,7 @@ async def tier_minutes(session: AsyncSession, *, tenant_id: UUID) -> tuple[TierM
     to that tuple then appears on this screen without a second edit, which is the property
     that keeps the picker, the wallet and the alert quoting the same set of qualities.
     """
-    minutes = await lot_runway(session, tenant_id=tenant_id)
+    minutes = await lot_runway(session, tenant_id=tenant_id, lots=lots)
     return tuple(
         TierMinutes(
             voice_tier=tier,

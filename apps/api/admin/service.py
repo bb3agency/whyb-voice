@@ -44,7 +44,12 @@ from apps.api.core.logging import get_logger
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL
 from apps.api.db.base import uuid7
 from apps.api.db.like import contains_pattern
-from apps.api.db.session import admin_session, tenant_session
+from apps.api.db.session import (
+    admin_session,
+    enter_tenant,
+    tenant_session,
+    untenanted_session,
+)
 from apps.api.tenancy.business_copy import queue_generation
 from apps.api.tenancy.lifecycle import assert_account_open
 from apps.api.tenancy.models import DEFAULT_PLAN_TIER as _DEFAULT_PLAN_TIER
@@ -1254,9 +1259,10 @@ async def tenant_overview(
     ).all()
 
     overview: list[dict[str, Any]] = []
-    for org in directory:
-        tenant_id = org[0]
-        async with tenant_session(tenant_id) as scoped:
+    async with untenanted_session() as scoped:
+        for org in directory:
+            tenant_id = org[0]
+            await enter_tenant(scoped, tenant_id)
             counts = (
                 await scoped.execute(
                     text(
@@ -1320,36 +1326,36 @@ async def tenant_overview(
                 if with_credit and org[5] in PREPAID_TIERS
                 else _NO_CREDIT
             )
-        overview.append(
-            {
-                "id": tenant_id,
-                "name": org[1],
-                "slug": org[2],
-                "status": org[3],
-                "vertical_template": org[4],
-                # WHICH BILLING MOTION, on the roster (D-521). It was selected here for
-                # the hold pre-filter and thrown away, so the console could not show it —
-                # survivable while `managed` was the silent default and every account was
-                # the same, and not survivable now that `prepaid` is the default and
-                # `managed` is a deliberate exception: an operator has to be able to SEE
-                # which clients are invoiced before deciding anything about one.
-                "plan_tier": org[5],
-                # What the default sort ("recent") orders by. Without it on the row, a
-                # newest-first list reads as unsorted against the columns it does show.
-                "created_at": org[6],
-                "live_agents": int(counts[0] or 0) if counts else 0,
-                "calls_7d": int(counts[1] or 0) if counts else 0,
-                "leads": int(counts[2] or 0) if counts else 0,
-                "last_call_at": counts[3] if counts else None,
-                "capped": capped,
-                # Which human-action gates hold this client, in the gates' own rule
-                # names. Empty, always, for every client an operator created — both
-                # controls are about unattended signups (D-521 split that question from
-                # the billing one, so `prepaid` is outside them too).
-                "holds": list(holds.rules),
-                **credit,
-            }
-        )
+            overview.append(
+                {
+                    "id": tenant_id,
+                    "name": org[1],
+                    "slug": org[2],
+                    "status": org[3],
+                    "vertical_template": org[4],
+                    # WHICH BILLING MOTION, on the roster (D-521). It was selected here for
+                    # the hold pre-filter and thrown away, so the console could not show it —
+                    # survivable while `managed` was the silent default and every account was
+                    # the same, and not survivable now that `prepaid` is the default and
+                    # `managed` is a deliberate exception: an operator has to be able to SEE
+                    # which clients are invoiced before deciding anything about one.
+                    "plan_tier": org[5],
+                    # What the default sort ("recent") orders by. Without it on the row, a
+                    # newest-first list reads as unsorted against the columns it does show.
+                    "created_at": org[6],
+                    "live_agents": int(counts[0] or 0) if counts else 0,
+                    "calls_7d": int(counts[1] or 0) if counts else 0,
+                    "leads": int(counts[2] or 0) if counts else 0,
+                    "last_call_at": counts[3] if counts else None,
+                    "capped": capped,
+                    # Which human-action gates hold this client, in the gates' own rule
+                    # names. Empty, always, for every client an operator created — both
+                    # controls are about unattended signups (D-521 split that question from
+                    # the billing one, so `prepaid` is outside them too).
+                    "holds": list(holds.rules),
+                    **credit,
+                }
+            )
     return overview
 
 
@@ -1372,13 +1378,11 @@ async def _directory_credit(session: AsyncSession, *, tenant_id: UUID) -> dict[s
     balance = await get_balance(session, tenant_id=tenant_id)
     trial = await read_trial(session, tenant_id=tenant_id)
     on_trial = trial is not None and trial.is_active(at=datetime.now(UTC))
-    minutes = None if on_trial else await tier_minutes(session, tenant_id=tenant_id)
+    lots = await read_open_lots(session, tenant_id=tenant_id)
+    minutes = None if on_trial else await tier_minutes(session, tenant_id=tenant_id, lots=lots)
     # Minutes are summed pack by pack, so a balance held in no pack (an opening credit
     # written straight to the ledger) shows as rupees with zero minutes. Said, not hidden.
-    in_packs = sum(
-        (lot.credits_remaining for lot in await read_open_lots(session, tenant_id=tenant_id)),
-        Decimal("0"),
-    )
+    in_packs = sum((lot.credits_remaining for lot in lots), Decimal("0"))
     unpacked = balance.amount_inr - in_packs
     return {
         "credit_unpacked_inr": to_paise(unpacked) if unpacked > 0 else None,
