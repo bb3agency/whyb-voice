@@ -17,6 +17,7 @@ import pytest
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import admin_session, tenant_session
+from apps.api.ops import reply_times
 from apps.api.ops.reply_times import (
     MAX_WORST_CALLS,
     P90_MIN_CALLS,
@@ -473,6 +474,27 @@ async def test_the_scan_carries_each_calls_timeline_into_the_split() -> None:
         if r.tenant_id == tenant.tenant_id and r.turn_detection == "ear"
     )
     assert (row.turns_timed, row.answer_ms, row.ear_check_ms) == (2, 1200.0, 100.0)
+
+
+async def test_a_window_over_the_ceiling_is_its_newest_calls_and_says_so(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Other suites leave calls here, later than any date of ours, so these stand at the window's
+    far end and the ceiling is one below everything in it."""
+    tenant = await _tenant()
+    oldest = datetime.now(UTC) - timedelta(hours=23, minutes=55)
+    for minutes, answer in ((0, 9000), (1, 1100), (2, 1100), (3, 1100)):
+        await _call(tenant, _quality(answer, answer), started=oldest + timedelta(minutes=minutes))
+    whole = await _report()
+    assert whole.complete and _client(whole, tenant).answer_worst_ms == 9100.0
+    monkeypatch.setattr(reply_times, "MAX_CALLS", whole.overall.calls - 1)
+    monkeypatch.setattr(reply_times, "_ROWS_AT_ONCE", 2)
+
+    report = await _report()
+
+    assert report.complete is False
+    row = _client(report, tenant)
+    assert (row.calls, row.answer_worst_ms) == (3, 1200.0), "the oldest call was not left out"
 
 
 async def test_the_providers_own_timings_reach_the_report_from_the_stored_quality() -> None:
