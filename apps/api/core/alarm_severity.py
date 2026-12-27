@@ -824,6 +824,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # The process that runs every cron has stopped: no campaign call, no lead, no email, and
     # nothing else that could say so. Seen by the api (`reliability/workers_beat`).
     "background_jobs_stopped": "page",
+    # The same stop, before it comes: a full Redis refuses the writes every job begins with.
+    "redis_nearly_full": "page",
     # Bulk work held because no live bulk worker runs it (L5-01): a document read or a walk
     # a client is waiting on does not start until a person brings the worker back.
     "outbox_bulk_consumer_missing": "page",

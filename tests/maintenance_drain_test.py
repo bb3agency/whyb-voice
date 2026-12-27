@@ -230,6 +230,37 @@ async def test_the_probe_runs_and_reports_a_complete_walk() -> None:
     assert in_flight.calls >= 0 and in_flight.jobs >= 0
 
 
+async def test_a_delivery_nobody_is_working_on_does_not_hold_the_window() -> None:
+    """Its worker was killed or its job lost: no window may wait for it. One in hand counts."""
+    probe = f"drain-{uuid.uuid4().hex}"
+
+    async def _deliver(status: str, minutes_ago: int) -> None:
+        async with untenanted_session() as session:
+            await session.execute(
+                text(
+                    "INSERT INTO webhook_inbox_events (id, provider, event_key, payload_hash, "
+                    "status, updated_at, enqueued_at) SELECT gen_random_uuid(), :probe, "
+                    "gen_random_uuid()::text, 'x', :status, at, at "
+                    "FROM (SELECT now() - make_interval(mins => :ago) AS at) t"
+                ),
+                {"probe": probe, "status": status, "ago": minutes_ago},
+            )
+
+    try:
+        before = (await probe_in_flight()).jobs
+        await _deliver("enqueued", 61)
+        await _deliver("processing", 11)
+        assert (await probe_in_flight()).jobs == before
+        await _deliver("enqueued", 5)
+        await _deliver("processing", 1)
+        assert (await probe_in_flight()).jobs == before + 2
+    finally:
+        async with untenanted_session() as session:
+            await session.execute(
+                text("DELETE FROM webhook_inbox_events WHERE provider = :probe"), {"probe": probe}
+            )
+
+
 async def test_the_recorded_probe_is_what_the_console_reads() -> None:
     """The screen and the decision read ONE measurement. An operator forcing a window on
     numbers taken by a different code path is the failure mode this shares-one-row design
