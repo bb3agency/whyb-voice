@@ -23,6 +23,7 @@ const PERSON = {
   last_attempt_at: "2026-11-16T05:00:00Z",
   next_attempt_at: null,
   will_retry: false,
+  number_gone: false,
   call_id: "0192f0aa-8888-7000-8000-000000000001",
   goal_reached: null,
   goal_reason: null,

@@ -3341,6 +3341,7 @@ const CLIENT_SCREENS: Screen[] = [
             last_attempt_at: "2026-10-14T05:00:00Z",
             included: true,
             will_retry: false,
+            number_gone: false,
             next_attempt_at: null,
             call_id: "call-1",
           },

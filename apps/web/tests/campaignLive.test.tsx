@@ -54,6 +54,7 @@ const ON_CALL_PERSON = {
   last_attempt_at: "2026-10-14T05:00:00Z",
   included: true,
   will_retry: false,
+  number_gone: false,
   next_attempt_at: null,
   call_id: "call-77",
 };
