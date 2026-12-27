@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import { ToastProvider } from "@/components/arc/toast";
@@ -327,6 +327,10 @@ function rowText(name: string): string {
 
 // A row of the page remembers being open; each test starts on a page nobody has touched.
 beforeEach(() => window.localStorage.clear());
+
+// The page prints a day of another year with its year, so the clock stands in the fixtures' own.
+beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2026-12-20T06:00:00Z") }));
+afterEach(() => void vi.useRealTimers());
 
 async function menu(title: string): Promise<HTMLElement> {
   const button = within(row(title)).getByRole("button", { name: `More actions for ${title}` });

@@ -29,6 +29,7 @@ from tests.spend_attribution_test import (
 from tests.spend_attribution_test import _tenant as _spend_tenant
 from tests.spend_caps_test import _call_row, _plan, _snapshot, _spend_state
 from tests.spend_caps_test import _tenant as _cap_tenant
+from tests.this_month import minute_inside
 
 
 async def _open_trial(tenant_id: UUID, *, started: datetime) -> None:
@@ -78,10 +79,11 @@ async def test_a_trial_month_is_trial_cost_not_a_negative_margin() -> None:
 async def test_a_month_mixing_trial_and_paid_calls_splits_the_cost() -> None:
     tenant_id, agent_id = await _spend_tenant(monthly_fee=None)
     now = datetime.now(UTC)
+    m = minute_inside(now, back=10)
     paid_call = await _metered_call(
-        tenant_id, agent_id, seconds=60, unit_cost="0.1000", at=now - timedelta(minutes=3)
+        tenant_id, agent_id, seconds=60, unit_cost="0.1000", at=now - 3 * m
     )
-    await _open_trial(tenant_id, started=now - timedelta(minutes=2))
+    await _open_trial(tenant_id, started=now - 2 * m)
     trial_call = await _metered_call(tenant_id, agent_id, seconds=120, unit_cost="0.1000")
 
     async with tenant_session(tenant_id) as session:
@@ -292,17 +294,16 @@ async def test_the_margin_counts_a_converted_trials_calls_like_its_cost() -> Non
 
     tenant_id, agent_id = await _spend_tenant(monthly_fee=None)
     now = datetime.now(UTC)
-    await _open_trial(tenant_id, started=now - timedelta(minutes=10))
-    await _metered_call(
-        tenant_id, agent_id, seconds=120, unit_cost="0.1000", at=now - timedelta(minutes=8)
-    )
+    m = minute_inside(now, back=10)
+    await _open_trial(tenant_id, started=now - 10 * m)
+    await _metered_call(tenant_id, agent_id, seconds=120, unit_cost="0.1000", at=now - 8 * m)
     async with tenant_session(tenant_id) as session:
         await end_trial(
             session,
             tenant_id=tenant_id,
             outcome=TRIAL_CONVERTED,
             reason="paid",
-            at=now - timedelta(minutes=5),
+            at=now - 5 * m,
         )
     await _metered_call(tenant_id, agent_id, seconds=60, unit_cost="0.1000")
 

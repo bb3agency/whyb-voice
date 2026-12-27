@@ -98,7 +98,7 @@ async def queue(
                 _on_slot(
                     slot,
                     "WITH prev AS (SELECT {state} AS state, {dead} AS dead "
-                    "  FROM {table} WHERE id = :rid AND {gone} IS NULL FOR UPDATE) "
+                    "  FROM {table} WHERE id = :rid AND {gone} IS NULL FOR NO KEY UPDATE) "
                     "UPDATE {table} r SET {state} = 'queued', {at} = now() FROM prev "
                     "WHERE r.id = :rid AND (prev.state IS DISTINCT FROM 'queued' OR prev.dead) "
                     "RETURNING prev.state, prev.dead",

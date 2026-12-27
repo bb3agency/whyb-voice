@@ -44,6 +44,7 @@ import {
   type KycRecordIn,
 } from "./kyc";
 import type { components } from "./schema";
+import { serverNow } from "@/lib/serverClock";
 
 type Schemas = components["schemas"];
 
@@ -450,7 +451,7 @@ function impersonationGrant(slug: string): GrantSource {
         grantCache.set(slug, cached);
       }
     }
-    if (cached && cached.expiresAtMs - Date.now() > GRANT_REFRESH_MARGIN_MS) {
+    if (cached && cached.expiresAtMs - serverNow() > GRANT_REFRESH_MARGIN_MS) {
       return (await cached.pending).grant;
     }
     // Installed BEFORE the first await, so concurrent callers see this entry rather

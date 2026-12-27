@@ -23,6 +23,7 @@ from apps.api.ops.balance_reading import (
     Left,
     Levels,
     Spent,
+    _filled_on,
     _period,
     judge,
     start_of,
@@ -159,8 +160,11 @@ def test_a_monthly_allowance_is_counted_from_the_day_it_was_last_filled() -> Non
     since, used, resets = _period(typed, date(2026, 10, 25))
     assert (used, resets) == (Decimal(40), date(2026, 10, 31))
     since, used, resets = _period(typed, date(2026, 12, 20))
-    assert (used, resets) == (Decimal(0), date(2026, 12, 30))
-    assert since.date() == date(2026, 11, 30)
+    assert (used, resets) == (Decimal(0), date(2026, 12, 31))
+    assert since.date() == _filled_on(typed, since, resets) == date(2026, 11, 30)
+    # A short month moves only itself: the month after is on the 31st again.
+    since, used, resets = _period(typed, date(2027, 3, 1))
+    assert (since.date(), resets) == (date(2027, 2, 28), date(2027, 3, 31))
 
 
 async def _spent_on(rows: list[tuple[str, str, str, dict[str, str]]]) -> Spent:

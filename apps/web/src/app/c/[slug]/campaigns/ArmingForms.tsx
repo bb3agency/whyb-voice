@@ -11,9 +11,10 @@ import { RepeatFields, StartAtFields } from "./ScheduleFields";
 import { FireTimeRefusal } from "./scheduleCopy";
 import { Why } from "@/components/why";
 import type { ScheduleFormState } from "./campaignForm";
+import { serverNow } from "@/lib/serverClock";
 
 /** Said under the start date when the chosen moment cannot be armed; `null` when it can. */
-export function startProblem(startIso: string | null, startDate: string, now = Date.now()): string | null {
+export function startProblem(startIso: string | null, startDate: string, now = serverNow()): string | null {
   if (!startDate) return "Choose the day it should start.";
   if (!startIso) return "Choose the time it should start.";
   if (new Date(startIso).getTime() <= now) return "Choose a time that has not passed yet.";

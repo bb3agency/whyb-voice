@@ -1,4 +1,5 @@
 import { formatIST } from "@/components/ui";
+import { serverNow } from "@/lib/serverClock";
 
 const DAY_MS = 86_400_000;
 const IST = "Asia/Kolkata";
@@ -13,7 +14,7 @@ const dayIn = (at: Date) => at.toLocaleDateString("en-CA", { timeZone: IST });
  * the day, with its year once that is not this one. India time. `formatIST` says it in full, and a row
  * that prints this carries the full one as its tooltip.
  */
-export function shortWhen(value: string | null | undefined, now: Date = new Date()): string {
+export function shortWhen(value: string | null | undefined, now: Date = new Date(serverNow())): string {
   const at = value ? new Date(value) : null;
   if (!at || Number.isNaN(at.getTime())) return formatIST(value);
   const day = dayIn(at);
@@ -28,7 +29,7 @@ export function shortWhen(value: string | null | undefined, now: Date = new Date
 }
 
 /** The hour of a day `shortWhen` names; null where that already is the hour. India time. */
-export function hourOf(value: string | null | undefined, now: Date = new Date()): string | null {
+export function hourOf(value: string | null | undefined, now: Date = new Date(serverNow())): string | null {
   const at = value ? new Date(value) : null;
   if (!at || Number.isNaN(at.getTime()) || dayIn(at) === dayIn(now)) return null;
   return clockIn(at);

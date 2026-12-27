@@ -16,6 +16,7 @@ import { AUTH_MODE_ENV, IS_PRODUCTION_BUILD } from "@/lib/authn/mode";
 import { createSseParser, type SseEvent } from "@/lib/copilot/sse";
 
 import type { components } from "./schema";
+import { noteServerTime } from "@/lib/serverClock";
 
 export const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
@@ -920,6 +921,7 @@ export async function openEventStream(
     } finally {
       clearTimeout(headersTimer);
     }
+    noteServerTime(response);
     if (!response.ok) throw await refusalFrom(session, response, method);
     if (response.body === null) return;
 
@@ -1182,6 +1184,7 @@ async function sendRequest<T>(
       );
     }
 
+    noteServerTime(response);
     if (!response.ok) throw await refusalFrom(session, response, reads ? "GET" : method);
     try {
       if (responseType === "blob") return (await response.blob()) as T;

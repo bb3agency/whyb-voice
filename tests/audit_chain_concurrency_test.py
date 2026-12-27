@@ -426,3 +426,46 @@ async def test_the_report_cap_bounds_what_is_listed_and_never_what_is_counted() 
             )
         ).scalar()
     assert left_behind == 0, "the sabotage must not survive the test that used it"
+
+
+async def test_a_clock_that_steps_back_does_not_fork_the_chain() -> None:
+    """An entry written after the database's clock was set back is still the newest, so the next
+    one chains onto it and not onto the entry both would have found."""
+    marker = f"audit.clock.{uuid.uuid4().hex[:8]}"
+    ahead_id = uuid7()
+    payload = {"id": str(ahead_id), "actor_type": "system", "action": f"{marker}.ahead"}
+    with pytest.raises(_AbortError):
+        async with untenanted_session() as session:
+            await lock_chain(session)
+            # The last entry written before the correction, dated ten minutes from now.
+            head = (
+                await session.execute(
+                    text("SELECT entry_hash FROM audit_log ORDER BY at DESC, id DESC LIMIT 1")
+                )
+            ).scalar()
+            await session.execute(
+                text(
+                    "INSERT INTO audit_log (id, actor_type, action, at, prev_hash, entry_hash, "
+                    "created_at) VALUES (:id, 'system', :a, clock_timestamp() "
+                    "+ interval '10 minutes', :prev, :hash, clock_timestamp())"
+                ),
+                {
+                    "id": ahead_id,
+                    "a": f"{marker}.ahead",
+                    "prev": str(head or GENESIS),
+                    "hash": _entry_hash(str(head or GENESIS), payload, _active_key()),
+                },
+            )
+            for step in ("first", "second"):
+                await write_audit(session, action=f"{marker}.{step}", actor_type="system")
+            rows = (
+                await session.execute(
+                    text(
+                        "SELECT prev_hash, entry_hash FROM audit_log WHERE action LIKE :like "
+                        "ORDER BY at ASC, id ASC"
+                    ),
+                    {"like": f"{marker}.%"},
+                )
+            ).all()
+            assert [row[0] for row in rows[1:]] == [row[1] for row in rows[:-1]]
+            raise _AbortError

@@ -70,7 +70,7 @@ DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 
 #: The latest closing time an hours box takes: the end of the day.
-_UNTIL_MIDNIGHT = time(23, 59)
+UNTIL_MIDNIGHT = time(23, 59)
 
 
 def _window(raw: Any) -> tuple[time, time] | None:
@@ -107,7 +107,7 @@ def _covers(window: tuple[time, time], at: time, *, from_previous_day: bool) -> 
         return spans_midnight and at < closes
     if spans_midnight:
         return at >= opens
-    return opens <= at and (at < closes or closes == _UNTIL_MIDNIGHT)
+    return opens <= at and (at < closes or closes == UNTIL_MIDNIGHT)
 
 
 def is_after_hours(business_hours: Mapping[str, Any] | None, at: datetime) -> bool | None:
@@ -191,4 +191,4 @@ async def count_after_hours_calls(session: AsyncSession, *, since: datetime) -> 
 #: One day's stored window, for a reader outside this module (`ingest.lead_policy`).
 day_window = _window
 
-__all__ = ["DAYS", "count_after_hours_calls", "day_window", "is_after_hours"]
+__all__ = ["DAYS", "UNTIL_MIDNIGHT", "count_after_hours_calls", "day_window", "is_after_hours"]

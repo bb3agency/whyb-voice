@@ -21,6 +21,7 @@ import { callResult } from "@/lib/resultTone";
 import { HOME } from "./_ui/copy";
 import { CallPreview, TestCallTag, callAt, isLive, wayWord } from "./calls/callColumns";
 import { HOME_ROW, HOME_ROW_LINK, HomeRows } from "./homeRows";
+import { serverNow } from "@/lib/serverClock";
 
 /**
  * The six most recent calls, one line each: which way, who, how it ended, what it cost (for a role
@@ -105,7 +106,7 @@ function shortWhen(at: string): string {
   const on = istDateStamp(new Date(at));
   if (on === istDateStamp()) return time ?? day!;
   // India has no daylight saving, so a day back is always 24 hours.
-  return on === istDateStamp(new Date(Date.now() - 86_400_000)) ? "Yesterday" : day!;
+  return on === istDateStamp(new Date(serverNow() - 86_400_000)) ? "Yesterday" : day!;
 }
 
 /**

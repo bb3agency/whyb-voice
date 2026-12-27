@@ -44,6 +44,7 @@ import { untilRefused } from "./queryRetry";
 import { goLiveKey } from "./goLive";
 
 import type { components } from "./schema";
+import { serverNow } from "@/lib/serverClock";
 
 type Schemas = components["schemas"];
 
@@ -480,7 +481,7 @@ const HOUR_MS = 3_600_000;
  * only that day is split into hours, from `ends_at` and the browser clock, rounded up for
  * the same reason. The hour figure is the only thing derived here and it is never money.
  */
-export function trialTimeLeft(trial: WalletTrial, now: Date = new Date()): TrialTimeLeft {
+export function trialTimeLeft(trial: WalletTrial, now: Date = new Date(serverNow())): TrialTimeLeft {
   const days = trial.days_remaining ?? 0;
   if (days > 1) return { lastDay: false, text: `${days} days left` };
   const ms = new Date(trial.ends_at).getTime() - now.getTime();

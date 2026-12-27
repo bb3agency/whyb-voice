@@ -53,6 +53,7 @@ import { callbackFamily } from "@/lib/resultTone";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { windowWords } from "../campaigns/callingWindow";
 import { CallbacksPhoneList, type CallbackFact } from "./CallbacksPhoneList";
+import { serverNow } from "@/lib/serverClock";
 
 /**
  * THE CALL-BACKS PROMISED TO CALLERS AND LEADS (D-514, D-893).
@@ -95,7 +96,7 @@ const SOON_MINUTES = 60;
  */
 export function dueSoon(
   row: Pick<ScheduledCallback, "status" | "held" | "requested_at">,
-  now: Date = new Date(),
+  now: Date = new Date(serverNow()),
 ): { overdue: boolean; words: string } | null {
   if (row.status !== "scheduled" || row.held) return null;
   const due = Date.parse(row.requested_at);
@@ -113,9 +114,9 @@ const DUE_TICK_MS = 30_000;
  * counts down and turns into "Overdue" on an open screen instead of keeping the minute the
  * list was fetched. */
 function useNow(everyMs: number): Date {
-  const [now, setNow] = useState(() => new Date());
+  const [now, setNow] = useState(() => new Date(serverNow()));
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), everyMs);
+    const timer = window.setInterval(() => setNow(new Date(serverNow())), everyMs);
     return () => window.clearInterval(timer);
   }, [everyMs]);
   return now;

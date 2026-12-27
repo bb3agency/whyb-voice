@@ -53,6 +53,7 @@ import { confirmedAdminRequest, viewAsSession } from "./admin";
 import { apiRequest } from "./client";
 import type { CampaignSummary } from "./campaigns";
 import type { components } from "./schema";
+import { serverNow } from "@/lib/serverClock";
 
 type Schemas = components["schemas"];
 
@@ -220,7 +221,7 @@ export function scrubBlockReason(draft: ScrubDraft, instant: string | null): str
   if (instant === null) {
     return "Give the date and time the provider ran the scrub, as their report states it (IST).";
   }
-  if (new Date(instant).getTime() > Date.now()) {
+  if (new Date(instant).getTime() > serverNow()) {
     return (
       "That moment has not happened yet. A scrub timestamp records something the " +
       "provider has already done — check the date, and check you have not typed a UTC " +

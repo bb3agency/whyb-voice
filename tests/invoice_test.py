@@ -249,14 +249,14 @@ async def test_two_tenants_created_in_the_same_minute_get_different_invoice_numb
 
     Created back to back on purpose: that is precisely the case the old suffix could not
     distinguish, and it is not a rare one — it is what onboarding two clients in one
-    sitting looks like.
+    sitting looks like. A month before the consecutive series (D-1131): only those have it.
     """
     first_tenant, _ = await _tenant_with_usage(minutes=1)
     second_tenant, _ = await _tenant_with_usage(minutes=1)
     async with tenant_session(first_tenant) as session:
-        one = await build_invoice(session, tenant_id=first_tenant)
+        one = await build_invoice(session, tenant_id=first_tenant, month="2026-10")
     async with tenant_session(second_tenant) as session:
-        two = await build_invoice(session, tenant_id=second_tenant)
+        two = await build_invoice(session, tenant_id=second_tenant, month="2026-10")
     assert one["invoice_number"] != two["invoice_number"], (
         "two clients share an invoice number — the tenant suffix is derived from a "
         "coarse slice of a time-ordered id again"

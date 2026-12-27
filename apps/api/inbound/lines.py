@@ -28,7 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript
 
 from apps.api.actions.jobs import follow_agent
-from apps.api.agents import call_outcomes
+from apps.api.agents import call_outcomes, caller_help
 from apps.api.agents.field_suggestions import queue_job
 from apps.api.campaigns import agent_move, script_history, step_outcomes
 from apps.api.campaigns.job_ref import Job
@@ -297,6 +297,8 @@ async def update_line(
     another language than the script's; the openings then introduce the new agent, saved as a
     script version, and the notice weave is asked for any opening that no longer says the
     account's notices (`campaigns/agent_move`)."""
+    if main_task is not None or agent_id is not None:
+        await caller_help.hold_agent(session, "line", line_id, moving_to=agent_id)
     row = await _lock(session, line_id)
     sets: list[str] = []
     params: dict[str, Any] = {"lid": line_id}
@@ -428,6 +430,7 @@ async def save_script(
     from apps.api.agents import script_heal
     from apps.api.teach import questions as teach_questions
 
+    await caller_help.hold_agent(session, "line", line_id)
     row = await _lock(session, line_id)
     if expected_version is not None and int(row.version) != expected_version:
         raise script_history.script_changed_elsewhere()

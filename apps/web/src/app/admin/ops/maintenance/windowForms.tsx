@@ -27,6 +27,7 @@ import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { DRAWER_FIELDS, DRAWER_FORM, FormFoot } from "../FormFoot";
 import { amendmentOf, draftOf, hasChanges, type WindowDraft } from "./windowDraft";
+import { serverNow } from "@/lib/serverClock";
 
 /** The drain bound the API accepts, in minutes. */
 const DRAIN_MIN = 1;
@@ -59,8 +60,8 @@ const LONGEST_HOURS = 24;
 export function timesProblem(starts: string | null, ends: string | null, opens: boolean): string | null {
   if (starts === null) return "Choose when it opens.";
   const start = Date.parse(starts);
-  if (opens && start <= Date.now()) return "Choose an opening time still to come.";
-  if (opens && start - Date.now() > FURTHEST_DAYS * 86_400_000) return `Open it within ${FURTHEST_DAYS} days.`;
+  if (opens && start <= serverNow()) return "Choose an opening time still to come.";
+  if (opens && start - serverNow() > FURTHEST_DAYS * 86_400_000) return `Open it within ${FURTHEST_DAYS} days.`;
   if (ends === null) return "Choose when it ends.";
   if (Date.parse(ends) <= start) return "It must end after it opens.";
   if (Date.parse(ends) - start < SHORTEST_MIN * 60_000) return `Give it at least ${SHORTEST_MIN} minutes.`;
