@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import csv
 import io
+import json
 import re
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
@@ -74,6 +75,7 @@ from apps.api.crm.captured import (
     with_list_columns,
 )
 from apps.api.crm.cut_short import cut_short_sql, was_cut_short
+from apps.api.crm.find import spelled_like
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL, REAL_CALL_SQL, stage_name
 from apps.api.crm.lens import (
     CALL_AT,
@@ -1434,7 +1436,12 @@ def _lead_scope(
     if search:
         # Name or phone suffix. Never a LIKE on the full number in a logged query
         # string — the route passes this as a bound parameter for that reason.
-        clauses.append("(l.name ILIKE :search OR l.phone_e164 LIKE :phone_suffix)")
+        # A Telugu or Hindi name is found by its English spelling, as Find does.
+        spelled = spelled_like(search, params)
+        clauses.append(
+            "(l.name ILIKE :search OR l.phone_e164 LIKE :phone_suffix"
+            f"{f' OR {spelled}' if spelled else ''})"
+        )
         params["search"] = contains_pattern(search)
         params["phone_suffix"] = phone_suffix_pattern(search)
     if agent_id:
@@ -1934,7 +1941,7 @@ def _lead_out(r: Any) -> LeadOut:
     return LeadOut(
         id=r[0],
         phone_e164=r[1],
-        name=r[2],
+        name=(r[2] or "").strip() or None,
         status=r[3],
         source=r[4],
         data=r[5] or {},
@@ -2130,6 +2137,41 @@ def _lead_from_statuses(to_status: str) -> tuple[str, ...]:
     return tuple(s for s in LEAD_STATUSES if s != to_status)
 
 
+class _TakenBack(NamedTuple):
+    """The move an undo takes back, and who had set the status it goes back to."""
+
+    event_id: UUID
+    set_by: str
+    set_at: str | None
+
+
+async def _move_taken_back(
+    session: AsyncSession, lead_id: UUID, *, was: str, back_to: str
+) -> _TakenBack | None:
+    """The lead's latest move, when it is the one from `back_to` to `was` that a person made.
+    None for a move from before moves kept what they found: that undo is a plain new move."""
+    row = (
+        await session.execute(
+            text(
+                "SELECT id, payload FROM lead_events WHERE lead_id = :lid "
+                "AND type = 'status_change' ORDER BY created_at DESC, id DESC LIMIT 1"
+            ),
+            {"lid": lead_id},
+        )
+    ).first()
+    payload = row[1] if row is not None and isinstance(row[1], dict) else {}
+    found = payload.get("before")
+    if (
+        row is None
+        or not isinstance(found, dict)
+        or payload.get("undone")
+        or (payload.get("status"), found.get("status")) != (was, back_to)
+        or found.get("set_by") not in ("system", "person")
+    ):
+        return None
+    return _TakenBack(row[0], str(found["set_by"]), found.get("set_at"))
+
+
 async def set_lead_status(
     session: AsyncSession,
     lead_id: UUID,
@@ -2150,8 +2192,25 @@ async def set_lead_status(
     records a button press rather than a change is evidence of the wrong thing.
 
     `expected_status` narrows the move to a lead that holds exactly that status (the undo
-    of a swipe, D-869): any other status answers 409 rather than being overwritten.
+    of a swipe, D-869): any other status answers 409 rather than being overwritten. An undo
+    leaves the lead as the mark found it: who set its status goes back too, or the after-call
+    rules would never move it again for a tap somebody took back, and both moves are marked
+    `undone`, so the person is not counted as a lead for it (`lead_definition`).
     """
+    before = (
+        await session.execute(
+            text(
+                "SELECT status, status_set_by, status_set_at FROM leads "
+                f"WHERE id = :lid AND {_LEAD_VISIBLE}"
+            ),
+            {"lid": lead_id},
+        )
+    ).first()
+    taken_back = (
+        await _move_taken_back(session, lead_id, was=expected_status, back_to=status)
+        if expected_status is not None and expected_status != status
+        else None
+    )
     moved = await transition_status(
         session,
         table="leads",
@@ -2165,16 +2224,39 @@ async def set_lead_status(
         ),
         # A PERSON chose this status, so the after-call rules leave it alone from now on
         # (founder decision 8, `workers/pipeline._advance_lead_status`).
-        extra_set="status_set_by = 'person', status_set_at = now()",
+        extra_set=(
+            "status_set_by = 'person', status_set_at = now()"
+            if taken_back is None
+            else "status_set_by = :set_by, status_set_at = CAST(:set_at AS timestamptz)"
+        ),
         visible_where=_LEAD_VISIBLE,
+        params=None
+        if taken_back is None
+        else {"set_by": taken_back.set_by, "set_at": taken_back.set_at},
     )
     if moved:
+        payload: dict[str, Any] = {"status": status}
+        if taken_back is not None:
+            payload["undone"] = True
+            await session.execute(
+                text(
+                    "UPDATE lead_events SET payload = payload || '{\"undone\": true}'::jsonb, "
+                    "updated_at = now() WHERE id = :eid"
+                ),
+                {"eid": taken_back.event_id},
+            )
+        elif before is not None:
+            payload["before"] = {
+                "status": before[0],
+                "set_by": before[1],
+                "set_at": before[2].isoformat() if before[2] is not None else None,
+            }
         await _write_lead_event(
             session,
             lead_id,
             event_type="status_change",
-            payload_sql="jsonb_build_object('status', CAST(:status AS text))",
-            params={"status": status, "actor": actor},
+            payload_sql="CAST(:payload AS jsonb)",
+            params={"payload": json.dumps(payload), "actor": actor},
         )
         if status in ("won", "lost"):
             from apps.api.follow_ups.runner import stop_for_won_lost
@@ -2246,8 +2328,8 @@ async def set_lead_assignee(
     return True
 
 
-async def set_lead_name(session: AsyncSession, lead_id: UUID, *, name: str) -> bool:
-    """Rename one lead. True when THIS call changed it, False when it already read so.
+async def set_lead_name(session: AsyncSession, lead_id: UUID, *, name: str) -> list[UUID]:
+    """Rename one person. The leads THIS call renamed, none when it already read so.
 
     CAS on the value (`IS DISTINCT FROM`), like `set_lead_assignee` beside it, rather
     than a blanket `SET name = :name`. `_LEAD_VISIBLE`'s own comment condemns the
@@ -2257,44 +2339,54 @@ async def set_lead_name(session: AsyncSession, lead_id: UUID, *, name: str) -> b
     decides whether a `lead.updated` webhook fires: re-saving an unedited row must not
     post to a client's CRM.
 
-    Zero rows is then two facts, so it is disambiguated the same way `set_lead_assignee`
-    does it: the write ran first and unconditionally, and the SELECT that follows writes
-    nothing and cannot reintroduce a race.
+    A person is one lead per agent, and each agent greets them by its own lead's name. So the
+    number's other leads that read the same as this one did are renamed with it; one the owner
+    named differently (a phone two people share) is left alone.
 
     The person's campaign list rows take the new name too, in the same transaction: the
     agent greets a campaign contact by the list's name, so a rename that stopped at the lead
     left the next call saying the name the owner had just corrected. One rule for both
     writes (`campaigns.service.add_contacts`): the newest name the owner gave wins, and a
     row being dialled keeps the name its call is using.
+
+    A name cleared on the screen is stored as none, never as blank words: every later writer
+    fills only a lead whose name IS NULL, so a blank one would keep the name the person gives
+    on their next call from ever being kept.
     """
-    renamed = (
+    given = " ".join(name.split()) or None
+    # Every lead of the number is locked in one order, or two people renaming one person from
+    # two of their leads would each wait for the other's.
+    leads = (
         await session.execute(
             text(
-                "UPDATE leads SET name = :name, updated_at = now() "
-                f"WHERE id = :lid AND {_LEAD_VISIBLE} AND name IS DISTINCT FROM :name "
-                "RETURNING phone_e164"
+                "SELECT id, name, phone_e164 FROM leads WHERE phone_e164 = "
+                f"(SELECT phone_e164 FROM leads WHERE id = :lid AND {_LEAD_VISIBLE}) "
+                f"AND {_LEAD_VISIBLE} ORDER BY id FOR UPDATE"
             ),
-            {"lid": lead_id, "name": name},
+            {"lid": lead_id},
         )
-    ).first()
-    if renamed is not None:
-        await session.execute(
-            text(
-                "UPDATE campaign_contacts SET name = NULLIF(btrim(:name), ''), updated_at = now() "
-                "WHERE phone_e164 = :phone AND status <> 'dialing' "
-                "AND name IS DISTINCT FROM NULLIF(btrim(:name), '')"
-            ),
-            {"phone": renamed[0], "name": name},
-        )
-        return True
-    exists = (
-        await session.execute(
-            text(f"SELECT 1 FROM leads WHERE id = :lid AND {_LEAD_VISIBLE}"), {"lid": lead_id}
-        )
-    ).first()
-    if exists is None:
+    ).all()
+    this = next((row for row in leads if row[0] == lead_id), None)
+    if this is None:
         raise ProblemError.not_found("Lead")
-    return False
+    if this[1] == given:
+        return []
+    alike = [row[0] for row in leads if row[1] == this[1]]
+    await session.execute(
+        text(
+            "UPDATE leads SET name = CAST(:name AS text), updated_at = now() WHERE id = ANY(:ids)"
+        ),
+        {"ids": alike, "name": given},
+    )
+    await session.execute(
+        text(
+            "UPDATE campaign_contacts SET name = CAST(:name AS text), updated_at = now() "
+            "WHERE phone_e164 = :phone AND status <> 'dialing' "
+            "AND name IS DISTINCT FROM CAST(:name AS text)"
+        ),
+        {"phone": this[2], "name": given},
+    )
+    return alike
 
 
 # The `data` keys a `lead.*` outbound event carries (docs/WEBHOOKS.md §1.2), and the
@@ -2394,12 +2486,11 @@ async def update_lead(
         moved |= await set_lead_status(
             session, lead_id, status=status, actor=actor, expected_status=expected_status
         )
-    if name is not None:
-        moved |= await set_lead_name(session, lead_id, name=name)
+    renamed = await set_lead_name(session, lead_id, name=name) if name is not None else []
     if assignee is not None:
         moved |= await set_lead_assignee(session, lead_id, assignee=assignee, actor=actor)
-    if moved:
-        await emit_lead_updated(session, [lead_id])
+    if moved or renamed:
+        await emit_lead_updated(session, list(dict.fromkeys([lead_id, *renamed])))
     # No field asked for: `get_lead` is still the 404, so a PATCH with an empty body
     # against a lead that is not there does not answer 200 with somebody else's silence.
     return await get_lead(session, lead_id)
@@ -2588,6 +2679,13 @@ async def apply_bulk_leads(
         )
         for lead_id in targets.missing
     ]
+    # Taken in one order before the first write. The ids come in the order of the screen they
+    # were ticked on, so two people changing the same rows would each hold what the other
+    # waits for, and one of them would lose the whole batch.
+    await session.execute(
+        text("SELECT 1 FROM leads WHERE id = ANY(:ids) ORDER BY id FOR NO KEY UPDATE"),
+        {"ids": targets.ids},
+    )
     for lead_id in targets.ids:
         try:
             if action == "status":
@@ -2632,6 +2730,11 @@ CALL_EXPORT_HEADER: tuple[str, ...] = (
     "Outcome",
     "Sentiment",
     "Summary",
+    # What the screen's row says beside these: who it was, the business's own word for how it
+    # ended, and that it was the owner's own test. Last, so a sheet built on the file still fits.
+    "Name",
+    "Your outcome",
+    "Test call",
 )
 
 
@@ -2651,11 +2754,13 @@ async def export_calls_csv(session: AsyncSession, filters: CallFilters) -> CallE
     rows = (
         await session.execute(
             text(
-                f"SELECT c.started_at, c.direction, {_INBOUND_CALLER_COLUMN}, c.to_e164, a.name, "
+                f"SELECT {_CALL_AT}, c.direction, {_INBOUND_CALLER_COLUMN}, c.to_e164, a.name, "
                 "c.duration_s, c.status, c.outcome_tag, c.sentiment, "
-                f"{shown_note('c', 'summary')}, c.summary_state "
+                f"{shown_note('c', 'summary')}, c.summary_state, {_LEAD_NAME_COLUMN}, "
+                "c.business_outcome_label, (c.trial_call OR c.paid_test_call), "
+                f"{_BUSINESS_NAME_COLUMN} "
                 f"FROM calls c JOIN agents a ON a.id = c.agent_id {where} "
-                "ORDER BY c.started_at DESC NULLS LAST, c.id DESC LIMIT :limit"
+                f"ORDER BY {_CALL_AT} DESC, c.id DESC LIMIT :limit"
             ),
             params,
         )
@@ -2692,6 +2797,9 @@ def _calls_csv(rows: Sequence[Any]) -> str:
                     export_words.call_outcome(normalise_outcome(r[7])),
                     _sentiment_word(r[8]),
                     redacted_summary(_shown_summary(r[9], r[10])),
+                    _caller_name(r[11], agent_name=r[4], business_name=r[14]),
+                    r[12],
+                    bool(r[13]),
                 )
             ]
         )

@@ -289,7 +289,11 @@ def _figures_sql(kind: HolderKind) -> str:
     real = (
         "TRUE"
         if kind == "campaign"
-        else "NOT (c.trial_call OR c.paid_test_call) AND c.forwarding_test_id IS NULL"
+        # A campaign's call-back placed through a line names both. It is the campaign's: its
+        # goal and its charge are counted there, and counted here too it was two goals for
+        # one charge.
+        else "NOT (c.trial_call OR c.paid_test_call) AND c.forwarding_test_id IS NULL "
+        "AND c.campaign_id IS NULL"
     )
     return (
         f"SELECT '{kind}' AS kind, {column} AS hid, "

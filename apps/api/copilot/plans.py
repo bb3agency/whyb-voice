@@ -84,7 +84,7 @@ class Prepared:
 
     #: The targets, in the order they will run. Frozen into the plan.
     targets: Sequence[UUID]
-    #: Which rows, in the words a person reads on the card ("leads stage hot, ...").
+    #: Which rows, in the words a person reads on the card ("leads at “Goal reached”, ...").
     lens_text: str
     title: str
     #: Why, in one sentence ("mark them contacted").

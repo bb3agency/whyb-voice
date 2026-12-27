@@ -9,7 +9,7 @@ import type { Me } from "@/lib/api/client";
 import type { Lead, LeadList, LeadTimelineEvent } from "@/lib/api/leads";
 import { leadStagesKeys } from "@/lib/api/leadStages";
 
-import { PLATFORM_LEAD_STAGES, lensOf, renderClientPage, stillLoading, type ApiCall } from "./harness";
+import { PLATFORM_LEAD_STAGES, lensOf, problem, renderClientPage, stillLoading, type ApiCall } from "./harness";
 import { LEAD_FIELDS_CORE_ONLY } from "./fixtures/sharedReads";
 import { pageMenuItem } from "./listTools";
 
@@ -207,6 +207,45 @@ describe("team notes on a lead", () => {
     await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
     const patch = calls.find((c) => c.method === "PATCH")!;
     expect(JSON.parse(patch.body ?? "{}")).toEqual({ body: "Prefers a call after 7 pm.", expected_version: 1 });
+  });
+
+  it("shows a colleague's newer words before anything is written over them", async () => {
+    // The first save is refused, the history is read again, and the page now holds version 2.
+    let theirs = false;
+    const { calls } = await renderClientPage(
+      detailPage(),
+      detailRoutes({
+        "/v1/leads/lead-a/timeline?limit=50": () => ({
+          items: [
+            theirs
+              ? noteEvent({ note: { id: "note-1", body: "Rang him, he bought.", version: 2, author_user_id: "u1", edited_at: "2026-11-21T06:00:00Z" } })
+              : noteEvent(),
+          ],
+          total: 1,
+          limit: 50,
+          offset: 0,
+        }),
+        "PATCH /v1/leads/lead-a/notes/note-1": () => {
+          theirs = true;
+          return problem(409, { code: "note_changed", detail: "Someone changed this note while you were editing it." });
+        },
+      }),
+    );
+    await screen.findByText("Prefers a call after 6 pm.");
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const box = screen.getByRole("textbox", { name: "Change this note" });
+    fireEvent.change(box, { target: { value: "Prefers a call after 7 pm." } });
+    fireEvent.submit(box);
+
+    expect(await screen.findByText("Rang him, he bought.")).toBeTruthy();
+    fireEvent.submit(box);
+    expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Replace it with mine" }));
+    fireEvent.submit(box);
+    await waitFor(() => expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(2));
+    const sent = calls.filter((c) => c.method === "PATCH").map((c) => JSON.parse(c.body ?? "{}").expected_version);
+    expect(sent).toEqual([1, 2]);
   });
 
   it("offers no Edit on a colleague's note to a member who is not the owner", async () => {

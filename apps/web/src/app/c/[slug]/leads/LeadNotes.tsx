@@ -114,8 +114,9 @@ export function NoteComposer({
 /**
  * One note's words on the lead's history, with Edit and Remove for its writer or the owner.
  *
- * An edit sends the version it read; a note somebody changed meanwhile is refused and the
- * history is re-read, so nobody overwrites words they never saw.
+ * An edit sends the version it began from, not the newest one on the page: the history is
+ * re-read while somebody types (live, and after a refusal), so the newest version may hold a
+ * colleague's words the writer never saw. Those are shown, and only a choice goes over them.
  */
 export function NoteBody({
   session,
@@ -135,6 +136,8 @@ export function NoteBody({
   const remove = useRemoveNote(session);
   const removing = useActionFeedback(remove, { errorTitle: "Could not remove the note" });
   const [draft, setDraft] = useState<string | null>(null);
+  const [from, setFrom] = useState(note.version);
+  const changedMeanwhile = draft !== null && note.version !== from;
   useUnsavedGuard(draft !== null && draft !== note.body);
   const [confirming, setConfirming] = useState(false);
   const [discarding, setDiscarding] = useState(false);
@@ -145,11 +148,16 @@ export function NoteBody({
 
   const save = () => {
     const body = draft?.trim() ?? "";
-    if (!body || body.length > NOTE_MAX_CHARS || editing.status === "pending") return;
+    if (!body || body.length > NOTE_MAX_CHARS || changedMeanwhile || editing.status === "pending") return;
     edit.mutate(
-      { leadId, noteId: note.id, body, expectedVersion: note.version },
+      { leadId, noteId: note.id, body, expectedVersion: from },
       { onSuccess: stopEditing },
     );
+  };
+
+  const startEditing = () => {
+    setFrom(note.version);
+    setDraft(note.body);
   };
 
   const stopEditing = () => {
@@ -191,6 +199,18 @@ export function NoteBody({
           aria-invalid={draft.length > NOTE_MAX_CHARS || undefined}
           className={`${FIELD} mt-0 min-h-16 resize-y [overflow-wrap:anywhere]`}
         />
+        {changedMeanwhile ? (
+          <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink">
+            <span className="basis-full">Someone changed this note while you were writing. It now says:</span>
+            <span className="basis-full whitespace-pre-wrap text-ink-muted [overflow-wrap:anywhere]">{note.body}</span>
+            <button type="button" className={TEXT_ACTION} onClick={() => setFrom(note.version)}>
+              Replace it with mine
+            </button>
+            <button type="button" className={TEXT_ACTION} onClick={stopEditing}>
+              Keep theirs
+            </button>
+          </div>
+        ) : null}
         {discarding ? (
           <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink">
             <span className="basis-full">Discard your change?</span>
@@ -209,7 +229,7 @@ export function NoteBody({
             status={editing.status}
             retryable={editing.retryable}
             successLabel="Saved"
-            disabled={!draft.trim() || draft.length > NOTE_MAX_CHARS}
+            disabled={!draft.trim() || draft.length > NOTE_MAX_CHARS || changedMeanwhile}
           >
             Save
           </ActionButton>
@@ -229,7 +249,7 @@ export function NoteBody({
         {note.edited_at && <span>Edited {formatIST(note.edited_at)}</span>}
         {mayChange && !confirming && (
           <>
-            <button type="button" className={TEXT_ACTION} onClick={() => setDraft(note.body)}>
+            <button type="button" className={TEXT_ACTION} onClick={startEditing}>
               Edit
             </button>
             <button type="button" className={TEXT_ACTION} onClick={() => setConfirming(true)}>

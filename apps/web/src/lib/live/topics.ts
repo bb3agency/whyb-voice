@@ -119,6 +119,10 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     // A message to a lead is a row on the lead's timeline (`lead_events`).
     "whatsapp-history",
     "analytics",
+    // Its funnel counts who is interested, from the leads' stages.
+    "performance",
+    // Improve counts the people who reached the goal and wait for a word.
+    "account-improve",
     // Whether a WhatsApp follow-up may go: the lead's consent and the connection.
     "lead-whatsapp",
     "lead",
@@ -210,6 +214,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
   ],
   callbacks: [
     ...SUMMARY,
+    // The call-backs promised, on Improve.
+    "account-improve",
     "callbacks",
     "callback-check",
     // A call row and a call's page say what its booked call back came to, and a lead says
@@ -221,7 +227,16 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "leads",
     "pin-card",
   ],
-  knowledge_gaps: [...SUMMARY, "knowledge-gaps", "readiness", "teach-questions", "pin-card", "campaign-questions"],
+  knowledge_gaps: [
+    ...SUMMARY,
+    "knowledge-gaps",
+    "readiness",
+    "teach-questions",
+    "pin-card",
+    "campaign-questions",
+    // Performance names the agents with open questions (`/v1/analytics/quality-weeks`).
+    "analytics",
+  ],
   knowledge: [
     // An upload we could not accept is an item in the queue and the bell.
     "attention",

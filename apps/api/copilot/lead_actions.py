@@ -58,6 +58,7 @@ from apps.api.crm.schemas import (
     SavedViewUpdateIn,
     ViewDaysIn,
 )
+from apps.api.crm.stage_labels import stage_labels
 
 
 def _today() -> date:
@@ -292,10 +293,11 @@ async def _plan_view_save(session: AsyncSession, actor: ToolActor, args: Mapping
     name, filters = _parsed_view(actor, args)
     existing = await saved_views.find_view(session, user_id=actor.user_id, name=name)
     lens = filters.lens(_today())
+    stages = await stage_labels(session)
     return Plan(
         object_id="" if existing is None else str(existing.id),
         title="Update a saved view" if existing else "Save a view of your leads",
-        summary=f"“{name}” shows {crm_lens.describe_lead_lens(lens)}. Only you see it.",
+        summary=f"“{name}” shows {crm_lens.describe_lead_lens(lens, stages)}. Only you see it.",
         current=None if existing is None else "Saved earlier",
         proposed=name,
         cost=None,
@@ -443,12 +445,13 @@ async def _plan_leads_export(
         raise WriteRefusedError(
             f"that is {count} leads, over the {most} a file holds: narrow the filters"
         )
+    stages = await stage_labels(session)
     return Plan(
         object_id="",
         title="Export leads",
         summary=(
             f"A spreadsheet of {count} {'lead' if count == 1 else 'leads'} "
-            f"({crm_lens.describe_lead_lens(lens)}), with full phone numbers. "
+            f"({crm_lens.describe_lead_lens(lens, stages)}), with full phone numbers. "
             "It is recorded in your activity log."
         ),
         current=None,

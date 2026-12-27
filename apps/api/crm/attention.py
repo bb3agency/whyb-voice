@@ -278,17 +278,26 @@ async def blocked_leads(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) ->
     The lead landed — that is the module's whole promise — and the timeline says which
     rule stopped the call. This turns "why didn't anyone ring them?" from a support
     ticket into a line the owner can read.
+
+    One line a person, for the latest refusal: somebody who filled the form twice was two
+    people to call. And none once a call with them has gone out since, answered or not: a
+    person who did not pick up stays `new`, and "was not called" was no longer true.
     """
     rows = (
         await session.execute(
             text(
-                "SELECT e.id, e.lead_id, e.payload, e.created_at, l.name, l.phone_e164, "
-                "  count(*) OVER () AS matching "
+                "SELECT b.id, b.lead_id, b.payload, b.created_at, b.name, b.phone_e164, "
+                "  count(*) OVER () AS matching FROM ("
+                "SELECT DISTINCT ON (e.lead_id) e.id, e.lead_id, e.payload, e.created_at, "
+                "  l.name, l.phone_e164 "
                 "FROM lead_events e JOIN leads l ON l.id = e.lead_id "
                 "WHERE e.type = 'note' AND e.payload->>'kind' = 'blocked' "
                 f"  AND e.created_at > now() - interval '{WINDOW_DAYS} days' "
                 "  AND l.deleted_at IS NULL AND l.status = 'new' "
-                "ORDER BY e.created_at DESC LIMIT :limit"
+                "ORDER BY e.lead_id, e.created_at DESC, e.id DESC) b "
+                "WHERE NOT EXISTS (SELECT 1 FROM calls c WHERE c.lead_id = b.lead_id "
+                "  AND c.created_at > b.created_at AND c.not_placed_reason IS NULL) "
+                "ORDER BY b.created_at DESC, b.id DESC LIMIT :limit"
             ),
             {"limit": limit},
         )
@@ -309,7 +318,7 @@ async def blocked_leads(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) ->
                 detail=block_remedy(rule),
                 rule=rule,
                 occurred_at=row[3],
-                href="/leads",
+                href=f"/leads/{row[1]}",
             )
         )
     return AttentionSource(kind="lead_blocked", items=items, total=_matching(rows))

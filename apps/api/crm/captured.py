@@ -14,6 +14,7 @@ The core every lead carries (`whyb_shared.lead_fields`) is always listed first, 
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
 from datetime import date
 from typing import Any, Final, Literal
@@ -240,7 +241,12 @@ def with_known_name(
 
 
 def _header_key(header: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "_", header.strip().lower()).strip("_")
+    """A header or label as it is matched: letters, marks and digits of any script, or a list
+    headed in Telugu or Hindi never fills the detail of the same name. By Unicode category,
+    because `\\w` leaves out the vowel signs."""
+    folded = unicodedata.normalize("NFC", header).casefold()
+    kept = "".join(c if unicodedata.category(c)[0] in "LMN" else " " for c in folded)
+    return "_".join(kept.split())
 
 
 def with_list_columns(

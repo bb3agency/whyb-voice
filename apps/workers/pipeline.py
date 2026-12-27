@@ -4817,7 +4817,7 @@ async def _upsert_lead(
                     # and a mishearing must not silently replace it; a different name
                     # heard stays in `data` as this call's captured "Name", where the
                     # client sees it and can rename the lead.
-                    "  name = COALESCE(leads.name, EXCLUDED.name), "
+                    "  name = COALESCE(NULLIF(btrim(leads.name), ''), EXCLUDED.name), "
                     f"  last_call_id = CASE WHEN {_LEAD_CALL_IS_LATEST} "
                     "    THEN EXCLUDED.last_call_id ELSE leads.last_call_id END, "
                     f"  first_call_id = CASE WHEN leads.first_call_id IS NULL "

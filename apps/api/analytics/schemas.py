@@ -201,9 +201,9 @@ CallGroupBy = Literal["caller", "outcome", "agent"]
 
 
 class CallGroupOut(Strict):
-    """One caller, outcome or agent and its calls in the range. A caller is its lead, or
-    the number when no lead was filed; the number itself is never sent, only its last two
-    digits (`number_tail`)."""
+    """One caller, outcome or agent and its calls in the range. A caller is one number,
+    whichever agents they spoke with, shown by its latest lead; the number itself is never
+    sent, only its last two digits (`number_tail`)."""
 
     #: The lead id, `number` (a caller with no lead), the outcome tag or the agent id.
     key: str

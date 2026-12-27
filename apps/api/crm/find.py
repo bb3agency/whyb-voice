@@ -2,9 +2,9 @@
 
 People are leads matched by name, by the last digits of their number (a suffix, the way
 `db.like.phone_suffix_pattern` matches the Leads search), and, for a name written in Telugu
-script, by a Latin spelling of it. Erased and retention-expired leads carry `deleted_at` and
-are never matched; RLS scopes every read to the account. A number is answered with its last
-four digits only, and nothing here logs the term (hard rule 6).
+or Hindi script, by a Latin spelling of it. Erased and retention-expired leads carry
+`deleted_at` and are never matched; RLS scopes every read to the account. A number is answered
+with its last four digits only, and nothing here logs the term (hard rule 6).
 
 TELUGU TYPED IN ENGLISH LETTERS. No transliteration library is installed (see
 `admin.service.slug_from_name`), and a full romanisation is not needed to FIND a name: both
@@ -12,10 +12,13 @@ spellings are reduced to a consonant skeleton and compared. Vowels are where rom
 disagree ("Sreenivas", "Srinivas", "Shrinivaas" all read శ్రీనివాస్), so they are dropped;
 aspiration is dropped (`h`, ఖ = క); the sibilants శ ష స are one `s`; retroflex and dental
 pairs fold together (ట త, డ ద, ణ న, ళ ల); `y` is dropped, because "Naidu" spells నాయుడు's
-య as a vowel; an anusvara is `n`, and `m` before `p`/`b` is `n` on both sides ("Sampath" for
-సంపత్). The Telugu half runs in SQL as one `translate()` plus three regex passes over the
+య as a vowel; an anusvara is `n`, and `m` before `p`/`b` in one word is `n` on both sides ("Sampath"
+for సంపత్). A Hindi name is read the same way: its letters are the same sounds in
+another script. The Indic half runs in SQL as one `translate()` plus a few passes over the
 name, so the match happens in the database under RLS and its LIMIT; the Latin half is
-`latin_skeleton` below, and `tests/find_test.py` pins that the two agree on real names.
+`latin_skeleton` below, and `tests/lead_notes_test.py` pins that the two agree on real names.
+The Leads search matches the same way (`crm/service._lead_scope`), so the box and the table
+find the same people.
 
 The rejected alternative was matching in Python over every lead: an account's whole list
 read into memory for every keystroke, which is the unbounded read `check_list_bounds` exists
@@ -27,7 +30,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Final, cast
+from typing import Any, Final, cast
 from uuid import UUID
 
 from sqlalchemy import text
@@ -55,27 +58,42 @@ _TELUGU_TO_LATIN: Final[dict[str, str]] = {
     "ఋ": "r", "ౠ": "r", "ృ": "r", "ౄ": "r",
     "ఌ": "l", "ౡ": "l", "ౢ": "l", "ౣ": "l",
 }  # fmt: skip
-_TELUGU_BLOCK: Final = range(0x0C00, 0x0C80)
-_DELETED: Final = "".join(chr(cp) for cp in _TELUGU_BLOCK if chr(cp) not in _TELUGU_TO_LATIN)
+#: The same for Devanagari. A nukta is deleted, so ज़ typed as two characters reads as ज.
+_HINDI_TO_LATIN: Final[dict[str, str]] = {
+    "क": "k", "ख": "k", "ग": "g", "घ": "g", "ङ": "n",
+    "च": "c", "छ": "c", "ज": "j", "झ": "j", "ञ": "n",
+    "ट": "t", "ठ": "t", "ड": "d", "ढ": "d", "ण": "n",
+    "त": "t", "थ": "t", "द": "d", "ध": "d", "न": "n", "\u0929": "n",
+    "प": "p", "फ": "p", "ब": "b", "भ": "b", "म": "m",
+    "र": "r", "\u0931": "r", "ल": "l", "ळ": "l", "\u0934": "l", "व": "v",
+    "श": "s", "ष": "s", "स": "s",
+    "\u0901": "n", "\u0902": "n",  # candrabindu, anusvara
+    "ऋ": "r", "ॠ": "r", "ृ": "r", "ॄ": "r", "ऌ": "l", "ॡ": "l", "ॢ": "l", "ॣ": "l",
+    "\u0958": "k", "\u0959": "k", "\u095a": "g", "\u095b": "j", "\u095c": "d",
+    "\u095d": "d", "\u095e": "p",
+}  # fmt: skip
+_TO_LATIN: Final = _TELUGU_TO_LATIN | _HINDI_TO_LATIN
+_BLOCKS: Final = (*range(0x0C00, 0x0C80), *range(0x0900, 0x0980))
+_DELETED: Final = "".join(chr(cp) for cp in _BLOCKS if chr(cp) not in _TO_LATIN)
 #: `translate(name, FROM, TO)`: the mapped letters first, then the deleted ones, which have
 #: no counterpart in TO and are therefore removed (postgresql.org/docs/16/functions-string).
-TRANSLATE_FROM: Final = "".join(_TELUGU_TO_LATIN) + _DELETED
-TRANSLATE_TO: Final = "".join(_TELUGU_TO_LATIN.values())
+TRANSLATE_FROM: Final = "".join(_TO_LATIN) + _DELETED
+TRANSLATE_TO: Final = "".join(_TO_LATIN.values())
 
 #: The letters a skeleton is made of.
 _SKELETON_KEEP: Final = "bcdgjklmnprstv"
 
 #: The name's skeleton, in SQL. Mirrors `_skeleton` below step for step.
 NAME_SKELETON_SQL: Final = (
-    "regexp_replace(regexp_replace(regexp_replace("
-    "lower(translate(l.name, :tel_from, :tel_to)), "
-    f"'[^{_SKELETON_KEEP}]', '', 'g'), "
-    r"'m([pb])', 'n\1', 'g'), "
+    "regexp_replace(replace(regexp_replace(regexp_replace("
+    "lower(translate(l.name, :indic_from, :indic_to)), "
+    f"'[^{_SKELETON_KEEP} ]', '', 'g'), "
+    r"'m([pb])', 'n\1', 'g'), ' ', ''), "
     r"'(.)\1+', '\1', 'g')"
 )
 
 _LATIN_ONLY: Final = re.compile(r"\A[a-z\s.'\-]+\Z")
-_TELUGU_SQL: Final = "l.name ~ '[ఀ-౿]'"
+_INDIC_SQL: Final = "l.name ~ '[\u0900-\u097f\u0c00-\u0c7f]'"
 
 #: Fewer letters than this match too many names to be worth a skeleton search.
 MIN_SKELETON_LETTERS: Final = 3
@@ -85,8 +103,10 @@ MIN_PHONE_DIGITS: Final = 4
 
 
 def _skeleton(latin: str) -> str:
-    kept = re.sub(f"[^{_SKELETON_KEEP}]", "", latin)
-    nasal = re.sub(r"m([pb])", r"n\1", kept)
+    # The spaces stay until the nasals are read: the "m" of "Lakshmi Prasad" is before
+    # another word's "p", and is an "m".
+    kept = re.sub(f"[^{_SKELETON_KEEP} ]", "", latin)
+    nasal = re.sub(r"m([pb])", r"n\1", kept).replace(" ", "")
     return re.sub(r"(.)\1+", r"\1", nasal)
 
 
@@ -109,9 +129,21 @@ def latin_skeleton(term: str) -> str | None:
     return skeleton if len(skeleton) >= 2 else None
 
 
-def telugu_skeleton(name: str) -> str:
+def spelled_like(term: str, params: dict[str, Any]) -> str | None:
+    """The clause over `leads l` for a name in Telugu or Hindi script that `term`, typed in
+    English letters, spells; its values go into `params`. None when `term` is no such name."""
+    skeleton = latin_skeleton(term)
+    if skeleton is None:
+        return None
+    # Typed no further than "ram", రాంబాబు is still to be found: its "m" was read as "n".
+    pattern = f"{skeleton[:-1]}(m|n[pb])" if skeleton.endswith("m") else skeleton
+    params.update(skeleton=pattern, indic_from=TRANSLATE_FROM, indic_to=TRANSLATE_TO)
+    return f"({_INDIC_SQL} AND {NAME_SKELETON_SQL} ~ :skeleton)"
+
+
+def indic_skeleton(name: str) -> str:
     """`NAME_SKELETON_SQL` in Python, for tests that compare the two halves."""
-    table: dict[int, str | None] = {ord(ch): to for ch, to in _TELUGU_TO_LATIN.items()}
+    table: dict[int, str | None] = {ord(ch): to for ch, to in _TO_LATIN.items()}
     table.update(dict.fromkeys(map(ord, _DELETED)))
     return _skeleton(name.translate(table).lower())
 
@@ -138,9 +170,9 @@ class FoundCall:
 
 
 async def find_people(session: AsyncSession, term: str, *, limit: int) -> list[FoundPerson]:
-    """Leads matching `term` by name, last digits, or a Latin spelling of a Telugu name."""
+    """Leads matching `term` by name, last digits, or a Latin spelling of a Telugu or Hindi one."""
     clauses: list[str] = []
-    params: dict[str, object] = {"limit": limit, "prefix": f"{escape_like(term)}%"}
+    params: dict[str, Any] = {"limit": limit, "prefix": f"{escape_like(term)}%"}
     stripped = term.strip()
     digits = ascii_digits(stripped)
     phone_shaped = bool(re.fullmatch(r"[\d\s()+.\-]+", stripped))
@@ -152,10 +184,9 @@ async def find_people(session: AsyncSession, term: str, *, limit: int) -> list[F
     else:
         clauses.append("l.name ILIKE :contains")
         params["contains"] = contains_pattern(stripped)
-        skeleton = latin_skeleton(stripped)
-        if skeleton is not None:
-            clauses.append(f"({_TELUGU_SQL} AND {NAME_SKELETON_SQL} LIKE :skeleton)")
-            params.update(skeleton=f"%{skeleton}%", tel_from=TRANSLATE_FROM, tel_to=TRANSLATE_TO)
+        spelled = spelled_like(stripped, params)
+        if spelled is not None:
+            clauses.append(spelled)
     rows = (
         await session.execute(
             text(
@@ -171,7 +202,7 @@ async def find_people(session: AsyncSession, term: str, *, limit: int) -> list[F
     return [
         FoundPerson(
             lead_id=row.id,
-            name=row.name,
+            name=(row.name or "").strip() or None,
             phone_last4=row.last4,
             status=cast(LeadStatus, row.status),
         )
@@ -201,7 +232,7 @@ async def calls_of(session: AsyncSession, lead_ids: list[UUID], *, limit: int) -
         FoundCall(
             call_id=row.id,
             lead_id=row.lead_id,
-            name=row.name,
+            name=(row.name or "").strip() or None,
             phone_last4=row.last4,
             direction=row.direction,
             at=row.at,

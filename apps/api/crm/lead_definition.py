@@ -26,6 +26,9 @@ named by the move's `call_id`, was a real call. A person's own move counts whate
 came before it, because a person chose it. A move written before moves named their call
 counts once the lead has had a real call at or before it; that rule let a test call to a
 number that had once had a real call move it to Goal reached.
+
+A MOVE TAKEN BACK NEVER HAPPENED. The mark and its undo both carry `undone`
+(`crm/service.set_lead_status`), and neither makes or dates a lead.
 """
 
 from __future__ import annotations
@@ -86,7 +89,8 @@ _MOVES = (
     "(SELECT e.lead_id, e.created_at, e.payload ->> 'by' = 'after_call_rules' AS after_call, "
     "CASE WHEN e.payload ->> 'by' = 'after_call_rules' "
     "THEN CAST(e.payload ->> 'call_id' AS uuid) END AS call_id "
-    "FROM lead_events e WHERE e.type = 'status_change' AND {band} OFFSET 0) m "
+    "FROM lead_events e WHERE e.type = 'status_change' AND {band} "
+    "AND e.payload ->> 'undone' IS NULL OFFSET 0) m "
     f"LEFT JOIN {_TEST_CALLS} tc ON tc.id = m.call_id"
 )
 

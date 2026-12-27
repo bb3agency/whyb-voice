@@ -563,7 +563,7 @@ async def test_the_attention_queue_answers_a_declared_model_with_a_full_queue() 
     blocked = by_kind["lead_blocked"]
     assert blocked.rule == "no_form_consent", "the rule that fired is a real string"
     assert "consent checkbox" in blocked.detail, "the remedy tells them what to DO"
-    assert blocked.href == "/leads"
+    assert blocked.href == f"/leads/{blocked.id}"
     assert isinstance(blocked.occurred_at, datetime), "a timestamp stays a timestamp"
 
     rejected = by_kind["kb_rejected"]

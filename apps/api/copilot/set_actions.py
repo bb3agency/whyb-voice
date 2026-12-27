@@ -99,7 +99,8 @@ async def chosen_leads(session: AsyncSession, args: Mapping[str, Any]) -> tuple[
     except lens_args.LensArgumentError as refused:
         raise WriteRefusedError(refused.reason) from refused
     scope = await crm_lens.resolve_lead_scope(session, lens)
-    return await crm_lens.lead_ids(session, scope), crm_lens.describe_lead_lens(lens)
+    stages = await stage_labels(session)
+    return await crm_lens.lead_ids(session, scope), crm_lens.describe_lead_lens(lens, stages)
 
 
 async def _phones(session: AsyncSession, lead_ids: Sequence[UUID]) -> dict[UUID, tuple[str, str]]:
