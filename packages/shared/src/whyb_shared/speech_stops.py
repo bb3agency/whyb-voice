@@ -602,6 +602,8 @@ def _talk(spoken: Sequence[Spoken]) -> _Talk:
     said: list[str] = []
     reply: list[str] = []
     opened = cut = tool = notice = False
+    #: Their words before the last reply, what they answered, and how many replies came before.
+    before_this: tuple[str, str, int] | None = None
     for line in spoken:
         words = line.text.strip()
         if line.speaker == "tool":
@@ -626,8 +628,7 @@ def _talk(spoken: Sequence[Spoken]) -> _Talk:
                 else:
                     talk.line_answers, talk.deaf, talk.point = 0, False, "" if cut else text
                 if opened:
-                    gone = leaving(asked, previous=last, replies=len(talk.lines) - 2)
-                    talk.left_before = gone is not None and not _wants_our_call(asked)
+                    before_this = (asked, last, len(talk.lines) - 2)
                     if not cut:
                         talk.exchanges.append((asked, text))
                     talk.previous, talk.previous_cut = text, cut
@@ -645,6 +646,10 @@ def _talk(spoken: Sequence[Spoken]) -> _Talk:
     else:
         # Nobody has answered the agent yet: what it has said is its opening.
         talk.opening = " ".join(reply)
+    if before_this is not None:
+        asked, last, replies = before_this
+        gone = leaving(asked, previous=last, replies=replies)
+        talk.left_before = gone is not None and not _wants_our_call(asked)
     talk.said, talk.pieces, talk.tool_answered = " ".join(said), said, tool
     talk.turns.append(("caller", talk.said))
     talk.moment = moment_of(talk.said)
@@ -729,6 +734,15 @@ class SpeechWatch:
         self._step_turns = 0
         self._after: list[str] = []
         self._places: checks.Places | None = None
+        #: The conversation last read, and what was read of it: a turn asks for it five times, and
+        #: it is the whole call each time.
+        self._read: tuple[tuple[Spoken, ...], _Talk] | None = None
+
+    def _talk(self, spoken: Sequence[Spoken]) -> _Talk:
+        lines = tuple(spoken)
+        if self._read is None or self._read[0] != lines:
+            self._read = (lines, _talk(lines))
+        return self._read[1]
 
     # -- the count --------------------------------------------------
 
@@ -758,7 +772,7 @@ class SpeechWatch:
         say. Asked as often as the model is: no count moves here. `language`: the
         one the agent speaks now, its own when not given."""
         self._speaks = language or self.language
-        talk = _talk(spoken)
+        talk = self._talk(spoken)
         if not talk.said or talk.so_far or not self.anything_on:
             return None
         if self.rules.guesses and talk.going is not None:
@@ -836,7 +850,7 @@ class SpeechWatch:
 
     def ending(self, spoken: Sequence[Spoken]) -> Ending | None:
         """How this turn ends the call, whether or not the model hangs up."""
-        talk = _talk(spoken)
+        talk = self._talk(spoken)
         if talk.so_far or talk.tool_answered or not talk.lines:
             return None
         if self.line_stage(talk) == "lost":
@@ -851,7 +865,7 @@ class SpeechWatch:
     def parting(self, spoken: Sequence[Spoken], ending: Ending | None, language: str) -> str:
         """The founder's last words for a turn that ends the call, said with no model asked. Empty
         where he wrote none, and where the caller asked for something in the same breath."""
-        talk = _talk(spoken)
+        talk = self._talk(spoken)
         if ending == "lost":
             return parting_line("lost", language)
         how = talk.going
@@ -897,7 +911,7 @@ class SpeechWatch:
     def ask_if_clear(self, spoken: Sequence[Spoken], reply: str, language: str) -> str:
         """The founder's "is it clear now?", for after `reply`, when it explained and asks nothing
         of its own; empty otherwise."""
-        talk = _talk(spoken)
+        talk = self._talk(spoken)
         explained = not checks.only_reaction(reply) and not any(
             checks.is_question(s) or _gives_step(s) or checks.says_goodbye(s) for s in _split(reply)
         )
@@ -918,14 +932,14 @@ class SpeechWatch:
 
     def on_hold(self, spoken: Sequence[Spoken]) -> bool:
         """The caller asked for a minute and has not spoken since."""
-        return _talk(spoken).moment == "hold"
+        return self._talk(spoken).moment == "hold"
 
     def line_answer(self, spoken: Sequence[Spoken], language: str) -> str:
         """What is said at once, with no model asked: the time, the agent's last point again, or the
         founder's own line for a moment about the call itself, when `language` has one. Empty where
         the model answers, as it does until the opening has been heard whole, because the opening
         holds the notices (hard rule 5)."""
-        talk = _talk(spoken)
+        talk = self._talk(spoken)
         if not talk.opening or talk.opening_cut or talk.so_far or talk.tool_answered:
             return ""
         if told := self._time_told(talk, language):
@@ -1055,11 +1069,11 @@ class SpeechWatch:
 
     def ends_too_soon(self, spoken: Sequence[Spoken]) -> bool:
         """The model is hanging up on a caller whose last words do not close the call."""
-        return self.on("goodbye_while_asking") and _unfinished(_talk(spoken))
+        return self.on("goodbye_while_asking") and _unfinished(self._talk(spoken))
 
     def gave_something_to_do(self, spoken: Sequence[Spoken]) -> bool:
         """The caller is quiet because they are doing what the agent asked on their phone."""
-        talk = _talk(spoken)
+        talk = self._talk(spoken)
         last = talk.so_far or ("" if talk.said else talk.opening)
         return self._step is not None or checks.gives_action(last)
 
@@ -1073,7 +1087,7 @@ class SpeechWatch:
     # -- while a reply is written --------------------------------------------------
 
     def reply(self, spoken: Sequence[Spoken]) -> ReplyGate:
-        talk = _talk(spoken)
+        talk = self._talk(spoken)
         if talk.previous_cut:
             self._step, self._next = self._before
         return ReplyGate(self, talk)

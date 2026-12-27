@@ -7,6 +7,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from whyb_shared import speech_stops
 from whyb_shared.speech_stops import LISTEN_MARK, SpeechRules, SpeechWatch, Spoken
 
 OPENING = "Hello, this is the shop. Is it a good time to talk?"
@@ -128,3 +129,27 @@ def test_silence_is_not_offered_after_thanks_or_a_step(before: str, said: str) -
 
 def test_silence_is_still_offered_after_words_for_somebody_beside() -> None:
     assert LISTEN_MARK in told(talk("yes", POINT, "put it on the table over there"))
+
+
+# --- what a turn costs ---------------------------------------------------------------------
+
+
+def test_a_turn_reads_the_call_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every call of a process shares one thread, and at sixty lines a reading took ten
+    milliseconds, five times a turn."""
+    read, whole = 0, speech_stops._talk
+
+    def counted(spoken: Any) -> Any:
+        nonlocal read
+        read += 1
+        return whole(spoken)
+
+    monkeypatch.setattr(speech_stops, "_talk", counted)
+    watch, spoken = watching(), talk("yes", POINT, "where is that?")
+    watch.parting(spoken, watch.ending(spoken), "te-IN")
+    watch.line_answer(spoken, "te-IN")
+    watch.note(spoken)
+    watch.reply(spoken)
+    assert read == 1
+    watch.note([*spoken, Spoken("agent", POINT), Spoken("caller", "and the price?")])
+    assert read == 2, "a call that went on is read again"
