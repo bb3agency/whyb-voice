@@ -47,6 +47,7 @@ from whyb_shared.verticals import all_keys as business_type_keys
 
 from apps.api.admin import onboarding, service
 from apps.api.admin.business_type import queue_apply as queue_business_type_apply
+from apps.api.admin.find_client import accounts_of_person
 from apps.api.agents import service as agents_service
 from apps.api.agents.live_apply import queue_live_apply
 from apps.api.authn.service import enqueue_invitation_email, find_subject_for_session
@@ -375,7 +376,9 @@ class TenantDirectoryPage(BaseModel):
     summary="Client directory — search, filter and page the accounts",
     description=(
         "One page of the client roster. `q` matches the business name or the slug "
-        "(case-insensitive, substring; `%` and `_` are searched for literally), `status` "
+        "(case-insensitive, substring; `%` and `_` are searched for literally), and an email "
+        "address or phone number in it also finds the accounts of the person who has it, the "
+        "account it is billed to and the one that holds the number. `status` "
         "and `plan_tier` narrow to one value each, and `sort` orders by the account's own "
         "columns. All four are applied to the `organizations` table BEFORE the per-account "
         "counters are gathered, so a request costs one page of work rather than the whole "
@@ -391,7 +394,7 @@ async def list_tenants(
     q: str | None = Query(
         None,
         max_length=200,
-        description="Substring of the business name or the slug.",
+        description="Part of the business name or the slug, or an email address or phone number.",
     ),
     status: OrgStatusFilter | None = Query(None),
     plan_tier: PlanTierFilter | None = Query(None),
@@ -404,6 +407,7 @@ async def list_tenants(
     offset: int = Query(0, ge=0, le=MAX_OFFSET),
     _: Principal = Depends(requires("admin:tenants", realm="admin")),
 ) -> TenantDirectoryPage:
+    people = await accounts_of_person(q)
     rows = await service.tenant_overview(
         session,
         q=q,
@@ -413,8 +417,11 @@ async def list_tenants(
         limit=limit,
         offset=offset,
         with_credit=True,
+        people=people,
     )
-    total = await service.tenant_directory_total(session, q=q, status=status, plan_tier=plan_tier)
+    total = await service.tenant_directory_total(
+        session, q=q, status=status, plan_tier=plan_tier, people=people
+    )
     return TenantDirectoryPage(
         rows=[TenantSummary.model_validate(row) for row in rows],
         total=total,

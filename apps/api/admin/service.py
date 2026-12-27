@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import re
 import secrets
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -1075,7 +1075,8 @@ _DIRECTORY_WHERE = (
     "  AND (CAST(:tid AS uuid) IS NULL OR id = CAST(:tid AS uuid)) "
     "  AND (CAST(:status AS text) IS NULL OR status = :status) "
     "  AND (CAST(:plan_tier AS text) IS NULL OR plan_tier = :plan_tier) "
-    "  AND (CAST(:like AS text) IS NULL OR name ILIKE :like OR slug ILIKE :like)"
+    "  AND (CAST(:like AS text) IS NULL OR name ILIKE :like OR slug ILIKE :like "
+    "       OR id = ANY(CAST(:people AS uuid[])))"
 )
 
 
@@ -1085,6 +1086,7 @@ def _directory_params(
     q: str | None,
     status: str | None,
     plan_tier: str | None,
+    people: Sequence[UUID] = (),
 ) -> dict[str, Any]:
     """Bind values for `_DIRECTORY_WHERE`, with the search turned into a LIKE pattern.
 
@@ -1101,6 +1103,7 @@ def _directory_params(
         "status": status,
         "plan_tier": plan_tier,
         "like": like,
+        "people": list(people),
     }
 
 
@@ -1110,6 +1113,7 @@ async def tenant_directory_total(
     q: str | None = None,
     status: str | None = None,
     plan_tier: str | None = None,
+    people: Sequence[UUID] = (),
 ) -> int:
     """How many accounts match — the number a page of them is a window onto.
 
@@ -1122,7 +1126,9 @@ async def tenant_directory_total(
         (
             await session.execute(
                 text(f"SELECT count(*) FROM organizations {_DIRECTORY_WHERE}"),
-                _directory_params(tenant_id=None, q=q, status=status, plan_tier=plan_tier),
+                _directory_params(
+                    tenant_id=None, q=q, status=status, plan_tier=plan_tier, people=people
+                ),
             )
         ).scalar()
         or 0
@@ -1140,6 +1146,7 @@ async def tenant_overview(
     limit: int | None = None,
     offset: int = 0,
     with_credit: bool = False,
+    people: Sequence[UUID] = (),
 ) -> list[dict[str, Any]]:
     """The admin's client DIRECTORY — every account, with the counters that belong beside
     a name.
@@ -1224,7 +1231,9 @@ async def tenant_overview(
     # are both non-unique, so a page boundary that fell inside a tie could show one
     # account on page 1 and again on page 2 while hiding a third. The primary key breaks
     # every tie the same way for every page.
-    params = _directory_params(tenant_id=tenant_id, q=q, status=status, plan_tier=plan_tier)
+    params = _directory_params(
+        tenant_id=tenant_id, q=q, status=status, plan_tier=plan_tier, people=people
+    )
     window = ""
     if limit is not None:
         window = " LIMIT :limit OFFSET :offset"

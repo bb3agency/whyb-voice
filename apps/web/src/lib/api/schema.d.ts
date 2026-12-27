@@ -2411,7 +2411,7 @@ export interface paths {
         };
         /**
          * Client directory — search, filter and page the accounts
-         * @description One page of the client roster. `q` matches the business name or the slug (case-insensitive, substring; `%` and `_` are searched for literally), `status` and `plan_tier` narrow to one value each, and `sort` orders by the account's own columns. All four are applied to the `organizations` table BEFORE the per-account counters are gathered, so a request costs one page of work rather than the whole platform. `total` counts the accounts matching the filters. There is deliberately no filter on `holds` or `capped`: those are computed per account inside a tenant-scoped session and cannot be reached from the paging query without widening tenant isolation — the ranked exception report at `GET /v1/admin/client-health` is the surface that answers 'who is in trouble'.
+         * @description One page of the client roster. `q` matches the business name or the slug (case-insensitive, substring; `%` and `_` are searched for literally), and an email address or phone number in it also finds the accounts of the person who has it, the account it is billed to and the one that holds the number. `status` and `plan_tier` narrow to one value each, and `sort` orders by the account's own columns. All four are applied to the `organizations` table BEFORE the per-account counters are gathered, so a request costs one page of work rather than the whole platform. `total` counts the accounts matching the filters. There is deliberately no filter on `holds` or `capped`: those are computed per account inside a tenant-scoped session and cannot be reached from the paging query without widening tenant isolation — the ranked exception report at `GET /v1/admin/client-health` is the surface that answers 'who is in trouble'.
          */
         get: operations["list_tenants_v1_admin_tenants_get"];
         put?: never;
@@ -55568,7 +55568,7 @@ export interface operations {
     list_tenants_v1_admin_tenants_get: {
         parameters: {
             query?: {
-                /** @description Substring of the business name or the slug. */
+                /** @description Part of the business name or the slug, or an email address or phone number. */
                 q?: string | null;
                 status?: ("prospect" | "onboarding" | "active" | "suspended" | "churned") | null;
                 plan_tier?: ("managed" | "prepaid" | "self_serve" | "trial") | null;

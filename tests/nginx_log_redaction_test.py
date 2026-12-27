@@ -120,6 +120,17 @@ def test_an_oauth_return_page_does_not_leak_through_the_referer() -> None:
     assert "SECRET" not in _logged("whyb_logged_referer", referer)
 
 
+def test_who_was_searched_for_is_not_logged() -> None:
+    """The client directory and a campaign's people are searched by name, number and address."""
+    for uri in (
+        "/v1/admin/tenants?q=ramesh%40example.com&limit=25",
+        "/v1/admin/tenants?limit=25&q=9812345678",
+        "/v1/campaigns/0190-abc/contacts?q=9812345678",
+    ):
+        logged = _logged("whyb_logged_uri", uri)
+        assert logged == uri.split("?", 1)[0] + "?q=[redacted]"
+
+
 def test_an_honest_query_is_logged_unchanged() -> None:
     assert _logged("whyb_logged_uri", "/v1/calls?window=30d") == "/v1/calls?window=30d"
 
