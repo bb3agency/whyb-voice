@@ -731,7 +731,7 @@ server {
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
     location = /v1/admin/copilot/uploads {
-        limit_req zone=admin_api burst=120 nodelay;
+        limit_req zone=admin_api burst=240 nodelay;
         client_max_body_size 20m;
         client_body_timeout 60s;
         proxy_request_buffering off;
@@ -781,7 +781,7 @@ server {
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
     location = /v1/auth/admin/session {
-        limit_req zone=admin_api burst=120 nodelay;
+        limit_req zone=admin_api burst=240 nodelay;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
@@ -794,21 +794,21 @@ server {
     }
 
     location ^~ /v1/admin/ {
-        limit_req zone=admin_api burst=120 nodelay;
+        limit_req zone=admin_api burst=240 nodelay;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
 
         # Dispute evidence: 5 files of 5 MiB plus multipart room. Nested, because `^~` on
         # the parent stops nginx from trying any top-level regex location for this path.
         location ~ ^/v1/admin/payments/disputes/[^/]+/contest$ {
-            limit_req zone=admin_api burst=120 nodelay;
+            limit_req zone=admin_api burst=240 nodelay;
             client_max_body_size 25664k;
             proxy_pass http://whyb_api;
             include /etc/nginx/snippets/whyb-proxy.conf;
         }
         # The proof a call complaint is answered with: one file of 10 MiB.
         location ~ ^/v1/admin/call-complaints/[^/]+/proof$ {
-            limit_req zone=admin_api burst=120 nodelay;
+            limit_req zone=admin_api burst=240 nodelay;
             client_max_body_size 10304k;
             proxy_pass http://whyb_api;
             include /etc/nginx/snippets/whyb-proxy.conf;

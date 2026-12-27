@@ -76,3 +76,14 @@ def test_every_server_block_bounds_how_long_headers_may_take(label: str, block: 
         f"{label} waits {found[0]}s for request headers; a slow-header client holds a "
         f"connection that long, so the ceiling is {HEADER_TIMEOUT_CEILING_S}s"
     )
+
+
+def test_a_window_our_pages_open_can_answer_them() -> None:
+    """Meta's sign-up window reports to the page that opened it, and Razorpay's frame opens the
+    bank's page. `same-origin` cuts both off; `unsafe-none` would drop the protection."""
+    headers = _uncommented((INFRA / "snippets" / "whyb-headers.conf").read_text(encoding="utf-8"))
+    sent = re.findall(r'add_header\s+Cross-Origin-Opener-Policy\s+"([^"]+)"\s+always;', headers)
+    assert sent == ["same-origin-allow-popups"]
+    # One value per answer: the API's own, stricter one stays behind the edge.
+    proxy = _uncommented((INFRA / "snippets" / "whyb-proxy.conf").read_text(encoding="utf-8"))
+    assert re.search(r"^proxy_hide_header\s+Cross-Origin-Opener-Policy;", proxy, re.MULTILINE)

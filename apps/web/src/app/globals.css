@@ -1521,6 +1521,17 @@ html:has([data-marketing-root]) body {
  * (`html:has([data-marketing-root]) *`), so no keyframe re-checks the preference — the
  * page is complete and good-looking with every animation frozen at rest.
  */
+
+/* What takes the focus stops clear of the header that stays on top, and of the totals that stay at
+   the calculator's foot: a reader walking back up with Shift and Tab otherwise stood on links hidden
+   under it (WCAG 2.2, 2.4.11). A margin on each and not `scroll-padding` on the page, which would
+   add itself to the `scroll-mt-*` the sections already have. */
+@layer base {
+  [data-marketing-root] :is(a, button, input, select, textarea, summary, [tabindex]) {
+    scroll-margin-block: 5rem;
+  }
+}
+
 @keyframes mk-bar {
   0%, 100% { transform: scaleY(0.3); }
   50% { transform: scaleY(1); }

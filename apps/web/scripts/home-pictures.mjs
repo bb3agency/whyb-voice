@@ -4,12 +4,15 @@
  *
  *   node scripts/home-pictures.mjs <console origin> <out folder> <slug> <call id>
  *
- * The origin is a `next dev` whose API answers sample data, never a client's account; the slug and
- * the finished call are that sample's own. Writes
- * PNGs; convert them to WebP at 1680px (computer) and 640px (phone) wide, and change `TAKEN` in
- * `components/marketing/home/screens.tsx`. Phone numbers are
- * masked in the page before the picture is taken, so none can be dialled.
+ * The origin is a site whose API answers sample data (`docs/design/ui-pass/preview/mock.cjs`), never a
+ * client's account; the slug and the finished call are that sample's own. Writes PNGs; convert them to
+ * WebP at 1680px (computer) and 640px (phone) wide, and change `TAKEN` in
+ * `components/marketing/home/screens.tsx`. Also writes the menu the pictures show, `menu.json`: copy it
+ * to `tests/fixtures/homePicturesMenu.json`, whose test says when the pictures have grown old. Phone
+ * numbers are masked in the page before the picture is taken, so none can be dialled.
  */
+import { writeFileSync } from "node:fs";
+
 import { chromium } from "playwright-core";
 
 const [origin, out, slug, call] = process.argv.slice(2);
@@ -23,7 +26,7 @@ const SIZES = {
 const WORDS = [
   ["caller nouns?", "callers"],
   ["\\+91 ?9\\d{4} ?(\\d{2})(\\d{3})", "+91 98XXX XX$2"],
-  ["\\b\\d{3}:\\d\\d:\\d\\d\\b", "0:42"],
+  ["\\b\\d{2,}:\\d\\d:\\d\\d\\b", "0:42"],
 ];
 
 const browser = await chromium.launch();
@@ -42,15 +45,24 @@ for (const [suffix, size] of Object.entries(SIZES)) {
       await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), { timeout: 30_000 });
       await page.waitForTimeout(3_000);
       await page.evaluate((words) => {
-        const text = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-        while (text.nextNode()) {
-          const node = text.currentNode;
-          const said = words.reduce((line, [from, to]) => line.replace(new RegExp(from, "g"), to), node.nodeValue ?? "");
-          if (said !== node.nodeValue) node.nodeValue = said;
-        }
+        const reword = () => {
+          const text = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          while (text.nextNode()) {
+            const node = text.currentNode;
+            const said = words.reduce((line, [from, to]) => line.replace(new RegExp(from, "g"), to), node.nodeValue ?? "");
+            if (said !== node.nodeValue) node.nodeValue = said;
+          }
+        };
+        reword();
+        // A running call's clock writes its own time again every second.
+        new MutationObserver(reword).observe(document.body, { subtree: true, childList: true, characterData: true });
       }, WORDS);
       await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
       await page.screenshot({ path: `${out}/${name}${suffix}.png` });
+      if (name === "calls" && suffix === "") {
+        const menu = await page.locator('nav[aria-label="Main menu"] a').evaluateAll((rows) => rows.map((row) => row.innerText.split("\n")[0].trim()));
+        writeFileSync(`${out}/menu.json`, `${JSON.stringify(menu, null, 2)}\n`);
+      }
     }),
   );
   await context.close();

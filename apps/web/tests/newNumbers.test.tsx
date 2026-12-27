@@ -80,6 +80,9 @@ describe("the operator's list of new numbers", () => {
       }),
     );
     const choice = await screen.findByRole("radiogroup", { name: "Get new numbers on" });
+    // Beside the tabs only from 1536 px: at 1280 it lay over the last of the six.
+    expect(choice.closest('[class*="absolute"]')?.className).toMatch(/(^|\s)2xl:absolute/);
+    expect(choice.closest('[class*="absolute"]')?.className).not.toMatch(/(^|\s)(sm|md|lg|xl):absolute/);
     expect(within(choice).getByRole("radio", { name: "Our own call loop" }).getAttribute("aria-checked")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "About new numbers" }));
     expect(await screen.findByText(/The backup is Bolna\./)).toBeTruthy();

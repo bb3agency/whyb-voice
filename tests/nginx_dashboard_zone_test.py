@@ -22,6 +22,8 @@ DASHBOARD_LOAD = 100
 #: in new tabs, each looked at and reloaded.
 HEAVIEST_CLIENT_PAGE = 48
 PAGES_A_MINUTE = 12
+#: The same for the operator console: one client's own page, on 27 Dec 2026.
+HEAVIEST_OPERATOR_PAGE = 29
 
 
 def _api_location(modifier: str, path: str) -> Location:
@@ -44,10 +46,12 @@ def test_opening_pages_one_after_another_is_not_too_many_requests() -> None:
     """At 240 a minute the fifth campaign opened in a minute was refused whole."""
     client = PROFILES["client_api"]
     assert client.per_client >= HEAVIEST_CLIENT_PAGE * PAGES_A_MINUTE
+    # At 300 the eleventh client an operator opened in a minute was.
+    assert PROFILES["admin_api"].per_client >= HEAVIEST_OPERATOR_PAGE * PAGES_A_MINUTE
 
 
 def test_the_admin_edge_is_looser_than_the_app() -> None:
     location = _api_location("^~", "/v1/admin/")
     assert location.limit_zone == "admin_api"
     assert _zone_rates_per_minute()["admin_api"] > PROFILES["admin_api"].per_client
-    assert location.limit_burst >= DASHBOARD_LOAD
+    assert location.limit_burst >= 2 * DASHBOARD_LOAD

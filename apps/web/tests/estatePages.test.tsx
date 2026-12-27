@@ -102,7 +102,10 @@ describe("the partner page", () => {
     stubApi({ ...RATE_CARD_ROUTES, "/v1/public/partner-terms": noReply() });
     const { container } = render(await PartnersPage());
     expect(mainText(container)).not.toContain("₹");
-    expect(mainText(container)).toMatch(/being finalised/);
+    // Not "being finalised": one may be published, and this answer never came.
+    const reward = container.querySelector("#reward")?.textContent ?? "";
+    expect(reward).toMatch(/could not be loaded/);
+    expect(reward).not.toMatch(/being finalised/);
   });
 
   it("prints exactly the amount the API sent once it is set", async () => {

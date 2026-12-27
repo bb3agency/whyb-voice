@@ -266,7 +266,7 @@ def test_a_cost_weight_is_tighter_than_the_family_it_overrides() -> None:
     """THE PROPERTY A CENSUS CANNOT SEE. Its three assertions are about PRESENCE: every
     route resolves a rule, every rule reaches a route, no two rules tie. All three pass
     for `Rule("/v1/leads/export.csv", "admin_api")` — a real rule, matching a real route,
-    winning cleanly — which would put the 20,000-row export on 300/min instead of 6 and
+    winning cleanly — which would put the 20,000-row export on 600/min instead of 6 and
     read, in the table, exactly like protection.
 
     So: a rule that exists to make a route MORE expensive than its family must actually be
@@ -274,9 +274,9 @@ def test_a_cost_weight_is_tighter_than_the_family_it_overrides() -> None:
     declares. Computed by removing the rule and re-resolving, so it is the real resolution
     order under test and not a restatement of the table.
 
-    Deliberately NOT applied to family rules: `admin_api` (300) is looser than `client_api`
-    (240) on purpose — the operator console fans out harder and there are few operators —
-    and a blanket "more specific means tighter" would forbid that. The distinction is
+    Deliberately NOT applied to family rules: `admin_api` and `client_api` are each sized by
+    what one of their own pages asks for, so neither has to be the tighter, and a blanket
+    "more specific means tighter" would forbid that. The distinction is
     argued in `core/ratelimit.RULES`; here it is `Rule.methods`.
     """
     slack: list[str] = []

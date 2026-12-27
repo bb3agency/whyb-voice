@@ -68,8 +68,8 @@ function isTerms(body: unknown): body is PartnerTerms {
 }
 
 /**
- * The terms, or null when they cannot be read. A failure is never filled with a figure: the
- * page then says rewards are being finalised, which is also what it says while none is set.
+ * The terms, or null when they cannot be read. A failure is never filled with a figure, nor with the
+ * sentence for a reward that is not set: a published one may be in force.
  */
 export async function fetchPartnerTerms(): Promise<PartnerTerms | null> {
   let body: unknown;

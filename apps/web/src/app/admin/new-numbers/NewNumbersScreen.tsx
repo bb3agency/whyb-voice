@@ -156,8 +156,9 @@ export function NewNumbersScreen() {
         </Panel>
       )}
       {places.length > 1 && engine && (
-        // Level with the tabs where there is room beside them.
-        <div className="xl:absolute xl:right-0 xl:-top-12.5">
+        // Level with the tabs where there is room beside all six of them, which a laptop has not:
+        // there it covered the last one.
+        <div className="2xl:absolute 2xl:right-0 2xl:-top-12.5">
           <SegmentedControl
             label="Get new numbers on"
             options={places.map((one) => ({
