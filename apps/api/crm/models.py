@@ -208,6 +208,16 @@ class Call(PKMixin, TimestampMixin, Base):
             "forwarding_test_id",
             postgresql_where=text("forwarding_test_id IS NOT NULL"),
         ),
+        # Calls whose English is still to be made (`workers/call_translation`).
+        Index(
+            "ix_calls_translation_open",
+            "tenant_id",
+            text("(COALESCE(started_at, created_at)) DESC"),
+            text("id DESC"),
+            postgresql_where=text(
+                "status = 'completed' AND translation_state IN ('pending', 'unavailable', 'failed')"
+            ),
+        ),
         # The Make a call screen's recent list: a few rows per account, newest first.
         Index(
             "ix_calls_placed_by_person",
@@ -585,6 +595,13 @@ class CallExtraction(PKMixin, TimestampMixin, Base):
         CheckConstraint("reread_attempts >= 0", name="reread_attempts_nonnegative"),
         CheckConstraint(
             "unlisted IS NULL OR jsonb_typeof(unlisted) = 'object'", name="unlisted_shape"
+        ),
+        # Readings that failed for the provider's sake (`workers/extraction_reread`).
+        Index(
+            "ix_call_extractions_unread",
+            "tenant_id",
+            "call_id",
+            postgresql_where=text("(errors ->> '_model') IS NOT NULL"),
         ),
     )
 
