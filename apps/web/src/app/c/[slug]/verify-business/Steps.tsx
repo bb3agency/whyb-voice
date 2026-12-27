@@ -36,6 +36,7 @@ import {
   ACCEPT_ATTRIBUTE,
   KYC_FILE_HINT,
   BUSINESS_DOCUMENT_KINDS,
+  type BusinessDocumentKind,
   DIGILOCKER_ENDED,
   DIGILOCKER_OUTCOME,
   GSTIN_PATTERN,
@@ -613,13 +614,21 @@ function certificateStatus(record: KycRecord): string {
   return "Not sent for review yet";
 }
 
+/** Companies and LLPs alone are given a Certificate of Incorporation, so it stands first for them only. */
+const INCORPORATED: ReadonlySet<string> = new Set(["private_limited", "public_limited", "llp"]);
+
+function certificatesFor(record: KycRecord): readonly [BusinessDocumentKind, ...BusinessDocumentKind[]] {
+  if (record.gst_registered) return ["gst"];
+  return INCORPORATED.has(record.entity_type ?? "") ? ["incorporation", "udyam"] : ["udyam", "incorporation"];
+}
+
 function BusinessDocument({ session, record, access }: { session: Session; record: KycRecord; access: WriteAccess }) {
   const arrive = useContext(StepArrival);
   const upload = useUploadKycDocument(session);
   // The drop zone shows the upload's progress, and the notice under it any refusal.
   useActionFeedback(upload, { errorDisplay: "inline" });
   const current = businessDocument(record);
-  const options = record.gst_registered ? (["gst"] as const) : (["incorporation", "udyam"] as const);
+  const options = certificatesFor(record);
   const [picked, setPicked] = useState<string>(options[0]);
   // Re-derived on every render: the GST answer in step 1 can change while this step stays
   // mounted, and a choice made under the other answer must not be sent as this one's.
