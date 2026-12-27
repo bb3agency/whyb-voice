@@ -55,6 +55,7 @@ import { BalancesStrip } from "@/components/admin/balances";
 import { HaltStrip } from "@/components/admin/haltStrip";
 import { ShellNotices } from "@/components/shellNotices";
 import { AdminLiveUpdates } from "@/components/admin/adminLiveUpdates";
+import { OperatorsWay } from "@/components/admin/operatorsWay";
 import { ViewAsGrantsOwner } from "@/components/admin/viewAsGrantsOwner";
 import { adminAuthn, ADMIN_SIGN_IN_PATH } from "@/lib/authn/adminAuthn";
 import { isSessionGone } from "@/lib/authn/problems";
@@ -546,7 +547,9 @@ export default function AdminLayout({
                           <BalancesStrip />
                         </FrameGuard>
                       </ShellNotices>
-                      <AdminPageTop>{children}</AdminPageTop>
+                      <OperatorsWay>
+                        <AdminPageTop>{children}</AdminPageTop>
+                      </OperatorsWay>
                     </div>
                   </main>
                 </div>
