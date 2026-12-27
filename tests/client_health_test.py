@@ -1081,7 +1081,23 @@ async def test_the_worker_keeps_the_board(monkeypatch: pytest.MonkeyPatch) -> No
     async def _walk(_directory: object) -> list[ClientHealth]:
         return [row]
 
-    monkeypatch.setattr(health, "compute_client_health", _walk)
+    async with admin_session() as directory:
+        monkeypatch.setattr(health, "compute_client_health", _walk)
+        await get_redis().delete(BOARD_KEY)
+        await client_health_board(directory)
+    await get_redis().delete(BOARD_KEY)
     assert await refresh_client_health({}) == "accounts=1"
     board = await read_board()
     assert board is not None and board.rows == [row]
+
+
+async def test_the_worker_leaves_a_board_nobody_reads(monkeypatch: pytest.MonkeyPatch) -> None:
+    import apps.api.admin.health as health
+    from apps.workers.client_health import refresh_client_health
+
+    async def _no_walk(_directory: object) -> list[ClientHealth]:
+        raise AssertionError("every client was visited for a board nobody reads")
+
+    monkeypatch.setattr(health, "compute_client_health", _no_walk)
+    await get_redis().delete("whyb:admin:client_health:watched")
+    assert await refresh_client_health({}) == "nobody reads it"

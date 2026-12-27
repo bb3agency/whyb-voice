@@ -315,6 +315,16 @@ async def blocked_among(session: AsyncSession, addresses: list[str]) -> list[Blo
     return [BlockedAddress(address=str(r[0]), state=str(r[1]), since=r[2]) for r in rows]
 
 
+async def every_blocked_address(session: AsyncSession) -> frozenset[str]:
+    """Every address blocked now, whoever's: for a walk over many accounts, which would
+    otherwise ask `blocked_among` once for each."""
+    rows = await session.scalars(
+        text("SELECT address FROM email_suppressions WHERE state = ANY(:blocking)"),
+        {"blocking": list(BLOCKING_STATES)},
+    )
+    return frozenset(str(address) for address in rows)
+
+
 #: Everyone an account writes to by email: who pays, who belongs to it, who is asked to join, and
 #: each team address, one still waiting for its code included, or its code could never arrive.
 ACCOUNT_ADDRESSES: Final = (
@@ -421,6 +431,7 @@ __all__ = [
     "blocked_among",
     "clear_by_owner",
     "confirmed_addresses",
+    "every_blocked_address",
     "outcomes",
     "purpose_of",
     "send_again",

@@ -118,7 +118,7 @@ policies) at length; that argument is not repeated here, it is inherited.
 
 QUERY SHAPE, MEASURED RATHER THAN ASSUMED
 ------------------------------------------
-One directory query, then ONE session per candidate tenant. Inside that session the facts
+One directory query, then ONE session that enters each candidate tenant. There the facts
 only this module needs are ONE aggregate statement (`_FACTS`, correlated counts over
 already-indexed tenant tables) — not one query per signal, which is the shape that turns
 a six-signal board into a six-fold cost.
@@ -153,7 +153,8 @@ count and the elapsed time.
 
 THE BOARD IS COMPUTED OFF THE REQUEST. At 7.7k accounts a walk per console poll returned a
 500 (pool timeout after 107 s), so `workers/client_health.refresh_client_health` computes it
-every `BOARD_REFRESH_S` into Redis and the route serves that copy with its `computed_at`.
+every `BOARD_REFRESH_S` into Redis, while an operator reads it, and the route serves that copy
+with its `computed_at`.
 Redis rather than a table: the board is a derived, disposable view (BACKEND-PATTERNS §4
 keeps Redis to what can be lost), and a lost copy is recomputed by the next tick. The
 per-client summary (`tenant_health` for one account) is still read live.
@@ -182,9 +183,13 @@ from apps.api.compliance.trial_access import restricting_trial
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
-from apps.api.db.session import tenant_session
+from apps.api.db.session import enter_tenant, untenanted_session
 from apps.api.legal.readiness import a2p_readiness_row
-from apps.api.notifications.email_events import account_addresses, blocked_among
+from apps.api.notifications.email_events import (
+    account_addresses,
+    blocked_among,
+    every_blocked_address,
+)
 from apps.workers.pipeline import PIPELINE_STALL_AFTER
 
 log = get_logger(__name__)
@@ -616,8 +621,25 @@ def _cap_utilisation(
     return max(utilisations) if utilisations else None
 
 
+async def _emails_blocked(
+    session: AsyncSession, tenant_id: UUID, blocked: frozenset[str] | None
+) -> int:
+    """How many addresses this account writes to are blocked. The walk passes every blocked
+    address there is (`blocked`), so with none of them no client is asked."""
+    if blocked is not None and not blocked:
+        return 0
+    addresses = await account_addresses(session, tenant_id)
+    if blocked is not None:
+        return len(addresses & blocked)
+    return len(await blocked_among(session, sorted(addresses)))
+
+
 async def tenant_health(
-    session: AsyncSession, *, account: Account, now: datetime | None = None
+    session: AsyncSession,
+    *,
+    account: Account,
+    now: datetime | None = None,
+    blocked: frozenset[str] | None = None,
 ) -> ClientHealth | None:
     """THE per-account judgement, on the caller's RLS-scoped session — or None when
     there is nothing wrong.
@@ -707,13 +729,11 @@ async def tenant_health(
     if kb_waiting:
         signals.append(HealthSignal(rule="knowledge_waiting", severity="warn", count=kb_waiting))
     # Their invoices and lead alerts go to nobody. The alarm for it names a domain and no client.
-    blocked = await blocked_among(
-        session, sorted(await account_addresses(session, account.tenant_id))
-    )
-    if blocked:
+    bouncing = await _emails_blocked(session, account.tenant_id, blocked)
+    if bouncing:
         signals.append(
             HealthSignal(
-                rule="emails_bouncing", severity="warn", count=len(blocked), waiting_on="client"
+                rule="emails_bouncing", severity="warn", count=bouncing, waiting_on="client"
             )
         )
 
@@ -769,6 +789,11 @@ BOARD_REFRESH_S: Final = 120
 #: A board older than this is not served: the worker has stopped, and an old "nothing
 #: wrong" must not stand in for a current one. Three missed refreshes.
 BOARD_STALE_AFTER: Final = timedelta(seconds=BOARD_REFRESH_S * 3)
+#: Set by every read of the board. The worker recomputes it only while this stands: the walk is
+#: the console's dearest job, and between two visits of an operator nobody reads its result.
+#: Longer than the slowest poll of an open console (`liveStatus.LIVE_SAFETY_POLL_MS`, 5 minutes).
+_WATCHED_KEY: Final = "whyb:admin:client_health:watched"
+WATCHED_FOR_S: Final = 900
 #: Only one request computes the board when it is missing; others are told to try again.
 _BOARD_LOCK: Final = "whyb:admin:client_health:computing"
 _BOARD_LOCK_TTL_S: Final = 300
@@ -876,6 +901,14 @@ async def refresh_board(directory: AsyncSession) -> Board:
     return board
 
 
+async def refresh_watched_board(directory: AsyncSession) -> Board | None:
+    """`refresh_board` while somebody reads it, else nothing: the first read after a quiet time
+    computes it (`client_health_board`), and the worker keeps it from then on."""
+    if not await get_redis().exists(_WATCHED_KEY):
+        return None
+    return await refresh_board(directory)
+
+
 async def client_health_board(directory: AsyncSession) -> Board:
     """The board as the console serves it: the worker's copy, never a walk per request.
 
@@ -883,10 +916,11 @@ async def client_health_board(directory: AsyncSession) -> Board:
     fresh copy exists (the worker is stopped or just started), one request computes it under
     a lock and every other is refused with a retryable problem rather than starting a walk
     of its own."""
+    redis = get_redis()
+    await redis.set(_WATCHED_KEY, "1", ex=WATCHED_FOR_S)
     board = await read_board()
     if board is not None:
         return board
-    redis = get_redis()
     if not await redis.set(_BOARD_LOCK, "1", nx=True, ex=_BOARD_LOCK_TTL_S):
         raise ProblemError(
             kind="transient",
@@ -923,21 +957,23 @@ async def compute_client_health(directory: AsyncSession) -> list[ClientHealth]:
     started = perf_counter()
 
     rows = (await directory.execute(text(_DIRECTORY), {"ended": list(_ENDED_STATUSES)})).all()
+    blocked = await every_blocked_address(directory)
 
     board: list[ClientHealth] = []
-    for org in rows:
-        account = Account(
-            tenant_id=UUID(str(org[0])),
-            name=str(org[1]),
-            slug=str(org[2]),
-            status=str(org[3]),
-            plan_tier=str(org[4]),
-            created_at=org[5],
-        )
-        async with tenant_session(account.tenant_id) as scoped:
-            row = await tenant_health(scoped, account=account, now=now)
-        if row is not None:
-            board.append(row)
+    async with untenanted_session() as scoped:
+        for org in rows:
+            account = Account(
+                tenant_id=UUID(str(org[0])),
+                name=str(org[1]),
+                slug=str(org[2]),
+                status=str(org[3]),
+                plan_tier=str(org[4]),
+                created_at=org[5],
+            )
+            await enter_tenant(scoped, account.tenant_id)
+            row = await tenant_health(scoped, account=account, now=now, blocked=blocked)
+            if row is not None:
+                board.append(row)
 
     elapsed = perf_counter() - started
     if elapsed > WALK_BUDGET_S:
@@ -1003,6 +1039,7 @@ __all__ = [
     "compute_client_health",
     "read_board",
     "refresh_board",
+    "refresh_watched_board",
     "store_board",
     "tenant_health",
 ]
