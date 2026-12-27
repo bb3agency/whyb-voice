@@ -281,13 +281,23 @@ async def test_the_sweep_never_touches_the_dead_letter_queue() -> None:
 
 
 @pytest.mark.asyncio
-async def test_an_unprocessed_inbox_event_survives_however_old() -> None:
+async def test_a_failed_inbox_event_survives_however_old_and_a_lost_one_does_not() -> None:
     """The inbox twin of the rule above. A `failed` row is what the client's own ingest
-    activity screen offers a re-drive from, so its age is not a reason to lose it."""
+    activity screen offers a re-drive from, so its age is not a reason to lose it. One whose
+    job was lost stays `processing` or `enqueued`, and nothing else ever closes it."""
     ancient = datetime.now(UTC) - retention.RELIABILITY_PRUNE_AFTER * 10
-    processed, failed = uuid.uuid4(), uuid.uuid4()
+    recent = datetime.now(UTC) - timedelta(days=2)
+    processed, failed, open_, queued = (uuid.uuid4() for _ in range(4))
+    open_recent, queued_recent = uuid.uuid4(), uuid.uuid4()
     async with untenanted_session() as session:
-        for row_id, status in ((processed, "processed"), (failed, "failed")):
+        for row_id, status, at in (
+            (processed, "processed", ancient),
+            (failed, "failed", ancient),
+            (open_, "processing", ancient),
+            (queued, "enqueued", ancient),
+            (open_recent, "processing", recent),
+            (queued_recent, "enqueued", recent),
+        ):
             await session.execute(
                 text(
                     "INSERT INTO webhook_inbox_events (id, provider, event_key, payload_hash, "
@@ -297,9 +307,9 @@ async def test_an_unprocessed_inbox_event_survives_however_old() -> None:
                 {
                     "id": row_id,
                     "p": f"probe-{RUN}",
-                    "k": f"{RUN}-{status}",
+                    "k": f"{RUN}-{row_id}",
                     "status": status,
-                    "at": ancient,
+                    "at": at,
                 },
             )
     await retention.prune_reliability_tables({})
@@ -314,4 +324,5 @@ async def test_an_unprocessed_inbox_event_survives_however_old() -> None:
             ).all()
         }
     assert processed not in surviving, "a processed event's only remaining job is dedupe"
-    assert failed in surviving, "a failed event is one the client can still re-drive"
+    assert {open_, queued}.isdisjoint(surviving), "a lost job's event is never closed"
+    assert surviving == {failed, open_recent, queued_recent}

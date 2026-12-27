@@ -5141,10 +5141,10 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
 #     from (`ops/routes.py`'s replay endpoint), and a `pending` one is work not yet done.
 #     Deleting either would be losing the side effect rather than forgetting a completed
 #     one.
-#   * `status <> 'processed'` inbox rows. A `failed` row is what the client's own ingest
-#     activity screen offers a re-drive from, and a `processing` one may still be in
-#     flight. Only a processed event — whose whole remaining value is deduping a
-#     re-delivery — is prunable.
+#   * `failed` inbox rows: what the client's own ingest activity screen offers a re-drive
+#     from. A `processing` or `enqueued` one past the floor is prunable like a processed one:
+#     its lease (`reliability.service.CLAIM_LEASE`, `ENQUEUED_LEASE`) ended months ago, so
+#     its job was lost and nothing else will ever close it.
 #
 # THE FLOOR IS 90 DAYS, and the number is chosen against the longest thing that still
 # reads these rows, not picked for roundness:
@@ -5171,7 +5171,7 @@ DELETE FROM outbox_messages WHERE id IN (
 _PRUNE_INBOX_SQL = """
 DELETE FROM webhook_inbox_events WHERE id IN (
     SELECT id FROM webhook_inbox_events
-    WHERE status = 'processed' AND created_at < :cutoff
+    WHERE status IN ('processed', 'processing', 'enqueued') AND created_at < :cutoff
     ORDER BY created_at LIMIT :batch
 )
 """
@@ -5185,8 +5185,8 @@ DELETE FROM webhook_inbox_events WHERE id IN (
 #: age, and that is not an oversight: `cleared_at IS NULL` means the condition is still
 #: happening, and the partial unique index that keeps at most one open episode per code
 #: makes deleting one equivalent to letting the next occurrence re-mail a condition nobody
-#: fixed. The same shape as the `status <> 'published'` and `status <> 'processed'`
-#: exclusions above — a row that still has a job to do is not old, it is outstanding.
+#: fixed. The same shape as the `status <> 'published'` exclusion and the `failed` inbox rows
+#: above — a row that still has a job to do is not old, it is outstanding.
 _PRUNE_ALERTS_SQL = """
 DELETE FROM platform_alerts WHERE id IN (
     SELECT id FROM platform_alerts

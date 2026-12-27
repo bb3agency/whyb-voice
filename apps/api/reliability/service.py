@@ -86,6 +86,11 @@ CLAIM_LEASE = timedelta(minutes=10)
 # would ever close the row, so a vendor re-send would be answered `duplicate` and dropped.
 ENQUEUED_LEASE = timedelta(hours=1)
 
+#: How far back `record_outbox_metrics` looks for a webhook whose job never reported back. A job
+#: lost for good leaves its row at `enqueued` until it is pruned; without a limit one of those
+#: held the figure up for months and hid every later one.
+INBOX_LAG_WINDOW = timedelta(days=1)
+
 # The outbox's own lease — the same doctrine, a different unit of work, so a different
 # number (migration 7c04ab5f9e26).
 #
@@ -1340,8 +1345,10 @@ async def record_outbox_metrics(session: AsyncSession) -> None:
         await session.execute(
             text(
                 "SELECT COALESCE(EXTRACT(EPOCH FROM (now() - MIN(enqueued_at))), 0) "
-                "FROM webhook_inbox_events WHERE status = 'enqueued'"
-            )
+                "FROM webhook_inbox_events WHERE status = 'enqueued' "
+                "AND enqueued_at > now() - :window"
+            ),
+            {"window": INBOX_LAG_WINDOW},
         )
     ).first()
     record_inbox_lag(float(stuck[0]) if stuck else 0.0)

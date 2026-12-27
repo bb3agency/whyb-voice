@@ -460,6 +460,28 @@ async def test_the_dispatch_tick_reports_how_long_the_oldest_enqueued_row_has_wa
     assert lags[0] >= 89.0, "the oldest still-enqueued row is what the tick reports"
 
 
+async def test_one_lost_job_does_not_hold_the_inbox_lag_up_for_months() -> None:
+    """A row whose job was lost with Redis stays `enqueued` until it is pruned, 90 days on."""
+    recorded: list[tuple[str, float]] = []
+    async with untenanted_session() as session:
+        claim = await rel.claim_inbox_event(
+            session, provider=PROVIDER, event_key=key("lost"), payload_hash=rel.body_hash({"c": 3})
+        )
+        await rel.mark_inbox_enqueued(session, row_id=claim.row_id)
+        await session.execute(
+            text(
+                "UPDATE webhook_inbox_events SET enqueued_at = now() - interval '30 days' "
+                "WHERE id = :id"
+            ),
+            {"id": claim.row_id},
+        )
+        with monkeypatched_recorder(lambda name, value, **_: recorded.append((name, value))):
+            await rel.record_outbox_metrics(session)
+
+    lag = next(value for name, value in recorded if name == "inbox_lag_seconds")
+    assert lag <= rel.INBOX_LAG_WINDOW.total_seconds()
+
+
 async def test_a_duplicate_delivery_is_one_row_and_one_unit_of_work() -> None:
     ek = key("dup")
     digest = rel.body_hash({"status": "completed"})
