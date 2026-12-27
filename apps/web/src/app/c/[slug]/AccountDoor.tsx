@@ -24,14 +24,16 @@ export function AccountDoor({ children }: { children: ReactNode }) {
   const { session } = useClientRealm();
   const me = useMe(session);
   const code = session.impersonateOrg ? null : codeOf(me.error);
-  if (code === "account_closed") {
-    return (
-      <Shut title="This account is closed" out={<ClosedAccountWaysOn />}>
-        <ProblemNotice error={me.error} />
-      </Shut>
-    );
-  }
+  if (code === "account_closed") return <Closed error={me.error} />;
   return code === "forbidden" ? <NotOnTheTeam>{children}</NotOnTheTeam> : children;
+}
+
+function Closed({ error }: { error: unknown }) {
+  return (
+    <Shut title="This account is closed" out={<ClosedAccountWaysOn />}>
+      <ProblemNotice error={error} />
+    </Shut>
+  );
 }
 
 function NotOnTheTeam({ children }: { children: ReactNode }) {
@@ -39,6 +41,9 @@ function NotOnTheTeam({ children }: { children: ReactNode }) {
   const code = codeOf(own.error) ?? (own.error instanceof ApiProblem ? own.error.code : null);
   // On the way to their own account, or that read has not said: the page stays as it is.
   if (code !== "forbidden" && code !== "org_required" && code !== "account_closed") return children;
+  // Once an account is erased its address leads nowhere, so its owner's own bookmark read as if
+  // somebody had taken them off a team. Their only account is a closed one: that is what is said.
+  if (code === "account_closed") return <Closed error={own.error} />;
   return (
     <Shut title="You are not on this account's team" out={<SignOutButton />}>
       <p>An owner may have removed you, or the address is wrong. An owner can invite you again.</p>

@@ -30,7 +30,7 @@ import { openFold } from "../campaigns/FoldSection";
 import { NEAR, SPEND_LIMIT_ID } from "./SpendLimit";
 import { SpendPanel } from "./SpendPanel";
 import { Why } from "@/components/why";
-import { say, sayWith } from "@/lib/words/say";
+import { say, sayCount, sayWith } from "@/lib/words/say";
 import { voiceUsage } from "./lots";
 
 /** Said wherever a staff session meets the owner's spending figures. */

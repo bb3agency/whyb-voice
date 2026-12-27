@@ -48,6 +48,20 @@ describe("somebody this account is not open to", () => {
     expect(screen.getByRole("button", { name: /Sign out/ })).toBeTruthy();
   });
 
+  it("tells the owner of an erased account that it is closed, at the address they saved", async () => {
+    await shown((call: ApiCall) =>
+      Object.entries(call.headers).some(([name, value]) => name.toLowerCase() === "x-org-slug" && value)
+        ? problem(403, { type: "https://whybvoice.com/problems/forbidden" })
+        : problem(403, {
+            type: "https://whybvoice.com/problems/account_closed",
+            detail: "This account was closed, and its calls and leads have been deleted.",
+          }),
+    );
+    expect(await screen.findByRole("heading", { name: "This account is closed" })).toBeTruthy();
+    expect(screen.getByText(/have been deleted/)).toBeTruthy();
+    expect(screen.queryByText(/taken|removed you/)).toBeNull();
+  });
+
   it("offers a new business to somebody whose only account is closed", async () => {
     await shown(problem(403, { type: "https://whybvoice.com/problems/account_closed" }));
     const link = await screen.findByRole("link", { name: "Set up a new business" });
