@@ -16,7 +16,7 @@ feature. Nothing here is optional; items marked [GATE] block launch of the relev
 | IT Act 2000 / case law | Undisclosed recording | Disclosure before recording required (Sanjay Pandey line of cases); criminal exposure for breach of confidentiality. **Note the line of cases is about a NON-PARTY intercepting a call**; a participant recording their own call is the *R. M. Malkani v State of Maharashtra* (1973) one-party baseline, which is why the recording NOTICE is treated below as a DPDP notice-and-consent question rather than as an IT Act one |
 | Sectoral overlays | If client is BFSI/insurance | RBI/IRDAI/SEBI rules incl. longer retention (e.g., 2y RBI); no cross-selling on 160-series service calls |
 | EU AI Act Art. 50 | Only if EU callers (not v1) | AI must disclose it is AI from 2 Aug 2026 — **and since D-163 "we disclose everywhere anyway" is no longer true by construction**: opening disclosure is a per-agent toggle. It stays true of the ANSWER (§2.1 below), which is unconditional. An EU-facing agent would need the opening toggle forced on, and nothing enforces that today because EU callers are out of scope for v1 |
-| TRAI AI/UCC (pending) | AI identification on commercial calls | **NOT YET NOTIFIED as of 17 Aug 2026.** TRAI's 13 Mar 2026 draft Third Amendment to the TCCCPR mandates AI/ML spam detection by ACCESS PROVIDERS; a mandatory AI-disclosure-at-call-start requirement for senders is the widely reported likely OUTCOME of the accompanying consultation, not current law. Recorded as a dated risk in D-163 rather than as a rule the code implements |
+| TRAI AI/UCC | AI identification on commercial calls | **No rule found that a caller must be told, by the caller, that a voice is AI.** The Third Amendment to the TCCCPR (5 of 2026) was notified on 18 Sep 2026; it defines A2P calls to include "pre-recorded/artificial voice" and makes the sender declare them, with the numbers, to its access provider in advance (`compliance/autodialer.py`). TRAI's press release 119 of 2026 and the parts of the text search engines quote name no announcement at the start of a call. The Fourth Amendment (9 of 2026, 4 Nov 2026) leaves the A2P termination charge (reg. 35A) to a later date. Consolidated text: `trai.gov.in/sites/default/files/2026-11/CR_10112026.pdf`. Read through a search of trai.gov.in and pib.gov.in on 27 Dec 2026, not page by page |
 
 ## 2. Call-Level Compliance (built into every agent) [GATE for any live agent]
 
@@ -737,9 +737,35 @@ for compliance with any law for the time being in force" — a retention obligat
 erasure's date, it does not cancel it — and DPDP §8(7)'s storage limitation makes holding
 the data past the end of that obligation a breach in its own right. So the lawful shape of
 "we cannot delete this yet" is a schedule, and a schedule has to be a row rather than a
-sentence. (DPDP Rules 2025 Rule 8's Third Schedule erasure periods are **not** engaged:
-they apply to e-commerce, online gaming and social-media fiduciaries above 2 crore / 50
-lakh user thresholds, and Rule 8(3)'s 48-hour pre-erasure notice rides on them.)
+sentence. (DPDP Rules 2025, rule 8(1) and (2): the Third Schedule's erasure periods and the
+48-hour notice before them bind e-commerce, online gaming and social-media fiduciaries above
+2 crore / 50 lakh registered users, so they do not reach us. **Rule 8(3) is another rule and
+does**: see "The one-year floor" below.)
+
+**The one-year floor (DPDP Rules 2025, rule 8(3)): not in force until about 13 May 2027, and not
+built.** What the rule says: without prejudice to sub-rules (1) and (2), a Data Fiduciary retains
+the personal data, "associated traffic data and other logs of the processing for a minimum period
+of one year from the date of such processing", for the purposes of the Seventh Schedule (its first:
+use by the State "in the interest of sovereignty and integrity of India or security of the State"),
+and erases them afterwards unless another law or a notification requires longer. It counts
+processing done for it by a Data Processor. Its first illustration keeps an e-book order, the
+personal data and the logs for a year "even if X deletes her account"; its second has a company make
+its cloud provider keep them for a year too. It names no class and no size of
+business. Source: G.S.R. 846(E), `egazette.gov.in/WriteReadData/2025/267650.pdf` and
+`meity.gov.in/static/uploads/2025/11/53450e6e5dc0bfa85ebd78686cadad39.pdf`, as quoted by a search
+of those two sites on 27 Dec 2026; the pages themselves do not open from here, and the rest of the
+Seventh Schedule was not seen. Rule 1 starts rules 5 to 16 eighteen months after publication
+(13 Nov 2025). The corrigendum of 10 Dec 2025 (G.S.R. 892(E)) moved no date, and MeitY's January
+2026 proposal to shorten the period had not been notified by 9 Dec 2026 (SECONDARY).
+
+What it changes here from that day, for counsel to settle (OPERATIONS §2 gate 37): an erasure on
+request (section 12(3) of the Act excepts what a law requires kept) becomes a schedule for whatever
+is under a year old, as it already is for a recording under 90 days; and four of our periods are
+shorter than a year: recordings and the raw call document (90 days), Pip's notes and caller memory
+(180). The duty is the client's for its callers and ours for account data, and we would keep the
+callers' data on the client's behalf. Section 8(7) already lets a law's retention stand, so nothing
+kept for this reason breaks storage limitation. Until that day the erasure below is what we promise
+and do.
 
 **The decision (D-810, founder, 18 Oct 2026).** An erasure does not destroy a recording
 younger than the floor: our copy is held in `recording_erasure_holds` and destroyed on its
