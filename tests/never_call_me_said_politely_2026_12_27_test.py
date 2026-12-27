@@ -63,7 +63,38 @@ def test_never_call_me_is_heard_in_the_call_and_after_it(said: str) -> None:
         "मैंने वो नंबर डिलीट कर दिया था",
         "उसको लिस्ट से हटा दीजिए",
         "I don't want any calls now",
+        "don't call at this time, call tomorrow",
+        "don't call me now sir, call at 5",
+        "don't call me at night",
+        "ఈ టైంలో కాల్ చేయొద్దండి, రేపు కాల్ చేయండి",
+        "ఈరోజు కాల్ చేయొద్దండి రేపు చేయండి",
+        "ఇవాళ నాకు కాల్ చేయకండి, రేపు చేయండి",
+        "ee roju call cheyyoddandi, repu cheyandi",
+        "ఇప్పుడు కాల్ చేయకండి, 5 గంటలకు చేయండి",
+        "इस समय कॉल मत कीजिए, कल कॉल कीजिए",
+        "आज फोन मत करना जी, कल पांच बजे करना",
+        "aaj call mat karna, kal karna",
+        "డోంట్ కాల్ మీ నౌ సార్, రేపు కాల్ చేయండి",
+        "డోంట్ కాల్ మీ టుడే, కాల్ టుమారో",
+        "डोंट कॉल मी नाउ, कॉल मी टुमारो",
     ],
 )
 def test_another_time_and_another_thing_are_not_never(said: str) -> None:
     assert not _files(said)
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "ఈరోజు నుంచి కాల్ చేయొద్దండి",
+        "ఈరోజు కూడా కాల్ చేశారు, కాల్ చేయొద్దండి",
+        "ఇవాళ మళ్ళీ చేశారు, ఇంక కాల్ చేయకండి",
+        "आज से फोन मत करना",
+        "आज फिर फोन किया, फोन मत करना",
+        "aaj se call mat karna",
+        "don't call me at this number",
+        "don't call me at all",
+    ],
+)
+def test_a_refusal_that_only_mentions_today_or_a_number_is_never(said: str) -> None:
+    assert _files(said)

@@ -281,7 +281,7 @@ def normalize_utterance(value: str) -> str:
 #   "phone band karo" is "hang up", "number teesi pettukondi" is "note the number down".
 _NOT_NOW_EN = (
     r"(?! (?:now|right now|today|tonight|at work|before|after|till|until|during|in the|back"
-    r"|ill|i will|i ll|we ll|on this)\b)"
+    r"|ill|i will|i ll|we ll|on this|at this (?:time|hour|moment)|at the moment|at night)\b)"
 )
 _PATTERNS: tuple[tuple[str, str, str], ...] = (
     # --- English --------------------------------------------------------------
@@ -340,7 +340,8 @@ def _not_now_pattern() -> str:
 
 #: "Now" in Telugu and Hindi, in the few words before a match: "ippudu call cheyakandi",
 #: "abhi call mat karo" ask for another time. Not "abhi se" ("from now on"), which is the
-#: opposite.
+#: opposite. "Today" and "at this time" count only just before the match: "you rang today too, do
+#: not call" is a refusal.
 _NOT_NOW: Final = call_words.LivePattern(_not_now_pattern)
 _NOT_NOW_WINDOW = 25
 

@@ -829,12 +829,12 @@
     },
     "optout.not_now": {
       "te": {
-        "latin": "ippudu|ipudu|ipdu",
-        "native": "ఇప్పుడు"
+        "latin": "ippudu|ipudu|ipdu|(?:ee ?roju|iv(?:v)?ala|ee (?:time|taim|samayam) ?lo)(?= (?:naaku |naku )?$)",
+        "native": "ఇప్పుడు|(?:ఈ ?రోజు|ఇవాళ|ఇవ్వాళ|ఈ (?:టైంలో|టైమ్లో|టైమ్‌లో|సమయంలో))(?= (?:నాకు )?$)"
       },
       "hi": {
-        "latin": "abhi(?! se\\b)|abi(?! se\\b)",
-        "native": "अभी(?! से)"
+        "latin": "abhi(?! se\\b)|abi(?! se\\b)|(?:aaj|aj|is (?:time|samay|waqt)(?: par| pe)?)(?= (?:mujhe |humein )?$)",
+        "native": "अभी(?! से)|(?:आज|इस (?:समय|वक्त|वक़्त|टाइम)(?: पर| पे)?)(?= (?:मुझे |हमें )?$)"
       }
     },
     "opening_notices.AI_WORDS": "ఏఐ|ఏ\\s?ఐ|కృత్రిమ|एआई|ए\\.?\\s?आई|कृत्रिम",
@@ -3336,7 +3336,7 @@
     "spoken_guard._JOINED_THEN_HONORIFIC": "A Telugu word that already has the polite ending joined (a request such as chepp + andi, or saree + n + andi), then andi again as a word of its own; group 1 is the word kept when the second is dropped. No letter before the consonant, or a vowel sign before the nasal, keeps out nouns that only end so. Founder, 29 Nov 2026; NEEDS NATIVE REVIEW.",
     "turn_checks._INDEFINITE_ENDING": "Endings that turn a Telugu question word into a statement (somehow, somewhere, any time): a question stem followed by one asks nothing. 28 Nov 2026; NEEDS NATIVE REVIEW.",
     "turn_checks._OFFERS_TO_GO_ON": "The ending of a question that offers to go ahead ('shall we set it up?', 'do you want me to show you?'). When the opening asked one, a step's line or a reply that asks it again about the same thing is the opening asked twice. Added after the English kept in code.",
-    "optout.not_now": "'Now' a few words before an opt-out makes it 'not now' (another time), per language: latin is matched as whole words, native as written.",
+    "optout.not_now": "'Now' a few words before an opt-out makes it 'not now' (another time), per language: latin is matched as whole words, native as written. 'Today' and 'at this time' do so only just before it (the part that ends in $): 'you rang today too, do not call' is a refusal.",
     "call_purpose.rules": "Promotional wording in a call script, matched as written inside words (both scripts join endings to a noun). Key: language (te or hi), category (discount, urgency, free_offer, cross_sell, buy_now, claim) and severity (strong blocks a campaign launch; soft only asks the client to check). Keep a word strong only when it is promotional in any sentence: 'do not delay' (te urgency soft) is also 'do not be late', which every appointment reminder says. A word with an everyday sense is told apart by the words after or before it in call_purpose._INDIC_EVERYDAY_AFTER and _BEFORE (Hindi chhoot as 'was missed' or a tax exemption, offer as the verb 'to offer' or a job offer letter). An unknown key fails the build; an emptied list switches that rule off.",
     "extraction.spoken_examples": "How a caller says a relative time and a number read aloud, in Latin letters, by language: the after-call reader's prompt quotes the rows of the agent's own languages (and of the languages its primary is commonly mixed with) as examples of values to keep in the caller's words and of digits to write down. English is in code. A language with no row gets the English examples alone.",
     "owner_plan_shapes._ADOPTION": "What a call is for that means getting people to start, or keep, using something. Such a call opens by asking whether they have started.",
