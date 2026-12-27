@@ -29,7 +29,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.call_script import CallScript
+from whyb_shared.call_script import CallScript, ScriptPolicies
 
 from apps.api.agents.languages import published_extra_languages
 from apps.api.agents.lifecycle import create_agent, first_body_from_facts, update_agent
@@ -683,7 +683,10 @@ async def save_ready_made(
         language=str(agent.language_primary),
     )
     script = script.model_copy(
-        update={"identity": identity_with_name(script.identity, str(agent.name))}
+        update={
+            "identity": identity_with_name(script.identity, str(agent.name)),
+            "policies": await _with_known_prices(session, script.policies, tenant_id=tenant_id),
+        }
     )
     if line_id is not None:
         await lines.save_script(session, line_id, script, author="system", reason=READY_MADE_REASON)
@@ -701,6 +704,27 @@ async def save_ready_made(
         {"state": READY_MADE, "hid": line_id or campaign_id},
     )
     return True
+
+
+async def _with_known_prices(
+    session: AsyncSession, policies: ScriptPolicies, *, tenant_id: UUID
+) -> ScriptPolicies:
+    """`policies` free to quote prices where the facts the calls carry hold one. The ready-made
+    script of a business nobody has judged yet starts with that switch off, so the agent of an
+    owner who had just typed "AC room is 1800" was told that and "Do not quote prices"."""
+    from apps.api.agents.business_fit import business_fit
+    from apps.api.agents.script_structure import policies_for_job
+    from apps.api.teach.pinned import list_pinned
+    from apps.api.tenancy.business_profile import profile_fact_lines
+
+    fit = await business_fit(session, tenant_id)
+    if policies.share_prices or fit.sells is False or fit.quotes_prices is False:
+        return policies
+    facts = [f"{f.question or ''} {f.answer}" for f in await list_pinned(session)]
+    facts += await profile_fact_lines(session, tenant_id=tenant_id)
+    on = policies.model_copy(update={"share_prices": True})
+    known = policies_for_job(on, sources="\n".join(facts), manifest=None).share_prices
+    return policies.model_copy(update={"share_prices": known})
 
 
 async def _source_ids(session: AsyncSession, upload_ids: list[UUID]) -> list[UUID]:

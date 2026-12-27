@@ -622,3 +622,29 @@ async def test_a_name_with_a_full_stop_is_said_once_after_every_rename() -> None
                 script = (await lines.read_line(session, line_id)).script
             assert script is not None
             assert script.identity == f"Your name is {name}. You answer calls."
+
+
+async def test_the_ready_made_script_quotes_a_price_the_owner_gave(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Its agent held "AC room is 1800" among its facts and "Do not quote prices" beside it."""
+    _no_allowance(monkeypatch)
+    for brief, quotes in (
+        ("We run a hotel near the bus stand. AC room is 1800 a night.", True),
+        ("We run a hotel near the bus stand. Our rooms are clean.", False),
+    ):
+        tenant_id = await _tenant()
+        headers = await _owner(tenant_id)
+        async with _client() as http:
+            await http.put("/v1/first-run/brief", headers=headers, json={"brief": brief})
+            await http.put(
+                "/v1/first-run/agent",
+                headers=headers,
+                json={"name": "Anjali", "language_primary": "te-IN", "languages_extra": []},
+            )
+            work_out = await http.post(
+                "/v1/first-run/work", headers=headers, json={"job": "answer_calls"}
+            )
+        async with tenant_session(tenant_id) as session:
+            line = await lines.read_line(session, uuid.UUID(work_out.json()["line_id"]))
+        assert line.script is not None and line.script.policies.share_prices is quotes
