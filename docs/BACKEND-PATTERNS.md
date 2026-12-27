@@ -102,7 +102,9 @@ attempts → FAILED (= outbox DLQ) + alert; an ops "replay dead letter" action f
 FAILED→PENDING with an audit note. Emit `outbox_lag_seconds` and DLQ depth as metrics
 — they become SLO recording rules later.
 A job's arguments and results are plain values (ids, text, numbers, dates, `Decimal`, `UUID`):
-`core/queue.write_message` refuses anything else when it is queued.
+`core/queue.write_message` refuses anything else when it is queued. The commit
+that writes a message also queues one dispatcher run (`reliability/outbox_wake`), so it leaves
+in about a second; the ten-second tick is what is relied on and publishes whatever that misses.
 
 **Webhook inbox** (formalizes SURFACES §3.1 dedupe): `webhook_inbox_events(provider,
 event_key UNIQUE-with-provider, payload_hash, status PROCESSING|ENQUEUED|PROCESSED|

@@ -121,6 +121,7 @@ from apps.api.ops.call_words_store import refresh_call_words
 from apps.api.ops.fx_rates import start_fx_refresher, stop_fx_refresher
 from apps.api.ops.pricing_snapshot import start_pricing_refresher, stop_pricing_refresher
 from apps.api.ops.spoken_style_store import refresh_spoken_style
+from apps.api.reliability.outbox_wake import install_outbox_wake, remove_outbox_wake
 from apps.api.reliability.service import OUTBOX_CLAIM_LEASE
 from apps.workers.account_closure import (
     SWEEP_MINUTE as ERASURE_FILING_MINUTE,
@@ -986,6 +987,10 @@ FUNCTIONS: list[Any] = [
         # On the schedule too. `ops/maintenance_routes._nudge` asks for it by name when a window is
         # planned, changed or ended, and a cron's registration answers no such enqueue.
         maintenance_tick,
+        # Its own tick is scheduled below too. This is the run a commit asks for when it writes a
+        # message (`reliability/outbox_wake`): arq holds a cron's id for a minute after it ran, so
+        # a wake under the cron's name would be left waiting.
+        dispatch_outbox,
     )
 ]
 
@@ -1036,6 +1041,8 @@ RESULT_WINDOW_S: Final[Mapping[str, int]] = {
     run_post_call_pipeline.__name__: 0,
     ingest_engine_event.__name__: 0,
     settle_carrier_event.__name__: 0,
+    # One id for every wake: a kept result would refuse the next.
+    dispatch_outbox.__name__: 0,
     # One id for each second, so a kept result says nothing and there would be thousands.
     refill_call_lines.__name__: 60,
     # Its id is the campaign, whose page may ask again as its list grows.
@@ -2806,6 +2813,8 @@ async def _boot(service: str) -> str:
     # Most feed changes are committed HERE — a call settled, a lead extracted, a contact
     # dialled, a gap found — so the worker announces its commits to open browsers (D-774).
     install_change_capture(get_engine())
+    # Most messages are written here too, by a job that hands on to the next.
+    install_outbox_wake()
     # THE WORKER IS WHERE A CALL'S COST IS CONVERTED (`pipeline._meter`), so it is the
     # process that most needs the published rate — an API that never meters a call would
     # be the wrong one to give it to. One line, idempotent, and a worker that did not call
@@ -2911,6 +2920,7 @@ async def on_job_end(ctx: dict[str, Any]) -> None:
 
 async def shutdown(ctx: dict[str, Any]) -> None:
     log.info("worker_stop")
+    remove_outbox_wake()
     # THE POOL TEARDOWN THE `job_completion_wait` COMMENT BELOW ALREADY BUDGETS FOR.
     # It said fifteen seconds of headroom "covers the `on_shutdown` hook, the tracing
     # flush and the pool teardown that all run AFTER the drain" while this hook tore

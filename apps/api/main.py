@@ -38,6 +38,7 @@ from apps.api.live.hub import end_live_streams, stop_hub
 from apps.api.ops.fx_rates import start_fx_refresher, stop_fx_refresher
 from apps.api.ops.pricing_snapshot import start_pricing_refresher, stop_pricing_refresher
 from apps.api.public_api.middleware import PublicApiMiddleware
+from apps.api.reliability.outbox_wake import install_outbox_wake, remove_outbox_wake
 from apps.api.reliability.workers_beat import start_workers_watch, stop_workers_watch
 
 #: The most a starting process waits for the console's settings.
@@ -91,6 +92,7 @@ async def _startup() -> AsyncIterator[None]:
     if get_settings().app_env != "local":
         start_workers_watch()
     install_change_capture(get_engine())
+    install_outbox_wake()
     # Open live streams end the moment SIGTERM arrives, so they do not hold uvicorn's drain
     # (and the deploy) for `--timeout-graceful-shutdown`.
     loop = asyncio.get_running_loop()
@@ -104,6 +106,7 @@ async def _startup() -> AsyncIterator[None]:
         yield
     finally:
         forget_exit()
+        remove_outbox_wake()
         # AND THEY ARE STOPPED, WHICH THEY WERE NOT: this hook ended at the bare `yield`
         # above and `create_app` consumed it to that point and abandoned it, so every one
         # of these polls outlived the drain that was meant to end it. What an operator saw

@@ -130,7 +130,12 @@ from apps.api.billing.plans import (
     parse_billing_month,
 )
 from apps.api.billing.rates import MONEY_Q, PREPAID_TIERS, ROUNDING
-from apps.api.billing.service import plan_tier_of, record_usage_from_lots, to_paise
+from apps.api.billing.service import (
+    plan_tier_of,
+    read_entry_by_ref,
+    record_usage_from_lots,
+    to_paise,
+)
 from apps.api.billing.trials import trial_covers
 from apps.api.core.fx import usd_inr_rate_now
 from apps.api.core.logging import get_logger
@@ -497,27 +502,31 @@ _REPLACED_SQL: Final = (
     "FROM phone_numbers n JOIN phone_numbers o ON o.id = n.replaces_number_id WHERE n.id = :nid"
 )
 
-#: Was this period of this number debited or invoiced?
-_COLLECTED_SQL: Final = (
-    "SELECT EXISTS (SELECT 1 FROM credit_ledger WHERE tenant_id = :tid AND reason = 'usage' "
-    "AND ref = :ref) OR EXISTS (SELECT 1 FROM one_time_charges WHERE tenant_id = :tid "
+_INVOICED_SQL: Final = (
+    "SELECT EXISTS (SELECT 1 FROM one_time_charges WHERE tenant_id = :tid "
     "AND kind = :kind AND ref = :ref)"
 )
+
+
+async def _collected(session: AsyncSession, *, tenant_id: UUID, ref: str) -> bool:
+    """Was this period of this number debited or invoiced? `ref` is `rental_ref`'s."""
+    if await read_entry_by_ref(session, tenant_id=tenant_id, reason="usage", ref=ref):
+        return True
+    return bool(
+        await session.scalar(
+            text(_INVOICED_SQL), {"tid": tenant_id, "ref": ref, "kind": INVOICED_RENTAL_KIND}
+        )
+    )
 
 
 async def rental_collected(
     session: AsyncSession, *, tenant_id: UUID, number_id: UUID, period_start: date
 ) -> bool:
     """Did the client pay this period of this number, from its wallet or on an invoice?"""
-    return bool(
-        await session.scalar(
-            text(_COLLECTED_SQL),
-            {
-                "tid": tenant_id,
-                "ref": rental_ref(number_id, billing_month_of_ist_date(period_start)),
-                "kind": INVOICED_RENTAL_KIND,
-            },
-        )
+    return await _collected(
+        session,
+        tenant_id=tenant_id,
+        ref=rental_ref(number_id, billing_month_of_ist_date(period_start)),
     )
 
 
@@ -547,9 +556,7 @@ async def covered_by_old_number(
         UUID(str(old_id)),
         billing_month_of_ist_date(rental_period_start(anchor, period_start)),
     )
-    if await session.scalar(
-        text(_COLLECTED_SQL), {"tid": tenant_id, "ref": paid_for, "kind": INVOICED_RENTAL_KIND}
-    ):
+    if await _collected(session, tenant_id=tenant_id, ref=paid_for):
         return True
     # A number given back and recorded twice in a month: the second record's month was itself
     # covered by the first's.
