@@ -257,6 +257,7 @@ from apps.api.billing.service import (
     record_entry,
     recorded_payments,
     refuse_json_float,
+    refuse_too_much_typed,
     remove_credit_from_lots,
     restatement_ref,
     reversed_amounts,
@@ -967,6 +968,7 @@ async def record_topup(
             ),
         )
 
+    refuse_too_much_typed(amount)
     step_up.require(x_confirm_action, record_payment_confirmation(tenant_id))
 
     ref = payload.payment_ref
@@ -1475,6 +1477,7 @@ async def record_restatement(
 
     # Before any read, and before the tenant is even confirmed to exist: the string is a
     # function of the request alone, so refusing here leaks nothing and writes nothing.
+    refuse_too_much_typed(corrected)
     step_up.require(x_confirm_action, topup_restatement_confirmation(ref, corrected))
 
     async with tenant_session(tenant_id) as scoped:
@@ -1883,6 +1886,10 @@ async def record_grant(
     response_model=CreditsOut,
     openapi_extra=permission_meta("billing:read"),
     summary="Wallet balance plus the recent ledger entries, newest first",
+    description=(
+        "`entries` holds the newest `limit` entries of the wallet, then the older ones among "
+        "the newest `limit` that are not calls. `payments` are the payments behind them."
+    ),
 )
 async def read_credits(
     tenant_id: UUID,
@@ -1912,8 +1919,15 @@ async def read_credits(
                     # string surgery in this file would be a second definition waiting to
                     # drift from the first.
                     f"{PAYMENT_REF_SQL}, meta->>'kind' "
-                    "FROM credit_ledger WHERE tenant_id = :tid "
-                    "ORDER BY occurred_at DESC, id DESC LIMIT :limit"
+                    "FROM credit_ledger WHERE id IN ("
+                    "(SELECT id FROM credit_ledger WHERE tenant_id = :tid "
+                    " ORDER BY occurred_at DESC, id DESC LIMIT :limit) UNION "
+                    # Every call is an entry, so a busy client's payment is past the newest
+                    # page within a day, and what is not listed cannot be refunded, restated
+                    # or corrected from the console.
+                    "(SELECT id FROM credit_ledger WHERE tenant_id = :tid AND reason <> 'usage' "
+                    " ORDER BY occurred_at DESC, id DESC LIMIT :limit)) "
+                    "ORDER BY occurred_at DESC, id DESC"
                 ),
                 {"tid": tenant_id, "limit": limit},
             )

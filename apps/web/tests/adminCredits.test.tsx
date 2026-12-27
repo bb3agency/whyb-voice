@@ -1368,6 +1368,22 @@ describe("what the balance is made of", () => {
     expect(screen.getByText("Credit we gave")).toBeTruthy();
   });
 
+  it("keeps an older payment within reach after a day of calls, and off the newest list", async () => {
+    const calls = Array.from({ length: LEDGER_LIMIT }, (_, n) =>
+      entry({ id: `0192f0aa-8888-7000-8000-${String(n).padStart(12, "0")}`, reason: "usage", ref: `call-${n}`, delta_inr: "-1.00" }),
+    );
+    const older = entry({ id: "0192f0aa-8889-7000-8000-000000000001", ref: "UTR-OLDER" });
+    await render({
+      [CREDITS_READ]: credits({ entries: [...calls, older], payments: [payment({ payment_ref: "UTR-OLDER" })] }),
+    });
+
+    expect(await screen.findByText("call-0")).toBeTruthy();
+    expect(screen.queryByText("UTR-OLDER")).toBeNull();
+    expect(document.body.textContent).toContain("under their own filters");
+    await showView("Payments");
+    expect(await screen.findByText("UTR-OLDER")).toBeTruthy();
+  });
+
   it("says a restatement moved the totals and left the rates alone", async () => {
     await render({
       [CREDITS_READ]: walletWithLots(),

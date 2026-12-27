@@ -486,6 +486,14 @@ async def record_entry(
             remediation="Top up the credit balance and try again.",
         )
 
+    if delta > 0 and new_balance > MAX_WALLET_INR:
+        raise ProblemError.business_rule(
+            "wallet_is_full",
+            f"This wallet would hold more than the ₹{MAX_WALLET_INR:,.0f} it can.",
+            remediation="Look in its history for an entry with a digit too many, and take that "
+            "one back first.",
+        )
+
     # `clock_timestamp()`, NOT `now()`. `now()` is TRANSACTION-start time, so a
     # transaction that did other work first (the post-call pipeline does plenty before
     # it charges) stamps its entry EARLIER than a top-up that started later and
@@ -749,10 +757,25 @@ GRANT_META_KIND: Final = "operator_grant"
 #: line because it is where the old ceiling put a fat-finger.
 LARGE_GRANT_INR: Final = Decimal("50000.00")
 
-#: The largest single grant, and it is a property of the ledger, not a business limit:
-#: `billing/models.MONEY` is NUMERIC(12,4), so a wallet holds at most about ₹10 crore, and
-#: one grant may take at most a tenth of that so a balance can never overflow its column.
+#: The most a wallet can hold: `billing/models.MONEY` is NUMERIC(12,4).
+MAX_WALLET_INR: Final = Decimal("99999999.9999")
+
+#: The largest single grant, and it is a property of the ledger, not a business limit: one
+#: grant may take at most a tenth of what a wallet can hold. A payment typed by hand has the
+#: same limit (`refuse_too_much_typed`), so a digit too many is refused and not credited.
 MAX_GRANT_INR: Final = Decimal("10000000.00")
+
+
+def refuse_too_much_typed(amount_inr: Decimal) -> None:
+    """A payment an operator types, above what one entry may credit."""
+    if amount_inr > MAX_GRANT_INR:
+        raise ProblemError.business_rule(
+            "payment_amount_too_large",
+            f"One payment is at most ₹{MAX_GRANT_INR:,.0f}, and this says "
+            f"₹{to_paise(amount_inr):,.2f}.",
+            remediation="Check the figure against the bank statement and type it again.",
+        )
+
 
 #: The floor. A grant below one rupee is a typo or a test, and the ledger is not the place
 #: to find out which.
@@ -4505,6 +4528,7 @@ __all__ = [
     "LOT_REPRICE_REF_PREFIX",
     "LOW_BALANCE_JOB",
     "MAX_GRANT_INR",
+    "MAX_WALLET_INR",
     "MIN_GRANT_INR",
     "PAISE",
     "PAYMENT_REF_SQL",

@@ -490,9 +490,37 @@ async def test_the_ledger_reads_newest_first_and_caps_the_limit() -> None:
     assert body["low_balance_threshold_inr"] == "200.00"
     assert body["entries"][0]["balance_after_inr"] == body["balance_inr"]
 
-    assert len(capped.json()["entries"]) == 2
+    # The newest two, and the older payment: a call is an entry, and a payment is kept.
+    assert [e["reason"] for e in capped.json()["entries"]] == ["refund", "usage", "topup"]
     assert capped.json()["balance_inr"] == "399.50", "the balance is not truncated by the limit"
     assert absurd.status_code == 422, "an unbounded page size is not on offer"
+
+
+async def test_a_payment_is_still_listed_after_a_day_of_calls() -> None:
+    """Every call is an entry. Past the newest page the payment was listed nowhere, so it could
+    not be refunded or corrected, and the page said none had been recorded."""
+    token = await _make_admin()
+    tenant_id = await _tenant()
+    async with _client() as http:
+        paid = await http.post(
+            f"/v1/admin/tenants/{tenant_id}/credits",
+            headers=_headers(token, f"record_payment:{tenant_id}"),
+            json={"amount_inr": "5000.00", "payment_ref": "UTR-BEFORE-THE-CALLS"},
+        )
+    assert paid.status_code == 200, paid.text
+    async with tenant_session(tenant_id) as session:
+        for _ in range(6):
+            await record_entry(session, tenant_id=tenant_id, delta=Decimal("-10"), reason="usage")
+
+    async with _client() as http:
+        read = await http.get(
+            f"/v1/admin/tenants/{tenant_id}/credits?limit=5", headers=_headers(token)
+        )
+    body = read.json()
+    assert [e["reason"] for e in body["entries"]] == ["usage"] * 5 + ["topup"]
+    assert [p["payment_ref"] for p in body["payments"]] == ["UTR-BEFORE-THE-CALLS"]
+    assert body["entries"][-1]["reversible_inr"] == "5000.00"
+    assert body["entries"][0]["balance_after_inr"] == body["balance_inr"] == "4940.00"
 
 
 async def test_an_unknown_tenant_is_a_404_not_a_500() -> None:

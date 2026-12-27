@@ -119,7 +119,7 @@ function LedgerView({
       />
     );
   }
-  const rows = reason === null ? wallet.entries : wallet.entries.filter((entry) => entry.reason === reason);
+  const rows = reason === null ? wallet.entries.slice(0, LEDGER_LIMIT) : wallet.entries.filter((entry) => entry.reason === reason);
   if (rows.length === 0) {
     return <EmptyState message="No entry of this type among the newest." />;
   }
@@ -211,7 +211,7 @@ function LedgerView({
         label="Wallet entries, newest first"
       />
       <p className="pt-2 text-meta text-ink-muted">
-        The newest {LEDGER_LIMIT}. An older payment may not be listed.{" "}
+        {reason === null ? `The newest ${LEDGER_LIMIT}. Older payments, corrections and refunds are under their own filters.` : `Among the newest ${LEDGER_LIMIT} of the wallet, and the newest ${LEDGER_LIMIT} that are not calls.`}{" "}
         <InfoTip label="a missing reference">
           The server checks a repeated reference against the whole history, not only what is shown here.
         </InfoTip>
