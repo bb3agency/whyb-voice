@@ -48,6 +48,7 @@ from whyb_shared.asked_questions import (
 from whyb_shared.call_clock import (
     asks_the_time,
     beside_the_time,
+    names_a_number,
     names_a_wait_or_day,
     only_tells_a_time,
     says_now,
@@ -309,6 +310,11 @@ _LEAVING_WISH_AGAIN: Final = (
     "asks or offers something and they are going. Do or answer what they asked for, then say one "
     "short goodbye. Ask nothing."
 )
+#: Before the time by the clock, which the model has no other way to be sure of.
+_A_TIME: Final = (
+    "They ask a time: if it is of what you just said, tell them that one. Only if they mean what "
+    "time it is now, say it so:"
+)
 _JOKING: Final = (
     "They were joking: take it lightly in a few words and go on. No sorry, no offer to stop or to "
     "talk later."
@@ -382,6 +388,7 @@ NOTE_LINES: Final = (
     _LEAVING_AGAIN,
     _LEAVING_WISH,
     _LEAVING_WISH_AGAIN,
+    _A_TIME,
     _JOKING,
     *_SPOKEN_OVER,
     *_OFFERED,
@@ -415,11 +422,7 @@ def _holds(whole: tuple[str, ...], part: tuple[str, ...]) -> bool:
 
 
 def _negative(text: str) -> bool:
-    return bool(
-        checks._NOT_THAT.search(text)
-        or checks._CALLER_NOT.search(text)
-        or checks._EN_NEGATION.search(text)
-    )
+    return checks.says_no(text)
 
 
 def _gives_step(text: str) -> bool:
@@ -441,6 +444,10 @@ def has_figure(text: str) -> bool:
     )
 
 
+#: After a line with one of these "what is the time?" may be about it.
+_SPEAKS_OF_A_TIME: Final = (has_figure, names_a_number, names_a_wait_or_day, speaks_of_time)
+
+
 def _figures(text: str) -> tuple[list[str], object]:
     return re.findall(r"\d+", text), checks._number_values(text)
 
@@ -460,7 +467,7 @@ def _unfinished(talk: _Talk) -> bool:
     """The caller's last words do not close the call. Told from the words that do, and not from a
     list of worries: one that nobody wrote down ("you have put some fee on it, haven't you")
     was answered with a goodbye on the first real call."""
-    said = talk.said
+    said = checks.in_english(talk.said)
     if not said.strip() or checks.says_goodbye(said) or talk.leaving is not None:
         return False
     if no_more_calls(said) or checks.may_end_on(said):
@@ -783,6 +790,8 @@ class SpeechWatch:
             return Note(f"{_NOTE_LEAD} {_AT_MOMENT[moment]}", ())
         if self.rules.guesses and any(map(asks_the_time, talk.pieces)):
             told = time_now(self.now(), self._speaks)
+            if self.time_of_that(talk, self._speaks):
+                return Note(f'{_NOTE_LEAD} {_A_TIME} "{told}"', ())
             return Note(f'{_NOTE_LEAD} They ask what time it is now. Say it so: "{told}"', ())
         if self.rules.guesses and is_joking(talk.said):
             return Note(f"{_NOTE_LEAD} {_JOKING}", ())
@@ -873,9 +882,15 @@ class SpeechWatch:
             return ""
         return parting_line("will_call" if how == "will_call" else "goodbye", language)
 
+    def time_of_that(self, talk: _Talk, language: str) -> bool:
+        """ "What is the time?" may be about the agent's last line: it spoke of a time, a day or a
+        figure ("your appointment is tomorrow at eleven")."""
+        before = talk.previous
+        spoke = any(f(before) for f in _SPEAKS_OF_A_TIME)
+        return spoke and not (says_now(talk.said) or only_tells_a_time(before, language))
+
     def _time_told(self, talk: _Talk, language: str) -> str:
-        """The answer to a caller who asks the time and nothing else; empty for any other. Asked
-        after a line that spoke of a time or a figure, "what is the time?" may be about that."""
+        """The answer to a caller who asks the time and nothing else; empty for any other."""
         said = talk.said
         if not self.rules.guesses or talk.going is not None:
             return ""
@@ -884,10 +899,8 @@ class SpeechWatch:
             and speaks_of_time(said)
             and checks.asks_for_english(said)
         )
-        before = talk.previous
-        of_that = has_figure(before) or speaks_of_time(before)
-        now = says_now(said) or not of_that or only_tells_a_time(before, language)
-        if not english and not (asks_the_time(said) and now):
+        clock = asks_the_time(said) and not self.time_of_that(talk, language)
+        if not english and not clock:
             return ""
         beside = _split(beside_the_time(said))
         if english:
@@ -1198,7 +1211,8 @@ class ReplyGate:
         self._again = self._again or watch.line_stage(talk) == "point"
         self._time_asked = _since_time_asked(talk.turns)
         self._time_told = False
-        self._asks = checks.asks_question(said)
+        self._time_of_that = watch.time_of_that(talk, watch._speaks)
+        self._asks = checks.asks_question(said) or checks.asks_yes_or_no(said)
         self._only_answer = watch.only_answers(talk)
         self._passed_over = watch.passed_over(talk)
         #: Nothing is stopped in an answer about being an AI or being recorded (hard rule 5).
@@ -1421,7 +1435,8 @@ class ReplyGate:
         one it calls the time now. "Nine AM" may answer what they asked beside it, or since."""
         if self._time_asked >= _TIME_LINES or not only_tells_a_time(text, self._watch._speaks):
             return False
-        return says_now(text) or (self._time_asked == 0 and not self._time_told)
+        first = self._time_asked == 0 and not (self._time_told or self._time_of_that)
+        return says_now(text) or first
 
     def _once(self, text: str) -> str:
         """`text` without what is said twice in a breath: the few words the caller cut off, begun
@@ -1519,7 +1534,9 @@ class ReplyGate:
     def _repeats_this_turn(self, text: str) -> _Judged | None:
         key = _key(text)
         if len(key) < 2:
-            return None
+            # "Okay." and then a second answer that is "Okay." again.
+            again = checks.only_reaction(text) and key in map(_key, self._said)
+            return _Judged("skip", text, "repeated_turn") if again else None
         # Word for word, or a part of it in the same order: a figure in it was heard then too.
         if any(_holds(_key(earlier), key) for earlier in self._said):
             return _Judged("skip", text, "repeated_turn")

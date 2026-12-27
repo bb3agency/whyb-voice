@@ -159,6 +159,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared import call_words
+from whyb_shared.turn_checks import in_english
 
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.service import add_to_dnc
@@ -297,12 +298,14 @@ _PATTERNS: tuple[tuple[str, str, str], ...] = (
         r"\b(?:(?:dont|do not)(?: ever)? (?:call|ring|phone|contact)"
         r"(?>(?: me| us| this number| my number)?)"
         r"|(?:not|(?:dont|do not) want (?:you|anyone|anybody|them)) to(?: ever)?"
-        r" (?:call|ring|phone|contact) (?:me|us|this number|my number))"
+        r" (?:call|ring|phone|contact) (?:me|us|this number|my number)"
+        r"|(?:dont|do not) want (?:any|any more|more|these|your) (?:phone )?calls)"
         r"(?>(?: again| anymore| any more| ever)?)\b"
         + _NOT_NOW_EN
         + r"|\bnever (?:call|ring|phone|contact)(?: me| us| this number| my number)?"
         r" (?:again|anymore|any more)\b"
         r"|(?<!you )\bnever ever (?:call|ring|phone|contact) (?:me|us)\b"
+        r"|\bnever (?:call|ring|phone|contact) (?:this|my) number\b"
         r"|\bno more (?:calls|calling|phone calls)\b",
     ),
     ("do_not_call_list", "en", r"\bdo not call list\b|\bdnc list\b"),
@@ -371,6 +374,8 @@ def detect_opt_out(turns: Sequence[SpokenTurn]) -> OptOutSignal | None:
         normalized = normalize_utterance(turn.text)
         if not normalized:
             continue
+        # "Don't call me" on a call in Telugu is written in Telugu letters.
+        normalized = normalize_utterance(in_english(normalized))
         for rule, language, pattern in _COMPILED():
             found = pattern.search(normalized)
             if found is None:

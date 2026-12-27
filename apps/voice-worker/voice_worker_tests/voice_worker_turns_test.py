@@ -23,7 +23,7 @@ from voice_worker_tests.doubles import RATE, VOICE_CHARS_PER_S, CallWorld, Reply
 from voice_worker_tests.fake_carrier import FakePhone
 
 WORDS = {
-    "listening": ["haan", "haan ji", "హా", "అవును", "okay", "hmm"],
+    "listening": ["haan", "जी", "haan ji", "హా", "అవును", "okay", "yes", "right", "hmm"],
     "stop": ["wait", "ఆగండి"],
     "more_to_come": ["and", "కానీ", "my"],
     "digits": ["nine", "eight", "four", "సున్నా"],
@@ -49,6 +49,14 @@ def rules(**over: object) -> CallerWords:
         ("Haan ji.", True),
         ("హా, అవును, okay!", True),
         ("hmmmm", True),
+        ("okay sir", True),
+        ("Haan ji, madam.", True),
+        ("హా సార్", True),
+        ("जी सर", True),
+        ("యెస్ సార్", True),
+        ("राइट", True),
+        ("sir", False),
+        ("haan sir but how much", False),
         ("haan but how much", False),
         ("", False),
     ],
@@ -68,6 +76,8 @@ def test_what_only_shows_the_caller_is_listening(said: str, listens: bool) -> No
         ("98480", "Your phone number please?", 2500),
         ("it is 98", "Your phone number please?", 2500),
         ("9848 012345", "Your phone number please?", 0),
+        ("0 98480", "Your phone number please?", 2500),
+        ("09848 012345", "Your phone number please?", 0),
         ("+91 98480 12345", "Your phone number please?", 0),
         ("nine eight four nine eight", "Your name?", 2500),
         ("flat 702", "Your address?", 0),
@@ -91,6 +101,8 @@ def test_the_agents_own_voice_is_told_from_the_caller_choosing() -> None:
 
 def test_a_word_that_stops_the_agent_is_short() -> None:
     assert rules().asks_to_stop("ఆగండి") and rules().asks_to_stop("wait wait")
+    assert rules().asks_to_stop("one more, wait sir")
+    assert rules().asks_to_stop("వెయిట్ వెయిట్"), "English in the letters of the call"
     assert not rules().asks_to_stop("I can wait until Monday for it")
 
 

@@ -385,6 +385,17 @@ def a_conductor(clock: list[float], ledger: CallLedger, **session: Any) -> Condu
     )
 
 
+class _Nothing:
+    asked_at, asked_twice = float("-inf"), False
+
+    async def queue_frame(self, _frame: Any) -> None:
+        """Taken."""
+
+
+def connect_to_nothing(conductor: Conductor) -> None:
+    conductor.connect(voice=_Nothing(), model=_Nothing(), speaker=_Nothing())
+
+
 async def test_a_closing_call_that_met_a_mailbox_is_closed_at_once() -> None:
     """Its last line was held with the rest and is dropped, so nothing keeps the line open."""
 
@@ -392,12 +403,8 @@ async def test_a_closing_call_that_met_a_mailbox_is_closed_at_once() -> None:
         async def nothing_said(self) -> None:
             """Told that nobody has spoken."""
 
-    class Queue:
-        async def queue_frame(self, _frame: Any) -> None:
-            """Taken."""
-
     conductor = a_conductor([0.0], a_ledger(), manners={"voicemail_message": True})
-    conductor.connect(voice=Queue(), model=Queue(), speaker=Queue())
+    connect_to_nothing(conductor)
     conductor.check_for_machine(cast("Any", Mailbox()), every_s=1)
     await conductor.finish("shut_down", "trouble")
     assert not conductor._hung_up
@@ -435,6 +442,40 @@ async def test_a_slow_answer_about_a_transfer_is_waited_for() -> None:
     conductor.streamed()
     await conductor.tick()
     assert conductor.end_reason == "handed_over"
+
+
+async def test_the_calls_limit_waits_while_a_caller_is_put_through() -> None:
+    """Just told that they are being connected, they heard that the call has to end now, and the
+    line closed on them."""
+    clock = [0.0]
+    conductor = a_conductor(clock, a_ledger(), manners={"max_call_seconds": 60})
+    connect_to_nothing(conductor)
+    clock[0] = 50.0
+    conductor.handing_over(True)
+    with conductor.asking_to_put_through():
+        clock[0] = 58.0
+        conductor.streamed()
+        await conductor.tick()
+        assert conductor.end_reason is None
+    conductor.put_through()
+    clock[0] = 62.0
+    conductor.streamed()
+    await conductor.tick()
+    assert conductor.end_reason is None
+    await conductor.caller_gone()
+    assert conductor.end_reason == "handed_over"
+
+
+async def test_the_calls_limit_comes_when_nobody_could_take_the_caller() -> None:
+    clock = [0.0]
+    conductor = a_conductor(clock, a_ledger(), manners={"max_call_seconds": 60})
+    connect_to_nothing(conductor)
+    clock[0] = 58.0
+    conductor.handing_over(True)
+    conductor.handing_over(False)
+    conductor.streamed()
+    await conductor.tick()
+    assert conductor.end_reason == "time_limit"
 
 
 # -- our own lines -----------------------------------------------------------------------------

@@ -85,10 +85,12 @@ before a release", says what it covers.
   words change after that. A tool is never run early. What is thrown away is charged and is in the call's cost
   (`call_early_answers` turns it off).
 - **Talking over the agent.** `interrupt_words` of them stop it; a sound with no words never does.
-  Nor do a listener's words, however many ("haan ji, haan ji, okay"), or the agent's own voice
+  Nor do a listener's words, however many and however polite ("haan ji, haan ji, okay sir"), or the agent's own voice
   coming back down the line. "Wait" and "ఆగండి" stop it at once. What did not stop it stays in the
   transcript, except an echo, which nobody said. A short answer spoken over the agent's last two
-  seconds is answered once it stops: "yes" over the end of a question is the answer.
+  seconds is answered once it stops: "yes" over the end of a question is the answer. So is a no or
+  a question of one word, however early in the line it came. "Okay" over a line that only
+  covers a wait is not: as a turn it would call off what is being looked up.
 - **Words taken back.** The recogniser may show words and then say there were none. Where they had
   stopped the agent they are answered as they stood, at once: left alone, the caller heard it break off
   and then three seconds of nothing. On a quiet line a cough gets no answer.
@@ -255,9 +257,12 @@ before a release", says what it covers.
   words is a person nobody heard.
 - **Silence.** The nudge comes after `nudge_after_s` of quiet, up to `nudge_count` times; the line
   closes after `end_after_silence_s` without the caller's words, and never within four seconds of a
-  nudge (`own_loop_nudge_answer_ms`).
+  nudge (`own_loop_nudge_answer_ms`). A key pressed on the phone begins the quiet again: somebody
+  typing a long number is not asked if they are there.
 - **Limit.** Half a minute (`own_loop_wrap_up_seconds`) before `max_call_seconds` the model is told
   to finish. Six seconds before it, the agent says it must stop, so the call ends inside the carrier's own limit.
+  Not while a caller is being put through, whose person may be answering: the limit is looked at again
+  when nobody could take them, and so is a provider that failed meanwhile.
 - **Recorded message.** On a call we place, the model may end it when it hears one
   (`leave_on_voicemail`). It is told by what the voice says, not by a word list,
   except a phone company's own recording ("forwarded to voice mail"), which is known by the list

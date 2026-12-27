@@ -77,6 +77,27 @@ async def test_one_word_over_the_agent_does_not_stop_it(stand: Stand) -> None:
     assert len(call.asked) == 1
 
 
+@pytest.mark.parametrize("said", ["వద్దండి", "ఎంత", "no"])
+async def test_one_word_that_says_no_or_asks_is_answered_when_the_agent_is_done(
+    stand: Stand, said: str
+) -> None:
+    """Said early in a long line it was in the transcript and nowhere else: the agent went on to the
+    end and then waited for the person who had already answered."""
+    key, call = stand.call(LONG, "I see.", words=("your hours", said))
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    phone.say(0.6)
+    await phone.until_agent_speaks()
+    await asyncio.sleep(1.5)
+    phone.say(0.5)
+    await phone.until_agent_stops(quiet_s=1.5)
+    await phone.hang_up()
+    report = await report_of(call)
+    assert " ".join(said_by(report, "agent")) == f"{OPENING} {LONG.strip()} I see."
+    assert report["interruptions"] == 0
+    assert call.asked[1]["contents"][-1]["parts"][0]["text"] == said
+
+
 async def test_a_short_answer_over_the_last_words_is_answered(stand: Stand) -> None:
     question = "We have it in red and in blue. Shall I keep one aside for you?"
     key, call = stand.call(question, "Done, it is kept aside.", words=("a bag", "yes"))

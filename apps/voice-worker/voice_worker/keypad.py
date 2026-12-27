@@ -36,15 +36,18 @@ _THEIRS: Final = "\x00keys:"
 class Keypad(DTMFAggregator):
     """Placed after the hearing, which lets the keys through untouched."""
 
-    def __init__(self, *, wait_ms: int, may_cut: Callable[[], bool]) -> None:
+    def __init__(
+        self, *, wait_ms: int, may_cut: Callable[[], bool], on_key: Callable[[], None]
+    ) -> None:
         super().__init__(timeout=wait_ms / 1000, prefix=_THEIRS, name="keypad")
-        self._may_cut = may_cut
+        self._may_cut, self._on_key = may_cut, on_key
         #: Keys pressed in the call; the report carries the count.
         self.pressed = 0
 
     async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
         if isinstance(frame, InputDTMFFrame):
             self.pressed += 1
+            self._on_key()
         await super().process_frame(frame, direction)
 
     async def broadcast_interruption(self) -> None:

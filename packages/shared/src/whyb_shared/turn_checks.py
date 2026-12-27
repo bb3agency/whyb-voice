@@ -484,6 +484,62 @@ def _words(sentence: str) -> list[str]:
     return [w for w in stripped if w]
 
 
+#: What a caller says out of respect beside anything else ("one minute, sir").
+_COURTESIES: Final = _Live(
+    lambda: frozenset(word.casefold() for word in _word_list("turn_checks.courtesies"))
+)
+
+
+def courtesies() -> frozenset[str]:
+    return _COURTESIES()
+
+
+def without_courtesies(said: str) -> str:
+    """`said` without the words of respect in it, which change nothing of what it says."""
+    return " ".join(
+        w for w in said.split() if not (bare := _words(w)) or bare[0] not in _COURTESIES()
+    )
+
+
+def _english_phrases() -> dict[tuple[str, ...], str]:
+    return {
+        tuple(_words(written)): english
+        for rows in table("turn_checks.english_in_letters").values()
+        for written, english in rows
+    }
+
+
+_ENGLISH_IN_LETTERS: Final = _Live(_english_phrases)
+_ENGLISH_PHRASE_WORDS: Final = 3
+
+
+def in_english(said: str) -> str:
+    """`said` in English letters where it is nothing but everyday English written in the call's own,
+    as the recogniser does ("not interested", "one minute, sir"), so that the English words listened
+    for are found in it; else as it is. Never half a line: a word lent to a sentence in the caller's
+    language is a word of that language there."""
+    known, words, out, english = _ENGLISH_IN_LETTERS(), _words(said), list[str](), False
+    while words:
+        for size in range(min(_ENGLISH_PHRASE_WORDS, len(words)), 0, -1):
+            found = known.get(tuple(words[:size]))
+            if found is not None:
+                out.append(found)
+                words, english = words[size:], True
+                break
+        else:
+            if words[0] not in _COURTESIES():
+                return said
+            out.append(words.pop(0))
+    return " ".join(out) + ("?" if said.rstrip().endswith("?") else "") if english else said
+
+
+def _found(pattern: _LivePattern, said: str) -> bool:
+    """`pattern` is in `said` as it was said or without its words of respect, which a pattern for
+    the end of a line, or for a whole one, would otherwise stop at ("that will do, sir")."""
+    said = in_english(said)
+    return any(pattern.search(each) is not None for each in (said, without_courtesies(said)))
+
+
 def _reads_as_question(sentence: str) -> bool:
     words = _words(sentence)
     if not words:
@@ -1390,10 +1446,28 @@ def only_reaction(reply: str) -> bool:
     )
 
 
+def asks_yes_or_no(said: str) -> bool:
+    """Whether the last word of a caller's sentence makes it a Telugu yes/no question. The
+    recogniser leaves the mark out, and most of them are two words long ("do you take cards", "is
+    there parking"). A few words for "I saw" or "I am here" end alike, so this is for deciding how a
+    call goes on, where that costs nothing, and not for counting what callers asked."""
+    return any(
+        len(words := _words(without_courtesies(s))) > 1 and words[-1].endswith(_TE_YES_NO_ENDINGS())
+        for s in sentences(said)
+    )
+
+
+def says_no(said: str) -> bool:
+    """Whether a line turns something down or says that it is not so."""
+    said = in_english(said)
+    return any(pattern.search(said) for pattern in (_NOT_THAT, _CALLER_NOT, _EN_NEGATION))
+
+
 def _asks_or_requests(said: str) -> bool:
     """A caller line a short answer can be complete for: a question in any form, or a request."""
     return (
         asks_question(said)
+        or asks_yes_or_no(said)
         or any(_reads_as_question(s) for s in sentences(said))
         or bool(_EN_REQUEST.search(said) or _ORDER_ENDING.search(said))
     )
@@ -1475,11 +1549,16 @@ _INDEFINITE_ENDING: Final = _LivePattern(
 )
 
 
+#: "Nothing", which Telugu says with the word for "what". To "anything else?" it is what most
+#: callers answer, and read as a question it kept the agent from saying goodbye.
+_NOTHING: Final = _LivePattern(lambda: _say("turn_checks._NOTHING"), re.IGNORECASE)
+
+
 def _asks_by_word(said: str) -> bool:
     """A "?" or a Telugu or Hindi question word, bare or with an ending joined on."""
     if "?" in said or _WIDE_QUESTION in said:
         return True
-    words = [w.lower() for w in _TOKEN.findall(said)]
+    words = [w.lower() for w in _TOKEN.findall(_NOTHING.sub(" ", said))]
     return any(
         w in _QUESTION_WORDS() or (_QUESTION_STEM.match(w) and not _INDEFINITE_ENDING.search(w))
         for w in words
@@ -1489,6 +1568,7 @@ def _asks_by_word(said: str) -> bool:
 def asks_question(said: str) -> bool:
     """Whether a line asks something: the one question test for the turn checks and the
     knowledge-gap detector (`insights.detection.caller_asked`)."""
+    said = in_english(said)
     if "?" in said or _WIDE_QUESTION in said:
         return True
     if _asks_by_word(said):
@@ -1516,12 +1596,12 @@ _CALLER_SIGNS_OFF: Final = _LivePattern(
 
 def asks_to_repeat(said: str) -> bool:
     """Whether a caller line asks to hear the agent's last words again."""
-    return bool(_ASKS_REPEAT.search(said))
+    return bool(_ASKS_REPEAT.search(in_english(said)))
 
 
 def caller_signs_off(said: str) -> bool:
     """Whether a caller line ends the conversation in words, with no "?" to say otherwise."""
-    return bool(_CALLER_SIGNS_OFF.search(said)) and "?" not in said
+    return _found(_CALLER_SIGNS_OFF, said) and "?" not in said
 
 
 #: The caller says they will ring us, and the caller asks us to ring them.
@@ -1824,14 +1904,14 @@ def may_end_on(said: str) -> bool:
     """A goodbye is a right answer to `said`, though it is none itself: a wrong number, whatever
     they ask beside it, or a caller who is busy or puts it off and asks nothing."""
     return _WRONG_NUMBER.search(said) is not None or (
-        _PUTS_OFF.search(said) is not None and not asks_question(said)
+        _found(_PUTS_OFF, said) and not asks_question(said)
     )
 
 
 def speaks_to_us(said: str) -> bool:
     """The last thing `said` is plainly for the agent: a polite request, or what they need."""
     parts = sentences(said)
-    return bool(parts) and _SPEAKS_TO_US.search(parts[-1]) is not None
+    return bool(parts) and _found(_SPEAKS_TO_US, parts[-1])
 
 
 def _closes_call(said: str) -> bool:
@@ -3497,6 +3577,7 @@ __all__ = [
     "asks_to_repeat",
     "asks_when_to_call",
     "asks_where",
+    "asks_yes_or_no",
     "bare_line",
     "bracketed",
     "caller_asks",
@@ -3508,11 +3589,13 @@ __all__ = [
     "claims_said_before",
     "content_words",
     "conversation_problems",
+    "courtesies",
     "false_history",
     "false_recall",
     "formal_swaps",
     "gives_action",
     "greeted_midway",
+    "in_english",
     "is_question",
     "looks_something_up",
     "names_an_hour",
@@ -3524,6 +3607,7 @@ __all__ = [
     "said_again",
     "same_reply",
     "says_goodbye",
+    "says_no",
     "screen_places",
     "sentences",
     "sound_key",
@@ -3532,6 +3616,7 @@ __all__ = [
     "suggested_answer",
     "tells_the_time",
     "turn_problems",
+    "without_courtesies",
     "without_lines",
     "without_reaction",
     "word_checks_note",

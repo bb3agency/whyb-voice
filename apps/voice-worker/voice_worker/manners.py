@@ -289,6 +289,8 @@ class Conductor:
         self._warned = False
         self._handing_over: float | None = None
         self._put_through = False
+        #: What can no longer work, found out while the caller was being put through.
+        self._failed_meanwhile: ProviderPart | None = None
         self._asked_over = asyncio.Event()
         self._asked_over.set()
         self._closing_at: float | None = None
@@ -435,6 +437,12 @@ class Conductor:
         self._nudges = 0
         self._nudging = False
         self._page_read = False
+
+    def key_pressed(self) -> None:
+        """A key on the caller's phone. They are there, and may be typing a long number: asked after
+        now, they would lose their place in it."""
+        self._silent_from = self._last_sound = self._now()
+        self._nudges = 0
 
     def agent_started(self) -> None:
         self._agent_speaking = True
@@ -591,8 +599,7 @@ class Conductor:
         if part == "speaking":
             await self._voice_failed(usable)
         elif not usable:
-            self.failed = self.failed or part
-            await self.finish("provider_failed", "trouble")
+            await self._cannot_go_on(part)
         # A model request that failed ends its reply with nothing said (`reply_ended`), and a
         # hearing socket that dropped is being reopened by its own service.
 
@@ -790,6 +797,8 @@ class Conductor:
         """While a call is being put through nobody is answered but the person it goes to."""
         self._handing_over = self._now() if under_way else None
         self._awaiting = None
+        if not under_way and self._failed_meanwhile is not None:
+            self._spawn(self._cannot_go_on(self._failed_meanwhile))
 
     @contextmanager
     def asking_to_put_through(self) -> Iterator[None]:
@@ -1008,7 +1017,18 @@ class Conductor:
                     # Made ready when it was first sent.
                     await self.say(text, kind=kind, anchor=anchor, as_written=True)
             return
-        self.failed = "speaking"
+        await self._cannot_go_on("speaking")
+
+    async def _cannot_go_on(self, part: ProviderPart) -> None:
+        self.failed = part if part == "speaking" else self.failed or part
+        if self._handing_over is not None:
+            # The person they go to needs nothing of ours, and to close the line now would lose
+            # them that person. Said after all when nobody can take them.
+            self._failed_meanwhile = part
+            if part == "speaking":
+                # Left open, "I am connecting you" would be waited for before the person is rung.
+                self._ledger.take_unsaid()
+            return
         await self.finish("provider_failed", "trouble")
 
     # -- the clock --------------------------------------------------
@@ -1035,6 +1055,13 @@ class Conductor:
         if self._closing_at is not None:
             await self._tick_closing(now)
             return
+        if self._handing_over is not None:
+            # In front of the call's own limit: a goodbye now would close the line on somebody who
+            # was just told they are being connected. Not while our API is asked: it may still say
+            # that nobody can take them.
+            if self._asked_over.is_set() and now - self._handing_over >= HAND_OVER_S:
+                await self.finish("handed_over")
+            return
         limit = self._manners.max_call_seconds
         if now - self._answered >= limit - TIME_UP_S:
             await self.finish("time_limit", "time_up")
@@ -1043,11 +1070,6 @@ class Conductor:
         if not self._warned and limit > 2 * wrap_up and now - self._answered >= limit - wrap_up:
             self._warned = True
             self.note(_WRAP_UP_NOTE.format(seconds=wrap_up))
-        if self._handing_over is not None:
-            # Not while our API is asked: it may still say that nobody can take them.
-            if self._asked_over.is_set() and now - self._handing_over >= HAND_OVER_S:
-                await self.finish("handed_over")
-            return
         if self._recording and not self._opening_heard:
             await self._tick_recording(now)
             return
