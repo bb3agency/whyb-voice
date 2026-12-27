@@ -612,9 +612,12 @@ INSERT INTO plans (id, tenant_id, client_cap_min, client_cap_spend, created_at, 
 VALUES (:id, :tid, :cap_min, :cap_spend, now(), now())
 """
 
+#: The row in effect, and those that will be: dated ahead, or fallen back to when it ends.
 _UPDATE_CLIENT_CAPS = """
 UPDATE plans SET client_cap_min = :cap_min, client_cap_spend = :cap_spend, updated_at = now()
-WHERE id = :plan_id
+WHERE tenant_id = :tid AND (id = :plan_id OR effective_from > now()
+  OR ((effective_to IS NULL OR effective_to > now())
+      AND (SELECT effective_to FROM plans WHERE id = :plan_id) IS NOT NULL))
 """
 
 
@@ -641,12 +644,10 @@ async def apply_client_caps(
     expressible without a second verb. Clearing is not raising past the admin: it
     returns the client to the admin's ceiling, which is where they started.
 
-    The write updates the plan row IN EFFECT NOW, or mints one when none is. A later
-    plan row inserted by an operator does NOT inherit the client's cap, and that is
-    deliberate: `plans` is effective-dated, so a new row is a new agreement — carrying
-    a client's old self-imposed limit into it would apply a number to terms they never
-    saw. What the client set is still on the row it was set against, which is where an
-    operator can read it.
+    The write updates the plan row IN EFFECT NOW, or mints one when none is, and every row
+    that takes over from it later: terms an operator has dated ahead, and, where the row in
+    effect ends, the ones it falls back to. New terms carry the client's limit when they are
+    saved (`terms.record_terms`, D-1281), so a limit is the client's until they change it.
 
     The minted row is deliberately WINDOWLESS (`effective_from`/`effective_to` NULL =
     "since forever, until further notice"), which is what an open-ended arrangement is
@@ -676,11 +677,11 @@ async def apply_client_caps(
             text(_INSERT_CLIENT_CAP_PLAN),
             {"id": uuid7(), "tid": tenant_id, "cap_min": cap_min, "cap_spend": cap_spend},
         )
-    else:
-        await session.execute(
-            text(_UPDATE_CLIENT_CAPS),
-            {"plan_id": row[0], "cap_min": cap_min, "cap_spend": cap_spend},
-        )
+        row = (await session.execute(text(_PLAN_CAPS_SELECT), {"tid": tenant_id})).one()
+    await session.execute(
+        text(_UPDATE_CLIENT_CAPS),
+        {"tid": tenant_id, "plan_id": row[0], "cap_min": cap_min, "cap_spend": cap_spend},
+    )
 
     capped = await recompute_capped(session, tenant_id=tenant_id)
 

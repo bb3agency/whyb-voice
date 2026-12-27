@@ -63,8 +63,8 @@ TERMS_MODULE = REPO_ROOT / "apps/api/billing/terms.py"
 NOT_AGREED_TERMS: dict[str, str] = {
     "id": "the row's identity",
     "tenant_id": "whose plan it is",
-    "client_cap_min": "the CLIENT's own stop button — billing/caps.py owns it, and a new "
-    "agreement deliberately does not inherit it",
+    "client_cap_min": "the CLIENT's own stop button — billing/caps.py owns it, and new terms "
+    "carry it on as it is (D-1281)",
     "client_cap_spend": "as client_cap_min",
     "effective_from": "valid time, not a term (billing/plans.py)",
     "effective_to": "valid time, not a term",

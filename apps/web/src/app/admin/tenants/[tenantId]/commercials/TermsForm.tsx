@@ -196,8 +196,7 @@ export function TermsForm({
           </p>
           {inEffect && (
             <p>
-              The client&apos;s own spending limit does not carry over: a new agreement is terms they
-              have not seen, so the limit they set against the old one stays on the old row.
+              The client&apos;s own spending limit stays as it is. Only the client can change it.
             </p>
           )}
         </InfoTip>

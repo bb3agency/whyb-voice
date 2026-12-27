@@ -21,10 +21,10 @@ forward", it silently re-writes a statement the client has already paid, and
 once already.
 
 `plans` is not one of hard rule 4's append-only ledgers and no trigger stops an UPDATE,
-so this is a discipline the WRITER has to keep. `record_terms` has no UPDATE in it. The
-one column pair this module never writes at all is `client_cap_min` / `client_cap_spend`
-— those belong to the client (`billing/caps.py`), and a new agreement deliberately does
-not inherit the limit they set against terms they had not yet seen.
+so this is a discipline the WRITER has to keep. `record_terms` has no UPDATE in it.
+`client_cap_min` / `client_cap_spend` belong to the client (`billing/caps.py`): no operator
+states them here, and a new row carries the limit the client has now (D-1281). Left out, saving
+any term took away the limit somebody had set to be safe, and nobody told them.
 
 THE WINDOW GESTURE, TAKEN FROM `billing/plans.py` RATHER THAN INVENTED HERE
 ----------------------------------------------------------------------------
@@ -57,7 +57,7 @@ from uuid import UUID
 from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.billing.caps import lock_tenant_spend_state, recompute_capped
+from apps.api.billing.caps import lock_tenant_spend_state, read_caps, recompute_capped
 from apps.api.billing.plans import NOW_SQL, OVERAGE_RATE_SECOND_SQL, plan_in_effect_sql
 from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
@@ -83,8 +83,8 @@ log = get_logger(__name__)
 # column being deprecated under hard rule 8 is therefore NOT in it — see
 # `_DEPRECATED_SECOND_RATE_COLUMN` below, which is the one place the old name survives.
 #
-# `client_cap_*` is in neither and is deliberately absent from `TERM_COLUMNS` entirely:
-# see the module docstring.
+# `client_cap_*` is in neither and is deliberately absent from `TERM_COLUMNS` entirely: it is
+# carried, not stated (module docstring).
 #
 # D-707 (10 Oct 2026): every client buys prepaid credits, so the route refuses a figure in
 # any retainer column (setup fee, monthly fee, included minutes, both overage rates) and
@@ -167,9 +167,11 @@ _HISTORY = f"""
 _INSERT = f"""
 INSERT INTO plans (id, tenant_id, {", ".join(TERM_COLUMNS)},
                    {_DEPRECATED_SECOND_RATE_COLUMN},
+                   client_cap_min, client_cap_spend,
                    effective_from, effective_to, created_at, updated_at)
 VALUES (:id, :tid, {", ".join(f":{name}" for name in TERM_COLUMNS)},
         :{_SECOND_RATE_COLUMN},
+        :client_cap_min, :client_cap_spend,
         :effective_from, :effective_to, clock_timestamp(), clock_timestamp())
 """
 
@@ -456,6 +458,7 @@ async def record_terms(
         # re-deriving it would make an idempotent no-op into a write.
         return TermsWriteResult(plan_id=superseded.id, changed=False, superseded=None)
 
+    theirs = await read_caps(session, tenant_id=tenant_id)
     plan_id = uuid7()
     await session.execute(
         text(_INSERT),
@@ -471,6 +474,8 @@ async def record_terms(
             "hard_cap_min": terms.hard_cap_min,
             "hard_cap_spend": terms.hard_cap_spend,
             "concurrency_ceiling": terms.concurrency_ceiling,
+            "client_cap_min": theirs.client_cap_min,
+            "client_cap_spend": theirs.client_cap_spend,
             "effective_from": terms.effective_from,
             "effective_to": terms.effective_to,
         },
