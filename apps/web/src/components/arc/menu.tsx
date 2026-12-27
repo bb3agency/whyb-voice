@@ -15,11 +15,27 @@
  */
 
 import Link from "next/link";
-import { useId, useRef, useState, type ReactElement, type ReactNode } from "react";
+import {
+  cloneElement,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type HTMLAttributes,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactElement,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { LoaderCircle, MoreHorizontal } from "lucide-react";
 import clsx from "clsx";
 
+import { AnchorAt } from "./anchorAt";
 import { FLOATING_PANEL } from "./popover";
 
 export type MenuItem = {
@@ -52,6 +68,8 @@ export type RowMenuItem = MenuItem;
 const ITEM =
   "flex min-h-9 w-full cursor-default select-none items-center gap-2.5 rounded-[7px] px-2.5 text-left text-body outline-none data-[highlighted]:bg-ink/[0.06] data-[disabled]:text-ink-faint touch:min-h-11";
 
+type TriggerProps = HTMLAttributes<HTMLElement> & { ref?: Ref<HTMLElement> };
+
 export function Menu({
   trigger,
   items,
@@ -64,55 +82,137 @@ export function Menu({
   heading?: ReactNode;
   /** A single focusable element; it becomes the menu button. */
   trigger: ReactElement;
-  items: MenuItem[];
+  /** A function is asked only while the menu is open, for a list with a menu on every row. */
+  items: MenuItem[] | (() => MenuItem[]);
   /** The menu's accessible name: "Actions for Reception". */
   label: string;
   align?: "start" | "center" | "end";
   side?: "top" | "bottom";
 }) {
   const [open, setOpen] = useState(false);
-  // Radix opens on pointerdown and on Enter/Space/ArrowDown, never on a bare `click`. A
-  // click with no pointer press before it is what a screen reader's virtual cursor and
-  // voice control send, so that click toggles the menu here; a real pointer's click is
+  // Radix's parts are here from the moment somebody reaches for the button (`AnchorAt`): before the key that
+  // opens it, which is how Radix knows to put the keyboard on the first item.
+  const [reached, setReached] = useState(false);
+  const reach = () => setReached(true);
+  // Opened by a key on a button that had the focus before this page answered, so nobody "reached" it.
+  const keyFirst = useRef(false);
+  const contentId = useId();
+  const own = trigger.props as TriggerProps;
+  const button = useRef<HTMLElement | null>(null);
+  const ownRef = own.ref;
+  const hold = useCallback(
+    (node: HTMLElement | null) => {
+      button.current = node;
+      if (typeof ownRef === "function") return ownRef(node);
+      if (ownRef) ownRef.current = node;
+      return undefined;
+    },
+    [ownRef],
+  );
+  // Opens as Radix's own trigger does: on pointerdown and on Enter/Space/ArrowDown, never on a bare
+  // `click`. A click with no pointer press before it is what a screen reader's virtual cursor and
+  // voice control send, so that click toggles the menu too; a real pointer's click is
   // ignored, since its pointerdown already did.
   const pressed = useRef(false);
+  const toggle = () => {
+    reach();
+    setOpen((was) => !was);
+  };
+  const props: TriggerProps & { type?: "button"; "data-state": string } = {
+    type: "button",
+    "aria-haspopup": "menu",
+    "aria-expanded": open,
+    "aria-controls": open ? contentId : undefined,
+    ...own,
+    "data-state": open ? "open" : "closed",
+    ref: hold,
+    onPointerEnter: (event: PointerEvent<HTMLElement>) => {
+      own.onPointerEnter?.(event);
+      reach();
+    },
+    onFocus: (event) => {
+      own.onFocus?.(event);
+      reach();
+    },
+    onPointerDown: (event: PointerEvent<HTMLElement>) => {
+      own.onPointerDown?.(event);
+      pressed.current = true;
+      if (event.defaultPrevented || event.button !== 0 || event.ctrlKey) return;
+      toggle();
+      // The menu takes the focus, not the button it hangs from.
+      if (!open) event.preventDefault();
+    },
+    onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+      own.onKeyDown?.(event);
+      if (event.defaultPrevented || !["Enter", " ", "ArrowDown"].includes(event.key)) return;
+      keyFirst.current = !reached;
+      reach();
+      if (event.key === "ArrowDown") setOpen(true);
+      else toggle();
+      event.preventDefault();
+    },
+    onClick: (event: MouseEvent<HTMLElement>) => {
+      own.onClick?.(event);
+      if (!pressed.current) toggle();
+      pressed.current = false;
+    },
+  };
   return (
-    <DropdownMenu.Root modal={false} open={open} onOpenChange={setOpen}>
-      <DropdownMenu.Trigger
-        asChild
-        onPointerDown={() => {
-          pressed.current = true;
-        }}
-        onClick={() => {
-          if (!pressed.current) setOpen((was) => !was);
-          pressed.current = false;
-        }}
-      >
-        {trigger}
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          aria-label={label}
-          // Radix labels the menu by its trigger; `label` is the more specific name.
-          aria-labelledby={undefined}
-          align={align}
-          side={side}
-          sideOffset={4}
-          collisionPadding={8}
-          loop
-          className={clsx(
-            FLOATING_PANEL,
-            "max-h-(--radix-dropdown-menu-content-available-height) w-max min-w-(--radix-dropdown-menu-trigger-width) *:min-w-46 max-w-[calc(100vw-1rem)] overflow-y-auto p-1",
-          )}
-        >
-          {heading ? <div className="border-b border-line px-2.5 pb-2.5 pt-1.5 mb-1">{heading}</div> : null}
-          {items.map((item) => (
-            <MenuRow key={item.id} item={item} keepIconRoom={items.some((each) => each.icon)} />
-          ))}
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+    <>
+      {cloneElement(trigger, props)}
+      {reached ? (
+        <DropdownMenu.Root modal={false} open={open} onOpenChange={setOpen}>
+          <DropdownMenu.Trigger asChild>
+            <AnchorAt at={button} />
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content
+              id={contentId}
+              aria-label={label}
+              // Radix labels the menu by its trigger; `label` is the more specific name.
+              aria-labelledby={undefined}
+              align={align}
+              side={side}
+              sideOffset={4}
+              collisionPadding={8}
+              loop
+              className={clsx(
+                FLOATING_PANEL,
+                "max-h-(--radix-dropdown-menu-content-available-height) w-max min-w-(--radix-dropdown-menu-trigger-width) *:min-w-46 max-w-[calc(100vw-1rem)] overflow-y-auto p-1",
+              )}
+            >
+              {heading ? <div className="border-b border-line px-2.5 pb-2.5 pt-1.5 mb-1">{heading}</div> : null}
+              <MenuRows items={items} menuId={contentId} keyFirst={keyFirst} />
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+      ) : null}
+    </>
   );
+}
+
+/** Drawn only while the menu is open. */
+function MenuRows({
+  items,
+  menuId,
+  keyFirst,
+}: {
+  items: MenuItem[] | (() => MenuItem[]);
+  menuId: string;
+  keyFirst: RefObject<boolean>;
+}) {
+  // Radix came too late to see the key and leaves the focus on the menu itself: the first item takes it from there.
+  useEffect(() => {
+    if (!keyFirst.current) return undefined;
+    const timer = window.setTimeout(() => {
+      keyFirst.current = false;
+      document.getElementById(menuId)?.querySelector<HTMLElement>('[role="menuitem"]:not([data-disabled])')?.focus();
+    });
+    return () => window.clearTimeout(timer);
+  }, [keyFirst, menuId]);
+  const list = typeof items === "function" ? items() : items;
+  const keepIconRoom = list.some((each) => each.icon);
+  return list.map((item) => <MenuRow key={item.id} item={item} keepIconRoom={keepIconRoom} />);
 }
 
 function MenuRow({ item, keepIconRoom }: { item: MenuItem; keepIconRoom: boolean }) {
@@ -184,7 +284,7 @@ export function RowMenu({
 }: {
   /** The row's name: "Reception" → "More actions for Reception". */
   label: string;
-  items: MenuItem[];
+  items: MenuItem[] | (() => MenuItem[]);
   align?: "start" | "end";
   /** An action chosen here is still working: the dots become a spinner, since the menu has closed. */
   busy?: boolean;
