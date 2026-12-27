@@ -265,3 +265,36 @@ async def test_a_second_opening_is_held_to_what_stops_the_first() -> None:
     assert not [f for f in before if f.path == "second_opening_line"]
     assert [f.check for f in after if f.path == "second_opening_line"] == ["task_first_opening"]
     assert "Second opening line: " in script_gate.refusal_reason(after)
+
+
+# --- the ready-made scripts ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("job", STARTER_JOBS)
+def test_a_ready_made_scripts_ways_out_each_say_when(job: Any) -> None:
+    """FAILS IF: "If not, thank them and end the call" becomes a way out whose condition is
+    "Not", as it did in all 32 ready-made calling scripts."""
+    for trade in TRADES:
+        script = starter_script(trade, job, business="Sunrise", language=LANG)
+        wired = wired_ways_out(script, LintContext(promo=False))
+        ways = [way for stage in wired.stages for way in stage.branches]
+        assert all(len(way.when) > 3 for way in ways), trade
+        ends = {way.when for way in ways if way.target == "end"}
+        assert job == "answer_calls" or "They are not interested" in ends
+
+
+def test_a_way_out_that_only_points_back_is_not_made_a_way_out() -> None:
+    script = CallScript.model_validate(
+        {
+            "schema_version": 2,
+            "stages": [
+                {
+                    "id": "ask",
+                    "name": "Ask",
+                    "instruction": "Ask whether they want a visit. If not, end the call.",
+                },
+                {"id": "close", "name": "Close the call", "instruction": "Thank them and close."},
+            ],
+        }
+    )
+    assert wired_ways_out(script, LintContext()).stages[0].branches == []
