@@ -80,6 +80,22 @@ async def test_one_client_never_has_more_than_its_share_with_the_worker() -> Non
     assert set(await _tick()) == set(bulk[share : share + 5])
 
 
+async def test_one_clients_many_documents_do_not_fill_the_slow_queue(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The slow worker runs one job at a time, so whatever one client has with it is what everybody
+    else's document waits behind."""
+    monkeypatch.setattr(rel, "BULK_JOBS", frozenset({CRM}))
+    files = await _queue(CRM, BUSY, count=30, ago_s=60)
+    share = rel.OUTBOX_CLIENT_SLOW_SHARE
+    assert share * 75 < rel.OUTBOX_WITH_WORKER.total_seconds(), "counted until they are read"
+    assert set(await _tick()) == set(files[:share])
+    theirs = await _queue(CRM, OTHER, count=1, ago_s=1)
+    assert await _tick() == theirs
+    await _run(files[:1], CRM)
+    assert await _tick() == files[share : share + 1]
+
+
 async def test_runs_that_failed_for_good_do_not_hold_the_client_back_for_long() -> None:
     bulk = await _queue(CRM, BUSY, count=40, ago_s=60)
     await _tick()
