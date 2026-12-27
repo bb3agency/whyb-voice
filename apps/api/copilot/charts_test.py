@@ -82,7 +82,7 @@ async def test_each_kind_is_built_from_the_accounts_own_rows() -> None:
 
     hot = await _build(tenant_id, "hot_leads")
     assert hot.kind == "table" and [row[0] for row in hot.rows] == ["Ravi"]
-    assert hot.open is not None and hot.open.query == {"status": "hot"}
+    assert hot.open is not None and hot.open.query == {"status": "hot", "test_calls": "false"}
     assert all("+91" not in cell for row in hot.rows for cell in row)
 
     minutes = await _build(tenant_id, "talk_minutes")

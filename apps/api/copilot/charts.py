@@ -412,7 +412,13 @@ async def _hot_leads(session: AsyncSession, ctx: ToolContext, args: ChartArgs) -
     """The hot leads, newest change first — the Leads screen with the hot stage picked. Not
     windowed: a hot lead from last month still needs a call."""
     del ctx
-    page = await crm_service.list_leads_page(session, limit=MAX_CHART_ROWS, status="hot")
+    # Nobody whose latest call was the owner's own test, as the home screen's count.
+    page = await crm_service.list_leads_page(
+        session,
+        limit=MAX_CHART_ROWS,
+        status="hot",
+        more=crm_lens.LeadRowFilters(test_calls=False),
+    )
     rows = [
         [
             lead.name or "No name yet",
@@ -438,7 +444,9 @@ async def _hot_leads(session: AsyncSession, ctx: ToolContext, args: ChartArgs) -
         rows=rows,
         total=_n(page.total),
         counted=f"Every lead at {goal_stage} now, most recently changed first.",
-        open=ChartOpen(screen="Leads", path="/leads", query={"status": "hot"}),
+        open=ChartOpen(
+            screen="Leads", path="/leads", query={"status": "hot", "test_calls": "false"}
+        ),
         shown=_shown(len(rows), page.total),
         of=_of(len(rows), page.total),
     )

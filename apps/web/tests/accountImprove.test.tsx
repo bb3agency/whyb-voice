@@ -363,7 +363,7 @@ describe("Counts that open other pages", () => {
       account({ follow_ups: FULL_ACCOUNT_IMPROVE.follow_ups, contacts: FULL_ACCOUNT_IMPROVE.contacts }),
     );
     const waiting = within(await screen.findByRole("list", { name: "People waiting on you" })).getAllByRole("link");
-    expect(waiting[0]!.getAttribute("href")).toBe("/c/acme/leads?status=hot");
+    expect(waiting[0]!.getAttribute("href")).toBe("/c/acme/leads?status=hot&test_calls=false");
     expect(waiting[0]!.textContent).toContain("4");
     expect(waiting[1]!.getAttribute("href")).toBe("/c/acme/callbacks");
     expect(screen.getByText("Called by two or more campaigns in 7 days.")).toBeTruthy();

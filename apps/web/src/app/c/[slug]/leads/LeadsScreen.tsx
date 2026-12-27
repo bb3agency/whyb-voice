@@ -151,6 +151,8 @@ export function LeadsScreen() {
   const f = useLeadsLens(needKey, {
     campaignId: params.get("campaign_id") || undefined,
     status: params.get("status") || undefined,
+    // As the call log's links spell it: the people behind a count that leaves test calls out.
+    testCalls: params.get("test_calls") === "false" ? false : undefined,
     memoryKey: `${session.orgSlug}:leads`,
   });
   // Table first on every render the server makes; the remembered view arrives after mount,

@@ -86,7 +86,7 @@ from apps.api.copilot.screens import match_route, screens_closed_to, where_is
 from apps.api.core.loadshed import get_platform_status
 from apps.api.core.logging import get_logger
 from apps.api.core.rbac import ROLE_PERMISSIONS
-from apps.api.crm.lead_definition import BECAME_LEADS_SQL, REAL_CALL_SQL
+from apps.api.crm.lead_definition import BECAME_LEADS_SQL, LEAD_BAND, REAL_CALL_SQL
 from apps.api.crm.performance import IST_TODAY_SQL, IST_WEEK_START_SQL, IST_ZONE
 from apps.api.crm.schemas import LeadStatus
 from apps.api.db.session import tenant_session
@@ -165,16 +165,19 @@ _COUNTS_SQL: Final = (
     "people AS MATERIALIZED (SELECT status, count(*) AS total, "
     f"  count(*) FILTER (WHERE created_at >= {IST_WEEK_START_SQL}) AS week "
     "  FROM leads WHERE deleted_at IS NULL GROUP BY status), "
-    "became AS MATERIALIZED (SELECT count(*) AS total, "
+    "became AS MATERIALIZED (SELECT bl.status, count(*) AS total, "
     f"  count(*) FILTER (WHERE bl.became_lead_at >= {IST_WEEK_START_SQL}) AS week "
-    f"  FROM {BECAME_LEADS_SQL} AS bl) "
+    f"  FROM {BECAME_LEADS_SQL} AS bl GROUP BY bl.status) "
     "SELECT 'calls' AS kind, 'today' AS key, today AS n FROM recent_calls "
     "UNION ALL SELECT 'calls', 'week', week FROM recent_calls "
     "UNION ALL SELECT 'people', 'total', sum(total) FROM people "
     "UNION ALL SELECT 'people', 'week', sum(week) FROM people "
-    "UNION ALL SELECT 'leads', 'total', total FROM became "
-    "UNION ALL SELECT 'leads', 'week', week FROM became "
-    "UNION ALL SELECT 'leads', status, total FROM people WHERE status = ANY(:waiting) "
+    "UNION ALL SELECT 'leads', 'total', sum(total) FROM became "
+    "UNION ALL SELECT 'leads', 'week', sum(week) FROM became "
+    # A stage that makes somebody a lead counts leads, as the home screen's "waiting" does: not
+    # one whom only the owner's own test call brought there.
+    "UNION ALL SELECT 'leads', status, total FROM became WHERE status = ANY(:waiting) "
+    "UNION ALL SELECT 'leads', status, total FROM people WHERE status = ANY(:contacts) "
     "UNION ALL "
     "SELECT 'campaigns', status, count(*) FROM campaigns "
     "  WHERE archived_at IS NULL AND status = ANY(:campaign_statuses) GROUP BY status "
@@ -320,7 +323,8 @@ async def _read_counts(session: AsyncSession) -> LiveCounts:
         await session.execute(
             text(_COUNTS_SQL),
             {
-                "waiting": list(WAITING_STATUSES),
+                "waiting": [s for s in WAITING_STATUSES if s in LEAD_BAND],
+                "contacts": [s for s in WAITING_STATUSES if s not in LEAD_BAND],
                 "campaign_statuses": list(LIVE_CAMPAIGN_STATUSES),
                 "agent_statuses": list(LIVE_AGENT_STATUSES),
             },

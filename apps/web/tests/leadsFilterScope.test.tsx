@@ -520,6 +520,19 @@ describe("a campaign's results link narrows the table to the leads it reached (D
   });
 });
 
+describe("the home screen's link to those who reached the goal", () => {
+  it("lists the people it counted, without the owner's own test calls", async () => {
+    window.history.replaceState(null, "", "/?status=hot&test_calls=false");
+    try {
+      const { calls } = await renderClientPage(<LeadsPage />, routes());
+      await waitFor(() => expect(lastSearchLens(calls)).toMatchObject({ status: "hot", test_calls: false }));
+      expect(await screen.findByRole("button", { name: "Remove the filter: Test calls left out" })).toBeTruthy();
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+});
+
 describe("the derivation is exhaustive over the lens, not over the filters we remembered", () => {
   it("answers for every narrowing key the lens has, and for nothing else", () => {
     // `columns` changes what a row SHOWS, never which rows there are.

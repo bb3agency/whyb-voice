@@ -1678,7 +1678,7 @@ describe("next steps", () => {
     // The button names the step it opens, so no line under the row repeats it.
     expect(stepLinks(card)).toEqual([
       { name: "Verify business", href: "/c/acme/go-live", primary: true },
-      { name: "Follow up", href: "/c/acme/leads?status=hot", primary: false },
+      { name: "Follow up", href: "/c/acme/leads?status=hot&test_calls=false", primary: false },
     ]);
     // E-HOT: the `hot` stage is internal; no business reads "hot lead" (founder, 5 Nov 2026).
     expect(card.textContent).toContain("2 people waiting");

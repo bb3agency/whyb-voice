@@ -477,7 +477,12 @@ async def test_pip_waits_for_the_people_the_home_screen_counts() -> None:
                 payload=json.dumps(moved),
                 created_at=since,
             )
+            await session.execute(
+                text("UPDATE leads SET last_call_id = :c WHERE id = :l"), {"c": call, "l": lead}
+            )
         assert (await crm.dashboard(session)).hot_leads_open == 1
+        assert (await context._read_counts(session)).leads_waiting["hot"] == 1
+        assert (await _chart(session, tenant_id, charts._hot_leads)).total == "1"
         [note] = await notes.detect_hot_leads(
             session, now=now, thresholds=notes.Thresholds.from_settings()
         )

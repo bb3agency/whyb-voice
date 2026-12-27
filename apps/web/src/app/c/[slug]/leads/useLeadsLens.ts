@@ -110,7 +110,7 @@ function rememberedLens(initial: { campaignId?: string; status?: string; memoryK
  */
 export function useLeadsLens(
   needKey: string = "need",
-  initial: { campaignId?: string; status?: string; memoryKey?: string } = {},
+  initial: { campaignId?: string; status?: string; testCalls?: false; memoryKey?: string } = {},
 ) {
   // Opening a lead and pressing Back comes back to the same filters and page
   // (`lib/screenMemory`). A link that names a stage or a campaign opens on that alone.
@@ -154,7 +154,7 @@ export function useLeadsLens(
   const [lastOutcome, setLastOutcome] = useState<string | undefined>(kept.lastOutcome);
   const [direction, setDirection] = useState<"inbound" | "outbound" | undefined>(kept.direction);
   /** False leaves out leads whose latest call was a free-trial test call. */
-  const [testCalls, setTestCalls] = useState(kept.testCalls ?? true);
+  const [testCalls, setTestCalls] = useState(initial.testCalls ?? kept.testCalls ?? true);
   const [followUp, setFollowUp] = useState<"done" | "not_done" | undefined>(kept.followUp);
   const [callbackOpen, setCallbackOpen] = useState<boolean | undefined>(kept.callbackOpen);
   /** Captured details the rows must match ("city contains Hyd"). */
