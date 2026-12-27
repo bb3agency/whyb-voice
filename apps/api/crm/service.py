@@ -74,6 +74,12 @@ from apps.api.crm.captured import (
     with_known_name,
     with_list_columns,
 )
+from apps.api.crm.corrections import (
+    CORRECTED_KIND,
+    REPLACED_KIND,
+    standing,
+    with_corrections,
+)
 from apps.api.crm.cut_short import cut_short_sql, was_cut_short
 from apps.api.crm.find import spelled_like
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL, REAL_CALL_SQL, stage_name
@@ -889,6 +895,14 @@ async def get_call(
         )
         captured = with_list_columns(
             captured, columns=row[56] if isinstance(row[56], dict) else None
+        )
+    if row[12] is not None:
+        # The call keeps what it heard; the page says beside it what a person made of it.
+        corrected = await standing(session, row[12])
+        values_said = {field.key: field.value for field in captured}
+        captured = with_corrections(
+            captured,
+            {k: c for k, c in corrected.items() if values_said.get(k) not in (None, c.value)},
         )
     reading_failed = bool(
         extraction and isinstance(extraction[7], dict) and MODEL_FAILURE in extraction[7]
@@ -3206,6 +3220,15 @@ def _code(payload: dict[str, Any], key: str) -> str | None:
     return value if isinstance(value, str) and _AUTHORED_CODE.match(value) else None
 
 
+def _detail_label(payload: dict[str, Any]) -> str:
+    """The business's own name for a corrected detail, never a value: anything that could be a
+    number or a sentence is dropped."""
+    label = payload.get("label")
+    if not isinstance(label, str) or len(label) > 80 or re.search(r"[0-9]{6}", label):
+        return "A detail"
+    return label
+
+
 def _timeline_uuid(payload: dict[str, Any], key: str) -> UUID | None:
     """A payload value that is one of OUR ids, or nothing. A key holding anything else
     — including a phone number, which is what this guard is really for — is dropped."""
@@ -3285,6 +3308,15 @@ def _project_event(
         if _code(payload, "kind") == OWNER_NOTE_KIND:
             # The words are in `lead_notes`, read by `lead_timeline` beside this row.
             return ("Note", None, _timeline_uuid(payload, "call_id"))
+        if (kind := _code(payload, "kind")) in (CORRECTED_KIND, REPLACED_KIND):
+            label = _detail_label(payload)
+            if kind == CORRECTED_KIND:
+                return (f"{label} corrected", None, None)
+            return (
+                f"{label} changed by a form",
+                "They filled in a form after it was corrected.",
+                None,
+            )
         return _new_lead_call_words(payload) or ("Note", None, None)
 
     if event_type == "notification":

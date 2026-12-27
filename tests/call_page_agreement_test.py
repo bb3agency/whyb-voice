@@ -249,7 +249,7 @@ async def test_the_language_pass_cleans_its_english_and_restates_the_call_langua
 
 def _field(key: str, type_: str, choices: tuple[str, ...] = ()) -> CapturedFieldOut:
     field = CapturedFieldOut(key=key, label=key.title(), type=type_, core=False, current=True)  # type: ignore[arg-type]
-    field._choices = choices
+    field.choices = list(choices)
     return field
 
 
@@ -367,4 +367,7 @@ async def test_the_lead_page_shows_the_list_columns_the_call_page_shows() -> Non
 
     expected = {"plan": "Silver", "visits": 4, "area": "Kondapur"}
     assert listed(call_page) == listed(lead_page) == expected
-    assert "_choices" not in lead_page[0].model_dump(), "the choices are never sent"
+    # The choices are what a person correcting the detail picks from; the instruction the model
+    # reads is ours and is never sent.
+    assert next(f for f in lead_page if f.key == "plan").choices == ["Gold", "Silver"]
+    assert "_reason" not in lead_page[0].model_dump()

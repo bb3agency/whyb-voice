@@ -1026,6 +1026,9 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
             "against one of the agent's schemas (each at most `MAX_EXTRACTION_FIELDS`) writes."
         )
     ),
+    "PUT /v1/leads/{lead_id}/captured/{key}": BoundedByConstruction(
+        by="the same list as `GET /v1/leads/{lead_id}/captured`, answered after one correction."
+    ),
     # --- D-701 the auto-healer --------------------------------------------------------------
     "GET /v1/ops/healer": BoundedByConstruction(
         by="one row per playbook in `healer.playbooks.PLAYBOOKS`, a fixed registry in code."

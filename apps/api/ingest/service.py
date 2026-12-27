@@ -743,6 +743,11 @@ async def ingest_lead(
 
     # 1. THE LEAD ALWAYS LANDS. A compliance block or an engine failure below must
     # not lose the enquiry — the data is the client's either way.
+    # Local: `crm.schemas` reaches this module on its own way in.
+    from apps.api.crm.corrections import corrected_before_a_form, replaced_by_a_form
+
+    form = {**lead_data(mapped, phone_e164=phone), **(provenance or {})}
+    corrected = await corrected_before_a_form(session, agent_id=agent_id, phone_e164=phone)
     lead_id = uuid7()
     row = (
         await session.execute(
@@ -763,13 +768,13 @@ async def ingest_lead(
                 "aid": agent_id,
                 "phone": phone,
                 "name": name,
-                "data": _json(
-                    {**lead_data(mapped, phone_e164=phone), **(provenance or {})},
-                ),
+                "data": _json(form),
             },
         )
     ).first()
     resolved_lead = UUID(str(row[0])) if row else lead_id
+    if corrected:
+        await replaced_by_a_form(session, resolved_lead, held=corrected, form=form)
 
     # D-23: the client's CRM hears about it in the SAME transaction as the lead row —
     # before the gate, before the dial, because the lead landing is the fact being

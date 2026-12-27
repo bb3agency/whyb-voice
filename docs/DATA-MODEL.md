@@ -826,7 +826,10 @@ leads(id, tenant_id, agent_id, phone_e164, name, source ENUM[inbound_call,webhoo
 --   lead table (28.454 ms / 1,668 buffers at 50,001 rows → 0.064 ms / 6, no sort node), and
 --   the export's larger LIMIT SPILLED — 8,224 kB external merge to disk → no sort at all.
 --   PARTIAL because `_lead_scope` opens with `deleted_at IS NULL` unconditionally.
-lead_events(id, tenant_id, lead_id, type ENUM[status_change,note,call,notification], payload JSONB, actor)
+lead_events(id, tenant_id, lead_id, type ENUM[status_change,note,call,notification,assignment], payload JSONB, actor)
+  -- A `note` of kind `detail_corrected` {key, label} is also the mark that a person's value of
+  -- that detail stands in `leads.data` over every later call; a `detail_replaced` one (a form the
+  -- lead filled in since) lifts it (`crm/corrections.py`). Never a value: this table holds no prose.
 lead_saved_views(..., screen TEXT NOT NULL DEFAULT 'leads' CHECK IN (leads, calls))
   -- A named filter and column set private to one person (migration a7e2c40d9b53, FORCEd
   -- tenant_isolation). Since e5a1c7d93b20 (D-893 L2) the Calls log saves views in the same

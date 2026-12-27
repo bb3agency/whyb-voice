@@ -22,6 +22,7 @@ import {
 import { adminSession } from "./operatorSession";
 import type { JobKind, JobNotes, JobNotesInput } from "./campaignWorkspace";
 import { apiRequest, type Session } from "./client";
+import { invalidateEditedLead } from "./leads";
 import { untilRefused } from "./queryRetry";
 import type { components } from "./schema";
 
@@ -159,6 +160,28 @@ export function useLeadCaptured(
     queryFn: () =>
       apiRequest<CapturedFields>(session, `/v1/leads/${encodeURIComponent(leadId ?? "")}/captured`),
     enabled: Boolean(leadId),
+  });
+}
+
+/** One captured detail corrected by a person; the answer is the lead's whole list as it stands. */
+export function useCorrectDetail(session: Session, leadId: string) {
+  const client = useQueryClient();
+  const captured = leadFieldsKeys.captured(session.orgSlug, leadId);
+  return useMutation({
+    mutationFn: ({ key, value, expected }: { key: string; value: string; expected: unknown }) =>
+      apiRequest<CapturedFields>(session, `/v1/leads/${leadId}/captured/${encodeURIComponent(key)}`, {
+        method: "PUT",
+        body: { value, expected },
+      }),
+    onSuccess: (fields) => {
+      client.setQueryData(captured, fields);
+      invalidateEditedLead(client, session.orgSlug, leadId);
+      // A call's page says what the lead has instead, and a corrected name is on every call.
+      for (const family of ["call", "calls", "calls-log"])
+        void client.invalidateQueries({ queryKey: [family, session.orgSlug] });
+    },
+    // Refused because it changed meanwhile: the box then shows what it says now.
+    onError: () => void client.invalidateQueries({ queryKey: captured }),
   });
 }
 

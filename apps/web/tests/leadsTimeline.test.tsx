@@ -490,6 +490,107 @@ describe("what was captured about this person (L3-10, L3-11)", () => {
   });
 });
 
+describe("correcting a captured detail", () => {
+  const BUDGET = {
+    key: "budget", label: "Budget", type: "number", core: false, current: true, source: "call",
+    value: 4500000, unlisted: null, choices: [], correction: null,
+  };
+  const AREA = { ...BUDGET, key: "area", label: "Area", type: "enum", value: null, choices: ["Kukatpally", "Miyapur"] };
+  const captured = (...fields: unknown[]) => ({ "/v1/leads/lead-a/captured": { fields } });
+
+  it("sends what was typed over the value that was seen, and shows who corrected it", async () => {
+    const { calls } = await renderClientPage(
+      page(),
+      routes({
+        ...captured(BUDGET),
+        "PUT /v1/leads/lead-a/captured/budget": {
+          fields: [
+            {
+              ...BUDGET,
+              value: 5400000,
+              correction: { value: 5400000, by: "Priya Nair", at: "2026-12-27T05:00:00Z", heard: 6000000, heard_call_id: "call-9" },
+            },
+          ],
+        },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Correct Budget" }));
+    const box = screen.getByLabelText("Budget");
+    expect((box as HTMLInputElement).value).toBe("4500000");
+    fireEvent.change(box, { target: { value: "54 lakh" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText(/Corrected by Priya Nair on 27 Dec/)).toBeTruthy();
+    expect(JSON.parse(calls.find((call) => call.method === "PUT")?.body ?? "null")).toEqual({ value: "54 lakh", expected: 4500000 });
+    expect(screen.getByText("5400000")).toBeTruthy();
+    // What a later call heard is said beside it, with the way to that call.
+    expect(screen.getByRole("link", { name: "A later call" }).getAttribute("href")).toContain("/calls/call-9");
+  });
+
+  it("fills in one nobody mentioned from its own choices", async () => {
+    const { calls } = await renderClientPage(
+      page(),
+      routes({ ...captured(BUDGET, AREA), "PUT /v1/leads/lead-a/captured/area": { fields: [BUDGET, { ...AREA, value: "Miyapur" }] } }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Fill in Area" }));
+    fireEvent.change(screen.getByLabelText("Area"), { target: { value: "Miyapur" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Miyapur")).toBeTruthy();
+    expect(JSON.parse(calls.find((call) => call.method === "PUT")?.body ?? "null")).toEqual({ value: "Miyapur", expected: null });
+  });
+
+  it("keeps what was typed when the save is refused, with the reason", async () => {
+    await renderClientPage(
+      page(),
+      routes({
+        ...captured(BUDGET),
+        "PUT /v1/leads/lead-a/captured/budget": problem(422, { code: "detail_not_usable", detail: "That does not fit this detail." }),
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Correct Budget" }));
+    fireEvent.change(screen.getByLabelText("Budget"), { target: { value: "soon" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/That does not fit this detail/)).toBeTruthy();
+    expect((screen.getByLabelText("Budget") as HTMLInputElement).value).toBe("soon");
+  });
+
+  it("shows a colleague's change met on saving, and writes over it only when told to", async () => {
+    let refused = false;
+    const { calls } = await renderClientPage(
+      page(),
+      routes({
+        "/v1/leads/lead-a/captured": () => ({ fields: [refused ? { ...BUDGET, value: 7000000 } : BUDGET] }),
+        "PUT /v1/leads/lead-a/captured/budget": () => {
+          if (refused) return { fields: [{ ...BUDGET, value: 5400000 }] };
+          refused = true;
+          return problem(409, { code: "detail_changed", detail: "This detail changed while you were typing." });
+        },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Correct Budget" }));
+    fireEvent.change(screen.getByLabelText("Budget"), { target: { value: "54 lakh" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/It now says: 7000000/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Replace it with mine" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("5400000")).toBeTruthy();
+    expect(calls.filter((call) => call.method === "PUT").map((call) => JSON.parse(call.body ?? "null"))).toEqual([
+      { value: "54 lakh", expected: 4500000 },
+      { value: "54 lakh", expected: 7000000 },
+    ]);
+  });
+
+  it("offers it to nobody who may not change a lead", async () => {
+    await renderClientPage(
+      page(),
+      routes({ ...captured(BUDGET, AREA), "/v1/me": { ...ME, role: "staff", permissions: ["leads:read"] } }),
+    );
+    await screen.findByText("4500000");
+    expect(screen.queryByRole("button", { name: "Correct Budget" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Fill in Area" })).toBeNull();
+  });
+});
+
 describe("calling a lead when no agent makes calls", () => {
   it("says why Call is held and offers the way to set an agent up", async () => {
     await renderClientPage(

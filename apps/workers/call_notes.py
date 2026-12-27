@@ -47,6 +47,7 @@ from apps.api.core import provider_health
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.crm.captured import captured_fields, holder_fields
+from apps.api.crm.corrections import corrected_keys
 from apps.api.crm.note_language import ENGLISH, MOMENTS_KEY, NOTE_COLUMNS, digest
 from apps.api.db.session import tenant_session
 from apps.api.tenancy.business_profile import BUSINESS_LANGUAGE_SQL
@@ -604,9 +605,10 @@ async def _follow_on_lead(
     value a later call, a form or a person put there is not this call's to translate."""
     data, said = _object(lead.data), _object(lead.data_said)
     name = lead.name
+    typed = await corrected_keys(session, lead.id)
     for key, old in before.items():
         new = shown.data.get(key)
-        if data.get(key) == old and old is not None:
+        if data.get(key) == old and old is not None and key not in typed:
             data[key] = new
             if key in shown.said:
                 said[key] = shown.said[key]

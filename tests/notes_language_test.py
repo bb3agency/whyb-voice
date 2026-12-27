@@ -21,8 +21,9 @@ from apps.api.campaigns.contact_details import lead_details
 from apps.api.core.redis import get_redis
 from apps.api.crm import note_language
 from apps.api.crm import service as crm
+from apps.api.crm.corrections import correct
 from apps.api.crm.lens import LeadRowFilters
-from apps.api.crm.schemas import CapturedFieldFilterIn
+from apps.api.crm.schemas import CapturedFieldFilterIn, CapturedFieldOut
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.workers import call_language, call_notes, call_translation, chat, pipeline
@@ -404,6 +405,23 @@ async def test_a_value_somebody_else_put_on_the_lead_is_kept(
     lead = await _lead_row(tenant_id, lead_id)
     assert lead.name == "Ramesh Traders"
     assert lead.data["need"] == "పసుపు 5 కిలోలు" and "need" not in (lead.data_said or {})
+
+
+async def test_a_detail_a_person_put_back_as_the_call_had_it_is_theirs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """It reads the same as the call's, and is not the call's to put into English."""
+    tenant_id, call_id, lead_id = await _saved_call()
+    field = CapturedFieldOut(key="need", label="Need", type="text", core=True, current=True)
+    for typed, seen in (("something else", NEED), (NEED, "something else")):
+        async with tenant_session(tenant_id) as session:
+            assert await correct(
+                session, lead_id, field, typed=typed, expected=seen, actor=str(uuid4())
+            )
+    _model(monkeypatch, {"detail.need": NEED_EN, "detail.name": NAME_EN})
+    await call_notes.settle_notes(tenant_id, call_id, source="translate_call")
+    lead = await _lead_row(tenant_id, lead_id)
+    assert lead.data["need"] == NEED
 
 
 async def test_an_unfaithful_or_missing_answer_leaves_the_callers_words(

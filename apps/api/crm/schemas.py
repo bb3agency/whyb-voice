@@ -44,7 +44,7 @@ from whyb_shared.events import (
     NextStepStatus,
     ObjectionKind,
 )
-from whyb_shared.extraction import GoalVerdict, NextStepBy, OutcomeTag
+from whyb_shared.extraction import MAX_TEXT_LEN, GoalVerdict, NextStepBy, OutcomeTag
 
 from apps.api.agents.call_mistakes import MistakeStatus
 from apps.api.agents.trial_panel import TrialPanelOut
@@ -300,6 +300,20 @@ class CallMomentOut(Strict):
     importance: int = Field(ge=1, le=3)
 
 
+class CorrectionOut(Strict):
+    """A detail a person corrected on the lead's page (`crm/corrections.py`)."""
+
+    #: What stands on the lead: what they wrote, or null when they took the detail away.
+    value: Any = None
+    #: Who. Null for a person no longer on the account, or our own team.
+    by: str | None = None
+    at: datetime
+    #: What the newest call since then said instead, and that call. A call never writes over a
+    #: correction, so this is where its different answer is seen.
+    heard: Any = None
+    heard_call_id: UUID | None = None
+
+
 class CapturedFieldOut(Strict):
     """One captured detail under the name it was captured with (`crm/captured.py`).
 
@@ -321,9 +335,13 @@ class CapturedFieldOut(Strict):
     #: the field, `crm/captured.with_list_columns`) or `lead` (the lead's name on file,
     #: `crm/captured.with_known_name`).
     source: Literal["call", "list", "lead"] = "call"
-    #: A choice detail's choices, for filling it from a list cell (`with_list_columns`).
-    #: Private, so never sent: the screen shows the value, not the field's definition.
-    _choices: tuple[str, ...] = PrivateAttr(default=())
+    #: A choice detail's choices: what a person correcting it picks from.
+    choices: list[str] = Field(default_factory=list)
+    #: Set on a detail a person corrected on the lead. On a lead it is why the value reads as
+    #: it does; on a call, `value` stays what the call said and this is what the lead has.
+    correction: CorrectionOut | None = None
+    #: The field's own instruction, which says whether it asks for a phone number.
+    _reason: str = PrivateAttr(default="")
 
 
 class NotesLanguageChoice(Strict):
@@ -346,6 +364,17 @@ class NotesLanguageIn(Strict):
 
 class CapturedFieldsOut(Strict):
     fields: list[CapturedFieldOut]
+
+
+class DetailCorrectionIn(Strict):
+    """One captured detail as a person corrects it (`PUT /v1/leads/{id}/captured/{key}`)."""
+
+    #: As typed ("45 lakh", "yes", "2027-01-14"), read by the detail's own type. Null or blank
+    #: takes the detail away.
+    value: str | None = Field(default=None, max_length=MAX_TEXT_LEN)
+    #: The value the person saw, or null when the detail had none of its own. Anything else on
+    #: the lead by now is refused, so nobody's change is written over unseen.
+    expected: Any = None
 
 
 #: Why a captured detail is unclear (`crm/captured.unclear_fields`).
