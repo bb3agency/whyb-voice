@@ -1353,6 +1353,25 @@ async def _platform_live_applies_are_closed() -> AsyncIterator[None]:
         )
 
 
+# What the phone company's refusals and our busiest hours taught us about our lines is one row
+# for the whole platform, and holds for minutes to days: a file whose tests are refused twice
+# would leave the next one a single line and no room for a call out (`engine/line_capacity`).
+@pytest.fixture(scope="module", autouse=True)
+async def _nothing_is_known_of_our_lines_yet() -> None:
+    async with untenanted_session() as session:
+        await session.execute(
+            text(
+                "UPDATE call_capacity SET carrier_working = NULL, carrier_working_until = NULL, "
+                "carrier_refused_at = NULL, carrier_refusals = 0, carrier_refusals_since = NULL, "
+                "carrier_listed = NULL, carrier_counted = NULL, carrier_unread = 0, "
+                "carrier_compared_at = NULL, inbound_lines = NULL, inbound_busiest = NULL, "
+                "inbound_at = NULL WHERE id = 1 AND (carrier_refused_at IS NOT NULL "
+                "OR carrier_working IS NOT NULL OR carrier_compared_at IS NOT NULL "
+                "OR carrier_unread <> 0 OR inbound_at IS NOT NULL)"
+            )
+        )
+
+
 # --- engine-hosted voices (D-687) ---------------------------------------------------------
 
 

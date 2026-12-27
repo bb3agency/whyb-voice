@@ -24,6 +24,7 @@ from tests.conftest import (  # noqa: F401  (fixtures are found by name)
     _ist_month_boundary_is_pinned,
     _module_began,
     _no_ambient_credentials,
+    _nothing_is_known_of_our_lines_yet,
     _other_modules_calls_hold_no_line,
     _own_dial_pace,
     _own_rate_limit_buckets,
