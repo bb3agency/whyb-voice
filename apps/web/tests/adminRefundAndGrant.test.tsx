@@ -427,6 +427,7 @@ describe("refunding a payment", () => {
 
   it("says at once that a bank transfer typed in by hand cannot go back this way", async () => {
     await render({ [CREDITS_READ]: credits({ payments: [payment({ payment_ref: "UTR-900001" })] }) });
+    await openAct("Refund a payment");
     fireEvent.change(await screen.findByLabelText("Payment to refund"), { target: { value: "UTR-900001" } });
     expect(await screen.findByText(/This was a bank transfer\. Send it back by bank transfer/)).toBeTruthy();
   });

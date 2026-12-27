@@ -28,7 +28,7 @@ import { ActionButton } from "@/components/arc/feedback";
 import { adminSession, useTenant } from "@/lib/api/admin";
 import { isPrepaid } from "@/lib/api/billing";
 import {
-  creditReasonLabel,
+  entryLabel,
   useCredits,
   useRecordAdjustment,
   useRecordRestatement,
@@ -266,14 +266,14 @@ export function MoneyTab({ tenantId, at }: { tenantId: string; at: string }) {
   );
 }
 
-/** "Last: a call, ₹96.50, 14 Dec": the newest line of the wallet. */
+/** "Last: call, ₹96.50, 14 Dec": the newest line of the wallet. */
 function lastEntry(wallet: Credits): string {
   const newest = wallet.entries[0];
   if (!newest) return "No entries yet";
-  const calls = newest.reason === "usage";
-  const words = calls ? "a call" : creditReasonLabel(newest.reason).toLowerCase();
-  const amount = formatINRExact(calls ? newest.delta_inr.replace(/^-/, "") : newest.delta_inr);
-  return `Last: ${words}, ${amount}, ${shortDay(newest.occurred_at)}`;
+  const charge = newest.reason === "usage";
+  const words = entryLabel(newest);
+  const amount = formatINRExact(charge ? newest.delta_inr.replace(/^-/, "") : newest.delta_inr);
+  return `Last: ${words.charAt(0).toLowerCase()}${words.slice(1)}, ${amount}, ${shortDay(newest.occurred_at)}`;
 }
 
 /**

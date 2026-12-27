@@ -10,10 +10,9 @@ import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
 import { RowMenu } from "@/components/arc/menu";
 import {
-  CREDIT_REASON_LABEL,
   LEDGER_LIMIT,
   correctableEntries,
-  creditReasonLabel,
+  entryLabel,
   isFullyReversed,
   type Credits,
   type LedgerEntry,
@@ -44,7 +43,7 @@ type Filter = "all" | "payments" | "usage" | "adjustment" | "refund" | "grant";
 const FILTERS: { value: Filter; label: string }[] = [
   { value: "all", label: "All" },
   { value: "payments", label: "Payments" },
-  { value: "usage", label: CREDIT_REASON_LABEL.usage },
+  { value: "usage", label: "Charges" },
   { value: "adjustment", label: "Corrections" },
   { value: "refund", label: "Refunds" },
   { value: "grant", label: "Given" },
@@ -152,7 +151,7 @@ function LedgerView({
       header: "What, reference",
       cell: (entry) => (
         <span className="block">
-          {creditReasonLabel(entry.reason)}
+          {entryLabel(entry)}
           {entry.ref ? (
             <span className="block break-all font-mono text-meta text-ink-muted">{entry.ref}</span>
           ) : null}
@@ -190,7 +189,7 @@ function LedgerView({
       cell: (entry) =>
         onAct && correctable.has(entry.id) ? (
           <RowMenu
-            label={`${creditReasonLabel(entry.reason)} ${formatIST(entry.occurred_at, { year: true })}`}
+            label={`${entryLabel(entry)} ${formatIST(entry.occurred_at, { year: true })}`}
             items={[
               {
                 id: "correct",

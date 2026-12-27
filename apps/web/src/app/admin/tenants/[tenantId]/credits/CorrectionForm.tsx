@@ -17,7 +17,7 @@ import type { useAdminAccess } from "@/app/admin/access";
 import {
   adjustmentAmountProblem,
   correctableEntries,
-  creditReasonLabel,
+  entryLabel,
   sameRupees,
   toTwoDecimals,
   takesCreditAway,
@@ -193,7 +193,7 @@ export function CorrectionForm({
               <option value="">Choose the entry that was wrong…</option>
               {options.map((option) => (
                 <option key={option.id} value={option.id}>
-                  {`${formatIST(option.occurred_at, { year: true })} · ${creditReasonLabel(option.reason)} · ${
+                  {`${formatIST(option.occurred_at, { year: true })} · ${entryLabel(option)} · ${
                     option.delta_inr.startsWith("-") ? "" : "+"
                   }${formatINRExact(option.delta_inr)}${option.ref ? ` · ${option.ref}` : ""}`}
                 </option>
