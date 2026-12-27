@@ -13,7 +13,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { adminSession, confirmedAdminRequest } from "./admin";
-import { apiRequest } from "./client";
+import { ApiProblem, apiRequest } from "./client";
 import type { components } from "./schema";
 import { itemId, sendDecision, speakingKeys, speakingPath, type Review } from "./speaking";
 import { voiceLinesKey } from "./voiceLines";
@@ -58,12 +58,19 @@ export interface EntryChange {
   action: EntryAction;
   key?: string | null;
   value?: StyleValue | null;
+  /** The entry's revision as it was shown; left out by an addition. */
+  revision?: number | null;
 }
 
-function useLanguageWrite<I>(tag: string, send: (input: I) => Promise<LanguageStyle>) {
+function useLanguageWrite<I>(
+  tag: string,
+  send: (input: I) => Promise<LanguageStyle>,
+  onError?: (error: unknown) => void,
+) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: send,
+    onError,
     onSuccess: (view) => {
       client.setQueryData(spokenStyleKeys.language(tag), view);
       void client.invalidateQueries({ queryKey: spokenStyleKeys.all, exact: true });
@@ -75,14 +82,34 @@ function useLanguageWrite<I>(tag: string, send: (input: I) => Promise<LanguageSt
 }
 
 export function useChangeEntry(tag: string) {
-  return useLanguageWrite(tag, (change: EntryChange) =>
-    apiRequest<LanguageStyle>(
-      adminSession(),
-      `${SPOKEN_STYLE_PATH}/${encodeURIComponent(tag)}/entries`,
-      { method: "POST", body: change },
-    ),
+  const client = useQueryClient();
+  return useLanguageWrite(
+    tag,
+    async ({ revision, ...change }: EntryChange) => {
+      const path = `${SPOKEN_STYLE_PATH}/${encodeURIComponent(tag)}`;
+      if (change.action === "add") {
+        return apiRequest<LanguageStyle>(adminSession(), `${path}/entries`, { method: "POST", body: change });
+      }
+      // A correction goes through the review's own door, which refuses it when another admin has
+      // changed the entry since it was shown.
+      await sendDecision(tag, {
+        kind: change.kind,
+        key: change.key ?? "",
+        action: DECISIONS[change.action],
+        value: change.value ?? null,
+        // Nobody has changed it: that is a revision too.
+        revision: revision ?? 0,
+      });
+      return apiRequest<LanguageStyle>(adminSession(), path);
+    },
+    (error) => {
+      if (error instanceof ApiProblem && error.status === 409)
+        void client.invalidateQueries({ queryKey: spokenStyleKeys.language(tag) });
+    },
   );
 }
+
+const DECISIONS = { approve: "keep", edit: "change", retire: "remove" } as const;
 
 /**
  * Puts a removed entry back as it was. A removal is always an entry's newest change, so the

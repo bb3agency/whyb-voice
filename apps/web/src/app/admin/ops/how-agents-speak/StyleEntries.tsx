@@ -24,6 +24,7 @@ import {
   type StyleEntry,
   type StyleValue,
 } from "@/lib/api/spokenStyle";
+import { ApiProblem } from "@/lib/api/client";
 import { lookup } from "@/lib/lookup";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
@@ -141,10 +142,18 @@ function EntryForm({
   busy: boolean;
   /** This form's own save. */
   save: Attempt;
-  onSave: (key: string | null, value: StyleValue) => void;
+  /** `seen` is the entry's revision the words were written against. */
+  onSave: (key: string | null, value: StyleValue, seen: number | null) => void;
   onCancel: () => void;
 }) {
   const { draft, set, dirty } = useDraft(entry);
+  const current = entry?.revision ?? null;
+  const [seen, setSeen] = useState(current);
+  // Told that somebody else changed it, and shown their words above: the next Save answers those.
+  const overtaken = save.error instanceof ApiProblem && save.error.status === 409;
+  useEffect(() => {
+    if (overtaken) setSeen(current);
+  }, [overtaken, current]);
   useUnsavedGuard(dirty && save.status !== "success");
   const form = useFormValidation();
   const adding = entry === null;
@@ -153,7 +162,7 @@ function EntryForm({
       className="space-y-3 rounded-card bg-surface-muted/60 px-4 py-4"
       noValidate
       onSubmit={form.onSubmit(() =>
-        onSave(adding && kind === "example" ? draft.key.trim() : (entry?.key ?? null), valueOf(kind, draft)),
+        onSave(adding && kind === "example" ? draft.key.trim() : (entry?.key ?? null), valueOf(kind, draft), seen),
       )}
     >
       {kind === "swap" ? (
@@ -389,7 +398,7 @@ function EntryRow({
   editButton: Ref<HTMLButtonElement>;
   onEdit: () => void;
   onAction: (action: RowAction) => void;
-  onSave: (key: string | null, value: StyleValue) => void;
+  onSave: (key: string | null, value: StyleValue, seen: number | null) => void;
   onCancel: () => void;
 }) {
   const summary = entrySummary(entry.kind, entry.value ?? entry.published_value);
@@ -531,9 +540,15 @@ export function StyleEntries({ view, kinds }: { view: LanguageStyle; kinds: read
       (action === "add" || vars.key === key);
     return mineNow ? { status: feedback.status, error: sent.error } : IDLE;
   };
-  const save = (kind: EntryKind, action: "edit" | "add", key: string | null, value: StyleValue) =>
+  const save = (
+    kind: EntryKind,
+    action: "edit" | "add",
+    key: string | null,
+    value: StyleValue,
+    revision: number | null,
+  ) =>
     change.mutate(
-      { kind, action, key, value },
+      { kind, action, key, value, revision },
       {
         onSuccess: (now) => {
           if (action === "edit") {
@@ -555,8 +570,8 @@ export function StyleEntries({ view, kinds }: { view: LanguageStyle; kinds: read
   const act = (entry: StyleEntry, action: RowAction) => {
     const at = { kind: entry.kind, key: entry.key };
     if (action === "back") back.mutate(at);
-    else if (action === "retire") remove.mutate({ ...at, action, value: null });
-    else change.mutate({ ...at, action, value: null });
+    else if (action === "retire") remove.mutate({ ...at, action, value: null, revision: entry.revision });
+    else change.mutate({ ...at, action, value: null, revision: entry.revision });
   };
   const shown = (entry: StyleEntry) =>
     // An entry being written stays, whatever is looked for next.
@@ -621,7 +636,7 @@ export function StyleEntries({ view, kinds }: { view: LanguageStyle; kinds: read
                 language={view.language}
                 busy={busy}
                 save={attempt(kind, "add", null)}
-                onSave={(key, value) => save(kind, "add", key, value)}
+                onSave={(key, value) => save(kind, "add", key, value, null)}
                 onCancel={() => open.close(addId(kind))}
               />
             ) : null}
@@ -644,7 +659,7 @@ export function StyleEntries({ view, kinds }: { view: LanguageStyle; kinds: read
                       }}
                       onEdit={() => open.open(id)}
                       onAction={(action) => act(entry, action)}
-                      onSave={(key, value) => save(entry.kind, "edit", key, value)}
+                      onSave={(key, value, seen) => save(entry.kind, "edit", key, value, seen)}
                       onCancel={() => {
                         open.close(id);
                         landOn.current = id;

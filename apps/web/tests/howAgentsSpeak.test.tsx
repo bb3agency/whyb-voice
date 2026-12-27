@@ -157,6 +157,49 @@ describe("How agents speak", () => {
   });
 });
 
+describe("The words, corrected in their list", () => {
+  it("refuses to write over what another admin saved meanwhile, shows it, then saves", async () => {
+    let theirs = structuredClone(TELUGU_STYLE);
+    const { calls } = renderAdminPage(
+      <HowAgentsSpeakPage />,
+      routes({
+        [`GET ${STYLE}`]: () => theirs,
+        [`POST ${STYLE}/entries`]: () => theirs,
+        [`POST ${REVIEW}`]: ((call) => {
+          const change: ReviewDecision = JSON.parse(call.body ?? "{}");
+          if (change.revision === 41) return { item: TELUGU_REVIEW.items[0], progress: TELUGU_REVIEW.progress };
+          theirs = {
+            ...theirs,
+            entries: theirs.entries.map((entry) =>
+              entry.key === change.key
+                ? { ...entry, value: { ...entry.value, spoken: "their words" } as typeof entry.value, revision: 41 }
+                : entry,
+            ),
+          };
+          return problem(409, {
+            title: "Somebody else changed this",
+            detail: "Another admin changed this after you opened it, so your answer was not saved.",
+            retryable: false,
+          });
+        }) as RouteAnswer,
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Words agents use" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Edit: ధన్యవాదాలు/ }));
+    fireEvent.change(screen.getByLabelText("What people say"), { target: { value: "my words" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/Another admin changed this after you opened it/)).toBeTruthy();
+    expect(await screen.findByText(/their words/)).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>("What people say").value).toBe("my words");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByLabelText("What people say")).toBeNull());
+    expect(sent(calls).map(({ action, revision }) => [action, revision])).toEqual([
+      ["change", 4],
+      ["change", 41],
+    ]);
+  });
+});
+
 describe("The language review", () => {
   it("goes through a language by keyboard: keep, skip, remove, undo", async () => {
     const { calls } = renderAdminPage(<ReviewScreen language="te-IN" />, routes());
