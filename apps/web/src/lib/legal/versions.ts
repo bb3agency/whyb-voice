@@ -453,6 +453,14 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: true,
         contentHash: "sha256:5cde9da945584c42a937496a10e80c623417927035012e0c5a1502f33d161018",
       },
+      // D-1252: section 5 says that the two call notices are one setting of the account, and the
+      // entry on where data is kept that our call program runs in the cloud service in Mumbai.
+      // MATERIAL: where calls are handled is said differently.
+      {
+        revision: "38",
+        material: true,
+        contentHash: "sha256:03118e8c9334509d694926bb94cfcc590bbf9b125ba638b8067b54c2f5403fdc",
+      },
     ],
     effectiveDate: "2026-12-27",
   },
@@ -761,8 +769,16 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: false,
         contentHash: "sha256:a17b04c20bd92f7200384092e36b4c210b541147085bb20ac2fbae926febe399",
       },
+      // D-1252: section 2.6 says that TRAI's rules of September 2026 require automated calls to be
+      // declared to the phone company; it called them a draft. MATERIAL: a duty of the client is
+      // named.
+      {
+        revision: "10",
+        material: true,
+        contentHash: "sha256:1af9dd4155dd2a9fc83984ed19b5672a08cde2f71af898df125cf82ca9b663e5",
+      },
     ],
-    effectiveDate: "2026-12-18",
+    effectiveDate: "2026-12-27",
   },
   dpa: {
     title: "Data Processing Addendum",
@@ -965,6 +981,15 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         revision: "24",
         material: true,
         contentHash: "sha256:aee3eaa362631af5512aa916126825041ffb7abd233691601ebf40bf73ca2382",
+      },
+      // D-1252: clause 5 says that each company works under its own published terms and that none
+      // has signed a data-processing agreement, and that our call program runs on the cloud service;
+      // Annex B.5 no longer names a second review and a separate staging system, which do not exist.
+      // MATERIAL: what the client is assured of is narrower.
+      {
+        revision: "25",
+        material: true,
+        contentHash: "sha256:c8d97d4bf3ea34969849de0df20013593ec7b0dcc21ce9a89aaa28fda59c2e48",
       },
     ],
     effectiveDate: "2026-12-27",
@@ -1267,6 +1292,14 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         revision: "30",
         material: true,
         contentHash: "sha256:e1e6fa8f573040cc5e3232d0df1e514f040fe319a196f1b62aad2d1737c0b849",
+      },
+      // D-1252: the voice-platform row and section 3.7 say that the cloud service runs our call
+      // program now, and stands in once we run it on our own server. MATERIAL: a company named as
+      // not in use receives every call.
+      {
+        revision: "31",
+        material: true,
+        contentHash: "sha256:a02165371e6c9690503c81102d1201deedd725dc4617074797a50ff66d1774ff",
       },
     ],
     effectiveDate: "2026-12-27",

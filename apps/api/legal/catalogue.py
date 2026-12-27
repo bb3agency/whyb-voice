@@ -191,6 +191,14 @@ _CARRIER_HEARS: Final = (
     "some of the voices you can choose. The speech company we used before steps in when it cannot."
 )
 
+_AS_WE_WORK_TODAY: Final = (
+    "We corrected what these pages say about how we work today: your calls run on a cloud "
+    "service in Mumbai, no company we use has signed a data-processing agreement with us yet, "
+    "and we do not have a second reviewer or a separate practice system. Your two call notices "
+    "are one setting for the whole account, and TRAI's rules of September 2026 ask you to "
+    "declare automated calls to your phone company before they start."
+)
+
 # Every published document, in the order `apps/web/src/lib/legal/index.ts` lists them, so
 # the console and the public `/legal` index read the same sequence.
 #
@@ -581,6 +589,16 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 notified_on=date(2026, 12, 27),
                 summary=_CARRIER_HEARS,
             ),
+            Revision(
+                "38",
+                True,
+                "D-1252: section 5 says that the two call notices are one setting of the "
+                "account, and the entry on where data is kept that our call program runs in "
+                "the cloud service in Mumbai. MATERIAL: where calls are handled is said "
+                "differently.",
+                notified_on=date(2026, 12, 27),
+                summary=_AS_WE_WORK_TODAY,
+            ),
         ),
         effective_date="2026-12-27",
     ),
@@ -912,8 +930,17 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "Words written in capitals for emphasis are in ordinary letters. NOT MATERIAL: no "
                 "word changes.",
             ),
+            Revision(
+                "10",
+                True,
+                "D-1252: section 2.6 says that TRAI's rules of September 2026 require "
+                "automated calls to be declared to the phone company; it called them a "
+                "draft. MATERIAL: a duty of the client is named.",
+                notified_on=date(2026, 12, 27),
+                summary=_AS_WE_WORK_TODAY,
+            ),
         ),
-        effective_date="2026-12-18",
+        effective_date="2026-12-27",
     ),
     LegalDocumentSpec(
         slug="dpa",
@@ -1149,6 +1176,17 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "receives more.",
                 notified_on=date(2026, 12, 27),
                 summary=_CARRIER_HEARS,
+            ),
+            Revision(
+                "25",
+                True,
+                "D-1252: clause 5 says that each company works under its own published "
+                "terms and that none has signed a data-processing agreement, and that our "
+                "call program runs on the cloud service; Annex B.5 no longer names a second "
+                "review and a separate staging system, which do not exist. MATERIAL: what "
+                "the client is assured of is narrower.",
+                notified_on=date(2026, 12, 27),
+                summary=_AS_WE_WORK_TODAY,
             ),
         ),
         effective_date="2026-12-27",
@@ -1458,6 +1496,15 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "existing sub-processor receives more.",
                 notified_on=date(2026, 12, 27),
                 summary=_CARRIER_HEARS,
+            ),
+            Revision(
+                "31",
+                True,
+                "D-1252: the voice-platform row and section 3.7 say that the cloud service "
+                "runs our call program now, and stands in once we run it on our own server. "
+                "MATERIAL: a company named as not in use receives every call.",
+                notified_on=date(2026, 12, 27),
+                summary=_AS_WE_WORK_TODAY,
             ),
         ),
         effective_date="2026-12-27",
