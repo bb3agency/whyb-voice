@@ -2592,6 +2592,7 @@ async def _extract_stage(
                 schema_version=schema_version,
                 moments=moments,
                 model=extraction_model,
+                new_words=None if reused else booked,
             )
         if extraction.unlisted and not reused:
             # The second caller asking for something no choice fits brings it to the owner
@@ -3502,6 +3503,7 @@ async def _persist_extraction(
     schema_version: int,
     moments: list[dict[str, Any]] | None = None,
     model: str | None = None,
+    new_words: reading_truth.BookedFacts | None = None,
 ) -> None:
     """One call has ONE extraction, however many times the pipeline runs.
 
@@ -3523,6 +3525,11 @@ async def _persist_extraction(
     which is "nobody has looked at this call" and is distinct from `[]`, "we looked and it
     had none": every row written before the column existed is the former, and a caller
     that cannot compute markers must not claim it found none.
+
+    `new_words` is given for a reading the model has just made, with what the call booked: its
+    summary, headline and next step are then stored in this transaction too, held to those facts.
+    STEP 3d settles them, but a run killed before it is followed by one that reuses this row, and
+    the words stored nowhere were lost for good ("could not be written").
     """
     async with tenant_session(tenant_id) as session:
         await session.execute(
@@ -3572,11 +3579,30 @@ async def _persist_extraction(
                 "said": _json(extraction.said) if extraction.said else None,
             },
         )
-        # The summary and the outcome are NOT written here: the summary has a second
-        # source (the engine's own, STEP 3d) and the outcome is derived from facts this
-        # pass does not hold (STEP 3e).
+        # The outcome is NOT written here: it is derived from facts this pass does not hold
+        # (STEP 3e). Nor is the summary settled here: it has a second source (the engine's
+        # own, STEP 3d).
         _hint, sentiment = _call_reading(extraction)
         answered = model_answered(extraction)
+        if new_words is not None and answered:
+            summary = reading_truth.checked(extraction.summary, new_words).strip()
+            headline = reading_truth.checked_headline(extraction.headline, new_words)
+            step = reading_truth.checked_next_step(extraction.next_step or None, new_words)
+            await session.execute(
+                text(
+                    "UPDATE calls SET summary = COALESCE(:summary, summary), "
+                    "summary_source = CASE WHEN CAST(:summary AS text) IS NULL "
+                    "THEN summary_source ELSE 'extraction' END, headline = :headline, "
+                    "next_step = :step WHERE id = :id AND tenant_id = :tid"
+                ),
+                {
+                    "summary": summary or None,
+                    "headline": clip_headline(redact(headline).text) if headline else None,
+                    "step": redact(step).text[:300] if step else None,
+                    "id": call_id,
+                    "tid": tenant_id,
+                },
+            )
         await session.execute(
             text(
                 "UPDATE calls SET sentiment = :sentiment, "

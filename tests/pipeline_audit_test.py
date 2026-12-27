@@ -448,22 +448,22 @@ async def test_a_redaction_failure_never_leaves_raw_text_as_the_only_copy() -> N
     `text_redacted`, which is what every API response returns by default."""
     tenant_id, execution_id, call_id = await _completed_call("redactfail")
 
-    def _explode(value: str) -> Any:
-        if "9876543210" in value:
+    def _explode(turns: Any) -> Any:
+        if any("9876543210" in words for _speaker, words in turns):
             raise RuntimeError("redaction backend unavailable")
-        from apps.workers.redaction import redact as real_redact
+        from apps.workers.redaction import redact_turns as real_redact
 
-        return real_redact(value)
+        return real_redact(turns)
 
     import apps.workers.pipeline as pipeline_module
 
-    original = pipeline_module.redact
-    pipeline_module.redact = _explode  # type: ignore[assignment]
+    original = pipeline_module.redact_turns
+    pipeline_module.redact_turns = _explode
     try:
         with pytest.raises(RuntimeError):
             await _run_pipeline(tenant_id, call_id, execution_id)
     finally:
-        pipeline_module.redact = original  # type: ignore[assignment]
+        pipeline_module.redact_turns = original
 
     async with tenant_session(tenant_id) as session:
         raw_only = (
