@@ -227,6 +227,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.admin.service import tenant_exists
 from apps.api.billing.auto_recharge import owe_payment_received_notice
 from apps.api.billing.comp_notices import owe_comp_notices
+from apps.api.billing.display import exact_inr
 from apps.api.billing.first_payment import on_payment_credited
 from apps.api.billing.lots import split_meta
 from apps.api.billing.payments import refundable_of_payment
@@ -1721,7 +1722,7 @@ def check_grant_amount(amount: Decimal, confirmation: Decimal | None) -> None:
         raise ProblemError.business_rule(
             "invalid_grant_amount",
             (
-                f"A grant is between ₹{MIN_GRANT_INR:,.0f} and ₹{MAX_GRANT_INR:,.0f}. "
+                f"A grant is between {exact_inr(MIN_GRANT_INR)} and {exact_inr(MAX_GRANT_INR)}. "
                 f"This asked for ₹{_paise(amount)}."
             ),
             remediation="Check the figure and send it again.",
@@ -1732,7 +1733,7 @@ def check_grant_amount(amount: Decimal, confirmation: Decimal | None) -> None:
         raise ProblemError.business_rule(
             "grant_amount_unconfirmed",
             (
-                f"A grant above ₹{LARGE_GRANT_INR:,.0f} needs the amount typed a second time, "
+                f"A grant above {exact_inr(LARGE_GRANT_INR)} needs the amount typed a second time, "
                 f"and it must match ₹{_paise(amount)}."
             ),
             remediation="Type the same amount into the confirmation field and send it again.",

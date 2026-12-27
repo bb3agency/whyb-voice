@@ -54,6 +54,7 @@ from apps.api.agents.call_mistakes import call_mistakes as read_call_mistakes
 from apps.api.agents.call_outcomes import CALL_OUTCOMES_SQL, outcome_lead_move
 from apps.api.agents.languages import platform_default_language
 from apps.api.billing.caps import read_spend_counters
+from apps.api.billing.display import display_count
 from apps.api.billing.models import LEDGER_KEY_SINCE_SQL
 from apps.api.billing.service import to_paise
 from apps.api.callbacks.service import booked_by as callbacks_booked_by
@@ -62,8 +63,8 @@ from apps.api.campaigns.job_ref import job_of_call
 from apps.api.campaigns.notes import account_fields
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
-from apps.api.core.spreadsheet_safety import disarm_for_csv
 from apps.api.core.shares import rounded_seconds
+from apps.api.core.spreadsheet_safety import disarm_for_csv
 from apps.api.crm import columns as lead_column_registry
 from apps.api.crm import export_words
 from apps.api.crm.attention import block_remedy
@@ -2776,7 +2777,7 @@ async def export_calls_csv(session: AsyncSession, filters: CallFilters) -> CallE
     if len(rows) > most:
         raise ProblemError.business_rule(
             "call_export_too_large",
-            f"This export is over the {most:,}-call limit for a single file.",
+            f"This export is over the {display_count(most)}-call limit for a single file.",
             remediation="Pick a shorter date range or an outcome on the Calls screen and "
             "export again.",
         )
@@ -2914,7 +2915,7 @@ async def export_leads_csv(
     if len(rows) > most:
         raise ProblemError.business_rule(
             "lead_export_too_large",
-            f"This export is over the {most:,}-lead limit for a single file.",
+            f"This export is over the {display_count(most)}-lead limit for a single file.",
             remediation=(
                 "Filter by status, search, or pick one agent on the Leads screen, then "
                 "export again."

@@ -33,7 +33,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.analytics.proof import per_unit
-from apps.api.billing.display import display_inr
+from apps.api.billing.display import display_count, display_inr
 from apps.api.billing.history import spent_between
 from apps.api.billing.plans import IST
 from apps.api.core.console_links import CONSOLE_BASE
@@ -294,19 +294,19 @@ def whatsapp_variables(summary: DailySummary) -> tuple[str, ...]:
     """The template's seven variables, in order. Counts and rupees only."""
     return (
         summary.business_name,
-        str(summary.answered),
-        str(summary.missed),
-        str(summary.leads),
-        str(summary.hot_leads),
+        display_count(summary.answered),
+        display_count(summary.missed),
+        display_count(summary.leads),
+        display_count(summary.hot_leads),
         display_inr(summary.spent_inr),
-        str(summary.follow_ups_waiting),
+        display_count(summary.follow_ups_waiting),
     )
 
 
 def _count(n: int, one: str, many: str | None = None) -> str:
     """`many` for a business's own noun, which `CallerWords` pluralises properly
     ("businesses", not "businesss"); our own fixed words take an "s"."""
-    return f"{n} {one}" if n == 1 else f"{n} {many or one + 's'}"
+    return f"{display_count(n)} {one if n == 1 else many or one + 's'}"
 
 
 def _new_leads(summary: DailySummary) -> str:
@@ -321,8 +321,9 @@ def email_subject(summary: DailySummary) -> str:
 def email_lines(summary: DailySummary) -> list[str]:
     reached = goal_reached_words(summary.stages)
     return [
-        f"{_count(summary.answered, 'call')} answered and {summary.missed} missed {summary.when}.",
-        f"{_new_leads(summary)}, {summary.hot_leads} of them {reached}.",
+        f"{_count(summary.answered, 'call')} answered and {display_count(summary.missed)} missed "
+        f"{summary.when}.",
+        f"{_new_leads(summary)}, {display_count(summary.hot_leads)} of them {reached}.",
         f"{_count(summary.follow_ups_waiting, 'call-back')} waiting for you.",
     ]
 

@@ -28,6 +28,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.config import CAMPAIGN_CONCURRENCY_CEILING, CAMPAIGN_RETRY_ATTEMPTS_CEILING
 
+from apps.api.billing.display import display_count
 from apps.api.billing.plans import IST
 from apps.api.callbacks.service import waiting_of_campaign
 from apps.api.campaigns import archive as campaign_archive
@@ -747,7 +748,7 @@ async def _plan_archive(session: AsyncSession, actor: ToolActor, args: Mapping[s
         off = (
             " The call-back it promised is called off."
             if one
-            else f" The {waiting:,} call-backs it promised are called off."
+            else f" The {display_count(waiting)} call-backs it promised are called off."
         )
         back = f" The call-back{' does' if one else 's do'} not come back."
     return Plan(
