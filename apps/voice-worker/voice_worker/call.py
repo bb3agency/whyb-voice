@@ -310,7 +310,9 @@ class Call:
         recordings = (
             Announcements(
                 ledger,
-                unheard=lambda: conductor.opening_unheard,
+                unheard=lambda: conductor.opening_unheard or conductor.screened,
+                unanswered=lambda: conductor.opening_unanswered,
+                on_screening=conductor.screening_heard,
                 on_recording=conductor.recording_heard,
                 on_words=conductor.words_heard,
             )

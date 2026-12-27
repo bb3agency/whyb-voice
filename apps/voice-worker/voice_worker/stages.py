@@ -302,7 +302,8 @@ class Ear(FrameProcessor):
             self._partial_early = unheard or self._over_the_opening()
             speaking = self._conductor.agent_speaking
             self._partial_listening = not speaking and self._only_listening(text)
-        if self._conductor.opening_unheard:
+        if self._conductor.opening_unheard or self._conductor.screened:
+            # Whoever comes on after a screening phone is told the opening, not answered.
             return
         if (
             self._over_the_opening()
@@ -433,6 +434,11 @@ class Ear(FrameProcessor):
         `held_back`: they were said over the agent, which may have stopped since."""
         self._ledger.caller_said(text, self.stopped_ms or self._ledger.now_ms())
         self._conductor.caller_said()
+        if self._conductor.comes_after_screening():
+            if self._conductor.agent_speaking:
+                await self._give_way()
+            else:
+                self._conductor.open_again()
         if self._conductor.opens_again and self._conductor.waiting_to_open:
             # Answered after the opening, which begins once they have been quiet for a moment.
             self._hold(text)

@@ -265,6 +265,14 @@ before a release", says what it covers.
   Heard before the opening, it is answered by nobody: the opening waits
   `own_loop_announcement_wait_ms` (6,000) for a person. If none speaks, the call is a mailbox's, or the
   opening is said when the agent checks for none.
+- **A phone that screens its calls** ("record your name and reason for calling") is known by the list
+  `mailbox.screening` and asks no model. It is told the opening, once its question is over, and asked
+  nothing more. Whoever then comes on hears the opening whole, because only their phone had heard it
+  and the notices in it. Nobody in 30 seconds (`manners.SCREENED_WAIT_S`), and the call ends as a
+  mailbox's.
+- **The agent's sound runs a tenth of a second ahead** of what the caller hears (`line_out.AHEAD_S`),
+  which the carrier keeps, so a piece the network holds up leaves no hole in a word. It delays nothing,
+  and is dropped with the rest when the caller cuts in. The office sound does not run ahead.
 
 ## Mistakes it stops
 

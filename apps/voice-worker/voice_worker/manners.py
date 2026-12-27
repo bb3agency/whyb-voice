@@ -62,6 +62,9 @@ WORDLESS_SOUND_S: Final = 3.0
 #: long they must then have been quiet before it opens again. ESTIMATE.
 _GIVES_WAY_S: Final = 2.0
 _HAS_FINISHED_S: Final = 1.0
+#: A phone that screens its calls was told who is calling and rings its owner. ESTIMATE: as long as
+#: a call of ours rings (`own_loop_ring_seconds`).
+SCREENED_WAIT_S: Final = 30.0
 #: A last line that has not been said by now will not be.
 LAST_LINE_S: Final = 15.0
 #: How long before the limit the last line begins.
@@ -113,6 +116,8 @@ class _Mailbox(Protocol):
     async def nothing_said(self) -> None: ...
 
     async def recording_heard(self) -> None: ...
+
+    async def screening_heard(self, asked: str) -> None: ...
 
     def somebody_spoke(self) -> None: ...
 
@@ -214,6 +219,10 @@ class Conductor:
         self._opening_sounds = False
         #: The opening gave way to somebody who was already talking, and is said again whole.
         self._opens_again = False
+        #: How often it has begun.
+        self._openings = 0
+        #: The opening was for a phone that asks who is calling. Its owner has not come on yet.
+        self._screened = False
         #: The opening has been answered, or the caller has come back to a call where it was.
         self._answered_opening = session.came_back is not None
 
@@ -338,6 +347,38 @@ class Conductor:
     @property
     def opens_again(self) -> bool:
         return self._opens_again
+
+    @property
+    def opening_unanswered(self) -> bool:
+        return not self._answered_opening
+
+    @property
+    def screened(self) -> bool:
+        return self._screened
+
+    async def screening_heard(self, asked: str) -> bool:
+        """The phone answered by itself and wants to know who is calling and why. The opening says
+        both, once the question is over. Whether one that is sounding must stop for that."""
+        if self._closing_at is not None or self.on_a_machine:
+            return False
+        self._recording = ""
+        if self._mailbox is not None:
+            await self._mailbox.screening_heard(asked)
+        first, self._screened = not self._screened, True
+        if not first or (self._opened and not self._opening_heard):
+            # The rest of the same question, or an opening that is on its way already.
+            return False
+        sounds = self._opening_sounds
+        self.open_again()
+        return sounds
+
+    def comes_after_screening(self) -> bool:
+        """Somebody spoke, and the opening was heard by their phone alone. They are owed it whole,
+        with the notices in it (hard rule 5)."""
+        if not self._screened or not self._opening_heard:
+            return False
+        self._screened = False
+        return True
 
     def may_open_again(self) -> bool:
         """Once a call: a television would otherwise keep the opening from ever being said."""
@@ -568,11 +609,19 @@ class Conductor:
     async def recording_heard(self, text: str) -> None:
         """A phone company's recording, and nobody yet (`announced.Announcements`). The opening
         waits for a person, for `announcement_wait_ms` after it."""
+        if self._screened and self._opening_heard:
+            self._nobody_came()
+            return
         if self._machine in ("person", "machine"):
             return
         self._recording, self._recorded_at = text, self._now()
         if self._mailbox is not None:
             await self._mailbox.recording_heard()
+
+    def _nobody_came(self) -> None:
+        """The owner of a phone that screened the call did not take it."""
+        self._machine = "machine"
+        self._spawn(self.finish("voicemail"))
 
     async def words_heard(self) -> None:
         """Words that are no recording: somebody is there, or a mailbox's own greeting."""
@@ -797,6 +846,7 @@ class Conductor:
             # way, and an opening after it would be nonsense.
             return
         self._opened = True
+        self._openings += 1
         self._silent_from = self._now()
         back = self._session.came_back
         first = self._session.first_words.strip()
@@ -821,7 +871,7 @@ class Conductor:
         self.opening_made_ahead = True
         self._speech_sent_at = self._now()
         self._ledger.language = language
-        key = "opening-again" if self._opens_again else "opening"
+        key = f"opening-{self._openings}"
         self._ledger.sent(
             key,
             text,
@@ -1134,6 +1184,11 @@ class Conductor:
                 self.note(_LATE_NOTE)
                 await self.ask_model(owed=False)
                 return
+        if self._screened:
+            # Asked nothing meanwhile: the phone would write it under who is calling.
+            if now - self._agent_stopped_at >= SCREENED_WAIT_S:
+                self._nobody_came()
+            return
         if not self._answered_opening and self._manners.unanswered_ask_s is not None:
             await self._tick_unanswered(now, self._manners.unanswered_ask_s)
             return
