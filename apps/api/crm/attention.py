@@ -80,6 +80,7 @@ from apps.api.compliance.trial_access import (
 )
 from apps.api.core.logging import get_logger
 from apps.api.crm import cut_short_people
+from apps.api.crm.cut_short import party_sql
 from apps.api.crm.cut_short_people import WAITING_OTHERS_SQL
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL, REAL_CALL_SQL
 from apps.api.crm.note_language import shown_note
@@ -1300,6 +1301,11 @@ async def hot_leads(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) -> Att
 
 #: A "Needs you" call nobody marked handled, when it carries no next step of its own.
 NEEDS_YOU_DETAIL = "Your agent could not finish this. Open the call to see what they need."
+#: In place of the call's own next step, which is often to ring them. They stay on the list: what
+#: they needed, a refund say, may still be owed.
+NEEDS_YOU_NEVER_RING_DETAIL = (
+    "This number is on your do-not-call list. Open the call to see what they needed."
+)
 
 
 async def calls_needing_you(
@@ -1314,7 +1320,8 @@ async def calls_needing_you(
         await session.execute(
             text(
                 f"SELECT c.id, l.name, {shown_note('c', 'next_step')}, c.created_at, "
-                "count(*) OVER () AS matching "
+                "EXISTS (SELECT 1 FROM dnc_list d WHERE d.phone_e164 = "
+                f"{party_sql('c')}) AS never_ring, count(*) OVER () AS matching "
                 "FROM calls c LEFT JOIN leads l ON l.id = c.lead_id AND l.deleted_at IS NULL "
                 "WHERE (c.outcome_tag = 'needs_you' OR c.follow_up_state = 'needs_you') "
                 "  AND c.follow_up_state IS DISTINCT FROM 'resolved' "
@@ -1332,7 +1339,7 @@ async def calls_needing_you(
     ).all()
     words = await caller_words_for(session, await session_tenant(session)) if rows else None
     items: list[AttentionItem] = []
-    for call_id, name, next_step, created_at, _matched in rows:
+    for call_id, name, next_step, created_at, never_ring, _matched in rows:
         who = " ".join((name or "").split()) or f"A {(words or CallerWords()).caller}"
         step = owner_step(" ".join(redact(next_step).text.split())) if next_step else ""
         items.append(
@@ -1340,7 +1347,7 @@ async def calls_needing_you(
                 kind="call_needs_you",
                 id=str(call_id),
                 title=f"{who} needs you",
-                detail=step or NEEDS_YOU_DETAIL,
+                detail=NEEDS_YOU_NEVER_RING_DETAIL if never_ring else step or NEEDS_YOU_DETAIL,
                 rule=None,
                 occurred_at=created_at,
                 href=f"/calls/{call_id}",

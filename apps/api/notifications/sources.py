@@ -27,6 +27,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance.optout import OPTOUT_PURPOSE
+from apps.api.crm.cut_short import party_sql
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL, FIRST_GOAL_SQL, GOAL_BAND, REAL_CALL_SQL
 from apps.api.crm.performance import CONNECTED_SQL
 from apps.api.tenancy.caller_words import CallerWords
@@ -229,9 +230,11 @@ async def opt_outs(session: AsyncSession) -> list[BellItem]:
     ]
 
 
+#: Not somebody on the do-not-call list: they asked, and have since asked never to be rung.
 _CALLBACK_ASKED_SQL: Final = text(
-    "SELECT id FROM calls WHERE id = ANY(:ids) "
-    "AND (callback_requested IS TRUE OR outcome_tag = 'call_back_booked')"
+    "SELECT c.id FROM calls c WHERE c.id = ANY(:ids) "
+    "AND (c.callback_requested IS TRUE OR c.outcome_tag = 'call_back_booked') "
+    f"AND NOT EXISTS (SELECT 1 FROM dnc_list d WHERE d.phone_e164 = {party_sql('c')})"
 )
 
 

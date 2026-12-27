@@ -44,15 +44,16 @@ async def settle_handoff(
     was putting them through and the engine never reported placing a leg, which must not sit
     at `started` for ever pretending to be in progress.
 
-    IT IS IDEMPOTENT BY PREDICATE, not by flag: only a row still at `started` is settled,
-    so a re-run of the pipeline (which is ordinary — the poller and the webhook both drive
-    it) cannot re-open an ending or book a second callback.
+    IT IS IDEMPOTENT BY PREDICATE, not by flag: only a row still at `started`, or one whose
+    ending nobody could say, is settled, so a re-run of the pipeline (which is ordinary — the
+    poller and the webhook both drive it) cannot re-open an ending or book a second callback.
+    Word of the person can come after the call was filed without it, and is then its ending.
     """
     row = (
         await session.execute(
             text(
                 "SELECT id, destination_e164 FROM handoff_attempts "
-                "WHERE source_execution_id = :ex AND outcome = 'started'"
+                "WHERE source_execution_id = :ex AND outcome IN ('started', 'unknown')"
             ),
             {"ex": snapshot.engine_call_id},
         )
@@ -66,7 +67,7 @@ async def settle_handoff(
             text(
                 "UPDATE handoff_attempts SET outcome = 'abandoned', settled_at = now(), "
                 "source_call_id = COALESCE(source_call_id, :cid), updated_at = now() "
-                "WHERE id = :id"
+                "WHERE id = :id AND outcome = 'started'"
             ),
             {"id": attempt_id, "cid": call_id},
         )
