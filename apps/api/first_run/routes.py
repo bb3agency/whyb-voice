@@ -66,6 +66,7 @@ from apps.api.first_run.schemas import (
     RecordingOut,
     WorkIn,
 )
+from apps.api.kb.uploads import or_no_file
 from apps.api.teach.routes import read_bounded_upload
 from apps.api.teach.teaching import MAX_VOICE_BYTES, VOICE_CONTENT_TYPES
 
@@ -307,14 +308,15 @@ async def post_recording(
         suffix=content_type.split("/")[-1][:8],
     )
     await store_kb_object(key=key, data=data, content_type=content_type)
-    await service.start_recording(
-        session,
-        tenant_id=principal.tenant_id,
-        recording_id=recording_id,
-        language=language,
-        object_key=key,
-        content_type=content_type,
-    )
+    async with or_no_file(key):
+        await service.start_recording(
+            session,
+            tenant_id=principal.tenant_id,
+            recording_id=recording_id,
+            language=language,
+            object_key=key,
+            content_type=content_type,
+        )
     await _audit(session, principal, request, "first_run.recording", {"bytes": len(data)})
     found = await service.read_recording(session, recording_id)
     return RecordingOut(

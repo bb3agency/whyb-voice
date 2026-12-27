@@ -96,7 +96,7 @@ from apps.api.kb.models import (
     text_is_read,
 )
 from apps.api.kb.structured_text import PARSER_VERSION, looks_like_markdown, read_markdown
-from apps.api.kb.uploads import enqueue_ingest
+from apps.api.kb.uploads import enqueue_ingest, or_no_file
 from apps.workers.document_ocr import OcrImage, PaidOcrUnusableError, ocr_images
 from apps.workers.document_pictures import read_pictures, reading_paused
 from apps.workers.document_text import assemble, read_document
@@ -1200,29 +1200,30 @@ async def reparse_kb_upload(*, tenant_id: UUID, upload_id: UUID) -> str:
         # never takes the other's file with it.
         content_type = str(row[12] or stored_content_type(str(filename or "document.md")))
         await store_kb_object(key=new_key, data=data, content_type=content_type)
-        await session.execute(
-            text(
-                "INSERT INTO kb_uploads (id, tenant_id, source_id, source_kind, original_key, "
-                "original_filename, original_bytes, original_sha256, content_type, "
-                "ingest_status, created_at, updated_at) VALUES (:id, :tid, :sid, :kind, :key, "
-                ":fname, :bytes, :sha, :content_type, :status, now(), now())"
-            ),
-            {
-                "id": new_upload,
-                "tid": tenant_id,
-                "sid": new_source,
-                "kind": kind,
-                "content_type": content_type,
-                "key": new_key,
-                "fname": filename,
-                "bytes": len(data),
-                "sha": row[3],
-                "status": UPLOAD_RECEIVED,
-            },
-        )
-        await enqueue_ingest(
-            session, tenant_id=tenant_id, source_id=new_source, may_self_approve=self_approved
-        )
+        async with or_no_file(new_key):
+            await session.execute(
+                text(
+                    "INSERT INTO kb_uploads (id, tenant_id, source_id, source_kind, original_key, "
+                    "original_filename, original_bytes, original_sha256, content_type, "
+                    "ingest_status, created_at, updated_at) VALUES (:id, :tid, :sid, :kind, :key, "
+                    ":fname, :bytes, :sha, :content_type, :status, now(), now())"
+                ),
+                {
+                    "id": new_upload,
+                    "tid": tenant_id,
+                    "sid": new_source,
+                    "kind": kind,
+                    "content_type": content_type,
+                    "key": new_key,
+                    "fname": filename,
+                    "bytes": len(data),
+                    "sha": row[3],
+                    "status": UPLOAD_RECEIVED,
+                },
+            )
+            await enqueue_ingest(
+                session, tenant_id=tenant_id, source_id=new_source, may_self_approve=self_approved
+            )
     log.info(
         "kb_upload_reparsed",
         extra={"upload_id": str(upload_id), "source_id": str(new_source), "version": version},
