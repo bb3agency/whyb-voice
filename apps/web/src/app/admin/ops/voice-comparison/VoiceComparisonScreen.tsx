@@ -214,26 +214,48 @@ function ProviderReady({ name, ready, credential }: { name: string; ready: boole
 
 const sentenceCase = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
+/**
+ * The voices whose own language is the round's come first: a company lists a few hundred, mostly
+ * in other languages, and several are one name in two of them.
+ */
+function nativeFirst(voices: ComparisonCandidate[], language: string): ComparisonCandidate[] {
+  const own = (voice: ComparisonCandidate) => voice.language !== null && baseOf(voice.language) === baseOf(language);
+  return [...voices.filter(own), ...voices.filter((voice) => !own(voice))];
+}
+
+const described = (voice: ComparisonCandidate) =>
+  [voice.label, voice.language && languageLabel(voice.language), voice.gender && sentenceCase(voice.gender)].filter(Boolean).join(" · ");
+
 function VoicePicks({
   legend,
+  ready,
+  language,
   voices,
   picked,
   onChange,
 }: {
   legend: string;
+  /** Its key is saved, so its voices can be heard. True while nobody has said. */
+  ready: boolean;
+  /** The round's. */
+  language: string;
   voices: ComparisonCandidate[];
   picked: string[];
   onChange: (next: string[]) => void;
 }) {
+  const listed = nativeFirst(voices, language);
+  const names = listed.map(described);
   return (
     <fieldset className="min-w-0">
       <legend className={FIELD_LABEL}>{legend}</legend>
       <span className={FIELD_HINT}>Up to {MAX_VOICES_PER_PROVIDER}.</span>
-      {voices.length === 0 ? (
+      {!ready ? (
+        <p className="mt-2 text-body text-ink-muted">Its key is not saved yet: see Set-up below.</p>
+      ) : voices.length === 0 ? (
         <p className="mt-2 text-body text-ink-muted">None listed yet.</p>
       ) : (
         <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto">
-          {voices.map((voice) => {
+          {listed.map((voice) => {
             const checked = picked.includes(voice.vendor_id);
             const full = !checked && picked.length >= MAX_VOICES_PER_PROVIDER;
             return (
@@ -254,8 +276,9 @@ function VoicePicks({
                   />
                   <span className="min-w-0 break-words">
                     {voice.label}
-                    {voice.gender ? (
-                      <span className="text-ink-muted"> · {sentenceCase(voice.gender)}</span>
+                    <span className="text-ink-muted">{described(voice).slice(voice.label.length)}</span>
+                    {names.filter((name) => name === described(voice)).length > 1 ? (
+                      <span className="block text-meta text-ink-muted">{voice.vendor_id}</span>
                     ) : null}
                   </span>
                 </label>
@@ -369,6 +392,8 @@ function NewRoundForm({
   onCancel?: () => void;
 }) {
   const start = useStartRound();
+  // The same read the Set-up row makes, so it costs no request of its own.
+  const setup = useComparisonSetup(true).data;
   const startFeedback = useActionFeedback(start, { errorDisplay: "inline" });
   const { title, cartesia, sarvam, gnani } = draft;
   const sentences = draft.sentences[language] ?? defaultSentences.join("\n");
@@ -424,18 +449,24 @@ function NewRoundForm({
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
             <VoicePicks
               legend="Cartesia voices"
+              ready={setup?.cartesia_ready ?? true}
+              language={language}
               voices={voices.cartesia}
               picked={cartesia}
               onChange={(next) => onDraft({ cartesia: next })}
             />
             <VoicePicks
               legend="Sarvam voices"
+              ready={setup?.sarvam_ready ?? true}
+              language={language}
               voices={voices.sarvam}
               picked={sarvam}
               onChange={(next) => onDraft({ sarvam: next })}
             />
             <VoicePicks
               legend="Gnani voices"
+              ready={setup?.gnani_ready ?? true}
+              language={language}
               voices={voices.gnani}
               picked={gnani}
               onChange={(next) => onDraft({ gnani: next })}
