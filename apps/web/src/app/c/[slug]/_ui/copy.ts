@@ -79,6 +79,13 @@ export const HOME = {
     switch_on: "Switch an agent on",
     done: "Open",
   },
+  // Where the number stands before there is one to choose, in the words of the guide's own page.
+  goLiveNumber: {
+    being_got: "See progress",
+    ask: "Ask for a number",
+    send_certificate: "Send the certificate",
+    add_credit: "Add credit",
+  } as Partial<Record<string, string>>,
   quietCalls: "No calls this week",
   quietLastWeek: (n: number, shown = String(n)) => `${shown} ${plural(n, "call", "calls")} last week`,
   quietLeads: (n: number, shown = String(n)) => `${shown} new ${plural(n, "lead", "leads")}`,
