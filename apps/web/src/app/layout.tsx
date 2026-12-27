@@ -11,12 +11,13 @@ import { TranslatedPage } from "@/lib/translatedPage";
 import "./globals.css";
 
 // Nilo, the product typeface (SIL OFL 1.1, Nilo-OFL.txt), self-hosted: no CDN, no CSP egress.
-// The two upright weights are fetched ahead of the page; the OTF files beside them are for the
-// share pictures only (`lib/seo/shareCard`).
+// Fetched ahead of the page: the Latin part of the two upright weights, which is all but a few
+// pages need and under half of the whole files (`scripts/latin-fonts.py`). The OTF files beside
+// them are for the share pictures only (`lib/seo/shareCard`).
 const nilo = localFont({
   src: [
-    { path: "../fonts/Nilo-Regular.woff2", weight: "400", style: "normal" },
-    { path: "../fonts/Nilo-SemiBold.woff2", weight: "600", style: "normal" },
+    { path: "../fonts/Nilo-Regular-latin.woff2", weight: "400", style: "normal" },
+    { path: "../fonts/Nilo-SemiBold-latin.woff2", weight: "600", style: "normal" },
   ],
   variable: "--font-nilo",
   // Nilo's own metrics (750 above the line, 200 below, capitals 700) set words about 2px high
@@ -26,6 +27,29 @@ const nilo = localFont({
     { prop: "ascent-override", value: "82%" },
     { prop: "descent-override", value: "12%" },
     { prop: "line-gap-override", value: "0%" },
+  ],
+});
+
+// The whole files, for the characters the Latin part leaves out (`unicode-range`): a name with an
+// accent from another alphabet, a square root. Named before `nilo` in `globals.css`, because the
+// fallback that follows `nilo` is Arial, which has them too.
+const niloMore = localFont({
+  src: [
+    { path: "../fonts/Nilo-Regular.woff2", weight: "400", style: "normal" },
+    { path: "../fonts/Nilo-SemiBold.woff2", weight: "600", style: "normal" },
+  ],
+  preload: false,
+  adjustFontFallback: false,
+  variable: "--font-nilo-more",
+  declarations: [
+    { prop: "ascent-override", value: "82%" },
+    { prop: "descent-override", value: "12%" },
+    { prop: "line-gap-override", value: "0%" },
+    {
+      prop: "unicode-range",
+      value:
+        "U+100-130, U+134, U+136-137, U+139-13E, U+141-148, U+14A-151, U+154-17E, U+1CD-1DC, U+218-21B, U+2C7, U+2D8-2D9, U+2DD, U+300-304, U+306-308, U+30A-30C, U+326-328, U+1E80-1E85, U+1E9E, U+1EF2-1EF3, U+2070, U+2074-2079, U+2080-2089, U+2116, U+212E, U+2194, U+2196-2199, U+21B0-21B3, U+2202, U+2205, U+220F, U+2211, U+221A, U+222B, U+2248, U+2260, U+2264-2265, U+23CE, U+2460-2468, U+24EA, U+24FF, U+25CA, U+2600, U+263C, U+2776-277E, U+3010-3011, U+301C, U+FB01-FB02, U+1F311-1F318",
+    },
   ],
 });
 
@@ -44,46 +68,68 @@ const niloItalic = localFont({
 // pastes. Chosen over the system monospace stack because it disambiguates the glyphs
 // those values collide on — a dotted zero distinct from O, and 1/l/I all distinct — so
 // a mistyped or misread API key is caught by the eye, not by a failed call later.
-// Self-hosted (SIL OFL 1.1, JetBrainsMono-OFL.txt) like Nilo: no CDN, no CSP egress.
+// Self-hosted (SIL OFL 1.1, JetBrainsMono-OFL.txt) like Nilo, and in the same two parts.
 // Only the two weights the UI uses are bundled — Regular for values, Medium for the rare
-// emphasised token — keeping the payload to ~180KB.
+// emphasised token.
 const jetbrainsMono = localFont({
   src: [
-    {
-      path: "../fonts/JetBrainsMono-Regular.woff2",
-      weight: "400",
-      style: "normal",
-    },
-    {
-      path: "../fonts/JetBrainsMono-Medium.woff2",
-      weight: "500",
-      style: "normal",
-    },
+    { path: "../fonts/JetBrainsMono-Regular-latin.woff2", weight: "400", style: "normal" },
+    { path: "../fonts/JetBrainsMono-Medium-latin.woff2", weight: "500", style: "normal" },
   ],
   // Codes and keys: most pages show none, so the browser fetches it only where one does.
   preload: false,
   variable: "--font-jetbrains-mono",
 });
+const jetbrainsMonoMore = localFont({
+  src: [
+    { path: "../fonts/JetBrainsMono-Regular.woff2", weight: "400", style: "normal" },
+    { path: "../fonts/JetBrainsMono-Medium.woff2", weight: "500", style: "normal" },
+  ],
+  preload: false,
+  adjustFontFallback: false,
+  variable: "--font-jetbrains-mono-more",
+  declarations: [
+    {
+      prop: "unicode-range",
+      value:
+        "U+100-130, U+134-151, U+154-259, U+2B9-2BA, U+2C7-2D9, U+2DB, U+2DD-4F5, U+AEA, U+1E80-1EF9, U+2070-20AB, U+20AE-20B4, U+20BD-20BF, U+2102-211D, U+2124-2140, U+218A-218B, U+2194-2211, U+2213, U+2218-2424, U+2500-25F6, U+266D-26A1, U+2713-27F7, U+2916-2988, U+2A00-2A06, U+2B58, U+E0A0-E0B3, U+FE62, U+FF5B-FF5D, U+16910, U+1D538-1D56B",
+    },
+  ],
+});
 
 // Noto Sans Telugu and Devanagari, for what callers and agents say (first-call review,
 // founder decision 13). `next/font/google` fetches the files at BUILD time and serves them
 // from our own origin, so no request leaves the browser for Google (same CSP and cookie
-// posture as the local faces above). Variable files, so one file per script carries every
-// weight. `preload: false`: each @font-face keeps Google's unicode-range, so a browser
-// downloads a script's file only on a page that shows that script — a preload would
-// push it onto every page.
+// posture as the local faces above). One weight to a call: asked for one weight Google sends a
+// file of that weight (33 kB of Telugu), and for two or more its variable file (121 kB), which
+// every page with a line of Telugu then fetched for its one or two weights. The calls share the
+// family's name, so the browser sees one family. `preload: false`: each @font-face keeps Google's
+// unicode-range, so a browser downloads a script's file only on a page that shows that script.
 const notoTelugu = Noto_Sans_Telugu({
+  weight: "400",
   subsets: ["telugu"],
   display: "swap",
   preload: false,
   variable: "--font-noto-telugu",
 });
+/* eslint-disable @typescript-eslint/no-unused-vars -- a call is what puts the weight in the style sheet; nothing sets a class from it. */
+const notoTelugu500 = Noto_Sans_Telugu({ weight: "500", subsets: ["telugu"], display: "swap", preload: false });
+const notoTelugu600 = Noto_Sans_Telugu({ weight: "600", subsets: ["telugu"], display: "swap", preload: false });
+const notoTelugu700 = Noto_Sans_Telugu({ weight: "700", subsets: ["telugu"], display: "swap", preload: false });
+/* eslint-enable @typescript-eslint/no-unused-vars */
 const notoDevanagari = Noto_Sans_Devanagari({
+  weight: "400",
   subsets: ["devanagari"],
   display: "swap",
   preload: false,
   variable: "--font-noto-devanagari",
 });
+/* eslint-disable @typescript-eslint/no-unused-vars -- as above. */
+const notoDevanagari500 = Noto_Sans_Devanagari({ weight: "500", subsets: ["devanagari"], display: "swap", preload: false });
+const notoDevanagari600 = Noto_Sans_Devanagari({ weight: "600", subsets: ["devanagari"], display: "swap", preload: false });
+const notoDevanagari700 = Noto_Sans_Devanagari({ weight: "700", subsets: ["devanagari"], display: "swap", preload: false });
+
+/* eslint-enable @typescript-eslint/no-unused-vars */
 
 /**
  * The site-wide metadata every route inherits, and the ONE thing here that is load-bearing
@@ -195,7 +241,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${nilo.variable} ${niloItalic.variable} ${jetbrainsMono.variable} ${notoTelugu.variable} ${notoDevanagari.variable} h-full antialiased`}
+      className={`${nilo.variable} ${niloMore.variable} ${niloItalic.variable} ${jetbrainsMono.variable} ${jetbrainsMonoMore.variable} ${notoTelugu.variable} ${notoDevanagari.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         {/* First, so it is listening before any file of the page can fail. */}
