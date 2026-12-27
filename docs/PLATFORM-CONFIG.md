@@ -314,7 +314,7 @@ the `speech_habit_fix` playbook (`apps/workers/speech_heal.py`, `repair_replay.p
 `speech_heal_max_tries` (3, 1 to 10) different repairs before a person is asked;
 `speech_heal_replay_moments` (3, 1 to 10) and `speech_heal_replays` (5, 3 to 20), the calls a repair is
 replayed on and how many times each; `speech_heal_chance_percent` (10, 1 to 30), how often luck may
-explain a win; `speech_heal_client_daily_inr` (50) and `speech_heal_platform_daily_inr` (300), the most
+explain a win, and twice that the rise that takes a rule out as harmful; `speech_heal_client_daily_inr` (50) and `speech_heal_platform_daily_inr` (300), the most
 replays may cost us in one IST day for one client and for all, 0 stopping them;
 `speech_heal_watch_calls` (8, 2 to 100) calls watched after a rule goes in;
 `speech_heal_fixed_max_calls` (1, 0 to 50) of those that may still show the mistake;

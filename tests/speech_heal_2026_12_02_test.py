@@ -206,14 +206,18 @@ def test_tally_counts_calls_of_the_mistake_and_rows_no_rule_is_against() -> None
     assert found == Tally(calls=3, kinds={"same_opening": 2}, other=1)
 
 
-def _verdict(after: Tally) -> speech_heal.Verdict | None:
+BEFORE = Tally(calls=8, kinds={"same_opening": 6}, other=4)
+
+
+def _verdict(after: Tally, before: Tally = BEFORE) -> speech_heal.Verdict | None:
     return speech_heal.verdict(
         "same_opening",
-        Tally(calls=8, kinds={"same_opening": 6}, other=4),
+        before,
         after,
         enough_calls=8,
         fixed_max_calls=1,
         worse_per_100_calls=50,
+        chance_percent=10,
     )
 
 
@@ -223,6 +227,15 @@ def test_each_verdict() -> None:
     assert _verdict(Tally(calls=2, kinds={"same_opening": 2})) == "came_back"
     assert _verdict(Tally(calls=7, kinds={"same_opening": 1})) is None
     assert _verdict(Tally(calls=8, other=9)) == "worse"
+
+
+def test_a_rule_is_not_harmful_because_the_one_call_before_it_was_clean() -> None:
+    """One clean call, then eight with the agent's usual other mistakes: that says nothing of the
+    rule, and taking it out brings back the mistake it repaired."""
+    one_clean_call = Tally(calls=1, kinds={"same_opening": 1}, other=0)
+    assert _verdict(Tally(calls=8, other=6), one_clean_call) == "fixed"
+    assert _verdict(Tally(calls=8, other=20), one_clean_call) == "worse"
+    assert _verdict(Tally(calls=8, other=20), Tally(kinds={"same_opening": 1})) == "fixed"
 
 
 # --- against the database ------------------------------------------------------------------

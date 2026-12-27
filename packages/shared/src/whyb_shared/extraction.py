@@ -14,6 +14,7 @@ from __future__ import annotations
 import math
 import re
 import unicodedata
+from calendar import month_name
 from collections.abc import Collection, Mapping, Sequence
 from datetime import date, datetime, time
 from decimal import Decimal
@@ -342,8 +343,14 @@ class MomentCandidate(BaseModel):
 
 def _finite(value: Any) -> TypeGuard[int | float]:
     """A number a model wrote. Python reads `NaN` and `1e999` out of JSON, and neither has a
-    whole part."""
-    return isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value)
+    whole part; nor is there a use for a whole number no float can hold, which a model that falls
+    into repeating a digit writes."""
+    if not isinstance(value, int | float) or isinstance(value, bool):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
 
 
 def clean_moment_candidates(
@@ -605,6 +612,8 @@ def normalize_phone(raw: str) -> str:
     """
     has_plus = raw.strip().startswith("+")
     digits = ascii_digits(raw)
+    if len(digits) == 14 and digits.startswith("0091"):
+        digits = digits[2:]  # 00 is how +91 is dialled from abroad
     if len(digits) == 11 and digits.startswith("0") and is_indian_mobile(digits[1:]):
         digits = digits[1:]
     if len(digits) == 12 and digits.startswith("91") and is_indian_mobile(digits[2:]):
@@ -632,7 +641,9 @@ def captured_phone(value: str) -> str:
         for found in (normalize_phone(run.group(0)) for run in _PHONE_SHAPED_RE.finditer(value))
         if is_indian_mobile_e164(found)
     }
-    return mobiles.pop() if len(mobiles) == 1 else whole
+    if len(mobiles) > 1:
+        return value.strip()
+    return mobiles.pop() if mobiles else whole
 
 
 #: The unit a detail's own instruction asks for: "Cover amount in LAKHS of rupees".
@@ -783,10 +794,9 @@ def coerce_value(field: ExtractionField, raw: Any) -> tuple[Any, str | None]:
                 return None, f"{token!r} is not one of {allowed}"
             return match, None
         if field.type == "date":
-            try:
-                parsed = date.fromisoformat(str(raw).strip()[:10])
-            except ValueError:
-                # The value is not an absolute ISO date — almost always a relative time the
+            parsed = _stated_day(str(raw).strip())
+            if parsed is None:
+                # The value is not an absolute date — almost always a relative time the
                 # prompt tells the model to keep in the caller's own words ("repu udayam",
                 # "next Monday"). That is "no absolute date was stated", which is NULL, not a
                 # validation failure: a date column holds a real calendar date or nothing,
@@ -801,6 +811,42 @@ def coerce_value(field: ExtractionField, raw: Any) -> tuple[Any, str | None]:
     # above, so mypy proves this point unreachable. Adding a member to `FieldType`
     # without handling it here is therefore a TYPE error, not a silent None.
     raise AssertionError(f"unhandled field type {field.type}")
+
+
+#: A day written another way than the ISO form the prompt asks for.
+_ISO_LOOSE_RE: Final = re.compile(r"(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)", re.ASCII)
+_DAY_MONTH_RE: Final = re.compile(r"(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?!\d)", re.ASCII)
+_DAY_NAMED_MONTH_RE: Final = re.compile(
+    r"(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]{3,9})\.?,?\s+(\d{4})(?!\d)", re.ASCII | re.IGNORECASE
+)
+
+
+def _stated_day(raw: str) -> date | None:
+    """The one calendar day `raw` begins with, or None. "28/12/2026" is a day; "05/01/2027" is two,
+    by who wrote it, and an empty date is safer than the wrong one."""
+    if found := _ISO_LOOSE_RE.match(raw):
+        year, month, day = (int(part) for part in found.groups())
+    elif found := _DAY_MONTH_RE.match(raw):
+        day, month, year = (int(part) for part in found.groups())
+        if day <= 12 and month <= 12 and day != month:
+            return None
+        if month > 12:
+            day, month = month, day
+    elif found := _DAY_NAMED_MONTH_RE.match(raw):
+        named = found[2].lower()
+        months = [n for n, name in enumerate(month_name) if name.lower().startswith(named) and n]
+        if len(months) != 1:
+            return None
+        day, month, year = int(found[1]), months[0], int(found[3])
+    else:
+        try:
+            return date.fromisoformat(raw[:10])
+        except ValueError:
+            return None
+    try:
+        return date(year, month, day)
+    except ValueError:
+        return None
 
 
 #: The owner's note under a captured phone number that is not an Indian mobile.
@@ -1870,6 +1916,18 @@ def _steps_section(steps: str | None) -> str:
     )
 
 
+def _cited_line(raw: object) -> int | None:
+    """A line number a model cited: 4, 4.0, "4" or "[4]", as the transcript numbers its lines. Only
+    a strict schema holds a model to the first, and an answer to plain JSON is read here too."""
+    if isinstance(raw, str):
+        found = _LINE_NUMBER_RE.fullmatch(raw)
+        return int(found[1]) if found else None
+    return int(raw) if _finite(raw) and raw == int(raw) else None
+
+
+_LINE_NUMBER_RE: Final = re.compile(r"\s*\[?\s*(\d{1,6})\s*\]?\s*", re.ASCII)
+
+
 def line_speakers(transcript: str) -> dict[int, str]:
     """{prompt line number: "caller" | "agent" | ""} for the lines `_numbered` numbers."""
     out: dict[int, str] = {}
@@ -1901,8 +1959,8 @@ def grounded(
         cited = evidence.get(key)
         lines = [
             n
-            for n in (cited if isinstance(cited, list) else [])
-            if isinstance(n, int) and not isinstance(n, bool) and n in speakers
+            for n in map(_cited_line, cited if isinstance(cited, list) else [cited])
+            if n is not None and n in speakers
         ]
         whole = field is not None and call_level_detail(field.key, field.label)
         if any(whole or speakers[n] == "caller" for n in lines):
