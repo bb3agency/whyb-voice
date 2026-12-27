@@ -21521,6 +21521,22 @@ export interface components {
             /** Text */
             text?: string | null;
         };
+        /**
+         * AnswerOut
+         * @description An answer the owner gave, read back. What they typed is `words`: a response field called
+         *     `text` is a transcript's (`scripts/check_redaction_exposure`), and these are the owner's own.
+         */
+        AnswerOut: {
+            /** Choices */
+            choices?: string[];
+            hours?: components["schemas"]["HoursIn"] | null;
+            /** Id */
+            id: string;
+            /** Services */
+            services?: components["schemas"]["ServiceItem"][];
+            /** Words */
+            words?: string | null;
+        };
         /** AnswerQuestionIn */
         AnswerQuestionIn: {
             /** Answer */
@@ -41582,7 +41598,7 @@ export interface components {
         /** QuestionsOut */
         QuestionsOut: {
             /** Answers */
-            answers?: components["schemas"]["AnswerIn"][];
+            answers?: components["schemas"]["AnswerOut"][];
             /** Disclosure */
             disclosure: string | null;
             /** Items */

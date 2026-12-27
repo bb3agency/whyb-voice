@@ -10,7 +10,7 @@
  */
 
 import { typedPrice } from "@/lib/api/businessProfile";
-import type { FirstRunAnswer, FirstRunAnswers, FirstRunQuestion } from "@/lib/api/firstRun";
+import type { FirstRunAnswer, FirstRunAnswers, FirstRunHeldAnswer, FirstRunQuestion } from "@/lib/api/firstRun";
 import { openTimes, secondOpeningProblem, typedOpenings } from "@/lib/clock";
 
 export type QuestionKind = FirstRunQuestion["kind"];
@@ -65,13 +65,13 @@ export function emptyAnswer(id: string): DraftAnswer {
 }
 
 /** An answer the server holds, as the draft its question's screen edits. */
-export function draftOf(answer: FirstRunAnswer): DraftAnswer {
+export function draftOf(answer: FirstRunHeldAnswer): DraftAnswer {
   const empty = emptyAnswer(answer.id);
   const hours = answer.hours;
   return {
     id: answer.id,
     choices: answer.choices ?? [],
-    text: answer.text ?? "",
+    text: answer.words ?? "",
     services: answer.services?.length
       ? answer.services.map((row) => ({ name: row.name, price: row.price_inr ?? "" }))
       : empty.services,
