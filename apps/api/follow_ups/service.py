@@ -139,8 +139,10 @@ class Row:
         return (
             self.live_version_id is None
             or self.draft is not None
-            or self.live_trigger != d.dump_trigger(self.trigger)
-            or self.live_settings != d.dump_settings(self.settings)
+            # Read before it is compared: a version frozen before a setting existed does not
+            # name it, and nobody edited anything.
+            or d.load_trigger(self.live_trigger) != self.trigger
+            or d.load_settings(self.live_settings) != self.settings
         )
 
 
