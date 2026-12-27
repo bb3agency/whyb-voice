@@ -817,7 +817,7 @@ def coerce_value(field: ExtractionField, raw: Any) -> tuple[Any, str | None]:
 _ISO_LOOSE_RE: Final = re.compile(r"(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)", re.ASCII)
 _DAY_MONTH_RE: Final = re.compile(r"(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?!\d)", re.ASCII)
 _DAY_NAMED_MONTH_RE: Final = re.compile(
-    r"(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]{3,9})\.?,?\s+(\d{4})(?!\d)", re.ASCII | re.IGNORECASE
+    r"(\d{1,2})(?:[a-z]{2})?\s+([a-z]{3,9})\.?,?\s+(\d{4})(?!\d)", re.ASCII | re.IGNORECASE
 )
 
 

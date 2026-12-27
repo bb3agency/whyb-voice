@@ -128,6 +128,8 @@ class CallLedger:
     #: until then.
     hearing_from_ms: int | None = None
 
+    #: When a piece of the agent's sound last went to the caller.
+    _sounded_ms: int | None = None
     #: When the caller's line last sounded like somebody speaking; None when it never has.
     loud_at_ms: int | None = None
 
@@ -305,7 +307,12 @@ class CallLedger:
         for a socket to reopen, and is not here yet."""
         self._playing = key or ""
 
+    def sounding(self, within_ms: int) -> bool:
+        """The caller was sent some of the agent's sound this lately."""
+        return self._sounded_ms is not None and self.now_ms() - self._sounded_ms <= within_ms
+
     def played(self, size: int) -> None:
+        self._sounded_ms = self.now_ms()
         said = self._speech.get(self._playing)
         if said is None or said.over:
             return

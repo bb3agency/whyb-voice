@@ -1849,6 +1849,19 @@
       "te": ["ఫార్వర్డెడ్ టు వాయిస్ మెయిల్"],
       "hi": []
     },
+    "mailbox.screening": {
+      "en": [
+        "record your name",
+        "name and reason for calling",
+        "name and the reason for calling",
+        "name and why you're calling",
+        "name and why you are calling",
+        "if this person is available",
+        "using a screening service"
+      ],
+      "te": [],
+      "hi": []
+    },
     "turn_taking.english_digits": ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"],
     "turn_taking.twice": {
       "en": ["double"],
@@ -3295,6 +3308,7 @@
     "business_copy._PAYMENT_NAMES": "Ways to pay that hold a company's name. They are not the company, so a line may say them.",
     "copilot_owner_words.PROVIDERS": "Companies Pip never names to a client. Google is not here: clients connect their own Google Calendar and Sheets.",
     "mailbox.announcements": "What a phone company's or a mailbox's recording says when a call we placed reaches no person, by the letters the recogniser writes it in. Heard before the agent's opening, it is not taken for somebody greeting us: the opening waits, and the call ends as a mailbox if nobody speaks. The Telugu entry is the English recording as it was written on our call of 20 Dec 2026. Add whole phrases no person would say.",
+    "mailbox.screening": "What a phone that screens its calls says by itself when we ring it: it asks who is calling and why, and rings its owner with the answer. The agent says its opening, waits without another word, and says the opening again to whoever comes on. English as the makers are reported to word it (twilio.com, detect iOS call screening, read 27 Dec 2026); none has been heard on a call of ours. Add whole phrases no person would say.",
     "turn_taking.english_digits": "The English digits as they are said, so the agent waits for the rest of a phone number.",
     "turn_taking.twice": "Said before a digit to say it two times ('double nine'), by language, as the recogniser writes it. The agent then waits for the rest of the phone number. NEEDS NATIVE REVIEW.",
     "turn_taking.thrice": "Said before a digit to say it three times ('triple nine'), by language, as the recogniser writes it. The agent then waits for the rest of the phone number. NEEDS NATIVE REVIEW.",

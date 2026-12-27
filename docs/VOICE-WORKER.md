@@ -36,6 +36,7 @@ carrier in -> hearing -> Ear -> caller's turns -> Turns -> model -> SpokenGuard 
 | `serve.py`, `bot.py` | Our own server (many calls, a cap, a drain); Pipecat Cloud's entry point (one call) |
 | `voice_worker/call.py` | One call from its socket to its report; the pipeline |
 | `voice_worker/carrier.py` | The two carriers' first message, our claim, the framing |
+| `voice_worker/line_out.py` | The agent's sound on its way to the carrier, a tenth of a second ahead |
 | `voice_worker/api_client.py` | Our API: open, report, hand-over, tools, the recording |
 | `voice_worker/providers.py` | Sarvam, Gemini and Cartesia, and where Pipecat's own services are overridden |
 | `voice_worker/gemini_turns.py` | A request to Gemini in the shape Google takes, and the second one beside a slow answer |
@@ -88,6 +89,9 @@ before a release", says what it covers.
   coming back down the line. "Wait" and "ఆగండి" stop it at once. What did not stop it stays in the
   transcript, except an echo, which nobody said. A short answer spoken over the agent's last two
   seconds is answered once it stops: "yes" over the end of a question is the answer.
+- **Words taken back.** The recogniser may show words and then say there were none. Where they had
+  stopped the agent they are answered as they stood, at once: left alone, the caller heard it break off
+  and then three seconds of nothing. On a quiet line a cough gets no answer.
 - **Noise.** A fan or a road can keep Sarvam hearing speech after the caller has finished. With no
   new word for two seconds they are taken to have (`own_loop_noise_wait_ms`). That holds for words
   said over the agent too: once it is quiet they are answered, or not, as on a quiet line. The final
@@ -261,6 +265,14 @@ before a release", says what it covers.
   Heard before the opening, it is answered by nobody: the opening waits
   `own_loop_announcement_wait_ms` (6,000) for a person. If none speaks, the call is a mailbox's, or the
   opening is said when the agent checks for none.
+- **A phone that screens its calls** ("record your name and reason for calling") is known by the list
+  `mailbox.screening` and asks no model. It is told the opening, once its question is over, and asked
+  nothing more. Whoever then comes on hears the opening whole, because only their phone had heard it
+  and the notices in it. Nobody in 30 seconds (`manners.SCREENED_WAIT_S`), and the call ends as a
+  mailbox's.
+- **The agent's sound runs a tenth of a second ahead** of what the caller hears (`line_out.AHEAD_S`),
+  which the carrier keeps, so a piece the network holds up leaves no hole in a word. It delays nothing,
+  and is dropped with the rest when the caller cuts in. The office sound does not run ahead.
 
 ## Mistakes it stops
 
