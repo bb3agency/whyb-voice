@@ -9,7 +9,7 @@ from uuid import UUID
 import pytest
 from apps.api.core.redis import get_redis
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import acting_on, dial_lines
+from apps.api.engine import acting_on, dial_lines, outage
 from apps.api.engine.carriers import read_event
 from apps.api.engine.voice_records import CallFacts, insert_call
 from apps.api.follow_ups import runner
@@ -34,7 +34,9 @@ from whyb_shared.events import CallStatus
 
 @pytest.fixture(autouse=True)
 async def _no_hold_left() -> None:
-    await get_redis().delete(f"{dial_lines.ENGINE_BACKOFF_KEY_PREFIX}:pipecat")
+    await get_redis().delete(
+        f"{dial_lines.ENGINE_BACKOFF_KEY_PREFIX}:pipecat", *outage.state_keys()
+    )
 
 
 async def _settled(tenant: UUID, status: CallStatus) -> str | None:
@@ -163,3 +165,60 @@ async def test_a_follow_up_books_no_more_tries_of_a_number_no_phone_has() -> Non
         await session.execute(text("UPDATE calls SET status = 'failed' WHERE id = :c"), {"c": call})
         assert await runner.on_call_ended(session, call_id=call) == [run]
     assert "scheduled" not in {status for _, status in await _callbacks_of(tenant, run)}
+
+
+async def _picked_up(world: World, *, seconds: int) -> None:  # noqa: F811
+    """Whoever is on now picked up, was on for that long and hung up."""
+    for call, body in list(world.plivo.live.items()):
+        del world.plivo.live[call]
+        await world.tell(
+            body["hangup_url"],
+            {
+                "CallUUID": call,
+                "RequestUUID": call,
+                "From": body["from"],
+                "To": body["to"],
+                "Direction": "outbound",
+                "Event": "Hangup",
+                "CallStatus": "completed",
+                "Duration": str(seconds),
+                "HangupCauseName": "Normal Hangup",
+                "HangupCauseCode": "4000",
+            },
+        )
+    await world.run_jobs()
+
+
+async def test_people_who_pick_up_to_silence_stop_the_campaign(
+    monkeypatch: pytest.MonkeyPatch,
+    world: World,  # noqa: F811
+) -> None:
+    """The loop says it is well and takes no call. Two in a row hold the dials; after the hold one
+    goes out at a time, and a call that is taken puts the pace back."""
+    tenant = await _business(monkeypatch, people=20, at_once=3)
+    only_these_clients(monkeypatch, {tenant: 0})
+    await world.tick()
+    await _picked_up(world, seconds=12)
+    await world.tick()
+    assert world.plivo.asked_to_dial == 3, "nobody else is rung into silence"
+
+    await get_redis().delete(f"{dial_lines.ENGINE_BACKOFF_KEY_PREFIX}:pipecat")
+    await world.tick()
+    assert world.plivo.asked_to_dial == 4, "one, to find out"
+    async with tenant_session(tenant) as session:
+        await session.execute(
+            text("UPDATE voice_calls SET opened_at = now() WHERE settled_at IS NULL")
+        )
+    await _picked_up(world, seconds=40)
+    assert world.plivo.asked_to_dial > 5, "taken, so the lines are filled again"
+
+
+async def test_people_who_put_the_phone_down_at_once_stop_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+    world: World,  # noqa: F811
+) -> None:
+    tenant = await _business(monkeypatch, people=20, at_once=3)
+    only_these_clients(monkeypatch, {tenant: 0})
+    await world.tick()
+    await _picked_up(world, seconds=2)
+    assert world.plivo.asked_to_dial == 6

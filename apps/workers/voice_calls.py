@@ -57,6 +57,7 @@ from apps.api.engine.carriers import (
 from apps.api.engine.dial_lines import start_dial_backoff
 from apps.api.engine.health import count_engine_failure
 from apps.api.engine.line_events import ask_for_refill, lines_refused
+from apps.api.engine.outage import note_call_taken, note_call_untaken
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.engine.voice_records import CallFacts, CallRow
 from apps.api.integrations import service as integrations
@@ -486,6 +487,8 @@ async def _apply(session: AsyncSession, row: CallRow | None, event: CarrierEvent
             return "awaiting_phone"
         await _close_unopened(session, row, event)
         return "closed"
+    with acting_on(records.ENGINE):
+        await note_call_taken()
     if await close_if_whole(session, call_id):
         return "closed_after_hand_over"
     # The loop's report, or word of the person, is on its way, or the sweep takes over.
@@ -530,6 +533,9 @@ def _alarm_refused(row: CallRow, cause: str) -> None:
     )
 
 
+#: How long somebody has to have been on a call nobody took before it says that calls do not reach
+#: our loop: one who picks up and puts the phone down at once is gone before any stream opens.
+HEARD_NOTHING_S: Final = 5
 #: How long dials wait after the phone company took one and would not place it for our account:
 #: one reading of the balance (`workers/carrier_balance`), so money added is met soon.
 OUR_REFUSAL_HOLD: Final = timedelta(minutes=5)
@@ -563,6 +569,9 @@ async def _close_unopened(session: AsyncSession, row: CallRow, event: CarrierEve
     if connected and not refused:
         _alarm_unanswered(row)
         await count_engine_failure(records.ENGINE, kind="unreachable")
+        if row.direction == "outbound" and (event.duration_s or 0) >= HEARD_NOTHING_S:
+            with acting_on(records.ENGINE):
+                await note_call_untaken()
     if row.direction == "outbound" and refused_for_our_account(row.carrier, event.cause):
         _alarm_refused(row, event.cause)
         await _hold_after_refusal(session, row, event.cause)
