@@ -47,6 +47,7 @@ from apps.api.crm.note_language import callers_words, in_callers_words
 from apps.api.crm.outcomes import normalise, said_no_sql, unserved_sql
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
+from apps.api.engine.number_gone import met_no_such_number
 from apps.api.follow_ups import definition as d
 from apps.api.follow_ups.models import MISSED, MISSED_CALL_STARTER
 from apps.api.ingest import lead_policy
@@ -1014,6 +1015,8 @@ async def on_call_ended(session: AsyncSession, *, call_id: UUID) -> list[UUID]:
     # so the step goes on as if they had not answered (D-1215).
     silent = picked_up and bool(call[2])
     answered = picked_up and not silent
+    # No phone has the number: every further try would ring nobody, so the step ends now.
+    gone = not picked_up and await met_no_such_number(session, call_id)
     # A call-back is matched only while the run is still at the step that booked it: once
     # the run has moved on, a second pass for the same call (a job retry) would otherwise
     # record this call as the outcome of the NEXT step and skip it.
@@ -1056,6 +1059,11 @@ async def on_call_ended(session: AsyncSession, *, call_id: UUID) -> list[UUID]:
         if answered:
             await cancel_callbacks(session, [run.id], reason=MOVED_ON_SENTENCE, step_id=step.id)
             await advance(session, run, follow.steps, exit_name="answered", call_id=call_id)
+            moved.append(run.id)
+            continue
+        if gone:
+            await cancel_callbacks(session, [run.id], reason=MOVED_ON_SENTENCE, step_id=step.id)
+            await advance(session, run, follow.steps, exit_name="not_reached", call_id=call_id)
             moved.append(run.id)
             continue
         if run.waiting_call_id is not None and run.waiting_call_id != call_id:

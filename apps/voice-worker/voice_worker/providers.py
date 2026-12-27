@@ -537,6 +537,8 @@ class Thinking(GoogleLLMService):
         self._asking: Asking | None = None
         self._stores_prompt = stores_prompt
         self._store: PromptStore | None = None
+        #: The first request for the answer in hand named what the store holds.
+        self._named_store = False
 
     async def store_prompt(self, context: LLMContext) -> None:
         """Has Google hold the instructions and the tools of `context` for this call, where the
@@ -618,7 +620,14 @@ class Thinking(GoogleLLMService):
         (`gemini_turns`)."""
         self.asked_at = time.monotonic()
         self._answered_by = self._plan.model
-        asking = self._asking = Asking(lambda model: self.ask(context, model), self._plan)
+        self._named_store, asked = False, 0
+
+        async def ask(model: str) -> Any:
+            nonlocal asked
+            asked += 1
+            return await self.ask(context, model, whole=asked > 1)
+
+        asking = self._asking = Asking(ask, self._plan)
         try:
             async for chunk in asking.answer():
                 if asking.speaks is not None:
@@ -626,6 +635,8 @@ class Thinking(GoogleLLMService):
                 yield chunk
         finally:
             self._count_given_up(asking)
+            if self._store is not None and self._named_store and asking.second_speaks:
+                self._store.passed_over()
 
     def _clocked(self, context: LLMContext) -> LLMContext:
         """The conversation with the time now in front of the caller's last words, on a copy
@@ -635,8 +646,9 @@ class Thinking(GoogleLLMService):
         line = told(clock_line(datetime.now(UTC), booked_for=booked))
         return LLMContext(with_clock(context.messages, line), context.tools, context.tool_choice)
 
-    async def ask(self, context: LLMContext, model: str) -> Any:
-        """Pipecat's `_stream_content`, of whichever of the two models."""
+    async def ask(self, context: LLMContext, model: str, *, whole: bool = False) -> Any:
+        """Pipecat's `_stream_content`, of whichever of the two models. `whole`: naming nothing
+        that Google holds."""
         context = self._clocked(context)
         held: Any = self._settings
         wanted = await self.get_llm_adapter().get_llm_invocation_params(
@@ -652,9 +664,10 @@ class Thinking(GoogleLLMService):
             if (least := _thinking_default(model)[0]) is not None:
                 config["thinking_config"] = least
         contents: Any = wanted["messages"]
-        shorter = config if self._store is None else self._store.used_by(model, config)
+        shorter = config if self._store is None or whole else self._store.used_by(model, config)
         if self._store is None or shorter is config:
             return await self._asked(model, contents, config)
+        self._named_store = True
         return self._asked_shorter(self._store, model, contents, shorter, config)
 
     async def _asked_shorter(
@@ -868,6 +881,8 @@ class _Accounted(TTSService):
     #: Speech whose first sound has been heard from the voice.
     _sounding: set[str]
     _line: Line | None = None
+    #: Set once the last interruption has been dealt with; None before the first.
+    _cut_over: asyncio.Event | None = None
     _anchor: int = 0
     #: Speaks for a failed voice of the agent's own (`stand_in_behind`).
     _stand_in: bool = False
@@ -907,7 +922,21 @@ class _Accounted(TTSService):
                 return
             await asyncio.sleep(0.05)
 
+    async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
+        if not isinstance(frame, InterruptionFrame):
+            await super().process_frame(frame, direction)
+            return
+        self._cut_over = asyncio.Event()
+        try:
+            await super().process_frame(frame, direction)
+        finally:
+            self._cut_over.set()
+
     async def _handle_tts_speak(self, frame: TTSSpeakFrame) -> None:
+        if self._cut_over is not None:
+            # Pipecat 1.18.0 begins on the line that was waiting before it has dropped what was
+            # cut off, and drops the line's sound with it (`TTSService._interrupt_audio_contexts`).
+            await self._cut_over.wait()
         self._line = frame if isinstance(frame, Line) else None
         try:
             await super()._handle_tts_speak(frame)

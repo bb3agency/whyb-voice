@@ -391,6 +391,9 @@ runs twice. Off, or with none left, a slow answer is given up after three second
   counted of a dropped one is what Google had counted.
 - The report says how often it was asked and how often it spoke first (`second_requests`,
   `second_requests_won`).
+- **It never names what Google holds of the instructions** (`prompt_store.py`, D-1260): were that slow or
+  failing, both requests would be, and the second answer lost so ends the call. After two answers in a
+  call that had to come from the whole request, no other names it.
 
 ### What Google refuses
 
