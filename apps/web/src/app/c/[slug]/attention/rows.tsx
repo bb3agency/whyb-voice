@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { memo } from "react";
 import { ChevronRight } from "lucide-react";
 
 import { ROW_LINK, useCallAgain } from "@/components/calls/callAgain";
@@ -168,8 +169,11 @@ function ChargeRow({ item, to }: { item: AttentionItem; to: string | null }) {
  * action it leads to is named in words on the right; a row with no `href` is not a link and
  * names no action. The title is the server's own sentence, and a kind this build has never
  * heard of still gets its row, with the raw kind in place of a label.
+ *
+ * Drawn again only when its own item changes: up to fifty of them stand under the answers the page
+ * goes on to ask for, and each of those drew them all.
  */
-export function Row({ item, to }: { item: AttentionItem; to: string | null }) {
+export const Row = memo(function Row({ item, to }: { item: AttentionItem; to: string | null }) {
   const stageLabel = useStageLabel();
   const copy = lookup(KIND_COPY, item.kind);
   if (item.kind === "call_cut_short") return <CutShortRow item={item} to={to} />;
@@ -196,4 +200,4 @@ export function Row({ item, to }: { item: AttentionItem; to: string | null }) {
       }
     />
   );
-}
+});
