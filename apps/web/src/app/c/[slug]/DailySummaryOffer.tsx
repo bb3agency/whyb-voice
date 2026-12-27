@@ -40,7 +40,7 @@ export function DailySummaryOffer({ session }: { session: Session }) {
   // Still asking is not an answer, and an offer before it would be one to a switch already on.
   if (!state.data || state.data.enabled) return null;
   return (
-    <FoldSection {...ROW} value="Off">
+    <FoldSection {...ROW} value={say("Off")}>
       {/* `gap`, not `space-y`: ActionButton renders a screen-reader status span after the button,
           so `space-y` gave the button a bottom margin and the block 8px more room below. */}
       <div className="flex flex-col items-start gap-3">

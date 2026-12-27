@@ -91,7 +91,7 @@ export function WhereItWent({ session }: { session: Session }) {
               return { label: part.label, value: Math.max(0, Number(value)), display: formatINR(value) };
             })}
             centerValue={formatINR(figures.spent_inr)}
-            centerLabel="spent"
+            centerLabel={say("spent")}
             empty={say("Nothing spent {scope}.", { scope })}
           />
           {hasNonZeroDigit(figures.added_inr) ? (
@@ -107,7 +107,9 @@ export function WhereItWent({ session }: { session: Session }) {
           {hasNonZeroDigit(figures.refunded_inr) ? (
             <p className="text-body text-ink-muted">
               {/* Below zero when a refund set aside earlier did not go through and came back. */}
-              {figures.refunded_inr.startsWith("-") ? say("Refund put back in your credit") : say("Refunded to you")} {scope}:{" "}
+              {figures.refunded_inr.startsWith("-")
+                ? say("Refund put back in your credit {scope}:", { scope })
+                : say("Refunded to you {scope}:", { scope })}{" "}
               <span className="whitespace-nowrap font-semibold tabular-nums text-ink">
                 {formatINR(figures.refunded_inr.replace("-", ""))}
               </span>
@@ -116,8 +118,9 @@ export function WhereItWent({ session }: { session: Session }) {
           {hasNonZeroDigit(figures.disputed_inr) ? (
             <p className="text-body text-ink-muted">
               {/* Below zero when a dispute was settled in the client's favour and the credit came back. */}
-              {figures.disputed_inr.startsWith("-") ? say("Back in your credit after a payment dispute") : say("Held for a payment dispute")}{" "}
-              {scope}:{" "}
+              {figures.disputed_inr.startsWith("-")
+                ? say("Back in your credit after a payment dispute {scope}:", { scope })
+                : say("Held for a payment dispute {scope}:", { scope })}{" "}
               <span className="whitespace-nowrap font-semibold tabular-nums text-ink">
                 {formatINR(figures.disputed_inr.replace("-", ""))}
               </span>

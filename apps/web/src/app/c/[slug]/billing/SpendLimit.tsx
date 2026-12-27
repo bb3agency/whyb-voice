@@ -109,7 +109,7 @@ export function SpendLimit({ session }: { session: Session }) {
   );
   const spendChip = (said: string) => (
     <MoneySetting
-      name="Spend a month"
+      name={say("Spend a month")}
       saved={current.client_cap_spend_inr ?? ""}
       canChange={write.allowed}
       saveLabel={SAVE()}

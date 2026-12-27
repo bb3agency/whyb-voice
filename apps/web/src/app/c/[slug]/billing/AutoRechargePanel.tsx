@@ -358,7 +358,7 @@ export function AutoRechargePanel({
                 {known ? (
                   <>
                     {say("Paid with")}{" "}
-                    <ValueChip name="payment method" verb="Open" open={methodOpen} onPress={() => setMethodOpen(!methodOpen)}>
+                    <ValueChip name={say("payment method")} verb="Open" open={methodOpen} onPress={() => setMethodOpen(!methodOpen)}>
                       {methodName}
                     </ValueChip>{" "}
                     {confirmed ? <StatusPill tone="ok">{say("Approved")}</StatusPill> : <StatusPill tone="warn">{say("Paused")}</StatusPill>}

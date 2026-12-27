@@ -395,7 +395,7 @@ export function ValueChip({
         data-chip=""
         onClick={onPress}
         aria-expanded={open}
-        aria-label={`${open ? "Close" : verb}: ${name}`}
+        aria-label={open ? say("Close: {name}", { name }) : verb === "Open" ? say("Open: {name}", { name }) : say("Change: {name}", { name })}
         className={`press mx-0.5 first:ml-0 inline-flex max-w-full items-center gap-1.5 rounded-[0.5625rem] px-2.5 py-1 align-middle text-body leading-snug font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:min-h-11 ${
           open ? "bg-brand-strong text-white" : "bg-brand-soft text-brand-strong hover:bg-brand-soft/70"
         }`}

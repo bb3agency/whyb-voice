@@ -473,7 +473,7 @@ export function CallDetailScreen({
   };
 
   const notes = (
-      <CardBoundary name="Team notes">
+      <CardBoundary name={say("Team notes")}>
         <CallNotesCard session={session} callId={callId} leadId={detail.lead_id} />
       </CardBoundary>
   );
@@ -661,7 +661,7 @@ export function CallDetailScreen({
           <Sheet on={look}>
             <DisclosureNotice played={detail.disclosure_played} callId={detail.id} />
           </Sheet>
-          <CardBoundary name="What they told you">
+          <CardBoundary name={say("What they told you")}>
             <CapturedDetails detail={detail} />
           </CardBoundary>
           {look ? null : notesAndTalk}
@@ -677,7 +677,7 @@ export function CallDetailScreen({
           data-slot={look ? "panel" : undefined}
           className={embedded ? EMBEDDED_CONVERSATION_CLASS : `${CONVERSATION_PANEL_CLASS} ${look ? CONVERSATION_SHEET_CLASS : ""}`}
         >
-          <CardBoundary name="The conversation">
+          <CardBoundary name={say("The conversation")}>
             <TranscriptCard
               contained
               className={look ? "pt-(--panel-y)" : undefined}
@@ -733,7 +733,7 @@ export function CallDetailScreen({
           {look ? null : quality}
           {look ? null : steps}
           {mistakes.length > 0 && (
-            <CardBoundary name="Mistakes on this call">
+            <CardBoundary name={say("Mistakes on this call")}>
               <CallMistakesCard
                 mistakes={mistakes}
                 shown={detail.mistakes_shown}
@@ -743,7 +743,7 @@ export function CallDetailScreen({
             </CardBoundary>
           )}
           {moments.length > 0 && (
-            <CardBoundary name="Key moments">
+            <CardBoundary name={say("Key moments")}>
               <KeyMomentsCard
                 moments={moments}
                 playhead={playhead}

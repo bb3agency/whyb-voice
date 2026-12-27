@@ -1,3 +1,5 @@
+import { say } from "@/lib/words/say";
+
 /**
  * How a call is counted, from the served billing step (`CreditPacksOut.billing_step_seconds`,
  * `rates.CLIENT_PULSE_SECONDS`), so a page states the step the debit uses rather than a copy
@@ -11,6 +13,6 @@ export function stepPhrase(step: number | null): string {
 export function stepExample(step: number | null): string | null {
   if (step === null || step <= 10) return null;
   const said = (seconds: number) =>
-    seconds === 60 ? "one minute" : seconds === 30 ? "half a minute" : `${seconds} seconds`;
-  return `a ${step + 10}-second call is ${said(2 * step)}, a 10-second call is ${said(step)}`;
+    seconds === 60 ? say("one minute") : seconds === 30 ? say("half a minute") : say("{seconds} seconds", { seconds });
+  return say("a {longer}-second call is {two}, a 10-second call is {one}", { longer: step + 10, two: said(2 * step), one: said(step) });
 }

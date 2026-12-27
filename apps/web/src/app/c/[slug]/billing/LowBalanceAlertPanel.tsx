@@ -35,7 +35,7 @@ export function LowBalanceAlertPanel({ session, wallet }: { session: Session; wa
 
   const chip = (said: string) => (
     <MoneySetting
-      name="Low-credit email"
+      name={say("Low-credit email")}
       label={say("Warn me below")}
       saved={wallet.low_balance_threshold_inr}
       canChange={write.allowed}

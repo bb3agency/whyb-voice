@@ -129,7 +129,7 @@ function CostFigures({
       {labels.length === 0 ? (
         <Metric
           label={say("Per goal reached")}
-          value="No goal set"
+          value={say("No goal set")}
           hint={
             <Link
               href={goalsHref}

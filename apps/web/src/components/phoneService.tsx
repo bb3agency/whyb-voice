@@ -70,7 +70,7 @@ export function PhoneServiceBanner() {
       tone="stop"
       title={
         <>
-          {sayWith("Calls {are}not connecting", { are: <span className="max-sm:sr-only">are </span> })}
+          {sayWith("Calls {are} not connecting", { are: <span className="max-sm:sr-only">are</span> })}
         </>
       }
       brief={say("We are on it")}

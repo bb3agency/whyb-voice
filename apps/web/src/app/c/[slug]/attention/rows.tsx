@@ -28,34 +28,34 @@ import { say, sayGiven } from "@/lib/words/say";
  * answers come first, things that already happened safely (a number we did not ring) last.
  */
 export const KIND_COPY: Record<AttentionKind, { label: string; tone: NoticeTone; action: string; rank: number }> = {
-  inbound_stopped: { get label() { return say("Calls not being answered"); }, tone: "stop", action: "Add credit", rank: 0 },
-  credit_low: { get label() { return say("Credit low"); }, tone: "warn", action: "Add credit", rank: 1 },
-  action_broken: { get label() { return say("Not working on calls"); }, tone: "stop", action: "Reconnect", rank: 2 },
+  inbound_stopped: { get label() { return say("Calls not being answered"); }, tone: "stop", get action() { return say("Add credit"); }, rank: 0 },
+  credit_low: { get label() { return say("Credit low"); }, tone: "warn", get action() { return say("Add credit"); }, rank: 1 },
+  action_broken: { get label() { return say("Not working on calls"); }, tone: "stop", get action() { return say("Reconnect"); }, rank: 2 },
   // The `hot` stage is the platform's key; owners read the business's own name for it
   // (`kindLabel`) and, in the title, its own outcome (`crm/attention.goal_title`).
-  lead_hot: { get label() { return say("Goal reached"); }, tone: "ok", action: "Open the lead", rank: 3 },
+  lead_hot: { get label() { return say("Goal reached"); }, tone: "ok", get action() { return say("Open the lead"); }, rank: 3 },
   // L3-03: a call that ended asking the business to act, not yet marked handled.
-  call_needs_you: { get label() { return say("Needs you"); }, tone: "warn", action: "Open the call", rank: 3 },
+  call_needs_you: { get label() { return say("Needs you"); }, tone: "warn", get action() { return say("Open the call"); }, rank: 3 },
   // D-1149: a campaign call we cut short. The row has its own buttons (`CutShortRow`).
-  call_cut_short: { get label() { return say("Cut short by us"); }, tone: "warn", action: "Call again", rank: 3 },
-  call_failed: { get label() { return say("Call failed"); }, tone: "stop", action: "Open the call", rank: 4 },
-  delivery_failed: { get label() { return say("Delivery failed"); }, tone: "stop", action: "Check the connection", rank: 5 },
-  campaign_stalled: { get label() { return say("Campaign stalled"); }, tone: "warn", action: "Open Campaigns", rank: 6 },
-  lead_blocked: { get label() { return say("Call blocked"); }, tone: "warn", action: "Open Leads", rank: 7 },
-  kb_rejected: { get label() { return say("Upload not accepted"); }, tone: "neutral", action: "See the upload", rank: 8 },
+  call_cut_short: { get label() { return say("Cut short by us"); }, tone: "warn", get action() { return say("Call again"); }, rank: 3 },
+  call_failed: { get label() { return say("Call failed"); }, tone: "stop", get action() { return say("Open the call"); }, rank: 4 },
+  delivery_failed: { get label() { return say("Delivery failed"); }, tone: "stop", get action() { return say("Check the connection"); }, rank: 5 },
+  campaign_stalled: { get label() { return say("Campaign stalled"); }, tone: "warn", get action() { return say("Open Campaigns"); }, rank: 6 },
+  lead_blocked: { get label() { return say("Call blocked"); }, tone: "warn", get action() { return say("Open Leads"); }, rank: 7 },
+  kb_rejected: { get label() { return say("Upload not accepted"); }, tone: "neutral", get action() { return say("See the upload"); }, rank: 8 },
   // D-746: a forwarded number that normally brings calls has had none for three days.
-  forwarded_line_quiet: { get label() { return say("No calls on your number"); }, tone: "warn", action: "Test forwarding", rank: 1 },
+  forwarded_line_quiet: { get label() { return say("No calls on your number"); }, tone: "warn", get action() { return say("Test forwarding"); }, rank: 1 },
   // D-900: agents set to remember callers wait on the owner accepting the updated statement.
-  caller_memory_paused: { get label() { return say("Caller memory paused"); }, tone: "warn", action: "Accept the statement", rank: 2 },
+  caller_memory_paused: { get label() { return say("Caller memory paused"); }, tone: "warn", get action() { return say("Accept the statement"); }, rank: 2 },
   // D-1159: "save our number" is on and has no WhatsApp to go from, or goes on the owner's card.
-  save_number_stopped: { get label() { return say("Message not sent"); }, tone: "warn", action: "Connect WhatsApp", rank: 2 },
-  save_number_charged: { get label() { return say("Good to know"); }, tone: "neutral", action: "See it", rank: 8 },
+  save_number_stopped: { get label() { return say("Message not sent"); }, tone: "warn", get action() { return say("Connect WhatsApp"); }, rank: 2 },
+  save_number_charged: { get label() { return say("Good to know"); }, tone: "neutral", get action() { return say("See it"); }, rank: 8 },
   // The owner's WhatsApp, or a message switched on in it, stopped sending; `RULE_ACTION` names the fix.
-  whatsapp_stopped: { get label() { return say("WhatsApp stopped"); }, tone: "stop", action: "See what's wrong", rank: 2 },
+  whatsapp_stopped: { get label() { return say("WhatsApp stopped"); }, tone: "stop", get action() { return say("See what's wrong"); }, rank: 2 },
   // Our review turned the business papers down. The server gives it to owners only.
-  papers_refused: { get label() { return say("Papers not accepted"); }, tone: "stop", action: "Send them again", rank: 2 },
+  papers_refused: { get label() { return say("Papers not accepted"); }, tone: "stop", get action() { return say("Send them again"); }, rank: 2 },
   // D-943: a customer's data request near or past its 90-day deadline.
-  rights_request_due: { get label() { return say("Customer data request due"); }, tone: "warn", action: "Answer it", rank: 2 },
+  rights_request_due: { get label() { return say("Customer data request due"); }, tone: "warn", get action() { return say("Answer it"); }, rank: 2 },
 };
 
 /** Where one cause of a kind has a fix of its own, the words its button says. */
