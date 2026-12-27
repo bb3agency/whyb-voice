@@ -7,10 +7,12 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from apps.api.agents.test_conversations import Turn
 from whyb_shared import speech_stops
 from whyb_shared.said_aloud import said_aloud
 from whyb_shared.speech_stops import LISTEN_MARK, SpeechRules, SpeechWatch, Spoken
 from whyb_shared.spoken_moves import names_caller_action
+from whyb_shared.turn_checks import conversation_problems
 
 OPENING = "Hello, this is the shop. Is it a good time to talk?"
 POINT = "The new shop is on Station Road."
@@ -131,6 +133,85 @@ def test_silence_is_not_offered_after_thanks_or_a_step(before: str, said: str) -
 
 def test_silence_is_still_offered_after_words_for_somebody_beside() -> None:
     assert LISTEN_MARK in told(talk("yes", POINT, "put it on the table over there"))
+
+
+# --- when the agent may hang up ------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "wrong number",
+        "who do you want? wrong number",
+        "nobody by that name",
+        "I am driving",
+        "I am in a meeting",
+        "I will think about it",
+        "I will come tomorrow",
+        "I already bought one",
+        "thanks for your help",
+        "I have to go now",
+        "రాంగ్ నంబర్ అండి",
+        "ఎవరు కావాలి మీకు? రాంగ్ నంబర్",
+        "డ్రైవింగ్ లో ఉన్నాను",
+        "ఆలోచించి చెప్తాను",
+        "నేను రేపు షాప్ కి వస్తాను",
+        "गलत नंबर है",
+        "मीटिंग में हूँ",
+        "सोचकर बताऊँगा",
+        "मैं कल दुकान आऊँगा",
+    ],
+)
+def test_a_goodbye_the_model_chose_stands_where_nothing_is_left_to_say(said: str) -> None:
+    """Refused, the caller hears a goodbye, a second or two of silence and then more, or a second
+    goodbye."""
+    spoken, watch = talk("yes", POINT, said), watching()
+    assert not watch.ends_too_soon(spoken)
+    assert watch.reply(spoken).offer("Goodbye.") == ["Goodbye."]
+    turns = [Turn("yes", POINT), Turn(said, "Okay, goodbye."), Turn("hello", "Yes?")]
+    assert "goodbye_while_asking" not in {p.kind for p in conversation_problems(turns)}
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "I will come tomorrow, what time do you open?",
+        "I am busy but you charged me twice, why?",
+        "people lost their money with this",
+        "నేను రేపు వస్తాను, ఎన్ని గంటలకు తెరుస్తారు?",
+        "मैं कल आऊँगा, कितने बजे खुलता है?",
+    ],
+)
+def test_a_question_or_a_worry_still_holds_the_goodbye_back(said: str) -> None:
+    assert watching().ends_too_soon(talk("yes", POINT, said))
+
+
+# --- words plainly for the agent -----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "I need a room",
+        "I have a doubt",
+        "wrong number",
+        "సరే. అడ్రస్ చెప్పండి.",
+        "డాక్టర్ తో మాట్లాడాలి",
+        "ठीक है, पता बताइए।",
+        "डॉक्टर से बात करनी है",
+    ],
+)
+def test_silence_is_not_offered_after_words_plainly_for_the_agent(said: str) -> None:
+    assert LISTEN_MARK not in told(talk("yes", POINT, said))
+
+
+def test_words_nobody_could_make_out_may_still_be_asked_about() -> None:
+    assert LISTEN_MARK in told(talk("yes", POINT, "ఇంటి మలిగిపో."))
+
+
+def test_too_fast_gets_the_same_point_again() -> None:
+    spoken = talk("yes", POINT, "you are talking too fast")
+    assert watching().reply(spoken).offer(POINT) == [POINT]
 
 
 # --- "open" of a shop ----------------------------------------------------------------------

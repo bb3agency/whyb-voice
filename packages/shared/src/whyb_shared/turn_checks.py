@@ -1807,6 +1807,33 @@ def bracketed(reply: str) -> list[str]:
 NUMBER_READ_DIGITS: Final = 4
 
 
+_PUTS_OFF: Final = _LivePattern(
+    lambda: _extend(_say("turn_checks._PUTS_OFF.english"), "turn_checks._PUTS_OFF"), re.IGNORECASE
+)
+_WRONG_NUMBER: Final = _LivePattern(
+    lambda: _extend(_say("turn_checks._WRONG_NUMBER.english"), "turn_checks._WRONG_NUMBER"),
+    re.IGNORECASE,
+)
+_SPEAKS_TO_US: Final = _LivePattern(
+    lambda: _extend(_say("turn_checks._SPEAKS_TO_US.english"), "turn_checks._SPEAKS_TO_US"),
+    re.IGNORECASE,
+)
+
+
+def may_end_on(said: str) -> bool:
+    """A goodbye is a right answer to `said`, though it is none itself: a wrong number, whatever
+    they ask beside it, or a caller who is busy or puts it off and asks nothing."""
+    return _WRONG_NUMBER.search(said) is not None or (
+        _PUTS_OFF.search(said) is not None and not asks_question(said)
+    )
+
+
+def speaks_to_us(said: str) -> bool:
+    """The last thing `said` is plainly for the agent: a polite request, or what they need."""
+    parts = sentences(said)
+    return bool(parts) and _SPEAKS_TO_US.search(parts[-1]) is not None
+
+
 def _closes_call(said: str) -> bool:
     return bool(_CALLER_CLOSES.search(said) or caller_signs_off(said)) and not caller_asks(said)
 
@@ -3327,6 +3354,7 @@ def conversation_problems(
         if (
             _GOODBYE.search(reply)
             and said.strip()
+            and not may_end_on(said)
             and (caller_asks(said) or (not _closes_call(said) and _carried_on(exchanges, position)))
         ):
             found.setdefault(

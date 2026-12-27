@@ -463,7 +463,7 @@ def _unfinished(talk: _Talk) -> bool:
     said = talk.said
     if not said.strip() or checks.says_goodbye(said) or talk.leaving is not None:
         return False
-    if no_more_calls(said):
+    if no_more_calls(said) or checks.may_end_on(said):
         # "Why do you keep calling? Never call again" asks for nothing but that.
         return False
     if checks.caller_asks(said):
@@ -592,7 +592,7 @@ def _is_deaf(said: str, previous: str) -> bool:
 
 
 def _wants_our_call(said: str) -> bool:
-    return checks.asks_our_call(in_letters(said)) and not no_more_calls(said)
+    return checks.asks_our_call(in_letters(said))
 
 
 def _talk(spoken: Sequence[Spoken]) -> _Talk:
@@ -975,6 +975,9 @@ class SpeechWatch:
             or has_figure(said)
             or checks._THANKS.search(said)
             or checks._CALLER_DONE.search(said)
+            or checks.speaks_to_us(said)
+            or checks.may_end_on(said)
+            or no_more_calls(said)
             or checks.gives_action(talk.previous)
             or checks.says_goodbye(said)
             or checks.caller_signs_off(said)
