@@ -280,7 +280,10 @@ async def resolve_agent_tier(
     await lock_tenant_knowledge(session, tenant_id=tenant_id)
     current = (
         await session.execute(
-            text("SELECT llm_model FROM agents WHERE id = :aid AND deleted_at IS NULL FOR UPDATE"),
+            text(
+                "SELECT llm_model FROM agents WHERE id = :aid AND deleted_at IS NULL "
+                "FOR NO KEY UPDATE"
+            ),
             {"aid": agent_id},
         )
     ).first()

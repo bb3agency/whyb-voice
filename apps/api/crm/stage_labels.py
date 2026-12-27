@@ -68,7 +68,7 @@ async def save_stage_labels(
     `stage_labels`)."""
     named = clean_stage_labels(labels)
     await session.execute(
-        text("SELECT 1 FROM organizations WHERE id = :tid FOR UPDATE"), {"tid": tenant_id}
+        text("SELECT 1 FROM organizations WHERE id = :tid FOR NO KEY UPDATE"), {"tid": tenant_id}
     )
     assert_not_changed(
         await stage_labels(session, tenant_id=tenant_id),

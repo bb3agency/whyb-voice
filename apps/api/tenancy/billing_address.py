@@ -130,7 +130,7 @@ async def _current(session: AsyncSession, tenant_id: UUID, *, lock: bool = False
         await session.execute(
             text(
                 "SELECT billing_email FROM organizations WHERE id = :tid AND deleted_at IS NULL"
-                + (" FOR UPDATE" if lock else "")
+                + (" FOR NO KEY UPDATE" if lock else "")
             ),
             {"tid": tenant_id},
         )

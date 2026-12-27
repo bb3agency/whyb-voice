@@ -59,7 +59,7 @@ async def read_account_notices(
             text(
                 "SELECT notice_ai_enabled, notice_recording_enabled FROM organizations "
                 "WHERE (CAST(:tid AS uuid) IS NULL OR id = CAST(:tid AS uuid))"
-                + (" FOR UPDATE" if for_update else "")
+                + (" FOR NO KEY UPDATE" if for_update else "")
             ),
             {"tid": tenant_id},
         )

@@ -130,8 +130,8 @@ _READ: Final[dict[CallerMessage, str]] = {
     "save_number": "SELECT save_number_message_enabled FROM organizations",
 }
 _LOCK: Final[dict[CallerMessage, str]] = {
-    "missed_call": "SELECT missed_call_message_enabled FROM organizations FOR UPDATE",
-    "save_number": "SELECT save_number_message_enabled FROM organizations FOR UPDATE",
+    "missed_call": "SELECT missed_call_message_enabled FROM organizations FOR NO KEY UPDATE",
+    "save_number": "SELECT save_number_message_enabled FROM organizations FOR NO KEY UPDATE",
 }
 _WRITE: Final[dict[CallerMessage, str]] = {
     "missed_call": (

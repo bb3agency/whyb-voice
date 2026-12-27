@@ -369,7 +369,7 @@ async def _locked(
         await session.execute(
             text(
                 "SELECT field_suggestions, field_suggestions_dismissed "
-                f"FROM {_table(kind)} WHERE id = :jid AND archived_at IS NULL FOR UPDATE"
+                f"FROM {_table(kind)} WHERE id = :jid AND archived_at IS NULL FOR NO KEY UPDATE"
             ),
             {"jid": job_id},
         )

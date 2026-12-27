@@ -180,11 +180,12 @@ async def _invert_restore(session: AsyncSession, actor: ToolActor, record: UndoR
     """Delete it again through the console's Delete, while it is still the paused agent the
     restore left, with no number given to it since."""
     agent_id = UUID(str(record.args["agent_id"]))
+    await lock_tenant_knowledge(session, tenant_id=actor.tenant_id)
     row = (
         await session.execute(
             text(
                 "SELECT status, (SELECT count(*) FROM phone_numbers pn WHERE pn.agent_id = a.id) "
-                "FROM agents a WHERE a.id = :aid AND a.deleted_at IS NULL FOR UPDATE OF a"
+                "FROM agents a WHERE a.id = :aid AND a.deleted_at IS NULL FOR NO KEY UPDATE OF a"
             ),
             {"aid": agent_id},
         )

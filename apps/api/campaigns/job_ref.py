@@ -68,7 +68,7 @@ async def agent_of_job(session: AsyncSession, job: Job) -> UUID:
         await session.execute(
             text(
                 f"SELECT agent_id FROM {job_table(job.kind)} "
-                "WHERE id = :id AND archived_at IS NULL FOR UPDATE"
+                "WHERE id = :id AND archived_at IS NULL FOR NO KEY UPDATE"
             ),
             {"id": job.id},
         )

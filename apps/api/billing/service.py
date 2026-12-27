@@ -193,7 +193,9 @@ async def set_low_balance_line(
     `LowBalanceAlertIn`'s."""
     row = (
         await session.execute(
-            text("SELECT low_balance_alert_inr FROM organizations WHERE id = :tid FOR UPDATE"),
+            text(
+                "SELECT low_balance_alert_inr FROM organizations WHERE id = :tid FOR NO KEY UPDATE"
+            ),
             {"tid": tenant_id},
         )
     ).first()

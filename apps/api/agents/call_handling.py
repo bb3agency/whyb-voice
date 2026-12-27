@@ -560,7 +560,7 @@ _AGENT_ROW: Final = (
 _ORG_ROW: Final = (
     "SELECT " + ", ".join(ORG_SETTING_FIELDS) + " FROM organizations WHERE deleted_at IS NULL"
 )
-_ORG_ROW_FOR_UPDATE: Final = _ORG_ROW + " FOR UPDATE"
+_ORG_ROW_FOR_UPDATE: Final = _ORG_ROW + " FOR NO KEY UPDATE"
 _AGENTS_WITH_OWN: Final = (
     "SELECT id, name, "
     + ", ".join(SETTING_FIELDS)
@@ -571,7 +571,7 @@ _AGENTS_WITH_OWN: Final = (
 _AGENT_FOR_UPDATE: Final = (
     "SELECT "
     + ", ".join((*SETTING_FIELDS, *AGENT_ONLY_FIELDS))
-    + ", status FROM agents WHERE id = :aid AND deleted_at IS NULL FOR UPDATE"
+    + ", status FROM agents WHERE id = :aid AND deleted_at IS NULL FOR NO KEY UPDATE"
 )
 _UPDATE_AGENT: Final = (
     "UPDATE agents SET "
@@ -815,7 +815,7 @@ async def set_organization_call_handling(
 _LIVE_AGENTS_FOR_UPDATE: Final = (
     "SELECT "
     + ", ".join(SETTING_FIELDS)
-    + " FROM agents WHERE deleted_at IS NULL AND status IN ('live', 'paused') FOR UPDATE"
+    + " FROM agents WHERE deleted_at IS NULL AND status IN ('live', 'paused') FOR NO KEY UPDATE"
 )
 #: Per field: drop every agent's own value so the agent follows the account again.
 _CLEAR_AGENT_FIELD: Final = {
@@ -924,7 +924,7 @@ async def set_agent_turn_detection(
     settings as they now resolve and whether it moved; a move on a published agent queues its
     live apply."""
     row = (
-        await session.execute(text(_AGENT_TURN_DETECTION + " FOR UPDATE"), {"aid": agent_id})
+        await session.execute(text(_AGENT_TURN_DETECTION + " FOR NO KEY UPDATE"), {"aid": agent_id})
     ).first()
     if row is None:
         raise ProblemError.not_found("Agent")

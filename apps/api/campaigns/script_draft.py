@@ -36,6 +36,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript
 
+from apps.api.agents import caller_help
 from apps.api.agents.script_proposals import (
     WORKING_PHASES,
     DraftPhase,
@@ -268,10 +269,14 @@ async def ready_script(
     Keep is guarded by. A draft replaced, stopped or kept since the browser saw it is a 409,
     so an old screen can never put a script live that is no longer the one on offer; another
     account's holder is a 404. What the owner changed while Pip was writing is kept with it."""
+    await caller_help.hold_agent(session, "campaign" if kind == "campaign" else "line", holder_id)
     if kind == "campaign":
         row = (
             await session.execute(
-                text("SELECT script, script_proposal FROM campaigns WHERE id = :hid FOR UPDATE"),
+                text(
+                    "SELECT script, script_proposal FROM campaigns WHERE id = :hid "
+                    "FOR NO KEY UPDATE"
+                ),
                 {"hid": holder_id},
             )
         ).first()
@@ -280,7 +285,7 @@ async def ready_script(
             await session.execute(
                 text(
                     "SELECT script, script_proposal FROM inbound_lines "
-                    "WHERE id = :hid AND archived_at IS NULL FOR UPDATE"
+                    "WHERE id = :hid AND archived_at IS NULL FOR NO KEY UPDATE"
                 ),
                 {"hid": holder_id},
             )

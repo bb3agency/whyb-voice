@@ -33,7 +33,7 @@ from apps.api.core.errors import ProblemError
 #: `WHERE id = :tid` here would read as the safety and would in fact be a second copy of a
 #: predicate the database already applies, which is the reliance hard rule 1 exists to stop.
 _READ_SQL = "SELECT outbound_requires_consent FROM organizations"
-_LOCK_SQL = "SELECT outbound_requires_consent FROM organizations FOR UPDATE"
+_LOCK_SQL = "SELECT outbound_requires_consent FROM organizations FOR NO KEY UPDATE"
 _WRITE_SQL = "UPDATE organizations SET outbound_requires_consent = :enabled, updated_at = now()"
 
 

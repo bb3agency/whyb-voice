@@ -183,11 +183,12 @@ async def read_line(session: AsyncSession, line_id: UUID) -> Line:
 
 
 async def _lock(session: AsyncSession, line_id: UUID) -> Any:
+    await caller_help.hold_agent(session, "line", line_id)
     row = (
         await session.execute(
             text(
                 "SELECT id, tenant_id, agent_id, main_task, script, script_proposal, version "
-                "FROM inbound_lines WHERE id = :lid AND archived_at IS NULL FOR UPDATE"
+                "FROM inbound_lines WHERE id = :lid AND archived_at IS NULL FOR NO KEY UPDATE"
             ),
             {"lid": line_id},
         )
@@ -228,7 +229,7 @@ async def create_line(
     cannot both take the last place."""
     await _refuse_unusable_agent(session, agent_id)
     await session.execute(
-        text("SELECT 1 FROM organizations WHERE id = :t FOR UPDATE"), {"t": tenant_id}
+        text("SELECT 1 FROM organizations WHERE id = :t FOR NO KEY UPDATE"), {"t": tenant_id}
     )
     open_lines = (
         await session.execute(text("SELECT count(*) FROM inbound_lines WHERE archived_at IS NULL"))
@@ -430,7 +431,6 @@ async def save_script(
     from apps.api.agents import script_heal
     from apps.api.teach import questions as teach_questions
 
-    await caller_help.hold_agent(session, "line", line_id)
     row = await _lock(session, line_id)
     if expected_version is not None and int(row.version) != expected_version:
         raise script_history.script_changed_elsewhere()
@@ -597,7 +597,7 @@ async def assign_number(session: AsyncSession, line_id: UUID, number_id: UUID) -
         await session.execute(
             text(
                 "SELECT inbound_line_id, direction FROM phone_numbers "
-                "WHERE id = :nid AND released_at IS NULL FOR UPDATE"
+                "WHERE id = :nid AND released_at IS NULL FOR NO KEY UPDATE"
             ),
             {"nid": number_id},
         )

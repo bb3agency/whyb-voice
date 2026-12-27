@@ -120,7 +120,7 @@ async def set_call_lines(
         await session.execute(
             text(
                 "SELECT call_lines FROM organizations WHERE id = :tid AND deleted_at IS NULL "
-                "FOR UPDATE"
+                "FOR NO KEY UPDATE"
             ),
             {"tid": tenant_id},
         )

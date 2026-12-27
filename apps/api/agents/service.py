@@ -4392,7 +4392,7 @@ async def publish_line(
         await session.execute(
             text(
                 "SELECT agent_id, engine_agent_ref FROM inbound_lines "
-                "WHERE id = :lid AND archived_at IS NULL FOR UPDATE"
+                "WHERE id = :lid AND archived_at IS NULL FOR NO KEY UPDATE"
             ),
             {"lid": line_id},
         )
@@ -4740,7 +4740,7 @@ async def _campaign_holder(
         await session.execute(
             text(
                 "SELECT id, agent_id, name, status, engine_agent_ref, archived_at IS NOT NULL "
-                "FROM campaigns WHERE id = :cid" + (" FOR UPDATE" if lock else "")
+                "FROM campaigns WHERE id = :cid" + (" FOR NO KEY UPDATE" if lock else "")
             ),
             {"cid": campaign_id},
         )

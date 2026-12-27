@@ -5,7 +5,8 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Coroutine
+from typing import Any
 
 from apps.api.db.session import tenant_session, untenanted_session
 from sqlalchemy import text
@@ -28,6 +29,21 @@ async def _waits_for(pid: int) -> bool:
         )
 
 
+async def held_until_it_waits[T](
+    holder: AsyncSession, second: Callable[[], Coroutine[Any, Any, T]]
+) -> asyncio.Task[T]:
+    """`second`, begun now, and given back once it waits for what `holder` holds or has ended."""
+    pid = int((await holder.execute(text("SELECT pg_backend_pid()"))).scalar_one())
+    task = asyncio.create_task(second())
+    async with asyncio.timeout(_GIVE_UP_S):
+        # Only Postgres knows that one backend waits for another, so it is asked.
+        while not task.done():
+            if await _waits_for(pid):
+                break
+            await asyncio.sleep(0.01)
+    return task
+
+
 async def beside[T](
     tenant_id: uuid.UUID,
     first: Callable[[AsyncSession], Awaitable[object]],
@@ -44,17 +60,10 @@ async def beside[T](
     async with asyncio.timeout(_GIVE_UP_S + 20):
         async with tenant_session(tenant_id) as holder:
             await first(holder)
-            pid = int((await holder.execute(text("SELECT pg_backend_pid()"))).scalar_one())
-            task = asyncio.create_task(run())
-            async with asyncio.timeout(_GIVE_UP_S):
-                # Only Postgres knows that one backend waits for another, so it is asked.
-                while not task.done():
-                    if await _waits_for(pid):
-                        break
-                    await asyncio.sleep(0.01)
+            task = await held_until_it_waits(holder, run)
             if then is not None:
                 await then(holder)
         return await task
 
 
-__all__ = ["beside"]
+__all__ = ["beside", "held_until_it_waits"]

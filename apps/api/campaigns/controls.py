@@ -172,7 +172,7 @@ async def _agent_move(session: AsyncSession, campaign_id: UUID, agent_id: UUID) 
             text(
                 "SELECT agent_id, script, opening_b, "
                 "settings_overrides->>'language_primary' AS language "
-                "FROM campaigns WHERE id = :cid AND archived_at IS NULL FOR UPDATE"
+                "FROM campaigns WHERE id = :cid AND archived_at IS NULL FOR NO KEY UPDATE"
             ),
             {"cid": campaign_id},
         )
@@ -298,7 +298,7 @@ async def update_draft(
         move = await _agent_move(session, campaign_id, changes["agent_id"])
         was_agent = (
             await session.execute(
-                text("SELECT agent_id FROM campaigns WHERE id = :cid FOR UPDATE"),
+                text("SELECT agent_id FROM campaigns WHERE id = :cid FOR NO KEY UPDATE"),
                 {"cid": campaign_id},
             )
         ).scalar()

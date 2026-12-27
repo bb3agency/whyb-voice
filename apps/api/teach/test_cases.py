@@ -175,7 +175,7 @@ async def create_case(
         raise ProblemError.business_rule("test_case_needs_agent", "Choose the agent to test.")
     exists = (
         await session.execute(
-            text("SELECT 1 FROM agents WHERE id = :id AND deleted_at IS NULL FOR UPDATE"),
+            text("SELECT 1 FROM agents WHERE id = :id AND deleted_at IS NULL FOR NO KEY UPDATE"),
             {"id": agent_id},
         )
     ).scalar()

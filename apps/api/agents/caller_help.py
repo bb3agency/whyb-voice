@@ -178,9 +178,10 @@ async def hold_agent(
     *,
     moving_to: UUID | None = None,
 ) -> None:
-    """Take the job's agent, and the one it moves to, before a save locks the job itself: the
-    save ends by marking that agent (`queue_pass`), and a rename of the agent takes the agent and
-    then its jobs. In the other order the two waited for each other and one was refused."""
+    """Take the job's agent, and the one it moves to, before anything of a save locks the job
+    itself, a check of what is stored included: the save ends by marking that agent
+    (`queue_pass`), and a rename of the agent takes the agent and then its jobs. In the other
+    order the two waited for each other and one was refused."""
     await session.execute(text(_HOLD_SQL[kind]), {"jid": job_id, "to": moving_to})
 
 

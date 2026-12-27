@@ -147,13 +147,15 @@ read_script_proposal = _proposal
 
 
 async def _campaign_row(session: AsyncSession, campaign_id: UUID, *, lock: bool = False) -> Any:
+    if lock:
+        await caller_help.hold_agent(session, "campaign", campaign_id)
     row = (
         await session.execute(
             text(
                 "SELECT id, tenant_id, agent_id, status, main_task, script, script_proposal, "
                 f"step_outcomes_pip, {SCRIPT_DIGEST_SQL} AS script_digest "
                 "FROM campaigns "
-                "WHERE id = :cid AND archived_at IS NULL" + (" FOR UPDATE" if lock else "")
+                "WHERE id = :cid AND archived_at IS NULL" + (" FOR NO KEY UPDATE" if lock else "")
             ),
             {"cid": campaign_id},
         )
@@ -229,7 +231,6 @@ async def save_script(
     from apps.api.agents import script_heal
     from apps.api.teach import questions as teach_questions
 
-    await caller_help.hold_agent(session, "campaign", campaign_id)
     row = await _campaign_row(session, campaign_id, lock=True)
     if expected_digest is not None and str(row.script_digest) != expected_digest:
         raise script_history.script_changed_elsewhere()

@@ -136,7 +136,7 @@ async def add_note(
     # Serialise per agent so the cap below holds under two saves at once.
     found = (
         await session.execute(
-            text("SELECT 1 FROM agents WHERE id = :aid AND deleted_at IS NULL FOR UPDATE"),
+            text("SELECT 1 FROM agents WHERE id = :aid AND deleted_at IS NULL FOR NO KEY UPDATE"),
             {"aid": agent_id},
         )
     ).first()

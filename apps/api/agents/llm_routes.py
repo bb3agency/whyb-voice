@@ -359,7 +359,7 @@ async def _read_client_defaults(session: AsyncSession) -> ClientLlmDefaultsOut:
 #: The account's own row, LOCKED, so the "has this actually changed?" read and the write
 #: that depends on it are one atomic step.
 _ORG_MODEL_FOR_UPDATE = (
-    "SELECT default_llm_model FROM organizations WHERE deleted_at IS NULL FOR UPDATE"
+    "SELECT default_llm_model FROM organizations WHERE deleted_at IS NULL FOR NO KEY UPDATE"
 )
 
 #: Whether this account default MOVES any published agent (live, or ready and not taking

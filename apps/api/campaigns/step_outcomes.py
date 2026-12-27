@@ -171,7 +171,7 @@ async def hand_back_to_pip(session: AsyncSession, kind: HolderKind, holder_id: U
         await session.execute(
             text(
                 f"SELECT tenant_id, script, step_outcomes_pip FROM {table} "
-                "WHERE id = :hid AND archived_at IS NULL FOR UPDATE"
+                "WHERE id = :hid AND archived_at IS NULL FOR NO KEY UPDATE"
             ),
             {"hid": holder_id},
         )

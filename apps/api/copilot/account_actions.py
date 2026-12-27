@@ -2580,7 +2580,7 @@ async def _invert_alert(session: AsyncSession, actor: ToolActor, record: UndoRec
 
     row = (
         await session.execute(
-            text("SELECT low_balance_alert_inr FROM organizations WHERE id = :t FOR UPDATE"),
+            text("SELECT low_balance_alert_inr FROM organizations WHERE id = :t FOR NO KEY UPDATE"),
             {"t": actor.tenant_id},
         )
     ).first()

@@ -52,11 +52,11 @@ _RECORD_FIELDS: Final = ("line", "ai", "recording", "before", "kept_own")
 #: would be replaced by the script from before it. RLS scopes both to the tenant.
 _CAMPAIGNS_SQL: Final = (
     "SELECT 'campaign' AS kind, id, script, script_proposal, opening_b FROM campaigns "
-    "WHERE agent_id = :a AND archived_at IS NULL ORDER BY id FOR UPDATE"
+    "WHERE agent_id = :a AND archived_at IS NULL ORDER BY id FOR NO KEY UPDATE"
 )
 _LINES_SQL: Final = (
     "SELECT 'line' AS kind, id, script, script_proposal, NULL AS opening_b FROM inbound_lines "
-    "WHERE agent_id = :a AND archived_at IS NULL ORDER BY id FOR UPDATE"
+    "WHERE agent_id = :a AND archived_at IS NULL ORDER BY id FOR NO KEY UPDATE"
 )
 
 

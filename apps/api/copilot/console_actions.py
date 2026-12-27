@@ -255,7 +255,10 @@ async def _invert_lead_assign(session: AsyncSession, actor: ToolActor, record: U
     lead_id = UUID(str(record.args["lead_id"]))
     row = (
         await session.execute(
-            text("SELECT assigned_to FROM leads WHERE id = :lid AND deleted_at IS NULL FOR UPDATE"),
+            text(
+                "SELECT assigned_to FROM leads WHERE id = :lid AND deleted_at IS NULL "
+                "FOR NO KEY UPDATE"
+            ),
             {"lid": lead_id},
         )
     ).first()

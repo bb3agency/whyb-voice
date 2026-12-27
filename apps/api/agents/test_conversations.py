@@ -1685,7 +1685,7 @@ async def request_run(
         )
     # Serialise requests per agent so two clicks queue one run.
     await session.execute(
-        text("SELECT 1 FROM agents WHERE id = :aid FOR UPDATE"), {"aid": agent_id}
+        text("SELECT 1 FROM agents WHERE id = :aid FOR NO KEY UPDATE"), {"aid": agent_id}
     )
     current = await latest_run(session, agent_id)
     if (

@@ -122,7 +122,7 @@ async def save_notes(
         await session.execute(
             text(
                 f"SELECT extraction_fields, tenant_id, retired_fields FROM {table} WHERE id = :jid "
-                "AND archived_at IS NULL FOR UPDATE"
+                "AND archived_at IS NULL FOR NO KEY UPDATE"
             ),
             {"jid": job_id},
         )

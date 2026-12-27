@@ -230,9 +230,7 @@ async def test_an_owners_save_during_the_holder_reweave_is_never_written_over(
 
     async def owner_saves() -> None:
         async with tenant_session(tenant_id) as session:
-            await session.execute(
-                text("SELECT 1 FROM inbound_lines WHERE id = :l FOR UPDATE"), {"l": line_id}
-            )
+            await inbound_lines._lock(session, line_id)
             locked.set()
             await release.wait()
             await inbound_lines.save_script(session, line_id, owners, author="owner")

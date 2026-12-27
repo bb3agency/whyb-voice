@@ -132,7 +132,7 @@ async def _campaign(session: AsyncSession, campaign_id: UUID, *, lock: bool = Fa
                 # A pass queued or running past the stale limit has no live job behind it.
                 "c.whatsapp_follow_up_at < now() - make_interval(mins => :stale) "
                 "FROM campaigns c WHERE c.id = :cid AND c.archived_at IS NULL"
-                + (" FOR UPDATE" if lock else "")
+                + (" FOR NO KEY UPDATE" if lock else "")
             ),
             {"cid": campaign_id, "stale": agent_pass.STALE_MINUTES},
         )

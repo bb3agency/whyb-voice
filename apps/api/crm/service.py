@@ -2362,7 +2362,7 @@ async def set_lead_name(session: AsyncSession, lead_id: UUID, *, name: str) -> l
             text(
                 "SELECT id, name, phone_e164 FROM leads WHERE phone_e164 = "
                 f"(SELECT phone_e164 FROM leads WHERE id = :lid AND {_LEAD_VISIBLE}) "
-                f"AND {_LEAD_VISIBLE} ORDER BY id FOR UPDATE"
+                f"AND {_LEAD_VISIBLE} ORDER BY id FOR NO KEY UPDATE"
             ),
             {"lid": lead_id},
         )

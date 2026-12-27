@@ -1834,7 +1834,7 @@ async def set_caller_has_screen(
             await session.execute(
                 text(
                     "SELECT caller_has_screen, status FROM agents "
-                    "WHERE id = :aid AND deleted_at IS NULL FOR UPDATE"
+                    "WHERE id = :aid AND deleted_at IS NULL FOR NO KEY UPDATE"
                 ),
                 {"aid": agent_id},
             )
@@ -1931,7 +1931,7 @@ async def set_caller_memory(
                     "u.name, o.caller_memory_attestation_version "
                     "FROM agents a JOIN organizations o ON o.id = a.tenant_id "
                     "LEFT JOIN users u ON u.id = o.caller_memory_attested_by "
-                    "WHERE a.id = :aid AND a.deleted_at IS NULL FOR UPDATE OF a"
+                    "WHERE a.id = :aid AND a.deleted_at IS NULL FOR NO KEY UPDATE OF a"
                 ),
                 {"aid": agent_id},
             )
