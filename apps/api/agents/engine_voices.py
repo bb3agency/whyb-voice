@@ -13,6 +13,7 @@ voice the engine it is for can speak.
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Final
 from uuid import UUID
@@ -139,29 +140,57 @@ def nearest(
     )[1]
 
 
+@dataclass(frozen=True, slots=True)
+class VoicesHere:
+    """What any agent is given a voice from on the acting engine. The same for every client but
+    for which voices are open to it (`offered_to`), so a walk over many agents reads it once."""
+
+    attested: frozenset[str]
+    catalogue: dict[str, HostedVoiceRow]
+
+
+async def voices_here(session: AsyncSession) -> VoicesHere:
+    return VoicesHere(
+        attested=await attested_rate_keys(
+            session, engine=acting_engine_name(), at=datetime.now(UTC)
+        ),
+        catalogue={row.voice_id: row for row in await list_hosted_voices(session, scope="all")},
+    )
+
+
 async def choose_voice_here(
-    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, voice_id: str, language: str
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    agent_id: UUID,
+    voice_id: str,
+    language: str,
+    known: VoicesHere | None = None,
 ) -> str:
     """The voice to give an agent that speaks `voice_id` on an engine that cannot: the one it
     was paired with last time, while it is still usable, else the nearest one on offer. Reads
-    only."""
+    only. `known` is `voices_here`, from a caller that asks for many agents."""
     engine = acting_engine_name()
-    attested = await attested_rate_keys(session, engine=engine, at=datetime.now(UTC))
+    here = await voices_here(session) if known is None else known
     paired = await _paired(session, agent_id=agent_id, voice_id=voice_id, engine=engine)
-    catalogue = {row.voice_id: row for row in await list_hosted_voices(session, scope="all")}
-    if paired is not None and (held := catalogue.get(paired)) is not None and held.keepable:
+    if paired is not None and (held := here.catalogue.get(paired)) is not None and held.keepable:
         return paired
+    offered = (
+        await offered_hosted_voices(session, tenant_id=tenant_id)
+        if known is None
+        else tuple(row for row in known.catalogue.values() if row.offered_to(tenant_id))
+    )
     found = nearest(
         rank_voices(
-            await offered_hosted_voices(session, tenant_id=tenant_id),
+            offered,
             rung="clear",
             engine=engine,
             language=language,
-            attested=attested,
+            attested=here.attested,
             platform=engine_platform_label(get_engine()),
             voice_key_priced=tts_price_is_billable(STUDIO_VOICE_PROVIDER),
         ),
-        catalogue.get(voice_id),
+        here.catalogue.get(voice_id),
         language=language,
     )
     if found is None:
@@ -253,6 +282,7 @@ async def record_voice_move(
 
 __all__ = [
     "NO_VOICE_HERE",
+    "VoicesHere",
     "choose_voice_here",
     "keeps_voice",
     "nearest",
@@ -261,4 +291,5 @@ __all__ = [
     "settle_voice",
     "spoken_voice_id",
     "voice_here",
+    "voices_here",
 ]
