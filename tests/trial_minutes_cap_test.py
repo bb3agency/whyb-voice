@@ -27,6 +27,7 @@ from sqlalchemy import text
 from tests.conftest import mark_paid_for_tests
 from tests.spend_caps_test import _OVERAGE_RATE, _call_row, _plan, _snapshot, _spend_state
 from tests.spend_caps_test import _tenant as _cap_tenant
+from tests.this_month import minute_inside
 
 pytestmark = [pytest.mark.rls]
 
@@ -50,7 +51,7 @@ async def test_a_gift_trial_mid_month_leaves_the_paid_calls_on_the_invoice() -> 
     await _plan(tenant_id, included_min=0)
     await mark_paid_for_tests(tenant_id)
     now = datetime.now(UTC)
-    m = timedelta(minutes=1)
+    m = minute_inside(now, back=60)
     await _metered(tenant_id, agent_id, seconds=120, started=now - 60 * m, ended=now - 58 * m)
     async with tenant_session(tenant_id) as session:
         await start_trial(session, tenant_id=tenant_id, days=1, actor_user_id=None, at=now - 40 * m)
@@ -282,7 +283,7 @@ async def test_a_running_trial_charges_nothing_on_the_spend_page() -> None:
     tenant_id, agent_id, _ = await _cap_tenant("trialspend")
     await _plan(tenant_id, included_min=0)
     now = datetime.now(UTC)
-    m = timedelta(minutes=1)
+    m = minute_inside(now, back=60)
     async with tenant_session(tenant_id) as session:
         await start_trial(session, tenant_id=tenant_id, days=1, actor_user_id=None, at=now - 40 * m)
     await _metered(tenant_id, agent_id, seconds=300, started=now - 35 * m, ended=now - 30 * m)
@@ -303,7 +304,7 @@ async def test_a_gift_trial_waives_the_plan_fee_of_every_month_it_touches() -> N
     await _plan(tenant_id, included_min=0, age_days=400)
     await mark_paid_for_tests(tenant_id)
     now = datetime.now(UTC)
-    m = timedelta(minutes=1)
+    m = minute_inside(now, back=60)
     async with tenant_session(tenant_id) as session:
         await start_trial(session, tenant_id=tenant_id, days=1, actor_user_id=None, at=now - 40 * m)
         await end_trial(

@@ -57,6 +57,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from tests.conftest import create_org_with_receptionist, fund_wallet
+from tests.this_month import minute_inside
 
 pytestmark = [pytest.mark.rls]
 
@@ -571,11 +572,12 @@ async def test_a_trial_given_after_the_fee_was_raised_lifts_its_pause() -> None:
 
     tenant_id, agent_id = await _dialling_tenant()
     now = datetime.now(UTC)
+    m = minute_inside(now, back=30)
     charge_id = await _tenant_with_late_fee(tenant_id, await _issue(tenant_id, at=now))
     decision = await _gate(tenant_id, agent_id)
     assert not decision.allowed and decision.rule == PLATFORM_FEE_RULE, decision
 
-    await _gift(tenant_id, start=now - timedelta(minutes=30), end=now - timedelta(minutes=10))
+    await _gift(tenant_id, start=now - 30 * m, end=now - 10 * m)
     assert (await _gate(tenant_id, agent_id)).allowed, "a month a trial touched owes no fee"
     async with tenant_session(tenant_id) as session:
         assert not await platform_fee_paused(session, tenant_id=tenant_id)
@@ -646,6 +648,7 @@ async def test_a_gift_whose_operator_was_removed_still_waives_the_fee() -> None:
             {"id": operator},
         )
     now = datetime.now(UTC)
+    m = minute_inside(now, back=30)
     from apps.api.billing.trials import TRIAL_STOPPED, end_trial, start_trial
     from tests.conftest import mark_paid_for_tests
 
@@ -656,14 +659,14 @@ async def test_a_gift_whose_operator_was_removed_still_waives_the_fee() -> None:
             tenant_id=tenant_id,
             days=14,
             actor_user_id=operator,
-            at=now - timedelta(minutes=30),
+            at=now - 30 * m,
         )
         await end_trial(
             session,
             tenant_id=tenant_id,
             outcome=TRIAL_STOPPED,
             reason="Gift over.",
-            at=now - timedelta(minutes=10),
+            at=now - 10 * m,
         )
     async with untenanted_session() as session:
         await session.execute(text("DELETE FROM admin_users WHERE id = :id"), {"id": operator})
