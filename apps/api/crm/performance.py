@@ -73,9 +73,10 @@ LAST_DAYS: Final = 7
 IST_WEEK_START_SQL = f"(({IST_TODAY_SQL} - 6)::timestamp AT TIME ZONE '{IST_ZONE}')"
 
 
-def last_days_start(now: datetime) -> datetime:
-    """`IST_WEEK_START_SQL` for a clock held in Python: 00:00 IST, six days before `now`'s day."""
-    first = now.astimezone(IST).date() - timedelta(days=LAST_DAYS - 1)
+def last_days_start(now: datetime, days: int = LAST_DAYS) -> datetime:
+    """Where the last `days` IST calendar days begin, `now`'s own day the last of them. For seven
+    it is `IST_WEEK_START_SQL`, for a clock held in Python."""
+    first = now.astimezone(IST).date() - timedelta(days=days - 1)
     return datetime.combine(first, time.min, tzinfo=IST)
 
 
@@ -114,10 +115,10 @@ async def performance(
     """The whole tab in aggregate queries over tenant-scoped tables.
 
     `window` is a half-open instant range (the screen's IST calendar days, resolved by
-    the route); without one the panel covers the last `days` days of 24 hours up to now.
+    the route); without one the panel covers the last `days` IST calendar days, today included.
     """
     days = max(1, min(days, 366))
-    since, until = window if window else (datetime.now(UTC) - timedelta(days=days), None)
+    since, until = window if window else (last_days_start(datetime.now(UTC), days), None)
     params = {"since": since, "until": until, "test": test_calls}
 
     funnel_row = (
