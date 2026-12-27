@@ -1,13 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { Check, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
 import { toFirstWrong } from "@/components/businessProfile/fields";
-import { INLINE_LINK } from "@/components/contactUs";
 import { ProblemNotice } from "@/components/ui";
 import { ApiProblem } from "@/lib/api/client";
 import {
@@ -23,7 +21,7 @@ import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { RowValue } from "@/components/console/rowValue";
 import { FoldSection, type FoldTone } from "../../campaigns/FoldSection";
-import { CALLING_HOURS_ANCHOR } from "../../lead-sources/callingHours";
+import { DayOffLink } from "./DayOffLink";
 
 /** What a topic's row says while it is folded. */
 export interface AnswerSays {
@@ -55,7 +53,7 @@ export function ProfileSection({
   says: AnswerSays;
   render: (errorAt: (path: string) => string | undefined) => ReactNode;
 }) {
-  const { session, href } = useClientRealm();
+  const { session } = useClientRealm();
   const save = useSaveBusinessProfile(session);
   const reload = useReloadBusinessProfile(session);
   const saveFeedback = useActionFeedback(save, { errorDisplay: "inline" });
@@ -99,15 +97,7 @@ export function ProfileSection({
         <fieldset disabled={!canWrite || save.isPending} className="min-w-0">
           {render((path) => fieldMessage(fields, path))}
         </fieldset>
-        {step.id === "hours" ? (
-          <p className="text-meta text-ink-muted">
-            Closed for a festival or a day off?{" "}
-            <Link href={href(`/c/${session.orgSlug}/lead-sources#${CALLING_HOURS_ANCHOR}`)} className={INLINE_LINK}>
-              Add the day
-            </Link>{" "}
-            and callers are told.
-          </p>
-        ) : null}
+        {step.id === "hours" ? <DayOffLink /> : null}
         {/* The week says it on the day that is unfinished. */}
         {problem && step.id !== "hours" && (
           <p role="alert" className="text-meta font-semibold text-danger">

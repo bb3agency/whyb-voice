@@ -115,6 +115,8 @@ class RunState:
     #: The first work "What first?" drafted (`first_run/work.start_work`).
     line_id: UUID | None = None
     campaign_id: UUID | None = None
+    #: What the owner answered, as `_stored` keeps it.
+    answers: tuple[dict[str, Any], ...] = ()
 
 
 def brief_hash(brief: str, document_ids: Sequence[UUID] = (), job: str | None = None) -> str:
@@ -210,6 +212,7 @@ def _state(
         documents=tuple(documents),
         line_id=work_ids[0],
         campaign_id=work_ids[1],
+        answers=tuple(a for a in row.answers or [] if isinstance(a, dict)),
     )
 
 

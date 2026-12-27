@@ -32,10 +32,10 @@ from apps.api.compliance.autodialer import (
     DECLARATION_VERSION,
     MAX_DECLARED_CLIS,
     a2p_declaration_blocker,
+    asked_for_numbers,
     covered_clis,
     enforced_from,
     enforcement_active,
-    outbound_in_use,
     outbound_presented_numbers,
     read_declaration,
     record_declaration,
@@ -125,7 +125,7 @@ class CallingNumberDeclarationIn(BaseModel):
 async def _out(session: AsyncSession, *, tenant_id: UUID) -> CallingNumberDeclarationOut:
     declaration = await read_declaration(session, tenant_id=tenant_id)
     presented = await outbound_presented_numbers(session)
-    applies = await outbound_in_use(session)
+    applies = await asked_for_numbers(session)
     # The readiness row's question (`legal.readiness.a2p_readiness_row`), asked the same way.
     blocker = (
         await a2p_declaration_blocker(session, tenant_id=tenant_id, caller_ids=presented)

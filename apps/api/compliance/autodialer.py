@@ -260,6 +260,21 @@ async def outbound_in_use(session: AsyncSession) -> bool:
     return row.first() is not None
 
 
+async def asked_for_numbers(session: AsyncSession) -> bool:
+    """Is anything of the session's tenant waiting on its calling numbers: an agent that places
+    calls, or a campaign not over yet? A campaign made while its agent only answers is sent to
+    confirm them all the same (`campaigns/service.launch_blockers` lists every check at once)."""
+    if await outbound_in_use(session):
+        return True
+    row = await session.execute(
+        text(
+            "SELECT 1 FROM campaigns WHERE archived_at IS NULL "
+            "AND status IN ('draft', 'scheduled', 'running', 'paused') LIMIT 1"
+        )
+    )
+    return row.first() is not None
+
+
 #: How far back `_still_declared` reads. A tenant re-declares a handful of times a year.
 _HISTORY_LIMIT: Final = 50
 
@@ -531,6 +546,7 @@ __all__ = [
     "a2p_dial_blocker",
     "acquisition_declaration",
     "agent_calling_numbers",
+    "asked_for_numbers",
     "assert_current_attestation",
     "covered_clis",
     "declared_cli",

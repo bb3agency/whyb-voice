@@ -1686,6 +1686,20 @@ describe("next steps", () => {
     expect(card.textContent?.toLowerCase()).not.toContain("hot");
   });
 
+  it.each([
+    [{ current: "number", verify: "done", number: "being_got" }, "See progress"],
+    [{ current: "verify", verify: "in_review" }, "See progress"],
+    [{ current: "number", verify: "done", number: "choose" }, "Choose a number"],
+    [{ current: "number", verify: "done", number: "send_certificate" }, "Send the certificate"],
+  ] as const)("names what the owner can do in the step, and only waiting where it waits on us", async (now, label) => {
+    await renderClientPage(
+      page,
+      routes({ "/v1/go-live": { ...NOT_OWED_GUIDE, owed_at: "2026-10-20T04:30:00Z", ...now } }),
+    );
+    const card = await nextSteps();
+    await waitFor(() => expect(stepLinks(card)[0]?.name).toBe(label));
+  });
+
   const GAP = {
     id: "gap-1",
     agent_id: "agent-1",

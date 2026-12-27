@@ -1533,6 +1533,16 @@ html[data-long] body {
   }
 }
 
+/* The same on a step whose buttons stay at its foot (`onboarding/stage.tsx`): a tick the owner has
+   missed takes the focus, and it stood under that bar with the sentence that asks for it, so the
+   button seemed to do nothing. As tall as the bar and that sentence. */
+@layer base {
+  [data-stage-scroll]:has([data-stage-bar])
+    :is(a, button, input, select, textarea, summary, [tabindex]):not([data-stage-bar] *) {
+    scroll-margin-bottom: 12rem;
+  }
+}
+
 @keyframes mk-bar {
   0%, 100% { transform: scaleY(0.3); }
   50% { transform: scaleY(1); }

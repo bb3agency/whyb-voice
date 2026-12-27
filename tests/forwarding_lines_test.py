@@ -377,6 +377,31 @@ async def test_the_routes_add_change_and_list_a_line() -> None:
         assert jio["method"] == "app" and jio["codes"] == [] and jio["unconfirmed"]
 
 
+async def test_a_number_that_cannot_forward_is_refused_before_a_code_is_asked_for() -> None:
+    """The one phone many a shop has is both on its board and where its callers are put through:
+    the owner went through three steps and an emailed code to be told so."""
+    tenant_id, _, slug, _ = await _ready()
+    headers = {"Authorization": f"Bearer {await _owner_token(tenant_id)}", "X-Org-Slug": slug}
+    async with tenant_session(tenant_id) as session:
+        await profile_service.save_contacts(
+            session,
+            tenant_id=tenant_id,
+            contacts=[
+                profile_service.BusinessContactIn(label="Dr Srilatha", phone_e164="+919812300009")
+            ],
+        )
+    asked = {"line_kind": "mobile", "carrier": "jio", "mode": "conditional", "ring_seconds": 20}
+    async with _client() as http:
+        refused = await http.post(
+            "/v1/forwarding/lines",
+            json={"number": "98123 00009", "attest": True, **asked},
+            headers=headers,
+        )
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["type"].endswith("/phone_forwards_to_whyb")
+    assert "Business details" in refused.json()["remediation"]
+
+
 def test_every_code_carries_its_evidence_and_the_timer_is_the_standards() -> None:
     for guide in codes.GUIDES.values():
         for code in guide.codes:

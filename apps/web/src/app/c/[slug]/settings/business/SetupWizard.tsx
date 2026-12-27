@@ -40,6 +40,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
+import { DayOffLink } from "./DayOffLink";
 import { SetupDone } from "./SetupDone";
 import { StepList } from "./StepList";
 import { SETUP } from "../../_ui/copy";
@@ -317,6 +318,7 @@ function Wizard({
                   languages={languages}
                 />
               </fieldset>
+              {step.id === "hours" ? <DayOffLink /> : null}
               {/* The week says it on the day that is unfinished. */}
               {problem && step.id !== "hours" && (
                 <p role="alert" className="text-meta font-semibold text-danger">

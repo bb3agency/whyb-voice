@@ -80,6 +80,13 @@ export const HOME = {
     get switch_on() { return say("Switch an agent on"); },
     get done() { return say("Open"); },
   },
+  // Where the number stands before there is one to choose, in the words of the guide's own page.
+  goLiveNumber: {
+    get being_got() { return say("See progress"); },
+    ask: "Ask for a number",
+    send_certificate: "Send the certificate",
+    get add_credit() { return say("Add credit"); },
+  } as Partial<Record<string, string>>,
   get quietCalls() { return say("No calls this week"); },
   quietLastWeek: (n: number, shown = String(n)) => sayCount(n, "{shown} call last week", "{shown} calls last week", { shown }),
   quietLeads: (n: number, shown = String(n)) => sayCount(n, "{shown} new lead", "{shown} new leads", { shown }),

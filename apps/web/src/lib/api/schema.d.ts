@@ -41713,6 +41713,8 @@ export interface components {
         };
         /** QuestionsOut */
         QuestionsOut: {
+            /** Answers */
+            answers?: components["schemas"]["AnswerIn"][];
             /** Disclosure */
             disclosure: string | null;
             /** Items */

@@ -617,6 +617,13 @@ async def test_the_answers_land_in_the_business_profile_merged() -> None:
     stored = (await _run(tenant_id)).answers
     assert [a["id"] for a in stored] == ["q1", "q2", "q3", "q4", "q5", "q6"]
     assert stored[5]["choices"] == ["Yes"] and stored[5]["maps_to"] is None
+    # Coming back shows them again, each in the shape it was sent in.
+    back = {a["id"]: a for a in later.json()["questions"]["answers"]}
+    assert list(back) == ["q1", "q2", "q3", "q4", "q5", "q6"]
+    assert back["q1"]["choices"] == ["Apartments", "Villas"]
+    assert back["q2"]["text"] == "Plot 4, Kondapur, Hyderabad"
+    assert [(s["name"], s["price_inr"]) for s in back["q3"]["services"]] == [("Villas", "9500000")]
+    assert back["q4"]["hours"]["opens"] == "09:30" and back["q4"]["hours"]["closed"] == ["sun"]
     async with tenant_session(tenant_id) as session:
         profile = await load_profile(session, tenant_id=tenant_id)
     assert [(s.name, s.price_inr) for s in profile.services] == [

@@ -784,6 +784,42 @@ async def _org_headers(tenant_id: uuid.UUID, role: str = "owner") -> dict[str, s
     return {"Authorization": f"Bearer dev:client:{user_id}", "X-Org-Slug": str(slug)}
 
 
+async def test_a_campaign_waiting_on_its_numbers_has_them_to_confirm() -> None:
+    """A campaign made while its agent only answers lists "Confirm your calling numbers", and the
+    page it led to said outgoing calls were open and showed nothing to confirm."""
+    tenant_id, agent_id = await _tenant("a2p-waiting")
+    numbers = await _agent_numbers(tenant_id, agent_id)
+    headers = await _org_headers(tenant_id)
+
+    async def applies() -> bool:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as http:
+            read = (await http.get(PATH, headers=headers)).json()
+        assert read["rented_numbers"] == numbers
+        return bool(read["applies"])
+
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE agents SET direction = 'inbound' WHERE id = :a"), {"a": agent_id}
+        )
+    assert await applies() is False
+    campaign_id = uuid.uuid4()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO campaigns (id, tenant_id, agent_id, name, classification, status, "
+                "created_at, updated_at) "
+                "VALUES (:c, :t, :a, 'Old patients', 'service', 'draft', now(), now())"
+            ),
+            {"c": campaign_id, "t": tenant_id, "a": agent_id},
+        )
+    assert await applies() is True
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE campaigns SET status = 'completed' WHERE id = :c"), {"c": campaign_id}
+        )
+    assert await applies() is False
+
+
 async def test_the_route_reads_prefills_and_records_and_the_gate_agrees(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

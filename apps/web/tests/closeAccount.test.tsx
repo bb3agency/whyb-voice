@@ -36,6 +36,7 @@ const show = (routes: Partial<Routes> = {}) =>
     "/v1/me": ME,
     [`GET ${PATH}`]: PREVIEW,
     [`POST ${PATH}`]: CLOSED,
+    "GET /v1/forwarding": { lines: [], whyb_numbers: [], max_lines: 5, testing_available: true },
     ...routes,
   } as Routes);
 
@@ -72,6 +73,54 @@ describe("closing your own account", () => {
     expect(sent[0]?.headers["X-Confirm-Action"]).toBe("close_own_account:acme");
     expect(JSON.parse(sent[0]?.body ?? "{}")).toEqual({ typed_name: "sri traders" });
     expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
+  });
+
+  it("tells an owner whose own number forwards here to switch that off, before and after", async () => {
+    await show({
+      "GET /v1/forwarding": {
+        lines: [
+          {
+            id: "0192f0aa-2222-7000-8000-000000000001",
+            e164: "+919849012345",
+            line_kind: "mobile",
+            carrier: "airtel",
+            mode: "all_calls",
+            ring_seconds: 0,
+          },
+        ],
+        whyb_numbers: [],
+        max_lines: 5,
+        testing_available: true,
+      },
+      "GET /v1/forwarding/codes": {
+        carriers: [
+          {
+            carrier: "airtel",
+            method: "codes",
+            codes: [
+              { condition: "all_calls", activate: null, deactivate: "##21#", evidence: "carrier_own", source: "x" },
+              { condition: "everything", activate: null, deactivate: "##002#", evidence: "carrier_own", source: "x" },
+            ],
+            unconfirmed: [],
+          },
+        ],
+        provider: { carrier: "provider", method: "ask_provider", codes: [], unconfirmed: [] },
+      },
+    });
+    expect(await screen.findByText("Switch call forwarding off on your phone")).toBeTruthy();
+    expect((await screen.findAllByText("##21#")).length).toBeGreaterThan(0);
+    const box = screen.getByRole("textbox");
+    fireEvent.change(box, { target: { value: "Sri Traders" } });
+    fireEvent.click(screen.getByRole("button", { name: "Close this account" }));
+    expect(await screen.findByText("We have emailed every owner.")).toBeTruthy();
+    expect(screen.getByText("Switch call forwarding off on your phone")).toBeTruthy();
+    expect(screen.getAllByText("##21#").length).toBeGreaterThan(0);
+  });
+
+  it("says nothing of forwarding to an owner who set none up", async () => {
+    await show();
+    await screen.findByRole("textbox");
+    expect(screen.queryByText("Switch call forwarding off on your phone")).toBeNull();
   });
 
   it("keeps the page and says why when the server refuses", async () => {

@@ -129,7 +129,7 @@ export function MeetYourAgent({ slug }: { slug: string }) {
   // Neither is kept anywhere until its step is finished, and a phone reloads a tab left for a moment.
   useUnsavedGuard(
     (stage === "brief" && briefDraft !== null && briefDraft.trim() !== (run.data?.brief ?? "").trim()) ||
-      (stage === "questions" && given !== null && Object.keys(given.answers).length > 0),
+      (stage === "questions" && given?.unsaved === true),
   );
 
   const workLoaded = (lineId === null || line.data !== undefined) && (campaignId === null || campaign.data !== undefined);

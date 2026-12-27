@@ -164,7 +164,7 @@ async def add_pinned(
     teaching_id: UUID | None = None,
 ) -> UUID:
     q, a = clean_pinned(question, answer)
-    await _lock(session, tenant_id)
+    await lock_facts(session, tenant_id)
     await assert_room(session, adding=[(q or "", a)])
     fact_id = uuid7()
     await session.execute(
@@ -188,7 +188,7 @@ async def add_pinned(
     return fact_id
 
 
-async def _lock(session: AsyncSession, tenant_id: UUID) -> None:
+async def lock_facts(session: AsyncSession, tenant_id: UUID) -> None:
     # The same key `teach/facts` takes: one writer at a time on the business's facts.
     await session.execute(
         text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
@@ -198,7 +198,7 @@ async def _lock(session: AsyncSession, tenant_id: UUID) -> None:
 
 async def reorder(session: AsyncSession, *, tenant_id: UUID, ids: Sequence[UUID]) -> None:
     """Put the pinned facts in this order. Every pinned fact must be named once."""
-    await _lock(session, tenant_id)
+    await lock_facts(session, tenant_id)
     current = {fact.id for fact in await list_pinned(session)}
     if set(ids) != current or len(ids) != len(current):
         raise ProblemError.conflict(
@@ -244,7 +244,7 @@ async def pin_pairs(
     pairs = [(q, a) for q, a in pairs if a]
     if not pairs:
         return 0
-    await _lock(session, tenant_id)
+    await lock_facts(session, tenant_id)
     pinned = pairs_of(await list_pinned(session))
     have = {(q.casefold(), a.casefold()) for q, a in pinned}
     added = 0
@@ -284,7 +284,7 @@ async def unpin_pairs(
     with one recompile; answers how many. For facts read from words the owner has changed."""
     if not pairs:
         return 0
-    await _lock(session, tenant_id)
+    await lock_facts(session, tenant_id)
     gone = {
         (" ".join(q.split()).casefold(), _within_section(a.strip()).casefold()) for q, a in pairs
     }
@@ -482,6 +482,7 @@ __all__ = [
     "assert_room",
     "clean_pinned",
     "list_pinned",
+    "lock_facts",
     "missing_from",
     "not_yet_on",
     "pairs_of",

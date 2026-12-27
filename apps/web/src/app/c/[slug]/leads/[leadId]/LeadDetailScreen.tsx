@@ -21,6 +21,7 @@ import {
   MonoValue,
 } from "@/components/ui";
 import { CopyButton } from "@/components/interior/copy-button";
+import { RingButton } from "@/components/ringButton";
 import { PAGE_NAME, PageTop } from "@/components/console/pageTop";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
@@ -327,6 +328,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
               <span className="inline-flex items-center gap-1 tabular-nums text-ink">
                 <MonoValue>{formatPhone(person.phone_e164)}</MonoValue>
                 <CopyButton value={person.phone_e164} label="Copy phone number" />
+                <RingButton phone={person.phone_e164} />
               </span>
               <span role="list" aria-label="About this lead" className="flex flex-wrap gap-1.5">
                 {[

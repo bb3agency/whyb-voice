@@ -119,6 +119,14 @@ function destination(to: string): string {
   return section ? `${path}#${section}` : path;
 }
 
+/** What the owner does next about going live. While a step waits on us there is nothing for them to
+ *  do in it, and a button that named the step sent them to a page saying so. */
+function goLiveLabel(guide: GoLive): string {
+  if (guide.current === "verify" && guide.verify === "in_review") return HOME.goLiveAction.move;
+  if (guide.current === "number" && guide.number !== "choose") return HOME.goLiveNumber[guide.number] ?? HOME.goLiveAction.done;
+  return HOME.goLiveAction[guide.current];
+}
+
 const GO_LIVE_ORDER: readonly GoLive["current"][] = ["verify", "number", "switch_on"];
 
 /** Setup steps whose answers are the "what it knows" the readiness score counts (D-968). */
@@ -247,7 +255,7 @@ export function NextSteps({
       chip: TO_DO,
       text: at >= 0 ? HOME.goLiveStepOf(at + 1, GO_LIVE_ORDER.length) : HOME.goLiveTitle,
       to: "/go-live",
-      label: HOME.goLiveAction[guide!.current],
+      label: goLiveLabel(guide!),
     });
   }
 

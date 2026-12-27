@@ -411,10 +411,15 @@ async def save_profile(
             "tid": tenant_id,
         },
     )
-    after = _fingerprint(await load_profile(session, tenant_id=tenant_id))
+    saved = await load_profile(session, tenant_id=tenant_id)
+    after = _fingerprint(saved)
     # Only what actually changed reaches the agents: re-saving a step unchanged mints no
     # prompt version and re-publishes nothing.
     changed = {step for step in after if after[step] != before[step]}
+    if changed & {"hours", "services"}:
+        from apps.api.teach.pinned_after_profile import follow_profile
+
+        await follow_profile(session, tenant_id=tenant_id, was=stored, now=saved)
     updated = await apply_to_agents(session, tenant_id=tenant_id, changed=changed)
     if changed:
         # What the business sells may no longer match its agents' lead details (D-889).

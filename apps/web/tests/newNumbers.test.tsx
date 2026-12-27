@@ -429,6 +429,28 @@ describe("the client's new number", () => {
     await expectNoA11yViolations(container, _what);
   });
 
+  it("leads to the line a new number is on already, and to the list only when it is on none", async () => {
+    const e164 = "+918662215445";
+    const held = {
+      id: "num-1",
+      e164,
+      series: "standard",
+      dlt_status: "pending",
+      supplied_by_us: true,
+      answerable: false,
+      inbound_line_id: "line-1",
+    };
+    const first = await renderClientPage(
+      <PhoneNumberPage />,
+      phone(newNumber("line", { e164 }), { "/v1/campaigns/numbers": [held], "/v1/inbound-lines": [] }),
+    );
+    const open = await screen.findByRole("link", { name: "Open its line" });
+    expect(open.getAttribute("href")).toMatch(/\/c\/acme\/inbound\/line-1/);
+    first.unmount();
+    await renderClientPage(<PhoneNumberPage />, phone(newNumber("line", { e164 })));
+    expect((await screen.findByRole("link", { name: "Choose who answers" })).getAttribute("href")).toBe("/c/acme/inbound");
+  });
+
   it("moves an existing number first, and only then takes the client's word", async () => {
     const line = WITH_LINE.lines[0]!;
     const fresh = { id: "new-1", e164: "+918047110001", answering: true };

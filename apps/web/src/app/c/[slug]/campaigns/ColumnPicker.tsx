@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 
 import { FIELD, PRIMARY_BUTTON_SM, SECONDARY_BUTTON_SM, formatCount } from "@/components/ui";
 
@@ -40,13 +40,26 @@ export function ColumnPicker({
   onCancel: () => void;
 }) {
   const id = useId();
+  // It opens under the button that was pressed: on a phone that is behind the bar at the foot, and
+  // the owner saw the same screen as before.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    box.current?.focus({ preventScroll: true });
+    box.current?.scrollIntoView?.({ block: "start" });
+  }, []);
   const header = table[0] ?? [];
   const rows = table.length - 1;
   const sample = (index: number) => table.slice(1).find((cells) => (cells[index] ?? "").trim() !== "")?.[index] ?? "";
   const problem = columnsProblem(header, roles);
   return (
-    <div className="settings-enter max-w-2xl space-y-3 border-l-2 border-line pl-4">
-      <p className="text-body font-emphasis text-ink">Which column is which?</p>
+    <div
+      ref={box}
+      tabIndex={-1}
+      role="group"
+      aria-labelledby={`${id}-ask`}
+      className="settings-enter max-w-2xl scroll-mt-4 space-y-3 border-l-2 border-line pl-4 focus:outline-none"
+    >
+      <p id={`${id}-ask`} className="text-body font-emphasis text-ink">Which column is which?</p>
       <p className="text-meta text-ink-muted">
         {formatCount(rows)} {rows === 1 ? "row" : "rows"} in {source}. We remember your choice for next time.
       </p>

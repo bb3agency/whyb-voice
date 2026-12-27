@@ -288,6 +288,13 @@ describe("the contact editor", () => {
     expect(hasOpenDrafts()).toBe(true);
   });
 
+  it("asks nothing on leaving when all that stays behind cannot be called", async () => {
+    // As the campaign page leaves the list once the others are on the campaign.
+    await renderClientPage(<Harness initial={[{ id: "bad", phone: "12345", name: "Bad", vars: {} }]} />, SAVES_COLUMNS);
+    expect(await screen.findByText("We cannot read this number")).toBeTruthy();
+    expect(hasOpenDrafts()).toBe(false);
+  });
+
   it("reads an Excel sheet on the server and checks its rows as a CSV's", async () => {
     vi.mocked(contactsFromExcel).mockResolvedValue({ csv: "phone,name\n9876543210,Priya\n12345,Bad", rows: 2 });
     await renderClientPage(<Harness />, SAVES_COLUMNS);
@@ -381,6 +388,8 @@ describe("the contact editor", () => {
     });
     fireEvent.change(screen.getByLabelText("Your contacts file"), { target: { files: [file] } });
     expect(await screen.findByText("Which column is which?")).toBeTruthy();
+    // On a phone it opens below what is on the screen, so it is brought there.
+    expect(document.activeElement).toBe(screen.getByRole("group", { name: "Which column is which?" }));
     const choice = (header: string) => screen.getByRole("combobox", { name: new RegExp(`^${header}`) }) as HTMLSelectElement;
     expect(choice("Mobile No").value).toBe("phone");
     expect(choice("Farmer name").value).toBe("name");

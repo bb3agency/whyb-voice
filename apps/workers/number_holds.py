@@ -76,6 +76,7 @@ from apps.api.core.settings import get_settings
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.engine import get_engine, number_holder_in_reach
+from apps.api.forwarding.switch_off import switch_off_words
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.tenancy.closure import read_closure
 from apps.workers.account_closure import account_recipients
@@ -357,11 +358,17 @@ def _why(reason: str, *, days: int) -> str:
 
 
 def compose(
-    *, event: str, business: str, slug: str, rows: list[tuple[str, datetime | None, str | None]]
+    *,
+    event: str,
+    business: str,
+    slug: str,
+    rows: list[tuple[str, datetime | None, str | None]],
+    switch_off: str | None = None,
 ) -> Email:
     """One hold email, in a business owner's words. `rows` is each number's `(reason, date,
-    agent name)`: the release date, or for `released` the day it was released. No provider
-    name (D-679) and no phone number."""
+    agent name)`: the release date, or for `released` the day it was released. `switch_off` is how
+    an owner whose own number forwards here ends that. No provider name (D-679) and no phone
+    number."""
     reason = rows[0][0]
     closed = reason == "account_closed"
     why = _why(reason, days=get_settings().number_hold_after_negative_days)
@@ -369,6 +376,16 @@ def compose(
     numbers = "numbers" if plural else "number"
     dates = [at for _r, at, _a in rows if at is not None]
     facts = [(_which(agent), f"{ist_day(at)}.") for _r, at, agent in rows if at is not None]
+    if event == NOTICE_RELEASED:
+        forwards = "whoever gets that number next will be rung by your callers"
+    else:
+        forwards = "people who ring you reach nobody"
+    note = (
+        f"Does your own number still forward its calls here? Then {forwards}, until you switch "
+        f"call forwarding off. {switch_off}"
+        if switch_off
+        else None
+    )
     if event == NOTICE_RELEASED:
         lines = [
             f"Because {why}, we have given up "
@@ -387,6 +404,7 @@ def compose(
             facts=facts,
             cta=None if closed else "Open phone numbers",
             url=None if closed else f"{CONSOLE_BASE}/c/{slug}/phone-number",
+            note=note,
             reason=account_reason(business),
         )
     lead = (
@@ -427,6 +445,7 @@ def compose(
         facts=facts,
         cta=None if closed else "Add credit",
         url=None if closed else f"{CONSOLE_BASE}/c/{slug}/credits",
+        note=note,
         reason=account_reason(business),
     )
 
@@ -453,6 +472,7 @@ async def notify_number_hold(ctx: dict[str, Any], payload: dict[str, Any]) -> st
         ).first()
         rows = (await session.execute(text(_NOTICE_ROWS), {"ids": hold_ids})).all()
         recipients = await account_recipients(session, tenant_id=tenant_id)
+        switch_off = await switch_off_words(session)
     if org is None or not rows:
         return "tenant_missing"
     if not recipients:
@@ -468,7 +488,9 @@ async def notify_number_hold(ctx: dict[str, Any], payload: dict[str, Any]) -> st
         )
         return "no_channel"
     dates = [(str(r[0]), r[2] if event == NOTICE_RELEASED else r[1], r[3]) for r in rows]
-    email = compose(event=event, business=str(org[0]), slug=str(org[1]), rows=dates)
+    email = compose(
+        event=event, business=str(org[0]), slug=str(org[1]), rows=dates, switch_off=switch_off
+    )
     transport = get_transport(EmailPurpose.NOTIFICATIONS)
     delivered = 0
     for address in recipients:

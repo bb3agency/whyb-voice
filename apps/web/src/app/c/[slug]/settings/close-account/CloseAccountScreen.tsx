@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
+import { SwitchOffForwarding } from "@/components/forwarding/ForwardingCodes";
 import { WithContactLink } from "@/components/contactUs";
 import { TypedConfirmation, confirmationMatches } from "@/components/typedConfirmation";
 import {
@@ -16,6 +17,7 @@ import {
   formatCount,
   formatINRExact,
   formatISTDate,
+  formatPhone,
   hasNonZeroDigit,
 } from "@/components/ui";
 import {
@@ -24,6 +26,8 @@ import {
   type AccountClosurePreview,
   type OwnAccountClosed,
 } from "@/lib/api/accountClosure";
+import type { Session } from "@/lib/api/client";
+import { useForwarding, type ForwardedLine } from "@/lib/api/forwarding";
 import { useMe, useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { CLIENT_SIGN_IN_PATH, clientAuthn } from "@/lib/authn/clientAuthn";
@@ -50,6 +54,9 @@ export function CloseAccountScreen() {
   const allowed = write.allowed && !viewing;
   const preview = useAccountClosurePreview(session, allowed);
   const close = useCloseOwnAccount(session);
+  // Read before closing: once it is closed nothing of the account can be read.
+  const lines = useForwarding(session).data?.lines ?? [];
+  const stillForwards = lines.length > 0 ? <StillForwards session={session} lines={lines} /> : null;
 
   /* No fields and no button for Pip: closing an account is only ever an owner's own act. */
   useCopilotSurface({
@@ -64,7 +71,7 @@ export function CloseAccountScreen() {
     apply: noFill,
   });
 
-  if (close.data) return <Closed closed={close.data} />;
+  if (close.data) return <Closed closed={close.data}>{stillForwards}</Closed>;
   return (
     <PageStack>
       <PageTop title={TITLE} summary="Stop using it for good. You have 30 days to come back." />
@@ -84,18 +91,44 @@ export function CloseAccountScreen() {
           <Skeleton rows={5} label="Reading your account" />
         </Panel>
       ) : (
-        <CloseForm preview={preview.data} close={close} />
+        <CloseForm preview={preview.data} close={close}>
+          {stillForwards}
+        </CloseForm>
       )}
     </PageStack>
+  );
+}
+
+/**
+ * An owner's own shop number that forwards here goes on doing so: it is a setting on their phone,
+ * and the number it leads to is soon somebody else's.
+ */
+function StillForwards({ session, lines }: { session: Session; lines: ForwardedLine[] }) {
+  return (
+    <NoticeBox tone="warn" title="Switch call forwarding off on your phone">
+      <div className="space-y-3">
+        <p className="text-body">
+          Your callers reach nobody until you do, and later a stranger. We cannot switch it off for you.
+        </p>
+        {lines.map((line) => (
+          <div key={line.id} className="space-y-1.5">
+            <p className="text-body font-semibold tabular-nums text-ink">{formatPhone(line.e164)}</p>
+            <SwitchOffForwarding session={session} carrier={line.carrier} lineKind={line.line_kind} mode={line.mode} />
+          </div>
+        ))}
+      </div>
+    </NoticeBox>
   );
 }
 
 function CloseForm({
   preview,
   close,
+  children,
 }: {
   preview: AccountClosurePreview;
   close: ReturnType<typeof useCloseOwnAccount>;
+  children: ReactNode;
 }) {
   const feedback = useActionFeedback(close, { errorDisplay: "inline" });
   const [typed, setTyped] = useState("");
@@ -138,6 +171,7 @@ function CloseForm({
             {credit ? ". You lose it. It is not paid back." : "."}
           </p>
         </NoticeBox>
+        {children}
         <p className="text-body text-ink-muted">
           <WithContactLink text={`To come back, or get your data, contact us before ${eraseOn}.`} />
         </p>
@@ -167,7 +201,7 @@ function CloseForm({
 }
 
 /** Every other read of the account is refused by now, so this says all there is to know. */
-function Closed({ closed }: { closed: OwnAccountClosed }) {
+function Closed({ closed, children }: { closed: OwnAccountClosed; children: ReactNode }) {
   const [leaving, setLeaving] = useState(false);
   const day = formatISTDate(closed.erase_on) ?? closed.erase_on;
   return (
@@ -182,6 +216,7 @@ function Closed({ closed }: { closed: OwnAccountClosed }) {
             <WithContactLink text="To open it again before then, contact us." />
           </p>
         </div>
+        {children}
         <ActionButton
           variant="secondary"
           status={leaving ? "pending" : "idle"}

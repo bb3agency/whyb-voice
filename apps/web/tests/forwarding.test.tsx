@@ -196,6 +196,7 @@ describe("Phone numbers > Your existing number", () => {
       settingsRoutes({ "/v1/forwarding": { ...WITH_LINE, lines: [jio] } }),
     );
     expect(await screen.findByText(/MyJio app: Profile/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy the number to forward to" })).toBeTruthy();
     expect(screen.getByText("Codes other sites give")).toBeTruthy();
     expect(screen.getByText("*405*08012345678")).toBeTruthy();
   });

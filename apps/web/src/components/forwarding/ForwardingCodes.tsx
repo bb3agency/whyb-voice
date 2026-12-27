@@ -201,7 +201,9 @@ export function ForwardingCodes({
         <div className="space-y-1">
           <p className="text-body text-ink">{CARRIER_LABEL[carrier]} sets this in its app or phone settings.</p>
           <p className="text-body text-ink">
-            Forward to <span className="font-mono tabular-nums">{number}</span>.
+            Forward to <span className="font-mono tabular-nums">{number}</span>
+            {/* Typed into another app, so it is copied here as the codes are. */}
+            <CopyButton value={whybNumber} label="Copy the number to forward to" />
           </p>
           <p className="text-meta text-ink-muted">Which calls: {when}.</p>
           {guide.app_path && <p className="text-meta text-ink-muted">{guide.app_path}</p>}

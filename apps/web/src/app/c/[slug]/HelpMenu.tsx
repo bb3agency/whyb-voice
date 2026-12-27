@@ -6,19 +6,20 @@
  *
  * "Talk to us" is offered only once the console holds a support number AND the hours it is
  * answered (`GET /v1/help/contact`): until the founder names who answers, the menu offers
- * Pip and the pages and no dead line. A WhatsApp chat opens in a new tab so the console
+ * our mailbox and no dead line. A WhatsApp chat opens in a new tab so the console
  * stays where it was.
  *
  * The tour starts on the Dashboard (`AccountTour`), so its entry is a link there; closing it gives
  * focus back to this button.
  */
 
-import { CircleHelp, Compass, MessageCircle, Phone } from "lucide-react";
+import { CircleHelp, Compass, Mail, MessageCircle, Phone } from "lucide-react";
 
 import { Menu, type MenuItem } from "@/components/arc/menu";
 import { useSupportContact, whatsAppHref } from "@/lib/api/helpContact";
 import { useClientRealm } from "@/lib/api/session";
 import { accountTourHref } from "@/lib/accountTour";
+import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 import { say } from "@/lib/words/say";
 
 export const HELP_LABEL = () => say("Help");
@@ -53,6 +54,17 @@ export function useHelpItems(slug: string): MenuItem[] {
         },
       },
     );
+  } else if (contact) {
+    items.push({
+      id: "write",
+      label: "Write to us",
+      icon: <Mail className="h-4 w-4" />,
+      hint: SUPPORT_EMAIL,
+      separated: true,
+      onSelect: () => {
+        window.location.href = `mailto:${SUPPORT_EMAIL}`;
+      },
+    });
   }
 
   return items;

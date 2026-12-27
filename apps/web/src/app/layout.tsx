@@ -3,6 +3,7 @@ import { Noto_Sans_Devanagari, Noto_Sans_Telugu } from "next/font/google";
 import localFont from "next/font/local";
 
 import { DeadPageGuard } from "@/components/deadPage";
+import { EarlySubmitGuard } from "@/components/earlySubmit";
 import { StructuredData } from "@/components/structuredData";
 import { SITE_LOCALE, SITE_NAME } from "@/lib/seo/metadata";
 import { SITE_ORIGIN } from "@/lib/site";
@@ -247,6 +248,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col">
         {/* First, so it is listening before any file of the page can fail. */}
         <DeadPageGuard />
+        <EarlySubmitGuard />
         <TranslatedPage />
         {children}
         {/* Organization + WebSite JSON-LD. Last in the body because it renders nothing and

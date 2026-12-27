@@ -447,7 +447,7 @@ export function DashboardScreen({ slug }: { slug: string }) {
 
         <WeekRecap data={data} stats={stats} agents={agents.data} />
 
-        <IncomingCalls slug={slug} />
+        <IncomingCalls slug={slug} noCredit={stopped} />
 
         {/* What Pip noticed, under the figures: none of it is a fault. */}
         <Panel className="space-y-2 py-3! empty:hidden">

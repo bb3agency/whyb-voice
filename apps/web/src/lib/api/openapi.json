@@ -64967,6 +64967,13 @@
       "QuestionsOut": {
         "additionalProperties": false,
         "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerIn"
+            },
+            "title": "Answers",
+            "type": "array"
+          },
           "disclosure": {
             "anyOf": [
               {

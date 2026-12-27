@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ChevronRight, PhoneCall, PhoneIncoming, PhoneMissed, type LucideIcon } from "lucide-react";
 
 import { AgentName } from "@/components/console/agentMark";
+import { INLINE_LINK } from "@/components/contactUs";
 import { Panel } from "@/components/console/panel";
 import { TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
@@ -26,7 +27,7 @@ const LINES_SHOWN = 3;
  * dial, who answers it, how today went, and the offer to keep an old number, in the colour Inbound has
  * in the menu. Drawn once the business has a number; before that the steps above offer one.
  */
-export function IncomingCalls({ slug }: { slug: string }) {
+export function IncomingCalls({ slug, noCredit = false }: { slug: string; /** Nothing is left to pay for calls with: callers hear a short apology. */ noCredit?: boolean }) {
   const { session, href } = useClientRealm();
   const forwarding = useForwarding(session);
   const offer = useExistingNumberOffer(slug);
@@ -68,13 +69,26 @@ export function IncomingCalls({ slug }: { slug: string }) {
           </h2>
           <p className="text-body text-ink-muted">{say("When people ring you")}</p>
         </div>
-        <StatusPill tone={answering.length > 0 ? "ok" : "warn"}>{answering.length > 0 ? say("Answering") : say("Not answering")}</StatusPill>
+        {noCredit ? (
+          <StatusPill tone="stop">Stopped: no credit</StatusPill>
+        ) : (
+          <StatusPill tone={answering.length > 0 ? "ok" : "warn"}>{answering.length > 0 ? say("Answering") : say("Not answering")}</StatusPill>
+        )}
       </div>
 
       <div className="space-y-4 px-4 py-4 sm:px-5">
+        {noCredit ? (
+          <p className="text-body text-ink">
+            Callers hear that you cannot take the call now.{" "}
+            <Link href={href(`/c/${slug}/billing?tab=credits`)} className={INLINE_LINK}>
+              Add credit
+            </Link>{" "}
+            and your agent answers again at once.
+          </p>
+        ) : null}
         <ul className="space-y-3">
           {shown.map((number) => (
-            <NumberRow key={number.id} e164={number.e164} line={lineOf(number.e164)} answering={number.answering} href={inbound} />
+            <NumberRow key={number.id} e164={number.e164} line={lineOf(number.e164)} answering={number.answering} noCredit={noCredit} href={inbound} />
           ))}
         </ul>
         {own.map((line) => (
@@ -117,7 +131,19 @@ export function IncomingCalls({ slug }: { slug: string }) {
   );
 }
 
-function NumberRow({ e164, line, answering, href }: { e164: string; line: InboundLine | undefined; answering: boolean; href: string }) {
+function NumberRow({
+  e164,
+  line,
+  answering,
+  noCredit,
+  href,
+}: {
+  e164: string;
+  line: InboundLine | undefined;
+  answering: boolean;
+  noCredit: boolean;
+  href: string;
+}) {
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
       <span className="min-w-0">
@@ -134,7 +160,7 @@ function NumberRow({ e164, line, answering, href }: { e164: string; line: Inboun
         {line && answering ? (
           <>
             <AgentName id={line.agent_id} name={line.agent_name} />
-            <span className="text-ink-muted">{say("answers")}</span>
+            {noCredit ? null : <span className="text-ink-muted">{say("answers")}</span>}
           </>
         ) : answering ? (
           say("Answered")
