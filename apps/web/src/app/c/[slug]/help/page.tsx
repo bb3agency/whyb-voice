@@ -2,7 +2,7 @@
 
 import { use } from "react";
 import Link from "next/link";
-import { Compass, MessageCircle, Phone } from "lucide-react";
+import { Compass, Mail, MessageCircle, Phone } from "lucide-react";
 
 import { BuildStamp } from "@/components/UpdateWatcher";
 import { PageTop } from "@/components/console/pageTop";
@@ -11,6 +11,7 @@ import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui";
 import { accountTourHref } from "@/lib/accountTour";
 import { useSupportContact, whatsAppHref } from "@/lib/api/helpContact";
 import { useClientRealm } from "@/lib/api/session";
+import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 
 import { TopicList } from "./TopicList";
@@ -37,6 +38,12 @@ export default function HelpIndexPage({ params }: { params: Promise<{ slug: stri
         Talk to us on WhatsApp
       </a>
     </>
+  ) : contact ? (
+    // No number answered yet: a person is still one press away.
+    <a href={`mailto:${SUPPORT_EMAIL}`} className={PRIMARY_BUTTON}>
+      <Mail aria-hidden className="h-4 w-4" />
+      Write to us
+    </a>
   ) : null;
   return (
     <>

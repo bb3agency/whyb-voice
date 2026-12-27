@@ -64,10 +64,11 @@ describe("help pages", () => {
     expect(clientPageTitle("acme", "/c/acme/help/credits")).toBe("How WHYB Voice works");
   });
 
-  it("offer no way to a person until the support contact is set", async () => {
+  it("offer our mailbox, and no phone, until the support contact is set", async () => {
     await renderClientPage(<HelpIndexPage params={indexParams()} />, { "/v1/me": OWNER });
     await screen.findByRole("link", { name: /Show me around/ });
     expect(screen.queryByRole("link", { name: /WhatsApp/ })).toBeNull();
+    expect((await screen.findByRole("link", { name: "Write to us" })).getAttribute("href")).toBe("mailto:support@whybvoice.com");
   });
 
   it("offer WhatsApp and a call, with the hours, once it is", async () => {
