@@ -34,7 +34,7 @@ pre-answer caller lookup) are exempt for the same reason `/hooks` is.
 
 ## 2. Scheduling one
 
-Admin console → Ops → Maintenance. You need three things and a fourth is optional:
+Admin console, **Settings > Planned maintenance** (`/admin/ops/maintenance`). You need three things and a fourth is optional:
 
 * **start and end** — the end is what clients are told and what the `Retry-After` on every
   refused request is computed from. Over-run it and clients retry into a closed door; it is

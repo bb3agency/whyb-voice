@@ -15,6 +15,10 @@ terminal you'll paste from (hard rule 6) — every query below returns ids and c
 
 ## 1. Big red switch (halts ALL tenants)
 
+**Console: Operations (`/admin/ops`)** says whether outgoing calls are halted and why, and has both
+buttons: **Halt all outgoing calls**, **Resume outgoing calls**. The rest of this section is for a
+console that does not load.
+
 The tick checks this once, up front, and returns `"halted_by_big_red_switch"` without
 touching a single campaign (`apps/workers/campaign_dispatch.py`).
 
@@ -107,7 +111,7 @@ All strings from `dispatch_campaign_tick` in `apps/workers/campaign_dispatch.py`
 
 ## 3. Platform pool exhaustion
 
-What there is, who has it and who waits is one read: `GET /v1/ops/call-capacity` (operator). The
+What there is, who has it and who waits is on **Operations > Phone lines** (`GET /v1/ops/call-capacity`). The
 arithmetic is FLOWS §5: the engine's lines (`bolna_max_concurrent_calls` or
 `pipecat_max_concurrent_calls`, 10 unless changed) and Plivo's (`plivo_max_concurrent_calls`, 50),
 less the lines kept for callers (`inbound_reserved_lines`, else `max(1, ceil(lines ×

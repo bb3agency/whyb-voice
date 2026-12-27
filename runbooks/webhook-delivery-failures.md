@@ -98,8 +98,8 @@ GROUP BY status;
 
   **YOU NO LONGER NEED THIS QUERY TO SEE IT.** `GET /v1/ops/platform` publishes
   `outbox_dead_letters.deferred` from the same aggregate as the DLQ depth, and the console
-  panel renders it as "N messages are waiting on a retry backoff" — so the ops screen
-  reads honestly during an outage instead of showing a green "Nothing is dead-lettered"
+  panel says how many are waiting to be tried again — so the ops screen
+  reads honestly during an outage instead of showing a green "Nothing is stuck"
   for the whole five minutes the backoff buys. `depth: 0, deferred: high` is an outage in
   progress; `depth: high, deferred: 0` is one that already burned through the budget and
   is now a replay job. The panel disables the replay button in the first case and says
@@ -118,8 +118,8 @@ GROUP BY status;
   to tell the two apart before deciding whether to wait or to go and fix a receiver.
 - `failed` rows → each one fired alert `OUTBOX_DISPATCH` / `outbox_dead_letter` with
   the message id, and DLQ depth is the `outbox_dlq_depth` metric. Inspect
-  `last_error` on the row. Replay is NOT a hand edit. **Console: Operations —
-  `/admin/ops` → "Dead-lettered outbox messages"** (admin realm, `superadmin`). It now
+  `last_error` on the row. Replay is NOT a hand edit. **Console: Operations
+  (`/admin/ops`), "Stuck messages"** (a super admin's). It
   shows the queue BEFORE the click — depth, the per-`job` breakdown and the oldest entry's
   age — so the `GROUP BY status` diagnosis below has a console equivalent and you are not
   consenting to a redelivery of unknown size. It states the redelivery risk, takes a typed
@@ -276,7 +276,7 @@ all `org:manage`):
 
 Needs us (admin realm / config row):
 
-- Outbox DLQ inspection and replay (`/admin/ops` → "Dead-lettered outbox messages", or
+- Stuck messages: reading them and sending them again (`/admin/ops`, "Stuck messages", or
   `POST /v1/ops/outbox/replay`; audited either way).
 - Investigating `outbound_webhook_exhausted` / `outbox_dead_letter` alerts.
 - Field mapping changes (`outbound_webhooks.mapping`) and the raw-phone opt-in
