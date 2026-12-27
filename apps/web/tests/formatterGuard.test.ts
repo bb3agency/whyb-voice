@@ -8,10 +8,10 @@ import { describe, expect, it } from "vitest";
 import { relPosix } from "./repoPaths";
 
 /**
- * MONEY AND TIME ARE SPELLED ONCE, IN `lib/numberDisplay.ts` AND `components/ui.tsx`.
+ * MONEY AND TIME ARE SPELLED ONCE, IN `lib/numberDisplay.ts` AND `lib/istTime.ts`.
  *
  * `lib/numberDisplay.ts` owns `formatINR` (the client display rule), `formatINRExact` and
- * `formatRupeeRateExact` (tax documents and the admin console); `ui.tsx` re-exports them and
+ * `formatRupeeRateExact` (tax documents and the admin console); `lib/istTime.ts`
  * owns `formatIST`, `formatISTInput`,
  * `istInputToInstant`, `istDateStamp` and `istDateToInstant`, and each of them carries a
  * long docstring explaining a defect that had already shipped. The defects kept coming

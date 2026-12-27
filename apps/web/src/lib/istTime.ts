@@ -3,9 +3,9 @@ import { serverNow } from "@/lib/serverClock";
 /* Each made once: `toLocaleString` with a time zone makes its formatter again at every call, which costs forty
    times the formatting itself, and a list says a dozen times and dates on every row. */
 const IST = "Asia/Kolkata";
-const DAY_AND_TIME = { timeZone: IST, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" } as const;
-const IST_WHEN = new Intl.DateTimeFormat("en-IN", DAY_AND_TIME);
-const IST_WHEN_YEAR = new Intl.DateTimeFormat("en-IN", { ...DAY_AND_TIME, year: "numeric" });
+const DAY_AND_TIME = { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" } as const;
+const IST_WHEN = new Intl.DateTimeFormat("en-IN", { ...DAY_AND_TIME, timeZone: IST });
+const IST_WHEN_YEAR = new Intl.DateTimeFormat("en-IN", { ...DAY_AND_TIME, timeZone: IST, year: "numeric" });
 const IST_LONG_DAY = new Intl.DateTimeFormat("en-IN", { timeZone: IST, weekday: "long", day: "numeric", month: "long" });
 const IST_SHORT_DAY = new Intl.DateTimeFormat("en-IN", { timeZone: IST, day: "numeric", month: "short" });
 const IST_DAY_YEAR = new Intl.DateTimeFormat("en-IN", { timeZone: IST, day: "numeric", month: "short", year: "numeric" });
