@@ -1322,17 +1322,22 @@ def _a2p_declaration_clock_is_pinned(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(autodialer, "ist_today", lambda: A2P_PINNED_TODAY)
 
 
-# The dial hold (`engine/outage.py`) is shared state in Redis that two failed dials set for
-# up to an hour. A test that fails two dials on purpose would otherwise hold every dial of
-# every test after it, and the refusal would land in a suite that has nothing to do with it.
+# The dial hold (`engine/outage.py`) is shared state in Redis that two failed dials set for up to
+# an hour, and an engine's "too many requests" (`engine/dial_lines.py`) holds dials as well. A test
+# that causes either on purpose would otherwise hold every dial of every test after it, and the
+# refusal would land in a suite that has nothing to do with it.
 @pytest.fixture(autouse=True)
 async def _engine_dial_hold_is_cleared() -> AsyncIterator[None]:
     yield
     from apps.api.core.redis import get_redis
-    from apps.api.engine import outage
+    from apps.api.engine import dial_lines, outage
 
     try:
-        await get_redis().delete(*outage.state_keys())
+        redis = get_redis()
+        backoffs = [
+            key async for key in redis.scan_iter(match=f"{dial_lines.ENGINE_BACKOFF_KEY_PREFIX}:*")
+        ]
+        await redis.delete(*outage.state_keys(), *backoffs)
     except Exception:
         # No Redis in this test's world: nothing was held either.
         return

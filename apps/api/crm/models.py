@@ -212,7 +212,7 @@ class Call(PKMixin, TimestampMixin, Base):
         Index(
             "ix_calls_translation_open",
             "tenant_id",
-            text("(COALESCE(started_at, created_at)) DESC"),
+            text("COALESCE(started_at, created_at) DESC"),
             text("id DESC"),
             postgresql_where=text(
                 "status = 'completed' AND translation_state IN ('pending', 'unavailable', 'failed')"
