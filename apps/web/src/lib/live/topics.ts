@@ -119,6 +119,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     // A message to a lead is a row on the lead's timeline (`lead_events`).
     "whatsapp-history",
     "analytics",
+    // Its funnel counts who is interested, from the leads' stages.
+    "performance",
     // Whether a WhatsApp follow-up may go: the lead's consent and the connection.
     "lead-whatsapp",
     "lead",
@@ -221,7 +223,16 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "leads",
     "pin-card",
   ],
-  knowledge_gaps: [...SUMMARY, "knowledge-gaps", "readiness", "teach-questions", "pin-card", "campaign-questions"],
+  knowledge_gaps: [
+    ...SUMMARY,
+    "knowledge-gaps",
+    "readiness",
+    "teach-questions",
+    "pin-card",
+    "campaign-questions",
+    // Performance names the agents with open questions (`/v1/analytics/quality-weeks`).
+    "analytics",
+  ],
   knowledge: [
     // An upload we could not accept is an item in the queue and the bell.
     "attention",
