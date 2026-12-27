@@ -11,12 +11,18 @@ file only declares WHICH routers the monolith mounts.
 """
 
 import asyncio
+import gc
 from collections.abc import AsyncIterator
 from contextlib import suppress
 from typing import Final
 
+# For the imports only: `core/boot_memory` says what the collector cost here.
+if gc.isenabled():
+    gc.set_threshold(50_000, 20, 1_000)
+
 from fastapi import FastAPI
 
+from apps.api.core.boot_memory import imports_done, settle_memory
 from apps.api.core.bootstrap import create_app, on_exit_signal
 from apps.api.core.errors import install_error_handlers
 from apps.api.core.platform_config import refresh as refresh_platform_config
@@ -93,6 +99,7 @@ async def _startup() -> AsyncIterator[None]:
         loop.call_soon_threadsafe(end_live_streams)
 
     forget_exit = on_exit_signal(_end_live_streams)
+    settle_memory()
     try:
         yield
     finally:
@@ -850,3 +857,4 @@ publish_client_only(app)
 # is what the console offers, so a name in one and not the other is a flag that is either
 # unreachable from code or unsettable from the console.
 assert_flag_registry_wellformed()
+imports_done()
