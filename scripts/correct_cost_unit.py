@@ -47,9 +47,9 @@ as it is for `retention._due_tenants`. Every read and every write below then hap
 `tenant_session`, under that tenant's own RLS policy: this script widens nothing (hard
 rule 1).
 
-IDEMPOTENT. Re-running with the same `--currency/--from/--to` writes nothing: the
-correction's reference is derived from those three values, and correction rows carry no
-`meta.source_currency`, so they are not re-read as more mis-metered cost.
+IDEMPOTENT. Re-running with the same `--currency/--from/--to` writes nothing, however the
+numbers are typed: the correction's reference is derived from those three values. A different
+pair afterwards starts from what the first left.
 """
 
 from __future__ import annotations

@@ -98,8 +98,11 @@ def correction_ref(*, source_currency: str, from_divisor: Decimal, to_divisor: D
     derives the same ref, and the lookup in `record_cost_unit_correction` finds the row
     the first run wrote. A LATER, different flip derives a different ref and gets its own
     correction for its own amount — never a second cancellation of one already applied.
-    """
-    return f"costunit:{source_currency}:{from_divisor}:{to_divisor}"
+
+    One spelling per number: an operator who typed `100.0` the second time wrote every
+    correction again."""
+    was, now = (format(divisor.normalize(), "f") for divisor in (from_divisor, to_divisor))
+    return f"costunit:{source_currency}:{was}:{now}"
 
 
 def restatement_delta(
@@ -138,10 +141,11 @@ async def mis_metered_calls(session: AsyncSession, *, source_currency: str) -> l
     rather than a convention (`db/session.py::session_tenant` argues it) — the query names
     no `tenant_id` and cannot reach another tenant's rows even if a caller wanted it to.
 
-    Correction rows are excluded BY CONSTRUCTION rather than by a filter: neither this
-    module's rows nor `record_tier_correction`'s carry `meta.source_currency`. That is the
-    right answer for both — a tier correction is priced off our own rate card and was never
-    touched by the vendor's divisor, and re-reading our own restatement would compound it.
+    An earlier restatement of the same currency is part of what the call is metered at now, so
+    it is summed with the rows it corrected: a later flip judged on those rows alone corrected
+    a figure that no longer stood. The same flip again finds its own row and writes nothing.
+    `record_tier_correction`'s rows are left out: priced off our own rate card, they never met
+    the vendor's divisor.
     """
     rows = (
         await session.execute(
@@ -151,7 +155,9 @@ async def mis_metered_calls(session: AsyncSession, *, source_currency: str) -> l
                 "       MIN(occurred_at) AS occurred_at, "
                 "       MIN(meta ->> 'tts_tier') AS tts_tier "
                 "  FROM usage_events "
-                f" WHERE call_id IS NOT NULL AND meta ->> '{_SOURCE_CURRENCY_KEY}' = :cur "
+                " WHERE call_id IS NOT NULL "
+                f"   AND COALESCE(meta ->> '{_SOURCE_CURRENCY_KEY}', "
+                "       meta ->> 'corrected_source_currency') = :cur "
                 "   AND NOT EXISTS (SELECT 1 FROM usage_events own "
                 "       WHERE own.call_id = usage_events.call_id "
                 "         AND own.meta ->> 'engine_rate_key' IS NOT NULL) "
