@@ -108,9 +108,11 @@ from apps.api.callbacks import on_call
 from apps.api.compliance.dnc_recall import enqueue_erasure_recall
 from apps.api.compliance.processor_erasure import (
     MANUAL_ERASURE_SENTENCE,
+    RETIRED_ERASURE_SENTENCE,
     manual_erasure_refs,
     open_tasks_for_request,
     quotable_ref,
+    retired_erasure_refs,
 )
 from apps.api.compliance.rights_desk import answer_with_completed_erasure
 from apps.api.compliance.subject_calls import SUBJECT_CALLS_SQL
@@ -3921,6 +3923,13 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
                 f"{MANUAL_ERASURE_SENTENCE}"
             )
             proof["engine_deletion"] = "unconfirmed_pending_vendor_api"
+        # The platform calls ran on before (D-1124) may still hold them, and is asked by a person.
+        retired = retired_erasure_refs(str(row[0]) for row in vendor_call_ids if row[0] is not None)
+        if retired:
+            proof["actions"]["former_voice_platform"] = (
+                f"{len(retired)} call record(s) a former voice platform may still hold: "
+                f"{RETIRED_ERASURE_SENTENCE}"
+            )
         # Calls carried on our own carrier, and a former carrier's recordings of some of them
         # (D-668): quoted in the telephony task for the written request, because no carrier
         # gives a way to delete one call's record.
@@ -3953,6 +3962,7 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
             await _owe_erasure_letter(session, tenant_id=tenant_id, request_id=request_id)
         for processor, refs in (
             ("voice_engine_manual", by_hand),
+            ("voice_engine", retired),
             ("telephony", carrier_call_ids),
         ):
             if refs:
@@ -5050,7 +5060,7 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # holds for this client (`MANUAL_ERASURE_ENGINES`): deleting an agent there takes every
         # call it ran. Read from the route table, which is globally readable and OUTLIVES our
         # own rows, so this works for a tenant whose sources a retention sweep already deleted.
-        by_hand = manual_erasure_refs(
+        agent_refs = [
             str(ref)
             for ref in (
                 await session.execute(
@@ -5061,7 +5071,23 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
                     {"tid": tenant_id},
                 )
             ).scalars()
-        )
+        ]
+        by_hand = manual_erasure_refs(agent_refs)
+        retired = retired_erasure_refs(agent_refs)
+        if retired:
+            await open_tasks_for_request(
+                session,
+                tenant_id=tenant_id,
+                request_ref=request_id,
+                request_kind="tenant",
+                subject_ref=None,
+                vendor_refs=retired,
+                processors=("voice_engine",),
+            )
+            proof["actions"]["former_voice_platform"] = (
+                f"{len(retired)} agent(s) and every call they ran that a former voice platform may "
+                f"still hold: {RETIRED_ERASURE_SENTENCE}"
+            )
         if by_hand:
             # The agents, not each call: deleting an agent there takes every call it ran.
             await open_tasks_for_request(

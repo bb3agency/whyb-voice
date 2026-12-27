@@ -763,3 +763,80 @@ async def test_a_call_on_a_platform_that_deletes_no_single_call_is_a_persons_tas
     assert ("voice_engine_manual", "open", [by_hand]) in [tuple(row) for row in tasks.all()]
     assert proof["engine_deletion"] == "unconfirmed_pending_vendor_api"
     assert "not deleted yet" in proof["actions"]["voice_platform_by_hand"]
+
+
+@asyncio_test
+@pytest.mark.parametrize("whole_account", [False, True])
+async def test_the_platform_calls_ran_on_before_is_asked_too(
+    monkeypatch: pytest.MonkeyPatch, whole_account: bool
+) -> None:
+    """The privacy policy and the data-processing addendum promise a written request to the
+    platform calls ran on until December 2026. No code reaches it, so the task is a person's."""
+    from types import SimpleNamespace
+
+    from apps.api.compliance import processor_erasure
+    from apps.workers.retention import execute_deletion_request, execute_tenant_erasure
+    from tests.tenant_erasure_test import _churn
+
+    monkeypatch.setattr(
+        processor_erasure, "get_settings", lambda: SimpleNamespace(engine="pipecat")
+    )
+    tenant_id = await _tenant()
+    phone = f"+9197{uuid.uuid4().int % 100000000:08d}"
+    theirs, agent_there = f"call_{uuid.uuid4().hex[:12]}", f"agent_{uuid.uuid4().hex[:12]}"
+    never_placed = f"local:{uuid.uuid4()}"
+    request_id = uuid.uuid4()
+    async with tenant_session(tenant_id) as session:
+        for handle in (theirs, never_placed):
+            await session.execute(
+                text(
+                    "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, "
+                    " status, from_e164, to_e164, started_at, created_at, updated_at) "
+                    "SELECT gen_random_uuid(), :t, id, :e, 'inbound', 'completed', :p, :p, "
+                    " now(), now(), now() FROM agents WHERE tenant_id = :t LIMIT 1"
+                ),
+                {"t": tenant_id, "e": handle, "p": phone},
+            )
+        await session.execute(
+            text(
+                "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, agent_id, "
+                "active, created_at, updated_at) SELECT 'thinnest', :r, :t, id, false, now(), "
+                "now() FROM agents WHERE tenant_id = :t LIMIT 1"
+            ),
+            {"r": agent_there, "t": tenant_id},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO tenant_erasure_requests (id, tenant_id, reason, requested_at, "
+                "created_at) VALUES (:i, :t, 'asked', now(), now())"
+            )
+            if whole_account
+            else text(
+                "INSERT INTO deletion_requests (id, tenant_id, phone_e164, subject_ref, scope, "
+                "requested_at, created_at) VALUES (:i, :t, :p, 'deadbeef', 'all', now(), now())"
+            ),
+            {"i": request_id, "t": tenant_id} | ({} if whole_account else {"p": phone}),
+        )
+    if whole_account:
+        await _churn(tenant_id)
+    erase = execute_tenant_erasure if whole_account else execute_deletion_request
+    await erase({}, {"tenant_id": str(tenant_id), "request_id": str(request_id)})
+
+    async with tenant_session(tenant_id) as session:
+        tasks = await session.execute(
+            text(
+                "SELECT status, vendor_refs FROM processor_erasure_tasks "
+                "WHERE request_ref = :r AND processor = 'voice_engine'"
+            ),
+            {"r": request_id},
+        )
+        proof = await session.scalar(
+            text("SELECT proof FROM tenant_erasure_requests WHERE id = :r")
+            if whole_account
+            else text("SELECT proof FROM deletion_requests WHERE id = :r"),
+            {"r": request_id},
+        )
+    assert [tuple(row) for row in tasks.all()] == [
+        ("open", [agent_there if whole_account else theirs])
+    ]
+    assert "not deleted yet" in proof["actions"]["former_voice_platform"]
