@@ -120,7 +120,30 @@ def _pages(rows: list[dict[str, Any]], total: int | None = None) -> Answer:
     return answer
 
 
+def _by_cursor(rows: list[dict[str, Any]]) -> Answer:
+    """The same list where Plivo pages by cursor: a sent `offset` is ignored, no total is stated."""
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        start = int(request.url.params.get("cursor", "0"))
+        then = start + plivo_reads.PAGE
+        following = f"/Recording/?limit=20&cursor={then}" if then < len(rows) else None
+        return httpx.Response(200, json={"meta": {"next": following}, "objects": rows[start:then]})
+
+    return answer
+
+
 # --- the engine reads -------------------------------------------------------------------------
+
+
+async def test_every_recording_is_listed_where_plivo_pages_by_cursor() -> None:
+    """A recording at Plivo is a caller's voice left where we did not mean it: one that is not in
+    this list is never deleted."""
+    sent: list[httpx.Request] = []
+    rows = [_row(n) for n in range(45)]
+    listed = await plivo_reads.list_recordings(now=NOW, client=_carrier(_by_cursor(rows), sent))
+    assert len(listed.recordings) == listed.total == 45
+    assert [r.url.params.get("cursor") for r in sent] == [None, "20", "40"]
+    assert "offset" not in sent[1].url.params
 
 
 async def test_recordings_are_listed_over_the_documented_window_page_by_page() -> None:

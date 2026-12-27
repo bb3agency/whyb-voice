@@ -13,7 +13,7 @@ Vendor facts, all from plivo.com/docs/voice/api/calls.md, read 11 Dec 2026:
 * "Retrieve a Live Call" answers `direction`, `from`, `to`, `call_status`, `call_uuid`.
   "Retrieve a Queued Call" has no documented response: its fields are read defensively and any
   that are missing stay empty.
-* "List All Calls" (`GET /Call/`) is the record of completed calls, `limit` <= 20 with `offset`,
+* "List All Calls" (`GET /Call/`) is the record of completed calls, 20 a page (`plivo_paging`),
   filtered by `end_time__gte` / `end_time__lt` ("YYYY-MM-DD HH:MM[:ss]"); "Only calls from the
   last 90 days can be retrieved", and one search spans at most 30 days. The zone of the filter
   is not stated, so `call_records` asks for a wider span than wanted and the caller keeps the
@@ -34,11 +34,10 @@ from whyb_shared.events import CallDirection
 
 from apps.api.engine.carriers import PlivoCarrier
 from apps.api.engine.pipecat import CARRIER_LIMIT_MAX_S
+from apps.api.engine.plivo_paging import PAGE, ListPlace
 from apps.api.engine.vendor_http import listed_rows, one_record, unreadable_answer
 from apps.api.reliability.call_claims import plus
 
-#: The most rows one list request returns ("Maximum 20 results per request").
-PAGE: Final = 20
 #: Where paging a live or queued list stops whatever it says: four times the account's default
 #: 50 calls at once (`account-limits`), so a list that ignores `offset` cannot loop forever.
 MOST_PAGES: Final = 10
@@ -223,10 +222,10 @@ async def find_dial(
                 return FoundDial(call_id, over=False)
         if not whole:
             raise DialNotRuledOutError
-    offset = 0
+    place = ListPlace()
     for _page in range(MOST_RECORD_PAGES):
-        rows, more = await call_records(
-            plivo, ended_from=dialled_at, ended_before=now, offset=offset
+        rows, following = await call_records(
+            plivo, ended_from=dialled_at, ended_before=now, at=place
         )
         for row in rows:
             if (row.from_number, row.to_number) != wanted:
@@ -235,9 +234,9 @@ async def find_dial(
                 raise DialNotRuledOutError
             if row.initiated_at >= dialled_at - CLOCKS_APART:
                 return FoundDial(row.call_id, over=True)
-        if not more:
+        if following is None:
             return None
-        offset += len(rows)
+        place = following
     raise DialNotRuledOutError
 
 
@@ -246,10 +245,10 @@ def _filter_time(moment: datetime) -> str:
 
 
 async def call_records(
-    plivo: PlivoCarrier, *, ended_from: datetime, ended_before: datetime, offset: int
-) -> tuple[list[CallRecord], bool]:
-    """One page of the records of calls that ended in about this span, from `offset`, and
-    whether another page follows. The span is widened by `FILTER_MARGIN`; the caller keeps the
+    plivo: PlivoCarrier, *, ended_from: datetime, ended_before: datetime, at: ListPlace
+) -> tuple[list[CallRecord], ListPlace | None]:
+    """One page of the records of calls that ended in about this span, and where the next page
+    begins, None after the last. The span is widened by `FILTER_MARGIN`; the caller keeps the
     records whose `ended_at` is inside the span it wants."""
     answered = await plivo.request(
         "GET",
@@ -258,17 +257,13 @@ async def call_records(
         params={
             "end_time__gte": _filter_time(ended_from - FILTER_MARGIN),
             "end_time__lt": _filter_time(ended_before + FILTER_MARGIN),
-            "limit": PAGE,
-            "offset": offset,
+            **at.params(),
         },
         absent_is_success=True,
     )
     rows = listed_rows(answered, "objects") if answered else []
     records = [_record(row) for row in rows if row.get("call_uuid")]
-    meta = (answered or {}).get("meta") or {}
-    total = meta.get("total_count") if isinstance(meta, Mapping) else None
-    more = len(rows) >= PAGE and (not isinstance(total, int) or offset + len(rows) < total)
-    return records, more
+    return records, at.after(answered or {}, len(rows))
 
 
 def _record(row: Mapping[str, Any]) -> CallRecord:

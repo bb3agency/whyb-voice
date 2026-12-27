@@ -49,6 +49,7 @@ from apps.api.db.session import dialled_number_session, tenant_session, untenant
 from apps.api.engine import plivo_calls
 from apps.api.engine import voice_records as records
 from apps.api.engine.carriers import PlivoCarrier, carrier
+from apps.api.engine.plivo_paging import ListPlace
 from apps.api.engine.voice_records import CallRow
 from apps.api.reliability.call_claims import plus
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
@@ -659,17 +660,20 @@ async def _reconcile_day(
     for account in accounts:
         # Our own account keeps the field names it always had; each sub-account its own.
         own = account.subaccount
-        offset_field, done_field = (
-            ("offset", "done:main") if own is None else (f"offset:{own}", f"done:{own}")
+        offset_field, cursor_field, done_field = (
+            ("offset", "cursor", "done:main")
+            if own is None
+            else (f"offset:{own}", f"cursor:{own}", f"done:{own}")
         )
         if state.get(done_field):
             continue
-        offset = int(state.get(offset_field) or 0)
+        place = ListPlace(int(state.get(offset_field) or 0), state.get(cursor_field) or None)
+        offset = place.read
         done = False
         while not budget.spent():
             try:
-                page, more = await plivo_calls.call_records(
-                    account, ended_from=start, ended_before=end, offset=offset
+                page, following = await plivo_calls.call_records(
+                    account, ended_from=start, ended_before=end, at=place
                 )
             except Exception as exc:
                 if own is None:
@@ -695,23 +699,26 @@ async def _reconcile_day(
                 if call_id is not None:
                     taken.add(str(call_id))
                     newly.append(str(call_id))
-            offset += len(page)
+            offset = following.read if following else offset + len(page)
             async with redis.pipeline(transaction=True) as pipe:
                 pipe.hset(key, offset_field, str(offset))
+                if following and following.cursor:
+                    pipe.hset(key, cursor_field, following.cursor)
                 for name, n in counts.items():
                     pipe.hincrby(key, name, n)
                 if newly:
                     pipe.sadd(matched_key, *newly)
                 if ids:
                     pipe.sadd(seen_key, *ids)
-                if not more:
+                if following is None:
                     pipe.hset(key, done_field, "1")
                 for held in (key, matched_key, seen_key):
                     pipe.expire(held, _DAY_TTL_S)
                 await pipe.execute()
-            if not more:
+            if following is None:
                 done = True
                 break
+            place = following
         if not done:
             finished = False
             if budget.spent():

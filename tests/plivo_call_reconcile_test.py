@@ -14,6 +14,7 @@ from uuid import UUID
 import httpx
 import pytest
 from apps.api.core.alerting import alert_scope
+from apps.api.core.errors import ProblemError
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
@@ -21,6 +22,7 @@ from apps.api.db.session import tenant_session
 from apps.api.engine import carriers, plivo_calls
 from apps.api.engine import voice_records as records
 from apps.api.engine.carriers import PlivoCarrier
+from apps.api.engine.plivo_paging import ListPlace
 from apps.api.engine.voice_records import CallFacts
 from apps.workers import carrier_reconcile as recon
 from apps.workers import voice_calls
@@ -72,6 +74,10 @@ class Plivo:
     over: set[str] = field(default_factory=set)
     #: Whether the live and queued lists honour `offset`, which their page does not document.
     pages: bool = True
+    #: Which of its three forms the list of records answers in (plivo-python 4.63.0,
+    #: `tests/resources/test_pagination.py`): "offset", "hybrid" and "cursor", which ignores a sent
+    #: `offset`. The last two name the next page by a cursor and state no total.
+    paging: str = "offset"
     #: Client sub-accounts (D-1126), each with its own lists, reached under its own Auth ID.
     subs: dict[str, Plivo] = field(default_factory=dict)
 
@@ -100,7 +106,12 @@ class Plivo:
             listed = [_named(i) for i in ids[offset : offset + 20]]
             return httpx.Response(200, json={"calls": listed})
         if path == "/Call/":
-            offset = int(request.url.params.get("offset", 0))
+            cursor = request.url.params.get("cursor")
+            sent = request.url.params.get("offset")
+            if self.paging == "cursor" or sent is None:
+                offset = int(cursor.removeprefix("at-")) if cursor else 0
+            else:
+                offset = int(sent)
             rows = [
                 {
                     **row,
@@ -109,7 +120,10 @@ class Plivo:
                 }
                 for row in self.records[offset : offset + 20]
             ]
-            meta = {"total_count": len(self.records), "offset": offset, "limit": 20}
+            meta: dict[str, Any] = {"total_count": len(self.records), "offset": offset, "limit": 20}
+            if self.paging != "offset":
+                then = f"{path}?limit=20&cursor=at-{offset + 20}"
+                meta = {"limit": 20, "next": then if offset + 20 < len(self.records) else None}
             return httpx.Response(200, json={"objects": rows, "meta": meta})
         if path.startswith("/Number/"):
             return httpx.Response(200, json={"subaccount": None, "application": None})
@@ -355,19 +369,24 @@ async def test_records_are_asked_for_a_wider_span_and_read_with_their_own_offset
     line = carriers.carrier("plivo")
     assert isinstance(line, PlivoCarrier)
     start = datetime(2026, 12, 10, tzinfo=IST)
-    first, more = await plivo_calls.call_records(
-        line, ended_from=start, ended_before=start + timedelta(days=1), offset=0
+    first, following = await plivo_calls.call_records(
+        line, ended_from=start, ended_before=start + timedelta(days=1), at=ListPlace()
     )
-    assert more and len(first) == 20 and first[1].answered and not first[0].answered
+    assert (
+        following == ListPlace(20)
+        and len(first) == 20
+        and first[1].answered
+        and not first[0].answered
+    )
     assert first[0].ended_at == datetime(2026, 12, 10, 4, 31, tzinfo=UTC)
     assert first[0].from_number == STAFF and first[0].direction == "outbound"
     asked = plivo.sent[0].url.params
     assert asked["end_time__gte"] == "2026-12-09 12:30:00"
     assert asked["end_time__lt"] == "2026-12-11 00:30:00"
-    last, more = await plivo_calls.call_records(
-        line, ended_from=start, ended_before=start + timedelta(days=1), offset=20
+    last, following = await plivo_calls.call_records(
+        line, ended_from=start, ended_before=start + timedelta(days=1), at=following
     )
-    assert not more and last[0].ended_at is None and last[0].answered
+    assert following is None and last[0].ended_at is None and last[0].answered
 
 
 # --- live calls -----------------------------------------------------------------------------
@@ -819,6 +838,77 @@ async def test_a_walk_out_of_time_continues_next_run_and_says_so_after_the_last(
         summary = await recon.reconcile_plivo_calls({})
     assert "records=25" in summary and "foreign=25" in summary
     assert "plivo_call_from_nowhere" in raised
+
+
+@pytest.mark.parametrize("paging", ["hybrid", "cursor"])
+async def test_every_call_of_a_day_is_read_however_plivo_names_the_next_page(
+    plivo: Plivo, shop: Business, monkeypatch: pytest.MonkeyPatch, paging: str
+) -> None:
+    """Where Plivo pages by cursor a sent `offset` gives the first page again, so a call past the
+    twentieth of the day was compared with nothing, and the day was never finished."""
+    plivo.paging = paging
+    plivo.records = [_record(f"c-{n}", NOWHERE_A, NOWHERE_B) for n in range(45)]
+    with alert_scope() as raised:
+        summary = await recon.reconcile_plivo_calls({})
+    assert "records=45" in summary and "foreign=45" in summary
+    assert "plivo_reconcile_incomplete" not in raised
+    asked = [r.url.params for r in plivo.sent if r.url.params.get("limit")]
+    assert not [a for a in asked if "offset" in a and "cursor" in a]
+
+
+async def test_a_day_cut_short_goes_on_from_plivos_own_mark(
+    plivo: Plivo, shop: Business, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plivo.paging = "cursor"
+    plivo.records = [_record(f"c-{n}", NOWHERE_A, NOWHERE_B) for n in range(45)]
+    monkeypatch.setattr(recon, "RECONCILE_HOURS", frozenset({24}))
+
+    class OnePage:
+        def __init__(self, _: timedelta) -> None:
+            self.asked = 0
+
+        def spent(self) -> bool:
+            self.asked += 1
+            return self.asked > 1
+
+    with monkeypatch.context() as short:
+        short.setattr(recon, "WalkBudget", OnePage)
+        assert await recon.reconcile_plivo_calls({}) == "partial offset=20"
+    plivo.sent.clear()
+    assert "records=45" in await recon.reconcile_plivo_calls({})
+    assert plivo.sent[0].url.params["cursor"] == "at-20"
+
+
+async def test_a_dial_past_the_first_page_is_found_where_offset_is_ignored(
+    plivo: Plivo, shop: Business
+) -> None:
+    now = datetime.now(UTC)
+    plivo.paging = "cursor"
+    plivo.records = [_record(f"c-{n}", NOWHERE_A, NOWHERE_B) for n in range(25)]
+    began = now.astimezone(IST).isoformat(sep=" ")
+    plivo.records.append(_record("c-ours", shop.number, PERSON, initiation_time=began))
+    line = carriers.carrier("plivo")
+    assert isinstance(line, PlivoCarrier)
+
+    async def ask() -> plivo_calls.FoundDial | None:
+        return await plivo_calls.find_dial(
+            line, ours=shop.number, person=PERSON, dialled_at=now - timedelta(minutes=1), now=now
+        )
+
+    assert await ask() == plivo_calls.FoundDial(_named("c-ours"), over=True)
+    del plivo.records[-1]
+    assert await ask() is None
+
+
+def test_the_end_of_a_list_followed_by_cursor_is_only_what_plivo_says() -> None:
+    """Read as the end, a page that names no next one would let a lost dial be rung again."""
+    second = ListPlace(20, "at-20")
+    assert second.params() == {"limit": 20, "cursor": "at-20"}
+    assert second.after({"meta": {"next": None}}, 20) is None
+    assert second.after({"meta": {"next": "/Call/?cursor=at-40"}}, 20) == ListPlace(40, "at-40")
+    for silent in ({}, {"meta": {"next": "/Call/?cursor=at-20"}}):
+        with pytest.raises(ProblemError):
+            second.after(silent, 20)
 
 
 def test_a_day_with_only_calls_on_our_numbers_says_only_that() -> None:
