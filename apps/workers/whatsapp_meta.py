@@ -387,7 +387,7 @@ async def _apply(
                         "whatsapp_reply_from_nobody_known",
                         extra={**ids, "stop": event.detail.get("stop") == "yes"},
                     )
-            stopped = await stop_for_reply(session, phone_e164=sender) if sender else 0
+            stopped = await stop_for_reply(session, phone_e164=sender, at=at) if sender else 0
             if sender and event.detail.get("stop"):
                 await _withdraw_messages(session, tenant_id, phone_e164=sender, at=at)
             return f"reply_stopped_{stopped}"

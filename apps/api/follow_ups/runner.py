@@ -733,12 +733,16 @@ async def stop_for_phones(session: AsyncSession, *, phones: Sequence[str], reaso
     )
 
 
-async def stop_for_reply(session: AsyncSession, *, phone_e164: str) -> int:
-    """A lead wrote on WhatsApp: runs of Follow-ups that stop on a reply end."""
+async def stop_for_reply(session: AsyncSession, *, phone_e164: str, at: datetime) -> int:
+    """A lead wrote on WhatsApp at `at`: runs of Follow-ups that stop on a reply end. Not one that
+    began after it: Meta may hand a message over days late. Meta's times are whole seconds."""
     return await stop_runs(
         session,
-        where="r.phone_e164 = :phone AND coalesce((v.settings->>'stop_on_reply')::boolean, true)",
-        params={"phone": phone_e164},
+        where=(
+            "r.phone_e164 = :phone AND r.created_at < CAST(:at AS timestamptz) + interval '1 "
+            "second' AND coalesce((v.settings->>'stop_on_reply')::boolean, true)"
+        ),
+        params={"phone": phone_e164, "at": at},
         reason="replied",
     )
 
