@@ -168,11 +168,13 @@ function pickDelimiter(line: string): string {
   return count > 0 ? best : ",";
 }
 
-const PHONE_HEADER = /phone|mobile|number|contact|whatsapp|msisdn/i;
+/** The Telugu and Hindi words stand beside the English ones: a sheet headed "పేరు, ఫోన్ నంబర్, ఊరు" was
+ *  read as having no header, which lost every other column without a word. */
+const PHONE_HEADER = /phone|mobile|number|contact|whatsapp|msisdn|ఫోన్|మొబైల్|నంబర్|నెంబర్|फ़ोन|फोन|मोबाइल|नंबर|नम्बर/i;
 /** Words that name a phone column on their own; "number" and "contact" also head
  *  "Registration number", "Number of acres" and "Contact name". */
-const STRONG_PHONE_HEADER = /phone|mobile|whatsapp|msisdn/i;
-const NAME_HEADER = /name/i;
+const STRONG_PHONE_HEADER = /phone|mobile|whatsapp|msisdn|ఫోన్|మొబైల్|फ़ोन|फोन|मोबाइल/i;
+const NAME_HEADER = /name|పేరు|नाम/i;
 /** Headers that name the person on the row. "Contact name" heads a phone-header word, so it
  *  is listed here rather than left to the phone rules. */
 const PERSON_HEADERS = new Set([
@@ -213,7 +215,7 @@ function nameColumn(header: string[], phoneIdx: number, callerNoun: string | nul
   const noun = callerNoun ? headerWords(callerNoun) : "";
   const person = (words: string) => PERSON_HEADERS.has(words) || (noun !== "" && (words === noun || words === `${noun} name`));
   const ranks: ((words: string, raw: string) => boolean)[] = [
-    (words) => words === "name",
+    (words) => words === "name" || words === "పేరు" || words === "नाम",
     person,
     (words, raw) => NAME_HEADER.test(raw) && !NOT_THE_PERSON.test(words),
     (_words, raw) => NAME_HEADER.test(raw),
