@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import TextClause, text
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -280,22 +280,25 @@ def long_running_statements(
         _statement_timeout_ms.reset(token)
 
 
-async def _declare(session: AsyncSession, opens: str | None = None, *values: str) -> None:
+async def _declare(session: AsyncSession, opens: str | None = None, **value: str) -> None:
     """The first statement of every session below: what it may read (`opens`, the one GUC its
     row level security policies ask for) and, in the same round trip, its statement timeout.
 
-    Said through the driver rather than as a compiled `text()`, because it runs before every
-    unit of work this process does and SQLAlchemy's own work on it cost more than the round
-    trip. `opens` is always a literal of this module, written out in full so that the census of
-    these GUCs finds it (`tests/rls_test.py`); its value travels as a parameter.
+    `opens` is always a literal of this module, written out in full so that the census of these
+    GUCs finds it (`tests/rls_test.py`); its value, where it has one, is the parameter `:value`.
+    Asked of the connection rather than the session, which leaves out the ORM's part of the work
+    on a statement that runs before every unit of work this process does.
     """
-    bound = "set_config('statement_timeout', %s, true)"
-    said = bound if opens is None else f"{opens}, {bound}"
-    await session.run_sync(_say, f"SELECT {said}", (*values, str(_statement_timeout_ms_value())))
+    bound = "set_config('statement_timeout', :stmt_timeout_ms, true)"
+    values = {**value, "stmt_timeout_ms": str(_statement_timeout_ms_value())}
+    if opens is None:
+        await session.run_sync(_say, text(f"SELECT {bound}"), values)
+    else:
+        await session.run_sync(_say, text(f"SELECT {opens}, {bound}"), values)
 
 
-def _say(session: Session, statement: str, values: tuple[str, ...]) -> None:
-    session.connection().exec_driver_sql(statement, values).close()
+def _say(session: Session, statement: TextClause, values: dict[str, str]) -> None:
+    session.connection().execute(statement, values).close()
 
 
 # --- Migration connection timeouts --------------------------------------------------
@@ -669,7 +672,7 @@ async def tenant_session(tenant_id: UUID) -> AsyncIterator[AsyncSession]:
     too, so a rolled-back transaction can never be joined by a later caller.
     """
     async with _transaction() as session:
-        await _declare(session, "set_config('app.tenant_id', %s, true)", str(tenant_id))
+        await _declare(session, "set_config('app.tenant_id', :value, true)", value=str(tenant_id))
         # Which client a committed change belongs to, for its live note (D-774). The same
         # value as the GUC above, so a note can only ever name the tenant RLS wrote under.
         session.info[LIVE_TENANT_INFO_KEY] = tenant_id
@@ -802,7 +805,7 @@ async def user_session(user_id: UUID) -> AsyncIterator[AsyncSession]:
     request's identity into the next.
     """
     async with _transaction() as session:
-        await _declare(session, "set_config('app.user_id', %s, true)", str(user_id))
+        await _declare(session, "set_config('app.user_id', :value, true)", value=str(user_id))
         yield session
 
 
@@ -819,7 +822,7 @@ async def invite_session(token_hash: str) -> AsyncIterator[AsyncSession]:
     afterwards under `tenant_session`, once the tenant is known.
     """
     async with _transaction() as session:
-        await _declare(session, "set_config('app.invite_hash', %s, true)", token_hash)
+        await _declare(session, "set_config('app.invite_hash', :value, true)", value=token_hash)
         yield session
 
 
@@ -834,7 +837,9 @@ async def invited_address_session(address: str) -> AsyncIterator[AsyncSession]:
     """
     async with _transaction() as session:
         await _declare(
-            session, "set_config('app.invited_address', %s, true)", address.strip().lower()
+            session,
+            "set_config('app.invited_address', :value, true)",
+            value=address.strip().lower(),
         )
         yield session
 
@@ -849,7 +854,9 @@ async def ingest_config_session(webhook_id: UUID) -> AsyncIterator[AsyncSession]
     (migration d41f88a2c6e9).
     """
     async with _transaction() as session:
-        await _declare(session, "set_config('app.ingest_webhook_id', %s, true)", str(webhook_id))
+        await _declare(
+            session, "set_config('app.ingest_webhook_id', :value, true)", value=str(webhook_id)
+        )
         yield session
 
 
@@ -864,7 +871,9 @@ async def api_key_session(secret_sha256: str) -> AsyncIterator[AsyncSession]:
     revocation) happens under the owning tenant's `tenant_session`.
     """
     async with _transaction() as session:
-        await _declare(session, "set_config('app.api_key_sha256', %s, true)", secret_sha256)
+        await _declare(
+            session, "set_config('app.api_key_sha256', :value, true)", value=secret_sha256
+        )
         yield session
 
 
@@ -879,7 +888,7 @@ async def whatsapp_waba_session(waba_id: str) -> AsyncIterator[AsyncSession]:
     tenant's own `tenant_session`.
     """
     async with _transaction() as session:
-        await _declare(session, "set_config('app.whatsapp_waba_id', %s, true)", waba_id)
+        await _declare(session, "set_config('app.whatsapp_waba_id', :value, true)", value=waba_id)
         yield session
 
 
@@ -892,7 +901,7 @@ async def dialled_number_session(e164: str) -> AsyncIterator[AsyncSession]:
     phone company's own statement of the call was checked.
     """
     async with _transaction() as session:
-        await _declare(session, "set_config('app.dialled_number', %s, true)", e164)
+        await _declare(session, "set_config('app.dialled_number', :value, true)", value=e164)
         yield session
 
 
@@ -913,7 +922,7 @@ async def voice_call_session(key: str) -> AsyncIterator[AsyncSession]:
     """Read-only view of the ONE call of our own loop that `key` names: our id for it, or the
     phone company's (D-1097). It resolves the tenant; the work is done under that tenant."""
     async with _transaction() as session:
-        await _declare(session, "set_config('app.voice_call_key', %s, true)", key)
+        await _declare(session, "set_config('app.voice_call_key', :value, true)", value=key)
         yield session
 
 
@@ -948,7 +957,9 @@ async def credentials_to_user(session: AsyncSession, user_id: UUID) -> None:
     """Turn a `credential_session` into that person's `user_session`, inside one transaction
     (`authn/sessions.verify_session_then`). The credential store closes in the statement that
     opens the memberships, so no statement ever sees both."""
-    await _turn_from_credentials(session, "set_config('app.user_id', %s, true)", str(user_id))
+    await _turn_from_credentials(
+        session, "set_config('app.user_id', :value, true)", value=str(user_id)
+    )
 
 
 async def credentials_to_admin(session: AsyncSession) -> None:
@@ -957,8 +968,8 @@ async def credentials_to_admin(session: AsyncSession) -> None:
     await _turn_from_credentials(session, "set_config('app.admin', 'on', true)")
 
 
-async def _turn_from_credentials(session: AsyncSession, opens: str, *values: str) -> None:
-    await session.run_sync(_say, f"SELECT set_config('app.auth', '', true), {opens}", values)
+async def _turn_from_credentials(session: AsyncSession, opens: str, **value: str) -> None:
+    await session.run_sync(_say, text(f"SELECT set_config('app.auth', '', true), {opens}"), value)
 
 
 @asynccontextmanager
