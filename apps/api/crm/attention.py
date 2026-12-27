@@ -38,7 +38,7 @@ from whyb_shared.extraction import owner_step
 from apps.api.agents.call_outcomes import CALL_OUTCOMES_SQL, outcome_lead_move
 from apps.api.agents.service import CLIENT_NUMBER_UNAVAILABLE_RULE, NEEDS_A_NUMBER_RULES
 from apps.api.agents.where_it_works import AGENT_REF_COLUMN, engine_of_ref
-from apps.api.billing.display import display_inr
+from apps.api.billing.display import display_count, display_inr
 from apps.api.billing.dispute_hold import DISPUTE_HOLD_REASON
 from apps.api.billing.plans import IST
 from apps.api.billing.service import low_balance_line
@@ -79,7 +79,6 @@ from apps.api.compliance.trial_access import (
     TRIAL_REFUSALS,
 )
 from apps.api.core.logging import get_logger
-from apps.api.core.owner_text import counted
 from apps.api.crm import cut_short_people
 from apps.api.crm.cut_short import party_sql
 from apps.api.crm.cut_short_people import WAITING_OTHERS_SQL
@@ -673,15 +672,22 @@ async def stalled_campaigns(
     ).all()
     items: list[AttentionItem] = []
     for campaign_id, name, status, updated_at, pending, blocked, _matched in rows:
+        # Whole sentences, one for one and one for many: the Telugu screens know them as written.
         if status == "paused":
-            detail = f"Paused with {counted(pending, 'person', 'people')} still to call."
-        else:
             detail = (
-                "Running, but nobody is left to call: "
-                f"{counted(blocked, 'number is', 'numbers are')} on the do-not-call list."
-                if blocked
-                else "Running, but everyone on the list has been tried."
+                "Paused with 1 person still to call."
+                if pending == 1
+                else f"Paused with {display_count(pending)} people still to call."
             )
+        elif blocked:
+            detail = (
+                "Running, but nobody is left to call: 1 number is on the do-not-call list."
+                if blocked == 1
+                else f"Running, but nobody is left to call: {display_count(blocked)} numbers are "
+                "on the do-not-call list."
+            )
+        else:
+            detail = "Running, but everyone on the list has been tried."
         items.append(
             AttentionItem(
                 kind="campaign_stalled",
