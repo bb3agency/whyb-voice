@@ -60,6 +60,7 @@ from apps.api.copilot.actions import (
 from apps.api.copilot.sanitize import strip_invisible
 from apps.api.copilot.set_actions import DialConsent, addable_campaign
 from apps.api.core.errors import ProblemError
+from apps.api.core.owner_text import counted
 from apps.api.db.ownership import assert_visible
 from apps.api.ingest.service import normalize_phone
 
@@ -271,7 +272,7 @@ def _setting_words(column: str, value: Any, agent_names: Mapping[str, str]) -> s
     if column == "agent_id":
         return f"agent “{agent_names.get(str(value), 'unknown')}”"
     if column == "concurrency":
-        return f"{value} call(s) at once"
+        return f"{counted(int(value), 'call')} at once"
     if column == "calling_hours":
         return f"calls {_hours_words(value)}"
     return f"no answer: {_retry_words(value)}"
@@ -589,8 +590,9 @@ async def _plan_stop(session: AsyncSession, actor: ToolActor, args: Mapping[str,
         object_id=str(parsed.campaign_id),
         title="Stop this campaign",
         summary=(
-            f"End “{name}”: the {left} people not yet called will not be, its repeat ends and "
-            "the call-backs it promised are called off. A call already ringing finishes."
+            f"End “{name}”: the {counted(left, 'person', 'people')} not yet called will not be "
+            "called, its repeat ends and the call-backs it promised are called "
+            "off. A call already ringing finishes."
         ),
         current=status,
         proposed="stopped",
@@ -659,7 +661,8 @@ async def _plan_delete(session: AsyncSession, actor: ToolActor, args: Mapping[st
         object_id=str(parsed.campaign_id),
         title="Delete this draft campaign",
         summary=(
-            f"Delete the draft “{name}” and its list of {contacts} people. A draft that "
+            f"Delete the draft “{name}” and its list of {counted(contacts, 'person', 'people')}. A "
+            "draft that "
             "already called anyone cannot be deleted; archive it instead."
         ),
         current="draft",
@@ -943,9 +946,10 @@ async def _plan_add(session: AsyncSession, actor: ToolActor, args: Mapping[str, 
     more = f" and {len(usable) - 5} more" if len(usable) > 5 else ""
     return Plan(
         object_id=str(parsed.campaign_id),
-        title=f"Add {len(usable)} people to “{name}”",
+        title=f"Add {counted(len(usable), 'person', 'people')} to “{name}”",
         summary=(
-            f"Add {len(usable)} people from your list to “{name}”: {shown}{more}. Numbers "
+            f"Add {counted(len(usable), 'person', 'people')} from your list to “{name}”: "
+            f"{shown}{more}. Numbers "
             "already on it, outside India or not valid are left out. "
             + _CALLED_WHEN.get(status, "")
         ),
@@ -1092,7 +1096,7 @@ async def _plan_remove(session: AsyncSession, actor: ToolActor, args: Mapping[st
     more = f" and {len(rows) - 5} more" if len(rows) > 5 else ""
     return Plan(
         object_id=str(parsed.campaign_id),
-        title=f"Take {len(rows)} people off “{name}”",
+        title=f"Take {counted(len(rows), 'person', 'people')} off “{name}”",
         summary=f"Take {shown}{more} off “{name}” before it calls them.",
         current=None,
         proposed="Taken off:\n" + "\n".join(on_card(r[1], r[2]) for r in rows),

@@ -71,6 +71,7 @@ from apps.api.copilot.step_results import ResultRow
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import counted
 from apps.api.core.rbac import Permission, role_has
 from apps.api.crm import lead_search
 from apps.api.crm import lens as crm_lens
@@ -740,7 +741,7 @@ async def _leads_search(
         (
             ResultRow(
                 title=lead.name or "No name",
-                subtitle=f"{stage_name(lead.status, stages)} · {lead.call_count} call(s)",
+                subtitle=f"{stage_name(lead.status, stages)} · {counted(lead.call_count, 'call')}",
                 href=f"/c/{{slug}}/leads/{lead.id}",
             )
             for lead in page.items

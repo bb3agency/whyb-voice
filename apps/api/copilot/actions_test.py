@@ -463,7 +463,7 @@ async def test_creating_a_draft_agent_runs_at_once_and_the_agent_meets_the_compl
     # THE RECEIPT SAYS WHETHER IT CAN BE TAKEN BACK, and for a draft the honest answer is
     # yes-and-here-is-how. The panel offers an Undo for a field fill and not for this, so
     # the sentence is the only thing telling somebody what they can do next.
-    assert "draft reaches no caller" in action.reversal
+    assert "It reaches no caller" in action.reversal
 
     agent = await _agent_row(tenant_id, "Raghava outbound")
     assert agent["status"] == "draft"

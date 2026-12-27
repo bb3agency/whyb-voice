@@ -39,6 +39,7 @@ from apps.api.copilot.actions import ToolActor, WriteRefusedError, parse_args
 from apps.api.copilot.id_kinds import unread_id
 from apps.api.copilot.sanitize import strip_invisible
 from apps.api.core.errors import ProblemError
+from apps.api.core.owner_text import counted
 from apps.api.crm import lens as crm_lens
 from apps.api.crm import service as crm_service
 from apps.api.crm.lead_definition import stage_name
@@ -89,7 +90,7 @@ async def chosen_leads(session: AsyncSession, args: Mapping[str, Any]) -> tuple[
                 "are not leads",
                 plain="Some of those aren't leads in this account, so nothing changed.",
             )
-        return list(targets.ids), f"the {len(targets.ids)} leads you chose"
+        return list(targets.ids), f"the {counted(len(targets.ids), 'lead')} you chose"
     if raw_lens is None:
         raise WriteRefusedError(
             "say which leads: pass `lens` (the filters from leads_find) or `lead_ids`"
@@ -187,7 +188,7 @@ async def dial_estimate(
     return plans.Estimate(
         inr=total,
         note=(
-            f"At most: {calls} answered call(s) of about {display_decimal(per_call)} min "
+            f"At most: {counted(calls, 'answered call')} of about {display_decimal(per_call)} min "
             f"at {exact_inr(rate)}/min. "
             "Calls nobody answers cost less."
         ),
@@ -240,7 +241,7 @@ async def _prepare_bulk(
     return plans.Prepared(
         targets=targets,
         lens_text=lens_text,
-        title=f"Change {len(targets)} leads",
+        title=f"Change {counted(len(targets), 'lead')}",
         why=why,
         change={
             "action": change.action,
@@ -389,7 +390,7 @@ async def _prepare_add(
     return plans.Prepared(
         targets=targets,
         lens_text=lens_text,
-        title=f"Add {len(targets)} leads to “{name}”",
+        title=f"Add {counted(len(targets), 'lead')} to “{name}”",
         why=f"Add them to the call list of “{name}”{calling}",
         change={"campaign_id": str(change.campaign_id)},
     )
@@ -532,7 +533,7 @@ async def _prepare_callbacks(
     return plans.Prepared(
         targets=targets,
         lens_text=lens_text,
-        title=f"Call back {len(targets)} leads",
+        title=f"Call back {counted(len(targets), 'lead')}",
         why="Book an automatic call-back for each",
         change={
             "at": when.isoformat(),
@@ -691,7 +692,7 @@ async def _prepare_dial(
     return plans.Prepared(
         targets=targets,
         lens_text=lens_text,
-        title=f"Call {len(targets)} leads",
+        title=f"Call {counted(len(targets), 'lead')}",
         why=f"“{agent_name}” calls each one, as a campaign, inside calling hours",
         change={
             "agent_id": str(change.agent_id),

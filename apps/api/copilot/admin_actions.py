@@ -50,6 +50,7 @@ from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.loadshed import set_platform_status
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import counted
 from apps.api.core.rbac import Permission, role_has
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
@@ -690,8 +691,9 @@ async def _plan_voice_curation(
         object_id=parsed.voice_id,
         title="Change whether clients may choose this voice",
         summary=(
-            f"Set “{label}” to {parsed.state} for every client. {using} agent(s) "
-            "use it now and keep it; only the picker changes."
+            f"Set “{label}” to {parsed.state} for every client. "
+            f"{counted(using, 'agent uses it now and keeps', 'agents use it now and keep')} it; "
+            "only the picker changes."
         ),
         current=row.state,
         proposed=parsed.state,

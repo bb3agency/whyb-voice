@@ -295,7 +295,7 @@ async def _execute_second_reading(
     if reading.disclosure is not None:
         lines.append(reading.disclosure)  # G-6: a fallback is always disclosed.
     if not reading.metered:
-        lines.append("This one did not use any of your AI allowance.")
+        lines.append("This one did not use any of your AI help.")
     return Executed(
         applied=True,
         detail="\n\n".join(lines),

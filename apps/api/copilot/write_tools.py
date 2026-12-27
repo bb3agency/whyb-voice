@@ -284,7 +284,7 @@ def _signing_key() -> bytes:
         env_var="IMPERSONATION_GRANT_SECRET",
         purpose="copilot write proposals",
         code="copilot_proposals_not_configured",
-        title="The assistant cannot propose changes",
+        title="Pip cannot propose changes",
         local_fallback=f"whyb-local-dev-impersonation-grant-key:{settings.app_env}",
         app_env=settings.app_env,
     )
@@ -1660,7 +1660,7 @@ def _verify(token: str, *, actor: ToolActor) -> _VerifiedProposal:
         raise _refused(
             "copilot_proposal_invalid",
             "This suggestion is no longer valid.",
-            "Ask the assistant again — nothing has been changed.",
+            "Ask Pip again. Nothing has been changed.",
         ) from exc
 
     tool = _BY_NAME.get(str(claims.get("tool")))
@@ -1672,8 +1672,8 @@ def _verify(token: str, *, actor: ToolActor) -> _VerifiedProposal:
         # Same body as an unknown tool, deliberately — see `_refused`.
         raise _refused(
             "copilot_proposal_invalid",
-            "This suggestion refers to something the assistant can no longer do.",
-            "Ask the assistant again — nothing has been changed.",
+            "This suggestion refers to something Pip can no longer do.",
+            "Ask Pip again. Nothing has been changed.",
         )
     if str(claims["sub"]) != str(actor.tenant_id):
         # Hard rule 1, in front of RLS rather than instead of it. Ids only, and warned
@@ -1686,21 +1686,21 @@ def _verify(token: str, *, actor: ToolActor) -> _VerifiedProposal:
         raise _refused(
             "copilot_proposal_invalid",
             "This suggestion was made for a different account.",
-            "Ask the assistant again from this account.",
+            "Ask Pip again from this account.",
         )
     actor_claim = claims.get(ACTOR_CLAIM)
     if not isinstance(actor_claim, dict) or str(actor_claim.get("sub")) != str(actor.user_id):
         raise _refused(
             "copilot_proposal_invalid",
             "This suggestion was made for someone else.",
-            "Ask the assistant yourself — nothing has been changed.",
+            "Ask Pip yourself. Nothing has been changed.",
         )
     args = claims.get("args")
     if not isinstance(args, dict):  # pragma: no cover - `require` already demands it
         raise _refused(
             "copilot_proposal_invalid",
             "This suggestion is no longer valid.",
-            "Ask the assistant again — nothing has been changed.",
+            "Ask Pip again. Nothing has been changed.",
         )
     return _VerifiedProposal(
         tool=tool, jti=str(claims["jti"]), args=args, object_id=str(claims.get("obj", ""))
@@ -2187,7 +2187,7 @@ def _approval_refused(code: str, detail: str) -> ProblemError:
         code=code,
         title="That approval could not be used",
         detail=detail,
-        remediation="Ask the assistant again — nothing has been changed.",
+        remediation="Ask Pip again. Nothing has been changed.",
     )
 
 
@@ -2214,7 +2214,7 @@ async def _pending_for(
     if tool is None:
         raise _approval_refused(
             "copilot_approval_unknown_tool",
-            "This approval refers to something the assistant can no longer do.",
+            "This approval refers to something Pip can no longer do.",
         )
     return row, tool
 

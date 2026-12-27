@@ -880,14 +880,10 @@ def assert_screen_fits(block: str) -> None:
         kind="validation",
         code="copilot_screen_too_large",
         title="This screen is too large to ask about",
-        detail=(
-            "The description of this screen is bigger than the assistant accepts, so the "
-            "question was not sent."
-        ),
+        detail="This screen holds more than the assistant can read, so your question was not sent.",
         remediation=(
-            "Declare fewer fields for this screen, or shorter option lists — the ceiling "
-            "is sized well above any form in this console, so this is a bug in the screen's "
-            "own declaration."
+            "Ask from another screen, like your dashboard. The fault is on our side: tell us "
+            "which screen it was."
         ),
     )
 

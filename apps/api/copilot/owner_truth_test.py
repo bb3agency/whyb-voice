@@ -417,7 +417,7 @@ async def test_a_message_waiting_for_a_release_is_not_the_cause() -> None:
     assert held["outbox"].status == "ok"
     stuck = await _platform(waiting=True)
     assert stuck["outbox"].status == "problem"
-    assert stuck["outbox"].detail.startswith("1 message(s)")
+    assert stuck["outbox"].detail.startswith("1 message has")
 
 
 async def test_only_the_engine_in_use_can_be_the_failing_one() -> None:

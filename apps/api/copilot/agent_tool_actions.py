@@ -50,6 +50,7 @@ from apps.api.copilot.actions import (
 )
 from apps.api.copilot.sanitize import strip_invisible
 from apps.api.core.errors import ProblemError
+from apps.api.core.owner_text import counted
 from apps.api.db.ownership import assert_visible
 
 _ID: Final[dict[str, Any]] = {"type": "string", "description": "The agent's id, never invented."}
@@ -624,7 +625,8 @@ async def _execute_switch(
         return Executed(
             applied=True,
             detail=(
-                f"Switched on for {len(spread.changed)} more agent(s), and new ones start with it."
+                f"Switched on for {counted(len(spread.changed), 'more agent')}, and new ones "
+                "start with it."
                 if parsed.enabled
                 else "New agents no longer start with it."
             )
@@ -857,7 +859,10 @@ async def _execute_keep(
     changed = sum(1 for w in done.written if w.changed)
     return Executed(
         applied=True,
-        detail=f"Kept {len(done.kept)} detail(s); {changed} campaign(s) or line(s) changed.",
+        detail=(
+            f"Kept {counted(len(done.kept), 'detail')}. "
+            f"{counted(changed, 'campaign or line', 'campaigns and lines')} changed."
+        ),
         audit_summary={
             "field_keys": [f.key for f in done.kept],
             "jobs": [f"{w.kind}:{w.job_id}" for w in done.written],
@@ -942,7 +947,10 @@ async def _execute_reset(
     changed = sum(1 for w in done.written if w.changed)
     return Executed(
         applied=changed > 0,
-        detail=f"{changed} campaign(s) or line(s) now note the standard lead details.",
+        detail=(
+            f"{counted(changed, 'campaign or line now notes', 'campaigns and lines now note')} "
+            "the standard lead details."
+        ),
         audit_summary={
             "jobs": [f"{w.kind}:{w.job_id}" for w in done.written],
             "field_keys": [f.key for f in done.fields],

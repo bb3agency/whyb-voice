@@ -81,6 +81,7 @@ from apps.api.copilot.actions import (
 from apps.api.copilot.agent_actions import HOLDER_REFUSED_WORDS
 from apps.api.copilot.sanitize import strip_invisible
 from apps.api.core.errors import ProblemError
+from apps.api.core.owner_text import counted
 from apps.api.db.ownership import assert_visible
 from apps.api.kb.service import lock_tenant_knowledge
 
@@ -973,7 +974,7 @@ async def _execute_handover(
     )
     return Executed(
         applied=True,
-        detail=f"The hand-over list is saved with {len(members)} person(s).",
+        detail=f"The hand-over list is saved with {counted(len(members), 'person', 'people')}.",
         audit_summary={"enabled": bool(args["enabled"]), "members": len(members)},
     )
 

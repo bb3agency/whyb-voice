@@ -44,6 +44,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.copilot.screens import CLIENT_SCREENS, where_is
 from apps.api.copilot.tools import ReadTool, ToolContext, _clean, ist_stamp
+from apps.api.core.owner_text import counted
 
 log = logging.getLogger(__name__)
 
@@ -236,6 +237,11 @@ async def _agent_row(session: AsyncSession, agent_id: UUID) -> Mapping[str, Any]
         .first()
     )
     return None if row is None else dict(row)
+
+
+_UNUSED_ONE: Final = "saved file or link is"
+_UNUSED_MANY: Final = "saved files or links are"
+_ASKED_MANY: Final = "questions callers asked are"
 
 
 def _named(row: Mapping[str, Any]) -> str:
@@ -1070,7 +1076,7 @@ async def diagnose_knowledge(
                 "kb_sources",
                 fix=screen_fix("Add knowledge", "Knowledge"),
             )
-        return ok("added", label, f"{len(sources)} item(s) on file.", "kb_sources")
+        return ok("added", label, f"{counted(len(sources), 'item')} on file.", "kb_sources")
 
     async def published() -> Check:
         label = "It has been approved"
@@ -1099,7 +1105,7 @@ async def diagnose_knowledge(
             return problem(
                 "states",
                 label,
-                f"{total} item(s) need attention.",
+                f"{counted(total, 'item needs', 'items need')} attention.",
                 *[item.ref for item in stuck],
                 fix=screen_fix("Fix them", "Knowledge"),
             )
@@ -1116,7 +1122,7 @@ async def diagnose_knowledge(
             return problem(
                 "states",
                 label,
-                f"{busy} item(s) are still being prepared.",
+                f"{counted(busy, 'item is', 'items are')} still being prepared.",
                 *[item.ref for item in reading],
             )
         return ok("states", label, "Nothing stuck.", "kb_sources")
@@ -1129,7 +1135,7 @@ async def diagnose_knowledge(
             return problem(
                 "delivered",
                 label,
-                f"{len(opaque)} saved file(s) or link(s) are not used by agents yet.",
+                f"{counted(len(opaque), _UNUSED_ONE, _UNUSED_MANY)} not used by agents yet.",
                 *[f"source_id {s['id']}" for s in opaque],
                 fix=screen_fix("See them", "Knowledge"),
             )
@@ -1144,7 +1150,8 @@ async def diagnose_knowledge(
             return problem(
                 "gaps",
                 label,
-                f"{found.open_count} question(s) callers asked are not in it yet.",
+                f"{counted(found.open_count, 'question callers asked is', _ASKED_MANY)} "
+                "not in it yet.",
                 *[f"question {q.key}" for q in found.items],
                 fix=ask_fix("Answer them", "What questions does my agent need answered?"),
             )
@@ -1374,7 +1381,7 @@ async def platform_checks(session: AsyncSession, tenant_id: UUID) -> list[Check]
             return problem(
                 "vendor",
                 label,
-                f"{errors} failed request(s) in 15 minutes.",
+                f"{counted(errors, 'failed request')} in 15 minutes.",
                 "platform_engine_health",
             )
         return ok("vendor", label, "No failures in 15 minutes.", "platform_engine_health")
@@ -1386,7 +1393,8 @@ async def platform_checks(session: AsyncSession, tenant_id: UUID) -> list[Check]
             return problem(
                 "outbox",
                 label,
-                f"{stuck} message(s) have waited longer than every retry takes.",
+                f"{counted(stuck, 'message has', 'messages have')} waited longer than every "
+                "retry takes.",
                 "outbox_messages",
             )
         return ok("outbox", label, "Nothing is stuck.", "outbox_messages")
