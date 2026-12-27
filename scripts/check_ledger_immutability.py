@@ -384,6 +384,12 @@ def check_sources(root: Path | None = None, dirs: tuple[str, ...] | None = None)
 # --- 3: the database actually blocks ------------------------------------------
 
 
+#: A function that only WRITES the words (`RAISE NOTICE 'would RAISE EXCEPTION'`, a comment)
+#: refuses nothing, so comments and quoted text are taken out before the words are looked for.
+_NOT_CODE = re.compile(r"--[^\n]*|/\*.*?\*/|'(?:[^']|'')*'", re.DOTALL)
+_RAISES = re.compile(r"\bRAISE\s+EXCEPTION\b", re.IGNORECASE)
+
+
 @dataclass(frozen=True)
 class TriggerFacts:
     """One non-internal trigger, reduced to what "does it block?" depends on."""
@@ -420,7 +426,7 @@ class TriggerFacts:
             # emits. A guarantee a SET can switch off is not a guarantee.
             always=enabled == "A",
             function=fn,
-            raises="RAISE EXCEPTION" in (src or "").upper(),
+            raises=_RAISES.search(_NOT_CODE.sub(" ", src or "")) is not None,
         )
 
 

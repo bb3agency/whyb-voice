@@ -7,7 +7,8 @@ that CLAIMS to have created a policy:
    policy or is listed in `RLS_EXEMPT_TENANT_COLUMNS` with a reason;
 2. the policy EXPRESSIONS reference the tenant GUC — `USING (true)` is a policy that
    exists and isolates nothing, and so is a `WITH CHECK (true)` that lets a tenant
-   write rows into another tenant;
+   write rows into another tenant; and every arm of them is KEYED on one of our settings
+   (`open_arms`), because `<guc> IS NOT NULL` names the setting and isolates nothing;
 3. no OTHER policy on a tenant table opens it back up (policies are OR'd: one extra
    permissive `USING (true)` defeats every careful policy next to it);
 4. the exemption list itself stays honest — every entry must still name a real TABLE
@@ -98,6 +99,23 @@ _GUC_IS_NULL = re.compile(
 #: from `_GUC_IS_NULL` by the absent `app.` prefix and by requiring only whitespace between
 #: the name and the test, which the GUC form (closing parens and casts) can never satisfy.
 _TENANT_COLUMN_IS_NULL = re.compile(r"(?<!\.)\btenant_id\s+IS\s+NULL", re.IGNORECASE)
+#: What one arm of a policy may rest on, in Postgres's own stored spelling once the `::text`
+#: casts are gone: a column equal to a setting of ours, a setting that is on, the tenant
+#: setting unset (a platform read), or a row that belongs to no tenant. An arm resting on
+#: none of these is open to every session, however often it names the setting.
+_SETTING = r"\(?NULLIF\(current_setting\('app\.(\w+)',\s*true\),\s*''\)\)?(?:::uuid)?"
+_KEYED_COLUMN = re.compile(rf"\(?([\w.]+|lower\(btrim\(\w+\)\))\)?\s*=\s*{_SETTING}")
+_ARM_FORMS = (
+    re.compile(r"\(?current_setting\('app\.\w+',\s*true\)\s*=\s*'on'\)?"),
+    re.compile(rf"{_SETTING}\s+IS\s+NULL"),
+    re.compile(r"tenant_id\s+IS\s+NULL"),
+    re.compile(
+        rf"\w+ IN \(\s*SELECT\b.*\bWHERE \([\w.]+ = {_SETTING}\)\)", re.IGNORECASE | re.DOTALL
+    ),
+)
+#: The columns the tenant setting itself may be compared with: the owner of the row, and the
+#: tenant root's own id.
+_TENANT_KEYS = ("tenant_id", "id")
 # An exemption is an argument, not a checkbox: short strings like "n/a" or "legacy"
 # are how an exemption list rots into a hiding place.
 MIN_EXEMPTION_REASON = 40
@@ -187,6 +205,56 @@ _POLICY_SQL = text(
     "FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid "
     "JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public'"
 )
+
+
+def _split(expression: str, word: str) -> list[str]:
+    """The operands of `word` at the outermost level, outer brackets taken off."""
+    text_ = expression.strip()
+    while text_.startswith("(") and _closes_at(text_, 0) == len(text_) - 1:
+        text_ = text_[1:-1].strip()
+    parts, depth, start, index = [], 0, 0, 0
+    joint = f" {word} "
+    while index < len(text_):
+        depth += {"(": 1, ")": -1}.get(text_[index], 0)
+        if depth == 0 and text_.startswith(joint, index):
+            parts.append(text_[start:index])
+            index = start = index + len(joint)
+            continue
+        index += 1
+    return [part.strip() for part in [*parts, text_[start:]]]
+
+
+def _closes_at(text_: str, opening: int) -> int:
+    depth = 0
+    for index in range(opening, len(text_)):
+        depth += {"(": 1, ")": -1}.get(text_[index], 0)
+        if depth == 0:
+            return index
+    return -1
+
+
+def _is_keyed(expression: str) -> bool:
+    either = _split(expression, "OR")
+    if len(either) > 1:
+        return all(_is_keyed(arm) for arm in either)
+    both = _split(either[0], "AND")
+    if len(both) > 1:
+        return any(_is_keyed(condition) for condition in both)
+    keyed = _KEYED_COLUMN.fullmatch(both[0])
+    if keyed is not None:
+        column, setting = keyed.group(1), keyed.group(2)
+        return setting != "tenant_id" or column in _TENANT_KEYS
+    return any(form.fullmatch(both[0]) for form in _ARM_FORMS)
+
+
+def open_arms(expression: str) -> list[str]:
+    """The arms of a policy expression that nothing of ours keys.
+
+    Naming the setting is not being keyed on it: `<guc> IS NOT NULL`, `<guc> = <guc>`,
+    `tenant_id <> <guc>` and `tenant_id = <guc> OR true` all name it and all hand one tenant
+    another's rows."""
+    plain = re.sub(r"::(text|character varying)\b", "", " ".join(expression.split()))
+    return [arm for arm in _split(plain, "OR") if not _is_keyed(arm)]
 
 
 @dataclass(frozen=True)
@@ -410,6 +478,17 @@ def _check_isolated(table: str, policies: list[PolicyFacts], failures: list[str]
                 f"{table}: policy {candidate.name} WITH CHECK does not read {TENANT_GUC} "
                 f"— a tenant can write rows it cannot read ({candidate.with_check})"
             )
+        for clause, expression in (
+            ("USING", candidate.using),
+            ("WITH CHECK", candidate.with_check),
+        ):
+            if expression is None or not candidate.reads_guc(expression):
+                continue
+            for arm in open_arms(expression):
+                failures.append(
+                    f"{table}: policy {candidate.name} {clause} names {TENANT_GUC} and is not "
+                    f"keyed on it — every tenant passes this arm ({arm})"
+                )
 
 
 def _check_untenanted_write(table: str, policies: list[PolicyFacts], failures: list[str]) -> None:
