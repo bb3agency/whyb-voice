@@ -53,6 +53,7 @@ function drainProblem(drain: string): string | null {
 /** What the API refuses too (`apps/api/ops/maintenance.py`): the shortest window, and how far ahead one may be. */
 const SHORTEST_MIN = 5;
 const FURTHEST_DAYS = 90;
+const LONGEST_HOURS = 24;
 
 /** What is still missing from the window's times, or null. `opens`: its start is being chosen now. */
 export function timesProblem(starts: string | null, ends: string | null, opens: boolean): string | null {
@@ -62,7 +63,11 @@ export function timesProblem(starts: string | null, ends: string | null, opens: 
   if (opens && start - Date.now() > FURTHEST_DAYS * 86_400_000) return `Open it within ${FURTHEST_DAYS} days.`;
   if (ends === null) return "Choose when it ends.";
   if (Date.parse(ends) <= start) return "It must end after it opens.";
-  return Date.parse(ends) - start < SHORTEST_MIN * 60_000 ? `Give it at least ${SHORTEST_MIN} minutes.` : null;
+  if (Date.parse(ends) - start < SHORTEST_MIN * 60_000) return `Give it at least ${SHORTEST_MIN} minutes.`;
+  // An open window is measured from now, so one that runs over can be given another day.
+  return Date.parse(ends) - (opens ? start : Math.max(start, Date.now())) > LONGEST_HOURS * 3_600_000
+    ? `At most ${LONGEST_HOURS} hours: every client is locked out until it ends. Check the day it ends.`
+    : null;
 }
 
 /** The draft keeps the drain as text (what `windowDraft` compares); the field works in numbers. */

@@ -157,6 +157,11 @@ def advance_notice_lead() -> timedelta:
 #: longer than one drain probe and shorter than any real maintenance.
 MIN_WINDOW = timedelta(minutes=5)
 
+#: The longest a window may still have to run when it is saved, from its start or, once begun, from
+#: now. Every client is locked out and every outgoing call waits until it ends, and the day box
+#: offers next week beside tomorrow. An open one that needs longer is given more, a day at a time.
+MAX_WINDOW = timedelta(hours=24)
+
 #: The furthest ahead a window may be scheduled. A year-out window is a row nobody will
 #: remember, sitting in the singleton slot and blocking every real one.
 MAX_LEAD_TIME = timedelta(days=90)
@@ -343,8 +348,24 @@ def _refuse_too_short(*, starts_at: datetime, ends_at: datetime) -> None:
         )
 
 
+def _refuse_too_long(*, begins_at: datetime, ends_at: datetime) -> None:
+    if ends_at - begins_at > MAX_WINDOW:
+        hours = int(MAX_WINDOW.total_seconds() // 3600)
+        raise ProblemError(
+            kind="validation",
+            code="maintenance_window_too_long",
+            title="The window is too long",
+            detail=(
+                f"A window lasts at most {hours} hours. Clients are locked out and no outgoing "
+                "call is made until it ends."
+            ),
+            remediation="Check the day it ends. If the work runs over, make the window longer "
+            "then.",
+        )
+
+
 def _validate_span(*, starts_at: datetime, ends_at: datetime, now: datetime) -> None:
-    """The four refusals a schedule can earn, each with a sentence an operator can act on.
+    """The refusals a schedule can earn, each with a sentence an operator can act on.
 
     Raised rather than returned because there is no partial answer: a window with a bad
     span is not a window. The CHECK constraint holds `ends_at > starts_at` too; this is
@@ -363,6 +384,7 @@ def _validate_span(*, starts_at: datetime, ends_at: datetime, now: datetime) -> 
             ),
         )
     _refuse_too_short(starts_at=starts_at, ends_at=ends_at)
+    _refuse_too_long(begins_at=starts_at, ends_at=ends_at)
     if starts_at - now > MAX_LEAD_TIME:
         raise ProblemError(
             kind="validation",
@@ -494,6 +516,9 @@ async def amend_window(
             _validate_span(starts_at=new_start, ends_at=new_end, now=now)
         elif ends_at is not None:
             _refuse_too_short(starts_at=new_start, ends_at=new_end)
+            _refuse_too_long(begins_at=new_start, ends_at=new_end)
+    elif ends_at is not None:
+        _refuse_too_long(begins_at=max(new_start, now), ends_at=new_end)
 
     client_visible = (
         (reason is not None and reason != window.reason)
