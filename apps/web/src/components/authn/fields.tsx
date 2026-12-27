@@ -11,7 +11,7 @@
 import Link from "next/link";
 import { useCallback, useLayoutEffect, useRef, type ChangeEvent, type ReactNode } from "react";
 
-import { Check, CircleAlert } from "lucide-react";
+import { Check } from "lucide-react";
 
 import { Field } from "@/components/arc/field";
 import type { FormValidation } from "@/components/formValidation";

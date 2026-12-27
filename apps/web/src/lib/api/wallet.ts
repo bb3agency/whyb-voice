@@ -34,7 +34,8 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import { formatINR, formatIST } from "@/components/ui";
+import { formatIST } from "@/lib/istTime";
+import { formatINR } from "@/lib/numberDisplay";
 import { lookup } from "@/lib/lookup";
 
 import { agreementsKey } from "./agreements";

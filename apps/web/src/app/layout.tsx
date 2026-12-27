@@ -99,7 +99,7 @@ const jetbrainsMonoMore = localFont({
 // founder decision 13). `next/font/google` fetches the files at BUILD time and serves them
 // from our own origin, so no request leaves the browser for Google (same CSP and cookie
 // posture as the local faces above). One weight to a call: asked for one weight Google sends a
-// file of that weight (33 kB of Telugu), and for two or more its variable file (121 kB), which
+// file of that weight (36 kB of Telugu), and for two or more its variable file (124 kB), which
 // every page with a line of Telugu then fetched for its one or two weights. The calls share the
 // family's name, so the browser sees one family. `preload: false`: each @font-face keeps Google's
 // unicode-range, so a browser downloads a script's file only on a page that shows that script.

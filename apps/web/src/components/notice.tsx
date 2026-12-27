@@ -2,7 +2,7 @@
 
 import { QueryClientContext } from "@tanstack/react-query";
 import clsx from "clsx";
-import { useCallback, useContext, useEffect, useId, useRef, useState } from "react";
+import { useContext, useId } from "react";
 import type { ReactNode } from "react";
 
 import { WithContactLink } from "@/components/contactUs";

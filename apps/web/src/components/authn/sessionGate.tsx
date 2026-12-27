@@ -28,7 +28,6 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { PlugZap, ShieldAlert } from "lucide-react";
 
 import { BrandWordmark } from "@/components/brand";
 import { SessionWaitSkeleton } from "@/components/authn/skeletons";

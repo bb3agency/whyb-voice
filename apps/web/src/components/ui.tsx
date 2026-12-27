@@ -10,11 +10,10 @@
  * should not be stringly-typed at every call site. shadcn lands with the design pass.
  */
 
-import { QueryClientContext } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Check, ChevronDown, LoaderCircle } from "lucide-react";
-import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 
 import { stageLabel } from "@/lib/goalStage";
 import { lookup } from "@/lib/lookup";
@@ -22,17 +21,10 @@ import { FIELD_NOTE } from "@/components/controls";
 import { InfoTip } from "@/components/console/infoTip";
 import { NOTICE_BAR, PlainNotice, type NoticeTone } from "@/components/notice";
 import { initialsOf } from "@/components/small";
-import { WithContactLink } from "@/components/contactUs";
 import { NOTICE_DOT, STATE_DOT, StatusPill } from "@/components/console/statusPill";
-import { TEXT_ACTION } from "@/components/console/section";
 
 import { MAIN_CONTENT_ID } from "@/lib/mainContent";
-import { outcomeUnknown } from "@/lib/api/afterWrite";
-import { ApiProblem } from "@/lib/api/client";
-import { lookFor } from "@/lib/look";
-import { SAVED_GOES_LIVE_LATER, isSavedGoesLiveLater } from "@/lib/api/phoneServiceCodes";
 import { plainWords } from "@/lib/plainWords";
-import { serverNow } from "@/lib/serverClock";
 
 /**
  * The card every panel on every screen is made of.
@@ -1050,7 +1042,6 @@ export * from "@/lib/istTime";
 export function NoticeBox({
   info,
   infoLabel,
-  icon: _icon,
   ...line
 }: Omit<Parameters<typeof PlainNotice>[0], "tip"> & {
   /** Accepted and ignored. See the docstring. */

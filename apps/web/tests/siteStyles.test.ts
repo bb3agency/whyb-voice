@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
  *   it does not name is drawn without that file's classes.
  * - A shared file that needs a library brings it to every page that uses any part of the file. The
  *   motion, floating-panel and query libraries once reached the home page this way: 300 kB of
- *   script, compressed, for a page that needs 140.
+ *   script, compressed, for a page that needs half of it.
  */
 const SRC = resolve(__dirname, "../src");
 const APP = join(SRC, "app");
@@ -128,7 +128,7 @@ describe("the script a stranger waits for", () => {
     ["the screen for a page that stopped, which every page carries", WHEREVER, HEAVY],
     [
       "signing in and up",
-      ["(auth)/auth/sign-in", "(auth)/auth/admin/sign-in", "(auth)/auth/forgot-password", "signup"].flatMap((path) => withLayouts(join(APP, path, "page.tsx"))),
+      ["(auth)/auth/sign-in", "(auth)/auth/admin/sign-in", "(auth)/auth/forgot-password", "signup", "signup/business"].flatMap((path) => withLayouts(join(APP, path, "page.tsx"))),
       HEAVY,
     ],
   ])("%s bring no library they do not use", (_, entries, heavy) => {
