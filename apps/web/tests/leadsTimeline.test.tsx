@@ -1,7 +1,8 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import LeadDetailPage from "@/app/c/[slug]/leads/[leadId]/page";
+import { ToastProvider } from "@/components/arc/toast";
 import type { Me } from "@/lib/api/client";
 import type {
   Lead,
@@ -588,6 +589,26 @@ describe("correcting a captured detail", () => {
     await screen.findByText("4500000");
     expect(screen.queryByRole("button", { name: "Correct Budget" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Fill in Area" })).toBeNull();
+  });
+});
+
+describe("taking back a Won or a Lost", () => {
+  it("says that a Follow-up the mark stopped does not start again", async () => {
+    const { calls } = await renderClientPage(
+      <ToastProvider>{page()}</ToastProvider>,
+      routes({
+        "PATCH /v1/leads/lead-a": (call: { body: string | null }) => ({ ...LEAD, ...JSON.parse(call.body ?? "{}") }),
+      }),
+    );
+    fireEvent.click((await screen.findAllByRole("button", { name: /^More actions for Ramesh Kumar/ }))[0]);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Mark this lead" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Mark this lead" })).getByRole("button", { name: /^Won/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    expect((await screen.findAllByText(/A Follow-up it stopped stays stopped/)).length).toBeGreaterThan(0);
+    expect(JSON.parse(calls.filter((call) => call.method === "PATCH")[1]?.body ?? "null")).toEqual({
+      status: "hot",
+      expected_status: "won",
+    });
   });
 });
 
