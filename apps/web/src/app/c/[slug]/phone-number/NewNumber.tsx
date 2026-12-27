@@ -23,6 +23,7 @@ import {
   Skeleton,
   formatPhone,
 } from "@/components/ui";
+import { useCampaignNumbers } from "@/lib/api/campaigns";
 import { useForwarding, useChangeLine, type ForwardedLine } from "@/lib/api/forwarding";
 import { useActAccess, useWriteAccess } from "@/lib/api/hooks";
 import {
@@ -135,15 +136,7 @@ function Body({ task }: { task: NewNumber }) {
       );
     case "line":
       return (
-        <Says
-          number={task.e164}
-          lead="Nobody answers it yet."
-          action={
-            <Link href={href(`/c/${session.orgSlug}/inbound`)} className={`${PRIMARY_BUTTON} ${FULL}`}>
-              Choose who answers
-            </Link>
-          }
-        />
+        <NobodyAnswers number={task.e164} />
       );
     case "callers":
       return <Callers task={task} />;
@@ -162,6 +155,32 @@ function Body({ task }: { task: NewNumber }) {
         </Says>
       );
   }
+}
+
+/**
+ * A number bought in the first run already has the line that run drafted, with its agent and its
+ * script: what is left is to put that line live, and "choose who answers" sent the owner to a list
+ * to look for something chosen already.
+ */
+function NobodyAnswers({ number }: { number: string | null }) {
+  const { session, href } = useClientRealm();
+  const from = useFromHere();
+  const rows = useCampaignNumbers(session).data;
+  const lineId = rows?.find((row) => row.e164 === number)?.inbound_line_id;
+  return (
+    <Says
+      number={number}
+      lead={lineId ? "Nobody answers it until its line is live." : "Nobody answers it yet."}
+      action={
+        <Link
+          href={lineId ? from(href(`/c/${session.orgSlug}/inbound/${lineId}`)) : href(`/c/${session.orgSlug}/inbound`)}
+          className={`${PRIMARY_BUTTON} ${FULL}`}
+        >
+          {lineId ? "Open its line" : "Choose who answers"}
+        </Link>
+      }
+    />
+  );
 }
 
 function Says({
