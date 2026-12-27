@@ -592,6 +592,10 @@ describe("the setup steps say where they stand", () => {
     await waitFor(() => expect(document.activeElement).toBe(heading));
     expect(screen.getByText("1 of 8 done")).toBeTruthy();
     expect(screen.queryByRole("navigation", { name: "Setup steps" })).toBeNull();
+    // Seven buttons read "Answer now": each one's name says which step it opens.
+    const names = screen.getAllByRole("button", { name: /^Answer now/ }).map((button) => button.getAttribute("aria-label"));
+    expect(names).toHaveLength(7);
+    expect(new Set(names).size).toBe(7);
   });
 
   it("clears a refused save when Skip is pressed, so one refusal is said at a time", async () => {

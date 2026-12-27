@@ -31,6 +31,7 @@ export function SetupDone({
 }) {
   const states = stepStates(profile);
   const agents = useAgents(useClientSession());
+  const opens = (id: StepId) => (states[id] === "skipped" ? "Answer now" : "Open");
   const items: ChecklistItem[] = STEPS.map((step) => ({
     id: step.id,
     label: step.short,
@@ -41,10 +42,12 @@ export function SetupDone({
       states[step.id] === "done" ? undefined : (
         <button
           type="button"
+          // Every row's button says the same word, so its name says which row it opens.
+          aria-label={`${opens(step.id)}: ${step.short}`}
           onClick={() => onOpen(step.id)}
           className={`${TEXT_ACTION_SM} -mr-2`}
         >
-          {states[step.id] === "skipped" ? "Answer now" : "Open"}
+          {opens(step.id)}
           <ArrowRight aria-hidden className="h-3.5 w-3.5" />
         </button>
       ),
