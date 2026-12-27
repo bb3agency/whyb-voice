@@ -160,6 +160,7 @@ from apps.api.ops.config_service import (
     read_sentinel,
     set_value,
 )
+from apps.api.ops.fx_rates import refuse_far_off_rate
 from apps.api.ops.model_pricing import attested_tts_plan_fees
 from apps.api.reliability.service import enqueue_outbox_once
 
@@ -225,6 +226,11 @@ def config_confirmation(key: str) -> str:
     consent to switching `engine`.
     """
     return f"set_config:{key}"
+
+
+def far_rate_confirmation(key: str) -> str:
+    """The step-up string for saving a dollar rate the operator was just told is far off."""
+    return f"set_config_far_rate:{key}"
 
 
 def revert_confirmation(key: str) -> str:
@@ -764,7 +770,9 @@ async def read_config(session: GlobalSession, _: ConfigOperator) -> ConfigOut:
     description=(
         "Validates the value against the same `Settings` model the application loads at "
         "boot — including the field's own constraints — and refuses it here if the app "
-        "would refuse it there. Requires `X-Confirm-Action: set_config:<key>`. The "
+        "would refuse it there. Requires `X-Confirm-Action: set_config:<key>`. A typed dollar "
+        "rate far from the last known one is refused once (`dollar_rate_far_off`), and saved "
+        "with `X-Confirm-Action: set_config_far_rate:<key>`. The "
         "change reaches every other process within a few seconds without a restart; a "
         "field whose `applies` is `on_restart` is the exception and says so."
     ),
@@ -784,7 +792,10 @@ async def set_config(
     if_match: Annotated[str | None, Header()] = None,
 ) -> ConfigWriteOut:
     """Bound to the key, audited in the same transaction, propagated after it commits."""
-    step_up.require(x_confirm_action, config_confirmation(key))
+    sure = x_confirm_action == far_rate_confirmation(key)
+    step_up.require(
+        x_confirm_action, far_rate_confirmation(key) if sure else config_confirmation(key)
+    )
     expected = require_if_match(if_match, key=key)
     if principal.user_id is None:
         # `updated_by` is NOT NULL and references `admin_users`: every value in this
@@ -798,6 +809,8 @@ async def set_config(
             detail="A configuration change has to be attributable to an operator.",
         )
 
+    if not sure:
+        await refuse_far_off_rate(session, key=key, value=payload.value)
     result = await set_value(
         session,
         key=key,

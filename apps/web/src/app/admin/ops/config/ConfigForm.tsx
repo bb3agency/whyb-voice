@@ -13,6 +13,7 @@ import { FIELD, FIELD_LABEL, NoticeBox, SECONDARY_BUTTON } from "@/components/ui
 import { ApiProblem } from "@/lib/api/client";
 import { cardRefusalSentences } from "@/lib/api/opsRateCard";
 import {
+  isFarRate,
   isLostUpdate,
   useRevertConfig,
   useSetConfig,
@@ -149,6 +150,8 @@ export function ConfigForm({
       : null;
   const valueProblem = typedProblem ?? serverProblem;
   const reasonProblem = reason.trim().length >= REASON_MIN ? null : "Say why, in a few words.";
+  /** The server asked whether this very figure is meant; the next press says yes. */
+  const askedIfSure = refusedDraft === draft && isFarRate(save.error);
   const pending = save.isPending || revert.isPending;
   /** Everything the operator owes is in place; `ready` adds that nothing is in flight. */
   const armed =
@@ -203,7 +206,7 @@ export function ConfigForm({
       return;
     }
     save.mutate(
-      { key: field.key, value: next, reason: reason.trim(), ifMatch: basisTag },
+      { key: field.key, value: next, reason: reason.trim(), ifMatch: basisTag, sure: askedIfSure },
       { onSuccess: (write) => onWritten(write), onError: onFailure },
     );
   };
@@ -213,7 +216,7 @@ export function ConfigForm({
   const showValueProblem =
     valueProblem !== null && (triedSave || draft !== opened || unfit || serverProblem !== null);
   const presets = reasonsFor(field);
-  const main = reverting ? resetLabel(field) : "Save change";
+  const main = reverting ? resetLabel(field) : askedIfSure ? "Save it anyway" : "Save change";
   const sureOfValue = reverting || typedProblem === null;
 
   const failure = conflicted ? null : cardRefusals !== null ? (
@@ -228,6 +231,10 @@ export function ConfigForm({
     </NoticeBox>
   ) : revert.error ? (
     <WriteFailure error={revert.error} actionLabel={main} />
+  ) : askedIfSure ? (
+    <NoticeBox tone="warn" role="alert" title="Is this rate right?">
+      <p>{save.error instanceof ApiProblem ? save.error.message : null}</p>
+    </NoticeBox>
   ) : save.error && serverProblem === null ? (
     <WriteFailure error={save.error} actionLabel={main} />
   ) : null;

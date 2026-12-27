@@ -28,7 +28,7 @@ from collections.abc import Sequence
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import date, datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Final
 
 from sqlalchemy import text
@@ -36,9 +36,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.rates import ROUNDING
 from apps.api.core.alerting import alert
+from apps.api.core.errors import ProblemError
 from apps.api.core.fx import MAX_QUOTE_AGE, FxQuote, install_fx_quote
 from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
+from apps.api.core.settings import get_settings
 from apps.api.db.session import untenanted_session
 
 log = get_logger(__name__)
@@ -112,6 +114,37 @@ def observation_key(*, source: str, as_of: date, rate: Decimal) -> str:
     and the history shows both, which is what an append-only table is for.
     """
     return f"{source}|{BASE_CURRENCY}|{QUOTE_CURRENCY}|{as_of.isoformat()}|{rate}"
+
+
+async def refuse_far_off_rate(session: AsyncSession, *, key: str, value: object) -> None:
+    """Ask before a dollar rate typed by hand, or the switch that puts it in force, moves every
+    dollar cost by more than `MAX_PLAUSIBLE_MOVE` from the last known rate. A slipped digit is
+    within the field's own bounds (1 to 1000).
+
+    The last known rate is the newest published one, else the typed rate that stands now. A value
+    that is not a number is left to the setting's own check.
+    """
+    settings = get_settings()
+    if key == "usd_inr_rate":
+        try:
+            typed = Decimal(str(value))
+        except InvalidOperation:
+            return
+    elif key == "usd_inr_rate_override" and value is True:
+        typed = settings.usd_inr_rate
+    else:
+        return
+    observation = await latest_observation(session)
+    known = observation.rate if observation is not None else settings.usd_inr_rate
+    if not typed.is_finite() or abs(typed - known) <= known * MAX_PLAUSIBLE_MOVE:
+        return
+    when = f", published {observation.as_of:%d %b %Y}" if observation is not None else ""
+    raise ProblemError.conflict(
+        "dollar_rate_far_off",
+        f"₹{typed:f} to the dollar is far from the last known rate, ₹{known.normalize():f}{when}. "
+        "Nothing was saved. Every dollar cost follows this rate.",
+        remediation="Check the figure. If it is right, save it again.",
+    )
 
 
 async def latest_observation(session: AsyncSession) -> FxObservation | None:
@@ -457,6 +490,7 @@ __all__ = [
     "record_check",
     "record_observation",
     "refresh_fx_snapshot",
+    "refuse_far_off_rate",
     "start_fx_refresher",
     "stop_fx_refresher",
 ]
