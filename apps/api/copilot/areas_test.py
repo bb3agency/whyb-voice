@@ -166,6 +166,40 @@ def test_a_lens_copied_as_json_text_is_read_as_the_lens() -> None:
     assert sent["outcome"] is None
 
 
+def test_a_value_written_another_way_is_read_not_sent_back() -> None:
+    """Each refusal is a whole model turn more. A value that can mean one thing is read."""
+    surface = copilot_service.area_surface()
+    for limit in (5.0, "5"):
+        resolved = surface.resolve(
+            _call("leads_find", {"action": "leads_search", "args": {"limit": limit}})
+        )
+        sent = json.loads(resolved.arguments)["limit"]
+        assert sent == 5 and isinstance(sent, int)
+    # Two meanings, or none, still go back to the model.
+    for limit in (5.5, "five", True):
+        with pytest.raises(areas.AreaCallError, match="`limit`"):
+            surface.resolve(
+                _call("leads_find", {"action": "leads_search", "args": {"limit": limit}})
+            )
+    # Text stays text where the argument takes text, digits or not.
+    searched = surface.resolve(
+        _call("leads_find", {"action": "leads_search", "args": {"search": "4321"}})
+    )
+    assert json.loads(searched.arguments)["search"] == "4321"
+
+
+@pytest.mark.parametrize("args", [{}, {"args": None}, {"args": {}}, {"args": {"limit": 5}}])
+def test_an_argument_written_beside_args_is_not_dropped(args: dict[str, Any]) -> None:
+    """FAILS IF `{"action": "leads_search", "status": "hot"}` looks up every lead: the filter
+    was ignored and the answer was about the whole account."""
+    resolved = copilot_service.area_surface().resolve(
+        _call("leads_find", {"action": "leads_search", "status": "hot", **args})
+    )
+    sent = json.loads(resolved.arguments)
+    assert sent["status"] == "hot"
+    assert sent["limit"] == (args.get("args") or {}).get("limit")
+
+
 def test_a_wrong_member_inside_a_lens_is_named() -> None:
     with pytest.raises(areas.AreaCallError) as refused:
         copilot_service.area_surface().resolve(
