@@ -44,6 +44,12 @@ export function useCaps(session: Session): UseQueryResult<Caps> {
   });
 }
 
+/** `null` clears a limit; one left out stays as it is. */
+export interface CapsChange {
+  capMinutes?: number | null;
+  capSpendInr?: string | null;
+}
+
 /**
  * PUT states the WHOLE client-side pair: `null` clears that side. A partial verb would
  * need a third state ("leave this one alone") that JSON makes easy to send by accident.
@@ -60,11 +66,22 @@ export function useCaps(session: Session): UseQueryResult<Caps> {
 export function useSetCaps(session: Session) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { capMinutes: number | null; capSpendInr: string | null }) =>
-      apiRequest<Caps>(session, PATH, {
+    // The server takes both limits at once. A row changes one: the other is read just before, not
+    // taken from the screen, where one set in another tab a moment ago is not seen yet and would
+    // be cleared by this save.
+    mutationFn: async (input: CapsChange) => {
+      const kept =
+        input.capMinutes === undefined || input.capSpendInr === undefined
+          ? await apiRequest<Caps>(session, PATH)
+          : null;
+      return apiRequest<Caps>(session, PATH, {
         method: "PUT",
-        body: { cap_minutes: input.capMinutes, cap_spend_inr: input.capSpendInr },
-      }),
+        body: {
+          cap_minutes: input.capMinutes === undefined ? (kept?.client_cap_minutes ?? null) : input.capMinutes,
+          cap_spend_inr: input.capSpendInr === undefined ? (kept?.client_cap_spend_inr ?? null) : input.capSpendInr,
+        },
+      });
+    },
     onSuccess: (caps) => {
       queryClient.setQueryData(capsKey(session.orgSlug), caps);
       queryClient.invalidateQueries({ queryKey: ["usage", session.orgSlug] });
