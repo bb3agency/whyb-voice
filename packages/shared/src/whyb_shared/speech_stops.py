@@ -961,7 +961,8 @@ class SpeechWatch:
         if checks.changed_choice(said, " ".join((talk.opening, *talk.replies))):
             how = "They changed an earlier choice: go back and change it first."
             found.append(("ignored_change", how))
-        wants_call = offers_call_back(said) or bool(checks._CALL_ME_BACK.search(said))
+        asked = checks.past_not_our_call(said)
+        wants_call = offers_call_back(asked) or bool(checks._CALL_ME_BACK.search(asked))
         if wants_call and not checks.says_they_will_call(said) and not self._named_a_time(talk):
             how = "They named no time for the call back: ask which day and time suit them."
             found.append(("picked_for_them", how))
