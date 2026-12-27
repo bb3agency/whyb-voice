@@ -371,3 +371,18 @@ async def test_stop_cancels_every_draft_the_run_started_even_when_one_fails() ->
 
 def test_the_stop_keys_outlive_the_whole_run() -> None:
     assert run_control.RUN_TTL_S > service.TOTAL_BUDGET_S + 30
+
+
+async def test_a_deadline_while_the_model_is_silent_leaves_no_wait_behind() -> None:
+    """FAILS IF the wait for the next frame outlives the answer it belonged to."""
+
+    async def silent() -> AsyncIterator[chat.StreamEvent]:
+        await asyncio.Event().wait()
+        yield chat.StreamEvent(text="never")
+
+    before = asyncio.all_tasks()
+    with pytest.raises(TimeoutError):
+        async with asyncio.timeout(0.05):
+            async for _ in live_turn._raced(silent(), _control()):
+                pass
+    assert asyncio.all_tasks() <= before

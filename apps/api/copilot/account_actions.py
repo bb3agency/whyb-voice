@@ -48,7 +48,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Annotated, Any, Final, Literal
 from uuid import UUID, uuid4
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, field_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -2256,11 +2256,21 @@ def _cap_minutes(value: int | None) -> str:
     return "no minute limit" if value is None else f"{value} minute limit"
 
 
+#: What lifts one of the account's own limits. A null keeps it, as in `auto_recharge_set`:
+#: the model leaves out what the person did not mention, and that must not lift a limit.
+_LIFT: Final = "none"
+
+
 class _CapsArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     cap_spend_inr: str | None = Field(max_length=20)
-    cap_minutes: int | None = Field(ge=0, le=100_000)
+    cap_minutes: Annotated[int, Field(ge=0, le=100_000)] | Literal["none"] | None
+
+    @field_validator("cap_spend_inr", "cap_minutes", mode="before")
+    @classmethod
+    def _one_spelling(cls, value: object) -> object:
+        return value.strip().lower() if isinstance(value, str) else value
 
 
 async def _plan_caps(session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]) -> Plan:
@@ -2268,13 +2278,31 @@ async def _plan_caps(session: AsyncSession, actor: ToolActor, args: Mapping[str,
     from apps.api.billing.caps import read_caps
 
     parsed = parse_args(_CapsArgs, args)
-    spend = _rupees(parsed.cap_spend_inr, field="cap_spend_inr")
+    if parsed.cap_spend_inr is None and parsed.cap_minutes is None:
+        raise WriteRefusedError(
+            f'name the limit to change; "{_LIFT}" lifts it',
+            plain="Say which monthly limit to change, the money or the minutes, and to what.",
+        )
+    caps = await read_caps(session, tenant_id=actor.tenant_id)
+    spend = (
+        caps.client_cap_spend
+        if parsed.cap_spend_inr is None
+        else None
+        if parsed.cap_spend_inr == _LIFT
+        else _rupees(parsed.cap_spend_inr, field="cap_spend_inr")
+    )
+    minutes = (
+        caps.client_cap_min
+        if parsed.cap_minutes is None
+        else None
+        if parsed.cap_minutes == _LIFT
+        else parsed.cap_minutes
+    )
     if spend is not None and spend > MAX_CLIENT_CAP_SPEND_INR:
         most = _inr(MAX_CLIENT_CAP_SPEND_INR)
         raise WriteRefusedError(f"that limit is above {most}; ask the person to check it")
-    caps = await read_caps(session, tenant_id=actor.tenant_id)
     current = f"{_inr(caps.client_cap_spend)} a month, {_cap_minutes(caps.client_cap_min)}"
-    proposed = f"{_inr(spend)} a month, {_cap_minutes(parsed.cap_minutes)}"
+    proposed = f"{_inr(spend)} a month, {_cap_minutes(minutes)}"
     return Plan(
         object_id=str(actor.tenant_id),
         title="Change your spending limit",
@@ -2288,8 +2316,8 @@ async def _plan_caps(session: AsyncSession, actor: ToolActor, args: Mapping[str,
         cost=None,
         reversal="Change it again on Billing.",
         args={
-            "cap_spend_inr": None if spend is None else str(spend),
-            "cap_minutes": parsed.cap_minutes,
+            "cap_spend_inr": _LIFT if spend is None else str(spend),
+            "cap_minutes": _LIFT if minutes is None else minutes,
         },
     )
 
@@ -2300,8 +2328,10 @@ async def _execute_caps(
     """`caps.apply_client_caps` — `PUT /v1/billing/caps`'s call."""
     from apps.api.billing.caps import apply_client_caps
 
-    spend = None if args["cap_spend_inr"] is None else Decimal(str(args["cap_spend_inr"]))
-    minutes = None if args["cap_minutes"] is None else int(args["cap_minutes"])
+    # The card's whole pair is written. A card minted before `_LIFT` spelled it null.
+    lifted = (None, _LIFT)
+    spend = None if args["cap_spend_inr"] in lifted else Decimal(str(args["cap_spend_inr"]))
+    minutes = None if args["cap_minutes"] in lifted else int(args["cap_minutes"])
     result = await apply_client_caps(
         session, tenant_id=actor.tenant_id, cap_min=minutes, cap_spend=spend
     )
@@ -2329,11 +2359,11 @@ SPEND_CAPS_SET: Final = ActionTool(
     where="on Billing",
     schema=action_schema(
         "spend_caps_set",
-        "Propose the account's own monthly spending and minute limits; null clears one."
-        + PROPOSES_ONLY,
+        "Propose the account's own monthly spending and minute limits; null keeps one, "
+        '"none" lifts it.' + PROPOSES_ONLY,
         {
             "cap_spend_inr": {"anyOf": [{"type": "string"}, {"type": "null"}]},
-            "cap_minutes": _NULLABLE_INT,
+            "cap_minutes": {"anyOf": [{"type": "integer"}, {"type": "string"}, {"type": "null"}]},
         },
     ),
     plan=_plan_caps,
@@ -2465,35 +2495,56 @@ class _AlertArgs(BaseModel):
     threshold_inr: str | None = Field(max_length=20)
 
 
+#: Back to the platform's own line; a missing amount is refused rather than read as this.
+_PLATFORM_LINE: Final = "default"
+
+
+def _alert_line(raw: str) -> Decimal | None:
+    if raw.strip().lower() == _PLATFORM_LINE:
+        return None
+    return _rupees(raw, field="threshold_inr")
+
+
+def _alert_words(line: Decimal | None) -> str:
+    from apps.api.billing.service import platform_low_balance_line
+
+    if line is None:
+        return f"below {_inr(platform_low_balance_line())} (WHYB Voice's)"
+    return "off" if line == 0 else f"below {_inr(line)}"
+
+
+def _alert_sentence(line: Decimal | None) -> str:
+    if line == 0:
+        return "You are no longer warned that credit is low, only when it runs out."
+    return f"You are warned when credit falls {_alert_words(line)}. Running out is always warned."
+
+
 async def _plan_alert(session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]) -> Plan:
-    from apps.api.billing.service import chosen_low_balance_line, platform_low_balance_line
+    from apps.api.billing.service import chosen_low_balance_line
     from apps.api.tenancy.models import LOW_BALANCE_ALERT_MAX_INR
 
     parsed = parse_args(_AlertArgs, args)
-    value = _rupees(parsed.threshold_inr, field="threshold_inr")
+    if parsed.threshold_inr is None:
+        raise WriteRefusedError(
+            f'give the amount in digits; "0" turns the warning off and "{_PLATFORM_LINE}" goes '
+            "back to WHYB Voice's own line",
+            plain="Say the amount to warn you at, or ask to turn the warning off.",
+        )
+    value = _alert_line(parsed.threshold_inr)
     if value is not None and value > LOW_BALANCE_ALERT_MAX_INR:
         most = _inr(LOW_BALANCE_ALERT_MAX_INR)
         raise WriteRefusedError(f"that warning line is above {most}; ask the person to check it")
     chosen = await chosen_low_balance_line(session, tenant_id=actor.tenant_id)
 
-    def words(line: Decimal | None) -> str:
-        if line is None:
-            return f"below {_inr(platform_low_balance_line())} (WHYB Voice's)"
-        return "off" if line == 0 else f"below {_inr(line)}"
-
     return Plan(
         object_id=str(actor.tenant_id),
         title="Change the low-credit warning",
-        summary=(
-            "You are no longer warned that credit is low, only when it runs out."
-            if value == 0
-            else f"You are warned when credit falls {words(value)}. Running out is always warned."
-        ),
-        current=words(chosen),
-        proposed=words(value),
+        summary=_alert_sentence(value),
+        current=_alert_words(chosen),
+        proposed=_alert_words(value),
         cost=None,
         reversal="Undo puts the previous line back.",
-        args={"threshold_inr": None if value is None else str(value)},
+        args={"threshold_inr": _PLATFORM_LINE if value is None else str(value)},
     )
 
 
@@ -2504,12 +2555,12 @@ async def _execute_alert(
     `PUT /v1/billing/wallet/low-balance-alert`'s call."""
     from apps.api.billing.service import set_low_balance_line
 
-    raw = args["threshold_inr"]
-    value = None if raw is None else Decimal(str(raw))
+    value = _alert_line(str(args["threshold_inr"]))
     previous = await set_low_balance_line(session, tenant_id=actor.tenant_id, threshold_inr=value)
     return Executed(
         applied=previous != value,
-        detail="Saved.",
+        # What the warning is NOW: Pip tells the person from this sentence.
+        detail=_alert_sentence(value),
         audit_summary={"threshold_inr": None if value is None else str(value)},
     )
 
@@ -2556,7 +2607,7 @@ LOW_BALANCE_ALERT_SET: Final = ActionTool(
     schema=action_schema(
         "low_balance_alert_set",
         "Set the balance below which the person is warned credit is low (rupees as digits; "
-        '"0" turns it off; null returns to WHYB Voice\'s).' + DOES_IT,
+        '"0" turns it off; "default" returns to WHYB Voice\'s).' + DOES_IT,
         {"threshold_inr": {"anyOf": [{"type": "string"}, {"type": "null"}]}},
     ),
     plan=_plan_alert,

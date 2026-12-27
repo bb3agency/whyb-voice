@@ -386,13 +386,26 @@ async def test_a_verified_google_email_links_to_the_existing_account(
     created = await registration.complete_signup(
         email=email, code=box.sent[0]["secret"], password=GOOD_PASSWORD, name=None, ip=None
     )
-    signed_in, _ = await _sign_in(monkeypatch, email=email.upper())
+    theirs = f"g-{uuid.uuid4().hex}"
+    signed_in, _ = await _sign_in(monkeypatch, email=email.upper(), sub=theirs)
     assert signed_in.subject_id == created.subject_id
     assert signed_in.linked is True
     # A PROVED account keeps its password and its sessions: only an unproved one is reclaimed.
     assert signed_in.reclaimed is False
     assert await has_password("client", created.subject_id)
     assert (await verify_session(token=created.session.token, realm="client")).session
+    # A new way into the account is told to its address once, not at every sign-in after.
+    again, _ = await _sign_in(monkeypatch, email=email, sub=theirs)
+    assert again.linked is False
+    async with untenanted_session() as session:
+        told = await session.scalar(
+            text(
+                "SELECT count(*) FROM outbox_messages WHERE payload->>'to' = :to "
+                "AND payload->>'kind' = 'google_linked'"
+            ),
+            {"to": email},
+        )
+    assert told == 1
 
 
 async def test_linking_google_reclaims_an_unproved_account(
@@ -752,6 +765,53 @@ async def test_a_stale_invitation_is_refused_before_google_opens_an_account(
     assert done.status_code == 422, done.text
     assert done.json()["type"].endswith("/invitation_invalid")
     assert await resolve_by_email("client", stranger) is None
+
+
+async def test_an_invitation_to_a_closed_account_opens_no_login_with_google(
+    monkeypatch: pytest.MonkeyPatch, planted: list[str]
+) -> None:
+    """Refused like a stale one, before `google.finish`: afterwards a login and a session had been
+    made for somebody who could join nothing."""
+    import httpx
+    from apps.api.main import app
+    from apps.api.tenancy import closure
+    from tests.api_security_test import _make_tenant
+    from tests.member_invitations_test import mailed_invitation_token
+    from tests.members_test import _headers
+
+    tenant_id, slug, owner = await _make_tenant("owner")
+    invitee = _address("closed")
+    planted.append(invitee)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://api"
+    ) as http:
+        invited = await http.post(
+            "/v1/invitations",
+            json={"email": invitee, "role": "staff"},
+            headers=_headers(slug, owner),
+        )
+        assert invited.status_code == 201, invited.text
+        raw = await mailed_invitation_token(invitee)
+        async with tenant_session(tenant_id) as session:
+            await closure.close_account(
+                session, tenant_id=tenant_id, reason="Closed by its owner", closed_by=None
+            )
+        started = await http.post("/v1/auth/client/google/start", json={"next": "/c"})
+        state, nonce = _state_and_nonce(started.json()["authorize_url"])
+        token = _id_token(nonce, email=invitee)
+
+        async def exchange(code: str, nonce_in: str, client: Any) -> str:
+            return token
+
+        monkeypatch.setattr(google, "_exchange", exchange)
+        done = await http.post(
+            "/v1/auth/client/google/complete",
+            json={"code": "the-code", "state": state, "invitation_token": raw},
+        )
+
+    assert done.status_code == 409, done.text
+    assert done.json()["type"].endswith("/account_closed")
+    assert await resolve_by_email("client", invitee) is None
 
 
 async def test_google_refusing_our_own_app_tells_us_and_offers_the_password(

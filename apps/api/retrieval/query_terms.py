@@ -202,9 +202,16 @@ def content(question: str) -> str:
     """The question without its Indian-language filler words (`FILLER_ENTRY`: particles,
     case endings and "is it there" words such as the romanised Hindi "ko", "hai", "kya").
     An English search engine knows none of them, so left in they match by accident and
-    outrank the words that carry the question."""
+    outrank the words that carry the question.
+
+    Written in capitals it is an abbreviation and stays: "EMI undha?" asks for instalments, and
+    "emi" is also the Telugu for "what"."""
     filler = _LEXICON().filler
-    kept = [w for w in WORD.findall(question) if w.casefold() not in filler]
+    kept = [
+        w
+        for w in WORD.findall(question)
+        if w.casefold() not in filler or (len(w) > 1 and w.isascii() and w.isupper())
+    ]
     return " ".join(kept)
 
 

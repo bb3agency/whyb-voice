@@ -51,6 +51,7 @@ from apps.api.actions.oauth import (
     tell_us_our_app_is_refused,
 )
 from apps.api.authn.credentials import delete_password
+from apps.api.authn.service import tell_account_changed
 from apps.api.authn.sessions import IssuedSession, issue_session, revoke_subject_sessions
 from apps.api.authn.subjects import (
     create_verified_client,
@@ -397,9 +398,14 @@ async def _identity_subject(provider_subject: str) -> Any | None:
     return row[0] if row is not None else None
 
 
-async def _link(subject_id: Any, provider_subject: str, at: datetime) -> None:
+async def _link(
+    subject_id: Any, provider_subject: str, at: datetime, *, tell: str | None = None
+) -> None:
     """Attach this Google account. One Google account per person: a second, different
-    Google account for someone already linked is refused rather than replacing the first."""
+    Google account for someone already linked is refused rather than replacing the first.
+
+    `tell` is the address of an account that existed before: a new way into it is mailed there,
+    as a changed password is (NIST SP 800-63B-4, account notifications)."""
     async with credential_session() as session:
         inserted = (
             await session.execute(
@@ -419,6 +425,8 @@ async def _link(subject_id: Any, provider_subject: str, at: datetime) -> None:
                 },
             )
         ).first()
+        if inserted is not None and tell:
+            await tell_account_changed(session, kind="google_linked", realm=REALM, to=tell)
     # The same person finishing two first sign-ins at once: the other one wrote this very link.
     if inserted is None and await _identity_subject(provider_subject) == subject_id:
         return
@@ -523,7 +531,7 @@ async def finish(
             if existing.email_verified_at is None:
                 await _reclaim_unproved(subject_id, at)
                 reclaimed = True
-            await _link(subject_id, sub, at)
+            await _link(subject_id, sub, at, tell=existing.email)
             linked = True
         else:
             invited = invited_email is not None and invited_email.strip().lower() == email.lower()

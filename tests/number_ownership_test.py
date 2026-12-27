@@ -412,6 +412,36 @@ async def test_an_engine_is_not_closed_while_it_answers_numbers_we_rent(
     assert (await _row(account, number)).provider == "pipecat"
 
 
+async def test_our_own_loop_is_not_closed_while_its_numbers_are_rented(
+    account: Account,
+    engines: dict[str, NamedEngine],
+    plivo: PlivoReseller,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Calls run on the backup engine now, and Plivo still charges us for every client's number."""
+    number = _e164()
+    _held(plivo, number)
+    _lists(monkeypatch, engines, number)
+    _select(monkeypatch, "pipecat")
+    await account.move("pipecat")
+    assert (await _give(account, "pipecat", number)).status_code == 201
+    _select(monkeypatch, "bolna")
+    await account.move("bolna")
+
+    async def only() -> list[uuid.UUID]:
+        return [account.tenant_id]
+
+    monkeypatch.setattr(engine_gone, "_accounts", only)
+    actor = Principal(user_id=uuid.uuid4(), tenant_id=None, realm="admin", role="superadmin")
+    with pytest.raises(ProblemError) as refused:
+        await engine_gone.close_records(
+            "pipecat", label="Our own call loop", actor=actor, ip=None, knowingly=True
+        )
+    assert refused.value.code == "engine_answers_our_numbers"
+    # Still open: `_row` reads no number that was given up.
+    assert (await _row(account, number)).provider == "pipecat"
+
+
 async def test_the_number_check_knows_our_number_on_bolna(
     account: Account,
     engines: dict[str, NamedEngine],

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { AccountDoor } from "@/app/c/[slug]/AccountDoor";
 
-import { problem, renderClientPage } from "./harness";
+import { problem, renderClientPage, type ApiCall } from "./harness";
 import { OWNER_ME } from "./fixtures/sharedReads";
 
 const shown = async (me: unknown) => {
@@ -34,6 +34,24 @@ describe("somebody this account is not open to", () => {
     expect(await screen.findByRole("heading", { name: "This account is closed" })).toBeTruthy();
     expect(screen.getByText("This account has been closed.")).toBeTruthy();
     expect(screen.queryByText("the whole console")).toBeNull();
+  });
+
+  /** `/v1/me` answers for the closed account when it is named, and for the login's others when not. */
+  const closedHere = (unscoped: unknown) => (call: ApiCall) =>
+    Object.entries(call.headers).some(([name, value]) => name.toLowerCase() === "x-org-slug" && value)
+      ? problem(403, { type: "https://whybvoice.com/problems/account_closed", detail: "This account has been closed." })
+      : unscoped;
+
+  it("leads from a closed account to the person's other business", async () => {
+    await shown(closedHere(OWNER_ME));
+    expect((await screen.findByRole("link", { name: "Open another business" })).getAttribute("href")).toContain("/c");
+    expect(screen.getByRole("button", { name: /Sign out/ })).toBeTruthy();
+  });
+
+  it("offers a new business to somebody whose only account is closed", async () => {
+    await shown(problem(403, { type: "https://whybvoice.com/problems/account_closed" }));
+    const link = await screen.findByRole("link", { name: "Set up a new business" });
+    expect(link.getAttribute("href")).toContain("/signup/business");
   });
 
   it("leaves the console alone when they belong, and when who is here could not be read", async () => {

@@ -214,6 +214,21 @@ async def test_repeat_needs_a_click_and_sets_the_weekly_start() -> None:
         )
 
 
+@pytest.mark.parametrize(
+    "wrong", [{"at": "05:30"}, {"until": "2020-01-01"}], ids=["before-calling-hours", "ended"]
+)
+async def test_a_repeat_that_cannot_be_saved_is_refused_before_the_card(
+    wrong: dict[str, Any],
+) -> None:
+    """FAILS IF the person is shown a card, confirms it, and only then hears it cannot be."""
+    tenant_id, _slug, token = await _make_tenant()
+    await _give_script(tenant_id)
+    campaign_id = await _make_campaign(tenant_id, status="draft")
+    asked = {"campaign_id": str(campaign_id), "days": [2], "at": "10:30", "until": None, **wrong}
+    with pytest.raises((write_tools.WriteRefusedError, ProblemError)):
+        await _propose(tenant_id, token, "campaign_repeat", asked)
+
+
 # --- campaign_stop and campaign_delete ----------------------------------------------------
 
 

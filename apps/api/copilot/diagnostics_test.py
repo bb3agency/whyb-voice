@@ -231,6 +231,39 @@ async def test_a_leadsquared_failure_is_not_blamed_on_the_webhook() -> None:
     assert failures.status == "ok", failures
 
 
+async def test_a_failure_is_found_under_many_newer_ones_of_another_kind() -> None:
+    """FAILS IF "None failed lately" is said of the webhook because the newest failures were
+    all the sheet's."""
+    tenant_id, _slug, _token = await _make_tenant()
+    async with tenant_session(tenant_id) as session:
+        for kind, url, count, age in (
+            ("google_sheets", None, 21, 0),
+            ("webhook", "https://crm.example.com/hook", 1, 1),
+        ):
+            endpoint_id = uuid.uuid4()
+            await session.execute(
+                text(
+                    "INSERT INTO outbound_webhooks (id, tenant_id, kind, url, secret_ref, events, "
+                    "active, created_at, updated_at) VALUES (:id, :t, :kind, :url, 'ref', "
+                    "ARRAY['lead.created'], true, now(), now())"
+                ),
+                {"id": endpoint_id, "t": tenant_id, "kind": kind, "url": url},
+            )
+            await session.execute(
+                text(
+                    "INSERT INTO webhook_deliveries (id, direction, source, event_type, status, "
+                    "attempts, endpoint_id, reason, first_at, last_at, created_at) "
+                    "SELECT gen_random_uuid(), 'out', :kind, 'lead.created', 'failed', 3, :e, "
+                    "NULL, now(), now() - make_interval(days => :age), now() "
+                    "FROM generate_series(1, :n)"
+                ),
+                {"kind": kind, "e": endpoint_id, "n": count, "age": age},
+            )
+    result = await _diagnose("delivery_diagnose", tenant_id, channel="webhook", call_id=None)
+    failures = next(c for c in _dx(result).checks if c.key == "failures")
+    assert failures.status == "problem", failures
+
+
 async def test_no_whatsapp_contact_points_at_alerts() -> None:
     tenant_id, _slug, _token = await _make_tenant()
     cause = _cause(

@@ -43,6 +43,10 @@ def _uri(app_id: str) -> str:
     return f"{ACCOUNT}/Application/{app_id}/"
 
 
+def _asked(request: httpx.Request, name: str) -> str:
+    return str(request.url.params.get(name) or "")
+
+
 class PlivoAccount:
     """Numbers, applications and compliance applications on one Plivo account, over HTTP, paged
     twenty at a time like Plivo's own listings."""
@@ -98,6 +102,7 @@ class PlivoAccount:
                 or str(r.get("sub_account") or "").rstrip("/").endswith(owner)
             ]
         limit = int(request.url.params.get("limit", 20))
+        assert limit <= 20, "Results per page. Maximum 20."
         offset = int(request.url.params.get("offset", 0))
         meta = {} if self.no_total else {"total_count": len(rows)}
         return httpx.Response(200, json={"objects": rows[offset : offset + limit], "meta": meta})
@@ -126,10 +131,18 @@ class PlivoAccount:
             return httpx.Response(200, json=row)
         if path == "/Application/" and request.method == "GET":
             rows = list(self.apps.values())
-            if name := request.url.params.get("app_name"):
-                rows = [a for a in rows if a["app_name"] == name]
-            return self._page(rows, request)
+            # "Filter by app name prefix."
+            rows = [a for a in rows if a["app_name"].startswith(_asked(request, "app_name"))]
+            page = self._page(rows, request).json()
+            # As the page's example of a list: a row does not say whose application it is.
+            page["objects"] = [
+                {k: v for k, v in a.items() if k != "sub_account"} for a in page["objects"]
+            ]
+            return httpx.Response(200, json=page)
         if path == "/Application/" and request.method == "POST":
+            if any(a["app_name"] == body["app_name"] for a in self.apps.values()):
+                said = f"Application with name {body['app_name']} already exists for this account"
+                return httpx.Response(400, json={"error": said})
             app_id = self.app(body["app_name"])
             self.apps[app_id].update(body)
             return httpx.Response(201, json={"app_id": app_id, "message": "created"})
@@ -137,6 +150,9 @@ class PlivoAccount:
             if request.method == "DELETE":
                 self.apps.pop(found.group(1), None)
                 return httpx.Response(204)
+            if request.method == "GET":
+                held = self.apps.get(found.group(1))
+                return httpx.Response(200, json=held) if held else httpx.Response(404, json={})
             self.apps[found.group(1)].update(body)
             return httpx.Response(202, json={"message": "changed"})
         if found := re.fullmatch(r"/PhoneNumber/Compliance/([\w-]+)", path):

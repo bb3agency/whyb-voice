@@ -52,6 +52,7 @@ import { MY_ACCOUNTS_KEY, listMyAccounts } from "@/lib/authn/myAccounts";
 import { ClientSessionGate, ClientSessionProvider } from "@/lib/authn/clientSession";
 import { lookup } from "@/lib/lookup";
 
+import { ClosedAccountWaysOn } from "./ClosedAccountWaysOn";
 import { ConsoleOpening } from "./ConsoleOpening";
 
 export default function ClientConsoleJunction() {
@@ -164,6 +165,16 @@ function Resolve() {
 
   const several = me.error instanceof ApiProblem && me.error.code === "org_required";
   if (several) return <ChooseAccount />;
+
+  if (me.error instanceof ApiProblem && me.error.code === "account_closed") {
+    return (
+      <Stopped>
+        <h1 className="text-title text-ink">This account is closed</h1>
+        <ProblemNotice error={me.error} />
+        <ClosedAccountWaysOn />
+      </Stopped>
+    );
+  }
 
   if (me.error != null && !noWorkspace) {
     return (

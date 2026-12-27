@@ -585,6 +585,26 @@ def _validated_rule(days: Sequence[int], at: time, until: datetime | None) -> Re
     return Recurrence(days=unique, at=at, until=end)
 
 
+def checked_repeat(
+    days: Sequence[int], at: time, until: datetime | None
+) -> tuple[Recurrence, datetime]:
+    """The repeat and the first time it fires, or the refusal a person can act on. Pip asks
+    this before it shows the card, so a repeat that cannot be saved is never confirmed."""
+    rule = _validated_rule(days, at, until)
+    first = rule.next_after(datetime.now(UTC))
+    if first is None:
+        raise ProblemError(
+            kind="validation",
+            code=_RECURRENCE_ENDS_TOO_SOON,
+            title="This repeat would never run",
+            detail=(
+                "The end date is before the first time this campaign would repeat. Pick a "
+                "later end date, or a day that comes sooner."
+            ),
+        )
+    return rule, first
+
+
 async def schedule_recurrence(
     session: AsyncSession,
     *,
@@ -607,19 +627,7 @@ async def schedule_recurrence(
     today makes its claim about a Tuesday six weeks out. `fire_schedule` runs the gate on
     EVERY occurrence.
     """
-    rule = _validated_rule(days, at, until)
-    first = rule.next_after(datetime.now(UTC))
-    if first is None:
-        raise ProblemError(
-            kind="validation",
-            code=_RECURRENCE_ENDS_TOO_SOON,
-            title="This repeat would never run",
-            detail=(
-                "The end date is before the first time this campaign would repeat. Pick a "
-                "later end date, or a day that comes sooner."
-            ),
-        )
-
+    rule, first = checked_repeat(days, at, until)
     payload = _recurrence_payload(rule, next_at=first)
     # The same wholesale replacement and the same WHERE-clause guard as the one-time
     # path: `last_blocked` and `last_skipped` from a previous rule describe occurrences

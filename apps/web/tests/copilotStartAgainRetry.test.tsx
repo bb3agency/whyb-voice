@@ -174,3 +174,46 @@ describe("a question Pip never took", () => {
     expect(box().value).toBe("");
   });
 });
+
+describe("Try again after an answer that stopped part-way", () => {
+  /** FAILS IF the second try carries the first one's half answer: the server then takes it for
+   *  a new request and makes a change it had already made a second time. */
+  it("sends the same question with the same history", async () => {
+    const asks: { question: string; history: unknown[] }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const path = String(input).replace(API_BASE, "");
+        if (path.startsWith("/v1/copilot/conversation")) return json({ turns: [], has_more: false });
+        if (!path.startsWith("/v1/copilot/ask")) return json({});
+        asks.push(JSON.parse(String(init?.body)) as { question: string; history: unknown[] });
+        return new Response('event: text\ndata: {"delta":"I made the agent."}\n\n', {
+          headers: { "content-type": "text/event-stream" },
+        });
+      }),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await act(async () => {
+      render(
+        <QueryClientProvider client={client}>
+          <Screen />
+          <PanelMount />
+        </QueryClientProvider>,
+      );
+    });
+    const box = await screen.findByLabelText("Your question about this screen");
+    await act(async () => {
+      fireEvent.change(box, { target: { value: "make an agent" } });
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+    });
+    const again = await screen.findByRole("button", { name: "Try again" });
+    await act(async () => {
+      fireEvent.click(again);
+    });
+    await waitFor(() => expect(asks).toHaveLength(2));
+    expect(asks[1]?.question).toBe(asks[0]?.question);
+    expect(asks[1]?.history).toEqual(asks[0]?.history);
+  });
+});

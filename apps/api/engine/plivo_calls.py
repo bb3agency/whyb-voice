@@ -115,9 +115,13 @@ def _text(fields: Mapping[str, Any], *names: str) -> str:
     return ""
 
 
-async def listed_call_ids(plivo: PlivoCarrier, status: ListedStatus) -> list[str]:
-    """Every id Plivo lists as `status`, page by page, each once."""
+async def listed_call_ids(plivo: PlivoCarrier, status: ListedStatus) -> tuple[list[str], bool]:
+    """Every id Plivo lists as `status`, page by page, each once, and whether that is known to be
+    all of them. Its page documents no paging for either list: a first page that comes back full
+    again whatever `offset` says may leave calls out, and nothing may be concluded from their
+    absence. One longer than a page took no `limit` and is whole."""
     seen: dict[str, None] = {}
+    whole = False
     for page in range(MOST_PAGES):
         answered = await plivo.request(
             "GET",
@@ -134,8 +138,9 @@ async def listed_call_ids(plivo: PlivoCarrier, status: ListedStatus) -> list[str
         seen.update(dict.fromkeys(fresh))
         # A short page is the last; a page with nothing new means `offset` was not honoured.
         if len(ids) < PAGE or not fresh:
+            whole = len(ids) != PAGE
             break
-    return list(seen)
+    return list(seen), whole
 
 
 async def live_call(plivo: PlivoCarrier, call_id: str) -> LiveCall | None:
@@ -203,9 +208,7 @@ async def find_dial(
     filter wants a `+` is not stated, and a filter that matched nothing would read as proof."""
     wanted = (plus(ours), plus(person))
     for status in ("queued", "live"):
-        ids = await listed_call_ids(plivo, status)
-        if len(ids) >= PAGE * MOST_PAGES:
-            raise DialNotRuledOutError
+        ids, whole = await listed_call_ids(plivo, status)
         for call_id in ids:
             listed = (
                 await queued_call(plivo, call_id)
@@ -218,6 +221,8 @@ async def find_dial(
                 raise DialNotRuledOutError
             if (listed.from_number, listed.to_number) == wanted:
                 return FoundDial(call_id, over=False)
+        if not whole:
+            raise DialNotRuledOutError
     offset = 0
     for _page in range(MOST_RECORD_PAGES):
         rows, more = await call_records(

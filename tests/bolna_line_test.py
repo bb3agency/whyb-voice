@@ -84,10 +84,14 @@ class PlivoAccount:
                 return httpx.Response(202, json={"message": "changed"})
             return httpx.Response(200, json=row)
         if path == "/Application/" and request.method == "GET":
-            name = request.url.params.get("app_name")
-            rows = [a for a in self.apps.values() if a["app_name"] == name]
+            # "Filter by app name prefix."
+            prefix = str(request.url.params.get("app_name") or "")
+            rows = [a for a in self.apps.values() if a["app_name"].startswith(prefix)]
             return httpx.Response(200, json={"objects": rows, "meta": {"total_count": len(rows)}})
         if path == "/Application/" and request.method == "POST":
+            if any(a["app_name"] == body["app_name"] for a in self.apps.values()):
+                said = f"Application with name {body['app_name']} already exists for this account"
+                return httpx.Response(400, json={"error": said})
             app_id = str(uuid.uuid4().int)[:17]
             self.apps[app_id] = {"app_id": app_id, **body}
             return httpx.Response(201, json={"app_id": app_id, "message": "created"})
@@ -355,6 +359,21 @@ async def test_a_release_that_died_halfway_finishes_on_the_next_try(plivo: Plivo
     assert plivo.apps == {} and plivo.numbers[NUMBER[1:]]["application"] == BOLNAS_APP
 
 
+async def test_a_hold_after_an_unfinished_release_gives_back_what_the_number_has_now(
+    plivo: PlivoAccount,
+) -> None:
+    await carrier_hold.hold_number(NUMBER, to=OWNER)
+    plivo.refuse = ("DELETE", "/")
+    with pytest.raises(ProblemError):
+        await carrier_hold.release_number(NUMBER)
+    # Its hold is still there, and meanwhile the number was given another application.
+    moved = "/v1/Account/MATEST/Application/777/"
+    plivo.numbers[NUMBER[1:]]["application"] = moved
+    assert await carrier_hold.hold_number(NUMBER, to=OWNER)
+    assert await carrier_hold.release_number(NUMBER)
+    assert plivo.numbers[NUMBER[1:]]["application"] == moved and plivo.apps == {}
+
+
 async def test_a_number_with_no_application_is_given_back_with_none(plivo: PlivoAccount) -> None:
     plivo.numbers[NUMBER[1:]]["application"] = None
     await carrier_hold.hold_number(NUMBER, to=OWNER)
@@ -410,8 +429,11 @@ async def test_the_held_numbers_document_rings_only_the_person_we_signed_for(
     await carrier_hold.hold_number(NUMBER, to=OWNER)
     address = plivo.held_app()["answer_url"].replace(get_settings().webhook_base_url, "")
     assert address.startswith(f"{CARRIER_PATH}/plivo/forward?")
-    document = (await hooks.post(address, data={"CallUUID": "c-1", "From": "919876500011"})).text
-    assert f"<Number>{OWNER[1:]}</Number>" in document and "callerId" not in document
+    came = {"CallUUID": "c-1", "From": "919876500011", "To": NUMBER[1:]}
+    document = (await hooks.post(address, data=came)).text
+    # Plivo rings nobody in India from a number that is not rented from it, the caller's own among
+    # them.
+    assert f"<Number>{OWNER[1:]}</Number>" in document and f'callerId="{NUMBER[1:]}"' in document
     unsigned = re.sub(r"signature=[^&]+", "signature=0", address)
     assert "<Dial" not in (await hooks.post(unsigned)).text
     # The claim opens no stream: it is a document's, not a call's.

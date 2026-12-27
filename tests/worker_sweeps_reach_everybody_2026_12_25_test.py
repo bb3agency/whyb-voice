@@ -196,7 +196,9 @@ async def test_one_client_whose_sub_account_check_crashes_does_not_end_the_walk(
             raise KeyError("a shape nobody expected")
         return "fine"
 
-    monkeypatch.setattr(carrier_accounts, "on_plivo", lambda: True)
+    monkeypatch.setattr(
+        carrier_accounts, "carrier", lambda _name: SimpleNamespace(ready=lambda: True)
+    )
     monkeypatch.setattr(carrier_accounts, "admin_session", directory)
     monkeypatch.setattr(carrier_accounts, "check_carrier_account", check)
     with pytest.raises(RuntimeError, match="1 client"):

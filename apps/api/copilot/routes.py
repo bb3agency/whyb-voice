@@ -40,6 +40,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
+from functools import partial
 from typing import Annotated
 from uuid import UUID
 
@@ -108,6 +109,7 @@ from apps.api.core.stepup import ClientActionCode, account_code_check
 from apps.api.crm.assist import ASSIST_FEATURE_COPILOT, meter_assist
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
+from apps.api.tenancy.members import acting_member_role
 
 log = get_logger(__name__)
 
@@ -244,6 +246,22 @@ async def _store_question(
             )
     except Exception:
         log.exception("copilot_question_store_failed", extra={"tenant_id": str(tenant_id)})
+
+
+async def _still_answerable(*, tenant_id: UUID, principal: Principal) -> None:
+    """What `ask_copilot` was admitted on, read again before each further model call: Pip is
+    on for the account, and the person holds the role this answer reads and acts with."""
+    async with tenant_session(tenant_id) as session:
+        await require_consent(session, tenant_id=tenant_id)
+        person = principal.client_user_id
+        if person is not None and await acting_member_role(session, person) != principal.role:
+            raise ProblemError(
+                kind="permission",
+                code="copilot_access_changed",
+                title="Your access changed",
+                detail=f"What you may do on this account changed, so {ASSISTANT_NAME} stopped.",
+                remediation="Reload the page, then ask again.",
+            )
 
 
 async def _score_refusal(
@@ -763,7 +781,10 @@ async def ask_copilot(
     # THE RUN'S STOP SWITCH (`run_control`). Opened inside the `try` so the `finally` below
     # closes it on every way out, the disconnect included.
     run = run_control.RunControl(
-        owner=run_control.owner_of(principal), run_id=uuid7(), tenant_id=tenant_id
+        owner=run_control.owner_of(principal),
+        run_id=uuid7(),
+        tenant_id=tenant_id,
+        still_allowed=partial(_still_answerable, tenant_id=tenant_id, principal=principal),
     )
     try:
         await run.open()

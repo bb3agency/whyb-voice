@@ -95,6 +95,7 @@ from apps.api.authn.sessions import (
     revoke_session,
     revoke_subject_sessions,
     rotate_session,
+    session_still_live,
 )
 from apps.api.authn.subjects import Subject, load_subject, mark_email_verified, resolve_by_email
 from apps.api.authn.throttle import (
@@ -512,6 +513,22 @@ async def sign_out(
     )
 
 
+async def end_replaced_session(*, realm: str, token: str | None) -> None:
+    """End the session a browser presented while it was signing in, once it has its new one.
+
+    The browser forgets the old token when the new cookie lands, but the row would stay good
+    for its whole life in the hands of anybody holding a copy (ASVS 5.0 7.2.4). This one
+    session only: a person's other devices are theirs to keep.
+    """
+    if not token:
+        return
+    held = await session_still_live(token=token, realm=realm)
+    if held is None:
+        return
+    async with credential_session() as session:
+        await revoke_session(session, session_id=held.session_id, reason="signed_out")
+
+
 async def sign_out_everywhere(
     *, verified: VerifiedSession, ip: str | None, now: datetime | None = None
 ) -> int:
@@ -826,6 +843,9 @@ async def confirm_password_reset(
             await revoke_subject_sessions(
                 session, realm=realm, subject_id=subject.subject_id, now=at
             )
+            await tell_account_changed(
+                session, kind="password_changed", realm=realm, to=subject.email
+            )
     if redeemed is None or redeemed.subject_id is None or redeemed.realm != realm:
         raise _bad_token()
     if subject is None:
@@ -1035,6 +1055,7 @@ async def change_password(
             except_session_id=rotated.session_id,
             now=at,
         )
+        await tell_account_changed(session, kind="password_changed", realm=realm, to=subject.email)
     await _audit(
         action="auth.password_changed",
         realm=realm,
@@ -1172,6 +1193,24 @@ async def enqueue_admin_setup_email(session: AsyncSession, *, to: str, token: st
     )
 
 
+async def tell_account_changed(
+    session: AsyncSession,
+    *,
+    kind: Literal["password_changed", "google_linked"],
+    realm: str,
+    to: str,
+) -> None:
+    """Tell a person the way into their account changed, in the transaction that changed it.
+
+    The one word an owner gets when somebody else did it (OWASP Forgot Password Cheat Sheet).
+    It carries no secret and no link that works by itself.
+    """
+    if to:
+        await enqueue_outbox(
+            session, job=AUTH_EMAIL_JOB, payload={"kind": kind, "realm": realm, "to": to}
+        )
+
+
 async def _enqueue_auth_email(
     session: AsyncSession,
     *,
@@ -1286,6 +1325,7 @@ __all__ = [
     "complete_step_up",
     "confirm_otp",
     "confirm_password_reset",
+    "end_replaced_session",
     "enqueue_admin_setup_email",
     "find_subject_for_session",
     "has_password",
@@ -1297,4 +1337,5 @@ __all__ = [
     "sign_in",
     "sign_out",
     "sign_out_everywhere",
+    "tell_account_changed",
 ]

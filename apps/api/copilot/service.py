@@ -2434,6 +2434,8 @@ async def _run_tool_loop(
     for turn_index in range(limits.max_turns):
         # Stop is honoured before another paid model turn starts (`run_control`).
         run_control.checkpoint()
+        if turn_index:
+            await run_control.recheck()
         outcome: chat.ChatOutcome | None = None
         # A TURN'S TEXT IS HELD UNTIL THE TURN HAS ENDED, on every screen. The model writes
         # "I have updated the script" in the same turn as the call that would do it, before
@@ -2513,6 +2515,8 @@ async def _run_tool_loop(
         # AREA CALLS BECOME THE REGISTRY CALLS THEY NAME (D-893), before anything below
         # reads a name, so the tier, the permission and the planner are the registry's. A
         # wrong action or argument goes back to the model with the action's schema.
+        if outcome.tool_calls:
+            await run_control.recheck()
         tool_calls, misnamed = _dispatch_calls(realm, outcome.tool_calls)
         if misnamed is not None:
             # The turn's words go with the call: it is asked again, and the next turn speaks.
@@ -3724,6 +3728,7 @@ async def _answer_stream(
             if loop.time() + FALLBACK_RESERVE_S >= deadline:
                 log.warning("copilot_budget_spent", extra={"realm": realm})
                 raise
+            await run_control.recheck()
         capability = assist_capability(
             tenant_leg=tenant_leg,
             quota_exhausted=quota_exhausted,

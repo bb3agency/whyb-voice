@@ -29,6 +29,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.db.session import admin_session
+from apps.api.engine.carriers import carrier
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
@@ -88,9 +89,11 @@ def _retry_or_alarm(ctx: dict[str, Any], tenant_id: UUID, exc: Exception) -> str
 
 
 async def check_carrier_accounts(ctx: dict[str, Any]) -> str:
-    """Check every open account's sub-account, and close every finished one's."""
+    """Check every open account's sub-account, and close every finished one's: for as long as we
+    hold Plivo's keys, whichever engine and carrier new work goes to. While calls run on the backup
+    engine a client's sub-account is still there, and one that closed is still to be deleted."""
     tally = {"fine": 0, "enabled_again": 0, "missing": 0, "closed": 0, "waiting": 0, "failed": 0}
-    if not on_plivo():
+    if not carrier("plivo").ready():
         return json.dumps(tally)
     async with admin_session() as directory:
         rows = (await directory.execute(text(_DIRECTORY_SQL))).all()

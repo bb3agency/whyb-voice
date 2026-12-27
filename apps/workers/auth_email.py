@@ -66,7 +66,7 @@ from apps.api.core.console_links import CONSOLE_BASE
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.transport import EmailPurpose, _domain, get_transport
-from apps.workers.email_render import SUBJECTS, render
+from apps.workers.email_render import SUBJECTS, WITHOUT_SECRET, render
 
 log = get_logger(__name__)
 
@@ -104,7 +104,7 @@ async def deliver_auth_email(ctx: dict[str, Any], payload: dict[str, Any]) -> st
     secret = str(payload.get("secret", ""))
     realm = str(payload.get("realm", "client"))
 
-    if kind not in SUBJECTS or not to or not secret:
+    if kind not in SUBJECTS or not to or not (secret or kind in WITHOUT_SECRET):
         # A malformed payload is OUR bug, not a transient failure, so it must not walk the
         # retry ladder pretending to be one. Raising a ValueError sends it to the DLQ on the
         # first attempt with a message that names the defect.

@@ -117,6 +117,13 @@ async def _plan_settle(session: AsyncSession, actor: ToolActor, args: Mapping[st
         raise WriteRefusedError(
             "that question is not waiting any more; read `knowledge_questions` again"
         ) from missing
+    if parsed.answer is None and parsed.answers_question:
+        # The words were left out: dismissing the question would be the opposite of the ask.
+        raise WriteRefusedError(
+            "`answer` was missing; send the person's words, or leave out `answers_question` "
+            "too if they want the question dismissed",
+            plain=f"The answer to “{question.question}” is missing, so nothing was saved.",
+        )
     if parsed.answer is None:
         return Plan(
             object_id=question.key,

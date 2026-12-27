@@ -21,6 +21,8 @@ import pytest
 
 from apps.api.copilot import prompt as prompt_module
 from apps.api.copilot import tools as tools_module
+from apps.api.copilot.admin_prompt import ADMIN_SYSTEM_PROMPT
+from apps.api.copilot.areas import AREA_OF
 from apps.api.copilot.schemas import MAX_OPTIONS, CopilotAskIn
 from apps.api.core.errors import ProblemError
 
@@ -776,3 +778,13 @@ def test_a_screen_that_does_not_say_renders_as_before() -> None:
     rendered = prompt_module.render_screen(PAYLOAD)
     assert "saves=" not in rendered and "spoken_language=" not in rendered
     assert "instruction=" not in rendered
+
+
+def test_the_prompt_does_not_deny_what_pip_can_do() -> None:
+    """FAILS IF the prompt says Pip cannot make a call while `call_place` rings a person on a
+    Confirm, or that numbers were masked before it saw them, which D-788 ended: "call this
+    number" and "what is her number" were both answered with a refusal."""
+    assert "call_place" in AREA_OF
+    assert "make a call yourself" not in prompt_module.SYSTEM_PROMPT
+    for prompt in (prompt_module.SYSTEM_PROMPT, ADMIN_SYSTEM_PROMPT):
+        assert "before you saw them" not in prompt

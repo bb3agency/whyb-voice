@@ -572,6 +572,65 @@ async def test_the_owner_turns_pip_off_and_every_ask_and_task_is_refused_until_o
     assert audited == 1
 
 
+@pytest.mark.parametrize("change", ["withdrawn", "demoted", "removed"])
+async def test_an_answer_under_way_stops_when_what_it_was_admitted_on_changes(
+    change: str, azure_leg: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FAILS IF an answer already running keeps reading the account, sending it to a model and
+    acting after the owner turned Pip off, or after the person lost their role."""
+    tenant_id, slug, token = await make_tenant_with_pip()
+    person = UUID(token.rsplit(":", 1)[1])
+    asked = 0
+
+    async def changed() -> None:
+        async with tenant_session(tenant_id) as session:
+            if change == "withdrawn":
+                await consent.withdraw_consent(
+                    session, tenant_id=tenant_id, user_id=person, ip=None
+                )
+            else:
+                await session.execute(
+                    text(
+                        "UPDATE memberships SET role = 'staff' WHERE user_id = :u"
+                        if change == "demoted"
+                        else "DELETE FROM memberships WHERE user_id = :u"
+                    ),
+                    {"u": person},
+                )
+
+    def _stream(leg: chat.ChatLeg, messages: Any, **kwargs: Any) -> AsyncIterator[chat.StreamEvent]:
+        nonlocal asked
+        asked += 1
+
+        async def _iterate() -> AsyncIterator[chat.StreamEvent]:
+            await changed()
+            call = chat.ToolCall(
+                id="c1",
+                name="agents_find",
+                arguments=json.dumps({"action": "agents_list", "args": {}}),
+            )
+            yield chat.StreamEvent(
+                outcome=chat.ChatOutcome(
+                    content="",
+                    tool_calls=(call,),
+                    finish_reason="tool_calls",
+                    usage=chat.TokenUsage(prompt_tokens=10, output_tokens=5),
+                )
+            )
+
+        return _iterate()
+
+    monkeypatch.setattr(chat, "stream", _stream)
+    async with _client() as http:
+        events = await _events(http, ASK, _headers(token, slug), BODY)
+    assert asked == 1, "a second model call was made after the change"
+    assert "step" not in [name for name, _ in events], "a tool ran after the change"
+    kind, problem = events[-1]
+    assert kind == "error"
+    expected = "copilot_consent_required" if change == "withdrawn" else "copilot_access_changed"
+    assert problem["type"].endswith(f"/{expected}")
+
+
 async def test_only_the_owner_signed_in_as_themselves_can_turn_pip_off() -> None:
     """FAILS IF: staff, or an operator viewing the account, can switch Pip off for everyone."""
     tenant_id, slug, token = await _make_tenant(role="staff")

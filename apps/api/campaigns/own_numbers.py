@@ -75,7 +75,11 @@ from apps.api.engine.number_shapes import (
     AvailablePage,
     digits,
 )
-from apps.api.engine.vendor_http import EngineRejectedError
+from apps.api.engine.vendor_http import (
+    ENGINE_UNREACHABLE_CODE,
+    EngineRejectedError,
+    request_never_sent,
+)
 
 log = get_logger(__name__)
 
@@ -310,6 +314,9 @@ _OPERATORS_WORDS: Final = frozenset(
     {ACCOUNT_MISSING, NUMBER_NOT_ACTIVE, NUMBER_TIED_TO_ACCOUNT, PAPERS_OTHER_ACCOUNT}
 )
 
+#: The account did not say whether it sold the number.
+_NO_ANSWER: Final = frozenset({ENGINE_UNREACHABLE_CODE, "engine_bad_response"})
+
 _RECORDED_SQL: Final = (
     "UPDATE engine_number_purchases SET status = 'recorded', number_id = :nid, "
     "updated_at = now() WHERE id = :id"
@@ -424,7 +431,13 @@ async def buy_for_client(
                     await on_recorded(session, _bought(bought.number_id, bought.e164, price))
         except ProblemError as exc:
             vendor_refused = isinstance(exc, EngineRejectedError) and exc.request_refused
-            unclear = isinstance(exc, EngineRejectedError) and not vendor_refused
+            # No answer, or one nobody can read, may come after the number was sold, and the read
+            # just below can come before it shows. Asked again, the press reads it back first.
+            unclear = (
+                not vendor_refused
+                if isinstance(exc, EngineRejectedError)
+                else exc.code in _NO_ANSWER and not request_never_sent(exc)
+            )
             worded_for_us = exc.code in _OPERATORS_WORDS
             # A number held after the account refused this press is ours only if an earlier press
             # asked for it; any failure after it sold the number leaves it ours to read back. One

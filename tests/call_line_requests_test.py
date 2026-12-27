@@ -17,6 +17,7 @@ from apps.api.core.rbac import assert_policy_registry_complete
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.notifications import service as bell
+from apps.api.tenancy import closure
 from apps.api.tenancy.call_line_requests import OPERATOR_NOTICE_JOB, ask_for_more
 from apps.api.tenancy.call_lines_routes import call_lines_confirmation, router
 from apps.workers import call_line_requests as worker
@@ -292,6 +293,19 @@ async def test_the_operators_list_is_one_scan_that_widens_nothing(
         after = (await session.execute(text("SELECT current_setting('app.tenant_id')"))).scalar()
     assert [(row[0], row[1]) for row in seen] == [(b, 3)]
     assert after == str(b)
+
+
+async def test_a_closed_accounts_request_is_off_the_operators_list() -> None:
+    tenant_id, _agent, owner = await _tenant()
+    operator = await _operator()
+    async with _client() as client:
+        asked = await client.post(ASK, headers=owner, json={"wanted": 5})
+        assert asked.status_code == 201, asked.text
+        async with tenant_session(tenant_id) as session:
+            await closure.close_account(session, tenant_id=tenant_id, reason="left", closed_by=None)
+        listed = await client.get("/v1/admin/call-line-requests", headers=operator)
+    assert listed.status_code == 200, listed.text
+    assert str(tenant_id) not in {row["tenant_id"] for row in listed.json()}
 
 
 async def test_the_operator_sees_the_account_ceiling_and_what_others_hold() -> None:
