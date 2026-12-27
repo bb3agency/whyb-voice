@@ -9,6 +9,7 @@ import asyncio
 import io
 import itertools
 import json
+import math
 import os
 import shutil
 import sys
@@ -836,6 +837,16 @@ def _asks_no_service(monkeypatch: pytest.MonkeyPatch) -> None:
     mine = uuid.uuid4().hex
     for name in ("REFUSING_KEY", "ANSWERED_KEY", "SILENT_KEY", "DOUBTED_KEY"):
         monkeypatch.setattr(service_refusals, name, f"{getattr(service_refusals, name)}:t{mine}")
+
+
+@pytest.fixture(autouse=True)
+def _slow_acks_page_nobody(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A webhook answered later than hard rule 3 allows raises `webhook_ack_slow`, so on a busy
+    machine one appears among the alarms any other test is counting. The file whose subject is
+    that budget keeps it, by a fixture of this name (`voice_runtime_ack_budget_test.py`)."""
+    receiver = sys.modules.get("webhook_routes")
+    if receiver is not None:
+        monkeypatch.setattr(receiver, "_ACK_BUDGET_MS", math.inf)
 
 
 #: Credentials a library will silently find on the machine — botocore searches the
