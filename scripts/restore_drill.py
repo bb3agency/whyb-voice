@@ -981,6 +981,8 @@ class RestoreDrill:
                 "'meter_carrier_cdr_missing', "
                 "'the drill seeds no CDR, which is the production shape today', "
                 "'attach the carrier CDR and re-settle')",
+                "INSERT INTO audit_reasons (entry_id, tenant_id, reason) VALUES "
+                f"('{_uuid7()}', '{tenant}', 'drill')",
                 "INSERT INTO heal_actions (id, playbook, step, outcome, tenant_id, agent_id) "
                 f"VALUES ('{_uuid7()}', 'drill_playbook', 'act', 'ok', '{tenant}', '{agent}')",
                 "INSERT INTO consent_ledger (id, tenant_id, phone_e164, purpose, status) "

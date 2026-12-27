@@ -470,6 +470,12 @@ ERASURE_EXEMPT: dict[str, str] = {
 #: reaches fails, and so does one that duplicates `ERASURE_EXEMPT`.
 ENTRYPOINT_EXEMPT: dict[str, dict[str, str]] = {
     "execute_deletion_request": {
+        "audit_reasons": (
+            "Why one of our own admins did something to a client's account or to the platform "
+            "(D-1251): the admin's words, with phone numbers and email addresses masked on "
+            "write, never a caller's; a caller's deletion request has nothing to match here. "
+            "It ends with the engagement, which `execute_tenant_erasure` covers."
+        ),
         "prompt_versions": (
             "The agent's own SCRIPT, the prompt body and our notes on it, written by the client "
             "or by us: what the agent SAYS, never a caller's words, so a caller's deletion "

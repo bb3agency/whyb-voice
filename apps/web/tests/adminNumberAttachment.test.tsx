@@ -277,6 +277,10 @@ describe("a number nobody answers says so, and the fix is on the row", () => {
     fireEvent.change(await screen.findByLabelText("Answered by"), {
       target: { value: "" },
     });
+    // It rings now, so silencing it is asked about: an arrow key in the list is enough to pick it.
+    const dialog = await screen.findByRole("dialog", { name: /from ringing\?$/ });
+    expect(calls).toEqual([]);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Stop it" }));
 
     await waitFor(() => expect(calls).toEqual([{ agent_id: null }]));
     expect(

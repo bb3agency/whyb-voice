@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { DRAWER_FIELDS, DRAWER_FORM, FormFoot } from "@/app/admin/ops/FormFoot";
 import { configHref } from "@/app/admin/ops/config/configSections";
@@ -55,6 +55,13 @@ function listed(names: readonly string[]): string {
 }
 
 /**
+ * How long the switch waits for the list of what would move. The list goes through every agent, so
+ * it slows with their number, and this is the button pressed when an engine is down.
+ */
+const PREVIEW_WAIT_MS = 10_000;
+const UNREAD = "You can switch without it: an agent that cannot move stays where it is and is listed.";
+
+/**
  * What switching to one engine would do, then the switch itself. The preview is read when the
  * drawer opens and the button stays shut until it has answered, so nobody switches unseen.
  *
@@ -83,11 +90,15 @@ export function SwitchDrawer({
     onClose();
   };
   useLanded(start.error, selected, done);
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setWaited(true), PREVIEW_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  const unread = preview.data === undefined;
   const waiting =
-    preview.data === undefined
-      ? preview.error !== null
-        ? "What would move must load first."
-        : "Checking what would move."
+    unread && preview.error === null && !waited
+      ? "Checking what would move."
       : said.length < 3
         ? "Say why."
         : null;
@@ -117,9 +128,11 @@ export function SwitchDrawer({
             <ProblemNotice
               error={preview.error}
               what="What would move did not load."
+              note={UNREAD}
               onRetry={() => void preview.refetch()}
             />
           )}
+          {unread && preview.error === null && waited && <p className="text-body text-ink-muted">Still checking. {UNREAD}</p>}
           {preview.isLoading && <Skeleton rows={4} label="Checking what would move" />}
           {preview.data && <Preview preview={preview.data} onLeave={onClose} />}
           <label className="block">

@@ -475,6 +475,8 @@ class TestRlsCoverage:
             # D-1210: one row of what was measured of the lines all clients share. No client in it.
             "call_capacity",
             "audit_log",
+            # D-1251: the words an admin typed for an `audit_log` entry; read across clients too.
+            "audit_reasons",
             # D-591: one episode of one alarm, for `/admin/ops/alerts`. Platform
             # machinery, not client data — and most alarms (the SIGTERM handler, the
             # unauthenticated webhook edge, the host backup relay) fire with no tenant in

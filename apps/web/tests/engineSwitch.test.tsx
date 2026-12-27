@@ -13,7 +13,7 @@ import { ALL_LIVE_FAMILIES, familyOf } from "@/lib/live/topics";
 
 import { ENGINE_SWITCH, PIPECAT_READY, SWITCH_NUMBERS, SWITCH_PREVIEW } from "./engineSwitchFixture";
 import { ADMIN_ME_PATH } from "@/app/admin/access";
-import { problem, renderAdminPage } from "./harness";
+import { problem, renderAdminPage, stillLoading } from "./harness";
 
 /**
  * The engine switch screen (D-1097). `tests/engine_switch_test.py` owns what a switch does;
@@ -183,6 +183,37 @@ describe("the engine switch screen", () => {
       expect(document.activeElement?.id).toBe("engine-switch-run"),
     );
   });
+
+  it("switches though the list of what would move did not load: an engine may be down", async () => {
+    const { calls } = renderAdminPage(<EngineSwitchPage />, {
+      [PATH]: PIPECAT_READY,
+      ...NUMBERS,
+      [`${PATH}/preview?to=pipecat`]: problem(500, { title: "Something went wrong at our end", retryable: false }),
+      [`POST ${PATH}`]: { ...PIPECAT_READY, selected: "pipecat" },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Go back to our own call loop" }));
+    const dialog = await screen.findByRole("dialog", { name: "Switch to our own call loop" });
+    expect(await within(dialog).findByText("What would move did not load.")).toBeTruthy();
+    expect(within(dialog).getByText(/You can switch without it/)).toBeTruthy();
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Bolna is down" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Switch to our own call loop" }));
+    await waitFor(() => expect(calls.some((r) => r.method === "POST" && r.path === PATH)).toBe(true));
+  });
+
+  it("switches once the list has taken too long", async () => {
+    renderAdminPage(<EngineSwitchPage />, {
+      [PATH]: PIPECAT_READY,
+      ...NUMBERS,
+      [`${PATH}/preview?to=pipecat`]: stillLoading(),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Go back to our own call loop" }));
+    const dialog = await screen.findByRole("dialog", { name: "Switch to our own call loop" });
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Bolna is down" } });
+    const go = within(dialog).getByRole("button", { name: "Switch to our own call loop" });
+    expect(go).toHaveProperty("disabled", true);
+    await waitFor(() => expect(go).toHaveProperty("disabled", false), { timeout: 12_000 });
+    expect(within(dialog).getByText(/Still checking/)).toBeTruthy();
+  }, 20_000);
 
   it("keeps the reason and asks before closing after a switch was refused", async () => {
     renderAdminPage(<EngineSwitchPage />, {

@@ -154,14 +154,6 @@ function ReviewCard({
         <Fact label="Owner ID">
           {record.owner_id_type ? `${lookup(ID_TYPE_LABEL, record.owner_id_type) ?? record.owner_id_type} ${record.owner_id_masked ?? ""}` : "—"}
         </Fact>
-        {record.verified_name && (
-          <Fact label="DigiLocker name">
-            <span className={record.name_match === false ? "font-semibold text-danger" : undefined}>
-              {record.verified_name}
-              {record.name_match === false ? ". Does not match the owner" : record.name_match ? ". Matches" : ""}
-            </span>
-          </Fact>
-        )}
         <Fact label="GST">{record.gst_registered === null ? "—" : record.gst_registered ? `Yes, ${record.gstin ?? ""}` : "No"}</Fact>
         <Fact label="Checked by">
           {record.kyc_path === "digilocker" ? "DigiLocker" : record.kyc_path === "manual" ? "Document review" : "—"}

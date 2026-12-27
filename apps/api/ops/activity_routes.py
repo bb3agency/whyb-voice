@@ -46,6 +46,8 @@ class PlatformActivityEntryOut(BaseModel):
     object_label: str | None
     #: The admin who did it, by name or sign-in address; none for an account no longer held.
     actor_label: str | None
+    #: Why, in the words they typed; none where the act asks for none.
+    reason: str | None
 
 
 class PlatformActivityOut(BaseModel):
@@ -62,10 +64,11 @@ _OURS: Final = "FROM audit_log a WHERE a.tenant_id IS NULL AND a.actor_type = 'a
 
 _PAGE: Final = (
     "SELECT p.id, p.at, p.action, p.object_type, p.object_id, "
-    "coalesce(u.name, u.email) AS actor_label, coalesce(o.name, o.email) AS person "
+    "coalesce(u.name, u.email) AS actor_label, coalesce(o.name, o.email) AS person, r.reason "
     "FROM (SELECT a.id, a.at, a.action, a.object_type, a.object_id, a.actor_id "
     f"{_OURS} ORDER BY a.at DESC, a.id DESC LIMIT :limit OFFSET :offset) p "
     "LEFT JOIN admin_users u ON u.id = p.actor_id "
+    "LEFT JOIN audit_reasons r ON r.entry_id = p.id "
     "LEFT JOIN admin_users o ON p.object_type IN ('admin_user', 'auth_subject') "
     "AND o.id::text = p.object_id "
     "ORDER BY p.at DESC, p.id DESC"
@@ -103,6 +106,7 @@ async def read_platform_activity(
                 object_id=row.object_id,
                 object_label=row.person or _label(row.object_type, row.object_id),
                 actor_label=row.actor_label,
+                reason=row.reason,
             )
             for row in rows
         ],

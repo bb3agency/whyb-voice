@@ -818,6 +818,30 @@ async def test_the_erasure_date_can_only_be_brought_forward() -> None:
     assert sooner.erase_after < original
 
 
+@pytest.mark.asyncio
+async def test_erasing_now_hands_the_account_to_the_sweep_that_tries_again() -> None:
+    """The job gives up after a few tries (the file store down for a minute). Filed weeks before
+    the closure's own date, the account was in no sweep until then: nothing ran it again and no
+    alarm named it, while its page said "Erasure filed"."""
+    token, tenant_id = await _admin(), await _tenant()
+    await _close(token, tenant_id, confirm=close_account_confirmation(tenant_id))
+    async with admin_session() as directory:
+        assert tenant_id not in {row[0] for row in await closure.due_erasures(directory)}
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as http:
+        filed = await http.post(
+            f"/v1/admin/tenants/{tenant_id}/erasure",
+            headers={
+                "Authorization": f"Bearer {token}",
+                "X-Confirm-Action": f"erase_tenant_data:{tenant_id}",
+            },
+            json={"reason": "They asked us to erase it now"},
+        )
+    assert filed.status_code == 201, filed.text
+    async with admin_session() as directory:
+        due = await closure.due_erasures(directory, limit=10_000)
+    assert tenant_id in {row[0] for row in due}
+
+
 # --- another tenant's closure is not visible ------------------------------------------
 
 

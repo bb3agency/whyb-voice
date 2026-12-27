@@ -98,6 +98,7 @@ function entry(over: Partial<ActivityEntry> = {}): ActivityEntry {
     actor_id: ME.user_id,
     actor_label: "Ops Anand",
     via_grant_id: null,
+    reason: null,
     ...over,
   };
 }

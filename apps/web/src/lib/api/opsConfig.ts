@@ -94,6 +94,10 @@ export type ConfigWrite = Schemas["ConfigWriteOut"];
  * this is a property of the request the console is sending, and a mismatch is REFUSED
  * by the server rather than assumed.
  */
+function farRateConfirmation(key: string): string {
+  return `set_config_far_rate:${key}`;
+}
+
 export function configConfirmation(key: string): string {
   return `set_config:${key}`;
 }
@@ -101,7 +105,6 @@ export function configConfirmation(key: string): string {
 export function revertConfirmation(key: string): string {
   return `revert_config:${key}`;
 }
-
 
 /**
  * A conditional write was refused because the token had moved.
@@ -120,6 +123,11 @@ export function revertConfirmation(key: string): string {
  */
 export function isLostUpdate(error: unknown): boolean {
   return error instanceof ApiProblem && error.status === 412;
+}
+
+/** A dollar rate far from the last known one: the server asks once before it saves it. */
+export function isFarRate(error: unknown): boolean {
+  return error instanceof ApiProblem && error.code === "dollar_rate_far_off";
 }
 
 export function useOpsConfig(): UseQueryResult<ConfigList> {
@@ -148,15 +156,17 @@ export interface ConfigSetInput {
    * unconditional write, which is the property the server just removed.
    */
   ifMatch: string;
+  /** Yes to "Is this rate right?" (`isFarRate`). */
+  sure?: boolean;
 }
 
 export function useSetConfig() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ key, value, reason, ifMatch }: ConfigSetInput) =>
+    mutationFn: ({ key, value, reason, ifMatch, sure = false }: ConfigSetInput) =>
       confirmedAdminRequest<ConfigWrite>(
         `${OPS_CONFIG_PATH}/${key}`,
-        { method: "PUT", body: { value, reason }, confirmAction: configConfirmation(key), ifMatch },
+        { method: "PUT", body: { value, reason }, confirmAction: (sure ? farRateConfirmation : configConfirmation)(key), ifMatch },
         "Changing a platform setting.",
       ),
     // Re-read rather than patching the cache with the response. The write changes what

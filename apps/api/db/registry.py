@@ -683,6 +683,14 @@ RLS_EXEMPT_TENANT_COLUMNS = {
         "ledger unverifiable. Admin-realm surfaces also read it cross-tenant, and "
         "every such read is itself audited."
     ),
+    "audit_reasons": (
+        "why an admin did what an `audit_log` entry says (D-1251), so it follows that table: most "
+        "rows are about the platform and name no client, and the admin console reads them across "
+        "clients. It is not left open: its FORCEd policies let a tenant session read and empty "
+        "only its own account's rows, and only an untenanted (admin) session read the rest. Any "
+        "session may INSERT, because the audit entry it belongs to is written from any session "
+        "and must never fail for its reason."
+    ),
     "engine_agent_routes": (
         "inbound routing table, and THE EXEMPTION IS FOR READS AND ONLY READS. An engine "
         "webhook arrives with only the VENDOR agent id and no session, so resolving it "
@@ -1397,6 +1405,9 @@ APPEND_ONLY_TABLES = [
     "call_metering_refusals",
     "consent_ledger",
     "audit_log",
+    # The words an admin typed for an `audit_log` entry (D-1251): an edited reason would be worse
+    # than none. They go with an erased account, as `agent_config_versions`' words do.
+    "audit_reasons",
     # A calling-number declaration and its withdrawal are two rows, never one row edited
     # (migration e5c1a70b93f4): the record of what was declared while a call was placed.
     "autodialer_notices",

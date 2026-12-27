@@ -90,6 +90,11 @@ class Campaign(PKMixin, TimestampMixin, Base):
         ),
         CheckConstraint(f"status IN {CAMPAIGN_STATUSES!r}", name="status_enum"),
         CheckConstraint(f"kind IN {CAMPAIGN_KINDS!r}", name="kind_enum"),
+        # The sweep that starts a scheduled campaign finds it by its schedule: one without would
+        # wait for good.
+        CheckConstraint(
+            "status <> 'scheduled' OR schedule IS NOT NULL", name="scheduled_has_a_start"
+        ),
         # Per-campaign concurrency slider, bounded by the plan ceiling at launch time
         # (FLOWS §5 rule 4) and by the console's `campaign_max_concurrency` on every write;
         # the DB bound is the absolute sanity limit, the code ceiling

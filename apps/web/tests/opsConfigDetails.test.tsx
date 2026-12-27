@@ -1,11 +1,12 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ConfigRow } from "@/app/admin/ops/config/ConfigRow";
+import { ConfigForm } from "@/app/admin/ops/config/ConfigForm";
 import type { ConfigField } from "@/lib/api/opsConfig";
 
 import { SELF_SERVE_PRICE_META } from "./fixtures/opsConfig";
-import { renderAdminPage } from "./harness";
+import { problem, renderAdminPage, type RouteAnswer } from "./harness";
 
 /**
  * A7-13: a setting's description is one line; what an engineer needs (a vendor's field name,
@@ -39,5 +40,33 @@ describe("a console setting", () => {
     renderAdminPage(<ConfigRow field={FIELD} access={{ allowed: true, reason: null }} />, {});
     expect(screen.getByText(FIELD.description)).toBeTruthy();
     expect(screen.getByText(FIELD.details ?? "")).toBeTruthy();
+  });
+});
+
+describe("a dollar rate far from the last known one", () => {
+  it("is asked about once, and saved on a second press that says so", async () => {
+    const rate: ConfigField = { ...FIELD, key: "usd_inr_rate", kind: "decimal", value: "95.00", default: "95.00", label: "Manual dollar rate", control: { ...FIELD.control, risk: "normal", risk_reason: null } };
+    const said = "₹8.65 to the dollar is far from the last known rate, ₹86.5, published 26 Dec 2026. Nothing was saved.";
+    let asked = 0;
+    const { calls } = renderAdminPage(<ConfigForm field={rate} basis={'"0"'} onDone={() => {}} onWritten={() => {}} />, {
+      "PUT /v1/ops/config/usd_inr_rate": (() => {
+        asked += 1;
+        return problem(409, { type: "https://whybvoice.com/problems/dollar_rate_far_off", title: "We could not complete that", detail: said, retryable: false });
+      }) as RouteAnswer,
+    });
+    const box = screen.getByRole("textbox");
+    fireEvent.change(box, { target: { value: "8.65" } });
+    fireEvent.click(screen.getByRole("button", { name: "Correcting a mistake" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save change" }));
+    expect(await screen.findByText("Is this rate right?")).toBeTruthy();
+    expect(screen.getByText(said)).toBeTruthy();
+    // Another figure is another question: the yes was to this one.
+    fireEvent.change(box, { target: { value: "86.5" } });
+    expect(screen.queryByText("Is this rate right?")).toBeNull();
+    fireEvent.change(box, { target: { value: "8.65" } });
+    fireEvent.click(screen.getByRole("button", { name: /Save it anyway/ }));
+    await waitFor(() => expect(asked).toBe(2));
+    const sent = calls.filter((call) => call.method === "PUT").map((call) => new Headers(call.headers).get("X-Confirm-Action"));
+    expect(sent).toEqual(["set_config:usd_inr_rate", "set_config_far_rate:usd_inr_rate"]);
   });
 });

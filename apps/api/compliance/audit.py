@@ -60,10 +60,11 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any, Final, Literal
 from uuid import UUID
 
 from sqlalchemy import text
@@ -309,6 +310,18 @@ async def _current_head(session: AsyncSession) -> str:
     return str(row[0]) if row and row[0] else GENESIS
 
 
+#: One of our own words for a cause ("payment_dispute"), which an admin did not type.
+_CODE: Final = re.compile(r"[a-z0-9]+(?:_[a-z0-9]+)+")
+
+
+def _typed_reason(summary: dict[str, Any] | None) -> str | None:
+    """The words an admin gave for the act, masked as every log line is, or None."""
+    given = (summary or {}).get("reason")
+    if not isinstance(given, str) or not given.strip() or _CODE.fullmatch(given.strip()):
+        return None
+    return str(redact_mapping({"reason": given.strip()})["reason"])
+
+
 async def write_audit(
     session: AsyncSession,
     *,
@@ -325,6 +338,9 @@ async def write_audit(
 
     That is deliberate: the audit row and the thing it describes commit together, so
     there is no window where a raw-transcript read happened but was not recorded.
+
+    `summary["reason"]`, when an admin typed it, is kept beside the entry (`audit_reasons`,
+    D-1251). The rest of `summary` goes to the log stream only.
     """
     # BEFORE the lock, deliberately. A deployment with no usable key cannot write this
     # entry, and discovering that while holding `audit:chain` would queue every other
@@ -434,6 +450,12 @@ async def write_audit(
             "entry_hash": entry_hash,
         },
     )
+    reason = _typed_reason(summary) if resolved_actor_type == "admin" else None
+    if reason is not None:
+        await session.execute(
+            text("INSERT INTO audit_reasons (entry_id, tenant_id, reason) VALUES (:id, :tid, :r)"),
+            {"id": entry_id, "tid": tenant_id, "r": reason},
+        )
     # `clock_timestamp()`, NOT `now()`, for the same reason `credit_ledger` uses it
     # (billing/service.py): `now()` is TRANSACTION-start time, so a request that did
     # other work first stamps its entry EARLIER than one that started later and

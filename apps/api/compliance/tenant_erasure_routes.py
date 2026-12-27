@@ -41,7 +41,7 @@ would queue every audit writer in the fleet behind it).
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -58,6 +58,7 @@ from apps.api.core.rbac import permission_meta, role_has
 from apps.api.core.schemas import Strict
 from apps.api.core.stepup import StepUpGate
 from apps.api.db.session import tenant_session
+from apps.api.tenancy.closure import bring_erasure_forward, read_closure
 
 router = APIRouter(prefix="/v1/admin/tenants/{tenant_id}/erasure", tags=["admin"])
 
@@ -232,6 +233,11 @@ async def request_tenant_erasure(
         record = await tenant_erasure.request_tenant_erasure(
             scoped, tenant_id=tenant_id, reason=payload.reason
         )
+        # The date moves to now, so the hourly sweep owns this account: it queues the job again if
+        # its runs fail, and reports an erasure that stays stuck. Left at the end of the grace
+        # window, a failed one waited weeks with nobody told.
+        if (await read_closure(scoped, tenant_id=tenant_id)).is_closed:
+            await bring_erasure_forward(scoped, tenant_id=tenant_id, erase_after=datetime.now(UTC))
         # LAST, INSIDE THE SAME TRANSACTION as the request row and the queued job —
         # the shape `invite_member` above argues, and for a sharper version of the same
         # reason. There must be no state in which the most destructive operation in the

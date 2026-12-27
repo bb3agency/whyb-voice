@@ -25,6 +25,8 @@
 import { useState } from "react";
 import { FileX, PhoneOff } from "lucide-react";
 
+import { resetIfSettled } from "@/app/admin/resetIfSettled";
+import { ConfirmDialog } from "@/components/confirmDialog";
 import { AgentMark } from "@/components/console/agentMark";
 import { InfoTip } from "@/components/console/infoTip";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
@@ -77,6 +79,7 @@ export function NumberRow({
   const attachFeedback = useActionFeedback(attach, { errorDisplay: "inline" });
   const linkFeedback = useActionFeedback(link, { errorDisplay: "inline" });
   const [ref, setRef] = useState("");
+  const [silencing, setSilencing] = useState(false);
   useUnsavedGuard(ref.trim() !== "");
 
   // Any agent can hold a number; it does what the agent does (an agent that only makes
@@ -159,12 +162,14 @@ export function NumberRow({
                   // saved read as refused.
                   value={shownAgent ?? DETACHED}
                   disabled={!canWrite || attach.isPending}
-                  onChange={(ev) =>
-                    attach.mutate({
-                      numberId: number.id,
-                      agentId: ev.target.value === DETACHED ? null : ev.target.value,
-                    })
-                  }
+                  onChange={(ev) => {
+                    if (ev.target.value !== DETACHED) attach.mutate({ numberId: number.id, agentId: ev.target.value });
+                    // Asked first: this one silences a number that rings, and an arrow key is enough to pick it.
+                    else if (number.answers) {
+                      resetIfSettled(attach);
+                      setSilencing(true);
+                    } else attach.mutate({ numberId: number.id, agentId: null });
+                  }}
                 >
                   <option value={DETACHED}>Nobody, so it does not ring</option>
                   {/* An agent that is not in the list still holds the number: without its own option
@@ -206,7 +211,22 @@ export function NumberRow({
           />
         )}
       </div>
-      {attach.error && <ProblemNotice error={attach.error} />}
+      {attach.error && !silencing && <ProblemNotice error={attach.error} />}
+      {silencing && (
+        <ConfirmDialog
+          title={`Stop ${formatPhone(number.e164)} from ringing?`}
+          confirmLabel="Stop it"
+          pendingLabel="Saving…"
+          status={attachFeedback.status}
+          error={attach.error}
+          onCancel={() => setSilencing(false)}
+          onConfirm={() => attach.mutate({ numberId: number.id, agentId: null }, { onSuccess: () => setSilencing(false) })}
+        >
+          <p>
+            {number.agent_name ?? "An agent"} answers it now. Callers will reach nobody until you choose an agent again.
+          </p>
+        </ConfirmDialog>
+      )}
       {/* The server's own counts, never a cheerier sentence composed here: "we told
           the platform and it refused" and "the platform now answers" are different
           outcomes and an operator has to be able to tell them apart. */}
