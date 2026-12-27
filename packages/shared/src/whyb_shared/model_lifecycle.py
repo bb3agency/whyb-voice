@@ -33,11 +33,11 @@ is not always favourable.
 
 **WHERE THE AZURE READINGS COME FROM.** `learn.microsoft.com` is egress-blocked here
 (403 on CONNECT), but Microsoft publishes those pages from a PUBLIC GIT REPOSITORY,
-`github.com/MicrosoftDocs/azure-ai-docs`, which the git proxy serves anonymously. So the
-Azure citations are the vendor's own source files at a named commit, with the commit's
-date and the page's own `ms.date` — reproducible with
-`git clone --depth 1 https://github.com/MicrosoftDocs/azure-ai-docs`, and a stronger class
-than a search summary or a tracker's table.
+`github.com/MicrosoftDocs/azure-ai-docs`. So the Azure citations are the vendor's own source
+files at a named commit, with the commit's date and the page's own `ms.date`, a stronger class
+than a search summary or a tracker's table. That repository no longer answers (404, 27 Dec
+2026): what is newer than the commits cited here was read through a search of
+learn.microsoft.com and says so.
 
 **IT IS STILL NOT THE PORTAL, AND THE GAP IS THE POINT.** A doc says what the vendor
 publishes about a region; only the subscription says what OUR subscription can deploy, at
@@ -368,7 +368,10 @@ MODEL_LIFECYCLE: Final[dict[str, ModelLifecycle]] = {
         retires_on=date(2027, 4, 14),
         retirement_stance="dated",
         stage="Deprecated",
-        replacement=None,
+        # For a REGIONAL deployment, the only kind allowed here: gpt-5-mini (2025-08-07); for the
+        # Global and Data Zone ones Microsoft names gpt-6-luna (learn.microsoft.com, "Model
+        # retirement schedule", quoted by a search on 26 and 27 Dec 2026).
+        replacement="gpt-5-mini",
         offered_in_region=frozenset({"standard-regional", "global-standard"}),
         retirement=Evidence(
             source=f"{_SCHEDULE}:35 (page ms.date 08/19/2026)",
@@ -641,8 +644,10 @@ MODEL_LIFECYCLE: Final[dict[str, ModelLifecycle]] = {
             verified=True,
             note=(
                 "VENDOR-PUBLISHED: released 2026-05-07, shutdown 2027-05-07, replacement "
-                "gemini-3.5-flash-lite. The assistant's fast default (D-786), so this is "
-                "the date that model setting has to move by."
+                "gemini-3.5-flash-lite. Read again 27 Dec 2026 through a search of that page: the "
+                "same. What calls on our own loop (`IN_CALL_MODEL_DEFAULT`) and the "
+                "assistant's fast answers (D-786) run on, so both settings have to move by "
+                "this date."
             ),
         ),
         availability=Evidence(

@@ -75,6 +75,7 @@ from whyb_shared.engine import (
     AZURE_OPENAI_MODELS,
     LLM_MODEL_NAMES,
     LLM_MODELS,
+    OFF_CALL_LLM_MODELS,
     SELECTABLE_LLM_MODELS,
 )
 from whyb_shared.model_lifecycle import (
@@ -102,6 +103,11 @@ def ist_today() -> date:
     00:00 and 05:30 IST a day in the future."""
     return datetime.now(IST).date()
 
+
+#: Every model something of ours can run on. Wider than `SELECTABLE_LLM_MODELS`, which is the
+#: hosted engine's picker: `gemini-3.1-flash-lite` is not on it, and is what our own call loop and
+#: the assistant answer with unless told otherwise (`IN_CALL_MODEL_DEFAULT`).
+IN_USE_LLM_MODELS: frozenset[str] = SELECTABLE_LLM_MODELS | OFF_CALL_LLM_MODELS
 
 #: The oldest a reading may be before it stops counting as current: two years.
 #:
@@ -224,16 +230,25 @@ def refusals(
     return problems
 
 
+def _in_use(selectable: frozenset[str] | None, in_use: frozenset[str] | None) -> frozenset[str]:
+    """What the scoring covers: what was named, else the selectable set handed in (a doctored
+    table's names are in no real catalogue), else every model of ours."""
+    if in_use is not None:
+        return in_use
+    return IN_USE_LLM_MODELS if selectable is None else selectable
+
+
 def failures(
     table: dict[str, ModelLifecycle],
     today: date,
     attested: Attestation | None,
     selectable: frozenset[str] | None = None,
+    in_use: frozenset[str] | None = None,
 ) -> list[str]:
     """Reasons the answer is BAD. Exit 1.
 
-    **STATED OVER THE SELECTABLE SET, AND THAT SPLIT IS THE ONE THING THIS FUNCTION LEARNED
-    WHEN THE CATALOGUE OPENED.** A retired model an operator can flip a live switch onto is
+    **STATED OVER THE MODELS IN USE (`IN_USE_LLM_MODELS`), AND THAT SPLIT IS THE ONE THING THIS
+    FUNCTION LEARNED WHEN THE CATALOGUE OPENED.** A retired model something of ours runs on is
     a 410 Gone on the next call and must turn the build red. A retired model nobody may
     choose is a dated record of WHY it was withdrawn — `gemini-2.5-flash` is in this table
     precisely because Google turns it off on 16 Oct 2026 — and failing the build on the day
@@ -243,9 +258,12 @@ def failures(
     """
     problems: list[str] = []
     choosable = SELECTABLE_LLM_MODELS if selectable is None else selectable
+    running = _in_use(selectable, in_use)
     scored = {name: e for name, e in table.items() if name in choosable}
     retired = sorted(
-        name for name, e in scored.items() if (left := e.days_left(today)) is not None and left <= 0
+        name
+        for name, e in table.items()
+        if name in running and (left := e.days_left(today)) is not None and left <= 0
     )
     for name in retired:
         entry = table[name]
@@ -253,7 +271,9 @@ def failures(
         replacement = entry.replacement or "none published"
         problems.append(
             f"{name} retired on {entry.retires_on.isoformat()} "
-            f"({(today - entry.retires_on).days} days ago) and is still SELECTABLE. Vendor "
+            f"({(today - entry.retires_on).days} days ago) and is still "
+            f"{'SELECTABLE' if name in choosable else 'IN USE by our own calls and assistant'}. "
+            "Vendor "
             f"replacement: {replacement}. Source: {entry.retirement.source}. An operator or "
             "a client flipping the picker to it buys a 410 Gone on the next call."
         )
@@ -328,12 +348,16 @@ def warnings(
     today: date,
     attested: Attestation | None,
     selectable: frozenset[str] | None = None,
+    in_use: frozenset[str] | None = None,
 ) -> list[str]:
     """Things a human must act on that this repository cannot settle by itself."""
     notes: list[str] = []
     choosable = SELECTABLE_LLM_MODELS if selectable is None else selectable
+    running = _in_use(selectable, in_use)
     for name, entry in sorted(table.items()):
-        standing = "SELECTABLE" if name in choosable else "withdrawn"
+        standing = (
+            "SELECTABLE" if name in choosable else "IN USE" if name in running else "withdrawn"
+        )
         left = entry.days_left(today)
         if entry.retirement_stance == "none-announced":
             # THE VENDOR ANNOUNCED NOTHING, AND SOMEBODY CHECKED. Reported on every run and
@@ -365,7 +389,7 @@ def warnings(
                 f"FOR IT. {entry.retirement.source}. The model cannot be made selectable "
                 "until somebody does — see LLM_MODELS for the other half of the same block."
             )
-        elif left <= 0 and name not in choosable:
+        elif left <= 0 and name not in running:
             # RETIRED AND WITHDRAWN: a warning rather than a failure, and the entry STAYS.
             # It is the dated record of why the model is not on offer, and deleting it the
             # day it expires would delete the evidence for the refusal.
@@ -601,22 +625,22 @@ def main(argv: list[str] | None = None) -> int:
         for problem in bad:
             print(f"  - {problem}")
         return 1
-    # THE HEADLINE IS THE SOONEST **SELECTABLE** RETIREMENT, and the distinction is the same
-    # one `failures` makes: a withdrawn model's date is a record, not a deadline, and putting
-    # a 55-day Gemini countdown in the green line would report an emergency about a model no
-    # client can reach. Undated entries are excluded because they have nothing to be soonest.
+    # THE HEADLINE IS THE SOONEST RETIREMENT OF A MODEL **IN USE**, and the distinction is the
+    # same one `failures` makes: a withdrawn model's date is a record, not a deadline, and
+    # putting its countdown in the green line would report an emergency about a model nothing
+    # runs on. Undated entries are excluded because they have nothing to be soonest.
     dated = [
         entry
         for name, entry in table.items()
-        if entry.retires_on is not None and name in SELECTABLE_LLM_MODELS
+        if entry.retires_on is not None and name in IN_USE_LLM_MODELS
     ]
     soonest = min(dated, key=lambda e: e.retires_on or date.max) if dated else None
     headline = (
-        f"soonest selectable {soonest.model} retires "
+        f"soonest in use {soonest.model} retires "
         f"{soonest.retires_on.isoformat() if soonest.retires_on else '?'}, "
         f"{soonest.days_left(today)} days"
         if soonest is not None
-        else "NO selectable model carries a date"
+        else "NO model in use carries a date"
     )
     print(
         f"MODEL LIFECYCLE: OK ({len(table)} LLM model(s) across "

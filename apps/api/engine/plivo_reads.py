@@ -36,12 +36,11 @@ import httpx
 from apps.api.core.settings import get_settings
 from apps.api.core.vendor_money import Currency, VendorAmount, stated_currency, vendor_amount
 from apps.api.engine.carriers import PlivoCarrier, carrier
+from apps.api.engine.plivo_paging import PAGE, ListPlace
 from apps.api.engine.plivo_subaccounts import PlivoSubaccounts
 from apps.api.engine.plivo_units import confirmed_currency
 from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, EngineRejectedError, vendor_request
 
-#: Plivo answers at most 20 rows a page ("limit ... Max: 20").
-PAGE: Final = 20
 #: "add_time allows searching within a 30-day window. Exceeding 30 days returns a 400 error."
 #: One day inside it, so a slow clock on either side cannot cross the edge.
 RECORDING_WINDOW_DAYS: Final = 29
@@ -143,7 +142,8 @@ async def _recordings_of(
     found: list[CarrierRecording] = []
     total = 0
     owner = {"subaccount": subaccount} if subaccount else {}
-    for page in range(MOST_PAGES):
+    place = ListPlace()
+    for _page in range(MOST_PAGES):
         answered = await plivo.request(
             "GET",
             "/Recording/",
@@ -151,8 +151,7 @@ async def _recordings_of(
             # "All timestamps must be in UTC."
             params={
                 "add_time__gte": since.strftime("%Y-%m-%d %H:%M"),
-                "limit": PAGE,
-                "offset": page * PAGE,
+                **place.params(),
                 **owner,
             },
         )
@@ -161,8 +160,10 @@ async def _recordings_of(
         stated = meta.get("total_count")
         total = max(total, stated if isinstance(stated, int) else 0)
         found.extend(r for row in rows if (r := _recording(row, subaccount)) is not None)
-        if len(rows) < PAGE:
+        following = place.after(answered, len(rows))
+        if following is None:
             break
+        place = following
     return found, total
 
 

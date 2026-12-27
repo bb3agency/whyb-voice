@@ -6,7 +6,7 @@ and the carrier forwards it to us. This module is the only place that knows the 
 of one: everything else reads `CarrierComplaint`.
 
 VERIFIED-VENDOR-DOCS, read 18 Dec 2026: plivo.com/docs/numbers/ucc.md (the API, the callback
-and its parameters) and plivo.com/docs/voice/concepts/ucc-management.md (the seven-day proof
+and its parameters) and plivo.com/docs/voice/concepts/ucc-management.md (the proof
 window, the escalation, "remove the complainant immediately").
 """
 

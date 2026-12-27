@@ -1788,19 +1788,16 @@ un-recordable; the live-rate figure is published beside it as a warning.
 > and log `ai_assist_unmetered_fallback` / `extraction_cost_unpriced` with the reason. Cached
 > input is priced at the full input rate (an upper bound): the ledger has no cached-input
 > unit, and the cached count rides `meta.cached_prompt_tokens`.
-> ⚠ **One gap this correction does NOT close:** `sarvam-105b` is described as "always-on
-> reasoning" and the pricing modal shows only Input / Cached input / Output — whether
-> hidden reasoning tokens are billed at the Output rate is **not stated anywhere the
-> founder could find**. If they are, this leg costs MORE than the card says. Do not assume
-> either way; an invoice line against a request of known token counts settles it.
+> **Reasoning tokens are billed as output** (github.com/sarvamai/sarvam-mcp,
+> `sarvam_mcp/code/_data.py` at 92eecc8, 2 Dec 2026), so this leg costs MORE than its words.
 >
 > **The same reading confirms the speech-to-text rate.**
 > Confirmed: `saaras:v3` **and** `saaras:v4` both at **₹30 / hour** of audio (₹45/hour with
 > diarization, which this product does not enable). The STT rate has a code home
 > (`STT_INR_PER_HOUR` in `billing/rates.py`) and `scripts/check_docs_drift.py` §4d diffs it
 > against this section in both directions and across both spellings.
-> ⚠ **Rate limits are per ACCOUNT, not per key** (same reading): 40 requests/minute on
-> `sarvam-105b` chat at the Starter tier, pooled across every key on the account — a second
+> ⚠ **Rate limits are per ACCOUNT, not per key** (same file): 60 requests/minute on
+> `sarvam-105b` chat without a paid plan, pooled across every key on the account — a second
 > key buys no capacity.
 
 ⚠ **Every LLM rate above is the vendor's published LIST price and none of them is what a

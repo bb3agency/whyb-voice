@@ -184,9 +184,12 @@ SENTENCES: tuple[tuple[str, str], ...] = (
     ("apps/api/campaigns/service.py", f"within {said(minutes(TRANSACTIONAL_WINDOW))} minutes"),
     (
         "apps/api/compliance/carrier_complaints.py",
-        f"within {said(carrier_complaints.PROOF_DAYS)} days",
+        f"within {said(carrier_complaints.PROOF_BUSINESS_DAYS)} working days",
     ),
-    ("apps/api/core/alarm_guide.py", f"within {carrier_complaints.PROOF_DAYS} days"),
+    (
+        "apps/api/core/alarm_guide.py",
+        f"within {carrier_complaints.PROOF_BUSINESS_DAYS} working days",
+    ),
     # Files.
     (
         "apps/api/compliance/kyc_documents.py",

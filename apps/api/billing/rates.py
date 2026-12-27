@@ -544,19 +544,16 @@ def llm_reference_inr_per_ktok(model: str) -> Mapping[str, Decimal]:
 # `_sum_usage` and `usage_from_body` argue against in the other direction. Closing it is a
 # change at the metering call sites, not here.
 #
-# ⚠ **AN OPEN GAP THIS CARD DOES NOT RESOLVE, flagged by the founder and carried rather
-# than guessed: `sarvam-105b` is described as "always-on reasoning", and the pricing modal
-# shows Input / Cached input / Output with NO separate reasoning-token line.** Whether
-# hidden reasoning tokens are billed at the Output rate is not stated anywhere they could
-# find. If they are, the effective cost of this leg is HIGHER than this card says, and on a
-# short answer it could be higher by a multiple. Do not assume either way — an invoice line
-# against a request of known token counts settles it.
+# **REASONING TOKENS ARE BILLED AS OUTPUT** (Sarvam's own `sarvam_mcp/code/_data.py`, github.com/
+# sarvamai/sarvam-mcp at 92eecc8, reviewed against its pricing page 2 Dec 2026), and `sarvam-105b`
+# reasons unless told not to: a short answer can cost several times what its words do.
 #
-# ⚠ **CAPACITY IS PER ACCOUNT, NOT PER KEY.** The Starter tier allows 40 requests/minute on
-# `sarvam-105b` chat, and the limit pools across every key on the account — issuing a
-# second key buys no capacity. Same reading, same date. Nothing here rate-limits anything;
-# it is recorded because "free per token" tends to be read as "unmetered", and the binding
-# constraint on this leg was always the request rate rather than the price.
+# **CAPACITY IS PER ACCOUNT, NOT PER KEY**: 60 requests a minute on `sarvam-105b` chat without a
+# paid plan, 200 on Pro (same file); a second key buys none. Nothing here rate-limits anything.
+#
+# ⚠ THE CARD BELOW IS NOT WHAT SARVAM CHARGES TODAY: the same file lists an introductory
+# 10 / 0.25 / 25 "through the end of 2026" and no price after it. Read the page again in January
+# 2027 before attesting from this.
 
 #: Sarvam's published `sarvam-105b` chat price, in **INR per MILLION tokens**, the vendor's
 #: own unit and its own currency. `cached_in` is the discounted rung for input the vendor

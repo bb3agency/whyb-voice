@@ -21,7 +21,12 @@ from pathlib import Path
 
 import pytest
 from scripts import check_model_lifecycle as guard
-from whyb_shared.engine import Evidence
+from whyb_shared.engine import (
+    COPILOT_FAST_MODEL_DEFAULT,
+    COPILOT_PLANNING_MODEL_DEFAULT,
+    IN_CALL_MODEL_DEFAULT,
+    Evidence,
+)
 from whyb_shared.model_lifecycle import (
     ATTESTATION_PATH,
     MODEL_LIFECYCLE,
@@ -450,6 +455,27 @@ def test_two_registries_disagreeing_about_a_models_leg_refuses() -> None:
     catalogue = {"gpt-4o-mini": MODEL_LIFECYCLE["gpt-4o-mini"]}  # .provider is azure_openai
     problems = guard.refusals(frozenset(table), table, frozenset(), catalogue)
     assert any("two answers is none" in p for p in problems), problems
+
+
+def test_the_model_our_calls_and_the_assistant_run_on_is_never_scored_as_withdrawn() -> None:
+    """`gemini-3.1-flash-lite` is on no picker of the hosted engine, so this guard read it as
+    withdrawn and would have stayed green on the day Google turns it off under every call."""
+    retires = MODEL_LIFECYCLE[IN_CALL_MODEL_DEFAULT].retires_on
+    assert retires is not None, "Google dates this model; read its page again before undating it"
+    for model in (
+        IN_CALL_MODEL_DEFAULT,
+        COPILOT_FAST_MODEL_DEFAULT,
+        COPILOT_PLANNING_MODEL_DEFAULT,
+    ):
+        assert model in guard.IN_USE_LLM_MODELS
+    problems = guard.failures(dict(MODEL_LIFECYCLE), retires, None)
+    assert any(p.startswith(f"{IN_CALL_MODEL_DEFAULT} retired on") for p in problems), problems
+    near = retires - timedelta(days=WARN_LEAD.days)
+    notes = guard.warnings(dict(MODEL_LIFECYCLE), near, None)
+    assert any(
+        n.startswith(f"{IN_CALL_MODEL_DEFAULT} (google, IN USE) retires in {WARN_LEAD.days} days")
+        for n in notes
+    ), notes
 
 
 def test_a_retired_model_nobody_can_select_warns_instead_of_failing() -> None:

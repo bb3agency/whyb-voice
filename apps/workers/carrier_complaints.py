@@ -6,7 +6,7 @@ Three ways in, one path through `record_complaint`:
 * `settle_carrier_complaint`: the carrier's callback, queued by voice-runtime (`ucc_routes`).
 * `sweep_carrier_complaints`: once a day, every complaint the carrier registered lately, because
   "callbacks are the low-latency path, not the only path" and a lost one must not use up the
-  seven-day window (plivo.com/docs/numbers/ucc.md, read 18 Dec 2026).
+  window for proof (plivo.com/docs/numbers/ucc.md, read 18 Dec 2026).
 * `check_complaint_deadlines`: hourly, the complaints still owed proof whose deadline is near or
   past, paged until proof is sent.
 """
@@ -117,7 +117,7 @@ async def sweep_carrier_complaints(ctx: dict[str, Any]) -> str:
     fresh = unowned = failed = 0
     for complaint in found:
         # One complaint that cannot be kept must not leave the ones after it unrecorded: each
-        # has its own seven days, and its own person still being called.
+        # has its own deadline, and its own person still being called.
         try:
             recorded = await record_complaint(complaint)
             if recorded is None:

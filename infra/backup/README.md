@@ -631,7 +631,8 @@ Command syntax and settings are quoted from first-party documentation rather tha
   timezone abbreviations**; use a numeric offset or a full zone name:
   https://www.postgresql.org/docs/current/runtime-config-wal.html#RUNTIME-CONFIG-WAL-RECOVERY-TARGET
   (via https://postgresqlco.nf/doc/en/param/recovery_target_time/)
-- R2 pricing (Aug 2026): storage $0.015/GB-mo, Class A $4.50/M, Class B $0.36/M, egress
+- R2 pricing (Aug 2026): storage $0.015/GB-mo ($0.0185 from 15 March 2027 for an account
+  opened before 2027; Cloudflare changelog of 8 Dec 2026), Class A $4.50/M, Class B $0.36/M, egress
   free — https://developers.cloudflare.com/r2/pricing/
 - Backblaze B2 $6/TB-mo with free egress to 3× stored volume —
   https://www.backblaze.com/cloud-storage/pricing ; Hetzner Storage Box BX11 1 TB at
