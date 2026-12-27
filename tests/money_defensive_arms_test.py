@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import uuid
 from decimal import Decimal
-from typing import ClassVar
+from typing import ClassVar, cast
 
 import pytest
 from apps.api.billing import payments, wallet
@@ -31,6 +31,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.stepup import StepUp
 from apps.api.db.session import tenant_session
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from tests.conftest import create_org_with_receptionist
 
 pytestmark = [pytest.mark.rls]
@@ -108,15 +109,18 @@ async def test_settling_without_an_order_id_touches_no_row() -> None:
     predicate would relabel every attempt this tenant has. The guard returns before the
     statement is built, and this pins that it does.
     """
-    tenant_id = uuid.uuid4()
-    async with tenant_session(tenant_id) as session:
-        await wallet.settle_attempt(
-            session,
-            tenant_id=tenant_id,
-            order_id=None,
-            payment_id="pay_x",
-            status="captured",
-        )
+
+    class _NoStatement:
+        async def execute(self, *_: object) -> None:
+            raise AssertionError("a payment without an order id reached the attempts table")
+
+    await wallet.settle_attempt(
+        cast(AsyncSession, _NoStatement()),
+        tenant_id=uuid.uuid4(),
+        order_id=None,
+        payment_id="pay_x",
+        status="captured",
+    )
 
 
 # --- the receipt for an organisation this deployment does not have ----------------------
@@ -163,10 +167,15 @@ async def test_a_failure_to_record_the_attempt_never_fails_the_client_s_order(
     """
     from apps.api.billing import payment_routes
 
-    async def _boom(**_: object) -> None:
+    asked: list[object] = []
+    told: list[tuple[str, str]] = []
+
+    async def _boom(*_: object, **values: object) -> None:
+        asked.append(values["provider_order_id"])
         raise RuntimeError("the attempts table is unreachable")
 
-    monkeypatch.setattr(payment_routes, "record_topup_attempt", _boom, raising=False)
+    monkeypatch.setattr(payment_routes, "record_attempt", _boom)
+    monkeypatch.setattr(payment_routes, "alert", lambda *what, **_: told.append(what))
     await payment_routes._remember_order(
         tenant_id=uuid.uuid4(),
         receipt="rcpt_1",
@@ -174,6 +183,8 @@ async def test_a_failure_to_record_the_attempt_never_fails_the_client_s_order(
         pack_id=None,
         order_id="order_1",
     )
+    assert asked == ["order_1"]
+    assert told == [("ROUTE_HANDLER", "topup_attempt_not_recorded")]
 
 
 # --- the clawback that has already happened must move nothing ---------------------------
