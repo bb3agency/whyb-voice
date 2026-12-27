@@ -150,6 +150,15 @@ describe("Ops > Voice comparison", () => {
     expect(screen.queryByRole("link", { name: "Open the Sarvam key" })).toBeNull();
   });
 
+  it("opens Sarvam's voice key, the one a round speaks with", async () => {
+    renderAdminPage(
+      <VoiceComparisonPage />,
+      routes({ [COMPARISON_SETUP_PATH]: { ...COMPARISON_SETUP, sarvam_ready: false, gnani_ready: false } }),
+    );
+    const link = await screen.findByRole("link", { name: "Open the Sarvam key" });
+    expect(link.getAttribute("href")).toContain("credential=sarvam_voice_api_key");
+  });
+
   it("opens the set-up by itself while there are too few voices to compare", async () => {
     renderAdminPage(
       <VoiceComparisonPage />,

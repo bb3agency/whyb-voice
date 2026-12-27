@@ -135,7 +135,7 @@ function SetupRow({ enabled }: { enabled: boolean }) {
   const data = setup.data;
   const companies = data
     ? [
-        { name: "Sarvam", ready: data.sarvam_ready, credential: "sarvam_api_key" },
+        { name: "Sarvam", ready: data.sarvam_ready, credential: "sarvam_voice_api_key" },
         { name: "Cartesia", ready: data.cartesia_ready, credential: "cartesia_api_key" },
         { name: "Gnani", ready: data.gnani_ready, credential: "gnani_api_key" },
       ]
