@@ -694,6 +694,17 @@ function BusinessDocument({ session, record, access }: { session: Session; recor
               </select>
             </label>
           )}
+          {!record.gst_registered && !current && (
+            // Free and paperless on the government's own site, for a proprietor too
+            // (udyamregistration.gov.in, as quoted by a search of it, 27 Dec 2026).
+            <p className={FIELD_HINT}>
+              Have neither? The government gives a Udyam certificate free at{" "}
+              <a href="https://udyamregistration.gov.in" target="_blank" rel="noreferrer" className={INLINE_LINK}>
+                udyamregistration.gov.in
+              </a>
+              .
+            </p>
+          )}
           <KycFileDrop
             disabled={!access.allowed || upload.isPending}
             label={current ? "Replace the certificate" : "Choose the certificate"}
