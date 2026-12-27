@@ -51,9 +51,10 @@ import json
 import math
 import re
 from collections import defaultdict
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Collection, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from itertools import groupby
 from typing import TYPE_CHECKING, Final, Literal
 from uuid import UUID
 
@@ -65,6 +66,7 @@ from whyb_shared.engine import AgentConfig
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
+from apps.api.kb.headings import Part, read
 
 if TYPE_CHECKING:
     from apps.api.kb.service import LiveChunk
@@ -164,43 +166,66 @@ def block_chars(texts: Sequence[str]) -> int:
 # --- candidates -------------------------------------------------------------------------
 
 
-def _paragraphs_of(chunk: LiveChunk) -> list[str]:
-    flat = [_flat(p) for p in _PARAGRAPHS.split(chunk.content) if p.strip()]
-    return [p for p in flat if _states_something(p)]
+def _parts_of(chunks: Sequence[LiveChunk]) -> Iterator[tuple[LiveChunk, list[Part]]]:
+    """Each chunk with its paragraphs that say something, each under its own heading. The chunks
+    of one source are read together: a long list goes on under the heading of the chunk before."""
+    # Imported here: `teach.facts` imports `kb.service`, which imports this module.
+    from apps.api.teach.facts import FACTS_SOURCE_NAME
+
+    for source, held in groupby(chunks, key=lambda c: c.source):
+        pieces = list(held)
+        if source == FACTS_SOURCE_NAME:
+            # Each paragraph is a fact its owner taught, however short: none titles the next.
+            for chunk in pieces:
+                facts = (p for p in _PARAGRAPHS.split(chunk.content) if p.strip())
+                yield chunk, [Part(None, flat(p)) for p in facts]
+            continue
+        for chunk, passage in zip(pieces, read([c.content for c in pieces]), strict=True):
+            parts = [Part(p.under, flat(p.text)) for p in passage.parts]
+            yield chunk, [p for p in parts if not p.text.endswith(":")]
 
 
 #: A paragraph that names its subject does it this early: "Delivery: within two days".
 _SUBJECT_WITHIN: Final = 60
 
 
-def _line_of(source: str, paragraph: str) -> str:
-    """The paragraph as an agent carries it. One that does not say what it is about takes the
-    name its owner gave the source: "We are open from 10 to 7" is "Timings: We are open..."."""
+def _line_of(source: str, part: Part) -> str:
+    """The paragraph as an agent carries it, after the heading it stands under: a price list says
+    "Visit charge: Rs 300" under one machine and "Visit charge: Rs 250" under the next. One that
+    does not say what it is about takes the name its owner gave the source too: "We are open from
+    10 to 7" is "Timings: We are open..."."""
     # Imported here: `teach.facts` imports `kb.service`, which imports this module.
     from apps.api.teach.facts import FACTS_SOURCE_NAME
 
-    line, name = _one_line(paragraph), _one_line(source)
-    if source == FACTS_SOURCE_NAME or ":" in line[:_SUBJECT_WITHIN]:
+    line, name = _one_line(part.text), _one_line(source)
+    if source == FACTS_SOURCE_NAME:
         return line
-    return line if line.casefold().startswith(name.casefold()) else f"{name}: {line}"
+    about = [part.under] if part.under else []
+    if ":" not in line[:_SUBJECT_WITHIN] and name.casefold() not in (part.under or "").casefold():
+        about.insert(0, name)
+    lead = ", ".join(about)
+    if not lead or line.casefold().startswith(lead.casefold()):
+        return line
+    return f"{lead} {line}" if lead.endswith("?") else f"{lead}: {line}"
 
 
 def candidates_of(chunks: Sequence[LiveChunk], *, excluded: Iterable[str] = ()) -> list[Candidate]:
     """Whole items, de-duplicated, in the client's own order. `excluded` are lines the
     instructions already hold, or that state nothing (the empty facts source's sentence)."""
-    seen = {_one_line(e).casefold() for e in excluded}
+    unsaid = {_one_line(e).casefold() for e in excluded}
+    seen: set[str] = set()
     out: list[Candidate] = []
-    for chunk in chunks:
-        paragraphs = _paragraphs_of(chunk)
+    for chunk, parts in _parts_of(chunks):
         # A chunk's gloss renders the whole chunk; it keys its paragraphs only when the
         # chunk is one paragraph, so a gloss never lends one paragraph another's words.
-        gloss = chunk.gloss if len(paragraphs) == 1 else None
-        for paragraph in paragraphs:
-            said = _one_line(paragraph).casefold()
-            if said in seen:
+        gloss = chunk.gloss if len(parts) == 1 else None
+        for part in parts:
+            line = _line_of(chunk.source, part)
+            # The same words under another heading are another fact.
+            said = f"{part.under or ''}\n{_one_line(part.text)}".strip().casefold()
+            if said in seen or _one_line(part.text).casefold() in unsaid:
                 continue
             seen.add(said)
-            line = _line_of(chunk.source, paragraph)
             out.append(
                 Candidate(key=key_of(line), text=line, gloss=gloss, written_at=chunk.written_at)
             )
@@ -223,45 +248,42 @@ def search_keys(chunks: Sequence[LiveChunk]) -> dict[str, SearchKey]:
     """Each live paragraph, as an agent carries it, to what the dashboard's search may find
     it by."""
     keys: dict[str, SearchKey] = {}
-    for chunk in chunks:
-        headings = chunk.source
-        for paragraph in (_flat(p) for p in _PARAGRAPHS.split(chunk.content) if p.strip()):
-            if _states_something(paragraph):
-                keys[_line_of(chunk.source, paragraph)] = SearchKey(headings, chunk.gloss)
-            else:
-                headings = f"{chunk.source} {paragraph}"
+    for chunk, parts in _parts_of(chunks):
+        for part in parts:
+            headings = " ".join(filter(None, (chunk.source, part.under)))
+            keys[_line_of(chunk.source, part)] = SearchKey(headings, chunk.gloss)
     return keys
 
 
 _ENDS_CLAUSE: Final = re.compile(r"[.:;,?!।]$")
-_ENDS_STATEMENT: Final = re.compile(r"[.?!।]$")
-#: A short line with no closing mark is a document's heading or caption, not a fact.
-_HEADING_MAX_WORDS: Final = 8
 
 
-def _states_something(paragraph: str) -> bool:
-    """Whether a knowledge paragraph says something on its own. A document's headings and
-    lead-ins ("On an Android phone", "The message tells you which of the two things is
-    wrong:") are not facts, and carried by heart they crowd out the lines they introduce.
-    A label with its value ("Support: 98xx", digits or a colon inside) stays: it is a fact
-    with no full stop."""
-    line = paragraph.rstrip()
-    if line.endswith(":"):
-        return False
-    if _ENDS_STATEMENT.search(line):
-        return True
-    return ":" in line or any(c.isdigit() for c in line) or len(line.split()) > _HEADING_MAX_WORDS
+#: A page's lines are at least this wide, and a sentence wrapped across them fills most of one.
+_PAGE_WIDTH_MIN: Final = 45
+_FILLS_LINE: Final = 0.6
 
 
-def _flat(paragraph: str) -> str:
+def flat(paragraph: str) -> str:
     """A paragraph's lines as one line the model reads as separate statements: a line with
     no closing mark gets a full stop, so "App address: x" and "Support: y" do not run
-    together into "x Support". A section's title line already ends in its colon."""
+    together into "x Support". A section's title line already ends in its colon. A sentence a
+    PDF broke at the edge of its page is put back together, not stopped at every line."""
     lines = [line.strip() for line in paragraph.split("\n") if line.strip()]
-    return " ".join(
-        line if n == len(lines) - 1 or _ENDS_CLAUSE.search(line) else f"{line}."
-        for n, line in enumerate(lines)
-    )
+    widest = max(map(len, lines), default=0)
+    out = []
+    for n, line in enumerate(lines):
+        last = n == len(lines) - 1
+        goes_on = not last and (
+            lines[n + 1][0].islower()
+            or (
+                widest >= _PAGE_WIDTH_MIN
+                and len(line) >= widest * _FILLS_LINE
+                and ":" not in line
+                and not line[-1].isdigit()
+            )
+        )
+        out.append(line if last or goes_on or _ENDS_CLAUSE.search(line) else f"{line}.")
+    return " ".join(out)
 
 
 async def gather_candidates(session: AsyncSession, *, tenant_id: UUID) -> list[Candidate]:
@@ -800,6 +822,7 @@ __all__ = [
     "digest_of",
     "everything",
     "fit",
+    "flat",
     "gather_candidates",
     "gather_demand",
     "key_of",

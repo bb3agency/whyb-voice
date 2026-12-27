@@ -82,6 +82,7 @@ from apps.api.crm.schemas import CallLensIn, LeadLensIn, LeadOut, LeadStatus
 from apps.api.crm.stage_labels import stage_labels
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.kb import service as kb_service
+from apps.api.kb.headings import MAX_CONTEXT_CHARS
 from apps.api.kb.store import search_store, undelivered_source_ids
 from apps.api.retrieval.call_chunks import describe_hits
 from apps.api.retrieval.caller_search import MAX_K, search_caller_chunks
@@ -1152,11 +1153,13 @@ def _deleted_footer(deleted: Sequence[AgentOut]) -> str:
 #: How many passages ONE `search_knowledge` call may put in front of the model, and how
 #: much of each. Four passages is a bounded, quotable answer; more is a wall the model
 #: paraphrases badly. Each passage is shown WHOLE — the chunker's ceiling, stub-tail fold
-#: included (`kb.service.chunk_text`) — because a cut chunk drops exactly the price or the
-#: time at its end. This is the tool's `cap` for `_listing`, NOT `MAX_ROWS` — the retrieval
-#: port counts passages, not rows.
+#: and the heading it goes on under included (`kb.service.chunk_text`, `kb.headings`) — because
+#: a cut chunk drops exactly the price or the time at its end. This is the tool's `cap` for
+#: `_listing`, NOT `MAX_ROWS` — the retrieval port counts passages, not rows.
 MAX_PASSAGES: Final = 4
-MAX_PASSAGE_CHARS: Final = kb_service.MAX_CHUNK_CHARS + kb_service.MIN_CHUNK_CHARS + 2
+MAX_PASSAGE_CHARS: Final = (
+    kb_service.MAX_CHUNK_CHARS + kb_service.MIN_CHUNK_CHARS + 2 + MAX_CONTEXT_CHARS + 1
+)
 #: How many passages `search_knowledge` asks the port for before dropping the ones the
 #: agents do not deliver (D-893 L8): asking for only the shown number let a few
 #: undelivered link or PDF passages crowd out every deliverable one.

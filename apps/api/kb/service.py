@@ -51,7 +51,8 @@ from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.db.transition import transition_status
-from apps.api.kb.models import KB_STATUSES, READ_COPY_KINDS, READ_READY
+from apps.api.kb.headings import is_heading, read
+from apps.api.kb.models import EMBED_PENDING, EMBED_READY, KB_STATUSES, READ_COPY_KINDS, READ_READY
 from apps.api.kb.structured_text import (
     MAX_INSTRUCTION_CHARS,
     MAX_INSTRUCTIONS,
@@ -245,23 +246,6 @@ def chunk_text(body: str) -> list[str]:
 #: the first piece of a long paragraph.
 _CHUNK_CEILING: Final = MAX_CHUNK_CHARS + MIN_CHUNK_CHARS + 2
 
-#: A paragraph that titles the next one: a single short line with no digit and no sentence
-#: end ("Delivery", "Room tariff", "Batch timings:"). A digit makes it a fact ("Parking: 2
-#: cars"); a full stop makes it a sentence.
-_HEADING_MAX_CHARS: Final = 60
-_HEADING_MAX_WORDS: Final = 8
-_SENTENCE_OR_CLAUSE_END: Final = re.compile(r"[.!?।॥|,;]$")
-
-
-def _is_heading(paragraph: str) -> bool:
-    return (
-        "\n" not in paragraph
-        and len(paragraph) <= _HEADING_MAX_CHARS
-        and len(paragraph.split()) <= _HEADING_MAX_WORDS
-        and not any(c.isdigit() for c in paragraph)
-        and not _SENTENCE_OR_CLAUSE_END.search(paragraph)
-    )
-
 
 def _titled(paragraphs: list[str]) -> list[tuple[str | None, str]]:
     """Each paragraph with the heading paragraphs just before it.
@@ -276,7 +260,7 @@ def _titled(paragraphs: list[str]) -> list[tuple[str | None, str]]:
     out: list[tuple[str | None, str]] = []
     pending: list[str] = []
     for paragraph in paragraphs:
-        if _is_heading(paragraph):
+        if is_heading(paragraph):
             pending.append(paragraph)
             continue
         out.append(("\n\n".join(pending) if pending else None, paragraph))
@@ -1456,10 +1440,11 @@ async def catch_up_agent(session: AsyncSession, *, tenant_id: UUID, agent_id: UU
 #: error. `coalesce` because most chunks have no gloss and `||` with NULL erases the vector.
 #: The SOURCE'S NAME (`s`, joined by every statement that spells this) is part of the key:
 #: a chunk from the middle of "Room tariff" rarely says "tariff" itself, and the question
-#: does.
+#: does. So is the heading it goes on under (`set_headings`), for the same reason.
 _TSV_SQL = (
     "to_tsvector('english', d.content) || to_tsvector('english', coalesce(d.gloss, '')) "
-    "|| to_tsvector('english', s.name)"
+    "|| to_tsvector('english', s.name) "
+    "|| to_tsvector('english', coalesce(d.meta->>'heading', ''))"
 )
 
 #: Insert or refresh one source's projection. `ON CONFLICT (document_id)` is what makes a
@@ -1502,6 +1487,66 @@ WHERE s.id = c.source_id AND c.tenant_id = :tid
 """
 
 
+#: The most sources one tick reads the headings of, for what was published before they were kept.
+HEADINGS_PER_TICK: Final = 20
+
+_UNREAD_HEADINGS_SQL = """
+SELECT DISTINCT d.source_id FROM kb_documents d JOIN kb_sources s ON s.id = d.source_id
+WHERE s.tenant_id = :tid AND s.is_active AND NOT coalesce(d.meta ? 'heading', false)
+LIMIT :cap
+"""
+
+_SET_HEADINGS_SQL = """
+UPDATE kb_documents d SET meta =
+  CASE WHEN jsonb_typeof(d.meta) = 'object' THEN d.meta ELSE '{}' END
+  || jsonb_build_object('heading', h.heading)
+FROM unnest(CAST(:ids AS uuid[]), CAST(:headings AS text[])) AS h(id, heading)
+WHERE d.id = h.id AND d.tenant_id = :tid
+"""
+
+#: A vector is of the words and what they stand under, so one bought without the heading is
+#: bought again. It goes on being searched by meaning until the new one lands.
+_EMBED_AGAIN_SQL = f"""
+UPDATE kb_chunks SET embed_state = '{EMBED_PENDING}', updated_at = now()
+WHERE document_id = ANY(CAST(:ids AS uuid[])) AND tenant_id = :tid
+  AND embed_state = '{EMBED_READY}'
+"""
+
+
+async def set_headings(session: AsyncSession, *, tenant_id: UUID, source_id: UUID) -> None:
+    """Record on each chunk the heading it goes on under, when the chunk does not say it itself.
+
+    The second half of a long price list is found, embedded and read out with the name of what
+    it prices. Beside the words and never in them: `kb_documents.content` is what the owner
+    approved, and a page read again is compared with it (`workers/kb_ingest`)."""
+    # Deferred: `teach.facts` imports this module.
+    from apps.api.teach.facts import FACTS_SOURCE_NAME
+
+    rows = (
+        await session.execute(
+            text(
+                "SELECT d.id, d.content, s.name, d.meta->>'heading', d.meta->>'section' "
+                "FROM kb_documents d JOIN kb_sources s ON s.id = d.source_id "
+                "WHERE d.source_id = :sid AND d.tenant_id = :tid ORDER BY d.idx"
+            ),
+            {"sid": source_id, "tid": tenant_id},
+        )
+    ).all()
+    # A taught fact titles nothing, and a Markdown section repeats its own title already.
+    plain = [r for r in rows if r[2] != FACTS_SOURCE_NAME and r[4] is None]
+    over = {
+        r[0]: passage.under
+        for r, passage in zip(plain, read([str(r[1]) for r in plain]), strict=True)
+    }
+    await session.execute(
+        text(_SET_HEADINGS_SQL),
+        {"ids": [r[0] for r in rows], "headings": [over.get(r[0]) for r in rows], "tid": tenant_id},
+    )
+    moved = [r[0] for r in rows if over.get(r[0]) != r[3]]
+    if moved:
+        await session.execute(text(_EMBED_AGAIN_SQL), {"ids": moved, "tid": tenant_id})
+
+
 async def project_chunks(session: AsyncSession, *, tenant_id: UUID, source_id: UUID) -> int:
     """Mirror the tenant's published knowledge into `kb_chunks`. Returns rows projected.
 
@@ -1519,6 +1564,7 @@ async def project_chunks(session: AsyncSession, *, tenant_id: UUID, source_id: U
     `tenant_id` is re-stated on both statements on top of RLS — belt over braces, defending
     the one mistake RLS cannot see: a caller passing tenant A's id on tenant B's session.
     """
+    await set_headings(session, tenant_id=tenant_id, source_id=source_id)
     projected = await session.execute(text(_PROJECT_SQL), {"sid": source_id, "tid": tenant_id})
     await session.execute(text(_DEACTIVATE_SQL), {"tid": tenant_id})
     count = rowcount_of(projected)
@@ -1537,7 +1583,7 @@ async def project_chunks(session: AsyncSession, *, tenant_id: UUID, source_id: U
 #:
 #: The first predicate is cheap and picks the rows that CAN be stale; `x.tsv <> (...)` is the
 #: exact half, so a tick over a settled corpus updates nothing, touches no `updated_at`, and
-#: moves no cache epoch. A row can be stale two ways:
+#: moves no cache epoch. A row can be stale three ways:
 #:
 #: * its gloss was written near or after its key. A day of slack rather than
 #:   `d.updated_at > x.updated_at`, because both stamps are TRANSACTION-START times: a gloss
@@ -1547,6 +1593,7 @@ async def project_chunks(session: AsyncSession, *, tenant_id: UUID, source_id: U
 #: * its key does not hold its source's name — a row keyed before the name joined the key,
 #:   or after a rename. Checked with the name's own short `tsquery`, never by rebuilding
 #:   the content's vector.
+#: * its key does not hold the heading it goes on under (`set_headings`), read since.
 _REKEY_SQL = f"""
 UPDATE kb_chunks c SET tsv = stale.tsv, updated_at = now()
 FROM (
@@ -1559,6 +1606,10 @@ FROM (
       OR NOT (
         numnode(plainto_tsquery('english', s.name)) = 0
         OR x.tsv @@ plainto_tsquery('english', s.name)
+      )
+      OR NOT (
+        numnode(plainto_tsquery('english', coalesce(d.meta->>'heading', ''))) = 0
+        OR x.tsv @@ plainto_tsquery('english', d.meta->>'heading')
       )
     )
     AND x.tsv <> ({_TSV_SQL})
@@ -1617,6 +1668,11 @@ async def refresh_projection_keys(session: AsyncSession, *, tenant_id: UUID, lim
     `limit` is the caller's, because the budget belongs to the tick. Rows past it are not
     lost: they still differ, so the next tick selects them first.
     """
+    unread = await session.execute(
+        text(_UNREAD_HEADINGS_SQL), {"tid": tenant_id, "cap": HEADINGS_PER_TICK}
+    )
+    for source_id in unread.scalars().all():
+        await set_headings(session, tenant_id=tenant_id, source_id=source_id)
     updated = rowcount_of(
         await session.execute(text(_REKEY_SQL), {"tid": tenant_id, "limit": limit})
     )

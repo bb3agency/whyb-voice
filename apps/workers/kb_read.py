@@ -63,7 +63,12 @@ from apps.api.db.session import tenant_session
 from apps.api.kb import service as kb_service
 from apps.api.kb.models import READ_COPY_KINDS, READ_FAILED, READ_READING, READ_READY
 from apps.api.kb.reading import READ_KB_UPLOAD_JOB
-from apps.workers.document_pictures import PictureCollector, read_pictures, reading_paused
+from apps.workers.document_pictures import (
+    NOT_READ_NOT_NOW,
+    PictureCollector,
+    read_pictures,
+    reading_paused,
+)
 from apps.workers.read_apart import ReadStoppedError, read_apart
 
 log = get_logger(__name__)
@@ -612,6 +617,35 @@ def _partial_detail(*, read: int, total: int, not_tried: int = 0) -> str | None:
     )
 
 
+#: Said when an item read before could not be read this time. The same sentence as
+#: `_SETTLE_FAILED_READ_SQL`'s, for the same state.
+KEPT_DETAIL: Final = "We could not read it again just now. Agents still use the earlier reading."
+
+
+async def _not_read(
+    session: AsyncSession,
+    *,
+    upload_id: UUID,
+    source_id: UUID,
+    detail: str,
+    pages: int | None = None,
+) -> str:
+    """Settle a reading that came to nothing. The words of an earlier one stay in use: the file
+    is the same file, and storing less of it would take from the agents what they answer with."""
+    if await _read_before(session, source_id):
+        await _mark(session, upload_id, READ_READY, detail=KEPT_DETAIL, pages=pages)
+        return "kept"
+    await _mark(session, upload_id, READ_FAILED, detail=detail, pages=pages)
+    return "failed"
+
+
+async def _read_before(session: AsyncSession, source_id: UUID) -> bool:
+    found = await session.execute(
+        text("SELECT EXISTS (SELECT 1 FROM kb_documents WHERE source_id = :s)"), {"s": source_id}
+    )
+    return bool(found.scalar())
+
+
 async def read_saved_copy(
     session: AsyncSession, *, tenant_id: UUID, source_id: UUID, force: bool = False
 ) -> str:
@@ -637,23 +671,24 @@ async def read_saved_copy(
 
         data = await read_kb_object(str(key)) if key else None
         if not data:
-            await _mark(
+            return await _not_read(
                 session,
-                upload_id,
-                READ_FAILED,
+                upload_id=upload_id,
+                source_id=source_id,
                 detail="We can no longer find that file. Send it again.",
             )
-            return "failed"
         try:
             reading: PdfReading = await read_apart(
                 "pdf", data, seconds=MAX_PDF_READ_S + LAST_PAGE_S
             )
         except ReadStoppedError:
-            await _mark(session, upload_id, READ_FAILED, detail=STOPPED_DETAIL)
-            return "failed"
+            return await _not_read(
+                session, upload_id=upload_id, source_id=source_id, detail=STOPPED_DETAIL
+            )
         except UnreadablePdfError as unreadable:
-            await _mark(session, upload_id, READ_FAILED, detail=unreadable.detail)
-            return "failed"
+            return await _not_read(
+                session, upload_id=upload_id, source_id=source_id, detail=unreadable.detail
+            )
         deadline = _clock() + READ_MODEL_BUDGET_S
         scanned = await _read_scans(
             session, tenant_id=tenant_id, scans=reading.scans, deadline=deadline
@@ -669,6 +704,15 @@ async def read_saved_copy(
             # The reader starts no batch past its deadline, and one batch is one request.
             deadline_s=deadline - _clock() - OCR_TIMEOUT_S,
         )
+        unanswered = (
+            scanned.unavailable
+            or pictures.unavailable is not None
+            or any(reason == NOT_READ_NOT_NOW for _where, reason in pictures.not_read)
+        )
+        if unanswered and await _read_before(session, source_id):
+            # Its scanned pages were read the last time; now only the typed ones would be left.
+            await _mark(session, upload_id, READ_READY, detail=KEPT_DETAIL)
+            return "kept"
         sections = _with_pictures([*reading.pages, *scanned.pages], pictures.blocks)
         pages = reading.page_count
         detail = _partial_detail(
@@ -693,16 +737,16 @@ async def read_saved_copy(
 
         body = await fetch_page(str(url))
         if body is None:
-            await _mark(
+            return await _not_read(
                 session,
-                upload_id,
-                READ_FAILED,
+                upload_id=upload_id,
+                source_id=source_id,
                 detail="We could not open that page. Check the address works in a browser.",
             )
-            return "failed"
         if _opens_a_file(body):
-            await _mark(session, upload_id, READ_FAILED, detail=LINK_TO_A_FILE_DETAIL)
-            return "failed"
+            return await _not_read(
+                session, upload_id=upload_id, source_id=source_id, detail=LINK_TO_A_FILE_DETAIL
+            )
         if known_digest is None:
             # The first reading is also the change sweep's baseline, so the next check
             # compares against what was read here rather than flagging a change.
@@ -713,6 +757,10 @@ async def read_saved_copy(
         sections = [(None, page_text(body))]
         empty = "There are no words we could read on that page."
 
+    if not any(kb_service.without_invisible_characters(body).strip() for _page, body in sections):
+        return await _not_read(
+            session, upload_id=upload_id, source_id=source_id, detail=empty, pages=pages
+        )
     try:
         stored = await kb_service.store_read_copy(
             session, tenant_id=tenant_id, source_id=source_id, sections=sections
