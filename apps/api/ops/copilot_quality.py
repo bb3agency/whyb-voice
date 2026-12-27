@@ -42,7 +42,7 @@ with its sign-in run and is never copied here.
 
 from __future__ import annotations
 
-from collections import Counter, defaultdict
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -268,10 +268,10 @@ def is_done(answer: AnswerRow) -> bool:
     return answer.kept or answer.navigated or answer.vote == "up"
 
 
-def _why(answer: AnswerRow) -> ExampleWhy | None:
+def _why(answer: AnswerRow, *, failed: bool) -> ExampleWhy | None:
     if answer.vote == "down":
         return "thumbs_down"
-    if answer.failed_tools:
+    if failed:
         return "tool_failed"
     if answer.undone:
         return "action_undone"
@@ -294,39 +294,40 @@ class _Group:
 
     answers: list[AnswerRow] = field(default_factory=list)
     actions: list[ActionRow] = field(default_factory=list)
-    #: Only for a tool group: count failures/refusals/proposals of THIS tool, not the
-    #: answer's other tools.
+    #: A tool's or an area's group counts the failures, refusals and proposals of its own tools:
+    #: one answer often uses tools of several areas, and only one of them failed.
     tool: str | None = None
+    area: str | None = None
     realm: QualityRealm = "client"
+
+    def holds(self, name: str) -> bool:
+        if self.tool is not None:
+            return name == self.tool
+        return self.area is None or area_of(self.realm, name) == self.area
 
 
 def _figures(group: _Group) -> QualityFigures:
     answers = group.answers
-    tool = group.tool
     votes_up = sum(1 for a in answers if a.vote == "up")
     votes_down = sum(1 for a in answers if a.vote == "down")
     reasons = Counter(a.vote_reason for a in answers if a.vote == "down" and a.vote_reason)
 
     def failed(a: AnswerRow) -> bool:
-        return tool in a.failed_tools if tool else bool(a.failed_tools)
+        return any(group.holds(name) for name in a.failed_tools)
 
     tool_failures = sum(1 for a in answers if failed(a))
-    refused = sum(
-        (1 if tool in a.refused_tools else 0) if tool else len(a.refused_tools) for a in answers
-    )
+    refused = sum(1 for a in answers for name in set(a.refused_tools) if group.holds(name))
     # Action failures: answers whose call of an ACTION tool failed.
     actions_failed = sum(
         1
         for a in answers
-        for name in a.failed_tools
-        if (name == tool if tool else True) and is_action(group.realm, name)
+        for name in set(a.failed_tools)
+        if group.holds(name) and is_action(group.realm, name)
     )
     done_rows = sum(1 for r in group.actions if r.status == "done")
     undone_rows = sum(1 for r in group.actions if r.status == "undone")
     attempts = done_rows + undone_rows + actions_failed
-    proposals = sum(
-        1 for a in answers if a.proposed_tool and (tool is None or a.proposed_tool == tool)
-    )
+    proposals = sum(1 for a in answers if a.proposed_tool and group.holds(a.proposed_tool))
     accepted = sum(
         1
         for r in group.actions
@@ -343,7 +344,7 @@ def _figures(group: _Group) -> QualityFigures:
     if attempts >= MIN_ATTEMPTS and (failure_share or 0) >= ACTION_FAILURE_LOW_SHARE:
         low.append("action_failures")
 
-    flagged = [(why, a) for a in answers if (why := _why(a)) is not None]
+    flagged = [(why, a) for a in answers if (why := _why(a, failed=failed(a))) is not None]
     flagged.sort(
         key=lambda pair: (
             _WHY_ORDER[pair[0]],
@@ -402,8 +403,13 @@ def build_report(
     log = list(actions)
 
     overall = _Group(answers=asked, actions=log, realm=realm)
-    areas: dict[str, _Group] = defaultdict(lambda: _Group(realm=realm))
+    areas: dict[str, _Group] = {}
     tools: dict[str, _Group] = {}
+
+    def area_group(name: str) -> _Group:
+        if name not in areas:
+            areas[name] = _Group(area=name, realm=realm)
+        return areas[name]
 
     def tool_group(name: str) -> _Group:
         if name not in tools:
@@ -416,11 +422,11 @@ def build_report(
             named.add(answer.proposed_tool)
         touched = {area_of(realm, name) for name in named} or {NO_TOOL}
         for area in touched:
-            areas[area].answers.append(answer)
+            area_group(area).answers.append(answer)
         for name in named:
             tool_group(name).answers.append(answer)
     for row in log:
-        areas[area_of(realm, row.tool)].actions.append(row)
+        area_group(area_of(realm, row.tool)).actions.append(row)
         tool_group(row.tool).actions.append(row)
 
     providers = Counter(a.provider for a in asked if a.provider)

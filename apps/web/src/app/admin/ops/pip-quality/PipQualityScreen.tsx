@@ -322,14 +322,17 @@ export function PipQualityReportView({ report }: { report: PipQualityReport }) {
   const lowGroups = [
     ...report.by_area
       .filter((row) => row.figures.low.length > 0)
-      .map((row) => ({ name: areaLabel(row.area), figures: row.figures })),
+      .map((row) => ({ id: `area:${row.area}`, name: areaLabel(row.area), figures: row.figures })),
     ...report.by_tool
       .filter((row) => row.figures.low.length > 0)
-      .map((row) => ({ name: toolLabel(row.tool), figures: row.figures })),
+      .map((row) => ({ id: `tool:${row.tool}`, name: toolLabel(row.tool), figures: row.figures })),
   ];
   const lowAreas = report.by_area.filter((row) => row.figures.low.length > 0);
   const lowTools = report.by_tool.filter((row) => row.figures.low.length > 0);
-  const examples = lowGroups.flatMap((group) => group.figures.examples);
+  // One answer stands under its area and its tool: one answer to review.
+  const examples = [
+    ...new Map(lowGroups.flatMap((group) => group.figures.examples).map((one) => [one.turn_id, one])).values(),
+  ];
   return (
     <>
       {!report.complete && (
@@ -375,7 +378,7 @@ export function PipQualityReportView({ report }: { report: PipQualityReport }) {
           ) : (
             <div className="space-y-4">
               {lowGroups.map((group) => (
-                <div key={group.name}>
+                <div key={group.id}>
                   <h3 className="text-body font-semibold text-ink">{group.name}</h3>
                   <ul className="mt-1 divide-y divide-line">
                     {group.figures.examples.map((example) => (
