@@ -303,7 +303,12 @@ _PATTERNS: tuple[tuple[str, str, str], ...] = (
         + r"|\bnever (?:call|ring|phone|contact)(?: me| us| this number| my number)?"
         r" (?:again|anymore|any more)\b"
         r"|(?<!you )\bnever ever (?:call|ring|phone|contact) (?:me|us)\b"
-        r"|\bno more (?:calls|calling|phone calls)\b",
+        r"|\bno more (?:calls|calling|phone calls)\b"
+        r"|\b(?:dont|do not) want (?>(?:(?:any|any more|anymore|more|your|these|such) )?"
+        r"(?:phone )?calls)(?>(?: from (?:you|anyone|anybody|them|your company))?"
+        r"(?: again| anymore| any more| ever)?)\b"
+        + _NOT_NOW_EN
+        + r"|\bno (?:phone )?calls please\b",
     ),
     ("do_not_call_list", "en", r"\bdo not call list\b|\bdnc list\b"),
     ("remove_my_number", "en", r"\b(remove|delete|drop) (my|this|the) (number|phone|contact)\b"),

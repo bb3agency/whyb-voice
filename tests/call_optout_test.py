@@ -120,6 +120,18 @@ class _Turn:
         ("फिर से फ़ोन मत कीजिए", "hi"),
         ("मुझे मत कॉल करो", "hi"),
         ("कॉल करना बंद करो", "hi"),
+        # What the rules already heard in Latin letters, in the letters our recogniser writes.
+        ("నాకు కాల్స్ వద్దు", "te"),
+        ("కాల్ వద్దు అండి", "te"),
+        ("కాల్స్ ఆపేయండి", "te"),
+        ("నా నంబర్ డిలీట్ చేయండి", "te"),
+        ("मुझे कॉल नहीं करना", "hi"),
+        ("कृपया कॉल ना करें", "hi"),
+        ("मुझे आपके कॉल नहीं चाहिए", "hi"),
+        ("मेरा नंबर डिलीट कर दीजिए", "hi"),
+        ("I don't want any more calls.", "en"),
+        ("I do not want calls from you.", "en"),
+        ("No calls please.", "en"),
     ],
 )
 def test_an_opt_out_is_recognised_in_the_language_it_was_spoken_in(
@@ -180,6 +192,15 @@ def test_the_agent_saying_it_is_not_the_caller_asking_for_it(utterance: str) -> 
         "फ़ोन करना, बंद मत करना",
         "अभी फोन मत करो, शाम को करना",
         "కాల్ చేయకుండా మెసేజ్ పెట్టండి",
+        "ఇప్పుడు కాల్ వద్దు, సాయంత్రం చేయండి",
+        "నా నంబర్ డిలీట్ అయిపోయింది, మళ్ళీ రాసుకోండి",
+        "ఈ ఫోన్ వద్దు, ఇంకో మోడల్ చూపించండి",
+        "गलती से लग गया, मुझे कॉल नहीं करना था",
+        "वो कॉल नहीं करेंगे",
+        "मुझे फोन नहीं चाहिए, कवर चाहिए",
+        "अभी कॉल नहीं करना, शाम को करना",
+        "I don't want calls after nine at night.",
+        "I don't want any calls right now.",
         # ENDING THIS CALL is not asking never to be called. The founder's own test call
         # (11 Oct 2026) was filed as an opt-out on the first of these.
         "ఓకే అండి అంతే ఇంకా కట్ చేసేయండి థ్యాంక్ యూ",
