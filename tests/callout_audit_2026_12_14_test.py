@@ -126,7 +126,7 @@ async def test_a_dial_refused_for_our_account_after_it_was_taken_spends_nobodys_
         (unreachable_error(httpx.ReadTimeout("slow")), outage.OUTAGE_HOLD_CODE, None),
         (EngineRejectedError(status=502), outage.OUTAGE_HOLD_CODE, None),
         (EngineRateLimitedError(retry_after_s=1), DialsQueuedError(retry_after_s=None).code, None),
-        (EngineRejectedError(status=401), "engine_rejected", None),
+        (EngineRejectedError(status=401), "engine_rejected", "engine_dial_setup_refused"),
         (unreadable_problem(), DIAL_PRECONDITION_FAILED, None),
     ],
     ids=["number-gone", "timeout", "5xx", "429", "401", "unreadable"],

@@ -569,6 +569,7 @@ async def test_the_stronger_opening_wins_on_its_own_keeping_the_notices_and_can_
     ]
     async with tenant_session(account.tenant_id) as session:
         await improve.undo_opening(session, campaign_id)
+        assert await improve.recent_notices(session, limit=10) == [], "it is no longer the opening"
     row = await _one(account.tenant_id, "SELECT script FROM campaigns WHERE id = :c", c=campaign_id)
     assert row[0]["opening_line"] == OWN_OPENING
 

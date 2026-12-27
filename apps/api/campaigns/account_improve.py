@@ -36,6 +36,7 @@ from apps.api.billing.rates import ROUNDING
 from apps.api.campaigns import diagnose
 from apps.api.campaigns.learning import ANSWERED_SQL, chance_better
 from apps.api.core.settings import get_settings
+from apps.api.crm.cut_short import cut_short_sql
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL
 from apps.api.crm.lens import CALLED_SINCE_SQL
 
@@ -277,7 +278,8 @@ class Comparison:
         return (self.total_spend_inr / self.total_goals).quantize(_CENT, rounding=ROUNDING)
 
 
-_JUDGED: Final = "jsonb_typeof(c.step_progress->'steps') = 'array'"
+#: As `diagnose.drop_off` judges: where a call we cut short had got to is no step's fault.
+_JUDGED: Final = f"jsonb_typeof(c.step_progress->'steps') = 'array' AND NOT {cut_short_sql('c')}"
 _DROPPED: Final = (
     f"{_JUDGED} AND EXISTS (SELECT 1 FROM jsonb_array_elements(c.step_progress->'steps') s "
     "WHERE s->>'state' = 'not_reached')"

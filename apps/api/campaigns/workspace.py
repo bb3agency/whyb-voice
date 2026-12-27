@@ -518,8 +518,9 @@ def _steps_of(script: CallScript) -> int:
 
 
 async def copy_sources(session: AsyncSession, campaign_id: UUID) -> list[CopySource]:
-    """This account's other campaigns and inbound lines that have a script, newest first
-    (W6.4). RLS decides whose."""
+    """This account's inbound lines that have a script and its other campaigns that do, newest
+    first (W6.4). RLS decides whose. Up to half the list is the lines' where both are many, so
+    an account's campaigns never push its lines off it."""
     from apps.api.inbound.lines import list_lines
 
     await _campaign_row(session, campaign_id)
@@ -537,10 +538,13 @@ async def copy_sources(session: AsyncSession, campaign_id: UUID) -> list[CopySou
         script = _script(row.script)
         if script is not None:
             found.append(CopySource("campaign", row.id, str(row.name), _steps_of(script)))
-    for line in await list_lines(session):
-        if line.script is not None:
-            found.append(CopySource("inbound_line", line.id, line.name, _steps_of(line.script)))
-    return found[:COPY_SOURCES_MAX]
+    lines = [
+        CopySource("inbound_line", line.id, line.name, _steps_of(line.script))
+        for line in await list_lines(session)
+        if line.script is not None
+    ]
+    lines = lines[: max(COPY_SOURCES_MAX // 2, COPY_SOURCES_MAX - len(found))]
+    return [*found[: COPY_SOURCES_MAX - len(lines)], *lines]
 
 
 async def read_copy_source(

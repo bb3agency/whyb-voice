@@ -454,7 +454,8 @@ class ImproveNotice:
 
 
 async def recent_notices(session: AsyncSession, *, limit: int) -> list[ImproveNotice]:
-    """Opening tests decided, and hours Pip narrowed, in the last `NOTICE_DAYS`."""
+    """Opening tests decided, and hours Pip narrowed, in the last `NOTICE_DAYS`, and still so:
+    what the owner put back is no longer "now the campaign's opening"."""
     since = datetime.now(UTC) - timedelta(days=NOTICE_DAYS)
     rows = (
         await session.execute(
@@ -473,7 +474,11 @@ async def recent_notices(session: AsyncSession, *, limit: int) -> list[ImproveNo
     out: list[ImproveNotice] = []
     for row in rows:
         result = _object(row.opening_test_result)
-        if result is not None and datetime.fromisoformat(str(result["at"])) >= since:
+        if (
+            result is not None
+            and not result.get("undone_at")
+            and datetime.fromisoformat(str(result["at"])) >= since
+        ):
             out.append(_opening_notice(row.id, str(row.name), result))
         hours = _object(row.best_hours_applied)
         if hours is not None and hours.get("by") == "pip":

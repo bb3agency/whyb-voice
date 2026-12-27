@@ -19,6 +19,7 @@ from apps.api.engine.line_capacity import Capacity
 from apps.workers import campaign_dispatch, campaign_finish, line_refill, line_reserve
 from sqlalchemy import text
 from tests import engine_dial_hold_test as hold
+from tests.callback_dispatch_test import _book, _dialable_tenant
 from tests.engine_dial_hold_test import _daytime  # noqa: F401 - autouse
 from tests.numbers_support import admin_headers, client_headers, http
 from tests.shared_lines_support import only_these_clients
@@ -384,6 +385,39 @@ async def test_a_campaign_that_could_call_nobody_gives_its_lines_up_for_a_minute
     async with untenanted_session() as session:
         pool = await line_pool.read_pool(session, outbound=1)
     assert pool.clients[stuck].wants == 0
+
+
+async def test_a_client_another_test_left_takes_no_line_here(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Its call-back, due now, rang on the one line of the test above once in many runs."""
+    stranger, agent = await _dialable_tenant()
+    await _book(stranger, agent)
+    ready, _campaign = await hold._campaign(("9840000803",))
+    only_these_clients(monkeypatch, {ready: 0})
+    monkeypatch.setattr(campaign_dispatch, "_outbound_pool", lambda: 1)
+    await campaign_dispatch._run_tick()
+    assert (len(await hold._calls(ready)), len(await hold._calls(stranger))) == (1, 0)
+
+
+async def test_a_client_whose_call_backs_fail_costs_the_others_only_its_own_lines(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The visit fails on every tick, a row nobody can read say. It was charged five lines, all
+    there are, though it had been given one; the others called nobody for as long as it did."""
+    broken, agent = await _dialable_tenant()
+    await _book(broken, agent)
+    ready, _campaign = await hold._campaign(("9840000804", "9840000805"))
+    only_these_clients(monkeypatch, {broken: 0, ready: 0})
+    monkeypatch.setattr(campaign_dispatch, "_outbound_pool", lambda: 3)
+
+    async def fails(tenant: UUID, slots: int) -> dict[str, int]:
+        assert (tenant, slots) == (broken, 1)
+        raise ValueError("a row nobody can read")
+
+    monkeypatch.setattr(campaign_dispatch, "dispatch_due_callbacks", fails)
+    await campaign_dispatch._run_tick()
+    assert len(await hold._calls(ready)) == 2
 
 
 async def test_a_person_rung_into_a_room_takes_a_turn_like_every_other_dial(

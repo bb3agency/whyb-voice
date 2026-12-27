@@ -303,6 +303,7 @@ async def _account_to_dial_from(line: Carrier, tenant_id: UUID, caller_id: E164)
             # waits, and no other is held for it.
             raise DialsQueuedError(retry_after_s=exc.retry_after_s) from exc
         if isinstance(exc, EngineRejectedError):
+            await note_setup_refusal(exc, tenant_id=tenant_id, caller_id=caller_id)
             raise
         raise _precondition(
             "phone company account",

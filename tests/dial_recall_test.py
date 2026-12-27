@@ -94,7 +94,7 @@ async def _tenant_with_dials(dials: list[dict[str, Any]]) -> tuple[uuid.UUID, li
             ),
             {"id": agent_id, "tid": tenant_id, "ref": ref},
         )
-        for dial in dials:
+        for place, dial in enumerate(dials):
             call_id = uuid7()
             call_ids.append(call_id)
             await session.execute(
@@ -102,7 +102,10 @@ async def _tenant_with_dials(dials: list[dict[str, Any]]) -> tuple[uuid.UUID, li
                     "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, "
                     "status, to_e164, recall_requested_at, created_at, updated_at) VALUES "
                     "(:id, :tid, :aid, :ec, 'outbound', :st, :to, "
-                    "CASE WHEN :recalled THEN now() ELSE NULL END, now(), now())"
+                    "CASE WHEN :recalled THEN now() ELSE NULL END, "
+                    # The scan is oldest first. Rows of one instant came back in the order they
+                    # lie in the table, which is not as written where deleted rows left room.
+                    "now() - make_interval(secs => :before), now())"
                 ),
                 {
                     "id": call_id,
@@ -115,6 +118,7 @@ async def _tenant_with_dials(dials: list[dict[str, Any]]) -> tuple[uuid.UUID, li
                     # so every case in THIS file keeps describing only what it cares about.
                     "to": dial.get("to", "+919000000000"),
                     "recalled": dial.get("recalled", False),
+                    "before": len(dials) - place,
                 },
             )
     async with tenant_session(tenant_id) as session:
