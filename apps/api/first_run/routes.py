@@ -211,7 +211,11 @@ async def put_brief(
 ) -> FirstRunOut:
     assert principal.tenant_id is not None
     await service.save_brief(
-        session, tenant_id=principal.tenant_id, brief=payload.brief, job=payload.job
+        session,
+        tenant_id=principal.tenant_id,
+        brief=payload.brief,
+        job=payload.job,
+        user_id=principal.client_user_id,
     )
     await _audit(
         session, principal, request, "first_run.brief", {"characters": len(payload.brief.strip())}

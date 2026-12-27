@@ -263,13 +263,7 @@ async def _rewrite_in_language(
 
     pip_writes = may_spend_ai and await _within_ai_allowance(session, tenant_id)
     line_id, campaign_id = await live_work_ids(session, row)
-    holders: tuple[tuple[HolderKind, UUID | None], ...] = (
-        ("line", line_id),
-        ("campaign", campaign_id),
-    )
-    for kind, holder_id in holders:
-        if holder_id is None:
-            continue
+    for kind, holder_id in _holders(line_id, campaign_id):
         if kind == "line":
             line = await lines.read_line(session, holder_id)
             script, proposal = line.script, line.proposal
@@ -688,6 +682,8 @@ async def save_ready_made(
             "policies": await _with_known_prices(session, script.policies, tenant_id=tenant_id),
         }
     )
+    if script == current:
+        return False
     if line_id is not None:
         await lines.save_script(session, line_id, script, author="system", reason=READY_MADE_REASON)
     else:
@@ -704,6 +700,41 @@ async def save_ready_made(
         {"state": READY_MADE, "hid": line_id or campaign_id},
     )
     return True
+
+
+async def resave_ready_made(
+    session: AsyncSession, *, tenant_id: UUID, line_id: UUID | None, campaign_id: UUID | None
+) -> None:
+    """The ready-made script again, from what the owner has said since, wherever it still is
+    the holder's script (nobody edited it and Pip has not written one)."""
+    from apps.api.campaigns.script_history import pip_owns
+
+    for kind, holder_id in _holders(line_id, campaign_id):
+        history = (
+            await session.execute(
+                text(_HISTORY_SQL[kind]),
+                {"h": holder_id, "owner": list(_OWNER_ACTS), "ready": READY_MADE_REASON},
+            )
+        ).one()
+        if history.ready_made and not history.touched:
+            if await pip_owns(session, kind, holder_id):
+                continue
+            await save_ready_made(
+                session,
+                tenant_id=tenant_id,
+                line_id=holder_id if kind == "line" else None,
+                campaign_id=holder_id if kind == "campaign" else None,
+                replace=True,
+            )
+
+
+def _holders(line_id: UUID | None, campaign_id: UUID | None) -> list[tuple[HolderKind, UUID]]:
+    held: list[tuple[HolderKind, UUID]] = []
+    if line_id is not None:
+        held.append(("line", line_id))
+    if campaign_id is not None:
+        held.append(("campaign", campaign_id))
+    return held
 
 
 async def _with_known_prices(
@@ -746,6 +777,7 @@ __all__ = [
     "NOTICE_JOB",
     "READY_MADE",
     "FirstWork",
+    "resave_ready_made",
     "save_agent",
     "save_ready_made",
     "start_work",
