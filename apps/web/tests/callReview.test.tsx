@@ -134,6 +134,38 @@ function routes(call: unknown, over: Record<string, unknown> = {}) {
   };
 }
 
+describe("a recording that will not play", () => {
+  it("has its link renewed once and then says so, with the languages beside the player", async () => {
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    let asked = 0;
+    const { container } = await renderClientPage(
+      page,
+      routes(detail({ has_recording: true, transcript: TELUGU, translation_state: "ready" }), {
+        // Not at once, or the wait between the two links is never drawn.
+        "/v1/calls/c1/recording": async () => {
+          asked += 1;
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          return { url: `https://cdn.example.test/rec.mp3?sig=${asked}`, duration_s: 64 };
+        },
+      }),
+    );
+    expect(await screen.findByRole("radio", { name: "English" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: /^Listen/ }));
+    const audio = () => container.querySelector("audio");
+    await waitFor(() => expect(audio()).not.toBeNull());
+    // A dead file errors on every link it is given, as soon as it is given it.
+    for (let i = 0; i < 6; i++) {
+      await act(async () => {
+        const sound = audio();
+        if (sound) fireEvent.error(sound);
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      });
+    }
+    expect(screen.getByText("Playback stopped. The recording is still saved.")).toBeTruthy();
+    expect(asked).toBe(2);
+  });
+});
+
 describe("the conversation's height while the page scrolls", () => {
   const real = window.matchMedia;
   afterEach(() => {

@@ -144,14 +144,13 @@ export function TranscriptCard({
           <div
             className={`sticky -top-4 z-sticky border-b border-line bg-surface pb-3 pt-3 ${look && contained ? "-mx-(--panel-x) px-(--panel-x)" : "-mx-1 px-1"} ${contained ? "lg:top-0" : "lg:-top-8"}`}
           >
-            {beside ? (
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                {player}
-                {languageSwitch}
-              </div>
-            ) : (
-              player
-            )}
+            {/* The player stands in one place whichever way the row is drawn. Taken out and put back as its
+                link was renewed, it forgot that it had renewed it once, and a recording that would not play
+                asked for a new link eight times a second for as long as the page was open. */}
+            <div className={beside ? "flex flex-wrap items-center justify-between gap-x-4 gap-y-2" : undefined}>
+              {player}
+              {beside ? languageSwitch : null}
+            </div>
           </div>
         ) : noRecording ? (
           <p className="text-meta text-ink-faint">There is no recording of this call.</p>
