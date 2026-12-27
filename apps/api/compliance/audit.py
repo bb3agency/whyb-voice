@@ -293,7 +293,7 @@ async def _current_head(session: AsyncSession) -> str:
     """The last entry's hash, read from the only place it is durable.
 
     Ordering matches `verify_chain`'s, and both match INSERT order because `at` is
-    stamped with `clock_timestamp()` under the lock (see `write_audit`).
+    stamped under the lock, always past the last entry's (see `write_audit`).
 
     One index read per audit write, inside the lock, so its cost is the width of the
     window every other audit writer is queued behind. `ix_audit_log_chain` on `(at, id)`
@@ -416,7 +416,8 @@ async def write_audit(
             "object_type, object_id, ip, via_grant_id, at, prev_hash, entry_hash, "
             "created_at) "
             "VALUES (:id, :actor_type, :actor_id, :tenant_id, :action, :object_type, "
-            ":object_id, :ip, :via_grant_id, clock_timestamp(), :prev_hash, :entry_hash, "
+            ":object_id, :ip, :via_grant_id, GREATEST(clock_timestamp(), "
+            "(SELECT max(at) FROM audit_log) + interval '1 microsecond'), :prev_hash, :entry_hash, "
             "clock_timestamp())"
         ),
         {
@@ -439,7 +440,9 @@ async def write_audit(
     # committed first — even though the lock serialized them correctly. `verify_chain`
     # replays in `at` order, so the chain would read back out of write order and report
     # a link break that never happened. `clock_timestamp()` is evaluated at the INSERT,
-    # under the lock, and is therefore strictly increasing along the chain.
+    # under the lock. It can step back (a clock correction, a restored server), and every entry
+    # written until it caught up would then chain onto the same old head and read as tampering
+    # for good, so each is dated past the last, as `credit_ledger`'s are.
     # (Entries written before this fix carry transaction-start times; a legacy pair that
     # interleaved that way is a real, permanent break in the replay order and will be
     # reported as one — the ledger is append-only, so it cannot be rewritten.)
