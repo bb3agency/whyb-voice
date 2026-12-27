@@ -7,7 +7,7 @@
  * thing to cut (hard rule 5): the rewrite keeps them, and this card never offers otherwise.
  */
 
-import { formatCount } from "@/components/ui";
+import { formatCount, shareText } from "@/components/ui";
 import { openingFixInstruction } from "@/lib/api/improve";
 
 import { AskPipFix } from "./AskPipFix";
@@ -18,9 +18,6 @@ export const OPENING_TITLE = "Openings that lose people";
 /** How much worse than the others before the rewrite is the first thing offered. */
 const WORSE_BY = 0.05;
 
-function percent(rate: number): string {
-  return `${Math.round(rate * 100)}%`;
-}
 
 export function OpeningLossCard({ holder, canWrite, refusal }: ImproveCardProps) {
   const others = holder.kind === "campaign" ? "your other campaigns" : "your other lines";
@@ -47,14 +44,14 @@ export function OpeningLossCard({ holder, canWrite, refusal }: ImproveCardProps)
           return (
             <>
               <p className="text-body text-ink">
-                <span className="text-title font-semibold tabular-nums">{percent(e.rate)}</span>{" "}
+                <span className="text-title font-semibold tabular-nums">{shareText(e.rate)}</span>{" "}
                 hung up in the first {e.early_seconds} seconds.
               </p>
               <p className="mt-1 text-meta text-ink-muted">
                 {formatCount(e.early)} of {formatCount(e.answered)} answered calls.{" "}
                 {e.others_rate === null
                   ? `Not enough calls on ${others} to compare.`
-                  : `${others[0].toUpperCase()}${others.slice(1)}: ${percent(e.others_rate)}.`}
+                  : `${others[0].toUpperCase()}${others.slice(1)}: ${shareText(e.others_rate)}.`}
               </p>
               {worse && (
                 <p className="mt-2 text-meta text-warn">More than on {others}.</p>

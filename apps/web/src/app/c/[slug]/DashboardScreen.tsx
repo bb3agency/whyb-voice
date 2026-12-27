@@ -548,10 +548,15 @@ export function DashboardScreen({ slug }: { slug: string }) {
   );
 }
 
+/** The most campaigns `GET /v1/campaigns` answers with, newest first. */
+const CAMPAIGNS_READ = 100;
+
 /** How many campaigns are calling now, or how many there are. Nothing while they are unread. */
 function campaignsSaid(campaigns: CampaignSummary[] | undefined): string | undefined {
   if (!campaigns) return undefined;
   const running = campaigns.filter((campaign) => campaign.status === "running").length;
-  const all = `${formatCount(campaigns.length)} ${campaigns.length === 1 ? "campaign" : "campaigns"}`;
-  return running > 0 ? `${formatCount(running)} running of ${formatCount(campaigns.length)}` : all;
+  // The read holds the newest hundred, so a full one is not a count of them all.
+  const full = campaigns.length >= CAMPAIGNS_READ ? " or more" : "";
+  const all = `${formatCount(campaigns.length)}${full} ${campaigns.length === 1 ? "campaign" : "campaigns"}`;
+  return running > 0 ? `${formatCount(running)} running of ${formatCount(campaigns.length)}${full}` : all;
 }

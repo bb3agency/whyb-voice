@@ -85590,7 +85590,7 @@ export interface operations {
         parameters: {
             query?: {
                 days?: number;
-                /** @description The last IST day of the period (YYYY-MM-DD). When sent, the panel covers `days` IST calendar days ending on it, like /v1/analytics; when left out, the last `days` days of 24 hours up to now. */
+                /** @description The last IST day of the period (YYYY-MM-DD). When sent, the panel covers `days` IST calendar days ending on it, like /v1/analytics; when left out, the last `days` IST calendar days, today included. */
                 to?: string | null;
                 /** @description True counts the owner's own test calls too (D-697, D-859); left out by default, as on the dashboard (founder, 8 Nov 2026). */
                 test_calls?: boolean;

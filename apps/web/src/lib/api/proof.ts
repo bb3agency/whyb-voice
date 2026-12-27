@@ -14,6 +14,7 @@ import { languageName } from "@/lib/callReview";
 import { adminSession } from "./operatorSession";
 import { apiRequest, type Session } from "./client";
 import type { components } from "./schema";
+import { shareText } from "@/lib/numberDisplay";
 
 type Schemas = components["schemas"];
 
@@ -107,5 +108,5 @@ export function secondsText(ms: number | null | undefined): string | null {
 
 /** A share 0..1 as a whole percentage, or null for a week with no calls. */
 export function percentText(share: number | null | undefined): string | null {
-  return share == null ? null : `${Math.round(share * 100)}%`;
+  return share == null ? null : shareText(share);
 }

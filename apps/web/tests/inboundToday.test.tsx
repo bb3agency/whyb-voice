@@ -155,6 +155,17 @@ describe("the four figures at the top of a line's page", () => {
 
 describe("the people a line owes a call", () => {
   const page = () => <LineCallersPage params={Promise.resolve({ slug: "acme", lineId: LINE_ID })} />;
+
+  it("counts everyone the line owes a call, not only those listed", async () => {
+    const { container } = await renderClientPage(page(), {
+      "/v1/me": ME,
+      [`/v1/inbound-lines/${LINE_ID}`]: LINE,
+      [`/v1/inbound-lines/${LINE_ID}/callers`]: CALLERS,
+      "/v1/inbound-lines/today": { day: "2026-11-28", lines: [{ ...TODAY, waiting: 73 }] },
+    });
+    expect(await screen.findByText("73 callers")).toBeTruthy();
+    expect(container.textContent).toContain("73 callers from the last 7 days are still waiting. The newest 3 are here.");
+  });
   const routes = {
     "/v1/me": ME,
     [`/v1/inbound-lines/${LINE_ID}`]: LINE,

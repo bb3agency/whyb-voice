@@ -44,7 +44,7 @@ from apps.api.billing.auto_recharge import (
     withdraw_orphaned_mandate,
 )
 from apps.api.billing.caps import read_caps, read_spend_counters
-from apps.api.billing.display import display_inr, exact_inr
+from apps.api.billing.display import display_count, display_inr, exact_inr
 from apps.api.billing.dispute_hold import dispute_hold_active
 from apps.api.billing.first_payment import still_to_pay_inr
 from apps.api.billing.payments import payment_capability
@@ -443,7 +443,7 @@ async def _reached_limit(session: AsyncSession, *, tenant_id: UUID) -> ReachedLi
     minutes, spend = caps.effective_cap_min, caps.effective_cap_spend
     if minutes is not None and counters.minutes_used >= minutes:
         own = caps.admin_cap_min is None or minutes < caps.admin_cap_min
-        return ReachedLimit(limit=f"{minutes:,} minutes", own=own, until=until)
+        return ReachedLimit(limit=f"{display_count(minutes)} minutes", own=own, until=until)
     if spend is None:
         return None
     own = caps.admin_cap_spend is None or spend < caps.admin_cap_spend

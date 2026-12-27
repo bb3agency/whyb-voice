@@ -1177,6 +1177,15 @@ describe("this week", () => {
     expect(row.textContent).toContain("1 running of 2");
   });
 
+  it("does not call the newest hundred campaigns all of them", async () => {
+    await recap({
+      "/v1/dashboard": BUSY_WEEK,
+      "/v1/agents": [agentRow({ direction: "outbound" })],
+      "/v1/campaigns": Array.from({ length: 100 }, (_, n) => ({ id: `c${n}`, name: `List ${n}`, status: "completed" })),
+    });
+    expect((await screen.findByRole("link", { name: /^Campaigns/ })).textContent).toContain("100 or more campaigns");
+  });
+
   it("says how many calls today beside the chart of each day", async () => {
     await recap({ "/v1/dashboard": BUSY_WEEK, "/v1/agents": [agentRow()] });
     const chart = screen.getByRole("heading", { name: "Calls each day" }).closest("figure") as HTMLElement;
@@ -1669,7 +1678,7 @@ describe("next steps", () => {
     // The button names the step it opens, so no line under the row repeats it.
     expect(stepLinks(card)).toEqual([
       { name: "Verify business", href: "/c/acme/go-live", primary: true },
-      { name: "Follow up", href: "/c/acme/leads?status=hot", primary: false },
+      { name: "Follow up", href: "/c/acme/leads?status=hot&test_calls=false", primary: false },
     ]);
     // E-HOT: the `hot` stage is internal; no business reads "hot lead" (founder, 5 Nov 2026).
     expect(card.textContent).toContain("2 people waiting");

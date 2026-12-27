@@ -17,6 +17,8 @@
     "best_goal_rate": 0.225,
     "best_goal_rate_pct": 23,
     "best_answered": 40,
+    "best_goals": 9,
+    "cut_short": 0,
     "people_word": "customers",
     "goal_name": "Booked"
   },
@@ -25,6 +27,18 @@
       "id": "faithful_full",
       "paragraph": "Last week your agents had 57 calls and 41 were answered. 43% of 120 outgoing calls were picked up and 9 reached Booked. Most customers dropped off at Price and offer, 7 of 30 judged calls. Winter follow-up did best, reaching its goal on 23% of its 40 answered calls. 2 fixes were made.",
       "expect": []
+    },
+    {
+      "id": "calls_we_cut_short_are_said",
+      "figures": { "cut_short": 3 },
+      "paragraph": "Last week your agents had 57 calls and 41 were answered. We cut 3 calls short. 43% of 120 outgoing calls were picked up. Price and offer lost 7 of 30 judged calls. Winter follow-up did best. 2 fixes were made.",
+      "expect": []
+    },
+    {
+      "id": "calls_we_cut_short_left_out",
+      "figures": { "cut_short": 3 },
+      "paragraph": "Last week your agents had 57 calls and 41 were answered. 43% of 120 outgoing calls were picked up. Price and offer lost 7 of 30 judged calls. Winter follow-up did best. 2 fixes were made.",
+      "expect": ["missing:cut_short"]
     },
     {
       "id": "percent_in_words_of_the_vendor_style",

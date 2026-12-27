@@ -20,7 +20,7 @@ read tools built out of the concurrent tool runs to `service._run_read_tools`.
 from __future__ import annotations
 
 import contextlib
-from collections.abc import Awaitable, Callable, Iterator, Mapping
+from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import date
@@ -54,6 +54,7 @@ from apps.api.copilot.chart_spec import (
 )
 from apps.api.copilot.tools import ReadTool, ToolContext, _clean
 from apps.api.core.rbac import Permission, role_has
+from apps.api.core.shares import percent_words
 from apps.api.crm import lens as crm_lens
 from apps.api.crm import service as crm_service
 from apps.api.crm.lead_definition import LEAD_BAND, stage_name
@@ -119,6 +120,14 @@ def _of(shown: int, total: int) -> int | None:
     return total if total > shown else None
 
 
+def _on_now(live: Sequence[analytics.StillRunning]) -> str:
+    """What a chart of answered and missed calls says of those that are neither yet."""
+    n = sum(c.calls for c in live)
+    if n == 0:
+        return ""
+    return f" {n} still on the phone {'is' if n == 1 else 'are'} in neither."
+
+
 def _ist(day: date) -> str:
     return day.isoformat()
 
@@ -139,6 +148,7 @@ async def _calls_by_day(session: AsyncSession, ctx: ToolContext, args: ChartArgs
         test_calls=False,
         may_see_spend=False,
     )
+    live = await analytics.still_running(session, window=window)
     return ChartSpec(
         chart="calls_by_day",
         args=args,
@@ -153,12 +163,21 @@ async def _calls_by_day(session: AsyncSession, ctx: ToolContext, args: ChartArgs
                 key="answered", label="Answered", values=[_n(r.answered) for r in result.rows]
             ),
             ChartSeries(
-                key="missed", label="Missed", values=[_n(r.calls - r.answered) for r in result.rows]
+                key="missed",
+                label="Missed",
+                values=[
+                    _n(
+                        r.calls
+                        - r.answered
+                        - sum(c.calls for c in live if r.from_date <= c.day <= r.to_date)
+                    )
+                    for r in result.rows
+                ],
             ),
         ],
         total=_n(result.calls),
         counted=f"Every call {_span(window)}, by IST {bucket}. Test calls left out. "
-        "Missed = rang but no conversation.",
+        "Missed = rang but no conversation." + _on_now(live),
         window_from=window.start,
         window_to=window.end,
         open=ChartOpen(screen="Calls", path="/calls"),
@@ -170,6 +189,7 @@ async def _answered_vs_missed(
 ) -> ChartSpec:
     window = _window(args)
     line = await analytics.timeline(session, window=window, agent_id=None, test_calls=False)
+    live = await analytics.still_running(session, window=window)
     return ChartSpec(
         chart="answered_vs_missed",
         args=args,
@@ -181,11 +201,14 @@ async def _answered_vs_missed(
             ChartSeries(
                 key="calls",
                 label="Calls",
-                values=[_n(line.answered), _n(line.calls - line.answered)],
+                values=[
+                    _n(line.answered),
+                    _n(line.calls - line.answered - sum(c.calls for c in live)),
+                ],
             )
         ],
         total=_n(line.calls),
-        counted=f"Every call {_span(window)}. Test calls left out.",
+        counted=f"Every call {_span(window)}. Test calls left out." + _on_now(live),
         window_from=window.start,
         window_to=window.end,
         open=ChartOpen(screen="Calls", path="/calls"),
@@ -199,6 +222,7 @@ async def _calls_grouped(
     result = await analytics.call_groups(
         session, window=window, by=by, agent_id=None, test_calls=False, limit=MAX_CHART_ROWS
     )
+    live = await analytics.still_running(session, window=window) if by == "agent" else []
     if by == "outcome":
         labels = [owner_labels.call_outcome(g.key) or "No outcome" for g in result.groups]
     else:
@@ -213,7 +237,14 @@ async def _calls_grouped(
             ChartSeries(
                 key="missed",
                 label="Missed",
-                values=[_n(g.calls - g.answered) for g in result.groups],
+                values=[
+                    _n(
+                        g.calls
+                        - g.answered
+                        - sum(c.calls for c in live if str(c.agent_id) == g.key)
+                    )
+                    for g in result.groups
+                ],
             ),
         ]
     )
@@ -226,7 +257,8 @@ async def _calls_grouped(
         x=ChartAxis(label=by.title(), bucket="category", labels=labels),
         series=series,
         total=_n(result.calls),
-        counted=f"Every call {_span(window)}, counted per {by}. Test calls left out.",
+        counted=f"Every call {_span(window)}, counted per {by}. Test calls left out."
+        + _on_now(live),
         window_from=window.start,
         window_to=window.end,
         open=ChartOpen(screen="Performance", path="/performance"),
@@ -380,7 +412,13 @@ async def _hot_leads(session: AsyncSession, ctx: ToolContext, args: ChartArgs) -
     """The hot leads, newest change first — the Leads screen with the hot stage picked. Not
     windowed: a hot lead from last month still needs a call."""
     del ctx
-    page = await crm_service.list_leads_page(session, limit=MAX_CHART_ROWS, status="hot")
+    # Nobody whose latest call was the owner's own test, as the home screen's count.
+    page = await crm_service.list_leads_page(
+        session,
+        limit=MAX_CHART_ROWS,
+        status="hot",
+        more=crm_lens.LeadRowFilters(test_calls=False),
+    )
     rows = [
         [
             lead.name or "No name yet",
@@ -406,7 +444,9 @@ async def _hot_leads(session: AsyncSession, ctx: ToolContext, args: ChartArgs) -
         rows=rows,
         total=_n(page.total),
         counted=f"Every lead at {goal_stage} now, most recently changed first.",
-        open=ChartOpen(screen="Leads", path="/leads", query={"status": "hot"}),
+        open=ChartOpen(
+            screen="Leads", path="/leads", query={"status": "hot", "test_calls": "false"}
+        ),
         shown=_shown(len(rows), page.total),
         of=_of(len(rows), page.total),
     )
@@ -460,6 +500,8 @@ async def _campaign_progress(session: AsyncSession, ctx: ToolContext, args: Char
         session, window=window, campaign_id=None, limit=MAX_CHART_ROWS
     )
     campaigns = result.campaigns
+    running = await analytics.still_running(session, window=window)
+    live = [c for c in running if c.campaign_id in {k.campaign_id for k in campaigns}]
     return ChartSpec(
         chart="campaign_progress",
         args=args,
@@ -474,12 +516,19 @@ async def _campaign_progress(session: AsyncSession, ctx: ToolContext, args: Char
             ChartSeries(
                 key="not_connected",
                 label="Not connected",
-                values=[_n(c.dials - c.connected) for c in campaigns],
+                values=[
+                    _n(
+                        c.dials
+                        - c.connected
+                        - sum(x.calls for x in live if x.campaign_id == c.campaign_id)
+                    )
+                    for c in campaigns
+                ],
             ),
         ],
         total=_n(sum(c.dials for c in campaigns)),
         counted=f"Calls each campaign placed {_span(window)}, the busiest "
-        f"{MAX_CHART_ROWS} at most.",
+        f"{MAX_CHART_ROWS} at most." + _on_now(live),
         window_from=window.start,
         window_to=window.end,
         open=ChartOpen(screen="Campaigns", path="/campaigns"),
@@ -577,7 +626,7 @@ async def _reply_speed(session: AsyncSession, ctx: ToolContext, args: ChartArgs)
         [
             f"{w.week_start:%d %b}",
             _n(w.calls),
-            "-" if w.answered_share is None else f"{w.answered_share * 100:.0f}%",
+            "-" if w.calls == 0 else percent_words(w.answered, w.calls),
             _seconds(w.reply_typical_ms),
             _seconds(w.reply_slow_ms),
         ]

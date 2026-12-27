@@ -24,10 +24,10 @@ import { LiveDot } from "@/components/console/liveCalls";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { ResultChip } from "@/components/console/resultChip";
-import { ProblemNotice, SECONDARY_BUTTON, SECONDARY_BUTTON_SM, Skeleton, formatCountOf, formatIST, formatPhone } from "@/components/ui";
+import { ProblemNotice, SECONDARY_BUTTON, SECONDARY_BUTTON_SM, Skeleton, formatCount, formatCountOf, formatIST, formatPhone } from "@/components/ui";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useInboundLine } from "@/lib/api/inboundLines";
-import { useLineCallers, type OwedCaller } from "@/lib/api/inboundToday";
+import { todayOf, useInboundToday, useLineCallers, type OwedCaller } from "@/lib/api/inboundToday";
 import { makeCallHref } from "@/lib/api/oneCall";
 import { useClientRealm } from "@/lib/api/session";
 import { useCopilotSurface } from "@/lib/copilot/registry";
@@ -67,6 +67,8 @@ export function LineCallersScreen({ slug, lineId }: { slug: string; lineId: stri
   const { session, href } = useClientRealm();
   const line = useInboundLine(session, lineId);
   const callers = useLineCallers(session, lineId);
+  // The list is the newest of them; how many there are is the line's own count, as its button says.
+  const waiting = todayOf(useInboundToday(session).data, lineId)?.waiting ?? 0;
   const dial = useWriteAccess(session, "leads:dispatch", "place calls");
   const params = useSearchParams();
   const [show, setShow] = useState<Show | null>(() => initialShow(params.get("show")));
@@ -99,7 +101,9 @@ export function LineCallersScreen({ slug, lineId }: { slug: string; lineId: stri
             <>
               {all.length > 0 ? (
                 <>
-                  <b>{formatCountOf(all.length, "caller")}</b> from the last 7 days {all.length === 1 ? "is" : "are"} still waiting.
+                  <b>{formatCountOf(Math.max(waiting, all.length), "caller")}</b> from the last 7 days{" "}
+                  {Math.max(waiting, all.length) === 1 ? "is" : "are"} still waiting.
+                  {waiting > all.length ? ` The newest ${formatCount(all.length)} are here.` : null}
                 </>
               ) : (
                 "Callers from the last 7 days who are still waiting."

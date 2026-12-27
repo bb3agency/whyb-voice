@@ -58,7 +58,7 @@ from arq import Retry
 from sqlalchemy import text
 from whyb_shared.backoff import ladder_delay_s
 
-from apps.api.billing.display import display_inr
+from apps.api.billing.display import display_count, display_inr
 from apps.api.billing.rates import PREPAID_TIERS
 from apps.api.billing.service import (
     WALLET_LEVEL_EMPTY,
@@ -105,8 +105,8 @@ def _runway_sentence(minutes_left: Sequence[TierMinutes]) -> str:
     if not minutes_left or all(tier.minutes == 0 for tier in minutes_left):
         return ""
     first, *rest = minutes_left
-    lead = f"{first.minutes:,} more minutes of calling on {first.label}"
-    tail = "".join(f", or {tier.minutes:,} on {tier.label}" for tier in rest)
+    lead = f"{display_count(first.minutes)} more minutes of calling on {first.label}"
+    tail = "".join(f", or {display_count(tier.minutes)} on {tier.label}" for tier in rest)
     return f" That is about {lead}{tail}."
 
 

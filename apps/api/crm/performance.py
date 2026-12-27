@@ -25,13 +25,15 @@ The definitions matter more than the SQL and are stated here once:
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 from typing import Any, Final
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.events import CallStatus
 
+from apps.api.billing.plans import IST
+from apps.api.core.shares import rounded_seconds, whole_percent
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL
 
 # Statuses that are a dial and never a conversation, whatever the clock says.
@@ -63,6 +65,19 @@ IST_HOUR_SQL = f"EXTRACT(HOUR FROM {IST_STARTED_AT_SQL})"
 # evening half of every working day under the day before.
 IST_DAY_SQL = f"{IST_STARTED_AT_SQL}::date"
 IST_TODAY_SQL = f"(now() AT TIME ZONE '{IST_ZONE}')::date"
+#: "The last 7 days", wherever it is said: seven IST calendar days ending today, the days
+#: `analytics.service.resolve_window` gives the figures that stand beside it. A rolling 168
+#: hours counted part of an eighth day, so two figures under the same words disagreed.
+LAST_DAYS: Final = 7
+#: The instant those days begin: 00:00 IST, six days back.
+IST_WEEK_START_SQL = f"(({IST_TODAY_SQL} - 6)::timestamp AT TIME ZONE '{IST_ZONE}')"
+
+
+def last_days_start(now: datetime, days: int = LAST_DAYS) -> datetime:
+    """Where the last `days` IST calendar days begin, `now`'s own day the last of them. For seven
+    it is `IST_WEEK_START_SQL`, for a clock held in Python."""
+    first = now.astimezone(IST).date() - timedelta(days=days - 1)
+    return datetime.combine(first, time.min, tzinfo=IST)
 
 
 #: A call's outcome group, the business's own outcome label first (D-836) and `{platform}` (a
@@ -100,10 +115,10 @@ async def performance(
     """The whole tab in aggregate queries over tenant-scoped tables.
 
     `window` is a half-open instant range (the screen's IST calendar days, resolved by
-    the route); without one the panel covers the last `days` days of 24 hours up to now.
+    the route); without one the panel covers the last `days` IST calendar days, today included.
     """
     days = max(1, min(days, 366))
-    since, until = window if window else (datetime.now(UTC) - timedelta(days=days), None)
+    since, until = window if window else (last_days_start(datetime.now(UTC), days), None)
     params = {"since": since, "until": until, "test": test_calls}
 
     funnel_row = (
@@ -179,8 +194,8 @@ async def performance(
 
     # Rates as whole-number percentages, None when the denominator is zero — "0%" and
     # "no calls yet" are different facts (same doctrine as the margin panel).
-    connect_rate = round(connected * 100 / calls) if calls else None
-    qualify_rate = round(int(qualified or 0) * 100 / connected) if connected else None
+    connect_rate = whole_percent(connected, calls) if calls else None
+    qualify_rate = whole_percent(int(qualified or 0), connected) if connected else None
 
     return {
         "days": days,
@@ -193,7 +208,7 @@ async def performance(
         "qualify_rate_pct": qualify_rate,
         "inbound": int(funnel_row[2] or 0) if funnel_row else 0,
         "outbound": int(funnel_row[3] or 0) if funnel_row else 0,
-        "avg_duration_s": int(funnel_row[4]) if funnel_row and funnel_row[4] else None,
+        "avg_duration_s": rounded_seconds(funnel_row[4]) if funnel_row else None,
         "outcomes": {str(k): int(v) for k, v in outcomes},
         "business_outcomes": [
             {"key": str(k), "source": str(src), "calls": int(n)} for k, src, n in by_business
@@ -209,8 +224,11 @@ __all__ = [
     "IST_HOUR_SQL",
     "IST_STARTED_AT_SQL",
     "IST_TODAY_SQL",
+    "IST_WEEK_START_SQL",
     "IST_ZONE",
+    "LAST_DAYS",
     "OUTCOME_GROUP_SQL",
     "OUTCOME_SOURCE_SQL",
+    "last_days_start",
     "performance",
 ]

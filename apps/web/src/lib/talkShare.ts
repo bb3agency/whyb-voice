@@ -27,6 +27,7 @@ export function talkShare(turns: readonly { speaker: string; text: string; phone
   }
   const total = agent + caller;
   if (total === 0) return null;
-  const agentShare = Math.round((agent / total) * 100);
+  // Somebody who spoke at all has at least 1%, so neither side reads as silent that was not.
+  const agentShare = Math.min(caller > 0 ? 99 : 100, Math.max(agent > 0 ? 1 : 0, Math.round((agent / total) * 100)));
   return { agent: agentShare, caller: 100 - agentShare };
 }

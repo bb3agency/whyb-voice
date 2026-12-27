@@ -300,7 +300,9 @@ export function trendClaim(row: ClientHealth): TrendClaim {
   const from = row.calls_prev_7d;
   const to = row.calls_7d;
   if (from <= 0) return { kind: "unknown", why: "No previous week to compare against." };
-  return { kind: "measured", droppedPct: Math.round(((from - to) * 100) / from), from, to };
+  const dropped = Math.round(((from - to) * 100) / from);
+  // A client still taking a call is not "down 100%".
+  return { kind: "measured", droppedPct: to > 0 ? Math.min(99, dropped) : dropped, from, to };
 }
 
 /** The neutral line a free-trial account carries: a state, never a fault (D-697). */

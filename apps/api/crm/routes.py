@@ -1913,7 +1913,7 @@ async def performance_panel(
         None,
         description="The last IST day of the period (YYYY-MM-DD). When sent, the panel "
         "covers `days` IST calendar days ending on it, like /v1/analytics; when left out, "
-        "the last `days` days of 24 hours up to now.",
+        "the last `days` IST calendar days, today included.",
     ),
     test_calls: bool = Query(
         False,

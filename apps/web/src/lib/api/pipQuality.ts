@@ -13,6 +13,7 @@ import { lookup } from "@/lib/lookup";
 import { adminSession } from "./admin";
 import { apiRequest } from "./client";
 import type { components } from "./schema";
+import { shareText } from "@/lib/numberDisplay";
 
 type Schemas = components["schemas"];
 
@@ -53,7 +54,7 @@ export function usePipQuality(
 /** A 0..1 share as a whole percent, or a dash when there was nothing to divide. */
 export function formatShare(share: number | null | undefined): string {
   if (share === null || share === undefined || !Number.isFinite(share)) return "—";
-  return `${Math.round(share * 100)}%`;
+  return shareText(share);
 }
 
 /** The server's area names, in words. An unknown one is shown as sent. */

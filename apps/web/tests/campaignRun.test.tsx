@@ -59,6 +59,19 @@ describe("where a campaign is in its run", () => {
     expect(run.called).toBe(100);
   });
 
+  it("keeps the people it tried as called once it is stopped", () => {
+    const progress = progressFixture({
+      ...LAUNCHED,
+      status: "cancelled",
+      contacts: { pending: 1, given_up: 2, connected: 1, failed: 1 },
+      total: 5,
+      retries_waiting: 0,
+    });
+    const run = campaignRun(progress);
+    expect([run.called, run.notCalled]).toEqual([4, 1]);
+    expect(runSentence(progress, run)).toBe("Stopped. 1 person was never called.");
+  });
+
   it("has no retry step for a campaign that tries each person once", () => {
     const run = campaignRun(
       progressFixture({ ...LAUNCHED, retry_policy: { max_attempts: 1, gaps_minutes: [], spread: false } }),

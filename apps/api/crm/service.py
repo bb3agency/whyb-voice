@@ -42,7 +42,7 @@ from whyb_shared.lead_fields import core_fields, with_core
 from whyb_shared.spoken_style import CallWhy
 
 from apps.api.agents import script_heal
-from apps.api.agents.business_hours import count_after_hours_calls
+from apps.api.agents.business_hours import TAKEN_CALL_SQL, count_after_hours_calls
 from apps.api.agents.call_mistakes import (
     StoredTurn,
     agent_kind_calls,
@@ -54,6 +54,7 @@ from apps.api.agents.call_mistakes import call_mistakes as read_call_mistakes
 from apps.api.agents.call_outcomes import CALL_OUTCOMES_SQL, outcome_lead_move
 from apps.api.agents.languages import platform_default_language
 from apps.api.billing.caps import read_spend_counters
+from apps.api.billing.display import display_count
 from apps.api.billing.models import LEDGER_KEY_SINCE_SQL
 from apps.api.billing.service import to_paise
 from apps.api.callbacks.service import booked_by as callbacks_booked_by
@@ -62,6 +63,7 @@ from apps.api.campaigns.job_ref import job_of_call
 from apps.api.campaigns.notes import account_fields
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
+from apps.api.core.shares import rounded_seconds
 from apps.api.core.spreadsheet_safety import disarm_for_csv
 from apps.api.crm import columns as lead_column_registry
 from apps.api.crm import export_words
@@ -96,7 +98,14 @@ from apps.api.crm.note_language import ENGLISH, local_notes_sql, moment_name, no
 from apps.api.crm.notes import OWNER_NOTE_KIND, note_bodies
 from apps.api.crm.outcomes import normalise as normalise_outcome
 from apps.api.crm.outcomes import said_no_sql
-from apps.api.crm.performance import IST_HOUR_SQL, IST_TODAY_SQL, IST_ZONE
+from apps.api.crm.performance import (
+    IST_HOUR_SQL,
+    IST_TODAY_SQL,
+    IST_WEEK_START_SQL,
+    IST_ZONE,
+    LAST_DAYS,
+    last_days_start,
+)
 from apps.api.crm.review_words import stored_field_said, summary_where
 from apps.api.crm.schemas import (
     CallCallbackOut,
@@ -2782,7 +2791,7 @@ async def export_calls_csv(session: AsyncSession, filters: CallFilters) -> CallE
     if len(rows) > most:
         raise ProblemError.business_rule(
             "call_export_too_large",
-            f"This export is over the {most:,}-call limit for a single file.",
+            f"This export is over the {display_count(most)}-call limit for a single file.",
             remediation="Pick a shorter date range or an outcome on the Calls screen and "
             "export again.",
         )
@@ -2920,7 +2929,7 @@ async def export_leads_csv(
     if len(rows) > most:
         raise ProblemError.business_rule(
             "lead_export_too_large",
-            f"This export is over the {most:,}-lead limit for a single file.",
+            f"This export is over the {display_count(most)}-lead limit for a single file.",
             remediation=(
                 "Filter by status, search, or pick one agent on the Leads screen, then "
                 "export again."
@@ -3549,7 +3558,7 @@ def _csv_value(value: Any) -> str:
 
 # --- dashboard ----------------------------------------------------------------
 
-DASHBOARD_DAYS = 7
+DASHBOARD_DAYS = LAST_DAYS
 
 # status → the class the 7-day chart counts it in. A PARTITION of
 # `crm.models.CALL_STATUSES`: every status the CHECK constraint allows appears in
@@ -3587,10 +3596,6 @@ _DAILY_CLASS_COUNTS_SQL = ", ".join(
 # `analytics/` are. A dial that failed before it rang never began and is in no bucket; the call
 # log lists it, and leaves it out of `missed` (`lens.CALL_STATUS_GROUPS`), the page the missed
 # count opens.
-#
-# 8 days is a deliberate SUPERSET of the 7-day window, not an off-by-one: the oldest
-# bucket opens at IST midnight six days back, which is at most 6d23h59m before `now()`,
-# so a 7-day bound could clip it and 8 cannot. The day join discards the surplus.
 _DAILY_7D_SQL = f"""
 WITH days AS (
     SELECT {IST_TODAY_SQL} - days_back AS ist_date
@@ -3599,7 +3604,7 @@ WITH days AS (
 recent AS (
     SELECT status, (c.started_at AT TIME ZONE '{IST_ZONE}')::date AS ist_date
     FROM calls c
-    WHERE c.started_at >= now() - interval '{DASHBOARD_DAYS + 1} days' AND {REAL_CALL_SQL}
+    WHERE c.started_at >= {IST_WEEK_START_SQL} AND {REAL_CALL_SQL}
 )
 SELECT d.ist_date, count(r.status) AS total, {_DAILY_CLASS_COUNTS_SQL}
 FROM days d LEFT JOIN recent r ON r.ist_date = d.ist_date
@@ -3636,7 +3641,7 @@ async def dashboard(session: AsyncSession) -> DashboardOut:
     ones. Seven dated round trips would have been the same rows read seven times and
     would still have needed the zero-fill written by hand.
     """
-    since_7d = datetime.now(UTC) - timedelta(days=7)
+    since_7d = last_days_start(datetime.now(UTC))
 
     # THE WINDOW IS ON THE STATEMENT NOW, not on three of its four columns (D-215).
     #
@@ -3677,7 +3682,7 @@ async def dashboard(session: AsyncSession) -> DashboardOut:
                 # it in the session's TimeZone, so `+ interval '5:30'` is only IST on a
                 # database that happens to be set to UTC (same fix as performance.py).
                 "  count(*) FILTER ("
-                f"     WHERE {IST_HOUR_SQL} < 9 OR {IST_HOUR_SQL} >= 21"
+                f"     WHERE ({IST_HOUR_SQL} < 9 OR {IST_HOUR_SQL} >= 21) AND {TAKEN_CALL_SQL}"
                 "  ) AS after_hours, "
                 "  count(*) FILTER (WHERE status = ANY(:connected)) AS connected, "
                 "  count(*) FILTER (WHERE status = ANY(:not_connected)) AS not_connected "
@@ -3783,9 +3788,7 @@ async def dashboard(session: AsyncSession) -> DashboardOut:
         # The chart's today bucket, so the tile and the bar beside it are one count.
         calls_today=int(daily[-1].total) if daily else 0,
         calls_7d=int(counts.calls_7d or 0) if counts else 0,
-        avg_duration_s_7d=(
-            int(counts.avg_duration) if counts and counts.avg_duration is not None else None
-        ),
+        avg_duration_s_7d=rounded_seconds(counts.avg_duration) if counts else None,
         after_hours_captured_7d=after_hours,
         after_hours_basis=after_hours_basis,
         sentiment_split={row[0]: int(row[1]) for row in sentiment},

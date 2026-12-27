@@ -41,6 +41,12 @@ def display_decimal(value: Decimal | int | str) -> str:
     return f"{sign}{grouped}.{fraction}" if fraction else f"{sign}{grouped}"
 
 
+def display_count(count: int) -> str:
+    """How many, grouped as the site groups it: 100000 → "1,00,000". Python's own `:,` writes
+    "100,000"."""
+    return display_decimal(count)
+
+
 def exact_inr(value: Decimal | int | str) -> str:
     """For an operator, to the paisa: `Decimal("1999.99")` → "₹1,999.99"; `Decimal("1000")` →
     "₹1,000". Rounding it to a tenth would print a balance of ₹1,999.99 as the ₹2,000 it is

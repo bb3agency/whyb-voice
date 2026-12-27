@@ -13,7 +13,7 @@
 import { useState } from "react";
 
 import { ChartFrame, seriesColor, type ChartStateProps } from "./chart-core";
-import { formatCount } from "@/components/ui";
+import { formatCount, shareText } from "@/components/ui";
 
 export type DonutSegment = {
   label: string;
@@ -53,12 +53,6 @@ function fold(segments: DonutSegment[], otherLabel: string): DonutSegment[] {
   return [...kept, { label: otherLabel, value: rest.reduce((sum, s) => sum + s.value, 0) }];
 }
 
-function share(value: number, total: number): string {
-  if (total <= 0) return "0%";
-  const pct = (value / total) * 100;
-  return pct > 0 && pct < 1 ? "<1%" : `${Math.round(pct)}%`;
-}
-
 export function DonutChart({
   title,
   hideTitle,
@@ -93,7 +87,7 @@ export function DonutChart({
       height={size}
       tableButton={false}
       isEmpty={total <= 0}
-      table={{ columns: [labelColumn, "Value", shareColumn], rows: parts.map((s) => [s.label, text(s), share(s.value, total)]) }}
+      table={{ columns: [labelColumn, "Value", shareColumn], rows: parts.map((s) => [s.label, text(s), shareText(s.value, total)]) }}
       className={className}
       {...state}
     >
@@ -136,7 +130,7 @@ export function DonutChart({
               <span aria-hidden data-legend="block" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: s.color ?? seriesColor(i) }} />
               <span className="min-w-0 flex-1 break-words text-ink">{s.label}</span>
               <span className="tabular-nums text-ink">{text(s)}</span>
-              <span className="w-10 text-right tabular-nums text-ink-muted">{share(s.value, total)}</span>
+              <span className="w-10 text-right tabular-nums text-ink-muted">{shareText(s.value, total)}</span>
             </li>
           ))}
         </ul>

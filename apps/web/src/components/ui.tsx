@@ -1237,6 +1237,7 @@ export {
   formatINRExact,
   formatPercent,
   formatRupeeRateExact,
+  shareText,
 } from "@/lib/numberDisplay";
 
 /**

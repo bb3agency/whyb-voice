@@ -32,6 +32,7 @@ from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.announcements import service as announcements
 from apps.api.announcements.schemas import AnnouncementIn
+from apps.api.billing.display import display_count
 from apps.api.compliance.audit import write_audit
 from apps.api.core.alerting import alert
 from apps.api.core.console_links import CONSOLE_BASE
@@ -142,7 +143,7 @@ def call_backs_words(count: int) -> str:
     return (
         "The call-back it had promised was"
         if count == 1
-        else f"The {count:,} call-backs it had promised were"
+        else f"The {display_count(count)} call-backs it had promised were"
     )
 
 

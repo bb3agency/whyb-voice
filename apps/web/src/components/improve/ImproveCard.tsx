@@ -13,7 +13,7 @@ import type { ReactNode } from "react";
 import { problemToast } from "@/components/arc/feedback";
 import { InfoTip } from "@/components/console/infoTip";
 import { Panel } from "@/components/console/panel";
-import { ProblemNotice, Skeleton } from "@/components/ui";
+import { ProblemNotice, Skeleton, shareText } from "@/components/ui";
 import { useHolderDiagnosis, type Holder, type HolderDiagnosis } from "@/lib/api/improve";
 import { useClientRealm } from "@/lib/api/session";
 
@@ -74,7 +74,7 @@ export function MoveError({ error, fallback }: { error: unknown; fallback: strin
 
 /** 0.4567 → "46%". */
 export function percent(value: number): string {
-  return `${Math.round(value * 100)}%`;
+  return shareText(value);
 }
 
 /** The diagnosis for `holder`, or its loading or failed state in the card's place. */

@@ -80,6 +80,7 @@ from apps.api.copilot.tools import (
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import ADMIN_ROLES, role_has
+from apps.api.core.shares import percent_words
 from apps.api.crm import service as crm_service
 from apps.api.crm.attention import attention_queue, failed_deliveries
 from apps.api.crm.lead_definition import stage_name
@@ -1132,7 +1133,8 @@ async def _campaign_reach(
         )
     if found["pickup_rate"] is not None:
         lines.append(
-            f"Picked up by {round(found['pickup_rate'] * 100)}% of the {found['tried']} people "
+            f"Picked up by {percent_words(outcomes['connected'], found['tried'])} of the "
+            f"{found['tried']} people "
             f"tried; average answered call {found['average_call_s'] or 0}s."
         )
     return lines

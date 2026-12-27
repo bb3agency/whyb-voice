@@ -446,7 +446,7 @@ async def test_a_figure_outside_what_the_ledger_holds_is_refused_by_name() -> No
         assert response.status_code == 422, response.text
         assert response.json()["type"].endswith("/invalid_grant_amount")
         detail = response.json()["detail"]
-        assert f"{MIN_GRANT_INR:,.0f}" in detail and f"{MAX_GRANT_INR:,.0f}" in detail
+        assert "between ₹1 and ₹1,00,00,000." in detail
     assert await _ledger(tenant_id) == [], "a refused figure writes nothing"
 
 

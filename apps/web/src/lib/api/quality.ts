@@ -32,6 +32,7 @@ import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 
 import { apiRequest, type Session } from "./client";
 import type { components } from "./schema";
+import { shareText } from "@/lib/numberDisplay";
 
 type Schemas = components["schemas"];
 
@@ -66,7 +67,7 @@ export function useQualityReports(session: Session): UseQueryResult<QaReport[]> 
 export function renderMeasurement(measurement: Measurement): string {
   const { passed, total, basis } = measurement;
   if (basis !== "measured") return `${passed} of ${total}`;
-  return `${passed} of ${total} (${Math.round((100 * passed) / total)}%)`;
+  return `${passed} of ${total} (${shareText(passed, total)})`;
 }
 
 /** Why a number is qualified — the client-facing sentence, matching the API's own. */

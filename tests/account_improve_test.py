@@ -60,7 +60,7 @@ async def _calls(
                     "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, "
                     "status, campaign_id, inbound_line_id, outcome_tag, goal_reached, duration_s, "
                     "from_e164, to_e164, summary, headline, started_at, created_at, updated_at) "
-                    "VALUES (:id, :t, :a, :e, :d, 'completed', :g, :l, :o, :goal, :dur, :f, :to, "
+                    "VALUES (:id, :t, :a, :e, :d, :status, :g, :l, :o, :goal, :dur, :f, :to, "
                     ":words, :words, :s, now(), now())"
                 ),
                 {
@@ -69,6 +69,8 @@ async def _calls(
                     "a": agent_id,
                     "e": f"exec_{uuid.uuid4().hex[:12]}",
                     "d": "inbound" if line_id else "outbound",
+                    # As `crm/outcomes` tags one: missed is a call nobody picked up.
+                    "status": "no_answer" if outcome == "missed" else "completed",
                     "g": campaign_id,
                     "l": line_id,
                     "o": outcome,

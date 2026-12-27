@@ -16,6 +16,7 @@ from sqlalchemy import text
 from whyb_shared import koyal_speech
 from whyb_shared.backoff import ladder_delay_s
 
+from apps.api.billing.display import display_count
 from apps.api.billing.koyal_usage import gap_pct, read_today
 from apps.api.core.alerting import alert, resolve_alert
 from apps.api.core.errors import ProblemError
@@ -157,8 +158,9 @@ async def compare_koyal_usage(ctx: dict[str, Any]) -> str:
     alert(
         "CORE_LOGIC",
         "koyal_usage_variance",
-        detail=f"In the day to {row.day.isoformat()} Plivo billed {row.billed:,} characters of "
-        f"Koyal speech and we recorded {row.ours:,}: {gap_pct(row.billed, row.ours)}% apart, more "
+        detail=f"In the day to {row.day.isoformat()} Plivo billed "
+        f"{display_count(row.billed)} characters of Koyal speech and we recorded "
+        f"{display_count(row.ours)}: {gap_pct(row.billed, row.ours)}% apart, more "
         f"than the {get_settings().koyal_usage_tolerance_pct}% allowed. The delay measure's own "
         "lines are billed and in no record of ours. More than that is speech nobody recorded, or "
         "somebody else using the account's token.",

@@ -87,8 +87,8 @@ function Summary({ summary }: { summary: WeeklySummary }) {
     fixes = null,
   } = summary.figures;
   // The paragraph quotes `answer_rate_pct`, rounded from the counts; a week stored before it
-  // existed has only the rate.
-  const answered = ratePct !== null ? `${ratePct}%` : rate !== null ? percent(rate) : null;
+  // existed has only the rate. The two ends are said from the rate, which knows some from none.
+  const answered = ratePct !== null && ratePct > 0 && ratePct < 100 ? `${ratePct}%` : rate !== null ? percent(rate) : null;
   return (
     <div>
       <p className="text-meta text-ink-muted">

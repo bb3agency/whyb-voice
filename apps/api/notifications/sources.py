@@ -26,6 +26,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.billing.display import display_count
 from apps.api.compliance.optout import OPTOUT_PURPOSE
 from apps.api.crm.cut_short import party_sql
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL, FIRST_GOAL_SQL, GOAL_BAND, REAL_CALL_SQL
@@ -146,7 +147,7 @@ async def milestones(
             BellItem(
                 id=f"milestone:calls_{n}",
                 kind="milestone",
-                title=f"{n:,} calls answered.",
+                title=f"{display_count(n)} calls answered.",
                 detail=None,
                 href="/calls",
                 occurred_at=at,

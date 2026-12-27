@@ -41,11 +41,6 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.engine import LLM_MODELS
 
-# THE MODULE, not its symbols — the same import `billing/lots.py` makes of this file
-# and for the same reason: the two are mutually dependent by design (a lot is opened in
-# the transaction of the ledger row that bought it), and a `from ... import name` on
-# either side resolves at import time against a half-initialised module. Attribute
-# access on the module object does not.
 from apps.api.billing import lots as credit_lots
 from apps.api.billing.caps import (
     EFFECTIVE_CAP_MIN_SQL,
@@ -54,6 +49,13 @@ from apps.api.billing.caps import (
 )
 from apps.api.billing.client_price import cells_for_client, client_price_at
 from apps.api.billing.credit_packs import PACK_CATALOGUE, CreditPack, pack_paid_for
+
+# THE MODULE, not its symbols — the same import `billing/lots.py` makes of this file
+# and for the same reason: the two are mutually dependent by design (a lot is opened in
+# the transaction of the ledger row that bought it), and a `from ... import name` on
+# either side resolves at import time against a half-initialised module. Attribute
+# access on the module object does not.
+from apps.api.billing.display import display_inr, exact_inr
 from apps.api.billing.list_rates import card_at
 from apps.api.billing.models import (
     GRANTED_CREDIT_REASONS,
@@ -495,7 +497,7 @@ async def record_entry(
     if delta > 0 and new_balance > MAX_WALLET_INR:
         raise ProblemError.business_rule(
             "wallet_is_full",
-            f"This wallet would hold more than the ₹{MAX_WALLET_INR:,.0f} it can.",
+            f"This wallet would hold more than the {display_inr(MAX_WALLET_INR)} it can.",
             remediation="Look in its history for an entry with a digit too many, and take that "
             "one back first.",
         )
@@ -777,8 +779,8 @@ def refuse_too_much_typed(amount_inr: Decimal) -> None:
     if amount_inr > MAX_GRANT_INR:
         raise ProblemError.business_rule(
             "payment_amount_too_large",
-            f"One payment is at most ₹{MAX_GRANT_INR:,.0f}, and this says "
-            f"₹{to_paise(amount_inr):,.2f}.",
+            f"One payment is at most {exact_inr(MAX_GRANT_INR)}, and this says "
+            f"{exact_inr(amount_inr)}.",
             remediation="Check the figure against the bank statement and type it again.",
         )
 

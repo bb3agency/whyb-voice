@@ -28,7 +28,7 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import IST
 
-from apps.api.billing.display import exact_inr
+from apps.api.billing.display import display_count, exact_inr
 from apps.api.billing.engine_minutes import client_voice_tier
 from apps.api.billing.number_rental import add_months
 from apps.api.billing.own_stack_costs import (
@@ -194,7 +194,8 @@ def _counted(left: Left, levels: Levels, before: str, unit: str, today: date) ->
         # It is filled again before it can run out at this pace.
         days = None
     about = "About " if left.known_by == "estimate" else ""
-    text_ = f"{about}{rest:,.0f} of {allowance.limit:,.0f} {unit} left"
+    limit = display_count(round(allowance.limit))
+    text_ = f"{about}{display_count(round(rest))} of {limit} {unit} left"
     if left.known_by == "read" and rest <= 0:
         return Judged("out", "figure", None, text_, None, Decimal(0), left.as_of)
 

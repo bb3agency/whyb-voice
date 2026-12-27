@@ -38,11 +38,18 @@ function fixWords(fix: PipFix): string {
   }
 }
 
+/** The most fixes one read holds (`campaigns/account_improve.MAX_FIXES`), the newest of them. */
+const MOST_SENT = 20;
+
+/** "3 in the last 30 days"; a full read is not a count of them all. */
+export function fixesSaid(fixes: number, days: number): string {
+  if (fixes === 0) return "None needed lately";
+  return `${formatCount(fixes)}${fixes >= MOST_SENT ? " or more" : ""} in the last ${days} days`;
+}
+
 export function PipFixesCard({ slug }: AccountCardProps) {
   const { href } = useClientRealm();
-  const says = useRowSays(({ fixes, window_days }) => ({
-    value: fixes.length > 0 ? `${formatCount(fixes.length)} in the last ${window_days} days` : "None needed lately",
-  }));
+  const says = useRowSays(({ fixes, window_days }) => ({ value: fixesSaid(fixes.length, window_days) }));
   return (
     <AccountRow
       id="improve-fixes"

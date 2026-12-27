@@ -50,6 +50,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.billing.display import display_count
 from apps.api.billing.plans import IST
 from apps.api.billing.rates import PREPAID_TIERS
 from apps.api.billing.service import get_balance, low_balance_line, plan_tier_of
@@ -58,6 +59,7 @@ from apps.api.billing.wallet import read_runway
 from apps.api.copilot.navigation import _may_open, find_screen
 from apps.api.core.settings import get_settings
 from apps.api.crm import attention
+from apps.api.crm.lead_definition import BECAME_LEADS_SQL, REAL_CALL_SQL
 from apps.api.crm.service import dashboard
 from apps.api.db.base import uuid7
 from apps.api.healer.notices import line_notice
@@ -128,7 +130,9 @@ def _ist_midnight(now: datetime) -> datetime:
 # --- detectors ------------------------------------------------------------------------
 
 _HOT_WAITING_SQL: Final = (
-    "SELECT l.id, count(*) OVER () FROM leads l "
+    # The people the home screen counts as waiting: not one whom only the owner's own test call
+    # brought to the goal.
+    f"SELECT l.id, count(*) OVER () FROM leads l JOIN {BECAME_LEADS_SQL} AS bl ON bl.id = l.id "
     "WHERE l.status = 'hot' AND l.deleted_at IS NULL "
     "  AND COALESCE(l.status_set_at, l.updated_at) < :cutoff "
     "  AND COALESCE(l.status_set_at, l.updated_at) > :since "
@@ -191,7 +195,8 @@ async def detect_runway(
 
 _GAP_REPEAT_SQL: Final = (
     "SELECT g.id, g.topic_key, count(DISTINCT o.call_id) AS calls "
-    "FROM knowledge_gap_occurrences o "
+    # Callers' calls: the owner trying a question on their own agent is not one.
+    f"FROM knowledge_gap_occurrences o JOIN calls c ON c.id = o.call_id AND {REAL_CALL_SQL} "
     "JOIN knowledge_gaps g ON g.tenant_id = o.tenant_id AND g.agent_id = o.agent_id "
     "  AND g.topic_key = o.topic_key "
     "WHERE g.status = 'open' AND o.created_at > :since "
@@ -453,7 +458,7 @@ def _open(screen_name: str, label: str, role: str | None) -> Button | None:
 
 
 def _plural(n: int, one: str, many: str) -> str:
-    return f"{n} {one if n == 1 else many}"
+    return f"{display_count(n)} {one if n == 1 else many}"
 
 
 def _compose(
@@ -484,7 +489,8 @@ def _compose(
             return None
         button = _open("Knowledge", "Teach the answer", role)
         calls = int(payload.get("calls", 0))
-        line = f"Callers asked about {label} on {calls} calls this week. Your agents had no answer."
+        asked = _plural(calls, "call", "calls")
+        line = f"Callers asked about {label} on {asked} this week. Your agents had no answer."
         return (line, button, "info") if button else None
     if kind == "good_week":
         calls, leads = int(payload.get("calls", 0)), int(payload.get("leads", 0))

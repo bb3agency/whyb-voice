@@ -539,6 +539,21 @@ describe("the period table and who called (D-893 L7)", () => {
   });
 });
 
+describe("who was on the call", () => {
+  it("counts one agent as one agent", async () => {
+    const byAgent = PATHS.groups.replace("by=caller&min_calls=2", "by=agent&min_calls=1");
+    await renderClientPage(
+      page,
+      routes({
+        [byAgent]: groups({ by: "agent", calls: 9, groups_total: 1, groups: [{ ...groups().groups[0]!, key: "a1", label: "Reception" }] }),
+      }),
+    );
+    const by = await screen.findByRole("radiogroup", { name: "Count by" });
+    fireEvent.click(within(by).getByRole("radio", { name: "Agent" }));
+    expect(await screen.findByText("9 calls across 1 agent.")).toBeTruthy();
+  });
+});
+
 describe("a refresh of the figures that fails", () => {
   it("keeps the stats band and the reply speed on screen under their notices", async () => {
     const table: Record<string, unknown> = routes();

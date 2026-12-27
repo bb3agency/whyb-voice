@@ -72,6 +72,7 @@ from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.rbac import Permission, role_has
+from apps.api.core.shares import percent_words
 from apps.api.crm import lead_search
 from apps.api.crm import lens as crm_lens
 from apps.api.crm import service as crm_service
@@ -600,7 +601,8 @@ async def _business_snapshot(
         return await _groups_text(session, days=days, by=cast(CallGroupBy, by))
     if by in get_args(SummaryBucket):
         return await _summary_text(session, context, days=days, bucket=cast(SummaryBucket, by))
-    result = await performance(session, days=days)
+    # The owner's own test calls left out, as on the Performance screen and in every `by` answer.
+    result = await performance(session, days=days, test_calls=False)
     funnel = result["funnel"]
     if funnel["calls"] == 0:
         return _clean(await _no_calls_in_window(session, days=int(result["days"])))
@@ -612,7 +614,8 @@ async def _business_snapshot(
     # whose OWN denominator is zero, and each of those says so in words below.
     lines = [
         f"Last {result['days']} days: {funnel['calls']} calls, "
-        f"{funnel['connected']} connected ({result['connect_rate_pct']}% of calls)."
+        f"{funnel['connected']} connected "
+        f"({percent_words(funnel['connected'], funnel['calls'])} of calls). Test calls left out."
     ]
     if funnel["connected"] == 0:
         # A REAL AND COMMON STATE, not a gap: an account dialling into no answers. Saying
@@ -630,7 +633,7 @@ async def _business_snapshot(
     else:
         lines.append(
             f"{funnel['qualified']} people became a lead (interested, hot or won) "
-            f"({result['qualify_rate_pct']}% of connected calls)."
+            f"({percent_words(funnel['qualified'], funnel['connected'])} of connected calls)."
         )
     lines.append(f"Direction: {result['inbound']} inbound, {result['outbound']} outbound.")
     lines.append(

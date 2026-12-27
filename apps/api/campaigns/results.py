@@ -36,6 +36,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.rates import ROUNDING
 from apps.api.campaigns import complaint_spike
+from apps.api.campaigns.service import ON_THE_LIST_SQL
 from apps.api.compliance.optout import OPTOUT_PURPOSE
 from apps.api.core.errors import ProblemError
 from apps.api.crm.cut_short import cut_short_sql
@@ -367,6 +368,20 @@ async def summary(
     """
     await _campaign_status(session, campaign_id)
     counts = await _outcome_counts(session, campaign_id)
+    # Somebody switched off or left out before a first try is on the list the people page shows,
+    # and not among those the campaign calls (`service.ON_THE_LIST_SQL`), whom this counts.
+    counts["not_called"] -= int(
+        (
+            await session.execute(
+                text(
+                    "SELECT count(*) FROM campaign_contacts cc WHERE cc.campaign_id = :cid "
+                    f"AND NOT {ON_THE_LIST_SQL}"
+                ),
+                {"cid": campaign_id},
+            )
+        ).scalar()
+        or 0
+    )
     tried = int(
         (
             await session.execute(

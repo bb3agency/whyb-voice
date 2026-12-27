@@ -18,7 +18,6 @@ from __future__ import annotations
 import json
 from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime, time, timedelta
-from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Final
 from uuid import UUID
 
@@ -29,7 +28,9 @@ from apps.api.billing.plans import IST
 from apps.api.campaigns import account_improve, diagnose
 from apps.api.campaigns.learning import ANSWERED_SQL
 from apps.api.campaigns.models import WEEKLY_SUMMARY_MAX
+from apps.api.core.shares import percent_words, whole_percent
 from apps.api.crm.cut_short import cut_short_sql
+from apps.api.crm.performance import CONNECTED_SQL
 from apps.api.crm.stage_labels import stage_labels
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
@@ -70,8 +71,12 @@ class WeekFigures:
     answer_rate_pct: int | None = None
     #: The judged calls of the holder `drop_off_step` was read on.
     drop_off_judged: int = 0
-    #: The best holder's answered calls, the count its goal rate is out of.
+    #: The best holder's answered calls, the count its goal rate is out of, and the goals.
     best_answered: int = 0
+    best_goals: int = 0
+    #: Calls a fault of ours ended, in `calls` and not in `answered`: why this week's answered
+    #: calls are fewer than Performance shows.
+    cut_short: int = 0
     best_goal_rate_pct: int | None = None
 
 
@@ -84,18 +89,14 @@ def closed_week(moment: datetime) -> tuple[date, datetime, datetime]:
 
 
 _AT: Final = "COALESCE(c.started_at, c.created_at)"
+#: A person the week's calls reached, read or not.
+_ANSWERED: Final = f"{CONNECTED_SQL} AND NOT {cut_short_sql('c')}"
 _REAL: Final = (
     "(c.campaign_id IS NOT NULL OR NOT (c.trial_call OR c.paid_test_call)) "
     # Nor our own check that a forwarded number reaches the client.
     "AND c.forwarding_test_id IS NULL "
     f"AND {_AT} >= :since AND {_AT} < :until"
 )
-
-
-def whole_percent(part: int, whole: int) -> int:
-    """`part` of `whole` as a whole percentage, half rounded up, from the counts themselves
-    rather than a rounded rate (a stored 0.435 is 43.49999... in binary)."""
-    return int((Decimal(100 * part) / Decimal(whole)).quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
 async def _worst_step(
@@ -183,10 +184,13 @@ async def week_figures(session: AsyncSession, moment: datetime) -> WeekFigures:
         await session.execute(
             text(
                 "SELECT count(*) FILTER (WHERE c.not_placed_reason IS NULL) AS calls, "
-                f"count(*) FILTER (WHERE {ANSWERED_SQL}) AS answered, "
+                # As Performance and the daily summary count it, but for the calls we cut short,
+                # which are no person reached (D-1149) and are said beside it.
+                f"count(*) FILTER (WHERE {_ANSWERED}) AS answered, "
+                f"count(*) FILTER (WHERE {cut_short_sql('c')}) AS cut_short, "
                 "count(*) FILTER (WHERE c.direction = 'outbound' "
                 "AND c.not_placed_reason IS NULL) AS placed_out, "
-                f"count(*) FILTER (WHERE c.direction = 'outbound' AND {ANSWERED_SQL}) "
+                f"count(*) FILTER (WHERE c.direction = 'outbound' AND {_ANSWERED}) "
                 "AS answered_out, "
                 f"count(*) FILTER (WHERE {ANSWERED_SQL} AND c.goal_reached = 'yes') AS goals "
                 f"FROM calls c WHERE {_REAL}"
@@ -220,6 +224,8 @@ async def week_figures(session: AsyncSession, moment: datetime) -> WeekFigures:
         answer_rate_pct=whole_percent(answered_out, placed_out) if measured else None,
         drop_off_judged=judged if step else 0,
         best_answered=best.answered if best else 0,
+        best_goals=best.goals if best else 0,
+        cut_short=int(counts.cut_short),
         best_goal_rate_pct=(
             whole_percent(best.goals, best.answered) if best and best_measured else None
         ),
@@ -243,10 +249,12 @@ def insight_facts(figures: WeekFigures) -> dict[str, str]:
         "fixes": _count(figures.fixes),
         "people_word": figures.people_word,
     }
+    if figures.cut_short:
+        facts["cut_short"] = _count(figures.cut_short)
     if figures.goal_name:
         facts["goal_name"] = figures.goal_name
     if figures.answer_rate_pct is not None:
-        facts["answer_rate"] = f"{figures.answer_rate_pct}%"
+        facts["answer_rate"] = percent_words(figures.outgoing_answered, figures.outgoing_placed)
         facts["outgoing_placed"] = _count(figures.outgoing_placed)
         facts["outgoing_answered"] = _count(figures.outgoing_answered)
     if figures.drop_off_step:
@@ -256,14 +264,14 @@ def insight_facts(figures: WeekFigures) -> dict[str, str]:
     if figures.best_name:
         facts["best_name"] = figures.best_name
         if figures.best_goal_rate_pct is not None:
-            facts["best_goal_rate"] = f"{figures.best_goal_rate_pct}%"
+            facts["best_goal_rate"] = percent_words(figures.best_goals, figures.best_answered)
             facts["best_answered"] = _count(figures.best_answered)
     return facts
 
 
 #: Facts the paragraph must say whenever they are given: the week's calls are the sample
 #: everything else is out of, and the rest is what the owner reads the note for.
-REQUIRED_FACTS: Final = ("calls", "answer_rate", "drop_off_step", "best_name")
+REQUIRED_FACTS: Final = ("calls", "cut_short", "answer_rate", "drop_off_step", "best_name")
 #: A percentage is never said without the count it is out of.
 PAIRED_FACTS: Final = {"answer_rate": "outgoing_placed", "best_goal_rate": "best_answered"}
 
@@ -279,7 +287,8 @@ SYSTEM_PROMPT: Final = (
     "1. Use only the facts. Copy every number exactly as the facts write it, in digits, with "
     "its % sign where it has one. Never work out a number of your own: no totals, "
     "differences, averages, fractions or percentages, and no number written as a word.\n"
-    "2. Always say how many calls there were (calls).\n"
+    "2. Always say how many calls there were (calls). When cut_short is given, say that we cut "
+    "that many calls short.\n"
     "3. When answer_rate is given, say it with outgoing_placed, the outgoing calls it is "
     "out of.\n"
     "4. When drop_off_step is given, say it is the script step that lost the most people: "
@@ -324,6 +333,8 @@ def composed_summary(figures: WeekFigures) -> str:
         f"Last week your agents had {_plural(facts['calls'], 'call', 'calls')} and {answered} "
         f"{'was' if answered == '1' else 'were'} answered."
     ]
+    if "cut_short" in facts:
+        parts.append(f"We cut {_plural(facts['cut_short'], 'call', 'calls')} short.")
     if "answer_rate" in facts:
         placed = _plural(facts["outgoing_placed"], "outgoing call", "outgoing calls")
         parts.append(f"{facts['answer_rate']} of {placed} were picked up.")
@@ -435,5 +446,4 @@ __all__ = [
     "store",
     "stored_figures",
     "week_figures",
-    "whole_percent",
 ]
