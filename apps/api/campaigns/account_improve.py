@@ -640,8 +640,10 @@ async def contact_health(session: AsyncSession, *, now: datetime | None = None) 
                 "OR EXISTS (SELECT 1 FROM dnc_list d WHERE d.phone_e164 = cc.phone_e164)) "
                 "AS dnc, count(DISTINCT cc.phone_e164) FILTER (WHERE cc.status = 'failed') "
                 "AS failed FROM campaign_contacts cc JOIN campaigns k ON k.id = cc.campaign_id "
-                "WHERE k.archived_at IS NULL"
-            )
+                # An erased person's row is kept, numberless and blocked: nobody on any list.
+                "WHERE k.archived_at IS NULL AND left(cc.phone_e164, length(:anon)) <> :anon"
+            ),
+            {"anon": ANONYMIZED_PREFIX},
         )
     ).one()
     often = (
