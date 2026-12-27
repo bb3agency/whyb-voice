@@ -24,11 +24,13 @@ import httpx
 
 from apps.api.billing.display import display_inr
 from apps.api.billing.payments import (
+    KEY_REFUSED_STATUSES,
     ORDER_TIMEOUT_S,
     SUPPORTED_CURRENCY,
     USER_AGENT,
     RazorpayOrders,
     inr_to_paise,
+    key_refused,
     payment_capability,
     payments_not_configured,
     razorpay_api_secret,
@@ -210,7 +212,8 @@ class RazorpayApi(RazorpayOrders):
         files: dict[str, tuple[str, bytes, str]] | None = None,
         data: dict[str, str] | None = None,
     ) -> Any:
-        """One authenticated call; a 4xx becomes OUR `payment_provider_rejected`, a 5xx
+        """One authenticated call; a 4xx becomes OUR `payment_provider_rejected` (a refused key
+        `payment_provider_key_refused`), a 5xx
         `payment_provider_server_error` and an unreadable body `payment_provider_unreadable`.
         The vendor's prose is never read past its HTTP status (hard rule 2's argument
         applied to a payment provider).
@@ -270,6 +273,8 @@ class RazorpayApi(RazorpayOrders):
                     detail="The payment provider could not finish that just now.",
                     remediation="Try again in a few minutes.",
                 )
+            if response.status_code in KEY_REFUSED_STATUSES:
+                raise key_refused()
             raise ProblemError(
                 kind="dependency",
                 code="payment_provider_rejected",

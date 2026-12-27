@@ -417,6 +417,11 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Whatever that job does silently did not happen.",
     ),
     # --- the reliability path ---------------------------------------------------------
+    "payment_provider_key_refused": _s(
+        "Razorpay refuses our key",
+        "No client can pay by card or UPI, and no automatic payment is taken. Their wallets run "
+        "down meanwhile.",
+    ),
     "outbox_dead_letter": _s(
         "Background messages failed after every retry",
         "The side effects they carry (emails, syncs, engine updates) have not happened yet.",

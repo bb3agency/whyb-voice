@@ -266,6 +266,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # which is a retry and a client who sees an honest failure, not money in limbo.
     "payment_provider_unreachable": "attention",
     "payment_provider_rejected": "attention",
+    # Our key, not one payment: no client can pay until it is replaced.
+    "payment_provider_key_refused": "page",
     "payment_provider_server_error": "attention",
     "payment_provider_busy": "attention",
     "payment_order_unreadable": "attention",
