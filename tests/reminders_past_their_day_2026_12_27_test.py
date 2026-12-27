@@ -15,7 +15,13 @@ from sqlalchemy import text
 from tests.callback_dispatch_test import _dialable_tenant
 from tests.follow_ups_runs_test import _events, _lead, _run
 from tests.follow_ups_support import publish
-from tests.moved_clock import MovedClock, a_monday, make_moved_clock, moved_clock
+from tests.moved_clock import (
+    MovedClock,
+    a_monday,
+    forget_moved_days,
+    make_moved_clock,
+    moved_clock,
+)
 from whyb_shared.calling_window import IST
 
 pytestmark = [pytest.mark.rls]
@@ -31,6 +37,7 @@ async def clock() -> AsyncIterator[MovedClock]:
     await make_moved_clock()
     with moved_clock() as moved:
         yield moved
+    await forget_moved_days()
 
 
 async def _office(**step: Any) -> tuple[UUID, UUID, UUID]:

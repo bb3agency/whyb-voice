@@ -55,6 +55,34 @@ async def make_moved_clock() -> None:
         await engine.dispose()
 
 
+async def forget_moved_days() -> None:
+    """Takes the audit entries of a moved clock away, once it is back. No entry there may be dated
+    before the one it follows (`compliance/audit.write_audit`), so with one left every later test's
+    entries would lie in those days too. As the owner, with the table's own guards off for that one
+    statement, each put back as it was (`conftest.purge_platform_list_rates` says why)."""
+    url = Settings().alembic_database_url
+    assert url, "ALEMBIC_DATABASE_URL required: audit_log is append-only"
+    engine = create_async_engine(url)
+    try:
+        async with engine.begin() as connection:
+            guards = await connection.execute(
+                text(
+                    "SELECT tgname, tgenabled FROM pg_trigger "
+                    "WHERE tgrelid = 'audit_log'::regclass AND NOT tgisinternal"
+                )
+            )
+            modes = guards.all()
+            await connection.execute(text("ALTER TABLE audit_log DISABLE TRIGGER USER"))
+            await connection.execute(text("DELETE FROM audit_log WHERE created_at > now()"))
+            for name, mode in modes:
+                verb = {"A": "ENABLE ALWAYS", "R": "ENABLE REPLICA", "D": "DISABLE"}.get(
+                    str(mode), "ENABLE"
+                )
+                await connection.execute(text(f'ALTER TABLE audit_log {verb} TRIGGER "{name}"'))
+    finally:
+        await engine.dispose()
+
+
 def a_monday(*, at: _datetime.time, tz: _datetime.tzinfo) -> _datetime.datetime:
     """The first Monday at least a week ahead. Ahead, whenever the test is run: a column default
     writes the real time, which must not be later than the moved one."""

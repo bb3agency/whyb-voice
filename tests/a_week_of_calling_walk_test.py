@@ -25,7 +25,13 @@ from httpx import AsyncClient
 from sqlalchemy import text
 from tests.campaign_controls_test import Account, _client
 from tests.campaign_journey_2026_12_25_test import _leave_the_platform_quiet, _ready
-from tests.moved_clock import MovedClock, a_monday, make_moved_clock, moved_clock
+from tests.moved_clock import (
+    MovedClock,
+    a_monday,
+    forget_moved_days,
+    make_moved_clock,
+    moved_clock,
+)
 from tests.shared_lines_support import only_these_clients
 from whyb_shared.calling_window import IST
 
@@ -47,6 +53,7 @@ async def clock(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MovedClock]:
     await make_moved_clock()
     with moved_clock() as moved:
         yield moved
+    await forget_moved_days()
 
 
 async def _hours(account: Account) -> None:
