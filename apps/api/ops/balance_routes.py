@@ -11,6 +11,8 @@ A read asks no vendor: it shows what the hourly watch recorded (`workers/balance
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from typing import Annotated, Any, Literal
@@ -235,9 +237,10 @@ async def _typed(
     )
 
 
-async def _warning(session: AsyncSession, key: str, state: str) -> BalanceWarningOut | None:
+async def _warning(
+    session: AsyncSession, last: OutsideServiceWarning | None, state: str
+) -> BalanceWarningOut | None:
     """The one that is open: the last that was told, while it is still so."""
-    last = await last_warning(session, key)
     if last is None or last.to_state != state or state in ("fine", "not_known"):
         return None
     return BalanceWarningOut(
@@ -267,9 +270,55 @@ def _setup(service: Service, *, typed: bool, known_by: KnownBy) -> BalanceSetupO
     )
 
 
-async def _service_out(session: AsyncSession, service: Service) -> OutsideServiceOut:
-    held = await session.get(OutsideServiceState, service.key, populate_existing=True)
-    entries = await entries_of(session, service.key)
+@dataclass(frozen=True, slots=True)
+class _Recorded:
+    """What our records hold of one service."""
+
+    held: OutsideServiceState | None
+    #: Oldest first.
+    entries: Sequence[OutsideServiceEntry]
+    last_warning: OutsideServiceWarning | None
+
+
+async def _recorded(session: AsyncSession, key: str) -> _Recorded:
+    return _Recorded(
+        held=await session.get(OutsideServiceState, key, populate_existing=True),
+        entries=await entries_of(session, key),
+        last_warning=await last_warning(session, key),
+    )
+
+
+async def _all_recorded(session: AsyncSession) -> dict[str, _Recorded]:
+    """`_recorded` of every service in three reads: every open console asks for this."""
+    held = {row.service_key: row for row in await session.scalars(select(OutsideServiceState))}
+    entries: dict[str, list[OutsideServiceEntry]] = {}
+    for entry in await session.scalars(
+        select(OutsideServiceEntry).order_by(OutsideServiceEntry.at, OutsideServiceEntry.id)
+    ):
+        entries.setdefault(entry.service_key, []).append(entry)
+    warnings = {
+        row.service_key: row
+        for row in await session.scalars(
+            select(OutsideServiceWarning)
+            .distinct(OutsideServiceWarning.service_key)
+            .order_by(
+                OutsideServiceWarning.service_key,
+                OutsideServiceWarning.created_at.desc(),
+                OutsideServiceWarning.id.desc(),
+            )
+        )
+    }
+    return {
+        key: _Recorded(held.get(key), entries.get(key, ()), warnings.get(key)) for key in services()
+    }
+
+
+async def _service_out(
+    session: AsyncSession, service: Service, recorded: _Recorded | None = None
+) -> OutsideServiceOut:
+    if recorded is None:
+        recorded = await _recorded(session, service.key)
+    held, entries = recorded.held, recorded.entries
     in_use = service.set_up(get_settings(), typed=bool(entries))
     known: dict[str, Any] = (held.known if held is not None else None) or {}
     known_by: KnownBy = known.get("known_by", "nothing")
@@ -313,7 +362,7 @@ async def _service_out(session: AsyncSession, service: Service) -> OutsideServic
         type_what=service.type_what,
         setup=_setup(service, typed=bool(entries), known_by=known_by),
         typed=await _typed(session, last),
-        warning=await _warning(session, service.key, state),
+        warning=await _warning(session, recorded.last_warning, state),
     )
 
 
@@ -325,7 +374,8 @@ async def _service_out(session: AsyncSession, service: Service) -> OutsideServic
 )
 async def read_balances(session: GlobalSession, _: Operator) -> BalancesOut:
     cfg = get_settings()
-    rows = [await _service_out(session, service) for service in services().values()]
+    recorded = await _all_recorded(session)
+    rows = [await _service_out(session, each, recorded[each.key]) for each in services().values()]
     rows.sort(key=lambda row: (not row.in_use, _ORDER[row.state]))
     used = [row.state for row in rows if row.in_use]
     waiting = sorted(await calls_wait_for())
