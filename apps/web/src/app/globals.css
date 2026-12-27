@@ -1319,6 +1319,20 @@ body {
 }
 
 /*
+ * A cut line keeps its lowest letters. The console's 22px line is shorter than Telugu's lower forms
+ * (the foot of క్ష్మి), and `truncate` and `line-clamp` hide what falls below it. The box reaches 3px
+ * further down and gives the same 3px back, so nothing on the page moves.
+ * Left out: a cell or control, whose margin does not do that, and whatever shows its own edge or
+ * already sets the space above or below it.
+ */
+@layer components {
+  :is(.truncate, [class*=":truncate"], [class*="line-clamp-"]):not(td, th, button, input, select, [class*="bg-"], [class*="border"], [class^="p-"], [class*=" p-"], [class*=":p-"], [class*="py-"], [class*="pb-"], [class^="m-"], [class*=" m-"], [class*=":m-"], [class*="my-"], [class*="mb-"]) {
+    padding-bottom: 0.1875rem;
+    margin-bottom: -0.1875rem;
+  }
+}
+
+/*
  * Text tagged with its language (`lang="te"`, `lang="hi"`) is set in the Noto face for its
  * script throughout, English words included, so a code-mixed line reads in one face.
  * In `@layer base` so a utility such as `font-mono` still wins inside it.
