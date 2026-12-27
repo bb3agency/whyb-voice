@@ -121,6 +121,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "analytics",
     // Its funnel counts who is interested, from the leads' stages.
     "performance",
+    // Improve counts the people who reached the goal and wait for a word.
+    "account-improve",
     // Whether a WhatsApp follow-up may go: the lead's consent and the connection.
     "lead-whatsapp",
     "lead",
@@ -212,6 +214,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
   ],
   callbacks: [
     ...SUMMARY,
+    // The call-backs promised, on Improve.
+    "account-improve",
     "callbacks",
     "callback-check",
     // A call row and a call's page say what its booked call back came to, and a lead says
