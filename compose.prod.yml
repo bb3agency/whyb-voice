@@ -194,6 +194,10 @@ services:
       # interpolated value would be resolved from the deploy shell and `.env`.
       PLATFORM_KEK: ""
       PLATFORM_KEK_RETIRED: ""
+      # NOR THE DATABASE OWNER'S LOGIN, which only migrations use: `migrate` has it, and `api`,
+      # in whose image the deploy's checks and the first administrator's set-up run. The two
+      # workers go without it as well.
+      ALEMBIC_DATABASE_URL: ""
       # `ENGINE_INTAKE_KEK` / `_RETIRED` are deliberately NOT blanked: this service checks
       # Bolna's and the phone carriers' callbacks with them, opens the Plivo token the workers
       # keep for it to check Plivo's own signature, and signs each call our own loop takes; they
@@ -216,6 +220,7 @@ services:
     <<: *python-service
     command: ["arq", "apps.workers.settings.WorkerSettings"]
     environment:
+      ALEMBIC_DATABASE_URL: ""
       DB_POOL_SIZE: ${WORKERS_DB_POOL_SIZE:-6}
       # Below the pool, so every running job can hold a connection with one spare for a
       # nested read; more jobs than connections only queue on the pool's 5s timeout
@@ -247,6 +252,7 @@ services:
     <<: *python-service
     command: ["arq", "apps.workers.settings.BulkWorkerSettings"]
     environment:
+      ALEMBIC_DATABASE_URL: ""
       # ONE slot on the starter box: its purpose is keeping slow jobs off the main
       # worker, not running many of them, and a document read's peak memory is
       # unmeasured on a 3.8 GB host (DEPLOYMENT §2b's memory budget). 2 on KVM2 (§2c).

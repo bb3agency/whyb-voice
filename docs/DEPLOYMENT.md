@@ -1424,6 +1424,9 @@ ranges so the raw IP serves nothing; MX/TXT/DKIM independent of proxy status.
    prints `1` (the newline alone), and the same command against `api` prints more — a
    length, so the key itself never reaches a terminal or a scrollback.
 
+   **`ALEMBIC_DATABASE_URL` reaches `migrate` and `api` only**, by the same means:
+   voice-runtime and both workers never migrate, so they do not get the owner's login.
+
    Never in git, never written by scripts; `vps-deploy.sh` aborts if absent, warns if it
    is not mode 600, and never prints a value. Pydantic Settings fails fast on missing
    keys, and §4 step 7 runs that check in the new image before any container is swapped.
