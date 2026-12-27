@@ -52,6 +52,11 @@ async def test_create_edit_publish_and_the_lifecycle() -> None:
         assert live["status"] == "live" and live["live_version"]["number"] == 1
         assert live["has_unpublished_changes"] is False
 
+        # The answer was lost and they press again, from the page as it was.
+        twice = await _publish(http, t, made)
+        assert twice.status_code == 200, twice.text
+        assert twice.json()["live_version"]["number"] == 1
+
         same = await _publish(http, t, live)
         assert same.json()["live_version"]["number"] == 1, "nothing to publish is a no-op"
 

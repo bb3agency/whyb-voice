@@ -679,6 +679,18 @@ async def _lock_tenant(session: AsyncSession, tenant_id: UUID) -> None:
     )
 
 
+async def _just_published_by(session: AsyncSession, row: Row, user_id: UUID | None) -> bool:
+    """Is this person's own publish the last thing that happened to it? The answer to it was lost
+    and they pressed again: it is live, and nobody else changed it."""
+    if user_id is None or row.has_unpublished_changes or row.updated_at != row.live_published_at:
+        return False
+    by = await session.scalar(
+        text("SELECT published_by FROM follow_up_versions WHERE id = :vid"),
+        {"vid": row.live_version_id},
+    )
+    return by is not None and UUID(str(by)) == user_id
+
+
 async def publish(
     session: AsyncSession,
     follow_up_id: UUID,
@@ -691,7 +703,9 @@ async def publish(
     Runs already going keep their version."""
     await _lock_tenant(session, tenant_id)
     row = await get(session, follow_up_id, lock=True)
-    if row.updated_at != expected_updated_at:
+    if row.updated_at != expected_updated_at and not await _just_published_by(
+        session, row, user_id
+    ):
         raise FollowUpChangedError(row.updated_at)
     if not row.has_unpublished_changes:
         return row
