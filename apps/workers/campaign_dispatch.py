@@ -175,6 +175,7 @@ from apps.api.engine.dial_lines import (
 )
 from apps.api.engine.line_events import ask_for_refill
 from apps.api.engine.line_pool import LinePool, read_pool
+from apps.api.engine.number_gone import met_no_such_number
 from apps.api.engine.outage import ENGINE_DOWN_CODES, dial_hold_refusal, hold_is_on, resume_budget
 
 # OUR normalized engine error, not a vendor payload shape — hard rule 2 bounds what
@@ -2777,6 +2778,9 @@ async def _record_failure(
     without them the contact is still failed correctly and the escalation is skipped
     with a log line rather than guessed at.
     """
+    if await _number_is_gone(session, contact_id):
+        # No try is left to make, and no message either: nobody is there to read it.
+        return await _exhaust_contact(session, contact_id, tenant_id=None, campaign_id=None)
     if attempts >= max_attempts or await _campaign_is_over(session, contact_id):
         return await _exhaust_contact(
             session, contact_id, tenant_id=tenant_id, campaign_id=campaign_id
@@ -2804,6 +2808,18 @@ async def _record_failure(
         {"minutes": minutes, "id": contact_id},
     )
     return False
+
+
+async def _number_is_gone(session: Any, contact_id: UUID) -> bool:
+    """Did the phone company say that no phone has this contact's number? Rung again, every try
+    is a call to nobody: it holds a line the next person could have, and a caller that keeps
+    ringing numbers nobody has looks like a spammer to the networks."""
+    call_id = (
+        await session.execute(
+            text("SELECT last_call_id FROM campaign_contacts WHERE id = :id"), {"id": contact_id}
+        )
+    ).scalar()
+    return call_id is not None and await met_no_such_number(session, UUID(str(call_id)))
 
 
 async def _campaign_is_over(session: Any, contact_id: UUID) -> bool:
