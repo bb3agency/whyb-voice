@@ -985,7 +985,7 @@
       ]
     },
     "call_purpose._FREE_INDIC": "ఉచిత|ఫ్రీ|मुफ्त|मुफ़्त|फ्री",
-    "call_purpose._FREE_INDIC_BENIGN_AFTER": "^\\s*(?:పార్కింగ్|వైఫై|గా|టైం|బహుమతి|पार्किंग|वाईफाई|हैं|हो|है क्या|उपहार|गिफ्ट)",
+    "call_purpose._FREE_INDIC_BENIGN_AFTER": "^\\s*(?:పార్కింగ్|వైఫై|గా|యేనా|యా\\s*\\?|టైం|బహుమతి|पार्किंग|वाईफाई|हैं|हो|है क्या|उपहार|गिफ्ट)",
     "call_purpose._NEGATION_AFTER_RE": "లేదు|లేవు|ఉండదు|ఉండవు|ఇవ్వము|ఇవ్వం|नहीं",
     "call_purpose._NEGATION_HI_BEFORE": "नहीं|कोई भी",
     "call_purpose._INDIC_EVERYDAY_AFTER": {
