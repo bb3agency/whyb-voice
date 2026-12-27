@@ -628,6 +628,24 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
     ),
     # --- the host backup chain --------------------------------------------------------
     "basebackup_failed": _s("Tonight's database backup failed", _BACKUP_AFFECTS),
+    "basebackup_walg_missing": _s("The database backup program is missing", _BACKUP_AFFECTS),
+    "basebackup_config_unreadable": _s(
+        "The database backup cannot read its settings", _BACKUP_AFFECTS
+    ),
+    "basebackup_pgdata_missing": _s("The database backup finds no database", _BACKUP_AFFECTS),
+    "backup_unreadable": _s("Tonight's database backup cannot be read back", _BACKUP_AFFECTS),
+    "backup_page_damage": _s(
+        "The database has damaged pages",
+        "Possibly the clients whose rows are on those pages, and every backup from tonight on.",
+    ),
+    "unit_failed": _s(
+        "A job on the server did not finish",
+        "No client directly. Which job it was, and what stops without it, is below.",
+    ),
+    "disk_nearly_full": _s(
+        "The server's disk is nearly full",
+        "Every client, once it is full: calls, leads and pages stop.",
+    ),
     "base_backup_stale": _s("The latest database backup is too old", _BACKUP_AFFECTS),
     "no_base_backup": _s("There is no usable database backup", _BACKUP_AFFECTS),
     "backup_list_failed": _s("We cannot tell whether a database backup exists", _BACKUP_AFFECTS),
@@ -652,6 +670,9 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
     "offsite_dump_shrank": _s(
         "Tonight's offsite database copy is suspiciously small", _BACKUP_AFFECTS
     ),
+    "offsite_tool_missing": _s("The offsite copy lacks a program it needs", _BACKUP_AFFECTS),
+    "offsite_recipients_missing": _s("The offsite copy has no encryption key", _BACKUP_AFFECTS),
+    "offsite_rclone_config_missing": _s("The offsite copy lacks its settings", _BACKUP_AFFECTS),
     "offsite_encrypt_failed": _s(
         "The offsite database copy could not be encrypted", _BACKUP_AFFECTS
     ),

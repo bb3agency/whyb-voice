@@ -293,6 +293,47 @@ def test_the_next_delivery_after_the_window_reports_what_it_swallowed(
     assert "repeats_suppressed: 1" in transport.sent[1]["body"]
 
 
+def test_a_condition_that_goes_on_is_not_reported_as_unheard(
+    transport: RecordingTransport, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    """Its first mail went out and the row counts on. Calling that a failed delivery wrote
+    "reached journald and NOBODY ELSE" into the journal four times an hour."""
+    from scripts import host_alert
+
+    assert _relay() == 0
+    real_now = host_alert._now
+    monkeypatch.setattr(
+        host_alert, "_now", lambda: real_now() + alerting.ALERT_REPEAT_INTERVAL_S + 1
+    )
+    # The next run is a new process, and the episode its database row still holds.
+    monkeypatch.setattr(alerting, "_last_sent", {})
+    assert _relay() == 0
+    assert len(transport.sent) == 1
+    assert "already mailed" in capsys.readouterr().err
+
+
+def test_an_alarm_for_the_board_only_is_delivered_when_its_row_is_written(
+    transport: RecordingTransport, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from apps.api.core import alert_records
+    from scripts import host_alert
+
+    assert _relay(code="wal_verify_failed") == 0
+    assert transport.sent == []
+    # No row and no mail: nobody will hear of it, and the journal must say so.
+    monkeypatch.setattr(alert_records, "sync_dsn", lambda: DEAD_DSN)
+    alerting.reset_alerts()
+    assert _relay(code="wal_verify_unparseable") == host_alert.EX_UNAVAILABLE
+
+
+def test_two_jobs_that_stop_are_two_mails(transport: RecordingTransport) -> None:
+    """A backup check that has failed for days must not silence the deploy that fails today."""
+    assert _relay(code="unit_failed", unit="whyb-backup-health.service") == 0
+    assert _relay(code="unit_failed", unit="whyb-autodeploy.service") == 0
+    assert len(transport.sent) == 2
+    assert "whyb-autodeploy.service" in transport.sent[1]["body"]
+
+
 def test_a_different_code_is_a_different_alarm(transport: RecordingTransport) -> None:
     assert _relay(code="archive_stale") == 0
     assert _relay(code="no_base_backup") == 0

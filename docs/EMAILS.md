@@ -96,7 +96,7 @@ company's support desk.
 | # | Email | Trigger | Recipient | Code |
 |---|---|---|---|---|
 | O1 | Alarm: [whyb/{env}/{service}] Action needed / Still open: {headline} ({code}) | an `alert()` classed as needing action (D-790) | `alerts_email` | `core/alerting.py`, `core/alert_email.py` |
-| O2 | Alarm cleared: [whyb/{env}/{service}] Cleared: {headline} ({code}) | an episode stays quiet | `alerts_email` | `workers/alerts.py` |
+| O2 | Alarm over: [whyb/{env}/{service}] Quiet: {headline} ({code}), or Cleared: when the condition itself reported that it works again | an episode stays quiet for an hour, or reports recovery | `alerts_email` | `workers/alerts.py` |
 | O3 | Complimentary grant made | a super admin grants credit, or a partner reward is paid | every super admin | `workers/comp_notices.py` |
 | O7 | A service is running out, has run out or is fine again | `ops/service_changes` owes it | every admin with email on | `workers/service_warnings.py` |
 | O4 | Backup alarms | the host's backup checks fail | `/etc/whyb/alerts.env` | `scripts/backup/`, not the app transport |

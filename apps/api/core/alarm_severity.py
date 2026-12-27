@@ -1067,6 +1067,21 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # something around it is degraded. An unknown is not softer than a no — the night you
     # need the backup is not the night to find out.
     "basebackup_failed": "page",
+    # The nightly copy did not start: three reasons, each with its own way out.
+    "basebackup_walg_missing": "page",
+    "basebackup_config_unreadable": "page",
+    "basebackup_pgdata_missing": "page",
+    # Made, and not to be opened again; and a copy that faithfully carries a damaged page.
+    "backup_unreadable": "page",
+    "backup_page_damage": "page",
+    # The check that failed raised its own alarm a moment before.
+    "basebackup_health_failed": "attention",
+    # A job of the host that did not live to speak for itself.
+    "unit_failed": "page",
+    # Hours from a database that cannot write; the other two are days, or cost a rebuild.
+    "disk_nearly_full": "page",
+    "disk_pressure": "attention",
+    "disk_below_build_floor": "attention",
     # Storage grows; the index row says recoverability is unaffected.
     "basebackup_prune_failed": "attention",
     "base_backup_stale": "page",
@@ -1082,6 +1097,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # Tonight's backup exists; old dumps simply linger a day longer.
     "predeploy_dump_prune_failed": "attention",
     "wal_chain_broken": "page",
+    # Everything from the newest base backup on can still be restored.
+    "wal_chain_old_gap": "attention",
     # Segments not yet uploaded (none lost) right after a WAL switch, or an undetermined
     # timeline: normal for one run, a problem only if it persists.
     "wal_chain_warning": "attention",
@@ -1104,6 +1121,9 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # A dump far smaller than last night's is the shape an RLS-FILTERED dump takes — an
     # offsite copy that exists, restores, and is missing most of the fleet's data.
     "offsite_dump_shrank": "page",
+    "offsite_tool_missing": "page",
+    "offsite_recipients_missing": "page",
+    "offsite_rclone_config_missing": "page",
     "offsite_encrypt_failed": "page",
     "offsite_upload_failed": "page",
     "offsite_readback_failed": "page",
@@ -1111,6 +1131,9 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # Redis holds in-flight jobs, not the record of anything. Losing tonight's copy loses
     # a queue, not a customer.
     "offsite_redis_missing": "attention",
+    "offsite_redis_upload_failed": "attention",
+    "offsite_evidence_upload_failed": "attention",
+    "offsite_prune_failed": "attention",
     # THE META-ALARMS, and they page for the reason nothing else in this file does: they
     # say THE ALERTING PATH ITSELF IS BROKEN. Mailing them may well fail too — the host
     # relay and the Python transport are different legs, so it may well not — and the cost

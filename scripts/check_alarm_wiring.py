@@ -34,7 +34,8 @@ WHAT COUNTS AS "RAISED" — five shapes, because `alert()` is called five ways
    ack-budget alarms). Both are literals one hop away: the first is resolved through the
    module's own top-level string assignments, the second by collecting every `*_code=`
    keyword literal in the tree, which is how such a descriptor is built.
-5. **The HOST BACKUP CHAIN**, in shell. `scripts/backup/*.sh` cannot call `alert()` — it
+5. **The HOST CHAIN**, in shell: `scripts/backup/*.sh`, the daily clean and the systemd unit that
+   speaks for a failed one. It cannot call `alert()` — it
    runs as `postgres`, outside every Python process — so it emits the same shape and
    reaches the same inbox through `notify.sh` → `host_alert.py` (OPERATIONS §4). An
    operator cannot tell the two apart when the mail arrives, so neither can this guard.
@@ -85,6 +86,10 @@ from scripts.tree_walk import walk_files
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PY_ROOTS = (REPO_ROOT / "apps", REPO_ROOT / "packages", REPO_ROOT / "scripts")
 SHELL_ROOT = REPO_ROOT / "scripts" / "backup"
+#: The daily clean raises its alarms through the same `notify.sh`, and so does the unit systemd
+#: starts when another one fails.
+HOST_ALARM_SCRIPTS = (REPO_ROOT / "scripts" / "deploy" / "host-hygiene.sh",)
+UNIT_ROOT = REPO_ROOT / "infra"
 INDEX = REPO_ROOT / "runbooks" / "alarm-index.md"
 OPERATIONS = REPO_ROOT / "docs" / "OPERATIONS.md"
 RUNBOOKS = REPO_ROOT / "runbooks"
@@ -177,11 +182,17 @@ DYNAMIC_ALERT_SITES: dict[str, tuple[tuple[str, ...], str]] = {
 }
 
 #: Codes an operator can receive that this scanner reads out of shell rather than Python.
-#: The call shapes `scripts/backup/*.sh` actually use — `alert <code>`, `fail <code>`,
-#: `"$notify" <code>`, and a `"code":"..."` inside an embedded JSON line. Not a list of
-#: codes: a list of the FOUR SHAPES, so a new backup alarm written the way the existing
-#: ones are is picked up without anybody editing this file.
-_SHELL_CALL = re.compile(r'^\s*(?:alert|fail|"\$notify")\s+([a-z][a-z0-9_]+)', re.MULTILINE)
+#: The call shapes the host's scripts actually use — `alert <code>`, `fail <code>`,
+#: `"$notify" <code>`, wherever a command may start (a line, or after `||`, `&&`, `;`, `then`),
+#: a `"code":"..."` inside an embedded JSON line, and `notify.sh <code>` in a systemd unit. Not
+#: a list of codes: a list of the SHAPES, so a new host alarm written the way the existing ones
+#: are is picked up without anybody editing this file.
+_SHELL_CALL = re.compile(
+    r'(?:^|\|\||&&|;|\bthen\b|\belse\b|\{)[ \t]*(?:alert|fail|"\$notify")[ \t]+([a-z][a-z0-9_]+)',
+    re.MULTILINE,
+)
+_UNIT_CALL = re.compile(r"^ExecStart=\S*/notify\.sh\s+([a-z][a-z0-9_]+)", re.MULTILINE)
+_SHELL_COMMENT = re.compile(r"^\s*#.*$", re.MULTILINE)
 _SHELL_JSON = re.compile(r'"code"\s*:\s*"([a-z][a-z0-9_]+)"')
 
 #: A row of the alarm index: `| \`code\` | STAGE | meaning | what to do |`.
@@ -390,10 +401,13 @@ def raised_codes() -> tuple[dict[str, set[str]], dict[str, set[str]], list[str]]
 
     # (5) the host backup chain.
     shell_seen = 0
-    for path in sorted(SHELL_ROOT.glob("*.sh")):
-        body = path.read_text(encoding="utf-8")
-        for match in list(_SHELL_CALL.finditer(body)) + list(_SHELL_JSON.finditer(body)):
+    for path in [*sorted(SHELL_ROOT.glob("*.sh")), *HOST_ALARM_SCRIPTS]:
+        body = _SHELL_COMMENT.sub("", path.read_text(encoding="utf-8"))
+        for match in [*_SHELL_CALL.finditer(body), *_SHELL_JSON.finditer(body)]:
             shell_seen += 1
+            record(match.group(1), path)
+    for path in sorted(UNIT_ROOT.glob("*/systemd/*.service")):
+        for match in _UNIT_CALL.finditer(path.read_text(encoding="utf-8")):
             record(match.group(1), path)
     if not shell_seen:
         failures.append(

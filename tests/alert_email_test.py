@@ -205,13 +205,37 @@ def test_the_clear_mail_names_the_episode_in_ist() -> None:
         first_seen_at=FIRST,
         last_seen_at=LAST,
     )
-    message = compose_clear(episode, app_env="prod", status="the condition reported recovery")
+    message = compose_clear(
+        episode, app_env="prod", status="the condition reported recovery", recovered=True
+    )
     headline = alarm_guide.ALARM_SUMMARIES[CODE].headline
     assert message.subject == f"[whyb/prod/api] Cleared: {headline} ({CODE})"
     for part in (message.text, _visible(message.html)):
         assert "reported recovery" in part
         assert "15 Oct 2026, 03:12 IST" in part
         assert "28 minute(s), 14 occurrence(s)" in part
+
+
+def test_an_hour_of_silence_is_not_called_a_repair() -> None:
+    """Last night's backup failed once and is silent an hour later. The mail said "This has
+    stopped. Nothing is required", and no backup had been made."""
+    episode = SimpleNamespace(
+        code="basebackup_failed",
+        stage="HOST_BACKUP",
+        service="api",
+        occurrences=1,
+        first_seen_at=FIRST,
+        last_seen_at=FIRST,
+    )
+    message = compose_clear(
+        episode, app_env="prod", status="no further occurrence for 60 minutes", recovered=False
+    )
+    assert "] Quiet: " in message.subject
+    for part in (message.subject, message.text, _visible(message.html)):
+        assert "nothing is required" not in part.lower()
+        assert "cleared" not in part.lower()
+    for part in (message.text, _visible(message.html)):
+        assert "That does not say it is repaired" in part
 
 
 def test_the_index_row_reader_respects_backticks_and_escaped_pipes() -> None:

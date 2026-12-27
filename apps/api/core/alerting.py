@@ -719,7 +719,10 @@ def _handle_resolve(notice: AlertNotice) -> None:
         _warn_unconfigured_once()
         return
     message = compose_clear(
-        closed, app_env=get_settings().app_env, status="the condition reported recovery"
+        closed,
+        app_env=get_settings().app_env,
+        status="the condition reported recovery",
+        recovered=True,
     )
     _local.delivering = True
     try:
