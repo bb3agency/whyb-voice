@@ -178,7 +178,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
     <CommandPalette
       label="Find a client or page"
       placeholder="Client, page or action"
-      emptyLabel="Nothing matches. Try a client name or slug."
+      emptyLabel="Nothing matches. Try a client name, web address or email."
       items={items}
       groups={groups}
       query={query}

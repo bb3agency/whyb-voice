@@ -67,6 +67,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request, Response
 from pydantic import Field, field_validator, model_validator
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.admin.service import tenant_exists
@@ -1645,6 +1646,23 @@ async def issue_tenant_refund(
             # We only refund money we recorded arriving. Refunding a payment with no top-up
             # row would be a compensating entry against nothing — an ops error, not a route.
             raise ProblemError.not_found("Payment")
+        typed_in = (
+            await session.execute(
+                text(
+                    "SELECT meta->>'source' = 'admin_manual' FROM credit_ledger "
+                    "WHERE tenant_id = :tid AND id = :id"
+                ),
+                {"tid": tenant_id, "id": existing_topup.entry_id},
+            )
+        ).scalar()
+        if typed_in:
+            raise ProblemError.business_rule(
+                "refund_of_a_bank_transfer",
+                "This was a bank transfer typed in here, so the payment provider has nothing "
+                "to send back.",
+                remediation="Send it back by bank transfer, then take the credit off with "
+                "Correct a wrong entry.",
+            )
         topup_amount = existing_topup.amount_inr
         topup_entry_id = existing_topup.entry_id
 

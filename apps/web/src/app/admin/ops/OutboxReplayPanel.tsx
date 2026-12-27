@@ -137,9 +137,11 @@ export function OutboxReplayPanel({
       title="Stuck messages"
       tone="test"
       icon={Inbox}
-      read={queue.status === "loading" ? "reading" : sized ? "read" : "failed"}
+      read={!access.allowed ? "read" : queue.status === "loading" ? "reading" : sized ? "read" : "failed"}
       value={
-        sized !== null && sized.depth > 0 ? (
+        !access.allowed ? (
+          "Not shown to your account"
+        ) : sized !== null && sized.depth > 0 ? (
           <>
             <Wrong>{formatCount(sized.depth)} stuck</Wrong>
             {others ? `, ${others}` : ""}
@@ -178,22 +180,17 @@ export function OutboxReplayPanel({
       <div className="space-y-4">
         {queue.status === "loading" && <Skeleton rows={2} />}
 
-        {/* The refusal. NOT "0 parked" and NOT a hidden panel: an operator who cannot see
-            the queue is exactly the one who must be told that the confirmation below is
+        {/* NOT "0 parked": whoever may resend must be told that the confirmation below is
             unsized, rather than reassured by a number nobody sent. */}
-        {queue.status === "unreadable" && (
+        {access.allowed && queue.status === "unreadable" && (
           <NoticeBox
             tone="warn"
             title="We do not know how many messages are stuck"
             info="The count is read with the platform's switches, and that read failed."
             infoLabel="the unknown count"
           >
-            {access.allowed ? (
-              <>
-                The button below still works and resends <span className="font-semibold">every type</span>, up to 100,
-                oldest first.
-              </>
-            ) : null}
+            The button below still works and resends <span className="font-semibold">every type</span>, up to 100,
+            oldest first.
           </NoticeBox>
         )}
 

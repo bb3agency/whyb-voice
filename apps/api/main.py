@@ -299,6 +299,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.notifications.push_routes import router as push_router
     from apps.api.notifications.resend_hook_routes import router as resend_hook_router
     from apps.api.notifications.routes import router as notifications_router
+    from apps.api.ops.activity_routes import router as ops_activity_router
     from apps.api.ops.admin_warning_routes import router as ops_admin_warnings_router
     from apps.api.ops.balance_routes import router as ops_balance_router
     from apps.api.ops.call_capacity_routes import router as ops_call_capacity_router
@@ -713,6 +714,8 @@ def _mount_routers(application: FastAPI) -> None:
     application.include_router(quality_router)
     application.include_router(qa_sampling_router)
     application.include_router(ops_router)
+    # What our own admins did to the platform, read from the audit log.
+    application.include_router(ops_activity_router)
     # Platform configuration (PLATFORM-CONFIG §7). Its own router beside the ops
     # switchboard, and its own permission: `ops:manage` is the incident surface, this is
     # change management, and the two are held by different people on purpose.

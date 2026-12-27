@@ -1368,6 +1368,39 @@ describe("what the balance is made of", () => {
     expect(screen.getByText("Credit we gave")).toBeTruthy();
   });
 
+  it("names rent, extra AI help and credit set aside as what they are", async () => {
+    const kinds = [
+      ["usage", "number_rental:0192f0aa:2026-12", "Number rent"],
+      ["usage", "ai_assist:2026-12", "Extra AI help"],
+      ["usage", "0192f0aa-7777-7000-8000-000000000001", "Call"],
+      ["adjustment", "refund_hold:claim:rfnd_1", "Set aside for a refund"],
+      ["adjustment", "credit_expiry:0192f0aa", "Credit that lapsed"],
+      ["adjustment", "adjust:0192f0aa:5.00", "Correction"],
+    ] as const;
+    await render({
+      [CREDITS_READ]: credits({
+        entries: kinds.map(([reason, ref], n) => entry({ id: `0192f0aa-8890-7000-8000-00000000000${n}`, reason, ref, delta_inr: "-5.00" })),
+      }),
+    });
+    for (const [, , words] of kinds) expect((await screen.findAllByText(words)).length).toBeGreaterThan(0);
+  });
+
+  it("keeps an older payment within reach after a day of calls, and off the newest list", async () => {
+    const calls = Array.from({ length: LEDGER_LIMIT }, (_, n) =>
+      entry({ id: `0192f0aa-8888-7000-8000-${String(n).padStart(12, "0")}`, reason: "usage", ref: `call-${n}`, delta_inr: "-1.00" }),
+    );
+    const older = entry({ id: "0192f0aa-8889-7000-8000-000000000001", ref: "UTR-OLDER" });
+    await render({
+      [CREDITS_READ]: credits({ entries: [...calls, older], payments: [payment({ payment_ref: "UTR-OLDER" })] }),
+    });
+
+    expect(await screen.findByText("call-0")).toBeTruthy();
+    expect(screen.queryByText("UTR-OLDER")).toBeNull();
+    expect(document.body.textContent).toContain("under their own filters");
+    await showView("Payments");
+    expect(await screen.findByText("UTR-OLDER")).toBeTruthy();
+  });
+
   it("says a restatement moved the totals and left the rates alone", async () => {
     await render({
       [CREDITS_READ]: walletWithLots(),

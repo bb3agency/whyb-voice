@@ -5,6 +5,7 @@ import {
   sendDecision,
   useItemNow,
   useKeepDecided,
+  useReadChanged,
   type Review,
 } from "@/lib/api/speaking";
 
@@ -47,6 +48,7 @@ function writeSkipped(language: string, ids: string[]) {
 export function useReviewQueue(language: string, review: Review) {
   const keepDecided = useKeepDecided(language);
   const itemNow = useItemNow(language);
+  const readChanged = useReadChanged(language);
   const [done, setDone] = useState<ReadonlySet<string>>(new Set());
   const [skipped, setSkipped] = useState<string[]>([]);
   const [past, setPast] = useState<{ id: string; skipped: boolean }[]>([]);
@@ -88,13 +90,16 @@ export function useReviewQueue(language: string, review: Review) {
     if (!item) return Promise.resolve();
     setSaving((n) => n + 1);
     const sent = chain.current
-      .then(() => sendDecision(language, { kind: item.kind, key: item.key, action }))
+      .then(() => sendDecision(language, { kind: item.kind, key: item.key, action, revision: item.revision ?? 0 }))
       .then(
         (decided) => {
           keepDecided(decided);
           changeFailed((held) => held.delete(id));
         },
-        (error: unknown) => changeFailed((held) => held.set(id, { id, action, error })),
+        (error: unknown) => {
+          changeFailed((held) => held.set(id, { id, action, error }));
+          readChanged(error);
+        },
       )
       .finally(() => setSaving((n) => n - 1));
     chain.current = sent;

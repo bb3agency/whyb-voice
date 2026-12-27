@@ -102,6 +102,20 @@ async def history(session: AsyncSession, *, key: str) -> list[Revision]:
     return [_revision(r) for r in rows]
 
 
+async def changed_by_another(
+    session: AsyncSession, *, key: str, after: int, actor_id: UUID
+) -> bool:
+    """Has anybody but `actor_id` changed this entry since revision `after` (0: ever)?"""
+    row = await session.execute(
+        text(
+            "SELECT 1 FROM call_word_revisions "
+            "WHERE entry_key = :key AND seq > :after AND created_by <> :actor LIMIT 1"
+        ),
+        {"key": key, "after": after, "actor": actor_id},
+    )
+    return row.first() is not None
+
+
 async def version(session: AsyncSession) -> tuple[int, int]:
     """`(revisions, newest seq)`, `(0, 0)` when nothing was ever edited.
 

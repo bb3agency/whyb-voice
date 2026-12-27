@@ -16,7 +16,11 @@ from decimal import Decimal
 
 import pytest
 from apps.api.billing import credit_routes
-from apps.api.billing.credit_routes import credit_grant_confirmation
+from apps.api.billing.credit_routes import (
+    credit_grant_confirmation,
+    record_payment_confirmation,
+    topup_restatement_confirmation,
+)
 from apps.api.billing.credit_routes import router as credit_router
 from apps.api.billing.models import CREDIT_REASONS, GRANTED_CREDIT_REASONS, PAID_CREDIT_REASONS
 from apps.api.billing.service import (
@@ -444,6 +448,57 @@ async def test_a_figure_outside_what_the_ledger_holds_is_refused_by_name() -> No
         detail = response.json()["detail"]
         assert f"{MIN_GRANT_INR:,.0f}" in detail and f"{MAX_GRANT_INR:,.0f}" in detail
     assert await _ledger(tenant_id) == [], "a refused figure writes nothing"
+
+
+async def test_a_payment_typed_with_a_digit_too_many_is_refused_by_name() -> None:
+    """A transfer recorded by hand credited ₹9.9 crore, and nothing could land after it."""
+    token = await _make_admin()
+    tenant_id = await _tenant()
+    base = f"/v1/admin/tenants/{tenant_id}/credits"
+    async with _client() as http:
+        recorded = await http.post(
+            base,
+            headers=_headers(token, record_payment_confirmation(tenant_id)),
+            json={"amount_inr": "99999999.00", "payment_ref": "UTR-TOO-BIG"},
+        )
+        restated = await http.post(
+            f"{base}/restatements",
+            headers=_headers(
+                token, topup_restatement_confirmation("UTR-TOO-BIG", Decimal("99999999.00"))
+            ),
+            json={
+                "payment_ref": "UTR-TOO-BIG",
+                "corrected_amount_inr": "99999999.00",
+                "reason": "the statement says more",
+            },
+        )
+    for answer in (recorded, restated):
+        assert answer.status_code == 422, answer.text
+        assert answer.json()["type"].endswith("/payment_amount_too_large")
+    assert await _ledger(tenant_id) == []
+
+
+async def test_a_wallet_that_can_hold_no_more_says_so() -> None:
+    """It answered "something went wrong at our end": the column could not hold the balance."""
+    token = await _make_admin()
+    tenant_id = await _tenant()
+    async with tenant_session(tenant_id) as session:
+        await record_entry(
+            session,
+            tenant_id=tenant_id,
+            delta=Decimal("99999899.00"),
+            reason="grant",
+            ref=grant_ref(reference="nearly-full"),
+        )
+    async with _client() as http:
+        answer = await http.post(
+            f"/v1/admin/tenants/{tenant_id}/credits",
+            headers=_headers(token, record_payment_confirmation(tenant_id)),
+            json={"amount_inr": "500.00", "payment_ref": "UTR-ONE-MORE"},
+        )
+    assert answer.status_code == 422, answer.text
+    assert answer.json()["type"].endswith("/wallet_is_full")
+    assert len(await _ledger(tenant_id)) == 1
 
 
 async def test_a_large_grant_needs_the_amount_typed_again_and_then_posts() -> None:

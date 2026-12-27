@@ -35,7 +35,9 @@ from apps.api.core.stepup import StepUpGate
 router = APIRouter(prefix="/v1/admin/number-pricing", tags=["admin"])
 
 AdminSession = Annotated[AsyncSession, Depends(admin_db, scope="function")]
-PricingOperator = Annotated[Principal, Depends(requires("admin:tenants", realm="admin"))]
+PriceReader = Annotated[Principal, Depends(requires("admin:tenants", realm="admin"))]
+#: Every client pays it, so it is held as the rate card and the other prices are.
+PricingOperator = Annotated[Principal, Depends(requires("platform:config", realm="admin"))]
 
 #: The step-up string. A price that reaches every client's bill is confirmed with a fresh
 #: second factor, as an engine minute price is (`ops/engine_minute_routes.py`).
@@ -77,7 +79,7 @@ class NumberPriceOut(BaseModel):
     openapi_extra=permission_meta("admin:tenants"),
     summary="What a number-month currently costs a client, and what that figure came from",
 )
-async def current_price(session: AdminSession, _: PricingOperator) -> NumberPriceOut:
+async def current_price(session: AdminSession, _: PriceReader) -> NumberPriceOut:
     price = await attested_price_inr(session)
     if price is None:
         return NumberPriceOut(attested=False)
@@ -93,7 +95,7 @@ async def current_price(session: AdminSession, _: PricingOperator) -> NumberPric
     "",
     response_model=NumberPriceOut,
     status_code=201,
-    openapi_extra=permission_meta("admin:tenants"),
+    openapi_extra=permission_meta("platform:config"),
     summary="Attest what a number-month costs a client — a rate change is a new row",
     description=(
         "Records the monthly price a client is charged for a phone number, in rupees, "

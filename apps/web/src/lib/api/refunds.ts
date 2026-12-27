@@ -138,6 +138,10 @@ export function refundAmount(draft: RefundDraft): string | undefined {
  * see.
  */
 export function refundBlockReason(draft: RefundDraft): string | null {
+  // Only the provider's own payments carry its id; a transfer typed in by hand carries the bank's.
+  if (!draft.payment.payment_ref.startsWith("pay_")) {
+    return "This was a bank transfer. Send it back by bank transfer, then use Correct a wrong entry.";
+  }
   const typed = draft.amountInr.trim();
   const most = draft.payment.refundable_inr;
   // Used and lapsed credit is not refundable (D-699, D-980); the route refuses past this

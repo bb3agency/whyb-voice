@@ -66,7 +66,7 @@ from apps.api.engine import get_engine
 from apps.api.engine.catalogue import HostsVoices
 from apps.api.engine.clear_companies import company_of
 from apps.api.engine.own_stack import PREVIEW_TEXT_MAX, clear_voice_of
-from apps.api.ops import call_words_store, line_review, spoken_usage
+from apps.api.ops import call_words_store, line_review, spoken_style_store, spoken_usage
 from apps.api.ops import spoken_style_routes as style
 from apps.api.ops.hosted_voice_routes import sniff_preview_type
 from apps.api.ops.spoken_style_routes import EntryOut, EntryValue
@@ -180,7 +180,8 @@ class DecisionIn(BaseModel):
     action: Literal["keep", "change", "remove", "undo"]
     #: The new words, for a change.
     value: EntryValue | None = None
-    #: For an undo: the decision it takes back (`ReviewItemOut.revision`).
+    #: What the reviewer was shown (`ReviewItemOut.revision`), 0 for one nobody had decided. An undo
+    #: takes back exactly this decision. Null on any other action is a page that does not say.
     revision: int | None = None
 
 
@@ -472,6 +473,8 @@ async def decide_item(
     language: LanguageTag,
 ) -> DecisionOut:
     tag = style.known_language(language)
+    await style.lock_language(session, tag)
+    await _refuse_if_changed(session, tag, decision, principal=principal)
     if decision.kind == "line":
         await _decide_line(session, tag, decision, principal=principal, request=request)
     elif decision.action == "undo":
@@ -507,6 +510,35 @@ async def decide_item(
         item=_find(items, decision.kind, decision.key),
         progress=_progress(view, await _lines(session, tag)),
     )
+
+
+async def _refuse_if_changed(
+    session: AsyncSession, tag: str, decision: DecisionIn, *, principal: Principal
+) -> None:
+    """Keep approves the words that stand now, so it must not approve words the reviewer never
+    saw. Only another person's change counts: a save whose answer was lost is sent again."""
+    seen, actor = decision.revision, principal.user_id
+    if decision.action == "undo" or seen is None or actor is None:
+        return
+    if decision.kind == "line":
+        changed = await call_words_store.changed_by_another(
+            session,
+            key=call_words_store.line_review_key(decision.key, tag),
+            after=seen,
+            actor_id=actor,
+        )
+    else:
+        changed = await spoken_style_store.changed_by_another(
+            session, language=tag, kind=decision.kind, key=decision.key, after=seen, actor_id=actor
+        )
+    if changed:
+        raise ProblemError(
+            kind="conflict",
+            code="spoken_style_changed_since",
+            title="Somebody else changed this",
+            detail="Another admin changed this after you opened it, so your answer was not saved.",
+            remediation="Read what it says now, then answer again.",
+        )
 
 
 def _find(items: list[ReviewItemOut], kind: str, key: str) -> ReviewItemOut:

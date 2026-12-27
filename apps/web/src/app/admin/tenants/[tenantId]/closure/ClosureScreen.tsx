@@ -67,7 +67,7 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
   // The answer swaps the closed panels for the close form, so it is said in a toast.
   const restoreFeedback = useActionFeedback(restore, {
     errorDisplay: "inline",
-    successToast: "Active again. Erasure cancelled, and the client emailed.",
+    successToast: "Open again. Erasure cancelled, and the client emailed.",
   });
   const erasures = useTenantErasures(adminSession(), tenantId, closure.data?.closed_at != null);
   const write = useAdminAccess("admin:tenants", "close or reopen a client account");
@@ -183,7 +183,7 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
           {reopenable && (
             <Panel className="space-y-3">
               <p className="text-body text-ink-muted">
-                Reopening makes it active, cancels the erasure and emails the client. Their campaigns and
+                Reopening cancels the erasure and emails the client. Their campaigns and
                 Follow-ups stay paused until they start them.{" "}
                 <InfoTip label="reopening">
                   <p>

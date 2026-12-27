@@ -2,6 +2,7 @@ import { needsUs } from "@/lib/api/clientHealth";
 import { useClientHealth, useHeldTenants } from "@/lib/api/admin";
 import { DEFAULT_WINDOW_DAYS, openCounts, useAlerts } from "@/lib/api/alerts";
 import { useFilingBoard } from "@/lib/api/callingNumberFilings";
+import { waitsOnUs } from "@/lib/api/holds";
 import { useJourneys } from "@/lib/api/newNumbers";
 import { useOpenCallLineRequests } from "@/lib/api/callLines";
 import { useOpenClientRequests } from "@/lib/api/clientRequests";
@@ -31,7 +32,7 @@ export function useMenuCounts(): Counts {
   // "Noted" alarms ask nothing of anybody, so they are not in the number.
   const open = alerts.data?.open_by_severity ? openCounts(alerts.data).filter((each) => each.severity !== "record") : null;
   return {
-    "/admin/holds": length(held.data),
+    "/admin/holds": Array.isArray(held.data) ? held.data.filter(waitsOnUs).length : undefined,
     "/admin/kyc-reviews": length(reviews.data),
     // Requests for more calls at once stand in the same list.
     "/admin/client-requests": asked.data && lines.data ? asked.data.length + lines.data.length : undefined,

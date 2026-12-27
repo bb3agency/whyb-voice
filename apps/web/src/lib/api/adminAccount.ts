@@ -109,6 +109,7 @@ export function useTenantActivity(
 export const ACTOR_LABELS: Record<ActorType, string> = {
   admin: "WHYB Voice operator",
   user: "Someone at this client",
+  api_key: "This client's API key",
   system: "Automatic",
 };
 

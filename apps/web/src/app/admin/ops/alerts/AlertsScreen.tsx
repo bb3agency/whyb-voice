@@ -308,7 +308,7 @@ function Board({ report }: { report: AlertReport }) {
             ? report.episodes.some((episode) => episode.cleared_at === null)
               ? null
               : "Nothing is happening right now."
-            : `Still happening: ${happening.map((row) => `${formatCount(row.total)} ${severityLabel(row.severity).toLowerCase()}`).join(", ")}.`}{" "}
+            : `Still happening: ${happening.map((row) => countOfKind(row.severity, row.total)).join(", ")}.`}{" "}
           <InfoTip label="How alarms are counted">
             <p>Each row is one problem, however often it came. Only urgent ones are emailed.</p>
             {SEVERITY_ORDER.map((severity) => (
@@ -363,6 +363,11 @@ function alarmWords(code: string): string {
 
 function openLine(episode: AlertEpisode): string {
   return episode.cleared_at === null ? "Still happening" : `Stopped ${formatIST(episode.cleared_at)}`;
+}
+
+/** "5 to look at": the pill's own "Needs a look" does not take a number before it. */
+function countOfKind(severity: string, total: number): string {
+  return `${formatCount(total)} ${severity === "attention" ? "to look at" : severityLabel(severity).toLowerCase()}`;
 }
 
 function SeverityPill({ severity }: { severity: string }) {

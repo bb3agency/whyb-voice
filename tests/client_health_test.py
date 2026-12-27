@@ -62,6 +62,7 @@ from apps.api.core.redis import get_redis
 from apps.api.db.base import uuid7
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.api.main import app
+from apps.api.notifications.email_events import Outcome, apply_outcome
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.conftest import _owner_of, accept_agreements, create_org_with_receptionist, fund_wallet
@@ -554,6 +555,67 @@ async def test_a_refusal_only_we_can_clear_is_broken_now() -> None:
     )
     assert "outbound_waiting_on_client" not in _rules(row)
     assert row is not None and row.severity == "stop" and not row.on_trial
+
+
+async def test_a_limit_the_client_set_for_themselves_waits_on_them() -> None:
+    """Nobody here can raise it, so it is not "stopped until we clear it"."""
+    account = await _account(kyc_and_pledge=True)
+    await _make_outbound(account)
+    await fund_wallet(account.tenant_id)
+    async with tenant_session(account.tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO plans (id, tenant_id, hard_cap_spend, client_cap_spend, created_at, "
+                "updated_at) VALUES (:i, :t, 9000, 500, now(), now())"
+            ),
+            {"i": uuid7(), "t": account.tenant_id},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO spend_state (tenant_id, month, minutes_used, spend_used, "
+                "billed_inr, capped, created_at, updated_at) "
+                "VALUES (:t, :m, 0, 0, 500, true, now(), now())"
+            ),
+            {"t": account.tenant_id, "m": current_billing_month()},
+        )
+
+    row = await _judge(account)
+    signal = _signal(row, "outbound_waiting_on_client")
+    assert signal is not None
+    assert (signal.waiting_on, tuple(signal.causes)) == ("client", ("spend_cap",))
+    assert "outbound_blocked" not in _rules(row)
+
+    async with tenant_session(account.tenant_id) as session:
+        await session.execute(
+            text("UPDATE spend_state SET billed_inr = 9000 WHERE tenant_id = :t"),
+            {"t": account.tenant_id},
+        )
+    assert "outbound_blocked" in _rules(await _judge(account)), "ours is reached too"
+
+
+async def test_a_client_our_emails_do_not_reach_is_on_the_board() -> None:
+    """The alarm names a domain and no client, so finding whose address it was took SQL."""
+    account = await _account()
+    address = f"gone-{uuid.uuid4().hex[:8]}@example.com"
+    async with tenant_session(account.tenant_id) as session:
+        await session.execute(
+            text("UPDATE organizations SET billing_email = :e WHERE id = :t"),
+            {"e": address, "t": account.tenant_id},
+        )
+    assert "emails_bouncing" not in _rules(await _judge(account))
+    async with untenanted_session() as session:
+        await apply_outcome(
+            session,
+            Outcome(
+                address=address,
+                kind="hard_bounce",
+                event="email.bounced",
+                occurred_at=datetime.now(UTC),
+            ),
+        )
+    signal = _signal(await _judge(account), "emails_bouncing")
+    assert signal is not None
+    assert (signal.severity, signal.count, signal.waiting_on) == ("warn", 1, "client")
 
 
 def test_who_clears_each_cause() -> None:

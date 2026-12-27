@@ -382,6 +382,8 @@ describe("a new window", () => {
     expect(timesProblem(at(-10), at(60), true)).toBe("Choose an opening time still to come.");
     expect(timesProblem(at(60 * 24 * 91), at(60 * 24 * 92), true)).toBe("Open it within 90 days.");
     expect(timesProblem(at(60), at(62), true)).toBe("Give it at least 5 minutes.");
+    expect(timesProblem(at(60), at(60 + 60 * 24 * 10), true)).toMatch(/^At most 24 hours/);
+    expect(timesProblem(at(-60 * 30), at(60 * 23), false)).toBeNull();
     expect(timesProblem(at(60), at(120), true)).toBeNull();
     // An open window's start is behind it, and moving its end is still allowed.
     expect(timesProblem(at(-10), at(60), false)).toBeNull();

@@ -12,6 +12,7 @@ import {
 import { ALL_LIVE_FAMILIES, familyOf } from "@/lib/live/topics";
 
 import { ENGINE_SWITCH, PIPECAT_READY, SWITCH_NUMBERS, SWITCH_PREVIEW } from "./engineSwitchFixture";
+import { ADMIN_ME_PATH } from "@/app/admin/access";
 import { problem, renderAdminPage } from "./harness";
 
 /**
@@ -21,7 +22,8 @@ import { problem, renderAdminPage } from "./harness";
  */
 
 const PATH = "/v1/ops/engine-switch";
-const NUMBERS = { [`${PATH}/numbers`]: SWITCH_NUMBERS };
+const NUMBERS = {
+  [ADMIN_ME_PATH]: { user_id: "op", role: "superadmin", permissions: ["platform:config", "ops:manage"] }, [`${PATH}/numbers`]: SWITCH_NUMBERS };
 
 /** The row with this name, opened. */
 async function openRow(name: string): Promise<HTMLElement> {
@@ -45,6 +47,14 @@ describe("the engine switch screen", () => {
     // Reading it writes the engine's voice list, which the live stream announces as `platform`.
     expect(ALL_LIVE_FAMILIES.has(familyOf([...SWITCH_PREVIEW_QUERY_KEY, "pipecat"]) ?? "")).toBe(false);
     expect(ALL_LIVE_FAMILIES.has(familyOf([...ENGINE_SWITCH_QUERY_KEY]) ?? "")).toBe(true);
+  });
+
+  it("tells an admin who may not switch it whom to ask", async () => {
+    renderAdminPage(<EngineSwitchPage />, {
+      [ADMIN_ME_PATH]: { user_id: "op", role: "operator", permissions: ["admin:tenants"] },
+      [PATH]: problem(403, { title: "You do not have access", detail: "You do not have permission to do this." }),
+    });
+    expect(await screen.findByText(/permission to switch the voice engine\. Ask a super admin/)).toBeTruthy();
   });
 
   it("says the engine in use is down and what the other one still needs", async () => {

@@ -108,15 +108,19 @@ async function renderClientShell(
 const HELD = [
   {
     tenant_id: "t1",
-    tenant_name: "Sri Traders",
+    name: "Sri Traders",
     slug: "sri",
-    rules: ["kyc_pending"],
+    plan_tier: null,
+    signed_up_at: new Date().toISOString(),
+    holds: ["kyc_not_verified"],
   },
   {
     tenant_id: "t2",
-    tenant_name: "Kiran Clinic",
+    name: "Kiran Clinic",
     slug: "kiran",
-    rules: ["dlt_pe"],
+    plan_tier: null,
+    signed_up_at: new Date().toISOString(),
+    holds: ["kyc_not_verified"],
   },
 ];
 
@@ -139,6 +143,11 @@ describe("the admin shell's bell (held accounts and identity checks)", () => {
 
     const link = await screen.findByLabelText("Waiting on us: 2");
     expect(link.textContent).toContain("2");
+  });
+
+  it("does not count a sign-up whose owner has filed nothing: nobody here can clear it", async () => {
+    renderAdminShell({ [HOLDS_PATH]: [HELD[0], { ...HELD[1], holds: ["kyc_missing"] }] });
+    expect(await screen.findByLabelText("Waiting on us: 1")).toBeTruthy();
   });
 
   it("shows no badge, and no mark, on a real all-clear", async () => {

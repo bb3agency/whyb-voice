@@ -52,6 +52,7 @@ from apps.api.core.middleware import (
 from apps.api.core.platform_config import FIELD_APPLIES, LIVE, managed_fields
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
+from apps.api.ops import maintenance as windows
 from apps.api.ops.maintenance import amend_window, claim_notice, read_window, schedule_window
 from apps.api.ops.maintenance_routes import maintenance_confirmation
 from apps.workers import campaign_dispatch
@@ -337,6 +338,36 @@ async def test_a_window_without_a_timezone_is_refused_not_a_500() -> None:
         )
     assert response.status_code == 422, response.text
     assert "starts_at" in response.text
+
+
+async def test_a_window_of_days_is_refused_by_name() -> None:
+    """The end's day is picked from a month beside the right one, and until it ends every client
+    is locked out and nothing dials."""
+    token = await _make_admin()
+    start = datetime.now(UTC) + timedelta(days=1)
+    async with _client() as http:
+        response = await http.post(
+            "/v1/ops/maintenance",
+            headers={
+                "Authorization": f"Bearer {token}",
+                "X-Confirm-Action": maintenance_confirmation("schedule_maintenance"),
+            },
+            json={
+                "starts_at": start.isoformat(),
+                "ends_at": (start + timedelta(days=10, hours=1)).isoformat(),
+                "reason": "We are moving to a bigger server tonight.",
+            },
+        )
+    assert response.status_code == 422, response.text
+    assert response.json()["type"].endswith("/maintenance_window_too_long")
+    assert "24 hours" in response.json()["detail"]
+
+
+def test_an_open_window_that_runs_over_can_be_given_another_day() -> None:
+    now = datetime.now(UTC)
+    windows._refuse_too_long(begins_at=now, ends_at=now + timedelta(hours=24))
+    with pytest.raises(ProblemError):
+        windows._refuse_too_long(begins_at=now, ends_at=now + timedelta(hours=25))
 
 
 async def test_a_stale_or_wrong_confirmation_authorises_nothing() -> None:

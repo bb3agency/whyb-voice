@@ -74,6 +74,7 @@ const opsRoutes = (over: Routes): Routes => ({
   [CARRIER_RECORDINGS_PATH]: { as_of: "2026-12-01T06:30:00Z", connected: true, recordings: [], total: 0 },
   [PIPECAT_CLOUD_PATH]: { runs_on: "own_server" },
   [CALL_CAPACITY_PATH]: capacityFixture(),
+  "/v1/ops/activity?limit=25&offset=0": { entries: [], total: 0, limit: 25, offset: 0 },
   ...over,
 });
 

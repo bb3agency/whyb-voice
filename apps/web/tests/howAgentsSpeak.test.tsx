@@ -177,8 +177,8 @@ describe("The language review", () => {
     press("r");
     await waitFor(() =>
       expect(sent(calls)).toEqual([
-        { kind: "swap", key: "ధర", action: "keep" },
-        { kind: "swap", key: "దయచేసి", action: "remove" },
+        { kind: "swap", key: "ధర", action: "keep", revision: 0 },
+        { kind: "swap", key: "దయచేసి", action: "remove", revision: 0 },
       ]),
     );
     press("u");
@@ -188,6 +188,35 @@ describe("The language review", () => {
     press("u");
     expect(await screen.findByText("Please hold.")).toBeTruthy();
     expect(sent(calls)).toHaveLength(3);
+  });
+
+  it("shows what another admin wrote when they changed an item first, and keeps that only when asked", async () => {
+    const kept = server();
+    let theirs = false;
+    const { calls } = renderAdminPage(
+      <ReviewScreen language="te-IN" />,
+      routes({
+        [`GET ${REVIEW}`]: () => kept.review(),
+        [`POST ${REVIEW}`]: ((call) => {
+          if (theirs) return kept.answer(call);
+          theirs = true;
+          const now = kept.review().items.find((i) => i.key === "ధర")!;
+          Object.assign(now, { value: { ...now.value, spoken: "rate" }, revision: 41 });
+          return problem(409, {
+            title: "Somebody else changed this",
+            detail: "Another admin changed this after you opened it, so your answer was not saved.",
+            retryable: false,
+          });
+        }) as RouteAnswer,
+      }),
+    );
+    await screen.findByText("price", { selector: "p" });
+    press("k");
+    expect(await screen.findByText(/Another admin changed this after you opened it/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show it again" }));
+    expect(await screen.findByText("rate", { selector: "p" })).toBeTruthy();
+    press("k");
+    await waitFor(() => expect(sent(calls).at(-1)).toEqual({ kind: "swap", key: "ధర", action: "keep", revision: 41 }));
   });
 
   it("brings skipped items back at the end, and remembers them", async () => {
@@ -235,7 +264,7 @@ describe("The language review", () => {
       key: "ధర",
       action: "change",
       value: { formal: "ధర", spoken: "rate", in_prompt: true },
-      revision: null,
+      revision: 0,
     });
   });
 
@@ -248,7 +277,7 @@ describe("The language review", () => {
     expect(screen.getByText("price", { selector: "p" })).toBeTruthy();
     press("c");
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(sent(calls)).toEqual([{ kind: "swap", key: "ధర", action: "keep" }]));
+    await waitFor(() => expect(sent(calls)).toEqual([{ kind: "swap", key: "ధర", action: "keep", revision: 0 }]));
   });
 
   it("asks for a line nobody wrote instead of offering to keep it", async () => {

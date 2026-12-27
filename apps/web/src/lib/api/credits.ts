@@ -181,6 +181,29 @@ export function creditReasonLabel(reason: string): string {
 }
 
 /**
+ * What an entry is, where its reason says too little: rent and extra AI help are "usage" like a
+ * call, and five things we do to a wallet by ourselves are "adjustment" like a correction. Each
+ * names itself in its reference (`RENTAL_REF_PREFIX`, `OVERAGE_REF_PREFIX`, `refund_hold.py`,
+ * `disputes.py`, `CREDIT_EXPIRY_REF_PREFIX`, `LOT_REPRICE_REF_PREFIX`).
+ */
+const ENTRY_KINDS: readonly (readonly [prefix: string, words: string])[] = [
+  ["number_rental:", "Number rent"],
+  ["ai_assist:", "Extra AI help"],
+  ["refund_hold:", "Set aside for a refund"],
+  ["refund_hold_release:", "Refund set-aside ended"],
+  ["dispute_hold:", "Set aside for a dispute"],
+  ["dispute_release:", "Dispute set-aside ended"],
+  ["credit_expiry:", "Credit that lapsed"],
+  ["lot_rates:", "Held credit priced again"],
+];
+
+export function entryLabel(entry: Pick<LedgerEntry, "reason" | "ref">): string {
+  const kind = ENTRY_KINDS.find(([prefix]) => entry.ref?.startsWith(prefix));
+  if (kind) return kind[1];
+  return entry.reason === "usage" ? "Call" : creditReasonLabel(entry.reason);
+}
+
+/**
  * A rupee amount as the API will read it — checked by SHAPE, never by `Number()`.
  *
  * This mirrors `TopUpIn.amount_inr` (`Decimal`, `max_digits=10`, `decimal_places=2`, so

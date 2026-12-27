@@ -134,7 +134,7 @@ export function ReviewCard({
       return;
     }
     save.mutate(
-      { kind: item.kind, key: item.key, action: "change", value: newValue(item, words), revision: null },
+      { kind: item.kind, key: item.key, action: "change", value: newValue(item, words), revision: item.revision ?? 0 },
       {
         onSuccess: () => {
           setEdit(null);

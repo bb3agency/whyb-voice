@@ -555,6 +555,7 @@ describe("payments page", () => {
       "/v1/admin/payments/status": STATUS,
       "/v1/admin/payments/disputes?limit=200&include_closed=false": [],
       "/v1/admin/payments/recent?limit=50": payments,
+      "/v1/admin/tenants?limit=100": { rows: [{ id: "t1", slug: "sri-clinic", name: "Sri Clinic" }], total: 1 },
     });
     fireEvent.click(await screen.findByRole("button", { name: "Load 3 days" }));
     expect(await screen.findByText(/The newest 50 are shown/)).toBeTruthy();
@@ -563,8 +564,8 @@ describe("payments page", () => {
     expect(within(paid).getByText("₹500.00")).toBeTruthy();
     expect(within(paid).getByText("UPI")).toBeTruthy();
     expect(within(paid).getByText(/9 Oct/)).toBeTruthy();
-    // The client is a link to its page, not its raw id.
-    expect(screen.getAllByRole("link", { name: "Open their credits" })[0]?.getAttribute("href")).toBe("/admin/tenants/t1/credits");
+    // Who paid is said by name, as a link to its page, not as a raw id.
+    expect((await screen.findAllByRole("link", { name: "Sri Clinic" }))[0]?.getAttribute("href")).toBe("/admin/tenants/t1/credits");
     expect(screen.queryByText(/client t1/)).toBeNull();
     expect(screen.getAllByText("Captured").length).toBeGreaterThan(0);
   });

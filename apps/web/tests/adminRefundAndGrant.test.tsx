@@ -425,6 +425,13 @@ describe("refunding a payment", () => {
     expect(calls.some((c) => c.method === "POST" && c.path.startsWith(TENANT_PATH) && c.path === REFUND_PATH)).toBe(false);
   });
 
+  it("says at once that a bank transfer typed in by hand cannot go back this way", async () => {
+    await render({ [CREDITS_READ]: credits({ payments: [payment({ payment_ref: "UTR-900001" })] }) });
+    await openAct("Refund a payment");
+    fireEvent.change(await screen.findByLabelText("Payment to refund"), { target: { value: "UTR-900001" } });
+    expect(await screen.findByText(/This was a bank transfer\. Send it back by bank transfer/)).toBeTruthy();
+  });
+
   it("will not refund the whole payment when only part of it is refundable", async () => {
     await partlyRefundable();
 

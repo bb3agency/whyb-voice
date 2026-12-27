@@ -220,7 +220,7 @@ describe("the account state screen", () => {
     expect(screen.queryByRole("button", { name: "Reactivate" })).toBeNull();
     // NOT "cannot be reopened", which is what this said before D-546 and was true of this
     // screen while reading as true of the product. The undo exists; it is one click away.
-    expect(container.textContent).toContain("This screen cannot reopen it");
+    expect(container.textContent).toContain("To reopen it, open Close the account");
     // Two of them, and deliberately: the header sentence names the screen for an account
     // in any state, and the closed notice names it again where the operator is standing.
     const links = screen.getAllByRole("link", { name: /Close the account/ });

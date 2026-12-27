@@ -5,6 +5,7 @@ import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import { lastCallWords } from "@/app/admin/lastCall";
 import AdminClientsPage from "@/app/admin/page";
 import TenantActivityPage from "@/app/admin/tenants/[tenantId]/activity/page";
+import { ACTOR_LABELS } from "@/lib/api/adminAccount";
 import { actionWords } from "@/app/admin/tenants/[tenantId]/activity/ActivityScreen";
 import TenantReadinessPage from "@/app/admin/tenants/[tenantId]/readiness/page";
 import type { TenantSummary } from "@/lib/api/admin";
@@ -408,8 +409,14 @@ describe("the activity log", () => {
     ["dnc.removed", "Do-not-call removed"],
     ["admin.plan_tier_changed", "Plan tier changed"],
     ["billing.low_balance_alert.set", "Billing low balance alert set"],
+    ["admin.tenant_read", "Looked at this client"],
   ])("says %s in words", (action, words) => {
     expect(actionWords(action)).toBe(words);
+  });
+
+  it("names the client's own API key, which acts for them", async () => {
+    const entry = { id: "0192f0aa-7777-7000-8000-0000000000a9", at: "2026-12-27T00:00:00Z", action: "contact.added", object_type: null, object_id: null, actor_type: "api_key", actor_id: null, actor_label: null, via_grant_id: null } as const;
+    expect(ACTOR_LABELS[entry.actor_type]).toBe("This client's API key");
   });
 
   it("names the operator and marks an act done through view-as", async () => {

@@ -14,7 +14,7 @@ import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { adminSession } from "./admin";
-import { apiRequest } from "./client";
+import { ApiProblem, apiRequest } from "./client";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -76,6 +76,18 @@ export function useKeepDecided(language: string) {
   );
 }
 
+/** After a refusal because somebody else changed an item: read what the review says now. */
+export function useReadChanged(language: string) {
+  const client = useQueryClient();
+  return useCallback(
+    (error: unknown) => {
+      if (error instanceof ApiProblem && error.status === 409)
+        void client.invalidateQueries({ queryKey: speakingKeys.review(language) });
+    },
+    [client, language],
+  );
+}
+
 /** One item as the cache holds it now, which is after every decision that came back. */
 export function useItemNow(language: string) {
   const client = useQueryClient();
@@ -88,9 +100,11 @@ export function useItemNow(language: string) {
 
 export function useSaveWords(language: string) {
   const keep = useKeepDecided(language);
+  const readChanged = useReadChanged(language);
   return useMutation({
     mutationFn: (decision: ReviewDecision) => sendDecision(language, decision),
     onSuccess: keep,
+    onError: readChanged,
   });
 }
 

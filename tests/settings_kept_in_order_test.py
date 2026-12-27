@@ -6,6 +6,8 @@ import pytest
 from apps.api.agents import models as agents
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import untenanted_session
+from apps.api.engine.clear_companies import COMPANIES
+from apps.api.engine.mayna_calls import MAYNA
 from apps.api.ops import config_service
 from apps.api.ops.config_catalog import FIELD_META
 from apps.api.ops.config_service import ORDERED_PAIRS
@@ -33,6 +35,27 @@ async def test_the_lesser_cannot_pass_the_greater(lesser: str, greater: str) -> 
         least = await config_service.committed_value(session, lesser)
         with pytest.raises(ProblemError):
             await config_service._gated_value(session, greater, least - 1 or -1)
+
+
+#: How many connections each speech company keeps free, and how many it allows.
+_KEPT_FREE = [
+    (company.connections_spare, company.connection_limit)
+    for company in (*COMPANIES.values(), MAYNA)
+]
+
+
+@pytest.mark.parametrize(("spare", "limit"), _KEPT_FREE)
+async def test_what_is_kept_free_leaves_at_least_one(spare: str, limit: str) -> None:
+    """Every connection kept free is none a call may take: the company's voice is never used."""
+    async with untenanted_session() as session:
+        most = await config_service.committed_value(session, limit)
+        assert await config_service._gated_value(session, spare, most - 1) == most - 1
+        for key, value in ((spare, most), (limit, _default(spare))):
+            with pytest.raises(ProblemError) as raised:
+                await config_service._gated_value(session, key, value)
+            assert raised.value.code == "config_none_left_to_use"
+            assert FIELD_META[spare].label in str(raised.value.detail)
+        assert await config_service._gated_value(session, spare, 0) == 0
 
 
 async def test_a_warning_switched_off_is_never_out_of_order() -> None:

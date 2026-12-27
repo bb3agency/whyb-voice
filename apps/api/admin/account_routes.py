@@ -46,7 +46,7 @@ screen for the question they actually mean.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Final, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -194,7 +194,7 @@ class ActivityEntryOut(BaseModel):
     action: str
     object_type: str | None
     object_id: str | None
-    actor_type: Literal["admin", "user", "system"]
+    actor_type: Literal["admin", "user", "system", "api_key"]
     actor_id: UUID | None
     #: WHO, when the actor is one of ours — the operator's name or sign-in address from
     #: `admin_users`. `None` for a client-side or system actor, deliberately: see the
@@ -231,7 +231,7 @@ _ACTIVITY_PAGE = (
     "FROM audit_log a "
     "LEFT JOIN admin_users u ON u.id = a.actor_id AND a.actor_type = 'admin' "
     "WHERE a.tenant_id = :tid "
-    "  AND (CAST(:actor_type AS text) IS NULL OR a.actor_type = :actor_type) "
+    "  AND (CAST(:kinds AS text[]) IS NULL OR a.actor_type = ANY(CAST(:kinds AS text[]))) "
     "ORDER BY a.at DESC, a.id DESC "
     "LIMIT :limit OFFSET :offset"
 )
@@ -239,8 +239,15 @@ _ACTIVITY_PAGE = (
 _ACTIVITY_TOTAL = (
     "SELECT count(*) FROM audit_log "
     "WHERE tenant_id = :tid "
-    "  AND (CAST(:actor_type AS text) IS NULL OR actor_type = :actor_type)"
+    "  AND (CAST(:kinds AS text[]) IS NULL OR actor_type = ANY(CAST(:kinds AS text[])))"
 )
+
+#: Who each filter means. The client's own API key acts for the client.
+_ACTORS: Final[dict[str, list[str]]] = {
+    "admin": ["admin"],
+    "user": ["user", "api_key"],
+    "system": ["system"],
+}
 
 
 @router.get(
@@ -270,7 +277,7 @@ async def read_tenant_activity(
 ) -> TenantActivityOut:
     if not await tenant_exists(session, tenant_id):
         raise ProblemError.not_found("Client")
-    params = {"tid": tenant_id, "actor_type": actor_type}
+    params = {"tid": tenant_id, "kinds": None if actor_type is None else _ACTORS[actor_type]}
     rows = (
         await session.execute(text(_ACTIVITY_PAGE), {**params, "limit": limit, "offset": offset})
     ).all()

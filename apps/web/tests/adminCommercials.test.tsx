@@ -186,8 +186,30 @@ describe("the commercials screen", () => {
     expect(document.body.textContent).not.toContain("₹0");
   });
 
-  it("states the absence of terms as a state to resolve, not as a zero", async () => {
+  it("says an account that pays from credit has the usual terms, and raises nothing", async () => {
     await render({
+      [TERMS_PATH]: terms({ state: "none", in_effect: null, history: [] }),
+    });
+
+    expect((await screen.findAllByText("Standard terms")).length).toBeGreaterThan(0);
+    expect(document.body.textContent).toContain("They pay from their credit");
+    expect(document.body.textContent).not.toContain("invoiced nothing");
+    expect(document.body.textContent).not.toContain("No commercial terms set");
+    expect(screen.getByRole("button", { name: /Agree new terms/ })).toBeDefined();
+  });
+
+  it("does not call a client with a limit of ours unpriced", async () => {
+    await render({
+      [TERMS_PATH]: terms({ state: "unpriced", in_effect: plan({ states_pricing: false }), history: [] }),
+    });
+    await screen.findByText("In effect now");
+    expect(document.body.textContent).toContain("Only limits are agreed");
+    expect(document.body.textContent).not.toContain("No price agreed");
+  });
+
+  it("states the absence of terms on an invoiced account as a state to resolve", async () => {
+    await render({
+      [TENANT_PATH]: { ...tenant(), plan_tier: "managed" },
       [TERMS_PATH]: terms({ state: "none", in_effect: null, history: [] }),
     });
 
@@ -204,6 +226,7 @@ describe("the commercials screen", () => {
 
   it("prints a lapsed window as a misconfiguration rather than as no terms", async () => {
     await render({
+      [TENANT_PATH]: { ...tenant(), plan_tier: "managed" },
       [TERMS_PATH]: terms({
         state: "lapsed",
         in_effect: null,

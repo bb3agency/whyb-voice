@@ -247,10 +247,7 @@ async def set_secret(
             code="secret_value_empty",
             title="A credential cannot be empty",
             detail="An empty value would install nothing while looking like a rotation.",
-            remediation=(
-                "To stop using a credential, remove it from the environment and leave "
-                "this unset — an empty row would read as installed."
-            ),
+            remediation="To stop using a credential, remove it instead.",
         )
     if key in _CHOSEN_BY_US and len(value) < CHOSEN_BY_US_MIN_CHARS:
         raise ProblemError(
