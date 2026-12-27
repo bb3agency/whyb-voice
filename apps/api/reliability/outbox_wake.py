@@ -13,33 +13,29 @@ One id for every wake, so a burst of commits queues one run and not one each. Th
 beside the tick's: each claims its rows with a lease (`service.claim_outbox_batch`).
 
 INSTALLED BY THE API AND THE WORKERS, as `live/capture` is and for its reason: voice-runtime writes
-on a 500 ms path and must not gain a Redis round trip there (hard rule 3).
+on a 500 ms path and must not gain a Redis round trip there (hard rule 3). It writes the same rows
+through `service`, which leaves a mark on the session (`OUTBOX_WRITTEN`) and imports nothing here.
 """
 
 from __future__ import annotations
 
 import asyncio
-from typing import Any, Final
+from typing import Final
 
 from sqlalchemy import event
 from sqlalchemy.orm import Session, SessionTransaction
 
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import enqueue
+from apps.api.reliability.service import OUTBOX_WRITTEN
 
 log = get_logger(__name__)
 
 #: `workers/dispatcher.dispatch_outbox`, as `workers/settings.FUNCTIONS` registers it.
 DISPATCH_JOB: Final = "dispatch_outbox"
 WAKE_JOB_ID: Final = "outbox:wake"
-_WRITTEN: Final = "whyb_outbox_written"
 
 _in_flight: set[asyncio.Task[None]] = set()
-
-
-def note_written(info: dict[Any, Any]) -> None:
-    """This transaction (`session.info`) holds a new message."""
-    info[_WRITTEN] = True
 
 
 async def _wake() -> None:
@@ -50,7 +46,7 @@ async def _wake() -> None:
 
 
 def _after_commit(session: Session) -> None:
-    if not session.info.pop(_WRITTEN, False):
+    if not session.info.pop(OUTBOX_WRITTEN, False):
         return
     try:
         loop = asyncio.get_running_loop()
@@ -63,7 +59,7 @@ def _after_commit(session: Session) -> None:
 
 def _after_soft_rollback(session: Session, previous: SessionTransaction) -> None:
     if previous.parent is None:
-        session.info.pop(_WRITTEN, None)
+        session.info.pop(OUTBOX_WRITTEN, None)
 
 
 def install_outbox_wake() -> None:
@@ -84,6 +80,5 @@ __all__ = [
     "DISPATCH_JOB",
     "WAKE_JOB_ID",
     "install_outbox_wake",
-    "note_written",
     "remove_outbox_wake",
 ]

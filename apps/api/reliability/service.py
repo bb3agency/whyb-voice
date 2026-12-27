@@ -44,7 +44,6 @@ from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings, resolve_hmac_key
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
-from apps.api.reliability.outbox_wake import note_written
 
 log = get_logger(__name__)
 
@@ -106,6 +105,9 @@ INBOX_LAG_WINDOW = timedelta(days=1)
 # time and the job is enqueued twice with the SAME `job_id_for(job, message.id)`, which
 # ARQ dedupes. The lease is a liveness mechanism, not the exactly-once one.
 OUTBOX_CLAIM_LEASE = timedelta(minutes=2)
+
+#: On `session.info` of a transaction that wrote a message, for `outbox_wake`.
+OUTBOX_WRITTEN: Final = "whyb_outbox_written"
 
 # A message whose job this release does not run is left for the release that does: a
 # migration queues before the deploy swaps containers, and the old dispatcher handing a
@@ -551,7 +553,7 @@ async def enqueue_outbox(
         ),
         {"id": message_id, "job": job, "payload": json.dumps(payload)},
     )
-    note_written(session.info)
+    session.info[OUTBOX_WRITTEN] = True
     return message_id
 
 
@@ -616,7 +618,7 @@ async def enqueue_outbox_once(
     ).first()
     if row is None:
         return None
-    note_written(session.info)
+    session.info[OUTBOX_WRITTEN] = True
     return message_id
 
 
