@@ -210,6 +210,13 @@ def test_only_an_escalated_problem_is_the_persons() -> None:
     assert board.bucket(_problem(state="resolved", resolved_at=NOW), None) == "closed"
 
 
+def test_a_notice_posted_by_hand_is_the_persons_until_they_take_it_down() -> None:
+    """Listed as the healer's work, it stood on the public page with nobody asked to end it."""
+    assert board.bucket(_problem(playbook=STATUS_POST, state="open"), None) == "needs_person"
+    ended = _problem(playbook=STATUS_POST, state="resolved", resolved_at=NOW)
+    assert board.bucket(ended, None) == "closed"
+
+
 @pytest.mark.parametrize(
     ("outcome", "note", "expected"),
     [
