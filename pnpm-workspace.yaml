@@ -84,7 +84,12 @@ overrides:
   # already resolved, so the patch is the only change it brings (vitest moved 4.1.11 ->
   # 4.1.12 with it, inside apps/web's `^4.1.11`). Drop the entry when a vitest upgrade
   # needs a later vite line.
-  vite: "~8.2.4"
+  # GHSA-p4f5-76q4-ffq7 (critical, published 10 Nov 2026): a request to a development server
+  # opened to the network runs code on it; fixed in 8.2.5. We never start one from vite.
+  vite: "8.2.6"
+  # Vite 8.2.6 takes `~1.2.18`. 1.2.19 adds a WebAssembly fallback with four packages this tree
+  # does not have, for a processor nobody here runs; 1.2.18 brings none.
+  rolldown: "1.2.18"
 
 # braces has NO patched release: GHSA-vfj7-8cjw-p6xm covers "through 3.0.3" and 3.0.3 is
 # the latest version (npm, 8 Oct 2026). It is reached only as
