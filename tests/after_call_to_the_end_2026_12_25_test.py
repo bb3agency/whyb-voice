@@ -252,3 +252,26 @@ async def test_a_doubt_only_the_late_reading_heard_reaches_the_owners_list(
     before = await gaps()
     assert await extraction_reread.reread_extraction(tenant_id, call_id) == "reread"
     assert len(await gaps()) == len(before) + 1
+
+
+async def test_a_call_of_a_business_closed_meanwhile_is_not_written_up() -> None:
+    """The call was taken in before its business asked for erasure and is read after it: nothing of
+    it may be written, or sent to anybody, once the erasure has been asked for."""
+    tenant_id, agent_ref, execution_id = await _staged("closed_meanwhile")
+    await _ingest_only(tenant_id, agent_ref, execution_id)
+    call_id = (await _artifacts(tenant_id, execution_id))["call"]
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO tenant_erasure_requests (id, tenant_id, reason, requested_at, "
+                "created_at) VALUES (:id, :t, 'engagement ended', now(), now())"
+            ),
+            {"id": uuid.uuid4(), "t": tenant_id},
+        )
+    assert await _post_call(tenant_id, call_id, execution_id) == "account_erased"
+    assert not await _reached_the_end(tenant_id, call_id)
+    async with tenant_session(tenant_id) as session:
+        read = await session.scalar(
+            text("SELECT count(*) FROM call_extractions WHERE call_id = :c"), {"c": call_id}
+        )
+    assert read == 0

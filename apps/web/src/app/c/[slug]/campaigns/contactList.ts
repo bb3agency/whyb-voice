@@ -21,6 +21,8 @@
 import type { ColumnRole, SavedColumns } from "@/lib/api/importColumns";
 import { normalizePhone } from "@/lib/phoneNumber";
 
+import HEADERS from "./contactHeaders.json";
+
 export { normalizePhone };
 export type { ColumnRole, SavedColumns };
 
@@ -170,11 +172,12 @@ function pickDelimiter(line: string): string {
 
 /** The Telugu and Hindi words stand beside the English ones: a sheet headed "పేరు, ఫోన్ నంబర్, ఊరు" was
  *  read as having no header, which lost every other column without a word. */
-const PHONE_HEADER = /phone|mobile|number|contact|whatsapp|msisdn|ఫోన్|మొబైల్|నంబర్|నెంబర్|फ़ोन|फोन|मोबाइल|नंबर|नम्बर/i;
+const headed = (english: string, ...more: string[]) => new RegExp([english, ...more].join("|"), "i");
+const PHONE_HEADER = headed("phone|mobile|number|contact|whatsapp|msisdn", ...HEADERS.phone, ...HEADERS.phoneMaybe);
 /** Words that name a phone column on their own; "number" and "contact" also head
  *  "Registration number", "Number of acres" and "Contact name". */
-const STRONG_PHONE_HEADER = /phone|mobile|whatsapp|msisdn|ఫోన్|మొబైల్|फ़ोन|फोन|मोबाइल/i;
-const NAME_HEADER = /name|పేరు|नाम/i;
+const STRONG_PHONE_HEADER = headed("phone|mobile|whatsapp|msisdn", ...HEADERS.phone);
+const NAME_HEADER = headed("name", ...HEADERS.name);
 /** Headers that name the person on the row. "Contact name" heads a phone-header word, so it
  *  is listed here rather than left to the phone rules. */
 const PERSON_HEADERS = new Set([
@@ -215,7 +218,7 @@ function nameColumn(header: string[], phoneIdx: number, callerNoun: string | nul
   const noun = callerNoun ? headerWords(callerNoun) : "";
   const person = (words: string) => PERSON_HEADERS.has(words) || (noun !== "" && (words === noun || words === `${noun} name`));
   const ranks: ((words: string, raw: string) => boolean)[] = [
-    (words) => words === "name" || words === "పేరు" || words === "नाम",
+    (words) => words === "name" || HEADERS.name.includes(words),
     person,
     (words, raw) => NAME_HEADER.test(raw) && !NOT_THE_PERSON.test(words),
     (_words, raw) => NAME_HEADER.test(raw),

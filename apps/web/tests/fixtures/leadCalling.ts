@@ -5,6 +5,7 @@ export const LEAD_CALLING_DEFAULT = {
   hours_end: "21:00:00",
   days: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
   holidays: [],
+  tell_callers_closed: false,
   after_hours: "next_open",
   detect_machines: false,
   callback_grace_minutes: 120,

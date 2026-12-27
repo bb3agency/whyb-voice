@@ -677,7 +677,9 @@ OUTLINE_INSTRUCTION: Final = (
     "the person to do is its own step, in the order the call gives them, and no step does two "
     "of them. What the call only needs to know is not a step each: up to three such things "
     "share one step, whose `does` says why "
-    "knowing them helps the person; `tasks` lists the number of the owner's task a step does, "
+    "knowing them helps the person. A call that walks them through a phone, an app or a website "
+    "has such a step before their first action, when there is room: what they want from it and "
+    "how far they have got. `tasks` lists the number of the owner's task a step does, "
     "at most one, or [] "
     "for a step that does none. The last step closes the call on the one next thing: it "
     "never asks them to confirm that everything is done and never says that it is, since "
@@ -1856,6 +1858,7 @@ async def _whole(request: WriteRequest) -> WriteResult:
                 quota_exhausted=context.quota_exhausted,
                 timeout_s=request_timeout(started) or MIN_REQUEST_S,
                 answers=owner_answers(context.owners_words),
+                allowed=context.owners_words,
             )
         )
         if base is None or context.pip_owned or not (base.identity or base.goal)
@@ -1932,6 +1935,7 @@ async def _frame_fixed(
             quota_exhausted=context.quota_exhausted,
             timeout_s=timeout_s,
             answered=not context.placed,
+            allowed=context.owners_words,
         )
     except ProblemError as refused:
         return script, [refused]
@@ -2043,6 +2047,7 @@ async def _lines(request: WriteRequest) -> WriteResult:
                 quota_exhausted=context.quota_exhausted,
                 timeout_s=timeout_s,
                 answered=not context.placed,
+                allowed=context.owners_words,
             )
             spends.append(answer)
             script = with_parts(script, answer.value)
@@ -2369,6 +2374,7 @@ async def _edit(request: WriteRequest) -> WriteResult:
                 quota_exhausted=context.quota_exhausted,
                 timeout_s=part_timeout,
                 answered=not context.placed,
+                allowed=context.owners_words,
             )
             spends.append(parts)
             script = with_parts(script, parts.value)

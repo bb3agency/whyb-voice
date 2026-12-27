@@ -29,7 +29,7 @@ from pipecat.frames.frames import (
     TTSStoppedFrame,
 )
 from pipecat.utils.errors import ErrorCategory
-from whyb_shared.call_moments import Ask, ask_for
+from whyb_shared.call_moments import Ask, ask_for, will_call_us
 from whyb_shared.opening_notices import says_recorded
 from whyb_shared.voice_session import EndReason, ReportedTurn, VoiceSession
 
@@ -669,9 +669,9 @@ class Conductor:
         if self._awaiting is not None:
             self._awaiting = self._now()
 
-    def last_heard(self) -> str:
-        """The caller's last words."""
-        return self._ledger.last_heard()
+    def will_call_us(self) -> bool:
+        """The caller's last words say that they will ring us."""
+        return will_call_us(self._ledger.last_heard(), self._ledger.answered_by_them())
 
     def tool_answered(self, name: str, answer: Mapping[str, Any]) -> None:
         self._ledger.tool_ran(name, answer)
@@ -687,6 +687,16 @@ class Conductor:
 
     def after_goodbye_hang_up(self) -> None:
         self._goodbye = True
+
+    @property
+    def may_hang_up(self) -> bool:
+        """The client lets the agent end a call that is over."""
+        return self._manners.end_when_finished
+
+    async def nothing_left_to_say(self, *, lost: bool, line: str = "") -> None:
+        """The goodbye has been said, or, when the line is `lost`, they cannot hear us: `line` is
+        said, or our own that the call has to end."""
+        await self.finish("agent_finished", "trouble" if lost else None, words=line)
 
     def may_ask_goodbye(self) -> bool:
         """Once a turn: a model that hangs up again and says nothing would otherwise be asked for
@@ -828,8 +838,11 @@ class Conductor:
 
     # -- ending --------------------------------------------------
 
-    async def finish(self, reason: EndReason, line: LineKey | None = None) -> None:
-        """Say `line`, if any, then close the line. The first reason given is the one kept."""
+    async def finish(
+        self, reason: EndReason, line: LineKey | None = None, *, words: str = ""
+    ) -> None:
+        """Say `line`, if any, or `words` in its place, then close the line. The first reason given
+        is the one kept."""
         if self._closing_at is not None:
             return
         self.end_reason = self.end_reason or reason
@@ -841,7 +854,7 @@ class Conductor:
         if line is None:
             await self._close()
             return
-        self._last_line = self.wording.line(self.line(line))
+        self._last_line = self.wording.line(words or self.line(line))
         if self.failed == "speaking":
             await self._last_words()
         else:
@@ -918,6 +931,10 @@ class Conductor:
             return
         self._awaiting = None
         self._turn += 1
+        if self._goodbye:
+            # They are gone in all but name: "say that again" would keep them.
+            await self.finish("agent_finished")
+            return
         self._replies_lost += 1
         self.failed = self.failed or "thinking"
         if self._replies_lost >= _REPLIES_LOST:

@@ -294,11 +294,15 @@ _PATTERNS: tuple[tuple[str, str, str], ...] = (
         "en",
         # Atomic groups, so "dont call me now" cannot backtrack to "dont call" and slip
         # past the lookahead.
-        r"\b(?:dont|do not) (?:call|ring|phone|contact)(?>(?: me| us| this number| my number)?)"
+        r"\b(?:(?:dont|do not)(?: ever)? (?:call|ring|phone|contact)"
+        r"(?>(?: me| us| this number| my number)?)"
+        r"|(?:not|(?:dont|do not) want (?:you|anyone|anybody|them)) to(?: ever)?"
+        r" (?:call|ring|phone|contact) (?:me|us|this number|my number))"
         r"(?>(?: again| anymore| any more| ever)?)\b"
         + _NOT_NOW_EN
         + r"|\bnever (?:call|ring|phone|contact)(?: me| us| this number| my number)?"
         r" (?:again|anymore|any more)\b"
+        r"|(?<!you )\bnever ever (?:call|ring|phone|contact) (?:me|us)\b"
         r"|\bno more (?:calls|calling|phone calls)\b",
     ),
     ("do_not_call_list", "en", r"\bdo not call list\b|\bdnc list\b"),

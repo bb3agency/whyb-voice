@@ -16,6 +16,7 @@ import { Mail } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { AccountRow, AccountSentences, ROW_BLOCK } from "@/components/authn/accountRow";
+import type { EmailEditor } from "@/components/authn/emailChange";
 import { EmailVerificationPanel } from "@/components/authn/emailVerificationPanel";
 import { AuthProblemNotice } from "@/components/authn/fields";
 import { Bar } from "@/components/authn/skeletons";
@@ -57,10 +58,13 @@ export function EmailRow({
   authn,
   email,
   reading = false,
-  verified,
+  verified: onFile,
   onVerified,
+  editor,
 }: {
   authn: RealmAuthn;
+  /** The way to change it (`useEmailChange`). An operator's is changed by another operator. */
+  editor?: EmailEditor;
   email?: string | null;
   /** The address is on its way; without this a missing one was not read. */
   reading?: boolean;
@@ -68,6 +72,8 @@ export function EmailRow({
   onVerified: () => void;
 }) {
   const [verifying, setVerifying] = useState(false);
+  // A changed address answered with its code, before the session is read again.
+  const verified = onFile || Boolean(editor?.said);
   const inSentences = useContext(AccountSentences);
   const verifiedRow = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -96,6 +102,33 @@ export function EmailRow({
       Verify
     </button>
   );
+  const change =
+    editor && email && !editor.open ? (
+      <button
+        ref={editor.button}
+        type="button"
+        className={TEXT_ACTION}
+        aria-label="Change your email address"
+        onClick={() => {
+          setVerifying(false);
+          editor.begin();
+        }}
+      >
+        Change
+      </button>
+    ) : null;
+  const canVerify = !verified && !verifying && !editor?.open;
+  const end =
+    canVerify && change ? (
+      <span className="flex items-center gap-3">
+        {verify}
+        {change}
+      </span>
+    ) : canVerify ? (
+      verify
+    ) : (
+      (change ?? undefined)
+    );
   return (
     <AccountRow
       focusRef={verifiedRow}
@@ -104,9 +137,12 @@ export function EmailRow({
       label="Email address"
       // What rests on a verified address, which is why losing the mailbox matters:
       // `POST /otp/request` and `POST /password/reset/request` mail only this subject.
-      hint={verified ? (inSentences ? undefined : "We send codes here.") : "Verify it so you can reset your password."}
+      hint={
+        editor?.said ??
+        (verified ? (inSentences ? undefined : "We send codes here.") : "Verify it so you can reset your password.")
+      }
       value={value}
-      action={verified || verifying ? undefined : verify}
+      action={end}
       sentence={
         address === null ? (
           <span className="inline-flex flex-wrap items-center gap-x-2.5">Your email address {value}</span>
@@ -116,9 +152,11 @@ export function EmailRow({
           </>
         )
       }
-      sentenceEnd={verified || verifying ? undefined : verify}
+      sentenceEnd={end}
     >
-      {!verified && verifying ? (
+      {editor?.open ? (
+        editor.form
+      ) : !verified && verifying ? (
         <div className="max-w-sm">
           <EmailVerificationPanel
             authn={authn}

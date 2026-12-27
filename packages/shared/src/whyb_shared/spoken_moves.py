@@ -180,6 +180,29 @@ def unbacked_thing(
     return None
 
 
+def _claims() -> tuple[_Thing, ...]:
+    def joined(words: Sequence[str]) -> re.Pattern[str]:
+        return re.compile("|".join(words) or _NEVER_MATCH, re.IGNORECASE)
+
+    return tuple(
+        _Thing(name, joined(row["said"]), joined(row["backed_by"]))
+        for name, row in table("call_moments.claims").items()
+    )
+
+
+_CLAIMS: Final = _Live(_claims)
+
+
+def untrue_claim(sentence: str, facts: str) -> tuple[int, int] | None:
+    """Where `sentence` tells the person something of themselves (that they showed interest, asked
+    for this call, spoke with us yesterday) that nothing in `facts` says; None when it does not."""
+    for claim in _CLAIMS():
+        found = claim.said.search(sentence)
+        if found is not None and claim.backed_by.search(facts) is None:
+            return found.span()
+    return None
+
+
 #: Where one claim ends and the next begins, for reading each one's negation apart.
 _THING_SENTENCE: Final = re.compile(rf"[.?!;\n{chr(0x0964)}]+")
 #: A label quoted as the person sees it on their screen ("Add to Home screen"): it is read in
@@ -441,4 +464,5 @@ __all__ = [
     "tells_caller_to_act",
     "unbacked_promise",
     "unbacked_thing",
+    "untrue_claim",
 ]

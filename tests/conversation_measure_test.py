@@ -25,6 +25,7 @@ from apps.workers.call_sim.simulate import HANG_UP
 from apps.workers.chat import ChatMessage, ChatOutcome, TokenUsage, ToolCall
 from scripts import eval_conversation as command
 from whyb_shared import call_words, speech_stops
+from whyb_shared.call_clock import only_tells_a_time
 from whyb_shared.call_moments import ask_for
 from whyb_shared.speech_stops import Spoken
 from whyb_shared.voice_session import END_CALL
@@ -261,8 +262,11 @@ async def test_the_time_now_stands_before_the_callers_words_where_a_version_has_
     )
     agent = talk.businesses()["clinic"].agent
     loop = CallLoop(agent, ask, Spend(), "m", parts=Parts(clock=clock))
-    await loop.answer("What time is it now?")
-    assert [m["content"] for m in seen[0]][-2:] == ["now 4:10 PM", "What time is it now?"]
+    # Asked for alone, the loop tells the time itself.
+    said = "What time is it now, and when do you open?"
+    await loop.answer(said)
+    told, line, last = [str(m["content"]) for m in seen[0]][-3:]
+    assert told == said and line == "now 4:10 PM" and "what time it is now" in last
     assert "time_in_india" in str(loop.messages[-2]["content"])
     assert all(m["content"] != "now 4:10 PM" for m in loop.messages)
     assert all(p.clock is None for p in talk.version("before").parts.values())
@@ -279,7 +283,11 @@ async def test_what_the_loop_answers_itself_asks_no_model_and_does_nothing_it_mu
             for at, e in enumerate(said):
                 if not e.reply.by_the_loop:
                     continue
-                assert e.reply.asked == 0 and f'"{e.reply.text}"' in approved
+                # The time in his words, or the agent's own last point again.
+                told = only_tells_a_time(e.reply.text, business.agent.language)
+                again = any(e.reply.text in before.reply.text for before in said[:at])
+                assert e.reply.asked == 0
+                assert f'"{e.reply.text}"' in approved or told or again
                 found = talk.faults_at(at, said, business.agent.first_words)
                 assert found == [], (key, moment.key, e.said)
 

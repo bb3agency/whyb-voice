@@ -50,7 +50,7 @@
  *     cookie at the moment the new one is minted. Without it the hazard is not a failed
  *     request; it is the victim's entire session family revoked as a replay.
  *
- * FOUR routes rotate this realm's cookie, not one, and every one of them has to HOLD the
+ * FIVE routes rotate this realm's cookie, not one, and every one of them has to HOLD the
  * barrier rather than merely wait on it. Read off the service (7 Sep 2026):
  *
  *   * `POST /session/refresh` — `sessions.rotate_session` (§5.2's own case).
@@ -60,8 +60,9 @@
  *   * `POST /step-up/verify` — `service.complete_step_up`, rotating for the same reason.
  *   * `POST /password/change` — `service.change_password` rotates the caller's session and
  *     then revokes every other one, the superseded row INCLUDED.
+ *   * `POST /email/confirm`, client realm only (`ownEmail.ts`), for the same reason.
  *
- * All four go out through `underRotation` (the last two via `rotatingRequest`, which is
+ * All five go out through `underRotation` (the last three via `rotatingRequest`, which is
  * how the two realm modules reach it for their own routes). `rotationInFlight` is the one
  * flag the barrier reads: a route that kept its own would be a second barrier, i.e. none,
  * and a route that only WAITS on the barrier is protected FROM a rotation without
@@ -275,7 +276,7 @@ export interface RealmAuthn {
    * from itself — the concurrent reader still carrying the retired cookie is read as
    * replay and the whole family is revoked (RFC 9700 §4.14.2).
    *
-   * Exists because two of the four rotating routes are declared on the admin router only
+   * Exists because some of the rotating routes are declared on one realm's router only
    * (`/step-up/verify`) or are already spelled here (`/login/otp`), and neither may reach
    * `underRotation` any other way without each inventing its own flag.
    */
@@ -550,7 +551,7 @@ export function createRealmAuthn(realm: AuthnRealm): RealmAuthn {
       // Rotates. `reset()` FIRST so no stale rotation cache can answer for the new
       // session, and so a restore that is already in flight cannot resolve into it.
       reset();
-      // `rotatingRequest`, not `post`: this is one of the four routes that mints a new
+      // `rotatingRequest`, not `post`: this is one of the routes that mints a new
       // cookie, so it HOLDS the barrier. It used to only wait on one, which — after the
       // `reset()` directly above cleared the flag — was a wait on nothing.
       return await rotatingRequest<AuthnSession>("/login/otp", {

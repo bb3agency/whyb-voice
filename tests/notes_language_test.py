@@ -36,6 +36,7 @@ from tests.lead_dial_routes_test import (
     _lead,
     _staff_of,
 )
+from whyb_shared.engine import ExecutionSnapshot
 from whyb_shared.events import TranscriptTurn
 from whyb_shared.extraction import (
     ExtractionField,
@@ -239,7 +240,11 @@ async def _read(
     async with tenant_session(tenant_id) as session:
         await session.execute(text("UPDATE leads SET data = '{}'"))
     call_id = await _finished_call(tenant_id, agent_id, lead_id, phone)
-    snapshot = SimpleNamespace(
+    snapshot = ExecutionSnapshot(
+        engine_call_id=f"notes_{call_id}",
+        raw_status="completed",
+        terminal=True,
+        billable_ready=True,
         transcript=[
             TranscriptTurn(call_id=str(call_id), idx=i, speaker=who, text=words)  # type: ignore[arg-type]
             for i, (who, words) in enumerate(turns)
@@ -249,8 +254,6 @@ async def _read(
         direction="inbound",
         from_e164=phone,
         to_e164="+914012345678",
-        engine_summary=None,
-        insights=None,
         duration_s=60,
     )
     await _turns(tenant_id, call_id, turns)
@@ -262,7 +265,7 @@ async def _read(
     extraction = await pipeline._extract_stage(
         tenant_id,
         call_id,
-        snapshot,  # type: ignore[arg-type]
+        snapshot,
         spec=SPEC,
         agent_id=agent_id,
         transcript_text=pipeline.extractor_transcript(snapshot.transcript),
@@ -275,7 +278,7 @@ async def _read(
         tenant_id,
         agent_id,
         call_id,
-        snapshot,  # type: ignore[arg-type]
+        snapshot,
         direction="inbound",
         data=extraction.data,
         data_said=extraction.said,

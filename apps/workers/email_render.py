@@ -199,6 +199,13 @@ _CODE_COPY: Final[dict[str, _CodeCopy]] = {
             "the code."
         ),
     ),
+    "otp_email_change": _CodeCopy(
+        heading="Confirm your new email address",
+        lead=f"Enter this code in {PRODUCT} to sign in with this address from now on.",
+        unexpected=(
+            "Didn't ask for this? You can ignore this email. Nothing changes without the code."
+        ),
+    ),
 }
 
 #: Subject lines, keyed by the `kind` `authn/service._enqueue_auth_email` sends. A closed
@@ -216,10 +223,22 @@ SUBJECTS: dict[str, str] = {
     "signup_existing_account": f"You already have a {PRODUCT} account",
     "password_changed": f"Your {PRODUCT} password was changed",
     "google_linked": f"Google sign-in was added to your {PRODUCT} account",
+    "otp_email_change": "Confirm your new email address",
+    "email_change_taken": f"You already have a {PRODUCT} account",
+    "email_change_asked": f"Someone asked to change the email of your {PRODUCT} account",
+    "email_changed": f"The email of your {PRODUCT} account was changed",
 }
 
 #: The kinds that carry neither a code nor a link that signs anybody in.
-WITHOUT_SECRET: Final = frozenset({"password_changed", "google_linked"})
+WITHOUT_SECRET: Final = frozenset(
+    {
+        "password_changed",
+        "google_linked",
+        "email_change_taken",
+        "email_change_asked",
+        "email_changed",
+    }
+)
 
 #: The longest name an invitation prints. Both names are typed by people we have not
 #: checked, and the mail goes to an address they chose.
@@ -361,6 +380,53 @@ def render(
                 "If this wasn't you, change the password of that Google account first, then reply "
                 "to this email."
             ),
+            reason=SECURITY_REASON,
+        )
+
+    if kind == "email_change_asked":
+        return product_email(
+            subject=subject,
+            preheader="If this was you, there is nothing to do.",
+            heading="Your sign-in email is about to change",
+            lines=[
+                f"Someone who knows your {PRODUCT} password asked to move your login from this "
+                "address to another one.",
+                "If this was you, there is nothing to do.",
+            ],
+            cta="Choose a new password",
+            url=console_links.forgot_password_link(realm),
+            note=(
+                "If this wasn't you, choose a new password now. That signs everybody out, and "
+                "your email stays as it is."
+            ),
+            reason=SECURITY_REASON,
+        )
+
+    if kind == "email_changed":
+        return product_email(
+            subject=subject,
+            preheader="If this was you, there is nothing to do.",
+            heading="Your sign-in email was changed",
+            lines=[
+                f"Your {PRODUCT} account now uses another email address. This one no longer signs "
+                "in to it, and every other device was signed out.",
+                "If this was you, there is nothing to do.",
+            ],
+            note="If this wasn't you, reply to this email straight away.",
+            reason=SECURITY_REASON,
+        )
+
+    if kind == "email_change_taken":
+        return product_email(
+            subject=subject,
+            preheader="Someone wanted to use this address for another login.",
+            heading="You already have an account",
+            lines=[
+                "Someone asked to use this address for another login. Nothing was changed, "
+                "because this address has an account already.",
+                "If this was you, sign in with this address, or use a different one.",
+            ],
+            note="If this wasn't you, you can ignore this email.",
             reason=SECURITY_REASON,
         )
 

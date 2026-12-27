@@ -180,6 +180,8 @@ describe("the Training tab's mistakes on real calls", () => {
 
   it("words every status a call's mistake can have", () => {
     expect(callMistakeFix("agent_repaired")).toEqual({ words: "Fixed in your agent", tone: "ok" });
+    // A fix that only just went in has shown nothing yet, so it is not called fixed.
+    expect(callMistakeFix("watching")).toEqual({ words: "Fix put in, watching calls", tone: "neutral" });
     expect(callMistakeFix("testing")).toEqual({ words: "Testing a fix", tone: "neutral" });
     expect(callMistakeFix("with_team").words).toBe("Our team is looking at it");
   });

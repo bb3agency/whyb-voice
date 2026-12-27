@@ -17,6 +17,7 @@ import { withPartnerCode } from "@/lib/api/partners";
 import { CLIENT_CONSOLE_PATH, CLIENT_SIGN_IN_PATH, clientAuthn } from "@/lib/authn/clientAuthn";
 import { ClientSessionProvider, useClientSession } from "@/lib/authn/clientSession";
 import { listMyAccounts, MY_ACCOUNTS_KEY } from "@/lib/authn/myAccounts";
+import { listWaitingInvitations, WAITING_INVITATIONS_KEY } from "@/lib/authn/waitingInvitations";
 import { withNext } from "@/lib/authn/nextPath";
 import { isSessionGone, NOT_SIGNED_OUT } from "@/lib/authn/problems";
 import { SEND_NOW } from "@/lib/authn/sendNow";
@@ -73,19 +74,25 @@ function SignedInOnly() {
 
 /**
  * An owner may come here to add another business, so one who has a business is told so before
- * making a second. Read before the form is drawn, so the notice does not push it down under
+ * making a second, and somebody a business invited is offered to join it. Read before the form is drawn, so the notice does not push it down under
  * somebody typing; a read that fails only leaves the notice out.
  */
 function SignedInSetup({ who }: { who: string }) {
   const accounts = useQuery({ queryKey: MY_ACCOUNTS_KEY, queryFn: listMyAccounts, retry: false });
+  const invited = useQuery({
+    queryKey: WAITING_INVITATIONS_KEY,
+    queryFn: listWaitingInvitations,
+    retry: false,
+  });
   const [made, setMade] = useState(false);
   const onCreated = useCallback(() => setMade(true), []);
-  if (accounts.isPending) return <BusinessFormWait />;
+  if (accounts.isPending || invited.isPending) return <BusinessFormWait />;
   return (
     <>
       <BusinessForm
         who={who}
         already={accounts.isSuccess ? accounts.data.accounts.map((account) => account.name) : []}
+        invitations={invited.data}
         foot={made ? null : <NotThisLogin />}
         onCreated={onCreated}
       />

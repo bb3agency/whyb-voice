@@ -38,7 +38,7 @@ from pathlib import Path
 
 import pytest
 
-from apps.api.copilot import context
+from apps.api.copilot import context, navigation
 from apps.api.copilot import prompt as prompt_module
 from apps.api.copilot import screens as screens_module
 from apps.api.core.rbac import KNOWN_PERMISSIONS, ROLE_PERMISSIONS
@@ -179,8 +179,27 @@ def test_every_screen_in_the_sidebar_is_in_the_inventory_and_nothing_else_is() -
     and a screen the inventory has invented is one it will send somebody to look for.
     """
     parsed = [(entry.route, entry.name, entry.group) for entry in _parse_nav()]
-    ours = [(screen.route, screen.name, screen.group) for screen in screens_module.CLIENT_SCREENS]
+    ours = [
+        (screen.route, screen.name, screen.group)
+        for screen in screens_module.CLIENT_SCREENS
+        # Opened from the person's own name in the bar, not from an entry of the sidebar.
+        if screen.route != screens_module.OWN_ACCOUNT_ROUTE
+    ]
     assert ours == parsed
+
+
+def test_the_page_of_a_persons_own_login_is_known() -> None:
+    """The directory says a screen not on it does not exist, so somebody asking where to change
+    their password was told there is no such page."""
+    for asked in ("Your account", "password", "my email", "my number"):
+        found = navigation.find_screen(asked)
+        assert found is not None and found.route == screens_module.OWN_ACCOUNT_ROUTE, asked
+        assert screens_module.where_is(found) == (
+            "Your account, from your own name at the top right of every screen"
+        )
+    menu = (CLIENT_APP / "AccountMenu.tsx").read_text(encoding="utf-8")
+    assert "clientAccountPath(" in menu
+    assert "[/c/{slug}/account]" in screens_module.render_directory()
 
 
 def test_every_screen_has_a_page_behind_it() -> None:

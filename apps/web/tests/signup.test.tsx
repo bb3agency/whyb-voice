@@ -464,13 +464,14 @@ describe("what a prospect types", () => {
       expect(made.url).not.toContain("owner@srisai.example");
       expect(made.url).not.toContain("Sri%20Sai");
     }
-    // SIX calls: the session restore, the person's businesses, the sign-up switch, the business
+    // SEVEN calls: the session restore, the person's businesses, who invited them, the sign-up switch, the business
     // types and the signup terms on mount, then the signup.
-    // Named rather than counted away, so a fourth call still fails this the way it should.
+    // Named rather than counted away, so an eighth call still fails this the way it should.
     expect(calls.map((c) => c.path).sort()).toEqual(
       [
         "/v1/auth/client/session",
         "/v1/auth/client/accounts",
+        "/v1/auth/client/invitations",
         "/v1/auth/client/sign-in-options",
         BUSINESS_TYPES_PATH,
         SIGNUP_TERMS_PATH,
@@ -489,11 +490,11 @@ describe("what a prospect types", () => {
     const calls = stubApi({});
     await mount();
     fill();
-    // The session restore, the person's businesses, the sign-up switch, the business types and
+    // The session restore, the person's businesses, who invited them, the sign-up switch, the business types and
     // the signup terms are the calls a mount may make, and none is "what a prospect typed" — nothing this screen
     // collects has been sent.
     expect(calls.map((c) => c.path).sort()).toEqual(
-      ["/v1/auth/client/session", "/v1/auth/client/accounts", "/v1/auth/client/sign-in-options", BUSINESS_TYPES_PATH, SIGNUP_TERMS_PATH].sort(),
+      ["/v1/auth/client/session", "/v1/auth/client/accounts", "/v1/auth/client/invitations", "/v1/auth/client/sign-in-options", BUSINESS_TYPES_PATH, SIGNUP_TERMS_PATH].sort(),
     );
   });
 });
@@ -840,6 +841,43 @@ describe("a signed-in person who may not belong on this form", () => {
     stubApi({ "GET /v1/auth/client/accounts": problem(500, { title: "Server error" }) });
     await mount();
     expect(pageText()).not.toContain("You already have");
+  });
+
+  it("offers somebody who was invited to join, and leaves the form for a business of their own", async () => {
+    const invitation = { id: "inv-1", business: "Sunrise Clinic", role: "staff", invited_by: "Dr Asha Rao" };
+    const calls = stubApi({
+      "GET /v1/auth/client/invitations": { invitations: [invitation] },
+      "POST /v1/auth/client/invitations/inv-1/join": problem(409, {
+        type: "urn:whyb:conflict/account_closed",
+        title: "Conflict",
+        detail: "This business has closed its account, so nobody can join it.",
+        kind: "conflict",
+      }),
+    });
+    await mount();
+    expect(screen.getByText("Sunrise Clinic invited you")).toBeTruthy();
+    expect(pageText()).toContain("Dr Asha Rao asked you to join as a staff member.");
+    expect(screen.getByLabelText("Business name")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Join Sunrise Clinic" }));
+    await vi.waitFor(() => expect(pageText()).toContain("This business has closed its account"));
+    expect(calls.filter((c) => c.method === "POST").map((c) => c.path)).toEqual([
+      "/v1/auth/client/invitations/inv-1/join",
+    ]);
+  });
+
+  it("goes to the business once it is joined", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, href: window.location.href, origin: window.location.origin, search: "", assign });
+    stubApi({
+      "GET /v1/auth/client/invitations": {
+        invitations: [{ id: "inv-1", business: "Sunrise Clinic", role: "owner", invited_by: null }],
+      },
+      "POST /v1/auth/client/invitations/inv-1/join": { slug: "sunrise-clinic", role: "owner" },
+    });
+    await mount();
+    expect(pageText()).toContain("Join them as an owner.");
+    fireEvent.click(screen.getByRole("button", { name: "Join Sunrise Clinic" }));
+    await vi.waitFor(() => expect(assign).toHaveBeenCalledWith(expect.stringContaining("/c/sunrise-clinic")));
   });
 
   it("offers a way out of the wrong login, and says so when it did not work", async () => {

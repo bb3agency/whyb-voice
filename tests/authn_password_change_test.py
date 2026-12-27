@@ -175,10 +175,9 @@ async def test_a_change_replaces_the_password_and_ends_every_other_session(
         )
 
     assert response.status_code == 200, response.text
-    assert response.json() == {"revoked": 3}, (
-        "three rows should die: the two other sessions, and the caller's OWN row, which "
-        "rotation superseded and which the thief may still be holding a copy of"
-    )
+    # The two other sessions. The caller's own row dies too, and is no "other device".
+    assert response.json() == {"revoked": 2}
+    assert not await _live(realm, caller)
     assert not await _live(realm, elsewhere)
     assert not await _live(realm, stolen)
     assert await _password_is(realm, subject_id, NEW_PASSWORD)

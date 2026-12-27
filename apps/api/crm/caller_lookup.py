@@ -36,11 +36,13 @@ Limits are the vendor's: at most 20 values, each at most 150 characters, scalars
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any, Final
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.call_clock import dated, when_was
 from whyb_shared.calling_window import IST, clock_words
 from whyb_shared.engine import (
     CALL_BACK_VARIABLE,
@@ -114,10 +116,10 @@ async def earlier_calls(session: AsyncSession, *, agent_id: UUID, phone_e164: st
             },
         )
     ).all()
-    told = []
+    told, now = [], datetime.now(UTC)
     for at, summary in rows:
-        said = call_variable_value(redacted_summary(summary) or "", EARLIER_CALL_CHARS)
-        told.append(f"{at.astimezone(IST):%-d %b %Y}: {said}")
+        said = dated(redacted_summary(summary) or "", at)
+        told.append(f"{when_was(at, now)}: {call_variable_value(said, EARLIER_CALL_CHARS)}")
     return "; ".join(told)
 
 

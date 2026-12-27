@@ -44,7 +44,7 @@ from pipecat.processors.aggregators.llm_context import LLMContext
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 from pipecat.turns.user_stop import NormalizedMatch
 from pipecat.utils.text.word_count import count_spoken_words
-from whyb_shared.speech_stops import Note, SpeechWatch
+from whyb_shared.speech_stops import Ending, Note, SpeechWatch
 
 from voice_worker.guard import never_costs_a_reply
 from voice_worker.ledger import CallLedger
@@ -502,8 +502,11 @@ class Turns(FrameProcessor):
         #: The conversation's length when an answer was asked for early; None when none is held.
         self._early: int | None = None
         self._turn_open = False
-        #: The founder's line that answers this turn in the model's place; empty when it is asked.
+        #: The founder's line that answers this turn in the model's place, or ends the call; empty
+        #: when the model is asked.
         self._line = ""
+        #: How this turn ends the call; None when it does not.
+        self._ending: Ending | None = None
 
     async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
         await super().process_frame(frame, direction)
@@ -511,11 +514,11 @@ class Turns(FrameProcessor):
             if isinstance(frame, InterruptionFrame):
                 # Before anything is asked again, so the model reads what was heard and not
                 # what was written.
-                self._early, self._note, self._line = None, None, ""
+                self._forget()
                 self._ledger.cut()
                 self._conductor.cut()
             elif isinstance(frame, UserTurnResponseCancelFrame):
-                self._early, self._note, self._line = None, None, ""
+                self._forget()
             elif isinstance(frame, UserStartedSpeakingFrame):
                 self._turn_open = True
             elif isinstance(frame, UserStoppedSpeakingFrame):
@@ -526,13 +529,14 @@ class Turns(FrameProcessor):
             elif isinstance(frame, LLMContextFrame):
                 if not self._conductor.takes_turns():
                     return
+                self._ending = self._ending_for(frame.context)
                 self._line = self._line_for(frame.context)
-                if self._line:
-                    # The model is not asked: the caller only wants to know that they are heard.
+                if self._line or self._closes:
+                    # The model is not asked: what is said, if anything, is known.
                     if frame.speculation and self._turn_open:
                         self._early = len(self._ledger.context.messages)
                     else:
-                        await self._answer_with_the_line()
+                        await self._answer_without_the_model()
                     return
                 self._ledger.model_asked()
                 frame.context = self._noted(frame.context)
@@ -547,11 +551,32 @@ class Turns(FrameProcessor):
         with never_costs_a_reply("line_check"):
             spoken = self._ledger.conversation(asked.messages)
             language = self._ledger.language or self._watch.language
-            line = self._watch.line_answer(spoken, language)
+            line = self._watch.parting(spoken, self._ending, language)
+            if not (line or self._closes):
+                line = self._watch.line_answer(spoken, language)
         return line
 
-    async def _answer_with_the_line(self) -> None:
+    def _forget(self) -> None:
+        self._early, self._note, self._line, self._ending = None, None, "", None
+
+    def _ending_for(self, asked: LLMContext) -> Ending | None:
+        ending: Ending | None = None
+        if self._conductor.may_hang_up:
+            with never_costs_a_reply("ending"):
+                ending = self._watch.ending(self._ledger.conversation(asked.messages))
+        return ending
+
+    @property
+    def _closes(self) -> bool:
+        """The line closes on this turn with no answer of the model's."""
+        return self._ending in ("said", "lost")
+
+    async def _answer_without_the_model(self) -> None:
         line, self._line = self._line, ""
+        if self._closes:
+            lost, self._ending = self._ending == "lost", None
+            await self._conductor.nothing_left_to_say(lost=lost, line=line)
+            return
         self._begin()
         self._watch.line_said(line)
         await self._conductor.answer(line)
@@ -575,6 +600,10 @@ class Turns(FrameProcessor):
 
     def _begin(self) -> None:
         self._conductor.turn_began(self._ear.stopped_ms or self._ledger.now_ms())
+        if self._ending == "goodbye":
+            # Their goodbye ends the call, and not the model's memory of hanging up after its own.
+            self._ending = None
+            self._conductor.after_goodbye_hang_up()
 
     async def _let_it_out(self, before: int) -> None:
         if not self._conductor.takes_turns():
@@ -586,8 +615,8 @@ class Turns(FrameProcessor):
             if len(self._ledger.context.messages) > before:
                 break
             await asyncio.sleep(0.001)
-        if self._line:
-            await self._answer_with_the_line()
+        if self._line or self._closes:
+            await self._answer_without_the_model()
         else:
             self._begin()
 

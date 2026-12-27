@@ -43,6 +43,7 @@ from arq import Retry
 from sqlalchemy import Numeric, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.announcements import recorded_lines, without_recordings
 from whyb_shared.backoff import ladder_delay_s
 from whyb_shared.business_outcomes import BusinessOutcome, LeadMove, match_outcome
 from whyb_shared.call_script import CallScript, compile_call_script
@@ -192,7 +193,7 @@ from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.crm.cut_short import cut_short_sql, was_cut_short
 from apps.api.crm.note_language import ENGLISH, read_language, said_after
-from apps.api.crm.outcomes import CallFacts, derive_outcome, hint_of
+from apps.api.crm.outcomes import CallFacts, derive_outcome, hint_of, talked_through
 from apps.api.crm.service import emit_lead_created, emit_lead_updated
 from apps.api.crm.step_progress import StepProgress, holder_script, stored_progress
 from apps.api.db.base import uuid7
@@ -239,6 +240,7 @@ from apps.workers.after_call_callbacks import (
     as_the_caller_said,
     book_requested_callback,
     callback_number,
+    caller_will_call,
     number_to_ring,
 )
 from apps.workers.agent_jobs import script_outline
@@ -474,14 +476,18 @@ async def _route_of_call(
     if row is None:
         return None
     tenant_id = UUID(str(row[0]))
+    return None if await _under_erasure(tenant_id) else (tenant_id, UUID(str(row[1])))
+
+
+async def _under_erasure(tenant_id: UUID) -> bool:
+    """The business is closed and its data is being erased, or is."""
     async with tenant_session(tenant_id) as session:
-        erased = (
-            await session.execute(
+        return bool(
+            await session.scalar(
                 text("SELECT EXISTS (SELECT 1 FROM tenant_erasure_requests WHERE tenant_id = :t)"),
                 {"t": tenant_id},
             )
-        ).scalar()
-    return None if erased else (tenant_id, UUID(str(row[1])))
+        )
 
 
 async def _withdrawn_route_tenant(
@@ -1162,6 +1168,11 @@ async def run_post_call_pipeline(ctx: dict[str, Any], payload: dict[str, Any]) -
     execution_hint = str(payload.get("execution_id") or "unknown")
     try:
         tenant_id, call_id, execution_id = _post_call_target(payload)
+        if await _under_erasure(tenant_id):
+            # Asked at the first job too, but an account may be closed between the two: nothing of
+            # its call may be written, or sent to anybody, after the certificate.
+            log.info("post_call_account_erased", extra={"call_id": str(call_id)})
+            return "account_erased"
         return await _post_call_stages(
             tenant_id,
             call_id,
@@ -1579,7 +1590,8 @@ async def _step_facts(
     A database error propagates for the retry ladder (the reading is stored once and
     reused). Any other judge failure is a defect or an unavailable model and must not cost
     the call its lead: logged with the call id and the exception's class only (hard rule 6)."""
-    if not snapshot.transcript:
+    transcript = without_recordings(snapshot.transcript or [])
+    if not transcript:
         return None
     async with tenant_session(tenant_id) as session:
         script = await holder_script(session, call_id)
@@ -1592,7 +1604,7 @@ async def _step_facts(
             progress = await step_progress.judge_call_steps(
                 tenant_id,
                 call_id,
-                snapshot.transcript,
+                transcript,
                 spec,
                 goal=goal,
                 outcomes=business_outcomes,
@@ -1607,7 +1619,7 @@ async def _step_facts(
             "pipeline_step_progress_failed",
             extra={"call_id": str(call_id), "error": type(exc).__name__},
         )
-    return step_truth.facts_of(script, progress, snapshot.transcript)
+    return step_truth.facts_of(script, progress, transcript)
 
 
 async def _left_unanswered(
@@ -2304,6 +2316,10 @@ async def _extract_stage(
     # a blank turn is still a row. A call that reads "not owed" here and "owed" there is
     # a call `report_stalled_pipeline` alarms on and the poller re-drives forever.
     needs_extraction = bool(spec.fields or snapshot.transcript)
+    # From here on, what the two people said: the lines `extractor_transcript` numbered.
+    snapshot = snapshot.model_copy(
+        update={"transcript": without_recordings(snapshot.transcript or [])}
+    )
     # THE SPAN THIS WHOLE EXERCISE IS FOR. A model round trip lives in here, and it is
     # the stage most likely to own the missing minutes — a 30s extraction timeout
     # (EXTRACTION_TIMEOUT_S) plus an ARQ retry is a lead that arrives late with nothing
@@ -2364,6 +2380,7 @@ async def _extract_stage(
                     agent_name=await _agent_name(tenant_id, agent_id),
                     direction=direction,
                     steps=step_truth.prompt_note(facts) if facts is not None else None,
+                    caller_will_call=caller_will_call(snapshot.transcript),
                 ),
             )
             if extraction.in_english:
@@ -3056,8 +3073,10 @@ def extractor_transcript(turns: Sequence[TranscriptTurn]) -> str:
     evidence, and a reading in which every turn came back blank (an STT that heard only
     noise) would otherwise reach the model as a page of speaker labels and buy a chargeable
     round trip to read them. `extract_call` turns the resulting empty string into the
-    schema's own verdict without a provider call.
+    schema's own verdict without a provider call. Nor is the phone company's recording before
+    anybody spoke (`without_recordings`), which reached the model as the caller's own words.
     """
+    turns = without_recordings(turns)
     unheard = likely_cut_off(turns)
     return "\n".join(
         f"{UNHEARD_LABEL if turn.idx in unheard else turn.speaker}: {turn.text}"
@@ -3785,6 +3804,8 @@ async def _record_reading(
         booked = await reading_truth.load_booked_facts(session, tenant_id, call_id)
     if row is None:
         raise RuntimeError(f"call {call_id} not found for the call reading")
+    recorded = recorded_lines((int(t[0]), str(t[3]), str(t[1])) for t in turns)
+    turns = [t for t in turns if int(t[0]) not in recorded]
     agent_language = str(row[0] or platform_default_language(tenant_id))
     language = call_language.call_language([t[1] for t in turns], agent_language=agent_language)
     answered = extraction is not None and model_answered(extraction)
@@ -4013,9 +4034,11 @@ async def _record_outcome(
 ) -> OutcomeTag | None:
     """STEP 3e: derive `calls.outcome_tag` from facts (`crm/outcomes.derive_outcome`) and
     write it. Never `resolved`, never a default: unknown stays NULL."""
-    caller_turns = sum(
-        1 for turn in snapshot.transcript or [] if turn.speaker == "caller" and turn.text.strip()
-    )
+    caller_said = [
+        turn.text
+        for turn in without_recordings(snapshot.transcript or [])
+        if turn.speaker == "caller" and turn.text.strip()
+    ]
     async with tenant_session(tenant_id) as session:
         # A call back can be moved or called off while the call is being read: the lock
         # `callbacks/on_call` also takes makes the later of the two see the earlier.
@@ -4050,7 +4073,8 @@ async def _record_outcome(
                 # reads `failed`, which made an answered call `missed` (D-848).
                 status="completed" if row_status == "completed" else snapshot.status,
                 duration_s=snapshot.duration_s,
-                caller_turns=caller_turns,
+                caller_turns=len(caller_said),
+                talked=talked_through(caller_said),
                 callback_booked=bool(booked),
                 handoff_outcome=str(handoff_outcome) if handoff_outcome else None,
                 hint=hint_of(hint),

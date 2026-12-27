@@ -13,7 +13,12 @@ after the model writes it and before the voice has it. Three things can come of 
 NOTHING SAID FOR THE FIRST TIME IS DROPPED: a sentence goes only if every word that means something
 in it was already said, or it cannot be answered or acted on yet. A figure, a price, a time, an
 answer about being an AI or being recorded, what a tool found, and a repeat the caller asked for
-are said whatever the checks say.
+are said whatever the checks say. TWO THINGS ARE NEVER SAID (D-1243): something of the person that
+nothing here shows, and a time of day that is not the clock's.
+
+HOW A CALL ENDS BY ITSELF is read here too (`SpeechWatch.ending`): a goodbye, "cut it" and "I will
+call you" get one short goodbye and the line closes; a line on which the caller cannot hear is
+checked, the last point said again, and then closed.
 
 Pure and without Pipecat, so the API's tests replay whole calls through what the loop runs.
 """
@@ -21,13 +26,15 @@ Pure and without Pipecat, so the API's tests replay whole calls through what the
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from functools import lru_cache
 from typing import Annotated, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from whyb_shared import call_words
 from whyb_shared import turn_checks as checks
 from whyb_shared.asked_questions import (
     MOST_ASKED,
@@ -38,16 +45,35 @@ from whyb_shared.asked_questions import (
     presses,
     times_asked,
 )
+from whyb_shared.call_clock import (
+    asks_the_time,
+    beside_the_time,
+    only_tells_a_time,
+    says_now,
+    speaks_of_time,
+    time_now,
+)
 from whyb_shared.call_moments import (
     LINE_CHECKS,
+    Leaving,
     Moment,
     ask_for,
+    asks_if_now_suits,
     asks_who_or_why,
+    cannot_hear,
     is_confused,
+    is_joking,
+    leaving,
     lets_go,
     line_for,
     moment_of,
+    offers_to_stop,
+    parting_line,
+    places_once,
+    says_sorry,
+    wants_more,
 )
+from whyb_shared.letters import LATIN, script_of
 from whyb_shared.opening_notices import says_ai, says_recorded
 from whyb_shared.spoken_guard import opens_with_greeting, without_greeting
 from whyb_shared.spoken_marks import BRACKETED
@@ -59,6 +85,7 @@ from whyb_shared.spoken_moves import (
     offers_call_back,
     stacked_line,
     unbacked_thing,
+    untrue_claim,
 )
 
 Action = Literal["dropped", "retried", "noted"]
@@ -131,7 +158,7 @@ HANDLING: Final[Mapping[str, Handling]] = {
     "asked_answered": Handling("repeats", ("retried",), "the question still has to be asked"),
     "restated": Handling("repeats", ("dropped", "retried"), "only when it adds no word"),
     "repeated_turn": Handling("repeats", ("dropped",), "a second goodbye or thanks too"),
-    "opened_again": Handling("repeats", ("dropped", "noted"), "the greeting is cut off the line"),
+    "opened_again": Handling("repeats", ("dropped", "retried", "noted"), "greeting cut off"),
     "same_opening": Handling("repeats", ("dropped",), "the reaction is cut off the line"),
     "same_closing": Handling("repeats", ("noted",), "an ending is part of the point"),
     "offered_more_too_soon": Handling("repeats", ("dropped", "retried"), "a question of its own"),
@@ -158,7 +185,7 @@ HANDLING: Final[Mapping[str, Handling]] = {
     "false_recall": Handling("guesses", ("noted",), "the figure itself may be right"),
     "invented_label": Handling("guesses", ("noted",), "the rest of the sentence may be right"),
     "unbacked_claim": Handling("guesses", ("noted",), "the rest of the sentence may be right"),
-    "false_history": Handling(None, (), "the loop is not told of earlier enquiries"),
+    "false_history": Handling("guesses", ("dropped", "retried"), "THIS CALL is what is known"),
     "claimed_complete": Handling(None, (), "only a reading of the whole call shows it"),
     "owner_rule_broken": Handling(None, (), "the rule is in the instructions; code has no copy"),
     "asked_too_often": Handling("repeats", ("dropped", "retried"), "a question let be"),
@@ -233,6 +260,8 @@ _AT_MOMENT: Final[Mapping[str, str]] = {
     "hold": "They asked you to wait: agree in two or three words and say no more. Ask nothing.",
     "let_me": "They want you to hear them out: say go ahead in two or three words. Ask nothing; "
     "your own question is dropped.",
+    "point": "They do not hear you well: say your last point once more, shorter. Do not say that "
+    "you hear them or that they can hear you.",
 }
 #: The quote between the two is as much of the line as they heard, from its end.
 _SPOKEN_OVER: Final = (
@@ -248,7 +277,24 @@ _CONFUSED_NOTE: Final = (
 #: the call of 20 Dec 2026 (19:02) the answer came each time with a question or a task behind it.
 _ONLY_ANSWER: Final = (
     "They asked who you are, why, or what it is for: answer just that in one or two short "
-    "sentences and stop. No question and nothing to do; the next move is theirs."
+    "sentences and stop. Give only the reason THIS CALL has; it has none? Say you do not know. No "
+    "question and nothing to do; the next move is theirs."
+)
+#: The caller is going (`call_moments.leaving`). On the call of 27 Dec 2026 "okay, namaste" was
+#: answered with "any more help?" three times, and "I will call you tomorrow" with "at what time
+#: should we call?".
+_LEAVING: Final[Mapping[Leaving, str]] = {
+    "goodbye": "They are saying goodbye: say one short goodbye and nothing else. Ask nothing.",
+    "hang_up": "They want the call cut: say one short goodbye and nothing else. Ask nothing.",
+    "will_call": "They will call you themselves: say they can call any time, then one short "
+    "goodbye. Ask no time and nothing else.",
+}
+_LEAVING_AGAIN: Final = (
+    "asks or offers something and they are going. Say one short goodbye and nothing else."
+)
+_JOKING: Final = (
+    "They were joking: take it lightly in a few words and go on. No sorry, no offer to stop or to "
+    "talk later."
 )
 _ONLY_ANSWER_AGAIN: Final = (
     "does not answer them. They asked who you are, why, or what it is for: answer just that, and "
@@ -284,6 +330,9 @@ _AGAIN: Final[Mapping[str, str]] = {
     "goodbye_while_asking": "says goodbye and they have not finished. Answer what they said as "
     "your instructions say, and go on. Say goodbye only if they want to stop.",
     "moved_on_unconfirmed": "goes on before the step they are on is done. Ask what they see now.",
+    "opened_again": "asks again if now suits them. They are here: go on with your first step.",
+    "false_history": "tells them something of themselves that neither they nor THIS CALL said. "
+    "Give only the reason you have, or say that you do not know.",
 }
 
 #: What a reply that got through is followed by, on the next turn only.
@@ -312,6 +361,9 @@ NOTE_LINES: Final = (
     *_MAY_LISTEN,
     *_UNCLEAR.values(),
     *_AT_MOMENT.values(),
+    *_LEAVING.values(),
+    _LEAVING_AGAIN,
+    _JOKING,
     *_SPOKEN_OVER,
     *_OFFERED,
     _LEAVE_IT,
@@ -389,7 +441,7 @@ def _unfinished(talk: _Talk) -> bool:
     list of worries: one that nobody wrote down ("you have put some fee on it, haven't you")
     was answered with a goodbye on the first real call."""
     said = talk.said
-    if not said.strip() or checks.says_goodbye(said):
+    if not said.strip() or checks.says_goodbye(said) or talk.leaving is not None:
         return False
     if checks.caller_asks(said):
         return True
@@ -433,6 +485,19 @@ def without_brackets(text: str) -> str:
     return out.strip(" ,")
 
 
+def _since_time_asked(turns: Sequence[tuple[Speaker, str]]) -> int:
+    """How many lines ago the caller last asked the time: 0 in their last one, `_TIME_LINES` or more
+    when it no longer stands. Wanting it in English soon after asks for it again."""
+    since = _TIME_LINES
+    for line in (line for who, line in turns if who == "caller"):
+        again = since < _TIME_LINES and speaks_of_time(line) and checks.asks_for_english(line)
+        since = 0 if asks_the_time(line) or again else since + 1
+    return since
+
+
+_CLAUSE: Final = re.compile(r"\s*,\s*")
+
+
 @dataclass(slots=True)
 class _Talk:
     """The conversation as the checks read it: exchanges, the opening apart, and what the agent has
@@ -461,12 +526,37 @@ class _Talk:
     moment: Moment | None = None
     #: The line before it asked the agent to wait.
     was_on_hold: bool = False
-    #: How many turns running, up to this one, checked the line and had a whole answer.
-    checks_answered: int = 0
+    #: How many turns running, up to this one, were about the line and had a whole answer, whether
+    #: they said in one of those or in this one that they do not hear, and what the agent said last
+    #: before them.
+    line_answers: int = 0
+    deaf: bool = False
+    point: str = ""
+    #: How the caller's last words end the call, and whether the ones before them did and were
+    #: answered.
+    leaving: Leaving | None = None
+    left_before: bool = False
+    #: A tool has answered on this call.
+    looked_up: bool = False
 
     @property
     def replies(self) -> list[str]:
         return [reply for _, reply in self.exchanges]
+
+
+def _asked_if_heard(line: str) -> bool:
+    """The agent asked whether it can be heard, in the founder's words or in plain ones."""
+    by_language = call_words.table("call_moments.asks").values()
+    return any(ask in line for asks in by_language for ask in asks["hear_us"]) or any(
+        moment_of(part) == "hear_me" for part in _split(line)
+    )
+
+
+def _is_deaf(said: str, previous: str) -> bool:
+    """The caller does not hear the agent: in so many words, or as a no to being asked."""
+    return cannot_hear(said) or (
+        len(_key(said)) <= _CLOSING_WORDS and _negative(said) and _asked_if_heard(previous)
+    )
 
 
 def _talk(spoken: Sequence[Spoken]) -> _Talk:
@@ -479,26 +569,36 @@ def _talk(spoken: Sequence[Spoken]) -> _Talk:
     for line in spoken:
         words = line.text.strip()
         if line.speaker == "tool":
-            tool = True
+            tool = talk.looked_up = True
         elif words and line.speaker == "agent":
             reply.append(words)
             cut, notice = cut or line.cut, notice or line.notice
         elif words:
             if reply:
                 text = " ".join(reply)
+                asked, last = " ".join(said), talk.previous
                 talk.lines.append(text)
-                talk.turns += [("caller", " ".join(said)), ("agent", text)]
+                talk.turns += [("caller", asked), ("agent", text)]
+                before = moment_of(asked)
+                deaf = opened and _is_deaf(asked, last)
+                # The first answer to somebody we rang may be the reason for the call, which is a
+                # point and no answer about the line.
+                reason = not last and len(_key(text)) > _CLOSING_WORDS
+                if opened and (deaf or before in LINE_CHECKS) and not reason:
+                    talk.line_answers += not cut
+                    talk.deaf = talk.deaf or deaf
+                else:
+                    talk.line_answers, talk.deaf, talk.point = 0, False, "" if cut else text
                 if opened:
+                    gone = leaving(asked, previous=last, replies=len(talk.lines) - 2)
+                    talk.left_before = gone is not None
                     if not cut:
-                        talk.exchanges.append((" ".join(said), text))
+                        talk.exchanges.append((asked, text))
                     talk.previous, talk.previous_cut = text, cut
                     talk.previous_notice = notice
                 else:
                     opened, talk.opening, talk.opening_cut = True, text, cut
-                before = moment_of(" ".join(said))
                 talk.was_on_hold = before == "hold"
-                answered = before in LINE_CHECKS and opened and not cut
-                talk.checks_answered = talk.checks_answered + 1 if answered else 0
                 said, reply, cut, notice = [], [], False, False
             if moment_of(words) == "let_me":
                 talk.dropped += talk.lines[-1:]
@@ -512,18 +612,35 @@ def _talk(spoken: Sequence[Spoken]) -> _Talk:
     talk.said, talk.pieces, talk.tool_answered = " ".join(said), said, tool
     talk.turns.append(("caller", talk.said))
     talk.moment = moment_of(talk.said)
+    if opened:
+        talk.deaf = talk.deaf or _is_deaf(talk.said, talk.previous)
+        last = talk.previous or talk.opening
+        talk.leaving = leaving(talk.said, previous=last, replies=len(talk.lines) - 1)
     return talk
 
 
-Verdict = Literal["say", "skip", "ask", "leave", "wait", "react"]
+Verdict = Literal["say", "skip", "ask", "leave", "wait", "react", "untrue"]
+#: What a caller who checks the line again and again gets, in this order: an answer, "can you hear
+#: me?", the agent's last point again, and the end of the call.
+LineStage = Literal["check", "hear_us", "point", "lost"]
+_LINE_STAGES: Final[tuple[LineStage, ...]] = ("check", "hear_us", "point", "lost")
+#: What closes the line without the model hanging up: a goodbye is due and then it closes; one has
+#: been said already; or they cannot hear us.
+Ending = Literal["goodbye", "said", "lost"]
+#: So many sentences of the last point are said again, and no point is longer.
+_POINT_SENTENCES: Final = 2
+#: The opening and one answer.
+_FIRST_LINES: Final = 2
+#: In how many of the caller's last lines a question about the time still stands.
+_TIME_LINES: Final = 3
 
 
 @dataclass(frozen=True, slots=True)
 class _Judged:
     """`say` (perhaps with a part cut off), `skip` (nothing in it is new), `ask` (a question put
     again, which has to be asked in new words), `leave` (a question that is let be), `wait` (this
-    and the rest belong to a later turn) or `react` (a stock reaction or greeting on its own, said
-    only if nothing follows it)."""
+    and the rest belong to a later turn), `react` (a stock reaction or greeting on its own, said
+    only if nothing follows it) or `untrue` (never said, whatever else there is)."""
 
     verdict: Verdict
     text: str
@@ -542,9 +659,15 @@ class SpeechWatch:
         can_search: bool = False,
         can_listen: bool = False,
         placed: bool = False,
+        facts: str | None = None,
+        now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         """`can_listen`: whoever asks the model can say nothing when it writes `LISTEN_MARK`.
-        `placed`: we rang them, so their first "hello" is them picking up."""
+        `placed`: we rang them, so their first "hello" is them picking up. `facts`: what THIS CALL
+        tells of the person (`engine.this_call_facts`); None where that is not known, and nothing
+        said of them is then held against it."""
+        self.facts = facts
+        self.now = now
         self.rules = rules
         self.language = language
         self._given = given
@@ -599,10 +722,17 @@ class SpeechWatch:
         talk = _talk(spoken)
         if not talk.said or talk.so_far or not self.anything_on:
             return None
+        if self.rules.guesses and talk.leaving is not None:
+            return Note(f"{_NOTE_LEAD} {_LEAVING[talk.leaving]}", ())
+        if (stage := self.line_stage(talk)) is not None:
+            return Note(f"{_NOTE_LEAD} {_AT_MOMENT['hear_us' if stage == 'lost' else stage]}", ())
         if (moment := self.moment(talk)) is not None and moment != "back":
-            at: str = "check" if moment in LINE_CHECKS else moment
-            at = "hear_us" if self._cannot_hear_us(talk) else at
-            return Note(f"{_NOTE_LEAD} {_AT_MOMENT[at]}", ())
+            return Note(f"{_NOTE_LEAD} {_AT_MOMENT[moment]}", ())
+        if self.rules.guesses and any(map(asks_the_time, talk.pieces)):
+            told = time_now(self.now(), self._speaks)
+            return Note(f'{_NOTE_LEAD} They ask what time it is now. Say it so: "{told}"', ())
+        if self.rules.guesses and is_joking(talk.said):
+            return Note(f"{_NOTE_LEAD} {_JOKING}", ())
         if self.only_answers(talk):
             return Note(f"{_NOTE_LEAD} {_ONLY_ANSWER}{self._offered_line(talk)}", ())
         lines: list[tuple[str, str]] = []
@@ -650,10 +780,68 @@ class SpeechWatch:
             return "still"
         return "line" if line else "words"
 
-    def _cannot_hear_us(self, talk: _Talk) -> bool:
-        """They check the line once more straight after a whole answer to their first check. Once:
-        the check after that is an ordinary one again."""
-        return self.moment(talk) in LINE_CHECKS and talk.checks_answered == 1
+    def line_stage(self, talk: _Talk) -> LineStage | None:
+        """What a caller who checks the line, or says they cannot hear, is owed; None when the turn
+        is about something else. Each stage once: on the call of 27 Dec 2026 "go ahead", "I am here"
+        and "can you hear me?" went round for fifty seconds. Somebody who says they do not hear has
+        no use for "go ahead", so they begin a stage further."""
+        if not self.rules.repeats or not talk.lines:
+            return None
+        if self.moment(talk) not in LINE_CHECKS and not _is_deaf(talk.said, talk.previous):
+            return None
+        return _LINE_STAGES[min(talk.line_answers + talk.deaf, len(_LINE_STAGES) - 1)]
+
+    def _last_point(self, talk: _Talk) -> str:
+        return " ".join(_split(talk.point)[-_POINT_SENTENCES:])
+
+    def ending(self, spoken: Sequence[Spoken]) -> Ending | None:
+        """How this turn ends the call, whether or not the model hangs up."""
+        talk = _talk(spoken)
+        if talk.so_far or talk.tool_answered or not talk.lines:
+            return None
+        if self.line_stage(talk) == "lost":
+            return "lost"
+        if not self.rules.guesses:
+            return None
+        over = talk.left_before or checks.says_goodbye(talk.previous)
+        if over and (talk.leaving is not None or checks.bare_line(talk.said)):
+            return "said"
+        return "goodbye" if talk.leaving is not None else None
+
+    def parting(self, spoken: Sequence[Spoken], ending: Ending | None, language: str) -> str:
+        """The founder's last words for a turn that ends the call, said with no model asked. Empty
+        where he wrote none, and where the caller asked for something in the same breath."""
+        talk = _talk(spoken)
+        if ending == "lost":
+            return parting_line("lost", language)
+        how = talk.leaving
+        if ending != "goodbye" or how is None or talk.opening_cut or wants_more(talk.said, how):
+            return ""
+        return parting_line("will_call" if how == "will_call" else "goodbye", language)
+
+    def _time_told(self, talk: _Talk, language: str) -> str:
+        """The answer to a caller who asks the time and nothing else; empty for any other. Asked
+        after a line that spoke of a time or a figure, "what is the time?" may be about that."""
+        said = talk.said
+        if not self.rules.guesses or talk.leaving is not None:
+            return ""
+        english = (
+            _since_time_asked(talk.turns[:-1]) < _TIME_LINES
+            and speaks_of_time(said)
+            and checks.asks_for_english(said)
+        )
+        before = talk.previous
+        of_that = has_figure(before) or speaks_of_time(before)
+        now = says_now(said) or not of_that or only_tells_a_time(before, language)
+        if not english and not (asks_the_time(said) and now):
+            return ""
+        beside = _split(beside_the_time(said))
+        if english:
+            # "Tell me the time in English" is a request, and about nothing else.
+            beside = tuple(part for part in beside if not speaks_of_time(part))
+        if any(map(checks._asks_or_requests, beside)):
+            return ""
+        return time_now(self.now(), "en" if english else language)
 
     def _explains(self, talk: _Talk) -> bool:
         """The reply to come explains something to a caller who said they did not understand. Not on
@@ -693,17 +881,21 @@ class SpeechWatch:
         return _talk(spoken).moment == "hold"
 
     def line_answer(self, spoken: Sequence[Spoken], language: str) -> str:
-        """The founder's own line for a moment about the call itself, when `language` has one: said
-        at once, with no model asked. Empty where the model answers, as it does until the opening
-        has been heard whole, because the opening holds the notices (hard rule 5)."""
+        """What is said at once, with no model asked: the time, the agent's last point again, or the
+        founder's own line for a moment about the call itself, when `language` has one. Empty where
+        the model answers, as it does until the opening has been heard whole, because the opening
+        holds the notices (hard rule 5)."""
         talk = _talk(spoken)
-        unheard = not talk.opening or talk.opening_cut
-        moment = self.moment(talk)
-        if moment is None or unheard or talk.so_far or talk.tool_answered:
+        if not talk.opening or talk.opening_cut or talk.so_far or talk.tool_answered:
             return ""
-        if self._cannot_hear_us(talk) and (asks := ask_for("hear_us", language)):
+        if told := self._time_told(talk, language):
+            return told
+        stage, moment = self.line_stage(talk), self.moment(talk)
+        if stage == "hear_us" and (asks := ask_for("hear_us", language)):
             return asks
-        return line_for(moment, language, last=self._line_said)
+        if stage == "point" and (point := self._last_point(talk)):
+            return point
+        return line_for(moment, language, last=self._line_said) if moment is not None else ""
 
     def line_said(self, line: str) -> None:
         """`line` (`line_answer`) is being said."""
@@ -769,7 +961,8 @@ class SpeechWatch:
         if checks.changed_choice(said, " ".join((talk.opening, *talk.replies))):
             how = "They changed an earlier choice: go back and change it first."
             found.append(("ignored_change", how))
-        wants_call = offers_call_back(said) or bool(checks._CALL_ME_BACK.search(said))
+        asked = checks.past_not_our_call(said)
+        wants_call = offers_call_back(asked) or bool(checks._CALL_ME_BACK.search(asked))
         if wants_call and not checks.says_they_will_call(said) and not self._named_a_time(talk):
             how = "They named no time for the call back: ask which day and time suit them."
             found.append(("picked_for_them", how))
@@ -796,7 +989,9 @@ class SpeechWatch:
 
     @staticmethod
     def _repeat_lines(talk: _Talk) -> list[tuple[str, str]]:
-        if not talk.previous and checks._ASKS_IF_NOW_SUITS.search(talk.opening):
+        # Also when they have asked who is calling first and then say "okay" to the answer.
+        okay = len(talk.lines) == _FIRST_LINES and checks.bare_line(talk.said)
+        if (okay or not talk.previous) and asks_if_now_suits(talk.opening):
             how = "You have greeted them and asked if now suits: do neither again."
             return [("opened_again", how)]
         endings = [line_ending(r, checks.REPLY_ENDING_WORDS) for r in talk.replies[-2:]]
@@ -934,6 +1129,11 @@ class ReplyGate:
         #: "Please wait" is a request too, and a question does not answer it.
         owed = checks._asks_or_requests(said) or checks.bare_line(said)
         self._nothing_owed = self._moment is not None or not owed
+        if talk.leaving is not None:
+            self._nothing_owed = True
+        self._again = self._again or watch.line_stage(talk) == "point"
+        self._time_asked = _since_time_asked(talk.turns)
+        self._time_told = False
         self._asks = checks.asks_question(said)
         self._only_answer = watch.only_answers(talk)
         self._passed_over = watch.passed_over(talk)
@@ -1010,7 +1210,9 @@ class ReplyGate:
             return "You only reacted. Go on now with your next question or step, no new reaction."
         held = next(h for h in self._held if h.kind == kind)
         why = _AGAIN.get(kind, _AGAIN["said_again"])
-        if held.verdict == "leave":
+        if self._talk.leaving is not None:
+            why = _LEAVING_AGAIN
+        elif held.verdict == "leave":
             why = _ONLY_ANSWER_AGAIN if self._only_answer else _LEAVE_IT
         return (
             f'You were about to say "{held.text[:_QUOTE_CHARS]}". It was not said, because it '
@@ -1073,8 +1275,12 @@ class ReplyGate:
 
     def say_held(self) -> list[str]:
         """The original after all: a repeat is better than silence, but for a question the caller
-        has passed over when they are owed nothing."""
-        left = [held for held in self._held if held.verdict == "leave" and self._nothing_owed]
+        has passed over when they are owed nothing, and for what is not true."""
+        left = [
+            held
+            for held in self._held
+            if held.verdict == "untrue" or (held.verdict == "leave" and self._nothing_owed)
+        ]
         for held in left:
             self._watch.count(held.kind, "dropped")
         texts = [held.text for held in self._held if held not in left]
@@ -1113,8 +1319,20 @@ class ReplyGate:
                 text = bare
         if self._truthful or says_ai(text) or says_recorded(text):
             return _Judged("say", text)
+        if rules.guesses and self._is_the_time(text):
+            self._time_told = True
+            english = script_of(text) == LATIN and len(_key(text)) > _WHAT_WORDS
+            return _Judged("say", time_now(watch.now(), "en" if english else watch._speaks))
+        if rules.repeats:
+            text = self._once(text)
+        if rules.guesses:
+            true = self._without_claims(text)
+            if true is None:
+                return _Judged("untrue", text, "false_history")
+            text = true
         stopped = (
-            (self._only_answer and self._behind_the_answer(text))
+            (rules.guesses and self._keeps_them(text))
+            or (self._only_answer and self._behind_the_answer(text))
             or self._offers_it_again(text)
             or (rules.repeats and self._repeats_this_turn(text))
             or (rules.guesses and self._guesses(text))
@@ -1134,13 +1352,80 @@ class ReplyGate:
             return _Judged("leave", text, "moved_on_unconfirmed")
         return None
 
+    def _is_the_time(self, text: str) -> bool:
+        """`text` tells the time of day, to a caller who asked it: the first time a reply names, or
+        one it calls the time now. "Nine AM" may answer what they asked beside it, or since."""
+        if self._time_asked >= _TIME_LINES or not only_tells_a_time(text, self._watch._speaks):
+            return False
+        return says_now(text) or (self._time_asked == 0 and not self._time_told)
+
+    def _once(self, text: str) -> str:
+        """`text` without what is said twice in a breath: the few words the caller cut off, begun
+        again; a second sorry; and one place named twice running ("at the top top right")."""
+        out = places_once(text)
+        talk, lead = self._talk, checks.opener(out)
+        if talk.previous_cut and not self._said and lead and len(_key(lead)) < len(_key(out)):
+            cut = _key(talk.previous)
+            if len(cut) <= _CLOSING_WORDS and cut == _key(lead):
+                out = re.split(r"[,.!?;:]\s*", out, maxsplit=1)[1]
+        parts = _CLAUSE.split(out)
+        sorry = [part for part in parts if says_sorry(part)]
+        if len(sorry) > 1 or (sorry and any(map(says_sorry, self._said))):
+            bare = [part for part in sorry if len(_key(part)) <= _WHAT_WORDS]
+            left = [part for part in parts if part not in bare]
+            if bare and any(ch.isalnum() for part in left for ch in part):
+                out = ", ".join(left)
+        if out != text:
+            self._watch.count("repeated_turn", "dropped")
+        return out
+
+    def _without_claims(self, text: str) -> str | None:
+        """`text` with nothing about the person in it that this call does not show (`facts`, the
+        opening and their own words). The clause that claims it is cut where the point is in the
+        ones after it; None when it is the point. Thanks for their interest claim nothing new."""
+        watch, talk = self._watch, self._talk
+        unknown = watch.facts is None or not watch._placed or talk.looked_up
+        if unknown or checks._THANKS.search(text):
+            return text
+        theirs = [line for who, line in talk.turns if who == "caller"]
+        theirs = [line for line in theirs if not (_negative(line) or lets_go(line))]
+        facts, out = "\n".join((watch.facts or "", talk.opening, *theirs)), text
+        while (span := untrue_claim(out, facts)) is not None:
+            rest = out[span[1] :].partition(",")[2].strip()
+            if len(_key(rest)) <= _WHAT_WORDS:
+                return None
+            before = out[: span[0]].rpartition(",")[0].strip()
+            out = f"{before}, {rest}" if before else rest
+        if out != text:
+            watch.count("false_history", "dropped")
+        return out
+
+    def _keeps_them(self, text: str) -> _Judged | None:
+        """A question or an offer to somebody who is going."""
+        if self._talk.leaving is None or not (checks.is_question(text) or checks.offers_more(text)):
+            return None
+        return _Judged("leave", text, "offered_more_too_soon")
+
     def _offers_it_again(self, text: str) -> _Judged | None:
         """Said again only to a caller who did not hear the line it was in."""
+        if (
+            self._watch.rules.repeats
+            and offers_to_stop(text)
+            and any(map(offers_to_stop, self._talk.lines))
+            and not self._takes_it_up()
+        ):
+            return _Judged("leave", text, "asked_again")
         if not presses(text, self._passed_over) or (
             self._again and any(checks.same_reply(text, s) for s in _split(self._talk.previous))
         ):
             return None
         return _Judged("leave", text, "asked_again")
+
+    def _takes_it_up(self) -> bool:
+        """The caller wants to stop or to be called, or says "okay" to the offer of it."""
+        said = self._talk.said
+        wants = lets_go(said) or offers_call_back(said) or checks.asks_our_call(said)
+        return wants or checks.bare_line(said)
 
     def _told_enough(self, text: str) -> bool:
         """`text` explains what it explained in so many replies already, in the same words. A caller
@@ -1260,6 +1545,12 @@ class ReplyGate:
             greeted = self._greets_again(text)
             if greeted is not None:
                 return greeted
+        if (
+            asks_if_now_suits(text)
+            and any(map(asks_if_now_suits, talk.lines))
+            and not (talk.was_on_hold or self._again)
+        ):
+            return _Judged("skip", text, "opened_again")
         if checks.offers_more(text) and not has_figure(text):
             return self._offers_again(text)
         if checks.is_question(text) and self._is_let_be(text):
@@ -1364,6 +1655,7 @@ __all__ = [
     "NOTE_MAX_CHARS",
     "SAY_AGAIN_MARK",
     "Action",
+    "Ending",
     "Handling",
     "Note",
     "OpenStep",

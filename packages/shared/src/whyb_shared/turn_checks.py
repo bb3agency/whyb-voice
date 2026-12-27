@@ -1532,11 +1532,31 @@ _CALLS_US: Final = _LivePattern(
     lambda: _extend(_say("turn_checks._CALLS_US.english"), "turn_checks._CALLS_US"), re.IGNORECASE
 )
 _ASKS_OUR_CALL: Final = _LivePattern(lambda: _say("turn_checks._ASKS_OUR_CALL"), re.IGNORECASE)
+#: "Do not call", which holds the words of "do call" in Telugu and in Hindi.
+_NOT_OUR_CALL: Final = _LivePattern(
+    lambda: _extend(_say("turn_checks._NOT_OUR_CALL.english"), "turn_checks._NOT_OUR_CALL"),
+    re.IGNORECASE,
+)
+
+
+#: "Not now, do it in the evening": the second half names no call, and asks for one.
+_CALL_THEN: Final = _LivePattern(lambda: _say("turn_checks._CALL_THEN"), re.IGNORECASE)
+
+
+def past_not_our_call(said: str) -> str:
+    """`said` without the words that tell us not to ring: "not now, call me in the evening" asks
+    all the same."""
+    return _NOT_OUR_CALL.sub(" ", said)
+
+
+def wants_no_call_of_ours(said: str) -> bool:
+    """The caller tells us not to ring them, or asks why we do, and does not ask us to as well."""
+    return _NOT_OUR_CALL.search(said) is not None and not asks_our_call(said)
 
 
 def says_they_will_call(said: str) -> bool:
     """The caller will ring us, and does not also ask us to ring them."""
-    return bool(_CALLS_US.search(said)) and not _ASKS_OUR_CALL.search(said)
+    return bool(_CALLS_US.search(said)) and not asks_our_call(said)
 
 
 def plainly_will_call_us(said: str) -> bool:
@@ -1548,7 +1568,19 @@ def plainly_will_call_us(said: str) -> bool:
 
 def asks_our_call(said: str) -> bool:
     """The caller asks us to ring them."""
-    return bool(_ASKS_OUR_CALL.search(said))
+    left = past_not_our_call(said)
+    return bool(_ASKS_OUR_CALL.search(left) or (left != said and _CALL_THEN.search(left)))
+
+
+_ASKS_WHEN_TO_CALL: Final = _LivePattern(
+    lambda: _say("turn_checks._ASKS_WHEN_TO_CALL"), re.IGNORECASE
+)
+
+
+def asks_when_to_call(text: str) -> bool:
+    """The agent asks when it may call again: an offer of a call back with none of the words of
+    one ("what time shall I call?")."""
+    return bool(_ASKS_WHEN_TO_CALL.search(text))
 
 
 def caller_asks(said: str) -> bool:
@@ -1980,7 +2012,8 @@ def _names_the_step(question: str, instruction: str) -> bool:
 
 
 def _gives_action(clause: str) -> bool:
-    if is_question(clause):
+    # "OK." before a question gives nobody anything to do.
+    if is_question(clause) or only_reaction(clause):
         return False
     return has_indic_letters(clause) or tells_caller_to_act(clause)
 
@@ -3055,8 +3088,11 @@ def conversation_problems(
             )
         # A call-back hour is the caller's to name (HOW TO SPEAK: "never guess, pick for
         # them"); "in two days" turned into "Tuesday at ten in the morning" chose the hour.
+        wanted_call = past_not_our_call(said)
         call_back_asked = (
-            call_back_asked or offers_call_back(said) or bool(_CALL_ME_BACK.search(said))
+            call_back_asked
+            or offers_call_back(wanted_call)
+            or bool(_CALL_ME_BACK.search(wanted_call))
         )
         caller_timed = caller_timed or bool(_HOUR_SAID.search(said) or _YOUR_CHOICE.search(said))
         chosen = (
@@ -3421,6 +3457,7 @@ __all__ = [
     "asks_name",
     "asks_question",
     "asks_to_repeat",
+    "asks_when_to_call",
     "asks_where",
     "bare_line",
     "bracketed",

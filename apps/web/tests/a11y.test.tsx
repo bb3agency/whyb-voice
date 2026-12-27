@@ -2508,7 +2508,7 @@ const CLIENT_SCREENS: Screen[] = [
           {
             idx: 0,
             speaker: "agent",
-            start_approximate: false, likely_cut_off: false,
+            start_approximate: false, likely_cut_off: false, phone_company: false,
             text: "Namaskaram, Sri Clinic.",
             start_ms: 0,
             redacted: true,
@@ -2516,7 +2516,7 @@ const CLIENT_SCREENS: Screen[] = [
           {
             idx: 1,
             speaker: "caller",
-            start_approximate: false, likely_cut_off: false,
+            start_approximate: false, likely_cut_off: false, phone_company: false,
             text: "I need a Tuesday slot.",
             start_ms: 2400,
             redacted: true,

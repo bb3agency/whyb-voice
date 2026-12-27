@@ -164,6 +164,10 @@ RESET_BUDGET: Final = Budget("reset", threshold=5, window_s=900)
 #: owner's password resets, nor the reverse.
 SIGNUP_BUDGET: Final = Budget("signup", threshold=5, window_s=900)
 
+#: CODES ONE LOGIN MAY HAVE MAILED TO NEW ADDRESSES (`email_change.py`), counted on the login: the
+#: address is whatever it typed, so a count on that would bound nothing.
+EMAIL_CHANGE_BUDGET: Final = Budget("email-change", threshold=5, window_s=900)
+
 
 def _key(budget: Budget, realm: str, subject_id: UUID) -> str:
     return f"{KEY_PREFIX}:{budget.name}:{realm}:{subject_id}"
@@ -406,6 +410,7 @@ def penalty_delay_s(count: int) -> float:
 
 
 __all__ = [
+    "EMAIL_CHANGE_BUDGET",
     "OTP_BUDGET",
     "OTP_MAX_ATTEMPTS",
     "PASSWORD_ACCOUNT_CEILING",

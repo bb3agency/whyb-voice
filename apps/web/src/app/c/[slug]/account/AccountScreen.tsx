@@ -6,15 +6,18 @@ import { UserRound } from "lucide-react";
 
 import { AccountSentences } from "@/components/authn/accountRow";
 import { EmailRow, SessionsSection } from "@/components/authn/accountSections";
+import { useEmailChange } from "@/components/authn/emailChange";
 import { MobileNumberRow } from "@/components/authn/mobileNumberRow";
 import { OwnNameRow } from "@/components/authn/ownNameRow";
 import { PasswordRow } from "@/components/authn/passwordRow";
 import { RowInfo, SentenceCard, SentenceRow } from "@/components/callSentence";
 import { PageStack, Panel } from "@/components/console/panel";
 import { TEXT_ACTION } from "@/components/console/section";
+import { INLINE_LINK } from "@/components/contactUs";
 import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
 import { CLIENT_SIGN_IN_PATH, clientAuthn } from "@/lib/authn/clientAuthn";
 import { useClientSession } from "@/lib/authn/clientSession";
+import { BILLING_ADDRESS_ANCHOR, useBillingAddress, useOwnsBillingAddress } from "@/lib/api/billingAddress";
 import { useMe } from "@/lib/api/hooks";
 import { seatLabel } from "@/lib/api/members";
 import { useClientRealm } from "@/lib/api/session";
@@ -47,6 +50,7 @@ function OwnAccount() {
   const { session: realm } = useClientRealm();
   const { session: login, retry } = useClientSession();
   const me = useMe(realm);
+  const editor = useEmailChange({ email: me.data?.email, after: (old) => <BillsStayWith old={old} /> });
 
   return (
     <AccountSentences.Provider value={true}>
@@ -59,6 +63,7 @@ function OwnAccount() {
             reading={me.isPending}
             verified={login?.email_verified ?? false}
             onVerified={retry}
+            editor={editor}
           />
           {/* These two only once `/v1/me` has answered: before that they would offer "Add" to a
               person who already has a name and a number. */}
@@ -76,6 +81,23 @@ function OwnAccount() {
         />
       </PageStack>
     </AccountSentences.Provider>
+  );
+}
+
+/** The account's bills go to an address of their own, so they stay with the one just left. */
+function BillsStayWith({ old }: { old: string }) {
+  const { session, href } = useClientRealm();
+  const billing = useBillingAddress(session, useOwnsBillingAddress(session));
+  if (billing.data?.address?.trim().toLowerCase() !== old.trim().toLowerCase()) return null;
+  return (
+    <span className="mt-1 block text-ink">
+      Bills and account emails still go to <span className="[overflow-wrap:anywhere]">{old}</span>. From tomorrow you
+      can change that in{" "}
+      <Link href={`${href(`/c/${session.orgSlug}/settings`)}#${BILLING_ADDRESS_ANCHOR}`} className={INLINE_LINK}>
+        Settings
+      </Link>
+      .
+    </span>
   );
 }
 

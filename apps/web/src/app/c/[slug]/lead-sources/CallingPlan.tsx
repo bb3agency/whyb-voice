@@ -94,6 +94,7 @@ function toInput(plan: LeadCalling): Plan {
     hours_end: hhmm(plan.hours_end),
     days: plan.days,
     holidays: plan.holidays,
+    tell_callers_closed: plan.tell_callers_closed,
     after_hours: plan.after_hours,
     detect_machines: plan.detect_machines,
     callback_grace_minutes: plan.callback_grace_minutes,
@@ -420,7 +421,13 @@ export function CallingPlan({
               placeholder="Add a holiday"
               value={null}
               onChange={(day) => {
-                if (day && !holidays.includes(day)) set({ holidays: [...holidays, day].sort() });
+                if (!day || holidays.includes(day)) return;
+                // Most businesses are shut on a holiday, so the first one ticks the box under it,
+                // where it is seen before the save.
+                set({
+                  holidays: [...holidays, day].sort(),
+                  ...(holidays.length === 0 ? { tell_callers_closed: true } : {}),
+                });
               }}
               min={todayIST()}
               isDisabled={(day) => holidays.includes(day)}
@@ -449,6 +456,23 @@ export function CallingPlan({
             ) : (
               <span className={FIELD_HINT}>None added.</span>
             )}
+            {holidays.length > 0 ? (
+              <label className="mt-3 flex items-start gap-2.5 text-body text-ink">
+                <input
+                  type="checkbox"
+                  className="mt-1 h-4 w-4 shrink-0 accent-brand-strong touch:h-5 touch:w-5"
+                  checked={draft.tell_callers_closed ?? false}
+                  disabled={!canWrite}
+                  onChange={(event) => set({ tell_callers_closed: event.target.checked })}
+                />
+                <span>
+                  We are closed on these days
+                  <span className="block text-meta text-ink-muted">
+                    Your agents tell callers so, and put nobody through to you.
+                  </span>
+                </span>
+              </label>
+            ) : null}
           </div>
         </Group>
 

@@ -230,6 +230,11 @@ async def _apply_person(ref: str, fields: Mapping[str, Any]) -> str:
     # Exotel's count has the ringing in it: our cost of a person's leg is at most that much over.
     stated = str(fields.get("DialBLegDuration") or fields.get("DialCallDuration") or "")
     talked = int(stated) if stated.isdigit() and status not in records.PERSON_UNREACHED else None
+    # Billed for only when somebody answered. The word that they did is a request of its own, which
+    # can be lost or come after this one, and the owner would read that nobody took the caller.
+    billed = str(fields.get("DialBLegBillDuration") or stated)
+    if status is None and billed.isdigit() and int(billed):
+        status = "completed"
     async with tenant_session(tenant_id) as session:
         row = await records.load_call(session, call_id, lock=True)
         if row is None or str(fields.get("transfer") or "1") != str(row.facts().transfers + 1):
@@ -254,7 +259,11 @@ async def _apply_person(ref: str, fields: Mapping[str, Any]) -> str:
                 ),
                 {"id": call_id},
             )
-        await close_if_whole(session, call_id)
+        if row.settled_at is None:
+            await close_if_whole(session, call_id)
+        elif row.handed_over_at is not None and row.hand_over_status is None and status is not None:
+            # Filed as a transfer nobody knew the end of; the pipeline reads it again.
+            await queue_ingest(session, row)
     if status in records.PERSON_UNREACHED or talked is not None:
         # The person's own line is free, whatever becomes of the caller's.
         await ask_for_refill()

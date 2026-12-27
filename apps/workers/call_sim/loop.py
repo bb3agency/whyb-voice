@@ -25,9 +25,9 @@ from types import ModuleType
 from typing import Any, Final
 
 from whyb_shared import speech_stops, turn_checks, voice_session
-from whyb_shared.call_moments import ask_for
+from whyb_shared.call_moments import ask_for, will_call_us
 from whyb_shared.said_aloud import Wording
-from whyb_shared.turn_checks import looks_something_up, says_they_will_call, sentences
+from whyb_shared.turn_checks import looks_something_up, sentences
 from whyb_shared.voice_session import CALLER_WILL_CALL, END_CALL
 
 from apps.api.engine.voice_sessions import speech_rules
@@ -118,7 +118,7 @@ def tool_result(name: str, facts: Sequence[tuple[str, str]], *, said: str = "") 
     if name == ACTION_NAMES[OPT_OUT]:
         return json.dumps({"status": "recorded", "say": "Their number is removed."})
     if name == ACTION_NAMES[CALLBACK]:
-        if says_they_will_call(said):
+        if will_call_us(said):
             return json.dumps({"status": "not_booked", "say": CALLER_WILL_CALL})
         return json.dumps({"status": "proposed", "say": "Read the time back and ask them."})
     if "knowledge" in name or "search" in name:

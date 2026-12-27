@@ -321,6 +321,10 @@ _NOTES_LANGUAGES = BoundedByConstruction(
 )
 
 BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
+    "GET /v1/auth/client/invitations": BoundedByConstruction(
+        by="the SQL's own LIMIT, `authn/waiting_invitations.MAX_WAITING` (5): live invitations to "
+        "one person's own address. The next ones show once these are joined."
+    ),
     "GET /v1/organization/notes-language": _NOTES_LANGUAGES,
     "PUT /v1/organization/notes-language": _NOTES_LANGUAGES,
     "GET /v1/ops/loop-place": _LOOP_PLACES,

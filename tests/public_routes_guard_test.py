@@ -280,8 +280,14 @@ class TestWiring:
         hearing and ends; it is checked before the body is read, taken once and only queued.
 
         RAISED 74 -> 75 for `POST /v1/auth/client/name`: a client user sets their own name. Session
-        cookie only, the caller's own row only, as `/mobile-number`."""
-        assert len(exempt) <= 75, sorted(exempt)
+        cookie only, the caller's own row only, as `/mobile-number`.
+
+        RAISED 75 -> 77 for `POST /v1/auth/client/email/{change,confirm}`: a client user moves their
+        own login to another address. Session cookie and current password, then a code.
+
+        RAISED 77 -> 79 for `/v1/auth/client/invitations` and its `/{id}/join`: a client user sees
+        and joins a business that invited their own verified address. Session cookie only."""
+        assert len(exempt) <= 79, sorted(exempt)
 
 
 # --- detection ----------------------------------------------------------------

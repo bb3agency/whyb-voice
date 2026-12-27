@@ -452,6 +452,6 @@ async def test_the_call_page_says_who_has_each_mistake(_on: None) -> None:
             started_at=started,
         )
     assert {m.kind: m.fix for m in found} == {
-        "same_opening": "agent_repaired",
+        "same_opening": "watching",
         "stalled": "needs_pip",
     }
