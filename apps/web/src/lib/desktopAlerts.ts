@@ -22,7 +22,7 @@ import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 
 import { computerAllows, useAlertPreferences } from "@/lib/api/alertPreferences";
-import type { AttentionKind, AttentionQueue } from "@/lib/api/attention";
+import { useAttention, type AttentionKind, type AttentionQueue } from "@/lib/api/attention";
 import type { Session } from "@/lib/api/client";
 
 const KEY = (slug: string) => `whyb.desktopAlerts.${slug}`;
@@ -152,14 +152,12 @@ export function useDesktopAlerts(
 
 /**
  * `useDesktopAlerts` for the signed-in person: a row of their alert table whose "Computer"
- * cell is off never pops up (D-1048). The table is read only while pop-ups are on.
+ * cell is off never pops up (D-1048). The table and the queue are read only while pop-ups are on:
+ * most people never turn them on, and the queue is one of the dearest reads of every page.
  */
-export function usePersonDesktopAlerts(
-  session: Session,
-  queue: AttentionQueue | undefined,
-  href: (path: string) => string,
-): void {
+export function usePersonDesktopAlerts(session: Session, href: (path: string) => string): void {
   const on = useDesktopAlertState(session.orgSlug) === "on";
+  const queue = useAttention(session, on).data;
   const prefs = useAlertPreferences(session, on).data;
   const allows = useCallback((kind: AttentionKind) => computerAllows(prefs, kind), [prefs]);
   useDesktopAlerts(session.orgSlug, queue, href, allows);
