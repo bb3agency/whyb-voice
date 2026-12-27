@@ -290,7 +290,11 @@ export function resumeStage({ run, agent, calls, work = null }: FirstAgentState)
   if (!run) return "brief";
   if (run.finished_at) return "team";
   // A saved brief, even an empty one, is the brief step done; files alone are not.
-  if (agent === null) return run.brief === null ? "brief" : "questions";
+  if (agent === null) {
+    if (run.brief === null) return "brief";
+    // Answered already: asked again from the first one, they read as lost.
+    return (run.questions.answers ?? []).length > 0 ? "agent" : "questions";
+  }
   if (work === null) return "agent";
   // A work whose script Pip is still writing waits on Hear it, where it will be heard.
   if (!work.ready) return "hear";

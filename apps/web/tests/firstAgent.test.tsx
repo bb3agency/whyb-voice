@@ -1782,6 +1782,40 @@ describe("meet your agent", () => {
     expect(JSON.parse(sent[1]?.body ?? "{}").answers[0].hours.closes).toBe("21:00");
   });
 
+  it("goes on after the questions when the owner opens it again, with every answer as it was given", async () => {
+    const asked = run({
+      jobs: ["answer_calls"],
+      language_primary: "te-IN",
+      brief: "Dental clinic in Labbipet.",
+      questions: {
+        status: "ready",
+        items: [
+          { id: "q1", kind: "text", prompt: "Which insurance do you accept?", hint: "", options: [], maps_to: null },
+          { id: "q2", kind: "hours", prompt: "When are you open?", hint: "", options: [], maps_to: "hours" },
+          { id: "q3", kind: "text", prompt: "Where do people park?", hint: "", options: [], maps_to: null },
+        ],
+        answers: [
+          { id: "q1", choices: [], text: "Star Health only", services: [], hours: null },
+          {
+            id: "q2",
+            choices: [],
+            text: null,
+            services: [],
+            hours: { opens: "10:00", closes: "21:00", shut_from: "13:00", opens_again: "17:00", closed: ["sun"] },
+          },
+        ],
+        disclosure: null,
+      },
+    });
+    await renderClientPage(page, routes({ "/v1/first-run": asked }));
+    expect(await screen.findByRole("heading", { name: "Name your agent" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Back/ }));
+    expect(await screen.findByRole("heading", { name: "Which insurance do you accept?" })).toBeTruthy();
+    expect(screen.getByDisplayValue("Star Health only")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect((await screen.findByText(/^We are open Mon to Sat/)).textContent).toContain("10am to 1pm and 5pm to 9pm");
+  });
+
   it("reads the first call back as what it caught and what was said, with one next step", async () => {
     const CALL_ID = TEST_CALL.id;
     const startedAt = new Date(Date.now() - 60_000).toISOString();

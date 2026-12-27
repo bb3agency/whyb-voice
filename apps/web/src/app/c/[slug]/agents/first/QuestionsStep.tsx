@@ -12,7 +12,7 @@ import {
   type FirstRunQuestion,
 } from "@/lib/api/firstRun";
 import { useClientSession } from "@/lib/api/session";
-import { answerProblem, answersBody, emptyAnswer, type DraftAnswer } from "@/lib/firstRunQuestions";
+import { answerProblem, answersBody, draftOf, emptyAnswer, type DraftAnswer } from "@/lib/firstRunQuestions";
 
 import { ReadingStage } from "./LiveStage";
 import { QuestionAnswer } from "./QuestionAnswers";
@@ -26,10 +26,22 @@ export type GivenAnswers = {
   asked: string;
   answers: Record<string, DraftAnswer>;
   kept: ReadonlySet<string>;
+  /** Changed on the screen since the server last had it. */
+  unsaved: boolean;
 };
 
 const askedOf = (questions: readonly FirstRunQuestion[]) =>
   JSON.stringify(questions.map((question) => [question.id, question.kind, question.prompt]));
+
+function heldAnswers(run: FirstRun, asked: string): GivenAnswers {
+  const held = run.questions.answers ?? [];
+  return {
+    asked,
+    answers: Object.fromEntries(held.map((answer) => [answer.id, draftOf(answer)])),
+    kept: new Set(held.map((answer) => answer.id)),
+    unsaved: false,
+  };
+}
 
 /**
  * THE FOLLOW-UP QUESTIONS (D-855; founder, 23 Oct 2026): a few, one at a time, each one
@@ -63,11 +75,13 @@ export function QuestionsStep({
   const answerFeedback = useActionFeedback(answer, { errorDisplay: "inline" });
   const questions = run.questions.items;
   const asked = askedOf(questions);
-  const before = given?.asked === asked ? given : null;
+  // On a reload, another device or another day, what the server holds.
+  const [before] = useState<GivenAnswers>(() => (given?.asked === asked ? given : heldAnswers(run, asked)));
   const [at, setAt] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, DraftAnswer>>(() => before?.answers ?? {});
-  const [kept, setKept] = useState<ReadonlySet<string>>(() => before?.kept ?? new Set());
-  useEffect(() => onGiven?.({ asked, answers, kept }), [onGiven, asked, answers, kept]);
+  const [answers, setAnswers] = useState(before.answers);
+  const [kept, setKept] = useState(before.kept);
+  const unsaved = before.unsaved || answers !== before.answers;
+  useEffect(() => onGiven?.({ asked, answers, kept, unsaved }), [onGiven, asked, answers, kept, unsaved]);
   const retry = useSaveBrief(session);
   const retryFeedback = useActionFeedback(retry, { errorDisplay: "inline" });
   const writing = run.questions.status === "writing";

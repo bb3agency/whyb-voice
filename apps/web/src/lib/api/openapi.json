@@ -12452,7 +12452,7 @@
       },
       "CallGroupOut": {
         "additionalProperties": false,
-        "description": "One caller, outcome or agent and its calls in the range. A caller is its lead, or\nthe number when no lead was filed; the number itself is never sent, only its last two\ndigits (`number_tail`).",
+        "description": "One caller, outcome or agent and its calls in the range. A caller is one number,\nwhichever agents they spoke with, shown by its latest lead; the number itself is never\nsent, only its last two digits (`number_tail`).",
         "properties": {
           "answered": {
             "title": "Answered",
@@ -64765,6 +64765,13 @@
       "QuestionsOut": {
         "additionalProperties": false,
         "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerIn"
+            },
+            "title": "Answers",
+            "type": "array"
+          },
           "disclosure": {
             "anyOf": [
               {

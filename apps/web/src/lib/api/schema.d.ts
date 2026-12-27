@@ -23074,9 +23074,9 @@ export interface components {
         };
         /**
          * CallGroupOut
-         * @description One caller, outcome or agent and its calls in the range. A caller is its lead, or
-         *     the number when no lead was filed; the number itself is never sent, only its last two
-         *     digits (`number_tail`).
+         * @description One caller, outcome or agent and its calls in the range. A caller is one number,
+         *     whichever agents they spoke with, shown by its latest lead; the number itself is never
+         *     sent, only its last two digits (`number_tail`).
          */
         CallGroupOut: {
             /** Answered */
@@ -41581,6 +41581,8 @@ export interface components {
         };
         /** QuestionsOut */
         QuestionsOut: {
+            /** Answers */
+            answers?: components["schemas"]["AnswerIn"][];
             /** Disclosure */
             disclosure: string | null;
             /** Items */

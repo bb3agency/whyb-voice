@@ -39,10 +39,32 @@ class QuestionOut(Strict):
     maps_to: ProfileTopic | None
 
 
+class HoursIn(Strict):
+    opens: str = Field(pattern=_HHMM)
+    closes: str = Field(pattern=_HHMM)
+    closed: list[Day] = Field(default_factory=list, max_length=7)
+    #: A business open twice a day: when it shuts in between, and when it opens again.
+    shut_from: str | None = Field(default=None, pattern=_HHMM)
+    opens_again: str | None = Field(default=None, pattern=_HHMM)
+
+
+class AnswerIn(Strict):
+    """One answer, in the field its question's kind uses: `choices` for `choices` and
+    `single_choice` (exactly one), `text` for `text` and `address`, `services`, `hours`."""
+
+    id: str = Field(min_length=1, max_length=8)
+    choices: list[str] = Field(default_factory=list, max_length=MAX_OPTIONS)
+    text: str | None = Field(default=None, min_length=1, max_length=2000)
+    services: list[ServiceItem] = Field(default_factory=list, max_length=20)
+    hours: HoursIn | None = None
+
+
 class QuestionsOut(Strict):
     #: `idle` (no brief yet) · `writing` · `ready` · `failed`.
     status: str
     items: list[QuestionOut]
+    #: What the owner answered already, so coming back shows it and does not ask again.
+    answers: list[AnswerIn] = Field(default_factory=list)
     #: The fallback model's disclosure when it chose them (D-127 G-6).
     disclosure: str | None
 
@@ -165,26 +187,6 @@ class BriefIn(Strict):
     brief: str = Field(max_length=MAX_BRIEF_CHARS)
     #: What the agent does first, so the follow-up questions fit it.
     job: Literal["answer_calls", "call_leads"] | None = None
-
-
-class HoursIn(Strict):
-    opens: str = Field(pattern=_HHMM)
-    closes: str = Field(pattern=_HHMM)
-    closed: list[Day] = Field(default_factory=list, max_length=7)
-    #: A business open twice a day: when it shuts in between, and when it opens again.
-    shut_from: str | None = Field(default=None, pattern=_HHMM)
-    opens_again: str | None = Field(default=None, pattern=_HHMM)
-
-
-class AnswerIn(Strict):
-    """One answer, in the field its question's kind uses: `choices` for `choices` and
-    `single_choice` (exactly one), `text` for `text` and `address`, `services`, `hours`."""
-
-    id: str = Field(min_length=1, max_length=8)
-    choices: list[str] = Field(default_factory=list, max_length=MAX_OPTIONS)
-    text: str | None = Field(default=None, min_length=1, max_length=2000)
-    services: list[ServiceItem] = Field(default_factory=list, max_length=20)
-    hours: HoursIn | None = None
 
 
 class AnswersIn(Strict):
