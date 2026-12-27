@@ -63,8 +63,6 @@ from apps.api.crm.note_language import quote, quotes_shown
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.insights.detection import (
-    GENERAL_TOPIC,
-    WORDED_TOPIC_PREFIX,
     topics_in,
     withheld_topics,
 )
@@ -770,12 +768,12 @@ async def answer_question(
 
 
 def _asked_in_our_words(question: Question) -> str:
-    """What an answer is kept under: the plain question, or for a gap nothing has worded yet its
-    topic. Never the caller's own words, which an erasure takes back."""
-    if question.why != "callers" or question.question != question.example:
+    """What an answer is kept under: a question of ours, and nothing for one only callers asked.
+    Their words, and a model's name or rewording for them, may tell who asked: an erasure takes
+    those back, and would not find a copy inside a fact."""
+    if question.why != "callers":
         return question.question
-    own = question.key == GENERAL_TOPIC[0] or question.key.startswith(WORDED_TOPIC_PREFIX)
-    return "" if own else f"{question.topic}:"
+    return TOPIC_QUESTIONS.get(question.key, "")
 
 
 def refuse_holding(answer: str) -> None:
