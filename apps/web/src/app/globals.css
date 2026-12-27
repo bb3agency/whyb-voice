@@ -982,6 +982,13 @@
   }
 }
 
+/* The height of a call's conversation, for that panel alone: inherited, each change of it was worked out
+   again for every line inside. */
+@property --conversation-h {
+  syntax: "*";
+  inherits: false;
+}
+
 /*
  * A horizontal scroller that shows there is more: an edge shadow appears on the side
  * that has content past it and goes when that edge is reached. Pure CSS (the "scrolling

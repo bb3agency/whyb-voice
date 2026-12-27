@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import CallDetailPage from "@/app/c/[slug]/calls/[callId]/page";
@@ -133,6 +133,46 @@ function routes(call: unknown, over: Record<string, unknown> = {}) {
     ...over,
   };
 }
+
+describe("the conversation's height while the page scrolls", () => {
+  const real = window.matchMedia;
+  afterEach(() => {
+    window.matchMedia = real;
+    vi.restoreAllMocks();
+  });
+  const open = async (wide: boolean) => {
+    window.matchMedia = ((query: string) => ({ ...real(query), matches: wide && query.includes("min-width: 64rem") })) as typeof window.matchMedia;
+    const written = vi.spyOn(CSSStyleDeclaration.prototype, "setProperty");
+    await renderClientPage(<main>{page}</main>, routes(detail()));
+    const panel = await screen.findByRole("region", { name: "Conversation" });
+    let top = 0;
+    vi.spyOn(panel, "getBoundingClientRect").mockImplementation(() => ({ top }) as DOMRect);
+    const writes = () => written.mock.calls.filter(([name]) => name === "--conversation-h").length;
+    const scroll = async (to: number) => {
+      top = to;
+      fireEvent.scroll(panel.closest("main")!);
+      await act(async () => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined))));
+    };
+    return { panel, writes, scroll };
+  };
+
+  it("is never written on a phone, where the page scrolls as one", async () => {
+    const { writes, scroll } = await open(false);
+    await scroll(-300);
+    expect(writes()).toBe(0);
+  });
+
+  it("is written on a wide screen when it changes, and not at every step", async () => {
+    const { panel, writes, scroll } = await open(true);
+    expect(panel.style.getPropertyValue("--conversation-h")).toBe("360px");
+    const before = writes();
+    await scroll(-500);
+    expect(panel.style.getPropertyValue("--conversation-h")).toBe("468px");
+    await scroll(-500);
+    await scroll(-500);
+    expect(writes()).toBe(before + 1);
+  });
+});
 
 describe("the verdict", () => {
   it("puts the outcome, its reason, the summary and the one action first", async () => {

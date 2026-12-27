@@ -32,6 +32,7 @@ import { callTitle, verdictSaysNothingToDo } from "@/lib/callReview";
 import { useBusinessCapabilities } from "@/lib/businessCapabilities";
 import { useLook } from "@/lib/look";
 import { createPlayhead } from "@/lib/playhead";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 
 import { RecordLoading } from "../../ClientPageTop";
 import { fixDestination } from "../../campaigns/blockerCopy";
@@ -125,6 +126,8 @@ const EMBEDDED_CONVERSATION_CLASS =
   "min-w-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand " +
   "page-lg:col-start-1 page-lg:row-span-2 page-lg:row-start-1 page-lg:max-h-[70dvh] page-lg:overflow-y-auto page-lg:overscroll-contain page-lg:pr-3";
 
+/** `page-lg` (`globals.css`), from which the conversation scrolls in a panel of its own. */
+const PANEL_SCROLLS = "(min-width: 64rem)";
 /** The panel never shrinks below this, however tall the header above it wraps. */
 const MIN_CONVERSATION_PX = 360;
 /** The space kept under the panel: `<main>`'s bottom padding from `lg` (`lg:py-8`). */
@@ -135,19 +138,26 @@ const BELOW_CONVERSATION_PX = 32;
  * sits in it right now, less the bottom padding. Measured on scroll as well as on resize:
  * measured once at the top of the page, the panel kept that short height after it stuck
  * under the header, ending mid-screen with its last lines cut off and empty space below.
+ *
+ * Only where the panel has a height of its own, and only when the figure changes: written at every step
+ * of a phone's scroll, it made the browser work out the style of every line of the conversation again.
  */
-function useConversationHeight(ref: RefObject<HTMLElement | null>, ready: boolean) {
+function useConversationHeight(ref: RefObject<HTMLElement | null>, loaded: boolean) {
+  const ready = useMediaQuery(PANEL_SCROLLS) && loaded;
   useEffect(() => {
     if (!ready) return;
     const panel = ref.current;
     const main = panel?.closest("main");
     if (!panel || !main) return;
     let frame = 0;
+    let said = "";
     const publish = () => {
       frame = 0;
       const fromTop = panel.getBoundingClientRect().top - main.getBoundingClientRect().top;
       const room = Math.max(MIN_CONVERSATION_PX, main.clientHeight - fromTop - BELOW_CONVERSATION_PX);
-      panel.style.setProperty("--conversation-h", `${Math.round(room)}px`);
+      const height = `${Math.round(room)}px`;
+      if (height !== said) panel.style.setProperty("--conversation-h", height);
+      said = height;
     };
     const schedule = () => {
       if (frame === 0) frame = requestAnimationFrame(publish);
