@@ -2016,7 +2016,7 @@
     "call_moments.places": "పైన|కింద|కుడి|ఎడమ|లోపల|top|bottom|left|right|ऊपर|नीचे|दाएँ|दाएं|बाएँ|बाएं",
     "call_moments.claims": {
       "interest": {
-        "said": ["\\byou (?:had |have )?(?:showed|shown|expressed) (?:an? )?interest\\b", "\\byou (?:were|are) interested in\\b", "(?:ఆసక్తి|ఇంట్రెస్ట్|interest)\\s*చూపి(?:ంచా|ంచి|న|స)", "(?:रुचि|दिलचस्पी|इंटरेस्ट)\\s*दिखा"],
+        "said": ["\\byou (?:had |have )?(?:showed|shown|expressed) (?:an? )?interest\\b", "(?<!\\bif )(?<!\\bwhether )(?<!\\bin case )(?<!\\bwhen )\\byou (?:were|are) interested in\\b", "(?:ఆసక్తి|ఇంట్రెస్ట్|interest)\\s*చూపి(?:ంచా|ంచి|న|స)", "(?:रुचि|दिलचस्पी|इंटरेस्ट)\\s*दिखा"],
         "backed_by": ["interest", "enquir", "inquir", "ఆసక్తి\\s*(?:ఉంది|ఉన్న)", "ఇంట్రెస్ట్\\s*ఉంది", "(?:रुचि|दिलचस्पी|इंटरेस्ट)\\s*है"]
       },
       "enquiry": {

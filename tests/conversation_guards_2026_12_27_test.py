@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 from whyb_shared import speech_stops
+from whyb_shared.said_aloud import said_aloud
 from whyb_shared.speech_stops import LISTEN_MARK, SpeechRules, SpeechWatch, Spoken
 from whyb_shared.spoken_moves import names_caller_action
 
@@ -180,3 +181,33 @@ def test_a_turn_reads_the_call_once(monkeypatch: pytest.MonkeyPatch) -> None:
     assert read == 1
     watch.note([*spoken, Spoken("agent", POINT), Spoken("caller", "and the price?")])
     assert read == 2, "a call that went on is read again"
+
+
+# --- what is said --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "If you are interested in the course, I can note it.",
+        "Tell me whether you are interested in the course.",
+    ],
+)
+def test_an_if_claims_nothing_about_the_caller(said: str) -> None:
+    """Cut to "I can note it", it said that something would be done."""
+    spoken = talk("yes tell me")
+    assert watching(facts="Name: Asha").reply(spoken).offer(said) == [said]
+    claim = "You are interested in the course, so I called."
+    assert claim not in watching(facts="Name: Asha").reply(spoken).offer(claim)
+
+
+@pytest.mark.parametrize(
+    ("said", "heard"),
+    [
+        ("Your order number is 45821.", "Your order number is 4 5 8 2 1."),
+        ("మీ ఆర్డర్ నంబర్ 45821 అండి.", "మీ ఆర్డర్ నంబర్ 4 5 8 2 1 అండి."),
+        ("An order of 4500 bricks.", "An order of 4500 bricks."),
+    ],
+)
+def test_an_order_number_is_read_out_digit_by_digit(said: str, heard: str) -> None:
+    assert said_aloud(said, "te-IN" if "మీ" in said else "en-IN") == heard
