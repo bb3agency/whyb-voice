@@ -22,6 +22,12 @@ DASHBOARD_LOAD = 100
 #: in new tabs, each looked at and reloaded.
 HEAVIEST_CLIENT_PAGE = 48
 PAGES_A_MINUTE = 12
+#: A shop's team on the dashboard at once, behind one address (D-1247). Each opens a page every
+#: ten seconds (29 reads, the mean of eleven pages) and leaves one open while a campaign rings
+#: people (226 reads a minute for Performance, the busiest), counted in a browser on 27 Dec 2026.
+TEAM = 5
+TEAM_READS_A_MINUTE = TEAM * (6 * 29 + 226)
+MARGIN = 1.25
 #: The same for the operator console: one client's own page, on 27 Dec 2026.
 HEAVIEST_OPERATOR_PAGE = 29
 
@@ -48,6 +54,16 @@ def test_opening_pages_one_after_another_is_not_too_many_requests() -> None:
     assert client.per_client >= HEAVIEST_CLIENT_PAGE * PAGES_A_MINUTE
     # At 300 the eleventh client an operator opened in a minute was.
     assert PROFILES["admin_api"].per_client >= HEAVIEST_OPERATOR_PAGE * PAGES_A_MINUTE
+
+
+def test_a_team_of_five_on_a_busy_day_is_not_too_many_requests() -> None:
+    client = PROFILES["client_api"]
+    assert client.per_tenant is not None
+    assert client.per_tenant >= TEAM_READS_A_MINUTE * MARGIN
+    # One runaway tab meets its person's ceiling long before it uses up the team's.
+    assert client.per_client * 4 <= client.per_tenant
+    # nginx counts the address, which the whole team shares.
+    assert _zone_rates_per_minute()["client_api"] > client.per_tenant
 
 
 def test_the_admin_edge_is_looser_than_the_app() -> None:

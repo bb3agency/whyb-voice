@@ -46,7 +46,11 @@ export function NewCampaignScreen({ slug }: { slug: string }) {
   // `?agent=` names the agent to start with (a new agent's "Give it a job"); else the first.
   const wanted = useSearchParams().get(AGENT_PARAM);
   const assignable = (agents.data ?? []).filter(isAssignable);
-  const agent = assignable.find((one) => one.id === wanted) ?? assignable[0];
+  // One that only answers calls is refused at Start, so it is taken only where there is no other.
+  const agent =
+    assignable.find((one) => one.id === wanted) ??
+    assignable.find((one) => one.direction !== "inbound") ??
+    assignable[0];
   // A business that can only answer calls gets no draft: it could never start (D-1181). Nor is
   // one made before the server has said whether it is such a business.
   const answersOnly = useAnswersOnly();

@@ -101,6 +101,36 @@ describe("LiveConnection", () => {
     expect(burst.has("kb")).toBe(false);
   });
 
+  it("reads a feed again at most every few seconds while changes keep coming", async () => {
+    const h = harness();
+    h.connection.start();
+    h.streams[0].emit("ready");
+    const reads = () => h.invalidations.slice(1).filter((families) => families.has("calls")).length;
+
+    // A campaign ringing people: one change a second for a minute.
+    for (let second = 0; second < 60; second += 1) {
+      h.streams[0].emit("change", { topic: "calls", at: "x" });
+      await vi.advanceTimersByTimeAsync(1_000);
+    }
+    expect(reads()).toBeLessThanOrEqual(13);
+    expect(reads()).toBeGreaterThanOrEqual(11);
+
+    // Another feed's first change does not wait behind them.
+    const before = h.invalidations.length;
+    const told = reads();
+    h.streams[0].emit("change", { topic: "calls", at: "x" });
+    h.streams[0].emit("change", { topic: "knowledge", at: "x" });
+    await vi.advanceTimersByTimeAsync(400);
+    expect(h.invalidations.slice(before).some((families) => families.has("kb-uploads"))).toBe(true);
+
+    // The last change is always read, and quiet asks nothing.
+    await vi.advanceTimersByTimeAsync(6_000);
+    const settled = reads();
+    expect(settled).toBeGreaterThan(told);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(reads()).toBe(settled);
+  });
+
   it("on ready refetches only what was read before the stream opened", async () => {
     vi.setSystemTime(1_000_000);
     const h = harness();

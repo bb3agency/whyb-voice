@@ -124,7 +124,9 @@ export default function OAuthCallbackPage({ params }: { params: Promise<{ provid
             </>
           ) : leftOpen ? (
             <>
-              <AuthHeading title="Connected" lead="You can close this window." />
+              {/* Not "connected": the screen that opened this window asks for that now, and the
+                  provider can still say no (a box left unticked). */}
+              <AuthHeading title="Close this window" lead="Integrations shows when it is connected." />
               <Link href={leftOpen} className={`${PRIMARY_BUTTON} ${AUTH_BUTTON}`}>
                 Back to Integrations
               </Link>

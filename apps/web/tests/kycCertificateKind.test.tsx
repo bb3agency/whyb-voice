@@ -123,4 +123,23 @@ describe("the business certificate's kind", () => {
     expect(sent[0].get("slot")).toBe("business");
     expect(sent[0].get("kind")).toBe("incorporation");
   });
+
+  it("offers a proprietor the Udyam certificate first: only companies have an Incorporation one", async () => {
+    await renderClientPage(<VerifyBusinessPage />, {
+      "/v1/me": OWNER,
+      [KYC_PATH]: { ...GST_YES, entity_type: "sole_proprietorship", gst_registered: false, gstin: null },
+      [PLEDGE_PATH]: {
+        version: 2,
+        pledge_text: "We do not cold-call.",
+        text_sha256: "0".repeat(64),
+        is_current: false,
+        accepted_version: null,
+        accepted_at: null,
+      },
+      [OWN_NUMBERS_PATHS.status]: { available: false },
+      [PE_REGISTRATION_PATH]: DLT_NOT_RECORDED,
+    });
+    const select = (await screen.findByLabelText("Which certificate")) as HTMLSelectElement;
+    expect(select.value).toBe("udyam");
+  });
 });

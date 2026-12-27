@@ -26,12 +26,14 @@
 import { createContext, useContext, useEffect, type ReactNode } from "react";
 
 import { SessionGate } from "@/components/authn/sessionGate";
+import { SessionHold } from "@/components/authn/sessionHold";
 
 import {
   CLIENT_SIGN_IN_PATH,
   clientAuthn,
 } from "./clientAuthn";
 import { RESTORE_DEADLINE_MS } from "./realm";
+import { withNext } from "./nextPath";
 import { signedInDestination } from "./wayOnward";
 import { useRealmSession, type RealmSessionState } from "./useRealmSession";
 
@@ -64,7 +66,7 @@ export function redirectToClientSignIn(): void {
 const ClientSessionContext = createContext<RealmSessionState | null>(null);
 
 export function ClientSessionProvider({ children }: { children: ReactNode }) {
-  const state = useRealmSession(clientAuthn, "session");
+  const state = useRealmSession(clientAuthn, "session", { holdTyping: true });
   const { status } = state;
 
   useEffect(() => {
@@ -76,6 +78,12 @@ export function ClientSessionProvider({ children }: { children: ReactNode }) {
   return (
     <ClientSessionContext.Provider value={state}>
       {children}
+      {state.held && (
+        <SessionHold
+          held={state.held}
+          signInHref={withNext(CLIENT_SIGN_IN_PATH, `${window.location.pathname}${window.location.search}`)}
+        />
+      )}
     </ClientSessionContext.Provider>
   );
 }

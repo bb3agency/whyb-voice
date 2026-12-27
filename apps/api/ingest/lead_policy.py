@@ -47,6 +47,7 @@ from apps.api.ingest.models import (
     LEAD_CALL_WAIT_MAX_S,
     WEEKDAYS,
 )
+from apps.api.ingest.starting_hours import starting_hours_sql
 
 log = get_logger(__name__)
 
@@ -109,44 +110,26 @@ def _plan(row: Any) -> LeadCallPlan:
 
 async def load_plan(session: AsyncSession) -> LeadCallPlan:
     """The tenant's plan (the session's RLS decides whose). A business that has saved none
-    starts from its own opening hours (`plan_from_hours`), so a shop shut on Sunday is not
+    starts from its own opening hours (`starting_hours_sql`), so a shop shut on Sunday is not
     rung on Sunday before anyone opens Sources and hours."""
     row = (
         await session.execute(text(f"SELECT {_COLUMNS} FROM lead_call_policies LIMIT 1"))
     ).first()
     if row is not None:
         return _plan(row)
-    hours = (await session.execute(text("SELECT hours FROM business_profiles LIMIT 1"))).scalar()
-    return plan_from_hours(hours if isinstance(hours, dict) else None)
-
-
-def plan_from_hours(hours: dict[str, Any] | None) -> LeadCallPlan:
-    """The starting plan for a business with no saved one: the days its profile says it is
-    open, at the hours it is open inside the permitted calling window (`DEFAULT_WINDOW`,
-    which bounds every plan). A day nobody filled in is not known to be closed, so it stays;
-    a profile that says nothing usable, or closes every day, gives `DEFAULT_PLAN`."""
-    if not hours:
+    said = (
+        await session.execute(
+            text(f"SELECT {starting_hours_sql('b.hours')} FROM business_profiles b LIMIT 1")
+        )
+    ).scalar()
+    if said is None:
         return DEFAULT_PLAN
-    from apps.api.agents.business_hours import day_window
-
-    days: list[str] = []
-    opens: list[time] = []
-    closes: list[time] = []
-    for day in WEEKDAYS:
-        if day in hours and hours[day] is None:
-            continue
-        days.append(day)
-        window = day_window(hours.get(day))
-        if window is not None and window[1] > window[0]:
-            opens.append(window[0])
-            closes.append(window[1])
-    if not days:
-        return DEFAULT_PLAN
-    start = max(DEFAULT_WINDOW[0], min(opens, default=DEFAULT_WINDOW[0]))
-    end = min(DEFAULT_WINDOW[1], max(closes, default=DEFAULT_WINDOW[1]))
-    if start >= end:
-        start, end = DEFAULT_WINDOW
-    return replace(DEFAULT_PLAN, days=tuple(days), hours_start=start, hours_end=end)
+    return replace(
+        DEFAULT_PLAN,
+        days=tuple(said["days"]),
+        hours_start=time.fromisoformat(said["start"]),
+        hours_end=time.fromisoformat(said["end"]),
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -205,12 +188,15 @@ def validated_callback_policy(policy: CallbackPolicy) -> CallbackPolicy:
 async def save_callback_policy(
     session: AsyncSession, *, tenant_id: UUID, policy: CallbackPolicy, user_id: UUID | None
 ) -> CallbackPolicy:
-    """Store the call-back settings, creating the row with default hours when there is none."""
+    """Store the call-back settings. Where there is no row yet, it is created with the hours the
+    business calls in now: with the column's own it would ring people all week from then on."""
     clean = validated_callback_policy(policy)
+    now = await load_plan(session)
     await session.execute(
         text(
             "INSERT INTO lead_call_policies (id, tenant_id, callback_grace_minutes, "
-            "callback_default_days, updated_by) VALUES (:id, :tid, :grace, :days, :by) "
+            "callback_default_days, hours_start, hours_end, days, updated_by) "
+            "VALUES (:id, :tid, :grace, :days, :start, :end, CAST(:week AS text[]), :by) "
             "ON CONFLICT (tenant_id) DO UPDATE SET "
             "callback_grace_minutes = EXCLUDED.callback_grace_minutes, "
             "callback_default_days = EXCLUDED.callback_default_days, "
@@ -221,6 +207,9 @@ async def save_callback_policy(
             "tid": tenant_id,
             "grace": clean.grace_minutes,
             "days": clean.default_days,
+            "start": now.hours_start,
+            "end": now.hours_end,
+            "week": list(now.days),
             "by": user_id,
         },
     )

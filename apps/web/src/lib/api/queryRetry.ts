@@ -1,4 +1,4 @@
-import { ApiProblem, TransportProblem } from "./client";
+import { ApiProblem, TimeoutProblem, TransportProblem } from "./client";
 
 /**
  * The app-wide retry policy for reads (`app/providers.tsx`), kept here so it can be tested.
@@ -27,6 +27,9 @@ export function shouldRetryQuery(failureCount: number, error: unknown): boolean 
   if (error instanceof TransportProblem && READS.has(error.request.method)) {
     return failureCount < MAX_TRANSPORT_RETRIES;
   }
+  // It was waited for already, for over a minute. Two more of those left a box loading for three
+  // and a half minutes before it said a word or offered its own Try again.
+  if (error instanceof TimeoutProblem) return false;
   if (failureCount >= MAX_QUERY_RETRIES) return false;
   if (!(error instanceof ApiProblem)) return true;
   if (!error.retryable) return false;

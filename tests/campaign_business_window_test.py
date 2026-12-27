@@ -154,14 +154,41 @@ async def _save_hours(tenant_id: uuid.UUID, days: list[str]) -> None:
 
 
 @pytest.mark.anyio
+async def test_a_campaign_calls_in_the_hours_its_screen_says_before_any_are_saved() -> None:
+    """A business that never saved its calling hours is shown its opening hours; the campaign
+    rang people all week until 21:00 all the same."""
+    tenant_id, agent_id = await _dialable_tenant()
+    campaign_id = await _campaign(tenant_id, agent_id, status="running")
+    async with tenant_session(tenant_id) as session:
+        await session.execute(text("DELETE FROM business_profiles"))
+        await session.execute(
+            text(
+                "INSERT INTO business_profiles (id, tenant_id, hours) VALUES "
+                "(gen_random_uuid(), :t, CAST(:h AS jsonb))"
+            ),
+            {"t": tenant_id, "h": '{"mon": {"opens": "10:00", "closes": "19:00"}, "sun": null}'},
+        )
+    async with tenant_session(tenant_id) as session:
+        shown = await campaigns.business_hours_view(session)
+    assert shown == {
+        "start": "10:00",
+        "end": "19:00",
+        "days": ["mon", "tue", "wed", "thu", "fri", "sat"],
+    }
+    assert await _resolved(tenant_id, campaign_id) == shown
+
+
+@pytest.mark.anyio
 async def test_a_campaign_follows_its_business_unless_it_sets_its_own() -> None:
     tenant_id, agent_id = await _dialable_tenant()
     other, _ = await _dialable_tenant()
     campaign_id = await _campaign(tenant_id, agent_id, status="running")
-    assert await _resolved(tenant_id, campaign_id) is None
+    async with tenant_session(tenant_id) as session:
+        until_saved = await campaigns.business_hours_view(session)
+    assert await _resolved(tenant_id, campaign_id) == until_saved
 
     await _save_hours(other, ["mon"])
-    assert await _resolved(tenant_id, campaign_id) is None
+    assert await _resolved(tenant_id, campaign_id) == until_saved
 
     await _save_hours(tenant_id, WEEKDAYS_ONLY)
     assert await _resolved(tenant_id, campaign_id) == {

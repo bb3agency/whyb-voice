@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { relPosix } from "./repoPaths";
-import { ApiProblem, TransportProblem } from "@/lib/api/client";
+import { ApiProblem, REQUEST_TIMEOUT_MS, TimeoutProblem, TransportProblem } from "@/lib/api/client";
 import { queryRetryDelay, shouldRetryQuery, untilRefused } from "@/lib/api/queryRetry";
 import { livePoll } from "@/lib/live/liveStatus";
 
@@ -24,6 +24,10 @@ describe("the read retry policy", () => {
 
   it("never retries what the server says a retry cannot fix", () => {
     expect(shouldRetryQuery(0, new ApiProblem(422, { retryable: false }))).toBe(false);
+  });
+
+  it("does not wait out a minute without an answer a second time", () => {
+    expect(shouldRetryQuery(0, new TimeoutProblem(REQUEST_TIMEOUT_MS))).toBe(false);
   });
 
   it("retries a transport failure twice, on the default backoff", () => {

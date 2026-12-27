@@ -11,7 +11,7 @@ import { EditableSetting, OneEditorOpen, RowEditor, useRowChange, useRowEditor }
 import { OpenUnder, RowCards, RowInfo, SentenceCard, SentenceRow, ThingRow } from "@/components/callSentence";
 import { RowValue } from "@/components/console/rowValue";
 import { ProblemNotice, Skeleton, formatCount, formatDecimal, formatINR } from "@/components/ui";
-import { useCaps, useSetCaps, type Caps } from "@/lib/api/caps";
+import { useCaps, useSetCaps, type Caps, type CapsChange } from "@/lib/api/caps";
 import type { Session } from "@/lib/api/client";
 import { rupeeFault, sameRupees } from "@/lib/api/credits";
 import { useUsage, useWriteAccess, type WriteAccess } from "@/lib/api/hooks";
@@ -100,7 +100,7 @@ export function SpendLimit({ session }: { session: Session }) {
       error={half === "minutes" ? save.error : null}
       onSave={(capMinutes, done) => {
         setHalf("minutes");
-        save.mutate({ capMinutes, capSpendInr: current.client_cap_spend_inr }, { onSuccess: done });
+        save.mutate({ capMinutes }, { onSuccess: done });
       }}
     >
       {said}
@@ -120,7 +120,7 @@ export function SpendLimit({ session }: { session: Session }) {
       onSave={(sum, done) => {
         setHalf("spend");
         // A STRING all the way to the server (hard rule 7).
-        save.mutate({ capMinutes: current.client_cap_minutes, capSpendInr: sum === "" ? null : sum }, { onSuccess: done });
+        save.mutate({ capSpendInr: sum === "" ? null : sum }, { onSuccess: done });
       }}
     >
       {said}
@@ -329,11 +329,11 @@ function hasLimit(caps: Caps): boolean {
 }
 
 /** Did the plan's stricter limit win over what was just typed? */
-function overruled(caps: Caps, typed: { capMinutes: number | null; capSpendInr: string | null } | undefined): boolean {
+function overruled(caps: Caps, typed: CapsChange | undefined): boolean {
   if (!typed) return false;
   return (
-    (typed.capMinutes !== null && caps.effective_cap_minutes !== typed.capMinutes) ||
-    (typed.capSpendInr !== null && !sameRupees(typed.capSpendInr, caps.effective_cap_spend_inr ?? ""))
+    (typed.capMinutes != null && caps.effective_cap_minutes !== typed.capMinutes) ||
+    (typed.capSpendInr != null && !sameRupees(typed.capSpendInr, caps.effective_cap_spend_inr ?? ""))
   );
 }
 

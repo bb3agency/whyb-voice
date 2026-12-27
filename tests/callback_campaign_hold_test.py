@@ -201,7 +201,8 @@ async def test_a_release_waits_for_the_campaigns_hours_and_its_grace_starts_ther
         claimed = await callbacks.claim_due(session, now=opens, limit=5)
         await session.rollback()
     assert [c.id for c in claimed] == [callback_id]
-    assert claimed[0].campaign_calling_hours == {"start": "10:00", "end": "12:00"}
+    hours = claimed[0].campaign_calling_hours or {}
+    assert (hours["start"], hours["end"]) == ("10:00", "12:00")
     assert row["status"] == "scheduled" and row["last_refusal_rule"] is None
 
 

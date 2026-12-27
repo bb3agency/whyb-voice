@@ -582,14 +582,34 @@ export interface RealmTransportHooks {
   gate(): Promise<void> | undefined;
   /** Count this request as in flight until it settles. Returns it unchanged. */
   carry<T>(request: Promise<T>): Promise<T>;
-  sessionGone(): void;
+  /** `true` once the person has signed in again and the refused request may be sent once more. */
+  sessionGone(): Promise<boolean>;
 }
 
-/** A non-2xx as its `ApiProblem`, telling the realm when the server says the session is gone. */
-async function refusalFrom(session: Session, response: Response, method: Method): Promise<ApiProblem> {
+function saysSessionGone(error: unknown): boolean {
+  return error instanceof ApiProblem && error.status === 401 && error.code === "unauthorized";
+}
+
+/**
+ * One exchange under this realm's cookie. Refused because the session is gone, it waits for the
+ * realm's word: where the page is held for its typing until they sign in again, the same request
+ * is sent once more and the press that met the refusal completes. Nothing was done the first
+ * time: the server refuses a credential before it reads what was asked. The wait is outside the
+ * deadline and is not counted as a request in flight.
+ */
+function underRealm<T>(session: Session, send: () => Promise<T>): Promise<T> {
+  const { realm } = session;
+  if (!realm) return send();
+  return realm.carry(send()).catch(async (error: unknown) => {
+    if (!saysSessionGone(error) || !(await realm.sessionGone())) throw error;
+    return realm.carry(send());
+  });
+}
+
+/** A non-2xx as its `ApiProblem`. */
+async function refusalFrom(response: Response, method: Method): Promise<ApiProblem> {
   const problem = await problemFrom(response, method);
   problem.wasRead = method === "GET";
-  if (problem.status === 401 && problem.code === "unauthorized") session.realm?.sessionGone();
   return problem;
 }
 
@@ -922,7 +942,11 @@ export async function openEventStream(
       clearTimeout(headersTimer);
     }
     noteServerTime(response);
-    if (!response.ok) throw await refusalFrom(session, response, method);
+    if (!response.ok) {
+      const refusal = await refusalFrom(response, method);
+      if (saysSessionGone(refusal)) void session.realm?.sessionGone();
+      throw refusal;
+    }
     if (response.body === null) return;
 
     const reader = response.body.getReader();
@@ -1042,7 +1066,7 @@ export async function apiUpload<T>(
   if (confirmAction) headers["X-Confirm-Action"] = confirmAction;
   if (uploadName !== undefined) headers["X-Upload-Name"] = encodeURIComponent(uploadName);
   if (uploadTextOf !== undefined) headers["X-Upload-Text-Of"] = uploadTextOf;
-  const exchange = withDeadline<T>(
+  return underRealm(session, () => withDeadline<T>(
     (deadlineSignal) =>
       new Promise<T>((resolve, reject) => {
         // An already-aborted signal never fires `abort` again, so the listener below would
@@ -1083,7 +1107,7 @@ export async function apiUpload<T>(
             );
             return;
           }
-          void refusalFrom(session, response, "POST").then(reject, reject);
+          void refusalFrom(response, "POST").then(reject, reject);
         });
         // XHR gives NO status and NO cause on a transport failure — `error` fires with an
         // empty `ProgressEvent`. `TransportProblem` classifies what it is handed, and what
@@ -1106,8 +1130,7 @@ export async function apiUpload<T>(
         xhr.send(form);
       }),
     { timeoutMs, signal },
-  );
-  return await (session.realm ? session.realm.carry(exchange) : exchange);
+  ));
 }
 
 async function sendRequest<T>(
@@ -1148,7 +1171,7 @@ async function sendRequest<T>(
   // every request in the app. That is not hypothetical bookkeeping — see `TokenSource`
   // above, where one extra tick between a query and its `fetch` was directly observable in
   // the test suite.
-  const exchange = withDeadline(async (deadlineSignal) => {
+  return underRealm(session, () => withDeadline(async (deadlineSignal) => {
     const sentOffline = knownOffline();
     let response: Response;
     try {
@@ -1185,7 +1208,7 @@ async function sendRequest<T>(
     }
 
     noteServerTime(response);
-    if (!response.ok) throw await refusalFrom(session, response, reads ? "GET" : method);
+    if (!response.ok) throw await refusalFrom(response, reads ? "GET" : method);
     try {
       if (responseType === "blob") return (await response.blob()) as T;
       return (await readBody(response)) as T;
@@ -1195,8 +1218,7 @@ async function sendRequest<T>(
       if (deadlineSignal.aborted) throw cause;
       throw new TransportProblem(cause, { method, path, correlationId, reads }, "cut_short");
     }
-  }, { timeoutMs, signal });
-  return session.realm ? session.realm.carry(exchange) : exchange;
+  }, { timeoutMs, signal }));
 }
 
 /**

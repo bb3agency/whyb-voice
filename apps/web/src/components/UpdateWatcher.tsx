@@ -9,7 +9,8 @@
  *   reload still serves the old build (a CDN lagging behind).
  * - Every page opened inside the app (a link, the sidebar) asks too, and a newer build turns
  *   that move into a full load of the same page on the new build: in-app navigation keeps the
- *   old code running otherwise, and nothing has been typed on a page just opened. A page the
+ *   old code running otherwise, and nothing has been typed on a page just opened. Words left in
+ *   what stays through the move (Pip's box) hold it back: the bar is shown instead. A page the
  *   browser restores from its Back/Forward cache is checked the same way.
  * - While open: ask again every 5 minutes and whenever the tab comes back into view. A newer
  *   build then shows a bar with "Update now". It never reloads on its own, so nothing
@@ -37,6 +38,7 @@ import {
   isNewerBuild,
   type BuildInfo,
 } from "@/lib/buildInfo";
+import { hasOpenDrafts, watchTyping } from "@/lib/useUnsavedGuard";
 
 const POLL_MS = 5 * 60 * 1000;
 /** Matches the deploy's prune of old web files (`find … -mtime +2 -delete`). */
@@ -236,6 +238,13 @@ export function UpdateWatcher() {
   const [countdown, setCountdown] = useState<number | null>(null);
   const pathname = usePathname();
   const firstPath = useRef(true);
+  const typing = useRef<ReturnType<typeof watchTyping> | null>(null);
+
+  useEffect(() => {
+    const watch = watchTyping();
+    typing.current = watch;
+    return watch.stop;
+  }, []);
 
   useEffect(() => {
     if (firstPath.current) {
@@ -244,7 +253,9 @@ export function UpdateWatcher() {
     }
     let cancelled = false;
     void serverBuild().then((server) => {
-      if (!cancelled && server && isNewerBuild(server)) void reloadFresh(`nav:${server.commit}`);
+      if (cancelled || !server || !isNewerBuild(server)) return;
+      if (hasOpenDrafts() || typing.current?.typed()) setNewer(server);
+      else void reloadFresh(`nav:${server.commit}`);
     });
     return () => {
       cancelled = true;

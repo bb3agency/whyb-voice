@@ -8,6 +8,7 @@ rings at once, and every booked call still meets `check_dispatch` when it falls 
 
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import time, timedelta
 from typing import Any
@@ -40,22 +41,66 @@ async def _with_plan(plan: LeadCallPlan, **call: Any) -> tuple[uuid.UUID, Any]:
     return uuid.UUID(str(tenant_id)), webhook_id
 
 
-def test_a_business_with_no_plan_starts_from_its_own_opening_hours() -> None:
+async def _opening(tenant_id: uuid.UUID, hours: dict[str, Any] | None) -> LeadCallPlan:
+    """The plan of a business that saved none, with these opening hours in its profile."""
+    async with tenant_session(tenant_id) as session:
+        await session.execute(text("DELETE FROM business_profiles"))
+        if hours is not None:
+            await session.execute(
+                text(
+                    "INSERT INTO business_profiles (id, tenant_id, hours) "
+                    "VALUES (gen_random_uuid(), :t, CAST(:h AS jsonb))"
+                ),
+                {"t": tenant_id, "h": json.dumps(hours)},
+            )
+    async with tenant_session(tenant_id) as session:
+        return await lead_policy.load_plan(session)
+
+
+async def test_a_business_with_no_plan_starts_from_its_own_opening_hours() -> None:
     """FAILS IF: a business that never opened Sources and hours has new leads rung every day
     09:00-21:00 whatever its profile says, so a shop shut on Sunday is called on Sunday."""
-    hours = {
-        "mon": {"opens": "10:00", "closes": "19:00"},
-        "tue": {"opens": "10:00", "closes": "20:30"},
-        "sun": None,
-    }
-    plan = lead_policy.plan_from_hours(hours)
-    assert "sun" not in plan.days and "wed" in plan.days
+    tenant_id = uuid.UUID(str((await _tenant_with_ingest())[0]))
+    plan = await _opening(
+        tenant_id,
+        {
+            "mon": {"opens": "10:00", "closes": "19:00"},
+            "tue": {"opens": "10:00", "closes": "20:30"},
+            "thu": {"opens": "18:00", "closes": "02:00"},
+            "sun": None,
+        },
+    )
+    assert plan.days == ("mon", "tue", "wed", "thu", "fri", "sat")
     assert (plan.hours_start, plan.hours_end) == (time(10, 0), time(20, 30))
-    late = lead_policy.plan_from_hours({"fri": {"opens": "08:00", "closes": "23:00"}})
+    late = await _opening(tenant_id, {"fri": {"opens": "08:00", "closes": "23:00"}})
     assert (late.hours_start, late.hours_end) == lead_policy.DEFAULT_WINDOW
-    assert lead_policy.plan_from_hours(None) == lead_policy.DEFAULT_PLAN
+    assert late.days == lead_policy.WEEKDAYS
+    night = await _opening(tenant_id, {"fri": {"opens": "21:30", "closes": "23:00"}})
+    assert (night.hours_start, night.hours_end) == lead_policy.DEFAULT_WINDOW
+    assert await _opening(tenant_id, None) == lead_policy.DEFAULT_PLAN
+    assert await _opening(tenant_id, {}) == lead_policy.DEFAULT_PLAN
     every_day_shut = dict.fromkeys(("mon", "tue", "wed", "thu", "fri", "sat", "sun"))
-    assert lead_policy.plan_from_hours(every_day_shut) == lead_policy.DEFAULT_PLAN
+    assert await _opening(tenant_id, every_day_shut) == lead_policy.DEFAULT_PLAN
+
+
+async def test_saving_only_the_call_back_settings_keeps_the_opening_hours() -> None:
+    tenant_id = uuid.UUID(str((await _tenant_with_ingest())[0]))
+    before = await _opening(tenant_id, {"mon": {"opens": "10:00", "closes": "18:00"}, "sun": None})
+    async with tenant_session(tenant_id) as session:
+        await lead_policy.save_callback_policy(
+            session,
+            tenant_id=tenant_id,
+            policy=lead_policy.CallbackPolicy(grace_minutes=60, default_days=2),
+            user_id=None,
+        )
+    async with tenant_session(tenant_id) as session:
+        after = await lead_policy.load_plan(session)
+    assert (after.hours_start, after.hours_end) == (time(10), time(18)) and "sun" not in after.days
+    assert (after.hours_start, after.hours_end, after.days) == (
+        before.hours_start,
+        before.hours_end,
+        before.days,
+    )
 
 
 async def _held(tenant_id: uuid.UUID) -> int:

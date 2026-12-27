@@ -100,6 +100,24 @@ describe("the rows of the billing Overview", () => {
     expect(screen.getByRole("button", { name: "Save limit" })).toBeTruthy();
   });
 
+  it("keeps the other limit as it stands now, not as this tab last read it", async () => {
+    let held = CAPS;
+    const rendered = await renderBillingHub(
+      routes({ "/v1/billing/caps": () => held, "PUT /v1/billing/caps": () => held }),
+    );
+    const { button } = await row("Spending limit");
+    fireEvent.click(button);
+    fireEvent.click(await screen.findByRole("button", { name: "Change: Spend a month" }));
+    // Another tab sets the minutes meanwhile.
+    held = { ...CAPS, client_cap_minutes: 900 };
+    fireEvent.change(screen.getByRole("textbox", { name: /Spend a month/ }), { target: { value: "20000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save limit" }));
+    await waitFor(() => {
+      const sent = rendered.calls.find((call) => call.method === "PUT");
+      expect(JSON.parse(sent?.body ?? "{}")).toEqual({ cap_minutes: 900, cap_spend_inr: "20000.00" });
+    });
+  });
+
   it("warns that a limit of exactly what is used, 0 in a new month too, stops the calls", async () => {
     await renderBillingHub(routes({ "/v1/billing/caps": { ...CAPS, spend_used_inr: "0.0000", minutes_used: "0" } }));
     const { button } = await row("Spending limit");
