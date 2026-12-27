@@ -537,6 +537,8 @@ class Thinking(GoogleLLMService):
         self._asking: Asking | None = None
         self._stores_prompt = stores_prompt
         self._store: PromptStore | None = None
+        #: The first request for the answer in hand named what the store holds.
+        self._named_store = False
 
     async def store_prompt(self, context: LLMContext) -> None:
         """Has Google hold the instructions and the tools of `context` for this call, where the
@@ -618,7 +620,14 @@ class Thinking(GoogleLLMService):
         (`gemini_turns`)."""
         self.asked_at = time.monotonic()
         self._answered_by = self._plan.model
-        asking = self._asking = Asking(lambda model: self.ask(context, model), self._plan)
+        self._named_store, asked = False, 0
+
+        async def ask(model: str) -> Any:
+            nonlocal asked
+            asked += 1
+            return await self.ask(context, model, whole=asked > 1)
+
+        asking = self._asking = Asking(ask, self._plan)
         try:
             async for chunk in asking.answer():
                 if asking.speaks is not None:
@@ -626,6 +635,8 @@ class Thinking(GoogleLLMService):
                 yield chunk
         finally:
             self._count_given_up(asking)
+            if self._store is not None and self._named_store and asking.second_speaks:
+                self._store.passed_over()
 
     def _clocked(self, context: LLMContext) -> LLMContext:
         """The conversation with the time now in front of the caller's last words, on a copy
@@ -635,8 +646,9 @@ class Thinking(GoogleLLMService):
         line = told(clock_line(datetime.now(UTC), booked_for=booked))
         return LLMContext(with_clock(context.messages, line), context.tools, context.tool_choice)
 
-    async def ask(self, context: LLMContext, model: str) -> Any:
-        """Pipecat's `_stream_content`, of whichever of the two models."""
+    async def ask(self, context: LLMContext, model: str, *, whole: bool = False) -> Any:
+        """Pipecat's `_stream_content`, of whichever of the two models. `whole`: naming nothing
+        that Google holds."""
         context = self._clocked(context)
         held: Any = self._settings
         wanted = await self.get_llm_adapter().get_llm_invocation_params(
@@ -652,9 +664,10 @@ class Thinking(GoogleLLMService):
             if (least := _thinking_default(model)[0]) is not None:
                 config["thinking_config"] = least
         contents: Any = wanted["messages"]
-        shorter = config if self._store is None else self._store.used_by(model, config)
+        shorter = config if self._store is None or whole else self._store.used_by(model, config)
         if self._store is None or shorter is config:
             return await self._asked(model, contents, config)
+        self._named_store = True
         return self._asked_shorter(self._store, model, contents, shorter, config)
 
     async def _asked_shorter(

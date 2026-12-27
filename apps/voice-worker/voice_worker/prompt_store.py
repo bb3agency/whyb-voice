@@ -11,7 +11,9 @@ an explicit cache". A conversation that has grown long is therefore cheaper with
 (`_WORTH_IT_UNTIL`). Both sentences: aistudio.google.com/docs/caching, read 27 Dec 2026.
 
 NOTHING HERE MAY COST A CALL ANYTHING BUT MONEY. It is made while the opening plays, no reply waits
-for it, and whatever goes wrong the request is sent whole, as it always was.
+for it, and whatever goes wrong the request is sent whole, as it always was. The second request for
+one answer (`gemini_turns.Asking`) is always whole: one that named the same thing would be as slow
+or fail alike, and two replies lost so end a call.
 """
 
 from __future__ import annotations
@@ -34,6 +36,9 @@ _MADE_WITHIN_S: Final = 10.0
 #: Tokens of conversation beside it. Google's own recognition left about 3,000 of each request to
 #: be charged in full on the calls measured, so past that it is the cheaper of the two again.
 _WORTH_IT_UNTIL: Final = 3_000
+#: So many answers that came from the whole request, because the one naming what is held failed or
+#: was slower, and it is left. One is chance: a tenth of all answers are slow.
+_PASSED_OVER_MOST: Final = 2
 #: An hour's rent of a token over the price of reading one ($1.00 and $0.25 a million for the model
 #: calls run on, aistudio.google.com/docs/pricing, 27 Dec 2026). The bill has no unit for rent, so
 #: it is counted as the tokens it would buy.
@@ -52,6 +57,7 @@ class PromptStore:
         self._until = 0.0
         self._work: asyncio.Task[None] | None = None
         self._closed = False
+        self._passed_over = 0
 
     def hold(self, config: dict[str, Any]) -> None:
         """Begins to; nothing waits for it."""
@@ -79,6 +85,12 @@ class PromptStore:
         """How long the last request was, all of it."""
         if self._name is not None and asked - self._tokens > _WORTH_IT_UNTIL:
             self.give_up("conversation_long")
+
+    def passed_over(self) -> None:
+        """A request that named what is held was made, and the whole one beside it spoke."""
+        self._passed_over += 1
+        if self._passed_over >= _PASSED_OVER_MOST:
+            self.give_up("passed_over")
 
     def give_up(self, why: str) -> None:
         name = self._name
