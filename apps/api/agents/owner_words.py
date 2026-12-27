@@ -269,6 +269,12 @@ def _window(match: re.Match[str]) -> tuple[time, time] | None:
     return start, end
 
 
+def stated_windows(text: str) -> list[tuple[time, time]]:
+    """Every "from this time to that" in `text`, whatever it is about."""
+    read = (_window(match) for match in _WINDOW.finditer(text))
+    return [window for window in read if window is not None]
+
+
 def calling_window(text: str) -> tuple[time, time] | None:
     """The calling window the description gives ("Call only between 9am and 6pm"), or None:
     read only from a sentence about placing calls, and only when it gives one window."""
@@ -298,5 +304,6 @@ __all__ = [
     "sentences",
     "stated_facts",
     "stated_rules",
+    "stated_windows",
     "tells_about_it",
 ]
