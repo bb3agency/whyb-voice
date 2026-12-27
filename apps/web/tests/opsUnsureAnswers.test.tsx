@@ -165,6 +165,7 @@ describe("the big red switch", () => {
 
 describe("an engine switch", () => {
   const routes = (over: Routes): Routes => ({
+    [ADMIN_ME_PATH]: SUPERADMIN,
     [`${SWITCH}/numbers`]: SWITCH_NUMBERS,
     [`${SWITCH}/preview?to=pipecat`]: SWITCH_PREVIEW,
     ...over,
