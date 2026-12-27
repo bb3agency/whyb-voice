@@ -501,9 +501,42 @@ def without_courtesies(said: str) -> str:
     )
 
 
+def _english_phrases() -> dict[tuple[str, ...], str]:
+    return {
+        tuple(_words(written)): english
+        for rows in table("turn_checks.english_in_letters").values()
+        for written, english in rows
+    }
+
+
+_ENGLISH_IN_LETTERS: Final = _Live(_english_phrases)
+_ENGLISH_PHRASE_WORDS: Final = 3
+
+
+def in_english(said: str) -> str:
+    """`said` in English letters where it is nothing but everyday English written in the call's own,
+    as the recogniser does ("not interested", "one minute, sir"), so that the English words listened
+    for are found in it; else as it is. Never half a line: a word lent to a sentence in the caller's
+    language is a word of that language there."""
+    known, words, out, english = _ENGLISH_IN_LETTERS(), _words(said), list[str](), False
+    while words:
+        for size in range(min(_ENGLISH_PHRASE_WORDS, len(words)), 0, -1):
+            found = known.get(tuple(words[:size]))
+            if found is not None:
+                out.append(found)
+                words, english = words[size:], True
+                break
+        else:
+            if words[0] not in _COURTESIES():
+                return said
+            out.append(words.pop(0))
+    return " ".join(out) + ("?" if said.rstrip().endswith("?") else "") if english else said
+
+
 def _found(pattern: _LivePattern, said: str) -> bool:
     """`pattern` is in `said` as it was said or without its words of respect, which a pattern for
     the end of a line, or for a whole one, would otherwise stop at ("that will do, sir")."""
+    said = in_english(said)
     return any(pattern.search(each) is not None for each in (said, without_courtesies(said)))
 
 
@@ -1426,6 +1459,7 @@ def asks_yes_or_no(said: str) -> bool:
 
 def says_no(said: str) -> bool:
     """Whether a line turns something down or says that it is not so."""
+    said = in_english(said)
     return any(pattern.search(said) for pattern in (_NOT_THAT, _CALLER_NOT, _EN_NEGATION))
 
 
@@ -1534,6 +1568,7 @@ def _asks_by_word(said: str) -> bool:
 def asks_question(said: str) -> bool:
     """Whether a line asks something: the one question test for the turn checks and the
     knowledge-gap detector (`insights.detection.caller_asked`)."""
+    said = in_english(said)
     if "?" in said or _WIDE_QUESTION in said:
         return True
     if _asks_by_word(said):
@@ -1561,7 +1596,7 @@ _CALLER_SIGNS_OFF: Final = _LivePattern(
 
 def asks_to_repeat(said: str) -> bool:
     """Whether a caller line asks to hear the agent's last words again."""
-    return bool(_ASKS_REPEAT.search(said))
+    return bool(_ASKS_REPEAT.search(in_english(said)))
 
 
 def caller_signs_off(said: str) -> bool:
@@ -3560,6 +3595,7 @@ __all__ = [
     "formal_swaps",
     "gives_action",
     "greeted_midway",
+    "in_english",
     "is_question",
     "looks_something_up",
     "names_an_hour",

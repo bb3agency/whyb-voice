@@ -159,6 +159,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared import call_words
+from whyb_shared.turn_checks import in_english
 
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.service import add_to_dnc
@@ -373,6 +374,8 @@ def detect_opt_out(turns: Sequence[SpokenTurn]) -> OptOutSignal | None:
         normalized = normalize_utterance(turn.text)
         if not normalized:
             continue
+        # "Don't call me" on a call in Telugu is written in Telugu letters.
+        normalized = normalize_utterance(in_english(normalized))
         for rule, language, pattern in _COMPILED():
             found = pattern.search(normalized)
             if found is None:

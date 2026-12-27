@@ -467,7 +467,7 @@ def _unfinished(talk: _Talk) -> bool:
     """The caller's last words do not close the call. Told from the words that do, and not from a
     list of worries: one that nobody wrote down ("you have put some fee on it, haven't you")
     was answered with a goodbye on the first real call."""
-    said = talk.said
+    said = checks.in_english(talk.said)
     if not said.strip() or checks.says_goodbye(said) or talk.leaving is not None:
         return False
     if no_more_calls(said) or checks.may_end_on(said):

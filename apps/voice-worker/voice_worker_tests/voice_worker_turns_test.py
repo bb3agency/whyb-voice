@@ -53,6 +53,8 @@ def rules(**over: object) -> CallerWords:
         ("Haan ji, madam.", True),
         ("హా సార్", True),
         ("जी सर", True),
+        ("యెస్ సార్", True),
+        ("राइट", True),
         ("sir", False),
         ("haan sir but how much", False),
         ("haan but how much", False),
@@ -100,6 +102,7 @@ def test_the_agents_own_voice_is_told_from_the_caller_choosing() -> None:
 def test_a_word_that_stops_the_agent_is_short() -> None:
     assert rules().asks_to_stop("ఆగండి") and rules().asks_to_stop("wait wait")
     assert rules().asks_to_stop("one more, wait sir")
+    assert rules().asks_to_stop("వెయిట్ వెయిట్"), "English in the letters of the call"
     assert not rules().asks_to_stop("I can wait until Monday for it")
 
 

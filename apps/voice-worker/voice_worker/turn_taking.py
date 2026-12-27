@@ -27,7 +27,13 @@ from pipecat.frames.frames import (
 )
 from pipecat.turns.user_stop import BaseUserTurnStopStrategy, NormalizedMatch
 from whyb_shared.indian_mobile import MOBILE_LEADING_DIGITS
-from whyb_shared.turn_checks import asks_question, courtesies, says_no, without_courtesies
+from whyb_shared.turn_checks import (
+    asks_question,
+    courtesies,
+    in_english,
+    says_no,
+    without_courtesies,
+)
 from whyb_shared.voice_session import TurnTaking
 
 _MOBILE_DIGITS: Final = 10
@@ -113,7 +119,7 @@ class CallerWords:
             self._number_question = re.compile("(?!)")
 
     def only_listening(self, text: str) -> bool:
-        words = plain_words(text)
+        words = plain_words(in_english(text))
         return self._listening_or_polite.cover(words) and self._listening.within(words)
 
     def wants_answer(self, text: str, agent: str) -> bool:
@@ -122,7 +128,7 @@ class CallerWords:
         return (asks_question(text) or says_no(text)) and not self.repeats(text, agent)
 
     def asks_to_stop(self, text: str) -> bool:
-        words = plain_words(without_courtesies(text))
+        words = plain_words(without_courtesies(in_english(text)))
         return len(words) <= _STOP_WORDS and self._stop.within(words)
 
     def repeats(self, text: str, agent: str) -> bool:

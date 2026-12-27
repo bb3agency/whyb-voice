@@ -68,7 +68,7 @@ _PHRASES: Final = call_words.Live(_phrases)
 
 def moment_of(said: str) -> Moment | None:
     """Which moment `said` is, when it is nothing else; the last one, when it is several."""
-    said = checks.without_courtesies(said)
+    said = checks.without_courtesies(checks.in_english(said))
     if not checks._words(said):
         return None
     words = checks._words(_past_greetings(said))
@@ -105,7 +105,7 @@ _CONFUSED: Final = call_words.LivePattern(
 
 def is_confused(said: str) -> bool:
     """The caller says they did not understand."""
-    return _CONFUSED.search(said) is not None
+    return _CONFUSED.search(checks.in_english(said)) is not None
 
 
 #: "Who are you?" and "why did you call?" are the checks' own words for it (`turn_checks`).
@@ -120,7 +120,7 @@ _ASKS_WHY: Final = call_words.LivePattern(
 def asks_who_or_why(said: str) -> bool:
     """The caller asks who is calling, why, what this is or what use it is to them, and asks or
     requests nothing beside it. In English, Telugu and Hindi; never told in another language."""
-    parts = checks.sentences(said)
+    parts = checks.sentences(checks.in_english(said))
     about = [bool(checks._ASKS_WHO.search(p) or _ASKS_WHY.search(p)) for p in parts]
     beside = [p for p, is_it in zip(parts, about, strict=True) if not is_it]
     return any(about) and not (
@@ -138,7 +138,7 @@ _LETS_GO: Final = call_words.LivePattern(
 
 def lets_go(said: str) -> bool:
     """The caller does not want what is offered, or wants the call cut."""
-    return _LETS_GO.search(said) is not None
+    return _LETS_GO.search(checks.in_english(said)) is not None
 
 
 def _pattern(name: str, *, english: bool = True) -> call_words.LivePattern:
@@ -163,7 +163,9 @@ _LATIN_WORD: Final = re.compile(r"[A-Za-z]+")
 def in_letters(said: str) -> str:
     """`said` with the words about calls in the letters of the rest of it. The recogniser writes
     "call" in English letters inside a Telugu sentence as often as not, and the word lists of a
-    language are in its own."""
+    language are in its own. A line that is English in those letters is given in English ones."""
+    if (english := checks.in_english(said)) != said:
+        return english
     script = script_of(said)
     words = _IN_LETTERS().get(script) if script != LATIN else None
     if not words:
@@ -176,7 +178,7 @@ _CANNOT_HEAR: Final = _pattern("cannot_hear")
 
 def cannot_hear(said: str) -> bool:
     """The caller says that they do not hear the agent."""
-    return _CANNOT_HEAR.search(said) is not None
+    return _CANNOT_HEAR.search(checks.in_english(said)) is not None
 
 
 #: How a call is over for the caller: a goodbye, "cut it", or "I will call you myself".
