@@ -1064,6 +1064,15 @@ async def _mark_words(tenant_id: UUID, *, clean_to: datetime, whole_on: date | N
         log.warning("retention_words_mark_unwritable", extra={"error": type(exc).__name__})
 
 
+async def forget_words_marks() -> int:
+    """Have the next nights look through every client whole; how many marks there were. For a
+    database put back from a backup (`scripts/after_restore`): words emptied since are back in it,
+    and the marks, which are not in the database, say they are gone."""
+    redis = get_redis()
+    keys = [key async for key in redis.scan_iter(match=_WORDS_MARK_KEY.format(tenant="*"))]
+    return int(await redis.delete(*keys)) if keys else 0
+
+
 async def apply_retention(ctx: dict[str, Any]) -> str:
     """Nightly. Sweeps the tenants that can hold data, under each one's own policies.
 
@@ -5587,6 +5596,7 @@ __all__ = [
     "apply_retention",
     "execute_deletion_request",
     "execute_tenant_erasure",
+    "forget_words_marks",
     "prune_reliability_tables",
     "sweep_tenant",
     "sweep_tenants",

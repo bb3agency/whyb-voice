@@ -14,11 +14,12 @@ from apps.api.compliance.deletion import DELETION_JOB, request_erasure
 from apps.api.core.loadshed import get_platform_status, set_platform_status
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.workers.retention import execute_deletion_request
+from apps.workers.retention import execute_deletion_request, sweep_tenants
 from scripts import after_restore
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from tests.campaigns_test import _tenant
+from tests.retention_scale_test import _call, _org
 
 ERASED = "+919812300001"
 STILL_OPEN = "+919812300002"
@@ -186,6 +187,40 @@ async def test_a_restore_does_not_bring_back_who_was_erased_or_said_stop(
 
     said = await after_restore.run(reader, apply=True)
     assert (said.do_not_call, said.consent, said.certificates, said.erasures_filed) == (0, 0, 0, 0)
+
+
+async def test_words_a_restore_brought_back_are_emptied_the_next_night(
+    kept: tuple[AsyncEngine, AsyncEngine, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The note that a client's old calls are empty is not in the database, so a restore leaves it
+    standing beside the words it brought back."""
+    owner, reader, schema = kept
+    async with owner.begin() as conn:
+        await conn.execute(text(f"CREATE SCHEMA {schema}"))
+        for table in READ:
+            await conn.execute(text(f"CREATE TABLE {schema}.{table} (LIKE public.{table})"))
+        await conn.execute(text(f"GRANT USAGE ON SCHEMA {schema} TO whyb_app"))
+        await conn.execute(text(f"GRANT SELECT ON ALL TABLES IN SCHEMA {schema} TO whyb_app"))
+    tenant_id, agent_id = await _org()
+    call_id = await _call(tenant_id, agent_id, days_ago=500)
+    assert (await sweep_tenants([tenant_id]))["transcripts"] == 1
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE transcript_turns SET text = 'words again' WHERE call_id = :c"),
+            {"c": call_id},
+        )
+    assert (await sweep_tenants([tenant_id]))["transcripts"] == 0
+
+    await after_restore.run(reader, apply=False)
+    assert (await sweep_tenants([tenant_id]))["transcripts"] == 0, "looking changes nothing"
+    assert (await after_restore.run(reader, apply=True)).looked_through
+    assert (await sweep_tenants([tenant_id]))["transcripts"] == 1
+
+    async def _down() -> int:
+        raise ConnectionError("no store")
+
+    monkeypatch.setattr(after_restore, "forget_words_marks", _down)
+    assert (await after_restore.run(reader, apply=True)).looked_through is None
 
 
 def test_it_refuses_to_read_the_restored_database_as_the_kept_one(
