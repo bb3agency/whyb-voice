@@ -2041,6 +2041,8 @@ def _names_the_step(question: str, instruction: str) -> bool:
 
 #: A Telugu or Hindi word that ends a sentence as a polite request ("press", "open").
 _REQUEST_WORD: Final = _LivePattern(lambda: _extend("(?!)", "script_lint._PLAIN_ENDINGS"))
+#: The same ending on a verb that tells something ("it is ready, sir").
+_POLITE_STATEMENT: Final = _LivePattern(lambda: _say("turn_checks._POLITE_STATEMENT"))
 
 
 def _gives_action(clause: str) -> bool:
@@ -2049,7 +2051,8 @@ def _gives_action(clause: str) -> bool:
         return False
     if not has_indic_letters(clause):
         return tells_caller_to_act(clause)
-    return _REQUEST_WORD.fullmatch(_last_word(clause)) is not None
+    word = _last_word(clause)
+    return _REQUEST_WORD.fullmatch(word) is not None and _POLITE_STATEMENT.search(word) is None
 
 
 def asks_done_too_soon(reply: str) -> str | None:

@@ -83,5 +83,17 @@ async def test_a_number_shown_in_an_old_transcript_is_hidden_once(
     assert rest == [ordinary, emptied]
 
 
+async def test_a_number_given_over_two_lines_is_hidden_and_stays_hidden() -> None:
+    tenant, call = await _a_call(
+        [("my number is 98765", "my number is 98765", None), ("43210", "43210", None)]
+    )
+    assert await reredact_transcripts.run(apply=True, only_tenant=tenant) == 2
+    assert await reredact_transcripts.run(apply=True, only_tenant=tenant) == 0
+    assert [shown for _said, shown, _english in await _lines(tenant, call)] == [
+        "my number is [redacted]",
+        "[phone ••10]",
+    ]
+
+
 def test_the_command_reads_only_unless_told() -> None:
     assert reredact_transcripts.build_parser().parse_args([]).apply is False

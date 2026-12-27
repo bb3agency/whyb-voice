@@ -2938,6 +2938,8 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "speech-habits",
         "Chance a proven repair may be luck",
         "A repair goes in only when luck explains the replay this rarely.",
+        details="One already in comes out as harmful when luck explains the rise less than twice "
+        "this often.",
     ),
     "speech_heal_platform_agents": _m(
         "healer",

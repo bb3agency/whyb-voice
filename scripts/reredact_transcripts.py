@@ -20,21 +20,28 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-from typing import Final
+from collections.abc import Sequence
+from itertools import groupby
+from typing import Any, Final
 from uuid import UUID
 
 from apps.api.db.session import tenant_session
 from apps.workers.pipeline import callable_tenants
-from apps.workers.redaction import redact
+from apps.workers.redaction import redact_turns
 from apps.workers.retention import REDACTED_MARK
-from sqlalchemy import text
+from sqlalchemy import Row, text
+from sqlalchemy.ext.asyncio import AsyncSession
 
-#: Lines read and rewritten in one transaction.
-BATCH: Final = 500
+#: Calls read and rewritten in one transaction. Whole calls: a number given over two turns is a
+#: number in neither, and reading them apart would show again what the call's filing hid.
+BATCH: Final = 50
 
-_PAGE_SQL: Final = (
-    "SELECT id, text, text_redacted, text_en FROM transcript_turns "
-    "WHERE tenant_id = :tid AND id > :after AND text <> :mark ORDER BY id LIMIT :batch"
+_CALLS_SQL: Final = (
+    "SELECT id FROM calls WHERE tenant_id = :tid AND id > :after ORDER BY id LIMIT :batch"
+)
+_LINES_SQL: Final = (
+    "SELECT call_id, id, speaker, text, text_redacted, text_en FROM transcript_turns "
+    "WHERE tenant_id = :tid AND call_id = ANY(:calls) AND text <> :mark ORDER BY call_id, idx"
 )
 #: The text read is in the predicate, so a line refiled or erased meanwhile is left alone.
 _WRITE_SQL: Final = (
@@ -48,32 +55,43 @@ async def reredact_tenant(tenant_id: UUID, *, apply: bool) -> int:
     after, changed = UUID(int=0), 0
     while True:
         async with tenant_session(tenant_id) as session:
-            rows = (
-                await session.execute(
-                    text(_PAGE_SQL),
-                    {"tid": tenant_id, "after": after, "mark": REDACTED_MARK, "batch": BATCH},
+            calls = (
+                await session.scalars(
+                    text(_CALLS_SQL), {"tid": tenant_id, "after": after, "batch": BATCH}
                 )
             ).all()
-            for turn_id, said, shown, english in rows:
-                new_shown = redact(said).text
-                new_english = redact(english).text if english else english
-                if (new_shown, new_english) == (shown, english):
-                    continue
-                changed += 1
-                if apply:
-                    await session.execute(
-                        text(_WRITE_SQL),
-                        {
-                            "shown": new_shown,
-                            "english": new_english,
-                            "id": turn_id,
-                            "tid": tenant_id,
-                            "was": said,
-                        },
-                    )
-        if len(rows) < BATCH:
+            rows = (
+                await session.execute(
+                    text(_LINES_SQL),
+                    {"tid": tenant_id, "calls": list(calls), "mark": REDACTED_MARK},
+                )
+            ).all()
+            for _call, lines in groupby(rows, key=lambda row: row[0]):
+                changed += await _reredact_call(session, tenant_id, list(lines), apply=apply)
+        if len(calls) < BATCH:
             return changed
-        after = UUID(str(rows[-1][0]))
+        after = UUID(str(calls[-1]))
+
+
+async def _reredact_call(
+    session: AsyncSession, tenant_id: UUID, lines: Sequence[Row[Any]], *, apply: bool
+) -> int:
+    shown = redact_turns([(line[2], line[3]) for line in lines])
+    # A missing English line keeps its place, so the turns on either side stay neighbours.
+    english = redact_turns([(line[2], line[5] or "") for line in lines])
+    changed = 0
+    for line, new_shown, new_english in zip(lines, shown, english, strict=True):
+        _call, turn_id, _speaker, said, old_shown, old_english = line
+        to = (new_shown.text, new_english.text if old_english else old_english)
+        if to == (old_shown, old_english):
+            continue
+        changed += 1
+        if apply:
+            await session.execute(
+                text(_WRITE_SQL),
+                {"shown": to[0], "english": to[1], "id": turn_id, "tid": tenant_id, "was": said},
+            )
+    return changed
 
 
 async def run(*, apply: bool, only_tenant: UUID | None) -> int:

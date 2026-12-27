@@ -281,7 +281,7 @@ from apps.workers.moments import (
     prompt_line_turns,
 )
 from apps.workers.reading_truth import CALLED_OFF_SQL
-from apps.workers.redaction import redact
+from apps.workers.redaction import redact, redact_turns
 from apps.workers.set_aside import set_aside, set_aside_ids
 from apps.workers.storage import (
     RecordingNotReadyError,
@@ -1653,8 +1653,10 @@ async def _knowledge_gaps_stage(
     recomputes the aggregate (`apps/api/insights/service.py`), and queues the job that names the
     topics from the business's context (`workers/gap_topics.py`)."""
     redacted_turns = [
-        gap_detection.RedactedTurn(speaker=turn.speaker, text=redact(turn.text).text)
-        for turn in transcript
+        gap_detection.RedactedTurn(speaker=turn.speaker, text=redacted.text)
+        for turn, redacted in zip(
+            transcript, redact_turns([(t.speaker, t.text) for t in transcript]), strict=True
+        )
     ]
     raised, unanswered = await _left_unanswered(tenant_id, call_id, transcript)
     with span("pipeline.knowledge_gaps", call_id=str(call_id), agent_id=str(agent_id)) as stage:
@@ -2590,6 +2592,7 @@ async def _extract_stage(
                 schema_version=schema_version,
                 moments=moments,
                 model=extraction_model,
+                new_words=None if reused else booked,
             )
         if extraction.unlisted and not reused:
             # The second caller asking for something no choice fits brings it to the owner
@@ -2987,8 +2990,9 @@ async def _persist_transcript(tenant_id: UUID, call_id: UUID, snapshot: Executio
                 },
             )
         )
-        for turn in snapshot.transcript:
-            redacted = redact(turn.text)
+        # The whole call at once: a number given over two turns is no number in either.
+        read = redact_turns([(turn.speaker, turn.text) for turn in snapshot.transcript])
+        for turn, redacted in zip(snapshot.transcript, read, strict=True):
             now_held[turn.idx] = redacted.text
             await session.execute(
                 text(
@@ -3085,6 +3089,21 @@ def extractor_transcript(turns: Sequence[TranscriptTurn]) -> str:
     )
 
 
+def opt_out_subject(
+    direction: str, from_e164: str | None, to_e164: str | None, *, caller_id_hidden: bool
+) -> str | None:
+    """Whose number an opt-out said on a call is about, or None when it cannot be told.
+
+    A forwarded call that showed the business's own number (D-746, marked by STEP 1e) cannot:
+    suppressing that would put the business on its own list and leave the caller, who did ask,
+    dialable. Nor can a number that cannot be keyed: handed on, the writer refuses it, and that
+    refusal ended the whole pipeline."""
+    if direction == "inbound" and caller_id_hidden:
+        return None
+    subject = from_e164 if direction == "inbound" else to_e164
+    return normalize_phone(subject) if subject else None
+
+
 async def _maybe_record_opt_out(
     tenant_id: UUID,
     call_id: UUID,
@@ -3111,22 +3130,13 @@ async def _maybe_record_opt_out(
     """
     if signal is None:
         return "none"
-    subject = snapshot.from_e164 if snapshot.direction == "inbound" else snapshot.to_e164
-    if subject and snapshot.direction == "inbound":
-        # A forwarded call that showed the business's own number (D-746, marked by STEP 1e):
-        # suppressing it would put the business on its own list and leave the caller, who
-        # did ask, dialable. It is the unattributable case.
-        async with tenant_session(tenant_id) as session:
-            hidden = (
-                await session.execute(
-                    text("SELECT caller_id_hidden FROM calls WHERE id = :cid"), {"cid": call_id}
-                )
-            ).scalar()
-        if hidden:
-            subject = None
-    # A number that cannot be keyed is the same case. Handed on, the writer refuses it, and
-    # that refusal ended the whole pipeline: no lead, no minutes, no CRM event for the call.
-    subject = normalize_phone(subject) if subject else None
+    async with tenant_session(tenant_id) as session:
+        hidden = await session.scalar(
+            text("SELECT caller_id_hidden FROM calls WHERE id = :cid"), {"cid": call_id}
+        )
+    subject = opt_out_subject(
+        snapshot.direction, snapshot.from_e164, snapshot.to_e164, caller_id_hidden=bool(hidden)
+    )
     if subject is None:
         # A completed call whose other end we cannot key. Loud, because the caller DID
         # ask and this is the one failure on this path that leaves them dialable.
@@ -3499,6 +3509,7 @@ async def _persist_extraction(
     schema_version: int,
     moments: list[dict[str, Any]] | None = None,
     model: str | None = None,
+    new_words: reading_truth.BookedFacts | None = None,
 ) -> None:
     """One call has ONE extraction, however many times the pipeline runs.
 
@@ -3520,6 +3531,11 @@ async def _persist_extraction(
     which is "nobody has looked at this call" and is distinct from `[]`, "we looked and it
     had none": every row written before the column existed is the former, and a caller
     that cannot compute markers must not claim it found none.
+
+    `new_words` is given for a reading the model has just made, with what the call booked: its
+    summary, headline and next step are then stored in this transaction too, held to those facts.
+    STEP 3d settles them, but a run killed before it is followed by one that reuses this row, and
+    the words stored nowhere were lost for good ("could not be written").
     """
     async with tenant_session(tenant_id) as session:
         await session.execute(
@@ -3569,11 +3585,30 @@ async def _persist_extraction(
                 "said": _json(extraction.said) if extraction.said else None,
             },
         )
-        # The summary and the outcome are NOT written here: the summary has a second
-        # source (the engine's own, STEP 3d) and the outcome is derived from facts this
-        # pass does not hold (STEP 3e).
+        # The outcome is NOT written here: it is derived from facts this pass does not hold
+        # (STEP 3e). Nor is the summary settled here: it has a second source (the engine's
+        # own, STEP 3d).
         _hint, sentiment = _call_reading(extraction)
         answered = model_answered(extraction)
+        if new_words is not None and answered:
+            summary = reading_truth.checked(extraction.summary, new_words).strip()
+            headline = reading_truth.checked_headline(extraction.headline, new_words)
+            step = reading_truth.checked_next_step(extraction.next_step or None, new_words)
+            await session.execute(
+                text(
+                    "UPDATE calls SET summary = COALESCE(:summary, summary), "
+                    "summary_source = CASE WHEN CAST(:summary AS text) IS NULL "
+                    "THEN summary_source ELSE 'extraction' END, headline = :headline, "
+                    "next_step = :step WHERE id = :id AND tenant_id = :tid"
+                ),
+                {
+                    "summary": summary or None,
+                    "headline": clip_headline(redact(headline).text) if headline else None,
+                    "step": redact(step).text[:300] if step else None,
+                    "id": call_id,
+                    "tid": tenant_id,
+                },
+            )
         await session.execute(
             text(
                 "UPDATE calls SET sentiment = :sentiment, "
@@ -4127,8 +4162,10 @@ async def _record_business_outcome(
     tenant_id: UUID, call_id: UUID, outcomes: list[BusinessOutcome], *, learned: bool = True
 ) -> BusinessOutcome | None:
     """STEP 3e, second half: write `calls.business_outcome` and its label from the stored
-    model choice. A key the job no longer offers (the owner removed it before a re-drive)
-    leaves what the call already says alone, so a past call keeps its label.
+    model choice. A key the job no longer offers (the owner removed it, or the job's first
+    draft replaced the starting set, before a re-drive) leaves what the call already says
+    alone and returns it: an empty answer here would tell the client's systems, through
+    `call.updated`, that a result the call still shows is gone.
 
     Not `learned` (the facts say the caller hung up early): no outcome and no goal reached,
     whatever the reading chose. A model reading a 28-second call where the caller only asked
@@ -4151,16 +4188,25 @@ async def _record_business_outcome(
         row = (
             await session.execute(
                 text(
-                    "SELECT ce.business_outcome FROM call_extractions ce "
+                    "SELECT ce.business_outcome, c.business_outcome, c.business_outcome_label "
+                    "FROM call_extractions ce "
+                    "JOIN calls c ON c.id = ce.call_id AND c.tenant_id = ce.tenant_id "
                     "WHERE ce.call_id = :cid AND ce.tenant_id = :tid"
                 ),
                 {"cid": call_id, "tid": tenant_id},
             )
         ).first()
-        key = row[0] if row is not None else None
+        key, held, held_label = row if row is not None else (None, None, None)
         chosen = next((o for o in outcomes if o.key == key), None)
         if key is not None and chosen is None:
-            return None
+            if not held or not held_label:
+                return None
+            listed = [o.model_dump() for o in outcomes]
+            return BusinessOutcome(
+                key=held,
+                label=held_label,
+                lead_status=call_outcomes.outcome_lead_move(listed, held) or "contacted",
+            )
         await session.execute(
             text(
                 "UPDATE calls SET business_outcome = :key, business_outcome_label = :label, "

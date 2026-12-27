@@ -42,6 +42,7 @@
       "సా"
     ],
     "turn_checks._HI_QUESTION": "^क्या\\s|\\sक्या$",
+    "turn_checks._POLITE_STATEMENT": "(?:ింద|ుంద|ఉంద|ాన|ామ|ార|ాయ|లేద)ండి$",
     "turn_checks._FILLER": [
       "a",
       "an",
@@ -3057,6 +3058,7 @@
     }
   },
   "notes": {
+    "turn_checks._POLITE_STATEMENT": "A Telugu statement with 'andi' joined to its verb: 'it is ready', 'we sent it'. It ends like a polite request ('please press it') and asks nothing of the person, so 'did it come?' after it is no check on a step. Heard, never spoken. Written by a machine (27 Dec 2026): it needs a native speaker's check.",
     "turn_checks._LETTER_NAMES": "The English letters as they are said in Telugu and Hindi letters ('బీ' for B, 'एच' for H). Four or more in a row in one reply is a word spelled letter by letter (apps/api/agents/turn_checks.py spelled_out, D-1088): on the call of 1 Dec 2026 the agent spelled a web address that way before the caller asked. A single English letter in English letters counts too, in code. Emptying it leaves only the English letters. NEEDS NATIVE REVIEW.",
     "turn_checks._SPELL_ASKED": "A caller asking to have a word spelled ('spell it', Telugu and Hindi 'letters'): after that, spelling letter by letter is the answer, not a fault (turn_checks spelled_out). Ignoring case. Emptying it counts every spelled word as a fault.",
     "draft_checks.GENERIC_WORDS": "Words many unrelated lead-detail labels share ('type', 'status', 'details'): sharing one says nothing about two details overlapping, and a label made only of them names nothing (apps/api/agents/draft_checks.py content_words and is_filler, read by every lead-detail draft and suggestion, the outcome draft and the stage names). Lower case, matched whole. Emptying it makes every word of a label count, so 'Customer details' is offered and 'Call outcome' beside 'Visit outcome' reads as one detail. English: labels are written for the owner in English.",

@@ -145,6 +145,21 @@ POST /v1/dnc/check
 changes the story in §5 — a call after that is a breach regardless of what the tenant
 did.
 
+### 4.1 A refusal an earlier release did not hear
+
+The words of a call are read once, when it ends. After a release that hears more ways of saying
+"never call me", the calls already on file are read again only by hand:
+
+```bash
+sudo -u whyb bash -lc 'cd /var/www/whyb && docker compose -p whyb -f compose.prod.yml exec -T workers python -m scripts.file_missed_optouts'
+```
+
+It counts, per client, the people who would be added, with the call each said it on, and changes
+nothing. Read some of the calls, then add `--apply` to file them as a call's own end does: the list
+entry, the evidence, the audit row and the event to the client's systems. `--tenant <id>` keeps to
+one client. People already listed, people the client took off by hand since, erased calls and closed
+accounts are left alone, and running it again adds nobody twice.
+
 ## 5. Reconstruct the timeline for the reply
 
 Everything that touched the suppression is in `audit_log` (INSERT-only, hash-chained):
