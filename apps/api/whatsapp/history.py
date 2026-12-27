@@ -53,7 +53,8 @@ class SentMessage:
 
 #: Each arm reads at most the page on its own, so a busy source cannot make the sort read the
 #: whole table. `delivered` and `link_sent` are the two action outcomes that put a message on
-#: WhatsApp (`actions/execution`); every other outcome sent nothing.
+#: WhatsApp (`actions/execution`), `not_delivered` is one Meta took and could not deliver
+#: (`caller_messages.record_not_delivered`); every other outcome sent nothing.
 _SQL: Final = """
 (SELECT e.id, e.created_at AS at, 'lead' AS source,
         CASE WHEN e.payload->>'status' <> 'sent' THEN 'not_sent'
@@ -96,13 +97,14 @@ UNION ALL
   WHERE s.account_id = CAST(:account AS uuid) AND s.status NOT IN ('queued', 'scheduled')
   ORDER BY s.updated_at DESC LIMIT :n)
 UNION ALL
-(SELECT i.id, i.created_at, 'call', 'sent', t.name, l.name,
+(SELECT i.id, i.created_at, 'call',
+        CASE i.status WHEN 'not_delivered' THEN 'not_delivered' ELSE 'sent' END, t.name, l.name,
         right(CASE WHEN c.direction = 'outbound' THEN c.to_e164 ELSE c.from_e164 END, 4), l.id,
         NULL
    FROM action_invocations i JOIN action_tools t ON t.id = i.tool_id
    LEFT JOIN calls c ON c.engine_call_id = i.call_ref
    LEFT JOIN leads l ON l.id = c.lead_id AND l.deleted_at IS NULL
-  WHERE i.status IN ('delivered', 'link_sent')
+  WHERE i.status IN ('delivered', 'link_sent', 'not_delivered')
     AND CASE t.kind WHEN 'whatsapp' THEN t.credential_id::text
         WHEN 'payment_link' THEN t.config->'message'->>'credential_id' END = :cred
   ORDER BY i.created_at DESC LIMIT :n)

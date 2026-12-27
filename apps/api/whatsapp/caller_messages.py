@@ -577,7 +577,8 @@ async def note(session: AsyncSession, *, route: Route, answer: Answer) -> None:
 
 async def person_messaged(session: AsyncSession, *, ref: str) -> str | None:
     """The number a message of this client's went to, by its `message_ref`: who is answering when
-    Meta names nobody. None for one we keep no reference of, such as an action's during a call."""
+    Meta names nobody. None for one we keep no reference of, and for one an agent's action sent to
+    somebody other than the person on the call."""
     found = (
         await session.execute(
             text(
@@ -587,7 +588,14 @@ async def person_messaged(session: AsyncSession, *, ref: str) -> str | None:
                 "SELECT CASE WHEN c.direction = 'inbound' AND NOT c.caller_id_hidden "
                 "THEN c.from_e164 WHEN c.direction = 'inbound' THEN l.phone_e164 "
                 "ELSE c.to_e164 END FROM save_number_messages m JOIN calls c ON c.id = m.call_id "
-                "LEFT JOIN leads l ON l.id = c.lead_id WHERE m.message_ref = :ref LIMIT 1"
+                "LEFT JOIN leads l ON l.id = c.lead_id WHERE m.message_ref = :ref "
+                "UNION ALL "
+                "SELECT CASE WHEN c.direction = 'inbound' AND NOT c.caller_id_hidden "
+                "THEN c.from_e164 WHEN c.direction = 'inbound' THEN l.phone_e164 "
+                "ELSE c.to_e164 END FROM action_invocations i "
+                "JOIN calls c ON c.engine_call_id = i.call_ref "
+                "LEFT JOIN leads l ON l.id = c.lead_id "
+                "WHERE i.message_ref = :ref AND i.to_caller LIMIT 1"
             ),
             {"ref": ref},
         )
@@ -617,7 +625,18 @@ async def record_not_delivered(session: AsyncSession, *, ref: str, meta_code: st
         ),
         {"rule": NOT_DELIVERED_RULE, "ref": ref},
     )
-    return rowcount_of(saved) > 0
+    if rowcount_of(saved) > 0:
+        return True
+    # One an agent's action sent on a call: said in the action's own run log and in the number's
+    # history (`history`).
+    run = await session.execute(
+        text(
+            "UPDATE action_invocations SET status = 'not_delivered', updated_at = now() "
+            "WHERE message_ref = :ref AND status IN ('delivered', 'link_sent')"
+        ),
+        {"ref": ref},
+    )
+    return rowcount_of(run) > 0
 
 
 @dataclass(frozen=True, slots=True)

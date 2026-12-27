@@ -35,7 +35,7 @@ import secrets
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as clock
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
@@ -173,6 +173,10 @@ class ExecutionResult:
     ok: bool
     payload: dict[str, Any]
     status: str
+    #: The WhatsApp it sent, by `whatsapp/webhooks.message_ref`, and whether that went to the
+    #: person on the call. For the run log only: never the model's.
+    message_ref: str | None = None
+    to_caller: bool | None = None
 
 
 def _refused(status: str, **payload: Any) -> ExecutionResult:
@@ -396,7 +400,7 @@ async def execute_action(
     finally:
         if owns:
             await http.aclose()
-    result = ExecutionResult(ok=result.ok, payload=_bounded(result.payload), status=result.status)
+    result = replace(result, payload=_bounded(result.payload))
 
     if audit:
         # DEFERRED so this path writes no DB row (hard rule 3). Ids and outcome only.
@@ -415,6 +419,8 @@ async def execute_action(
                 ),
                 "credential_id": None if tool.credential_id is None else str(tool.credential_id),
                 "duration_ms": int((time.monotonic() - started) * 1000),
+                "message_ref": result.message_ref,
+                "to_caller": result.to_caller,
             },
         )
     return result
@@ -794,15 +800,21 @@ async def _send_template(
     header_value: str | None,
     body_values: list[str],
     client: httpx.AsyncClient,
-    test_recipient: bool = False,
+    call: CallFacts,
     spoken: wa.SpokenConsent | None = None,
 ) -> ExecutionResult:
     """The one WhatsApp send: the dispatch gate and the caller's messaging consent, then the
     provider's template request. Used by WhatsApp actions and by payment links."""
+    from apps.api.crm.swipe import sent_message_id
     from apps.api.whatsapp import graph, template_users
+    from apps.api.whatsapp.webhooks import message_ref
 
     gate = await _messaging_gate(
-        session, tool=tool, recipient=recipient, test_recipient=test_recipient, spoken=spoken
+        session,
+        tool=tool,
+        recipient=recipient,
+        test_recipient=call.direction == "test",
+        spoken=spoken,
     )
     if isinstance(gate, ExecutionResult):
         return gate
@@ -852,7 +864,15 @@ async def _send_template(
         return _refused("misconfigured")
     response = await _send(request, client=client)
     if _ok(response):
-        return ExecutionResult(ok=True, payload={"status": "sent"}, status="delivered")
+        # Only Meta reports back on a message by an id it gave us.
+        message_id = sent_message_id(response) if provider == "meta_cloud" else None
+        return ExecutionResult(
+            ok=True,
+            payload={"status": "sent"},
+            status="delivered",
+            message_ref=message_ref(message_id) if message_id else None,
+            to_caller=normalized == call.caller_e164 if message_id else None,
+        )
     if provider == "meta_cloud" and credential_id is not None:
         await _note_refused_by_meta(session, credential_id=credential_id, response=response)
     body = _json(response) if provider == "meta_cloud" else None
@@ -910,7 +930,7 @@ async def _run_whatsapp(
         header_value=_stringify(values[config.header_param]) if config.header_param else None,
         body_values=[_stringify(values[name]) for name in config.body_params],
         client=client,
-        test_recipient=call.direction == "test",
+        call=call,
         spoken=spoken,
     )
 
@@ -1731,7 +1751,7 @@ async def _run_payment_link(
         header_value=None,
         body_values=[fills[name] for name in message.body_values],
         client=client,
-        test_recipient=call.direction == "test",
+        call=call,
     )
     if not sent.ok:
         # The link exists on the client's Razorpay and expires on its own; the caller was
@@ -1741,8 +1761,8 @@ async def _run_payment_link(
             payload={"error": "link_not_sent", "reason": sent.status},
             status="link_not_sent",
         )
-    return ExecutionResult(
-        ok=True, payload={"status": "sent", "amount_inr": f"{amount:.2f}"}, status="link_sent"
+    return replace(
+        sent, payload={"status": "sent", "amount_inr": f"{amount:.2f}"}, status="link_sent"
     )
 
 

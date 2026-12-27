@@ -454,6 +454,7 @@ export const PROVIDER_LABELS: Record<string, string> = {
 export const RUN_STATUS_LABELS: Record<string, string> = {
   delivered: "Message sent",
   link_sent: "Payment link sent",
+  not_delivered: "Sent, but WhatsApp could not deliver it",
   booked: "Booked",
   checked: "Checked the calendar",
   found: "Found",
