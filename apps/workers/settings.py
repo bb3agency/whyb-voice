@@ -95,8 +95,10 @@ from apps.api.core.queue import (
     WORKER_MAX_TRIES,
     advertise_bulk_consumer,
     close_queue,
+    read_message,
     redis_settings,
     withdraw_bulk_consumer,
+    write_message,
 )
 from apps.api.core.redis import close_redis
 from apps.api.core.settings import (
@@ -2944,6 +2946,8 @@ class WorkerSettings:
     # Every cron field above is IST; see `CRON_TIMEZONE`.
     timezone = CRON_TIMEZONE
     redis_settings = redis_settings()
+    job_serializer = write_message
+    job_deserializer = read_message
     on_startup = startup
     on_shutdown = shutdown
     # One resolution per job, released even on failure. See `on_job_start`.
@@ -3031,6 +3035,8 @@ class BulkWorkerSettings:
     functions = BULK_FUNCTIONS
     queue_name = BULK_QUEUE
     redis_settings = redis_settings()
+    job_serializer = write_message
+    job_deserializer = read_message
     on_startup = bulk_startup
     on_shutdown = bulk_shutdown
     on_job_start = on_job_start

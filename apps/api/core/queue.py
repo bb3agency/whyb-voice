@@ -17,7 +17,9 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import io
 import json
+import pickle
 from collections.abc import Collection, Mapping
 from typing import Any, Final
 
@@ -45,6 +47,52 @@ _pool_lock = asyncio.Lock()
 # 'delivery exhausted' alert could never fire. A client's broken integration went
 # silently stale, which is exactly the failure the alert exists to catch.
 WORKER_MAX_TRIES = 3
+
+
+#: The only types a queued message may name besides Python's own literals.
+_PLAIN: Final = frozenset(
+    {
+        ("datetime", "date"),
+        ("datetime", "datetime"),
+        ("datetime", "timedelta"),
+        ("datetime", "timezone"),
+        ("decimal", "Decimal"),
+        ("uuid", "UUID"),
+    }
+)
+
+
+class _PlainUnpickler(pickle.Unpickler):
+    def find_class(self, module: str, name: str) -> Any:
+        if (module, name) in _PLAIN:
+            return super().find_class(module, name)
+        raise pickle.UnpicklingError(f"{module}.{name} may not be on the queue")
+
+
+def read_message(raw: bytes) -> dict[str, Any]:
+    """A job or a result as arq keeps it in Redis: values, never something to import or call.
+
+    Restricted as Python's own documentation shows ("Restricting Globals") rather than replaced
+    by JSON: the bytes stay arq's, so a release and a rollback read what the other one queued.
+    """
+    message: dict[str, Any] = _PlainUnpickler(io.BytesIO(raw)).load()
+    return message
+
+
+def write_message(message: dict[str, Any]) -> bytes:
+    """`message` as `read_message` takes it. A job holding anything else is refused here, where
+    it is queued, and not in the worker, where it would be lost. A result is only ever asked
+    whether it succeeded, so what cannot be kept of one (a failed job's exception) is its type's
+    name."""
+    raw = pickle.dumps(message)
+    try:
+        read_message(raw)
+    except pickle.UnpicklingError:
+        if "r" not in message:
+            raise
+        raw = pickle.dumps({**message, "r": type(message["r"]).__name__})
+        read_message(raw)
+    return raw
 
 
 def job_try(ctx: Mapping[str, Any]) -> int:
@@ -161,7 +209,8 @@ async def earlier_run_failed(job: str, job_id: str) -> bool:
     whose failure arq keeps for `keep_result` (the message's work never happened). Only
     the second is a lost side effect.
     """
-    result = await Job(job_id, await get_queue(), _queue_name=queue_for(job)).result_info()
+    held = Job(job_id, await get_queue(), _queue_name=queue_for(job), _deserializer=read_message)
+    result = await held.result_info()
     return result is not None and not result.success
 
 
@@ -190,7 +239,11 @@ async def get_queue() -> ArqRedis:
     if _pool is None:
         async with _pool_lock:
             if _pool is None:  # another waiter built it while we queued
-                _pool = await create_pool(enqueue_pool_settings())
+                _pool = await create_pool(
+                    enqueue_pool_settings(),
+                    job_serializer=write_message,
+                    job_deserializer=read_message,
+                )
     return _pool
 
 
@@ -240,6 +293,8 @@ __all__ = [
     "job_id_for",
     "job_try",
     "queue_for",
+    "read_message",
     "redis_settings",
     "withdraw_bulk_consumer",
+    "write_message",
 ]
