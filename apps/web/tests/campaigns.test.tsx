@@ -412,6 +412,23 @@ describe("creating a campaign", () => {
     expect(rendered.calls.filter((c) => c.method === "POST")).toHaveLength(1);
   });
 
+  it("passes over an agent that only answers calls while another can ring people", async () => {
+    const rendered = await renderClientPage(
+      newCampaignPage(),
+      newRoutes({
+        "/v1/agents": [
+          { ...AGENT, id: "a-reception", name: "Reception", direction: "inbound" },
+          { ...AGENT, id: "a-caller", name: "Follow-ups", direction: "outbound" },
+        ],
+        "POST /v1/campaigns": { id: CAMPAIGN_ID, status: "draft" },
+      }),
+    );
+    await vi.waitFor(() => {
+      const call = rendered.calls.find((c) => c.method === "POST" && c.path === "/v1/campaigns");
+      expect(JSON.parse(call?.body ?? "{}")).toMatchObject({ agent_id: "a-caller" });
+    });
+  });
+
   it("shows the server's refusal when the draft is refused, with a way to try again", async () => {
     await renderClientPage(
       newCampaignPage(),

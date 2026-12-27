@@ -197,7 +197,7 @@ function NewLineForm({ slug, onCancel }: { slug: string; onCancel: () => void })
       </div>
     );
   }
-  const chosen = agentId || offered[0].id;
+  const chosen = agentId || (offered.find((agent) => agent.direction !== "outbound") ?? offered[0]).id;
   return (
     <form
       aria-label="New Inbound line"
