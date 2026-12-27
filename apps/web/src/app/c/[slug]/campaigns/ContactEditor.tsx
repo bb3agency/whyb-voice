@@ -102,7 +102,7 @@ export function ContactEditor({
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [notice, setNotice] = useState<string | null>(null);
-  // "Added 4 rows" is about rows in this list: once they leave it, added to the campaign or
+  // "4 rows read" is about rows in this list: once they leave it, added to the campaign or
   // removed, it is no longer true.
   const [counted, setCounted] = useState(entries.length);
   if (counted !== entries.length) {
@@ -145,8 +145,10 @@ export function ContactEditor({
   const addRows = (rows: ContactEntry[], source: string, dropped: string[]) => {
     onChange([...latest.current, ...rows]);
     setNotice(
-      `Added ${formatCount(rows.length)} ${rows.length === 1 ? "row" : "rows"} from ${source}.` +
-        (dropped.length ? ` Left out: ${dropped.join(", ")}.` : ""),
+      `${formatCount(rows.length)} ${rows.length === 1 ? "row" : "rows"} read from ${source}.` +
+        (dropped.length ? ` Left out: ${dropped.join(", ")}.` : "") +
+        // They are not on the campaign yet: that button stands under up to fifty rows.
+        ` ${rows.length === 1 ? "Add it" : "Add them"} to the campaign below.`,
     );
     setPage(1);
   };
@@ -493,7 +495,7 @@ const STATUS_DOT = {
   invalid: "bg-danger",
 } as const;
 
-/** Number, with its status under it, on a phone; name and the variable columns from `sm` and `md` up. Each
+/** Number, with its name and status under it, on a phone; the variable columns from `md` up. Each
  * row can be edited in place (founder, 4 Nov 2026): the pencil opens it as a small form across
  * the whole row, at every width, and the row is checked again on save. */
 function ContactTable({
@@ -556,7 +558,9 @@ function ContactTable({
                   {status.kind === "invalid" ? entry.phone || "—" : formatPhone(status.e164)}
                 </MonoValue>
               </th>
-              <td className="hidden px-3 py-2 text-ink-muted [overflow-wrap:anywhere] sm:table-cell">{entry.name || "—"}</td>
+              <td className={`px-3 py-2 text-ink-muted [overflow-wrap:anywhere] max-sm:col-start-1 max-sm:py-0 ${entry.name ? "" : "max-sm:hidden"}`}>
+                {entry.name || "—"}
+              </td>
               {variables.map((key) => (
                 <td key={key} className="hidden px-3 py-2 text-ink-muted [overflow-wrap:anywhere] md:table-cell">
                   {entry.vars[key] ?? ""}
@@ -570,7 +574,7 @@ function ContactTable({
                   </span>
                 </span>
               </td>
-              <td className="whitespace-nowrap px-1 py-1 text-right max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1">
+              <td className="whitespace-nowrap px-1 py-1 text-right max-sm:col-start-2 max-sm:row-span-3 max-sm:row-start-1">
                 <button
                   type="button"
                   onClick={() => setEditing(entry.id)}

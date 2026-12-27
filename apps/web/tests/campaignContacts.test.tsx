@@ -279,7 +279,7 @@ describe("the contact editor", () => {
     fireEvent.change(screen.getByLabelText("Your contacts file"), { target: { files: [file] } });
     fireEvent.click(await screen.findByRole("button", { name: "Add 3 rows" }));
 
-    await screen.findByText(/Added 3 rows from list\.csv/);
+    await screen.findByText(/3 rows read from list\.csv/);
     expect(screen.getByText("1 ready")).toBeTruthy();
     expect(screen.getByText(/1 cannot be called/)).toBeTruthy();
     expect(screen.getByText(/1 duplicate/)).toBeTruthy();
@@ -297,7 +297,7 @@ describe("the contact editor", () => {
     fireEvent.change(screen.getByLabelText("Your contacts file"), { target: { files: [file] } });
     fireEvent.click(await screen.findByRole("button", { name: "Add 2 rows" }));
 
-    await screen.findByText(/Added 2 rows from list\.xlsx/);
+    await screen.findByText(/2 rows read from list\.xlsx/);
     expect(screen.getByText("1 ready")).toBeTruthy();
     expect(vi.mocked(contactsFromExcel)).toHaveBeenCalledWith(expect.anything(), file);
   });
@@ -388,7 +388,7 @@ describe("the contact editor", () => {
     fireEvent.change(choice("Aadhaar"), { target: { value: "skip" } });
     fireEvent.click(screen.getByRole("button", { name: "Add 1 row" }));
 
-    await screen.findByText(/Added 1 row from kharif\.csv\. Left out: Aadhaar\./);
+    await screen.findByText(/1 row read from kharif\.csv\. Left out: Aadhaar\. Add it to the campaign below\./);
     await waitFor(() => {
       const put = calls.find((c) => c.method === "PUT");
       expect(put?.path).toBe("/v1/contact-import/columns");
