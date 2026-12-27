@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { formatDuration } from "@/components/ui";
+import { serverNow } from "@/lib/serverClock";
 
 import { LiveDot } from "./liveCalls";
 
@@ -11,8 +12,8 @@ export function useElapsedSeconds(startedAt: string | null | undefined): number 
   const started = startedAt ? Date.parse(startedAt) : Number.NaN;
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
-    setNow(Date.now());
-    const id = setInterval(() => setNow(Date.now()), 1000);
+    setNow(serverNow());
+    const id = setInterval(() => setNow(serverNow()), 1000);
     return () => clearInterval(id);
   }, []);
   if (now === null || Number.isNaN(started)) return null;

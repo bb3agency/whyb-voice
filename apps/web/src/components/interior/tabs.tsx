@@ -292,7 +292,7 @@ export function Tabs({
                   item.disabled
                     ? "cursor-default border-transparent text-ink-faint forced-colors:border-[color:Canvas]"
                     : selected
-                      ? "border-brand-strong font-emphasis text-ink [:root:has([data-look=whyb])_&]:text-brand-strong"
+                      ? "border-brand-strong font-emphasis text-ink [:root[data-look=whyb]_&]:text-brand-strong"
                       : "border-transparent text-ink-muted forced-colors:border-[color:Canvas] hover:text-ink"
                 }`}
               >

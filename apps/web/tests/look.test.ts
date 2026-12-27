@@ -47,23 +47,59 @@ describe("look.css", () => {
       if (/^@(utility chip|media |layer base)/.test(prelude.trim())) continue;
       // Split on the commas between selectors, not the ones inside :not(...).
       for (const selector of prelude.split(/,(?![^(]*\))/)) {
-        if (!selector.trim().startsWith(':root:has([data-look="whyb"])')) loose.push(selector.trim());
+        if (!selector.trim().startsWith(':root[data-look="whyb"]')) loose.push(selector.trim());
       }
     }
-    expect(LOOK).toContain(':root:has([data-look="whyb"])');
+    expect(LOOK).toContain(':root[data-look="whyb"]');
     expect(loose).toEqual([]);
   });
 
-  it("has one writer of the marker", () => {
+  it("is worn by every page there is, so the document says it once", () => {
+    const APP = join(SRC, "app");
+    const pages: string[] = [];
+    const walk = (dir: string, path: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        if (entry.isDirectory()) walk(join(dir, entry.name), /^\(.*\)$/.test(entry.name) ? path : `${path}/${entry.name}`);
+        else if (entry.name === "page.tsx" && !/^import \{ (permanentR|r)edirect \}/m.test(readFileSync(join(dir, entry.name), "utf8"))) pages.push(path || "/");
+      }
+    };
+    walk(APP, "");
+    expect(pages.length).toBeGreaterThan(100);
+    // The kit's own page answers 404 outside development, and a page not found wears it too.
+    expect(pages.filter((path) => lookFor(path) !== "whyb" && path !== "/look-kit")).toEqual([]);
+  });
+
+  it("is never found by asking the document, its body or <main> what they hold", () => {
+    // Such a rule has the browser restyle the whole page whenever anything in it comes or goes: `DocumentMark`
+    // and `usePageMark` write it down instead. Only paper asks, once.
+    const deep = /(?<![\w-])(?::root|html|body|main)[^\s,{>]*:has\(/;
+    const asking: string[] = [];
+    const read = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) read(full);
+        else if (/\.(css|tsx?)$/.test(entry.name)) {
+          const code = readFileSync(full, "utf8")
+            .replace(/\/\*[\s\S]*?\*\//g, "")
+            .replace(/@media print \{[\s\S]*?\n\}/g, "");
+          for (const line of code.split("\n")) if (deep.test(line) && !/print:/.test(line)) asking.push(`${entry.name}: ${line.trim().slice(0, 120)}`);
+        }
+      }
+    };
+    read(SRC);
+    expect(asking).toEqual([]);
+  });
+
+  it("has the document as the one writer of the marker", () => {
     const writers: string[] = [];
     const walk = (dir: string) => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
         const full = join(dir, entry.name);
         if (entry.isDirectory()) walk(full);
-        else if (/\.tsx$/.test(entry.name) && /data-look=\{/.test(readFileSync(full, "utf8"))) writers.push(entry.name);
+        else if (/\.tsx$/.test(entry.name) && /data-look=[{"]/.test(readFileSync(full, "utf8"))) writers.push(entry.name);
       }
     };
     walk(SRC);
-    expect(writers).toEqual(["lookMarker.tsx"]);
+    expect(writers.sort()).toEqual(["global-error.tsx", "layout.tsx"]);
   });
 });

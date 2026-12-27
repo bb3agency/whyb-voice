@@ -117,7 +117,7 @@ export function CampaignTimeline({ campaignId, launchedAt }: { campaignId: strin
 export function CampaignDays({ campaignId, launchedAt }: { campaignId: string; launchedAt: string | null | undefined }) {
   const timelines = useCampaignTimelines(useClientSession(), { campaignId, days: MAX_DAYS });
   const days = timelines.data?.campaigns.find((c) => c.campaign_id === campaignId)?.days ?? [];
-  const today = days.find((day) => day.ist_date === istDateStamp(new Date()))?.dials ?? 0;
+  const today = days.find((day) => day.ist_date === istDateStamp())?.dials ?? 0;
   const calls = today || days.reduce((total, day) => total + day.dials, 0);
   return (
     <FoldSection

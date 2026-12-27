@@ -16,7 +16,6 @@ import { PageColumns, PageStack, PanelSections } from "@/components/console/pane
 import { ResultChip } from "@/components/console/resultChip";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
-import { LookMarker } from "@/components/lookMarker";
 import { Card, Disclosure, FIELD, FIELD_LABEL, FilterChip, NoticeBox, PRIMARY_BUTTON, SECONDARY_BUTTON, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { founderLine } from "@/lib/founderLines";
 import { RESULT_FILL } from "@/lib/resultTone";
@@ -42,7 +41,6 @@ export function LookKit() {
   const [drawer, setDrawer] = useState(false);
   return (
     <AgentRoster ids={AGENTS.map((agent) => agent.id)}>
-      <LookMarker />
       <main className="min-h-dvh bg-(--page) px-4 py-6 lg:px-8">
         <div className="mx-auto max-w-[1180px]">
           <PageTop

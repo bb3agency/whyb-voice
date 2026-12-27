@@ -14,7 +14,7 @@
  * the link as if the card were not there; Escape closes it.
  */
 
-import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactElement, type ReactNode, type RefObject } from "react";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
 import clsx from "clsx";
 
@@ -50,6 +50,10 @@ export function HoverCard({
 }: HoverCardProps) {
   const canHover = useMediaQuery(CAN_HOVER);
   const [open, setOpen] = useState(false);
+  // Radix's parts are here once a pointer or the keyboard has come to the link, and stay for the card's way
+  // out: closed, they were half of what a list of a hundred rows drew.
+  const [reached, setReached] = useState(false);
+  const anchor = useRef<HTMLSpanElement>(null);
   const timer = useRef<number | undefined>(undefined);
   /** Where the pointer was when the row came under it; null once it has moved. */
   const restingAt = useRef<{ x: number; y: number } | null>(null);
@@ -66,44 +70,52 @@ export function HoverCard({
   const hide = () => schedule(false, closeDelay);
 
   return (
-    <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
-      <PopoverPrimitive.Anchor asChild>
-        <span
-          className="inline-flex min-w-0"
-          // Only a pointer that moves on the row asks for its card. One left still while the page
-          // moved under it (a dialog closed, the list scrolled) also sends `pointerenter`.
-          onPointerEnter={(event) => {
-            restingAt.current = { x: event.clientX, y: event.clientY };
-          }}
-          onPointerMove={(event) => {
-            const at = restingAt.current;
-            if (at === null || (at.x === event.clientX && at.y === event.clientY)) return;
-            restingAt.current = null;
-            show();
-          }}
-          onPointerLeave={hide}
-          onFocus={show}
-          onBlur={hide}
-        >
-          {trigger}
-        </span>
-      </PopoverPrimitive.Anchor>
-      <PopoverPrimitive.Portal>
-        <PopoverPrimitive.Content
-          aria-label={label}
-          side={side}
-          align={align}
-          sideOffset={6}
-          collisionPadding={8}
-          onOpenAutoFocus={(event) => event.preventDefault()}
-          onCloseAutoFocus={(event) => event.preventDefault()}
-          onPointerEnter={() => window.clearTimeout(timer.current)}
-          onPointerLeave={hide}
-          className={clsx(FLOATING_PANEL, "w-72 max-w-[calc(100vw-1rem)] p-3 text-meta text-ink", className)}
-        >
-          {children}
-        </PopoverPrimitive.Content>
-      </PopoverPrimitive.Portal>
-    </PopoverPrimitive.Root>
+    <>
+      <span
+        ref={anchor}
+        className="inline-flex min-w-0"
+        // Only a pointer that moves on the row asks for its card. One left still while the page
+        // moved under it (a dialog closed, the list scrolled) also sends `pointerenter`.
+        onPointerEnter={(event) => {
+          setReached(true);
+          restingAt.current = { x: event.clientX, y: event.clientY };
+        }}
+        onPointerMove={(event) => {
+          const at = restingAt.current;
+          if (at === null || (at.x === event.clientX && at.y === event.clientY)) return;
+          restingAt.current = null;
+          show();
+        }}
+        onPointerLeave={hide}
+        onFocus={() => {
+          setReached(true);
+          show();
+        }}
+        onBlur={hide}
+      >
+        {trigger}
+      </span>
+      {reached ? (
+        <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
+          <PopoverPrimitive.Anchor virtualRef={anchor as RefObject<HTMLSpanElement>} />
+          <PopoverPrimitive.Portal>
+            <PopoverPrimitive.Content
+              aria-label={label}
+              side={side}
+              align={align}
+              sideOffset={6}
+              collisionPadding={8}
+              onOpenAutoFocus={(event) => event.preventDefault()}
+              onCloseAutoFocus={(event) => event.preventDefault()}
+              onPointerEnter={() => window.clearTimeout(timer.current)}
+              onPointerLeave={hide}
+              className={clsx(FLOATING_PANEL, "w-72 max-w-[calc(100vw-1rem)] p-3 text-meta text-ink", className)}
+            >
+              {children}
+            </PopoverPrimitive.Content>
+          </PopoverPrimitive.Portal>
+        </PopoverPrimitive.Root>
+      ) : null}
+    </>
   );
 }

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Link2, Printer } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { ButtonGroup } from "@/components/arc/button-group";
 import { useActionFeedback } from "@/components/arc/feedback";
@@ -31,6 +31,8 @@ import { momentsByTurn, shownMoments } from "@/lib/callMoments";
 import { callTitle, verdictSaysNothingToDo } from "@/lib/callReview";
 import { useBusinessCapabilities } from "@/lib/businessCapabilities";
 import { useLook } from "@/lib/look";
+import { createPlayhead } from "@/lib/playhead";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 
 import { RecordLoading } from "../../ClientPageTop";
 import { fixDestination } from "../../campaigns/blockerCopy";
@@ -124,6 +126,8 @@ const EMBEDDED_CONVERSATION_CLASS =
   "min-w-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand " +
   "page-lg:col-start-1 page-lg:row-span-2 page-lg:row-start-1 page-lg:max-h-[70dvh] page-lg:overflow-y-auto page-lg:overscroll-contain page-lg:pr-3";
 
+/** `page-lg` (`globals.css`), from which the conversation scrolls in a panel of its own. */
+const PANEL_SCROLLS = "(min-width: 64rem)";
 /** The panel never shrinks below this, however tall the header above it wraps. */
 const MIN_CONVERSATION_PX = 360;
 /** The space kept under the panel: `<main>`'s bottom padding from `lg` (`lg:py-8`). */
@@ -134,19 +138,26 @@ const BELOW_CONVERSATION_PX = 32;
  * sits in it right now, less the bottom padding. Measured on scroll as well as on resize:
  * measured once at the top of the page, the panel kept that short height after it stuck
  * under the header, ending mid-screen with its last lines cut off and empty space below.
+ *
+ * Only where the panel has a height of its own, and only when the figure changes: written at every step
+ * of a phone's scroll, it made the browser work out the style of every line of the conversation again.
  */
-function useConversationHeight(ref: RefObject<HTMLElement | null>, ready: boolean) {
+function useConversationHeight(ref: RefObject<HTMLElement | null>, loaded: boolean) {
+  const ready = useMediaQuery(PANEL_SCROLLS) && loaded;
   useEffect(() => {
     if (!ready) return;
     const panel = ref.current;
     const main = panel?.closest("main");
     if (!panel || !main) return;
     let frame = 0;
+    let said = "";
     const publish = () => {
       frame = 0;
       const fromTop = panel.getBoundingClientRect().top - main.getBoundingClientRect().top;
       const room = Math.max(MIN_CONVERSATION_PX, main.clientHeight - fromTop - BELOW_CONVERSATION_PX);
-      panel.style.setProperty("--conversation-h", `${Math.round(room)}px`);
+      const height = `${Math.round(room)}px`;
+      if (height !== said) panel.style.setProperty("--conversation-h", height);
+      said = height;
     };
     const schedule = () => {
       if (frame === 0) frame = requestAnimationFrame(publish);
@@ -258,9 +269,19 @@ export function CallDetailScreen({
   const caps = useBusinessCapabilities();
   const conversationRef = useRef<HTMLDivElement>(null);
   useConversationHeight(conversationRef, !embedded && call.data != null);
-  const [playhead, setPlayhead] = useState<number | null>(null);
+  const [playhead] = useState(createPlayhead);
   const seekToMs = useCallback((ms: number) => playerRef.current?.seekTo(ms / 1000), []);
   const audioLoaded = recording.data != null;
+  // Read defensively: during a deploy the web can be newer than the API, and a list the
+  // server did not send yet must not take the screen down (L3-06).
+  const moments = useMemo(() => shownMoments(call.data?.moments), [call.data?.moments]);
+  const marker = useMemo(() => {
+    const onTurn = momentsByTurn(moments);
+    return function momentsOf(turn: { idx: number }) {
+      const own = onTurn.get(turn.idx);
+      return own ? <MomentTag moments={own} className="mt-1" /> : null;
+    };
+  }, [moments]);
   // A key moment pressed before the recording is open: open it (one audited request) and
   // start there. Once it is open, seek directly.
   const [startAtS, setStartAtS] = useState<number | null>(startAt);
@@ -426,11 +447,7 @@ export function CallDetailScreen({
   }
 
   const detail = call.data;
-  // Read defensively: during a deploy the web can be newer than the API, and a list the
-  // server did not send yet must not take the screen down (L3-06).
-  const moments = shownMoments(detail.moments);
   const mistakes = detail.mistakes ?? [];
-  const momentsOnTurn = momentsByTurn(moments);
   // The raw view REPLACES the redacted turns only once the raw request has actually
   // answered. While it is in flight, or if it was refused, the redacted turns stay on
   // screen — a transcript that empties itself while someone waits for a permission
@@ -681,14 +698,14 @@ export function CallDetailScreen({
               rawAccess={rawAccess}
               reasonAbove={bothHeld}
               onToggleRaw={toggleRaw}
-              marker={(turn) => <MomentTag moments={momentsOnTurn.get(turn.idx) ?? []} className="mt-1" />}
+              marker={marker}
               player={
                 detail.has_recording ? (
                   <RecordingCard
                     recording={recording}
                     status={listening.status}
                     playerRef={playerRef}
-                    onTimeUpdate={setPlayhead}
+                    onTimeUpdate={playhead.set}
                     durationS={detail.duration_s ?? null}
                     moments={moments}
                     startAtS={startAtS}

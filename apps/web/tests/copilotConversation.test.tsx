@@ -40,6 +40,15 @@ vi.mock("next/navigation", () => ({
  * pass just as well against the state-only version this replaced.
  */
 
+/** Which answers were drawn, in order: each has its rating under it. */
+const drawn: string[] = [];
+vi.mock("@/components/copilot/AnswerRating", () => ({
+  AnswerRating: ({ turnId }: { turnId: string }) => {
+    drawn.push(turnId);
+    return null;
+  },
+}));
+
 const SESSION: Session = { orgSlug: "acme" };
 
 function Screen() {
@@ -140,6 +149,29 @@ describe("the durable conversation", () => {
     expect(
       calls.some((call) => call.includes("/v1/copilot/conversation?limit=")),
     ).toBe(true);
+  });
+
+  it("draws no earlier answer again for a letter typed into the box", async () => {
+    stubConversation(
+      Array.from({ length: 8 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `Turn ${i}` })),
+    );
+    await act(async () => {
+      render(
+        withQuery(
+          <>
+            <Screen />
+            <PanelMount />
+          </>,
+        ),
+      );
+    });
+    await waitFor(() => expect(screen.getByText("Turn 7")).toBeTruthy());
+    expect(new Set(drawn).size).toBe(4);
+    drawn.length = 0;
+    const box = screen.getByRole("textbox");
+    for (const typed of ["w", "wh", "who"]) fireEvent.change(box, { target: { value: typed } });
+    expect((box as HTMLTextAreaElement).value).toBe("who");
+    expect(drawn).toEqual([]);
   });
 
   it("IS ENDED ON THE SERVER BY START AGAIN — not only on the device that clicked it", async () => {

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { defaultCallbackSlot } from "@/components/calls/followUpActions";
 import { istDateStamp } from "@/components/ui";
+import { callbackLine, callbackOverdue, needsAttention, type CallOutcome } from "@/lib/callReview";
 import { forgetServerTime, noteServerTime, serverNow } from "@/lib/serverClock";
 import { shortWhen } from "@/lib/shortWhen";
 
@@ -42,4 +44,15 @@ it("is not turned back by an answer the browser had kept", () => {
   answeredAt(HERE + 1000);
   answeredAt(HERE - 3_600_000);
   expect(serverNow()).toBe(HERE);
+});
+
+it("calls a call-back late, and offers its next times, by the server on a computer three hours fast", () => {
+  answeredAt(HERE - 3 * 3_600_000); // 6:30 in the morning in India; this computer says 9:30
+  const booked = { status: "scheduled", due_at: "2027-01-02T03:00:00Z", next_try_at: null } as Parameters<typeof callbackLine>[0];
+  expect(callbackOverdue(booked)).toBe(false);
+  expect(callbackLine(booked).overdue).toBe(false);
+  expect(needsAttention({ outcome_tag: "call_back_booked" as CallOutcome, callback: booked })).toBe(false);
+  answeredAt(HERE); // the right time once an answer says so
+  expect(callbackOverdue(booked)).toBe(true);
+  expect(defaultCallbackSlot()).toEqual({ day: "2027-01-02", minutes: 9 * 60 + 45 });
 });

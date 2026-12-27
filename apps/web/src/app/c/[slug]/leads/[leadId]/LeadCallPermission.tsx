@@ -26,6 +26,7 @@ import {
 } from "@/lib/api/callConsent";
 import { useWriteAccess } from "@/lib/api/hooks";
 import type { Session } from "@/lib/api/client";
+import { serverNow } from "@/lib/serverClock";
 
 /** A call with this person, to say which one they agreed on. */
 export type LeadCall = { id: string; at: string };
@@ -63,7 +64,7 @@ const WAYS: { source: Source; label: string; proof: Proof[] }[] = [
 /** What stands now, in one line, and whether a recorded yes would change it. */
 export function permissionWords(
   held: Permission,
-  now: number = Date.now(),
+  now: number = serverNow(),
 ): { text: string; mayRecord: boolean } | null {
   if (held.do_not_call) return { text: "On your do-not-call list. Never called.", mayRecord: false };
   const ended = held.expires_at !== null && Date.parse(held.expires_at) <= now;

@@ -10,6 +10,16 @@ import {
   momentSeekMs,
   spokenClock,
 } from "@/lib/callMoments";
+import { usePlayhead, type Playhead } from "@/lib/playhead";
+
+function isPlaying(moments: CallDetail["moments"], i: number, seconds: number | null): boolean {
+  const start = momentSeekMs(moments[i]);
+  const next = moments[i + 1];
+  const nextStart = next === undefined ? null : momentSeekMs(next);
+  return (
+    seconds !== null && start !== null && seconds * 1000 >= start && (nextStart === null || seconds * 1000 < nextStart)
+  );
+}
 
 /**
  * "Key moments": the places in the call worth hearing, so nobody has to play it all. The
@@ -36,13 +46,17 @@ export function KeyMomentsCard({
   canPlay,
 }: {
   moments: CallDetail["moments"];
-  playhead: number | null;
+  playhead: Playhead;
   /** Play from this many milliseconds, opening the recording if needed. */
   onPlay: (ms: number) => void;
   /** False when the call has no recording, or this person may not play it: a plain list. */
   canPlay: boolean;
 }) {
   const look = useLook();
+  /** The rows being played, by position. */
+  const playing = usePlayhead(playhead, (seconds) =>
+    moments.flatMap((_, i) => (isPlaying(moments, i, seconds) ? [i] : [])).join(),
+  ).split(",");
   if (moments.length === 0) return null;
   const approximate = moments.some((moment) => moment.precision === "approximate");
   return (
@@ -50,13 +64,7 @@ export function KeyMomentsCard({
       <ol className={`-mx-2 space-y-0.5 ${look ? "-my-1" : "mt-1"}`}>
         {moments.map((moment, i) => {
           const start = momentSeekMs(moment);
-          const next = moments[i + 1];
-          const nextStart = next === undefined ? null : momentSeekMs(next);
-          const active =
-            playhead !== null &&
-            start !== null &&
-            playhead * 1000 >= start &&
-            (nextStart === null || playhead * 1000 < nextStart);
+          const active = playing.includes(String(i));
           const clock = momentClock(moment);
           const body = (
             <>

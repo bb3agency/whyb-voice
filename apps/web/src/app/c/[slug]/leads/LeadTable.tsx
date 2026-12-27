@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, type ReactNode } from "react";
+import { memo, useCallback, useMemo, useRef, type ReactNode } from "react";
 import { Copy, MessageSquareText, UserRound } from "lucide-react";
 
 import { formatIST, formatPhone } from "@/components/ui";
@@ -21,7 +21,7 @@ import { useMediaQuery } from "@/lib/useMediaQuery";
 import { LeadsPhoneList } from "./LeadsPhoneList";
 import { LEADS_AS_LIST, USUAL_COLUMNS, cellClass, cellWidth, columnName, sortFor } from "./leadsTable";
 import { STATUSES } from "./StatusSelect";
-import type { LeadRowKit } from "./leadRowKit";
+import { editOf, type LeadRowKit } from "./leadRowKit";
 
 /** The server's own name column, for a list whose chosen columns leave it out. */
 const NAME_COLUMN: LeadColumn = { key: "name", label: "Name", kind: "fixed", type: "text" };
@@ -41,6 +41,8 @@ const LINE_SORT: Record<string, DataColumn<Lead>["sort"]> = {
   status: { value: (lead) => STATUSES.indexOf(lead.status), kind: "number" },
   when: { value: (lead) => lead.last_call_at ?? lead.created_at, kind: "time", first: "desc" },
 };
+
+const idOf = (lead: Lead) => lead.id;
 
 function sortOf(order: string): SortState {
   const [id, direction] = order.split(" ");
@@ -62,7 +64,7 @@ function sortOf(order: string): SortState {
  * follow-up actions: a table there scrolls sideways under the thumb, which a swipe cannot
  * share. The ⋯ menu carries the same actions wherever there is a mouse or a keyboard.
  */
-export function LeadTable({
+export const LeadTable = memo(function LeadTable({
   kit,
   partialNote,
   addSource,
@@ -86,17 +88,20 @@ export function LeadTable({
   const {
     items, columns, canCall, maySelect, ticked, setTicked,
     renderCell, rowFailure, callCell, callIcon, stageChip, lastLine, failure,
-    filtered, askTerm, onClearFilters, hrefFor, callHref, followUp, targetOf,
+    filtered, askTerm, onClearFilters, hrefFor, callHref, actions, marking, targetOf, edits,
   } = kit;
   const asList = useMediaQuery(LEADS_AS_LIST);
 
+  // Read as a menu opens, so a mark on its way changes no row's columns.
+  const mark = useRef(marking);
+  mark.current = marking;
   const rowMenu = useCallback(
     (lead: Lead, className?: string) => (
-        <RowMenu
+      <RowMenu
         label={lead.name ?? formatPhone(lead.phone_e164)}
         className={className}
-        items={[
-          ...followUp.menuItems(targetOf(lead)).filter((item) => !(canCall && item.id === "call")),
+        items={() => [
+          ...actions.menuItems(targetOf(lead), mark.current(targetOf(lead))).filter((item) => !(canCall && item.id === "call")),
           { id: "open", label: "Open the lead", icon: <UserRound className="h-4 w-4" />, href: hrefFor(lead), separated: true },
           ...(lead.last_call_id
             ? [
@@ -118,7 +123,7 @@ export function LeadTable({
         ]}
       />
     ),
-    [canCall, hrefFor, callHref, followUp, targetOf],
+    [canCall, hrefFor, callHref, actions, targetOf],
   );
 
   const tableColumns = useMemo(() => {
@@ -233,7 +238,8 @@ export function LeadTable({
         <DataTable
           rows={oneLine ? inOrder : items}
           columns={oneLine ? lineColumns : tableColumns}
-          getRowId={(lead) => lead.id}
+          getRowId={idOf}
+          rowState={(lead) => editOf(edits, lead.id)}
           label={nouns.Leads}
           partialNote={partialNote}
           className={oneLine ? (choosing ? LIST_TABLE_NAMED : LIST_TABLE) : "border-0! rounded-none!"}
@@ -283,4 +289,4 @@ export function LeadTable({
       )}
     </div>
   );
-}
+});

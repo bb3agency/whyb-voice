@@ -2,7 +2,7 @@
 
 import { BiggerFiles } from "@/components/askUs/BiggerFiles";
 import Link from "next/link";
-import { useCallback, useEffect, useId, useState, useRef } from "react";
+import { useCallback, useEffect, useId, useMemo, useState, useRef } from "react";
 import { flushSync } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { useIsMutating } from "@tanstack/react-query";
@@ -47,6 +47,7 @@ import {
   useMembers,
   usePrefetchLead,
   useSavedViews,
+  type Lead,
   type LeadBulkResult,
   type LeadColumn,
   type LeadStatus,
@@ -84,6 +85,10 @@ import { useLeadsCopilotSurface } from "./leadsCopilotSurface";
 import { useLeadsLens } from "./useLeadsLens";
 
 type LeadsView = "table" | "desk";
+
+/** Before the first answer: the same two empty lists each time, or every draw would be a new table. */
+const NO_COLUMNS: LeadColumn[] = [];
+const NO_LEADS: Lead[] = [];
 
 /** Below `sm` two stages stand in sight and the rest wait under More. */
 const PHONE = "(max-width: 639px)";
@@ -262,8 +267,8 @@ export function LeadsScreen() {
   if (answer && (shown.offset !== offset || lensKey(shown.lens) !== lensKey(lens))) setShown({ lens, offset });
 
   /** The SERVER's resolved columns — what the CSV header is built from — not our request. */
-  const columns: LeadColumn[] = leads.data?.columns ?? [];
-  const items = leads.data?.items ?? [];
+  const columns = leads.data?.columns ?? NO_COLUMNS;
+  const items = leads.data?.items ?? NO_LEADS;
 
   /**
    * How many leads sit in each stage, from the server, over the search and the other
@@ -307,7 +312,10 @@ export function LeadsScreen() {
   const selectedDialer = dialers?.find((agent) => agent.id === selectedAgentId);
   const followUp = useFollowUpActions(session, {
     // Make a call opens with the agent chosen under this table, for a call now or later.
-    dialerFor: () => (selectedDialer ? { id: selectedDialer.id, name: selectedDialer.name } : null),
+    dialerFor: useCallback(
+      () => (selectedDialer ? { id: selectedDialer.id, name: selectedDialer.name } : null),
+      [selectedDialer],
+    ),
     noDialerReason: unavailable ?? undefined,
   });
 
@@ -354,10 +362,19 @@ export function LeadsScreen() {
     filtered,
     askTerm: f.askTerm,
     onClearFilters: f.clearFilters,
-    stageCount,
     readAhead,
     oneLine,
   });
+
+  const { orgSlug } = session;
+  const addSource = useMemo(
+    () => (
+      <Link href={href(`/c/${orgSlug}/lead-sources`)} className={SECONDARY_BUTTON}>
+        Set up Sources and hours
+      </Link>
+    ),
+    [href, orgSlug],
+  );
 
   const plan = (planId: string, onDismiss: () => void) => (
     // Held over the list, so it needs the selection bar's ground: rows showed through its words.
@@ -767,11 +784,7 @@ export function LeadsScreen() {
               choosing={choosing}
               oneLine={oneLine}
               order={order}
-              addSource={
-                <Link href={href(`/c/${session.orgSlug}/lead-sources`)} className={SECONDARY_BUTTON}>
-                  Set up Sources and hours
-                </Link>
-              }
+              addSource={addSource}
               partialNote={
                 leads.data.total > items.length
                   ? `Sorted within this page's ${formatCount(items.length)} leads.`

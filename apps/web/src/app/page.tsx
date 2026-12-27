@@ -74,8 +74,7 @@ export const metadata: Metadata = publicPageMetadata({
  * bundle or a reader who asked for reduced motion gets the same page, immediately. Each mockup
  * enters as ONE staggered group
  * (`home/mockups/stage.tsx`) rather than every element animating on its own, and its
- * ambient loops pause while it is off screen. `data-marketing-root` is what lets
- * `globals.css` hand the document its scrollbar back without reaching the app shells.
+ * ambient loops pause while it is off screen.
  */
 export default async function Home() {
   // THE CARD IS FETCHED HERE, ONCE, AND HANDED DOWN. The calculator is the only thing on

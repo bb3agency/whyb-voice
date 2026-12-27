@@ -63,18 +63,18 @@
 }
 
 /* `CampaignTop`: a campaign's page and their list. */
-:root:has([data-campaign-top]) [data-slot="page-top"] h1 {
+:root [data-campaign-top] [data-slot="page-top"] h1 {
   font-size: 1.5rem;
   line-height: 2.25rem;
   font-weight: 500;
   letter-spacing: -0.015em;
 }
 @media (min-width: 40rem) {
-  :root:has([data-campaign-top]) [data-slot="page-top"] h1 {
+  :root [data-campaign-top] [data-slot="page-top"] h1 {
     font-size: 1.75rem;
   }
 }
-:root:has([data-campaign-top]) [data-slot="page-top"] > :first-child:not(:focus-within) {
+:root [data-campaign-top] [data-slot="page-top"] > :first-child:not(:focus-within) {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -83,32 +83,32 @@
 }
 /* Its buttons are as wide as their words on a phone too, and the list's one stands beside the title. */
 @media (max-width: 39.99rem) {
-  :root:has([data-campaign-top]) [data-slot="page-top"] > :last-child > * {
+  :root [data-campaign-top] [data-slot="page-top"] > :last-child > * {
     flex: none;
   }
   /* They go under it where the title's longest word has no room beside them: "Voices" broke after
      its fifth letter. `break-word`, because `anywhere` lets a word count as one letter wide. */
-  :root:has([data-campaign-top="list"]) [data-slot="page-top"] {
+  :root [data-campaign-top="list"] [data-slot="page-top"] {
     align-items: center;
   }
   /* As narrow as its longest word and no narrower: a button too wide for that goes under the name,
      which `anywhere` broke in the middle ("Agent-s"). */
-  :root:has([data-campaign-top="list"]) [data-slot="page-top"] > :has(h1) {
+  :root [data-campaign-top="list"] [data-slot="page-top"] > :has(h1) {
     min-width: min-content;
     flex-basis: min-content;
   }
-  :root:has([data-campaign-top="list"]) [data-slot="page-top"] :is(:has(h1), h1) {
+  :root [data-campaign-top="list"] [data-slot="page-top"] :is(:has(h1), h1) {
     min-width: min-content;
     overflow-wrap: break-word;
   }
-  :root:has([data-campaign-top="list"]) [data-slot="page-top"] > :last-child {
+  :root [data-campaign-top="list"] [data-slot="page-top"] > :last-child {
     width: auto;
     flex: none;
   }
 }
-:root:has([data-campaign-top="list"]) [data-slot="page-top"] > :nth-child(2) {
+:root [data-campaign-top="list"] [data-slot="page-top"] > :nth-child(2) {
   align-items: center;
 }
-:root:has([data-campaign-top="list"]) [data-slot="page-top"] h1 {
+:root [data-campaign-top="list"] [data-slot="page-top"] h1 {
   font-size: 1.75rem;
 }

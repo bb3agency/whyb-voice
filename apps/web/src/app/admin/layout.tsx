@@ -32,7 +32,6 @@ import { FrameGuard } from "@/components/frameGuard";
 import { AheadLink } from "@/components/console/aheadLink";
 import { PageTopFrame } from "@/components/console/pageTop";
 import { PlaceIcon } from "@/components/console/placeMark";
-import { LookMarker } from "@/components/lookMarker";
 import { OfflineBanner } from "@/components/offline";
 import {
   Card,
@@ -60,6 +59,7 @@ import { ViewAsGrantsOwner } from "@/components/admin/viewAsGrantsOwner";
 import { adminAuthn, ADMIN_SIGN_IN_PATH } from "@/lib/authn/adminAuthn";
 import { isSessionGone } from "@/lib/authn/problems";
 import { SEND_NOW } from "@/lib/authn/sendNow";
+import { DocumentMark } from "@/lib/pageMark";
 import {
   AdminSessionGate,
   AdminSessionProvider,
@@ -480,8 +480,6 @@ export default function AdminLayout({
 
   return (
     <AdminSessionProvider>
-      {/* Above the gate, so its waiting and refusal screens wear the page's look. */}
-      <LookMarker />
       {/* `landmark`: the gate replaces the entire shell, so it owns the document's
           `main` and its heading while it is on screen. See `SessionGate`. */}
       <AdminConsoleGate>
@@ -508,9 +506,9 @@ export default function AdminLayout({
                 "you are here" / identity nav checks read. Inside `AdminMfaGate` (not above
                 it) so it wraps only the console, never the MFA refusal notice. */}
             <ToastProvider>
-              {/* `data-app-shell` is what `globals.css` scopes its `overflow: hidden` pin
-                  to. The document scrolls by default; a shell that clips its own content is
-                  the only thing that needs the document to stop. */}
+              {/* The document scrolls by default; a shell that clips its own content is the only
+                  thing that needs the document to stop (`globals.css`). */}
+              <DocumentMark name="data-pinned" />
               {/* A column, like the client shell's: the bar over the window's whole width, then
                   the sidebar beside the page. */}
               <div

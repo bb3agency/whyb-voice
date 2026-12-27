@@ -27,7 +27,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Download, PhoneOutgoing } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { DateRangePicker, type DateRange } from "@/components/arc/calendar";
 import { useActionFeedback } from "@/components/arc/feedback";
@@ -251,6 +251,16 @@ function rememberedCalls(slug: string, params: URLSearchParams): Partial<CallsMe
   };
 }
 
+const targetOf = (call: CallSummary): FollowUpTarget => ({
+  key: call.id,
+  name: callTitle(call),
+  phone: call.caller_e164,
+  leadId: call.lead_id ?? null,
+  callId: call.id,
+  followUpState: call.follow_up_state as FollowUpTarget["followUpState"],
+  agentId: call.agent_id,
+});
+
 export function CallsScreen({ slug }: { slug: string }) {
   // `href` keeps the D-22 operator session across in-realm links (session.tsx).
   const { session, href } = useClientRealm();
@@ -373,12 +383,16 @@ export function CallsScreen({ slug }: { slug: string }) {
   const agents = useAgents(session);
   const campaigns = useCampaigns(session);
   const lines = useInboundLines(session);
-  const dialers = agents.data ? agents.data.filter(canDialOut) : undefined;
-  const followUp = useFollowUpActions(session, {
-    dialerFor: (target) => {
+  const dialers = useMemo(() => agents.data?.filter(canDialOut), [agents.data]);
+  const dialerFor = useCallback(
+    (target: FollowUpTarget): Dialer | null => {
       const chosen = dialers?.find((agent) => agent.id === target.agentId) ?? dialers?.[0];
-      return chosen ? ({ id: chosen.id, name: chosen.name } satisfies Dialer) : null;
+      return chosen ? { id: chosen.id, name: chosen.name } : null;
     },
+    [dialers],
+  );
+  const followUp = useFollowUpActions(session, {
+    dialerFor,
     // "None of your agents places calls" only once the list has arrived and says so.
     noDialerReason:
       agents.error != null
@@ -386,15 +400,6 @@ export function CallsScreen({ slug }: { slug: string }) {
         : !agents.data
           ? "Checking your agents…"
           : undefined,
-  });
-  const targetOf = (call: CallSummary): FollowUpTarget => ({
-    key: call.id,
-    name: callTitle(call),
-    phone: call.caller_e164,
-    leadId: call.lead_id ?? null,
-    callId: call.id,
-    followUpState: call.follow_up_state as FollowUpTarget["followUpState"],
-    agentId: call.agent_id,
   });
 
   // Flattened across the loaded pages, deduped by id: a call landing mid-read shifts
@@ -560,9 +565,13 @@ export function CallsScreen({ slug }: { slug: string }) {
     },
   });
 
-  // Rebuilt each render: the menu items read the live state of each follow-up action.
-  const columns = callColumns({
-    callHref: (id) => href(`/c/${slug}/calls/${id}`),
+  const callHref = useCallback((id: string) => href(`/c/${slug}/calls/${id}`), [href, slug]);
+  // A menu asks for its items as it opens, so they are the actions of that moment and the columns, with
+  // every row they draw, stay as they are.
+  const latest = useRef(followUp);
+  latest.current = followUp;
+  const columns = useMemo(() => callColumns({
+    callHref,
     readAhead,
     menu: (call) => {
       const source = callSource(call);
@@ -570,8 +579,8 @@ export function CallsScreen({ slug }: { slug: string }) {
         <RowMenu
           label={callTitle(call)}
           className={ROW_MENU}
-          items={[
-            ...followUp.menuItems(targetOf(call)),
+          items={() => [
+            ...latest.current.menuItems(targetOf(call)),
             ...(source
               ? [
                   {
@@ -587,7 +596,7 @@ export function CallsScreen({ slug }: { slug: string }) {
         />
       );
     },
-  });
+  }), [callHref, readAhead, href, slug]);
   const clearAll = () => {
     setStatus(undefined);
     setAgentId(undefined);
@@ -985,7 +994,7 @@ export function CallsScreen({ slug }: { slug: string }) {
         ) : rows.length && phone ? (
           <CallsPhoneList
             rows={shownRows}
-            callHref={(id) => href(`/c/${slug}/calls/${id}`)}
+            callHref={callHref}
             readAhead={readAhead}
             actions={followUp}
             targetOf={targetOf}

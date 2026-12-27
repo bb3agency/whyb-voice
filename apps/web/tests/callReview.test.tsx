@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import CallDetailPage from "@/app/c/[slug]/calls/[callId]/page";
@@ -133,6 +133,78 @@ function routes(call: unknown, over: Record<string, unknown> = {}) {
     ...over,
   };
 }
+
+describe("a recording that will not play", () => {
+  it("has its link renewed once and then says so, with the languages beside the player", async () => {
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    let asked = 0;
+    const { container } = await renderClientPage(
+      page,
+      routes(detail({ has_recording: true, transcript: TELUGU, translation_state: "ready" }), {
+        // Not at once, or the wait between the two links is never drawn.
+        "/v1/calls/c1/recording": async () => {
+          asked += 1;
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          return { url: `https://cdn.example.test/rec.mp3?sig=${asked}`, duration_s: 64 };
+        },
+      }),
+    );
+    expect(await screen.findByRole("radio", { name: "English" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: /^Listen/ }));
+    const audio = () => container.querySelector("audio");
+    await waitFor(() => expect(audio()).not.toBeNull());
+    // A dead file errors on every link it is given, as soon as it is given it.
+    for (let i = 0; i < 6; i++) {
+      await act(async () => {
+        const sound = audio();
+        if (sound) fireEvent.error(sound);
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      });
+    }
+    expect(screen.getByText("Playback stopped. The recording is still saved.")).toBeTruthy();
+    expect(asked).toBe(2);
+  });
+});
+
+describe("the conversation's height while the page scrolls", () => {
+  const real = window.matchMedia;
+  afterEach(() => {
+    window.matchMedia = real;
+    vi.restoreAllMocks();
+  });
+  const open = async (wide: boolean) => {
+    window.matchMedia = ((query: string) => ({ ...real(query), matches: wide && query.includes("min-width: 64rem") })) as typeof window.matchMedia;
+    const written = vi.spyOn(CSSStyleDeclaration.prototype, "setProperty");
+    await renderClientPage(<main>{page}</main>, routes(detail()));
+    const panel = await screen.findByRole("region", { name: "Conversation" });
+    let top = 0;
+    vi.spyOn(panel, "getBoundingClientRect").mockImplementation(() => ({ top }) as DOMRect);
+    const writes = () => written.mock.calls.filter(([name]) => name === "--conversation-h").length;
+    const scroll = async (to: number) => {
+      top = to;
+      fireEvent.scroll(panel.closest("main")!);
+      await act(async () => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined))));
+    };
+    return { panel, writes, scroll };
+  };
+
+  it("is never written on a phone, where the page scrolls as one", async () => {
+    const { writes, scroll } = await open(false);
+    await scroll(-300);
+    expect(writes()).toBe(0);
+  });
+
+  it("is written on a wide screen when it changes, and not at every step", async () => {
+    const { panel, writes, scroll } = await open(true);
+    expect(panel.style.getPropertyValue("--conversation-h")).toBe("360px");
+    const before = writes();
+    await scroll(-500);
+    expect(panel.style.getPropertyValue("--conversation-h")).toBe("468px");
+    await scroll(-500);
+    await scroll(-500);
+    expect(writes()).toBe(before + 1);
+  });
+});
 
 describe("the verdict", () => {
   it("puts the outcome, its reason, the summary and the one action first", async () => {
