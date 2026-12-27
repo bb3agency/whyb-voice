@@ -589,6 +589,60 @@ async def _no(*args: Any, **kwargs: Any) -> bool:
     return False
 
 
+async def test_a_script_still_being_changed_is_read_once_it_stands(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF each of an owner's saves buys its own reading: every one is a request on the
+    client's allowance, and all but the last are about a script already replaced."""
+    from apps.api.campaigns import workspace
+
+    tenant_id, agent_id = await _tenant()
+    payload = await _campaign(tenant_id, agent_id, script=True)
+    holder_id = uuid.UUID(payload["holder_id"])
+    asked = _model(monkeypatch, likely_questions, LIKELY)
+    tiers: list[Any] = []
+    answers = likely_questions.ask_json
+
+    async def _asking(*args: Any, **kwargs: Any) -> Any:
+        tiers.append(kwargs["flex"])
+        return await answers(*args, **kwargs)
+
+    monkeypatch.setattr(likely_questions, "ask_json", _asking)
+    waiting: dict[str, Any] = {}
+
+    async def _enqueue(job: str, body: Any, *, job_id: str, _defer_until: Any) -> None:
+        assert job == questions.LIKELY_JOB and body == payload
+        waiting.setdefault(job_id, _defer_until)
+
+    monkeypatch.setattr(likely_questions, "enqueue", _enqueue)
+    find = likely_questions.find_likely_questions
+    # A script just written is read at once: its owner is looking at it for the first time.
+    assert await find({}, payload) == "found_2"
+
+    for turn in range(5):
+        changed = _script().model_copy(update={"goal": f"Help them start, version {turn}."})
+        async with tenant_session(tenant_id) as session:
+            await workspace.save_script(session, holder_id, changed, author="owner")
+    jobs = await _payloads(tenant_id, questions.LIKELY_JOB)
+    assert len(jobs) == 6
+    assert [await find({}, job) for job in jobs[1:]] == ["deferred"] * 5
+    assert len(waiting) == 1 and len(asked) == 1
+
+    # The one job left runs when the last save has stood for the whole wait.
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE script_versions SET created_at = created_at - "
+                "make_interval(secs => :s) WHERE campaign_id = :h"
+            ),
+            {"s": likely_questions.SETTLE_S, "h": holder_id},
+        )
+    assert await find({}, payload) == "found_2"
+    assert len(asked) == 2 and "version 4" in asked[1]
+    # Nobody waits on the second reading, so it asks on the half-price tier; the first does not.
+    assert [tier is not None for tier in tiers] == [False, True]
+
+
 async def _refused(*args: Any, **kwargs: Any) -> Any:
     raise ProblemError.conflict("assistant_unavailable", "No model.")
 
