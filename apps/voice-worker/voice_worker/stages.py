@@ -499,8 +499,8 @@ class Turns(FrameProcessor):
         self._ledger = ledger
         self._conductor = conductor
         self._ear = ear
-        #: The conversation's length when an answer was asked for early; None when none is held.
-        self._early: int | None = None
+        #: The conversation an answer was asked for early with; None when none is held.
+        self._early: LLMContext | None = None
         self._turn_open = False
         #: The founder's line that answers this turn in the model's place, or ends the call; empty
         #: when the model is asked.
@@ -529,19 +529,20 @@ class Turns(FrameProcessor):
             elif isinstance(frame, LLMContextFrame):
                 if not self._conductor.takes_turns():
                     return
+                asked = frame.context
                 self._ending = self._ending_for(frame.context)
                 self._line = self._line_for(frame.context)
                 if self._line or self._closes:
                     # The model is not asked: what is said, if anything, is known.
                     if frame.speculation and self._turn_open:
-                        self._early = len(self._ledger.context.messages)
+                        self._early = asked
                     else:
                         await self._answer_without_the_model()
                     return
                 self._ledger.model_asked()
                 frame.context = self._noted(frame.context)
                 if frame.speculation and self._turn_open:
-                    self._early = len(self._ledger.context.messages)
+                    self._early = asked
                 else:
                     self._begin()
         await self.push_frame(frame, direction)
@@ -605,14 +606,23 @@ class Turns(FrameProcessor):
             self._ending = None
             self._conductor.after_goodbye_hang_up()
 
-    async def _let_it_out(self, before: int) -> None:
+    async def _let_it_out(self, asked: LLMContext) -> None:
         if not self._conductor.takes_turns():
             await self.push_frame(UserTurnResponseCancelFrame())
             return
         # Pipecat says the turn is over just before it writes the caller's words, and an answer
-        # let out first would take its place in front of them.
+        # let out first would take its place in front of them. `asked` holds all there was when the
+        # model was asked, so the words are written once a caller's message is there that is not in
+        # it. Not told by how many there are: a recogniser that ends the turn with its last words
+        # may have them written before this stage is asked.
+        known = {id(message) for message in asked.messages}
         for _ in range(_WRITTEN_STEPS):
-            if len(self._ledger.context.messages) > before:
+            if any(
+                isinstance(message, dict)
+                and message.get("role") == "user"
+                and id(message) not in known
+                for message in reversed(self._ledger.context.messages)
+            ):
                 break
             await asyncio.sleep(0.001)
         if self._line or self._closes:
