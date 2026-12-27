@@ -2642,8 +2642,8 @@ async def record_dlt_registration(
             kind="validation",
             code="pe_registration_id_required",
             title="A registration number is required",
-            detail="Recording a PE registration as active needs the registrar's PE id.",
-            remediation="Send pe_id with the registration number the registrar issued.",
+            detail="An active registration needs the Principal Entity ID the registrar gave.",
+            remediation="Type that ID and save again.",
         )
     async with tenant_session(tenant_id) as scoped:
         # A mistyped tenant uuid is a 404, not a 500 — the third member of the family
@@ -2737,18 +2737,15 @@ async def record_kyc_verification(
                 "Recording a business as verified needs the registry document it was "
                 "verified against."
             ),
-            remediation="Send document_kind and document_ref (e.g. the CIN or GSTIN).",
+            remediation="Pick the document and type its number, like the CIN or the GSTIN.",
         )
     if payload.status == "rejected" and not (payload.rejection_reason or "").strip():
         raise ProblemError(
             kind="validation",
             code="kyc_rejection_reason_required",
             title="A rejection must say why",
-            detail=(
-                "A rejected verification with no reason recorded is a support ticket "
-                "nobody can close."
-            ),
-            remediation="Send rejection_reason describing what was missing or wrong.",
+            detail="The client reads this reason and needs it to put things right.",
+            remediation="Say what was missing or wrong.",
         )
 
     async with tenant_session(tenant_id) as scoped:

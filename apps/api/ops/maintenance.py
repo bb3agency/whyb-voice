@@ -111,6 +111,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import ist_moment
 from apps.api.core.settings import get_settings
 from apps.api.db.result import rowcount_of
 from apps.api.db.transition import transition_status
@@ -421,14 +422,13 @@ async def schedule_window(
         raise ProblemError(
             kind="business_rule",
             code="maintenance_window_exists",
-            title="A maintenance window is already open",
+            title="Maintenance is already planned",
             detail=(
-                f"A window is already {existing.state} (starting "
-                f"{existing.starts_at.isoformat()}). Cancel or end it before scheduling "
-                "another — the platform has one maintenance slot."
+                f"One is {'scheduled for' if existing.state == 'scheduled' else 'under way since'} "
+                f"{ist_moment(existing.starts_at)}, and there can be only one at a time."
             ),
             status=409,
-            remediation="Cancel the open window, then schedule the new one.",
+            remediation="Call that one off, or end it, then plan the new one.",
         )
     row = (
         await session.execute(

@@ -147,8 +147,8 @@ async def admin_refresh_business_copy(
                 kind="transient",
                 code="ai_paused_platform_wide",
                 title="AI help is paused",
-                detail="AI help is paused across WHYB Voice while usage is checked.",
-                remediation="Try again once the AI brake is released.",
+                detail="AI help is paused for everyone: this month's AI spending is at our limit.",
+                remediation="It starts again on the 1st of next month, India time.",
             )
         await service.queue_generation(scoped, tenant_id=tenant_id, trigger="operator")
         await write_audit(

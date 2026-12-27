@@ -113,6 +113,7 @@ from apps.api.core.context import Principal
 from apps.api.core.deps import admin_db, global_db
 from apps.api.core.errors import ProblemError
 from apps.api.core.loadshed import LoadShedMode, get_platform_status, set_platform_status
+from apps.api.core.owner_text import counted
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Instant
 from apps.api.core.stepup import StepUpGate
@@ -545,7 +546,7 @@ def platform_confirmation(*, outbound_halted: bool | None, load_shed_mode: str |
             code="platform_state_no_change",
             title="Nothing to change",
             detail="This changes neither the slowdown mode nor the halt of outgoing calls.",
-            remediation="Send load_shed_mode, outbound_halted, or both.",
+            remediation="Change one of them, then save.",
         )
     return "+".join(parts)
 
@@ -1146,30 +1147,31 @@ def _voice_refresh_note(result: VoiceSyncResult, *, in_force: int) -> str:
     """The one sentence the console prints. Composed here rather than in the browser for
     the reason every other `note` in this tree is: a screen that paraphrases a partial sync
     is how "the catalogue is up to date" becomes a support ticket."""
+    held = counted(in_force, "voice is", "voices are")
     if result.skipped_reason is not None:
         # BEFORE the `written == 0` arm, which this state would otherwise fall into and be
         # misreported by: nothing was written because nothing was ASKED, and the standing
         # sentence would send an operator to check a credential this engine does not have.
         return (
             f"Nothing to refresh: {result.skipped_reason}. "
-            f"{in_force} voice(s) are in the catalogue — add one with Add Voice."
+            f"{held} in the catalogue. Add one with Add Voice."
         )
     if result.written == 0:
         return (
             "The voice platform returned no usable voices, so nothing was changed and the "
-            f"previous catalogue ({in_force} voice(s)) is still being offered. Check the "
+            f"previous catalogue ({counted(in_force, 'voice')}) is still being offered. Check the "
             "voice platform credential in the ops console, then try again."
         )
     if not result.complete:
         return (
-            f"{result.written} voice(s) cached, but the platform's listing was incomplete "
+            f"{counted(result.written, 'voice')} cached, but the platform's listing was incomplete "
             f"({result.incomplete_reason}), so nothing was withdrawn — a voice removed on "
             "the platform may still appear. Run this again; if it keeps reporting an "
             "incomplete listing, the account has more voices than one listing returns."
         )
     return (
-        f"{result.written} voice(s) cached and {result.pruned or 0} withdrawn by the voice "
-        f"platform. {in_force} voice(s) are in the catalogue — a newly seen voice arrives "
+        f"{counted(result.written, 'voice')} cached and {result.pruned or 0} withdrawn by the "
+        f"voice platform. {held} in the catalogue. A newly seen voice arrives "
         "disabled, so enable the ones clients should be able to choose."
     )
 

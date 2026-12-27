@@ -127,6 +127,7 @@ from apps.api.core.deps import admin_db, global_db
 from apps.api.core.errors import ProblemError
 from apps.api.core.fx import UsdInrRate, usd_inr_rate_now
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import ist_moment
 from apps.api.core.platform_config import (
     ConfigField,
     StoredRow,
@@ -2138,14 +2139,14 @@ async def record_rate_card(
         raise ProblemError(
             kind="conflict",
             code="rate_card_already_scheduled",
-            title="A card already starts at that instant",
+            title="A card already starts then",
             detail=(
-                f"A rate card is already recorded for {payload.effective_from.isoformat()}, "
-                "and rate history is append-only — it cannot be overwritten."
+                f"A rate card is already recorded for {ist_moment(payload.effective_from)}, "
+                "and a recorded card is never written over."
             ),
             # Not "withdraw it first": a withdrawn card keeps its instant (the withdrawal row
             # would apply to a new card there too), so only another instant can be used.
-            remediation="Choose a different instant. A withdrawn card's instant stays used.",
+            remediation="Choose another date. A withdrawn card's date stays used.",
         )
     _log_margins(card, own_model_prompt_tokens=prompt_tokens, inputs=inputs)
     at = await record_card(
@@ -2251,15 +2252,12 @@ async def cancel_rate_card(
         raise ProblemError(
             kind="not_found",
             code="rate_card_not_scheduled",
-            title="No card starts at that instant",
+            title="No card starts then",
             detail=(
-                f"Nothing was recorded for {payload.effective_from.isoformat()}, so there "
-                "is nothing to withdraw."
+                f"No card was recorded for {ist_moment(payload.effective_from)}, so there is "
+                "nothing to withdraw."
             ),
-            remediation=(
-                "The rate-card read lists every scheduled card under `pending`, with the "
-                "exact instant to send back."
-            ),
+            remediation=("Reload the page to see the planned cards, then withdraw one of them."),
         )
     if payload.effective_from <= datetime.now(UTC):
         raise ProblemError(
@@ -2272,7 +2270,7 @@ async def cancel_rate_card(
                 "rates — withdrawing it now would restate money clients have already spent."
             ),
             remediation=(
-                f"Record a NEW card with the rates you want, at least {CARD_NOTICE_DAYS} days out."
+                f"Record a new card with your rates, at least {CARD_NOTICE_DAYS} days ahead."
             ),
         )
     withdrawn = await cancel_card(

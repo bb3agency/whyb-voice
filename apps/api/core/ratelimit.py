@@ -50,6 +50,7 @@ from dataclasses import dataclass
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import counted
 from apps.api.core.redis import get_redis
 
 log = get_logger(__name__)
@@ -803,7 +804,7 @@ def too_many_requests(decision: Decision) -> ProblemError:
         title="Too many requests",
         detail="There have been too many attempts in a short time.",
         status=429,
-        remediation=f"Retry in {decision.retry_after_s}s.",
+        remediation=f"Try again in {counted(max(1, decision.retry_after_s), 'second')}.",
         headers={"Retry-After": str(decision.retry_after_s)},
     )
 
