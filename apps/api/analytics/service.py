@@ -852,7 +852,7 @@ async def summary(
     total_spent: Decimal | None = None
     if withheld is None:
         series = await spend_series(
-            session, tenant_id=tenant_id, start=window.start, end=window.end
+            session, tenant_id=tenant_id, start=window.start, end=window.end, agents=False
         )
         spent_by_day = {day.day: day.spent_inr for day in series.days}
         total_spent = series.spent_inr
