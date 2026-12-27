@@ -701,6 +701,36 @@ def _database_busy(exc: BaseException) -> bool:
     )
 
 
+def database_away(exc: BaseException) -> bool:
+    """PostgreSQL refused the connection, ended it, or has no room to write: restarting, stopped,
+    out of connections or out of disk. The driver files them all under `OperationalError`, "not
+    necessarily under the control of the programmer" (PEP 249), so no bug of ours is among them;
+    a connection that died under a statement is marked by SQLAlchemy whatever its class. `8s2b`
+    is what every later statement of such a session is told
+    (https://sqlalche.me/e/20/8s2b), where a route caught the first."""
+    import psycopg
+    from sqlalchemy.exc import DBAPIError, PendingRollbackError
+
+    if isinstance(exc, PendingRollbackError):
+        return exc.code == "8s2b"
+    return isinstance(exc, DBAPIError) and (
+        exc.connection_invalidated or isinstance(exc.orig, psycopg.OperationalError)
+    )
+
+
+def _redis_away(exc: BaseException) -> bool:
+    """Redis did not answer, or has no room to write. What asks it on a path that can go on
+    without it catches this itself; what reaches here could not."""
+    from redis import exceptions as redis_errors
+
+    if isinstance(exc, redis_errors.ResponseError) and str(exc).startswith("MISCONF"):
+        return True  # its own disk is full: it answers and takes no write
+    return isinstance(
+        exc,
+        redis_errors.ConnectionError | redis_errors.TimeoutError | redis_errors.OutOfMemoryError,
+    )
+
+
 def _file_store_silent(exc: BaseException) -> bool:
     """The object store refused or did not answer (`workers/storage.StorageUnavailableError`). Its
     module brings boto3 and is loaded by the routes that need it, so it is not loaded here: with
@@ -720,12 +750,15 @@ def unhandled_problem_response(path: str, exc: BaseException) -> JSONResponse:
     incident, when the two halves of the same failure carry different codes and the alert
     fingerprints split.
     """
-    if _database_busy(exc):
+    busy = _database_busy(exc)
+    if busy or database_away(exc):
         # A statement the database cancelled (`statement_timeout`) or a lock it would not
         # wait for. Nothing is broken that a retry cannot clear, so the person reads "try
         # again" instead of "something went wrong", and an operator still hears of it,
         # because a wait this long is contention that should not happen (D-748: a request
-        # waiting on a credit lock its own transaction held).
+        # waiting on a credit lock its own transaction held). A database that is away is as
+        # passing, and `retryable` is what has the console ask again by itself, which outlasts a
+        # restart; that it stays away is `reliability/database_watch`'s to tell.
         log.warning(
             "database_busy", extra={"path": path, "error": type(_dbapi_cause(exc)).__name__}
         )
@@ -735,18 +768,33 @@ def unhandled_problem_response(path: str, exc: BaseException) -> JSONResponse:
             detail=(
                 "a statement was cancelled, or no connection was free, waiting on the database; "
                 "answered 503 try-again"
+                if busy
+                else "the database refused or lost the connection; answered 503 try-again"
             ),
             path=path,
         )
-        busy = ProblemError(
-            kind="transient",
-            code="database_busy",
-            title="This is busy right now",
-            detail="This is busy right now, so nothing was changed.",
-            remediation="Try again in a moment.",
-            headers={"Retry-After": "5"},
-        )
-        return problem_response(busy, path)
+        if busy:
+            asked_later = ProblemError(
+                kind="transient",
+                code="database_busy",
+                title="This is busy right now",
+                detail="This is busy right now, so nothing was changed.",
+                remediation="Try again in a moment.",
+                headers={"Retry-After": "5"},
+            )
+        else:
+            # A connection lost while a write committed may have written it, so nobody is told
+            # that nothing changed.
+            asked_later = ProblemError(
+                kind="transient",
+                code="database_unreachable",
+                title="We could not reach your records",
+                detail="We could not reach your records just now.",
+                remediation="Try again in a minute. If you were saving something, check first "
+                "whether it is there.",
+                headers={"Retry-After": "5"},
+            )
+        return problem_response(asked_later, path)
     # Full detail server-side (the logger redacts), generic body to the client.
     log.exception("unhandled_exception", extra={"path": path})
     # THE EXCEPTION TYPE IS PART OF THE ALERT'S IDENTITY, not a detail hanging off
@@ -783,6 +831,18 @@ def unhandled_problem_response(path: str, exc: BaseException) -> JSONResponse:
             headers={"Retry-After": "30"},
         )
         return problem_response(silent, path)
+    if _redis_away(exc):
+        # A restart takes seconds and `reliability/workers_beat` tells an outage, so this is
+        # answered as the request limiter answers the same absence (`ratelimit.too_many_requests`).
+        away = ProblemError(
+            kind="transient",
+            code="short_term_store_unavailable",
+            title="Temporarily unavailable",
+            detail="We're busy for a moment and could not do that.",
+            remediation="Try again in a minute.",
+            headers={"Retry-After": "5"},
+        )
+        return problem_response(away, path)
     problem = ProblemError(
         kind="internal",
         code="internal_error",
@@ -969,6 +1029,7 @@ __all__ = [
     "ProblemBody",
     "ProblemError",
     "ProblemExtension",
+    "database_away",
     "install_error_handlers",
     "install_problem_schemas",
     "problem_response",
