@@ -531,9 +531,7 @@ async def _refuse_stale(
             {
                 "field": key,
                 "rule": "if_match",
-                "message": (
-                    f"expected revision {expected}, the stored revision is {current.revision}"
-                ),
+                "message": "It was changed while this was open.",
             }
         ],
     )
@@ -768,6 +766,8 @@ async def _refuse_same_platform_line(session: AsyncSession, key: str, stored: An
 ORDERED_PAIRS: Final[tuple[tuple[str, str], ...]] = (
     ("reply_time_typical_target_ms", "reply_time_slow_target_ms"),
     ("client_lines_guaranteed", "client_lines_most"),
+    # The call is over before the agent would have asked.
+    ("call_nudge_after_seconds", "call_end_after_silence_seconds"),
     ("plivo_balance_critical", "plivo_balance_warning"),
     ("balance_very_low_days", "balance_low_days"),
     ("balance_very_low_inr", "balance_low_inr"),
@@ -775,6 +775,36 @@ ORDERED_PAIRS: Final[tuple[tuple[str, str], ...]] = (
     ("healer_slo_fast_short_minutes", "healer_slo_fast_long_minutes"),
     ("healer_slo_slow_short_minutes", "healer_slo_slow_long_minutes"),
 )
+
+
+#: What is kept free of a limit, and the limit. A call may take the limit less what is kept free
+#: (`worker/voice_places.places`), so the two equal is a company no call ever uses.
+LEFT_FREE_OF: Final[tuple[tuple[str, str], ...]] = (
+    ("gnani_connections_spare", "gnani_connection_limit"),
+    ("koyal_connections_spare", "koyal_connection_limit"),
+    ("mayna_connections_spare", "mayna_connection_limit"),
+)
+
+
+async def _refuse_none_left(session: AsyncSession, key: str, stored: Any) -> None:
+    """Refuse a save that keeps free every place a `LEFT_FREE_OF` limit allows. Same lock and
+    same reading as `_refuse_wrong_order`."""
+    for spare, limit in LEFT_FREE_OF:
+        if key not in (spare, limit):
+            continue
+        await session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"),
+            {"k": f"platform_config:{spare}"},
+        )
+        other = await committed_value(session, limit if key == spare else spare)
+        free, most = (stored, other) if key == spare else (other, stored)
+        if free >= most:
+            raise ProblemError.business_rule(
+                "config_none_left_to_use",
+                f"“{meta_for(spare).label}” would be {free} of the {most} in "
+                f"“{meta_for(limit).label}”, so no call could use one.",
+                remediation="Keep fewer free, or raise the limit first.",
+            )
 
 
 async def _refuse_wrong_order(session: AsyncSession, key: str, stored: Any) -> None:
@@ -823,6 +853,7 @@ async def _gated_value(session: AsyncSession, key: str, stored: Any) -> Any:
 
         await assert_band_holds(session, key, stored)
     await _refuse_wrong_order(session, key, stored)
+    await _refuse_none_left(session, key, stored)
     # A staged agent language may be offered only once its sentences are reviewed and its
     # test call checked (D-855).
     if key == "staged_agent_languages_enabled":
