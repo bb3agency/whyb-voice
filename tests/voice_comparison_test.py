@@ -162,6 +162,15 @@ def clips(monkeypatch: pytest.MonkeyPatch) -> dict[str, bytes]:
     return stored
 
 
+@pytest.fixture(autouse=True)
+def _keys_saved(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every company can speak; a test about one that cannot takes its key away."""
+    from apps.api.core.settings import get_settings
+
+    for key in ("sarvam_voice_api_key", "cartesia_api_key", "gnani_api_key"):
+        monkeypatch.setattr(get_settings(), key, "sk_test")
+
+
 @pytest.fixture
 async def admin() -> AsyncIterator[dict[str, str]]:
     from apps.api.db.session import untenanted_session
@@ -463,6 +472,62 @@ async def test_a_round_with_an_unlisted_voice_is_refused(
                 },
             )
     assert response.json()["type"].rsplit("/", 1)[-1] == "voice_comparison_unknown_voice"
+
+
+async def test_a_round_with_a_company_that_cannot_speak_is_refused(
+    admin: dict[str, str],
+    cartesia_rows: list[str],
+    sarvam_rows: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Its clips never play, so its pairs could never be rated nor the round finished."""
+    from apps.api.core.settings import get_settings
+
+    monkeypatch.setattr(get_settings(), "sarvam_voice_api_key", None)
+    with selected(OwnKeysEngine()):
+        async with _client() as http:
+            response = await http.post(
+                "/v1/ops/voice-comparison/rounds",
+                headers=admin,
+                json={
+                    "cartesia_voice_ids": cartesia_rows[:1],
+                    "sarvam_voice_ids": SARVAM_IDS[:1],
+                    "sentences": ["నమస్కారం"],
+                },
+            )
+    body = response.json()
+    assert body["type"].rsplit("/", 1)[-1] == "voice_comparison_provider_not_ready"
+    assert "Sarvam" in body["detail"] and "Cartesia" not in body["detail"]
+
+
+async def test_a_clip_while_the_file_store_is_silent_says_try_again(
+    admin: dict[str, str],
+    cartesia_rows: list[str],
+    sarvam_rows: list[str],
+    clips: dict[str, bytes],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.workers import storage
+
+    async def _silent(_key: str) -> bytes | None:
+        raise storage.StorageUnavailableError("no answer")
+
+    with selected(OwnKeysEngine()):
+        async with AsyncClient(
+            transport=ASGITransport(app=app, raise_app_exceptions=False), base_url="http://api"
+        ) as http:
+            created = await _round(http, admin, cartesia_rows, ["నమస్కారం"])
+            try:
+                monkeypatch.setattr(storage, "read_voice_preview", _silent)
+                answer = await http.get(
+                    f"/v1/ops/voice-comparison/trials/{created['trials'][0]['id']}/audio",
+                    headers=admin,
+                    params={"side": "a"},
+                )
+            finally:
+                await _drop(created["id"])
+    assert answer.status_code == 503, answer.text
+    assert answer.json()["type"].rsplit("/", 1)[-1] == "file_store_unavailable"
 
 
 async def test_a_client_cannot_reach_the_comparison() -> None:
