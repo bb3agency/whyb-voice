@@ -33,6 +33,7 @@ from redis.exceptions import RedisError
 from whyb_shared.engine import neutralise_markers
 from whyb_shared.retrieval import RetrievalRequest, RetrievalResult
 
+from apps.api.agents.hot_facts import flat
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
@@ -275,13 +276,14 @@ def _facts(result: RetrievalResult) -> str:
     words are read by the model as an answer, so they pass the prompt's one marker gate.
 
     Each begins with the name its owner gave the source: a piece from the middle of a price list
-    can be a figure with nothing saying what it is the price of."""
+    can be a figure with nothing saying what it is the price of. Its lines stay apart, or one
+    line's price is read as the next line's."""
     kept: list[str] = []
     used = 0
     most = get_settings().in_call_knowledge_chars
     for passage in result.passages:
         name = " ".join(passage.provenance.label.split())
-        words = " ".join(passage.text.split())
+        words = " ".join(flat(passage.text).split())
         if name != FACTS_SOURCE_NAME and not words.casefold().startswith(name.casefold()):
             words = f"{name}: {words}"
         words = neutralise_markers(words)

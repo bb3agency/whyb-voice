@@ -181,7 +181,9 @@ _PROJECTION_TABLE: Final = "kb_chunks"
 #: `:set_aside` leaves out chunks the provider refused (`_embed_singly`), which would
 #: otherwise head every claim.
 _CLAIM_SQL: Final = (
-    "SELECT c.id, d.content, coalesce(d.gloss, ''), d.title FROM kb_chunks c "
+    "SELECT c.id, d.content, coalesce(d.gloss, ''), "
+    # The source's name and the heading the chunk goes on under (`kb.service.set_headings`).
+    "concat_ws(', ', d.title, d.meta->>'heading') FROM kb_chunks c "
     "JOIN kb_documents d ON d.id = c.document_id "
     "WHERE c.is_active "
     f"AND d.gloss_state <> '{GLOSS_PENDING}' "
@@ -236,8 +238,9 @@ class _Claimed(NamedTuple):
     id: UUID
     content: str
     gloss: str
-    #: `kb_documents.title`, which publishing writes as the source's name. Sent as the
-    #: embedding's document title so a chunk carries whose knowledge it is.
+    #: `kb_documents.title`, which publishing writes as the source's name, and the heading the
+    #: chunk goes on under. Sent as the embedding's document title so a chunk carries whose
+    #: knowledge it is and what it is about.
     title: str | None
 
 
@@ -403,10 +406,7 @@ async def embed_tenant(
                 if not rows:
                     break
                 claimed = [
-                    _Claimed(
-                        UUID(str(r[0])), str(r[1]), str(r[2]), None if r[3] is None else str(r[3])
-                    )
-                    for r in rows
+                    _Claimed(UUID(str(r[0])), str(r[1]), str(r[2]), str(r[3]) or None) for r in rows
                 ]
                 remaining -= len(claimed)
                 embedded += await _embed_batch(
