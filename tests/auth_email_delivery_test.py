@@ -47,11 +47,11 @@ _NO_MATCH = re.match(r"(?P<x>)", "")
 #: The client console's accept-invitation route, read out of the TypeScript that defines it
 #: rather than restated here — a constant copied into a Python string is the drift this
 #: guard exists to catch. Resolved at import so the test itself does no file I/O.
-_CLIENT_AUTHN_TS = Path(__file__).resolve().parent.parent / "apps/web/src/lib/authn/clientAuthn.ts"
+_CLIENT_PATHS_TS = Path(__file__).resolve().parent.parent / "apps/web/src/lib/authn/clientPaths.ts"
 WEB_ACCEPT_INVITE_PATH = (
     re.search(
         r'CLIENT_ACCEPT_INVITE_PATH\s*=\s*"([^"]+)"',
-        _CLIENT_AUTHN_TS.read_text(encoding="utf-8"),
+        _CLIENT_PATHS_TS.read_text(encoding="utf-8"),
     )
     or _NO_MATCH
 ).group(1)

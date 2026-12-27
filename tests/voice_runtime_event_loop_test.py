@@ -46,7 +46,11 @@ def _voice_runtime_command() -> list[str]:
     a heavier answer than the question deserves.
     """
     text = COMPOSE.read_text(encoding="utf-8")
-    block = re.search(r"\n  voice-runtime:\n(.*?)(?=\n  [a-z][a-z0-9-]*:\n)", text, re.S)
+    block = re.search(
+        r"\n  voice-runtime:(?: &[a-z-]+)?\n(.*?)(?=\n  [a-z][a-z0-9-]*:(?: &[a-z-]+)?\n)",
+        text,
+        re.S,
+    )
     assert block, "compose.prod.yml no longer has a `voice-runtime:` service block"
     # COMMENT LINES ARE PART OF THE RUN. The command list is interleaved with the prose
     # explaining each flag — which is the house style and the reason `--workers` carries

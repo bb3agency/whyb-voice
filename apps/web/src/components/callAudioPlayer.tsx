@@ -146,7 +146,7 @@ export function CallAudioPlayer({
     if (!el) return;
     el.currentTime = Math.max(0, seconds);
     setCurrent(el.currentTime);
-    void el.play().catch(() => {
+    void Promise.resolve(el.play()).catch(() => {
       /* Autoplay refusal is not an error worth a banner: the play button still works. */
     });
   }, []);
@@ -157,7 +157,7 @@ export function CallAudioPlayer({
     const el = audioRef.current;
     if (!el) return;
     if (el.paused) {
-      void el.play().catch(() => setFailed(true));
+      void Promise.resolve(el.play()).catch(() => setFailed(true));
     } else {
       el.pause();
     }
@@ -201,7 +201,7 @@ export function CallAudioPlayer({
     // The element reloads on the new `src`; restore the position once it can accept one.
     const restore = () => {
       el.currentTime = resumeAt;
-      if (wasPlaying) void el.play().catch(() => setFailed(true));
+      if (wasPlaying) void Promise.resolve(el.play()).catch(() => setFailed(true));
       el.removeEventListener("loadedmetadata", restore);
     };
     el.addEventListener("loadedmetadata", restore);

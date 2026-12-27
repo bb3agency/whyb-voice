@@ -56,10 +56,35 @@ def uses(source: str, name: str) -> Iterator[Use]:
         session = next((s for s in ("untenanted_session", "admin_session") if s in opened), None)
         if session is None:
             continue
-        body = "\n".join(ast.unparse(statement) for statement in node.body)
-        said = " ".join([body, *(constants.get(c, "") for c in set(_CONSTANT.findall(body)))])
+        said = _said_before_a_client_is_named(node, constants)
         for verb, table in sorted(set(_STATEMENT.findall(said))):
             yield Use(session, verb, table, f"{name}:{node.lineno}")
+
+
+def _said_before_a_client_is_named(block: ast.AsyncWith, constants: Mapping[str, str]) -> str:
+    """The block's statements, and the module constants it uses. `enter_tenant` turns the session
+    to one client's rows, so only what stands before the first of them is read with none named."""
+    named = min(
+        (
+            node.lineno
+            for node in ast.walk(block)
+            if isinstance(node, ast.Call) and ast.unparse(node.func).endswith("enter_tenant")
+        ),
+        default=None,
+    )
+    if named is None:
+        body = "\n".join(ast.unparse(statement) for statement in block.body)
+        return " ".join([body, *(constants.get(c, "") for c in set(_CONSTANT.findall(body)))])
+    said = []
+    for statement in block.body:
+        for node in ast.walk(statement):
+            if getattr(node, "lineno", named) >= named:
+                continue
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                said.append(node.value)
+            elif isinstance(node, ast.Name):
+                said.append(constants.get(node.id, ""))
+    return " ".join(said)
 
 
 def blind(use: Use, policies: Mapping[str, list[Policy]]) -> bool:
@@ -127,3 +152,19 @@ async def test_the_reading_agrees_with_what_the_database_does(
     )
     policies = await _policies()
     assert [blind(use, policies) for use in uses(source, "x.py")] == [expected]
+
+
+def test_what_is_read_before_a_client_is_named_is_still_judged() -> None:
+    """A walk that turns one session from client to client reads its rows after `enter_tenant`; a
+    question asked before the first of them is asked with no client named."""
+    source = (
+        '_ALL = "SELECT id FROM calls"\n'
+        '_ONE = "SELECT id FROM leads"\n'
+        "async def f():\n"
+        "    async with untenanted_session() as s:\n"
+        "        s(_ALL)\n"
+        "        for t in ids:\n"
+        "            await enter_tenant(s, t)\n"
+        "            s(_ONE)\n"
+    )
+    assert [use.table for use in uses(source, "x.py")] == ["calls"]

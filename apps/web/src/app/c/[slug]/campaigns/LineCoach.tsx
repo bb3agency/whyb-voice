@@ -48,7 +48,7 @@ function Hear({ agent, language, line, access }: HearProps & { agent: FlowAgent 
   const audio = useRef<HTMLAudioElement>(null);
   useEffect(() => () => void (src && URL.revokeObjectURL(src)), [src]);
   useEffect(() => {
-    if (src) void audio.current?.play().catch(() => undefined);
+    if (src) void Promise.resolve(audio.current?.play()).catch(() => undefined);
   }, [src]);
 
   if (!tuning.data) return null;

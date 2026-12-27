@@ -1,3 +1,5 @@
+import { lookup } from "@/lib/lookup";
+
 /**
  * How often the operator console reads a family again on live notes. Its stream carries every
  * client's notes, so with calls going somewhere all day a note is always waiting; at the client
@@ -18,4 +20,4 @@ const SLOWER_MS: Readonly<Record<string, number>> = {
   "admin/ops/reply-times": 300_000,
 };
 
-export const operatorRepeatMs = (family: string): number => SLOWER_MS[family] ?? OPERATOR_REPEAT_MS;
+export const operatorRepeatMs = (family: string): number => lookup(SLOWER_MS, family) ?? OPERATOR_REPEAT_MS;

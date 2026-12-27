@@ -579,7 +579,7 @@ function ClipButton({
     if (src && element && requested) {
       if (playing && playing !== element) playing.pause();
       playing = element;
-      void element.play().catch(() => setIsPlaying(false));
+      void Promise.resolve(element.play()).catch(() => setIsPlaying(false));
     }
   }, [src, requested]);
 
@@ -598,7 +598,7 @@ function ClipButton({
     if (element.paused) {
       if (playing && playing !== element) playing.pause();
       playing = element;
-      void element.play().catch(() => setIsPlaying(false));
+      void Promise.resolve(element.play()).catch(() => setIsPlaying(false));
     } else {
       element.pause();
     }
