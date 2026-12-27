@@ -154,6 +154,14 @@ class CallFacts:
     #: Our `calls.id`, when the call has a row. A spoken WhatsApp opt-in names it
     #: (`consent_ledger.call_id`), so a call without one cannot record a grant.
     call_id: UUID | None = None
+    #: The campaign or line it ran for, where no call of ours says so (a look-up before the
+    #: dial, a test). Logged as the run's reference (`JOB_REF_PREFIX`).
+    job_id: UUID | None = None
+
+
+#: `action_invocations.call_ref` of a run no call names: `job:<campaign or line>`.
+#: `crm/attention.py` reads it to tell whose settings a run used.
+JOB_REF_PREFIX: Final = "job:"
 
 
 @dataclass(frozen=True, slots=True)
@@ -402,7 +410,9 @@ async def execute_action(
                 "provider": tool.provider or "",
                 "status": result.status,
                 "source": source,
-                "call_ref": facts.call_ref or "",
+                "call_ref": (
+                    f"{JOB_REF_PREFIX}{facts.job_id}" if facts.job_id else facts.call_ref or ""
+                ),
                 "credential_id": None if tool.credential_id is None else str(tool.credential_id),
                 "duration_ms": int((time.monotonic() - started) * 1000),
             },
@@ -938,6 +948,18 @@ def _busy(body: Any, calendar_id: str) -> list[tuple[datetime, datetime]] | None
     return out
 
 
+def _calendar_gone(body: Any, calendar_id: str) -> bool:
+    """freeBusy answers 200 for a calendar that was deleted or is no longer shared with the
+    account, with `notFound` among that calendar's own `errors`
+    (developers.google.com/workspace/calendar/api/v3/reference/freebusy/query, Dec 2026)."""
+    calendars = body.get("calendars") if isinstance(body, dict) else None
+    entry = calendars.get(calendar_id) if isinstance(calendars, dict) else None
+    errors = entry.get("errors") if isinstance(entry, dict) else None
+    return isinstance(errors, list) and any(
+        isinstance(one, dict) and one.get("reason") == "notFound" for one in errors
+    )
+
+
 def _day_windows(config: CalendarConfig, day: date) -> list[tuple[datetime, datetime]]:
     """The per-day booking windows that cover any of `day`, as IST instants: the window that
     starts on `day` and the one from the day before that runs past midnight into it. A window
@@ -1198,7 +1220,10 @@ async def _read_busy(
         ),
         client=client,
     )
-    busy = _busy(_json(response), config.calendar_id) if response.status_code == 200 else None
+    body = _json(response) if response.status_code == 200 else None
+    if _calendar_gone(body, config.calendar_id):
+        return _refused("calendar_not_found", status_code=404)
+    busy = _busy(body, config.calendar_id)
     if busy is None:
         return _refused("calendar_error", status_code=response.status_code)
     return busy
@@ -1281,6 +1306,10 @@ async def _book(
         if await _booked_already(config, event_id=event_id, client=client, token=token):
             return booked
         return _refused("booking_failed", status_code=response.status_code)
+    if response.status_code == 404:
+        return _refused("calendar_not_found", status_code=404)
+    if response.status_code == 403 and not asked_too_often(response):
+        return _refused("calendar_read_only", status_code=403)
     if not _ok(response):
         return _refused("booking_failed", status_code=response.status_code)
     body = _json(response)

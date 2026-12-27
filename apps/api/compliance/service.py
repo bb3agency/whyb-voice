@@ -629,6 +629,16 @@ async def outbound_pledge_blocker(
     return await pledge_blocker(session, tenant_id=tenant_id)
 
 
+#: What the owner reads beside a call that was not placed, and what to do about it. One rule: only
+#: the way back differs.
+_AGENT_NOT_LIVE: Final[dict[str, str]] = {
+    "archived": (
+        "This agent was deleted, so it cannot call. Bring it back, or pick a different agent."
+    ),
+    "paused": "This agent is switched off, so it cannot call. Switch it on, then try again.",
+}
+
+
 def dial_refusal_for_agent_status(
     status: str, *, trial_call: bool = False
 ) -> tuple[str, str] | None:
@@ -659,7 +669,7 @@ def dial_refusal_for_agent_status(
         return None
     if trial_call and status == "draft":
         return (AGENT_NOT_READY_RULE, AGENT_NOT_READY_REASON)
-    return ("agent_not_live", "This agent is not live yet.")
+    return ("agent_not_live", _AGENT_NOT_LIVE.get(status, "This agent is not live yet."))
 
 
 #: A direct call (call-back, call again, Make a call, a new lead's call, a follow-up) for an

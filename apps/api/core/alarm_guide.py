@@ -426,6 +426,11 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Campaigns are not calling, new leads are not appearing and no email or alert goes out. "
         "Calls are still answered, for a day at most.",
     ),
+    "redis_nearly_full": _s(
+        "The server's short-term memory is nearly full",
+        "Nothing yet. Once it is full, campaigns stop calling and no lead, email or alert goes "
+        "out until it is given more room.",
+    ),
     "outbox_queue_unreachable": _s(
         "The job queue is unreachable",
         "Background work is waiting. Nothing is lost; it is sent once the queue is back.",

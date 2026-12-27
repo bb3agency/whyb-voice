@@ -103,7 +103,7 @@ from apps.api.ops.maintenance import (
     read_window,
     record_probe,
 )
-from apps.api.reliability.service import enqueue_outbox
+from apps.api.reliability.service import CLAIM_LEASE, ENQUEUED_LEASE, enqueue_outbox
 from apps.api.tenancy.members import account_is_open
 from apps.workers.account_closure import account_recipients
 from apps.workers.email_render import Email, account_reason, product_email
@@ -166,11 +166,15 @@ _ACTIVE_CALL_SQL = text(
 
 #: Queued work that has been ACCEPTED and not yet finished, in one query over two
 #: platform-scoped tables. See `InFlight` for why this and not arq's own key space.
+#: A delivery older than its lease is one nobody is working on (`claim_inbox_event`): its
+#: worker was killed, or its job was lost. Counted, one such row kept every later window
+#: waiting to its deadline.
 _QUEUED_WORK_SQL = text(
     "SELECT (SELECT count(*) FROM outbox_messages WHERE status = 'pending') "
     "+ (SELECT count(*) FROM webhook_inbox_events "
-    "   WHERE status IN ('processing', 'enqueued'))"
-)
+    "   WHERE (status = 'processing' AND updated_at > now() - :lease) "
+    "   OR (status = 'enqueued' AND enqueued_at > now() - :enqueued_lease))"
+).bindparams(lease=CLAIM_LEASE, enqueued_lease=ENQUEUED_LEASE)
 
 #: Every tenant that can hold a call. `engine_agent_routes` is the non-tenant-scoped
 #: bridge (`db/registry.RLS_EXEMPT_TENANT_COLUMNS` records the read exemption), and it is

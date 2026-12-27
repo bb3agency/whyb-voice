@@ -126,7 +126,7 @@ export default function ClientRealmLayout({
                 <div className={guide ? "contents" : SHELL_RAIL_CLASS}>
                   {/* About the whole console rather than this page, so over its title. Each draws
                       nothing on an ordinary day. */}
-                  <ShellNotices>
+                  <ShellNotices edge={guide}>
                     <Notices slug={slug} />
                   </ShellNotices>
                   <ClientPageTop slug={slug}>

@@ -28,7 +28,7 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine.bolna import name_tag
 from apps.api.inbound import lines
-from apps.api.inbound.publish import put_line_live
+from apps.api.inbound.publish import put_line_live, route_numbers
 from apps.api.main import app
 from apps.workers import storage
 from apps.workers.pipeline import _STAMP_LINE_SQL
@@ -503,6 +503,32 @@ async def test_inbound_still_moves_a_number_from_one_line_onto_another() -> None
     assert code == 200, body
     assert await _number_agent(tenant_id, number_id) == second
     assert engine.inbound_agent_for("num_line_move") == await _own_ref(tenant_id, second)
+
+
+async def test_a_draft_line_given_an_agent_not_ready_yet_is_no_longer_answered_by_the_old_one() -> (
+    None
+):
+    """The new agent was never on the platform, so nobody can answer. Left as it was, callers
+    went on hearing the agent the owner had just taken off the line."""
+    engine = _fresh_engine()
+    tenant_id, first, token = await _live_agent()
+    number_id = await _number(tenant_id, first, ref="num_line_left")
+    line_id = await _line(tenant_id, first, script=False)
+    await _attach(tenant_id, line_id, number_id)
+    await route_numbers(tenant_id=tenant_id, line_id=line_id)
+    assert engine.inbound_agent_for("num_line_left") == await _own_ref(tenant_id, first)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        made = await client.post(
+            "/v1/agents",
+            json={"name": "Ravi", "direction": "inbound"},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+    assert made.status_code == 201, made.text
+
+    code, body = await _call(token, "PATCH", f"/{line_id}", json={"agent_id": made.json()["id"]})
+
+    assert code == 200, body
+    assert engine.inbound_agent_for("num_line_left") is None
 
 
 async def test_the_numbers_list_names_each_numbers_line() -> None:

@@ -105,7 +105,12 @@ async def pre_dial_lookup(
         tool=tool,
         received={},
         source="in_call",
-        call=CallFacts(call_ref=None, caller_e164=phone_e164, direction="outbound"),
+        call=CallFacts(
+            call_ref=None,
+            caller_e164=phone_e164,
+            direction="outbound",
+            job_id=None if job is None else job.id,
+        ),
         budget_s=PRE_DIAL_BUDGET_S,
     )
     log.info(

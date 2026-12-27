@@ -45,7 +45,7 @@ from apps.api.admin.service import tenant_exists
 from apps.api.billing.auto_recharge import owe_payment_received_notice
 from apps.api.billing.disputes import apply_dispute_event, dispute_tenant, extract_dispute
 from apps.api.billing.payment_events import apply_captured
-from apps.api.billing.payment_objects import TOPUP, route_for
+from apps.api.billing.payment_objects import PLATFORM_FEE, TOPUP, route_for
 from apps.api.billing.payments import (
     NOTES_PACK_KEY,
     NOTES_TENANT_KEY,
@@ -465,6 +465,11 @@ async def _check_payment(
     if not payment.took_money:
         return
     route = await route_for(payment.order_id)
+    if route is not None and route.purpose == PLATFORM_FEE and payment.status == "refunded":
+        # A payment is `refunded` once ALL of it went back (razorpay.com/docs/payments/optimizer/
+        # refunds, read 27 Dec 2026). A top-up is credited and its refund debits it; a fee has no
+        # such second entry, so this would mark a fee paid with money the client has again.
+        return
     tenant_id = route.tenant_id if route is not None else _tenant_of_notes(payment.notes)
     if tenant_id is None:
         report.unexplained.append(f"unattributed:{payment.payment_id}")

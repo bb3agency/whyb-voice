@@ -95,8 +95,18 @@ describe("the rows of the billing Overview", () => {
     // The Save waits for something to save.
     expect(screen.queryByRole("button", { name: "Save limit" })).toBeNull();
     fireEvent.change(screen.getByRole("textbox", { name: /Spend a month/ }), { target: { value: "200" } });
-    expect(screen.getByText("Below what you have used. Outgoing calls stop when you save.")).toBeTruthy();
+    const stops = "You have already used this much. Outgoing calls stop when you save.";
+    expect(screen.getByText(stops)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Save limit" })).toBeTruthy();
+  });
+
+  it("warns that a limit of exactly what is used, 0 in a new month too, stops the calls", async () => {
+    await renderBillingHub(routes({ "/v1/billing/caps": { ...CAPS, spend_used_inr: "0.0000", minutes_used: "0" } }));
+    const { button } = await row("Spending limit");
+    fireEvent.click(button);
+    fireEvent.click(await screen.findByRole("button", { name: "Change: Spend a month" }));
+    fireEvent.change(screen.getByRole("textbox", { name: /Spend a month/ }), { target: { value: "0" } });
+    expect(screen.getByText("You have already used this much. Outgoing calls stop when you save.")).toBeTruthy();
   });
 
   it.each([

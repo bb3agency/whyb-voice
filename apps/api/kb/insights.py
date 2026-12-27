@@ -91,6 +91,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.extraction import ExtractionSchemaSpec
 
+from apps.api.campaigns.job_ref import CALL_CAMPAIGN_SQL
 from apps.api.core.logging import get_logger
 from apps.api.kb.patterns import (
     CallOutcome,
@@ -132,11 +133,22 @@ WINDOW_DAYS = 7
 # and an instant is a fact about one call that nothing here has any use for. The LEFT JOIN
 # makes it FALSE for a call with no extraction at all, which is the right answer — nothing
 # was destroyed, the agent simply produced none.
+#
+# `status = 'completed'` leaves out a call nobody answered: it has an end time and no details,
+# so a campaign's unanswered calls would read as the agent failing to ask.
+#
+# `job_fields` is what the call's own campaign or line notes. The vocabulary is every job's in
+# the agent's voice, and a call is no miss for a detail only another job asks for.
 _OUTCOMES_SQL = (
     "SELECT c.id, c.outcome_tag, c.sentiment, e.data, "
-    "(e.scrubbed_at IS NOT NULL) AS extraction_scrubbed FROM calls c "
-    "LEFT JOIN call_extractions e ON e.call_id = c.id "
-    "WHERE c.agent_id = :aid AND c.ended_at >= :since AND c.ended_at < :until "
+    "(e.scrubbed_at IS NOT NULL) AS extraction_scrubbed, "
+    f"CASE WHEN {CALL_CAMPAIGN_SQL} IS NOT NULL THEN (SELECT oc.extraction_fields "
+    f"FROM campaigns oc WHERE oc.id = {CALL_CAMPAIGN_SQL}) "
+    "WHEN c.inbound_line_id IS NOT NULL THEN (SELECT ol.extraction_fields "
+    "FROM inbound_lines ol WHERE ol.id = c.inbound_line_id) END AS job_fields "
+    "FROM calls c LEFT JOIN call_extractions e ON e.call_id = c.id "
+    "WHERE c.agent_id = :aid AND c.status = 'completed' "
+    "AND c.ended_at >= :since AND c.ended_at < :until "
     "AND c.erased_subject_ref IS NULL AND c.forwarding_test_id IS NULL "
     "ORDER BY c.ended_at"
 )
@@ -215,6 +227,7 @@ async def insights_for_agent(
             sentiment=row[2],
             extraction=_mapping_or_none(row[3]),
             extraction_scrubbed=bool(row[4]),
+            noted=_noted(row[5]),
         )
         for row in rows
     ]
@@ -234,6 +247,13 @@ async def insights_for_agent(
         patterns=patterns,
         vocabulary=vocabulary,
     )
+
+
+def _noted(value: Any) -> frozenset[str] | None:
+    """The keys the call's job notes, or None when its job has no list to go by."""
+    if not isinstance(value, list):
+        return None
+    return frozenset(str(field["key"]) for field in value if isinstance(field, dict))
 
 
 def _mapping_or_none(value: Any) -> dict[str, object] | None:

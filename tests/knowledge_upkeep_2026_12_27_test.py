@@ -5,7 +5,8 @@
 3. A campaign or line whose picked note was removed is written from what the agents know.
 4. A page that stops opening, or turns into the site's front page, says so until it is back.
 5. Marks nobody can see do not refuse a file, and an old page's punctuation is read.
-6. "EMI" is asked for, though "emi" is a Telugu filler word.
+6. "EMI" is asked for, though "emi" is a Telugu filler word, and the words people pay, send, park
+   and ask the way with find the note that answers them.
 """
 
 from __future__ import annotations
@@ -18,12 +19,14 @@ from apps.api.campaigns import workspace
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.kb import picks, service, store, uploads, versions
-from apps.api.retrieval.query_terms import content
+from apps.api.retrieval.pgvector import PgVectorRetriever
+from apps.api.retrieval.query_terms import content, expansion
 from apps.workers import kb_ingest, kb_read, script_context
 from sqlalchemy import text
 from tests.campaign_sources_audit_test import _campaign
 from tests.conftest import FakeS3
 from tests.kb_workflow_test import _tenant_with_published_agent
+from whyb_shared.retrieval import RetrievalRequest
 
 pytestmark = pytest.mark.rls
 
@@ -242,3 +245,51 @@ def test_an_older_pages_punctuation_is_read(body: bytes, said: str) -> None:
 def test_a_question_about_emi_keeps_the_word_it_is_about() -> None:
     assert content("EMI undha?") == "EMI"
     assert content("emi cheppandi") == content("cheppandi")
+
+
+#: A note and the ways people ask for it, by words alone.
+_ASKED_FOR: dict[str, tuple[str, tuple[str, ...]]] = {
+    "Delivery": ("We bring it to you within 5 km.", ("ghar tak bhejte ho", "ఇంటికి పంపిస్తారా")),
+    "Address": ("Our shop is beside the metro station.", ("adress", "location cheppandi")),
+    "Refund": ("Nothing is given back once the work is done.", ("money back",)),
+    "Parking": ("Bikes are free, cars 50 rupees.", ("गाड़ी खड़ी करने की जगह", "bandi pettukovacha")),
+    "Payment": ("UPI, cards and cash.", ("gpay", "phonepe theesukuntara", "ఫోన్ పే తీసుకుంటారా")),
+}
+
+
+async def test_the_words_people_use_find_the_note_that_answers_them() -> None:
+    tenant_id = await _tenant()
+    for name, (body, _asked) in _ASKED_FOR.items():
+        async with tenant_session(tenant_id) as session:
+            made = await service.submit_source(
+                session, tenant_id=tenant_id, name=name, body=body, auto_approve=True
+            )
+            await service.publish_source(session, tenant_id=tenant_id, source_id=made["id"])
+    missed: list[str] = []
+    async with tenant_session(tenant_id) as session:
+        for name, (_body, asked) in _ASKED_FOR.items():
+            for question in asked:
+                found = await PgVectorRetriever(session, words_only=True).retrieve(
+                    RetrievalRequest(tenant_id=tenant_id, question=question, k=3, tier="t3")
+                )
+                if name not in [p.provenance.label for p in found.passages]:
+                    missed.append(question)
+    assert missed == []
+    assert expansion("emi cheppandi") == (), "the Telugu for what is no question about instalments"
+
+
+async def test_removed_notes_never_push_a_note_in_use_off_the_page() -> None:
+    tenant_id, _agent_id = await _tenant_with_published_agent()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO kb_sources (id, tenant_id, name, kind, status, is_active, version, "
+                "published_at, created_at, updated_at) SELECT gen_random_uuid(), :t, "
+                "'Note ' || n, 'text', CASE WHEN n = 0 THEN 'approved' ELSE 'archived' END, "
+                "n = 0, 1, now(), now(), now() + make_interval(secs => n) "
+                "FROM generate_series(0, 200) n"
+            ),
+            {"t": tenant_id},
+        )
+        notes = await store.list_notes(session)
+    assert [n.name for n in notes if n.state == "in_use"] == ["Note 0"]

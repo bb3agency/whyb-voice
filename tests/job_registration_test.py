@@ -207,7 +207,7 @@ def test_an_unresolvable_job_name_fails_unless_acknowledged(tmp_path) -> None:  
     assert len(offenders) == 1 and "cannot be checked against the registry" in offenders[0]
 
 
-def test_the_dynamic_sites_are_the_two_named_drains_and_both_are_still_there() -> None:
+def test_the_dynamic_sites_are_the_named_ones_and_each_is_still_there() -> None:
     """The exemption, and the anti-rubber-stamp half: it must still match a real site.
 
     An entry that no longer matches anything is a hole with a comment on it
@@ -222,6 +222,8 @@ def test_the_dynamic_sites_are_the_two_named_drains_and_both_are_still_there() -
         "apps/voice-runtime/webhook_routes.py::work.job",
         # The shared agent-pass queue; each slot names its job as a constant.
         "apps/api/agents/agent_pass.py::slot.job",
+        # Registered crons, queued by the name arq gave them.
+        "apps/workers/late_crons.py::name",
     }
     offenders = check_job_wiring.stale_exemptions(
         [site for site in sites if site.key != "apps/workers/dispatcher.py::message.job"]

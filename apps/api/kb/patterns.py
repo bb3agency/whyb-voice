@@ -244,6 +244,12 @@ class CallOutcome:
     #: being inferred. It defaults True because a `CallOutcome` built by hand — every
     #: test in this lane, and any future assembler — is asserting about data it holds.
     extraction_readable: bool = True
+    #: The detail keys this call's own job notes; None when it had no list to go by, which
+    #: reads as all of them.
+    noted: frozenset[str] | None = None
+
+    def asks(self, key: str) -> bool:
+        return self.noted is None or key in self.noted
 
     @classmethod
     def admit(
@@ -255,6 +261,7 @@ class CallOutcome:
         sentiment: str | None,
         extraction: Mapping[str, object] | None,
         extraction_scrubbed: bool = False,
+        noted: frozenset[str] | None = None,
     ) -> CallOutcome:
         """THE DOOR. Turn one call's row into tokens, dropping everything undeclared.
 
@@ -306,10 +313,10 @@ class CallOutcome:
 
         for token in vocabulary.required_field_keys:
             key = token.removeprefix("field:")
-            if _is_blank(data.get(key)):
+            if (noted is None or key in noted) and _is_blank(data.get(key)):
                 tokens.add(token)
 
-        return cls(call_id=call_id, tokens=frozenset(tokens))
+        return cls(call_id=call_id, tokens=frozenset(tokens), noted=noted)
 
 
 def _is_blank(value: object) -> bool:
@@ -403,12 +410,17 @@ def distil(
     total = len({outcome.call_id for outcome in outcomes})
     if total < min_window:
         return []
-    readable = len({outcome.call_id for outcome in outcomes if outcome.extraction_readable})
+    readable = [outcome for outcome in outcomes if outcome.extraction_readable]
 
     patterns = []
     for token, call_ids in seen.items():
         kind = _kind_of(token)
-        of_calls = readable if kind in EXTRACTION_KINDS else total
+        of_calls = (
+            # Only the calls whose job asks for the detail: `field:<key>`, `answer:<key>:...`.
+            len({o.call_id for o in readable if token in o.tokens or o.asks(token.split(":")[1])})
+            if kind in EXTRACTION_KINDS
+            else total
+        )
         if of_calls < min_window or len(call_ids) < min_calls:
             continue
         patterns.append(CallPattern(kind=kind, token=token, calls=len(call_ids), of_calls=of_calls))

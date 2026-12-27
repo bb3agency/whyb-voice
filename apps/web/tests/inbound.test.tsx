@@ -206,6 +206,15 @@ describe("the inbound list", () => {
     );
   });
 
+  it("does not call a line live while its agent takes no calls", async () => {
+    const live = line({ live: true, script: SCRIPT, numbers: [{ id: "num-1", e164: NUMBER.e164 }] });
+    renderClientPage(listPage(), lineRoutes(live, {
+      "/v1/agents": [{ ...agent(AGENT_ID, "Reception"), status: "paused" }, agent(OTHER_AGENT_ID, "Evening desk")],
+    }));
+    expect(await screen.findByText("Not answering")).toBeTruthy();
+    expect(screen.queryByText("Live")).toBeNull();
+  });
+
   it("says there are none with one button when the account has no line", async () => {
     await renderClientPage(listPage(), { "/v1/me": ME, "/v1/inbound-lines": { lines: [] } });
     expect(await screen.findByText("No Inbound lines yet.")).toBeTruthy();

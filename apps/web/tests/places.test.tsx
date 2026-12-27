@@ -132,7 +132,7 @@ describe("a page's title on a phone", () => {
       return from < 0 ? "" : phone.slice(from, phone.indexOf("}", from));
     };
     expect(rule("")).not.toContain("nowrap");
-    expect(rule(" > :nth-child(2)")).toContain("min-width: min-content");
-    expect(rule(" h1")).toContain("overflow-wrap: break-word");
+    expect(rule(" > :has(h1)")).toContain("min-width: min-content");
+    expect(rule(" :is(:has(h1), h1)")).toContain("overflow-wrap: break-word");
   });
 });

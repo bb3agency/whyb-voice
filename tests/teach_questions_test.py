@@ -700,6 +700,59 @@ async def test_a_long_list_of_facts_never_crowds_out_the_file_that_answers() -> 
     assert any("refund window" in s.text for s in found if s.kind == "fact")
 
 
+async def test_a_draft_never_quotes_an_answer_the_owner_took_back_or_corrected() -> None:
+    """The old answer stayed a source beside the fact it became, so a draft could offer the
+    price the owner had just corrected, or hide a question only a removed fact answered."""
+    tenant_id, agent_id, _ = await _tenant()
+    await _gap(tenant_id, agent_id, "Do you deliver to Kukatpally?")
+    old = "We deliver across Hyderabad within two days."
+
+    async def sources() -> list[str]:
+        async with tenant_session(tenant_id) as session:
+            question = questions._asked("delivery", "Delivery", "callers")
+            return [
+                s.text
+                for s in await questions.draft_sources(
+                    session, tenant_id=tenant_id, question=question
+                )
+            ]
+
+    async with tenant_session(tenant_id) as session:
+        settled = await questions.answer_question(
+            session,
+            tenant_id=tenant_id,
+            key="delivery",
+            answer=old,
+            saved_by=None,
+            client_user_id=None,
+            auto_approve=True,
+        )
+    assert settled.fact_id is not None
+    assert [s for s in await sources() if old in s] == [old]
+    async with tenant_session(tenant_id) as session:
+        await fact_store.update_fact(
+            session,
+            tenant_id=tenant_id,
+            fact_id=settled.fact_id,
+            text_value="We deliver across Hyderabad within five days.",
+            question=None,
+            pinned=None,
+            edited_by=None,
+            auto_approve=True,
+        )
+    assert not [s for s in await sources() if old in s]
+    assert [s for s in await sources() if "within five days" in s]
+    async with tenant_session(tenant_id) as session:
+        await fact_store.remove_fact(
+            session,
+            tenant_id=tenant_id,
+            fact_id=settled.fact_id,
+            removed_by=None,
+            auto_approve=True,
+        )
+    assert not [s for s in await sources() if "Hyderabad" in s]
+
+
 async def test_no_draft_without_sources_and_no_model_call(monkeypatch: pytest.MonkeyPatch) -> None:
     # Nothing on file at all: an answered type fact would itself be a source.
     tenant_id, _agent_id, _ = await _tenant(type_facts_answered=False)

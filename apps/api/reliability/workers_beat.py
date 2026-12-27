@@ -21,6 +21,7 @@ from typing import Final
 from apps.api.core.alerting import alert, resolve_alert
 from apps.api.core.logging import LOG_TIMEZONE, get_logger
 from apps.api.core.redis import get_redis
+from apps.api.reliability.redis_room import look_at_room
 
 log = get_logger(__name__)
 
@@ -81,8 +82,10 @@ async def look(*, since: float, stopped: bool | None) -> bool | None:
 async def _watch() -> None:
     since = time.time()
     stopped: bool | None = None
+    nearly_full: bool | None = None
     while True:
         stopped = await look(since=since, stopped=stopped)
+        nearly_full = await look_at_room(nearly_full)
         await asyncio.sleep(LOOK_EVERY_S)
 
 

@@ -1204,6 +1204,39 @@ async def read_recorded_payment(
     return found.get(payment_ref)
 
 
+async def bank_transfer_standing_inr(
+    session: AsyncSession, *, tenant_id: UUID, payment_ref: str
+) -> Decimal | None:
+    """What of one payment WE RECORDED by hand still stands: its entries less the corrections
+    that took part of them back, and those less their own. None for a payment the provider took,
+    whose amount is the provider's figure and whose refunds are entries of their own.
+
+    `RecordedPayment.credited_inr` stays the uncorrected sum, for the operator who compares rows."""
+    rows = (
+        await session.execute(
+            text(
+                f"SELECT id, delta, meta->>'source' FROM credit_ledger WHERE tenant_id = :tid "
+                f"AND reason = 'topup' AND {PAYMENT_REF_SQL} = :ref"
+            ),
+            {"tid": tenant_id, "ref": payment_ref},
+        )
+    ).all()
+    if not rows or any(row[2] == "razorpay" for row in rows):
+        return None
+    taken = await session.scalar(
+        text(
+            "WITH took AS (SELECT id, delta FROM credit_ledger WHERE tenant_id = :tid "
+            "AND reason = 'adjustment' "
+            "AND meta->>'corrects_entry_id' = ANY(CAST(:ids AS text[]))) "
+            "SELECT COALESCE((SELECT SUM(delta) FROM took), 0) + COALESCE((SELECT SUM(delta) "
+            "FROM credit_ledger WHERE tenant_id = :tid AND reason = 'adjustment' "
+            "AND meta->>'corrects_entry_id' IN (SELECT CAST(id AS text) FROM took)), 0)"
+        ),
+        {"tid": tenant_id, "ids": [str(row[0]) for row in rows]},
+    )
+    return sum((Decimal(str(row[1])) for row in rows), Decimal(str(taken)))
+
+
 async def charge_for_call(
     session: AsyncSession,
     *,
@@ -1713,12 +1746,10 @@ _LAPSED_UNRESTATED_SQL: Final = (
 )
 
 
-async def _restate_lapsed_credit(
-    session: AsyncSession, *, tenant_id: UUID, lot_id: UUID, amount_inr: Decimal
-) -> Decimal:
-    """Give back up to `amount_inr` of what an expiry took off this lot and nothing earlier
-    gave back, as compensating `adjustment` rows; return how much. Zero for a lot that
-    never lapsed."""
+async def still_lapsed_inr(
+    session: AsyncSession, *, tenant_id: UUID, lot_id: UUID
+) -> tuple[Decimal, list[tuple[UUID, Decimal]]]:
+    """What expired on this lot and no return of its purchase has used, and the expiry rows."""
     from apps.api.billing.credit_expiry import CREDIT_EXPIRY_META_KIND
 
     row = (
@@ -1734,8 +1765,17 @@ async def _restate_lapsed_credit(
             },
         )
     ).one()
-    lapsed, expiries = row[0], [(UUID(str(e[0])), Decimal(e[1])) for e in row[1] or []]
-    restated = min(amount_inr, Decimal(str(lapsed or 0)))
+    return Decimal(str(row[0] or 0)), [(UUID(str(e[0])), Decimal(e[1])) for e in row[1] or []]
+
+
+async def _restate_lapsed_credit(
+    session: AsyncSession, *, tenant_id: UUID, lot_id: UUID, amount_inr: Decimal
+) -> Decimal:
+    """Give back up to `amount_inr` of what an expiry took off this lot and nothing earlier
+    gave back, as compensating `adjustment` rows; return how much. Zero for a lot that
+    never lapsed."""
+    lapsed, expiries = await still_lapsed_inr(session, tenant_id=tenant_id, lot_id=lot_id)
+    restated = min(amount_inr, lapsed)
     if restated <= 0 or not expiries:
         return _ZERO_PAISE
     # A lot lapses again when a hold met from its lapse is released, so it can have several
@@ -4498,6 +4538,7 @@ __all__ = [
     "adjustment_ref",
     "allocate_paise",
     "apply_credit_to_lots",
+    "bank_transfer_standing_inr",
     "calling_revenue_inr",
     "charge_for_call",
     "chosen_low_balance_line",
@@ -4539,6 +4580,7 @@ __all__ = [
     "reversed_amounts",
     "set_low_balance_line",
     "split_overage",
+    "still_lapsed_inr",
     "tier_usage",
     "to_paise",
     "unpriced_usage_rows",

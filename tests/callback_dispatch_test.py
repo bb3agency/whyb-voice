@@ -694,3 +694,25 @@ async def test_a_call_back_outside_a_campaign_carries_the_leads_stored_details(
     monkeypatch.setattr(engine, "start_outbound_call", _spy)
     assert (await dispatch_due_callbacks(tenant_id, slots=5))["dialled"] == 1
     assert seen[0].contact_details == {"What they want": "2 BHK flat", "Budget lakh": "80"}
+
+
+async def test_a_callback_whose_agent_was_switched_off_and_deleted_says_so() -> None:
+    """The owner reads the reason beside the promise: "not live yet" sent them looking for an
+    agent that is no longer on their list."""
+    tenant_id, agent_id = await _dialable_tenant()
+    callback_id = await _book(tenant_id, agent_id)
+
+    async def reason() -> str:
+        async with tenant_session(tenant_id) as session:
+            await session.execute(text("UPDATE scheduled_callbacks SET next_attempt_at = now()"))
+        assert (await dispatch_due_callbacks(tenant_id, slots=5))["dialled"] == 0
+        row = await _row(tenant_id, callback_id)
+        assert row["last_refusal_rule"] == "agent_not_live"
+        return str(row["last_refusal_reason"])
+
+    async with tenant_session(tenant_id) as session:
+        await agent_lifecycle.deactivate_agent(session, tenant_id=tenant_id, agent_id=agent_id)
+    assert "switched off" in await reason()
+    async with tenant_session(tenant_id) as session:
+        await agent_lifecycle.archive_agent(session, tenant_id=tenant_id, agent_id=agent_id)
+    assert "deleted" in await reason()

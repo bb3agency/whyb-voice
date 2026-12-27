@@ -356,6 +356,8 @@ export type DateRangePickerProps = {
   pickStartHint?: string;
   /** Said while the second day is being chosen. */
   pickEndHint?: string;
+  /** False where the dates shown are already the ones clearing leads to. */
+  clearable?: boolean;
   clearLabel?: string;
   disabled?: boolean;
   className?: string;
@@ -375,6 +377,7 @@ export function DateRangePicker({
   placeholder = "Choose dates",
   pickStartHint = "Choose the first day.",
   pickEndHint = "Now choose the last day.",
+  clearable = true,
   clearLabel = "Clear the dates",
   disabled = false,
   className,
@@ -408,7 +411,7 @@ export function DateRangePicker({
             anchorClassName={hideLabel ? BOX_ALONE : BOX_AND_LABEL}
             className="w-[min(32rem,calc(100vw-1rem))]"
             trigger={
-              <button type="button" {...pressedBox(control).box} disabled={disabled} className={clsx(FIELD_PRESS, value && "pr-9 touch:pr-12")}>
+              <button type="button" {...pressedBox(control).box} disabled={disabled} className={clsx(FIELD_PRESS, value && clearable && "pr-9 touch:pr-12")}>
                 <CalendarDays aria-hidden className="h-4 w-4 shrink-0 text-ink-faint" />
                 <span id={pressedBox(control).valueId} className={clsx("line-clamp-2 min-w-0 flex-1", !value && "text-ink-muted")}>
                   {value ? formatDateRange(value.start, value.end) : placeholder}
@@ -457,7 +460,7 @@ export function DateRangePicker({
               </div>
             </div>
           </Popover>
-          {value && !disabled ? (
+          {value && clearable && !disabled ? (
             <button
               type="button"
               aria-label={clearLabel}

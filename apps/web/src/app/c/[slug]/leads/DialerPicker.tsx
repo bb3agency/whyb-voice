@@ -56,7 +56,9 @@ export function DialerPicker({
           value={selectedAgentId}
           onChange={(e) => onSelect(e.target.value)}
           aria-label="Agent that places calls from this table"
-          className={FIELD_INLINE}
+          // From `xl` this stands beside the tabs (`LeadsScreen`): sized by the longest agent's name it
+          // grew over them.
+          className={`${FIELD_INLINE} xl:max-w-52 xl:truncate`}
         >
           {dialers.map((agent) => (
             <option key={agent.id} value={agent.id}>

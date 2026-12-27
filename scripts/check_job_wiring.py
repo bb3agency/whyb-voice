@@ -120,6 +120,11 @@ DYNAMIC_ENQUEUE_SITES: dict[str, str] = {
         "column goes through `enqueue_outbox`/`enqueue_outbox_once`, which this scan "
         "reads, so the name is covered at the producer where it is actually chosen"
     ),
+    "apps/workers/late_crons.py::name": (
+        "a cron whose minute passed with no worker up is queued under arq's own name for it. "
+        "The names are those of `settings.CRON_JOBS`, taken from the registered crons themselves, "
+        "so there is none a worker does not answer to"
+    ),
     "apps/voice-runtime/webhook_routes.py::work.job": (
         "the shared inbox claim enqueues the job its caller names on `InboxWork`. Every "
         "caller in this file also keys the job with `job_id_for(<module-level constant>, "

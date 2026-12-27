@@ -259,11 +259,12 @@ their OUTBOUND calling pauses; inbound is untouched; the client's screens say wh
    is irreversible.
 3. Won or closed: the hold is released automatically. Lost: the hold stays as the final debit
    (Razorpay has deducted it from our balance). Outbound resumes when no dispute is open.
-4. Events can arrive out of order. An opening event redelivered after won, lost or closed is
-   logged as `razorpay_dispute_stale_event` and changes nothing; a `lost` seen before any
-   hold writes the debit without pausing outbound. A won dispute challenged again in a
-   pre-arbitration or arbitration phase reopens and pauses outbound again, but its amount
-   is not held a second time: decide by hand whether to take it.
+4. Events can arrive out of order. An opening event redelivered after won, lost or closed,
+   and any event of an earlier phase than the dispute is in, is logged as
+   `razorpay_dispute_stale_event` and changes nothing; a `lost` seen before any hold writes
+   the debit without pausing outbound. A won dispute challenged again in a pre-arbitration or
+   arbitration phase reopens, pauses outbound again and holds its amount again by itself:
+   take nothing by hand, or the client pays twice.
 5. A dispute on a monthly platform-fee payment (`platform_fee_payment_disputed`) holds
    nothing from the calling credit, because the fee never reached it. Outbound is paused
    while it is open. If it is lost, the fee is unpaid again: chase or record it on the

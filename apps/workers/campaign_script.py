@@ -24,7 +24,6 @@ replaced is never resurrected; every request is metered, refusals included (hard
 from __future__ import annotations
 
 import json
-import re
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -47,6 +46,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import job_try
 from apps.api.db.session import tenant_session
+from apps.api.retrieval.query_terms import words
 from apps.workers.call_language import is_english
 from apps.workers.campaign_script_ask import FLOW_PART, task_steps_note
 from apps.workers.script_assist import ANSWER_UNUSABLE_CODE, LeftOut
@@ -377,7 +377,15 @@ def _part_request(context: ScriptContext, base: CallScript, started: float) -> W
     whole script from a fresh outline."""
     part = (context.part or "").strip()
     folded = part.casefold()
-    named = [s.id for s in base.stages if s.name.strip() and s.name.casefold() in folded]
+    # The step with exactly this name, else the longest name in the ask: "Book" is inside "Book a
+    # visit", and a step may have "opening" in its own name.
+    names = {s.id: " ".join(s.name.split()).casefold() for s in base.stages if s.name.strip()}
+    asked = " ".join(folded.split())
+    if asked.startswith("step “"):  # as `script_proposals.part_label` names a step
+        asked = asked.removeprefix("step “").removesuffix("”")
+    exact = [step for step, name in names.items() if name == asked]
+    held = sorted((step for step, n in names.items() if n in folded), key=lambda s: -len(names[s]))
+    named = exact or held
     if context.want == "examples":
         # "Let Pip write examples": only the example turns, of the step named or of every
         # step, the instructions and actions kept word for word.
@@ -391,7 +399,7 @@ def _part_request(context: ScriptContext, base: CallScript, started: float) -> W
         )
     if part == FLOW_PART:
         return WriteRequest("whole", context, started, base=base, outline=True)
-    if "opening" in folded:
+    if "opening" in folded and not exact:
         return WriteRequest("opening", context, started, base=base)
     if named:
         return WriteRequest("steps", context, started, base=base, step_ids=tuple(named[:1]))
@@ -493,8 +501,10 @@ _DISTINCT_TURNS: Final = 2
 
 
 def _alike(one: str, other: str) -> bool:
-    a = {w.casefold() for w in re.findall(r"\w{2,}", one)}
-    b = {w.casefold() for w in re.findall(r"\w{2,}", other)}
+    # A reader's words: `\w` leaves out the vowel signs, and without them two different Telugu
+    # lines share most of their letters.
+    a = {w for w in words(one) if len(w) > 1}
+    b = {w for w in words(other) if len(w) > 1}
     return bool(a and b) and len(a & b) / len(a | b) >= _SAME_LINE
 
 

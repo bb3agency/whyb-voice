@@ -53,6 +53,15 @@ IDEMPOTENCY_KEY_MAX = 255
 OUTBOX_MAX_ATTEMPTS = 5
 OUTBOX_BATCH = 50
 
+#: The most messages of one job one client may have with the worker at a time. The worker runs a
+#: few jobs at once and its queue is one line for everybody: five hundred leads moved to a stage
+#: are five hundred posts to that client's CRM, which may take ten seconds to answer each. At
+#: twenty, the jobs behind them wait under a minute; the client's own wait here, in their order.
+OUTBOX_CLIENT_SHARE = 20
+#: How long a published message counts as being with the worker. A run that failed for good leaves
+#: its row unconsumed until `OUTBOX_CONSUME_DEADLINE`, and must not hold its client's others back.
+OUTBOX_WITH_WORKER = timedelta(minutes=10)
+
 # How long a PROCESSING claim may go untouched before it is treated as ABANDONED
 # rather than in-flight.
 #
@@ -623,7 +632,12 @@ async def claim_outbox_batch(
     held: Collection[str] = (),
     revisions: Collection[str] | None = None,
 ) -> list[OutboxMessageRow]:
-    """Oldest-first claim by conditional UPDATE, **committed on its own connection**.
+    """Claim by conditional UPDATE, **committed on its own connection**.
+
+    IN TURNS: the oldest message of every client and job, then the second of each, and so on, and
+    of one client's one job no more than `OUTBOX_CLIENT_SHARE` with the worker at once. Oldest
+    first over everybody made a sign-in code or a hot lead wait behind all of one client's bulk
+    change. A message that names no client is not held to the share.
 
     The commit is the point, and it is why `session` is used only for its engine. The
     claim's whole job is to record, DURABLY, that this message has now been attempted:
@@ -678,14 +692,32 @@ async def claim_outbox_batch(
         rows = (
             await conn.execute(
                 text(
-                    "WITH picked AS MATERIALIZED ("
-                    "  SELECT id FROM outbox_messages WHERE status = 'pending' "
+                    "WITH waiting AS MATERIALIZED ("
+                    "  SELECT id, job, payload ->> 'tenant_id' AS client, created_at, "
+                    "  row_number() OVER (PARTITION BY job, payload ->> 'tenant_id' "
+                    "                     ORDER BY created_at, id) AS turn "
+                    "  FROM outbox_messages WHERE status = 'pending' "
                     "  AND (locked_until IS NULL OR locked_until <= now()) "
                     "  AND (CAST(:jobs AS text[]) IS NULL OR job = ANY(CAST(:jobs AS text[]))) "
                     "  AND NOT (job = ANY(CAST(:held AS text[]))) "
                     "  AND (min_revision IS NULL OR CAST(:revisions AS text[]) IS NULL "
-                    "       OR min_revision = ANY(CAST(:revisions AS text[]))) "
-                    "  ORDER BY created_at, id LIMIT :limit FOR UPDATE SKIP LOCKED"
+                    "       OR min_revision = ANY(CAST(:revisions AS text[])))"
+                    "), at_work AS MATERIALIZED ("
+                    "  SELECT job, payload ->> 'tenant_id' AS client, count(*) AS held "
+                    "  FROM outbox_messages WHERE status = 'published' AND consumed_at IS NULL "
+                    "  AND consume_by > now() + CAST(:deadline AS interval) "
+                    "                  - CAST(:with_worker AS interval) "
+                    "  GROUP BY 1, 2"
+                    "), picked AS MATERIALIZED ("
+                    "  SELECT o.id FROM outbox_messages o JOIN waiting w ON w.id = o.id "
+                    "  LEFT JOIN at_work a ON a.job = w.job AND a.client = w.client "
+                    "  WHERE (w.client IS NULL OR w.turn + COALESCE(a.held, 0) <= :share) "
+                    # Asked again of the row itself, which another dispatcher may have taken
+                    # since `waiting` was read.
+                    "  AND o.status = 'pending' "
+                    "  AND (o.locked_until IS NULL OR o.locked_until <= now()) "
+                    "  ORDER BY w.turn, w.created_at, w.id LIMIT :limit "
+                    "  FOR UPDATE OF o SKIP LOCKED"
                     ") "
                     "UPDATE outbox_messages o SET attempt_count = o.attempt_count + 1, "
                     "locked_until = now() + :lease, updated_at = now() FROM picked "
@@ -694,6 +726,9 @@ async def claim_outbox_batch(
                 ),
                 {
                     "limit": limit,
+                    "share": OUTBOX_CLIENT_SHARE,
+                    "deadline": OUTBOX_CONSUME_DEADLINE,
+                    "with_worker": OUTBOX_WITH_WORKER,
                     "lease": OUTBOX_CLAIM_LEASE,
                     "jobs": known,
                     "held": sorted(held),

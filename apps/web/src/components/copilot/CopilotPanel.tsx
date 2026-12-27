@@ -12,7 +12,9 @@ import { TEXT_ACTION_SM } from "@/components/console/section";
 import { PipMark } from "@/components/illustration/pip";
 import { NewItemsPill } from "@/components/interior/new-items-pill";
 import { selectionSummary } from "@/lib/copilot/selection";
+import { useCloseRequest } from "@/lib/closeRequest";
 import { isImeComposing } from "@/lib/imeEnter";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 import { PRIMARY_BUTTON, ProblemNotice, SECONDARY_BUTTON, Skeleton, formatCount } from "@/components/ui";
 import { useAiQuota, useBuyAiExtra } from "@/lib/api/aiQuota";
 import type { Session } from "@/lib/api/client";
@@ -269,6 +271,10 @@ export function CopilotPanel({
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [onClose, hidden]);
+
+  // Over the whole screen of a phone its Back closes the panel, not the page under it.
+  const phone = useMediaQuery("(max-width: 639px)");
+  useCloseRequest(phone && onClose !== undefined && !hidden, () => onClose?.());
 
   // ON A PHONE THERE IS NO PAGE BESIDE IT. Below `sm` the side panel is full width (see
   // `panelFrame`), so a Tab out of it lands on a header button hidden under it and focus

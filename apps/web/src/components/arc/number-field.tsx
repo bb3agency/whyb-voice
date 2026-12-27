@@ -17,6 +17,7 @@ import { Minus, Plus } from "lucide-react";
 import clsx from "clsx";
 
 import { FIELD_GROUP } from "@/components/ui";
+import { plainDigits } from "@/lib/phoneNumber";
 
 import { Field } from "./field";
 
@@ -176,7 +177,7 @@ export function NumberField({
             onChange={(event) => {
               setTyping(true);
               setNote(null);
-              setDraft(event.target.value);
+              setDraft(plainDigits(event.target.value));
             }}
             onBlur={commitDraft}
             onKeyDown={onKeyDown}

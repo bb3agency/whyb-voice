@@ -114,7 +114,7 @@ export function SpendLimit({ session }: { session: Session }) {
       saveLabel={SAVE}
       hint={planHint(current.plan_cap_spend_inr === null ? null : formatPayableINR(current.plan_cap_spend_inr))}
       problem={(draft) => (rupeeFault(draft) === "shape" ? "Digits only, at most two decimals." : null)}
-      note={(draft) => (belowSpend(draft, current) ? <BelowUsed /> : null)}
+      note={(draft) => (spendReached(draft, current) ? <AlreadyUsed /> : null)}
       status={half === "spend" ? feedback.status : "idle"}
       error={half === "spend" ? save.error : null}
       onSave={(sum, done) => {
@@ -283,24 +283,25 @@ function MinutesSetting({
           optional
           className="sm:max-w-56"
         />
-        {changed && !caps.trial_active && draft !== null && draft < Number(caps.minutes_used) ? <BelowUsed /> : null}
+        {changed && !caps.trial_active && draft !== null && draft <= Number(caps.minutes_used) ? <AlreadyUsed /> : null}
       </RowEditor>
     </EditableSetting>
   );
 }
 
-function BelowUsed() {
+function AlreadyUsed() {
   return (
     <p role="status" className="text-meta text-warn">
-      Below what you have used. Outgoing calls stop when you save.
+      You have already used this much. Outgoing calls stop when you save.
     </p>
   );
 }
 
-function belowSpend(draft: string, caps: Caps): boolean {
+/** A limit that is exactly used stops the calls too, 0 among them (`billing/caps.over_cap_sql`). */
+function spendReached(draft: string, caps: Caps): boolean {
   // Two places are cut off, never rounded, so the comparison stays on the digits sent.
   const used = caps.spend_used_inr.replace(/(\.\d{2})\d+$/, "$1");
-  return !caps.trial_active && toPaise(draft) !== null && toPaise(used) !== null && compareMoney(draft, used) < 0;
+  return !caps.trial_active && toPaise(draft) !== null && toPaise(used) !== null && compareMoney(draft, used) <= 0;
 }
 
 /**

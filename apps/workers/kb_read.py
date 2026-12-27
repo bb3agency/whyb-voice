@@ -493,6 +493,8 @@ class ScanReading:
     pages: list[tuple[int, str]] = field(default_factory=list)
     #: Scanned pages not read: unreadable, refused, past `MAX_OCR_PAGES`, or no reader.
     missed: int = 0
+    #: Those of `missed` never handed to the reader: past `MAX_OCR_PAGES`, or out of time.
+    not_tried: int = 0
     #: The reader is switched off on this deployment (no key, or its price not attested),
     #: so no scanned page was read at all. The client is told, and "Read it again" retries.
     unavailable: bool = False
@@ -524,7 +526,8 @@ async def _read_scans(
     )
     from apps.workers.kb_ingest import _meter_ocr
 
-    reading = ScanReading(missed=max(0, len(scans) - MAX_OCR_PAGES))
+    past_the_cap = max(0, len(scans) - MAX_OCR_PAGES)
+    reading = ScanReading(missed=past_the_cap, not_tried=past_the_cap)
     read = reading.pages
     wanted = scans[:MAX_OCR_PAGES]
     if wanted and await reading_paused(session) is not None:
@@ -534,6 +537,7 @@ async def _read_scans(
     for index, (number, data, mime) in enumerate(wanted):
         if _clock() + OCR_TIMEOUT_S > deadline:
             reading.missed += len(wanted) - index
+            reading.not_tried += len(wanted) - index
             log.info("kb_read_scan_budget_spent", extra={"pages_left": len(wanted) - index})
             break
         try:
@@ -593,9 +597,14 @@ def _with_pictures(
     ]
 
 
-def _partial_detail(*, read: int, total: int) -> str | None:
+def _partial_detail(*, read: int, total: int, not_tried: int = 0) -> str | None:
     if read >= total:
         return None
+    if not_tried:
+        return (
+            f"We read {read} of {total} pages. This file holds more scanned pages than we read "
+            "at once, so send the rest as another file."
+        )
     missing = total - read
     return (
         f"We read {read} of {total} pages. {missing} "
@@ -665,6 +674,7 @@ async def read_saved_copy(
         detail = _partial_detail(
             read=len({*(n for n, _ in reading.pages), *(n for n, _ in scanned.pages)}),
             total=reading.examined,
+            not_tried=scanned.not_tried,
         )
         if reading.examined < pages:
             detail = f"We read the first {reading.examined} pages of {pages}."

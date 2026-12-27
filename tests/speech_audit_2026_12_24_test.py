@@ -100,8 +100,8 @@ async def test_a_studio_voices_stand_in_is_of_its_gender(
     speaking = (await _open(loop, place))["speaking"]
     model, speaker = voice_lines.stand_in_voice(gender)
     assert speaking["provider"] == "cartesia"
-    held = speaking["stand_in"]
-    assert (held["model"], held["voice"]) == (model, speaker)
+    # Nobody has measured it here, so it plays as it comes (D-1242).
+    assert speaking["stand_in"] == {"model": model, "voice": speaker, "gain_db": None}
 
 
 def test_a_gnani_agent_on_bolna_is_healed_as_the_sarvam_voice_its_callers_heard(

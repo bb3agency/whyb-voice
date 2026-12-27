@@ -31,7 +31,7 @@ from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
-from apps.api.crm.attention import stopped_actions
+from apps.api.crm.attention import StoppedAction, stopped_actions
 from apps.api.db.base import uuid7
 from apps.api.ingest.service import normalize_phone
 from apps.api.integrations import job_destinations
@@ -61,8 +61,22 @@ RESULT_COLUMNS: Final[tuple[tuple[str, str], ...]] = (
 #: first, so a business with a spreadsheet per campaign never loses sight of either.
 MAX_DESTINATIONS: Final = 200
 
-#: The settings that name an account.
+#: The settings that name an account, and those that name what is opened with it.
 _OWN_ACCOUNT: Final = frozenset({"credential_id", "config.message"})
+_OWN_TARGET: Final = frozenset({"config.spreadsheet_id", "config.worksheet", "config.calendar_id"})
+
+
+def _why_stopped(
+    stopped: dict[tuple[UUID, UUID | None], StoppedAction], one: jobs.JobAction, job: Job
+) -> StoppedAction | None:
+    """Why this action cannot run on this job's calls. One with settings of its own is stopped
+    by them, or by the shared account it still uses; never by a sheet or calendar it left."""
+    own, shared = stopped.get((one.tool.id, job.id)), stopped.get((one.tool.id, None))
+    if own is not None or not _OWN_ACCOUNT.isdisjoint(one.changed_here):
+        return own
+    if shared is not None and shared.href and not _OWN_TARGET.isdisjoint(one.changed_here):
+        return None
+    return shared
 
 
 class JobActionOut(Strict):
@@ -86,6 +100,9 @@ class JobActionOut(Strict):
     changed_here: list[str]
     #: Why it cannot run on a call now ("Google Calendar is not connected"), or null.
     stopped: str | None
+    #: Where the spreadsheet, tab or calendar it lost is chosen again; null when it runs, or
+    #: when its account is what stopped it.
+    stopped_href: str | None = None
 
 
 class ResultDestinationOut(Strict):
@@ -127,7 +144,7 @@ class SwitchIn(Strict):
     enabled: bool
 
 
-def _action_out(one: jobs.JobAction, *, allowed: bool, stopped: str | None) -> JobActionOut:
+def _action_out(one: jobs.JobAction, *, allowed: bool, why: StoppedAction | None) -> JobActionOut:
     tool = one.tool
     return JobActionOut(
         tool_id=tool.id,
@@ -143,7 +160,8 @@ def _action_out(one: jobs.JobAction, *, allowed: bool, stopped: str | None) -> J
         enabled=allowed and tool.enabled,
         allowed=allowed and one.shared.enabled,
         changed_here=list(one.changed_here),
-        stopped=stopped,
+        stopped=None if why is None else why.title,
+        stopped_href=None if why is None else why.href,
     )
 
 
@@ -202,12 +220,7 @@ async def _read(session: AsyncSession, job: Job) -> JobIntegrationsOut:
             _action_out(
                 one,
                 allowed=allowed,
-                stopped=stopped.get(
-                    (
-                        one.tool.id,
-                        None if _OWN_ACCOUNT.isdisjoint(one.changed_here) else job.id,
-                    )
-                ),
+                why=_why_stopped(stopped, one, job),
             )
             for one in await jobs.job_actions(session, agent_id=notes.agent_id, job=job)
         ],
@@ -385,6 +398,7 @@ async def test_job_action(
             call_ref=f"test-{uuid7()}",
             caller_e164=normalize_phone(payload.test_phone or "") or payload.test_phone,
             direction="test",
+            job_id=job_id,
         ),
     )
     return TestActionOut(ok=result.ok, status=result.status, payload=result.payload)

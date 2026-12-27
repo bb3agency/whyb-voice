@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import ClientConsoleJunction from "@/app/c/page";
 import { CLIENT_SIGN_IN_PATH } from "@/lib/authn/clientAuthn";
+import { signedInDestination } from "@/lib/authn/wayOnward";
 
 import { problem, renderClientPage } from "./harness";
 
@@ -77,5 +78,21 @@ describe("the console junction for a person with no business yet", () => {
     } finally {
       Object.defineProperty(window, "location", { configurable: true, value: real });
     }
+  });
+});
+
+describe("a person whose only business was closed", () => {
+  const routes = (code: string) => ({
+    "/v1/me": problem(403, { type: `https://whybvoice.com/problems/${code}`, title: "Account closed", detail: "This account has been closed." }),
+    "/v1/auth/client/accounts": { accounts: [], more: false },
+  });
+
+  it("goes to that page after signing in, and a new person still to the set-up form", async () => {
+    window.localStorage.clear();
+    await renderClientPage(<p>signing in</p>, routes("account_closed"));
+    expect(await signedInDestination()).toBe("/c");
+    window.localStorage.clear();
+    await renderClientPage(<p>signing in</p>, routes("forbidden"));
+    expect(await signedInDestination()).toBe("/signup/business");
   });
 });

@@ -248,7 +248,7 @@ function Back(back: NonNullable<PageTopProps["back"]>) {
     </>
   );
   return "href" in back ? (
-    <Link href={back.href} className={BACK}>
+    <Link href={back.href} data-way-back="" className={BACK}>
       {inside}
     </Link>
   ) : (
