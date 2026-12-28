@@ -111,7 +111,7 @@ class HearingConfig(BaseModel):
 
 #: More than Ops > How agents speak lets anybody save for one of these, over every list they are
 #: made of (`apps/api/ops/call_words_routes.MAX_LIST_ITEMS`): one word too many ends every call.
-_WORDS_MAX: Final = 2500
+_WORDS_MAX: Final = 5000
 
 
 class TurnTaking(BaseModel):

@@ -46,9 +46,9 @@ WordsOperator = Annotated[Principal, Depends(requires("ops:manage", realm="admin
 EntryKey = Annotated[str, Path(max_length=120, pattern=r"^[A-Za-z0-9_.]+$")]
 
 #: The longest pattern, and the most words and patterns in one entry, a save may carry. The
-#: longest shipped pattern is under 1000 characters and the largest entry about 250 words.
+#: longest shipped pattern is about 2000 characters and the largest entry about 700 words.
 MAX_PATTERN_CHARS = 4000
-MAX_LIST_ITEMS = 500
+MAX_LIST_ITEMS = 1000
 
 #: A pattern, a list of words, or a table by language (`call_words` module docstring).
 CallWordValue = str | list[str] | dict[str, Any]
