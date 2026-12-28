@@ -274,10 +274,16 @@ async def send_own_number_code(payload: OwnNumberIn, principal: TrialCaller) -> 
     openapi_extra=permission_meta("leads:dispatch"),
     summary="Enter the code; the phone is then the account's own for test calls",
 )
-async def confirm_own_number_code(payload: OwnNumberCodeIn, principal: TrialCaller) -> None:
+async def confirm_own_number_code(
+    payload: OwnNumberCodeIn, request: Request, principal: TrialCaller
+) -> None:
     tenant_id, _, ref = _own_ref(principal, payload.number)
     verdict = await phone_proof.confirm_code(
-        principal=principal, tenant_id=tenant_id, ref=ref, code=payload.code
+        principal=principal,
+        tenant_id=tenant_id,
+        ref=ref,
+        code=payload.code,
+        ip=client_request_ip(request),
     )
     if verdict != "right":
         raise phone_proof.refuse_code(verdict)

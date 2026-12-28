@@ -44,7 +44,7 @@ async def test_a_taken_address_says_so_and_offers_a_free_one_like_it() -> None:
     assert body["suggestion"] == f"{slug}-2"
     assert body["message"] == "Taken. Choose another web address."
     # Nothing about who holds it.
-    assert set(body) == {"slug", "available", "reason", "message", "suggestion"}
+    assert set(body) == {"slug", "available", "reason", "message", "suggestion", "free_trial"}
 
 
 async def test_a_reserved_or_malformed_address_is_refused_with_its_reason() -> None:

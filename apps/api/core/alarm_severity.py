@@ -612,6 +612,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "carrier_balance_unread": "attention",
     "service_warning_undelivered": "attention",
     "admin_code_not_sent": "record",
+    "phone_code_not_sent": "record",
+    "phone_code_limit": "record",
     "own_whatsapp_unread": "record",
     # A Plivo figure cannot be judged until somebody says what it is in: nothing is stopped.
     "carrier_unit_not_confirmed": "attention",

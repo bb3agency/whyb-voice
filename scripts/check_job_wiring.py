@@ -513,6 +513,10 @@ def stale_exemptions(sites: Iterable[EnqueueSite] | None = None) -> list[str]:
 #: entry no producer leaves out any more.
 CONDITIONAL_KEYS: dict[str, dict[str, str]] = {
     "send_payment_notice": {"held_inr": "only for the kind that says a payment is held"},
+    "tell_our_team": {
+        "outcome": "only for a dispute that ended",
+        "amount_inr": "only for a dispute that ended",
+    },
     "send_push": {"test_device_id": "only for the test button's own push"},
 }
 

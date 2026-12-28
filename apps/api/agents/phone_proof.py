@@ -180,7 +180,9 @@ async def send_code(*, tenant_id: UUID, phone_e164: str, ref: str) -> None:
         )
 
 
-async def confirm_code(*, principal: Principal, tenant_id: UUID, ref: str, code: str) -> Verdict:
+async def confirm_code(
+    *, principal: Principal, tenant_id: UUID, ref: str, code: str, ip: str | None
+) -> Verdict:
     """In its own committed transaction, so a wrong guess is counted although the request then
     answers with a refusal."""
     where = {"tid": tenant_id, "ref": ref}
@@ -225,6 +227,7 @@ async def confirm_code(*, principal: Principal, tenant_id: UUID, ref: str, code:
             tenant_id=tenant_id,
             object_type="own_number",
             object_id=ref,
+            ip=ip,
             summary={"by": "whatsapp_code"},
         )
         return "right"
