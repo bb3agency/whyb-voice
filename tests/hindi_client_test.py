@@ -9,8 +9,8 @@ from apps.api.engine.voice_sessions import _hearing_language
 from apps.api.retrieval import compiled_facts, query_terms
 from apps.workers.call_sim.agent import fixture_config, load_fixture
 from apps.workers.moments import languages_named, stated_on
+from whyb_shared.devanagari import one_spelling
 from whyb_shared.engine import AgentConfig
-from whyb_shared.letters import one_spelling
 from whyb_shared.mayna_hearing import asked_languages
 from whyb_shared.said_choice import matching_choice, named_choices
 

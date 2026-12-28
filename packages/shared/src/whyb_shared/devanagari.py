@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from functools import lru_cache
 from typing import Final
 
 _NUKTA: Final = "\u093c"
@@ -70,7 +69,6 @@ _FOLDS: Final = tuple(
 )
 
 
-@lru_cache(maxsize=8192)
 def one_spelling(text: str) -> str:
     """`text` with its Hindi words spelt one way, so that two spellings of a word are equal. For
     comparing, never for showing or saying. Any other script is only composed (NFC)."""

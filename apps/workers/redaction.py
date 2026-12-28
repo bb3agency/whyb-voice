@@ -31,8 +31,8 @@ from itertools import pairwise
 from typing import Final
 
 from whyb_shared.call_words import Live, LivePattern, extend, table
+from whyb_shared.devanagari import one_spelling
 from whyb_shared.extraction import ascii_digits
-from whyb_shared.letters import one_spelling
 
 # --- Number-shaped patterns ---------------------------------------------------
 

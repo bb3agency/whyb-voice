@@ -51,7 +51,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from whyb_shared import call_words
-from whyb_shared.letters import one_spelling
+from whyb_shared.devanagari import one_spelling
 
 from apps.api.core.logging import get_logger
 

@@ -44,6 +44,7 @@ from whyb_shared.announcements import recorded_lines
 from whyb_shared.call_clock import read_when
 from whyb_shared.call_moments import will_call_us
 from whyb_shared.call_words import Live, table, words
+from whyb_shared.devanagari import one_spelling
 from whyb_shared.ends_call import asks_another_call, asks_to_end_call
 from whyb_shared.extraction import (
     MAX_CALL_MOMENTS,
@@ -53,7 +54,6 @@ from whyb_shared.extraction import (
     whole_call_detail,
 )
 from whyb_shared.languages import LANGUAGES
-from whyb_shared.letters import one_spelling
 from whyb_shared.spoken_guard import reads_as_romanised
 from whyb_shared.turn_checks import names_an_hour
 

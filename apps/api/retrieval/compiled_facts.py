@@ -71,7 +71,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_words import Live, words
-from whyb_shared.letters import one_spelling
+from whyb_shared.devanagari import one_spelling
 from whyb_shared.retrieval import (
     Passage,
     Provenance,

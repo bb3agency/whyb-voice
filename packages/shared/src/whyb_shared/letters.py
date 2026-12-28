@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import re
-import unicodedata
 from collections import Counter
 from collections.abc import Sequence
 from functools import cache
@@ -61,40 +59,4 @@ def language_of(text: str, language: str, others: Sequence[str]) -> str:
     return next((tag for tag in others if script_for(tag) == script), language)
 
 
-_NUKTA: Final = chr(0x093C)
-_ANUSVARA: Final = chr(0x0902)
-#: Each nasal, and the first and last of the stops before which its half form is written as an
-#: anusvara too: those of its own row, and for the dental one the retroflex row as well, as English
-#: words are spelt ("appointment"). Before any other letter it is a sound of its own.
-_HALF_NASALS: Final = (
-    (0x0919, 0x0915, 0x0918),
-    (0x091E, 0x091A, 0x091D),
-    (0x0923, 0x091F, 0x0922),
-    (0x0928, 0x091F, 0x0927),
-    (0x092E, 0x092A, 0x092D),
-)
-#: A candrabindu, or a half nasal.
-_AS_ANUSVARA: Final = re.compile(
-    "|".join(
-        (
-            chr(0x0901),
-            *(
-                f"{chr(nasal)}{chr(0x094D)}(?=[{chr(first)}-{chr(last)}])"
-                for nasal, first, last in _HALF_NASALS
-            ),
-        )
-    )
-)
-
-
-def one_spelling(text: str) -> str:
-    """`text` with the Hindi spellings of one word made the same, for comparing and never for
-    showing or saying: people and recognisers write the dot under a letter or leave it out, and
-    a nasal as a moon-dot, a dot or a half letter. Other scripts are only composed (NFC)."""
-    # NFC takes the dot apart from its letter in every spelling of it but three, which no Hindi
-    # word has.
-    composed = unicodedata.normalize("NFC", text)
-    return _AS_ANUSVARA.sub(_ANUSVARA, composed.replace(_NUKTA, ""))
-
-
-__all__ = ["LATIN", "language_of", "one_spelling", "script_for", "script_of"]
+__all__ = ["LATIN", "language_of", "script_for", "script_of"]
