@@ -757,7 +757,7 @@ server {
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
     # One of its lists, looked through as its people are below.
-    location ~ ^/v1/campaigns/[^/]+/lists/[^/]+$ {
+    location ~ ^/v1/campaigns/[^/]+/lists/[0-9a-f-]+$ {
         error_log /var/log/nginx/error.log crit;
         limit_req zone=client_api burst=240 nodelay;
         proxy_pass http://whyb_api;

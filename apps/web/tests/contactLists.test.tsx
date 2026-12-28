@@ -20,6 +20,7 @@ vi.mock("@/lib/api/client", async (original) => ({
 /** A campaign's raw lists of people (D-1313): added, checked, put right, added to the campaign, and
  *  the people on it looked after. Every number is made up. */
 
+const ME = { ...OWNER_ME, permissions: [...OWNER_ME.permissions, "leads:write", "leads:dispatch", "calls:read_raw"] };
 const LISTS = `/v1/campaigns/${FIXTURE_CAMPAIGN_ID}/lists`;
 const PEOPLE = `/v1/campaigns/${FIXTURE_CAMPAIGN_ID}/contacts`;
 
@@ -78,7 +79,7 @@ function show(routes: Record<string, unknown>, { total = 0 }: { total?: number }
     <ToastProvider>
       <DraftPeople slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} maxAttempts={3} nextTry={(when) => when} canWrite refusal={undefined} total={total} />
     </ToastProvider>,
-    { ...detailRoutes(), "/v1/me": OWNER_ME, [LISTS]: { lists: [list()] }, ...routes },
+    { ...detailRoutes(), "/v1/me": ME, [LISTS]: { lists: [list()] }, ...routes },
   );
 }
 

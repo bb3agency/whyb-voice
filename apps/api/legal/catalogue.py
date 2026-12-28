@@ -199,6 +199,12 @@ _AS_WE_WORK_TODAY: Final = (
     "declare automated calls to your phone company before they start."
 )
 
+_LIST_PHOTOS: Final = (
+    "If you add a photo or a scanned page of a list of people to a campaign, our language model "
+    "provider reads the names, numbers and other details on it. We can also read a list of people "
+    "from a Google Sheet you choose."
+)
+
 # Every published document, in the order `apps/web/src/lib/legal/index.ts` lists them, so
 # the console and the public `/legal` index read the same sequence.
 #
@@ -599,8 +605,18 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 notified_on=date(2026, 12, 27),
                 summary=_AS_WE_WORK_TODAY,
             ),
+            Revision(
+                "39",
+                True,
+                "D-1313: the row about a contact list says "
+                "that a photo or a scanned page of a list of people is read by the language model "
+                "provider. "
+                "MATERIAL: an existing company receives more.",
+                notified_on=date(2026, 12, 28),
+                summary=_LIST_PHOTOS,
+            ),
         ),
-        effective_date="2026-12-27",
+        effective_date="2026-12-28",
     ),
     LegalDocumentSpec(
         slug="terms",
@@ -1506,8 +1522,18 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 notified_on=date(2026, 12, 27),
                 summary=_AS_WE_WORK_TODAY,
             ),
+            Revision(
+                "32",
+                True,
+                "D-1313: the language-models and integrations rows say "
+                "that a photo or a scanned page of a list of people is read by the language model "
+                "provider, and that a list is read from a Google Sheet. "
+                "MATERIAL: an existing company receives more.",
+                notified_on=date(2026, 12, 28),
+                summary=_LIST_PHOTOS,
+            ),
         ),
-        effective_date="2026-12-27",
+        effective_date="2026-12-28",
     ),
     LegalDocumentSpec(
         slug="refunds",

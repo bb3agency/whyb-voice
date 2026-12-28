@@ -281,7 +281,9 @@ export const PRIVACY_POLICY: LegalDocument = {
               "A list of contacts a client uploads for an outbound campaign.",
               "The client business that uploaded it",
               "Data Processor. The client is also responsible for having a lawful basis " +
-                "for every number on it.",
+                "for every number on it. If you add a photo or a scanned page of a list " +
+                "of people to a campaign, our language model provider reads the names, " +
+                "numbers and other details on it (section 8).",
             ],
           ],
         },

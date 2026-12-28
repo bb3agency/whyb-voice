@@ -264,7 +264,9 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
       "only, is given none of the assistant's look-up tools, cannot read a client's " +
       "leads, calls or campaigns, and cannot fill in a form or propose a change.",
     receives:
-      "On a call, the third provider receives what the voice-platform row describes. From " +
+      "On a call, the third provider receives what the voice-platform row describes. If you " +
+      "add a photo or a scanned page of a list of people to a campaign, it also reads the " +
+      "names, numbers and other details on it. From " +
       "the in-app assistant, nothing from a client's account until its account owner has " +
       "turned the assistant on. After that, unmasked: what the client's users type; the files they " +
       "attach to a question (pictures, PDFs and the text found in them, and the text of " +
@@ -478,8 +480,8 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
     does:
       "Services you connect to your own account, which act only on your instruction and " +
       "under your own terms with each company — they are your processors, not ours: Google " +
-      "Sheets (writes each new lead, or a caller's answers, into a sheet you own, and " +
-      "looks a caller up in it), Google Calendar (reads free time on a calendar you own " +
+      "Sheets (writes each new lead, or a caller's answers, into a sheet you own, " +
+      "looks a caller up in it, and reads the list of people you choose from it), Google Calendar (reads free time on a calendar you own " +
       "and adds a booking to it as a calendar event), Zoho CRM and HubSpot (look a caller up by their " +
       "number and create or update their record), Razorpay (creates a payment link on " +
       "your own Razorpay account, paid to you, which your agent sends on your WhatsApp), " +

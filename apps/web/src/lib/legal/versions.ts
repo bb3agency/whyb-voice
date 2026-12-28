@@ -461,8 +461,15 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: true,
         contentHash: "sha256:03118e8c9334509d694926bb94cfcc590bbf9b125ba638b8067b54c2f5403fdc",
       },
+      // D-1313: a photo or a scanned page of a list of people is read by the language model
+      // provider. MATERIAL: an existing company receives more.
+      {
+        revision: "39",
+        material: true,
+        contentHash: "sha256:fc6e6c7306f955d9ca04601b515978f537b90db660f5e530585d9586e25d883f",
+      },
     ],
-    effectiveDate: "2026-12-27",
+    effectiveDate: "2026-12-28",
   },
   terms: {
     title: "Terms of Service",
@@ -1301,8 +1308,16 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: true,
         contentHash: "sha256:a02165371e6c9690503c81102d1201deedd725dc4617074797a50ff66d1774ff",
       },
+      // D-1313: a photo or a scanned page of a list of people is read by the language model
+      // provider, and a list
+      // may be read from a Google Sheet. MATERIAL: an existing company receives more.
+      {
+        revision: "32",
+        material: true,
+        contentHash: "sha256:340c0dc2641b07ddf0fcc3eb84e67657ef215b1a4ddc1bf61e0144fff47e34b0",
+      },
     ],
-    effectiveDate: "2026-12-27",
+    effectiveDate: "2026-12-28",
   },
   refunds: {
     title: "Refunds & Cancellation",
