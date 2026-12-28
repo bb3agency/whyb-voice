@@ -99,10 +99,9 @@
  *   enforcing this policy without this directive would have refused every recording on
  *   `/c/{slug}/calls/{callId}`, silently, for every client. That is the breakage this
  *   audit was for.
- * - `frame-src` `'self'` for the desktop Mobile preview's frame of our own page, and Razorpay
- *   — Checkout renders its own iframe inside our page.
- * - `frame-ancestors 'self'` — clickjacking: only our own pages may frame us, which the desktop
- *   Mobile preview does (`components/MobilePreview.tsx`). The edge sends `SAMEORIGIN` to match.
+ * - `frame-src` `'self'` and Razorpay — Checkout renders its own iframe inside our page.
+ * - `frame-ancestors 'self'` — clickjacking: only our own pages may frame us. The edge sends
+ *   `SAMEORIGIN` to match.
  * - `object-src 'none'`, `base-uri 'none'`, `form-action 'self'` — kill the plugin, base-tag
  *   and form-exfiltration vectors that a bare `default-src` does not.
  * - `report-uri` AND `report-to` — both, on purpose. See `reportingEndpointsHeader`.

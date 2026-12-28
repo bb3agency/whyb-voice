@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ClientTopHeader } from "@/app/c/[slug]/ClientTopHeader";
@@ -116,31 +116,14 @@ describe("New", () => {
 });
 
 describe("the person", () => {
-  it("opens their account, this page as a phone shows it, and the way out", async () => {
+  it("opens their account and the way out", async () => {
     wide(true);
     await bar({ [MY_ACCOUNTS_PATH]: TWO });
     await screen.findByRole("button", { name: "Your account: Meera Rao" });
     press(/Your account/);
-    expect(menu().getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Your account", "See this page on a phone", "Sign out"]);
+    expect(menu().getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Your account", "Sign out"]);
     expect(menu().getByRole("menuitem", { name: "Your account" }).getAttribute("href")).toBe("/c/acme/account");
     expect(menu().getByText("Owner, Sri Clinic")).toBeTruthy();
-  });
-
-  it("shows the page in a phone's frame, and Escape comes back to the bar", async () => {
-    wide(true);
-    await bar();
-    await screen.findByRole("button", { name: "Your account: Meera Rao" });
-    press(/Your account/);
-    await act(async () => {
-      fireEvent.click(menu().getByRole("menuitem", { name: "See this page on a phone" }));
-    });
-    const dialog = await screen.findByRole("dialog", { name: "Phone view" });
-    expect(within(dialog).getByTitle("This page on a phone").getAttribute("src")).toBe(window.location.href);
-    await act(async () => {
-      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
-    });
-    expect(screen.queryByRole("dialog", { name: "Phone view" })).toBeNull();
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: /Your account/ })));
   });
 
   it("holds the other businesses and Help on a phone, whose bar has no room for them", async () => {
@@ -150,7 +133,6 @@ describe("the person", () => {
     press(/Your account/);
     const names = menu().getAllByRole("menuitem").map((item) => item.getAttribute("aria-label") ?? item.textContent);
     expect(names).toEqual(expect.arrayContaining(["Your account", "Sri Dental Care", "How WHYB Voice works", "Show me around", "Sign out"]));
-    expect(names).not.toContain("See this page on a phone");
   });
 });
 
