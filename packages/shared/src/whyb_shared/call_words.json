@@ -873,7 +873,7 @@
     "offline_extractor.prohibitive_endings": "akandi|akande|avaddu|oddu",
     "offline_extractor.but": "kaani|kani",
     "offline_extractor.asking": "adag\\w*|adug\\w*|telusuko\\w*",
-    "offline_extractor.callback": ["call cheyyandi", "call cheyandi", "malli call", "tarvata call", "taruvata call", "baad mein call", "baad me call", "wapas call", "vapas call", "కాల్ బ్యాక్", "కాల్ చేయండి", "కాల్ చెయ్యండి", "కాల్ చేపించండి", "మళ్ళీ కాల్", "మళ్లీ కాల్", "తర్వాత కాల్", "कॉल बैक", "वापस कॉल", "बाद में कॉल", "फिर से कॉल", "कॉल कीजिए", "call karna", "phone karna", "call kijiye", "phone kijiye", "dobara call", "फोन कीजिए", "फोन करना", "कॉल करना", "दोबारा कॉल", "वापस फोन", "बाद में फोन", "कॉल कर लीजिए"],
+    "offline_extractor.callback": ["call cheyyandi", "call cheyandi", "malli call", "tarvata call", "taruvata call", "baad mein call", "baad me call", "wapas call", "vapas call", "కాల్ బ్యాక్", "కాల్ చేయండి", "కాల్ చెయ్యండి", "కాల్ చేపించండి", "మళ్ళీ కాల్", "మళ్లీ కాల్", "తర్వాత కాల్", "कॉल बैक", "वापस कॉल", "बाद में कॉल", "फिर से कॉल", "कॉल कीजिए", "call kijiye", "phone kijiye", "फोन कीजिए", "वापस फोन", "बाद में फोन", "कॉल कर लीजिए"],
     "offline_extractor.name_intro": "naa peru|naa pearu|mera na+m",
     "offline_extractor.name_honorifics": "andi|garu|ji|hai",
     "extraction.spoken_examples": {

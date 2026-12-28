@@ -38,7 +38,8 @@ def test_a_telugu_agents_examples_come_from_the_data_file(_file_alone: None) -> 
     prompt = build_extraction_prompt(SPEC, "caller: repu", languages=["te-IN"])
     te, hi = rows["te"], rows["hi"]
     assert f'own words ("{te["relative_time"]}", "{hi["relative_time"]}")' in prompt
-    assert f'"{te["spoken_digits"]} ...", "nine eight seven ..."' in prompt
+    digits = f'"{te["spoken_digits"]} ...", "{hi["spoken_digits"]} ...", "nine eight seven ..."'
+    assert digits in prompt
 
 
 def test_a_tamil_agents_examples_are_not_another_languages_words(_file_alone: None) -> None:

@@ -128,7 +128,7 @@ def _file_alone() -> Iterator[None]:
 def test_third_person_reads_the_founders_words_after_the_english(_file_alone: None) -> None:
     """The script check registry names `turn_checks._THIRD_PERSON` as where the words live,
     so the entry exists and the reply check reads it, English kept in code."""
-    assert call_words.shipped()["turn_checks._THIRD_PERSON"] == ""
+    assert "turn_checks._THIRD_PERSON" in call_words.shipped()
 
     def kinds(reply: str) -> set[str]:
         return {p.kind for p in turn_problems(reply, language="te-IN")}

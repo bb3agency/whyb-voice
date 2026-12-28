@@ -103,7 +103,7 @@ def test_telugu_enough_and_stay_are_heard_only_in_their_narrow_forms() -> None:
     assert not turn_checks._ASKS_TO_WAIT.search("జాగ్రత్తగా ఉండండి.")
 
 
-@pytest.mark.parametrize("language", ["hi-IN", "ta-IN"])
+@pytest.mark.parametrize("language", ["mr-IN", "ta-IN"])
 def test_no_stall_is_noted_in_a_language_without_its_words(language: str) -> None:
     said = "I have not used it at all so far."
     assert not turn_checks.hears_stalls(language)
