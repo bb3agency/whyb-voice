@@ -3,7 +3,7 @@
     "Every language the speech stack declares, one entry each, in product order: the order a picker renders.",
     "Read by whyb_shared/languages.py, which documents every field and holds the vendor evidence.",
     "scripts: ISO 15924 code -> English name, text direction and the script's Unicode block (first and last codepoint, hex), which is how a line's letters are read back to a language.",
-    "languages: id (ours), bcp47 (ours to emit), endonym and english_name (display), script, sarvam_stt and sarvam_tts (the vendor's own spelling; absent means that leg cannot take it), code_mix (what a call in it is commonly mixed with, for the extraction prompt; absent means English), script_note (why this script where the language has more than one, or why a vendor code differs).",
+    "languages: id (ours), bcp47 (ours to emit), endonym and english_name (display), also_called (its other names in the letters of the languages we sell, for hearing a caller name it), script, sarvam_stt and sarvam_tts (the vendor's own spelling; absent means that leg cannot take it), code_mix (what a call in it is commonly mixed with, for the extraction prompt; absent means English), script_note (why this script where the language has more than one, or why a vendor code differs).",
     "Which of these the product SELLS is not in this file: that is a commercial decision, OFFERED_LANGUAGE_IDS and STAGED_LANGUAGE_IDS in languages.py.",
     "Display fields and Unicode blocks are reference knowledge; the vendor codes are VERIFIED-VENDOR-SDK (sarvamai==0.1.28, read 14 Sep 2026)."
   ],
@@ -23,9 +23,9 @@
     "Olck": {"name": "Ol Chiki", "direction": "ltr", "block": ["1C50", "1C7F"]}
   },
   "languages": [
-    {"id": "telugu", "bcp47": "te-IN", "endonym": "తెలుగు", "english_name": "Telugu", "script": "Telu", "sarvam_stt": "te-IN", "sarvam_tts": "te-IN", "code_mix": "English or Hindi"},
-    {"id": "hindi", "bcp47": "hi-IN", "endonym": "हिन्दी", "english_name": "Hindi", "script": "Deva", "sarvam_stt": "hi-IN", "sarvam_tts": "hi-IN", "code_mix": "English"},
-    {"id": "english_india", "bcp47": "en-IN", "endonym": "English", "english_name": "English (India)", "script": "Latn", "sarvam_stt": "en-IN", "sarvam_tts": "en-IN"},
+    {"id": "telugu", "bcp47": "te-IN", "endonym": "తెలుగు", "english_name": "Telugu", "also_called": ["तेलुगु", "तेलुगू"], "script": "Telu", "sarvam_stt": "te-IN", "sarvam_tts": "te-IN", "code_mix": "English or Hindi"},
+    {"id": "hindi", "bcp47": "hi-IN", "endonym": "हिन्दी", "english_name": "Hindi", "also_called": ["హిందీ"], "script": "Deva", "sarvam_stt": "hi-IN", "sarvam_tts": "hi-IN", "code_mix": "English"},
+    {"id": "english_india", "bcp47": "en-IN", "endonym": "English", "english_name": "English (India)", "also_called": ["अंग्रेज़ी", "इंग्लिश", "ఇంగ్లీష్", "ఇంగ్లిష్"], "script": "Latn", "sarvam_stt": "en-IN", "sarvam_tts": "en-IN"},
     {"id": "bengali", "bcp47": "bn-IN", "endonym": "বাংলা", "english_name": "Bengali", "script": "Beng", "sarvam_stt": "bn-IN", "sarvam_tts": "bn-IN"},
     {"id": "gujarati", "bcp47": "gu-IN", "endonym": "ગુજરાતી", "english_name": "Gujarati", "script": "Gujr", "sarvam_stt": "gu-IN", "sarvam_tts": "gu-IN"},
     {"id": "kannada", "bcp47": "kn-IN", "endonym": "ಕನ್ನಡ", "english_name": "Kannada", "script": "Knda", "sarvam_stt": "kn-IN", "sarvam_tts": "kn-IN"},

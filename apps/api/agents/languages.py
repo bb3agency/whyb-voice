@@ -91,7 +91,6 @@ __all__ = [
     "client_language_tags",
     "default_extra_languages",
     "default_primary_language",
-    "default_reply_languages",
     "enabled_staged_tags",
     "every_client_language_tags",
     "language_refusal",
@@ -407,17 +406,9 @@ def refuse_unoffered_language(language_primary: str, *, tenant_id: UUID) -> None
 #: language adds to the prompt read on every reply, and the recogniser listens best for few.
 MAX_REPLY_LANGUAGES: Final = 4
 
-#: The language every new agent can also reply in when its creator names nothing else,
-#: after the platform's starting language (founder decision, 18 Oct 2026: Telugu, then
-#: English, with Telugu as that starting language).
+#: The language every new agent can also reply in when its creator names nothing else
+#: (founder decision, 18 Oct 2026).
 FALLBACK_REPLY_LANGUAGE: Final[Language] = "en-IN"
-
-
-def default_reply_languages(tenant_id: UUID | None = None) -> tuple[str, ...]:
-    """What a new agent replies in when neither its creator nor its business names any:
-    the platform's starting language, then English. The main language always comes first
-    at publish, because it is the one the agent falls back to and its notices are in."""
-    return tuple(dict.fromkeys((platform_default_language(tenant_id), FALLBACK_REPLY_LANGUAGE)))
 
 
 def default_primary_language(
@@ -484,10 +475,18 @@ def default_extra_languages(
     The business profile's languages when it lists any (`business_profiles.languages`, the
     starting list for agents created from now on), else the default pair; either way after
     the main language, each once, at most `MAX_REPLY_LANGUAGES` in all. Without a business
-    list, and with Telugu as the starting language, a Telugu agent replies in Telugu then
-    English, an English one in English then Telugu, a Hindi one in Hindi, Telugu and
-    English."""
-    source = business if business else default_reply_languages(tenant_id)
+    list a Telugu agent replies in Telugu then English, a Hindi one in Hindi then English, and
+    an English one in English then the platform's starting language.
+
+    A second Indian language is never added unasked: with one, the recogniser cannot be told the
+    call's language (`engine/voice_sessions._hearing_language`), and a short answer is heard as
+    some other language's."""
+    fallback = (
+        platform_default_language(tenant_id)
+        if primary == FALLBACK_REPLY_LANGUAGE
+        else FALLBACK_REPLY_LANGUAGE
+    )
+    source = business or (fallback,)
     return published_extra_languages(primary, source, tenant_id=tenant_id)[
         : MAX_REPLY_LANGUAGES - 1
     ]

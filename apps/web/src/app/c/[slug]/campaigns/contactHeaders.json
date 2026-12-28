@@ -1,5 +1,5 @@
 {
-  "about": "What the columns of a contact sheet are headed in Telugu and Hindi, read by contactList.ts beside the English words. `phone` words name a phone by themselves; `phoneMaybe` words also head other columns.",
+  "about": "What the columns of a contact sheet are headed in Telugu and Hindi, read by contactList.ts beside the English words. `phone` words name a phone by themselves; `phoneMaybe` words also head other columns. `person` headers name the one called; `notThePerson` words make a 'name' header a place, a business, a thing or a relative.",
   "phone": [
     "ఫోన్",
     "మొబైల్",
@@ -16,5 +16,40 @@
   "name": [
     "పేరు",
     "नाम"
+  ],
+  "person": [
+    "ग्राहक",
+    "ग्राहक का नाम",
+    "कस्टमर",
+    "कस्टमर का नाम",
+    "पूरा नाम",
+    "व्यक्ति का नाम"
+  ],
+  "notThePerson": [
+    "गाँव",
+    "गांव",
+    "शहर",
+    "जिला",
+    "ज़िला",
+    "तहसील",
+    "मोहल्ला",
+    "इलाका",
+    "इलाक़ा",
+    "दुकान",
+    "कंपनी",
+    "कम्पनी",
+    "स्कूल",
+    "कॉलेज",
+    "अस्पताल",
+    "प्रोडक्ट",
+    "कोर्स",
+    "फसल",
+    "पिता",
+    "माता",
+    "पति",
+    "पत्नी",
+    "बेटे",
+    "बेटी",
+    "अभिभावक"
   ]
 }

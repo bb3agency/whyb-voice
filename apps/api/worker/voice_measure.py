@@ -39,7 +39,7 @@ from apps.api.agents.languages import default_extra_languages, platform_default_
 from apps.api.agents.service import AgentRow, _to_config
 from apps.api.agents.starters import STARTER_JOBS, StarterJob, starter_opening, starter_script
 from apps.api.agents.voice_offer import tts_price_is_billable
-from apps.api.agents.voice_pick import choose_voice, rank_voices
+from apps.api.agents.voice_pick import choose_voice, preferred_for, rank_voices
 from apps.api.billing.engine_minutes import attested_rate_keys
 from apps.api.compliance.disclosure import (
     ai_disclosure_for,
@@ -129,7 +129,14 @@ async def _voice(request: MeasureRequest, language: str) -> str:
         if not found:
             raise _no_voice()
         return request.voice_id
-    picked = choose_voice(ranked["studio"], ranked["clear"], None, preferred=default.voice_id)
+    picked = choose_voice(
+        ranked["studio"],
+        ranked["clear"],
+        None,
+        preferred=preferred_for(
+            [*ranked["studio"], *ranked["clear"]], default.voice_id, language=language
+        ),
+    )
     if picked is None:
         raise _no_voice()
     return picked.row.voice_id

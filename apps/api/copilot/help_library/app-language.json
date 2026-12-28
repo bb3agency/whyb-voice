@@ -5,6 +5,7 @@
   "questions": [
     "How do I change the app language?",
     "Can I use this app in Telugu?",
+    "Can I use this app in Hindi?",
     "How do I change the screens back to English?",
     "Does the app language change what callers hear?"
   ],
@@ -20,6 +21,7 @@
   ],
   "notes": [
     "The notes on your calls change with it.",
+    "The screens are in English and Telugu only. Your agent can speak Hindi whichever you choose.",
     "Callers hear no difference. The language an agent speaks is set on the agent."
   ],
   "screen": "/c/{slug}/settings",

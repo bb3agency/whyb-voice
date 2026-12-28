@@ -120,6 +120,12 @@ describe("reading a CSV", () => {
     expect(crop.name).toBe("Ramu");
   });
 
+  it("tells a Hindi sheet's village and father from the person", () => {
+    const [row] = entries("गाँव का नाम,पिता का नाम,ग्राहक का नाम,फोन\nरामपुर,मोहन,राहुल,9876543210");
+    expect(row.name).toBe("राहुल");
+    expect(row.vars).toEqual({ "गाँव का नाम": "रामपुर", "पिता का नाम": "मोहन" });
+  });
+
   it("falls back to a non-person name header only when nothing else could be the name", () => {
     const [row] = entries("phone,Business name,city\n9876543210,Sri Traders,Guntur");
     expect(row.name).toBe("Sri Traders");

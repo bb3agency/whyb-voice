@@ -25,8 +25,9 @@ language before the rest, then the provider's own name for it, so the same catal
 every new agent of a language the same first voice.
 
 THE ADMIN'S DEFAULT AGENT (founder, 16 Nov 2026; `agents/default_agent`) may name a voice. It
-is chosen first whenever it is among this account's candidates on a rung it may use; otherwise
-the ranking below stands in for it.
+is chosen first whenever it is among this account's candidates on a rung it may use and suits the
+language (`preferred_for`: a Telugu voice speaks Hindi with a Telugu accent, so it gives way to a
+Hindi one); otherwise the ranking below stands in for it.
 
 A VOICE OF THE AGENT'S GENDER (founder, 23 Oct 2026): the default agent is "Anjali" unless the
 admin renames it, so the voice is chosen among female voices first (the default agent's
@@ -215,13 +216,32 @@ async def pick_voice(
         )
         for rung in ("studio", "clear")
     }
+    hindrance = await studio_hindrance(tenant_id)
+    usable = [*(ranked["studio"] if hindrance is None else ()), *ranked["clear"]]
     return choose_voice(
         ranked["studio"],
         ranked["clear"],
-        await studio_hindrance(tenant_id),
-        preferred=preferred,
+        hindrance,
+        preferred=preferred_for(usable, preferred, language=language, gender=gender),
         gender=gender,
     )
+
+
+def preferred_for(
+    usable: list[HostedVoiceRow],
+    preferred: str | None,
+    *,
+    language: str,
+    gender: Gender = "female",
+) -> str | None:
+    """The admin's default voice, unless its own language is another than `language` and one of
+    `gender` in `usable` has `language` as its own. English is spoken naturally by all of them."""
+    wanted = _base(language)
+    held = next((row for row in usable if row.voice_id == preferred), None)
+    if held is None or not held.accent or wanted == "en" or _base(held.accent) == wanted:
+        return preferred
+    own = [row for row in usable if _base(row.accent) == wanted]
+    return None if _of_gender(own, gender) else preferred
 
 
 def choose_voice(
@@ -286,6 +306,7 @@ __all__ = [
     "choose_voice",
     "gender_of",
     "pick_voice",
+    "preferred_for",
     "rank_voices",
     "stated_gender",
     "studio_hindrance",
