@@ -1,6 +1,6 @@
 {
-  "about": "How a figure is written out before a voice has it (`spoken_numbers.py`). Lakhs, crores, 'one twenty rupees' and 'fifteen hundred rupees' are the founder's number rules of `spoken_style.json` (te-IN, `number_rules`). Every word said here is English; the Indian words are only recognised, so that a figure beside one is left as it is written.",
-  "languages": ["te", "en"],
+  "about": "How a figure is written out before a voice has it (`spoken_numbers.py`). Lakhs, crores, 'one twenty rupees' and 'fifteen hundred rupees' are the founder's number rules of `spoken_style.json` (te-IN, `number_rules`). The words at the top level are English, which Telugu calls say too; `said_in` holds a language that says its own. `languages` are the ones a figure is written out in.",
+  "languages": ["te", "en", "hi"],
   "ones": ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"],
   "tens": ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"],
   "hundred": "hundred",
@@ -13,6 +13,25 @@
   "percent": "percent",
   "to": "to",
   "per": "per",
+  "said_in": {
+    "hi": {
+      "below_hundred": ["शून्य", "एक", "दो", "तीन", "चार", "पाँच", "छह", "सात", "आठ", "नौ", "दस", "ग्यारह", "बारह", "तेरह", "चौदह", "पंद्रह", "सोलह", "सत्रह", "अठारह", "उन्नीस", "बीस", "इक्कीस", "बाईस", "तेईस", "चौबीस", "पच्चीस", "छब्बीस", "सत्ताईस", "अट्ठाईस", "उनतीस", "तीस", "इकतीस", "बत्तीस", "तैंतीस", "चौंतीस", "पैंतीस", "छत्तीस", "सैंतीस", "अड़तीस", "उनतालीस", "चालीस", "इकतालीस", "बयालीस", "तैंतालीस", "चौवालीस", "पैंतालीस", "छियालीस", "सैंतालीस", "अड़तालीस", "उनचास", "पचास", "इक्यावन", "बावन", "तिरपन", "चौवन", "पचपन", "छप्पन", "सत्तावन", "अट्ठावन", "उनसठ", "साठ", "इकसठ", "बासठ", "तिरसठ", "चौंसठ", "पैंसठ", "छियासठ", "सड़सठ", "अड़सठ", "उनहत्तर", "सत्तर", "इकहत्तर", "बहत्तर", "तिहत्तर", "चौहत्तर", "पचहत्तर", "छिहत्तर", "सतहत्तर", "अठहत्तर", "उनासी", "अस्सी", "इक्यासी", "बयासी", "तिरासी", "चौरासी", "पचासी", "छियासी", "सत्तासी", "अट्ठासी", "नवासी", "नब्बे", "इक्यानवे", "बानवे", "तिरानवे", "चौरानवे", "पचानवे", "छियानवे", "सत्तानवे", "अट्ठानवे", "निन्यानवे"],
+      "hundred": "सौ",
+      "thousand": "हज़ार",
+      "lakh": ["लाख", "लाख"],
+      "crore": ["करोड़", "करोड़"],
+      "rupee": ["रुपया", "रुपये"],
+      "paise": "पैसे",
+      "point": "पॉइंट",
+      "percent": "परसेंट",
+      "to": "से",
+      "per": "पर",
+      "halves": ["आधा", "डेढ़", "ढाई", "साढ़े"],
+      "names": {"square feet": "स्क्वेयर फीट", "square yards": "गज", "kg": "किलो", "kilometres": "किलोमीटर", "BHK": "बीएचके", "month": "मंथ", "year": "ईयर", "week": "वीक", "day": "डे", "night": "नाइट", "hour": "आवर", "person": "पर्सन", "litre": "लीटर", "square foot": "स्क्वेयर फुट", "square yard": "गज"},
+      "rupees_written": ["रुपये", "रुपए", "रुपया", "रूपये", "रूपए"],
+      "scales_written": {"lakh": ["लाख"], "crore": ["करोड़", "करोड", "करोड़"], "thousand": ["हज़ार", "हजार", "हज़ार"]}
+    }
+  },
   "rupee_marks": ["₹", "Rs.", "Rs", "INR"],
   "rupee_words": ["rupees", "rupee"],
   "scales": {

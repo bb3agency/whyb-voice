@@ -42,10 +42,10 @@
       "reviewed_by": null,
       "by_language": {
         "te-IN": "కనిపించిందా అండి?",
+        "hi-IN": "दिख गया जी?",
         "en-IN": "Can you see it?"
       },
       "drafts": {
-        "hi-IN": "दिख गया जी?",
         "ta-IN": "தெரிகிறதா?",
         "kn-IN": "ಕಾಣಿಸ್ತಾ?",
         "ml-IN": "കാണുന്നുണ്ടോ?",
@@ -80,7 +80,8 @@
       "review": "needs_native_review",
       "reviewed_by": null,
       "by_language": {
-        "te-IN": "line లో ఉన్నారా అండి?"
+        "te-IN": "line లో ఉన్నారా అండి?",
+        "hi-IN": "आप लाइन पर हैं जी?"
       }
     },
     "disclosure.ai": {

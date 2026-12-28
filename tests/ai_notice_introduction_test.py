@@ -335,8 +335,7 @@ def test_the_founders_agents_open_as_decided() -> None:
             f"నమస్కారం అండి, {TE_AI} call చేసినందుకు thanks. చెప్పండి, ఏం కావాలి? {rec_te}"
         ),
         ("c_hi_calling_male", True): (
-            f"नमस्ते जी, {HI_AI_MALE} हम Sri Estates की ओर से बोल रहे हैं। "
-            f"क्या यह आपके लिए सही समय है? {rec_hi}"
+            f"नमस्ते जी, {HI_AI_MALE} हम Sri Estates से बोल रहे हैं। अभी दो मिनट बात हो सकती है? {rec_hi}"
         ),
         ("a_te_calling", False): (
             f"హాయ్ అండి, మేము Sri Estates నుండి call చేస్తున్నాము. ఇప్పుడు మీరు మాట్లాడగలరా, ఫ్రీయేనా? {rec_te}"
@@ -345,7 +344,7 @@ def test_the_founders_agents_open_as_decided() -> None:
             f"నమస్కారం అండి, Sri Estates కి call చేసినందుకు thanks. చెప్పండి, ఏం కావాలి? {rec_te}"
         ),
         ("c_hi_calling_male", False): (
-            f"नमस्ते, हम Sri Estates की ओर से बोल रहे हैं। क्या यह आपके लिए सही समय है? {rec_hi}"
+            f"नमस्ते जी, हम Sri Estates से बोल रहे हैं। अभी दो मिनट बात हो सकती है? {rec_hi}"
         ),
     }
     for (case, ai), words in expected.items():

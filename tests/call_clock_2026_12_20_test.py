@@ -374,8 +374,8 @@ def test_a_wait_is_told_from_a_time_of_day() -> None:
         ("14:10కి కాల్ చేస్తాను.", "మధ్యాహ్నం టూ టెన్ కి కాల్ చేస్తాను.", "te-IN"),
         ("మేము 10:00 నుండి 18:30 వరకు ఉంటాం.", "మేము పది గంటల నుండి సాయంత్రం ఆరున్నర వరకు ఉంటాం.", "te-IN"),
         ("16 గంటలకు వస్తాం.", "సాయంత్రం నాలుగు గంటలకి వస్తాం.", "te-IN"),
-        ("शाम 18 बजे फोन करेंगे.", "शाम 6 बजे फोन करेंगे.", "hi-IN"),
-        ("18 बजे फोन करेंगे.", "6 PM फोन करेंगे.", "hi-IN"),
+        ("शाम 18 बजे फोन करेंगे.", "शाम छह बजे फोन करेंगे.", "hi-IN"),
+        ("18 बजे फोन करेंगे.", "शाम छह बजे फोन करेंगे.", "hi-IN"),
         ("நாளை 17:00 மணிக்கு.", "நாளை 5:00 PM மணிக்கு.", "ta-IN"),
         ("We open 09:00 to 17:30.", "We open 9:00 to 5:30 PM.", "en-IN"),
         ("It closes at 00:15.", "It closes at 12:15 AM.", "en-IN"),
@@ -534,7 +534,11 @@ def test_near_days_are_named_and_later_ones_dated() -> None:
     ]
     # 12:30 in the night in India is the evening before in UTC.
     assert said(1, _at(0, 30) + timedelta(days=1)) == f"ఈ రోజు {time_said}"
-    assert spoken_numbers.said_when(ASKED, "hi-IN", now=ASKED) is None
+    assert spoken_numbers.said_when(ASKED, "mr-IN", now=ASKED) is None
+    tomorrow = _at(14, 10) + timedelta(days=1)
+    assert spoken_numbers.said_when(tomorrow, "hi-IN", now=ASKED.astimezone(UTC)) == (
+        "कल दोपहर दो बजकर दस मिनट पर"
+    )
 
 
 def test_a_number_beside_no_month_is_no_date() -> None:

@@ -113,8 +113,8 @@ def test_only_the_founders_lines_are_asked() -> None:
     """A-12: the lines come from the founder's data file; a language with no line there
     gets none, and the machine drafts are never asked."""
     assert set(spoken_lines.lines("still_there")) <= set(BUILT_LANGUAGES)
-    assert set(spoken_lines.lines("still_there")) == {"te-IN", "en-IN"}
-    assert give_callers_time.nudge_phrase_for("hi-IN", caller_has_screen=True) == ""
+    assert set(spoken_lines.lines("still_there")) == {"te-IN", "en-IN", "hi-IN"}
+    assert give_callers_time.nudge_phrase_for("ta-IN", caller_has_screen=True) == ""
     for phrase in spoken_lines.lines("still_there").values():
         assert phrase.strip() == phrase and 0 < len(phrase) <= NUDGE_PHRASE_MAX_CHARS
     assert give_callers_time.nudge_phrase_for("te-IN", caller_has_screen=True) == "కనిపించిందా అండి?"

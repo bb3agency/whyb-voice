@@ -93,8 +93,9 @@ async def test_every_line_says_what_is_heard_and_what_is_waiting() -> None:
     assert (tamil["source"], tamil["said"]) == ("missing", english["said"])
     # Nobody can have an agent in it yet, so it is shown and not asked for.
     assert (tamil["offered"], tamil["waiting"]) == (False, False)
-    # The loop's four lines in Telugu and Hindi, and the hand-over in both.
-    assert body["waiting"] == 2 * len(voice_lines.LINE_KEYS) + 2
+    # The loop's four lines in Telugu and Hindi, the hand-over in both, and the two questions
+    # for a quiet caller in Hindi.
+    assert body["waiting"] == 2 * len(voice_lines.LINE_KEYS) + 4
 
 
 async def test_a_saved_line_is_said_on_the_next_call_and_can_be_undone() -> None:
@@ -222,10 +223,10 @@ async def test_no_notice_can_be_changed_here(entry: str) -> None:
 def test_a_quiet_caller_is_asked_by_the_platform_or_in_english() -> None:
     nothing: dict[tuple[str, str], str] = {}
     on_platform = voice_lines.agent_line(
-        "on_the_line", "hi-IN", written=nothing, platform_asks=True
+        "on_the_line", "ta-IN", written=nothing, platform_asks=True
     )
     assert (on_platform.text, on_platform.source) == ("", "platform")
-    ours = voice_lines.agent_line("on_the_line", "hi-IN", written=nothing, platform_asks=False)
+    ours = voice_lines.agent_line("on_the_line", "ta-IN", written=nothing, platform_asks=False)
     assert (ours.text, ours.source) == (spoken_lines.lines("still_on_call")["en-IN"], "missing")
     founders = voice_lines.agent_line("on_the_line", TELUGU, written=nothing, platform_asks=True)
     assert founders.source == "shipped"

@@ -110,9 +110,35 @@ def test_a_figure_that_may_be_something_else_is_left_as_it_is(written: str) -> N
     assert spoken_figures(written, "te-IN") == written
 
 
-def test_amounts_are_written_out_only_where_the_founder_has_said_how() -> None:
-    assert figures_in_words("te-IN") and figures_in_words("en-IN")
-    assert spoken_figures("₹1,25,000 और 20%", "hi-IN") == "₹1,25,000 और 20%"
+def test_amounts_are_written_out_only_where_the_words_are_on_file() -> None:
+    assert all(figures_in_words(tag) for tag in ("te-IN", "en-IN", "hi-IN"))
+    assert spoken_figures("₹1,25,000 और 20%", "mr-IN") == "₹1,25,000 और 20%"
+
+
+@pytest.mark.parametrize(
+    ("written", "said"),
+    [
+        ("₹1,25,000 और 20%", "एक लाख पच्चीस हज़ार रुपये और बीस परसेंट"),
+        ("₹120, ₹1500/month", "एक सौ बीस रुपये, पंद्रह सौ रुपये पर मंथ"),
+        ("₹1.5 करोड़, 2.5 लाख रुपये, ₹3.5L", "डेढ़ करोड़, ढाई लाख रुपये, साढ़े तीन लाख"),
+        ("₹45,00,000-₹60,00,000", "पैंतालीस लाख से साठ लाख"),
+        ("500 रुपये किलो, 5 हज़ार लोग", "पाँच सौ रुपये किलो, पाँच हज़ार लोग"),
+        ("₹99.50, ₹5k", "निन्यानवे रुपये पचास पैसे, पाँच हज़ार रुपये"),
+        ("1200 sq. ft. का 2BHK, 2.5 kg", "बारह सौ स्क्वेयर फीट का दो बीएचके, ढाई किलो"),
+        ("5-6 दिन", "पाँच से छह दिन"),
+        ("कल 5 PM को, 10:30 AM पर", "कल शाम पाँच बजे, सुबह साढ़े दस बजे"),
+        ("1:30 PM, 2:30 PM, 12:45 PM", "दोपहर डेढ़ बजे, दोपहर ढाई बजे, दोपहर पौने एक बजे"),
+        ("5:20 बजे से 6:10 बजे तक", "पाँच बजकर बीस मिनट से छह बजकर दस मिनट तक"),
+        ("16:10 पर, 5 PM पराठा", "शाम चार बजकर दस मिनट पर, शाम पाँच बजे पराठा"),
+        ("22 December को, Monday को", "बाईस दिसंबर को, सोमवार को"),
+    ],
+)
+def test_hindi_says_its_own_numbers_times_and_days(written: str, said: str) -> None:
+    assert spoken_figures(written, "hi-IN") == said
+
+
+def test_a_short_word_after_a_time_is_not_the_start_of_a_longer_one() -> None:
+    assert spoken_figures("5 PM కింద", "te-IN").endswith(" కింద")
 
 
 def test_an_abbreviation_is_not_the_end_of_a_sentence() -> None:

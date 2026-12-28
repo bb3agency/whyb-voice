@@ -1373,15 +1373,165 @@
       "review": "needs_native_review",
       "reviewed_by": null,
       "spoken_dates": {
-        "missing": "Not written yet: the founder writes this language's weekday and month names and the same templates as en-IN (moment, window, any_time, every_day, on_days, day_hours, day_all_day, week_hours, the two separators and meridiem). Until then booked and offered times on a call in this language are said in English."
+        "weekdays": [
+          "सोमवार",
+          "मंगलवार",
+          "बुधवार",
+          "गुरुवार",
+          "शुक्रवार",
+          "शनिवार",
+          "रविवार"
+        ],
+        "months": [
+          "जनवरी",
+          "फरवरी",
+          "मार्च",
+          "अप्रैल",
+          "मई",
+          "जून",
+          "जुलाई",
+          "अगस्त",
+          "सितंबर",
+          "अक्टूबर",
+          "नवंबर",
+          "दिसंबर"
+        ],
+        "meridiem": [
+          "AM",
+          "PM"
+        ],
+        "moment": "{weekday} {day} {month}, {hour}:{minute} {meridiem}",
+        "window": "{opens} से {closes} तक",
+        "any_time": "किसी भी टाइम",
+        "every_day": "हर दिन, {hours}",
+        "on_days": "{days} को, {hours}",
+        "day_hours": "{days} को {opens} से {closes} तक",
+        "day_all_day": "{days} को किसी भी टाइम",
+        "week_hours": "{list}",
+        "list_separator": ", ",
+        "group_separator": "; "
+      },
+      "spoken_days": {
+        "note": "The day before the month, as Hindi says a date. near is today, tomorrow and the day after.",
+        "weekdays": [
+          "सोमवार",
+          "मंगलवार",
+          "बुधवार",
+          "गुरुवार",
+          "शुक्रवार",
+          "शनिवार",
+          "रविवार"
+        ],
+        "months": [
+          "जनवरी",
+          "फरवरी",
+          "मार्च",
+          "अप्रैल",
+          "मई",
+          "जून",
+          "जुलाई",
+          "अगस्त",
+          "सितंबर",
+          "अक्टूबर",
+          "नवंबर",
+          "दिसंबर"
+        ],
+        "near": [
+          "आज",
+          "कल",
+          "परसों"
+        ],
+        "date": "{weekday}, {day} {month}",
+        "month_day": "{day} {month}",
+        "near_at": "{day} {time}",
+        "date_at": "{day}, {time}"
       },
       "spoken_times": {
-        "missing": "Not written yet: the founder writes how this language says a time (parts, hours, minutes, hour, quarter_past, half_past, quarter_to, other, exceptions, endings; whyb_shared/spoken_times.py says what each holds). Until then a time is said in figures, as 2:10 PM."
+        "note": "Half past one and half past two have words of their own (डेढ़, ढाई). A minute other than the quarters is said with बजकर, which nobody can mishear.",
+        "parts": {
+          "04:00": "सुबह",
+          "12:00": "दोपहर",
+          "16:00": "शाम",
+          "20:00": "रात"
+        },
+        "other_parts": [
+          "सवेरे"
+        ],
+        "hours": [
+          "एक",
+          "दो",
+          "तीन",
+          "चार",
+          "पाँच",
+          "छह",
+          "सात",
+          "आठ",
+          "नौ",
+          "दस",
+          "ग्यारह",
+          "बारह"
+        ],
+        "halves": [
+          "डेढ़",
+          "ढाई",
+          "साढ़े तीन",
+          "साढ़े चार",
+          "साढ़े पाँच",
+          "साढ़े छह",
+          "साढ़े सात",
+          "साढ़े आठ",
+          "साढ़े नौ",
+          "साढ़े दस",
+          "साढ़े ग्यारह",
+          "साढ़े बारह"
+        ],
+        "joined_words": [
+          "से",
+          "तक",
+          "के",
+          "वाला",
+          "वाली",
+          "वाले"
+        ],
+        "hour": {
+          "at": "{part} {hour} बजे",
+          "told": "{part} {hour} बजे"
+        },
+        "quarter_past": {
+          "at": "{part} सवा {hour} बजे",
+          "told": "{part} सवा {hour} बजे"
+        },
+        "half_past": {
+          "at": "{part} {half} बजे",
+          "told": "{part} {half} बजे"
+        },
+        "quarter_to": {
+          "at": "{part} पौने {next_hour} बजे",
+          "told": "{part} पौने {next_hour} बजे"
+        },
+        "other": {
+          "at": "{part} {hour} बजकर {minute} मिनट पर",
+          "told": "{part} {hour} बजकर {minute} मिनट",
+          "joined": "{part} {hour} बजकर {minute} मिनट"
+        },
+        "at_words": [
+          "बजे पर",
+          "बजे को",
+          "बजे",
+          "पर",
+          "पे",
+          "को"
+        ],
+        "at_words_of_an_hour": [
+          "बजे पर",
+          "बजे को",
+          "बजे"
+        ]
       },
       "written_form": "",
       "register_name": "Everyday spoken Hindi (Hindustani)",
       "spelled_address": "बी, सी, डी, डॉट कॉम",
-      "register": "Everyday spoken Hindi, never shuddh or bookish, every word in Devanagari, English words too. Polite with जी and आप; prefer we forms, like बताते हैं, so no gender is assumed.",
+      "register": "Everyday spoken Hindi, never shuddh or bookish, every word in Devanagari, English words too. आप always, जी once a reply; prefer we forms, like बताते हैं, so no gender is assumed.",
       "examples": {
         "_default": [
           [
@@ -1539,22 +1689,109 @@
       "speech_swaps": [
         "कृपया",
         "क्षमा करें",
-        "उपलब्ध है",
+        "उपलब्ध",
+        "मूल्य",
+        "आपसे संपर्क करेंगे",
         "सहायता",
         "आवश्यकता",
         "आवश्यक",
+        "सूचित करेंगे",
         "सूचित करें",
         "ग्राहक",
         "उत्पाद",
+        "भुगतान",
+        "दिनांक",
+        "तिथि",
         "तथा",
         "एवं",
         "हेतु",
         "अत्यंत",
         "शीघ्र",
-        "प्रारंभ"
+        "प्रारंभ",
+        "आरंभ",
+        "समाप्त",
+        "समय",
+        "कार्यालय",
+        "विद्यालय",
+        "महाविद्यालय",
+        "चिकित्सक",
+        "चिकित्सालय",
+        "औषधि",
+        "उपचार",
+        "रोगी",
+        "परामर्श",
+        "ऋण",
+        "शुल्क",
+        "निःशुल्क",
+        "नि:शुल्क",
+        "गुणवत्ता",
+        "विकल्प",
+        "वस्तु",
+        "समस्या",
+        "समाधान",
+        "प्रश्न",
+        "संदेश",
+        "अनुमति",
+        "परिवर्तन",
+        "संशोधन",
+        "निरस्त",
+        "स्थगित",
+        "पंजीकरण",
+        "पंजीकृत",
+        "कक्षा",
+        "शिक्षक",
+        "विद्यार्थी",
+        "पाठ्यक्रम",
+        "निर्धारित",
+        "व्यवसाय",
+        "भूखंड",
+        "क्षेत्र",
+        "दूरभाष",
+        "यदि",
+        "किंतु",
+        "परंतु",
+        "अतः",
+        "अथवा",
+        "केवल",
+        "अधिकतम",
+        "न्यूनतम",
+        "सर्वप्रथम",
+        "पुनः",
+        "पुन:",
+        "अवश्य",
+        "वर्तमान में",
+        "के पश्चात",
+        "के उपरांत",
+        "से पूर्व",
+        "इसके अतिरिक्त",
+        "पूर्ण रूप से",
+        "के निकट",
+        "के समीप",
+        "प्रतिदिन",
+        "मासिक",
+        "वार्षिक",
+        "प्रातः",
+        "सायंकाल",
+        "रात्रि",
+        "इच्छुक",
+        "रुचि रखते हैं",
+        "शुभ नाम",
+        "प्राप्त होगा",
+        "प्राप्त होगी",
+        "प्राप्त होंगे",
+        "प्रदान करते हैं",
+        "प्रदान करेंगे",
+        "प्रदान करें",
+        "उपयोग करें",
+        "उपयोग करने",
+        "उपयोग करते",
+        "आवेदन करें",
+        "आवेदन करने",
+        "महोदय",
+        "महोदया"
       ],
       "swap_endings": {
-        "note": "As te-IN's (D-1245). Hindi writes its case words apart, so a swap already holds before them; only a plural joins the word.",
+        "note": "As te-IN's (D-1245). Hindi writes its case words apart, so a swap already holds before them; only a plural joins the word. A plural of an English word is said the English way (कस्टमर्स), of a Hindi one as Hindi says it.",
         "groups": [
           {
             "formal": "ता",
@@ -1565,6 +1802,71 @@
               "ताओं": "ों",
               "ताएं": "ें",
               "ताएँ": "ें"
+            }
+          },
+          {
+            "formal": "श्न",
+            "also": [
+              "प्रश्न"
+            ],
+            "forms": {
+              "श्नों": "ों"
+            }
+          },
+          {
+            "formal": "ा",
+            "also": [
+              "समस्या"
+            ],
+            "forms": {
+              "ाओं": "्स",
+              "ाएं": "्स",
+              "ाएँ": "्स"
+            }
+          },
+          {
+            "formal": "ी",
+            "also": [
+              "रोगी",
+              "विद्यार्थी"
+            ],
+            "forms": {
+              "ियों": "्स"
+            }
+          },
+          {
+            "formal": "",
+            "also": [
+              "ग्राहक",
+              "उत्पाद",
+              "विकल्प",
+              "शिक्षक",
+              "चिकित्सक",
+              "भूखंड",
+              "चिकित्सालय"
+            ],
+            "forms": {
+              "ों": "्स"
+            }
+          },
+          {
+            "formal": "ा",
+            "also": [
+              "कक्षा"
+            ],
+            "forms": {
+              "ाओं": "ेस",
+              "ाएं": "ेस",
+              "ाएँ": "ेस"
+            }
+          },
+          {
+            "formal": "",
+            "also": [
+              "संदेश"
+            ],
+            "forms": {
+              "ों": "ेस"
             }
           }
         ]
@@ -1583,12 +1885,16 @@
           "थैंक यू जी"
         ],
         [
-          "उपलब्ध है",
-          "है"
+          "उपलब्ध",
+          "अवेलेबल"
         ],
         [
           "मूल्य",
           "प्राइस"
+        ],
+        [
+          "आपसे संपर्क करेंगे",
+          "आपको कॉल करेंगे"
         ],
         [
           "संपर्क करें",
@@ -1613,6 +1919,10 @@
         [
           "आवश्यक",
           "ज़रूरी"
+        ],
+        [
+          "सूचित करेंगे",
+          "बता देंगे"
         ],
         [
           "सूचित करें",
@@ -1643,6 +1953,10 @@
           "डेट"
         ],
         [
+          "तिथि",
+          "डेट"
+        ],
+        [
           "तथा",
           "और"
         ],
@@ -1664,26 +1978,439 @@
         ],
         [
           "प्रारंभ",
-          "स्टार्ट"
+          "शुरू"
+        ],
+        [
+          "आरंभ",
+          "शुरू"
+        ],
+        [
+          "समाप्त",
+          "खत्म"
         ],
         [
           "संस्था",
           "कंपनी"
+        ],
+        [
+          "समय",
+          "टाइम"
+        ],
+        [
+          "कार्यालय",
+          "ऑफिस"
+        ],
+        [
+          "विद्यालय",
+          "स्कूल"
+        ],
+        [
+          "महाविद्यालय",
+          "कॉलेज"
+        ],
+        [
+          "चिकित्सक",
+          "डॉक्टर"
+        ],
+        [
+          "चिकित्सालय",
+          "हॉस्पिटल"
+        ],
+        [
+          "औषधि",
+          "दवाई"
+        ],
+        [
+          "उपचार",
+          "इलाज"
+        ],
+        [
+          "रोगी",
+          "पेशेंट"
+        ],
+        [
+          "परामर्श",
+          "कंसल्टेशन"
+        ],
+        [
+          "ऋण",
+          "लोन"
+        ],
+        [
+          "शुल्क",
+          "चार्ज"
+        ],
+        [
+          "निःशुल्क",
+          "फ्री"
+        ],
+        [
+          "नि:शुल्क",
+          "फ्री"
+        ],
+        [
+          "गुणवत्ता",
+          "क्वालिटी"
+        ],
+        [
+          "विकल्प",
+          "ऑप्शन"
+        ],
+        [
+          "वस्तु",
+          "चीज़"
+        ],
+        [
+          "समस्या",
+          "प्रॉब्लम"
+        ],
+        [
+          "समाधान",
+          "सॉल्यूशन"
+        ],
+        [
+          "प्रश्न",
+          "सवाल"
+        ],
+        [
+          "संदेश",
+          "मैसेज"
+        ],
+        [
+          "अनुमति",
+          "परमिशन"
+        ],
+        [
+          "परिवर्तन",
+          "बदलाव"
+        ],
+        [
+          "संशोधन",
+          "बदलाव"
+        ],
+        [
+          "निरस्त",
+          "कैंसिल"
+        ],
+        [
+          "स्थगित",
+          "पोस्टपोन"
+        ],
+        [
+          "पंजीकरण",
+          "रजिस्ट्रेशन"
+        ],
+        [
+          "पंजीकृत",
+          "रजिस्टर्ड"
+        ],
+        [
+          "कक्षा",
+          "क्लास"
+        ],
+        [
+          "शिक्षक",
+          "टीचर"
+        ],
+        [
+          "विद्यार्थी",
+          "स्टूडेंट"
+        ],
+        [
+          "पाठ्यक्रम",
+          "कोर्स"
+        ],
+        [
+          "निर्धारित",
+          "फिक्स"
+        ],
+        [
+          "व्यवसाय",
+          "बिज़नेस"
+        ],
+        [
+          "भूखंड",
+          "प्लॉट"
+        ],
+        [
+          "क्षेत्र",
+          "एरिया"
+        ],
+        [
+          "दूरभाष",
+          "फ़ोन"
+        ],
+        [
+          "यदि",
+          "अगर"
+        ],
+        [
+          "किंतु",
+          "लेकिन"
+        ],
+        [
+          "परंतु",
+          "लेकिन"
+        ],
+        [
+          "अतः",
+          "इसलिए"
+        ],
+        [
+          "अथवा",
+          "या"
+        ],
+        [
+          "केवल",
+          "सिर्फ़"
+        ],
+        [
+          "अधिकतम",
+          "ज़्यादा से ज़्यादा"
+        ],
+        [
+          "न्यूनतम",
+          "कम से कम"
+        ],
+        [
+          "सर्वप्रथम",
+          "सबसे पहले"
+        ],
+        [
+          "पुनः",
+          "फिर से"
+        ],
+        [
+          "पुन:",
+          "फिर से"
+        ],
+        [
+          "अवश्य",
+          "ज़रूर"
+        ],
+        [
+          "वर्तमान में",
+          "अभी"
+        ],
+        [
+          "के पश्चात",
+          "के बाद"
+        ],
+        [
+          "के उपरांत",
+          "के बाद"
+        ],
+        [
+          "से पूर्व",
+          "से पहले"
+        ],
+        [
+          "इसके अतिरिक्त",
+          "इसके अलावा"
+        ],
+        [
+          "पूर्ण रूप से",
+          "पूरी तरह"
+        ],
+        [
+          "के निकट",
+          "के पास"
+        ],
+        [
+          "के समीप",
+          "के पास"
+        ],
+        [
+          "प्रतिदिन",
+          "रोज़"
+        ],
+        [
+          "मासिक",
+          "मंथली"
+        ],
+        [
+          "वार्षिक",
+          "सालाना"
+        ],
+        [
+          "प्रातः",
+          "सुबह"
+        ],
+        [
+          "सायंकाल",
+          "शाम"
+        ],
+        [
+          "रात्रि",
+          "रात"
+        ],
+        [
+          "इच्छुक",
+          "इंटरेस्टेड"
+        ],
+        [
+          "रुचि रखते हैं",
+          "इंटरेस्टेड हैं"
+        ],
+        [
+          "शुभ नाम",
+          "नाम"
+        ],
+        [
+          "प्राप्त होगा",
+          "मिलेगा"
+        ],
+        [
+          "प्राप्त होगी",
+          "मिलेगी"
+        ],
+        [
+          "प्राप्त होंगे",
+          "मिलेंगे"
+        ],
+        [
+          "प्रदान करते हैं",
+          "देते हैं"
+        ],
+        [
+          "प्रदान करेंगे",
+          "देंगे"
+        ],
+        [
+          "प्रदान करें",
+          "दीजिए"
+        ],
+        [
+          "उपयोग करें",
+          "यूज़ कीजिए"
+        ],
+        [
+          "उपयोग करने",
+          "यूज़ करने"
+        ],
+        [
+          "उपयोग करते",
+          "यूज़ करते"
+        ],
+        [
+          "आवेदन करें",
+          "अप्लाई कीजिए"
+        ],
+        [
+          "आवेदन करने",
+          "अप्लाई करने"
+        ],
+        [
+          "महोदय",
+          "सर"
+        ],
+        [
+          "महोदया",
+          "मैडम"
+        ],
+        [
+          "विवरण",
+          "डिटेल्स"
+        ],
+        [
+          "सूचना",
+          "डिटेल्स"
+        ],
+        [
+          "धनराशि",
+          "अमाउंट"
+        ],
+        [
+          "कुल राशि",
+          "टोटल अमाउंट"
+        ],
+        [
+          "वाहन",
+          "गाड़ी"
+        ],
+        [
+          "अवधि",
+          "ड्यूरेशन"
+        ],
+        [
+          "विलंब",
+          "देर"
+        ],
+        [
+          "प्रयास",
+          "कोशिश"
+        ],
+        [
+          "चयन",
+          "(say चुनना)"
+        ],
+        [
+          "अनुरोध",
+          "रिक्वेस्ट"
+        ],
+        [
+          "निवेदन",
+          "रिक्वेस्ट"
+        ],
+        [
+          "तत्काल",
+          "तुरंत"
+        ],
+        [
+          "सुनिश्चित करें",
+          "पक्का कर लीजिए"
+        ],
+        [
+          "खेद है",
+          "(say only सॉरी)"
+        ],
+        [
+          "असुविधा के लिए",
+          "(say only सॉरी)"
+        ],
+        [
+          "आपका स्वागत है",
+          "(say नमस्ते जी)"
+        ],
+        [
+          "आपका दिन शुभ हो",
+          "(leave it out)"
+        ],
+        [
+          "ध्यान दें",
+          "(leave it out)"
+        ],
+        [
+          "के माध्यम से",
+          "(say से)"
+        ],
+        [
+          "के संबंध में",
+          "(say के बारे में)"
+        ],
+        [
+          "द्वारा",
+          "(say who does it: हम भेजेंगे, not हमारे द्वारा भेजा जाएगा)"
         ]
       ],
       "openings": {
         "inbound": "नमस्ते जी, {business} में कॉल करने के लिए थैंक यू. बताइए, क्या चाहिए?",
-        "outbound": "नमस्ते, हम {business} की ओर से बोल रहे हैं। क्या यह आपके लिए सही समय है?",
+        "outbound": "नमस्ते जी, हम {business} से बोल रहे हैं। अभी दो मिनट बात हो सकती है?",
         "test_call": "नमस्ते जी, मैं {name}, {business} से, ये आपके नए रिसेप्शनिस्ट का टेस्ट कॉल है। अभी बात हो सकती है?",
         "inbound_introduced": "कॉल करने के लिए थैंक यू. बताइए, क्या चाहिए?",
-        "outbound_introduced": "क्या यह आपके लिए सही समय है?",
-        "test_call_introduced": "ये आपके नए रिसेप्शनिस्ट का टेस्ट कॉल है। अभी बात हो सकती है?"
+        "outbound_introduced": "अभी दो मिनट बात हो सकती है?",
+        "test_call_introduced": "ये आपके नए रिसेप्शनिस्ट का टेस्ट कॉल है। अभी बात हो सकती है?",
+        "why_asked": "आपने वापस कॉल करने को कहा था, इसलिए कॉल किया है।",
+        "why_missed": "आपने हमें कॉल किया था, उस टाइम हम उठा नहीं पाए, सॉरी जी।",
+        "why_cut_short": "अभी बात करते करते कॉल कट गया था, सॉरी जी।",
+        "why_follow_up": "पहले हमारी जो बात हुई थी, उसी के बारे में कॉल किया है।",
+        "why_new_lead": "आपने हमें एंक्वायरी भेजी थी, उसी के बारे में कॉल किया है।"
       },
       "prompt_swaps": [
         "कृपया",
         "क्षमा करें",
         "धन्यवाद",
-        "उपलब्ध है",
+        "उपलब्ध",
         "जानकारी",
         "आवश्यकता"
       ],
@@ -1728,21 +2455,44 @@
           "id": "koi-baat-nahin",
           "text": "कोई बात नहीं",
           "use": "Reassuring after the caller apologises or declines."
+        },
+        {
+          "id": "arey",
+          "text": "अरे",
+          "use": "Sympathy when the caller has a problem: 'अरे, सॉरी जी।'"
+        },
+        {
+          "id": "okay",
+          "text": "ओके",
+          "use": "Okay, between steps."
+        },
+        {
+          "id": "sahi-hai",
+          "text": "सही है जी",
+          "use": "'Good' when the caller agrees to a next step."
         }
       ],
       "number_rules": [
         {
           "id": "prices",
           "words": "native_or_english",
-          "text": "Prices and quantities in words, the way people say them on the phone, in Hindi or English words, written in Devanagari: \"एक सौ बीस रुपये\" or \"वन ट्वेंटी\", \"एक किलो\". Never the rupee sign or digits."
+          "text": "Prices and quantities in words, the way people say them on the phone, in Hindi or English words, written in Devanagari: \"एक सौ बीस रुपये\" or \"वन ट्वेंटी\", \"पंद्रह सौ रुपये\", \"एक किलो\". Never the rupee sign or digits."
+        },
+        {
+          "id": "lakhs",
+          "text": "Big amounts as people say them: \"सत्तर लाख\", \"डेढ़ करोड़\", \"ढाई लाख\", \"साढ़े तीन लाख\"."
         },
         {
           "id": "times",
-          "text": "A time the caller said, back in their words: they said \"सिक्स\", say \"सिक्स\", never \"छह बजे\". A time you bring up, as people say them: \"शाम पाँच बजे\", \"साढ़े दस\"."
+          "text": "A time the caller said, back in their words: they said \"सिक्स\", say \"सिक्स\", never \"छह बजे\". A time you bring up, as people say them: \"शाम पाँच बजे\", \"सुबह साढ़े दस बजे\", \"दोपहर ढाई बजे\"."
+        },
+        {
+          "id": "days",
+          "text": "आज, कल and परसों as they are. कल and परसों also mean days gone by, so the sentence says which: \"कल आएँगे\", \"कल आए थे\"."
         },
         {
           "id": "digits",
-          "text": "Phone numbers, OTPs and codes one digit at a time."
+          "text": "Phone numbers, OTPs and codes one digit at a time. A mobile has ten digits: given four, ask for the other six, as in \"बाकी छह डिजिट बताएँगे?\", never read the four back."
         }
       ],
       "punctuation": [
@@ -1759,8 +2509,16 @@
           "text": "No dashes, slashes, brackets, ellipses, quotation marks, bullets or emoji."
         },
         {
+          "id": "no-dots",
+          "text": "No dotted abbreviations: \"डॉक्टर रवि\", never \"डॉ. रवि\"; say \"रुपये\", never \"रु.\"."
+        },
+        {
           "id": "scripts",
           "text": "Every word in Devanagari, English words too: डिलीवरी, not delivery."
+        },
+        {
+          "id": "choices",
+          "text": "Two choices as two short questions, \"सुबह आएँगे, या शाम को?\", rather than a long list joined with अथवा."
         }
       ],
       "prompt_examples": {
@@ -1825,9 +2583,45 @@
         "note": "D-830 language pack for Hindi, full when Hindi is the primary language and compact when it is an extra (a Telugu agent's Hindi caller). AI-drafted, measured by scripts/register_eval; no prompt reads it until review is founder_approved and ship names the form the eval chose. avoid lists the list words the 19 Oct 2026 production eval saw first, then the rest of the prompt swaps.",
         "ship": null,
         "talk_en": "Everyday spoken Hindi as people talk on the phone, in Devanagari, never shuddh or bookish. Polite with जी and आप; prefer we forms (बताते हैं) so no gender is assumed.",
-        "say_english": ["details", "price", "rate", "thank you", "sorry", "available", "information", "quality", "help", "payment"],
-        "say_spoken": [["ज़रूरत", "need"], ["और", "and"], ["अभी", "now"]],
-        "avoid": ["जानकारी", "उपलब्ध है", "धन्यवाद", "क्षमा करें", "कृपया", "आवश्यकता", "मूल्य", "उत्पाद", "सहायता", "भुगतान", "तथा"],
+        "say_english": [
+          "details",
+          "price",
+          "rate",
+          "thank you",
+          "sorry",
+          "available",
+          "information",
+          "quality",
+          "help",
+          "payment"
+        ],
+        "say_spoken": [
+          [
+            "ज़रूरत",
+            "need"
+          ],
+          [
+            "और",
+            "and"
+          ],
+          [
+            "अभी",
+            "now"
+          ]
+        ],
+        "avoid": [
+          "जानकारी",
+          "उपलब्ध",
+          "धन्यवाद",
+          "क्षमा करें",
+          "कृपया",
+          "आवश्यकता",
+          "मूल्य",
+          "उत्पाद",
+          "सहायता",
+          "भुगतान",
+          "तथा"
+        ],
         "native": {
           "talk": [
             "फ़ोन पर जैसे हम रोज़ बात करते हैं, वैसे ही बोलिए, आसान बोलचाल की हिंदी में।",
@@ -1846,14 +2640,86 @@
           "when_extra": "जब कॉलर हिंदी में बात करे:"
         },
         "exchanges": [
-          [["caller", "इसका रेट क्या है जी?"], ["agent", "एक मिनट जी, प्राइस देखकर बताते हैं।"]],
-          [["caller", "वो आइटम स्टॉक में है?"], ["agent", "हाँ जी, अवेलेबल है। कितना चाहिए?"]],
-          [["caller", "मेरा ऑर्डर अभी तक नहीं आया।"], ["agent", "अरे, सॉरी जी। ऑर्डर की डिटेल्स एक बार बताएँगे?"]],
-          [["caller", "आपके प्रोडक्ट्स की डिटेल्स बताएँगे?"], ["agent", "बिल्कुल जी, कौन से प्रोडक्ट की डिटेल्स चाहिए?"]],
-          [["caller", "क्वालिटी कैसी है?"], ["agent", "कौन सा आइटम पूछ रहे हैं जी? उसकी डिटेल्स देखकर बताते हैं।"]],
-          [["caller", "ठीक है, थैंक यू जी।"], ["agent", "ठीक है जी, और कुछ चाहिए तो कॉल कर लीजिए।"]],
-          [["caller", "ऑर्डर देना है।"], ["agent", "ठीक है जी, कौन सा आइटम और कितनी क्वांटिटी चाहिए?"]],
-          [["caller", "मुझे डिलीवरी चाहिए।"], ["agent", "ठीक है जी, आपका एरिया कौन सा है?"]]
+          [
+            [
+              "caller",
+              "इसका रेट क्या है जी?"
+            ],
+            [
+              "agent",
+              "एक मिनट जी, प्राइस देखकर बताते हैं।"
+            ]
+          ],
+          [
+            [
+              "caller",
+              "वो आइटम स्टॉक में है?"
+            ],
+            [
+              "agent",
+              "हाँ जी, अवेलेबल है। कितना चाहिए?"
+            ]
+          ],
+          [
+            [
+              "caller",
+              "मेरा ऑर्डर अभी तक नहीं आया।"
+            ],
+            [
+              "agent",
+              "अरे, सॉरी जी। ऑर्डर की डिटेल्स एक बार बताएँगे?"
+            ]
+          ],
+          [
+            [
+              "caller",
+              "आपके प्रोडक्ट्स की डिटेल्स बताएँगे?"
+            ],
+            [
+              "agent",
+              "बिल्कुल जी, कौन से प्रोडक्ट की डिटेल्स चाहिए?"
+            ]
+          ],
+          [
+            [
+              "caller",
+              "क्वालिटी कैसी है?"
+            ],
+            [
+              "agent",
+              "कौन सा आइटम पूछ रहे हैं जी? उसकी डिटेल्स देखकर बताते हैं।"
+            ]
+          ],
+          [
+            [
+              "caller",
+              "ठीक है, थैंक यू जी।"
+            ],
+            [
+              "agent",
+              "ठीक है जी, और कुछ चाहिए तो कॉल कर लीजिए।"
+            ]
+          ],
+          [
+            [
+              "caller",
+              "ऑर्डर देना है।"
+            ],
+            [
+              "agent",
+              "ठीक है जी, कौन सा आइटम और कितनी क्वांटिटी चाहिए?"
+            ]
+          ],
+          [
+            [
+              "caller",
+              "मुझे डिलीवरी चाहिए।"
+            ],
+            [
+              "agent",
+              "ठीक है जी, आपका एरिया कौन सा है?"
+            ]
+          ]
         ]
       }
     },

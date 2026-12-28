@@ -94,8 +94,8 @@ def test_a_time_is_told_the_way_the_founder_gave(ist: tuple[int, int], te: str, 
     at = datetime(2026, 12, 27, *ist, tzinfo=UTC) - timedelta(hours=5, minutes=30)
     assert (time_now(at, "te-IN"), time_now(at, "en-IN")) == (te, en)
     assert only_tells_a_time(te, "te-IN") and only_tells_a_time(en, "en-IN")
-    # Nobody has written the Hindi sentence, so the time stands alone.
-    assert re.fullmatch(r"\d{1,2}:\d\d [AP]M\.", time_now(at, "hi-IN"))
+    # Nobody has written the Marathi sentence, so the time stands alone.
+    assert re.fullmatch(r"\d{1,2}:\d\d [AP]M\.", time_now(at, "mr-IN"))
 
 
 @pytest.mark.parametrize(

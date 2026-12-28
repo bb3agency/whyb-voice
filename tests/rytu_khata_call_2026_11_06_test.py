@@ -85,8 +85,8 @@ def test_the_platforms_question_stays_where_ours_would_be_wrong() -> None:
     # One question per agent, said whatever the caller speaks: an agent of several languages
     # keeps the engine's own, which is asked in the caller's language.
     assert _call_settings_fields(empty, languages=("te-IN", "en-IN"))["nudge_phrase"] is None
-    # A language the founder has written no line for.
-    assert _call_settings_fields(empty, languages=("hi-IN",))["nudge_phrase"] is None
+    # A language with no line written.
+    assert _call_settings_fields(empty, languages=("ta-IN",))["nudge_phrase"] is None
     # The owner's own question wins.
     own: Any = {"call_settings": CallSettings(nudge_phrase="Hello?")}
     assert _call_settings_fields(own, languages=("te-IN",))["nudge_phrase"] == "Hello?"

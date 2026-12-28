@@ -20,9 +20,10 @@ import json
 import re
 import unicodedata
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
-from functools import cache
+from functools import cache, partial
 from importlib import resources
 from typing import Any, Final
 
@@ -65,51 +66,124 @@ def _by_word(table: Mapping[str, list[str]]) -> dict[str, str]:
     return {written.casefold(): said for said, forms in table.items() for written in forms}
 
 
+@dataclass(frozen=True)
+class _Words:
+    """The words one language says its numbers in: a row of `said_in`, or the English ones."""
+
+    #: Zero to ninety-nine.
+    below_hundred: tuple[str, ...]
+    hundred: str
+    thousand: str
+    #: One of it and more than one.
+    lakh: tuple[str, str]
+    crore: tuple[str, str]
+    rupee: tuple[str, str]
+    paise: str
+    point: str
+    percent: str
+    to: str
+    per: str
+    #: A unit as this language says it, by its English name.
+    names: Mapping[str, str]
+    #: How this language writes rupees and the scales itself, after a figure.
+    rupees_written: tuple[str, ...]
+    scales_written: Mapping[str, list[str]]
+    #: "one twenty" for 120, the English way of the phone. Hindi says its hundred.
+    drops_the_hundred: bool
+    #: A half, one and a half, two and a half, and what stands before a larger number's half.
+    #: Empty where a half is "point five".
+    halves: tuple[str, ...]
+
+    def name(self, english: str) -> str:
+        return self.names.get(english, english)
+
+    def scale(self, name: str) -> tuple[str, str]:
+        if name == "thousand":
+            return self.thousand, self.thousand
+        return self.crore if name == "crore" else self.lakh
+
+
+@cache
+def _english() -> _Words:
+    data = _data()
+    ones, tens = data["ones"], data["tens"]
+    above = [
+        f"{tens[n // 10]} {ones[n % 10]}" if n % 10 else tens[n // 10]
+        for n in range(len(ones), 100)
+    ]
+    return _Words(
+        below_hundred=(*ones, *above),
+        **_shared(data),
+        names={},
+        rupees_written=(),
+        scales_written={},
+        drops_the_hundred=True,
+        halves=(),
+    )
+
+
+def _shared(row: Mapping[str, Any]) -> dict[str, Any]:
+    pairs = {name: tuple(row[name]) for name in ("lakh", "crore", "rupee")}
+    single = ("hundred", "thousand", "paise", "point", "percent", "to", "per")
+    return pairs | {name: str(row[name]) for name in single}
+
+
+@cache
+def _words(language: str) -> _Words:
+    row = _data()["said_in"].get(language.split("-")[0].lower())
+    if row is None:
+        return _english()
+    return _Words(
+        below_hundred=tuple(row["below_hundred"]),
+        **_shared(row),
+        names=row["names"],
+        rupees_written=tuple(row["rupees_written"]),
+        scales_written=row["scales_written"],
+        drops_the_hundred=False,
+        halves=tuple(row["halves"]),
+    )
+
+
 # --- a number in words ---------------------------------------------------------------------
 
 
-def _below_hundred(n: int) -> str:
-    ones, tens = _data()["ones"], _data()["tens"]
-    if n < len(ones):
-        return str(ones[n])
-    return f"{tens[n // 10]} {ones[n % 10]}" if n % 10 else str(tens[n // 10])
-
-
-def _below_thousand(n: int) -> str:
-    if n < 100:
-        return _below_hundred(n)
-    hundreds = f"{_below_hundred(n // 100)} {_data()['hundred']}"
-    return f"{hundreds} {_below_hundred(n % 100)}" if n % 100 else hundreds
-
-
-def whole_in_words(n: int) -> str:
+def whole_in_words(n: int, language: str = "en") -> str:
     """`n` as it is said on the phone: 120 "one twenty", 1500 "fifteen hundred", 125000 "one lakh
-    twenty five thousand"."""
-    if 100 < n < 1000 and n % 100 >= 10:
-        return f"{_below_hundred(n // 100)} {_below_hundred(n % 100)}"
+    twenty five thousand"; in Hindi 120 "एक सौ बीस", 1500 "पंद्रह सौ"."""
+    return _whole(n, _words(language))
+
+
+def _whole(n: int, words: _Words) -> str:
+    small = words.below_hundred
+    if words.drops_the_hundred and 100 < n < 1000 and n % 100 >= 10:
+        return f"{small[n // 100]} {small[n % 100]}"
     if 1000 < n < 2000 and n % 100 == 0:
-        return f"{_below_hundred(n // 100)} {_data()['hundred']}"
+        return f"{small[n // 100]} {words.hundred}"
     parts = []
-    for size, name in (
-        (_CRORE, _data()["crore"][0]),
-        (_LAKH, _data()["lakh"][0]),
-        (1000, _data()["thousand"]),
-    ):
+    for size, name in ((_CRORE, words.crore[0]), (_LAKH, words.lakh[0]), (1000, words.thousand)):
         if n >= size:
-            parts.append(f"{whole_in_words(n // size)} {name}")
+            parts.append(f"{_whole(n // size, words)} {name}")
             n %= size
+    if n >= 100:
+        parts.append(f"{small[n // 100]} {words.hundred}")
+        n %= 100
+        if not n:
+            return " ".join(parts)
     if n or not parts:
-        parts.append(_below_thousand(n))
+        parts.append(small[n])
     return " ".join(parts)
 
 
-def _in_words(value: Decimal) -> str:
+def _in_words(value: Decimal, words: _Words) -> str:
     whole, _, after = f"{value:f}".partition(".")
-    said = whole_in_words(int(whole))
+    if words.halves and after.rstrip("0") == "5":
+        said = words.halves[min(int(whole), 3)]
+        return said if int(whole) < 3 else f"{said} {_whole(int(whole), words)}"
+    said = _whole(int(whole), words)
     if not after:
         return said
-    digits = " ".join(_data()["ones"][int(digit)] for digit in after)
-    return f"{said} {_data()['point']} {digits}"
+    digits = " ".join(words.below_hundred[int(digit)] for digit in after)
+    return f"{said} {words.point} {digits}"
 
 
 def _value(written: str) -> Decimal | None:
@@ -123,54 +197,58 @@ def _value(written: str) -> Decimal | None:
 # --- amounts ---------------------------------------------------------------------------------
 
 
-def _rupees(value: Decimal) -> str:
-    one, many = _data()["rupee"]
+def _rupees(value: Decimal, words: _Words) -> str:
+    one, many = words.rupee
     whole, _, after = f"{value:f}".partition(".")
     n = int(whole)
     if after and after.strip("0"):
         if len(after) != 2:
-            return f"{_in_words(value)} {many}"
-        paise = f"{_below_hundred(int(after))} {_data()['paise']}"
-        return f"{whole_in_words(n)} {one if n == 1 else many} {paise}" if n else paise
+            return f"{_in_words(value, words)} {many}"
+        paise = f"{words.below_hundred[int(after)]} {words.paise}"
+        return f"{_whole(n, words)} {one if n == 1 else many} {paise}" if n else paise
     if n > _LAKH and n % _LAKH == 0 and n != _CRORE:
         # "seventy lakhs", "one crore fifty lakhs": round ones are said without the rupees.
         size, names = (_CRORE, "crore") if n % _CRORE == 0 else (_LAKH, "lakh")
-        above = f"{whole_in_words(n // _CRORE)} {_data()['crore'][0]} " if size != _CRORE else ""
+        above = f"{_whole(n // _CRORE, words)} {words.crore[0]} " if size != _CRORE else ""
         left = n // size if size == _CRORE else n % _CRORE // _LAKH
-        return f"{above if n > _CRORE else ''}{whole_in_words(left)} {_data()[names][left != 1]}"
-    return f"{whole_in_words(n)} {one if n == 1 else many}"
+        return f"{above if n > _CRORE else ''}{_whole(left, words)} {words.scale(names)[left != 1]}"
+    return f"{_whole(n, words)} {one if n == 1 else many}"
 
 
-def _scaled(value: Decimal, scale: str, *, rupees: bool) -> str:
+def _scaled(value: Decimal, scale: str, words: _Words, *, rupees: bool) -> str:
     """`rupees`: the word follows, which makes it "two lakh rupees" and not "two lakhs"."""
-    name = _data()[scale]
-    if not isinstance(name, str):
-        name = name[value != 1 and not rupees]
-    return f"{_in_words(value)} {name}" + (f" {_data()['rupee'][1]}" if rupees else "")
+    name = words.scale(scale)[value != 1 and not rupees]
+    return f"{_in_words(value, words)} {name}" + (f" {words.rupee[1]}" if rupees else "")
+
+
+#: Not in the middle of a word of the Latin or the Devanagari script.
+_WORD_ENDS: Final = r"(?![A-Za-z\u0900-\u0963])"
 
 
 @cache
-def _money() -> re.Pattern[str]:
-    data = _data()
+def _money(language: str) -> re.Pattern[str]:
+    data, words = _data(), _words(language)
     mark = rf"(?:(?<![A-Za-z])(?:{_any_of(data['rupee_marks'])}))\s*"
     scales = [
         *_by_word(data["scales"]),
         *_by_word(data["scales_after_a_rupee_mark"]),
+        *_by_word(words.scales_written),
     ]
-    scale = rf"(?:{_any_of(scales)})(?![A-Za-z])"
+    scale = rf"(?:{_any_of(scales)}){_WORD_ENDS}"
+    rupees = _any_of([*data["rupee_words"], *words.rupees_written])
     return re.compile(
         rf"(?:(?P<mark>{mark})|{_FREE})(?P<a>{_NUM})(?:\s*(?P<a_scale>{scale}))?"
         rf"(?:{_DASH}(?P<b_mark>{mark})?(?P<b>{_NUM})(?:\s*(?P<b_scale>{scale}))?)?"
-        rf"(?P<tail>\s*/-|\s*(?:{_any_of(data['rupee_words'])})(?![A-Za-z]))?"
+        rf"(?P<tail>\s*/-|\s*(?:{rupees}){_WORD_ENDS})?"
         rf"(?:\s*/\s*(?P<per>{_any_of(_by_word(data['per_one']))})(?![A-Za-z]))?",
         re.IGNORECASE,
     )
 
 
-def _money_said(found: re.Match[str]) -> str:
-    data, whole = _data(), found[0]
+def _money_said(found: re.Match[str], language: str) -> str:
+    data, words, whole = _data(), _words(language), found[0]
     marked = bool(found["mark"] or found["b_mark"])
-    known = _by_word(data["scales"])
+    known = _by_word(data["scales"]) | _by_word(words.scales_written)
     if marked:
         known |= _by_word(data["scales_after_a_rupee_mark"])
     scales = [found["a_scale"], found["b_scale"]]
@@ -183,25 +261,26 @@ def _money_said(found: re.Match[str]) -> str:
     b = _value(found["b"]) if found["b"] else None
     if a is None or (found["b"] and b is None):
         return whole
-    rupees = bool(found["tail"]) or "thousand" in (a_scale, b_scale)
+    # "₹5k" is said with its rupees; "5 हज़ार" may be five thousand of anything.
+    rupees = bool(found["tail"]) or (marked and "thousand" in (a_scale, b_scale))
     if b is None:
-        said = _scaled(a, a_scale, rupees=rupees) if a_scale else _rupees(a)
+        said = _scaled(a, a_scale, words, rupees=rupees) if a_scale else _rupees(a, words)
     elif a_scale is None and b_scale is not None:
         if a >= b:
             return whole
-        said = f"{_in_words(a)} {data['to']} {_scaled(b, b_scale, rupees=rupees)}"
+        said = f"{_in_words(a, words)} {words.to} {_scaled(b, b_scale, words, rupees=rupees)}"
     elif a_scale is None:
         if a >= b:
             return whole
-        first = _rupees(a).removesuffix(f" {data['rupee'][1]}")
-        said = f"{first} {data['to']} {_rupees(b)}"
+        first = _rupees(a, words).removesuffix(f" {words.rupee[1]}")
+        said = f"{first} {words.to} {_rupees(b, words)}"
     elif b_scale is not None:
-        first = _scaled(a, a_scale, rupees=False)
-        said = f"{first} {data['to']} {_scaled(b, b_scale, rupees=rupees)}"
+        first = _scaled(a, a_scale, words, rupees=False)
+        said = f"{first} {words.to} {_scaled(b, b_scale, words, rupees=rupees)}"
     else:
         return whole
     if found["per"]:
-        said += f" {data['per']} {_by_word(data['per_one'])[found['per'].casefold()]}"
+        said += f" {words.per} {words.name(_by_word(data['per_one'])[found['per'].casefold()])}"
     return _joined(found, said)
 
 
@@ -242,24 +321,24 @@ def _measured() -> re.Pattern[str]:
     )
 
 
-def _measured_said(found: re.Match[str]) -> str:
-    said = _span(found["a"], found["b"])
+def _measured_said(found: re.Match[str], words: _Words) -> str:
+    said = _span(found["a"], found["b"], words)
     if said is None:
         return found[0]
     name = (
-        _data()["percent"]
+        words.percent
         if found["percent"]
-        else _by_word(_data()["units"])[found["unit"].casefold()]
+        else words.name(_by_word(_data()["units"])[found["unit"].casefold()])
     )
     return _joined(found, f"{said} {name}")
 
 
-def _span(a: str, b: str | None) -> str | None:
+def _span(a: str, b: str | None, words: _Words) -> str | None:
     first, last = _value(a), _value(b) if b else None
     if first is None or (b and (last is None or first >= last)):
         return None
-    said = _in_words(first)
-    return said if last is None else f"{said} {_data()['to']} {_in_words(last)}"
+    said = _in_words(first, words)
+    return said if last is None else f"{said} {words.to} {_in_words(last, words)}"
 
 
 @cache
@@ -271,12 +350,12 @@ def _bare_range() -> re.Pattern[str]:
     )
 
 
-def _bare_range_said(found: re.Match[str]) -> str:
+def _bare_range_said(found: re.Match[str], words: _Words) -> str:
     before = re.findall(r"[^\W\d_]+", found.string[: found.start()])
     if before and before[-1].casefold() in _data()["not_a_range_after"]:
         return found[0]
     # "05-12" is a date's shape.
-    said = None if "0" in (found["a"][0], found["b"][0]) else _span(found["a"], found["b"])
+    said = None if "0" in (found["a"][0], found["b"][0]) else _span(found["a"], found["b"], words)
     return found[0] if said is None or _left_alone(found) else _joined(found, said)
 
 
@@ -284,11 +363,11 @@ def _bare_range_said(found: re.Match[str]) -> str:
 _GROUPED_ALONE: Final = re.compile(rf"{_FREE}\d{{1,3}}(?:,\d{{2,3}})+{_OVER}")
 
 
-def _grouped_said(found: re.Match[str]) -> str:
+def _grouped_said(found: re.Match[str], words: _Words) -> str:
     value = _value(found[0])
     if value is None or _left_alone(found, "%"):
         return found[0]
-    return _joined(found, _in_words(value))
+    return _joined(found, _in_words(value, words))
 
 
 # --- digit by digit ------------------------------------------------------------------------------
@@ -440,7 +519,7 @@ def spoken_clock(text: str, language: str) -> str:
 def times_in(language: str) -> SpokenTimes | None:
     """How `language` says a time, once it is written."""
     block = spoken_times(language)
-    return None if block is None else SpokenTimes(block, whole_in_words)
+    return None if block is None else SpokenTimes(block, partial(whole_in_words, language=language))
 
 
 def said_at(at: datetime, language: str | None) -> str:
@@ -495,10 +574,11 @@ def spoken_figures(text: str, language: str) -> str:
     if not any(ch.isdigit() for ch in out):
         return out
     if figures_in_words(language):
-        out = _money().sub(_money_said, out)
-        out = _measured().sub(_measured_said, out)
-        out = _bare_range().sub(_bare_range_said, out)
-        out = _GROUPED_ALONE.sub(_grouped_said, out)
+        words = _words(language)
+        out = _money(language).sub(partial(_money_said, language=language), out)
+        out = _measured().sub(partial(_measured_said, words=words), out)
+        out = _bare_range().sub(partial(_bare_range_said, words=words), out)
+        out = _GROUPED_ALONE.sub(partial(_grouped_said, words=words), out)
     out = _code().sub(_code_said, out)
     out = _MOBILE.sub(_mobile_said, out)
     out = _FREE_CALL.sub(_free_call_said, out)

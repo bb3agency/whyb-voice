@@ -199,7 +199,7 @@ def test_english_keeps_its_reasons_and_no_other_language_says_one_nobody_wrote()
     for why in get_args(CallWhy):
         assert why_line_in("en-IN", why).endswith(".")
         for language in LANGUAGES.values():
-            if language.bcp47 not in ("en-IN", "te-IN"):
+            if language.bcp47 not in ("en-IN", "te-IN", "hi-IN"):
                 assert why_line_in(language.bcp47, why) == ""
     assert why_line_in("en-IN", None) == ""
 
