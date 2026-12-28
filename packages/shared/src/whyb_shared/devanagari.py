@@ -87,6 +87,8 @@ _FOLDS: Final = tuple(
 def one_spelling(text: str) -> str:
     """`text` with its Hindi words spelt one way, so that two spellings of a word are equal. For
     comparing, never for showing or saying. Any other script is only composed (NFC)."""
+    if text.isascii():
+        return text
     text = unicodedata.normalize("NFC", text)
     if _ANY.search(text) is None:
         return text

@@ -44,9 +44,20 @@ def _past_greetings(said: str) -> str:
     return rest
 
 
-def _phrases() -> list[tuple[tuple[str, ...], Moment]]:
-    """Every phrase with its moment, the longest first. A language is not asked for: callers mix
-    them, and no phrase means another moment in another language."""
+def _by_first_word[T](
+    cut: list[tuple[tuple[str, ...], T]],
+) -> dict[str, list[tuple[tuple[str, ...], T]]]:
+    """The phrases that begin with each word, the longest first. By word, because every line of a
+    call is read for these on every turn and the languages have hundreds."""
+    found: dict[str, list[tuple[tuple[str, ...], T]]] = {}
+    for phrase in sorted((c for c in cut if c[0]), key=lambda c: -len(c[0])):
+        found.setdefault(phrase[0][0], []).append(phrase)
+    return found
+
+
+def _phrases() -> dict[str, list[tuple[tuple[str, ...], Moment]]]:
+    """Every phrase with its moment. A language is not asked for: callers mix them, and no phrase
+    means another moment in another language."""
     found: list[tuple[str, Moment]] = [
         (phrase, moment)
         for by_moment in call_words.table("call_moments.heard").values()
@@ -59,10 +70,9 @@ def _phrases() -> list[tuple[tuple[str, ...], Moment]]:
         (tuple(checks._words(checks.without_courtesies(phrase))), moment)
         for phrase, moment in found
     ]
-    return sorted((c for c in cut if c[0]), key=lambda c: -len(c[0]))
+    return _by_first_word(cut)
 
 
-#: Built once and again after an edit: every line of a call is read for a moment on every turn.
 _PHRASES: Final = call_words.Live(_phrases)
 
 
@@ -73,9 +83,9 @@ def moment_of(said: str) -> Moment | None:
         return None
     words = checks._words(_past_greetings(said))
     moment: Moment = "hello"
-    phrases = _PHRASES() if words else []
     while words:
-        found = next((c for c in phrases if tuple(words[: len(c[0])]) == c[0]), None)
+        listed = _PHRASES().get(words[0], ())
+        found = next((c for c in listed if tuple(words[: len(c[0])]) == c[0]), None)
         if found is None:
             return None
         moment = found[1]
@@ -191,13 +201,13 @@ _NOT_TO: Final = re.compile(r"(?:n['\u2019]?t|\bnot|\bnever)\s+(?:\w+\s+){0,2}$"
 _PAST_HELLO: Final = 3
 
 
-def _goodbyes() -> list[tuple[tuple[str, ...], bool]]:
-    """Each goodbye, and whether it is a greeting too, the longest first."""
+def _goodbyes() -> dict[str, list[tuple[tuple[str, ...], bool]]]:
+    """Each goodbye, and whether it is a greeting too."""
     listed = call_words.table("call_moments.goodbye").values()
     cut = [
         (tuple(checks._words(phrase)), opens_with_greeting(phrase)) for p in listed for phrase in p
     ]
-    return sorted((c for c in cut if c[0]), key=lambda c: -len(c[0]))
+    return _by_first_word(cut)
 
 
 _GOODBYES: Final = call_words.Live(_goodbyes)
@@ -207,7 +217,8 @@ def _past_goodbyes(said: str) -> tuple[str, bool, bool]:
     """`said` without its goodbyes, whether it held one, and whether that is a greeting too."""
     words, rest, found, greets = checks._words(said), list[str](), False, False
     while words:
-        phrase = next((g for g in _GOODBYES() if tuple(words[: len(g[0])]) == g[0]), None)
+        listed = _GOODBYES().get(words[0], ())
+        phrase = next((g for g in listed if tuple(words[: len(g[0])]) == g[0]), None)
         if phrase is None:
             rest.append(words.pop(0))
         else:
@@ -251,7 +262,8 @@ def _answers_with_it(said: str, previous: str) -> bool:
     "I will be"."""
     questions = [part for part in checks.sentences(previous) if checks.is_question(part)]
     asked = checks.content_words(" ".join(questions))
-    byes = {word for phrase, _ in _GOODBYES() for word in phrase} & checks.content_words(said)
+    listed = (phrase for held in _GOODBYES().values() for phrase, _ in held)
+    byes = {word for phrase in listed for word in phrase} & checks.content_words(said)
     return any(checks._same_stem(bye, word) for bye in byes for word in asked)
 
 
