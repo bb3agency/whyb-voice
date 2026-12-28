@@ -242,8 +242,8 @@ describe("how many wait", () => {
     pathname = "/admin/holds";
     await renderShell(SUPERADMIN, { [HOLDS_PATH]: HELD, [KYC_REVIEWS_PATH]: REVIEWS });
     await waitFor(() => expect(menu().getByLabelText("3 waiting")).toBeTruthy());
-    expect(tabs("To review").getByRole("link", { name: /^Held/ }).textContent).toBe("Held2");
-    expect(tabs("To review").getByRole("link", { name: /^Identity/ }).textContent).toBe("Identity1");
+    expect(tabs("To review").getByRole("link", { name: /^Held/ }).textContent).toBe("Held 2");
+    expect(tabs("To review").getByRole("link", { name: /^Identity/ }).textContent).toBe("Identity 1");
   });
 
   it("has the complaints that need their proof and the disputes the bank wants answered", async () => {
@@ -260,21 +260,21 @@ describe("how many wait", () => {
       ],
     });
     await waitFor(() => expect(menu().getByRole("link", { name: /To review/ }).textContent).toBe("To review2"));
-    expect(tabs("To review").getByRole("link", { name: /^Complaints/ }).textContent).toBe("Complaints2");
+    expect(tabs("To review").getByRole("link", { name: /^Complaints/ }).textContent).toBe("Complaints 2");
     expect(menu().getByRole("link", { name: /Money/ }).textContent).toBe("Money1");
   });
 
   it("counts the alarms that ask for somebody, and not the ones only noted", async () => {
     pathname = "/admin/ops";
     await renderShell();
-    await waitFor(() => expect(tabs("Operations").getByRole("link", { name: /Alerts/ }).textContent).toBe("Alerts2"));
+    await waitFor(() => expect(tabs("Operations").getByRole("link", { name: /Alerts/ }).textContent).toBe("Alerts 2"));
     expect(menu().getByLabelText("2 waiting").closest("a")?.getAttribute("href")).toBe("/admin/ops");
   });
 
   it("has the problems the healer gave to a person on the healer's own tab", async () => {
     pathname = "/admin/ops";
     await renderShell(SUPERADMIN, { "/v1/ops/healer": { escalated_incidents: 3 } });
-    await waitFor(() => expect(tabs("Operations").getByRole("link", { name: /^Auto-healer/ }).textContent).toBe("Auto-healer3"));
+    await waitFor(() => expect(tabs("Operations").getByRole("link", { name: /^Auto-healer/ }).textContent).toBe("Auto-healer 3"));
   });
 
   it("says nothing for a list that did not load: never a zero", async () => {

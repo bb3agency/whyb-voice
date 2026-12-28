@@ -6,6 +6,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } f
 import { LightField } from "@/components/light/lightField";
 import { useMotion } from "@/components/marketing/motion";
 import type { LightName } from "@/lib/light/palettes";
+import { lookup } from "@/lib/lookup";
 
 import { BAR_MS, beatAt, callClock, layOut, wordsOf, type Beat, type Speaker, type Timeline } from "./callTimeline";
 import heroCalls from "./heroCalls.json";
@@ -69,7 +70,7 @@ const CALLS = heroCalls.calls.map(({ turns: spoken, ...call }) => {
   const time = layOut(turns);
   return {
     ...call,
-    ...LOOKS[call.trade]!,
+    ...lookup(LOOKS, call.trade)!,
     turns,
     lines: turns.map((turn) => wordsOf(turn.says)),
     time,
