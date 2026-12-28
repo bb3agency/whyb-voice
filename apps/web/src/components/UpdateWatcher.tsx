@@ -354,7 +354,7 @@ export function UpdateWatcher() {
   );
 }
 
-/** The build this page runs, for the sidebar footer and the sign-in page. */
+/** The build this page runs, for our own console: a client is never shown one (founder, 28 Dec 2026). */
 export function BuildStamp({ className = "" }: { className?: string }) {
   return (
     <p className={`text-meta text-ink-faint tabular-nums ${className}`}>

@@ -11,7 +11,6 @@ import { TEXT_ACTION } from "@/components/console/textAction";
 import { OfflineBanner } from "@/components/offline";
 import { OnboardingStage, PART, QUESTION, SAID, STAGE_COLUMN, STAGE_FIELD, StageBar } from "@/components/onboarding/stage";
 import { FIELD } from "@/components/controls";
-import { BuildStamp } from "@/components/UpdateWatcher";
 
 export const BUSINESS_TITLE = "Tell us about your business";
 export const BUSINESS_LEAD = "Then you meet your agent.";
@@ -92,7 +91,6 @@ export function SetupLegal() {
       <Link href="/legal/terms" className={LEGAL_LINK}>
         Terms
       </Link>
-      <BuildStamp />
     </div>
   );
 }

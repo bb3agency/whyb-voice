@@ -19,7 +19,6 @@ import { useEffect, useRef, type ReactNode } from "react";
 
 import Link from "next/link";
 
-import { BuildStamp } from "@/components/UpdateWatcher";
 import { BrandIcon, BrandWordmark } from "@/components/brand";
 import { DoorPicture } from "@/components/authn/doorPicture";
 import { OfflineBanner } from "@/components/offline";
@@ -79,7 +78,6 @@ export function AuthPageFrame({
         <Link href="/legal/terms" className={FOOT_LINK}>
           Terms
         </Link>
-        <BuildStamp className="basis-full text-center" />
       </div>
     </footer>
   );

@@ -4,7 +4,6 @@ import { use } from "react";
 import Link from "next/link";
 import { Compass, Mail, MessageCircle, Phone } from "lucide-react";
 
-import { BuildStamp } from "@/components/UpdateWatcher";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui";
@@ -72,8 +71,6 @@ export default function HelpIndexPage({ params }: { params: Promise<{ slug: stri
         {narrow && contactButtons ? (
           <div className="flex flex-col gap-2 *:justify-center">{contactButtons}</div>
         ) : null}
-        {/* A phone has no sidebar foot to read it from, and support asks for it. */}
-        <BuildStamp />
       </PageStack>
     </>
   );
