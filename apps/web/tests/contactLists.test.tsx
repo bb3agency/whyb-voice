@@ -65,7 +65,7 @@ const page = (items: ListPerson[], over: Partial<ListPage> = {}): ListPage => ({
   ],
   items,
   total: items.length,
-  reasons: {} as ListPage["reasons"],
+  reasons: {},
   ...over,
 });
 
@@ -196,7 +196,7 @@ describe("checking a list", () => {
   it("says why people are left out, and adds the ones who are ready", async () => {
     const { calls } = await show({
       [at("ready")]: page([person()]),
-      [at("left_out")]: page([], { total: 2, reasons: { twice: 1, do_not_call: 1 } as ListPage["reasons"] }),
+      [at("left_out")]: page([], { total: 2, reasons: { twice: 1, do_not_call: 1 } }),
       [`POST ${LISTS}/l1/add`]: { added: 2, about: list({ ready: 0, fix: 0, added: 2 }) },
     });
     await open();

@@ -1,21 +1,22 @@
 "use client";
 
-import { ClipboardPaste, FileText, Image as Picture, Sheet, Upload, UserPlus, Users, X, type LucideIcon } from "lucide-react";
-import { useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { ClipboardPaste, FileText, Image as Picture, Sheet, UserPlus, Users, X, type LucideIcon } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { ActionButton, useActionFeedback, useOnePress } from "@/components/arc/feedback";
 import type { MenuItem } from "@/components/arc/menu";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { PageMenu } from "@/components/console/listTools";
 import { StatusPill } from "@/components/console/statusPill";
+import { FileDrop } from "@/components/fileDrop";
 import { SheetChooser } from "@/components/sheetChooser";
 import {
   FIELD,
   FIELD_LABEL,
-  PRIMARY_BUTTON,
   PRIMARY_BUTTON_SM,
   ProblemNotice,
   QUIET_ICON_BUTTON,
+  RestrictionNote,
   SECONDARY_BUTTON_SM,
   Skeleton,
   formatCount,
@@ -23,6 +24,7 @@ import {
 import { useAddContacts } from "@/lib/api/campaigns";
 import {
   useAddList,
+  useAddSheetList,
   useContactLists,
   useRemoveList,
   type ContactList,
@@ -30,6 +32,7 @@ import {
 } from "@/lib/api/contactLists";
 import { useLeadsUnderLens } from "@/lib/api/leads";
 import { useStageLabel } from "@/lib/api/leadStages";
+import { useOwnAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import type { Place } from "@/lib/places";
 import { formatISTDayShort } from "@/lib/istTime";
@@ -73,20 +76,12 @@ export function AddLists({ campaignId, canWrite, refusal }: { campaignId: string
   const [way, setWay] = useState<Way | null>(null);
   const [sending, setSending] = useState<{ done: number; of: number } | null>(null);
   const [failed, setFailed] = useState<unknown[]>([]);
-  const [tooBig, setTooBig] = useState<string[]>([]);
-  const [dragging, setDragging] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-  const ids = useId();
   const disabled = !canWrite || sending !== null;
 
   // One after another: a phone on a slow line finishes each file rather than starting them all, and
   // one refused file does not take the others with it.
-  const send = async (chosen: File[]) => {
-    if (chosen.length === 0 || disabled) return;
-    // Said before it is sent: a phone would spend minutes on a file that cannot be taken. A photo is
-    // made smaller on its way (`shrinkPhoto`).
-    const files = chosen.filter((file) => isPhoto(file) || file.size <= MAX_MB * 1024 * 1024);
-    setTooBig(chosen.filter((file) => !files.includes(file)).map((file) => file.name));
+  const send = async (files: File[]) => {
+    if (disabled) return;
     const lists = asLists(files);
     const refused: unknown[] = [];
     setFailed([]);
@@ -101,69 +96,28 @@ export function AddLists({ campaignId, canWrite, refusal }: { campaignId: string
     setSending(null);
     setFailed(refused);
   };
-  const drop = (event: DragEvent) => {
-    event.preventDefault();
-    setDragging(false);
-    void send(Array.from(event.dataTransfer.files));
-  };
-
   return (
     <div className="space-y-3">
-      <label
-        title={refusal}
-        onDragOver={(event) => {
-          event.preventDefault();
-          if (!disabled) setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={drop}
-        className={`flex items-center gap-4 rounded-card border border-dashed p-4 transition-colors duration-(--duration-fast) has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-strong has-[:focus-visible]:ring-offset-2 max-sm:flex-col max-sm:items-stretch sm:p-5 ${
-          dragging ? "border-brand bg-brand-soft" : "border-brand/40 bg-brand/[0.04]"
-        } ${disabled ? "cursor-not-allowed opacity-70" : "cursor-pointer"}`}
-      >
-        <input
-          ref={input}
-          type="file"
-          multiple
-          accept={ACCEPT}
-          disabled={disabled}
-          className="sr-only"
-          aria-labelledby={`${ids}-title`}
-          aria-describedby={`${ids}-hint`}
-          onChange={(event) => {
-            const files = Array.from(event.target.files ?? []);
-            event.target.value = "";
-            void send(files);
-          }}
-        />
-        <span className="flex min-w-0 flex-1 items-center gap-4">
-          <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-surface text-brand-strong">
-            <Upload className="size-5" />
-          </span>
-          <span className="min-w-0">
-            <span id={`${ids}-title`} className="block text-heading text-ink">
-              <span className="touch:hidden">Drop your lists here</span>
-              <span className="hidden touch:inline">Add your lists</span>
-            </span>
-            <span id={`${ids}-hint`} className="block text-meta text-ink-muted">
-              Excel, CSV, PDF, Word or photos. Add many at once.
-            </span>
-          </span>
-        </span>
-        <span aria-hidden className={`${PRIMARY_BUTTON} pointer-events-none`}>
-          Choose files
-        </span>
-      </label>
+      <FileDrop
+        lead
+        multiple
+        label="Drop your lists here"
+        touchLabel="Add your lists"
+        hint="Excel, CSV, PDF, Word or photos. Add many at once."
+        accept={ACCEPT}
+        // Said before it is sent: a phone would spend minutes on a file that cannot be taken. A photo
+        // is made smaller on its way (`shrinkPhoto`).
+        validate={(file) =>
+          !isPhoto(file) && file.size > MAX_MB * 1024 * 1024 ? `It is over ${MAX_MB} MB. Split it into smaller files.` : null
+        }
+        disabled={disabled}
+        onFiles={(files) => void send(files)}
+      />
       {sending && (
         <p role="status" className="text-meta text-ink-muted">
           Sending {sending.of > 1 ? `${sending.done + 1} of ${sending.of}…` : "your file…"}
         </p>
       )}
-      {tooBig.map((name) => (
-        <p key={name} role="alert" className="text-meta text-danger">
-          {name} is over {MAX_MB} MB. Split it into smaller files.
-        </p>
-      ))}
       {failed.map((error, index) => (
         <ProblemNotice key={index} error={error} />
       ))}
@@ -184,7 +138,7 @@ export function AddLists({ campaignId, canWrite, refusal }: { campaignId: string
         ))}
       </div>
       {way === "paste" && <PasteList add={add} onDone={() => setWay(null)} />}
-      {way === "sheet" && <SheetList add={add} onDone={() => setWay(null)} />}
+      {way === "sheet" && <SheetList campaignId={campaignId} onDone={() => setWay(null)} />}
       {way === "leads" && <LeadsList add={add} onDone={() => setWay(null)} />}
       {way === "one" && <OnePerson campaignId={campaignId} />}
     </div>
@@ -239,21 +193,22 @@ function PasteList({ add, onDone }: { add: AddsList; onDone: () => void }) {
   );
 }
 
-function SheetList({ add, onDone }: { add: AddsList; onDone: () => void }) {
+function SheetList({ campaignId, onDone }: { campaignId: string; onDone: () => void }) {
   const { session } = useClientRealm();
-  const way = useThisWay(add, onDone);
+  const own = useOwnAccess(session, "org:manage", "use this business's Google account");
+  const add = useAddSheetList(session, campaignId);
+  if (own.reason) {
+    return (
+      <WayBox>
+        <RestrictionNote reason={own.reason} />
+      </WayBox>
+    );
+  }
   return (
     <WayBox>
-      <SheetChooser
-        session={session}
-        value={null}
-        disabled={way.busy}
-        onChange={(sheet) =>
-          way.run({ from: "sheet", credentialId: sheet.credentialId, spreadsheetId: sheet.spreadsheetId, name: sheet.name })
-        }
-      />
-      {way.busy && <p role="status" className="text-meta text-ink-muted">Reading your sheet…</p>}
-      {way.error && <ProblemNotice error={way.error} />}
+      <SheetChooser session={session} value={null} disabled={!own.allowed || add.isPending} onChange={(sheet) => add.mutate(sheet, { onSuccess: onDone })} />
+      {add.isPending && <p role="status" className="text-meta text-ink-muted">Reading your sheet…</p>}
+      {add.error && <ProblemNotice error={add.error} />}
     </WayBox>
   );
 }

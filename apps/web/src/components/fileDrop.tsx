@@ -4,7 +4,7 @@ import clsx from "clsx";
 import { File as FileIcon, FileImage, FileSpreadsheet, FileText, Upload, X } from "lucide-react";
 import { useId, useRef, useState, type ReactNode } from "react";
 
-import { SECONDARY_BUTTON_SM, formatDecimal } from "@/components/ui";
+import { PRIMARY_BUTTON, SECONDARY_BUTTON_SM, formatDecimal } from "@/components/ui";
 
 /**
  * THE ONE FILE CONTROL. Every place a person hands the product a file uses this, so the
@@ -44,6 +44,8 @@ export function FileDrop({
   sending,
   className,
   compact = false,
+  lead = false,
+  touchLabel,
 }: {
   /** The control's name, shown as the box's title and announced as the input's label. */
   label: string;
@@ -67,6 +69,10 @@ export function FileDrop({
   className?: string;
   /** One row (icon, name, button, hint) for a box that should not crowd what is under it. */
   compact?: boolean;
+  /** The screen's first act (a campaign's lists): one tinted row, its button the main one. */
+  lead?: boolean;
+  /** The title where nothing can be dropped: "Drop your lists here" says nothing on a phone. */
+  touchLabel?: string;
 }) {
   const inputId = useId();
   const titleId = useId();
@@ -110,13 +116,15 @@ export function FileDrop({
           if (!disabled) take(event.dataTransfer.files);
         }}
         className={clsx(
-          compact
-            ? "flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-left"
-            : "flex flex-col items-center gap-2 px-4 py-5 text-center",
+          lead
+            ? "flex items-center gap-4 p-4 text-left max-sm:flex-col max-sm:items-stretch sm:p-5"
+            : compact
+              ? "flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-left"
+              : "flex flex-col items-center gap-2 px-4 py-5 text-center",
           // Nothing more can be chosen until this one has gone; its own row says how far it is.
           sending && !multiple && "hidden",
           "rounded-card border border-dashed transition-colors duration-(--duration-fast) has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-strong has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-app",
-          dragging ? "border-brand bg-brand-soft" : "border-line bg-app",
+          dragging ? "border-brand bg-brand-soft" : lead ? "border-brand/40 bg-brand/[0.04]" : "border-line bg-app",
           disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
         )}
       >
@@ -133,22 +141,46 @@ export function FileDrop({
           aria-invalid={problem ? true : undefined}
           onChange={(event) => take(event.target.files)}
         />
-        <Upload aria-hidden className="h-5 w-5 text-ink-faint" />
-        <span id={titleId} className="text-sm font-semibold text-ink [overflow-wrap:anywhere]">
-          {label}
-        </span>
-        {/* A span styled as the button: the label is the control, so a nested <button>
-            would be a second, conflicting target. */}
-        <span aria-hidden className={clsx(SECONDARY_BUTTON_SM, "pointer-events-none")}>
-          {multiple ? "Choose files" : "Choose a file"}
-        </span>
-        {/* Nobody drags a file on a phone. */}
-        <span aria-hidden className="text-xs text-ink-muted touch:hidden">
-          or drag {multiple ? "them" : "it"} here
-        </span>
-        <span id={hintId} className="max-w-full text-xs text-ink-muted [overflow-wrap:anywhere]">
-          {hint}
-        </span>
+        {lead ? (
+          <>
+            <span className="flex min-w-0 flex-1 items-center gap-4">
+              <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-surface text-brand-strong">
+                <Upload className="size-5" />
+              </span>
+              <span className="min-w-0">
+                <span id={titleId} className="block text-heading text-ink">
+                  <span className={touchLabel ? "touch:hidden" : undefined}>{label}</span>
+                  {touchLabel ? <span className="hidden touch:inline">{touchLabel}</span> : null}
+                </span>
+                <span id={hintId} className="block text-meta text-ink-muted">
+                  {hint}
+                </span>
+              </span>
+            </span>
+            <span aria-hidden className={clsx(PRIMARY_BUTTON, "pointer-events-none")}>
+              {multiple ? "Choose files" : "Choose a file"}
+            </span>
+          </>
+        ) : (
+          <>
+            <Upload aria-hidden className="h-5 w-5 text-ink-faint" />
+            <span id={titleId} className="text-sm font-semibold text-ink [overflow-wrap:anywhere]">
+              {label}
+            </span>
+            {/* A span styled as the button: the label is the control, so a nested <button>
+                would be a second, conflicting target. */}
+            <span aria-hidden className={clsx(SECONDARY_BUTTON_SM, "pointer-events-none")}>
+              {multiple ? "Choose files" : "Choose a file"}
+            </span>
+            {/* Nobody drags a file on a phone. */}
+            <span aria-hidden className="text-xs text-ink-muted touch:hidden">
+              or drag {multiple ? "them" : "it"} here
+            </span>
+            <span id={hintId} className="max-w-full text-xs text-ink-muted [overflow-wrap:anywhere]">
+              {hint}
+            </span>
+          </>
+        )}
       </label>
 
       {problem && (

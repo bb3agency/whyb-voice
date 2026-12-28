@@ -72,7 +72,6 @@ function refreshLists(client: QueryClient, org: string, campaignId: string) {
 export type NewList =
   | { from: "files"; files: File[] }
   | { from: "paste"; text: string }
-  | { from: "sheet"; credentialId: string; spreadsheetId: string; name: string }
   | { from: "leads"; status: string | null; name: string };
 
 export function useAddList(session: Session, campaignId: string) {
@@ -84,14 +83,27 @@ export function useAddList(session: Session, campaignId: string) {
         for (const file of await Promise.all(list.files.map(shrinkPhoto))) form.append("files", file);
         return apiUpload<ContactList>(session, `${base(campaignId)}/files`, form);
       }
-      const [path, body] =
-        list.from === "paste"
-          ? ["paste", { text: list.text }]
-          : list.from === "sheet"
-            ? ["google-sheet", { credential_id: list.credentialId, spreadsheet_id: list.spreadsheetId, name: list.name }]
-            : ["leads", { status: list.status, name: list.name }];
-      return apiRequest<ContactList>(session, `${base(campaignId)}/${path}`, { method: "POST", body });
+      if (list.from === "paste") {
+        return apiRequest<ContactList>(session, `${base(campaignId)}/paste`, { method: "POST", body: { text: list.text } });
+      }
+      return apiRequest<ContactList>(session, `${base(campaignId)}/leads`, {
+        method: "POST",
+        body: { status: list.status, name: list.name },
+      });
     },
+    onSuccess: () => refreshLists(client, session.orgSlug, campaignId),
+  });
+}
+
+/** A list from the owner's own Google connection, which nobody else may open. */
+export function useAddSheetList(session: Session, campaignId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (sheet: { credentialId: string; spreadsheetId: string; name: string }) =>
+      apiRequest<ContactList>(session, `${base(campaignId)}/google-sheet`, {
+        method: "POST",
+        body: { credential_id: sheet.credentialId, spreadsheet_id: sheet.spreadsheetId, name: sheet.name },
+      }),
     onSuccess: () => refreshLists(client, session.orgSlug, campaignId),
   });
 }

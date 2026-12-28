@@ -385,7 +385,7 @@ function Rows({ campaignId, listId, data, canWrite, refusal, place }: RowsProps 
         {place === "ready" && (
           <details className="rounded-card border border-line bg-app">
             <summary className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3 text-body font-emphasis text-ink touch:min-h-12">
-              Columns
+              <span>Columns</span>
               <span className="truncate text-meta font-normal text-ink-muted">
                 {order.filter((index) => roles[index] !== "skip").map((index) => data.columns[index].name).join(", ")}
               </span>

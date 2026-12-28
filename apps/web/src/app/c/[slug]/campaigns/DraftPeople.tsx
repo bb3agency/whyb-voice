@@ -57,7 +57,8 @@ export function DraftPeople({
   const [listId, setListId] = useState<string | undefined>();
   const [chosen, setShown] = useState<"lists" | "people" | null>(null);
   // Lists while one waits to be checked or there is nobody yet; else the people.
-  const waiting = lists.data?.lists.some((list) => list.state !== "ready" || list.ready + list.fix > 0) ?? false;
+  const held = lists.isSuccess ? lists.data.lists : null;
+  const waiting = held !== null && held.some((list) => list.state !== "ready" || list.ready + list.fix > 0);
   const shown = chosen ?? (waiting || total === 0 ? "lists" : "people");
   const showPeople = (only: string | undefined) => {
     setListId(only);
@@ -88,10 +89,11 @@ export function DraftPeople({
                 <AddLists campaignId={campaignId} canWrite={canWrite} refusal={refusal} />
               </div>
             )}
-            {(total > 0 || (lists.data?.lists.length ?? 0) > 0) && (
+            {/* Shown when the lists did not load too: their own place says so and tries again. */}
+            {(total > 0 || lists.isError || (held !== null && held.length > 0)) && (
               <div className="space-y-4">
                 <div role="group" aria-label="Show" className="flex flex-wrap gap-2">
-                  <FilterChip label="Lists" count={lists.data?.lists.length} active={shown === "lists"} onClick={() => setShown("lists")} />
+                  <FilterChip label="Lists" count={held === null ? undefined : held.length} active={shown === "lists"} onClick={() => setShown("lists")} />
                   <FilterChip label="Everyone" count={total} active={shown === "people"} onClick={() => showPeople(undefined)} />
                 </div>
                 {shown === "lists" ? (
