@@ -163,6 +163,7 @@ async def test_no_client_payload_carries_what_the_trial_costs_us() -> None:
         "test_calls_only",
         "free_minutes",
         "minutes_left",
+        "used_before",
     }
     # The operator's read DOES carry the figure, so the absence below is a choice and not
     # an accident of naming.

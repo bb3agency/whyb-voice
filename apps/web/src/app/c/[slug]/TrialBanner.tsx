@@ -168,6 +168,8 @@ export function TrialStrip({
   // A test-calls-only trial (every ended one) never answered calls, so it is not promised
   // that they keep answering.
   const testCallsOnly = view.kind === "ended" || view.testCallsOnly;
+  // One free trial for each login (D-1295): nothing of this business's own has ended.
+  const usedBefore = wallet?.trial?.used_before === true;
   const tail = !asksForCredit
     ? say("After that, calls go on your monthly invoice.")
     : testCallsOnly
@@ -179,10 +181,12 @@ export function TrialStrip({
       icon={Sparkles}
       tone="look"
       title={say("Free trial")}
-      brief={urgencyBrief(urgency)}
+      brief={usedBefore ? "Used by your other business" : urgencyBrief(urgency)}
       details={
         <>
-          <p className="font-semibold text-ink">{urgencyHeadline(urgency)}</p>
+          <p className="font-semibold text-ink">
+            {usedBefore ? "Your free trial was used by your other business" : urgencyHeadline(urgency)}
+          </p>
           <p className="mt-0.5">{asksForCredit && askOwner ? HOME.creditOwner : tail}</p>
         </>
       }

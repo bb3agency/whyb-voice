@@ -169,10 +169,6 @@ function WaiverForm({ tenantId, fee }: { tenantId: string; fee: AdminPlatformFee
   const tooShort = reason.trim().length < 3;
   useUnsavedGuard(reason.trim() !== "");
 
-  // Not owed only because of the waiver: without it these are past their grace period today.
-  const owedAgain = fee.charges.filter(
-    (charge) => charge.status === "waived" && charge.paid_at === null && new Date(charge.grace_ends_at) <= new Date(),
-  );
   if (fee.waiver) {
     return (
       <div className="space-y-2">
@@ -200,15 +196,9 @@ function WaiverForm({ tenantId, fee }: { tenantId: string; fee: AdminPlatformFee
             onConfirm={() => waiver.mutate(null, { onSuccess: () => setAsking(false) })}
           >
             <p>
-              The fee is raised for them again, like for every other client. You can waive it again
-              later, with a new reason.
+              The fee is raised for them again, like for every other client. What was waived until now stays
+              waived. You can waive it again later, with a new reason.
             </p>
-            {owedAgain.length > 0 && (
-              <p>
-                {owedAgain.map((charge) => feeMonth(charge.period)).join(", ")} {owedAgain.length === 1 ? "is" : "are"} owed
-                again, and the days to pay are over, so their outgoing calls pause at once.
-              </p>
-            )}
           </ConfirmDialog>
         )}
       </div>

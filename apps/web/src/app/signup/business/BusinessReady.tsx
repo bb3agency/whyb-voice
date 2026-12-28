@@ -27,7 +27,11 @@ export function BusinessReady({ created }: { created: SignupOut }) {
           <h1 ref={heading} tabIndex={-1} className={QUESTION}>
             {created.name} is set up
           </h1>
-          <p className={`mt-2 ${SAID}`}>Nothing is charged during your free trial.</p>
+          <p className={`mt-2 ${SAID}`}>
+            {created.free_trial
+              ? "Nothing is charged during your free trial."
+              : "Your free trial was used by your other business. Add credit to hear your agent call."}
+          </p>
         </div>
         <ol aria-label="What happens next">
           {NEXT.map(({ title, line }, index) => (

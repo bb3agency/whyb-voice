@@ -92,6 +92,7 @@ from apps.api.billing.service import (
     set_low_balance_line,
     to_paise,
 )
+from apps.api.billing.trials import USED_BEFORE_REASON
 from apps.api.billing.wallet import (
     ATTEMPT_LIMIT,
     BURN_WINDOW_DAYS,
@@ -293,6 +294,8 @@ class WalletTrialOut(Strict):
     #: The free test-call minutes, and how many are left; null on a trial with no cap.
     free_minutes: int | None = None
     minutes_left: int | None = None
+    #: This login's free trial went to another business (D-1295), so this one began without.
+    used_before: bool = False
 
 
 class WalletEntryOut(Strict):
@@ -579,6 +582,7 @@ async def read_wallet_summary(principal: WalletRead) -> WalletOut:
                 test_calls_only=access is not None,
                 free_minutes=summary.trial.free_minutes,
                 minutes_left=access.minutes_left if access is not None else None,
+                used_before=summary.trial.ended_reason == USED_BEFORE_REASON,
             )
             if summary.trial is not None
             else None

@@ -73430,6 +73430,10 @@
       "SignupOut": {
         "additionalProperties": false,
         "properties": {
+          "free_trial": {
+            "title": "Free Trial",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -73470,7 +73474,8 @@
           "plan_tier",
           "status",
           "role",
-          "next_steps"
+          "next_steps",
+          "free_trial"
         ],
         "title": "SignupOut",
         "type": "object"
@@ -73797,6 +73802,10 @@
             "title": "Available",
             "type": "boolean"
           },
+          "free_trial": {
+            "title": "Free Trial",
+            "type": "boolean"
+          },
           "message": {
             "anyOf": [
               {
@@ -73842,7 +73851,8 @@
         },
         "required": [
           "slug",
-          "available"
+          "available",
+          "free_trial"
         ],
         "title": "SlugAvailabilityOut",
         "type": "object"
@@ -88380,6 +88390,11 @@
           "test_calls_only": {
             "default": false,
             "title": "Test Calls Only",
+            "type": "boolean"
+          },
+          "used_before": {
+            "default": false,
+            "title": "Used Before",
             "type": "boolean"
           }
         },

@@ -409,8 +409,9 @@ def _tokens(name: str) -> list[str]:
 
 def names_match(declared: str | None, attested: str | None) -> bool | None:
     """Whether the owner the client named is the person DigiLocker attested. Advisory:
-    shown to the reviewer, never a gate on its own, because initials and transliteration
-    make an exact rule refuse real people. None when either side is missing."""
+    shown to the reviewer, and False sends a sole proprietor to one (D-1294). It never refuses by
+    itself, because initials and transliteration make an exact rule refuse real people. None when
+    either side is missing."""
     if not declared or not attested:
         return None
     left, right = _tokens(declared), _tokens(attested)

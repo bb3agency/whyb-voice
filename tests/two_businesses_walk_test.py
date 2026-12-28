@@ -5,6 +5,8 @@ coming back. After every step, what each tab may open is asserted.
 
 from __future__ import annotations
 
+import asyncio
+from typing import Any
 from uuid import UUID
 
 import httpx
@@ -182,4 +184,45 @@ async def test_one_person_two_businesses_one_of_them_closes(made: list[UUID]) ->
     for business in (shop, farm, fresh):
         async with tenant_session(business.tenant_id) as session:
             trial = await read_trial(session, tenant_id=business.tenant_id)
-        assert trial is not None and trial.status == "active"
+        assert trial is not None
+        # The farm is the second business of one login, which has one free trial (D-1295).
+        assert trial.status == ("stopped" if business is farm else "active"), business.slug
+
+
+async def _form(browser: httpx.AsyncClient) -> bool:
+    """What the sign-up form learns of the trial while the address is typed."""
+    read = await browser.post("/v1/auth/signup/slug-availability", json={"slug": "any-name-at-all"})
+    return bool(_ok(read)["free_trial"])
+
+
+async def _trial_of(browser: httpx.AsyncClient, business: Owner) -> dict[str, Any]:
+    wallet = await browser.get("/v1/billing/wallet", headers={"X-Org-Slug": business.slug})
+    return dict(_ok(wallet)["trial"])
+
+
+async def test_one_login_has_one_free_trial(made: list[UUID]) -> None:
+    email = _address("branches")
+    async with _browser() as browser:
+        await _signs_up(browser, email)
+        assert await _form(browser) is True
+        first = await _sets_up_a_business(browser, email, made)
+        assert await _form(browser) is False
+        second = await _sets_up_a_business(browser, email, made)
+        one, two = await _trial_of(browser, first), await _trial_of(browser, second)
+    assert (one["active"], one["used_before"]) == (True, False)
+    assert (two["active"], two["used_before"], two["status"]) == (False, True, "stopped")
+    async with tenant_session(second.tenant_id) as session:
+        held = await read_trial(session, tenant_id=second.tenant_id)
+    # Without credit it is let go like any trial that ran out, so nothing is kept for ever.
+    assert held is not None and held.erase_after is not None and held.ended_at is not None
+
+
+async def test_two_sign_ups_at_once_share_one_trial(made: list[UUID]) -> None:
+    email = _address("hurry")
+    async with _browser() as browser:
+        await _signs_up(browser, email)
+        both = await asyncio.gather(
+            _sets_up_a_business(browser, email, made), _sets_up_a_business(browser, email, made)
+        )
+        trials = [await _trial_of(browser, business) for business in both]
+    assert sorted(trial["used_before"] for trial in trials) == [False, True]

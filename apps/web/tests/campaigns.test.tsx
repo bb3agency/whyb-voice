@@ -1195,8 +1195,8 @@ describe("what a campaign is for", () => {
     );
     await screen.findByText("Priya");
     expect(container.textContent).toContain("They book a service visit");
-    expect(container.textContent).toContain("Goal reached");
-    // The why sits under the verdict, so "Goal unclear" on a row says what was missing.
+    expect(container.textContent).toContain("Campaign goal reached");
+    // The why sits under the verdict, so "Campaign goal unclear" on a row says what was missing.
     expect(container.textContent).toContain("They booked a visit for Saturday before the call ended.");
     await openTab("Progress");
     await screen.findByText(/3 of 4/);

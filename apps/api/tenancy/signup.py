@@ -79,7 +79,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.admin import service as admin_service
 from apps.api.authn.subjects import load_subject
 from apps.api.billing.referrals import attribute_referral
-from apps.api.billing.trials import start_new_account_trial
+from apps.api.billing.trials import end_if_used_before, start_new_account_trial
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.outbound_pledge_routes import accept_pledge_and_audit
 from apps.api.core.context import Principal
@@ -108,7 +108,7 @@ SelfServeTier = Literal["self_serve", "trial"]
 # behind one NAT can onboard several sites in an afternoon.
 SIGNUPS_PER_USER_PER_HOUR: int = 5
 SIGNUPS_PER_IP_PER_HOUR: int = 30
-#: Each brings a free trial. An hour's window alone let one login open 120 a day.
+#: An hour's window alone let one login open 120 a day.
 SIGNUPS_PER_USER_PER_MONTH: int = 10
 QUOTA_WINDOW_S: Final = 3600
 
@@ -472,7 +472,7 @@ async def _made_already(
 
     The reply can be lost after the business is made (a phone changing network, a second tab).
     Sent again, the address reads as taken by "another account", and the free one the form offers
-    in its place would make a second business with a second trial. So the same name and type, at
+    in its place would make a second business. So the same name and type, at
     the same address or the one offered for it (`admin/service._free_slug_like`), answers with
     the business already made."""
     async with user_session(user_id) as session:
@@ -540,6 +540,7 @@ async def create_self_serve_tenant(
         await start_new_account_trial(
             session, tenant_id=tenant_id, actor=None, ip=ip, reason="self-serve signup"
         )
+        await end_if_used_before(session, tenant_id=tenant_id, user_id=user_id)
         await attribute_referral(session, tenant_id=tenant_id, referred_by=referred_by)
         await write_audit(
             session,

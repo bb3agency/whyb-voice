@@ -303,6 +303,24 @@ async def test_pip_applies_only_when_allowed_and_its_undo_turns_it_off() -> None
     assert row[0] is None and row[1] is False
 
 
+async def test_pip_never_leaves_a_campaign_under_two_hours_by_itself() -> None:
+    account = await _account()
+    campaign_id = await _campaign(account, status="running")
+    # The campaign stops at seven, an hour into the block people answer in.
+    await _tried(account, campaign_id, hour=10, people=60, reached=10, first=0)
+    await _tried(account, campaign_id, hour=18, people=60, reached=50, first=1000)
+    async with tenant_session(account.tenant_id) as session:
+        await controls.update_draft(
+            session,
+            campaign_id=campaign_id,
+            changes={"calling_hours": {"start": "09:00", "end": "19:00"}},
+        )
+        await improve.set_best_hours_auto(session, campaign_id, on=True)
+        assert (await improve.run_improve(session, campaign_id)).hours_applied is False
+        applied = await improve.apply_best_hours(session, campaign_id, by="owner")
+    assert applied["block"] == {"start": "18:00", "end": "19:00"}, "a person may press for less"
+
+
 async def test_undo_is_refused_once_the_hours_were_changed_by_hand() -> None:
     account = await _account()
     campaign_id = await _campaign(account, status="running")

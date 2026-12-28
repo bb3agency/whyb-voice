@@ -44897,6 +44897,8 @@ export interface components {
         };
         /** SignupOut */
         SignupOut: {
+            /** Free Trial */
+            free_trial: boolean;
             /** Name */
             name: string;
             /** Next Steps */
@@ -45028,6 +45030,8 @@ export interface components {
         SlugAvailabilityOut: {
             /** Available */
             available: boolean;
+            /** Free Trial */
+            free_trial: boolean;
             /** Message */
             message?: string | null;
             /** Reason */
@@ -50475,6 +50479,11 @@ export interface components {
              * @default false
              */
             test_calls_only: boolean;
+            /**
+             * Used Before
+             * @default false
+             */
+            used_before: boolean;
         };
         /** WantedPaperOut */
         WantedPaperOut: {

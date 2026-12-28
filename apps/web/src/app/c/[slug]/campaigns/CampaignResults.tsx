@@ -67,7 +67,7 @@ function figureNotes(r: Results, reached: string): { label: string; note: string
     ...(r.goal
       ? [
           {
-            label: "Goal reached",
+            label: "Campaign goal reached",
             note: `${formatCount(r.goal.reached)} of ${formatCount(r.people_answered)}. ${goalHint(r.goal, r.people_answered)}`,
           },
         ]
@@ -104,7 +104,7 @@ export function ResultFigures({ results }: { results: ResultsRead }) {
       }`}
     >
       <Metric label="Picked up" place="green" value={r.pickup_rate === null ? "—" : shareText(r.outcomes.connected ?? 0, r.tried)} />
-      {r.goal && <Metric label="Goal reached" place="rose" value={formatCount(r.goal.reached)} />}
+      {r.goal && <Metric label="Campaign goal" place="rose" value={formatCount(r.goal.reached)} />}
       <Metric label="Interested" place="festival" value={formatCount(r.interested_leads)} />
       <Metric label="Call-backs" place="sea" value={formatCount(r.outcome_tags.call_back_booked ?? 0)} />
       <Metric label="Opted out" place="sunrise" value={formatCount(r.opt_outs)} />

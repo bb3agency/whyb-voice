@@ -462,7 +462,9 @@ def _client() -> AsyncClient:
     return AsyncClient(transport=ASGITransport(app=app), base_url="http://api")
 
 
-async def _org(entity_type: str = "sole_proprietorship") -> dict[str, Any]:
+async def _org(
+    entity_type: str = "sole_proprietorship", *, owner: str = "Ajit Kumar"
+) -> dict[str, Any]:
     org = await create_org_with_receptionist(
         name="Ajit Stores",
         slug=f"dl-{uuid.uuid4().hex[:8]}",
@@ -473,7 +475,7 @@ async def _org(entity_type: str = "sole_proprietorship") -> dict[str, Any]:
     )
     tenant_id = uuid.UUID(str(org["id"]))
     await accept_agreements(tenant_id, kyc_and_pledge=False)
-    await put_business_on_file_for_tests(tenant_id, entity_type=entity_type)
+    await put_business_on_file_for_tests(tenant_id, entity_type=entity_type, owner_name=owner)
     return org
 
 
@@ -534,8 +536,7 @@ async def test_a_proprietor_is_verified_and_the_consent_is_on_record(
     assert record["verification_reference"] == SAMPLE_CLAIMS["jti"]
     assert record["verified_name"] == "Ajit Kumar"
     assert (record["owner_id_type"], record["owner_id_masked"]) == ("aadhaar", "XXXX-XXXX-1234")
-    # The owner on file is Ravi Kumar: said to the reviewer, never a refusal by itself.
-    assert record["name_match"] is False
+    assert record["name_match"] is True
     run = await _run_row(org)
     assert run["provider_ref"] == ref
     assert (run["status"], run["id_document"]) == ("completed", "aadhaar")
@@ -545,6 +546,18 @@ async def test_a_proprietor_is_verified_and_the_consent_is_on_record(
     # The verifier we made is the one that was sent, and only its hash went to the browser.
     (sent,) = government.forms(dl.TOKEN_URL)
     assert 43 <= len(sent["code_verifier"]) <= 128
+
+
+@pytest.mark.usefixtures("configured")
+async def test_a_proprietor_whose_name_differs_waits_for_a_person_of_ours() -> None:
+    org = await _org(owner="Ravi Kumar")
+    headers = await _headers(org)
+    _ref, state = await _start(headers)
+    body = (await _return(headers, state=state, code="the-code")).json()
+    record = body["record"]
+    assert (body["status"], record["is_verified"]) == ("applied", False)
+    assert (record["status"], record["name_match"]) == ("submitted", False)
+    assert record["verified_name"] == "Ajit Kumar", "the reviewer sees whom DigiLocker named"
 
 
 @pytest.mark.usefixtures("configured")

@@ -32,7 +32,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from apps.api.billing import payments
+from apps.api.billing import payments, platform_fee
 from apps.api.billing.payment_objects import PLATFORM_FEE, record_route
 from apps.api.billing.payment_routes import webhook_router
 from apps.api.billing.platform_fee import (
@@ -266,8 +266,21 @@ async def test_a_waived_client_is_never_paused_and_the_waiver_is_audited() -> No
             f"/v1/admin/tenants/{tenant_id}/platform-fee/waiver",
             headers={"Authorization": f"Bearer {token}"},
         )
-    assert withdrawn.json()["outbound_paused"] is True
+    # The month the waiver let go stays let go: taking it back asks for the months to come.
+    taken_back = withdrawn.json()
+    assert (taken_back["outbound_paused"], taken_back["exemption"]) == (False, None)
+    assert taken_back["charges"][0]["status"] == "waived"
     assert await _audit(tenant_id, "tenant.platform_fee_waiver_withdrawn") == 1
+    later = datetime.now(UTC) + timedelta(days=32)
+    async with tenant_session(tenant_id) as session:
+        assert not await platform_fee.platform_fee_paused(session, tenant_id=tenant_id)
+        await platform_fee.issue_charge(
+            session, tenant_id=tenant_id, amount_inr=Decimal("999.00"), at=later
+        )
+        owed = await platform_fee.overdue_charge(
+            session, tenant_id=tenant_id, at=later + platform_fee.GRACE_PERIOD
+        )
+    assert owed is not None and owed.issued_at == later
 
 
 async def test_a_trial_account_is_exempt_and_is_raised_no_fee() -> None:

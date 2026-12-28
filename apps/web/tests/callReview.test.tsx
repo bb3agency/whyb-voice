@@ -760,7 +760,7 @@ describe("a call that reached its goal and booked a call back (29 Nov 2026 call 
     expect(screen.getByText("They said the total on the Dashboard.")).toBeTruthy();
     expect(screen.queryByText("The caller asked to be called back, and the agent booked it.")).toBeNull();
     // Said once, in the goal's own row with the goal.
-    expect(screen.getAllByText("Goal reached")).toHaveLength(1);
+    expect(screen.getAllByText("Campaign goal reached")).toHaveLength(1);
     expect(screen.getByText("Set-up completed")).toBeTruthy();
     expect(screen.getByText(/^Booked for /)).toBeTruthy();
     expect(screen.queryByText(/For your business:/)).toBeNull();
@@ -770,7 +770,7 @@ describe("a call that reached its goal and booked a call back (29 Nov 2026 call 
     await renderClientPage(page, routes(goalAndCallBack()));
     const heading = await screen.findByRole("heading", { name: "Technical assistance provided" });
     expect(heading.querySelector("[data-kind]")).toBeNull();
-    expect(screen.getAllByText("Goal reached")).toHaveLength(1);
+    expect(screen.getAllByText("Campaign goal reached")).toHaveLength(1);
     expect(resultChip().dataset.result).toBe("callback");
     expect(screen.getByText(/^Booked for /).querySelector("[data-kind]")).toBeNull();
   });
@@ -928,7 +928,7 @@ describe("what the reading says after the call (4 Nov 2026 call review)", () => 
         }),
       ),
     );
-    expect(await screen.findByText("Goal reached")).toBeTruthy();
+    expect(await screen.findByText("Campaign goal reached")).toBeTruthy();
     expect(screen.getByText("App installed successfully")).toBeTruthy();
     expect(screen.getByText("They installed it before the call and use it.")).toBeTruthy();
   });
@@ -937,7 +937,7 @@ describe("what the reading says after the call (4 Nov 2026 call review)", () => 
     expect(goalLine({ goal: "App installed successfully", reached: null, reason: null })).toBeNull();
     expect(goalLine(null)).toBeNull();
     expect(goalLine({ goal: "Visit booked", reached: "unclear", reason: null })).toEqual({
-      verdict: "Goal unclear",
+      verdict: "Campaign goal unclear",
       goals: ["Visit booked"],
       reason: null,
     });
@@ -951,7 +951,7 @@ describe("what the reading says after the call (4 Nov 2026 call review)", () => 
         reason: "The caller was confused about the login",
       }),
     ).toEqual({
-      verdict: "Goal not reached",
+      verdict: "Campaign goal not reached",
       goals: ["App installed successfully", "Considering App Usage"],
       reason: "The caller was confused about the login.",
     });

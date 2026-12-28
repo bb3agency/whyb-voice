@@ -210,7 +210,10 @@ PDF_BYTES = b"%PDF-1.7\n% whyb test certificate\n%%EOF\n"
 
 
 async def put_business_on_file_for_tests(
-    tenant_id: uuid.UUID, *, entity_type: str = "sole_proprietorship"
+    tenant_id: uuid.UUID,
+    *,
+    entity_type: str = "sole_proprietorship",
+    owner_name: str = "Ravi Kumar",
 ) -> uuid.UUID:
     """The business details and certificate D-692 requires before either KYC path.
 
@@ -244,7 +247,7 @@ async def put_business_on_file_for_tests(
             legal_business_name="Fixture Traders",
             gst_registered=False,
             gstin=None,
-            owner_name="Ravi Kumar",
+            owner_name=owner_name,
         )
         await record_document(
             session,

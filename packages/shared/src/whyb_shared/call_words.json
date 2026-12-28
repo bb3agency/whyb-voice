@@ -786,6 +786,12 @@
       "hi": {"relative_time": "kal subah", "spoken_digits": ""}
     },
     "optout.patterns": {
+      "en": [
+        [
+          "do_not_disturb",
+          "\\b(?:dont|do not)(?: ever)? (?>(?:disturb|bother|trouble) (?:me|us)(?: again| anymore| any more| ever)?)\\b{not_now}|\\bnever (?:disturb|bother) (?:me|us) again\\b|\\bstop (?:disturbing|bothering|troubling) (?:me|us)\\b"
+        ]
+      ],
       "te": [
         [
           "call_cheyakandi",
@@ -804,6 +810,14 @@
           "(?:కాల్|కాల్స్|ఫోన్లు) (?:వద్ద|వొద్ద|ఒద్ద)(?:ు|ండి)(?![ఀ-౿])|కాల్స్ (?:ఆపేయ|ఆపెయ్య|ఆపండి|మానేయ|మానెయ్య)"
         ],
         [
+          "disturb_cheyakandi",
+          "\\b(?:disturb|distrub)\\s+(?:chey+a?kandi|chey+akandhi|chey+od+(?:u|andi))\\b"
+        ],
+        [
+          "do_not_disturb_telu",
+          "(?:డిస్టర్బ్|disturb)\\s*(?:(?:చేయ|చెయ్య)(?:కండి|వద్ద(?:ు|ండి)|కు(?= |$))|(?:చేయొ|చెయ్యొ)ద్ద(?:ు|ండి))|ఇబ్బంది పెట్ట(?:కండి|వద్ద(?:ు|ండి)|ొద్ద(?:ు|ండి))"
+        ],
+        [
           "remove_number_telu",
           "(నంబర్|నెంబర్)[^\\n]{0,20}(?:తీసే|తీసెయ్|డిలీట్ (?:చేయండి|చెయ్యండి|చేసేయ|చేసెయ్య))"
         ]
@@ -812,6 +826,14 @@
         [
           "call_mat_karo",
           "\\b(call|phone|fone|kaal)\\s+(mat|nahi|nahin|na)\\s+\\w*(karo|kariye|kijiye|karna|karein|kare|kar)\\b"
+        ],
+        [
+          "disturb_mat_karo",
+          "\\b(?:disturb|distrub|pareshan|pareshaan)\\s+(?:mat|na)\\s+(?:karo|kariye|kijiye|karna|karein|kare)\\b"
+        ],
+        [
+          "do_not_disturb_deva",
+          "(?:डिस्टर्ब|disturb|परेशान)\\s*(?:मत|न|ना)\\s*(?:करो|करें|कीजिए|कीजिये|करिए|करिये|करना|किया करो|किया कीजिए)"
         ],
         [
           "number_hata_do",
@@ -864,6 +886,11 @@
         "never": "ever|never|any other (?:day|time)",
         "then": "tomorrow|later|next (?:week|month)|in the|in an?|after|at \\d+"
       }
+    },
+    "optout.busy_now": {
+      "en": { "words": "meeting|busy|driving|sleeping|asleep|working|at work|in class|office|hospital|eating|travelling|traveling" },
+      "te": { "words": "meetinglo|busyga|nidra|మీటింగ్|బిజీ|డ్రైవింగ్|నిద్ర|పనిలో|పని లో|ఆఫీస్|ఆఫీసు|హాస్పిటల్|క్లాస్|భోజనం|ప్రయాణం" },
+      "hi": { "words": "so raha|so rahi|kaam|मीटिंग|बिज़ी|बिजी|व्यस्त|ड्राइव|ड्राइविंग|सो रहा|सो रही|काम|ऑफिस|ऑफ़िस|हॉस्पिटल|अस्पताल|क्लास|खाना|सफर" }
     },
     "optout.for_good": {
       "te": {
@@ -3393,6 +3420,7 @@
     "optout.not_now": "'Now' a few words before an opt-out makes it 'not now' (another time), per language: latin is matched as whole words, native as written.",
     "optout.another_time": "A day, a part of the day or a length of time just before an opt-out makes it a request for another time ('on Sunday do not call'), per language. Only just before it: 'you rang today too, do not call' is a refusal, and so is 'from today do not call'.",
     "optout.english_times": "The same for English, where the time follows the refusal ('do not call me today', 'on Sunday', 'for one hour'). Under never: what makes it a refusal for good all the same ('today or any other day'). Under then: the times after 'call me' that make it a call later.",
+    "optout.busy_now": "What somebody is doing just now, said beside 'do not disturb me' ('I am in a meeting, do not disturb me'): it is then a request for another time, and the number is not blocked. Only for 'disturb': 'do not call me' beside one of these is still a refusal. Emptying it blocks the number of everybody who says they are busy and asks not to be disturbed.",
     "optout.for_good": "What makes a refusal one for good although 'now' or a day stands before it: again (between the two, 'I am telling you now, do not call again') and never (between or just after). Leave out nothing here lightly: a refusal that is missed gets the person called again.",
     "optout.then_call": "A time, and beside it the request to call then: said just after an opt-out ('do not call in the afternoon, call in the evening'), it makes the whole a request for another time.",
     "call_purpose.rules": "Promotional wording in a call script, matched as written inside words (both scripts join endings to a noun). Key: language (te or hi), category (discount, urgency, free_offer, cross_sell, buy_now, claim) and severity (strong blocks a campaign launch; soft only asks the client to check). Keep a word strong only when it is promotional in any sentence: 'do not delay' (te urgency soft) is also 'do not be late', which every appointment reminder says. A word with an everyday sense is told apart by the words after or before it in call_purpose._INDIC_EVERYDAY_AFTER and _BEFORE (Hindi chhoot as 'was missed' or a tax exemption, offer as the verb 'to offer' or a job offer letter). An unknown key fails the build; an emptied list switches that rule off.",

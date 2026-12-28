@@ -153,7 +153,7 @@ async def test_a_sole_proprietor_is_verified_outright() -> None:
     ref = await _start(org, "sole_proprietorship")
 
     response = await _deliver(
-        {"provider_ref": ref, "verified": True, "verified_name": "Ramesh Kumar"}
+        {"provider_ref": ref, "verified": True, "verified_name": "Ravi Kumar"}
     )
     assert response.status_code == 200, response.text
     assert response.json()["status"] == "applied"
@@ -164,7 +164,7 @@ async def test_a_sole_proprietor_is_verified_outright() -> None:
     assert record.verification_source == "aggregator"
     assert record.verification_provider == "fake"
     assert record.verification_reference == ref
-    assert record.verified_name == "Ramesh Kumar"
+    assert record.verified_name == "Ravi Kumar"
     # The operator columns stay empty: nobody at WHYB Voice looked at a registry document,
     # and a record that claimed otherwise would be the false half of the audit trail.
     assert record.document_ref is None
@@ -207,13 +207,13 @@ async def test_a_run_opened_as_a_proprietorship_does_not_verify_the_company_on_f
                 "entity_type": "private_limited",
                 "legal_business_name": "Verified Motors Private Limited",
                 "gst_registered": False,
-                "owner_name": "Ramesh Kumar",
+                "owner_name": "Ravi Kumar",
             },
         )
     assert corrected.status_code == 200, corrected.text
 
     response = await _deliver(
-        {"provider_ref": ref, "verified": True, "verified_name": "Ramesh Kumar"}
+        {"provider_ref": ref, "verified": True, "verified_name": "Ravi Kumar"}
     )
     assert response.status_code == 200, response.text
     async with tenant_session(tenant_id) as session:
@@ -275,7 +275,7 @@ async def test_a_redelivery_is_acknowledged_and_changes_nothing() -> None:
     org = await _tenant()
     tenant_id = uuid.UUID(str(org["id"]))
     ref = await _start(org, "sole_proprietorship")
-    payload = {"provider_ref": ref, "verified": True, "verified_name": "Ramesh Kumar"}
+    payload = {"provider_ref": ref, "verified": True, "verified_name": "Ravi Kumar"}
 
     first = await _deliver(payload)
     assert first.json()["status"] == "applied"
@@ -298,7 +298,7 @@ async def test_a_replay_cannot_flip_a_verified_account_to_failed() -> None:
     org = await _tenant()
     tenant_id = uuid.UUID(str(org["id"]))
     ref = await _start(org, "sole_proprietorship")
-    await _deliver({"provider_ref": ref, "verified": True, "verified_name": "Ramesh Kumar"})
+    await _deliver({"provider_ref": ref, "verified": True, "verified_name": "Ravi Kumar"})
 
     response = await _deliver({"provider_ref": ref, "verified": False, "failure_reason": "no"})
     assert response.json()["status"] == "replay"
@@ -552,9 +552,7 @@ async def test_an_already_verified_business_cannot_start_another_run() -> None:
     """
     org = await _tenant()
     ref = await _start(org, "sole_proprietorship")
-    applied = await _deliver(
-        {"provider_ref": ref, "verified": True, "verified_name": "Ramesh Kumar"}
-    )
+    applied = await _deliver({"provider_ref": ref, "verified": True, "verified_name": "Ravi Kumar"})
     assert applied.status_code == 200, applied.text
 
     async with _client() as http:
@@ -593,7 +591,9 @@ async def test_a_run_opened_before_the_record_was_verified_cannot_downgrade_it()
             {"tid": tenant_id, "admin": await _an_admin_id()},
         )
 
-    response = await _deliver({"provider_ref": ref, "verified": True, "verified_name": "R Kumar"})
+    response = await _deliver(
+        {"provider_ref": ref, "verified": True, "verified_name": "Ravi Kumar"}
+    )
     assert response.status_code == 200, response.text
 
     async with tenant_session(tenant_id) as session:
@@ -667,7 +667,9 @@ async def test_an_outcome_for_a_run_past_its_window_verifies_nobody() -> None:
     ref = await _start(org, "sole_proprietorship")
     await _age_run(ref, tenant_id=tenant_id, days=30)
 
-    response = await _deliver({"provider_ref": ref, "verified": True, "verified_name": "R Kumar"})
+    response = await _deliver(
+        {"provider_ref": ref, "verified": True, "verified_name": "Ravi Kumar"}
+    )
     assert response.status_code == 200, response.text
     assert response.json()["status"] == "expired"
 
@@ -721,7 +723,7 @@ async def test_a_second_late_delivery_expires_nothing_and_is_a_replay() -> None:
     tenant_id = uuid.UUID(str(org["id"]))
     ref = await _start(org, "sole_proprietorship")
     await _age_run(ref, tenant_id=tenant_id, days=30)
-    body = {"provider_ref": ref, "verified": True, "verified_name": "R Kumar"}
+    body = {"provider_ref": ref, "verified": True, "verified_name": "Ravi Kumar"}
 
     first = await _deliver(body)
     second = await _deliver(body)

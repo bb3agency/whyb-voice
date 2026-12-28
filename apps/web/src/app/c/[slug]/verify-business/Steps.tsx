@@ -1279,7 +1279,11 @@ function appliedOutcome(record: KycRecord): { tone: NoticeTone; title: string; b
     ? {
         tone: "ok",
         title: "DigiLocker confirmed you",
-        body: record.is_verified ? "Your business is verified." : "We are checking the business now.",
+        body: record.is_verified
+          ? "Your business is verified."
+          : record.name_match === false
+            ? "The name there differs from the owner's name here, so we are checking it."
+            : "We are checking the business now.",
       }
     : {
         tone: "warn",

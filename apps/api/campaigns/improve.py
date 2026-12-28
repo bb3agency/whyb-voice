@@ -402,6 +402,16 @@ class ImproveRun:
     hours_applied: bool
 
 
+#: Pip never leaves a campaign fewer hours in a day than this by itself (founder, 28 Dec 2026):
+#: a list of any size would stop moving. A person may press for less.
+LEAST_HOURS_BY_ITSELF: Final = timedelta(hours=2)
+
+
+def _long_enough(window: dict[str, str]) -> bool:
+    start, end = (datetime.strptime(window[key], "%H:%M") for key in ("start", "end"))
+    return end - start >= LEAST_HOURS_BY_ITSELF
+
+
 async def run_improve(session: AsyncSession, campaign_id: UUID) -> ImproveRun:
     """Decide the opening test, and narrow the hours when Pip may. Each is skipped, never
     refused, while it is not ready."""
@@ -415,7 +425,11 @@ async def run_improve(session: AsyncSession, campaign_id: UUID) -> ImproveRun:
         )
         window = clamped_window(verdict.best.block, now_hours) if verdict.best is not None else None
         before = applied_now(row)
-        if window is not None and (before is None or before.get("block") != window):
+        if (
+            window is not None
+            and _long_enough(window)
+            and (before is None or before.get("block") != window)
+        ):
             await apply_best_hours(session, campaign_id, by="pip")
             hours = True
     return ImproveRun(opening_applied=opening, hours_applied=hours)

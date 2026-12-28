@@ -13,6 +13,17 @@ from whyb_shared import call_words
 from whyb_shared.events import TranscriptTurn
 
 ANOTHER_TIME = (
+    "don't disturb me now, call at 5",
+    "I'm in a meeting, please don't disturb me",
+    "I am driving, do not disturb me",
+    "Sorry to disturb you",
+    "I don't want to disturb you",
+    "don't bother, it's fine",
+    "ఇప్పుడు డిస్టర్బ్ చేయకండి, సాయంత్రం కాల్ చేయండి",
+    "మీటింగ్ లో ఉన్నాను డిస్టర్బ్ చేయకండి",
+    "अभी डिस्टर्ब मत करो, शाम को कॉल करना",
+    "मैं मीटिंग में हूँ, डिस्टर्ब मत कीजिए",
+    "meeting lo unna, disturb cheyakandi",
     "not now, call at 5",
     "don't call at this time, call tomorrow",
     "don't call me now sir, call at 5",
@@ -130,6 +141,21 @@ ANOTHER_TIME = (
 )
 
 NEVER = (
+    "do not disturb me",
+    "please don't disturb me",
+    "don't disturb us again",
+    "I'm busy, don't disturb me again",
+    "stop disturbing me",
+    "stop bothering me",
+    "నన్ను డిస్టర్బ్ చేయకండి",
+    "డిస్టర్బ్ చేయొద్దండి",
+    "మళ్ళీ మళ్ళీ ఇబ్బంది పెట్టకండి",
+    "nannu disturb cheyakandi",
+    "disturb cheyoddu",
+    "मुझे डिस्टर्ब मत कीजिए",
+    "परेशान मत करो",
+    "mujhe disturb mat karo",
+    "pareshan mat kijiye",
     "don't call me again",
     "never call me again sir",
     "కాల్ చేయొద్దండి",

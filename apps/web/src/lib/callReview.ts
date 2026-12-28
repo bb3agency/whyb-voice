@@ -246,11 +246,12 @@ export function verdictSaysNothingToDo(call: {
 
 type Goal = NonNullable<CallDetail["goal"]>;
 
-/** How a call did against its campaign's goal, in the words every screen uses for it. */
+/** How a call did against its campaign's goal, in the words every screen uses for it. Never plain
+ * "Goal reached": that is the lead's stage, for the results the owner chose (`lib/goalStage`). */
 export const GOAL_WORDS: Record<NonNullable<Goal["reached"]>, string> = {
-  get yes() { return say("Goal reached"); },
-  get no() { return say("Goal not reached"); },
-  get unclear() { return say("Goal unclear"); },
+  get yes() { return say("Campaign goal reached"); },
+  get no() { return say("Campaign goal not reached"); },
+  get unclear() { return say("Campaign goal unclear"); },
 };
 
 /**
@@ -267,7 +268,7 @@ export function goalLine(
   if (!goal?.reached) return null;
   const reason = goal.reason?.trim() || null;
   return {
-    verdict: lookup(GOAL_WORDS, goal.reached) ?? say("Goal"),
+    verdict: lookup(GOAL_WORDS, goal.reached) ?? say("Campaign goal"),
     goals: goalNames(goal.goal),
     reason: reason && !/[.!?]$/.test(reason) ? `${reason}.` : reason,
   };

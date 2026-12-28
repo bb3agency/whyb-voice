@@ -161,6 +161,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
+from apps.api.db.session import admin_session
 from apps.api.reliability.service import enqueue_outbox
 
 if TYPE_CHECKING:
@@ -805,6 +806,42 @@ async def restart_for_first_owner(session: AsyncSession, *, tenant_id: UUID) -> 
         summary={"days": str(held.days), "reason": "the owner joined"},
     )
     return trial
+
+
+#: The `ended_reason` of a trial its login had used already, with another business (D-1295).
+USED_BEFORE_REASON: Final = "This login has had its free trial, with another business."
+
+
+async def used_before(user_id: UUID, *, besides: UUID | None = None) -> bool:
+    """Has this login opened a business, and with it had its free trial? Whatever became of it,
+    closed ones too. One WE made for the person does not count: they never asked for that trial."""
+    async with admin_session() as session:
+        return bool(
+            await session.scalar(
+                text(
+                    "SELECT EXISTS (SELECT 1 FROM organizations WHERE created_by = :uid "
+                    "AND id IS DISTINCT FROM CAST(:besides AS uuid))"
+                ),
+                {"uid": user_id, "besides": besides},
+            )
+        )
+
+
+async def end_if_used_before(session: AsyncSession, *, tenant_id: UUID, user_id: UUID) -> bool:
+    """One free trial for each login (D-1295): the trial a second sign-up was just born with ends
+    where it began, so the account has its trial row like every other and what an ended trial
+    refuses, tells and erases applies unchanged. True when it did.
+
+    Inside the account's birth transaction. Of two sign-ups of one login at once the second waits
+    here, and then sees the first."""
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+        {"key": f"free_trial_of:{user_id}"},
+    )
+    if not await used_before(user_id, besides=tenant_id):
+        return False
+    await end_trial(session, tenant_id=tenant_id, outcome=TRIAL_STOPPED, reason=USED_BEFORE_REASON)
+    return True
 
 
 #: The `ended_reason` of a trial an operator's own trial replaced (D-853).

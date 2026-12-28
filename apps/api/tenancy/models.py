@@ -485,6 +485,9 @@ class Organization(PKMixin, TimestampMixin, Base):
     platform_fee_waived_by: Mapped[UUID | None] = mapped_column(
         ForeignKey("admin_users.id", ondelete="SET NULL")
     )
+    #: When a waiver was last taken back: a fee raised before then is never owed
+    #: (`billing/platform_fee.forgiven`).
+    platform_fee_forgiven_before: Mapped[datetime | None]
     #: When D-707's migration moved this account off the invoiced (`managed`) motion onto
     #: prepaid credits. NULL for every account that was never invoiced. Invoices for the
     #: months before it are still rendered from the retainer terms in effect then; the

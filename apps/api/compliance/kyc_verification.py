@@ -349,7 +349,15 @@ async def apply_outcome(
     # public registry entry, and only an operator does that. Writing `verified` for a
     # company here would mark a business verified on one individual's personal
     # authentication — the precise outcome this design exists to avoid.
-    status = KYC_VERIFIED if branch == "proprietor_is_the_entity" else "submitted"
+    #
+    # And a proprietor only when DigiLocker's name is the owner's on file (D-1294): somebody
+    # else's sign-in proves nothing about the business. `names_match` refuses some real people
+    # (initials, transliteration), so a difference goes to a person of ours, never to a refusal.
+    status = (
+        KYC_VERIFIED
+        if branch == "proprietor_is_the_entity" and record.name_match is not False
+        else "submitted"
+    )
     await record_kyc(
         session,
         tenant_id=request.tenant_id,

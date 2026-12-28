@@ -186,7 +186,7 @@ function Measuring({ data }: { data: OpeningTest }) {
             <th scope="col" className="text-left">Opening</th>
             <th scope="col" className="text-right">Picked up</th>
             <th scope="col" className="text-right">Stayed</th>
-            <th scope="col" className="text-right">Goal reached</th>
+            <th scope="col" className="text-right">Campaign goal reached</th>
           </tr>
         </thead>
         <tbody className="text-ink">

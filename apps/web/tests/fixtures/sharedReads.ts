@@ -580,6 +580,7 @@ export function activeTrialBlock(over: Partial<NonNullable<Wallet["trial"]>> = {
     test_calls_only: false,
     free_minutes: null,
     minutes_left: null,
+    used_before: false,
     ...over,
   };
 }

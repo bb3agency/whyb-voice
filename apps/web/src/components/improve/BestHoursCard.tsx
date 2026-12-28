@@ -106,7 +106,7 @@ export function BestHoursCard({
       <ToggleSwitch
         className="mt-3"
         label="Let Pip do this once it is clear"
-        hint="Off until you switch it on. You can undo what Pip changes."
+        hint="Off until you switch it on. Never under 2 hours a day, and you can undo it."
         checked={data.auto}
         disabled={!canWrite}
         held={move.isPending}

@@ -144,8 +144,7 @@ describe("the monthly platform fee panel", () => {
     const { calls } = await render({ [FEE_PATH]: waived, [`DELETE ${FEE_PATH}/waiver`]: fee() });
     fireEvent.click(await screen.findByRole("button", { name: "Withdraw the waiver" }));
     const dialog = await screen.findByRole("dialog", { name: "Charge this client the platform fee again?" });
-    // An unpaid month from before the waiver is past its days to pay the moment it is withdrawn.
-    expect(within(dialog).getByText(/owed again, and the days to pay are over, so their outgoing calls pause at once/)).toBeTruthy();
+    expect(within(dialog).getByText(/What was waived until now stays waived/)).toBeTruthy();
     expect(calls.some((call) => call.method === "DELETE")).toBe(false);
     fireEvent.click(within(dialog).getByRole("button", { name: "Withdraw the waiver" }));
     await waitFor(() => expect(calls.some((call) => call.method === "DELETE")).toBe(true));

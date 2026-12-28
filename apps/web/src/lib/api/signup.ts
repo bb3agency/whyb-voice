@@ -143,7 +143,9 @@ async function madeUnheard(payload: SignupIn): Promise<SignupOut | null> {
   const mine = await listMyAccounts().catch(() => null);
   const made = mine?.accounts.find((account) => account.slug === slug);
   if (!made) return null;
-  return { ...made, tenant_id: "", plan_tier: payload.plan_tier ?? "", status: "", next_steps: [] };
+  // One free trial for each login (D-1295): the first business had it.
+  const free_trial = mine?.accounts.filter((account) => account.role === "owner").length === 1;
+  return { ...made, tenant_id: "", plan_tier: payload.plan_tier ?? "", status: "", next_steps: [], free_trial };
 }
 
 export function useSignup() {

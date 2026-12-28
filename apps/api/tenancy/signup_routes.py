@@ -30,11 +30,12 @@ from whyb_shared import verticals
 from apps.api.admin.service import _free_slug_like as free_slug_like
 from apps.api.admin.service import assert_slug_available
 from apps.api.billing.referrals import resolve_partner_code
+from apps.api.billing.trials import USED_BEFORE_REASON, read_trial, used_before
 from apps.api.compliance.outbound_pledge import PLEDGE_TEXT, PLEDGE_TEXT_SHA256, PLEDGE_VERSION
 from apps.api.core.auth import client_request_ip, current_identity
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.db.session import admin_session
+from apps.api.db.session import admin_session, tenant_session
 from apps.api.legal import catalogue, statements
 from apps.api.tenancy.models import BUSINESS_NAME_MAX, BUSINESS_NAME_MIN
 from apps.api.tenancy.signup import (
@@ -269,6 +270,8 @@ class SignupOut(BaseModel):
     # KYC-verified number. Stated by the API so the UI does not have to encode the
     # compliance rules a second time.
     next_steps: list[str]
+    #: False when this login had its free trial with another business (D-1295).
+    free_trial: bool
 
 
 class SlugAvailabilityOut(BaseModel):
@@ -285,6 +288,9 @@ class SlugAvailabilityOut(BaseModel):
     message: str | None = None
     #: A free address like it, offered for a taken one.
     suggestion: str | None = None
+    #: False when this login had its free trial with another business (D-1295), so the form can
+    #: say so before anybody signs up for one.
+    free_trial: bool
 
 
 #: The refusals `assert_slug_available` raises, as this route's reasons.
@@ -315,7 +321,8 @@ class SlugAvailabilityIn(BaseModel):
     ),
 )
 async def slug_availability(payload: SlugAvailabilityIn, user_id: Identity) -> SlugAvailabilityOut:
-    del user_id  # the lock: a signed-in identity, so the check is not an open directory
+    # A signed-in identity is the lock, too: the check is not an open directory.
+    free_trial = not await used_before(user_id)
     wanted = payload.slug.strip()
     async with admin_session() as session:
         try:
@@ -330,8 +337,9 @@ async def slug_availability(payload: SlugAvailabilityIn, user_id: Identity) -> S
                 reason=reason,
                 message=_slug_message(refused),
                 suggestion=await free_slug_like(session, wanted) if reason == "taken" else None,
+                free_trial=free_trial,
             )
-    return SlugAvailabilityOut(slug=wanted, available=True)
+    return SlugAvailabilityOut(slug=wanted, available=True, free_trial=free_trial)
 
 
 def _slug_message(refused: ProblemError) -> str | None:
@@ -426,6 +434,9 @@ async def signup(payload: SignupIn, request: Request, user_id: Identity) -> Sign
         terms=terms,
     )
 
+    async with tenant_session(created["id"]) as session:
+        trial = await read_trial(session, tenant_id=created["id"])
+    free_trial = trial is not None and trial.ended_reason != USED_BEFORE_REASON
     return SignupOut(
         tenant_id=created["id"],
         slug=created["slug"],
@@ -438,7 +449,14 @@ async def signup(payload: SignupIn, request: Request, user_id: Identity) -> Sign
             "words, and it rings your phone so you hear it.",
             "When you are ready to go live, add credit. Then verify your business and "
             "choose your phone number.",
+        ]
+        if free_trial
+        else [
+            "Meet your agent and tell it its job in your own words.",
+            "Add credit to hear it call: your free trial was used by your other business. Then "
+            "verify your business and choose your phone number.",
         ],
+        free_trial=free_trial,
     )
 
 

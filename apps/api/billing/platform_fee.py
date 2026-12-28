@@ -163,15 +163,29 @@ async def month_on_trial(session: AsyncSession, *, tenant_id: UUID, period: str)
     return await gift_trial_in_month(session, tenant_id=tenant_id, month=period)
 
 
+async def forgiven(session: AsyncSession, *, tenant_id: UUID, charge: FeeCharge) -> bool:
+    """Was this fee raised before a waiver that has since been withdrawn? It is then never owed
+    again (founder, 28 Dec 2026): taking the waiver back asks for the months to come, and must not
+    pause a client's calls at once over a month we had let go."""
+    before = await session.scalar(
+        text("SELECT platform_fee_forgiven_before FROM organizations WHERE id = :tid"),
+        {"tid": tenant_id},
+    )
+    return before is not None and charge.issued_at <= before
+
+
 async def charge_exemption(
     session: AsyncSession, *, tenant_id: UUID, charge: FeeCharge, at: datetime
 ) -> Exemption | None:
     """Why this one raised fee is not owed, or None when it is: the account's own
-    exemption, or a trial that touched the fee's own month. Per charge, so a trial this
-    month does not excuse an unpaid fee for an earlier month it never touched."""
+    exemption, a waiver since withdrawn (`forgiven`), or a trial that touched the fee's own
+    month. Per charge, so a trial this month does not excuse an unpaid fee for an earlier month
+    it never touched."""
     exemption = await _account_exemption(session, tenant_id=tenant_id, at=at)
     if exemption is not None:
         return exemption
+    if await forgiven(session, tenant_id=tenant_id, charge=charge):
+        return "waiver"
     if await month_on_trial(session, tenant_id=tenant_id, period=charge.period):
         return "trial"
     return None
@@ -281,6 +295,8 @@ async def overdue_charge(
         return None
     for row in rows:
         charge = _charge(row)
+        if await forgiven(session, tenant_id=tenant_id, charge=charge):
+            continue
         if not await month_on_trial(session, tenant_id=tenant_id, period=charge.period):
             return charge
     return None
@@ -412,7 +428,8 @@ async def set_waiver(
     operator_id: UUID | None,
     at: datetime,
 ) -> bool:
-    """Grant (`reason` set) or withdraw (`reason` None) this client's fee waiver.
+    """Grant (`reason` set) or withdraw (`reason` None) this client's fee waiver. Withdrawn, the
+    fees raised until then stay forgiven (`forgiven`).
 
     Returns True when the account's waiver changed. The caller writes the audit row in
     the same transaction.
@@ -423,10 +440,11 @@ async def set_waiver(
                 text(
                     "UPDATE organizations SET platform_fee_waived_at = NULL, "
                     "platform_fee_waiver_reason = NULL, platform_fee_waived_by = NULL, "
+                    "platform_fee_forgiven_before = :at, "
                     "updated_at = now() WHERE id = :tid AND platform_fee_waived_at IS NOT NULL "
                     "RETURNING id"
                 ),
-                {"tid": tenant_id},
+                {"tid": tenant_id, "at": at},
             )
         ).first()
         return row is not None
@@ -489,6 +507,7 @@ __all__ = [
     "exemption_of",
     "fee_status",
     "fee_switch",
+    "forgiven",
     "issue_charge",
     "list_charges",
     "month_on_trial",

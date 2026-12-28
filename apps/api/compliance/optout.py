@@ -315,6 +315,8 @@ _PATTERNS: tuple[tuple[str, str, str], ...] = (
 )
 
 
+#: "Do not disturb me" is said to a caller and means the calling (founder, 28 Dec 2026), with "me"
+#: or "us": for "do not bother" is "no need" and "sorry to disturb you" is politeness.
 #: Every other language's patterns are the founder's (`whyb_shared/call_words.json`, entry
 #: `optout.patterns`, G5-2): romanised Telugu and Hindi, the smaller native-script lists
 #: (written from the language rather than from observed STT output, additive, to grow
@@ -390,6 +392,29 @@ def _then_calls() -> list[str]:
 _THEN_CALL: Final = call_words.LivePattern(lambda: rf"(?<!\S)(?:{'|'.join(_then_calls())})(?!\S)")
 _THEN_CALL_WINDOW = 45
 
+#: "Do not disturb me" by itself is for good; beside what somebody is doing just now it is not.
+_DISTURB_RULES: Final = frozenset(
+    {
+        "do_not_disturb",
+        "disturb_cheyakandi",
+        "do_not_disturb_telu",
+        "disturb_mat_karo",
+        "do_not_disturb_deva",
+    }
+)
+_BUSY_NOW: Final = call_words.LivePattern(
+    lambda: rf"(?<!\S)(?:{_any_of('optout.busy_now', 'words')})"
+)
+
+
+def _only_busy(rule: str, said: str) -> bool:
+    return (
+        rule in _DISTURB_RULES
+        and _BUSY_NOW.search(said) is not None
+        and _FOR_GOOD.search(said) is None
+        and " again" not in said
+    )
+
 
 def _another_time(said: str, refusal: re.Match[str]) -> bool:
     """Whether a refusal only says when not to call."""
@@ -440,7 +465,7 @@ def detect_opt_out(turns: Sequence[SpokenTurn]) -> OptOutSignal | None:
             found = next(
                 (m for m in pattern.finditer(normalized) if not _another_time(normalized, m)), None
             )
-            if found is None:
+            if found is None or _only_busy(rule, normalized):
                 continue
             return OptOutSignal(
                 rule=rule,

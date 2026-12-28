@@ -17,7 +17,7 @@ import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
 export const QUALITY_COPY = {
   title: "Goals and mistakes",
   info:
-    "Every answered call is read once after it ends. Goal reached counts calls with a clear yes or no. Your own test calls are left out. India time, weeks start on Monday.",
+    "Every answered call is read once after it ends. Campaign goal reached counts calls with a clear yes or no. Your own test calls are left out. India time, weeks start on Monday.",
   loading: "Reading the weeks",
   error: "Your goals and mistakes did not load.",
   empty: "No answered calls have been read yet.",
@@ -26,7 +26,7 @@ export const QUALITY_COPY = {
   questions: "Questions to answer",
 } as const;
 
-const HEADERS = ["Week", "Calls read", "Goal reached", "Could not answer", "With a mistake"] as const;
+const HEADERS = ["Week", "Calls read", "Campaign goal reached", "Could not answer", "With a mistake"] as const;
 
 function goalWords(week: QualityWeek): string {
   if (week.judged === 0) return "—";
@@ -82,7 +82,7 @@ export function QualityWeeks() {
             : !read
               ? QUALITY_COPY.none
               : judged
-                ? `${formatCount(judged.goal_reached)} of ${formatCount(judged.judged)} reached the goal`
+                ? `${formatCount(judged.goal_reached)} of ${formatCount(judged.judged)} reached the campaign's goal`
                 : null}
         </RowValue>
       }
@@ -110,7 +110,7 @@ export function QualityWeeks() {
             rows={weeks}
             columns={columns}
             getRowId={(w) => w.from_date}
-            label="Answered calls read, goal reached, questions not known and mistakes per week, newest first"
+            label="Answered calls read, campaign goal reached, questions not known and mistakes per week, newest first"
           />
           {data.gap_agents.length > 0 ? (
             <div className="flex flex-wrap items-center gap-2">
