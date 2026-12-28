@@ -33,6 +33,7 @@ import { ActivityLog } from "./ActivityLog";
 import { ApprovalsInbox } from "./ApprovalsInbox";
 import { Routines } from "./Routines";
 import { PipSwitch } from "./PipSwitch";
+import { PipWhatsApp } from "./PipWhatsApp";
 import { TasksList } from "./TasksList";
 
 type Destination = { route: string; screen: string; where: string };
@@ -176,8 +177,9 @@ export function ClientAssistantWorkspace({
                     );
                   case "settings":
                     return (
-                      <Panel>
+                      <Panel className="space-y-8">
                         <PipSwitch session={session} />
+                        <PipWhatsApp session={session} />
                       </Panel>
                     );
                   default:

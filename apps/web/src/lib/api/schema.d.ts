@@ -11591,6 +11591,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/copilot/whatsapp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your own WhatsApp link to Pip in this account */
+        get: operations["read_pip_whatsapp_v1_copilot_whatsapp_get"];
+        put?: never;
+        post?: never;
+        /**
+         * Unlink your WhatsApp number from Pip and forget the chat
+         * @description Works while our switch is off too: a person can always end their own link. Asking twice is
+         *     the same as once.
+         */
+        delete: operations["unlink_pip_whatsapp_v1_copilot_whatsapp_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/copilot/whatsapp/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A one-time code that links your WhatsApp number to Pip when you send it to us
+         * @description The number is proved by where the code comes from, so none is typed here. A new code ends
+         *     the one before it.
+         */
+        post: operations["make_pip_whatsapp_code_v1_copilot_whatsapp_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dashboard": {
         parameters: {
             query?: never;
@@ -17145,6 +17188,23 @@ export interface paths {
          * @description Moves up to 100 of the OLDEST dead-lettered outbox messages back to `pending` with a fresh attempt budget, for every tenant at once. The next dispatch tick re-sends them: HMAC-signed webhooks to clients' own systems, Google Sheets appends, notification emails. A message can dead-letter AFTER its side effect landed, so the outcome to be sure of before sending this is a second delivery, not a flag in a row. `job` scopes the run to one kind of side effect and MUST be echoed in the confirmation header (`replay_dead_letters:<job>`); omit it to replay every job, which is `X-Confirm-Action: replay_dead_letters`. Read the depth and the per-job breakdown from `GET /v1/ops/platform` first — `outbox_dead_letters` is published so this confirmation can be an informed one.
          */
         post: operations["replay_outbox_v1_ops_outbox_replay_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/pip-whatsapp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pip on WhatsApp: whether it is on, what it still needs, and how many people use it */
+        get: operations["read_pip_whatsapp_use_v1_ops_pip_whatsapp_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -39790,6 +39850,63 @@ export interface components {
              * @enum {string}
              */
             kind: "pip_repair" | "pip_outcomes" | "pip_notices" | "best_hours" | "opening_winner";
+        };
+        /**
+         * PipWhatsAppAdminOut
+         * @description How many people use Pip on WhatsApp. Counts only: no number, no name, no message.
+         */
+        PipWhatsAppAdminOut: {
+            /** Accounts */
+            accounts: number;
+            /** Messages */
+            messages: number;
+            /** Missing */
+            missing: string[];
+            /** People */
+            people: number;
+            /** Switched On */
+            switched_on: boolean;
+        };
+        /**
+         * PipWhatsAppCodeOut
+         * @description A code to send to our number from your own WhatsApp. Works once, for ten minutes.
+         */
+        PipWhatsAppCodeOut: {
+            /** Code */
+            code: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Open Url */
+            open_url: string;
+            /** Our Number */
+            our_number: string;
+        };
+        /**
+         * PipWhatsAppOut
+         * @description Your own WhatsApp link to Pip in this account.
+         */
+        PipWhatsAppOut: {
+            /** Ends At */
+            ends_at?: string | null;
+            /** Linked At */
+            linked_at?: string | null;
+            /** Number */
+            number?: string | null;
+            /** Our Number */
+            our_number?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "not_available" | "pip_off" | "not_linked" | "linked";
+            /**
+             * Voice Notes
+             * @default false
+             */
+            voice_notes: boolean;
         };
         /** PipecatCloudAccountOut */
         PipecatCloudAccountOut: {
@@ -73579,6 +73696,93 @@ export interface operations {
             };
         };
     };
+    read_pip_whatsapp_v1_copilot_whatsapp_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipWhatsAppOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    unlink_pip_whatsapp_v1_copilot_whatsapp_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipWhatsAppOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    make_pip_whatsapp_code_v1_copilot_whatsapp_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipWhatsAppCodeOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     get_dashboard_v1_dashboard_get: {
         parameters: {
             query?: never;
@@ -84117,6 +84321,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReplayOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_pip_whatsapp_use_v1_ops_pip_whatsapp_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipWhatsAppAdminOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
