@@ -9,7 +9,7 @@ import { useSearchParams } from "next/navigation";
 import { useIsMutating } from "@tanstack/react-query";
 import { Columns3, Download, FileUp, ListChecks, SquareKanban, TableProperties, UserPlus } from "lucide-react";
 
-import { useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { FilterToolbar, type ActiveFilter } from "@/components/arc/filter-toolbar";
 import { formatDateRange } from "@/components/arc/ist-dates";
 import type { MenuItem } from "@/components/arc/menu";
@@ -709,16 +709,19 @@ export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
           {whoRings}
           {campaign ? (
             <span className="flex items-center gap-2 max-sm:ml-auto">
-              <button
-                type="button"
-                className={`${SECONDARY_BUTTON} min-h-9`}
-                disabled={!mayExport || Boolean(f.askTerm) || exporting.status === "pending" || !total}
+              <ActionButton
+                variant="secondary"
+                className="min-h-9"
+                status={exporting.status}
+                pendingLabel="Preparing…"
+                successLabel="Downloaded"
+                disabled={!mayExport || Boolean(f.askTerm) || !total}
                 title={exportRefused ?? undefined}
                 onClick={exportFile}
               >
                 <Download aria-hidden className="h-4 w-4" />
-                {exporting.status === "pending" ? "Preparing…" : "Download CSV"}
-              </button>
+                Download CSV
+              </ActionButton>
               <PageMenu label={say("More for your {leads}", { leads: nouns.leads })} busy={false} items={itsMenu} />
             </span>
           ) : null}
