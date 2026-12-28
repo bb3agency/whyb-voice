@@ -581,3 +581,24 @@ async def test_a_closed_accounts_trial_is_not_ended_as_converted() -> None:
     assert refused.status_code == 409 and refused.json()["type"].endswith("/account_closed")
     sql = "SELECT first_paid_at FROM organizations WHERE id = :t"
     assert await _scalar(tenant_id, sql) is None
+
+
+def test_a_gift_smaller_than_what_was_owed_is_still_told_in_an_email_that_fits() -> None:
+    """The gift's sentence and "you have none yet" stood together: a fourth line, which no email of
+    ours takes, so the owner was told nothing."""
+    from apps.workers.comp_notices import client_email, notice_text
+
+    for kind in ("paid", "converted"):
+        mail = client_email(
+            kind=kind,
+            amount=Decimal("100"),
+            balance=Decimal("-50"),
+            business="Asha Flowers",
+            slug="asha",
+            needs_credit=True,
+        )
+        assert "It went to what was already owed" in mail.text
+        assert "you have none yet" not in mail.text
+        assert "/billing?tab=credits" in mail.text
+        told = notice_text(kind=kind, amount=Decimal("100"), needs_credit=True)
+        assert told.endswith("Add credit to start calling.")

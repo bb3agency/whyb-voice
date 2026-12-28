@@ -70,11 +70,12 @@ def notice_text(*, kind: str, amount: Decimal | None, needs_credit: bool = False
         assert amount is not None
         return f"We added {_inr(amount)} of calling credit to your account. It's on us."
     if amount is not None:
-        return (
+        lifted = (
             "Your account is now a paid account, with "
             f"{_inr(amount)} of calling credit on us. Your trial limits are lifted."
         )
-    lifted = "Your account is now a paid account. Your trial limits are lifted."
+    else:
+        lifted = "Your account is now a paid account. Your trial limits are lifted."
     return f"{lifted} Add credit to start calling." if needs_credit else lifted
 
 
@@ -107,12 +108,18 @@ def client_email(
             "Your trial limits are lifted: you can verify your business, get your own phone "
             "number, answer calls and run campaigns.",
         ]
-        if needs_credit:
+        if needs_credit and amount is not None:
+            # A gift smaller than what the account owed.
+            lines.append(
+                f"We also added {_inr(amount)} of calling credit, on us. It went to what was "
+                "already owed, so add some more to start calling."
+            )
+        elif needs_credit:
             lines.append(
                 "Calls and phone numbers are paid from calling credit, and you have none yet. "
                 "Add some to start."
             )
-        if amount is not None:
+        elif amount is not None:
             lines.append(f"We also added {_inr(amount)} of calling credit, on us.")
     return product_email(
         subject=subject,
