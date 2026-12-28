@@ -2626,7 +2626,7 @@
         "will_call": "సరే అండి, మీకు వీలైనప్పుడు కాల్ చెయ్యండి. ఉంటాను.",
         "lost": "నా మాట మీకు వినిపించట్లేదు అనుకుంటా. మీరు ఎప్పుడైనా మాకు కాల్ చెయ్యండి, ఉంటాను అండి."
       },
-      "hi": {"goodbye": "ठीक है जी, थैंक यू। नमस्ते जी।", "will_call": "ठीक है जी, जब टाइम हो तब कॉल कीजिए। नमस्ते जी।", "lost": "लगता है आपको मेरी आवाज़ नहीं आ रही। आप कभी भी हमें कॉल कर लीजिए। नमस्ते जी।"}
+      "hi": {"goodbye": "ठीक है जी, थैंक यू। नमस्ते।", "will_call": "ठीक है जी, जब टाइम हो तब कॉल कीजिए। नमस्ते।", "lost": "लगता है आपको मेरी आवाज़ नहीं आ रही। आप कभी भी हमें कॉल कर लीजिए। नमस्ते जी।"}
     },
     "call_moments.no_more_calls.english": "\\b(?:don['’]?t|do not|never|stop) (?:ever )?(?:call|phone|ring|contact)(?:ing)?\\b|\\b(?:remove|delete) my number\\b|\\b(?:take|get) me off\\b|\\bno more (?:phone )?calls\\b|\\bunsubscribe\\b|\\b(?:don['’]?t|do not) want (?:(?:any|more|these|your) )+(?:phone )?calls\\b",
     "call_moments.places": "పైన|కింద|కుడి|ఎడమ|లోపల|top|bottom|left|right|ऊपर|नीचे|दाएँ|दाएं|बाएँ|बाएं",
