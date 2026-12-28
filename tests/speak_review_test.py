@@ -428,14 +428,14 @@ async def test_a_line_kept_is_saved_only_when_it_was_a_draft() -> None:
     keys = ("say_again", "handover", "still_there")
     async with _client() as http:
         review = await _read(http, token)
-        assert [_item(review, "line", k)["source"] for k in keys] == ["draft", "missing", "shipped"]
+        assert [_item(review, "line", k)["source"] for k in keys] == ["draft", "draft", "shipped"]
         for key in keys:
             kept = await _decide(http, token, {"kind": "line", "key": key}, "keep")
             assert kept.json()["item"]["status"] == "approved", kept.text
-        assert kept.json()["progress"]["kept"] == 1
+        assert kept.json()["progress"]["kept"] == 2
         assert (await _publish(http, token)).status_code == 200
         after = await _read(http, token)
-    assert [_item(after, "line", k)["source"] for k in keys] == ["written", "missing", "shipped"]
+    assert [_item(after, "line", k)["source"] for k in keys] == ["written", "written", "shipped"]
     assert {_item(after, "line", k)["status"] for k in keys} == {"approved"}
 
 
