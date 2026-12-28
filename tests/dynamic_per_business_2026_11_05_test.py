@@ -155,12 +155,9 @@ def test_the_extraction_prompt_names_no_trade() -> None:
 
 
 def test_the_handover_line_is_in_the_callers_own_letters_or_english() -> None:
-    # The romanised drafts are kept for the founder and never spoken.
-    assert set(spoken_lines.drafts("handover")) == {"te-IN", "hi-IN"}
-    english = spoken_lines.lines("handover")["en-IN"]
-    assert handoff.spoken_line_for("te-IN") == english
-    assert handoff.spoken_line_for("hi-IN") == english
-    assert spoken_lines.in_own_script(handoff.spoken_line_for("ta-IN"), "ta-IN")
+    for tag in ("te-IN", "hi-IN", "ta-IN"):
+        assert spoken_lines.in_own_script(handoff.spoken_line_for(tag), tag), tag
+    assert handoff.spoken_line_for("bn-IN") == spoken_lines.lines("handover")["en-IN"]
     assert not spoken_lines.in_own_script("Sare, konchem wait cheyandi.", "te-IN")
 
 

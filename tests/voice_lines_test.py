@@ -175,7 +175,7 @@ async def test_an_agents_line_reaches_what_is_published_and_republishes() -> Non
 
     token, _ = await _make_admin()
     english = handoff.spoken_line_for("en-IN")
-    assert handoff.spoken_line_for(TELUGU) == english
+    assert handoff.spoken_line_for(TELUGU) == spoken_lines.lines("handover")[TELUGU]
     async with _client() as http:
         saved = await _put(http, token, "handover", TELUGU, IN_TELUGU)
         assert saved.status_code == 200, saved.text
