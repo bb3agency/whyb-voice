@@ -26133,6 +26133,7 @@ export interface components {
          * @description What a chart was asked for. The same shape in a pin, so a pin replays exactly.
          */
         ChartArgs: {
+            ask?: components["schemas"]["DataQuery"] | null;
             /**
              * Days
              * @default 30
@@ -26148,7 +26149,7 @@ export interface components {
              * Bucket
              * @enum {string}
              */
-            bucket: "day" | "week" | "month" | "category";
+            bucket: "day" | "week" | "month" | "hour" | "weekday" | "category";
             /** Label */
             label: string;
             /** Labels */
@@ -26192,7 +26193,8 @@ export interface components {
         };
         /**
          * ChartSeries
-         * @description One line, one bar colour or the slices of a pie. One value per x label.
+         * @description One line, one bar colour, one row of a grid or the slices of a pie. One value per x label;
+         *     "" where there is nothing to work a rate out from, which is not a nought.
          */
         ChartSeries: {
             /** Key */
@@ -26221,7 +26223,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "line" | "bar" | "stacked_bar" | "pie" | "number" | "table";
+            kind: "line" | "bar" | "stacked_bar" | "pie" | "number" | "table" | "heat";
             /** Of */
             of?: number | null;
             open?: components["schemas"]["ChartOpen"] | null;
@@ -26245,7 +26247,7 @@ export interface components {
              * Unit
              * @enum {string}
              */
-            unit: "calls" | "leads" | "inr" | "minutes" | "percent" | "count";
+            unit: "calls" | "leads" | "inr" | "minutes" | "seconds" | "percent" | "count";
             /** Window From */
             window_from?: string | null;
             /** Window To */
@@ -29553,6 +29555,59 @@ export interface components {
                 [key: string]: number;
             };
             trial?: components["schemas"]["TrialPanelOut"] | null;
+        };
+        /** DataQuery */
+        DataQuery: {
+            /**
+             * By
+             * @default []
+             */
+            by: ("hour" | "weekday" | "day" | "week" | "month" | "campaign" | "line" | "agent" | "direction" | "outcome" | "stage" | "list" | "language" | "mood" | "source" | "owner" | "try" | "detail")[];
+            /** Compare */
+            compare?: string | null;
+            /**
+             * Dates
+             * @default last_30_days
+             */
+            dates: string;
+            /** Detail */
+            detail?: string | null;
+            /** Measures */
+            measures: ("calls" | "answered" | "answer_rate" | "missed" | "people" | "people_answered" | "talk_minutes" | "average_seconds" | "leads" | "reached_goal" | "conversion_rate" | "goal_calls" | "campaign_goal_met" | "contacts" | "callbacks" | "callbacks_kept" | "opt_outs" | "cut_short" | "not_known" | "mistakes" | "spent" | "cost_per_answered" | "cost_per_lead" | "cost_per_goal")[];
+            /** Sort */
+            sort?: ("highest" | "lowest") | null;
+            /** Top */
+            top?: number | null;
+            /** @default {} */
+            where: components["schemas"]["DataWhere"];
+        };
+        /**
+         * DataWhere
+         * @description What the question is narrowed to. Names as the person says them, or ids once resolved.
+         */
+        DataWhere: {
+            /** Agent */
+            agent?: string[] | null;
+            /** Campaign */
+            campaign?: string[] | null;
+            /** Detail */
+            detail?: string[] | null;
+            /** Direction */
+            direction?: ("inbound" | "outbound") | null;
+            /** Hours */
+            hours?: string | null;
+            /** Language */
+            language?: string[] | null;
+            /** Line */
+            line?: string[] | null;
+            /** List */
+            list?: string[] | null;
+            /** Outcome */
+            outcome?: string[] | null;
+            /** Stage */
+            stage?: string[] | null;
+            /** Weekday */
+            weekday?: ("mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun")[] | null;
         };
         /**
          * DayHours

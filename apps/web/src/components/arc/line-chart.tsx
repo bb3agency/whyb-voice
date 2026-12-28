@@ -21,6 +21,7 @@ import {
   seriesColor,
   usePlotWidth,
   type ChartStateProps,
+  type ChartTable,
 } from "./chart-core";
 import { say } from "@/lib/words/say";
 
@@ -49,6 +50,8 @@ export type LineChartProps = ChartStateProps & {
   formatTick?: (value: number) => string;
   /** Heading of the table's first column. */
   labelColumn?: string;
+  /** Rows to stand behind "Show as table" instead of the marks' own: figures the marks leave out. */
+  table?: ChartTable;
   className?: string;
 };
 
@@ -67,6 +70,7 @@ export function LineChart({
   axisWidth,
   formatTick = formatCompact,
   labelColumn = say("Period"),
+  table,
   className,
   ...state
 }: LineChartProps) {
@@ -111,10 +115,12 @@ export function LineChart({
       isEmpty={isEmpty}
       className={className}
       legend={series.map((s, i) => ({ label: s.label, color: seriesColor(i), shape: "line" as const }))}
-      table={{
-        columns: [labelColumn, ...series.map((s) => s.label)],
-        rows: labels.map((label, i) => [label, ...series.map((s) => text(s, i))]),
-      }}
+      table={
+        table ?? {
+          columns: [labelColumn, ...series.map((s) => s.label)],
+          rows: labels.map((label, i) => [label, ...series.map((s) => text(s, i))]),
+        }
+      }
       {...state}
     >
       <div ref={ref} className="w-full">

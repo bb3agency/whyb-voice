@@ -18,9 +18,16 @@ from typing import Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-ChartKind = Literal["line", "bar", "stacked_bar", "pie", "number", "table"]
-ChartUnit = Literal["calls", "leads", "inr", "minutes", "percent", "count"]
-ChartBucket = Literal["day", "week", "month", "category"]
+from apps.api.analytics.data_query import DataQuery
+
+#: `heat` is a grid: one row per series, one column per x label, darker for more.
+ChartKind = Literal["line", "bar", "stacked_bar", "pie", "number", "table", "heat"]
+ChartUnit = Literal["calls", "leads", "inr", "minutes", "seconds", "percent", "count"]
+#: `hour` and `weekday` are named in their own order, so they stand along the bottom like days.
+ChartBucket = Literal["day", "week", "month", "hour", "weekday", "category"]
+
+#: The chart drawn from a question of the person's own (`ask`), rather than one of the fixed ones.
+DATA_CHART: Final = "data_query"
 
 #: The longest window a chart reads, the same ceiling the Performance screen's reads take.
 MAX_CHART_DAYS: Final = 366
@@ -35,6 +42,8 @@ class ChartArgs(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     days: int = Field(DEFAULT_CHART_DAYS, ge=1, le=MAX_CHART_DAYS)
+    #: The question behind a `data_query` chart (D-1317), names already found. None on the rest.
+    ask: DataQuery | None = None
 
 
 class ChartAxis(BaseModel):
@@ -48,7 +57,8 @@ class ChartAxis(BaseModel):
 
 
 class ChartSeries(BaseModel):
-    """One line, one bar colour or the slices of a pie. One value per x label."""
+    """One line, one bar colour, one row of a grid or the slices of a pie. One value per x label;
+    "" where there is nothing to work a rate out from, which is not a nought."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -94,7 +104,7 @@ class ChartSpec(BaseModel):
     #: Present for every kind but `number` and `table`.
     x: ChartAxis | None = None
     series: list[ChartSeries] = []
-    #: Present for `table`.
+    #: Present for `table`, and on a `data_query` chart: every figure, the ones not drawn too.
     columns: list[ChartColumn] = []
     rows: list[list[str]] = []
     #: The headline figure, as a decimal string, when one sums the chart.
@@ -111,6 +121,7 @@ class ChartSpec(BaseModel):
 
 
 __all__ = [
+    "DATA_CHART",
     "DEFAULT_CHART_DAYS",
     "MAX_CHART_DAYS",
     "MAX_CHART_ROWS",

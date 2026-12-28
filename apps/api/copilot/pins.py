@@ -26,7 +26,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.copilot import charts
-from apps.api.copilot.chart_spec import ChartArgs
+from apps.api.copilot.chart_spec import DATA_CHART, ChartArgs
 from apps.api.copilot.pin_models import MAX_PIN_TITLE
 from apps.api.copilot.sanitize import strip_invisible
 from apps.api.core.errors import ProblemError
@@ -164,6 +164,14 @@ async def add_pin(
             remediation="Pin a chart from the assistant on this console.",
         ) from None
     parsed = charts.chart_args(args)
+    if (chart == DATA_CHART) != (parsed.ask is not None):
+        raise ProblemError(
+            kind="validation",
+            code="pin_question_missing",
+            title="That answer can't be pinned",
+            detail="The question behind this chart did not come with it.",
+            remediation="Ask the assistant again and pin the new chart.",
+        )
     name = clean_title(title)
     table = _TABLE[realm]
     await _hold_home(session, realm)
@@ -193,7 +201,7 @@ async def add_pin(
         "id": uuid7(),
         "by": created_by,
         "chart": chart,
-        "args": json.dumps(parsed.model_dump()),
+        "args": parsed.model_dump_json(exclude_none=True),
         "title": name,
         "pos": min(int(last) + 1, 99),
     }

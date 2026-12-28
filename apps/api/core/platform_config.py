@@ -642,6 +642,8 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "callback_evening_hour": AppliesRule(LIVE),
     "copilot_number_check_retries": AppliesRule(LIVE),
     "copilot_number_check_floor": AppliesRule(LIVE),
+    "pip_data_small_sample": AppliesRule(LIVE),
+    "pip_data_timeout_ms": AppliesRule(LIVE),
     "weekly_summary_repairs": AppliesRule(LIVE),
     "campaign_best_false_chance": AppliesRule(LIVE),
     "business_copy_change_settle_seconds": AppliesRule(

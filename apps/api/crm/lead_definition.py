@@ -69,7 +69,7 @@ _BAND_SQL: Final = "(" + ", ".join(f"'{status}'" for status in LEAD_BAND) + ")"
 #: `lead_events` scopes it; the timeline read is one grouped pass over the account's
 #: status moves (`ix_lead_events_status_moves`), joined by hash rather than probed per lead.
 #: A call that is not a test call: not a free-trial call and not a paid test call (D-697,
-#: D-859), the same predicate `analytics/service._CALLS_IN_RANGE` leaves test calls out by.
+#: D-859), the same predicate `analytics/service.CALLS_IN_RANGE` leaves test calls out by.
 #: Nor our own check that a forwarded number reaches the agent (D-746), which nobody made.
 REAL_CALL_SQL: Final = "NOT (c.trial_call OR c.paid_test_call) AND c.forwarding_test_id IS NULL"
 

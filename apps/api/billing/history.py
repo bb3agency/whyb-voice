@@ -60,7 +60,7 @@ _ZERO = Decimal("0")
 #: A ledger `ref` that is a call id. `usage` debits written by `charge_for_call` carry the
 #: call's id; a dashboard-AI block's ref (`ai_assist:<YYYY-MM>`) does not, and a cast of the
 #: column would fail the whole statement on the first such row — so the CASE guards it.
-_CALL_REF = (
+CALL_REF_SQL = (
     "CASE WHEN e.ref ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' "
     "THEN e.ref::uuid END"
 )
@@ -82,7 +82,7 @@ _SERIES_SQL: Final = f"""
 WITH e AS MATERIALIZED (
   SELECT e.delta, e.reason, e.meta,
          (e.occurred_at AT TIME ZONE 'Asia/Kolkata')::date AS day,
-         CASE WHEN e.reason = 'usage' THEN {_CALL_REF} END AS call_id
+         CASE WHEN e.reason = 'usage' THEN {CALL_REF_SQL} END AS call_id
     FROM credit_ledger e
    WHERE e.tenant_id = :tid AND e.occurred_at >= :start AND e.occurred_at < :end
 ), near AS MATERIALIZED (
@@ -437,6 +437,7 @@ async def statement_page(
 
 
 __all__ = [
+    "CALL_REF_SQL",
     "DEFAULT_STATEMENTS",
     "MAX_SERIES_DAYS",
     "MAX_STATEMENTS",

@@ -2098,6 +2098,20 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Numbers in a Pip answer below this are not checked against the conversation.",
         details="Small numbers are mostly list positions and counts the person can see.",
     ),
+    "pip_data_small_sample": _m(
+        "language-models",
+        "assistant",
+        "Assistant: too few to judge by",
+        "Pip says so when a rate, average or price rests on fewer than this many.",
+        details="Counts are never marked, only what is worked out from them: an answer rate over "
+        "4 calls, a cost over 2 leads.",
+    ),
+    "pip_data_timeout_ms": _m(
+        "language-models",
+        "assistant",
+        "Assistant: longest count",
+        "How long one count over a client's data may run before Pip asks for fewer days.",
+    ),
     "weekly_summary_repairs": _m(
         "language-models",
         "assistant",
@@ -3597,6 +3611,8 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "script_outline_repair_rounds": ControlHint(unit="rounds", help="1 to 5."),
     "copilot_number_check_retries": ControlHint(unit="times", help="0 to 3."),
     "copilot_number_check_floor": ControlHint(help="1 to 1,000."),
+    "pip_data_small_sample": ControlHint(help="1 to 1,000."),
+    "pip_data_timeout_ms": ControlHint(kind="duration", unit="milliseconds", help="500 to 9,000."),
     "weekly_summary_repairs": ControlHint(unit="times", help="0 to 3."),
     "business_copy_change_settle_seconds": ControlHint(
         kind="duration", unit="seconds", help="30 to 3,600."

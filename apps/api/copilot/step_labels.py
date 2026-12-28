@@ -31,6 +31,7 @@ STEP_LABELS: Final[dict[str, StepLabel]] = {
     "set_fields": _l("Filling in this form", "Filled in this form"),
     # Client reads.
     "business_snapshot": _l("Checking your account", "Checked your account"),
+    "data_query": _l("Working out your figures", "Worked out your figures"),
     "leads_search": _l("Searching your leads", "Searched your leads"),
     "leads_semantic_search": _l("Searching your leads", "Searched your leads"),
     "calls_recent": _l("Checking recent calls", "Checked recent calls"),

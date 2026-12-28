@@ -19987,6 +19987,16 @@
         "additionalProperties": false,
         "description": "What a chart was asked for. The same shape in a pin, so a pin replays exactly.",
         "properties": {
+          "ask": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DataQuery"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "days": {
             "default": 30,
             "maximum": 366.0,
@@ -20007,6 +20017,8 @@
               "day",
               "week",
               "month",
+              "hour",
+              "weekday",
               "category"
             ],
             "title": "Bucket",
@@ -20087,7 +20099,7 @@
       },
       "ChartSeries": {
         "additionalProperties": false,
-        "description": "One line, one bar colour or the slices of a pie. One value per x label.",
+        "description": "One line, one bar colour, one row of a grid or the slices of a pie. One value per x label;\n\"\" where there is nothing to work a rate out from, which is not a nought.",
         "properties": {
           "key": {
             "title": "Key",
@@ -20143,7 +20155,8 @@
               "stacked_bar",
               "pie",
               "number",
-              "table"
+              "table",
+              "heat"
             ],
             "title": "Kind",
             "type": "string"
@@ -20220,6 +20233,7 @@
               "leads",
               "inr",
               "minutes",
+              "seconds",
               "percent",
               "count"
             ],
@@ -29292,6 +29306,349 @@
           "daily_7d"
         ],
         "title": "DashboardOut",
+        "type": "object"
+      },
+      "DataQuery": {
+        "additionalProperties": false,
+        "properties": {
+          "by": {
+            "default": [],
+            "items": {
+              "enum": [
+                "hour",
+                "weekday",
+                "day",
+                "week",
+                "month",
+                "campaign",
+                "line",
+                "agent",
+                "direction",
+                "outcome",
+                "stage",
+                "list",
+                "language",
+                "mood",
+                "source",
+                "owner",
+                "try",
+                "detail"
+              ],
+              "type": "string"
+            },
+            "maxItems": 2,
+            "title": "By",
+            "type": "array"
+          },
+          "compare": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compare"
+          },
+          "dates": {
+            "default": "last_30_days",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Dates",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "measures": {
+            "items": {
+              "enum": [
+                "calls",
+                "answered",
+                "answer_rate",
+                "missed",
+                "people",
+                "people_answered",
+                "talk_minutes",
+                "average_seconds",
+                "leads",
+                "reached_goal",
+                "conversion_rate",
+                "goal_calls",
+                "campaign_goal_met",
+                "contacts",
+                "callbacks",
+                "callbacks_kept",
+                "opt_outs",
+                "cut_short",
+                "not_known",
+                "mistakes",
+                "spent",
+                "cost_per_answered",
+                "cost_per_lead",
+                "cost_per_goal"
+              ],
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Measures",
+            "type": "array"
+          },
+          "sort": {
+            "anyOf": [
+              {
+                "enum": [
+                  "highest",
+                  "lowest"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sort"
+          },
+          "top": {
+            "anyOf": [
+              {
+                "maximum": 50.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top"
+          },
+          "where": {
+            "$ref": "#/components/schemas/DataWhere",
+            "default": {}
+          }
+        },
+        "required": [
+          "measures"
+        ],
+        "title": "DataQuery",
+        "type": "object"
+      },
+      "DataWhere": {
+        "additionalProperties": false,
+        "description": "What the question is narrowed to. Names as the person says them, or ids once resolved.",
+        "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent"
+          },
+          "campaign": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "enum": [
+                  "inbound",
+                  "outbound"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction"
+          },
+          "hours": {
+            "anyOf": [
+              {
+                "maxLength": 5,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "list": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "List"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "weekday": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "mon",
+                    "tue",
+                    "wed",
+                    "thu",
+                    "fri",
+                    "sat",
+                    "sun"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 7,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekday"
+          }
+        },
+        "title": "DataWhere",
         "type": "object"
       },
       "DayHours": {

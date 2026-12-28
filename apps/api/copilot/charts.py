@@ -13,15 +13,12 @@ staff member who may not see billing gets a refusal on a spend card an owner pin
 the owner's figures.
 
 The model never sees a spec. It gets a few lines of text (`spec_text`) and the browser gets
-the spec itself through the `chart` stream frame: `_COLLECTED` carries the specs a turn's
-read tools built out of the concurrent tool runs to `service._run_read_tools`.
+the spec itself through the `chart` stream frame (`chart_frames`).
 """
 
 from __future__ import annotations
 
-import contextlib
-from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
-from contextvars import ContextVar
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -36,12 +33,16 @@ from apps.api.agents import roster
 from apps.api.agents.test_conversations import latest_run
 from apps.api.analytics import proof
 from apps.api.analytics import service as analytics
+from apps.api.analytics.data_query import DataQueryError
 from apps.api.analytics.schemas import SummaryBucket
 from apps.api.billing.history import spend_series
 from apps.api.billing.plans import IST
 from apps.api.callbacks import service as callbacks_service
 from apps.api.copilot import owner_labels
+from apps.api.copilot.ask_data import count, read_query
+from apps.api.copilot.chart_frames import collecting, show
 from apps.api.copilot.chart_spec import (
+    DATA_CHART,
     DEFAULT_CHART_DAYS,
     MAX_CHART_DAYS,
     MAX_CHART_ROWS,
@@ -52,6 +53,7 @@ from apps.api.copilot.chart_spec import (
     ChartSeries,
     ChartSpec,
 )
+from apps.api.copilot.data_answer import answer_spec
 from apps.api.copilot.tools import ReadTool, ToolContext, _clean
 from apps.api.core.rbac import Permission, role_has
 from apps.api.core.shares import percent_words
@@ -719,6 +721,19 @@ async def _test_results(session: AsyncSession, ctx: ToolContext, args: ChartArgs
     )
 
 
+# --- the person's own question -----------------------------------------------------------
+
+
+async def _data_query(session: AsyncSession, ctx: ToolContext, args: ChartArgs) -> ChartSpec:
+    """A pinned answer, asked again for whoever is looking (`ask_data`)."""
+    if args.ask is None:
+        raise ChartRefusedError("This card's question can no longer be read. Ask Pip again.")
+    try:
+        return answer_spec(await count(session, ctx, args.ask))
+    except DataQueryError as refused:
+        raise ChartRefusedError(refused.reason) from None
+
+
 # --- admin: across clients -------------------------------------------------------------
 
 
@@ -831,22 +846,31 @@ ABILITIES: Final[tuple[ChartAbility, ...]] = (
     ChartAbility("fleet_spend", "admin", "billing:read", _fleet_spend),
     ChartAbility("cost_per_result", "client", "billing:read", _cost_per_result),
     ChartAbility("reply_speed", "client", "calls:read", _reply_speed),
+    # Its own tool draws it and each measure asks for its own permission (`ask_data`).
+    ChartAbility(DATA_CHART, "client", "calls:read", _data_query),
 )
 
 BY_NAME: Final[Mapping[str, ChartAbility]] = {a.name: a for a in ABILITIES}
 
 
 def names(realm: ChartRealm) -> list[str]:
-    return [a.name for a in ABILITIES if a.realm == realm]
+    """The charts `report_chart` and `fleet_chart` offer by name."""
+    return [a.name for a in ABILITIES if a.realm == realm and a.name != DATA_CHART]
 
 
 def chart_args(raw: Mapping[str, Any]) -> ChartArgs:
     """`days` from a model or a stored pin; null or junk is the default, out of range is
-    clamped (the schema cannot say `minimum`)."""
+    clamped (the schema cannot say `minimum`). `ask` is a stored question; one that can no
+    longer be read is None, and its card says so rather than failing the home."""
+    asked = raw.get("ask")
+    try:
+        ask = read_query(asked) if isinstance(asked, Mapping) else None
+    except DataQueryError:
+        ask = None
     days = raw.get("days")
     if not isinstance(days, int) or isinstance(days, bool):
-        return ChartArgs(days=DEFAULT_CHART_DAYS)
-    return ChartArgs(days=max(1, min(days, MAX_CHART_DAYS)))
+        return ChartArgs(days=DEFAULT_CHART_DAYS, ask=ask)
+    return ChartArgs(days=max(1, min(days, MAX_CHART_DAYS)), ask=ask)
 
 
 def ability(name: str, realm: ChartRealm) -> ChartAbility:
@@ -883,22 +907,7 @@ async def build_in(
         raise ChartRefusedError("This chart could not be built from your data.") from exc
 
 
-# --- what the model reads, and the side channel to the browser -----------------------
-
-#: The specs this turn's read tools built, in the order they finished. Set by
-#: `service._run_read_tools` around one batch; a tool run outside a batch (a job, a test)
-#: builds the text and drops the spec.
-_COLLECTED: ContextVar[list[ChartSpec] | None] = ContextVar("copilot_charts", default=None)
-
-
-@contextlib.contextmanager
-def collecting() -> Iterator[list[ChartSpec]]:
-    found: list[ChartSpec] = []
-    token = _COLLECTED.set(found)
-    try:
-        yield found
-    finally:
-        _COLLECTED.reset(token)
+# --- what the model reads --------------------------------------------------------------
 
 
 def _values_line(spec: ChartSpec) -> str:
@@ -938,9 +947,7 @@ def _tool_executor(
             spec = await build_in(session, context, name, args, realm)
         except ChartRefusedError as refused:
             return f"Not shown: {refused.reason} Tell the person; do not guess the figures."
-        collected = _COLLECTED.get()
-        if collected is not None:
-            collected.append(spec)
+        show(spec)
         return spec_text(spec, pin_hint=realm == "client")
 
     return run

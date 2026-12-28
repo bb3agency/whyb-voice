@@ -1015,6 +1015,8 @@ def test_the_admin_array_is_a_strict_superset_of_the_client_read_tools() -> None
     shared = [
         *[tool.name for tool in tools.READ_TOOLS],
         *[tool.name for tool in console_reads.CONSOLE_READ_TOOLS],
+        # D-1317: any question over the account's own numbers.
+        "data_query",
     ]
     client_names = [tool.name for tool in copilot_service.realm_read_tools("client")]
     admin_names = [tool.name for tool in copilot_service.realm_read_tools("admin")]
@@ -1054,6 +1056,7 @@ def test_a_client_realm_caller_cannot_even_name_a_platform_tool() -> None:
         tools.READ_TOOL_NAMES
         | console_reads.CONSOLE_READ_TOOL_NAMES
         | {
+            "data_query",
             "routines_list",
             "help_lookup",
             "connection_check",
@@ -1086,6 +1089,7 @@ def test_the_array_offers_set_fields_then_every_read_tool_then_every_write_tool(
         tools.READ_TOOL_NAMES
         | console_reads.CONSOLE_READ_TOOL_NAMES
         | {
+            "data_query",
             "routines_list",
             "help_lookup",
             "connection_check",

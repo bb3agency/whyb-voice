@@ -9,7 +9,7 @@ import { copyText } from "@/components/interior/copy-button";
 import { SECONDARY_BUTTON_SM } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { useAddPin, useRemovePin } from "@/lib/api/pins";
-import { openHref, specCsv, type ChartRealm, type ChartSpec } from "@/lib/copilot/charts";
+import { DATA_CHART, openHref, specCsv, type ChartRealm, type ChartSpec } from "@/lib/copilot/charts";
 
 import { ChartView } from "./ChartView";
 
@@ -36,7 +36,10 @@ export function ChartCard({
     undo: (made) => removeFeedback.run(made.id),
   });
   const [copied, setCopied] = useState<"idle" | "copied" | "error">("idle");
-  const href = openHref(spec, realm, session.orgSlug);
+  // An answer about one client, on the admin console: its home is across clients and its links are
+  // the client's own, so there is nowhere here to keep it or to open it.
+  const elsewhere = realm === "admin" && spec.chart === DATA_CHART;
+  const href = elsewhere ? null : openHref(spec, realm, session.orgSlug);
 
   const pin = () => pinFeedback.run({ chart: spec.chart, args: spec.args, title: spec.title });
 
@@ -49,16 +52,18 @@ export function ChartCard({
     <div className="rounded-card border border-line bg-surface p-3">
       <ChartView spec={spec} />
       <div className="mt-3 flex flex-wrap gap-2">
-        <ActionButton
-          variant="secondary"
-          status={pinFeedback.status}
-          onClick={pin}
-          successLabel="Pinned"
-          aria-label={`Pin “${spec.title}” to the home screen`}
-        >
-          <Pin aria-hidden className="h-4 w-4" />
-          Pin to home
-        </ActionButton>
+        {elsewhere ? null : (
+          <ActionButton
+            variant="secondary"
+            status={pinFeedback.status}
+            onClick={pin}
+            successLabel="Pinned"
+            aria-label={`Pin “${spec.title}” to the home screen`}
+          >
+            <Pin aria-hidden className="h-4 w-4" />
+            Pin to home
+          </ActionButton>
+        )}
         {href && spec.open ? (
           <Link href={href} className={SECONDARY_BUTTON_SM}>
             <ArrowUpRight aria-hidden className="h-3.5 w-3.5" />

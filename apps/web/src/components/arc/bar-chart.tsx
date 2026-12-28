@@ -25,6 +25,7 @@ import {
   seriesColor,
   usePlotWidth,
   type ChartStateProps,
+  type ChartTable,
 } from "./chart-core";
 import { say } from "@/lib/words/say";
 
@@ -66,6 +67,8 @@ export type BarChartProps = ChartStateProps & {
   maxBarWidth?: number;
   formatTick?: (value: number) => string;
   labelColumn?: string;
+  /** Rows to stand behind "Show as table" instead of the marks' own: figures the marks leave out. */
+  table?: ChartTable;
   className?: string;
 };
 
@@ -97,6 +100,7 @@ export function BarChart({
   maxBarWidth = MAX_BAR,
   formatTick = formatCompact,
   labelColumn = say("Category"),
+  table: given,
   className,
   ...state
 }: BarChartProps) {
@@ -104,7 +108,7 @@ export function BarChart({
   const totals = categories.map((_, i) => series.reduce((sum, s) => sum + Math.max(0, s.values[i] ?? 0), 0));
   const peak = stacked ? Math.max(0, ...totals) : Math.max(0, ...series.flatMap((s) => s.values));
   const isEmpty = categories.length === 0 || peak === 0;
-  const table = {
+  const table = given ?? {
     columns: [labelColumn, ...series.map((s) => s.label)],
     rows: categories.map((c, i) => [c, ...series.map((s) => text(s, i))]),
   };
