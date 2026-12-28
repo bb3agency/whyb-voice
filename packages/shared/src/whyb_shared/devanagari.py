@@ -14,44 +14,56 @@ import re
 import unicodedata
 from typing import Final
 
-_NUKTA: Final = "\u093c"
-_VIRAMA: Final = "\u094d"
-_TILT, _DOT = "\u0901", "\u0902"
+_NUKTA: Final = chr(0x093C)
+_VIRAMA: Final = chr(0x094D)
+_TILT, _DOT = chr(0x0901), chr(0x0902)
+
+
+def _from_to(*ends: tuple[int, int]) -> str:
+    """Runs of letters, by their first and last, as the inside of a character class."""
+    return "".join(f"{chr(first)}-{chr(last)}" for first, last in ends)
+
+
 #: Letters Unicode has with their dot as one character too, by that character.
 _DOTTED: Final = {
-    "\u0958": "\u0915",
-    "\u0959": "\u0916",
-    "\u095a": "\u0917",
-    "\u095b": "\u091c",
-    "\u095c": "\u0921",
-    "\u095d": "\u0922",
-    "\u095e": "\u092b",
+    chr(0x0958 + n): chr(plain)
+    for n, plain in enumerate((0x0915, 0x0916, 0x0917, 0x091C, 0x0921, 0x0922, 0x092B))
 }
 _WITH_DOT: Final = {plain: dotted for dotted, plain in _DOTTED.items()}
-#: Each half nasal, with the letters it stands before when it is only another way of writing the
-#: dot above. "N" is used for its neighbours' as well.
+#: The stops of each row of the alphabet: k, c, retroflex t, t and p.
 _K, _C, _TT, _T, _P = (
-    "\u0915-\u0918",
-    "\u091a-\u091d",
-    "\u091f-\u0922",
-    "\u0924-\u0927",
-    "\u092a-\u092d",
+    (0x0915, 0x0918),
+    (0x091A, 0x091D),
+    (0x091F, 0x0922),
+    (0x0924, 0x0927),
+    (0x092A, 0x092D),
 )
-_HALF_NASALS: Final = (
-    f"\u0919{_VIRAMA}(?=[{_K}])"
-    f"|\u091e{_VIRAMA}(?=[{_C}])"
-    f"|\u0923{_VIRAMA}(?=[{_TT}])"
-    f"|\u0928{_VIRAMA}(?=[{_K}{_C}{_TT}{_T}{_P}\u0936-\u0938])"
-    f"|\u092e{_VIRAMA}(?=[{_P}])"
+_S: Final = (0x0936, 0x0938)
+#: Each nasal whose half form is only another way of writing the dot above, and the letters it is
+#: that before. The dental one is used for its neighbours' as well.
+_HALF_NASALS: Final = "|".join(
+    f"{chr(nasal)}{_VIRAMA}(?=[{_from_to(*before)}])"
+    for nasal, before in (
+        (0x0919, (_K,)),
+        (0x091E, (_C,)),
+        (0x0923, (_TT,)),
+        (0x0928, (_K, _C, _TT, _T, _P, _S)),
+        (0x092E, (_P,)),
+    )
 )
-_ANY_NASAL: Final = f"(?:[{_TILT}{_DOT}]|[\u0919\u091e\u0923\u0928\u092e]{_VIRAMA})"
-_INSIDE_A_WORD: Final = "(?<=[\u0904-\u094c\u0958-\u0961])"
+_NASALS: Final = "".join(map(chr, (0x0919, 0x091E, 0x0923, 0x0928, 0x092E)))
+_ANY_NASAL: Final = f"(?:[{_TILT}{_DOT}]|[{_NASALS}]{_VIRAMA})"
+_CONSONANTS: Final = _from_to((0x0915, 0x0939))
+_INSIDE_A_WORD: Final = f"(?<=[{_from_to((0x0904, 0x094C), (0x0958, 0x0961))}])"
 #: Vowels that are written alone or behind the glide inside a word, each with its glide form.
-_GLIDES: Final = (("\u090f", "\u092f\u0947"), ("\u0908", "\u092f\u0940"))
-_ANY: Final = re.compile("[\u0900-\u097f]")
+_GLIDES: Final = (
+    (chr(0x090F), chr(0x092F) + chr(0x0947)),
+    (chr(0x0908), chr(0x092F) + chr(0x0940)),
+)
+_ANY: Final = re.compile(f"[{_from_to((0x0900, 0x097F))}]")
 
 _PIECE: Final = re.compile(
-    rf"(?P<nasal>{_HALF_NASALS}|[{_TILT}{_DOT}](?=[\u0915-\u0939]))"
+    rf"(?P<nasal>{_HALF_NASALS}|[{_TILT}{_DOT}](?=[{_CONSONANTS}]))"
     rf"|(?P<alone>[{_TILT}{_DOT}])"
     rf"|(?P<letter>[{''.join(_WITH_DOT)}])(?:{_NUKTA}\??)?"
     + "".join(

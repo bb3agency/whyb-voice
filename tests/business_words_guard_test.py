@@ -101,11 +101,6 @@ _INDIC = (
 
 #: {file: (strings with Indian-language letters, why)}.
 INDIC_ALLOWED: dict[str, tuple[int, str]] = {
-    "apps/workers/call_sim/scorecard.py": (
-        1,
-        "a detector: the units after a digit run that make it an amount, so the call "
-        "simulator's scorecard does not read an amount as a code to say digit by digit",
-    ),
     "apps/api/crm/find.py": (
         97,
         "a detector: each Telugu and Hindi letter and the Latin letter it reads as, so Find and "
