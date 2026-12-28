@@ -183,7 +183,7 @@ def test_the_hot_lead_email_masks_the_number_it_was_given() -> None:
     ).text
     assert NATIONAL not in body, body
     assert f"+91{NATIONAL}" not in body, body
-    assert LAST_TWO in body, body
+    assert f"\nNumber ending {NATIONAL[-2:]}\n" in body, body
     # The way out of the mask, and the reason the mask is affordable: one tap to the
     # screen D-436 unmasked, where a role check stands behind the reader.
     assert f"/c/sri-clinic/leads/{LEAD_ID}" in body, body
