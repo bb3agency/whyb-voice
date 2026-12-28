@@ -22,6 +22,7 @@ from apps.api.billing.service import read_entry_by_ref, record_usage_from_lots
 from apps.api.db.session import get_engine, tenant_session
 from scripts.reconcile_credit_ledger import LEDGER_UNIQUE_INDEX_CUTOFF
 from sqlalchemy import event, text
+from tests.call_log_page_test import _ledger_history
 from tests.conftest import create_org_with_receptionist
 
 KEY = "ux_credit_ledger_tenant_reason_ref"
@@ -95,6 +96,7 @@ async def test_every_lookup_reads_the_key() -> None:
     tenant_id = await _tenant()
     ref = str(uuid.uuid4())
     await _debit(tenant_id, ref, before_cutoff=False)
+    await _ledger_history(tenant_id)
     captured: list[tuple[str, Any]] = []
 
     def capture(_c: Any, _cur: Any, statement: str, params: Any, *_rest: Any) -> None:
