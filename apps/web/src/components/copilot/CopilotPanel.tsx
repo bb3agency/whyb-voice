@@ -60,7 +60,9 @@ import { RunHeader } from "./RunHeader";
 import { RunTimeline } from "./RunTimeline";
 import { useLiveRunView } from "./useLiveRunView";
 import { panelFrame, type PanelPlacement } from "./panelFrame";
+import { SpeakButton, SpeakProblem, SpeakStatus } from "./SpeakControls";
 import { useSheetFit } from "./useSheetFit";
+import { useSpeech } from "./useSpeech";
 import { usePageFit } from "./usePageFit";
 import {
   AttachButton,
@@ -198,11 +200,15 @@ export function CopilotPanel({
   // the API before Ask; Ask waits while any is still on its way.
   const tray = useAttachmentTray(session, realm, conversation.uploadsAvailable);
   const [dropping, setDropping] = useState(false);
+  // SPEAKING (D-1319): the words land in the box as if typed, and Ask waits while any are still
+  // on their way, as it does for a file.
+  const askBox = useRef<HTMLTextAreaElement>(null);
+  const speech = useSpeech({ session, realm, hidden, box: askBox, value: question, onChange: typed });
   // A message past the server's limit is never sent and never cut: Send waits, and the line
   // under the box says by how much (`questionLimit.ts`).
   const questionChars = questionLength(question);
   const overBy = questionOverBy(question);
-  const canAsk = (question.trim() !== "" || tray.ready > 0) && !tray.busy && overBy === 0;
+  const canAsk = (question.trim() !== "" || tray.ready > 0) && !tray.busy && overBy === 0 && speech.state === "idle";
   // Every way of sending goes through here, so a tapped chip carries the files in the tray
   // and clears a ceiling notice exactly as typing and pressing Ask does.
   const askWith = (words: string) => {
@@ -226,6 +232,8 @@ export function CopilotPanel({
   }, [refused, draftKey]);
   const send = () => {
     if (!canAsk || conversation.asking) return;
+    // A piece that could not be written down is answered by asking without it.
+    speech.drop();
     askWith(question);
     typed("");
   };
@@ -258,7 +266,7 @@ export function CopilotPanel({
   // only fires for keys pressed inside its own tree. Same reason `useFocusTrap` puts its
   // listener there; this file cannot borrow the hook itself (see the header).
   const asking = conversation.asking;
-  const holding = asking || tray.items.length > 0;
+  const holding = asking || tray.items.length > 0 || speech.holding;
   useEffect(() => onHoldingChange?.(holding), [holding, onHoldingChange]);
 
   useEffect(() => {
@@ -1093,6 +1101,7 @@ export function CopilotPanel({
           }`}
         >
         <textarea
+          ref={askBox}
           id={inputId}
           rows={2}
           value={question}
@@ -1111,7 +1120,9 @@ export function CopilotPanel({
               // (the button below reads Stop while an answer is in flight) whose whole
               // point is that it KEEPS what arrived.
               if (conversation.asking) return;
-              send();
+              // Still speaking: Enter ends that, and the words come first.
+              if (speech.state === "listening") speech.press();
+              else send();
             }
           }}
           // A PASTED PICTURE OR FILE is attached; pasted text is left to the textarea.
@@ -1140,6 +1151,7 @@ export function CopilotPanel({
               : `${formatCount(questionChars)} of ${formatCount(MAX_QUESTION_CHARS)} characters`}
           </p>
         )}
+        {conversation.speechAvailable && <SpeakProblem speech={speech} />}
         <div className="flex items-center justify-between gap-3 pt-1">
           <div className="flex min-w-0 items-center gap-1">
             <AttachButton onFiles={tray.add} disabled={conversation.asking} available={tray.available} />
@@ -1148,6 +1160,13 @@ export function CopilotPanel({
               <p className="hidden px-1 text-meta text-ink-faint sm:block">Waiting for files to finish…</p>
             ) : null}
           </div>
+          <div className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-2">
+          {conversation.speechAvailable && (
+            <>
+              <SpeakStatus speech={speech} />
+              <SpeakButton speech={speech} onTypeInstead={() => askBox.current?.focus()} />
+            </>
+          )}
           {/* ONE CONTROL, TWO JOBS, and it is never disabled while an answer is arriving.
               It used to read "Asking…" and be dead, which left a person watching a long
               answer with nothing to press — so the only way out was to type over it and
@@ -1172,6 +1191,7 @@ export function CopilotPanel({
               Ask
             </button>
           )}
+          </div>
         </div>
         </div>
       </form>

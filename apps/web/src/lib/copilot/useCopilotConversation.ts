@@ -293,6 +293,8 @@ export interface CopilotConversation {
    * has been read, `undefined` before. The panel offers attaching only on `true`.
    */
   uploadsAvailable: boolean | undefined;
+  /** Whether the ask box has a microphone (D-1319); false until the server has said so. */
+  speechAvailable: boolean;
   /**
    * Whether Pip is on for this account (D-788): the server's answer once the stored
    * conversation has been read, `undefined` before, `null` when it did not say.
@@ -600,6 +602,7 @@ export function useCopilotConversation(
       queries.setQueryData<StoredConversation>(conversationKey(session.orgSlug, realm), (current) => ({
         ...EMPTY_CONVERSATION,
         uploadsAvailable: current?.uploadsAvailable ?? false,
+        speechAvailable: current?.speechAvailable ?? false,
         consent: current?.consent ?? null,
       }));
     }
@@ -1007,6 +1010,7 @@ export function useCopilotConversation(
     reloadHistory: () => void stored.refetch(),
     answeringElsewhere: stored.data?.answering === true && !asking && !settling,
     uploadsAvailable: stored.data?.uploadsAvailable,
+    speechAvailable: stored.data?.speechAvailable ?? false,
     consent: stored.data?.consent,
     ask,
     retry,
