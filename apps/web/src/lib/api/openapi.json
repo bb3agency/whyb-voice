@@ -25022,6 +25022,11 @@
             "title": "Has More",
             "type": "boolean"
           },
+          "speech_available": {
+            "default": false,
+            "title": "Speech Available",
+            "type": "boolean"
+          },
           "turns": {
             "default": [],
             "items": {
@@ -26450,6 +26455,21 @@
           "detail"
         ],
         "title": "CopilotSetResult",
+        "type": "object"
+      },
+      "CopilotSpeechOut": {
+        "additionalProperties": false,
+        "description": "`POST /v1/copilot/speech` \u2014 the words in one piece of speech, for the ask box.",
+        "properties": {
+          "words": {
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "words"
+        ],
+        "title": "CopilotSpeechOut",
         "type": "object"
       },
       "CopilotStopOut": {
@@ -96804,6 +96824,87 @@
         "x-whyb-permission": "copilot:admin"
       }
     },
+    "/v1/admin/copilot/speech": {
+      "post": {
+        "description": "Turn one piece of speech into words for Pip's ask box. The body IS the recording,\nwith `Content-Type` set to the type the browser recorded (`audio/webm`, `audio/mp4` or\n`audio/ogg`); at most 30 seconds and 1 MB. Record something longer as several pieces.\n\n`words` is empty when nothing was said. Nothing is asked of Pip: the person reads\nthe words, corrects them and sends them with the ask. The sound is not stored.\n\n`copilot_speech_busy` (503) is worth another try with the same recording;\n`copilot_speech_unreadable` is not. `copilot_speech_off` (503) while speaking is not switched\non for this console, which the conversation read says beforehand in `speech_available`.",
+        "operationId": "hear_operator_v1_admin_copilot_speech_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Content-Type",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "title": "Content-Type",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Content-Length",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Content-Length"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "audio/mp4": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "audio/ogg": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "audio/webm": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopilotSpeechOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Say something to Pip (admin console)",
+        "tags": [
+          "admin-copilot"
+        ],
+        "x-whyb-permission": "copilot:admin"
+      }
+    },
     "/v1/admin/copilot/turns/{turn_id}/vote": {
       "put": {
         "description": "`copilot/routes.vote_copilot_answer` for the operator's own answers (D-937).\n\nIt writes an audit row, for the invariant `clear_admin_copilot_conversation` states:\nevery admin-realm mutation does. The vote and the reason word only, never the note.",
@@ -124894,6 +124995,87 @@
           }
         },
         "summary": "Stop an answer that is still running",
+        "tags": [
+          "copilot"
+        ],
+        "x-whyb-permission": "copilot:use"
+      }
+    },
+    "/v1/copilot/speech": {
+      "post": {
+        "description": "Turn one piece of speech into words for Pip's ask box. The body IS the recording,\nwith `Content-Type` set to the type the browser recorded (`audio/webm`, `audio/mp4` or\n`audio/ogg`); at most 30 seconds and 1 MB. Record something longer as several pieces.\n\n`words` is empty when nothing was said. Nothing is asked of Pip: the person reads\nthe words, corrects them and sends them with the ask. The sound is not stored.\n\n`copilot_speech_busy` (503) is worth another try with the same recording;\n`copilot_speech_unreadable` is not. `copilot_speech_off` (503) while speaking is not switched\non for this console, which the conversation read says beforehand in `speech_available`.",
+        "operationId": "hear_client_v1_copilot_speech_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Content-Type",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "title": "Content-Type",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Content-Length",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Content-Length"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "audio/mp4": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "audio/ogg": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "audio/webm": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopilotSpeechOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Say something to Pip \u2014 one recording in, its words out",
         "tags": [
           "copilot"
         ],

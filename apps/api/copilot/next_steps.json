@@ -36,6 +36,7 @@
   "delivery_diagnose": [{ "ask": "Send the failed ones again", "needs": "org:manage" }, { "ask": "How many did not arrive?" }, { "open": "Integrations" }],
   "knowledge_diagnose": [{ "ask": "Fix this for me", "needs": "kb:write" }, { "ask": "Which calls did this affect?", "needs": "calls:read" }, { "open": "Knowledge" }],
   "report_chart": [{ "ask": "Show it for each agent" }, { "ask": "Pin this to my dashboard" }, { "open": "Performance" }],
+  "data_query": [{ "ask": "Compare it with the time before" }, { "ask": "Pin this to my dashboard" }, { "open": "Performance" }],
   "script_promo_check": [{ "ask": "Rewrite the lines that are offers", "needs": "leads:dispatch" }, { "open": "Campaigns" }],
   "follow_ups_list": [{ "ask": "Which leads are in them now?" }, { "ask": "Set up a new Follow-up", "needs": "leads:dispatch" }, { "open": "Follow-ups" }],
   "follow_up_read": [{ "ask": "Which leads are in it now?" }, { "ask": "Change one of its steps", "needs": "leads:dispatch" }, { "open": "Follow-ups" }],

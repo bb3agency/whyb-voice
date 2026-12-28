@@ -17,6 +17,7 @@
   "answer": "Pip answers questions about your account and does jobs when you ask. It can do only what your own role allows.",
   "steps": [
     "It finds things: leads, calls, what callers said, campaigns, credit and what needs attention.",
+    "It counts and compares your numbers, by hour, day, campaign or agent, and shows a chart.",
     "It explains why something is not working, and opens the right screen for you.",
     "It writes and changes: agents, scripts, campaigns, Follow-ups and what your agents know.",
     "It does jobs on your leads: change a stage, give a lead to a teammate, book a call-back.",
@@ -28,7 +29,7 @@
   ],
   "notes": [
     "Press Ask Pip at the top of any screen, or Pip in the bar at the bottom on a phone. Type in your own words and press [[Ask]].",
-    "Small changes that can be undone are made at once. For calls, spending and bigger changes, Pip shows you first and waits for your yes.",
+    "Small changes that can be undone are made at once. For calls, spending and bigger changes, Pip shows you first and waits for your yes. Several changes can be on one card.",
     "To clear the conversation, press [[Start again]]. What Pip already changed stays."
   ],
   "screen": "/c/{slug}/assistant",

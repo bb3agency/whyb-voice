@@ -1349,6 +1349,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/copilot/speech": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say something to Pip (admin console)
+         * @description Turn one piece of speech into words for Pip's ask box. The body IS the recording,
+         *     with `Content-Type` set to the type the browser recorded (`audio/webm`, `audio/mp4` or
+         *     `audio/ogg`); at most 30 seconds and 1 MB. Record something longer as several pieces.
+         *
+         *     `words` is empty when nothing was said. Nothing is asked of Pip: the person reads
+         *     the words, corrects them and sends them with the ask. The sound is not stored.
+         *
+         *     `copilot_speech_busy` (503) is worth another try with the same recording;
+         *     `copilot_speech_unreadable` is not. `copilot_speech_off` (503) while speaking is not switched
+         *     on for this console, which the conversation read says beforehand in `speech_available`.
+         */
+        post: operations["hear_operator_v1_admin_copilot_speech_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/copilot/turns/{turn_id}/vote": {
         parameters: {
             query?: never;
@@ -11536,6 +11565,35 @@ export interface paths {
          *     stopped, so the route tells nobody anything about a run. Idempotent.
          */
         post: operations["stop_copilot_run_v1_copilot_runs__run_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/copilot/speech": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say something to Pip — one recording in, its words out
+         * @description Turn one piece of speech into words for Pip's ask box. The body IS the recording,
+         *     with `Content-Type` set to the type the browser recorded (`audio/webm`, `audio/mp4` or
+         *     `audio/ogg`); at most 30 seconds and 1 MB. Record something longer as several pieces.
+         *
+         *     `words` is empty when nothing was said. Nothing is asked of Pip: the person reads
+         *     the words, corrects them and sends them with the ask. The sound is not stored.
+         *
+         *     `copilot_speech_busy` (503) is worth another try with the same recording;
+         *     `copilot_speech_unreadable` is not. `copilot_speech_off` (503) while speaking is not switched
+         *     on for this console, which the conversation read says beforehand in `speech_available`.
+         */
+        post: operations["hear_client_v1_copilot_speech_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -28060,6 +28118,11 @@ export interface components {
              */
             has_more: boolean;
             /**
+             * Speech Available
+             * @default false
+             */
+            speech_available: boolean;
+            /**
              * Turns
              * @default []
              */
@@ -28615,6 +28678,14 @@ export interface components {
              * @enum {string}
              */
             status: "done" | "failed" | "skipped" | "already";
+        };
+        /**
+         * CopilotSpeechOut
+         * @description `POST /v1/copilot/speech` — the words in one piece of speech, for the ask box.
+         */
+        CopilotSpeechOut: {
+            /** Words */
+            words: string;
         };
         /**
          * CopilotStopOut
@@ -54868,6 +54939,44 @@ export interface operations {
             };
         };
     };
+    hear_operator_v1_admin_copilot_speech_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Content-Type": string;
+                "Content-Length"?: number | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "audio/mp4": string;
+                "audio/ogg": string;
+                "audio/webm": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopilotSpeechOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     vote_admin_copilot_answer_v1_admin_copilot_turns__turn_id__vote_put: {
         parameters: {
             query?: never;
@@ -73735,6 +73844,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CopilotStopOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    hear_client_v1_copilot_speech_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Content-Type": string;
+                "Content-Length"?: number | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "audio/mp4": string;
+                "audio/ogg": string;
+                "audio/webm": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopilotSpeechOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
