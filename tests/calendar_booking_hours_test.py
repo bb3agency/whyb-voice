@@ -178,11 +178,15 @@ def test_times_are_said_in_english_until_the_language_is_written() -> None:
     english = spoken_time(at)
     assert english == "Tuesday 13 October, 4:00 PM"
     assert spoken_time(at, "te-IN") == "మంగళవారం, అక్టోబర్ థర్టీన్, సాయంత్రం నాలుగు గంటలకి"
-    assert spoken_time(at, "hi-IN") == english
+    assert spoken_time(at, "hi-IN") == "मंगलवार, तेरह अक्टूबर, शाम चार बजे"
+    assert spoken_time(at, "mr-IN") == english
     assert spoken_time(at, None) == english
     assert spoken_time(_ist(13, 0, 5)) == "Tuesday 13 October, 12:05 AM"
     config = _config(opens="09:00", closes="18:00")
     assert booking_hours_text(config, "te-IN") == booking_hours_text(config)
+    assert booking_hours_text(config, "hi-IN") == "हर दिन, सुबह नौ बजे से शाम छह बजे तक"
+    two_days = _config(opens="09:00", closes="18:00", open_days=[1, 6])
+    assert booking_hours_text(two_days, "hi-IN") == ("सोमवार, शनिवार को, सुबह नौ बजे से शाम छह बजे तक")
 
 
 def test_every_language_row_is_either_complete_or_marked_missing() -> None:
@@ -192,10 +196,9 @@ def test_every_language_row_is_either_complete_or_marked_missing() -> None:
     for tag, row in raw.items():
         block = row.get("spoken_dates")
         assert isinstance(block, dict), tag
-        if tag == spoken_style.SPOKEN_DATES_FALLBACK:
+        if not block.get("missing"):
             assert spoken_style._spoken_dates_of(block) is not None
-        else:
-            assert block.get("missing"), tag
+    assert not raw[spoken_style.SPOKEN_DATES_FALLBACK]["spoken_dates"].get("missing")
 
 
 def test_the_english_templates_take_exactly_their_fields() -> None:

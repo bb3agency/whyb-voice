@@ -3,19 +3,17 @@
   "entries": {
     "handover": {
       "said_when": "The caller is being put through to a person.",
-      "use": "What the caller hears while a handover to a person is placed (the engine's hand-over line). Written in the language's own letters (D-745): a line in Latin letters is read as English, so the Telugu and Hindi drafts are NOT used, and those callers hear the English line until a line in their own letters is written here.",
+      "use": "What the caller hears while a handover to a person is placed (the engine's hand-over line). Written in the language's own letters (D-745): a line in Latin letters is read as English.",
       "review": "needs_native_review",
       "reviewed_by": null,
       "by_language": {
         "en-IN": "Alright, I am putting you through to someone from our team now. Please hold.",
+        "te-IN": "సరే అండి, ఇప్పుడు మా టీమ్ తో కనెక్ట్ చేస్తున్నాను. ఒక్క నిమిషం లైన్ లో ఉండండి.",
+        "hi-IN": "ठीक है जी, अभी आपको हमारी टीम से कनेक्ट करते हैं। एक मिनट लाइन पर रहिए।",
         "ta-IN": "சரி, இப்போது உங்களை எங்கள் team-ல ஒருத்தர்கிட்ட connect பண்றேன். கொஞ்சம் wait பண்ணுங்க.",
         "kn-IN": "ಸರಿ, ಈಗ ನಿಮ್ಮನ್ನು ನಮ್ಮ team ನಲ್ಲಿ ಒಬ್ಬರಿಗೆ connect ಮಾಡ್ತಿದ್ದೀನಿ. ಸ್ವಲ್ಪ wait ಮಾಡಿ.",
         "ml-IN": "ശരി, ഇപ്പോൾ നിങ്ങളെ ഞങ്ങളുടെ team-ലെ ഒരാളുമായി connect ചെയ്യുന്നു. കുറച്ച് wait ചെയ്യണേ.",
         "mr-IN": "ठीक आहे, आता मी तुम्हाला आमच्या team मधल्या एकाशी connect करत आहे. थोडा वेळ wait करा."
-      },
-      "drafts": {
-        "te-IN": "Sare, nenu ippudu maa team lo okarini kaluputunnanu. Konchem wait cheyandi.",
-        "hi-IN": "Theek hai, main aapko hamari team se jod raha hoon. Kripya thoda intezaar karein."
       }
     },
     "whisper": {
@@ -42,10 +40,10 @@
       "reviewed_by": null,
       "by_language": {
         "te-IN": "కనిపించిందా అండి?",
+        "hi-IN": "दिख गया जी?",
         "en-IN": "Can you see it?"
       },
       "drafts": {
-        "hi-IN": "दिख गया जी?",
         "ta-IN": "தெரிகிறதா?",
         "kn-IN": "ಕಾಣಿಸ್ತಾ?",
         "ml-IN": "കാണുന്നുണ്ടോ?",
@@ -80,7 +78,8 @@
       "review": "needs_native_review",
       "reviewed_by": null,
       "by_language": {
-        "te-IN": "line లో ఉన్నారా అండి?"
+        "te-IN": "line లో ఉన్నారా అండి?",
+        "hi-IN": "आप लाइन पर हैं जी?"
       }
     },
     "disclosure.ai": {
@@ -226,7 +225,7 @@
       "reviewed_by": null,
       "by_language": {
         "en": "Your booking with {{1}} is confirmed for {{2}}. To change it, please call {{3}}. Thank you.",
-        "hi": "नमस्ते, {{1}} के साथ आपकी बुकिंग {{2}} के लिए पक्की हो गई है। बदलाव के लिए कृपया {{3}} पर कॉल करें। धन्यवाद।",
+        "hi": "नमस्ते, {{1}} में आपकी बुकिंग {{2}} के लिए कन्फर्म है। बदलनी हो तो {{3}} पर कॉल कीजिए। थैंक यू।",
         "te": "నమస్కారం, {{1}} తో మీ బుకింగ్ {{2}} కి ఖరారైంది. మార్చుకోవాలంటే దయచేసి {{3}} కి కాల్ చేయండి. ధన్యవాదాలు."
       }
     },
@@ -236,7 +235,7 @@
       "reviewed_by": null,
       "by_language": {
         "en": "As you asked on your call with {{1}}, here are the details: {{2}}. For anything else, please call {{3}}. Thank you.",
-        "hi": "नमस्ते, {{1}} के साथ आपकी कॉल पर आपने जो जानकारी माँगी थी, वह यह है: {{2}}। और कुछ जानना हो तो कृपया {{3}} पर कॉल करें। धन्यवाद।",
+        "hi": "नमस्ते, {{1}} से कॉल पर आपने जो डिटेल्स माँगी थीं, वो ये हैं: {{2}}। और कुछ पूछना हो तो {{3}} पर कॉल कीजिए। थैंक यू।",
         "te": "నమస్కారం, {{1}} తో మీ కాల్‌లో మీరు అడిగిన వివరాలు ఇవి: {{2}}. ఇంకేమైనా కావాలంటే దయచేసి {{3}} కి కాల్ చేయండి. ధన్యవాదాలు."
       }
     },
@@ -246,7 +245,7 @@
       "reviewed_by": null,
       "by_language": {
         "en": "Here is the payment link you asked for, for {{1}}. Amount: Rs {{2}}. Pay here: {{3}} Thank you.",
-        "hi": "नमस्ते, आपने {{1}} के लिए जो भुगतान लिंक माँगा था, वह यह है। राशि: ₹{{2}}। यहाँ भुगतान करें: {{3}} धन्यवाद।",
+        "hi": "नमस्ते, आपने {{1}} के लिए जो पेमेंट लिंक माँगा था, वो ये है। अमाउंट: ₹{{2}}। यहाँ पेमेंट कीजिए: {{3}} थैंक यू।",
         "te": "నమస్కారం, మీరు {{1}} కోసం అడిగిన చెల్లింపు లింక్ ఇది. మొత్తం: ₹{{2}}. ఇక్కడ చెల్లించండి: {{3}} ధన్యవాదాలు."
       }
     },
@@ -256,7 +255,7 @@
       "reviewed_by": null,
       "by_language": {
         "en": "This is {{1}}. We will call you back at {{2}}. If that time no longer suits you, please call {{3}}. Thank you.",
-        "hi": "नमस्ते, {{1}} की ओर से हम आपको {{2}} पर वापस कॉल करेंगे। अगर यह समय ठीक न हो तो कृपया {{3}} पर कॉल करें। धन्यवाद।",
+        "hi": "नमस्ते, {{1}} से हम आपको {{2}} पर कॉल करेंगे। ये टाइम ठीक न हो तो {{3}} पर कॉल कीजिए। थैंक यू।",
         "te": "నమస్కారం, {{1}} నుండి మేము మీకు {{2}} కి తిరిగి కాల్ చేస్తాము. ఆ సమయం మీకు అనుకూలం కాకపోతే దయచేసి {{3}} కి కాల్ చేయండి. ధన్యవాదాలు."
       }
     },
@@ -266,7 +265,7 @@
       "reviewed_by": null,
       "by_language": {
         "en": "This is {{1}}. We tried to call you but could not reach you. Please call us back when it suits you. Thank you.",
-        "hi": "नमस्ते, {{1}} की ओर से हमने आपको कॉल किया था, लेकिन बात नहीं हो पाई। जब आपको सुविधा हो, कृपया हमें वापस कॉल करें। धन्यवाद।"
+        "hi": "नमस्ते, {{1}} से हमने आपको कॉल किया था, बात नहीं हो पाई। जब टाइम हो, हमें कॉल कीजिए। थैंक यू।"
       }
     },
     "whatsapp.save_number": {
@@ -275,7 +274,7 @@
       "reviewed_by": null,
       "by_language": {
         "en": "As you arranged with {{1}}, our next call to you will come from {{2}}. Please save this number so you know it is us. Thank you.",
-        "hi": "नमस्ते, {{1}} के साथ आपकी बात के अनुसार, हमारी अगली कॉल {{2}} से आएगी। कृपया यह नंबर सेव कर लें, ताकि आप हमें पहचान सकें। धन्यवाद।"
+        "hi": "नमस्ते, {{1}} से आपकी अगली कॉल {{2}} से आएगी। ये नंबर सेव कर लीजिए। थैंक यू।"
       }
     },
     "practice.probe.ai": {

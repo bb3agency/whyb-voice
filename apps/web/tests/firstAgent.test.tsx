@@ -650,13 +650,14 @@ describe("meet your agent", () => {
     expect(await screen.findByRole("heading", { name: "Name your agent" })).toBeTruthy();
     expect((screen.getByRole("combobox", { name: "Speaks first in" }) as HTMLSelectElement).value).toBe("hi-IN");
     expect(screen.getByText("Step 2 of 3 ·", { exact: false })).toBeTruthy();
-    table["/v1/agents"] = [agent({ language_primary: "hi-IN", reply_languages: ["hi-IN", "te-IN", "en-IN"] })];
+    table["/v1/agents"] = [agent({ language_primary: "hi-IN", reply_languages: ["hi-IN", "en-IN"] })];
     table["/v1/first-run"] = named;
     fireEvent.click(screen.getByRole("button", { name: /Choose its voice/ }));
     await waitFor(() => expect(calls.some((call) => call.method === "POST" && call.path === "/v1/first-run/work")).toBe(true));
     expect(JSON.parse(calls.find((call) => call.path === "/v1/first-run/work")?.body ?? "{}")).toEqual({ job: "answer_calls" });
     expect(JSON.parse(calls.find((call) => call.path === "/v1/first-run/agent")?.body ?? "{}")).toMatchObject({
       language_primary: "hi-IN",
+      languages_extra: ["en-IN"],
     });
     await waitFor(() => expect(readCardPick("acme").job).toBeNull());
     table["/v1/first-run"] = drafted;

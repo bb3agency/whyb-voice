@@ -142,11 +142,13 @@ def romanised(word: str) -> str:
 def _folded(latin: str) -> str:
     """Spellings of one sound written one way, so "phone", "fone" and the romanised
     Telugu "fon" compare equal: ph is f, a "c" that is not "ch" is k, q is k, x is ks, z is
-    j, w is v, and an English word's silent final "e" goes."""
+    j, w is v, a "ya" that only closes the vowel before it is an "i" (Hindi writes "Android" and
+    "Jaipur" with one), and an English word's silent final "e" goes."""
     out = latin.lower()
     out = out.replace("ph", "f").replace("ck", "k")
     out = re.sub(r"c(?!h)", "k", out)
     out = out.replace("q", "k").replace("x", "ks").replace("z", "j").replace("w", "v")
+    out = re.sub(r"(?<=[aeou])ya(?=[^aeiou])", "i", out)
     out = re.sub(r"(?<=[^aeiou])e$", "", out) if len(out) > 3 else out
     return re.sub(r"[^a-z]", "", out)
 

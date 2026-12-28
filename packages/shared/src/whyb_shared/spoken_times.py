@@ -14,7 +14,8 @@ that needs one he has not given stays in figures ("2:50 PM", `spoken_numbers`). 
 - `hour`, `half_past`, `quarter_past`, `quarter_to`, `other`: how each is put together, from
   `{part}`, `{hour}`, `{whole}`, `{half}`, `{next_hour}` and `{minute}`. One of the middle three
   that is left out is said as `other`. Each has two forms: `at` ("at two
-  ten") and `told` ("it is two ten").
+  ten") and `told` ("it is two ten"). A third, `joined`, is for a language whose time changes in
+  front of one of `joined_words`; without it the other two stand there as they are.
 - `at_words`: what stands after a time in figures when something happens AT it. The `at` form takes
   its place. `at_words_of_an_hour`: those of them that also say "o'clock".
 An empty word is one still to come.
@@ -28,6 +29,7 @@ from __future__ import annotations
 
 import re
 import string
+import unicodedata
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date
@@ -60,6 +62,13 @@ _TIME: Final = (
     r"(?<![\w.,/:₹])(?<![\dmM][-\u2013])(?P<hour>1[0-2]|[1-9])(?::(?P<minute>[0-5]\d))?(?![\d:])"
     r"(?:\s*(?P<half>[ap])(?:\.\s?m\.|m(?![A-Za-z])))?(?![-\u2013]\d)"
 )
+#: A vowel sign or another mark written on the letter before it, in any script of India. It is no
+#: letter to `re`, so without it a short word "ends" in the middle of a longer one.
+_VOWEL_SIGN: Final = (
+    "["
+    + "".join(ch for ch in map(chr, range(0x0900, 0x0D80)) if unicodedata.category(ch)[0] == "M")
+    + "]"
+)
 #: How many words from a time may already say the part of the day.
 _NEAR_WORDS: Final = 2
 #: The first of the characters a held part of the day is written as (`hold`): private use.
@@ -82,7 +91,8 @@ def problems(block: Mapping[str, Any]) -> list[str]:
         if pattern is None and name not in _NEEDED:
             continue
         forms = pattern if isinstance(pattern, Mapping) else {}
-        if set(forms) != {"at", "told"} or any(_fields(str(f)) - fields for f in forms.values()):
+        written = {field for form in forms.values() for field in _fields(str(form))}
+        if set(forms) - {"joined"} != {"at", "told"} or written - fields:
             found.append(f"`{name}` needs `at` and `told`, of {', '.join(sorted(fields))}.")
     return found
 
@@ -133,7 +143,8 @@ class SpokenTimes:
             "next_hour": hours[(place + 1) % 12],
             "minute": (minutes[minute - 1] if minutes else self.in_words(minute)) if minute else "",
         }
-        pattern = str(block[name]["at" if at else "told"])
+        forms = block[name]
+        pattern = str(forms["joined" if joined and "joined" in forms else "at" if at else "told"])
         if not pattern or not all(words[field] for field in _fields(pattern) - {"part"}):
             return None
         return " ".join(pattern.format(part=part, **words).split())
@@ -154,7 +165,7 @@ class SpokenTimes:
         shows which half it is in and no word beside it does. A "4" with nothing to say it is a time
         is left."""
         at_words = _any_of(self.block.get("at_words") or []) or "(?!)"
-        after = rf"(?:\s*(?P<at>{at_words})(?![^\W\d_]))?"
+        after = rf"(?:\s*(?P<at>{at_words})(?![^\W\d_]|{_VOWEL_SIGN}))?"
         parts = (*self._parts, *also_parts)
 
         def said(found: re.Match[str]) -> str:

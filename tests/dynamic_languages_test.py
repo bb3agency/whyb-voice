@@ -23,7 +23,6 @@ from apps.api.agents.languages import (
     client_language_tags,
     default_extra_languages,
     default_primary_language,
-    default_reply_languages,
     platform_default_language,
 )
 from apps.api.agents.starters import starter_opening
@@ -72,9 +71,8 @@ def test_the_default_changes_nothing_for_an_existing_account() -> None:
     assert client_language_tags() == offered_language_tags()
     assert platform_default_language() == "te-IN"
     assert default_primary_language(None) == "te-IN"
-    assert default_reply_languages() == ("te-IN", "en-IN")
     assert default_extra_languages("te-IN") == ["en-IN"]
-    assert default_extra_languages("hi-IN") == ["te-IN", "en-IN"]
+    assert default_extra_languages("hi-IN") == ["en-IN"]
 
 
 def test_a_new_starting_language_leads_every_list_and_every_new_agent(

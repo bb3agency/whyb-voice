@@ -216,7 +216,7 @@ def test_the_extra_ai_block_is_a_console_setting(monkeypatch: pytest.MonkeyPatch
 
 
 def test_can_you_see_it_is_only_the_founders() -> None:
-    assert set(spoken_lines.drafts("still_there")) == {"hi-IN", "ta-IN", "kn-IN", "ml-IN", "mr-IN"}
+    assert set(spoken_lines.drafts("still_there")) == {"ta-IN", "kn-IN", "ml-IN", "mr-IN"}
     for language in spoken_lines.drafts("still_there"):
         assert give_callers_time.nudge_phrase_for(language, caller_has_screen=True) == ""
 

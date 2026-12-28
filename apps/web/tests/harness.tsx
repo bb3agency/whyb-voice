@@ -689,7 +689,7 @@ export const DEFAULT_AGENT_LANGUAGES = {
   languages: (
     [
       ["te-IN", ["en-IN"]],
-      ["hi-IN", ["te-IN", "en-IN"]],
+      ["hi-IN", ["en-IN"]],
       ["en-IN", ["te-IN"]],
     ] as const
   ).map(([tag, extra]) => ({ tag, name: LANGUAGE_NAMES[tag], default_extra: [...extra] })),

@@ -189,12 +189,15 @@ const PERSON_HEADERS = new Set([
   "full name",
   "person",
   "person name",
+  ...HEADERS.person,
 ]);
 /** Words that make a "… name" header name something other than the person called: a place,
  *  a business or a thing, or a relative ("Father name"). Such a column is kept as a variable
  *  unless no other header could be the name. */
-const NOT_THE_PERSON =
-  /\b(village|town|city|area|place|location|locality|district|mandal|taluk|state|street|road|colony|business|shop|store|company|firm|brand|branch|office|school|college|hospital|clinic|product|item|crop|project|plan|scheme|course|father|mother|husband|wife|spouse|guardian|son|daughter|nominee|reference|referred)\b/;
+const NOT_THE_PERSON = headed(
+  String.raw`\b(village|town|city|area|place|location|locality|district|mandal|taluk|state|street|road|colony|business|shop|store|company|firm|brand|branch|office|school|college|hospital|clinic|product|item|crop|project|plan|scheme|course|father|mother|husband|wife|spouse|guardian|son|daughter|nominee|reference|referred)\b`,
+  ...HEADERS.notThePerson,
+);
 
 /** Lower case, separators as single spaces, so "Customer_Name " reads "customer name". The
  *  server folds a saved column's header the same way (`crm/import_columns.fold`). */

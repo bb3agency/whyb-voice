@@ -36,7 +36,6 @@ what its words say, `corrected_moment_kind`); the owner reads the kind's own sen
 from __future__ import annotations
 
 import re
-import unicodedata
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final, Literal, Protocol
@@ -54,6 +53,7 @@ from whyb_shared.extraction import (
     whole_call_detail,
 )
 from whyb_shared.languages import LANGUAGES
+from whyb_shared.letters import one_spelling
 from whyb_shared.spoken_guard import reads_as_romanised
 from whyb_shared.turn_checks import names_an_hour
 
@@ -121,7 +121,7 @@ class Turn(Protocol):
 
 
 def _normalize(value: str) -> str:
-    return _WHITESPACE.sub(" ", value).strip().casefold()
+    return _WHITESPACE.sub(" ", one_spelling(value)).strip().casefold()
 
 
 def _precision(turn: Turn) -> MomentPrecision:
@@ -159,9 +159,9 @@ _IN_WORD_MARKS: Final = dict.fromkeys(map(ord, "\u200c\u200d\u00ad\u2060"))
 
 
 def content_words(text: str) -> set[str]:
-    """The words of `text` long enough to say what it is about, casefolded, composed (NFC)
-    and without in-word marks."""
-    plain = unicodedata.normalize("NFC", text.translate(_IN_WORD_MARKS)).casefold()
+    """The words of `text` long enough to say what it is about, casefolded, in one spelling
+    (`one_spelling`) and without in-word marks."""
+    plain = one_spelling(text.translate(_IN_WORD_MARKS)).casefold()
     return {
         token
         for token in _TOKEN_SPLIT.split(plain)
@@ -222,12 +222,18 @@ def said_on(value: Any, text: str) -> bool:
 
 def _language_names() -> dict[str, tuple[str, ...]]:
     """Each language's names, casefolded: English ("Telugu", "English" for "English
-    (India)") and its own ("తెలుగు")."""
+    (India)"), its own ("తెలుగు") and those in the other languages' letters, in one spelling."""
     out: dict[str, tuple[str, ...]] = {}
     for lang in LANGUAGES.values():
         english = lang.english_name.casefold()
         out[lang.id] = tuple(
-            dict.fromkeys((english, english.split("(")[0].strip(), lang.endonym.casefold()))
+            dict.fromkeys(
+                (
+                    english,
+                    english.split("(")[0].strip(),
+                    *(one_spelling(n).casefold() for n in (lang.endonym, *lang.also_called)),
+                )
+            )
         )
     return out
 
@@ -269,7 +275,7 @@ def stated_on(value: Any, text: str) -> bool:
     `said_on`."""
     langs = languages_named(value)
     if langs:
-        said = text.casefold()
+        said = one_spelling(text).casefold()
         return any(_names_in(n, said) for lang in langs for n in _LANGUAGE_NAMES[lang])
     return said_on(value, text)
 

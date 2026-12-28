@@ -10,8 +10,8 @@ What the settings change is only what a NEW first agent gets. An agent already m
 own name and voice, and nothing here republishes anything.
 
 The voice is a preference, not a promise. Whether one account can be given it depends on that
-account (Studio not open to it, its trial's Studio minutes used, a voice that does not speak
-its language), so `voice_pick.pick_voice` takes this and falls back to the ranked choice. A
+account (Studio not open to it, its trial's Studio minutes used, a voice whose own language is
+not its agent's), so `voice_pick.pick_voice` takes this and falls back to the ranked choice. A
 voice the admin later disables is not handed out: `read_default_agent` drops a voice that is no
 longer on the client picker's list.
 """

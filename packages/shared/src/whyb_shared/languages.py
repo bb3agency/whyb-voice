@@ -274,6 +274,8 @@ class Language:
     #: What a call in this language is commonly mixed with, as the extraction prompt
     #: names it; `None` for none on file, which reads as "English".
     code_mix: str | None = None
+    #: Its other names, in the letters of the languages we sell, for hearing a caller name it.
+    also_called: tuple[str, ...] = ()
 
     def support(self, vendor: SpeechVendor, leg: SpeechLeg) -> Support:
         """What we can honestly say about this vendor's leg for this language."""
@@ -356,6 +358,7 @@ def _row(entry: Mapping[str, Any], scripts: Mapping[str, Script]) -> Language:
         script=scripts[str(entry["script"])],
         codes=codes,
         code_mix=str(entry["code_mix"]) if entry.get("code_mix") else None,
+        also_called=tuple(map(str, entry.get("also_called", ()))),
     )
 
 

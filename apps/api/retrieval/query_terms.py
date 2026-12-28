@@ -51,6 +51,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from whyb_shared import call_words
+from whyb_shared.letters import one_spelling
 
 from apps.api.core.logging import get_logger
 
@@ -104,6 +105,9 @@ class _Lexicon:
     filler: frozenset[str]
     #: Each concept's English words, in the entry's order.
     concepts: dict[str, tuple[str, ...]]
+    #: The words in Indian letters as the entries spell them, for finding them in a passage.
+    #: Everything above is in one spelling (`one_spelling`).
+    native: dict[str, frozenset[str]]
 
 
 def _is_latin(word: str) -> bool:
@@ -112,6 +116,7 @@ def _is_latin(word: str) -> bool:
 
 def _build() -> _Lexicon:
     exact: dict[str, set[str]] = {}
+    in_letters: dict[str, set[str]] = {}
     prefixes: list[tuple[str, str]] = []
     phrases: list[tuple[str, str]] = []
     unknown: set[str] = set()
@@ -128,7 +133,8 @@ def _build() -> _Lexicon:
                 unknown.add(concept)
                 continue
             for raw in entries:
-                parts = words(str(raw))
+                written = words(str(raw))
+                parts = [one_spelling(word) for word in written]
                 if not parts:
                     continue
                 if len(parts) > 1:
@@ -136,13 +142,15 @@ def _build() -> _Lexicon:
                     continue
                 word = parts[0]
                 exact.setdefault(word, set()).add(concept)
+                if not _is_latin(word):
+                    in_letters.setdefault(written[0], set()).add(concept)
                 floor = _LATIN_PREFIX_MIN if _is_latin(word) else _NATIVE_PREFIX_MIN
                 if len(word) >= floor:
                     prefixes.append((word, concept))
     if unknown:
         log.warning("query_terms_unknown_concepts", extra={"concepts": sorted(unknown)})
     filler = {
-        word
+        one_spelling(word)
         for listed in call_words.table(FILLER_ENTRY).values()
         for raw in listed
         for word in words(str(raw))
@@ -154,6 +162,7 @@ def _build() -> _Lexicon:
         phrases=tuple(phrases),
         filler=frozenset(filler),
         concepts=concepts,
+        native={w: frozenset(c) for w, c in in_letters.items()},
     )
 
 
@@ -163,7 +172,7 @@ _LEXICON: Final = call_words.Live(_build)
 def concepts_in(question: str) -> frozenset[str]:
     """The concepts the question's Indian-language words name."""
     lexicon = _LEXICON()
-    tokens = words(question)
+    tokens = words(one_spelling(question))
     found: set[str] = set()
     for token in tokens:
         hit = lexicon.exact.get(token)
@@ -200,9 +209,7 @@ def native(question: str) -> tuple[str, ...]:
     lexicon = _LEXICON()
     have = set(words(question))
     asked = {c for c, english in lexicon.concepts.items() if have.intersection(english)}
-    return tuple(
-        sorted(w for w, named in lexicon.exact.items() if named & asked and not _is_latin(w))
-    )
+    return tuple(sorted(w for w, named in lexicon.native.items() if named & asked))
 
 
 def content(question: str) -> str:
@@ -217,7 +224,7 @@ def content(question: str) -> str:
     kept = [
         w
         for w in WORD.findall(question)
-        if w.casefold() not in filler or (len(w) > 1 and w.isascii() and w.isupper())
+        if one_spelling(w).casefold() not in filler or (len(w) > 1 and w.isascii() and w.isupper())
     ]
     return " ".join(kept)
 

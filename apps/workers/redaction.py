@@ -25,7 +25,6 @@ run inside any worker step without a budget.
 from __future__ import annotations
 
 import re
-import unicodedata
 from collections.abc import Container, Iterator, Sequence
 from dataclasses import dataclass, field
 from itertools import pairwise
@@ -33,6 +32,7 @@ from typing import Final
 
 from whyb_shared.call_words import Live, LivePattern, extend, table
 from whyb_shared.extraction import ascii_digits
+from whyb_shared.letters import one_spelling
 
 # --- Number-shaped patterns ---------------------------------------------------
 
@@ -273,8 +273,9 @@ _JOINERS = str.maketrans("", "", "\u200c\u200d")
 
 
 def _word(word: str) -> str:
-    """A word as the digit tables are keyed, whichever way its letters were composed."""
-    return unicodedata.normalize("NFC", word.translate(_JOINERS)).lower()
+    """A word as the digit tables are keyed, whichever way it was spelt: the Hindi for "four" and
+    "five" in English comes with the dot under its letter or without."""
+    return one_spelling(word.translate(_JOINERS)).lower()
 
 
 #: The digit words in Telugu and Hindi letters: the founder's table (`call_words.json`).

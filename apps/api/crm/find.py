@@ -115,6 +115,10 @@ def latin_skeleton(term: str) -> str | None:
     lowered = term.strip().lower()
     if not _LATIN_ONLY.match(lowered) or sum(ch.isalpha() for ch in lowered) < MIN_SKELETON_LETTERS:
         return None
+    # Hindi writes the end of "Singh" with an "h" and no "g"; Telugu's "g" is still found, because
+    # the skeleton is looked for inside the name's. A name's first "gy" or "gn" is one Indian
+    # letter of a "j" and an "n" (Gyanesh, Gnaneswar).
+    lowered = re.sub(r"\bg(?=[yn])", "jn", re.sub(r"ngh\b", "nh", lowered))
     spelled = (
         lowered.replace("ch", "C")
         .replace("c", "k")
