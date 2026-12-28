@@ -109,16 +109,20 @@ def compose(owed: Sequence[Owed], *, by: date, business: str, slug: str) -> Emai
     names = _named([spec.title for spec, _ in owed])
     changes = list(dict.fromkeys(rev.summary for _, revs in owed for rev in revs if rev.summary))
     last = ist_day(by)
+    # One change is a line of its own. A client that owes several versions has more of them than
+    # a product email has lines, and is told under a label.
+    one = len(changes) <= 1
     return product_email(
         subject=f"We have updated our {names}",
         preheader=f"Please accept by {last}. Nothing stops before then.",
         heading="We have updated our agreements",
         lines=[
-            *changes,
+            *(changes if one else ()),
             f"Please read and accept the new version by {last}. Nothing stops before then.",
             "After that day new outgoing calls wait until it is accepted. Incoming calls are still "
             "answered, and a campaign already running finishes.",
         ],
+        detail=None if one else ("What changed", "\n\n".join(changes)),
         note=(
             f"If you do not agree, reply to this email by {last}. We will end the agreement and "
             "refund what you have paid and not used."

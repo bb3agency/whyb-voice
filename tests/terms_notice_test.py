@@ -142,6 +142,24 @@ async def test_every_client_that_agreed_is_mailed_once(
             )
 
 
+def test_a_client_that_owes_every_version_since_is_told_each_change() -> None:
+    """Each change was a line, and an email of more than three lines is refused: a client that owed
+    two of them was never told, and its calls would have stopped with the notice."""
+    owed = []
+    for slug, before in _BEFORE_NOTICES.items():
+        spec = _spec(slug)
+        known = [rev.revision for rev in spec.revisions]
+        since = [rev for rev in spec.revisions[known.index(before) + 1 :] if rev.material]
+        if since:
+            owed.append((spec, since))
+    changes = {rev.summary for _, revs in owed for rev in revs}
+    assert len(changes) > 1
+    mail = terms_notice.compose(owed, by=TODAY, business="Sunrise", slug="sunrise")
+    for change in changes:
+        assert mail.text.count(str(change)) == 1
+    assert "What changed" in mail.html and "Nothing stops before then." in mail.text
+
+
 async def test_one_that_has_accepted_meanwhile_is_not_mailed(
     changed: Callable[[date], None], post: Post
 ) -> None:
