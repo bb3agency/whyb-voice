@@ -210,14 +210,20 @@ async def test_a_silent_recording_is_no_words_and_no_error(ear: Ear) -> None:
     assert (response.status_code, response.json()) == (200, {"words": ""})
 
 
+@pytest.mark.parametrize("realm", ["client", "admin"])
 async def test_words_we_paid_for_reach_the_person_when_the_ledger_does_not_answer(
-    ear: Ear, monkeypatch: pytest.MonkeyPatch
+    ear: Ear, monkeypatch: pytest.MonkeyPatch, realm: str
 ) -> None:
-    async def broken(_tenant_id: UUID) -> None:
+    async def broken(*_: object, **__: object) -> None:
         raise RuntimeError("the ledger is away")
 
     monkeypatch.setattr(speech, "meter_client", broken)
-    _, slug, token = await _make_tenant()
+    monkeypatch.setattr(speech, "meter_operator", broken)
+    slug: str | None = None
+    if realm == "client":
+        _, slug, token = await _make_tenant()
+    else:
+        token = await _make_operator()
     assert (await _say(token, slug)).json() == {"words": WORDS}
 
 
@@ -260,6 +266,9 @@ async def test_it_listens_for_the_businesss_own_names_and_nobody_elses(ear: Ear)
     await seed_business_profile(tenant_id, {"services": [{"name": "Root canal"}]})
     await seed_business_profile(other_id, {"services": [{"name": "Bridal makeup"}]})
     async with tenant_session(tenant_id) as session:
+        agent = await session.scalar(
+            text("SELECT name FROM agents WHERE tenant_id = :t LIMIT 1"), {"t": tenant_id}
+        )
         business = await session.scalar(
             text("SELECT name FROM organizations WHERE id = :t"), {"t": tenant_id}
         )
@@ -273,7 +282,7 @@ async def test_it_listens_for_the_businesss_own_names_and_nobody_elses(ear: Ear)
         )
     await _say(token, slug)
     names = ear.asked[0]["keyterms"]
-    assert {"Pip", "Root canal", business} <= set(names)
+    assert {"Pip", "Root canal", business, agent} <= set(names)
     assert "Bridal makeup" not in names
     assert not any("98480" in name for name in names), "a number is never sent as a name"
 

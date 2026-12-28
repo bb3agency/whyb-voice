@@ -70,17 +70,18 @@ _SIGNATURES: Final[dict[str, tuple[int, bytes]]] = {
 #: nginx's 60 seconds.
 HEAR_TIMEOUT_S: Final = 20.0
 
-#: Newest first, so an account with hundreds of campaigns sends the ones it is talking about.
+#: Newest first and at most a dozen of each, so an account with hundreds of campaigns sends the
+#: ones it is talking about and still its agents' names.
 _NAMES_SQL: Final = (
     "SELECT name FROM ("
-    "  SELECT 0 AS kind, name, created_at FROM organizations WHERE id = :tid"
-    "  UNION ALL SELECT 1, name, created_at FROM campaigns"
-    "    WHERE tenant_id = :tid AND archived_at IS NULL"
-    "  UNION ALL SELECT 2, name, created_at FROM inbound_lines"
-    "    WHERE tenant_id = :tid AND archived_at IS NULL"
-    "  UNION ALL SELECT 3, name, created_at FROM agents"
-    "    WHERE tenant_id = :tid AND archived_at IS NULL AND deleted_at IS NULL"
-    ") names ORDER BY kind, created_at DESC LIMIT 60"
+    "  (SELECT 0 AS kind, name, created_at FROM organizations WHERE id = :tid)"
+    "  UNION ALL (SELECT 1, name, created_at FROM campaigns"
+    "    WHERE tenant_id = :tid AND archived_at IS NULL ORDER BY created_at DESC LIMIT 12)"
+    "  UNION ALL (SELECT 2, name, created_at FROM agents WHERE tenant_id = :tid"
+    "    AND archived_at IS NULL AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 12)"
+    "  UNION ALL (SELECT 3, name, created_at FROM inbound_lines"
+    "    WHERE tenant_id = :tid AND archived_at IS NULL ORDER BY created_at DESC LIMIT 12)"
+    ") names ORDER BY kind, created_at DESC"
 )
 
 
@@ -203,11 +204,11 @@ def _as_terms(names: Iterable[str]) -> tuple[str, ...]:
 
 
 async def client_names(session: AsyncSession, *, tenant_id: UUID) -> tuple[str, ...]:
-    """What this business calls things: itself, what it offers, its campaigns, lines and agents,
+    """What this business calls things: itself, what it offers, its campaigns, agents and lines,
     after the product's own names."""
     rows = (await session.execute(text(_NAMES_SQL), {"tid": tenant_id})).scalars().all()
     profile = await load_profile(session, tenant_id=tenant_id)
-    offered = [item.name for item in profile.services[:20]]
+    offered = [item.name for item in profile.services[:12]]
     return _as_terms([*spoken_to_pip("client"), *rows[:1], *offered, *rows[1:]])
 
 
