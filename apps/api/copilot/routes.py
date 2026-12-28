@@ -64,6 +64,7 @@ from apps.api.copilot import (
     session_run,
     transcript,
     undo,
+    whatsapp_links,
     write_tools,
 )
 from apps.api.copilot import consent as consent_module
@@ -1590,13 +1591,15 @@ async def approve_copilot_action(
     """
     tenant_id, _ = _client_ids(principal)
     await refuse_if_withdrawn(session, tenant_id=tenant_id)
-    return await write_tools.approve(
+    done = await write_tools.approve(
         session,
         action_id,
         principal=principal,
         ip=client_request_ip(request),
         code_check=account_code_check(code, request, x_confirm_action),
     )
+    await whatsapp_links.queue_outcome(session, tenant_id=tenant_id, action_id=action_id)
+    return done
 
 
 @router.post(

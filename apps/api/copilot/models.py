@@ -288,6 +288,64 @@ class AdminCopilotConversationTurn(_ConversationTurnColumns, PKMixin, TimestampM
 MAX_UPLOAD_BYTES: Final = 20 * 1024 * 1024
 
 
+class CopilotWhatsAppLink(PKMixin, TimestampMixin, Base):
+    """One WhatsApp number proved to be one person's, in one account (migration a4e8c2d7f135,
+    D-1320). Deleted when the link ends."""
+
+    __tablename__ = "copilot_whatsapp_links"
+    __table_args__ = (
+        CheckConstraint("phone_e164 ~ '^[+][1-9][0-9]{7,14}$'", name="phone_e164"),
+        CheckConstraint(
+            "person_ref IS NULL OR person_ref ~ '^[0-9a-f]{64}$'", name="person_ref_hex"
+        ),
+        Index("ux_copilot_whatsapp_links_person", "tenant_id", "user_id", unique=True),
+        Index("ux_copilot_whatsapp_links_number", "tenant_id", "phone_e164", unique=True),
+        Index("ix_copilot_whatsapp_links_phone_e164", "phone_e164"),
+        Index("ix_copilot_whatsapp_links_person_ref", "person_ref"),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
+    )
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    phone_e164: Mapped[str] = mapped_column(String(16), nullable=False)
+    #: The digest of WhatsApp's own id for them (`whatsapp/webhooks.person_ref`). A message from
+    #: the same number under another id is another WhatsApp account: the link ends.
+    person_ref: Mapped[str | None] = mapped_column(String(64))
+    linked_at: Mapped[datetime] = mapped_column(server_default=text("now()"), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(nullable=False)
+    #: When the person last picked this account; the newest is the one Pip answers for.
+    chosen_at: Mapped[datetime | None]
+    last_message_at: Mapped[datetime | None]
+    message_count: Mapped[int] = mapped_column(Integer, server_default="0", nullable=False)
+
+
+class CopilotWhatsAppTurn(PKMixin, TimestampMixin, Base):
+    """One thing said between a person and Pip on WhatsApp, for a day at most (same migration)."""
+
+    __tablename__ = "copilot_whatsapp_turns"
+    __table_args__ = (
+        CheckConstraint("role IN ('user', 'assistant')", name="role_enum"),
+        CheckConstraint("length(btrim(content)) > 0", name="content_not_blank"),
+        CheckConstraint(f"length(content) <= {MAX_TURN_CHARS}", name="content_cap"),
+        Index("ix_copilot_whatsapp_turns_link_seq", "link_id", "created_at", "id"),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
+    )
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    link_id: Mapped[UUID] = mapped_column(
+        ForeignKey("copilot_whatsapp_links.id", ondelete="CASCADE"), nullable=False
+    )
+    role: Mapped[str] = mapped_column(String, nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+
+
 class _UploadColumns:
     """The columns both realms' uploads share (migration `f3c8a1d27e94`, D-781). Split by
     realm for `_ConversationTurnColumns`' reason. The bytes are in the uploads bucket under
@@ -443,7 +501,7 @@ class CopilotAction(_ActionColumns, PKMixin, TimestampMixin, Base):
             name="status_enum",
         ),
         CheckConstraint("tier IN ('immediate', 'confirm')", name="tier_enum"),
-        CheckConstraint("source IN ('interactive', 'job')", name="source_enum"),
+        CheckConstraint("source IN ('interactive', 'job', 'whatsapp')", name="source_enum"),
         CheckConstraint("(status = 'undone') = (undone_at IS NOT NULL)", name="undone_pair"),
         CheckConstraint(
             "pending_args IS NULL OR status = 'pending_approval'", name="pending_args_only_pending"

@@ -312,6 +312,9 @@ _READ_ONLY_WIDENING_GUCS: dict[str, str] = {
     "app.whatsapp_waba_id": (
         "whatsapp_waba_session() — the one WhatsApp account a signed Meta webhook names"
     ),
+    "app.whatsapp_person": (
+        "whatsapp_person_session() — the Pip links of the one number a signed message came from"
+    ),
     "app.api_key_sha256": "api_key_session() — the one API key whose secret the caller holds",
     "app.dialled_number": "dialled_number_session() — the one number a caller rang",
     "app.voice_call_key": "voice_call_session() — the one call an id names",

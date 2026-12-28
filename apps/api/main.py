@@ -285,6 +285,8 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.copilot.plan_routes import router as copilot_plans_router
     from apps.api.copilot.routes import router as copilot_router
     from apps.api.copilot.routine_routes import router as copilot_routines_router
+    from apps.api.copilot.whatsapp_routes import admin_router as pip_whatsapp_admin_router
+    from apps.api.copilot.whatsapp_routes import router as pip_whatsapp_router
     from apps.api.crm.hearing_hook_routes import router as hearing_hook_router
     from apps.api.crm.hearing_routes import router as hearing_router
     from apps.api.crm.import_column_routes import router as import_columns_router
@@ -573,6 +575,9 @@ def _mount_routers(application: FastAPI) -> None:
     # The workspace's routines and approval previews, under the same `/v1/copilot` prefix.
     application.include_router(copilot_routines_router)
     application.include_router(copilot_plans_router)
+    # Linking a WhatsApp number to Pip, and the admin's count of links (D-1320).
+    application.include_router(pip_whatsapp_router)
+    application.include_router(pip_whatsapp_admin_router)
     application.include_router(copilot_pins_router)
     # Pip's notes (D-936): the client panel's and the operator's.
     application.include_router(copilot_notes_router)
