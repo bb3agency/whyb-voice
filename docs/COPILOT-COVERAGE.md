@@ -396,6 +396,8 @@ D-935 troubleshooting and line-protection healer, D-936 proactive notes, D-937 P
 | data-rights | Subject access export for a number | (none) | confirm | MISSING |
 | caller-notice | Fill and print the caller notice | open_screen | nav | NAV |
 | performance | "Busiest hours / call lengths / by agent" | reports_find:business_snapshot | read | COVERED |
+| performance | "Compare my two campaigns by hour last month", any measure by up to two things, against another period | reports_find:data_query | read | BUILT (D-1317) |
+| campaigns | "What does a lead cost in each campaign?", "After how many tries do people answer?" | reports_find:data_query | read | BUILT (D-1317) |
 | performance | Chart it / pin it | reports | - | OWNED ELSEWHERE (D-934) |
 | quality | "How did the agents score?" | reports_find:quality_reports | read | COVERED |
 

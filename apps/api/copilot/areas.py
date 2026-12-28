@@ -44,6 +44,7 @@ from dataclasses import dataclass
 from typing import Any, Final, Literal
 
 from apps.api.copilot.actions import ActionTool
+from apps.api.copilot.ask_data import ARGUMENTS
 from apps.api.copilot.prompt import function_tool
 from apps.api.copilot.tools import ReadTool
 from apps.workers import chat
@@ -176,6 +177,12 @@ ENTRIES: Final[tuple[AreaEntry, ...]] = (
     AreaEntry("campaign_detail", "campaigns", "one campaign in full and what blocks it"),
     AreaEntry("team_members", "team", "the people on the team, with user ids"),
     AreaEntry("voices_offered", "agents", "voices an agent can use, by name"),
+    # D-1317: any question over the account's own numbers.
+    AreaEntry(
+        "data_query",
+        "reports",
+        "any other figure, by up to 2 things; the server does the maths. " + ARGUMENTS,
+    ),
     # --- actions ------------------------------------------------------------------------
     AreaEntry("lead_set_status", "leads", "one lead's status; many leads: leads_bulk_update"),
     AreaEntry("dnc_add", "leads", "stop calling one lead's number"),
@@ -436,7 +443,7 @@ ENTRIES: Final[tuple[AreaEntry, ...]] = (
     ),
     # D-934: charts and tables drawn in the panel, and cards kept on the home screen.
     AreaEntry("report_chart", "reports", "chart or table for the person; to keep it: chart_pin"),
-    AreaEntry("chart_pin", "reports", "keep a report_chart on the home screen"),
+    AreaEntry("chart_pin", "reports", "keep a report_chart or data_query on the home screen"),
     AreaEntry("chart_unpin", "reports", "remove a home card by name"),
     # D-944: the owner switches, read.
     AreaEntry("account_switches", "settings", "owner switch states"),

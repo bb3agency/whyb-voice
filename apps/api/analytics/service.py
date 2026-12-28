@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Final, NamedTuple, cast
 from uuid import UUID
@@ -44,7 +44,6 @@ from apps.api.analytics.schemas import (
     HeatmapOut,
     MetricKey,
     OutcomeSource,
-    RangeOut,
     SpendWithheld,
     StatsMetricOut,
     StatsOut,
@@ -54,8 +53,8 @@ from apps.api.analytics.schemas import (
     TimelineDayOut,
     TimelineOut,
 )
+from apps.api.analytics.window import EARLIEST_RANGE_END, Window, today_ist
 from apps.api.billing.history import spend_series, spent_between
-from apps.api.billing.plans import IST
 from apps.api.core.errors import ProblemError
 from apps.api.core.shares import percent_tenths, rounded_seconds
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL, GOAL_BAND
@@ -71,8 +70,6 @@ from apps.api.crm.performance import (
 #: keeps every aggregate here inside one year of one account's rows.
 MAX_RANGE_DAYS: Final = 366
 DEFAULT_RANGE_DAYS: Final = 30
-#: The earliest `to` a range may end on: before this platform held any call.
-EARLIEST_RANGE_END: Final = date(2020, 1, 1)
 
 #: The bin widths the ridgeline offers, in seconds, and how many bins every group gets.
 #: Twenty bins at 30 s covers ten minutes, the length past which a phone enquiry is rare;
@@ -90,7 +87,7 @@ _ONE_DP = Decimal("0.1")
 
 #: The calls a range covers, by when they started. `:test` False leaves out free-trial and
 #: paid test calls (D-697, D-859), which are the owner ringing their own agent.
-_CALLS_IN_RANGE = (
+CALLS_IN_RANGE = (
     "started_at >= :start AND started_at < :end "
     "AND (CAST(:aid AS uuid) IS NULL OR agent_id = CAST(:aid AS uuid)) "
     "AND (CAST(:test AS boolean) OR NOT (trial_call OR paid_test_call)) "
@@ -133,42 +130,6 @@ class Narrowing:
 
 
 EVERY_CALL: Final = Narrowing()
-
-
-@dataclass(frozen=True, slots=True)
-class Window:
-    """Inclusive IST calendar days and the half-open instant range they span."""
-
-    start: date
-    end: date
-
-    @property
-    def days(self) -> int:
-        return (self.end - self.start).days + 1
-
-    @property
-    def start_at(self) -> datetime:
-        return datetime.combine(self.start, time.min, tzinfo=IST)
-
-    @property
-    def end_at(self) -> datetime:
-        return datetime.combine(self.end + timedelta(days=1), time.min, tzinfo=IST)
-
-    def previous(self) -> Window:
-        """The same number of days immediately before."""
-        return Window(
-            start=self.start - timedelta(days=self.days), end=self.start - timedelta(days=1)
-        )
-
-    def out(self) -> RangeOut:
-        return RangeOut(from_date=self.start, to_date=self.end, days=self.days)
-
-    def calendar(self) -> list[date]:
-        return [self.start + timedelta(days=i) for i in range(self.days)]
-
-
-def today_ist(now: datetime | None = None) -> date:
-    return (now or datetime.now(UTC)).astimezone(IST).date()
 
 
 def resolve_window(*, days: int, to: date | None, now: datetime | None = None) -> Window:
@@ -238,7 +199,7 @@ def _weekday_hour_sql(table: str, column: str, where: str) -> str:
     )
 
 
-_CALLS_HEATMAP_SQL: Final = _weekday_hour_sql("calls", "started_at", _CALLS_IN_RANGE)
+_CALLS_HEATMAP_SQL: Final = _weekday_hour_sql("calls", "started_at", CALLS_IN_RANGE)
 _LEADS_HEATMAP_SQL: Final = _weekday_hour_sql(_LEADS_FROM, "bl.became_lead_at", _LEADS_IN_RANGE)
 
 
@@ -391,7 +352,7 @@ _TIMELINE_SQL: Final = (
     "  interval '1 day')::date AS day), "
     "c AS (SELECT " + _IST_OF.format(column="started_at") + "::date AS day, count(*) AS calls, "
     f"  count(*) FILTER (WHERE {CONNECTED_SQL}) AS answered "
-    f"  FROM calls WHERE {_CALLS_IN_RANGE} GROUP BY 1), "
+    f"  FROM calls WHERE {CALLS_IN_RANGE} GROUP BY 1), "
     "l AS (SELECT " + _IST_OF.format(column="bl.became_lead_at") + "::date AS day, "
     f"  count(*) AS leads FROM {_LEADS_FROM} WHERE {_LEADS_IN_RANGE} GROUP BY 1) "
     "SELECT d.day, COALESCE(c.calls, 0) AS calls, COALESCE(c.answered, 0) AS answered, "
@@ -436,7 +397,7 @@ async def timeline(
 _RUNNING_SQL: Final = (
     "SELECT " + _IST_OF.format(column="started_at") + "::date AS day, agent_id, campaign_id, "
     "count(*) AS n FROM calls WHERE status IN ('queued', 'ringing', 'in_progress') "
-    f"AND {_CALLS_IN_RANGE} GROUP BY 1, 2, 3"
+    f"AND {CALLS_IN_RANGE} GROUP BY 1, 2, 3"
 )
 
 
@@ -542,7 +503,7 @@ async def campaign_timelines(
 #: answered CALLS would mix a person count with a call count.
 _BAND_SQL: Final = (
     f"WITH c AS MATERIALIZED (SELECT started_at >= :mid AS now, lead_id, status, duration_s, "
-    f"{CONNECTED_SQL} AS connected FROM calls WHERE {_CALLS_IN_RANGE}), "
+    f"{CONNECTED_SQL} AS connected FROM calls WHERE {CALLS_IN_RANGE}), "
     f"bl AS MATERIALIZED (SELECT * FROM {_LEADS_FROM}), "
     "figures AS (SELECT now, count(*) AS calls, count(*) FILTER (WHERE connected) AS answered, "
     "avg(duration_s) FILTER (WHERE status = 'completed') AS avg_duration, "
@@ -721,12 +682,13 @@ _PARTY = (
     "(SELECT hl.phone_e164 FROM leads hl WHERE hl.id = calls.lead_id AND hl.deleted_at IS NULL) "
     "ELSE from_e164 END"
 )
+#: The person a call was with: their number, not their lead, because a person has one lead per
+#: agent, so somebody one agent rang and another answered was two people with one call each. A
+#: call with no number is its lead, and one with neither stands alone rather than merging every
+#: unknown caller into one.
+PERSON_KEY_SQL: Final = f"COALESCE('n:' || {_PARTY}, lead_id::text, 'c:' || id::text)"
 _GROUP_KEY: Final[dict[CallGroupBy, str]] = {
-    # A caller is their number, not their lead: a person has one lead per agent, so somebody
-    # one agent rang and another answered was two people with one call each. A call with no
-    # number is its lead, and one with neither stands alone rather than merging every
-    # unknown caller into one.
-    "caller": f"COALESCE('n:' || {_PARTY}, lead_id::text, 'c:' || id::text)",
+    "caller": PERSON_KEY_SQL,
     "outcome": "COALESCE(outcome_tag, '')",
     "agent": "agent_id::text",
 }
@@ -752,7 +714,7 @@ def _groups_sql(by: CallGroupBy) -> str:
         "(array_agg(business_outcome_label ORDER BY started_at DESC))[1] AS latest_business, "
         "(array_agg(lead_id ORDER BY (lead_id IS NULL), started_at DESC))[1] AS lead_id, "
         f"(array_agg({_PARTY} ORDER BY started_at DESC))[1] AS party "
-        f"FROM calls WHERE {_CALLS_IN_RANGE} GROUP BY 1) "
+        f"FROM calls WHERE {CALLS_IN_RANGE} GROUP BY 1) "
         "SELECT k, calls, answered, latest_at, latest_call_id, latest_status, latest_outcome, "
         f"latest_business, lead_id, right(party, 2) AS tail, {listed} AS listed_name "
         "FROM g WHERE calls >= :min ORDER BY calls DESC, latest_at DESC NULLS LAST, k "
@@ -763,7 +725,7 @@ def _groups_sql(by: CallGroupBy) -> str:
 _TOTALS_SQL: Final = (
     "SELECT COALESCE(sum(n), 0) AS calls, count(*) FILTER (WHERE n >= 2) AS repeats, "
     "count(*) FILTER (WHERE n >= :min) AS total "
-    "FROM (SELECT {key} AS k, count(*) AS n FROM calls WHERE " + _CALLS_IN_RANGE + " GROUP BY 1) g"
+    "FROM (SELECT {key} AS k, count(*) AS n FROM calls WHERE " + CALLS_IN_RANGE + " GROUP BY 1) g"
 )
 
 
@@ -928,14 +890,17 @@ async def summary(
 
 
 __all__ = [
+    "CALLS_IN_RANGE",
     "DEFAULT_RANGE_DAYS",
     "DURATION_BINS",
     "DURATION_BIN_WIDTHS",
+    "EARLIEST_RANGE_END",
     "EVERY_CALL",
     "MAX_CALL_GROUPS",
     "MAX_CAMPAIGN_SERIES",
     "MAX_DURATION_GROUPS",
     "MAX_RANGE_DAYS",
+    "PERSON_KEY_SQL",
     "Narrowing",
     "StillRunning",
     "Window",
@@ -951,4 +916,5 @@ __all__ = [
     "summary",
     "summary_buckets",
     "timeline",
+    "today_ist",
 ]

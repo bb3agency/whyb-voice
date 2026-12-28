@@ -59,6 +59,7 @@ from apps.api.copilot import (
     admin_screens,
     admin_tools,
     areas,
+    ask_data,
     attachments,
     brain,
     change_set,
@@ -1472,7 +1473,7 @@ def build_messages(
 def _shared_reads() -> tuple[tools_module.ReadTool, ...]:
     """The account reads both realms carry. D-698: `console_reads.CONSOLE_READ_TOOLS`
     follows `READ_TOOLS`, so the earlier tools keep their place in the cacheable prefix."""
-    return (*tools_module.READ_TOOLS, *console_reads.CONSOLE_READ_TOOLS)
+    return (*tools_module.READ_TOOLS, *console_reads.CONSOLE_READ_TOOLS, *ask_data.DATA_READS)
 
 
 def realm_read_tools(realm: CopilotRealm) -> tuple[tools_module.ReadTool, ...]:

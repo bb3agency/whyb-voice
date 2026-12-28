@@ -16,7 +16,7 @@
 
 import { useState } from "react";
 
-import { ChartFrame, ChartTooltip, usePlotWidth, type ChartStateProps } from "./chart-core";
+import { ChartFrame, ChartTooltip, usePlotWidth, type ChartStateProps, type ChartTable } from "./chart-core";
 import { formatCount } from "@/components/ui";
 import { hourWords } from "@/lib/clock";
 
@@ -39,6 +39,11 @@ export type ActivityHeatmapProps = ChartStateProps & {
   unit?: string;
   fewerLabel?: string;
   moreLabel?: string;
+  /** The readout for one square in words, for a grid of something other than a count: "41.2%", or
+   *  "-" where there was nothing to measure. */
+  read?: (weekday: number, hour: number) => string;
+  /** Rows to stand behind "Show as table" instead of the marks' own: figures the marks leave out. */
+  table?: ChartTable;
   className?: string;
 };
 
@@ -55,6 +60,8 @@ export function ActivityHeatmap({
   unit = "calls",
   fewerLabel = "Fewer",
   moreLabel = "More",
+  read,
+  table,
   className,
   ...state
 }: ActivityHeatmapProps) {
@@ -78,10 +85,12 @@ export function ActivityHeatmap({
       description={description}
       height={190}
       isEmpty={peak === 0}
-      table={{
-        columns: ["Hour", ...DAYS.map((day, d) => weekdays[d] ?? day)],
-        rows: hours.map((h) => [hourWords(h), ...grid.map((row) => row[h])]),
-      }}
+      table={
+        table ?? {
+          columns: ["Hour", ...DAYS.map((day, d) => weekdays[d] ?? day)],
+          rows: hours.map((h) => [hourWords(h), ...grid.map((row) => row[h])]),
+        }
+      }
       className={className}
       {...state}
     >
@@ -118,7 +127,7 @@ export function ActivityHeatmap({
               {weekdays[hover.d] ?? DAYS[hover.d]} {hourWords(hover.h)}
             </span>
             {" · "}
-            {formatCount(grid[hover.d][hover.h])} {unit}
+            {read ? read(hover.d, hover.h) : `${formatCount(grid[hover.d][hover.h])} ${unit}`}
           </ChartTooltip>
         ) : null}
         <div className="mt-3 flex items-center justify-end gap-1.5 text-[0.75rem] text-ink-faint">

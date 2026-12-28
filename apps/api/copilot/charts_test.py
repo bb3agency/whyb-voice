@@ -18,7 +18,7 @@ from tests.api_security_test import _make_tenant
 
 from apps.api.agents import roster
 from apps.api.copilot import charts, service, tools
-from apps.api.copilot.chart_spec import ChartArgs, ChartSpec
+from apps.api.copilot.chart_spec import DATA_CHART, ChartArgs, ChartSpec
 from apps.api.copilot.screens import CLIENT_SCREENS
 from apps.api.db.session import tenant_session
 
@@ -192,7 +192,8 @@ async def test_every_chart_of_an_account_opens_a_screen_that_exists() -> None:
     await _seed(tenant_id)
     screens = {screen.route.removeprefix("/c/{slug}"): screen.name for screen in CLIENT_SCREENS}
     for name, found in charts.BY_NAME.items():
-        if found.realm != "client":
+        # The person's own question opens its measure's screen (`tests/data_query_test.py`).
+        if found.realm != "client" or name == DATA_CHART:
             continue
         opens = (await _build(tenant_id, name)).open
         assert opens is not None and screens.get(opens.path) == opens.screen, name

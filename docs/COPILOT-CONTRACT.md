@@ -921,6 +921,7 @@ cases.
 | Tool | Area, tier | The page's function |
 |---|---|---|
 | `business_snapshot` (read) | reports, `calls:read` | no `by`: `crm/performance.performance`; `by` day/week/month: `analytics.service.summary` (`GET /v1/analytics/summary`); `by` caller/outcome/agent: `analytics.service.call_groups` (`GET /v1/analytics/call-groups`) |
+| `data_query` (read, both realms) | reports; each measure asks for its screen's permission | `analytics/data_figures.answer` (D-1317, §22a) |
 | `routines_list` (read) | routines, `copilot:use`, client realm only | `routines.list_routines` (`GET /v1/copilot/routines`) |
 | `routine_create` | routines, confirm, `copilot.routine_created` | `routines.create_routine` |
 | `routine_edit` (`on` false pauses, true resumes) | routines, confirm, `copilot.routine_updated` | `routines.update_routine` |
@@ -940,6 +941,38 @@ cases.
 * Tests: `apps/api/copilot/routine_actions_test.py`, `tests/analytics_summary_test.py`;
   tool choice: `c-repeat-callers`, `c-calls-per-outcome`, `c-calls-per-agent`,
   `c-weekly-spend`, `c-routine-create`, `c-routine-pause`, `c-routine-delete`.
+
+### 22a. Any question over the account's own numbers (D-1317)
+
+`data_query` takes a closed query (`analytics/data_query.DataQuery`), never SQL and never an id:
+
+| Argument | Takes |
+|---|---|
+| `measures` (1 to 4; 2 with two splits) | `data_query.MEASURES`: calls, answer rate, people, leads, conversion, goals, call-backs, opt-outs, calls cut short, credit and costs |
+| `by` (0 to 2) | `data_query.DIMENSIONS`: hour, weekday, day, week, month, campaign, line, agent, direction, outcome, stage, list, language, mood, source, owner, try, detail |
+| `dates`, `compare` | a name (`last_month`, `last_N_days`, `all`), a month, a day or two days, India time; `compare` also `previous` |
+| `where` | names of campaigns, lines, agents, lists, outcomes, stages, languages or detail values; direction, weekday, hours |
+| `detail`, `sort`, `top` | the noted detail meant; highest or lowest; how many groups |
+
+* **Every figure is a screen's.** `data_measures.MEASURE_DEFS` says how each is counted and
+  `data_sql` builds it from the constants the screens use. `tests/data_query_test.py` compares each
+  with its screen's own service on the same rows. A person counts once, by their latest answered
+  call (D-913), and a total is counted, never added up from the groups.
+* **Names are found on the server** (`data_names`). One that fits nothing, or two things, comes back
+  with the near ones for the model to act on.
+* **Differences and percentages are in the result**, between two stretches or between exactly two
+  groups, so an answer that gives them passes `grounding.py`. A rate is written with what it is made
+  of, and one resting on fewer than `pip_data_small_sample` is marked.
+* **Credit** is everything that left the wallet when split by the clock alone, and what the calls
+  themselves took when split or narrowed by anything else. The answer says which.
+* **Bounds**: `pip_data_timeout_ms` a statement, 2,000 groups read, 40 rows and 6 columns shown,
+  three years. What is left out or cut is said.
+* **The chart** is a `ChartSpec` with `chart = "data_query"` and the question in `args.ask`; `rows`
+  holds every figure for "Show as table" and "Copy as CSV". A pin keeps the question with ids for
+  names, so a renamed campaign stays the one meant, and "last month" is always the month before
+  today. On the admin console the card can be copied but not pinned.
+* Adding a measure: a `Measure` member, its `MEASURE_DEFS` row, its column in `data_sql._COLUMNS`,
+  and a comparison with its screen in the test.
 
 The knowledge page's typed notes use the functions Pip's `knowledge_rename` and
 `knowledge_remove` use: `GET /v1/kb/notes` (`kb/store.list_notes`, removed notes included),

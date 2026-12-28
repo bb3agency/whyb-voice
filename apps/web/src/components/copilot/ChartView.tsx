@@ -1,10 +1,24 @@
 "use client";
 
+import { ActivityHeatmap } from "@/components/arc/activity-heatmap";
 import { BarChart } from "@/components/arc/bar-chart";
 import { DonutChart } from "@/components/arc/donut-chart";
 import { LineChart } from "@/components/arc/line-chart";
+import { ExpandableText } from "@/components/arc/expandable-text";
 import { ScrollRegion, StatTile } from "@/components/ui";
-import { axisLabel, cutNote, displayValue, plotValue, type ChartSpec } from "@/lib/copilot/charts";
+import {
+  DATA_CHART,
+  axisLabel,
+  countedWords,
+  cutNote,
+  displayValue,
+  fullTable,
+  heatCells,
+  heatWords,
+  plotValue,
+  tableFigure,
+  type ChartSpec,
+} from "@/lib/copilot/charts";
 
 /**
  * One of Pip's charts (D-934), drawn with the console's own chart components. Every chart
@@ -13,7 +27,20 @@ import { axisLabel, cutNote, displayValue, plotValue, type ChartSpec } from "@/l
  * agent's or a campaign's name is never cut).
  */
 export function ChartView({ spec, hideTitle = false }: { spec: ChartSpec; hideTitle?: boolean }) {
-  const description = [spec.counted, cutNote(spec)].filter(Boolean).join(" ");
+  const { lead, rest } = countedWords(spec);
+  if (rest === "") return <Drawn spec={spec} hideTitle={hideTitle} counted={lead} />;
+  return (
+    <div className="min-w-0 space-y-2">
+      <Drawn spec={spec} hideTitle={hideTitle} counted={lead} />
+      <ExpandableText lines={2} textClassName="text-meta text-ink-muted">
+        {rest}
+      </ExpandableText>
+    </div>
+  );
+}
+
+function Drawn({ spec, hideTitle, counted }: { spec: ChartSpec; hideTitle: boolean; counted: string }) {
+  const description = [counted, cutNote(spec)].filter(Boolean).join(" ");
   const empty = "Nothing to show for this period yet.";
   const format = (value: number) => displayValue(spec, String(value));
 
@@ -62,9 +89,9 @@ export function ChartView({ spec, hideTitle = false }: { spec: ChartSpec; hideTi
                         <Cell
                           key={c}
                           scope={c === 0 ? "row" : undefined}
-                          className={`py-1.5 pr-3 font-normal text-ink [overflow-wrap:anywhere] ${spec.columns[c]?.numeric ? "text-right tabular-nums" : "text-left"}`}
+                          className={`py-1.5 pr-3 font-normal text-ink [overflow-wrap:anywhere] ${spec.columns[c]?.numeric ? "whitespace-nowrap text-right tabular-nums" : "text-left"}`}
                         >
-                          {cell}
+                          {spec.columns[c]?.numeric ? tableFigure(cell) : cell}
                         </Cell>
                       );
                     })}
@@ -80,6 +107,24 @@ export function ChartView({ spec, hideTitle = false }: { spec: ChartSpec; hideTi
 
   const x = spec.x;
   const labels = x ? x.labels.map((label) => axisLabel(spec, label)) : [];
+  const table = fullTable(spec);
+
+  if (spec.kind === "heat") {
+    const counts = spec.unit === "count";
+    return (
+      <ActivityHeatmap
+        title={spec.title}
+        hideTitle={hideTitle}
+        description={description}
+        cells={heatCells(spec)}
+        fewerLabel={counts ? "Fewer" : "Lower"}
+        moreLabel={counts ? "More" : "Higher"}
+        read={(weekday, hour) => heatWords(spec, weekday, hour)}
+        table={table}
+        empty={empty}
+      />
+    );
+  }
 
   if (spec.kind === "pie") {
     const series = spec.series[0];
@@ -115,6 +160,7 @@ export function ChartView({ spec, hideTitle = false }: { spec: ChartSpec; hideTi
           display: s.values.map((v) => displayValue(spec, v)),
         }))}
         formatTick={format}
+        table={table}
         height={180}
         empty={empty}
       />
@@ -135,8 +181,9 @@ export function ChartView({ spec, hideTitle = false }: { spec: ChartSpec; hideTi
       }))}
       stacked={spec.kind === "stacked_bar"}
       orientation={x?.bucket === "category" ? "horizontal" : "vertical"}
-      showValues={x?.bucket === "category" && spec.series.length === 1}
+      showValues={x?.bucket === "category" && spec.series.length <= (spec.chart === DATA_CHART ? 2 : 1)}
       formatTick={format}
+      table={table}
       height={180}
       empty={empty}
     />

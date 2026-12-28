@@ -627,6 +627,8 @@ SETTINGS = (
     ("script_outline_repair_rounds", 2, 5, 6),
     ("copilot_number_check_retries", 1, 0, 4),
     ("copilot_number_check_floor", 10, 1000, 0),
+    ("pip_data_small_sample", 20, 50, 0),
+    ("pip_data_timeout_ms", 6000, 3000, 9001),
     ("weekly_summary_repairs", 1, 3, 4),
     ("campaign_best_false_chance", 0.05, 0.01, 0.5),
     ("business_copy_change_settle_seconds", 120, 3600, 29),

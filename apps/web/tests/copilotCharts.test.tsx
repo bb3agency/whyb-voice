@@ -6,7 +6,7 @@ import { ChartCard } from "@/components/copilot/ChartCard";
 import { ChartView } from "@/components/copilot/ChartView";
 import { PinnedCards } from "@/components/copilot/PinnedCards";
 import type { Session } from "@/lib/api/client";
-import { displayValue, openHref, specCsv, type ChartSpec } from "@/lib/copilot/charts";
+import { displayValue, heatCells, heatWords, openHref, specCsv, type ChartSpec } from "@/lib/copilot/charts";
 import { askCopilot, type CopilotAskBody } from "@/lib/copilot/stream";
 
 import { problem, renderClientPage, stillLoading } from "./harness";
@@ -327,5 +327,87 @@ describe("the chart frame", () => {
       });
     });
     expect(charts.map((c) => c.chart)).toEqual(["calls_by_day"]);
+  });
+});
+
+const ANSWER: ChartSpec = {
+  ...BY_DAY,
+  chart: "data_query",
+  args: { days: 30, ask: { measures: ["answer_rate"], by: ["campaign"], dates: "last_30_days", where: {} } },
+  kind: "bar",
+  title: "Answer rate by campaign",
+  unit: "percent",
+  x: { label: "Campaign", bucket: "category", labels: ["Diwali offer", "New arrivals"] },
+  series: [{ key: "answer_rate", label: "Answer rate", values: ["41.2", ""] }],
+  columns: [
+    { key: "c0", label: "Campaign", numeric: false },
+    { key: "c1", label: "Answer rate (%)", numeric: true },
+    { key: "c2", label: "Out of calls", numeric: true },
+  ],
+  rows: [
+    ["Diwali offer", "41.2", "123456"],
+    ["New arrivals", "-", "0"],
+  ],
+  total: "41.2",
+  counted: "1 to 30 Nov 2026, India time. Too few to judge by: New arrivals (4).",
+  open: { screen: "Performance", path: "/performance", query: {} },
+};
+
+const HEAT: ChartSpec = {
+  ...ANSWER,
+  kind: "heat",
+  x: { label: "Hour of day", bucket: "hour", labels: ["9am", "10am"] },
+  series: [
+    { key: "d1", label: "Monday", values: ["50.0", ""] },
+    { key: "d7", label: "Sunday", values: ["0.0", "12.5"] },
+  ],
+};
+
+describe("an answer to the person's own question (D-1317)", () => {
+  it("shows every figure as a table and copies the bare ones", async () => {
+    await renderClientPage(<ChartView spec={ANSWER} />, {});
+    expect(screen.getByText("1 to 30 Nov 2026, India time.")).toBeTruthy();
+    expect(screen.getByText(/Too few to judge by: New arrivals/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Show as table/ }));
+    expect(screen.getByRole("columnheader", { name: "Out of calls" })).toBeTruthy();
+    expect(screen.getByText("1,23,456")).toBeTruthy();
+    expect(specCsv(ANSWER)).toBe(
+      "Campaign,Answer rate (%),Out of calls\nDiwali offer,41.2,123456\nNew arrivals,,0",
+    );
+    expect(specCsv({ ...ANSWER, rows: [["Difference", "-4.5", "-12"]] })).toContain("Difference,-4.5,-12");
+  });
+
+  it("reads a square with nothing under it as none, not as nought", () => {
+    expect(heatWords(HEAT, 0, 9)).toBe("50.0%");
+    expect(heatWords(HEAT, 0, 10)).toBe("-");
+    expect(heatWords(HEAT, 6, 9)).toBe("0.0%");
+    expect(heatWords(HEAT, 3, 3)).toBe("-");
+    expect(heatCells(HEAT)).toContainEqual({ weekday: 6, hour: 10, count: 12.5 });
+  });
+
+  it("pins the question with the card", async () => {
+    const { calls } = await renderClientPage(
+      <ToastProvider>
+        <ChartCard spec={ANSWER} session={SESSION} realm="client" />
+      </ToastProvider>,
+      { "POST /v1/copilot/pins": { id: "p1", chart: "data_query", args: ANSWER.args, title: ANSWER.title, position: 0 } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Pin “Answer rate by campaign”/ }));
+    await waitFor(() => {
+      const post = calls.find((c) => c.method === "POST" && c.path === "/v1/copilot/pins");
+      expect(JSON.parse(String(post?.body)).args.ask).toEqual(ANSWER.args.ask);
+    });
+  });
+
+  it("offers an operator the copy only: one client's answer has no home on the admin console", async () => {
+    await renderClientPage(
+      <ToastProvider>
+        <ChartCard spec={ANSWER} session={SESSION} realm="admin" />
+      </ToastProvider>,
+      {},
+    );
+    expect(screen.getByRole("button", { name: /Copy as CSV/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Pin/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Open in/ })).toBeNull();
   });
 });

@@ -8,6 +8,7 @@ it reaches no caller and spends nothing, and each has an exact inverse (`pins.re
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from typing import Annotated, Any, Final
 from uuid import UUID
@@ -15,6 +16,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.analytics.data_query import DataQueryError
 from apps.api.copilot import charts, pins
 from apps.api.copilot.actions import (
     DOES_IT,
@@ -29,6 +31,8 @@ from apps.api.copilot.actions import (
     action_schema,
     parse_args,
 )
+from apps.api.copilot.ask_data import read_query
+from apps.api.copilot.chart_spec import DATA_CHART
 from apps.api.copilot.pin_models import MAX_PIN_TITLE
 from apps.api.core.errors import ProblemError
 
@@ -41,6 +45,9 @@ class _PinArgs(BaseModel):
 
     chart: str
     days: int | None = None
+    #: The question behind a `data_query` chart, as its result wrote it out: the object, or its
+    #: text, because a model copies a handle as the string it was shown.
+    ask: dict[str, Any] | str | None = None
     title: Annotated[str, Field(min_length=1, max_length=MAX_PIN_TITLE)]
 
 
@@ -68,15 +75,39 @@ async def _state(session: AsyncSession, pin_id: UUID | None) -> dict[str, Any]:
 # --- chart_pin -------------------------------------------------------------------------
 
 
+_ASK_AGAIN: Final = "That chart could not be pinned. Ask for it again, then pin the new one."
+
+
+def _question(parsed: _PinArgs) -> dict[str, Any] | None:
+    """The question to keep with a `data_query` card; None for a fixed chart."""
+    if parsed.chart != DATA_CHART:
+        return None
+    raw = parsed.ask
+    try:
+        found = json.loads(raw) if isinstance(raw, str) else raw
+        if not isinstance(found, dict):
+            raise DataQueryError("copy it from the data_query result")
+        return read_query(found).model_dump(mode="json", exclude_none=True)
+    except ValueError:
+        raise WriteRefusedError(
+            "`ask` is not the JSON the data_query result gave", plain=_ASK_AGAIN
+        ) from None
+    except DataQueryError as refused:
+        raise WriteRefusedError(
+            f"`ask` is not a question: {refused.reason}", plain=_ASK_AGAIN
+        ) from None
+
+
 async def _plan_pin(session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]) -> Plan:
     del actor
     parsed = parse_args(_PinArgs, args)
-    if parsed.chart not in charts.names("client"):
-        raise WriteRefusedError("`chart` is not one of report_chart's charts")
+    if parsed.chart not in (*charts.names("client"), DATA_CHART):
+        raise WriteRefusedError("`chart` is not one of report_chart's charts, nor data_query")
     if len(await pins.list_pins(session, "client")) >= pins.MAX_PINS:
         raise WriteRefusedError(
             f"the home screen already holds {pins.MAX_PINS} cards; ask which to take off"
         )
+    asked = _question(parsed)
     days = charts.chart_args({"days": parsed.days}).days
     title = " ".join(parsed.title.split())
     if not title:
@@ -89,7 +120,7 @@ async def _plan_pin(session: AsyncSession, actor: ToolActor, args: Mapping[str, 
         proposed=title,
         cost=None,
         reversal="Undo takes it off the home screen.",
-        args={"chart": parsed.chart, "days": days, "title": title},
+        args={"chart": parsed.chart, "days": days, "ask": asked, "title": title},
     )
 
 
@@ -104,7 +135,7 @@ async def _execute_pin(
             tenant_id=actor.tenant_id,
             created_by=actor.user_id,
             chart=parsed.chart,
-            args={"days": parsed.days},
+            args={"days": parsed.days, "ask": _question(parsed)},
             title=parsed.title,
         )
     except ProblemError as refused:
@@ -143,10 +174,12 @@ CHART_PIN: Final = ActionTool(
     where=_WHERE,
     schema=action_schema(
         "chart_pin",
-        "Keep a report_chart chart on the home screen." + DOES_IT,
+        "Keep a report_chart or data_query chart on the home screen; `ask` from the "
+        "data_query result." + DOES_IT,
         {
             "chart": {"type": "string"},
             "days": {"anyOf": [{"type": "integer"}, {"type": "null"}]},
+            "ask": {"anyOf": [{"type": "object"}, {"type": "string"}, {"type": "null"}]},
             "title": {"type": "string"},
         },
     ),

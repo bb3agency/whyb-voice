@@ -185,12 +185,12 @@ EXPECTED: dict[str, dict[str, Any]] = {
             "chart": '{"type": "string"}',
             "args": '{"$ref": "#/$defs/ChartArgs"}',
             "kind": (
-                '{"enum": ["line", "bar", "stacked_bar", "pie", "number", "table"], '
+                '{"enum": ["line", "bar", "stacked_bar", "pie", "number", "table", "heat"], '
                 '"type": "string"}'
             ),
             "title": '{"type": "string"}',
             "unit": (
-                '{"enum": ["calls", "leads", "inr", "minutes", "percent", "count"], '
+                '{"enum": ["calls", "leads", "inr", "minutes", "seconds", "percent", "count"], '
                 '"type": "string"}'
             ),
             "x": '{"anyOf": [{"$ref": "#/$defs/ChartAxis"}, {"type": "null"}]}',

@@ -2082,6 +2082,13 @@ class Settings(BaseSettings):
     # Figures below this in a Pip answer are not checked against the conversation: list
     # positions, ordinals and the count of a short list (`copilot/grounding`).
     copilot_number_check_floor: int = Field(default=10, ge=1, le=1000)
+    # A rate, average or price in an answer about the account's own data that rests on fewer
+    # than this is said to (`analytics/data_figures.Cell.few`, D-1317), so nobody reads the
+    # answer rate of four calls as a finding.
+    pip_data_small_sample: int = Field(default=20, ge=1, le=1000)
+    # How long one statement of such an answer may run before it is stopped and the person is
+    # asked for fewer days (D-1317). Below the 10 s a Pip lookup has in all.
+    pip_data_timeout_ms: int = Field(default=6000, ge=500, le=9000)
     # Repairs a weekly summary gets when it breaks `insight_check`; past them our own
     # paragraph is used (`workers/weekly_summary`). 0 uses ours at once.
     weekly_summary_repairs: int = Field(default=1, ge=0, le=3)
