@@ -112,8 +112,9 @@ def test_a_good_conversation_is_left_alone() -> None:
     # Three of them: an "okay" after "who is this?", told twice that now has been asked about, and a
     # caller who will ring us.
     assert sum(len(each.notes) for each in done) <= 12
-    # Four of these are the last line the stored transcript holds, a bare "noted".
-    assert sum(len(each.asked_again) for each in done) <= 6
+    # Four of these are the last line the stored transcript holds, a bare "noted", and one is a
+    # bare "theek hai".
+    assert sum(len(each.asked_again) for each in done) <= 7
 
 
 def test_off_is_the_loop_as_it_was() -> None:
