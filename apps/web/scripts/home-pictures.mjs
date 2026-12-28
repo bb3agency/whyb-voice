@@ -2,7 +2,7 @@
  * The home page's pictures of the console (`public/brand/home/{calls,call,leads}*.webp`): the
  * real screens, photographed on made-up people.
  *
- *   node scripts/home-pictures.mjs <console origin> <out folder> <slug> <call id>
+ *   node scripts/home-pictures.mjs <console origin> <out folder> <slug> <call id> [browser path]
  *
  * The origin is a site whose API answers sample data (`docs/design/ui-pass/preview/mock.cjs`), never a
  * client's account; the slug and the finished call are that sample's own. Writes PNGs; convert them to
@@ -15,8 +15,8 @@ import { writeFileSync } from "node:fs";
 
 import { chromium } from "playwright-core";
 
-const [origin, out, slug, call] = process.argv.slice(2);
-if (!call) throw new Error("usage: node scripts/home-pictures.mjs <console origin> <out folder> <slug> <call id>");
+const [origin, out, slug, call, browserPath] = process.argv.slice(2);
+if (!call) throw new Error("usage: node scripts/home-pictures.mjs <console origin> <out folder> <slug> <call id> [browser path]");
 const SCREENS = { calls: "calls", call: `calls/${call}`, leads: "leads" };
 const SIZES = {
   "": { viewport: { width: 1120, height: 760 } },
@@ -29,7 +29,7 @@ const WORDS = [
   ["\\b\\d{2,}:\\d\\d:\\d\\d\\b", "0:42"],
 ];
 
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
+const browser = await chromium.launch({ executablePath: browserPath });
 for (const [suffix, size] of Object.entries(SIZES)) {
   const context = await browser.newContext({ ...size, deviceScaleFactor: 2, colorScheme: "light", reducedMotion: "reduce" });
   await context.route(/\/v1\/.*announcements/, (route) =>
