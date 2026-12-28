@@ -1697,6 +1697,15 @@ class Settings(BaseSettings):
     # day's allowance is used. Counted on `usage_events` rows under the `copilot` feature.
     copilot_daily_message_cap: int = Field(default=300, ge=1, le=100_000)
     copilot_daily_ktok_cap: int = Field(default=3_000, ge=1, le=10_000_000)
+    # SPEAKING TO PIP (D-1319), one switch for each console. A client's voice goes to our speech
+    # company, which Pip's consent text and the sub-processor page do not say yet, so the client's
+    # stays off until the founder has approved those words. The admin console is our own staff.
+    copilot_voice_clients: bool = False
+    copilot_voice_admin: bool = True
+    # Pieces of speech (up to 30 s each) heard for one account, or one operator, per IST day.
+    copilot_voice_daily_clips: int = Field(default=200, ge=1, le=10_000)
+    # `saaras:v4` alone is given the business's own names to listen for.
+    copilot_voice_model: Literal["saaras:v4", "saaras:v3"] = "saaras:v4"
     # PIP SPEAKS UP ON ITS OWN (D-936): the hourly detectors that leave a short note at the
     # top of Pip's panel (`copilot/notes.py`). In-app only; nothing here sends a message. Off
     # stops new notes; open ones stay until they clear or are dismissed.

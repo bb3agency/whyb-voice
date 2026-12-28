@@ -10,7 +10,7 @@ import FirstAgentPage from "@/app/c/[slug]/agents/first/page";
 import { callPhaseOf, isLimitRule } from "@/app/c/[slug]/agents/first/HearItStep";
 import { hoursSummary, openBlocks } from "@/app/c/[slug]/agents/first/HoursWeek";
 import { goLiveSteps } from "@/app/c/[slug]/agents/first/ResultStep";
-import { recordingMimeType } from "@/components/voiceButton";
+import { recordingMimeType } from "@/components/useMicrophone";
 import type { Agent } from "@/lib/api/agents";
 import type { FirstRun, FirstRunQuestion } from "@/lib/api/firstRun";
 import {

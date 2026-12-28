@@ -74,6 +74,7 @@ interface ConversationBody {
   /** Absent from a server older than D-782, which never says. */
   answering?: boolean;
   uploads_available?: boolean;
+  speech_available?: boolean;
   consent?: PipConsent;
 }
 
@@ -88,6 +89,8 @@ export interface StoredConversation {
    * never starts an upload the server would refuse while the body is still arriving.
    */
   uploadsAvailable: boolean;
+  /** This console has a microphone in the ask box (D-1319). False until a server says true. */
+  speechAvailable: boolean;
   /**
    * Whether Pip is on for this account (D-788), or `null` when the server did not say. The
    * panel shows the owner's step or the locked sentence while it is `required` or
@@ -110,6 +113,7 @@ export const EMPTY_CONVERSATION: StoredConversation = {
   turns: [],
   answering: false,
   uploadsAvailable: false,
+  speechAvailable: false,
   consent: null,
 };
 
@@ -141,6 +145,7 @@ export async function loadConversation(
     })),
     answering: body.answering === true,
     uploadsAvailable: body.uploads_available === true,
+    speechAvailable: body.speech_available === true,
     consent: body.consent ?? null,
   };
 }

@@ -78,6 +78,8 @@ from apps.api.billing.ai_quota import (
     is_assist_ref,
     read_platform_ai_spend,
 )
+from apps.api.billing.models import AI_STT_UNIT_TYPE
+from apps.api.billing.rates import ROUNDING, stt_rate_inr_per_minute
 from apps.api.billing.service import _IST_MONTH
 from apps.api.copilot.identity import ASSISTANT_NAME
 from apps.api.core.errors import ProblemError
@@ -138,7 +140,8 @@ async def record_platform_ai_usage(
     """Meter one admin-copilot answer: two `platform_ai_usage` rows (three with a priced cache
     hit, `ai_quota.assist_ledger_rows`) and the platform counter.
 
-    THE ONLY WRITER of `platform_ai_usage`. It is `record_ai_assist_usage` with the tenant
+    THE ONLY WRITER of tokens on `platform_ai_usage` (speech is `record_platform_stt_usage`'s).
+    It is `record_ai_assist_usage` with the tenant
     replaced by an operator, and every property that function argues for is kept rather than
     re-decided:
 
@@ -273,6 +276,58 @@ async def record_platform_ai_usage(
     return PlatformAssistMetered(recorded=True, cost_inr=landed)
 
 
+async def record_platform_stt_usage(
+    session: AsyncSession,
+    *,
+    admin_user_id: UUID,
+    ref: str,
+    audio_seconds: int,
+    model: str,
+    feature: str,
+    basis: str,
+) -> PlatformAssistMetered:
+    """Meter speech an OPERATOR had turned into words: `ai_quota.record_absorbed_stt_usage` on
+    this ledger, in the same unit at the same price, with the same meaning of `basis`. One row,
+    idempotent on `ref`, and the same platform counter."""
+    if not is_assist_ref(ref):
+        raise ValueError("a platform metering key must come from new_assist_ref() (assist:<uuid>)")
+    if audio_seconds < 0:
+        raise ValueError("audio duration cannot be negative")
+    qty = (Decimal(audio_seconds) / Decimal(60)).quantize(Decimal("0.0001"), rounding=ROUNDING)
+    price = stt_rate_inr_per_minute()
+    inserted = (
+        await session.execute(
+            text(_INSERT_PLATFORM_USAGE),
+            {
+                "id": uuid7(),
+                "admin_id": admin_user_id,
+                "actor": None,
+                "viewing": None,
+                "unit": AI_STT_UNIT_TYPE,
+                "qty": qty,
+                "cost": price,
+                "ref": ref,
+                "meta": json.dumps(
+                    {
+                        "kind": PLATFORM_ASSIST_META_KIND,
+                        "model": model,
+                        "feature": feature,
+                        "ref": ref,
+                        "admin_user_id": str(admin_user_id),
+                        "audio_seconds": str(audio_seconds),
+                        "audio_seconds_basis": basis,
+                    }
+                ),
+            },
+        )
+    ).first()
+    if inserted is None:
+        return PlatformAssistMetered(recorded=False, cost_inr=Decimal("0"))
+    landed = qty * price
+    await bump_platform_ai_spend(session, month=str(inserted[1]), amount=landed)
+    return PlatformAssistMetered(recorded=True, cost_inr=landed)
+
+
 async def require_platform_ai(session: AsyncSession) -> None:
     """May an OPERATOR spend our AI credential right now? Returns, or REFUSES.
 
@@ -310,5 +365,6 @@ __all__ = [
     "PLATFORM_ASSIST_META_KIND",
     "PlatformAssistMetered",
     "record_platform_ai_usage",
+    "record_platform_stt_usage",
     "require_platform_ai",
 ]

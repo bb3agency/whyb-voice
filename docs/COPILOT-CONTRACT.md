@@ -311,6 +311,15 @@ the article each must find in `copilot/help_questions.json`.
   `/v1/admin/copilot/uploads`) and sends their ids as `CopilotAskIn.attachments`. A file is
   read by Pip for the person who sent it, given back by no route, and removed with
   `DELETE .../uploads/{id}`.
+* **Speech (D-1319)** is not a frame either, and asks Pip nothing: the box records in pieces of at
+  most 28 seconds, cut at a pause, and each is one `POST /v1/copilot/speech` (raw body `audio/webm`,
+  `audio/mp4` or `audio/ogg`, 1 MB; admin twin under `/v1/admin/copilot/speech`) answered with
+  `{words}`. The words go into the box for the person to correct and send. The sound is held in the
+  request's memory only (nginx does not buffer it either). `speech_available` on the conversation
+  read says whether this console has the microphone: `copilot_voice_clients` (off until Pip's
+  consent text and the sub-processor page say it) and `copilot_voice_admin`. A client's request also
+  needs Pip turned on, the day's fair use and its own cap, `copilot_voice_daily_clips`. One absorbed
+  `ai_stt_min` row a piece, or a `platform_ai_usage` row for an operator.
 
 ## 7. The action log, approvals and jobs API
 

@@ -418,6 +418,8 @@ RULES: tuple[Rule, ...] = (
     # instead.
     Rule("/v1/copilot/ask", "costly", _m("POST")),
     Rule("/v1/copilot/uploads", "upload", _m("POST")),
+    # A provider call for each piece of speech; a person speaking sends one in 20 seconds or so.
+    Rule("/v1/copilot/speech", "costly", _m("POST")),
     # The other routes whose body may pass 2 MiB (`middleware.ROUTE_BODY_LIMITS`): up to
     # 20 MB spooled to disk and stored per request is not a `client_api` rate.
     Rule("/v1/kb/uploads", "upload", _m("POST")),
@@ -506,6 +508,7 @@ RULES: tuple[Rule, ...] = (
     # stronger claim on a weight and was the one without it.
     Rule("/v1/admin/copilot/ask", "costly", _m("POST")),
     Rule("/v1/admin/copilot/uploads", "upload", _m("POST")),
+    Rule("/v1/admin/copilot/speech", "costly", _m("POST")),
     Rule("/v1/admin/call-complaints/*/proof", "upload", _m("POST")),
     Rule("/v1/admin/tenants/*/invitations", "costly", _m("POST")),
     # Model calls on the platform's own key, one click each.

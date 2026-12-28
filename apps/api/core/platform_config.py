@@ -829,6 +829,11 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "copilot_azure_fallback": AppliesRule(LIVE),
     "copilot_daily_message_cap": AppliesRule(LIVE),
     "copilot_daily_ktok_cap": AppliesRule(LIVE),
+    # Speaking to Pip (D-1319): read per clip and per opening of the panel (`copilot/speech.py`).
+    "copilot_voice_clients": AppliesRule(LIVE),
+    "copilot_voice_admin": AppliesRule(LIVE),
+    "copilot_voice_daily_clips": AppliesRule(LIVE),
+    "copilot_voice_model": AppliesRule(LIVE),
     # Pip's notes (D-936): read by the hourly detector run, so a change lands on its next pass.
     "pip_notes_enabled": AppliesRule(LIVE),
     "pip_notes_daily_cap": AppliesRule(LIVE),

@@ -2226,6 +2226,36 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Assistant: thousand tokens per account per day",
         "The fair-use cap on model usage, counted alongside the question cap.",
     ),
+    "copilot_voice_clients": _m(
+        "language-models",
+        "assistant",
+        "Assistant: clients can speak to it",
+        "A microphone in Pip's box for every client.",
+        details="What a person says goes to our speech company and comes back as words. Turn "
+        "this on only once Pip's consent text and the sub-processor page say so.",
+    ),
+    "copilot_voice_admin": _m(
+        "language-models",
+        "assistant",
+        "Assistant: our staff can speak to it",
+        "A microphone in Pip's box on this console.",
+        details="Do not say a caller's name or number to it until the sub-processor page lists "
+        "this use.",
+    ),
+    "copilot_voice_daily_clips": _m(
+        "language-models",
+        "assistant",
+        "Assistant: pieces of speech a day",
+        "The most speech Pip hears for one account in one IST day.",
+        details="A piece is up to 30 seconds. On this console it is counted for each person.",
+    ),
+    "copilot_voice_model": _m(
+        "language-models",
+        "assistant",
+        "Assistant: model that hears speech",
+        "The model that turns speech to Pip into words.",
+        details="Only v4 is told the names of the business, its campaigns and its services.",
+    ),
     "pip_notes_enabled": _m(
         "language-models",
         "assistant",
@@ -3903,6 +3933,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "copilot_hard_after_lookups": ControlHint(unit="lookups", help="2 to 20."),
     "copilot_changes_per_card": ControlHint(unit="changes", help="1 to 10."),
     "copilot_daily_ktok_cap": ControlHint(unit="thousand tokens a day"),
+    "copilot_voice_daily_clips": ControlHint(unit="pieces a day"),
     "pip_notes_daily_cap": ControlHint(unit="notes a day"),
     "pip_notes_hot_lead_hours": ControlHint(unit="hours"),
     "pip_notes_runway_days": ControlHint(unit="days"),

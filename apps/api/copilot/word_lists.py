@@ -15,6 +15,8 @@ saying what its words are for.
   waits on (`change_words`).
 - `reported_question_words.json` — words that show somebody else is asking what the assistant
   is (`identity.identity_answer`).
+- `spoken_to_pip.json` — names a recogniser is told to listen for when a person speaks to Pip
+  (`speech.client_names`, `speech.admin_names`).
 """
 
 from __future__ import annotations
@@ -25,7 +27,7 @@ import unicodedata
 from dataclasses import dataclass
 from functools import cache
 from importlib import resources
-from typing import Any
+from typing import Any, Literal
 
 
 def _load(name: str) -> Any:
@@ -109,6 +111,12 @@ def reported_question_words() -> tuple[str, ...]:
     return _strings(listed, "reported_question_words.json")
 
 
+@cache
+def spoken_to_pip(realm: Literal["client", "admin"]) -> tuple[str, ...]:
+    """The product's own names a person may say to Pip on that console, as listed."""
+    return _strings(_load("spoken_to_pip.json").get(realm), "spoken_to_pip.json")
+
+
 __all__ = [
     "Markers",
     "change_word_list",
@@ -118,4 +126,5 @@ __all__ = [
     "provider_spellings",
     "reasoning_markers",
     "reported_question_words",
+    "spoken_to_pip",
 ]

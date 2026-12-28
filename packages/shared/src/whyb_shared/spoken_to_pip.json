@@ -1,0 +1,5 @@
+{
+  "_about": "Names a person says to Pip that a recogniser does not know (D-1319), sent with each recording so they are written as below. A client's own names (business, services, campaigns, agents) are added by copilot/speech.py. At most 50 go with one recording, so keep these few.",
+  "client": ["Pip", "WHYB Voice", "WhatsApp", "UPI"],
+  "admin": ["Pip", "WHYB Voice", "WhatsApp", "Plivo", "Bolna", "Pipecat", "Cartesia", "Sarvam", "Razorpay", "Mayna", "Koyal", "KYC", "DLT"]
+}

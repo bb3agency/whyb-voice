@@ -74,6 +74,7 @@ from apps.api.copilot import (
     run_control,
     service,
     session_run,
+    speech,
     transcript,
     undo,
     write_tools,
@@ -830,6 +831,7 @@ async def load_admin_copilot_conversation(
             turns=[],
             has_more=False,
             uploads_available=attachments.uploads_available(),
+            speech_available=speech.switched_on("admin"),
             consent=consent,
         )
     async with untenanted_session() as session:
@@ -850,6 +852,7 @@ async def load_admin_copilot_conversation(
     return transcript.conversation_out(
         page,
         uploads_available=attachments.uploads_available(),
+        speech_available=speech.switched_on("admin"),
         consent=consent,
         answering=await live_sync.is_answering("admin", operator, account=None),
         votes=votes,

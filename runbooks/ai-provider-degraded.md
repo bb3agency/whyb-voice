@@ -10,6 +10,7 @@ times in a row, on one leg. Nothing is down yet, but the product is degraded:
 | `extraction` | Post-call rows land without fields or a summary (`errors._model`), or the dashboard assist falls back. |
 | `embeddings` | New knowledge and caller history stay `pending`; dashboard search answers from the keyword arm only. |
 | `memory`, `kb_gloss`, `ocr`, `script` | Background distillation, Telugu glosses, document OCR or script drafts stop landing. |
+| `speech` | Speaking to Pip: what was said is not written down, the box says so and keeps it for Try again. Typing works. |
 
 The mail repeats every hour while the episode is open, and one `cleared` mail arrives when
 the provider answers again. The full history is on `/admin/ops/alerts`.
