@@ -1,0 +1,51 @@
+{
+  "id": "wrong-answers",
+  "title": "Fix a wrong answer",
+  "kind": "how",
+  "questions": [
+    "Why did my agent give a wrong answer?",
+    "My agent told a caller the wrong price",
+    "How do I correct my agent?",
+    "It is saying old information",
+    "How do I stop it making mistakes?"
+  ],
+  "also": [
+    "told the wrong price",
+    "agent makes things up",
+    "promised a discount we do not give",
+    "correct a mistake"
+  ],
+  "answer": "Correct the fact it used. The words can come from your business details, a fact, a file, or the script of that line or campaign.",
+  "steps": [
+    "Open [[Knowledge]] and search [[What they know]] for the wrong words.",
+    "Fix the fact there: open its menu, choose [[Edit]] and press [[Save]].",
+    "If a file is old, open its menu and choose [[Remove]], then add the new one.",
+    "If prices or hours are wrong, open [[Business details]], correct them and press [[Save]].",
+    "If the script says it, open that line or campaign, then [[Script]], and change it.",
+    "Ask again in the chat: open the agent, press [[Try it]], then [[Chat]]."
+  ],
+  "notes": [
+    "The agent's page also lists mistakes found on real calls, and which are fixed. They are under [[What it knows]]."
+  ],
+  "screen": "/c/{slug}/knowledge",
+  "permission": "kb:write",
+  "related": [
+    "add-facts",
+    "test-an-agent",
+    "questions-it-could-not-answer",
+    "change-what-an-agent-says"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/knowledge/KnowledgeScreen.tsx",
+    "apps/web/src/app/c/[slug]/knowledge/WhatItKnows.tsx",
+    "apps/web/src/app/c/[slug]/knowledge/UploadList.tsx",
+    "apps/web/src/app/c/[slug]/settings/business/ProfileSection.tsx",
+    "apps/web/src/app/c/[slug]/inbound/InboundLineScreen.tsx",
+    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/agentHeader.tsx",
+    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/tryOn.tsx",
+    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/agentSections.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/teach/routes.py",
+    "apps/api/tenancy/profile_routes.py"
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "id": "confirm-calling-numbers",
+  "title": "Confirm your calling numbers",
+  "kind": "how",
+  "questions": [
+    "How do I confirm my calling numbers?",
+    "Why does it ask me to confirm my numbers?",
+    "What are calling numbers?",
+    "Why is my number not confirmed?"
+  ],
+  "also": [
+    "declare numbers",
+    "number registration with the telephone company"
+  ],
+  "answer": "Tell us which of your numbers your agents call out from. We register them with the telephone company for you.",
+  "steps": [
+    "Open [[Settings]], then [[Verify your business]].",
+    "Under [[Calling numbers]], leave ticked the numbers your calls come from. Untick one that never places calls.",
+    "Read the statement and tick it.",
+    "Press [[Confirm numbers]]."
+  ],
+  "needs": [
+    "You have a phone number here."
+  ],
+  "notes": [
+    "Calls out from a number that is not confirmed can be refused. Incoming calls still work.",
+    "A new number can also be confirmed when you buy it, or beside it on [[Phone numbers]] with [[Confirm this number]]."
+  ],
+  "screen": "/c/{slug}/verify-business",
+  "permission": "org:manage",
+  "related": [
+    "get-a-phone-number",
+    "verify-your-business",
+    "campaign-will-not-start"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/verify-business/CallingNumbers.tsx",
+    "apps/web/src/app/c/[slug]/phone-number/CallingNumberConfirm.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/compliance/autodialer.py",
+    "apps/api/compliance/service.py"
+  ]
+}

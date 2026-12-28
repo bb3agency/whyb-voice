@@ -1,0 +1,40 @@
+{
+  "id": "say-names-right",
+  "title": "Teach your agents to say a name",
+  "kind": "how",
+  "questions": [
+    "How do I fix how it says a name?",
+    "My agent says our name wrong",
+    "How do I teach it to pronounce a word?",
+    "It says my shop's name badly"
+  ],
+  "also": [
+    "pronounce surnames",
+    "company name sounds strange",
+    "spelling of names in speech"
+  ],
+  "answer": "Write the name and how it sounds, once. Every agent then says it that way.",
+  "steps": [
+    "Open [[Knowledge]], then [[Training]].",
+    "Open [[How to say names]] and press [[Add a name]].",
+    "Type the word under [[Name]], and how it sounds under [[Say it as]]. Any letters are fine.",
+    "Press [[Save for every agent]]."
+  ],
+  "notes": [
+    "If a script teaches the same name, that script wins for its agent.",
+    "To hear it, make a test call."
+  ],
+  "screen": "/c/{slug}/knowledge",
+  "permission": "org:manage",
+  "related": [
+    "test-an-agent",
+    "train-all-agents",
+    "voice-and-language"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/knowledge/KnowledgeScreen.tsx",
+    "apps/web/src/app/c/[slug]/knowledge/SaidNames.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/agents/company_training_routes.py"
+  ]
+}

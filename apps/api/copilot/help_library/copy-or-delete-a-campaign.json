@@ -1,0 +1,45 @@
+{
+  "id": "copy-or-delete-a-campaign",
+  "title": "Copy, archive or delete a campaign",
+  "kind": "how",
+  "questions": [
+    "How do I copy a campaign?",
+    "How do I delete a campaign?",
+    "How do I reuse an old campaign?",
+    "How do I hide old campaigns?",
+    "How do I get an archived campaign back?"
+  ],
+  "also": [
+    "make one more like the old campaign",
+    "duplicate, clone",
+    "remove an old campaign",
+    "reuse"
+  ],
+  "answer": "Open the menu on the campaign's row in [[Campaigns]]. It offers what is possible for that campaign.",
+  "steps": [
+    "Open [[Campaigns]] and find the campaign.",
+    "Press the dots at the end of its row.",
+    "Press [[Duplicate]] for a new draft with the same script and settings.",
+    "Press [[Archive]] to put away a finished campaign. Its calls and results are kept.",
+    "Press [[Delete]] to remove a draft that never started. This cannot be undone."
+  ],
+  "notes": [
+    "A copy starts with nobody on it. Add the people and say where the list came from again.",
+    "To see archived campaigns, choose [[Archived]] above the list. Press [[Restore]] to bring one back.",
+    "Archiving calls off the call-backs that campaign promised. Restoring does not bring them back."
+  ],
+  "screen": "/c/{slug}/campaigns",
+  "permission": "leads:dispatch",
+  "related": [
+    "create-a-campaign",
+    "pause-a-campaign",
+    "call-the-unanswered-again"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/campaigns/CampaignsListScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignHeaderActions.tsx",
+    "apps/api/campaigns/controls.py",
+    "apps/api/campaigns/archive.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

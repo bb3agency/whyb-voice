@@ -1,0 +1,49 @@
+{
+  "id": "where-credit-went",
+  "title": "See what used your credit",
+  "kind": "how",
+  "questions": [
+    "Where did my credit go?",
+    "Why is my balance going down so fast?",
+    "What did I spend this month?",
+    "Which calls cost the most?",
+    "How do I see all my transactions?",
+    "How much has each agent used?"
+  ],
+  "also": [
+    "balance finished so quickly",
+    "what was I charged for",
+    "spent too much"
+  ],
+  "answer": "Billing shows a total for each kind of cost, and a list of every payment and charge.",
+  "steps": [
+    "Open [[Billing]]. On [[Overview]], open [[Where it went]].",
+    "[[Where your credit went]] shows calls, phone number rental, extra AI help and corrections.",
+    "[[By agent and by call]] shows what each agent used and your costliest calls.",
+    "Open [[Payments]] to see every entry and the balance after it. [[Export CSV]] saves the list."
+  ],
+  "notes": [
+    "Credit can also go down when it expires, or when a payment is refunded or disputed.",
+    "Staff can see [[Payments]]. Only an owner sees the monthly figures."
+  ],
+  "screen": "/c/{slug}/billing",
+  "permission": "billing:read",
+  "related": [
+    "what-a-call-costs",
+    "spending-limit",
+    "when-credit-expires",
+    "bills-and-receipts"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/billing/tabs.ts",
+    "apps/web/src/app/c/[slug]/billing/UsageView.tsx",
+    "apps/web/src/app/c/[slug]/billing/WhereItWent.tsx",
+    "apps/web/src/app/c/[slug]/billing/UsageTab.tsx",
+    "apps/web/src/app/c/[slug]/billing/SpendPanel.tsx",
+    "apps/web/src/app/c/[slug]/billing/TransactionsTab.tsx",
+    "apps/web/src/app/c/[slug]/billing/WalletLedgerPanel.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/billing/wallet_routes.py",
+    "apps/api/core/rbac.py"
+  ]
+}

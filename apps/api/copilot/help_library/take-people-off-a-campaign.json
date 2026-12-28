@@ -1,0 +1,47 @@
+{
+  "id": "take-people-off-a-campaign",
+  "title": "Leave people out of a campaign",
+  "kind": "how",
+  "questions": [
+    "How do I remove someone from a campaign?",
+    "How do I leave a person out?",
+    "How do I delete a list I added by mistake?",
+    "How do I move people to another campaign?",
+    "Can I skip some numbers for this campaign only?"
+  ],
+  "also": [
+    "remove a number from the list",
+    "do not call him in this campaign"
+  ],
+  "answer": "On the campaign's [[People]] tab, pick the people and choose [[Leave out]], [[Remove]] or [[Other campaign]].",
+  "steps": [
+    "Open the campaign, then [[People]].",
+    "Press [[Everyone]] and tick the people.",
+    "Press [[Leave out]] to stop calls to them. [[Put back]] undoes it.",
+    "Press [[Remove]] to take them off, or [[Other campaign]] to move them.",
+    "To leave out many numbers, open the [[Leave out]] section, paste them in [[Numbers to leave out]] and press the button."
+  ],
+  "notes": [
+    "People already called cannot be removed or moved. Leave them out instead.",
+    "To undo a whole list, press [[Lists]], open its menu and press [[Remove list]]. Tick the box to take its uncalled people off too.",
+    "This is for one campaign. To stop every call to a person, use [[Do not call]]."
+  ],
+  "screen": "/c/{slug}/campaigns",
+  "permission": "leads:dispatch",
+  "related": [
+    "add-people-to-a-campaign",
+    "do-not-call",
+    "why-people-are-left-out"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/campaigns/CampaignScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/DraftPeople.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/ContactResults.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/ChosenPeople.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/LeaveOut.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/PeopleLists.tsx",
+    "apps/api/campaigns/controls.py",
+    "apps/api/campaigns/people.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

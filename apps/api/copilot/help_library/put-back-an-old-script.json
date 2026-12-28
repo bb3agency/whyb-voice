@@ -1,0 +1,41 @@
+{
+  "id": "put-back-an-old-script",
+  "title": "Go back to an older script",
+  "kind": "how",
+  "questions": [
+    "How do I get my old script back?",
+    "Can I undo a script change?",
+    "Pip changed my script, how do I undo it?",
+    "Where are the old versions of my script?"
+  ],
+  "also": [
+    "undo the script",
+    "old version"
+  ],
+  "answer": "Every saved script of an inbound line or campaign is kept. Put an older one back whenever you like.",
+  "steps": [
+    "Open [[Inbound]] and then the line, or [[Campaigns]] and then the campaign.",
+    "Open [[Script]] and press [[Versions]].",
+    "Find the one you want and press [[Put back]].",
+    "Press [[Put it back]] to confirm."
+  ],
+  "notes": [
+    "What you have now stays in [[Versions]], so you can switch back.",
+    "[[Versions]] shows once the script has been saved more than once.",
+    "On a phone it is in the menu beside the script."
+  ],
+  "screen": "/c/{slug}/inbound",
+  "permission": "org:manage",
+  "related": [
+    "change-what-an-agent-says",
+    "undo-what-pip-did"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/inbound/InboundLineScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignWorkspace.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/ScriptVersions.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/inbound/routes.py",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignFlow.tsx"
+  ]
+}

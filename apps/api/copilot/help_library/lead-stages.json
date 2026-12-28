@@ -1,0 +1,50 @@
+{
+  "id": "lead-stages",
+  "title": "What the lead stages mean",
+  "kind": "what",
+  "questions": [
+    "What do the lead stages mean?",
+    "How do I change a lead's stage?",
+    "How do I mark a lead as won?",
+    "Why did a lead's stage change by itself?",
+    "Can I rename the stages?"
+  ],
+  "also": [
+    "mark a customer as won or converted",
+    "status changed by itself",
+    "hot, interested, closed",
+    "rename stages"
+  ],
+  "answer": "A stage says how far a person has come. Your agent's calls move it up, and your team can change it at any time.",
+  "steps": [
+    "New: not reached yet.",
+    "Contacted: they spoke, nothing more yet.",
+    "Interested: they showed interest.",
+    "[[Goal reached]]: a call reached the goal you set.",
+    "Won: your team closed it. Lost: your team let it go.",
+    "To change one, open [[Leads]], press the stage beside the person and pick another. It saves at once.",
+    "To change many, press [[Choose people]], tick them, and use [[Change stage]]."
+  ],
+  "notes": [
+    "Once your team sets a stage, calls do not change it.",
+    "A Follow-up usually stops for a lead you mark won or lost.",
+    "An owner can rename the stages: [[Leads]], [[What is noted]], [[Stage names]], then [[Rename stages]]."
+  ],
+  "screen": "/c/{slug}/leads",
+  "permission": "leads:write",
+  "related": [
+    "what-is-noted",
+    "follow-ups",
+    "assign-a-lead"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/leads/LeadsScreen.tsx",
+    "apps/web/src/app/c/[slug]/leads/BulkActionBar.tsx",
+    "apps/web/src/app/c/[slug]/leads/StatusSelect.tsx",
+    "apps/web/src/components/leadFields/StageNamesView.tsx",
+    "apps/web/src/lib/goalStage.ts",
+    "apps/workers/pipeline.py",
+    "apps/api/follow_ups/definition.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

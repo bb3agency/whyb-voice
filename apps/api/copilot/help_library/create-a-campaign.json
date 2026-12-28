@@ -1,0 +1,56 @@
+{
+  "id": "create-a-campaign",
+  "title": "Make a new campaign",
+  "kind": "how",
+  "questions": [
+    "How do I create a campaign?",
+    "How do I call a whole list of people?",
+    "How do I set up bulk calling?",
+    "Can my agent call many customers for me?",
+    "How do I start calling my customer list?"
+  ],
+  "also": [
+    "call a hundred people",
+    "bulk calling",
+    "broadcast calls",
+    "call all my customers"
+  ],
+  "answer": "Open Campaigns and press [[New campaign]]. It opens as a draft, and nobody is called until you start it.",
+  "steps": [
+    "Open [[Campaigns]] and press [[New campaign]].",
+    "On [[Script]], write the [[Goal]] and press [[Save]]. Then press [[Let Pip write it]].",
+    "In [[Agent]], choose who makes the calls.",
+    "On [[People]], add the people to call.",
+    "On [[Settings]], open [[Call settings]] to set the hours, days and tries.",
+    "On [[Checks]], say where the list came from and answer what is left.",
+    "Ring your own phone with [[Test call]] on [[Script]], then press [[Start campaign]]."
+  ],
+  "needs": [
+    "An agent that makes calls.",
+    "Credit and a verified business before it can start."
+  ],
+  "notes": [
+    "To change its name, open the campaign's menu and press [[Rename]]."
+  ],
+  "screen": "/c/{slug}/campaigns",
+  "permission": "leads:dispatch",
+  "related": [
+    "campaign-script",
+    "people-list-format",
+    "consent-for-a-list",
+    "start-a-campaign"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/campaigns/CampaignsListScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/NewCampaignScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignHeaderActions.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignWorkspace.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignBoosters.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/PipGenerateBand.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/OtherCallSettings.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/StartCampaign.tsx",
+    "apps/api/campaigns/service.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

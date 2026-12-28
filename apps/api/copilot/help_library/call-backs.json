@@ -1,0 +1,48 @@
+{
+  "id": "call-backs",
+  "title": "See, move or cancel call-backs",
+  "kind": "how",
+  "questions": [
+    "Where are my call-backs?",
+    "How do I cancel a call-back?",
+    "Can I change the time of a call-back?",
+    "Why did a call-back not go out?",
+    "What is a call-back?"
+  ],
+  "also": [
+    "customer said call me tomorrow or in the evening",
+    "promised to call later",
+    "call-back did not go",
+    "reschedule a call"
+  ],
+  "answer": "A call-back is a call your agent has promised to make. All of them are under Calls, then Call-backs.",
+  "steps": [
+    "Open [[Calls]], then [[Call-backs]].",
+    "Choose [[Upcoming]] to see only the ones still waiting.",
+    "Press [[Move]], pick a day and time, then press [[Move it]].",
+    "Or press [[Cancel]], then [[Yes, cancel it]].",
+    "To change many, tick them and use the bar that opens."
+  ],
+  "notes": [
+    "Do-not-call, calling hours and your credit are checked before each one. If a check stops it, the row says why.",
+    "[[Ran out of time]] means it could not go out in the time you allow. Change that under [[Leads]], [[Sources and hours]].",
+    "Cancelling does not tell the person. Call them yourself if it matters.",
+    "Staff can see call-backs. They can move or cancel them when the owner lets staff make calls."
+  ],
+  "screen": "/c/{slug}/callbacks",
+  "permission": "calls:place",
+  "related": [
+    "call-a-lead",
+    "follow-ups",
+    "new-lead-calling",
+    "why-was-someone-not-called"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/callbacks/CallbacksScreen.tsx",
+    "apps/web/src/components/calls/callbackDialogs.tsx",
+    "apps/web/src/app/c/[slug]/lead-sources/CallingPlan.tsx",
+    "apps/api/callbacks/service.py",
+    "apps/api/callbacks/routes.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "id": "consent-for-a-list",
+  "title": "Say where your list came from",
+  "kind": "how",
+  "questions": [
+    "How do I record consent for my list?",
+    "Why do you ask where the list came from?",
+    "Can I call a list I bought?",
+    "What if people agreed long ago?",
+    "Do I need permission to call my customers?"
+  ],
+  "also": [
+    "proof that people agreed",
+    "permission of the people",
+    "customers told us to call",
+    "why permission is needed"
+  ],
+  "answer": "Before a campaign starts, you say where the list came from and when the people agreed to hear from you.",
+  "steps": [
+    "Open the campaign, then [[Checks]].",
+    "Under [[Where did this list come from?]], pick the true answer, such as [[Our existing customers]] or [[People who contacted us]].",
+    "Under [[When did they agree?]], pick the date. Use the newest one.",
+    "Press [[Record this]]."
+  ],
+  "notes": [
+    "We do not call a [[Bought or rented list]]. Nobody on it agreed to hear from you.",
+    "One answer covers everybody on the campaign, so do not mix in people who never agreed.",
+    "A date more than {setting:campaign_consent_max_age_days} days old is too old. The campaign then calls nobody.",
+    "If that happens after it started, ask the people again. Then press [[Confirm their consent again]] and give the new date."
+  ],
+  "screen": "/c/{slug}/campaigns",
+  "permission": "leads:dispatch",
+  "related": [
+    "no-cold-calls-pledge",
+    "do-not-call",
+    "start-a-campaign",
+    "campaign-will-not-start"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/campaigns/CampaignScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/ConsentProvenance.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/choices.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/LaunchGate.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/blockerCopy.tsx",
+    "apps/api/campaigns/service.py",
+    "apps/api/campaigns/models.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

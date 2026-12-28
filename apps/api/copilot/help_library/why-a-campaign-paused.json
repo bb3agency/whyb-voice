@@ -1,0 +1,45 @@
+{
+  "id": "why-a-campaign-paused",
+  "title": "Why a campaign paused by itself",
+  "kind": "why",
+  "questions": [
+    "Why did my campaign pause?",
+    "Why did my campaign stop by itself?",
+    "Who paused my campaign?",
+    "How do I restart a campaign that was paused?",
+    "What does too many people asked not to be called mean?"
+  ],
+  "also": [
+    "campaign stopped on its own at night",
+    "start a stopped campaign again",
+    "on hold by itself"
+  ],
+  "answer": "Open the campaign. The box at the top says why it paused and what to do.",
+  "steps": [
+    "[[Paused: out of credit]]: add credit. It goes on by itself.",
+    "[[Paused: monthly spending limit reached]]: press [[Raise spending limit]], then [[Start campaign]]. If you wait for next month, you must press it then too.",
+    "[[Paused: too many people asked not to be called]]: read what they said and tick the box. Press [[Confirm I've reviewed them]], then [[Start campaign]].",
+    "[[Paused for maintenance]] or [[Paused while we fix a problem]]: this is our side. It goes on by itself.",
+    "[[Paused: your account was opened again]]: press [[Start campaign]] when you are ready.",
+    "Only the word Paused: a person on your account stopped it."
+  ],
+  "notes": [
+    "The people who asked to stop are already on your do-not-call list. If many ask, check your list and your opening line."
+  ],
+  "screen": "/c/{slug}/campaigns",
+  "related": [
+    "add-credit",
+    "spending-limit",
+    "campaign-is-not-calling",
+    "do-not-call"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/campaigns/blockerCopy.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignStateNotice.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/StartCampaign.tsx",
+    "apps/api/campaigns/controls.py",
+    "apps/api/campaigns/complaint_spike.py",
+    "apps/api/tenancy/reopened.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

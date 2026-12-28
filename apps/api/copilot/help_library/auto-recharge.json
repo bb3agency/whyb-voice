@@ -1,0 +1,49 @@
+{
+  "id": "auto-recharge",
+  "title": "Top up automatically",
+  "kind": "how",
+  "questions": [
+    "How do I top up automatically?",
+    "Can credit recharge by itself?",
+    "How do I set up auto recharge?",
+    "How do I stop automatic payments?",
+    "Why did my auto top-up not work?"
+  ],
+  "also": [
+    "autopay",
+    "money cut from my card by itself",
+    "automatic recharge when balance is low",
+    "stop autopay"
+  ],
+  "answer": "[[Auto top-up]] on Billing adds credit when your balance falls below an amount you choose. You approve UPI or a card once.",
+  "steps": [
+    "Open [[Billing]], then [[Auto top-up]].",
+    "Press the amounts to set how much to add, and when. Save each one.",
+    "Set the most it may add in a month.",
+    "Choose [[UPI Autopay]] or [[Card]] and press [[Approve a payment method]]. Finish in the window that opens.",
+    "When it says [[Approved]], switch on [[Top up automatically]]."
+  ],
+  "needs": [
+    "Online payment has to be on, and your mobile number saved under [[Your account]]."
+  ],
+  "notes": [
+    "The credit comes a day or more after the balance is low, because your bank tells you first. Set the level high enough to cover that.",
+    "Approving takes one rupee, which is added to your credit.",
+    "After {setting:auto_recharge_max_failures} failed payments in a row it switches off, and we tell you.",
+    "To stop it, switch it off. To end the approval, press the payment method, then [[Withdraw approval]]."
+  ],
+  "screen": "/c/{slug}/billing",
+  "permission": "org:manage",
+  "related": [
+    "low-credit-alert",
+    "add-credit",
+    "out-of-credit"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/billing/AutoRechargePanel.tsx",
+    "apps/web/src/app/c/[slug]/AccountMenu.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/billing/auto_recharge.py",
+    "apps/api/billing/razorpay_api.py"
+  ]
+}

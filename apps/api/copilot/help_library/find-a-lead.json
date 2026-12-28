@@ -1,0 +1,47 @@
+{
+  "id": "find-a-lead",
+  "title": "Find a lead",
+  "kind": "how",
+  "questions": [
+    "How do I find a lead?",
+    "How do I search for a customer?",
+    "Where are the people my agent spoke to?",
+    "Can I see only interested leads?",
+    "How do I filter my leads?"
+  ],
+  "also": [
+    "where are my enquiries",
+    "details of someone who enquired yesterday",
+    "customer list",
+    "search a phone number"
+  ],
+  "answer": "Open Leads and search by name or by the last digits of the number. You can also filter by stage, dates and what they told your agent.",
+  "steps": [
+    "Open [[Leads]].",
+    "Press the search icon and type in [[Name or last digits]].",
+    "To see one stage only, press its name above the list, such as [[Goal reached]].",
+    "For more, press the [[Filters]] icon. You can pick when they [[Came in]], when they were [[Last called]], or [[Assigned to me]].",
+    "Press a name to open that person."
+  ],
+  "notes": [
+    "To search by what people wanted, type it in [[What did they ask for?]] and press Enter. Best matches come first.",
+    "A filter stays on until you remove it. If someone seems missing, clear the filters first."
+  ],
+  "screen": "/c/{slug}/leads",
+  "permission": "leads:read",
+  "related": [
+    "add-a-lead",
+    "lead-stages",
+    "call-a-lead",
+    "find-a-call"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/leads/LeadsScreen.tsx",
+    "apps/web/src/app/c/[slug]/leads/LeadsSearch.tsx",
+    "apps/web/src/app/c/[slug]/leads/MoreFilters.tsx",
+    "apps/web/src/components/console/listTools.tsx",
+    "apps/web/src/lib/goalStage.ts",
+    "apps/api/crm/routes.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

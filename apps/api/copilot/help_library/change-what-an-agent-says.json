@@ -1,0 +1,51 @@
+{
+  "id": "change-what-an-agent-says",
+  "title": "Change what an agent says",
+  "kind": "how",
+  "questions": [
+    "How do I change what my agent says?",
+    "Where do I edit the script?",
+    "How do I rewrite my agent's script?",
+    "My agent says the wrong things",
+    "Can Pip write the script for me?"
+  ],
+  "also": [
+    "agent still says the old thing",
+    "stop it promising a discount",
+    "edit the words",
+    "new script",
+    "make it say something else"
+  ],
+  "answer": "An agent has no script of its own. Each inbound line and each campaign has its own script, so open the one you want to change.",
+  "steps": [
+    "Open [[Inbound]] and then the line. For calls you make, open [[Campaigns]] and then the campaign.",
+    "Open [[Script]] and press [[Edit script]].",
+    "Tap a part, change the words and press [[Save]].",
+    "To have it rewritten, change the [[Goal]], then press [[Write it again]].",
+    "Read Pip's draft. Press [[Keep]] to use it, or [[Discard]] to leave yours as it is."
+  ],
+  "notes": [
+    "On an inbound line, saving puts the new script live at once.",
+    "The agent's page lists its lines and campaigns under [[Its jobs]].",
+    "How every agent talks, on all calls, is set in [[Knowledge]] under [[Training]]."
+  ],
+  "screen": "/c/{slug}/inbound",
+  "permission": "org:manage",
+  "related": [
+    "opening-line",
+    "campaign-script",
+    "put-back-an-old-script",
+    "train-all-agents"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/inbound/InboundLineScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignWorkspace.tsx",
+    "apps/web/src/app/c/[slug]/agents/[agentId]/script/ScriptPartsEditor.tsx",
+    "apps/web/src/components/scriptDraft/ScriptDraftView.tsx",
+    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/agentSections.tsx",
+    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/agentJobsList.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/inbound/routes.py",
+    "apps/web/src/app/c/[slug]/knowledge/KnowledgeScreen.tsx"
+  ]
+}

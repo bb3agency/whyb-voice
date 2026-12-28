@@ -1,0 +1,48 @@
+{
+  "id": "business-details",
+  "title": "Fill in your business details",
+  "kind": "how",
+  "questions": [
+    "How do I change my opening hours?",
+    "Where do I add my address?",
+    "How do I change what my business offers?",
+    "What does my agent need to know first?",
+    "How do I add our branches?"
+  ],
+  "also": [
+    "shop address changed",
+    "opening and closing time",
+    "holiday, closed on Sunday",
+    "services we offer",
+    "old address still told"
+  ],
+  "answer": "Business details holds your hours, address, what you offer and more. Every agent answers from it.",
+  "steps": [
+    "Open [[Knowledge]], then [[Business details]].",
+    "Open a row, such as [[Opening hours]], [[Branches and address]] or [[What you offer]].",
+    "Fill it in and press [[Save]].",
+    "To be asked in order, press [[One at a time]] at the top. You can skip a question."
+  ],
+  "notes": [
+    "An agent cannot take calls until you give your opening hours and what you offer.",
+    "It also needs your address if customers visit you. An agent that answers calls needs someone under [[People who take calls]].",
+    "Your agents use a change from the moment it is saved.",
+    "The legal name comes from your business check, so it cannot be typed here."
+  ],
+  "screen": "/c/{slug}/settings/business",
+  "permission": "org:manage",
+  "related": [
+    "add-facts",
+    "hand-over-to-a-person",
+    "agent-not-answering"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/settings/business/BusinessProfileScreen.tsx",
+    "apps/web/src/app/c/[slug]/settings/business/ProfileSection.tsx",
+    "apps/web/src/app/c/[slug]/settings/business/SetupWizard.tsx",
+    "apps/web/src/lib/api/businessProfile.ts",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/tenancy/profile_routes.py",
+    "apps/api/tenancy/business_profile.py"
+  ]
+}

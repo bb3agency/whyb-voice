@@ -1,0 +1,52 @@
+{
+  "id": "alerts",
+  "title": "Choose your alerts",
+  "kind": "how",
+  "questions": [
+    "How do I change my alerts?",
+    "How do I get alerts on WhatsApp?",
+    "How do I stop so many emails?",
+    "Can my team get alerts too?",
+    "How do I get a daily summary?",
+    "How do I set quiet hours?"
+  ],
+  "also": [
+    "message on my phone when a good lead comes",
+    "notifications not coming",
+    "get told about hot leads",
+    "SMS or email me",
+    "quiet at night",
+    "too many alerts"
+  ],
+  "answer": "[[Alerts]] in Settings lists what we tell you about, and where: bell, computer, phone, email or WhatsApp.",
+  "steps": [
+    "Open [[Settings]], then [[Alerts]].",
+    "On each row, press a place to switch it on or off. Then press [[Save alerts]].",
+    "To hold alerts at night, open the line about quiet hours and set the hours.",
+    "For a summary of the day, open the line about it and switch on [[Send me a daily summary]].",
+    "To tell others about promising calls, open the line that starts with [[Tell]] and press [[Add someone from your team]]. They get a code, and you type it in."
+  ],
+  "notes": [
+    "Low credit, a line that stopped, a failed call, your numbers, complaints and your business check are always on.",
+    "For WhatsApp, add your mobile number under [[Your account]] first, then agree to the messages here.",
+    "To get alerts on your phone, open this screen on it and press [[Turn on for this phone]].",
+    "Staff choose only their own bell, computer and phone alerts."
+  ],
+  "screen": "/c/{slug}/settings/alerts",
+  "related": [
+    "low-credit-alert",
+    "campaign-messages-and-alerts",
+    "needs-attention"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/settings/alerts/AlertsScreen.tsx",
+    "apps/web/src/app/c/[slug]/settings/alerts/AlertTable.tsx",
+    "apps/web/src/app/c/[slug]/settings/alerts/DailySummary.tsx",
+    "apps/web/src/app/c/[slug]/settings/alerts/PhoneAlerts.tsx",
+    "apps/web/src/app/c/[slug]/settings/alerts/TeamList.tsx",
+    "apps/web/src/app/c/[slug]/AccountMenu.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/notifications/preferences.py",
+    "apps/api/notifications/routes.py"
+  ]
+}

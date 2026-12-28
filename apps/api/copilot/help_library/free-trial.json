@@ -1,0 +1,49 @@
+{
+  "id": "free-trial",
+  "title": "Your free trial",
+  "kind": "what",
+  "questions": [
+    "What do I get in the free trial?",
+    "How long is my free trial?",
+    "When does my trial end?",
+    "What can I do before I pay?",
+    "How many free minutes do I have?",
+    "Why has my trial ended?"
+  ],
+  "also": [
+    "how many free days",
+    "trial is over",
+    "why can I not call customers in the trial",
+    "free minutes left"
+  ],
+  "answer": "You can make free test calls to your own phone. [[Your free trial]] on the Dashboard shows the days and minutes you have left.",
+  "steps": [
+    "It ends on its last day, or earlier if the free minutes are used up.",
+    "You can make up to {setting:trial_daily_call_cap} test calls a day.",
+    "One test call can last up to {minutes:trial_call_max_seconds} minutes.",
+    "Test calls on Studio voices are limited to {setting:trial_studio_minutes} minutes in all. After that, choose a Clear voice.",
+    "Test calls ring from a shared number, not one of your own.",
+    "Your own number, incoming calls and campaigns open after you add credit."
+  ],
+  "notes": [
+    "Adding credit ends the trial. After that, test calls are charged like other calls.",
+    "Each sign-in gets one free trial, even if you open a second business."
+  ],
+  "screen": "/c/{slug}",
+  "related": [
+    "start-here",
+    "test-an-agent",
+    "add-credit",
+    "what-a-call-costs"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/_ui/copy.ts",
+    "apps/web/src/app/c/[slug]/TrialCallPanel.tsx",
+    "apps/web/src/app/c/[slug]/TrialBanner.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/web/src/app/c/[slug]/billing/WhatCallsCost.tsx",
+    "apps/api/compliance/trial_access.py",
+    "apps/api/billing/trials.py",
+    "apps/api/agents/trial_panel.py"
+  ]
+}

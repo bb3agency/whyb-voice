@@ -1,0 +1,50 @@
+{
+  "id": "campaign-will-not-start",
+  "title": "Why a campaign will not start",
+  "kind": "why",
+  "questions": [
+    "Why won't my campaign start?",
+    "Why can't I launch my campaign?",
+    "It says this campaign cannot start yet",
+    "What is left to fix on Checks?",
+    "Why is my campaign still a draft?"
+  ],
+  "also": [
+    "launch button does nothing or is grey",
+    "something is missing",
+    "cannot launch",
+    "error when I start"
+  ],
+  "answer": "Press [[Start campaign]]. If something is missing, it lists what to fix first. These are the usual reasons.",
+  "steps": [
+    "Free trial or no credit: add credit in [[Billing]].",
+    "Your business is not verified, or the no-cold-calls promise is not accepted. Open [[Settings]], then [[Verify your business]].",
+    "Nobody to call: add people on [[People]]. Numbers on the do-not-call list do not count.",
+    "[[Checks]] does not say where the list came from, or the answer is a bought list or too old.",
+    "The agent is not live, or only answers calls. Change it in [[Agent]] on the [[Script]] tab.",
+    "No phone number that can make calls. Open [[Inbound]], then [[Phone numbers]].",
+    "A line in the script needs fixing, or it talks about offers.",
+    "Your spending limit is reached, the platform fee is unpaid, or new terms wait in [[Agreements]]."
+  ],
+  "notes": [
+    "An item marked [[We handle this]] waits on us, not on you.",
+    "Insurance, bank and finance businesses can only answer calls for now."
+  ],
+  "screen": "/c/{slug}/campaigns",
+  "related": [
+    "verify-your-business",
+    "no-cold-calls-pledge",
+    "consent-for-a-list",
+    "add-credit"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/campaigns/StartCampaign.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/blockerCopy.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignBoosters.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/LaunchGate.tsx",
+    "apps/api/campaigns/service.py",
+    "apps/api/compliance/service.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

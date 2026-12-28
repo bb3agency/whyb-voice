@@ -1,0 +1,53 @@
+{
+  "id": "people-list-format",
+  "title": "What your list of people can look like",
+  "kind": "what",
+  "questions": [
+    "What should my contact list look like?",
+    "Which file types can I upload for a campaign?",
+    "How do I format my Excel sheet of numbers?",
+    "Can I add a photo of my customer register?",
+    "How many people can one list hold?"
+  ],
+  "also": [
+    "sample excel",
+    "which columns",
+    "PDF or photo of numbers",
+    "how to prepare the list"
+  ],
+  "answer": "Almost any list works: Excel, CSV, PDF, Word or photos. It needs phone numbers. Names and other details are optional.",
+  "steps": [
+    "One row for each person, with a heading over each column, reads best.",
+    "The phone column needs Indian numbers with ten digits. +91 in front is fine.",
+    "Other columns, such as a due date, are told to the agent. In [[Columns]] they say [[Tell the agent]].",
+    "At most 10 details for each person are told to the agent. Set the others to [[Skip]].",
+    "If the script uses details, the People tab lists them after [[This script uses:]]. Give your columns the same names.",
+    "One list can hold 20,000 rows. A file can be up to 20 MB. Split a bigger one."
+  ],
+  "notes": [
+    "Numbers read from a photo can be wrong. Check them before you add the people.",
+    "If Excel cut a number short, that person waits under [[To fix]]."
+  ],
+  "screen": "/c/{slug}/campaigns",
+  "related": [
+    "add-people-to-a-campaign",
+    "why-people-are-left-out",
+    "campaign-script"
+  ],
+  "fixed": {
+    "10": "apps/api/campaigns/list_table.py MAX_DETAILS",
+    "20,000": "apps/api/campaigns/list_table.py MAX_ROWS",
+    "20": "apps/api/campaigns/list_routes.py LIST_MAX_BYTES",
+    "ten": "apps/api/campaigns/list_numbers.py _WHOLE",
+    "91": "apps/api/campaigns/list_numbers.py INDIA_E164_PREFIX"
+  },
+  "sources": [
+    "apps/web/src/app/c/[slug]/campaigns/PeopleLists.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/ListCheck.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/DraftPeople.tsx",
+    "apps/api/campaigns/list_table.py",
+    "apps/api/campaigns/list_routes.py",
+    "apps/api/campaigns/list_numbers.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

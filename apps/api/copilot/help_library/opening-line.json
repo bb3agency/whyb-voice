@@ -1,0 +1,47 @@
+{
+  "id": "opening-line",
+  "title": "Change the first thing it says",
+  "kind": "how",
+  "questions": [
+    "How do I change the greeting?",
+    "Where is the opening line?",
+    "How do I change the first words of a call?",
+    "My agent greets callers the wrong way",
+    "Can each line have its own greeting?"
+  ],
+  "also": [
+    "first words when it picks up",
+    "say namaste",
+    "welcome message",
+    "hello"
+  ],
+  "answer": "The greeting belongs to each inbound line and campaign, so every one can have its own. You reach them all from the agent's page.",
+  "steps": [
+    "Open [[Agents]], then the agent, and open [[Opening]].",
+    "Under [[First words on each job]], press [[Change]] beside the line or campaign. If it has none, press [[Write them]].",
+    "On an inbound line, open [[Script]] and press [[Edit script]].",
+    "Tap [[First thing it says]], change the words and press [[Save]].",
+    "On a campaign, change it in the call steps under [[Script]]."
+  ],
+  "notes": [
+    "If your call notices are on, the greeting also says it is an AI or that the call is recorded. Those are set in [[Call notices]].",
+    "Changing the agent's language does not translate the greeting."
+  ],
+  "screen": "/c/{slug}/agents",
+  "permission": "org:manage",
+  "related": [
+    "call-notices",
+    "change-what-an-agent-says",
+    "voice-and-language"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/agentSections.tsx",
+    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/agentJobsList.tsx",
+    "apps/web/src/app/c/[slug]/agents/[agentId]/script/scriptDiff.ts",
+    "apps/web/src/app/c/[slug]/inbound/InboundLineScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignWorkspace.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/ScenarioFlow.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/inbound/routes.py"
+  ]
+}

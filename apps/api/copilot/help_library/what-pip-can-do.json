@@ -1,0 +1,53 @@
+{
+  "id": "what-pip-can-do",
+  "title": "What Pip can do for you",
+  "kind": "what",
+  "questions": [
+    "What can Pip do?",
+    "How do I use Pip?",
+    "Can Pip make changes for me?",
+    "Can Pip read my files?",
+    "What can Pip not do?"
+  ],
+  "also": [
+    "Pip says it cannot do that",
+    "what to ask Pip",
+    "use the assistant"
+  ],
+  "answer": "Pip answers questions about your account and does jobs when you ask. It can do only what your own role allows.",
+  "steps": [
+    "It finds things: leads, calls, what callers said, campaigns, credit and what needs attention.",
+    "It explains why something is not working, and opens the right screen for you.",
+    "It writes and changes: agents, scripts, campaigns, Follow-ups and what your agents know.",
+    "It does jobs on your leads: change a stage, give a lead to a teammate, book a call-back.",
+    "It reads files you attach: pictures, PDFs, text, CSV, Word, Excel and PowerPoint.",
+    "It cannot pay or add credit for you."
+  ],
+  "needs": [
+    "An account owner has turned Pip on."
+  ],
+  "notes": [
+    "Press Ask Pip at the top of any screen, or Pip in the bar at the bottom on a phone. Type in your own words and press [[Ask]].",
+    "Small changes that can be undone are made at once. For calls, spending and bigger changes, Pip shows you first and waits for your yes.",
+    "To clear the conversation, press [[Start again]]. What Pip already changed stays."
+  ],
+  "screen": "/c/{slug}/assistant",
+  "permission": "copilot:use",
+  "related": [
+    "turn-pip-on",
+    "undo-what-pip-did",
+    "pip-approvals",
+    "pip-routines"
+  ],
+  "sources": [
+    "apps/web/src/components/copilot/CopilotPanel.tsx",
+    "apps/web/src/components/copilot/Attachments.tsx",
+    "apps/web/src/components/copilot/ProposalCard.tsx",
+    "apps/web/src/components/copilot/CopilotDock.tsx",
+    "apps/api/copilot/areas.py",
+    "apps/api/copilot/write_tools.py",
+    "apps/api/copilot/actions.py",
+    "apps/api/copilot/undo.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

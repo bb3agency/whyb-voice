@@ -1,0 +1,48 @@
+{
+  "id": "campaign-is-not-calling",
+  "title": "Why a running campaign calls nobody",
+  "kind": "why",
+  "questions": [
+    "Why is my campaign not calling anyone?",
+    "My campaign is running but no calls go out",
+    "Why does it say Not calling?",
+    "Why are the calls so slow?",
+    "Why has my campaign gone quiet?"
+  ],
+  "also": [
+    "shows running but no phone is ringing",
+    "zero calls made",
+    "campaign stuck",
+    "campaign is slow"
+  ],
+  "answer": "Open the campaign and look at the top and at [[Progress]]. It says what the calls are waiting for.",
+  "steps": [
+    "It is outside the campaign's calling hours or days, or today is one of your holidays. It goes on when they open.",
+    "Everybody has been called, and the retries are not due yet. See [[Next try]].",
+    "[[Not calling anyone right now]] lists what stopped it, such as a business check, terms, the agent or your number. Fix that and it restarts by itself.",
+    "[[Waiting for the phone service]]: calls go on by themselves.",
+    "[[Lines are busy now. It speeds up when they free.]] You do not need to do anything.",
+    "People you reached lately outside this campaign wait, if you chose that in [[Skip recent calls]]."
+  ],
+  "notes": [
+    "If it says Paused, somebody or something stopped it. Look for the reason at the top."
+  ],
+  "screen": "/c/{slug}/campaigns",
+  "related": [
+    "why-a-campaign-paused",
+    "campaign-days-and-hours",
+    "calls-at-once",
+    "why-was-someone-not-called"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/campaigns/CampaignScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignRun.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignStateNotice.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/blockerCopy.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/finishTime.ts",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignSettings.tsx",
+    "apps/api/campaigns/service.py",
+    "apps/api/campaigns/speed.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

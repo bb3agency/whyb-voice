@@ -1,0 +1,53 @@
+{
+  "id": "get-a-phone-number",
+  "title": "Get a phone number",
+  "kind": "how",
+  "questions": [
+    "How do I get a phone number?",
+    "How do I buy a number?",
+    "Can I choose my number?",
+    "How much is a number each month?",
+    "How do I get a second number?",
+    "Whose name is the number in?"
+  ],
+  "also": [
+    "new number",
+    "number price and rent",
+    "which city number",
+    "a number for my business",
+    "customers see a different number"
+  ],
+  "answer": "Get it on the Phone numbers screen, once you have added credit and your business is verified. It is registered to your business, not to us.",
+  "steps": [
+    "Open [[Inbound]], then [[Phone numbers]]. If you already have a number, press [[Get a number]].",
+    "If it says [[Ask for a number]], press it. We get the number for you and show each step here.",
+    "If you can choose one yourself, pick a city and press [[Show numbers]]. Press [[Buy]] beside the one you like.",
+    "Check the price. Tick the box if your agents will call out from it, then press [[Buy this number]]. We may email you a code to enter.",
+    "Make sure a live line answers it. If the screen shows [[Put it live]], press it."
+  ],
+  "needs": [
+    "You have added credit, and your business is verified."
+  ],
+  "notes": [
+    "The first month's rent is taken from your credit when you buy, then each month you keep it.",
+    "On a free trial, test calls ring from a shared number."
+  ],
+  "screen": "/c/{slug}/phone-number",
+  "permission": "org:manage",
+  "related": [
+    "verify-your-business",
+    "use-my-own-number",
+    "set-up-an-inbound-line",
+    "give-up-a-number"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/phone-number/PhoneNumberScreen.tsx",
+    "apps/web/src/app/c/[slug]/phone-number/OwnNumbers.tsx",
+    "apps/web/src/app/c/[slug]/phone-number/NewNumber.tsx",
+    "apps/web/src/app/c/[slug]/phone-number/CallingNumberConfirm.tsx",
+    "apps/web/src/app/c/[slug]/inbound/PutLineLive.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/campaigns/engine_number_routes.py",
+    "apps/api/billing/number_rental.py"
+  ]
+}

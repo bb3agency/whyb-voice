@@ -1,0 +1,49 @@
+{
+  "id": "add-facts",
+  "title": "Teach your agents a fact",
+  "kind": "how",
+  "questions": [
+    "How do I teach my agent something new?",
+    "How do I add my prices?",
+    "Where do I add information about my business?",
+    "How do I make it always say something?",
+    "How do I change or remove a fact?"
+  ],
+  "also": [
+    "tell the agent about an offer or discount",
+    "new prices, festival offer, policy",
+    "agent should know this",
+    "update information"
+  ],
+  "answer": "Add it once in Knowledge, and every agent can use it. You can type it, or say it out loud.",
+  "steps": [
+    "Open [[Knowledge]] and press [[Teach your agents]].",
+    "Choose [[Type or say it]], write what they should know and press [[Teach this]].",
+    "Pip sorts it into facts. Check each one before you save.",
+    "For a question with a set answer, choose [[Question and answer]], fill it in and press [[Add]].",
+    "For something every call must have, open [[Pinned facts]], press [[Pin a fact]], write it and press [[Pin it]]."
+  ],
+  "notes": [
+    "To change a fact, find it under [[What they know]], open its menu and choose [[Edit]] or [[Remove]].",
+    "No approval from us is needed.",
+    "The owner can let staff add too, under [[Who can add]]."
+  ],
+  "screen": "/c/{slug}/knowledge",
+  "permission": "kb:write",
+  "related": [
+    "add-files-and-links",
+    "business-details",
+    "questions-it-could-not-answer",
+    "wrong-answers"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/knowledge/KnowledgeScreen.tsx",
+    "apps/web/src/app/c/[slug]/knowledge/AddArea.tsx",
+    "apps/web/src/app/c/[slug]/knowledge/TeachBox.tsx",
+    "apps/web/src/app/c/[slug]/knowledge/ProfileKnowledge.tsx",
+    "apps/web/src/app/c/[slug]/knowledge/WhatItKnows.tsx",
+    "apps/web/src/app/c/[slug]/knowledge/permissions.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/teach/routes.py"
+  ]
+}

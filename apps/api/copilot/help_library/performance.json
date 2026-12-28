@@ -1,0 +1,52 @@
+{
+  "id": "performance",
+  "title": "See how your calls are doing",
+  "kind": "how",
+  "questions": [
+    "How are my calls doing?",
+    "How many calls did I get this month?",
+    "What time do most people call?",
+    "How many leads did my agents bring?",
+    "Where are my reports?"
+  ],
+  "also": [
+    "how many calls this week",
+    "fewer calls answered this month",
+    "is the bot doing well",
+    "report of calls"
+  ],
+  "answer": "Open Performance. It shows calls, answer rate, new leads, call length and spend for the dates you pick, next to the same number of days before.",
+  "steps": [
+    "Open [[Performance]].",
+    "Pick the dates at the top. It starts with the last 30 days.",
+    "Press [[Filters]] to see one agent, one campaign or line, or one direction.",
+    "Read the figures and [[Calls each day]].",
+    "Open a row below for more: [[How calls ended]], [[Busy hours]], [[Call length]] or [[Who called]]."
+  ],
+  "notes": [
+    "Your own test calls are left out. Switch on [[Include test calls]] to count them.",
+    "A new lead here is a person who showed interest, not everyone who was called.",
+    "For one campaign's results, open the campaign."
+  ],
+  "screen": "/c/{slug}/performance",
+  "permission": "calls:read",
+  "related": [
+    "improve",
+    "campaign-results",
+    "export-leads",
+    "where-credit-went"
+  ],
+  "fixed": {
+    "30": "apps/web/src/app/c/[slug]/performance/PerformanceScreen.tsx lastThirtyDays"
+  },
+  "sources": [
+    "apps/web/src/app/c/[slug]/performance/PerformanceScreen.tsx",
+    "apps/web/src/app/c/[slug]/performance/Filters.tsx",
+    "apps/web/src/app/c/[slug]/performance/copy.ts",
+    "apps/web/src/app/c/[slug]/performance/Breakdowns.tsx",
+    "apps/web/src/app/c/[slug]/analyticsFigures.ts",
+    "apps/api/analytics/routes.py",
+    "apps/api/crm/lead_definition.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

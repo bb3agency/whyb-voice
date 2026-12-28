@@ -1,0 +1,43 @@
+{
+  "id": "remove-a-teammate",
+  "title": "Remove someone from your team",
+  "kind": "how",
+  "questions": [
+    "How do I remove a teammate?",
+    "Someone left, how do I stop their login?",
+    "What happens to their leads?",
+    "How do I cancel an invite?",
+    "How do I delete a staff login?"
+  ],
+  "also": [
+    "employee left the job",
+    "take away access",
+    "leads of a person who left"
+  ],
+  "answer": "Remove them on Team. They are signed out at once.",
+  "steps": [
+    "Open [[Settings]], then [[Team]].",
+    "Open the menu beside their name and press [[Remove]].",
+    "Press [[Remove their access]].",
+    "If they had leads, press [[Give their leads to me]] or [[Choose who gets them]]."
+  ],
+  "notes": [
+    "You can invite them back later.",
+    "If they take calls your agents pass on, their phone stays on that list. Take it off in [[Business details]].",
+    "You cannot remove yourself or the last owner. Another owner has to do it.",
+    "To cancel an unused invite, open the menu beside it and press [[Cancel invite]]."
+  ],
+  "screen": "/c/{slug}/settings/team",
+  "permission": "org:manage",
+  "related": [
+    "invite-a-teammate",
+    "what-staff-can-do",
+    "assign-a-lead"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/settings/team/TeamScreen.tsx",
+    "apps/web/src/app/c/[slug]/settings/team/teamRows.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/tenancy/members.py"
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "id": "delete-an-agent",
+  "title": "Delete an agent or bring it back",
+  "kind": "how",
+  "questions": [
+    "How do I delete an agent?",
+    "How do I remove an agent I don't need?",
+    "Can I get a deleted agent back?",
+    "Why can't I delete my agent?"
+  ],
+  "also": [
+    "remove a bot",
+    "bring back a deleted agent"
+  ],
+  "answer": "Switch it off first, then delete it from its own page. You can bring it back any time.",
+  "steps": [
+    "Open [[Agents]], then the agent, and switch off [[Taking calls]].",
+    "Open [[Settings]] on its page.",
+    "Press [[Delete this agent]] at the bottom, then confirm.",
+    "To get it back, open [[Agents]], open [[Deleted]] and press [[Bring it back]]."
+  ],
+  "notes": [
+    "It cannot be deleted while a running or planned campaign, or a live inbound line, uses it. Choose another agent there first.",
+    "Its calls, recordings and leads are kept.",
+    "It comes back switched off."
+  ],
+  "screen": "/c/{slug}/agents",
+  "permission": "org:manage",
+  "related": [
+    "pause-an-agent",
+    "create-an-agent",
+    "set-up-an-inbound-line"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/agentHeader.tsx",
+    "apps/web/src/app/c/[slug]/agents/AgentDialogs.tsx",
+    "apps/web/src/app/c/[slug]/agents/AgentLifecycle.tsx",
+    "apps/web/src/app/c/[slug]/agents/Roster.tsx",
+    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/agentSections.tsx",
+    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/settingsTab.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/agents/lifecycle.py"
+  ]
+}

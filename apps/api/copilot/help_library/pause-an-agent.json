@@ -1,0 +1,44 @@
+{
+  "id": "pause-an-agent",
+  "title": "Switch an agent off or on",
+  "kind": "how",
+  "questions": [
+    "How do I pause my agent?",
+    "How do I stop my agent taking calls?",
+    "How do I turn my agent back on?",
+    "Can I switch it off for a while?",
+    "Will I lose my number if I switch it off?"
+  ],
+  "also": [
+    "two days holiday, stop the bot",
+    "turn off the bot for some time",
+    "what happens to incoming calls when it is off"
+  ],
+  "answer": "Use the switch at the top of the agent's page. Switching it off stops all its calls now, and you keep its phone numbers.",
+  "steps": [
+    "Open [[Agents]], then the agent.",
+    "Press the [[Taking calls]] switch at the top.",
+    "Press [[Switch it off]] to confirm.",
+    "To start again, press the same switch."
+  ],
+  "notes": [
+    "While it is off, its inbound lines do not answer and its campaigns do not call.",
+    "To stop one campaign only, pause the campaign instead.",
+    "If it will not switch on, the page says what is missing, such as your opening hours or the agreements."
+  ],
+  "screen": "/c/{slug}/agents",
+  "permission": "org:manage",
+  "related": [
+    "agent-not-answering",
+    "pause-a-campaign",
+    "delete-an-agent"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/agentHeader.tsx",
+    "apps/web/src/app/c/[slug]/agents/AgentDialogs.tsx",
+    "apps/web/src/app/c/[slug]/agents/AgentLifecycle.tsx",
+    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/agentSections.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/agents/lifecycle.py"
+  ]
+}

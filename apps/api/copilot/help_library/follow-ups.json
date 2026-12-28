@@ -1,0 +1,52 @@
+{
+  "id": "follow-ups",
+  "title": "Set up a Follow-up",
+  "kind": "how",
+  "questions": [
+    "What is a Follow-up?",
+    "How do I follow up leads by itself?",
+    "How do I call missed callers back?",
+    "Can it send a WhatsApp if nobody answers?",
+    "How do I stop a Follow-up?"
+  ],
+  "also": [
+    "remind the customer after three days",
+    "who should I chase today",
+    "automatic reminders",
+    "call again later by itself"
+  ],
+  "answer": "A Follow-up runs its steps by itself for each lead. A step can be a call, a wait, a WhatsApp, or passing the lead to your team.",
+  "steps": [
+    "Open [[Leads]], then [[Follow-ups]].",
+    "Under [[Ready-made]], press the one you want, such as the one that calls back missed calls. Or press [[New Follow-up]] and tell Pip what should happen.",
+    "Check each step. Use the menu beside a step to change the wait, the message or who calls.",
+    "Fix anything listed, then press [[Publish]]."
+  ],
+  "needs": [
+    "A live agent that makes calls. A WhatsApp step also needs an approved message."
+  ],
+  "notes": [
+    "Nobody is in it until you publish. Calls keep to your calling hours.",
+    "To hold it, open it and press [[Pause]]. To end it, press [[Switch off]]. Every lead in it then stops.",
+    "After a change, publish again. Leads already in it keep the old steps.",
+    "Only an owner can change Follow-ups."
+  ],
+  "screen": "/c/{slug}/follow-ups",
+  "permission": "leads:dispatch",
+  "related": [
+    "new-lead-calling",
+    "call-backs",
+    "whatsapp",
+    "lead-stages"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/follow-ups/Starters.tsx",
+    "apps/web/src/app/c/[slug]/follow-ups/FollowUpsScreen.tsx",
+    "apps/web/src/app/c/[slug]/follow-ups/[followUpId]/FollowUpScreen.tsx",
+    "apps/web/src/app/c/[slug]/follow-ups/[followUpId]/PublishPanel.tsx",
+    "apps/web/src/app/c/[slug]/follow-ups/[followUpId]/StepsTab.tsx",
+    "apps/api/follow_ups/starters.py",
+    "apps/api/follow_ups/routes.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

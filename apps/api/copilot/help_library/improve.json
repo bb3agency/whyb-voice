@@ -1,0 +1,53 @@
+{
+  "id": "improve",
+  "title": "What the Improve screen tells you",
+  "kind": "what",
+  "questions": [
+    "How do I get better results?",
+    "What should I fix in my campaigns?",
+    "What is the Improve screen?",
+    "Why do fewer people answer my calls?",
+    "Which campaign works best?"
+  ],
+  "also": [
+    "make the bot better day by day",
+    "suggestions to get more yes",
+    "tips",
+    "weekly summary"
+  ],
+  "answer": "Improve shows what to fix and what works, across all your campaigns and lines. Open Performance, then Improve.",
+  "steps": [
+    "[[People waiting on you]]: leads who reached the goal, and call-backs you promised.",
+    "[[Your week]]: a short summary, written every Monday about the week before.",
+    "[[Number health]]: whether people pick up your number less often than before.",
+    "[[Open questions]]: what callers asked and no agent could answer. Answer once for all of them.",
+    "[[Shared mistakes]]: a mistake seen on more than one campaign or line.",
+    "[[Compare campaigns]] and [[Cost per result]]: which one works best, and what each result cost.",
+    "[[Contact lists]]: people who cannot be reached or are called too often."
+  ],
+  "notes": [
+    "What Pip changed by itself is listed here too. You can put each change back.",
+    "Only people who can see billing see what results cost."
+  ],
+  "screen": "/c/{slug}/improve",
+  "permission": "leads:read",
+  "related": [
+    "performance",
+    "questions-it-could-not-answer",
+    "campaign-results",
+    "practice-calls"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/improve/page.tsx",
+    "apps/web/src/components/improve/account/FollowUpsCard.tsx",
+    "apps/web/src/components/improve/account/WeeklySummaryCard.tsx",
+    "apps/web/src/components/improve/account/NumberHealthCard.tsx",
+    "apps/web/src/components/improve/account/KnowledgeGapsCard.tsx",
+    "apps/web/src/components/improve/account/MistakePatternsCard.tsx",
+    "apps/web/src/components/improve/account/CompareCard.tsx",
+    "apps/web/src/components/improve/account/CostPerResultCard.tsx",
+    "apps/web/src/components/improve/account/ContactHealthCard.tsx",
+    "apps/web/src/components/improve/account/PipFixesCard.tsx",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

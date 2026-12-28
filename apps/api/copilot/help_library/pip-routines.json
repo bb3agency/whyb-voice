@@ -1,0 +1,53 @@
+{
+  "id": "pip-routines",
+  "title": "Have Pip do a job on set days",
+  "kind": "how",
+  "questions": [
+    "What is a Pip routine?",
+    "Can Pip do something every morning?",
+    "How do I get a weekly summary from Pip?",
+    "How do I stop a routine?",
+    "Why did my routine not run?"
+  ],
+  "also": [
+    "every Monday report from Pip",
+    "Pip did not do its weekly job",
+    "daily task"
+  ],
+  "answer": "A routine is a job Pip starts by itself on the days and time you pick. It changes nothing until you approve it.",
+  "steps": [
+    "Press Ask Pip at the top, then [[Approvals, tasks, routines and activity]].",
+    "Open [[Routines]] and press [[New routine]].",
+    "Give it a name and say what Pip should do each time.",
+    "Pick the days and the time.",
+    "Check it and press [[Add routine]]."
+  ],
+  "needs": [
+    "Pip is turned on for your account."
+  ],
+  "notes": [
+    "To try it, open its menu and press [[Run now]]. To stop it, switch it off or press [[Delete]].",
+    "If a run was skipped, [[History]] in the same menu says why. A run that is over an hour late is skipped.",
+    "Do not write phone numbers in a routine. They are hidden when it is saved.",
+    "Routines are your own. Your teammates do not see them. One person can keep up to 20."
+  ],
+  "screen": "/c/{slug}/assistant",
+  "permission": "copilot:use",
+  "related": [
+    "pip-approvals",
+    "what-pip-can-do",
+    "follow-ups",
+    "performance"
+  ],
+  "fixed": {
+    "20": "apps/api/copilot/routines.py MAX_ROUTINES_PER_USER"
+  },
+  "sources": [
+    "apps/web/src/components/copilot/workspace/Routines.tsx",
+    "apps/web/src/components/copilot/workspace/AssistantWorkspace.tsx",
+    "apps/web/src/components/copilot/CopilotPanel.tsx",
+    "apps/api/copilot/routines.py",
+    "apps/api/copilot/routine_routes.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

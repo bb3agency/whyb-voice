@@ -1,0 +1,43 @@
+{
+  "id": "complaints",
+  "title": "When someone complains about a call",
+  "kind": "what",
+  "questions": [
+    "What if someone complains about our calls?",
+    "Where do I see complaints?",
+    "How do I send proof of consent?",
+    "What happens after a complaint?",
+    "Can complaints stop my calls?"
+  ],
+  "also": [
+    "customer reported us",
+    "police or telecom complaint",
+    "notice about our calls"
+  ],
+  "answer": "We stop calling that person and tell you. You send proof that they agreed to your call, by the date shown.",
+  "steps": [
+    "You see it on [[Do not call]], under [[Complaints about your calls]]. That part shows only when there is a complaint.",
+    "[[Proof needed]]: press [[Send proof]]. It opens a message to our team. Send the record that shows the person agreed.",
+    "[[Proof sent]]: nothing more to do for now.",
+    "[[Proof not accepted]]: send better proof before the date shown.",
+    "[[Closed]]: your proof was accepted.",
+    "Without proof in time, your calls can be stopped."
+  ],
+  "notes": [
+    "The person stays on your do-not-call list.",
+    "Open it from [[Settings]], then [[Do not call]]."
+  ],
+  "screen": "/c/{slug}/do-not-call",
+  "related": [
+    "do-not-call",
+    "consent-for-a-list",
+    "no-cold-calls-pledge",
+    "get-help"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/do-not-call/Complaints.tsx",
+    "apps/api/compliance/carrier_complaints.py",
+    "apps/api/compliance/carrier_complaint_routes.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "id": "forwarding-not-working",
+  "title": "Forwarded calls do not reach the agent",
+  "kind": "why",
+  "questions": [
+    "Why is call forwarding not working?",
+    "My own number does not reach the agent",
+    "Why did the forwarding test fail?",
+    "Calls stopped coming from my old number",
+    "The code I dialled does not work"
+  ],
+  "also": [
+    "star codes do not work",
+    "diverted calls do not come to the agent",
+    "call forwarding failed"
+  ],
+  "answer": "Most often, call forwarding is off on your phone. Dial the codes again on that phone, then run a test.",
+  "steps": [
+    "Forwarding is off, or has changed. Open [[Codes for your phone]], dial them again, then press [[Test again]].",
+    "You changed how it forwards here, but the phone still uses the old codes. Dial the new ones.",
+    "The test call was answered on your phone. Let it ring until the agent takes it.",
+    "Nobody answers your WHYB Voice number. Switch the agent on and put its line live.",
+    "It says [[Its calls have nowhere to go]]. The number it forwarded to is gone. Press [[Pick a number]] or [[Get a number]].",
+    "Your credit has run out. Forwarded callers then hear a short message. Add credit.",
+    "It fails only when the phone is off. Switch Wi-Fi calling off on that phone.",
+    "The codes do not work. Set it in your phone's call settings, or ask your phone company."
+  ],
+  "notes": [
+    "To get there, open [[Inbound]], then [[Phone numbers]]. Press [[Open]] beside [[Keep the number callers already know]].",
+    "You can run {setting:forwarding_test_daily_cap} tests a day, between 9 am and 9 pm."
+  ],
+  "screen": "/c/{slug}/phone-number",
+  "permission": "org:manage",
+  "related": [
+    "use-my-own-number",
+    "agent-not-answering",
+    "inbound-line-not-live",
+    "out-of-credit"
+  ],
+  "fixed": {
+    "9": "packages/shared/src/whyb_shared/calling_window.py DEFAULT_WINDOW"
+  },
+  "sources": [
+    "apps/web/src/app/c/[slug]/phone-number/PhoneNumberScreen.tsx",
+    "apps/web/src/app/c/[slug]/phone-number/ExistingNumber.tsx",
+    "apps/web/src/components/forwarding/TestPanel.tsx",
+    "apps/web/src/components/forwarding/ForwardingCodes.tsx",
+    "apps/web/src/components/forwarding/copy.ts",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/forwarding/testing.py",
+    "apps/api/forwarding/service.py",
+    "apps/api/forwarding/codes.py",
+    "apps/api/forwarding/quiet.py",
+    "apps/api/compliance/service.py"
+  ]
+}

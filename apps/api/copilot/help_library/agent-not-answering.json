@@ -1,0 +1,47 @@
+{
+  "id": "agent-not-answering",
+  "title": "Why an agent is not answering",
+  "kind": "why",
+  "questions": [
+    "Why is my agent not answering?",
+    "My agent doesn't pick up calls",
+    "Callers hear nothing when they ring",
+    "Why did my agent stop working?",
+    "Nobody answers my business number"
+  ],
+  "also": [
+    "calls ring but nobody picks up",
+    "agent silent, no voice on call",
+    "calls not coming to the agent",
+    "dead line",
+    "caller hears nothing"
+  ],
+  "answer": "Usually the agent or its inbound line is off, or credit has run out. Check these in order. You can also ask Pip why it did not pick up.",
+  "steps": [
+    "It is switched off or not live yet. Open [[Agents]], then the agent, and switch on [[Taking calls]].",
+    "Credit has run out. Callers are told you cannot take the call. Open [[Billing]] and add credit.",
+    "Its line is not live. Open [[Inbound]], then the line, and press [[Put it live]].",
+    "No number is on the line. Open [[Numbers]] on the line and press [[Add a number]].",
+    "The number is on hold, or waits for your business check. Open [[Phone numbers]], or [[Verify your business]] in Settings.",
+    "We took it off its line because its calls kept failing. Open [[If a line fails]] to see what happened.",
+    "It failed our safety check, or the phone has an older copy. Ask Pip to put it live again."
+  ],
+  "notes": [
+    "If your old number forwards to us, the forwarding itself may be off."
+  ],
+  "screen": "/c/{slug}/agents",
+  "related": [
+    "inbound-line-not-live",
+    "add-credit",
+    "forwarding-not-working",
+    "if-a-line-fails"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/agentHeader.tsx",
+    "apps/web/src/app/c/[slug]/inbound/InboundLineScreen.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/copilot/diagnostics.py",
+    "apps/api/agents/service.py",
+    "apps/api/campaigns/routes.py"
+  ]
+}

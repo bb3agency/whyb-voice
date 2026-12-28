@@ -1,0 +1,57 @@
+{
+  "id": "verify-your-business",
+  "title": "Verify your business",
+  "kind": "how",
+  "questions": [
+    "How do I verify my business?",
+    "What papers do I need?",
+    "How do I complete KYC?",
+    "Which certificate should I upload?",
+    "Can I use Aadhaar or PAN?",
+    "Why was my verification not accepted?"
+  ],
+  "also": [
+    "KYC",
+    "which documents, Aadhaar, PAN, GST",
+    "documents rejected",
+    "how long does the check take",
+    "business not approved"
+  ],
+  "answer": "Fill in the steps on Verify your business and send them. We check them. Calls going out, and a number of your own, wait for this check.",
+  "steps": [
+    "Open [[Settings]], then [[Verify your business]].",
+    "Fill in [[Business details]] as they are on your certificate. Press [[Save details]].",
+    "Under [[Business certificate]], choose your GST certificate. If you are not registered for GST, choose a Udyam or Incorporation certificate.",
+    "Under [[The owner's identity]], use DigiLocker if it is offered. Or add the PAN card, type the PAN and press [[Send for review]].",
+    "In the last step, read the pledge, tick the box and press [[Accept the pledge]]."
+  ],
+  "needs": [
+    "On some accounts this opens only after you add credit. The screen says so."
+  ],
+  "notes": [
+    "The certificate can be a photo, or a PDF up to 5 MB.",
+    "Do not send a copy of an Aadhaar card. We do not accept it.",
+    "If we do not accept something, this screen says why. Fix it and send it again."
+  ],
+  "screen": "/c/{slug}/verify-business",
+  "permission": "org:manage",
+  "related": [
+    "no-cold-calls-pledge",
+    "agreements",
+    "get-a-phone-number"
+  ],
+  "fixed": {
+    "5": "apps/api/compliance/kyc_documents.py KYC_MAX_DOCUMENT_BYTES"
+  },
+  "sources": [
+    "apps/web/src/app/c/[slug]/verify-business/Steps.tsx",
+    "apps/web/src/app/c/[slug]/verify-business/page.tsx",
+    "apps/web/src/app/c/[slug]/verify-business/About.tsx",
+    "apps/web/src/app/c/[slug]/TrialLockNotice.tsx",
+    "apps/web/src/lib/api/verifyBusiness.ts",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/compliance/kyc_documents.py",
+    "apps/api/compliance/service.py",
+    "apps/api/compliance/trial_access.py"
+  ]
+}

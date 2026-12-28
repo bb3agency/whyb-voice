@@ -1,0 +1,56 @@
+{
+  "id": "how-tries-and-retries-work",
+  "title": "How tries and retries work",
+  "kind": "what",
+  "questions": [
+    "How many times is one person called?",
+    "What happens if nobody answers?",
+    "How do I change the number of retries?",
+    "When does it call again after a missed call?",
+    "Does it call people again after they answer?"
+  ],
+  "also": [
+    "did not pick up, will it call again",
+    "how often does it ring",
+    "change number of attempts",
+    "gap between calls"
+  ],
+  "answer": "Everybody is called once first. Then the people who were not reached are tried again, until their tries are used up.",
+  "steps": [
+    "A new campaign makes 3 tries for each person. The first retry waits at least 30 minutes, the next at least 2 hours.",
+    "A retry moves to another time of day, inside the campaign's hours.",
+    "No answer, busy, voicemail and a failed call are tried again. A person who answered is not.",
+    "A number that does not exist is not tried again.",
+    "Your account calls one person at most {setting:person_daily_call_cap} times in 24 hours, all campaigns together."
+  ],
+  "notes": [
+    "To change it, open [[Settings]], then [[Call settings]], choose days in [[Keep trying]] and press [[Save]]. Each retry is then a day apart.",
+    "On a draft you can choose shorter waits. Open its menu, press [[Edit]] and use [[Tries per person]].",
+    "The most you can choose is {setting:campaign_max_retry_attempts} tries.",
+    "Retries at another time of day can be switched off with [[Ring each retry at another time of day]] on [[Improve]]."
+  ],
+  "screen": "/c/{slug}/campaigns",
+  "related": [
+    "after-everyone-is-called-once",
+    "campaign-days-and-hours",
+    "call-the-unanswered-again",
+    "why-was-someone-not-called"
+  ],
+  "fixed": {
+    "3": "apps/api/campaigns/service.py DEFAULT_RETRY_POLICY",
+    "30": "apps/api/campaigns/service.py DEFAULT_RETRY_POLICY",
+    "2": "apps/api/campaigns/service.py DEFAULT_RETRY_POLICY",
+    "24": "apps/api/compliance/pacing.py PERSON_PACING_WINDOW"
+  },
+  "sources": [
+    "apps/web/src/app/c/[slug]/campaigns/CampaignScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/OtherCallSettings.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignHeaderActions.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/NewCampaignSteps.tsx",
+    "apps/web/src/components/improve/RetrySpreadCard.tsx",
+    "apps/api/campaigns/service.py",
+    "apps/workers/campaign_dispatch.py",
+    "apps/api/compliance/pacing.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

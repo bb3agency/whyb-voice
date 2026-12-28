@@ -1,0 +1,49 @@
+{
+  "id": "find-a-call",
+  "title": "Find a call",
+  "kind": "how",
+  "questions": [
+    "How do I find a call?",
+    "Where is my call history?",
+    "How do I see missed calls?",
+    "Can I see calls from last week?",
+    "How do I find what a customer said?"
+  ],
+  "also": [
+    "yesterday's calls",
+    "last week's conversation",
+    "calls from one number",
+    "call log"
+  ],
+  "answer": "Open Calls. The newest call is first, and you can filter by result, date, direction, and campaign or line.",
+  "steps": [
+    "Open [[Calls]].",
+    "Press a result above the list, such as [[Needs you]], [[Missed]] or [[Call-back booked]].",
+    "Press the [[Filters]] icon to pick dates, a campaign or line, or [[Incoming]] or [[Outgoing]] calls.",
+    "Press a call to see its summary, the conversation and the recording.",
+    "For older calls, press [[Show older calls]] at the end of the list."
+  ],
+  "notes": [
+    "To look for one person, use the search box at the top of any screen. Type the name or the last digits of the number.",
+    "A person's own page also lists their calls under [[History]].",
+    "To find a call by what was said, ask Pip."
+  ],
+  "screen": "/c/{slug}/calls",
+  "permission": "calls:read",
+  "related": [
+    "read-a-call",
+    "listen-to-a-call",
+    "call-missed-callers-again",
+    "export-leads"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/calls/CallsScreen.tsx",
+    "apps/web/src/lib/callFilters.ts",
+    "apps/web/src/components/console/listTools.tsx",
+    "apps/web/src/app/c/[slug]/ClientFind.tsx",
+    "apps/web/src/app/c/[slug]/FindBody.tsx",
+    "apps/web/src/app/c/[slug]/leads/[leadId]/LeadTimeline.tsx",
+    "apps/api/crm/routes.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

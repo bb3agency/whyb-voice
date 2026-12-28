@@ -1,0 +1,47 @@
+{
+  "id": "if-data-leaks",
+  "title": "What to do if customer data leaks",
+  "kind": "how",
+  "questions": [
+    "What do I do if data leaks?",
+    "Someone got into my account",
+    "My customers' numbers were stolen",
+    "Who do I tell about a data breach?",
+    "How do I tell customers about a leak?"
+  ],
+  "also": [
+    "account hacked",
+    "customer numbers leaked",
+    "someone stole our data",
+    "report a hack"
+  ],
+  "answer": "Stop it first, then write down what happened, then tell the people affected. The If data leaks page has each step and ready-made words.",
+  "steps": [
+    "Open [[Settings]], then [[If data leaks]].",
+    "Change passwords and remove anyone who should not have access. Then press [[Tell WHYB Voice]].",
+    "Press [[Copy the record sheet]] and fill it in while it is fresh.",
+    "Press [[Copy the message to customers]], fill in the blanks and send it without delay.",
+    "Tell the Data Protection Board. The page asks for a short notice now and the full report within 72 hours.",
+    "For a cyber attack, check if CERT-In must be told, within 6 hours if it applies."
+  ],
+  "notes": [
+    "These are general steps, not legal advice. Call your advocate early.",
+    "If people then ask what you hold about them, answer them under [[Data requests]]."
+  ],
+  "screen": "/c/{slug}/breach-playbook",
+  "related": [
+    "remove-a-teammate",
+    "data-requests",
+    "your-account-and-password",
+    "get-help"
+  ],
+  "fixed": {
+    "72": "apps/web/src/app/c/[slug]/breach-playbook/copy.ts BREACH_STEPS",
+    "6": "apps/web/src/app/c/[slug]/breach-playbook/copy.ts BREACH_STEPS"
+  },
+  "sources": [
+    "apps/web/src/app/c/[slug]/breach-playbook/copy.ts",
+    "apps/web/src/app/c/[slug]/breach-playbook/page.tsx",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

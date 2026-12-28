@@ -1,0 +1,53 @@
+{
+  "id": "call-handling",
+  "title": "Set pauses, silence and call length",
+  "kind": "how",
+  "questions": [
+    "How do I set how long a call can last?",
+    "My agent cuts people off",
+    "Why does my agent hang up too soon?",
+    "It takes too long to reply",
+    "How do I make it wait for the caller?"
+  ],
+  "also": [
+    "call cuts in the middle",
+    "agent hangs up on the customer",
+    "maximum call time",
+    "customer is silent",
+    "agent interrupts or speaks too fast",
+    "waits too long"
+  ],
+  "answer": "Choose a ready style on the agent's page, or fine-tune each part. It starts from the next call.",
+  "steps": [
+    "Open [[Agents]], then the agent, and open [[Settings]].",
+    "Under [[How it handles calls]], choose [[Standard]] or [[Patient]]. Patient waits longer for callers who are busy on their phone.",
+    "For the time limit, press the time after [[Longest call]], change it and press [[Set limit]].",
+    "For the rest, press [[Fine-tune]]. It covers the pause before a reply, quiet callers and when to hang up.",
+    "Press a value, change it and choose [[Just this agent]] or [[All my agents]].",
+    "Save it with the button in that box."
+  ],
+  "notes": [
+    "The time limit is a safety limit. It cannot be removed.",
+    "If you stop it hanging up when it is done, the call stays on, and charged, until the caller hangs up.",
+    "Staff can change only the longest call.",
+    "Calling hours are not here. They are in [[Sources and hours]]."
+  ],
+  "screen": "/c/{slug}/agents",
+  "permission": "org:manage",
+  "related": [
+    "guide-callers-on-their-phone",
+    "campaign-days-and-hours",
+    "what-a-call-costs"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/agentSections.tsx",
+    "apps/web/src/app/c/[slug]/agents/panels/callHandling.tsx",
+    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/deliverySections.tsx",
+    "apps/web/src/app/c/[slug]/agents/panels/delivery.tsx",
+    "apps/web/src/components/callHandlingRows.tsx",
+    "apps/web/src/components/callHandlingVoiceRows.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/agents/call_handling_routes.py",
+    "apps/api/agents/publishing_routes.py"
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "id": "billing-address",
+  "title": "Change where bills are emailed",
+  "kind": "how",
+  "questions": [
+    "How do I change my billing email?",
+    "Where do my bills go?",
+    "Can bills go to my accountant?",
+    "Why am I not getting your emails?",
+    "How do I change the invoice email address?"
+  ],
+  "also": [
+    "invoice email",
+    "bill goes to wrong email",
+    "accounts department email"
+  ],
+  "answer": "Change [[Billing address]] in Settings. Invoices, receipts and account emails go there, and so does the low-credit email.",
+  "steps": [
+    "Open [[Settings]], then [[Billing address]].",
+    "Press [[Change]], or [[Add an address]] if there is none.",
+    "Type the new address and press [[Send code]]. We may first email you a code to check it is you.",
+    "Enter the code we sent to the new address and press [[Use this address]]."
+  ],
+  "notes": [
+    "The old address stays in use until you enter the code.",
+    "If it says our emails do not arrive, check that inbox, then press [[Try again]].",
+    "Bills already issued stay as they are.",
+    "This does not change the email you sign in with."
+  ],
+  "screen": "/c/{slug}/settings",
+  "permission": "org:manage",
+  "related": [
+    "bills-and-receipts",
+    "your-account-and-password",
+    "low-credit-alert"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/settings/BillingAddress.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/tenancy/billing_address_routes.py",
+    "apps/api/tenancy/billing_address.py",
+    "apps/api/team_alerts/departed.py"
+  ]
+}

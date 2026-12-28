@@ -1,0 +1,39 @@
+{
+  "id": "only-call-people-who-agreed",
+  "title": "Call only people who opted in",
+  "kind": "how",
+  "questions": [
+    "How do I call only people who agreed?",
+    "What is the opt-in setting on Do not call?",
+    "Why are calls refused for no opt-in?",
+    "Can I block calls to people with no consent?"
+  ],
+  "also": [
+    "opt-in only"
+  ],
+  "answer": "Switch on [[Only call people who have opted in]]. A number with no opt-in on file is then not called.",
+  "steps": [
+    "Open [[Settings]], then [[Do not call]].",
+    "Find [[Who your agents may call]].",
+    "Switch on [[Only call people who have opted in]]."
+  ],
+  "notes": [
+    "It covers every call your agents make, campaigns too.",
+    "While it is off, numbers with no opt-in are called. That is not permission to call strangers.",
+    "Switch it off again in the same place."
+  ],
+  "screen": "/c/{slug}/do-not-call",
+  "permission": "org:manage",
+  "related": [
+    "do-not-call",
+    "consent-for-a-list",
+    "no-cold-calls-pledge"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/do-not-call/copy.ts",
+    "apps/web/src/app/c/[slug]/do-not-call/ConsentPosture.tsx",
+    "apps/api/compliance/consent_policy.py",
+    "apps/api/compliance/service.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

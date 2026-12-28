@@ -1,0 +1,45 @@
+{
+  "id": "correct-a-detail",
+  "title": "Correct what was noted, or add a note",
+  "kind": "how",
+  "questions": [
+    "How do I fix a wrong name on a lead?",
+    "The agent wrote the wrong detail",
+    "How do I add a note for my team?",
+    "Can I edit what a customer said?",
+    "How do I write a comment on a lead?"
+  ],
+  "also": [
+    "name is spelled wrong",
+    "edit customer information",
+    "write a remark",
+    "details saved wrongly after the call"
+  ],
+  "answer": "Open the lead. You can correct the name and any detail, and write a note for your team.",
+  "steps": [
+    "Open [[Leads]] and press the person.",
+    "To change the name, press it at the top, type and save.",
+    "Under [[What they told you]], press the pencil beside a detail. Change it and press [[Save]].",
+    "To remove a wrong answer, press the pencil, then [[Take it away]].",
+    "For a note, type in [[A note for your team]] and press [[Add note]]."
+  ],
+  "notes": [
+    "Your correction shows who made it and when.",
+    "You can change or remove your own notes. An owner can do it for every note."
+  ],
+  "screen": "/c/{slug}/leads",
+  "permission": "leads:write",
+  "related": [
+    "what-is-noted",
+    "assign-a-lead",
+    "read-a-call"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/leads/[leadId]/LeadCaptured.tsx",
+    "apps/web/src/app/c/[slug]/leads/[leadId]/CorrectDetail.tsx",
+    "apps/web/src/app/c/[slug]/leads/[leadId]/LeadDetailScreen.tsx",
+    "apps/web/src/app/c/[slug]/leads/LeadNotes.tsx",
+    "apps/api/crm/routes.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

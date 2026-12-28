@@ -1,0 +1,44 @@
+{
+  "id": "guide-callers-on-their-phone",
+  "title": "Help callers use an app or website",
+  "kind": "how",
+  "questions": [
+    "Can my agent guide someone through my app?",
+    "How do I help callers fill a form?",
+    "How do I give callers more time?",
+    "It hangs up while they use their phone"
+  ],
+  "also": [
+    "customer needs time to press buttons",
+    "help with app installation"
+  ],
+  "answer": "Switch on screen help for the agent. It then gives one step at a time and waits until the caller says it is done.",
+  "steps": [
+    "Open [[Agents]], then the agent, and open [[Settings]].",
+    "Switch on [[Guide callers through their screen]].",
+    "To make it wait longer, choose [[Patient]] under [[How it handles calls]].",
+    "For one inbound line or campaign only, open it, then [[Improve]], and use [[Give quiet callers time]]."
+  ],
+  "notes": [
+    "Leave it off for agents whose callers are not looking at a screen."
+  ],
+  "screen": "/c/{slug}/agents",
+  "permission": "org:manage",
+  "related": [
+    "call-handling",
+    "change-what-an-agent-says",
+    "test-an-agent"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/agentSections.tsx",
+    "apps/web/src/app/c/[slug]/agents/panels/callerScreen.tsx",
+    "apps/web/src/app/c/[slug]/agents/panels/callHandling.tsx",
+    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/deliverySections.tsx",
+    "apps/web/src/app/c/[slug]/inbound/InboundLineScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignScreen.tsx",
+    "apps/web/src/components/improve/GiveCallersTimeCard.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/agents/routes.py",
+    "apps/api/inbound/routes.py"
+  ]
+}

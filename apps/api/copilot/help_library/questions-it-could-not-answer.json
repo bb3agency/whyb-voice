@@ -1,0 +1,43 @@
+{
+  "id": "questions-it-could-not-answer",
+  "title": "Answer what your agents could not",
+  "kind": "how",
+  "questions": [
+    "What could my agent not answer?",
+    "Where do I see questions it didn't know?",
+    "My agent said it does not know",
+    "How do I answer callers' questions?",
+    "How do I remove a question from the list?"
+  ],
+  "also": [
+    "agent says I do not know",
+    "unknown questions",
+    "what callers asked"
+  ],
+  "answer": "Knowledge keeps a list of them. Answer a question once, and every agent knows it from the next call.",
+  "steps": [
+    "Open [[Knowledge]], then [[Questions]].",
+    "Press [[Answer]] beside a question. If Pip has a draft ready, press [[Review answer]].",
+    "Write the answer in your own words. English is fine.",
+    "Press [[Save answer]], or [[Yes, use this]] to keep Pip's draft."
+  ],
+  "notes": [
+    "Press [[Open the call]] to see where a caller asked it.",
+    "If you do not answer that kind of question, press [[Not something we answer]], then [[Remove from the list]].",
+    "The owner can let staff add too, under [[Who can add]]."
+  ],
+  "screen": "/c/{slug}/knowledge",
+  "permission": "kb:write",
+  "related": [
+    "add-facts",
+    "wrong-answers",
+    "improve"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/knowledge/KnowledgeScreen.tsx",
+    "apps/web/src/components/improvement/QuestionsToAnswer.tsx",
+    "apps/web/src/app/c/[slug]/knowledge/permissions.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/teach/routes.py"
+  ]
+}

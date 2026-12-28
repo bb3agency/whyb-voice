@@ -1,0 +1,46 @@
+{
+  "id": "stop-answering-a-number",
+  "title": "Stop answering one number",
+  "kind": "how",
+  "questions": [
+    "How do I block a caller?",
+    "How do I stop spam calls?",
+    "Can my agent ignore one number?",
+    "How do I unblock a number?",
+    "Someone keeps calling, can I stop them?"
+  ],
+  "also": [
+    "same person troubles us again and again",
+    "spam caller",
+    "nuisance calls"
+  ],
+  "answer": "Open a call or lead from that number and press Stop answering this number. The caller then hears a busy line on all your numbers.",
+  "steps": [
+    "Open [[Calls]] or [[Leads]] and press the call or the person.",
+    "Open the other actions at the top.",
+    "Press [[Stop answering this number]], then [[Stop answering]].",
+    "To undo it, press [[Answer again]] in the same place."
+  ],
+  "notes": [
+    "You pay nothing for those calls. They make no lead and no missed call.",
+    "You can still call this person. To stop your own calls to them, use [[Do not call]].",
+    "All the numbers you stopped are listed under [[Inbound]], [[Phone numbers]].",
+    "It does not work for a caller who hides their number."
+  ],
+  "screen": "/c/{slug}/calls",
+  "permission": "leads:write",
+  "related": [
+    "do-not-call",
+    "find-a-call",
+    "complaints"
+  ],
+  "sources": [
+    "apps/web/src/components/calls/stopAnswering.tsx",
+    "apps/web/src/app/c/[slug]/calls/[callId]/CallDetailScreen.tsx",
+    "apps/web/src/app/c/[slug]/leads/[leadId]/LeadDetailScreen.tsx",
+    "apps/web/src/app/c/[slug]/phone-number/StoppedNumbers.tsx",
+    "apps/api/inbound/blocked_routes.py",
+    "apps/api/inbound/blocked.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

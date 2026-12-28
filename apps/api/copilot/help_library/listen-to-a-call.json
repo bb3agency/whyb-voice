@@ -1,0 +1,45 @@
+{
+  "id": "listen-to-a-call",
+  "title": "Listen to a call or download it",
+  "kind": "how",
+  "questions": [
+    "How do I listen to a call?",
+    "Where are my call recordings?",
+    "How do I download a recording?",
+    "Can my staff hear recordings?",
+    "How long are recordings kept?"
+  ],
+  "also": [
+    "hear the bot and the customer",
+    "play a recording",
+    "call audio",
+    "save the recording"
+  ],
+  "answer": "Open the call and press Listen. Staff can listen when the owner allows it, but only an owner can download.",
+  "steps": [
+    "Open [[Calls]] and press the call.",
+    "Go to [[Conversation]] and press [[Listen]].",
+    "Press any line of the conversation to play from there.",
+    "To save the file, press [[Download]] beside the player."
+  ],
+  "notes": [
+    "How long we keep recordings and transcripts is written at the bottom of [[Calls]].",
+    "Download a recording before then if you need to keep it."
+  ],
+  "screen": "/c/{slug}/calls",
+  "permission": "recordings:play",
+  "related": [
+    "no-recording",
+    "read-a-call",
+    "find-a-call"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/calls/[callId]/RecordingCard.tsx",
+    "apps/web/src/app/c/[slug]/calls/[callId]/transcriptAccess.tsx",
+    "apps/web/src/app/c/[slug]/calls/[callId]/TranscriptCard.tsx",
+    "apps/web/src/app/c/[slug]/calls/RetentionLine.tsx",
+    "apps/api/crm/routes.py",
+    "apps/api/crm/recording_download.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

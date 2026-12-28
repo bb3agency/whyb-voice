@@ -1,0 +1,52 @@
+{
+  "id": "messaging-consent",
+  "title": "Record who agreed to WhatsApp messages",
+  "kind": "how",
+  "questions": [
+    "What is messaging consent?",
+    "How do I record that a customer said yes?",
+    "Why did my WhatsApp message not go to them?",
+    "How do I check if I can message a number?",
+    "A customer asked us to stop messages"
+  ],
+  "also": [
+    "permission to send WhatsApp",
+    "customer agreed to get messages",
+    "stop messages to someone"
+  ],
+  "answer": "Your WhatsApp messages go only to people who agreed to get them. Messaging consent is where you check a number and record an answer.",
+  "steps": [
+    "Open [[Settings]], then [[Messaging consent]].",
+    "To check someone, type the number and press [[Check]].",
+    "To record an answer, press [[Record an answer]].",
+    "Type [[Their number]] and choose what they said.",
+    "Pick how you know, and fill in the proof it asks for.",
+    "Press [[Record their opt-in]], or [[Record their refusal]]."
+  ],
+  "notes": [
+    "A yes lasts 365 days. Then ask again.",
+    "A yes to calls is not a yes to messages. They are separate.",
+    "A yes has to come from the customer. A no needs no proof.",
+    "Staff can check a number. Only an owner can record an answer."
+  ],
+  "screen": "/c/{slug}/messaging-consent",
+  "permission": "leads:dispatch",
+  "related": [
+    "send-a-whatsapp",
+    "whatsapp",
+    "consent-for-a-list",
+    "do-not-call"
+  ],
+  "fixed": {
+    "365": "apps/api/compliance/consent.py MESSAGING_CONSENT_VALIDITY_DAYS"
+  },
+  "sources": [
+    "apps/web/src/app/c/[slug]/messaging-consent/copy.ts",
+    "apps/web/src/app/c/[slug]/messaging-consent/page.tsx",
+    "apps/web/src/app/c/[slug]/messaging-consent/RecordConsent.tsx",
+    "apps/web/src/app/c/[slug]/messaging-consent/HowItWorks.tsx",
+    "apps/api/compliance/consent.py",
+    "apps/api/compliance/consent_routes.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

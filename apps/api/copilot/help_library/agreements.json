@@ -1,0 +1,45 @@
+{
+  "id": "agreements",
+  "title": "Accept the agreements",
+  "kind": "how",
+  "questions": [
+    "How do I accept the agreements?",
+    "Where are the terms I agreed to?",
+    "Why does it say agreements to accept?",
+    "Can staff accept the agreements?",
+    "What did I sign?"
+  ],
+  "also": [
+    "terms and conditions I accepted",
+    "contract copy",
+    "sign the terms",
+    "legal papers we agreed to"
+  ],
+  "answer": "An owner reads and accepts them on the Agreements screen. Until then, no agent can be put live and no call can go out.",
+  "steps": [
+    "Open [[Settings]], then [[Agreements]].",
+    "Under [[Agreements to accept]], press each one to read it. It opens in a new tab.",
+    "Under [[What you agree to]], tick the box.",
+    "Press the accept button below the box."
+  ],
+  "notes": [
+    "If we change one in a way that needs a new yes, we email you. You have a month before it stops anything.",
+    "An agreement already accepted shows who accepted it and when. Press it to read it again."
+  ],
+  "screen": "/c/{slug}/agreements",
+  "permission": "org:manage",
+  "related": [
+    "verify-your-business",
+    "no-cold-calls-pledge",
+    "start-here"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/agreements/copy.ts",
+    "apps/web/src/app/c/[slug]/agreements/AcceptPanel.tsx",
+    "apps/web/src/app/c/[slug]/agreements/Readiness.tsx",
+    "apps/web/src/app/c/[slug]/agreements/documents.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/legal/service.py",
+    "apps/api/legal/catalogue.py"
+  ]
+}

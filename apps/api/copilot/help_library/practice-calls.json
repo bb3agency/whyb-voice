@@ -1,0 +1,43 @@
+{
+  "id": "practice-calls",
+  "title": "What the practice calls report is",
+  "kind": "what",
+  "questions": [
+    "What are practice calls?",
+    "What does the practice calls report show?",
+    "How do I know my agent is safe?",
+    "Are these my real calls?",
+    "Why is there no quality report yet?"
+  ],
+  "also": [
+    "fake customer calls",
+    "is the practice call free",
+    "quality score"
+  ],
+  "answer": "Practice calls are test calls we write and run on your agent. No real caller is in them. The report shows what went wrong and what was missed.",
+  "steps": [
+    "Open [[Performance]], then [[Practice calls]].",
+    "[[Problems found]] counts wrong or made-up details, a missed notice, or a no-calls request that was ignored.",
+    "[[Everything captured]] shows how often every needed detail was written down.",
+    "[[Detail left blank]] means the agent missed a detail. Nothing wrong was saved.",
+    "[[What we tested]] lists the kinds of calls, trick calls too."
+  ],
+  "notes": [
+    "If problems are found, we fix them and a new report follows.",
+    "No report yet means our first practice calls have not run.",
+    "To test your agent yourself, use [[Run the tests]] on the agent's page."
+  ],
+  "screen": "/c/{slug}/quality",
+  "related": [
+    "test-an-agent",
+    "performance",
+    "needs-attention"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/quality/copy.ts",
+    "apps/web/src/app/c/[slug]/quality/QualityReport.tsx",
+    "apps/web/src/app/c/[slug]/quality/QualityScreen.tsx",
+    "apps/web/src/app/c/[slug]/agents/[agentId]/test/TestSummary.tsx",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

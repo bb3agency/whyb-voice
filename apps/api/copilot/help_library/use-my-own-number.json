@@ -1,0 +1,58 @@
+{
+  "id": "use-my-own-number",
+  "title": "Keep the number people already call",
+  "kind": "how",
+  "questions": [
+    "Can I keep my old number?",
+    "How do I use my own number?",
+    "How do I forward my shop number to the agent?",
+    "Can the agent answer only when I miss a call?",
+    "How do I set up call forwarding?"
+  ],
+  "also": [
+    "keep my shop number",
+    "connect my office landline",
+    "customers know my old number",
+    "show my number to customers"
+  ],
+  "answer": "Yes. Your callers keep dialling the same number, and your phone forwards the calls to your agent.",
+  "steps": [
+    "Open [[Inbound]], then [[Phone numbers]]. Beside [[Keep the number callers already know]], press [[Set up]], then [[Set it up]].",
+    "Type your number, and choose the kind of line and its network.",
+    "Choose [[Your phone rings first]] or [[Your agent answers every call]].",
+    "Tick the box and press [[Save and show my codes]]. We may email you a code to enter.",
+    "Dial the codes it shows on that phone. For a landline or office system, ask your phone company to set it.",
+    "Press [[Test it now]]. Your phone rings. Do not answer it."
+  ],
+  "needs": [
+    "A WHYB Voice number that a live agent answers."
+  ],
+  "notes": [
+    "You can add up to 5 numbers.",
+    "To stop, first switch forwarding off on that phone. Then press [[Stop using this number]].",
+    "Some networks show your number instead of the caller's. Your agent then asks callers for theirs."
+  ],
+  "screen": "/c/{slug}/phone-number",
+  "link": "/phone-number/existing-number",
+  "permission": "org:manage",
+  "related": [
+    "forwarding-not-working",
+    "get-a-phone-number",
+    "set-up-an-inbound-line"
+  ],
+  "fixed": {
+    "5": "apps/api/forwarding/models.py MAX_LINES"
+  },
+  "sources": [
+    "apps/web/src/app/c/[slug]/phone-number/PhoneNumberScreen.tsx",
+    "apps/web/src/app/c/[slug]/phone-number/ExistingNumber.tsx",
+    "apps/web/src/app/c/[slug]/phone-number/existing-number/ExistingNumberScreen.tsx",
+    "apps/web/src/components/forwarding/ExistingNumberGuide.tsx",
+    "apps/web/src/components/forwarding/ForwardingCodes.tsx",
+    "apps/web/src/components/forwarding/TestPanel.tsx",
+    "apps/web/src/components/forwarding/copy.ts",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/forwarding/service.py",
+    "apps/api/forwarding/routes.py"
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "id": "give-up-a-number",
+  "title": "Give up a phone number",
+  "kind": "how",
+  "questions": [
+    "How do I give up a phone number?",
+    "How do I cancel a number I do not need?",
+    "How do I stop paying rent for a number?",
+    "Can I get a number back later?"
+  ],
+  "also": [
+    "return a number",
+    "stop paying number rent"
+  ],
+  "answer": "Give it up from its menu on the Phone numbers screen. It stops ringing at once, and you cannot get it back.",
+  "steps": [
+    "Open [[Inbound]], then [[Phone numbers]].",
+    "Open the menu beside the number and press [[Give up this number]].",
+    "Read what it says, then press [[Give it up for good]]."
+  ],
+  "notes": [
+    "The monthly rent stops. This month is not refunded.",
+    "You cannot give up the last number that answers. Get a new one first.",
+    "If the menu does not show it, ask us from [[Help]]."
+  ],
+  "screen": "/c/{slug}/phone-number",
+  "permission": "org:manage",
+  "related": [
+    "get-a-phone-number",
+    "use-my-own-number",
+    "close-account"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/phone-number/PhoneNumberScreen.tsx",
+    "apps/web/src/app/c/[slug]/phone-number/OwnNumbers.tsx",
+    "apps/web/src/app/c/[slug]/HelpMenu.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/campaigns/last_number.py"
+  ]
+}

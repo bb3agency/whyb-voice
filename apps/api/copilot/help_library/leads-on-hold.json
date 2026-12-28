@@ -1,0 +1,49 @@
+{
+  "id": "leads-on-hold",
+  "title": "Leads that wait for you after hours",
+  "kind": "how",
+  "questions": [
+    "What are the leads waiting for me?",
+    "How do I release a lead on hold?",
+    "What happens to leads at night?",
+    "Can leads be called when I open?",
+    "How do I set my calling hours?"
+  ],
+  "also": [
+    "enquiries stuck waiting",
+    "release held leads",
+    "night enquiries"
+  ],
+  "answer": "You choose what happens to a lead that comes in after hours. If you chose to hold them, each one waits until you press Call now.",
+  "steps": [
+    "Open [[Leads]], then [[Sources and hours]].",
+    "Under [[Waiting for you]], press [[Call now]] or [[Don't call]] beside each lead.",
+    "To change what happens next time, open [[How new leads are called]].",
+    "Open [[Leads that arrive after hours]] and pick one, such as [[Call when you open]] or [[Hold them for me]].",
+    "Press [[Save]]."
+  ],
+  "notes": [
+    "If you release a lead while you are closed, the call goes out when you next open.",
+    "A lead you do not call stays in Leads.",
+    "Your hours are in the same place, under [[When to call]]. Calls go out only between 9 am and 9 pm, whatever you set.",
+    "Only an owner can do this."
+  ],
+  "screen": "/c/{slug}/lead-sources",
+  "permission": "org:manage",
+  "related": [
+    "new-lead-calling",
+    "follow-ups",
+    "connect-a-lead-source"
+  ],
+  "fixed": {
+    "9": "apps/api/ingest/policy_routes.py ALWAYS_APPLIED"
+  },
+  "sources": [
+    "apps/web/src/app/c/[slug]/lead-sources/HeldLeads.tsx",
+    "apps/web/src/app/c/[slug]/lead-sources/CallingPlan.tsx",
+    "apps/web/src/app/c/[slug]/lead-sources/LeadSourcesScreen.tsx",
+    "apps/api/ingest/policy_routes.py",
+    "apps/api/ingest/lead_policy.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

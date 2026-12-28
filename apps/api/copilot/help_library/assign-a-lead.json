@@ -1,0 +1,48 @@
+{
+  "id": "assign-a-lead",
+  "title": "Give a lead to a teammate",
+  "kind": "how",
+  "questions": [
+    "How do I give a lead to my staff?",
+    "How do I assign a lead?",
+    "Can I see only my own leads?",
+    "How do I change who owns a lead?",
+    "How do I assign many leads at once?"
+  ],
+  "also": [
+    "share leads between sales people",
+    "all enquiries going to one person",
+    "change who handles a customer",
+    "distribute leads"
+  ],
+  "answer": "Open the lead and pick a teammate under Owner. It saves at once.",
+  "steps": [
+    "Open [[Leads]] and press the person's name.",
+    "Under [[Where this stands]], open the [[Owner]] list and pick a teammate.",
+    "For many people, go back to [[Leads]] and press [[Choose people]]. Tick them.",
+    "In the bar that opens, choose [[Change owner]], pick the teammate, press [[Change owner]] and confirm."
+  ],
+  "needs": [
+    "The teammate must already be on your team."
+  ],
+  "notes": [
+    "To take a lead back, pick [[Unassigned]].",
+    "To see your own leads, press the filters icon on Leads, then [[Assigned to me]]."
+  ],
+  "screen": "/c/{slug}/leads",
+  "permission": "leads:write",
+  "related": [
+    "invite-a-teammate",
+    "find-a-lead",
+    "lead-stages"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/leads/[leadId]/LeadDetailScreen.tsx",
+    "apps/web/src/app/c/[slug]/leads/AssigneeSelect.tsx",
+    "apps/web/src/app/c/[slug]/leads/BulkActionBar.tsx",
+    "apps/web/src/app/c/[slug]/leads/LeadsScreen.tsx",
+    "apps/web/src/app/c/[slug]/leads/MoreFilters.tsx",
+    "apps/api/crm/routes.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

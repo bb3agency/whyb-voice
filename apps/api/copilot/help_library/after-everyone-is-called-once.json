@@ -1,0 +1,50 @@
+{
+  "id": "after-everyone-is-called-once",
+  "title": "What happens once everyone was called",
+  "kind": "what",
+  "questions": [
+    "What happens after everyone is called once?",
+    "Why did I get a message that everyone was called?",
+    "Is my campaign over after the first round?",
+    "When will I hear how the campaign is going?",
+    "Do I need to do anything for the retries?"
+  ],
+  "also": [
+    "list finished, what next",
+    "first round over",
+    "campaign not showing finished",
+    "all people called but campaign still running",
+    "summary email"
+  ],
+  "answer": "We send you a summary, and the campaign goes on by itself with the people it has not reached.",
+  "steps": [
+    "Nobody gets a second call until everybody on the list has had a first one.",
+    "When the last first call is over, you get a bell alert and an email.",
+    "You get it on WhatsApp too, if you agreed to WhatsApp alerts and they are working.",
+    "The email says how many people were called and answered, new leads, call-backs, who asked not to be called, and who is left to call again.",
+    "The retries then go on by themselves, in your calling hours. You do not press anything.",
+    "The campaign's [[Progress]] tab shows it as well, with how many people are left to call again."
+  ],
+  "notes": [
+    "If nobody is left to call again, the campaign finishes, and the finished email tells you instead.",
+    "People you add later get their first call before anybody's next try.",
+    "If you do not want the retries, press [[Stop]]."
+  ],
+  "screen": "/c/{slug}/campaigns",
+  "related": [
+    "how-tries-and-retries-work",
+    "campaign-results",
+    "campaign-messages-and-alerts",
+    "pause-a-campaign"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/campaigns/CampaignScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignHeaderActions.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignRun.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/campaignProgress.ts",
+    "apps/api/notifications/campaign_round.py",
+    "apps/workers/campaign_round.py",
+    "apps/workers/campaign_dispatch.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

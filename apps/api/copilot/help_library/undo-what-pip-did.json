@@ -1,0 +1,50 @@
+{
+  "id": "undo-what-pip-did",
+  "title": "Undo something Pip did",
+  "kind": "how",
+  "questions": [
+    "How do I undo what Pip did?",
+    "Pip changed the wrong thing",
+    "Can I take back a change Pip made?",
+    "Where do I see what Pip changed?",
+    "Why is there no Undo button?"
+  ],
+  "also": [
+    "reverse a change",
+    "Pip made a mistake",
+    "take it back"
+  ],
+  "answer": "Press Undo under Pip's answer, or on Pip's own page under Activity. It works for 24 hours, for changes that can be taken back.",
+  "steps": [
+    "If the chat is still open, press [[Undo]] under the change.",
+    "If not, press Ask Pip at the top, then [[Approvals, tasks, routines and activity]].",
+    "Open [[Activity]] and find the change.",
+    "Press [[Undo]] beside it."
+  ],
+  "notes": [
+    "No [[Undo]] means it cannot be taken back here, or the time has passed. Change it yourself on its own screen, or ask Pip to change it back.",
+    "A call that was made or a message that was sent cannot be undone.",
+    "If somebody changed the same thing after Pip did, Undo stops and tells you.",
+    "You can undo only what Pip did for you, not for a teammate."
+  ],
+  "screen": "/c/{slug}/assistant",
+  "permission": "copilot:use",
+  "related": [
+    "pip-approvals",
+    "what-pip-can-do",
+    "turn-pip-on"
+  ],
+  "fixed": {
+    "24": "apps/api/copilot/action_log.py UNDO_WINDOW"
+  },
+  "sources": [
+    "apps/web/src/components/copilot/ActionReceipt.tsx",
+    "apps/web/src/components/copilot/CopilotPanel.tsx",
+    "apps/web/src/components/copilot/workspace/ActivityLog.tsx",
+    "apps/web/src/components/copilot/workspace/AssistantWorkspace.tsx",
+    "apps/api/copilot/undo.py",
+    "apps/api/copilot/action_log.py",
+    "apps/api/copilot/actions.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

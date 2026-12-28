@@ -1,0 +1,48 @@
+{
+  "id": "close-account",
+  "title": "Close your account",
+  "kind": "how",
+  "questions": [
+    "How do I close my account?",
+    "How do I delete my account?",
+    "How do I cancel WHYB Voice?",
+    "Will I get my unused credit back?",
+    "Can I open a closed account again?"
+  ],
+  "also": [
+    "stop using the service",
+    "leave WHYB Voice",
+    "cancel everything",
+    "I do not want this any more"
+  ],
+  "answer": "An owner can close it from Settings. Your agents stop at once, and everything is erased 30 days later.",
+  "steps": [
+    "Open [[Settings]], then [[Close this account]].",
+    "Read what stops, and the day everything is erased.",
+    "Type your business name in the box.",
+    "Press [[Close this account]] and enter the code we email you."
+  ],
+  "notes": [
+    "Unused credit is lost. It is not paid back.",
+    "Nobody on your team can sign in after that.",
+    "Contact us before the erase date to open it again or get your data.",
+    "Your phone numbers are given up before their next rent. If your own number forwards here, switch forwarding off on your phone."
+  ],
+  "screen": "/c/{slug}/settings/close-account",
+  "permission": "org:manage",
+  "related": [
+    "export-leads",
+    "remove-a-teammate",
+    "give-up-a-number"
+  ],
+  "fixed": {
+    "30": "apps/api/tenancy/closure.py GRACE_DAYS"
+  },
+  "sources": [
+    "apps/web/src/app/c/[slug]/settings/close-account/CloseAccountScreen.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/tenancy/closure_routes.py",
+    "apps/api/tenancy/closure.py",
+    "apps/api/tenancy/closing.py"
+  ]
+}

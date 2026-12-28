@@ -1,0 +1,42 @@
+{
+  "id": "ai-model",
+  "title": "The AI model your agents use",
+  "kind": "what",
+  "questions": [
+    "Which AI model do my agents use?",
+    "Can I change the AI model?",
+    "Do I pay extra for the AI model?",
+    "How do I make my agent smarter?"
+  ],
+  "also": [
+    "smarter brain, better thinking",
+    "which model is best",
+    "model costs more"
+  ],
+  "answer": "See it in Settings, under AI model. If the page says the model is included in your price for each minute, there is nothing to choose and nothing extra to pay.",
+  "steps": [
+    "Open [[Settings]], then [[AI model]].",
+    "If there are choices, pick one and press [[Save model]]. It covers all your agents.",
+    "Each choice shows what it adds to a charged minute.",
+    "To set one agent apart, open [[Settings]] on its page, press what it thinks at and press [[Save choice]]."
+  ],
+  "notes": [
+    "Changing the model does not change the voice callers hear."
+  ],
+  "screen": "/c/{slug}/settings/models",
+  "permission": "org:manage",
+  "related": [
+    "wrong-answers",
+    "what-a-call-costs",
+    "voice-and-language"
+  ],
+  "sources": [
+    "apps/web/src/components/modelTierSetting.tsx",
+    "apps/web/src/app/c/[slug]/settings/models/OrganizationDefault.tsx",
+    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/settingsTab.tsx",
+    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/agentSections.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/agents/llm_routes.py",
+    "apps/api/agents/llm_tiers.py"
+  ]
+}

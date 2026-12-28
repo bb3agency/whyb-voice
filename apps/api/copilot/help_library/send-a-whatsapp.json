@@ -1,0 +1,45 @@
+{
+  "id": "send-a-whatsapp",
+  "title": "Send a lead a WhatsApp message",
+  "kind": "how",
+  "questions": [
+    "How do I WhatsApp a lead?",
+    "How do I message a customer?",
+    "Why can't I send this person a WhatsApp?",
+    "Can I send a follow-up message?"
+  ],
+  "also": [
+    "message one customer",
+    "send details on WhatsApp"
+  ],
+  "answer": "Open the lead and choose Send WhatsApp. It sends one of your approved messages from your own WhatsApp number.",
+  "steps": [
+    "Open [[Leads]] and press the person.",
+    "Open the other actions at the top and press [[Send WhatsApp]].",
+    "If you have more than one message, pick one.",
+    "Fill in any blanks and check it under [[What they receive]].",
+    "Press [[Send]]."
+  ],
+  "needs": [
+    "Your WhatsApp connected on Integrations, with an approved message.",
+    "The person's agreement to get messages, recorded under Messaging consent."
+  ],
+  "notes": [
+    "If it cannot be sent, the box says why.",
+    "Only an account owner can send."
+  ],
+  "screen": "/c/{slug}/leads",
+  "permission": "leads:dispatch",
+  "related": [
+    "whatsapp",
+    "messaging-consent",
+    "follow-ups"
+  ],
+  "sources": [
+    "apps/web/src/components/calls/followUpActions.tsx",
+    "apps/web/src/app/c/[slug]/leads/[leadId]/LeadDetailScreen.tsx",
+    "apps/api/crm/swipe.py",
+    "apps/api/crm/swipe_routes.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

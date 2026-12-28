@@ -1,0 +1,48 @@
+{
+  "id": "read-a-call",
+  "title": "Read what was said on a call",
+  "kind": "how",
+  "questions": [
+    "How do I read what was said on a call?",
+    "Where is the call summary?",
+    "Can I see the call in English?",
+    "Why are numbers hidden in the transcript?",
+    "How do I see what the customer wanted?"
+  ],
+  "also": [
+    "written conversation",
+    "what did the customer say",
+    "call summary",
+    "read instead of listening"
+  ],
+  "answer": "Open the call. The summary is at the top, and the full conversation is below it, line by line.",
+  "steps": [
+    "Open [[Calls]] and press the call.",
+    "Read the summary, the next step and [[What they told you]].",
+    "Scroll to [[Conversation]] to read each line.",
+    "If the call was in another language, choose [[English]] above the conversation.",
+    "Phone numbers and similar details are hidden. An owner can press [[Show full transcript]] to see everything."
+  ],
+  "notes": [
+    "The transcript arrives a few minutes after the call.",
+    "We keep a record each time somebody opens the full transcript.",
+    "Your team can write notes on the call under [[Team notes]]."
+  ],
+  "screen": "/c/{slug}/calls",
+  "permission": "calls:read",
+  "related": [
+    "listen-to-a-call",
+    "find-a-call",
+    "correct-a-detail",
+    "wrong-answers"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/calls/[callId]/CallDetailScreen.tsx",
+    "apps/web/src/app/c/[slug]/calls/[callId]/TranscriptCard.tsx",
+    "apps/web/src/app/c/[slug]/calls/[callId]/transcriptAccess.tsx",
+    "apps/web/src/app/c/[slug]/calls/[callId]/CallVerdict.tsx",
+    "apps/web/src/app/c/[slug]/calls/[callId]/CapturedDetails.tsx",
+    "apps/api/crm/routes.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

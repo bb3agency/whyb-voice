@@ -1,0 +1,40 @@
+{
+  "id": "train-all-agents",
+  "title": "Train all your agents together",
+  "kind": "how",
+  "questions": [
+    "How do I change how all my agents talk?",
+    "What is the company training?",
+    "Where do I set the tone for every agent?",
+    "Can all my agents follow the same rules?"
+  ],
+  "also": [
+    "same manners for every agent",
+    "how to talk to customers politely"
+  ],
+  "answer": "Training is what every agent learns before any script. Say what your business is and how to talk, and Pip writes it.",
+  "steps": [
+    "Open [[Knowledge]], then [[Training]].",
+    "Open [[About the business]] and write what you sell, who buys, and how your agents should talk.",
+    "Press [[Save]]. Pip updates the training from it.",
+    "To change the training yourself, open [[Training]] below it and press [[Edit training]].",
+    "Press [[Save for every agent]]."
+  ],
+  "notes": [
+    "Press [[Rewrite now]] to have Pip write it again. It keeps your edits.",
+    "A line's or campaign's script wins on its own calls."
+  ],
+  "screen": "/c/{slug}/knowledge",
+  "permission": "org:manage",
+  "related": [
+    "change-what-an-agent-says",
+    "say-names-right",
+    "add-facts"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/knowledge/KnowledgeScreen.tsx",
+    "apps/web/src/app/c/[slug]/knowledge/HowTheySpeak.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/agents/company_training_routes.py"
+  ]
+}

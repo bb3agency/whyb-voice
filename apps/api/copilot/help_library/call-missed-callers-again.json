@@ -1,0 +1,48 @@
+{
+  "id": "call-missed-callers-again",
+  "title": "Call again the people who did not answer",
+  "kind": "how",
+  "questions": [
+    "Can I call everyone who did not answer?",
+    "How do I redial many missed calls at once?",
+    "How do I retry unanswered calls?",
+    "Can my agent ring them all again?"
+  ],
+  "also": [
+    "redial everyone who missed",
+    "many people at once"
+  ],
+  "answer": "Show the missed calls and press Call again. You see who will be called and the cost before anything happens.",
+  "steps": [
+    "Open [[Calls]] and press [[Missed]] above the list.",
+    "Use the filters to pick the dates, or only incoming or outgoing calls.",
+    "Press [[Call again]].",
+    "Choose who calls, what the calls are about, and how these people agreed to be called.",
+    "Press [[Show me the plan]]. Check it, then approve it."
+  ],
+  "needs": [
+    "A live agent that makes calls, and credit."
+  ],
+  "notes": [
+    "For one person, open the menu on their row and press [[Call back]].",
+    "To call missed callers back every time, set up a Follow-up for it.",
+    "Only an owner can place calls."
+  ],
+  "screen": "/c/{slug}/calls",
+  "permission": "leads:dispatch",
+  "related": [
+    "missed-callers",
+    "call-the-unanswered-again",
+    "follow-ups",
+    "find-a-call"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/calls/CallAgain.tsx",
+    "apps/web/src/app/c/[slug]/calls/CallsScreen.tsx",
+    "apps/web/src/lib/callFilters.ts",
+    "apps/web/src/components/calls/followUpActions.tsx",
+    "apps/api/copilot/write_tools.py",
+    "apps/api/follow_ups/starters.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}
