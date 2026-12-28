@@ -87,7 +87,7 @@ MAX_BODY_BYTES = 2 * 1024 * 1024  # 2 MiB; CSV import gets its own streaming rou
 #: Room for a multipart envelope (boundary lines, part headers, small form fields) above
 #: the file a route bounds itself.
 _MULTIPART_ROOM = 64 * 1024
-#: The routes allowed a bigger body, by exact method and path, and nothing else. Each reads
+#: The routes with a body limit of their own, by exact method and path, and nothing else. Each reads
 #: its file bounded by its own limit; this is the outer wall at that limit. Exact paths,
 #: not prefixes, so `/v1/copilot/uploads/{id}` and every other route keep 2 MiB. Literals
 #: rather than imports of the routes' constants, because this module is on voice-runtime's
@@ -96,6 +96,9 @@ ROUTE_BODY_LIMITS: dict[tuple[str, str], int] = {
     # Pip's files (D-781), streamed to object storage with per-file and per-message limits.
     ("POST", "/v1/copilot/uploads"): 20 * 1024 * 1024,
     ("POST", "/v1/admin/copilot/uploads"): 20 * 1024 * 1024,
+    # `copilot/speech.MAX_CLIP_BYTES`: less than the default, because a piece of speech is.
+    ("POST", "/v1/copilot/speech"): 1024 * 1024,
+    ("POST", "/v1/admin/copilot/speech"): 1024 * 1024,
     # `kb/uploads.MAX_UPLOAD_BYTES`, `compliance/kyc_documents.KYC_MAX_DOCUMENT_BYTES`
     # and `teach/teaching.MAX_VOICE_BYTES`: without these the 2 MiB wall refused a 3 MB
     # menu, PAN scan or voice note that the screens say is accepted.

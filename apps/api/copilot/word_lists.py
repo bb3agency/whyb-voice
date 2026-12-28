@@ -11,6 +11,8 @@ saying what its words are for.
   (`model_tiers.route_tier`).
 - `reported_question_words.json` — words that show somebody else is asking what the assistant
   is (`identity.identity_answer`).
+- `spoken_to_pip.json` — names a recogniser is told to listen for when a person speaks to Pip
+  (`speech.client_names`, `speech.admin_names`).
 """
 
 from __future__ import annotations
@@ -18,7 +20,7 @@ from __future__ import annotations
 import json
 from functools import cache
 from importlib import resources
-from typing import Any
+from typing import Any, Literal
 
 
 def _load(name: str) -> Any:
@@ -52,4 +54,10 @@ def reported_question_words() -> tuple[str, ...]:
     return _strings(listed, "reported_question_words.json")
 
 
-__all__ = ["planning_markers", "provider_spellings", "reported_question_words"]
+@cache
+def spoken_to_pip(realm: Literal["client", "admin"]) -> tuple[str, ...]:
+    """The product's own names a person may say to Pip on that console, as listed."""
+    return _strings(_load("spoken_to_pip.json").get(realm), "spoken_to_pip.json")
+
+
+__all__ = ["planning_markers", "provider_spellings", "reported_question_words", "spoken_to_pip"]

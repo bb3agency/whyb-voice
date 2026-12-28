@@ -285,6 +285,8 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.copilot.plan_routes import router as copilot_plans_router
     from apps.api.copilot.routes import router as copilot_router
     from apps.api.copilot.routine_routes import router as copilot_routines_router
+    from apps.api.copilot.speech_routes import admin_router as admin_copilot_speech_router
+    from apps.api.copilot.speech_routes import router as copilot_speech_router
     from apps.api.crm.hearing_hook_routes import router as hearing_hook_router
     from apps.api.crm.hearing_routes import router as hearing_router
     from apps.api.crm.import_column_routes import router as import_columns_router
@@ -579,6 +581,8 @@ def _mount_routers(application: FastAPI) -> None:
     # Files attached to Pip (D-781): declare, finalize, download, remove, both realms.
     application.include_router(copilot_uploads_router)
     application.include_router(admin_copilot_uploads_router)
+    application.include_router(copilot_speech_router)
+    application.include_router(admin_copilot_speech_router)
     # Knowledge gaps — the urgent "what the agents couldn't answer" surface. Its own
     # literal `/v1/knowledge-gaps` prefix collides with nothing above, so mount order is
     # not load-bearing here.

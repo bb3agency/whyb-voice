@@ -803,6 +803,26 @@ server {
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
 
+    # A PIECE OF SPEECH FOR PIP (D-1319). Not buffered for another reason than the files above:
+    # a buffered body past 16 KB is written to a file here first, and the sound of a person's
+    # voice is to be on no disk of ours. The app's own limit is this one.
+    location = /v1/copilot/speech {
+        limit_req zone=client_api burst=240 nodelay;
+        client_max_body_size 1m;
+        client_body_timeout 60s;
+        proxy_request_buffering off;
+        proxy_pass http://whyb_api;
+        include /etc/nginx/snippets/whyb-proxy.conf;
+    }
+    location = /v1/admin/copilot/speech {
+        limit_req zone=admin_api burst=240 nodelay;
+        client_max_body_size 1m;
+        client_body_timeout 60s;
+        proxy_request_buffering off;
+        proxy_pass http://whyb_api;
+        include /etc/nginx/snippets/whyb-proxy.conf;
+    }
+
     # Ordered most-specific first. nginx picks the longest matching prefix, so the order
     # here is for the reader; the `=` and `^~` markers are what actually pin them.
     #

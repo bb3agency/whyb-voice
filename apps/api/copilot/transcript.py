@@ -485,6 +485,7 @@ def conversation_out(
     page: ConversationPage,
     *,
     uploads_available: bool,
+    speech_available: bool,
     consent: CopilotConsentOut,
     answering: bool = False,
     votes: Mapping[UUID, StoredVote] | None = None,
@@ -493,6 +494,7 @@ def conversation_out(
     return CopilotConversationOut(
         answering=answering,
         uploads_available=uploads_available,
+        speech_available=speech_available,
         consent=consent,
         turns=[
             CopilotStoredTurnOut(

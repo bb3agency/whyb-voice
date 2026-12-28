@@ -877,9 +877,21 @@ class CopilotConversationOut(BaseModel):
     #: panel disables attaching when it is false rather than starting an upload that would
     #: be refused mid-body.
     uploads_available: bool
+    #: This console has a microphone in Pip's box (D-1319): `speech.switched_on(realm)`, the
+    #: predicate the speech route refuses on.
+    speech_available: bool = False
     #: Whether Pip is on for this account (D-788). No default, like `uploads_available`:
     #: the panel shows the owner's step or the locked sentence from it.
     consent: CopilotConsentOut
+
+
+class CopilotSpeechOut(BaseModel):
+    """`POST /v1/copilot/speech` — the words in one piece of speech, for the ask box."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    #: Empty when nothing was said.
+    words: str
 
 
 class CopilotConversationClearedOut(BaseModel):

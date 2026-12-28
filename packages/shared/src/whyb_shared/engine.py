@@ -591,6 +591,9 @@ SARVAM_VOICE_PROVIDER: Final = "sarvam"
 #: The model that writes down a recorded clip (`workers/speech_to_text`: a voice note, a spoken
 #: brief). A CALL is heard by the console's `own_stack_stt_model`, never by this one.
 SARVAM_DEFAULT_STT: Final = "saaras:v3"
+#: The one Sarvam model that takes `keyterms`, names to listen for; any other refuses the whole
+#: request that carries them (docs.sarvam.ai, speech-to-text reference, read 28 Dec 2026).
+SARVAM_KEYTERMS_STT: Final = "saaras:v4"
 
 
 #: THE Azure region this platform's Azure OpenAI resource lives in. **East US 2 (D-449).**

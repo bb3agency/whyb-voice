@@ -62,6 +62,7 @@ from apps.api.copilot import (
     run_control,
     service,
     session_run,
+    speech,
     transcript,
     undo,
     write_tools,
@@ -1182,6 +1183,7 @@ async def load_copilot_conversation(
             turns=[],
             has_more=False,
             uploads_available=attachments.uploads_available(),
+            speech_available=speech.switched_on("client"),
             consent=consent_state,
         )
     page = await transcript.load(
@@ -1201,6 +1203,7 @@ async def load_copilot_conversation(
     return transcript.conversation_out(
         page,
         uploads_available=attachments.uploads_available(),
+        speech_available=speech.switched_on("client"),
         consent=consent_state,
         answering=await live_sync.is_answering(
             "client", principal.user_id, account=principal.tenant_id

@@ -67,6 +67,7 @@ AiLeg = Literal[
     "weekly_summary",
     "kb_gloss",
     "ocr",
+    "speech",
     "script",
     "lead_fields",
     "teach",
@@ -201,7 +202,10 @@ async def _eval(script: str, keys: list[str], args: list[Any]) -> Any:
 
 #: How an alarm names a leg to a person. The fingerprint and the `leg` field keep the
 #: internal name (founder, 15 Oct 2026: the copilot leg stays `copilot`).
-LEG_LABELS: Final[dict[str, str]] = {"copilot": "Pip (copilot leg)"}
+LEG_LABELS: Final[dict[str, str]] = {
+    "copilot": "Pip (copilot leg)",
+    "speech": "Speaking to Pip (speech leg)",
+}
 
 
 def leg_label(leg: str) -> str:
