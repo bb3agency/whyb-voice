@@ -89,7 +89,7 @@ export const DATA_RIGHTS_KEPT = {
   ownRecord: "If this person is still a customer, you are erasing your own record of them too.",
   kept: "Some things are kept, and the certificate names each one with the rule that required it.",
   keptList:
-    "The consent ledger that proves the calls were lawful, the billing ledger, any do-not-call entry, and the call audio, which Indian telecom rules require to be retained. The calls themselves survive only as rows with the personal details stripped out.",
+    "The consent ledger that proves the calls were lawful, the billing ledger, any do-not-call entry, and the call audio, which WHYB Voice keeps for a minimum time before deleting it. The calls themselves survive only as rows with the personal details stripped out.",
 } as const;
 
 export const filedLine = (filed: string, completed: string | null): string =>
@@ -98,4 +98,4 @@ export const filedLine = (filed: string, completed: string | null): string =>
 export const erasedOn = (day: string): string => `Erased on ${day}, so the counts are low.`;
 
 export const audioHeld = (recordings: string, until: string | null): string =>
-  until ? `${recordings} kept by law until ${until}.` : `${recordings} kept by law.`;
+  until ? `${recordings} kept until ${until}.` : `${recordings} kept for now.`;

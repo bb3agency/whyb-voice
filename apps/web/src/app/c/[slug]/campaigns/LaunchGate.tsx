@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import type { ActionFeedback } from "@/components/arc/feedback";
 import { Checklist, type ChecklistItem } from "@/components/console/checklist";
+import { TEXT_ACTION } from "@/components/console/section";
 import { AskAssistant } from "@/components/copilot/AskAssistant";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { ScriptFixActions } from "@/components/scriptChecks/ScriptNeedsFix";
@@ -236,6 +237,14 @@ export function LaunchGate({
               {items.length === 0 && !provenanceRule && !noPeople && !agentNotLive && (
                 // Not ready with nothing itemised: say the true thing, that their side is done.
                 <p className="text-body text-ink-muted">Everything on your side is ready.</p>
+              )}
+              {/* Not a check to answer, but with nothing else listed the card would be empty
+                  under "It cannot start until each one is answered". */}
+              {items.length === 0 && !provenanceRule && agentNotLive && (
+                <p className="text-body text-ink">
+                  {blockerNote("agent_not_live", { promotionalOpen })?.text}{" "}
+                  <Link className={`${TEXT_ACTION} mx-0`} href={at("/agents")}>Open Agents</Link>
+                </p>
               )}
               {/* The one blocker with a control: answered here, against this draft, so a
                   client never has to rebuild a list to record a date. */}

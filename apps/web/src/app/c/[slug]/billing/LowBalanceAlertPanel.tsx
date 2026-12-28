@@ -92,13 +92,13 @@ export function LowBalanceAlertPanel({ session, wallet }: { session: Session; wa
               <>
                 {write.allowed
                   ? sayWith("Email me when credit falls below {line}", { line: chip(line) })
-                  : sayWith("Email the owner when credit falls below {line}", { line: chip(line) })}
+                  : sayWith("Email the billing address when credit falls below {line}", { line: chip(line) })}
               </>
             ) : (
               <>{sayWith("The low-credit email is {off}", { off: chip(say("off")) })}</>
             )}
             <RowInfo about={say("the low-credit email")}>
-              <p>{say("It goes to the account's owner, and this dashboard says it too.")}</p>
+              <p>{say("It goes to your billing address, and this dashboard says it too.")}</p>
               <p>{say("You are always emailed when credit runs out, because calls stop then.")}</p>
             </RowInfo>
             {!write.allowed && write.reason ? (

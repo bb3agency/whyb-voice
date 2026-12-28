@@ -248,8 +248,14 @@ def _named(row: Mapping[str, Any]) -> str:
     return _clean(str(row["name"]))[:60]
 
 
-def agent_switched_on(row: Mapping[str, Any] | None, agent_id: UUID, *, answers: bool) -> Check:
-    """Is the agent there, live, and pointed the right way for this question?"""
+def agent_switched_on(
+    row: Mapping[str, Any] | None, agent_id: UUID, *, answers: bool, on_line: bool = False
+) -> Check:
+    """Is the agent there, live, and pointed the right way for this question?
+
+    `on_line`: it speaks on an Inbound line, which answers whichever way the agent is set
+    (`campaigns/routes.list_numbers` reads such a number as inbound). Whether that line is
+    live is the number check's question."""
     label = "The agent is switched on"
     evidence = f"agent_id {agent_id}"
     if row is None or row["deleted"]:
@@ -285,7 +291,7 @@ def agent_switched_on(row: Mapping[str, Any] | None, agent_id: UUID, *, answers:
             evidence,
             fix=screen_fix("Open agents", "Agents"),
         )
-    if answers and row["direction"] == "outbound":
+    if answers and row["direction"] == "outbound" and not on_line:
         return problem(
             "agent",
             label,
@@ -385,8 +391,19 @@ async def diagnose_agent(session: AsyncSession, tenant_id: UUID, agent_id: UUID)
     row = await _agent_row(session, agent_id)
     name = _named(row) if row is not None else "this agent"
 
+    async def lines() -> Sequence[Any]:
+        return (
+            await session.execute(
+                text(
+                    "SELECT id, name, published_at IS NOT NULL AS live FROM inbound_lines "
+                    "WHERE agent_id = :aid AND archived_at IS NULL ORDER BY created_at, id"
+                ),
+                {"aid": agent_id},
+            )
+        ).all()
+
     async def switched_on() -> Check:
-        return agent_switched_on(row, agent_id, answers=True)
+        return agent_switched_on(row, agent_id, answers=True, on_line=bool(await lines()))
 
     async def credit() -> Check:
         label = "There is credit to answer calls"
@@ -458,6 +475,18 @@ async def diagnose_agent(session: AsyncSession, tenant_id: UUID, agent_id: UUID)
                 f"{name}'s number waits for your business check.",
                 *evidence,
                 fix=screen_fix("Verify your business", "Verify your business"),
+            )
+        waiting = {n.inbound_line_id for n in mine if n.inbound_line_id is not None}
+        drafts = [line for line in await lines() if line.id in waiting and not line.live]
+        if drafts and not any(n.answerable for n in mine):
+            line_name = _clean(str(drafts[0].name))[:60]
+            return problem(
+                "number",
+                label,
+                f"The line {line_name} is not live yet, so its number does not reach {name}.",
+                f"inbound_line_id {drafts[0].id}",
+                *evidence,
+                fix=screen_fix("Open Inbound", "Inbound"),
             )
         if not any(n.answerable for n in mine):
             return problem(

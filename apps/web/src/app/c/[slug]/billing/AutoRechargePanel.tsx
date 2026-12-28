@@ -386,6 +386,7 @@ export function AutoRechargePanel({
                     <>
                       {/* What the button asks the bank for, before it is pressed. */}
                       <p className="text-body text-ink-muted">{say("You approve up to {amount} a time.", { amount: formatPayableINR(kept.amount_inr) })}</p>
+                      <p className="text-meta text-ink-muted">{say("Approving takes ₹1, which is added to your credit.")}</p>
                       <div className="flex flex-wrap items-center gap-3">
                         <SegmentedControl
                           label={say("Payment method to approve")}

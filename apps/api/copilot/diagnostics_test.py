@@ -127,6 +127,51 @@ async def test_a_paused_agent_is_the_cause_before_its_number() -> None:
     assert cause.fix is not None and cause.fix.ask == "Switch Reception back on"
 
 
+@pytest.mark.usefixtures("paid_up")
+async def test_an_agent_set_to_make_calls_answers_on_its_line_and_a_draft_line_is_the_cause() -> (
+    None
+):
+    tenant_id, _slug, _token = await _make_tenant()
+    agent_id = await _agent(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(text("UPDATE agents SET direction = 'outbound'"))
+    # With no line it really does not answer.
+    alone = _cause(await _diagnose("agent_diagnose", tenant_id, agent_id=str(agent_id)))
+    assert (alone.key, alone.detail) == (
+        "agent",
+        "Reception only places calls; it does not answer them.",
+    )
+    line_id = uuid.uuid4()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO inbound_lines (id, tenant_id, name, agent_id, extraction_fields) "
+                "VALUES (:id, :t, 'Front desk', :a, '[]')"
+            ),
+            {"id": line_id, "t": tenant_id, "a": agent_id},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO phone_numbers (id, tenant_id, agent_id, inbound_line_id, e164, "
+                "series, direction, activated_at, created_at, updated_at) VALUES (:id, :t, :a, "
+                ":l, :e, '160', 'both', now(), now(), now())"
+            ),
+            {
+                "id": uuid.uuid4(),
+                "t": tenant_id,
+                "a": agent_id,
+                "l": line_id,
+                "e": f"+9180{uuid.uuid4().int % 100000000:08d}",
+            },
+        )
+    cause = _cause(await _diagnose("agent_diagnose", tenant_id, agent_id=str(agent_id)))
+    assert cause.key == "number"
+    assert cause.detail == (
+        "The line Front desk is not live yet, so its number does not reach Reception."
+    )
+    assert cause.fix is not None and cause.fix.screen == "Inbound"
+
+
 async def test_an_empty_wallet_is_the_cause_and_opens_billing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

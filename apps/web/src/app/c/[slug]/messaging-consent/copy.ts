@@ -46,7 +46,7 @@ export const CONSENT_COPY = {
   saidLabel: "What did they say?",
   saidYes: "They agreed to be messaged",
   saidNo: "They do not want messages",
-  saidNoHint: "No proof needed. Anyone here can record it.",
+  saidNoHint: "No proof needed.",
   whichNo: "Which kind of no?",
   howKnow: "How do you know?",
   notOnBehalf: "Not from staff: an opt-in has to come from the customer.",

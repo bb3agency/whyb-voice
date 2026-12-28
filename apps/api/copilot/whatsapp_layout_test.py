@@ -144,3 +144,39 @@ def test_every_sentence_has_its_blanks_filled_by_name_and_fits_its_place() -> No
         assert "{" not in say(key, **{k: v for k, v in blanks.items() if k != "console"})
     for key in ("yes_button", "no_button", "undo_button", "open_button", "which_button"):
         assert len(say(key)) <= layout.MAX_BUTTON
+
+
+def _rates(bucket: str, labels: list[str], *values: list[str]) -> ChartSpec:
+    names = ("Diwali offer", "New arrivals")
+    return ChartSpec.model_validate(
+        {
+            "chart": "data_query",
+            "args": {},
+            "kind": "bar",
+            "title": "Answer rate",
+            "unit": "percent",
+            "x": {"label": "Hour", "bucket": bucket, "labels": labels},
+            "series": [
+                {"key": str(at), "label": names[at], "values": shown}
+                for at, shown in enumerate(values)
+            ],
+            "counted": "Last 30 days.",
+        }
+    )
+
+
+def test_a_rate_with_nothing_behind_it_is_left_out_and_not_written_as_a_blank() -> None:
+    by_hour = _rates("category", ["9am", "10am", "11am"], ["50", "", ""], ["40", "", "62.5"])
+    text = layout.chart_message(by_hour, slug="sunrise")
+    assert "- 9am: Diwali offer 50%, New arrivals 40%\n- 11am: New arrivals 62.5%\n" in text
+    assert "10am" not in text
+    by_day = _rates("day", ["2026-12-01", "2026-12-02", "2026-12-03"], ["50", "61", ""])
+    lines = layout.chart_message(by_day, slug="sunrise").splitlines()
+    assert lines[1].startswith("- Highest,") and lines[1].endswith(": 61%")
+    assert not any(line.startswith("- Latest") for line in lines)
+
+
+@pytest.mark.parametrize(("unit", "shown"), [("minutes", "12.5 min"), ("seconds", "12.5 sec")])
+def test_a_length_of_time_carries_its_unit(unit: str, shown: str) -> None:
+    spec = _rates("category", ["Asha"], ["12.5"]).model_copy(update={"unit": unit})
+    assert f"- Asha: {shown}\n" in layout.chart_message(spec, slug="sunrise")

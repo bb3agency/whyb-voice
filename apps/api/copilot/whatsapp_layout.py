@@ -190,6 +190,8 @@ def _figure(value: str, unit: str) -> str:
     shown = ("-" if number < 0 else "") + group_indian(whole) + (f".{part}" if part else "")
     if unit == "inr":
         return f"₹{shown}"
+    if unit in ("minutes", "seconds"):
+        return f"{shown} {unit[:3]}"
     return f"{shown}%" if unit == "percent" else shown
 
 
@@ -207,17 +209,16 @@ def _chart_lines(spec: ChartSpec) -> list[str]:
     if spec.x is None:
         return [f"- {s.label}: {_figure(s.values[0], spec.unit)}" for s in spec.series if s.values]
     labels = spec.x.labels
+    # A place where no series has a figure has nothing to say in words.
+    filled = [at for at in range(len(labels)) if any(s.values[at] for s in spec.series)]
     if spec.x.bucket == "category":
-        shown = range(min(len(labels), CHART_LINES))
-        return [_chart_line(spec, at) for at in shown]
+        return [_chart_line(spec, at) for at in filled[:CHART_LINES]]
     # Over time, two points say most of what the drawing does: the highest and the latest.
     # Highest by all the series together, which is the height of the drawn bar.
-    totals = [
-        sum((_number(s.values[at]) for s in spec.series), Decimal(0)) for at in range(len(labels))
-    ]
-    if not totals:
+    if not filled:
         return []
-    top, last = totals.index(max(totals)), len(labels) - 1
+    totals = {at: sum((_number(s.values[at]) for s in spec.series), Decimal(0)) for at in filled}
+    top, last = max(filled, key=totals.__getitem__), filled[-1]
     lines = [f"- Highest, {_chart_line(spec, top)[2:]}"]
     return lines if top == last else [*lines, f"- Latest, {_chart_line(spec, last)[2:]}"]
 
@@ -227,7 +228,10 @@ def _chart_line(spec: ChartSpec, at: int) -> str:
     name = _label(spec.x.labels[at])
     if len(spec.series) == 1:
         return f"- {name}: {_figure(spec.series[0].values[at], spec.unit)}"
-    parts = ", ".join(f"{s.label} {_figure(s.values[at], spec.unit)}" for s in spec.series)
+    # "" is a rate with nothing to work it out from (`chart_spec.ChartSeries`).
+    parts = ", ".join(
+        f"{s.label} {_figure(s.values[at], spec.unit)}" for s in spec.series if s.values[at]
+    )
     return f"- {name}: {parts}"
 
 
