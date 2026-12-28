@@ -2,13 +2,12 @@
 
 import Link from "next/link";
 import { memo, useMemo } from "react";
-import { UserRound } from "lucide-react";
 
 import type { FeedbackStatus } from "@/components/arc/feedback";
 import { SwipeActions } from "@/components/arc/swipe-actions";
-import { PERSON_NAME, PersonList, PersonRow, PersonTile } from "@/components/console/personRow";
+import { PERSON_NAME, PersonList, PersonRow } from "@/components/console/personRow";
 import { ResultChip } from "@/components/console/resultChip";
-import { initialsOf, istDateStamp } from "@/components/ui";
+import { istDateStamp } from "@/components/ui";
 import { useLeadNouns } from "@/lib/businessCapabilities";
 import { useStageLabel } from "@/lib/api/leadStages";
 import type { Lead } from "@/lib/api/leads";
@@ -21,11 +20,11 @@ import { editOf, type LeadRowKit } from "./leadRowKit";
 
 /**
  * The leads on a phone or a tablet, two short lines each: who and when they last spoke, then their stage,
- * changeable in place, and whether they wait on somebody. The tile has the stage's colour.
+ * changeable in place, beside what the last call came to. The whole width is theirs.
  *
- * Calling them is the button at the row's end and a pull to the right; mark, call back later and WhatsApp are
- * a pull to the left (`SwipeActions`), and all of them stand on the lead's own page with the number, what they
- * said and the business's own captured details. A tablet has room for what the last call came to.
+ * Calling them is a pull to the right; mark, call back later and WhatsApp are a pull to the left
+ * (`SwipeActions`), and all of them stand on the lead's own page with the number, what they said and the
+ * business's own captured details.
  *
  * `choosing` puts a tick box on every row, for the same bulk bar as the table.
  */
@@ -140,14 +139,11 @@ const LeadRow = memo(function LeadRow({
   const { primary, secondary } = actions.actionsFor(target, marking);
   return (
     <li>
-      <SwipeActions label={target.name} primary={primary} secondary={secondary} ends="primary">
+      {/* No tile and no call button (founder, 28 Dec 2026): their room goes to what the person said. */}
+      <SwipeActions label={target.name} primary={primary} secondary={secondary} ends="none">
+        {/* The row's own end is short for the control that stands there in the other lists. */}
+        <div className="touch:pr-[calc(var(--panel-x,1rem)-0.5rem)]">
         <PersonRow
-          tile={
-            <PersonTile family={stageResult(lead.status).family}>
-              {/* A number has no initials. */}
-              {lead.name?.trim() ? <span aria-hidden>{initialsOf(lead.name)}</span> : <UserRound aria-hidden className="size-4.5" />}
-            </PersonTile>
-          }
           name={
             <Link href={hrefFor(lead)} {...readAhead?.(lead.id)} title={target.name} className={PERSON_NAME}>
               {target.name}
@@ -157,10 +153,11 @@ const LeadRow = memo(function LeadRow({
         >
           {/* Taller to the finger than the line it stands on, so the line keeps its height. */}
           <span className="relative z-raised -my-2.5 flex min-w-0">{stageChip(lead)}</span>
-          {waits}
-          <span className="hidden min-w-0 flex-1 text-body text-ink-muted sm:block">{lastLine(lead)}</span>
+          {/* On a phone the whole row opens the person; the words are a way to the call where there is room. */}
+          <span className="min-w-0 flex-1 text-body text-ink-muted max-sm:[&_a]:pointer-events-none">{lastLine(lead)}</span>
         </PersonRow>
-        {details ? <p className="line-clamp-2 pb-3 pl-[calc(var(--panel-x,1rem)+3.25rem)] pr-2 text-meta text-ink-muted">{details}</p> : null}
+        </div>
+        {details ? <p className="line-clamp-2 pb-3 px-(--panel-x,1rem) text-meta text-ink-muted">{details}</p> : null}
         {failure(lead)}
       </SwipeActions>
     </li>

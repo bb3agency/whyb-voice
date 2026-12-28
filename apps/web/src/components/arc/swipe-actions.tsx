@@ -10,6 +10,9 @@
  * by side crowd a phone's row, and calling is what a person opens these lists for. The ⋯ is then there for a
  * keyboard and a screen reader, and the record the row opens has every action in sight.
  *
+ * `ends="none"` leaves the whole width to the words on a touch screen, where the swipe is; a mouse, which
+ * cannot swipe, keeps the ⋯.
+ *
  * Adapted from uiarc's `swipe-actions` (MIT, see ./LICENSE), but built the way the
  * platform guide for swipe-to-reveal says (modern-web-guidance `swipe-to-reveal`): a
  * horizontal scroll-snap track, not JavaScript gesture handlers. The browser then owns
@@ -62,7 +65,7 @@ export type SwipeActionsProps = {
   /** The row itself. */
   children: ReactNode;
   /** The one control in sight at the row's end; a row without a primary action keeps its ⋯. */
-  ends?: "menu" | "primary";
+  ends?: "menu" | "primary" | "none";
   className?: string;
 };
 
@@ -170,6 +173,8 @@ export function SwipeActions({ label, primary, secondary = [], children, ends = 
               className={
                 ends === "menu"
                   ? "shrink-0 touch:-ml-5"
+                  : ends === "none"
+                    ? "mr-(--panel-x,1rem) shrink-0 touch:not-focus-within:not-has-[[data-state=open]]:mr-0 touch:not-focus-within:not-has-[[data-state=open]]:sr-only"
                   : primary
                     ? "shrink-0 not-focus-within:not-has-[[data-state=open]]:sr-only"
                     : "mr-(--panel-x,1rem) shrink-0"
