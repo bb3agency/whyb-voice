@@ -1706,6 +1706,25 @@ class Settings(BaseSettings):
     copilot_voice_daily_clips: int = Field(default=200, ge=1, le=10_000)
     # `saaras:v4` alone is given the business's own names to listen for.
     copilot_voice_model: Literal["saaras:v4", "saaras:v3"] = "saaras:v4"
+    # PIP ON WHYB VOICE'S OWN WHATSAPP NUMBER (D-1320). Off until Meta's token is in and the
+    # founder has approved the consent and privacy wording: WhatsApp is run by Meta, so what is
+    # asked and answered there passes through it.
+    pip_whatsapp_enabled: bool = False
+    # Our own number as people reach it, for the button that opens the chat.
+    pip_whatsapp_number: str | None = Field(
+        default=None, max_length=16, pattern=r"^\+[1-9][0-9]{7,14}$"
+    )
+    # Voice notes there are turned into words by the speech provider. Its own switch: Meta's
+    # terms forbid letting what people send on WhatsApp train an AI model (Meta Terms for
+    # WhatsApp Business Platform 4.7, modified 23 Sep 2026, read 28 Dec 2026), so it stays off
+    # until that provider has agreed in writing not to train on it.
+    pip_whatsapp_voice_notes: bool = False
+    # How long a linked number stays linked. 90 days: a number given up in India is not given to
+    # anybody else for at least that long (Rajeswari v. Union of India, Supreme Court, 30 Oct
+    # 2023, reported), so a new holder never finds a live link.
+    pip_whatsapp_relink_days: int = Field(default=90, ge=7, le=365)
+    # Messages one person may send Pip there in an hour, on top of the account's daily fair use.
+    pip_whatsapp_hourly_cap: int = Field(default=30, ge=1, le=500)
     # PIP SPEAKS UP ON ITS OWN (D-936): the hourly detectors that leave a short note at the
     # top of Pip's panel (`copilot/notes.py`). In-app only; nothing here sends a message. Off
     # stops new notes; open ones stay until they clear or are dismissed.

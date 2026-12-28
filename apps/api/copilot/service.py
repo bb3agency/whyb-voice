@@ -361,6 +361,7 @@ def exhausted_text(reasons: Sequence[str], *, changed: bool) -> str:
 #: model is told sits beside each one in the loop and names its tools; these name nothing.
 TWO_ACTS_PLAIN: Final = f"{ASSISTANT_NAME} tried to do two things at once"
 JOB_HAS_NO_SCREEN_PLAIN: Final = "A background task cannot fill in a form or open a screen"
+CHAT_HAS_NO_FORM_PLAIN: Final = "Forms and background tasks are only in the dashboard"
 
 #: Said after an answer that claims a change when this run changed nothing (`claims_a_change`).
 NOTHING_CHANGED_LINE: Final = "\n\nNothing was changed."
@@ -564,10 +565,16 @@ class RunLimits:
     max_actions: int
     #: `interactive` answers in the panel; `job` runs in a worker with nobody watching, so
     #: it cannot fill a form, open a screen or start another job, and a confirm-tier action
-    #: is staged in the Approvals inbox instead of being proposed.
-    mode: Literal["interactive", "job"]
+    #: is staged in the Approvals inbox instead of being proposed. `whatsapp` answers on our
+    #: WhatsApp number (D-1320): every change waits as a job's does, and a screen is a link.
+    mode: Literal["interactive", "job", "whatsapp"]
     #: The `copilot_jobs.id` a job run belongs to; None interactively.
     job_id: UUID | None = None
+
+    @property
+    def changes_wait(self) -> bool:
+        """Every change is staged for the person's yes, whatever its tier."""
+        return self.mode != "interactive"
 
 
 INTERACTIVE_LIMITS: Final = RunLimits(
@@ -594,6 +601,14 @@ def job_limits(job_id: UUID) -> RunLimits:
         job_id=job_id,
     )
 
+
+#: A question asked on WhatsApp: the panel's own turns, clock and number of changes.
+WHATSAPP_LIMITS: Final = RunLimits(
+    max_turns=MAX_TURNS,
+    total_budget_s=TOTAL_BUDGET_S,
+    max_actions=MAX_ACTIONS_PER_RUN,
+    mode="whatsapp",
+)
 
 #: The tool that hands a request to a background job. Client realm only: jobs are an
 #: account's, and the admin realm has none yet.
@@ -2777,7 +2792,7 @@ async def _run_tool_loop(
             call
             for call in write_calls
             if call in admin_calls
-            or limits.mode == "job"
+            or limits.changes_wait
             or write_tools.tier_of(call.name) == "confirm"
         ]
         immediate_calls = [call for call in write_calls if call not in confirm_calls]
@@ -2939,17 +2954,28 @@ async def _run_tool_loop(
         # A BACKGROUND JOB HAS NO SCREEN AND NOBODY WATCHING IT (D-694). It cannot fill a
         # form, open a screen or start another job; each is refused back to the model with a
         # sentence, the way every other refusal on this loop is.
-        if limits.mode == "job" and (fill_calls or nav_calls or background_calls):
-            call = (fill_calls or nav_calls or background_calls)[0]
+        # On WhatsApp a screen to open is a link to it, so only that one goes through.
+        in_chat = limits.mode == "whatsapp"
+        no_place_for = fill_calls + ([] if in_chat else nav_calls) + background_calls
+        if limits.changes_wait and no_place_for:
+            call = no_place_for[0]
             messages = _with_tool_result(
                 messages,
                 outcome,
                 call,
-                "NOTHING was done. This is a background job with no screen in front of anybody, "
-                "so it cannot fill in a form, open a screen or start another job. Use the "
-                "action and lookup tools only.",
+                (
+                    "NOTHING was done. This is a WhatsApp chat with no form in it, so a field "
+                    "cannot be filled in and a background task cannot be started. Use the "
+                    "action, lookup and open_screen tools only."
+                )
+                if in_chat
+                else (
+                    "NOTHING was done. This is a background job with no screen in front of "
+                    "anybody, so it cannot fill in a form, open a screen or start another job. "
+                    "Use the action and lookup tools only."
+                ),
             )
-            refusal_reasons = (JOB_HAS_NO_SCREEN_PLAIN,)
+            refusal_reasons = (CHAT_HAS_NO_FORM_PLAIN if in_chat else JOB_HAS_NO_SCREEN_PLAIN,)
             guard_refused = True
             continue
 
@@ -3281,7 +3307,7 @@ async def _run_tool_loop(
                 at = place[id(call)]
                 started_at = time.monotonic()
                 is_admin_action = call in admin_calls
-                stages = limits.mode == "job" and not is_admin_action and principal is not None
+                stages = limits.changes_wait and not is_admin_action and principal is not None
                 if not stages and sum(not item.own_card for item in prepared) >= changes_per_card:
                     not_prepared += 1
                     results[at] = (
@@ -3292,15 +3318,15 @@ async def _run_tool_loop(
                 yield CopilotEvent(step=_step_start(call))
                 try:
                     if stages:
-                        # NOTHING RUNS UNATTENDED (D-694, D-729). A job cannot show a Confirm
-                        # card to anybody, so the action is planned and parked in the Approvals
-                        # inbox, and the job carries on with the rest of its work. The cap
-                        # bounds how many cards one run may leave behind.
-                        assert limits.job_id is not None and principal is not None
+                        # NOTHING RUNS UNATTENDED (D-694, D-729). A job, and a chat on WhatsApp
+                        # (D-1320), cannot show a Confirm card, so the action is planned and
+                        # parked in the Approvals inbox, and the run carries on with the rest of
+                        # its work. The cap bounds how many cards one run may leave behind.
+                        assert principal is not None
                         if actions_run >= limits.max_actions:
                             refusal_reasons = (
                                 f"{limits.max_actions} changes are already waiting for approval "
-                                "from this task, which is the limit",
+                                f"from this {'message' if in_chat else 'task'}, which is the limit",
                             )
                             log.warning(
                                 "copilot_action_cap", extra={"turn": turn_index, "tool": call.name}
@@ -3324,6 +3350,7 @@ async def _run_tool_loop(
                             call.arguments,
                             principal=principal,
                             job_id=limits.job_id,
+                            source="whatsapp" if in_chat else "job",
                             said=person_said(payload),
                             on_screen=on_screen_of(payload),
                         )
@@ -3346,9 +3373,17 @@ async def _run_tool_loop(
                         yield CopilotEvent(approval=staged)
                         results[at] = (
                             "WAITING FOR APPROVAL, and NOTHING has happened yet: "
-                            f"{staged.summary} The person will approve or decline it in their "
-                            "Approvals inbox. Carry on with the rest of the task, and say in your "
-                            "final summary what is waiting for their approval."
+                            f"{staged.summary} "
+                            + (
+                                "The person is shown this change and asked for a yes right under "
+                                "your answer. Do the rest of what they asked, then say in one "
+                                "short sentence that it waits for their yes. Do not repeat its "
+                                "details."
+                                if in_chat
+                                else "The person will approve or decline it in their Approvals "
+                                "inbox. Carry on with the rest of the task, and say in your final "
+                                "summary what is waiting for their approval."
+                            )
                         )
                         continue
                     proposal = (
@@ -3541,7 +3576,11 @@ async def _run_tool_loop(
                 # PARENTHESIS IS LOAD-BEARING: if the browser finds unsaved work it asks
                 # first, so an assistant that said "you are now on Billing" would be
                 # wrong for exactly the person who most needs it not to be.
-                f"OPENING {destination.where} for them now. If they have unsaved work on "
+                f"A LINK to {destination.where} is sent right under your answer. Answer in one "
+                "or two short sentences and do not write an address yourself. Do not call this "
+                "tool again."
+                if in_chat
+                else f"OPENING {destination.where} for them now. If they have unsaved work on "
                 "this screen the console asks them before moving, so say you are opening "
                 "it — not that they have arrived. One short sentence naming the screen. Do "
                 "not call this tool again.",
@@ -4001,6 +4040,13 @@ async def _answer_stream(
         )
         if not capability.available:
             raise assist_unavailable(capability)
+
+    # NOTHING FROM WHATSAPP REACHES THE STANDBY, masked or not. Its terms let it train on what
+    # it is sent (SECURITY-COMPLIANCE §4), and Meta's forbid that for anything received on
+    # WhatsApp (Meta Terms for WhatsApp Business Platform 4.7, modified 23 Sep 2026, read 28
+    # Dec 2026). The person is told Pip cannot answer now.
+    if limits.mode == "whatsapp":
+        raise assist_unavailable(capability)
 
     # THE STANDBY READS NO ATTACHMENT (D-781). It takes text only, and its terms permit
     # training on what it is sent (SECURITY-COMPLIANCE §4); a file the person handed Pip's

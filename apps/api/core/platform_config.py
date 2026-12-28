@@ -834,6 +834,12 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "copilot_voice_admin": AppliesRule(LIVE),
     "copilot_voice_daily_clips": AppliesRule(LIVE),
     "copilot_voice_model": AppliesRule(LIVE),
+    # D-1320: read through `get_settings()` on every message, link and settings read.
+    "pip_whatsapp_enabled": AppliesRule(LIVE),
+    "pip_whatsapp_number": AppliesRule(LIVE),
+    "pip_whatsapp_voice_notes": AppliesRule(LIVE),
+    "pip_whatsapp_relink_days": AppliesRule(LIVE),
+    "pip_whatsapp_hourly_cap": AppliesRule(LIVE),
     # Pip's notes (D-936): read by the hourly detector run, so a change lands on its next pass.
     "pip_notes_enabled": AppliesRule(LIVE),
     "pip_notes_daily_cap": AppliesRule(LIVE),

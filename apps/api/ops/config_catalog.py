@@ -2256,6 +2256,40 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "The model that turns speech to Pip into words.",
         details="Only v4 is told the names of the business, its campaigns and its services.",
     ),
+    "pip_whatsapp_enabled": _m(
+        "language-models",
+        "assistant",
+        "Assistant: answer on our WhatsApp number",
+        "People who linked their number can ask Pip on WhatsApp.",
+        details="Also needs our WhatsApp token, number ID and business account ID, and the "
+        "number below. Turn it on only after the consent and privacy wording is approved.",
+    ),
+    "pip_whatsapp_number": _m(
+        "language-models",
+        "assistant",
+        "Assistant: our WhatsApp number",
+        "The number people write to, with +91.",
+    ),
+    "pip_whatsapp_voice_notes": _m(
+        "language-models",
+        "assistant",
+        "Assistant: voice notes on WhatsApp",
+        "Turn a voice note into words and answer it.",
+        details="Meta forbids training AI on WhatsApp messages. Turn on only when our speech "
+        "provider has agreed in writing not to train on what we send.",
+    ),
+    "pip_whatsapp_relink_days": _m(
+        "language-models",
+        "assistant",
+        "Assistant: days a WhatsApp link lasts",
+        "After this a person links their number again.",
+    ),
+    "pip_whatsapp_hourly_cap": _m(
+        "language-models",
+        "assistant",
+        "Assistant: WhatsApp messages per person an hour",
+        "Past it, Pip asks the person to wait.",
+    ),
     "pip_notes_enabled": _m(
         "language-models",
         "assistant",
@@ -3934,6 +3968,8 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "copilot_changes_per_card": ControlHint(unit="changes", help="1 to 10."),
     "copilot_daily_ktok_cap": ControlHint(unit="thousand tokens a day"),
     "copilot_voice_daily_clips": ControlHint(unit="pieces a day"),
+    "pip_whatsapp_relink_days": ControlHint(unit="days", help="7 to 365."),
+    "pip_whatsapp_hourly_cap": ControlHint(unit="messages an hour", help="1 to 500."),
     "pip_notes_daily_cap": ControlHint(unit="notes a day"),
     "pip_notes_hot_lead_hours": ControlHint(unit="hours"),
     "pip_notes_runway_days": ControlHint(unit="days"),

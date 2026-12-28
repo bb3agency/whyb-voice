@@ -47,7 +47,8 @@ from apps.workers.redaction import redact
 log = get_logger(__name__)
 
 ActionRealm = Literal["client", "admin"]
-ActionSource = Literal["interactive", "job"]
+#: `whatsapp`: asked for on our WhatsApp number (D-1320), which waits for a yes as a job's does.
+ActionSource = Literal["interactive", "job", "whatsapp"]
 
 #: HOW LONG AN UNDO IS OFFERED. Twenty-four hours: long enough to notice a change the
 #: assistant made this morning, short enough that the inverse is still restoring a state
@@ -465,7 +466,8 @@ async def settle_plan_approvals(
 
 
 _SAME_PENDING = (
-    "SELECT id FROM copilot_actions WHERE job_id = :job AND tool = :tool "
+    "SELECT id FROM copilot_actions WHERE (job_id = CAST(:job AS uuid) "
+    "OR (source = 'whatsapp' AND actor_user_id = CAST(:chat_of AS uuid))) AND tool = :tool "
     "AND status = 'pending_approval' AND (pending_args = CAST(:args AS jsonb) "
     "OR pending_args ->> 'plan_hash' = CAST(:plan_hash AS text)) "
     "ORDER BY created_at LIMIT 1"
@@ -473,16 +475,23 @@ _SAME_PENDING = (
 
 
 async def same_pending(
-    session: AsyncSession, *, job_id: UUID, tool: str, pending_args: Mapping[str, Any]
+    session: AsyncSession,
+    *,
+    job_id: UUID | None,
+    tool: str,
+    pending_args: Mapping[str, Any],
+    chat_of: UUID | None = None,
 ) -> UUID | None:
     """The approval this task already left for the same change. A task restarted by a deploy
     runs its goal again from the start, and two cards for one change are two changes. A plan
-    over many people is the same one by its hash: each planning makes a new plan id."""
+    over many people is the same one by its hash: each planning makes a new plan id.
+    `chat_of` is a person asking on WhatsApp, where the same question sent twice is the same."""
     row = (
         await session.execute(
             text(_SAME_PENDING),
             {
                 "job": job_id,
+                "chat_of": chat_of,
                 "tool": tool,
                 "args": _json(pending_args),
                 "plan_hash": pending_args.get("plan_hash"),

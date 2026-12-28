@@ -913,6 +913,20 @@ async def whatsapp_waba_session(waba_id: str) -> AsyncIterator[AsyncSession]:
 
 
 @asynccontextmanager
+async def whatsapp_person_session(who: str) -> AsyncIterator[AsyncSession]:
+    """Read-only view of the Pip links of ONE WhatsApp person, before the account is known.
+
+    `whatsapp_waba_session`'s doctrine (migration a4e8c2d7f135): a message to our own number names
+    only the number it came from, or WhatsApp's id for the person (`webhooks.person_ref`), so the
+    links holding that one value say which accounts it may be about. Callers open this only for a
+    delivery whose signature verified, and work under each account's own `tenant_session`.
+    """
+    async with _transaction() as session:
+        await _declare(session, "set_config('app.whatsapp_person', :value, true)", value=who)
+        yield session
+
+
+@asynccontextmanager
 async def dialled_number_session(e164: str) -> AsyncIterator[AsyncSession]:
     """Read-only view of the ONE live number a caller rang, before its tenant is known.
 

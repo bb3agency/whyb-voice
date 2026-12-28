@@ -420,6 +420,8 @@ RULES: tuple[Rule, ...] = (
     Rule("/v1/copilot/uploads", "upload", _m("POST")),
     # A provider call for each piece of speech; a person speaking sends one in 20 seconds or so.
     Rule("/v1/copilot/speech", "costly", _m("POST")),
+    # A code that links a WhatsApp number to Pip; five an hour per person besides.
+    Rule("/v1/copilot/whatsapp/code", "costly", _m("POST")),
     # The other routes whose body may pass 2 MiB (`middleware.ROUTE_BODY_LIMITS`): up to
     # 20 MB spooled to disk and stored per request is not a `client_api` rate.
     Rule("/v1/kb/uploads", "upload", _m("POST")),
