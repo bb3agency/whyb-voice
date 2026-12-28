@@ -12,6 +12,7 @@ import asyncio
 import json
 import uuid
 from collections.abc import AsyncGenerator, AsyncIterator, Callable, Sequence
+from datetime import UTC, datetime
 from typing import Any, cast
 
 import httpx
@@ -22,8 +23,9 @@ from whyb_shared.spoken_style import style_for
 from apps.api.copilot import actions as actions_module
 from apps.api.copilot import grounding, navigation, service, write_tools
 from apps.api.copilot import tools as tools_module
+from apps.api.copilot.change_words import claims_a_change
 from apps.api.copilot.sanitize import has_invisible
-from apps.api.copilot.schemas import CopilotAskIn, CopilotFillItem
+from apps.api.copilot.schemas import CopilotAskIn, CopilotFillItem, CopilotProposalEvent
 from apps.api.core import provider_health
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
@@ -790,7 +792,10 @@ async def test_the_gemini_leg_fills_a_field_non_streamed_on_the_accounts_own_mod
     # a valid API key`. See `service.MAX_ANSWER_TOKENS` for both requests. Until this landed
     # the Gemini turn was the one leg with NO output ceiling at all, `MAX_TURNS` times a
     # question, on a tenant's own metered model.
-    assert calls[0]["kwargs"]["max_tokens"] == service.MAX_ANSWER_TOKENS
+    # With room on top for the thinking this leg is asked to do, which draws on it too.
+    assert calls[0]["kwargs"]["reasoning_effort"] == "low"
+    assert calls[0]["kwargs"]["max_tokens"] == service.answer_ceiling("low")
+    assert service.answer_ceiling("low") > service.MAX_ANSWER_TOKENS
     assert [e.fill for e in events if e.fill] == [
         (CopilotFillItem(field_id="open", value="09:00"),)
     ]
@@ -854,7 +859,8 @@ async def test_every_gemini_turn_carries_the_output_ceiling(
     )
     await _drain_google()
     assert len(calls) == 2
-    assert [call["kwargs"]["max_tokens"] for call in calls] == [service.MAX_ANSWER_TOKENS] * 2
+    assert [call["kwargs"]["max_tokens"] for call in calls] == [service.answer_ceiling("low")] * 2
+    assert [call["kwargs"]["reasoning_effort"] for call in calls] == ["low"] * 2
 
 
 # --- the budget is a TOTAL ---------------------------------------------------------------
@@ -1131,6 +1137,24 @@ def _tool_turn(*calls: tuple[str, str], content: str = "") -> list[chat.StreamEv
             )
         ),
     ]
+
+
+def _card(title: str, *, own_card: bool = False, object_id: str = "o1") -> CopilotProposalEvent:
+    """One planned change, as `write_tools.plan_write` returns it."""
+    return CopilotProposalEvent(
+        token=f"token-{title}",
+        tool="campaign_pause",
+        title=title,
+        summary=f"{title}, once you confirm.",
+        object_type="campaign",
+        object_id=object_id,
+        current="Running",
+        proposed=title,
+        cost=None,
+        reversal="You can change it back.",
+        expires_at=datetime(2030, 1, 1, tzinfo=UTC),
+        own_card=own_card,
+    )
 
 
 def _fake_tools(monkeypatch: pytest.MonkeyPatch, answers: dict[str, str]) -> list[dict[str, Any]]:
@@ -1481,9 +1505,9 @@ async def test_a_turn_stopped_by_a_content_filter_says_so(
 ) -> None:
     _scripted(monkeypatch, [_contentless(finish_reason="content_filter")])
     events = await _drain()
-    said = [e.text for e in events if e.text]
+    said = "".join(e.text for e in events if e.text)
     # Said in the person's words, never the provider's ("content filter").
-    assert said and "safety check" in said[-1] and "filter" not in said[-1].lower()
+    assert "safety check" in said and "filter" not in said.lower()
     assert events[-1].spend is not None
 
 
@@ -1641,7 +1665,7 @@ async def test_the_gemini_leg_returning_a_contentless_candidate_still_answers(
     )
     events = await _drain_google()
 
-    assert [e.text for e in events if e.text] == [service.NO_ANSWER_MESSAGE]
+    assert "".join(e.text for e in events if e.text) == service.NO_ANSWER_MESSAGE
     assert events[-1].spend is not None
 
 
@@ -2043,7 +2067,7 @@ async def test_a_second_malformed_tool_call_is_answered_not_retried(
     _scripted_complete(monkeypatch, [malformed, malformed])
     events = await _drain_google()
 
-    assert [e.text for e in events if e.text] == [service.NO_ANSWER_MESSAGE]
+    assert "".join(e.text for e in events if e.text) == service.NO_ANSWER_MESSAGE
 
 
 # --- e2e audit 5 Nov 2026: what Pip says matches what it did ----------------------------
@@ -2146,7 +2170,7 @@ async def test_a_claim_beside_a_proposal_is_withheld_until_confirmed(
     """FAILS IF: "I've paused the campaign" written beside a confirm-tier proposal reaches
     the person, when nothing happens until they press Confirm; words that claim nothing
     still stand above the card."""
-    card = cast(Any, type("Card", (), {"summary": "Pause the campaign.", "title": "Pause"})())
+    card = _card("Pause")
 
     async def _plan(name: str, arguments: str, **kwargs: Any) -> Any:
         return card
@@ -2167,7 +2191,7 @@ async def test_a_proposed_step_is_labelled_as_suggested(
 ) -> None:
     """FAILS IF: the step under a Confirm card reads as done ("Paused the campaign") while
     nothing has happened until the person presses Confirm."""
-    card = cast(Any, type("Card", (), {"summary": "Pause the campaign.", "title": "Pause"})())
+    card = _card("Pause")
 
     async def _plan(name: str, arguments: str, **kwargs: Any) -> Any:
         return card
@@ -2269,7 +2293,7 @@ async def test_a_repaired_fill_is_charged_and_its_refusal_reads_as_tried_again(
     ],
 )
 def test_claims_a_change_reads_a_past_tense_change(answer: str, claims: bool) -> None:
-    assert service.claims_a_change(answer) is claims
+    assert claims_a_change(answer) is claims
 
 
 async def test_a_claimed_change_with_no_tool_call_is_corrected(

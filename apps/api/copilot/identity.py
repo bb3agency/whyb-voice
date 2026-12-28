@@ -510,6 +510,11 @@ class IdentityEgress:
             # scoping rule is defined over, and carrying it further would make every later
             # mention of a vendor a leak because one earlier sentence said "I am an AI".
             self._saw_identity = False
+        if released and self._pending.isspace():
+            # The space that ended a clean sentence says nothing and can go with it, which is
+            # how the next filter knows the sentence has ended (`owner_egress._settled`).
+            released.append(self._pending)
+            self._pending = ""
         if len(self._pending) > _MAX_PENDING:
             released.append(self._release_early())
         return "".join(released)

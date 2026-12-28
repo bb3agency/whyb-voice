@@ -108,7 +108,9 @@ class AnswerCapture:
         that died and was replaced within the run."""
         if not self.spends:
             return False
-        return len(self.spends) > 1 or self.spends[-1].capability.fallback_reason is not None
+        # Turns handed up to our own stronger model were not a failure (`service.CopilotSpend`).
+        legs = [spend for spend in self.spends if not spend.handed_up]
+        return len(legs) > 1 or self.spends[-1].capability.fallback_reason is not None
 
 
 _CLIENT_INSERT: Final = """

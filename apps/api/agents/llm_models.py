@@ -505,7 +505,9 @@ def offerable_models() -> frozenset[str]:
 
 #: The console settings that choose the assistant's models, judged by
 #: `off_call_offerable_models` rather than `offerable_models` wherever they are shown.
-ASSISTANT_MODEL_SETTINGS: Final = frozenset({"copilot_fast_model", "copilot_planning_model"})
+ASSISTANT_MODEL_SETTINGS: Final = frozenset(
+    {"copilot_fast_model", "copilot_planning_model", "copilot_hard_model"}
+)
 
 
 def off_call_offerable_models() -> frozenset[str]:

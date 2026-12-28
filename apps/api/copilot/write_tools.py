@@ -219,6 +219,10 @@ ACTOR_CLAIM: Final = "act"
 
 _REQUIRED_CLAIMS: Final = ("exp", "iat", "jti", "sub", "aud", ACTOR_CLAIM, "tool", "args")
 
+#: Whether the change is confirmed on a card of its own. Not required on decode: a token
+#: without it is treated as one that is.
+_OWN_CARD_CLAIM: Final = "own"
+
 #: The Redis key one confirmed proposal burns. Namespaced like every other marker this
 #: repo sets (`whyb:adminread:seen:…`), so a `SCAN` during an incident reads.
 _JTI_KEY: Final = "whyb:copilot:proposal:used:{jti}"
@@ -1210,6 +1214,11 @@ async def plan_write(
             parsed_arguments,
         )
 
+    plan_id = plans.plan_id_of(plan.args)
+    confirm_action = None if tool.action_code is None else tool.action_code(plan.args)
+    # Inside the signature, so a browser cannot put a launch or a call among ticked changes
+    # (`change_set.confirm_set` refuses it by this claim).
+    own_card = tool.own_card or bool(plan.cost or plan_id or confirm_action)
     issued_at = datetime.now(UTC)
     # Floored to whole seconds so the `expires_at` the browser is told is exactly the `exp`
     # the verifier will enforce — `core/impersonation.mint_grant`'s reason, and the same
@@ -1228,6 +1237,7 @@ async def plan_write(
         # audit row without re-parsing a tool-specific shape.
         "args": plan.args,
         "obj": plan.object_id,
+        _OWN_CARD_CLAIM: own_card,
     }
     # EVERY RENDERED FIELD IS STRIPPED HERE, and it used to be three of the six.
     #
@@ -1254,8 +1264,9 @@ async def plan_write(
         cost=None if plan.cost is None else strip_invisible(plan.cost),
         reversal=strip_invisible(plan.reversal),
         expires_at=expires_at,
-        plan_id=plans.plan_id_of(plan.args),
-        confirm_action=None if tool.action_code is None else tool.action_code(plan.args),
+        plan_id=plan_id,
+        confirm_action=confirm_action,
+        own_card=own_card,
     )
 
 
@@ -1638,6 +1649,7 @@ class _VerifiedProposal:
     jti: str
     args: Mapping[str, Any]
     object_id: str
+    own_card: bool
 
 
 def _verify(token: str, *, actor: ToolActor) -> _VerifiedProposal:
@@ -1705,7 +1717,11 @@ def _verify(token: str, *, actor: ToolActor) -> _VerifiedProposal:
             "Ask Pip again. Nothing has been changed.",
         )
     return _VerifiedProposal(
-        tool=tool, jti=str(claims["jti"]), args=args, object_id=str(claims.get("obj", ""))
+        tool=tool,
+        jti=str(claims["jti"]),
+        args=args,
+        object_id=str(claims.get("obj", "")),
+        own_card=claims.get(_OWN_CARD_CLAIM) is not False,
     )
 
 
@@ -2331,6 +2347,8 @@ async def reject(session: AsyncSession, action_id: UUID, *, principal: Principal
 #: THIS marker, under its own audience. Public names for the three private helpers, so the
 #: second door shares the mechanism instead of copying it.
 signing_key = _signing_key
+#: Reads a token's description without spending it (`change_set.confirm_set`).
+verify_proposal = _verify
 burn_proposal = _burn
 unburn_proposal = _unburn
 
@@ -2376,5 +2394,6 @@ __all__ = [
     "tier_of",
     "tool_named",
     "unburn_proposal",
+    "verify_proposal",
     "write_tool_schemas",
 ]

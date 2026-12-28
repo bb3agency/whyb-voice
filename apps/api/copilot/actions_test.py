@@ -1067,12 +1067,12 @@ async def test_a_model_that_fails_after_a_change_is_not_handed_to_the_standby(
     assert "nothing" not in f"{told.detail} {told.remediation}".lower()
 
 
-async def test_a_card_for_one_of_two_changes_says_the_other_was_not_proposed(
+async def test_two_changes_asked_for_together_are_one_card_that_names_both(
     azure_only: None,  # noqa: F811  (the imported fixture, requested by name)
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """FAILS IF: the answer ends at the first card and nothing tells the person the second
-    change they asked for was never proposed."""
+    """FAILS IF: the answer ends at the first card and the person has to confirm it and ask
+    again for the second change they already asked for (D-1316)."""
     tenant_id, _slug, token = await _make_tenant()
     lead_id = str(await _lead_of(tenant_id))
     calls = tuple(
@@ -1084,7 +1084,7 @@ async def test_a_card_for_one_of_two_changes_says_the_other_was_not_proposed(
             )
         )
     )
-    for asked, told in ((calls, True), (calls[:1], False)):
+    for asked, beside in ((calls, ["lead_rename"]), (calls[:1], [])):
         _scripted(monkeypatch, [_turn(calls=asked)])
         events = [
             event
@@ -1092,6 +1092,7 @@ async def test_a_card_for_one_of_two_changes_says_the_other_was_not_proposed(
                 _ask(), principal=_principal(tenant_id, _user_of(token)), seed="p"
             )
         ]
-        assert [e.proposal.tool for e in events if e.proposal is not None] == ["dnc_add"]
-        said = "".join(e.text for e in events if e.text)
-        assert (service.MORE_CHANGES_LINE in said) is told
+        cards = [e.proposal for e in events if e.proposal is not None]
+        assert [card.tool for card in cards] == ["dnc_add"]
+        assert [change.tool for change in cards[0].more] == beside
+        assert all(change.token and change.token != cards[0].token for change in cards[0].more)

@@ -303,7 +303,7 @@ class ModelPriceOut(BaseModel):
     #: technical ground, with its sources, stays in `LlmModelSpec.withdrawn_reason`.
     withheld_reason: str | None
     #: Which of our own features run on this model: `pip` (Pip and the dashboard assists,
-    #: `copilot_fast_model` / `copilot_planning_model`) and `photo_reading`
+    #: `copilot_fast_model`, `copilot_planning_model`, `copilot_hard_model`) and `photo_reading`
     #: (`engine.DOCUMENT_OCR_MODEL`). A row used by one and not priced is the one an operator
     #: needs to see first.
     used_by: list[ModelUse]
@@ -735,7 +735,11 @@ def model_uses(model: str) -> list[ModelUse]:
     """Which of our features run on `model` (`ModelPriceOut.used_by`)."""
     settings = get_settings()
     uses: list[ModelUse] = []
-    if model in (settings.copilot_fast_model, settings.copilot_planning_model):
+    if model in (
+        settings.copilot_fast_model,
+        settings.copilot_planning_model,
+        settings.copilot_hard_model,
+    ):
         uses.append("pip")
     if model == DOCUMENT_OCR_MODEL:
         uses.append("photo_reading")

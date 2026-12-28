@@ -19,10 +19,11 @@ and errors that say how to fix the call; one tool for everything would put the w
 catalogue in one description the model must search, and seventy tools cost ~13k tokens on
 every request (PIP-AGENT-PLAN §2a). An area is how a person thinks about the console.
 
-The model sees, per action, one line: its name, its argument names, `now` or `confirm`, and
-what it is for. The `args` object lists every argument name of the area with its type and
-enum, without descriptions; a call with a wrong argument is refused with that action's
-COMPLETE schema (descriptions included), so the model corrects itself on the next turn.
+The model sees, per action, one line: its name, its argument names (`?` after one that may be
+left out), `now` or `confirm`, and what it is for. The `args` object lists every argument name
+of the area with its type and enum, without descriptions; a call with a wrong argument is
+refused with that action's COMPLETE schema (descriptions included), so the model corrects
+itself on the next turn.
 
 `args` is not strict: its shape depends on `action`, which a strict schema cannot say
 (every property would have to be required). The server validates it here instead, against
@@ -719,8 +720,19 @@ def _merged(schemas: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
 
 
 def _signature(name: str, parameters: Mapping[str, Any]) -> str:
+    """`name(needed, optional?)`. The strict schemas list every argument as required and say
+    "optional" by accepting null, so `required` alone would mark none; a model not told which
+    is which invents an optional one or leaves a needed one out, and pays a turn for it."""
     properties: Mapping[str, Any] = parameters.get("properties", {})
-    return f"{name}({', '.join(properties)})"
+    required = parameters.get("required", ())
+    return f"{name}({', '.join(_marked(k, v, k in required) for k, v in properties.items())})"
+
+
+def _marked(key: str, schema: Mapping[str, Any], required: bool) -> str:
+    takes_null = {"type": "null"} in schema.get("anyOf", ()) or "null" in (
+        schema["type"] if isinstance(schema.get("type"), list) else ()
+    )
+    return key if required and not takes_null else f"{key}?"
 
 
 def _area_tool(

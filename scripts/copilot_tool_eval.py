@@ -16,7 +16,7 @@ the earlier turns its optional `history` replays (D-832: a follow-up must not re
 earlier message asked for). The
 harness builds the surface's real message list and tool array (`service.build_messages`,
 `service.tool_array`), sends ONE turn through the production request
-(`service.streamed_turn`: same temperature, `tool_choice` and token ceiling), executes
+(`service.streamed_turn`: same temperature, thinking, `tool_choice` and token ceiling), executes
 nothing, and scores the tool names the model chose.
 
 What a case scores:
@@ -335,7 +335,12 @@ def model_turn(provider: str, model: str | None) -> ChooseTurn | None:
 
     async def one(case: Case, messages: Sequence[chat.ChatMessage]) -> chat.ChatOutcome | None:
         outcome = None
-        async for event in service.streamed_turn(leg, messages, tools_for(case)):
+        thinking = (
+            model_tiers.tier_thinking(model_tiers.route_tier(case.payload.question))
+            if provider == GOOGLE_PROVIDER
+            else None
+        )
+        async for event in service.streamed_turn(leg, messages, tools_for(case), thinking):
             outcome = event.outcome or outcome
         return outcome
 

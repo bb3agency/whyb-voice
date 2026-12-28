@@ -1217,6 +1217,37 @@ DOCUMENT_OCR_MODEL: Final[LlmModelName] = "gemini-3.5-flash-lite"
 #: (ai.google.dev/gemini-api/docs/pricing, updated 2026-10-14). Founder's choice, 15 Oct 2026.
 COPILOT_FAST_MODEL_DEFAULT: Final[GoogleDirectModel] = "gemini-3.1-flash-lite"
 COPILOT_PLANNING_MODEL_DEFAULT: Final[GoogleDirectModel] = "gemini-3.5-flash-lite"
+#: The rare third tier (D-1316): what a question is handed to when the small model could not
+#: finish it (`copilot/brain.py`). Founder, 28 Dec 2026: "use 3.8 rarely", at its least
+#: thinking.
+COPILOT_HARD_MODEL_DEFAULT: Final[GoogleDirectModel] = "gemini-3.8-flash"
+
+#: How hard a Gemini model may be asked to think, least first.
+ThinkingLevel = Literal["minimal", "low", "medium", "high"]
+
+#: Which of those levels each Gemini model takes (aistudio.google.com/docs/thinking, read
+#: 28 Dec 2026). `minimal` on `gemini-3.8-flash` is refused with a 400, so a level is always
+#: resolved through `accepted_thinking_level` and never sent as asked. The 2.5 pair takes a
+#: token budget instead of a level; the four names are what Google's OpenAI-compatible surface
+#: maps to one (aistudio.google.com/docs/openai, read 28 Dec 2026).
+GEMINI_THINKING_LEVELS: Final[dict[GoogleDirectModel, tuple[ThinkingLevel, ...]]] = {
+    "gemini-2.5-flash": ("minimal", "low", "medium", "high"),
+    "gemini-2.5-flash-lite": ("minimal", "low", "medium", "high"),
+    "gemini-3.1-flash-lite": ("minimal", "low", "medium", "high"),
+    "gemini-3.5-flash-lite": ("minimal", "low", "medium", "high"),
+    "gemini-3.8-flash": ("low", "medium", "high"),
+}
+
+
+def accepted_thinking_level(model: str, asked: ThinkingLevel) -> ThinkingLevel:
+    """`asked`, or the next level up that `model` accepts. A model not in the table gets at
+    least `low`, the least level every Gemini model on Google's page takes."""
+    order = get_args(ThinkingLevel)
+    accepted = {str(name): levels for name, levels in GEMINI_THINKING_LEVELS.items()}.get(
+        model, ("low", "medium", "high")
+    )
+    return next(level for level in order[order.index(asked) :] if level in accepted)
+
 
 #: The model our own Google key answers calls with when an agent names none (D-764, D-817;
 #: `Settings.in_call_model_default`). Not a Gemini 2.5 model: Google limits 2.5 to projects that

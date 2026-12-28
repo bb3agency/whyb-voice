@@ -27,29 +27,20 @@ from apps.api.copilot.schemas import (
 )
 
 #: The largest cacheable prefix each surface may carry, in estimated tokens. A change that
-#: grows one past its budget fails here and has to argue for the room. The client prefix is
-#: the system prompt plus the area tools (D-893), every lane's actions included; the tool
-#: array alone has its own budget below. The admin account surface offers the client's
-#: reads as flat tools, so it carries the leads and calls lens (~520 tokens) on
-#: `leads_search` and `calls_recent` and the D-893 lanes' reads in full, plus
-#: `agent_known_facts` (D-896, ~100 tokens: measured 10,343 before, 10,449 with it), and the
-#: leads lens's `campaign_id` (D-905, 15 tokens, paid for by shorter lens descriptions: 10,448),
-#: and A7-19's call-line request and dead-letter reads with the raise and decline actions
-#: (measured 10,951 on the account surface, 6,672 on the console one), and both lenses'
-#: `inbound_line_id` (D-1006, 40 tokens: measured 11,040), which lets Pip narrow calls and
-#: leads to one Inbound line as it already does to one campaign. The client prefix carries
-#: the rule that a script is always rewritten through script_draft (founder, 24 Nov 2026,
-#: after Pip told an owner it could not; measured 17,521), and `follow_up_campaign_whatsapp`
-#: (D-1041, the campaign card's one-press set-up as a Pip action; measured 17,557; 17,617 on
-#: the tree that also carries D-1039 and D-1042; 17,686 with D-1043..D-1045's Pip reads and
-#: actions), and `business_profile_set`'s `facts`, the business's own facts beside the common
-#: sections, which Pip sets like any other section (measured 17,743, a shorter tool
-#: description paying for part of it), and the five webhook events Pip could not name (measured
-#: 17,769), and the second opening of a day in `business_hours_set` (measured 17,787).
-PREFIX_BUDGET_TOKENS = {"client": 17_790, "admin_account": 11_050, "admin_console": 6_700}
+#: grows one past its budget fails here and has to argue for the room. The client prefix is the
+#: system prompt plus the area tools (D-893), every lane's actions included; the tool array alone
+#: has its own budget below. The admin account surface offers the client's reads as flat tools.
+#:
+#: SET BY D-1316 AT WHAT IS CARRIED PLUS ROOM. Measured on 28 Dec 2026: client 17,847 (tools
+#: 11,930), admin with an account open 10,425, admin console 6,168. The client's room is about
+#: 1,500 tokens, for asking about one's own data, help, and what to ask next; a cached token
+#: costs a tenth of a fresh one, and a model that thinks reads past a longer list better than
+#: one that does not, but every tool added is still one more to choose wrongly from. Raise a
+#: number by what a change adds and say what that was.
+PREFIX_BUDGET_TOKENS = {"client": 19_350, "admin_account": 11_600, "admin_console": 6_700}
 
 #: The client tool array alone (PIP-AGENT-PLAN §2a): every read and action of every area.
-TOOL_ARRAY_BUDGET_TOKENS = 12_000
+TOOL_ARRAY_BUDGET_TOKENS = 13_000
 
 
 def _compact(value: Any) -> str:

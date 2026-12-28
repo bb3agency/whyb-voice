@@ -10999,6 +10999,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/copilot/confirm-set": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Do the changes the person left ticked, in order, each on its own
+         * @description Carry out the changes a person left ticked on a card that listed several.
+         *
+         *     Post the `token` of each, **unchanged** and in the card's order. They run one after another,
+         *     each exactly as `POST /v1/copilot/confirm` runs it: its own check of the person, the account
+         *     and the permission, its own transaction, its own `audit_log` row, its own Undo. One that is
+         *     refused changes nothing and does not stop the others, except a later change to the same thing,
+         *     which is reported as `skipped`.
+         *
+         *     `200` with one result per token, in the same order. A token works once: pressing again returns
+         *     `already` for a change that was made. A change that calls or messages someone, spends money or
+         *     needs an emailed code is refused here and has a card of its own.
+         *
+         *     Requires `copilot:use`, and each tool's own permission on top of it.
+         */
+        post: operations["confirm_copilot_proposals_v1_copilot_confirm_set_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/copilot/consent": {
         parameters: {
             query?: never;
@@ -27867,6 +27899,23 @@ export interface components {
             tool: string;
         };
         /**
+         * CopilotConfirmSetIn
+         * @description `POST /v1/copilot/confirm-set`: the tokens of the changes the person kept ticked, in the
+         *     order the card listed them. Nothing else, for `CopilotConfirmIn`'s reason.
+         */
+        CopilotConfirmSetIn: {
+            /** Tokens */
+            tokens: string[];
+        };
+        /**
+         * CopilotConfirmSetOut
+         * @description One result per token sent, in the same order.
+         */
+        CopilotConfirmSetOut: {
+            /** Results */
+            results: components["schemas"]["CopilotSetResult"][];
+        };
+        /**
          * CopilotConsentIn
          * @description Echoes what the panel showed, so a panel opened before a new version cannot accept
          *     words the owner never saw.
@@ -28484,6 +28533,24 @@ export interface components {
             saves?: ("button" | "autosave" | "immediate" | "view") | null;
             /** Title */
             title: string;
+        };
+        /**
+         * CopilotSetResult
+         * @description What became of one change of a set.
+         *
+         *     `done`: made, or already so (`outcome.applied` says which). `failed`: refused, and nothing
+         *     of it was made. `skipped`: not tried, because an earlier change to the same thing failed.
+         *     `already`: this very change was confirmed before, by an earlier press.
+         */
+        CopilotSetResult: {
+            /** Detail */
+            detail: string;
+            outcome?: components["schemas"]["CopilotConfirmOut"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "done" | "failed" | "skipped" | "already";
         };
         /**
          * CopilotStopOut
@@ -72454,6 +72521,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CopilotConfirmOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    confirm_copilot_proposals_v1_copilot_confirm_set_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopilotConfirmSetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopilotConfirmSetOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

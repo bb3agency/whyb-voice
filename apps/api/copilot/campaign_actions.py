@@ -1006,6 +1006,7 @@ async def _execute_add(
 CAMPAIGN_CONTACTS_ADD: Final = ActionTool(
     name="campaign_contacts_add",
     tier="confirm",
+    own_card=True,
     undo=None,
     permission="leads:dispatch",
     object_type="campaign",

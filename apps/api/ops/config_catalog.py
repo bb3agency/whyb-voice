@@ -2130,6 +2130,78 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Assistant: planning model",
         "The Gemini model for multi-step requests and background jobs.",
     ),
+    "copilot_fast_thinking": _m(
+        "language-models",
+        "assistant",
+        "Assistant: thinking on quick answers",
+        "How long the quick answers model thinks before it answers.",
+        details="More thinking is slower and costs more. A level the model does not take is "
+        "raised to the lowest it does.",
+    ),
+    "copilot_planning_thinking": _m(
+        "language-models",
+        "assistant",
+        "Assistant: thinking on multi-step requests",
+        "How long the planning model thinks before it answers.",
+        details="More thinking is slower and costs more. A level the model does not take is "
+        "raised to the lowest it does.",
+    ),
+    "copilot_background_thinking": _m(
+        "language-models",
+        "assistant",
+        "Assistant: thinking on background jobs",
+        "How long the planning model thinks in a background job.",
+        details="Nobody waits on a background job, so it may think longer than an answer.",
+    ),
+    "copilot_hard_model": _m(
+        "language-models",
+        "assistant",
+        "Assistant: model for the hardest questions",
+        "The Gemini model a question is handed to when the usual one could not finish it.",
+        details="Used once per question at most, with everything already looked up. Needs its own "
+        "attested price; without one the usual model answers.",
+    ),
+    "copilot_hard_thinking": _m(
+        "language-models",
+        "assistant",
+        "Assistant: thinking on the hardest questions",
+        "How long the model for the hardest questions thinks.",
+        details="More thinking is slower and costs more. A level the model does not take is "
+        "raised to the lowest it does.",
+    ),
+    "copilot_hard_daily_account_cap": _m(
+        "language-models",
+        "assistant",
+        "Assistant: hardest questions per account per day",
+        "Questions one account may have handed to the stronger model a day.",
+        details="Past it, the usual model answers. 0 switches the stronger model off.",
+    ),
+    "copilot_hard_daily_platform_cap": _m(
+        "language-models",
+        "assistant",
+        "Assistant: hardest questions a day, all accounts",
+        "Questions handed to the stronger model a day, all accounts together.",
+        details="Past it, the usual model answers. 0 switches the stronger model off.",
+    ),
+    "copilot_hard_after_slips": _m(
+        "language-models",
+        "assistant",
+        "Assistant: wrong steps before the stronger model",
+        "Turns with a wrong step before a question is handed over.",
+        details="A wrong step is an action asked for in a way the server had to refuse.",
+    ),
+    "copilot_hard_after_lookups": _m(
+        "language-models",
+        "assistant",
+        "Assistant: lookups before the stronger model",
+        "Lookups after which a why or compare question is handed over.",
+    ),
+    "copilot_changes_per_card": _m(
+        "language-models",
+        "assistant",
+        "Assistant: changes on one card",
+        "The most changes one card lists for a person to approve together.",
+    ),
     "copilot_azure_fallback": _m(
         "language-models",
         "assistant",
@@ -3369,6 +3441,15 @@ _RUPEES_OR_DOLLARS: Final = ControlHint(
     options=(OptionLabel("INR", "Rupees"), OptionLabel("USD", "US dollars"))
 )
 
+_THINKING: Final = ControlHint(
+    options=(
+        OptionLabel("minimal", "Hardly any"),
+        OptionLabel("low", "A little"),
+        OptionLabel("medium", "More"),
+        OptionLabel("high", "The most", "Slowest, and costs the most."),
+    )
+)
+
 CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     # ---- choices among things that exist elsewhere ----------------------------------
     "trial_caller_number": ControlHint(kind="entity_picker", source="trial_numbers"),
@@ -3812,6 +3893,15 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
         unit="lines", help="Leave unset to use the automatic share."
     ),
     "copilot_daily_message_cap": ControlHint(unit="questions a day"),
+    "copilot_fast_thinking": _THINKING,
+    "copilot_planning_thinking": _THINKING,
+    "copilot_background_thinking": _THINKING,
+    "copilot_hard_thinking": _THINKING,
+    "copilot_hard_daily_account_cap": ControlHint(unit="questions a day"),
+    "copilot_hard_daily_platform_cap": ControlHint(unit="questions a day"),
+    "copilot_hard_after_slips": ControlHint(unit="turns", help="1 to 8."),
+    "copilot_hard_after_lookups": ControlHint(unit="lookups", help="2 to 20."),
+    "copilot_changes_per_card": ControlHint(unit="changes", help="1 to 10."),
     "copilot_daily_ktok_cap": ControlHint(unit="thousand tokens a day"),
     "pip_notes_daily_cap": ControlHint(unit="notes a day"),
     "pip_notes_hot_lead_hours": ControlHint(unit="hours"),

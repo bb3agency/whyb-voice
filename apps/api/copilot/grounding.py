@@ -25,12 +25,13 @@ start of a line, and numbers below the console's `copilot_number_check_floor`, w
 mostly ordinals and counts a person can see in a short list and appear somewhere in almost
 any corpus anyway.
 
-WHAT HAPPENS ON A MISS is the loop's business (`service._run_tool_loop`): the answer is held,
-the model is told which figures it could not trace and asked to answer again, as often as
-the console's `copilot_number_check_retries` allows (once as shipped); the miss after that
-is shown with `UNCHECKED_NUMBERS_LINE` under it, because withholding an answer that
-may be right over a reformatting this module does not know would be worse than saying
-plainly that one figure was not checked.
+WHAT HAPPENS ON A MISS is the loop's business (`service._run_tool_loop`): the answer is held
+from the sentence with the figure on (`live_answer`), the model is told which figures it could
+not trace and asked to answer again, as often as the console's `copilot_number_check_retries`
+allows (once as shipped); the miss after that goes to the stronger model when one is allowed
+today (`brain.py`), and one still there is shown with `UNCHECKED_NUMBERS_LINE` under it,
+because withholding an answer that may be right over a reformatting this module does not know
+would be worse than saying plainly that one figure was not checked.
 """
 
 from __future__ import annotations
@@ -65,6 +66,8 @@ _PHONE_KEY: Final = "tel:"
 
 #: How many untraced figures the note names. A list of twenty numbers is not a sentence.
 _MAX_NAMED: Final = 5
+
+NOT_SHOWN: Final = "Nothing was shown to the person."
 
 UNCHECKED_NUMBERS_LINE: Final = "\n\nI could not match every number above to your records."
 
@@ -191,12 +194,15 @@ def corpus_of(messages: Sequence[Mapping[str, Any]], *, run_starts_at: int = 0) 
     return texts
 
 
-def number_check_note(missing: Sequence[str]) -> str:
-    """What the model is told when its answer gave figures nothing in the conversation shows."""
+def number_check_note(missing: Sequence[str], *, part_shown: bool = False) -> str:
+    """What the model is told when its answer gave figures nothing in the conversation shows.
+    `part_shown`: the answer up to the first such figure is already on the person's screen."""
     named = ", ".join(missing[:_MAX_NAMED])
     return (
         f"Your answer gives {named}, and no lookup, screen or message in this conversation "
-        "shows that number. Nothing was shown to the person. Answer again: give every "
+        "shows that number. "
+        + ("That part was not shown to the person." if part_shown else NOT_SHOWN)
+        + " Answer again: give every "
         "number exactly as a lookup returned it, never rounded, added up or worked out. "
         "Look up a number you have not looked up; if no lookup has it, say you do not know."
     )

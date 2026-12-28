@@ -60,6 +60,9 @@ EXPECTED: dict[str, dict[str, Any]] = {
             "confirm_action": '{"anyOf": [{"type": "string"}, {"type": "null"}]}',
             # D-893: the plan a set action's card is about.
             "plan_id": '{"anyOf": [{"type": "string"}, {"type": "null"}]}',
+            # D-1316: this change is never listed beside others; the others on its card.
+            "own_card": '{"type": "boolean"}',
+            "more": '{"items": {"$ref": "#/$defs/CopilotProposalChange"}, "type": "array"}',
         },
         "required": [
             "cost",

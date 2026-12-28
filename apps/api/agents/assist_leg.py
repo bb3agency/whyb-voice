@@ -139,6 +139,14 @@ def google_leg_for(model: str) -> TenantModelLeg:
     return wanted
 
 
+def exact_google_leg(model: str) -> TenantModelLeg | None:
+    """`model` as a Google dashboard leg, or None when it cannot serve: no stand-in and no
+    alarm. For a model that is an extra and never the only one to answer (Pip's rare third
+    tier, `copilot/brain.py`), where an unpriced model means the usual one simply carries on."""
+    leg = _google_leg(model)
+    return leg if leg.serves_dashboard else None
+
+
 def _google_leg(model: str) -> TenantModelLeg:
     """One Gemini model as a dashboard leg. Price and key are asked first: `serves_dashboard`
     answers only the data-use question."""

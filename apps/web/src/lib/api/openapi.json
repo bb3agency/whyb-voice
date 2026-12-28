@@ -24840,6 +24840,46 @@
         "title": "CopilotConfirmOut",
         "type": "object"
       },
+      "CopilotConfirmSetIn": {
+        "additionalProperties": false,
+        "description": "`POST /v1/copilot/confirm-set`: the tokens of the changes the person kept ticked, in the\norder the card listed them. Nothing else, for `CopilotConfirmIn`'s reason.",
+        "properties": {
+          "tokens": {
+            "items": {
+              "maxLength": 65536,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Tokens",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tokens"
+        ],
+        "title": "CopilotConfirmSetIn",
+        "type": "object"
+      },
+      "CopilotConfirmSetOut": {
+        "additionalProperties": false,
+        "description": "One result per token sent, in the same order.",
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/CopilotSetResult"
+            },
+            "title": "Results",
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "title": "CopilotConfirmSetOut",
+        "type": "object"
+      },
       "CopilotConsentIn": {
         "additionalProperties": false,
         "description": "Echoes what the panel showed, so a panel opened before a new version cannot accept\nwords the owner never saw.",
@@ -26360,6 +26400,42 @@
           "realm"
         ],
         "title": "CopilotScreen",
+        "type": "object"
+      },
+      "CopilotSetResult": {
+        "additionalProperties": false,
+        "description": "What became of one change of a set.\n\n`done`: made, or already so (`outcome.applied` says which). `failed`: refused, and nothing\nof it was made. `skipped`: not tried, because an earlier change to the same thing failed.\n`already`: this very change was confirmed before, by an earlier press.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CopilotConfirmOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "done",
+              "failed",
+              "skipped",
+              "already"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "detail"
+        ],
+        "title": "CopilotSetResult",
         "type": "object"
       },
       "CopilotStopOut": {
@@ -122977,6 +123053,45 @@
           }
         },
         "summary": "Do the change the assistant proposed \u2014 once, for the person who confirmed it",
+        "tags": [
+          "copilot"
+        ],
+        "x-whyb-permission": "copilot:use"
+      }
+    },
+    "/v1/copilot/confirm-set": {
+      "post": {
+        "description": "Carry out the changes a person left ticked on a card that listed several.\n\nPost the `token` of each, **unchanged** and in the card's order. They run one after another,\neach exactly as `POST /v1/copilot/confirm` runs it: its own check of the person, the account\nand the permission, its own transaction, its own `audit_log` row, its own Undo. One that is\nrefused changes nothing and does not stop the others, except a later change to the same thing,\nwhich is reported as `skipped`.\n\n`200` with one result per token, in the same order. A token works once: pressing again returns\n`already` for a change that was made. A change that calls or messages someone, spends money or\nneeds an emailed code is refused here and has a card of its own.\n\nRequires `copilot:use`, and each tool's own permission on top of it.",
+        "operationId": "confirm_copilot_proposals_v1_copilot_confirm_set_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopilotConfirmSetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopilotConfirmSetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Do the changes the person left ticked, in order, each on its own",
         "tags": [
           "copilot"
         ],

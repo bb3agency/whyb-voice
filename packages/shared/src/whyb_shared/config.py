@@ -28,6 +28,7 @@ from whyb_shared.engine import (
     AZURE_OPENAI_DEFAULT_MODEL,
     AZURE_RESOURCE_PATTERN,
     COPILOT_FAST_MODEL_DEFAULT,
+    COPILOT_HARD_MODEL_DEFAULT,
     COPILOT_PLANNING_MODEL_DEFAULT,
     IN_CALL_MODEL_DEFAULT,
     PLATFORM_DEFAULT_LLM_MODEL,
@@ -38,6 +39,7 @@ from whyb_shared.engine import (
     AzureOpenAIModel,
     GoogleDirectModel,
     LlmModelName,
+    ThinkingLevel,
 )
 
 log = logging.getLogger(__name__)
@@ -1662,6 +1664,28 @@ class Settings(BaseSettings):
     # background jobs (`copilot/model_tiers.route_tier` is the rule).
     copilot_fast_model: GoogleDirectModel = COPILOT_FAST_MODEL_DEFAULT
     copilot_planning_model: GoogleDirectModel = COPILOT_PLANNING_MODEL_DEFAULT
+    # HOW HARD EACH TIER THINKS (D-1316). `low` for the two a person waits on: Google
+    # describes it as "cost- and latency-sensitive workloads, such as fast chat"
+    # (aistudio.google.com/docs/thinking, read 28 Dec 2026), every turn of a question thinks
+    # again, and the whole question has 90 seconds. A background job has nobody waiting, so it
+    # gets `medium`. A level the model refuses is raised to its lowest
+    # (`engine.accepted_thinking_level`).
+    copilot_fast_thinking: ThinkingLevel = "low"
+    copilot_planning_thinking: ThinkingLevel = "low"
+    copilot_background_thinking: ThinkingLevel = "medium"
+    # THE RARE THIRD TIER (D-1316, `copilot/brain.py`): a question the small model could not
+    # finish is handed over once, with everything it looked up. Past either daily cap the
+    # small model answers; 0 switches the tier off.
+    copilot_hard_model: GoogleDirectModel = COPILOT_HARD_MODEL_DEFAULT
+    copilot_hard_thinking: ThinkingLevel = "low"
+    copilot_hard_daily_account_cap: int = Field(default=10, ge=0, le=10_000)
+    copilot_hard_daily_platform_cap: int = Field(default=100, ge=0, le=1_000_000)
+    # Turns in which the small model's own tool call was wrong before it is handed over.
+    copilot_hard_after_slips: int = Field(default=2, ge=1, le=8)
+    # Lookups after which a question that asks for a reason or a comparison is handed over.
+    copilot_hard_after_lookups: int = Field(default=3, ge=2, le=20)
+    # The most changes Pip puts on one card (`copilot/change_set.py`).
+    copilot_changes_per_card: int = Field(default=5, ge=1, le=10)
     # MAY THE ASSISTANT ANSWER ON AZURE WHEN ITS GEMINI TIER CANNOT SERVE AT ALL (no key, no
     # attested price or no data-use attestation for that model)? On by default, with the
     # substitution disclosed. It is decided before the question is sent (`assist_capability`,

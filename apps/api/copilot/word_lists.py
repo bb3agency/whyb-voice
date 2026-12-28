@@ -9,6 +9,10 @@ saying what its words are for.
   must not contain them (`identity.names_a_vendor`).
 - `planning_markers.json` — words that send a question to the planning model
   (`model_tiers.route_tier`).
+- `reasoning_markers.json` — words that make a question one of reasons or comparisons
+  (`brain.asks_for_reasoning`).
+- `change_words.json` — words that ask for a change or tell of one, which an answer shown live
+  waits on (`change_words`).
 - `reported_question_words.json` — words that show somebody else is asking what the assistant
   is (`identity.identity_answer`).
 """
@@ -16,6 +20,9 @@ saying what its words are for.
 from __future__ import annotations
 
 import json
+import re
+import unicodedata
+from dataclasses import dataclass
 from functools import cache
 from importlib import resources
 from typing import Any
@@ -38,11 +45,61 @@ def provider_spellings() -> tuple[str, ...]:
     return tuple(word.casefold() for word in _strings(listed, "provider_spellings.json"))
 
 
+def folded(text: str) -> str:
+    """The one form both a list and what it is matched against are compared in: composed
+    (one spelling of a Devanagari nukta or a Telugu vowel sign) and casefolded."""
+    return unicodedata.normalize("NFC", text).casefold()
+
+
+@dataclass(frozen=True, slots=True)
+class Markers:
+    """A list matched two ways: whole words in Latin letters, and anywhere in the text for
+    Telugu and Devanagari, where a word joins its endings and `\\b` says nothing."""
+
+    words: tuple[str, ...]
+    parts: tuple[str, ...]
+
+    def found_in(self, text: str) -> bool:
+        body = folded(text)
+        return bool(_word_pattern(self.words).search(body)) or any(
+            part in body for part in self.parts
+        )
+
+
 @cache
-def planning_markers() -> tuple[str, ...]:
-    """The words that make a question a multi-step or scheduled one, as listed."""
-    listed = _load("planning_markers.json").get("markers")
-    return _strings(listed, "planning_markers.json")
+def _word_pattern(words: tuple[str, ...]) -> re.Pattern[str]:
+    if not words:
+        return re.compile(r"(?!)")
+    return re.compile(r"\b(?:" + "|".join(re.escape(word) for word in words) + r")\b")
+
+
+def markers(name: str, words: str, *parts: str) -> Markers:
+    """`Markers` from `name`: the list under `words`, and those under each of `parts`."""
+    listed = _load(name)
+    return Markers(
+        words=tuple(folded(word) for word in _strings(listed.get(words), name)),
+        parts=tuple(folded(part) for key in parts for part in _strings(listed.get(key), name)),
+    )
+
+
+@cache
+def planning_markers() -> Markers:
+    """The words that make a question a multi-step or scheduled one."""
+    return markers("planning_markers.json", "markers", "contains")
+
+
+@cache
+def reasoning_markers() -> Markers:
+    """The words that make a question one of reasons, comparisons or advice."""
+    return markers("reasoning_markers.json", "markers", "contains")
+
+
+@cache
+def change_word_list(key: str) -> tuple[str, ...]:
+    """One list of `change_words.json`, folded."""
+    return tuple(
+        folded(word) for word in _strings(_load("change_words.json").get(key), "change_words.json")
+    )
 
 
 @cache
@@ -52,4 +109,13 @@ def reported_question_words() -> tuple[str, ...]:
     return _strings(listed, "reported_question_words.json")
 
 
-__all__ = ["planning_markers", "provider_spellings", "reported_question_words"]
+__all__ = [
+    "Markers",
+    "change_word_list",
+    "folded",
+    "markers",
+    "planning_markers",
+    "provider_spellings",
+    "reasoning_markers",
+    "reported_question_words",
+]

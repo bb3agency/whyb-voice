@@ -51,6 +51,7 @@ from dataclasses import dataclass
 from typing import Any, Final, Literal
 
 import httpx
+from whyb_shared.engine import ThinkingLevel, accepted_thinking_level
 
 from apps.api.core.logging import get_logger
 from apps.workers.chat import (
@@ -110,6 +111,7 @@ def request_body(
     tools: Sequence[Mapping[str, Any]] | None,
     temperature: float | None,
     max_tokens: int | None,
+    thinking: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The OpenAI-shaped message list the copilot builds, as one native request."""
     system: list[str] = []
@@ -182,9 +184,31 @@ def request_body(
         config["temperature"] = temperature
     if max_tokens is not None:
         config["maxOutputTokens"] = max_tokens
+    if thinking is not None:
+        config["thinkingConfig"] = dict(thinking)
     if config:
         body["generationConfig"] = config
     return body
+
+
+#: What a Gemini 2.5 model takes in place of a level: the budget Google's OpenAI-compatible
+#: surface maps each level to (aistudio.google.com/docs/openai, read 28 Dec 2026).
+_BUDGET_2_5: Final[dict[ThinkingLevel, int]] = {
+    "minimal": 1_024,
+    "low": 1_024,
+    "medium": 8_192,
+    "high": 24_576,
+}
+
+
+def thinking_config(model: str, level: ThinkingLevel) -> dict[str, Any]:
+    """`generationConfig.thinkingConfig` for `model`: `thinkingLevel`, one of the enum's
+    `MINIMAL` / `LOW` / `MEDIUM` / `HIGH`, or `thinkingBudget` on 2.5
+    (aistudio.google.com/api-reference/generate-content, read 28 Dec 2026). A level the model
+    refuses is raised to one it takes, as on the other surface (`chat.thinking_wire`)."""
+    if model.startswith("gemini-2.5"):
+        return {"thinkingBudget": _BUDGET_2_5[level]}
+    return {"thinkingLevel": accepted_thinking_level(model, level).upper()}
 
 
 def usage_of(frame: Mapping[str, Any]) -> TokenUsage | None:
@@ -229,6 +253,7 @@ async def stream(
     tools: Sequence[Mapping[str, Any]] | None = None,
     max_tokens: int | None = None,
     client: httpx.AsyncClient | None = None,
+    thinking: ThinkingLevel | None = None,
 ) -> AsyncIterator[StreamEvent]:
     """`chat.stream`'s contract on the native API: text fragments, then ONE outcome.
 
@@ -245,7 +270,13 @@ async def stream(
         "POST",
         leg.url,
         headers={"x-goog-api-key": leg.api_key},
-        json=request_body(messages, tools=tools, temperature=temperature, max_tokens=max_tokens),
+        json=request_body(
+            messages,
+            tools=tools,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            thinking=None if thinking is None else thinking_config(leg.wire_model, thinking),
+        ),
         timeout=httpx.Timeout(timeout_s, connect=timeout_s),
     ) as response:
         if response.is_error:

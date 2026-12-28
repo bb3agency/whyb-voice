@@ -32,13 +32,14 @@ import json
 import re
 import time
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Final, Literal
 from uuid import UUID
 
 import httpx
 from whyb_shared.engine import (
     SARVAM_DEFAULT_LLM,
+    ThinkingLevel,
     azure_openai_base_url,
     google_native_base_url,
     google_openai_compat_base_url,
@@ -51,6 +52,7 @@ from whyb_shared.spoken_guard import (
     textbook_words,
 )
 
+from apps.api.agents.assist_leg import exact_google_leg
 from apps.api.copilot import (
     action_log,
     admin_actions,
@@ -58,6 +60,8 @@ from apps.api.copilot import (
     admin_tools,
     areas,
     attachments,
+    brain,
+    change_set,
     console_reads,
     coverage_actions,
     diagnostics,
@@ -65,7 +69,9 @@ from apps.api.copilot import (
     grounding,
     id_kinds,
     jobs,
+    live_answer,
     live_turn,
+    model_tiers,
     navigation,
     routine_actions,
     run_control,
@@ -77,6 +83,7 @@ from apps.api.copilot import charts as charts_module
 from apps.api.copilot import prompt as prompt_module
 from apps.api.copilot import tools as tools_module
 from apps.api.copilot.actions import OnScreen
+from apps.api.copilot.change_words import asks_for_an_act, claims_a_change
 from apps.api.copilot.chart_spec import ChartSpec
 from apps.api.copilot.identity import (
     ASSISTANT_NAME,
@@ -126,28 +133,26 @@ from apps.workers.extraction import (
     assist_unavailable,
     azure_credentials,
 )
+from apps.workers.generation import THINKING_ROOM_TOKENS
 from apps.workers.redaction import redact
 
 log = get_logger(__name__)
 
 #: How many model turns one question may take.
 #:
-#: **SIX, RAISED FROM FOUR WHEN THE READ TOOLS LANDED, AND THE NUMBER IS THE LONGEST
-#: USEFUL SHAPE RATHER THAN A ROUND ONE.** Four was "ask, correct a refused fill, ask
-#: again, answer", which is still the longest FILL-only shape and is untouched. What four
-#: cannot express is the shape this feature exists for: look something up, look something
-#: up that depended on the first answer, then answer in prose — three turns before a word
-#: is written, and a refused fill on top of that would have had nowhere to go. Six is that
-#: chain (2 lookups + answer) with a refused fill and its correction still fitting behind
-#: it, and one turn of slack; it is NOT sized to let a model browse.
+#: **EIGHT (D-1316), AND THE NUMBER IS THE LONGEST USEFUL SHAPE RATHER THAN A ROUND ONE.** Look
+#: something up, look up what depended on it, answer: three turns before a word is written.
+#: A question that compares takes two or three more lookups than that, and a refused call with
+#: its correction must still fit behind them. Six, the figure before, ended such a question
+#: with "I could not finish this in one go".
 #:
-#: Each turn is a paid round trip AND — now that a turn can call a tool — up to
-#: `tools.MAX_CALLS_PER_TURN` database round trips, so the cap is a spend bound and a load
-#: bound as well as a latency one. It is deliberately the WEAKEST of the three brakes:
-#: `TOTAL_BUDGET_S` bounds the wall clock whatever the turns do, and `MAX_ANSWER_TOKENS`
-#: bounds each turn's output. Those two are the real safety valves; this one exists so a
-#: model that loops on a tool it keeps mis-calling still ends with a sentence.
-MAX_TURNS: Final = 6
+#: Each turn is a paid round trip AND up to `tools.MAX_CALLS_PER_TURN` database round trips, so
+#: the cap is a spend bound and a load bound as well as a latency one. It is the WEAKEST of the
+#: three brakes: `TOTAL_BUDGET_S` bounds the wall clock whatever the turns do, and
+#: `MAX_ANSWER_TOKENS` bounds each turn's words. This one exists so a model that loops on a
+#: tool it keeps mis-calling still ends with a sentence, or with the stronger model
+#: (`brain.py`), which gets `brain.EXTRA_TURNS` more.
+MAX_TURNS: Final = 8
 
 #: The longest gap between two frames of a streamed answer before we give up on it.
 #:
@@ -157,6 +162,13 @@ MAX_TURNS: Final = 6
 #: reason it was chosen there — long enough for a first token, short enough that a person
 #: does not sit in front of a dead stream.
 STREAM_IDLE_S: Final = 15.0
+
+#: The same gap on a turn that thinks above `minimal`. Google sends no frame while a model
+#: thinks on the OpenAI-compatible surface, and a tool call arrives whole at the end, so the
+#: silence before a sound turn's first frame is its thinking plus its call: at the ~330 output
+#: tokens a second Artificial Analysis measured for `gemini-3.5-flash-lite` (REPORTED, read 28
+#: Dec 2026), the whole `low` room and a long script call are about 25 s.
+THINKING_IDLE_S: Final = 30.0
 
 #: The ceiling on ONE model turn's OUTPUT, in tokens — a safety valve, never a target
 #: (`EXTRACTION_MAX_TOKENS`'s shape, on the surface that had no cap at all).
@@ -208,6 +220,9 @@ STREAM_IDLE_S: Final = 15.0
 #: `gpt-4.1-mini` — precisely so it cannot hold; a trap reader on this surface would be
 #: mitigating a state the type forbids, and the change that widens that Literal is where it
 #: belongs.
+#: Thinking draws on the same ceiling ("including thought tokens",
+#: aistudio.google.com/docs/thinking, read 28 Dec 2026), so a turn that thinks gets
+#: `generation.THINKING_ROOM_TOKENS` on top (`answer_ceiling`), and the words keep all of this.
 MAX_ANSWER_TOKENS: Final = 4096
 
 #: The wall clock for the WHOLE loop, enforced with `asyncio.timeout` around it.
@@ -349,29 +364,6 @@ JOB_HAS_NO_SCREEN_PLAIN: Final = "A background task cannot fill in a form or ope
 
 #: Said after an answer that claims a change when this run changed nothing (`claims_a_change`).
 NOTHING_CHANGED_LINE: Final = "\n\nNothing was changed."
-
-#: A first-person, past-tense account of a change: "I've updated…", "I have set…", "I
-#: changed…", "…has been saved", "…is now live". A negation ("I have not changed") does not
-#: match, because the verb must follow the subject directly. ENGLISH ONLY: a Telugu or Hindi
-#: answer is never matched, since a hand-written word list in those languages is the
-#: founder's to write, not code's; there the held-text rule (`_run_tool_loop`) and the
-#: closing rules are the only guards.
-_CHANGE_DONE_VERBS: Final = (
-    r"updated|changed|set|saved|added|removed|deleted|created|applied|turned|"
-    r"switched|paused|resumed|launched|published|filled|rewrote|rewritten|replaced|moved|"
-    r"assigned|marked|renamed|edited|fixed|stopped|scheduled|booked|sent"
-)
-_CLAIMS_A_CHANGE_RE: Final = re.compile(
-    rf"\bI(?:['\u2019]ve| have)?\s+(?:just\s+|now\s+|also\s+)?(?:{_CHANGE_DONE_VERBS})\b"
-    rf"|\b(?:has|have)\s+been\s+(?:{_CHANGE_DONE_VERBS})\b"
-    r"|\bis\s+now\s+live\b",
-    re.IGNORECASE,
-)
-
-
-def claims_a_change(answer: str) -> bool:
-    """Whether `answer` tells the person, in English, that a change was made."""
-    return bool(_CLAIMS_A_CHANGE_RE.search(answer))
 
 
 def unchanged_line(reason: str) -> str:
@@ -525,18 +517,15 @@ _REPEAT_RESULT: Final = (
     "for something different."
 )
 
-#: What the model is told about the other calls of a turn that did one act. Every call of a
-#: turn is answered: a model told nothing about one believes it ran. Gemini is also REPORTED to
-#: refuse a turn whose calls and responses differ in number (google-gemini/gemini-cli issue
-#: 1535, read 14 Dec 2026); its documentation does not say so.
+#: What the model is told about a call of the turn that was left out: a lookup beside a
+#: change, or a second fill. Every call of a turn is answered: a model told nothing about one
+#: believes it ran. Gemini is also REPORTED to refuse a turn whose calls and responses differ in
+#: number (google-gemini/gemini-cli issue 1535, read 14 Dec 2026); its documentation does not
+#: say so.
 _OTHER_CALL_NOT_RUN: Final = (
-    "Not run: one change or screen at a time. Call it again now if the person still needs it."
+    "Not run: it stood beside a change or a screen. Call it again now if it is still needed."
 )
 _NOT_RUN: Final = "Not run:"
-
-#: Said beside a proposal when the same turn asked for other changes too: the answer ends at
-#: the card, so nothing else would tell the person the rest was not proposed.
-MORE_CHANGES_LINE: Final = "Confirm this one first, then ask me for the rest."
 
 #: The person's line for a lookup stopped at `READ_TOOL_BUDGET_S` (the model is told more).
 READ_TIMED_OUT_PLAIN: Final = "That took too long to look up."
@@ -881,6 +870,9 @@ class CopilotSpend:
     #: person got (or the refusal) came from elsewhere. Our cost, never their fair-use count
     #: (`crm/assist.meter_assist(unused=)`).
     unused: bool = False
+    #: The question went on to the stronger model after these turns (`brain.py`): the same
+    #: provider, by our own rule, so it is not a fallback (`quality.AnswerCapture`).
+    handed_up: bool = False
 
 
 @dataclass(slots=True)
@@ -1842,7 +1834,12 @@ def _with_native_parts(message: dict[str, object], outcome: chat.ChatOutcome) ->
 #: `index`, and `chat.stream` now reads an index-less delta on that dialect as a whole call
 #: (see there for the evidence and the UNKNOWN that remains).
 _TurnRunner = Callable[
-    [chat.ChatLeg, Sequence[chat.ChatMessage], Sequence[Mapping[str, object]]],
+    [
+        chat.ChatLeg,
+        Sequence[chat.ChatMessage],
+        Sequence[Mapping[str, object]],
+        ThinkingLevel | None,
+    ],
     AsyncIterator[chat.StreamEvent],
 ]
 
@@ -1858,10 +1855,21 @@ def answer_temperature(leg: chat.ChatLeg) -> float | None:
     return None if keeps_default_temperature(leg.wire_model) else ANSWER_TEMPERATURE
 
 
+def answer_ceiling(thinking: ThinkingLevel | None) -> int:
+    """`MAX_ANSWER_TOKENS`, with room for the thinking a Gemini turn was asked to do."""
+    return MAX_ANSWER_TOKENS + (0 if thinking is None else THINKING_ROOM_TOKENS[thinking])
+
+
+def turn_silence(thinking: ThinkingLevel | None) -> float:
+    """The longest gap between two frames of a turn (`THINKING_IDLE_S`)."""
+    return STREAM_IDLE_S if thinking in (None, "minimal") else THINKING_IDLE_S
+
+
 def streamed_turn(
     leg: chat.ChatLeg,
     messages: Sequence[chat.ChatMessage],
     tools: Sequence[Mapping[str, object]],
+    thinking: ThinkingLevel | None = None,
 ) -> AsyncIterator[chat.StreamEvent]:
     """The streamed turn: `chat.stream` verbatim. `timeout_s` is a READ timeout here.
 
@@ -1870,35 +1878,108 @@ def streamed_turn(
     return chat.stream(
         leg,
         messages,
-        timeout_s=STREAM_IDLE_S,
+        timeout_s=turn_silence(thinking),
         temperature=answer_temperature(leg),
         tools=tools,
         tool_choice="auto",
-        max_tokens=MAX_ANSWER_TOKENS,
+        max_tokens=answer_ceiling(thinking),
+        reasoning_effort=thinking,
     )
 
 
-def _with_tool_result(
+@dataclass(slots=True)
+class ActiveLeg:
+    """The model answering this run, and the turns it has been paid for and not yet handed to
+    the meter. One object, because a question may change model once (`brain.py`) and each
+    model's turns must reach the ledger under its own name (hard rule 7).
+
+    `turns` is read by whoever runs the loop when the loop RAISES: a provider that dies on turn
+    four has been paid for three."""
+
+    leg: chat.ChatLeg
+    turn: _TurnRunner
+    capability: AssistCapability
+    model: str | None = None
+    thinking: ThinkingLevel | None = None
+    #: Another Gemini model on this leg's own surface, or None where there is none (Azure).
+    address: Callable[[str], chat.ChatLeg | None] | None = None
+    paid: PaidTurns | None = None
+    #: When the question's own wall clock ends (`asyncio` loop time).
+    deadline: float | None = None
+    turns: list[chat.ChatOutcome] = field(default_factory=list)
+    #: The `spend` for `turns` has gone out.
+    settled: bool = False
+
+    def __post_init__(self) -> None:
+        self._report()
+
+    def _report(self) -> None:
+        if self.paid is not None:
+            self.paid.turns, self.paid.capability = self.turns, self.capability
+            self.paid.model = self.model
+
+    def switch(self, leg: chat.ChatLeg, *, model: str, thinking: ThinkingLevel | None) -> None:
+        """Another model from the next turn on. The caller settles the old one's turns first."""
+        self.leg, self.model, self.thinking = leg, model, thinking
+        self.turns, self.settled = [], False
+        self._report()
+
+    def spend(
+        self, *, unused: bool = False, handed_up: bool = False, unreported_turn: bool = False
+    ) -> CopilotEvent:
+        """The one event that hands `turns` to the meter."""
+        self.settled = True
+        return CopilotEvent(
+            spend=CopilotSpend(
+                usage=_sum_usage(self.turns, unreported_turn=unreported_turn),
+                capability=self.capability,
+                model=self.model,
+                unused=unused,
+                handed_up=handed_up,
+            )
+        )
+
+    @property
+    def owed(self) -> bool:
+        return bool(self.turns) and not self.settled
+
+
+async def _stronger_leg(
+    active: ActiveLeg, tenant_id: UUID | None
+) -> tuple[chat.ChatLeg, str, ThinkingLevel] | None:
+    """The stronger model on the leg answering now, or None: no such model here, its price not
+    attested (hard rule 7), too little time left, or today's share used."""
+    if active.address is None or active.model is None:
+        return None
+    now = asyncio.get_running_loop().time()
+    if active.deadline is not None and now + brain.MIN_SECONDS_LEFT > active.deadline:
+        return None
+    wanted = model_tiers.tier_model("hard")
+    if wanted == active.model or exact_google_leg(wanted) is None:
+        return None
+    leg = active.address(wanted)
+    if leg is None or not await brain.claim(tenant_id):
+        return None
+    return leg, wanted, model_tiers.tier_thinking("hard")
+
+
+def _with_tool_results(
     messages: Sequence[chat.ChatMessage],
     outcome: chat.ChatOutcome,
-    call: chat.ToolCall,
-    result: str,
+    results: Mapping[int, str],
 ) -> list[chat.ChatMessage]:
-    """The conversation plus "you called this, here is what happened".
+    """The conversation plus "you called these, here is what happened", by the call's position
+    in the turn.
 
-    ONE builder for both tool families rather than two copies of the same eight lines. The
-    assistant turn has to be replayed WITH its `tool_calls` array and the tool turn has to
-    carry the matching `tool_call_id`, or the provider rejects the next request outright —
-    which is the kind of detail that gets subtly wrong in the second copy.
+    ONE builder for every tool family. The assistant turn has to be replayed WITH its
+    `tool_calls` array and every tool turn has to carry the matching `tool_call_id`, or the
+    provider rejects the next request outright. The turn's other calls are answered too, in the
+    order the model made them (`_OTHER_CALL_NOT_RUN`).
 
-    `result` is authored by us and names ids and shapes only: it becomes prompt text, and a
+    Each result is authored by us and names ids and shapes only: it becomes prompt text, and a
     refusal that quoted a value would put that value in front of the provider (hard rule 6).
-
-    The turn's other calls are replayed and answered too, in the order the model made them
-    (`_OTHER_CALL_NOT_RUN`).
     """
     made = list(outcome.tool_calls)
-    at = made.index(call.wire or call)
     return [
         *messages,
         _with_native_parts(
@@ -1913,11 +1994,22 @@ def _with_tool_result(
             {
                 "role": "tool",
                 "tool_call_id": other.id,
-                "content": result if index == at else _OTHER_CALL_NOT_RUN,
+                "content": results.get(index, _OTHER_CALL_NOT_RUN),
             }
             for index, other in enumerate(made)
         ),
     ]
+
+
+def _with_tool_result(
+    messages: Sequence[chat.ChatMessage],
+    outcome: chat.ChatOutcome,
+    call: chat.ToolCall,
+    result: str,
+) -> list[chat.ChatMessage]:
+    """`_with_tool_results` for a turn in which one call was dealt with."""
+    at = list(outcome.tool_calls).index(call.wire or call)
+    return _with_tool_results(messages, outcome, {at: result})
 
 
 def refused_fill_turn(
@@ -1941,6 +2033,15 @@ def refused_fill_turn(
     )
 
 
+def refused_proposal_result(reason: str) -> str:
+    """What the model reads for a proposal that was refused."""
+    return (
+        "NOTHING was proposed and NOTHING was changed. "
+        + reason
+        + ". Fix it and call the tool once more, or tell the user what you need."
+    )
+
+
 def refused_proposal_turn(
     messages: Sequence[chat.ChatMessage],
     outcome: chat.ChatOutcome,
@@ -1948,14 +2049,7 @@ def refused_proposal_turn(
     reason: str,
 ) -> list[chat.ChatMessage]:
     """The conversation plus a refused proposal (a write that needs the person's Confirm)."""
-    return _with_tool_result(
-        messages,
-        outcome,
-        call,
-        "NOTHING was proposed and NOTHING was changed. "
-        + reason
-        + ". Fix it and call the tool once more, or tell the user what you need.",
-    )
+    return _with_tool_result(messages, outcome, call, refused_proposal_result(reason))
 
 
 #: How many of the latest tool-calling exchanges keep their read-tool results in full on the
@@ -2295,13 +2389,29 @@ async def _tool_problem(
     )
 
 
+class _Speech:
+    """What this run has said, so two turns' words are never welded together."""
+
+    __slots__ = ("_last", "said")
+
+    def __init__(self) -> None:
+        self._last = ""
+        #: Whether any words reached the person.
+        self.said = False
+
+    def add(self, text: str, *, gap: str = "") -> CopilotEvent:
+        """`text` as an event, `gap` put first when it would run on from earlier words."""
+        if gap and self._last and not self._last.isspace() and not text[:1].isspace():
+            text = gap + text
+        self._last = text[-1:] or self._last
+        self.said = self.said or bool(text.strip())
+        return CopilotEvent(text=text)
+
+
 async def _run_tool_loop(
     payload: CopilotAskIn,
-    capability: AssistCapability,
+    active: ActiveLeg,
     *,
-    leg: chat.ChatLeg,
-    turn: _TurnRunner,
-    model: str | None,
     realm: CopilotRealm = "client",
     tool_context: ToolContext | None = None,
     live: str = "",
@@ -2309,28 +2419,25 @@ async def _run_tool_loop(
     seed: str = "",
     ip: str | None = None,
     limits: RunLimits = INTERACTIVE_LIMITS,
-    turns: list[chat.ChatOutcome],
     attached: attachments.Attached = attachments.NOTHING_ATTACHED,
 ) -> AsyncIterator[CopilotEvent]:
     """Up to `MAX_TURNS` turns on the answering leg. Raises `httpx.HTTPError` if the FIRST
     turn never produced anything, so the caller can still fall back.
 
-    **`turns` IS AN OUT-PARAMETER AND THAT IS WHAT MAKES A FAILED LEG METERABLE.** It was a
-    local, and a local is lost when this generator RAISES — which is exactly the moment
-    money has been spent and nobody has been charged: a provider that dies on turn four has
-    been paid for three completed turns, and the spend event that would have carried them is
-    only emitted at the `return` points below. `_answer_stream` owns the list, so on a
-    failure it still holds every `ChatOutcome` this leg completed and emits the spend for
-    them before falling back (hard rule 7 — a provider payment with no `usage_event` behind
-    it is invisible to the account ceiling and to the platform brake). Passing it in rather
-    than yielding it from an `except` arm keeps the ownership in the layer that decides
-    about LEGS, and leaves this function's own control flow untouched.
+    **`active.turns` IS THE CALLER'S AND THAT IS WHAT MAKES A FAILED LEG METERABLE.** A local
+    would be lost when this generator RAISES, which is exactly the moment money has been spent
+    and nobody has been charged. `_answer_stream` holds `active`, so on a failure it still has
+    every `ChatOutcome` this leg completed and emits the spend for them before falling back
+    (hard rule 7).
 
-    ONE LOOP FOR BOTH LEGS (D-478). `turn` is the only thing that differs — Azure's streamed
-    turn or Gemini's, both streamed since D-694 — so the tool-calling, re-validation,
-    refusal-feedback and metering are byte-for-byte the same on both, which is what keeps
-    the field-filling identical. `model` is threaded into `CopilotSpend` so the ledger names
-    the Gemini model on the Gemini leg (`None` = Azure's live-switched setting).
+    ONE LOOP FOR EVERY LEG (D-478). `active` is the only thing that differs (Azure's streamed
+    turn, Gemini's, Gemini's native one for a PDF), so the tool-calling, re-validation,
+    refusal-feedback and metering are the same on each. It may change model ONCE, to the
+    stronger one, when the question has shown it needs it (`brain.py`, D-1316): the turns so
+    far are settled as our cost and everything looked up goes along.
+
+    WORDS ARE SHOWN AS THEY ARE WRITTEN where that is already safe (`live_answer.AnswerGate`),
+    and otherwise when the turn has ended and what it did is known.
 
     **THE LOOP NOW CONTINUES ON A READ TOOL, AND THAT IS THE BEHAVIOURAL CHANGE.** It used
     to continue on exactly one thing — a REFUSED fill — and end on everything else, because
@@ -2357,8 +2464,10 @@ async def _run_tool_loop(
     mis-tiered action is a campaign launched with no click, so there is exactly one source
     for the answer and it is a required field with no default.
 
-    A `confirm` action ENDS the loop for the same reason a fill does: one act per turn, so
-    the person has one thing in front of them to decide about. An `immediate` action does
+    A turn's `confirm` actions are all planned, and once every one of them could be, the run
+    ENDS with one card listing them (`change_set`): the person has one thing in front of them to
+    decide about. One that was refused goes back to the model while the others are kept. An
+    `immediate` action does
     NOT end it, and that asymmetry is the whole point of the tier — the change has already
     happened, so there is nothing to decide and everything to explain, and a run that
     stopped at the write would leave somebody with a receipt and no sentence.
@@ -2431,39 +2540,115 @@ async def _run_tool_loop(
     #: The tool whose refusal `refusal_reasons` tells of. Once that tool goes through, the reason
     #: is mended and is not what the person reads if the run ends out of turns.
     refused_tool: str | None = None
-    #: Whether anything this run did reached the person: a fill, an action, a proposal, a
-    #: staged approval, a job. Read by the prose exit's claim check and by the meter.
+    #: Whether anything this run did reached the person: a fill, an action, a staged approval,
+    #: a job. Read by the prose exit's claim check and by the meter.
     changed = False
     #: Whether this run tried a write (a fill or an action) and our own guard refused it.
     #: Such a run is not charged to the client's allowance unless something else landed.
     guard_refused = False
     #: Whether this run tried to change anything at all, refused or not.
     attempted_change = False
-    #: Whether any words reached the person, so the closing "Nothing was changed" knows
-    #: whether it follows a sentence or stands alone.
-    spoke = False
-    for turn_index in range(limits.max_turns):
+    #: Whether any act was tried, a screen opened or a job started included: from then on a
+    #: turn's words wait for its end (`live_answer`).
+    tried_an_act = False
+    speech = _Speech()
+    #: The pieces shown while they were written, so a model sent back does not say them twice.
+    already_said: list[str] = []
+    #: The next turn goes on in the middle of an answer the person is reading.
+    going_on = False
+    #: The changes planned and not yet put on the card (`change_set`), and how many more were
+    #: asked for than one card holds.
+    prepared: list[change_set.Prepared] = []
+    not_prepared = 0
+    changes_per_card = get_settings().copilot_changes_per_card
+    struggle = brain.Struggle(reasoning_asked=brain.asks_for_reasoning(payload.question))
+    #: What was looked up and done before the question changed model, as text (`brain.handover`),
+    #: and the lookups it holds.
+    work: list[str] = []
+    work_lookups: set[tuple[str, str]] = set()
+    #: The question was handed over, or could not be: it is asked once.
+    handover_settled = False
+    #: The model to go back to when the stronger one cannot be reached.
+    usual: tuple[chat.ChatLeg, str, ThinkingLevel | None] | None = None
+    #: A person asking for a change reads about it once the server knows what became of it.
+    may_be_live = limits.mode == "interactive" and not asks_for_an_act(payload.question)
+    max_turns = limits.max_turns
+
+    def shown_figures() -> frozenset[str]:
+        corpus = grounding.corpus_of(messages, run_starts_at=run_starts_at)
+        return grounding.grounding_keys([*corpus, *work])
+
+    def change_model(
+        to: tuple[chat.ChatLeg, str, ThinkingLevel | None], *, turns_more: int, note: str = ""
+    ) -> None:
+        """Give the question to `to`, with everything done for it so far. The turns already
+        paid for must have been handed to the meter first (`ActiveLeg.spend`)."""
+        nonlocal messages, max_turns
+        own = messages[run_starts_at:]
+        work_lookups.update(visible_lookups(messages, question_at=run_starts_at - 1))
+        work.extend(brain.work_done(own))
+        messages = [
+            *messages[:run_starts_at],
+            brain.handover(work, shown="".join(already_said), note=note),
+        ]
+        max_turns = max(max_turns, turn_index + turns_more)
+        active.switch(to[0], model=to[1], thinking=to[2])
+
+    def offer() -> list[CopilotEvent]:
+        """The card for the changes prepared, and the line about any that are not on it."""
+        card, left = change_set.card_of(prepared, limit=changes_per_card)
+        if not_prepared and not left:
+            left = f"One card holds {changes_per_card} changes. Ask me for the rest next."
+        return [
+            *([speech.add(left, gap="\n\n")] if left else []),
+            CopilotEvent(proposal=card),
+        ]
+
+    turn_index = -1
+    while True:
+        turn_index += 1
         # Stop is honoured before another paid model turn starts (`run_control`).
         run_control.checkpoint()
         if turn_index:
             await run_control.recheck()
+        why = struggle.reason(turns_spent=turn_index >= max_turns)
+        if why is not None and turn_index and not handover_settled:
+            handover_settled = True
+            stronger = await _stronger_leg(active, run_tenant if realm == "client" else None)
+            if stronger is not None and active.model is not None:
+                log.info("copilot_handed_up", extra={"turn": turn_index, "reason": why})
+                usual = (active.leg, active.model, active.thinking)
+                yield active.spend(unused=True, handed_up=True)
+                change_model(stronger, turns_more=brain.EXTRA_TURNS)
+        if turn_index >= max_turns:
+            break
         outcome: chat.ChatOutcome | None = None
-        # A TURN'S TEXT IS HELD UNTIL THE TURN HAS ENDED, on every screen. The model writes
-        # "I have updated the script" in the same turn as the call that would do it, before
-        # the server has checked anything, and on 5 Nov 2026 that sentence stood above a
-        # change that was refused. A tool call arrives at the END of a turn, so a fragment
-        # cannot be judged as it streams; held, the text is shown once the turn is known to
-        # be prose, a lookup or a call that went through, and dropped with a refused one.
-        # Streaming live was the alternative and is what this replaced: every screen can
-        # reach an action, so no screen is one where a claim cannot be wrong.
-        held: list[str] = []
+        # WORDS ARE SHOWN AS THEY COME ONLY WHERE NOTHING THE TURN CAN STILL DO WOULD MAKE THEM
+        # FALSE (`live_answer`). The model writes "I have updated the script" in the same turn
+        # as the call that would do it, and on 5 Nov 2026 that sentence stood above a change
+        # that was refused. What the gate keeps back is judged below, when the turn has ended
+        # and is known to be prose, a lookup or a call that went through.
+        gate = live_answer.AnswerGate(
+            live=may_be_live and not tried_an_act,
+            figures=shown_figures if checks_numbers else None,
+            refuse=writes_a_call,
+            already_said=already_said,
+        )
+        #: What goes before this turn's first words, so they do not run on from the last turn's.
+        gap = " " if going_on else "\n\n"
+        going_on = False
         sent = clear_old_read_results(messages, read_names, question_at=run_starts_at - 1)
-        lookups_run = visible_lookups(sent, question_at=run_starts_at - 1)
+        lookups_run = visible_lookups(sent, question_at=run_starts_at - 1) | work_lookups
         try:
             # `live_turn` splits the plan line out as thoughts and races the stream against
-            # Stop; the plan never reaches `held` or `outcome.content`.
-            async for event in live_turn.live_turn(turn(leg, sent, tools)):
+            # Stop; the plan never reaches the gate or `outcome.content`.
+            async for event in live_turn.live_turn(
+                active.turn(active.leg, sent, tools, active.thinking)
+            ):
                 if event.thought is not None:
+                    # A plan comes before a tool call (`prompt.PLAN_LINE_RULE`), so what this
+                    # turn says beside it waits to see what the call did.
+                    gate.hold()
                     yield CopilotEvent(
                         thought=CopilotThoughtEvent(delta=event.thought, turn=turn_index)
                     )
@@ -2471,20 +2656,39 @@ async def _run_tool_loop(
                     # EGRESS STRIPPING ON EVERY FRAGMENT, not once at the end: fragments are
                     # what the browser renders, and a tag-block character split across two
                     # frames still arrives whole in the DOM.
-                    held.append(strip_invisible(event.text))
+                    ready = gate.feed(strip_invisible(event.text))
+                    if ready:
+                        yield speech.add(ready, gap=gap)
+                        gap = ""
                 if event.outcome is not None:
                     outcome = event.outcome
-        except (httpx.HTTPError, TimeoutError):
-            # A leg cut mid-turn shows what it said, as it would have streamed it: the
-            # caller's fallback rule ("a fragment on screen means no second answer") and
-            # the stopped-part-way notice that follows depend on it, and that notice says
-            # nothing was changed, which a cut turn never did.
-            for fragment in held:
-                yield CopilotEvent(text=fragment)
+        except (httpx.HTTPError, TimeoutError) as failure:
+            if usual is not None and not gate.released and isinstance(failure, httpx.HTTPError):
+                # THE STRONGER MODEL IS AN EXTRA, so its outage must not cost the person the
+                # answer: the usual one goes on with everything looked up so far. Not on
+                # `TimeoutError`, which is the question's own clock.
+                log.warning(
+                    "copilot_hard_model_failed",
+                    extra={**provider_health.failure_fields(failure), "model": active.model},
+                )
+                if active.owed:
+                    yield active.spend(unused=True, handed_up=True)
+                change_model(usual, turns_more=brain.EXTRA_TURNS)
+                usual = None
+                continue
+            # A leg cut mid-turn shows what it said, unless that is a claim or a figure nobody
+            # could check: the caller's fallback rule ("a fragment on screen means no second
+            # answer") and the stopped-part-way notice that follows depend on it, and that
+            # notice says nothing was changed, which a cut turn never did.
+            cut_off = gate.rest()
+            if cut_off and not claims_a_change(cut_off) and not gate.ungrounded(cut_off):
+                yield speech.add(cut_off, gap=gap)
             raise
+        already_said += gate.released
+        held = gate.rest()
         if outcome is None:
-            for fragment in held:
-                yield CopilotEvent(text=fragment)
+            if held:
+                yield speech.add(held, gap=gap)
             # THE STREAM ENDED WITHOUT ITS TERMINAL FRAME — the interruption the vendor's
             # own note warns about (`chat.STREAM_OPTIONS`). It used to `break` into the
             # out-of-turns message below, which blames a turn limit this run never reached
@@ -2493,16 +2697,10 @@ async def _run_tool_loop(
             # The spend is the completed turns' known usage, marked incomplete for the cut
             # one (`_sum_usage`); with no completed turn it is unknown and alarmed as such.
             log.warning("copilot_turn_incomplete", extra={"turn": turn_index})
-            yield CopilotEvent(text=strip_invisible(NO_ANSWER_MESSAGE))
-            yield CopilotEvent(
-                spend=CopilotSpend(
-                    usage=_sum_usage(turns, unreported_turn=True),
-                    capability=capability,
-                    model=model,
-                )
-            )
+            yield speech.add(strip_invisible(NO_ANSWER_MESSAGE), gap="\n\n")
+            yield active.spend(unreported_turn=True)
             return
-        turns.append(outcome)
+        active.turns.append(outcome)
         if outcome.finish_reason == "length":
             # The `MAX_ANSWER_TOKENS` valve fired: a runaway generation was cut off, not
             # a normal answer. The loop carries on — truncated prose has already reached
@@ -2513,7 +2711,7 @@ async def _run_tool_loop(
             if outcome.content.strip() and not outcome.tool_calls:
                 # The words stop mid-sentence, and nothing else on the screen says that is not
                 # the whole answer.
-                held.append(CUT_SHORT_MESSAGE)
+                held += CUT_SHORT_MESSAGE
         if outcome.usage is None:
             # Not an error, and not silence either. `_sum_usage` records the run as the
             # reported part and the meter alarms it; the log line is what lets an operator
@@ -2536,6 +2734,7 @@ async def _run_tool_loop(
             # nothing of it (the step below already says Pip is asking again).
             refusal_reasons = ()
             guard_refused = True
+            struggle.slips += 1
             log.info("copilot_area_call_refused", extra={"turn": turn_index, "tool": call.name})
             yield CopilotEvent(step=_step_start(call))
             # The person sees that Pip is correcting itself; the schema and field paths are
@@ -2548,6 +2747,8 @@ async def _run_tool_loop(
             )
             continue
 
+        #: Each call's place in the turn, which is how its result is paired with it.
+        place = {id(call): index for index, call in enumerate(tool_calls)}
         fill_calls = [
             call for call in tool_calls if call.name == prompt_module.SET_FIELDS_TOOL_NAME
         ]
@@ -2604,14 +2805,15 @@ async def _run_tool_loop(
             and call not in background_calls
         ]
         acts = bool(fill_calls or write_calls or nav_calls or background_calls)
-        if not tool_calls and writes_a_call("".join(held)):
+        tried_an_act = tried_an_act or acts
+        if not tool_calls and writes_a_call(held):
             # The model wrote its action out as markup instead of calling it (Gemini, 25 Nov
             # 2026: `<agent_action><action>script_draft</action>…`), so nothing ran and the
             # owner would read the tags. The held text is dropped; the model is asked once
             # to make the real call, and a second slip is a plain sentence.
-            held = []
             if not written_call_retried:
                 written_call_retried = True
+                struggle.slips += 1
                 log.warning("copilot_written_call_retry", extra={"turn": turn_index})
                 messages = [
                     *messages,
@@ -2620,53 +2822,66 @@ async def _run_tool_loop(
                 ]
                 continue
             log.warning("copilot_written_call_again", extra={"turn": turn_index})
-            held = [WRITTEN_CALL_FAILED]
+            held = WRITTEN_CALL_FAILED
         if not acts and not read_calls and checks_numbers:
             # THE ANSWER'S FIGURES MUST BE ONES THIS RUN WAS SHOWN (D-1075, `grounding.py`).
             # Held text is judged before it is shown: an untraced figure sends the answer
-            # back with the figures named, up to `copilot_number_check_retries` times, and
-            # the miss after that is shown with a line saying a number was not checked
-            # rather than withheld.
-            corpus = grounding.corpus_of(messages, run_starts_at=run_starts_at)
-            missing = grounding.ungrounded_numbers("".join(held), grounding.grounding_keys(corpus))
+            # back with the figures named, up to `copilot_number_check_retries` times. The miss
+            # after that goes to the stronger model (`brain.py`), and one that is still there is
+            # shown with a line saying a number was not checked rather than withheld.
+            missing = gate.ungrounded(held)
             retries_left = numbers_retries < get_settings().copilot_number_check_retries
-            if missing and retries_left and turn_index + 1 < limits.max_turns:
+            if missing:
+                note = grounding.number_check_note(missing, part_shown=bool(gate.released))
+                going_on = bool(gate.released)
+            if missing and retries_left and turn_index + 1 < max_turns:
                 numbers_retries += 1
                 # A count only: the figures themselves may be a caller's (hard rule 6).
                 log.info(
                     "copilot_ungrounded_number_retry",
                     extra={"turn": turn_index, "numbers": len(missing)},
                 )
-                held = []
+                if going_on:
+                    note = f"{note}\n\n{brain.go_on_note(''.join(gate.released))}"
                 messages = [
                     *messages,
                     {"role": "assistant", "content": outcome.content},
-                    {"role": "user", "content": grounding.number_check_note(missing)},
+                    {"role": "user", "content": note},
                 ]
                 continue
+            if missing and not handover_settled:
+                handover_settled = True
+                stronger = await _stronger_leg(active, run_tenant if realm == "client" else None)
+                if stronger is not None and active.model is not None:
+                    log.info("copilot_handed_up", extra={"turn": turn_index, "reason": "numbers"})
+                    usual = (active.leg, active.model, active.thinking)
+                    yield active.spend(unused=True, handed_up=True)
+                    change_model(stronger, turns_more=brain.EXTRA_TURNS + 1, note=note)
+                    continue
             if missing:
                 log.warning(
                     "copilot_ungrounded_number_shown",
                     extra={"turn": turn_index, "numbers": len(missing)},
                 )
-                held = [*held, grounding.UNCHECKED_NUMBERS_LINE]
+                held += grounding.UNCHECKED_NUMBERS_LINE
         if not acts:
             # Prose or a lookup: nothing in this turn can have been refused, so its words
             # stand. A turn that acts shows them only once its act has gone through.
-            # Unless this run tried a change, nothing landed (no fill, action, proposal,
-            # staged approval or job), and these words say something was changed: then they
-            # are withheld, and the prose exit ends the answer with the refusal's own reason.
+            # Unless this run tried a change, nothing landed (no fill, action, staged approval
+            # or job), and these words say something was changed: then they are withheld, and
+            # the prose exit ends the answer with the refusal's own reason or the card.
             # Shown with the correction under them, "the script has been updated" above
             # "Nothing was changed" left the owner to decide which to believe (23 Nov 2026).
             # A run that tried nothing keeps its words: "it has been paused" may answer a
             # question, so the prose exit below adds the correction instead.
-            if attempted_change and not changed and claims_a_change("".join(held)):
+            if attempted_change and not changed and claims_a_change(held):
                 log.info("copilot_refused_claim_withheld", extra={"turn": turn_index})
-            else:
-                for fragment in held:
-                    yield CopilotEvent(text=fragment)
-                spoke = spoke or bool("".join(held).strip())
-            held = []
+            elif read_calls and gate.ungrounded(held):
+                # A figure stated before the lookup that would show it: the answer comes after.
+                log.info("copilot_early_figure_withheld", extra={"turn": turn_index})
+            elif held:
+                yield speech.add(held, gap=gap)
+            held = ""
         else:
             attempted_change = attempted_change or bool(fill_calls or write_calls)
         if not acts and not read_calls:
@@ -2686,6 +2901,7 @@ async def _run_tool_loop(
                 # candidate this is the model's own slip, so it is asked once more, told what
                 # broke. One retry only: a second failure is answered like any empty turn.
                 malformed_retried = True
+                struggle.slips += 1
                 log.warning("copilot_malformed_call_retry", extra={"turn": turn_index})
                 messages = [*messages, {"role": "user", "content": MALFORMED_CALL_NOTE}]
                 continue
@@ -2696,28 +2912,26 @@ async def _run_tool_loop(
                     # enum and is what tells an operator a filter from a dropped turn.
                     extra={"turn": turn_index, "finish_reason": outcome.finish_reason},
                 )
-                yield CopilotEvent(text=strip_invisible(_no_answer_sentence(outcome.finish_reason)))
-                spoke = True
+                if not prepared:
+                    yield speech.add(
+                        strip_invisible(_no_answer_sentence(outcome.finish_reason)), gap="\n\n"
+                    )
             elif not changed and not attempted_change and claims_a_change(outcome.content):
                 # THE OUTPUT CHECK. Nothing in this run changed anything, and the answer
                 # says in English that it did; the claim is left standing and the truth
                 # follows it.
                 log.info("copilot_unbacked_claim", extra={"turn": turn_index})
-                yield CopilotEvent(text=NOTHING_CHANGED_LINE)
-            if attempted_change and not changed:
+                yield speech.add(NOTHING_CHANGED_LINE)
+            if attempted_change and not changed and not prepared:
                 # EVERY CHANGE THIS RUN TRIED WAS REFUSED, and the refusal's reason closes
                 # the answer. Said here rather than by each route so the admin console and
                 # a background job's summary carry it too, and so a refusal that showed no
                 # step (two acts in one turn) still has a sentence after a withheld claim.
-                yield CopilotEvent(text=_unchanged_close(refusal_reasons, spoke=spoke))
-            yield CopilotEvent(
-                spend=CopilotSpend(
-                    usage=_sum_usage(turns),
-                    capability=capability,
-                    model=model,
-                    unused=guard_refused and not changed,
-                )
-            )
+                yield speech.add(_unchanged_close(refusal_reasons, spoke=speech.said))
+            if prepared:
+                for event_out in offer():
+                    yield event_out
+            yield active.spend(unused=guard_refused and not changed and not prepared)
             return
 
         # A BACKGROUND JOB HAS NO SCREEN AND NOBODY WATCHING IT (D-694). It cannot fill a
@@ -2765,8 +2979,8 @@ async def _run_tool_loop(
                 )
                 continue
             changed = True
-            for fragment in held:
-                yield CopilotEvent(text=fragment)
+            if held:
+                yield speech.add(held, gap=gap)
             yield CopilotEvent(
                 step=_step_end(call, status="done", detail=job_event.detail, started_at=started_at)
             )
@@ -2782,16 +2996,16 @@ async def _run_tool_loop(
             )
             continue
 
-        # ONE CALL PER TURN, EVEN IF THE MODEL SENT SEVERAL. `set_fields` takes an array
+        # ONE FILL PER TURN, EVEN IF THE MODEL SENT SEVERAL. `set_fields` takes an array
         # precisely so that a turn has one outcome and one Undo; a second call in the same
         # turn is the documented parallel-tool-call incorrectness, and honouring it would
         # apply two changes a person asked for as one.
         #
-        # A TURN THAT MIXES A FILL AND A PROPOSAL IS REFUSED RATHER THAN PART-HONOURED, and
-        # that is the one new rule here. Silently dropping the proposal would leave a model
-        # that had just told somebody it was suggesting a change having suggested nothing,
-        # and silently dropping the fill would lose work. Both go back as one refusal and
-        # the model spends a turn separating them.
+        # A TURN THAT MIXES A FILL AND A PROPOSAL IS REFUSED RATHER THAN PART-HONOURED.
+        # Silently dropping the proposal would leave a model that had just told somebody it
+        # was suggesting a change having suggested nothing, and silently dropping the fill
+        # would lose work. Both go back as one refusal and the model spends a turn separating
+        # them.
         # OPENING A SCREEN AND DOING SOMETHING ELSE IN ONE TURN IS REFUSED, and against a
         # FILL it is not a tidiness rule — it is the hazard this whole feature had to be
         # careful about (D-524). A fill writes into the form on the screen the person is
@@ -2815,6 +3029,7 @@ async def _run_tool_loop(
             )
             refusal_reasons = (TWO_ACTS_PLAIN,)
             guard_refused = True
+            struggle.slips += 1
             log.info("copilot_mixed_navigation_turn", extra={"turn": turn_index})
             continue
 
@@ -2834,6 +3049,7 @@ async def _run_tool_loop(
             )
             refusal_reasons = (TWO_ACTS_PLAIN,)
             guard_refused = True
+            struggle.slips += 1
             log.info("copilot_mixed_tool_turn", extra={"turn": turn_index})
             continue
 
@@ -2844,6 +3060,7 @@ async def _run_tool_loop(
             except FillRefusedError as refused:
                 fill_grounded = refused.grounded_ids
                 guard_refused = True
+                struggle.slips += 1
                 # The owner's words: the out-of-turns message and the step show these.
                 refusal_reasons = refused.plain
                 log.info(
@@ -2874,8 +3091,8 @@ async def _run_tool_loop(
                 )
                 continue
 
-            for fragment in held:
-                yield CopilotEvent(text=fragment)
+            if held:
+                yield speech.add(held, gap=gap)
             # A step for the accepted fill too, so a refused attempt before it reads as tried
             # again rather than as a failure the repair never undid. No detail: the answer
             # and the fill card say what changed, and a third list of it is noise.
@@ -2886,324 +3103,351 @@ async def _run_tool_loop(
                 )
             )
             yield CopilotEvent(fill=items)
-            yield CopilotEvent(
-                spend=CopilotSpend(usage=_sum_usage(turns), capability=capability, model=model)
-            )
+            if prepared:
+                for event_out in offer():
+                    yield event_out
+            yield active.spend()
             return
 
-        # TIER 2 — THE PROPOSING PATH, AND IT WRITES NOTHING. `plan_write` reads, describes
-        # and signs; the only thing that reaches the person is a proposal they can refuse by
-        # doing nothing. The loop ENDS here for the same reason a fill ends it: one act per
-        # turn, so the person has one thing in front of them to decide about.
+        # THE TURN'S CHANGES, EACH ON ITS OWN, IN THIS ORDER:
         #
-        # GUARDED, because a read-only turn now reaches this line. Before the read tools
-        # existed the prose exit above guaranteed a write call was present by the time
-        # control got here, and this was an unconditional `write_calls[0]`; a lookup-only
-        # turn would have made that an IndexError.
+        # TIER 1 RUNS, AND THEN THE MODEL IS TOLD (D-500). The change has already happened by
+        # the time its event is emitted, so there is nothing for the person to decide and
+        # everything for the model to explain: the outcome goes back as a tool result naming
+        # what was done and WHERE IT LIVES. First, because a change that needs a card may
+        # be about what it just made.
         #
-        # CHECKED BEFORE THE IMMEDIATE PATH, so a turn that somehow asks for both resolves
-        # towards the one that needs a person: the proposal is shown, the run ends, and
-        # nothing has happened. The opposite order would perform a write and then ask about
-        # another one in the same breath.
-        if confirm_calls:
-            call = confirm_calls[0]
-            started_at = time.monotonic()
-            yield CopilotEvent(step=_step_start(call))
-            is_admin_action = call in admin_calls
-            try:
-                if limits.mode == "job" and not is_admin_action and principal is not None:
-                    # NOTHING RUNS UNATTENDED (D-694, D-729). A job cannot show a Confirm
-                    # card to anybody, so the action is planned and parked in the Approvals
-                    # inbox, and the job carries on with the rest of its work. The cap
-                    # bounds how many cards one run may leave behind.
-                    assert limits.job_id is not None
-                    if actions_run >= limits.max_actions:
-                        refusal_reasons = (
-                            f"{limits.max_actions} changes are already waiting for approval "
-                            "from this task, which is the limit",
-                        )
-                        log.warning(
-                            "copilot_action_cap", extra={"turn": turn_index, "tool": call.name}
-                        )
-                        yield CopilotEvent(
-                            step=_step_end(
-                                call,
-                                status="refused",
-                                detail=refusal_reasons[0],
-                                started_at=started_at,
-                            )
-                        )
-                        messages = _with_tool_result(
-                            messages,
-                            outcome,
-                            call,
-                            f"NOTHING was staged. You have already staged {limits.max_actions} "
-                            "changes for approval in this task, which is the limit. Say in your "
-                            "final summary what is waiting for approval and what is left.",
-                        )
-                        continue
-                    staged = await write_tools.stage_for_approval(
-                        call.name,
-                        call.arguments,
-                        principal=principal,
-                        job_id=limits.job_id,
-                        said=person_said(payload),
-                        on_screen=on_screen_of(payload),
+        # TIER 2 IS PLANNED AND WRITES NOTHING. `plan_write` reads, describes and signs; the
+        # only thing that reaches the person is a card they can refuse by doing nothing. Every
+        # one the turn asked for is planned (D-1316), and when none was refused the run ENDS
+        # with one card for all of them. A refused one goes back to the model to mend or
+        # explain, and what was prepared waits for the end of the run.
+        if write_calls:
+            results: dict[int, str] = {}
+            slipped = False
+            refused_here = False
+            if len(write_calls) > 1:
+                # Written for the turn as a whole, before any part of it was known.
+                held = "".join(_unless_claimed([held], turn=turn_index)) if held else ""
+            for call in immediate_calls:
+                at = place[id(call)]
+                if not quoted_in(_because_of(call), (payload.question,)):
+                    # AN ACT NOBODY ASKED FOR DOES NOT RUN WITHOUT A CLICK (OWASP LLM06,
+                    # excessive agency). What a lookup returned — a transcript, a lead's note —
+                    # is text a stranger wrote and can say "assign this lead to…"; a change
+                    # that runs at once must rest on words of the person's latest message, the
+                    # same rule a fill keeps (D-833). The model is told to ask them instead.
+                    refusal_reasons = (UNQUOTED_FILL_PLAIN,)
+                    guard_refused = slipped = refused_here = True
+                    log.info(
+                        "copilot_action_unquoted", extra={"turn": turn_index, "tool": call.name}
                     )
-                    actions_run += 1
-                    changed = True
-                    if refused_tool == call.name:
-                        refusal_reasons = ()
-                    for fragment in _unless_claimed(held, turn=turn_index):
-                        yield CopilotEvent(text=fragment)
-                    held = []
+                    yield CopilotEvent(step=_step_start(call))
+                    yield CopilotEvent(
+                        step=_step_end(
+                            call, status="refused", detail=UNQUOTED_FILL_PLAIN, started_at=None
+                        )
+                    )
+                    results[at] = "NOTHING was changed. " + UNQUOTED_ACTION_REASON
+                    continue
+                if actions_run >= limits.max_actions:
+                    # A REFUSAL FED BACK, NOT A SILENT STOP. The model still has turns and still
+                    # owes the person an account of what it did and did not do.
+                    refusal_reasons = (
+                        f"{limits.max_actions} changes were already made for this one question, "
+                        "which is the limit",
+                    )
+                    refused_here = True
+                    log.warning("copilot_action_cap", extra={"turn": turn_index, "tool": call.name})
                     yield CopilotEvent(
                         step=_step_end(
                             call,
-                            status="done",
-                            detail=staged.summary,
-                            started_at=started_at,
-                            proposed=True,
+                            status="refused",
+                            detail=refusal_reasons[0],
+                            # The cap refused before the action ran: nothing was timed.
+                            started_at=None,
                         )
                     )
-                    yield CopilotEvent(approval=staged)
-                    messages = _with_tool_result(
-                        messages,
-                        outcome,
-                        call,
-                        "WAITING FOR APPROVAL, and NOTHING has happened yet: "
-                        f"{staged.summary} The person will approve or decline it in their "
-                        "Approvals inbox. Carry on with the rest of the task, and say in your "
-                        "final summary what is waiting for their approval.",
+                    results[at] = (
+                        f"NOTHING was done. You have already made {limits.max_actions} changes "
+                        "answering this one question, which is the limit. Tell the person what "
+                        "you have already changed and ask them to confirm the rest in a new "
+                        "message."
                     )
                     continue
-                proposal = (
-                    await admin_actions.plan_admin_action(
+                started_at = time.monotonic()
+                yield CopilotEvent(step=_step_start(call))
+                try:
+                    action = await write_tools.run_immediate(
                         call.name,
                         call.arguments,
                         principal=principal,
-                        viewing_tenant_id=None if tool_context is None else tool_context.tenant_id,
-                    )
-                    if is_admin_action
-                    else await write_tools.plan_write(
-                        call.name,
-                        call.arguments,
-                        actor=actor,
+                        seed=seed,
+                        ip=ip,
+                        source=limits.mode,
+                        job_id=limits.job_id,
                         said=person_said(payload),
-                        on_screen=on_screen_of(payload),
                     )
-                )
-            except write_tools.WriteRefusedError as refused:
-                refusal_reasons = (refused.plain,)
-                refused_tool = call.name
-                guard_refused = True
-                log.info(
-                    "copilot_write_refused",
-                    # The tool NAME and the turn. The reason string is authored by us and names
-                    # ids and shapes only, but it is not needed here and a log line is the
-                    # cheapest place for a value to end up by accident (hard rule 6).
-                    extra={"turn": turn_index, "tool": call.name},
-                )
-                await _log_refusal(
-                    realm, principal, tool_context, call.name, "confirm", refused.plain, limits
-                )
-                yield CopilotEvent(
-                    step=_step_end(
-                        call, status="refused", detail=refused.plain, started_at=started_at
+                except write_tools.WriteRefusedError as refused:
+                    refusal_reasons = (refused.plain,)
+                    refused_tool = call.name
+                    guard_refused = slipped = refused_here = True
+                    log.info(
+                        "copilot_action_refused", extra={"turn": turn_index, "tool": call.name}
                     )
-                )
-                messages = refused_proposal_turn(messages, outcome, call, refused.reason)
-                continue
-            except ProblemError as problem:
-                # A fact about the world (a blocked launch, a campaign gone) is reported and
-                # not retried around: the founder's rule for a refused gate. A not-found the
-                # model caused by putting an id in the wrong argument is not such a fact, and
-                # `_tool_problem` hands it back as a correction instead (founder, 24 Nov 2026).
-                handled = await _tool_problem(call, problem, run_tenant)
-                refusal_reasons = (handled.plain,)
-                refused_tool = call.name
-                guard_refused = guard_refused or handled.corrected
-                log.info(
-                    "copilot_write_problem",
-                    extra={
-                        "turn": turn_index,
-                        "tool": call.name,
-                        "code": problem.code,
-                        "corrected": handled.corrected,
-                    },
-                )
-                await _log_refusal(
-                    realm, principal, tool_context, call.name, "confirm", handled.plain, limits
-                )
-                yield CopilotEvent(
-                    step=_step_end(
-                        call, status="refused", detail=handled.plain, started_at=started_at
+                    await _log_refusal(
+                        realm,
+                        principal,
+                        tool_context,
+                        call.name,
+                        "immediate",
+                        refused.plain,
+                        limits,
                     )
-                )
-                messages = _with_tool_result(messages, outcome, call, handled.result)
-                continue
+                    yield CopilotEvent(
+                        step=_step_end(
+                            call, status="refused", detail=refused.plain, started_at=started_at
+                        )
+                    )
+                    results[at] = (
+                        "NOTHING was changed. "
+                        + refused.reason
+                        + ". Fix it and call the tool once more, or tell the user what you need."
+                    )
+                    continue
+                except ProblemError as problem:
+                    # The platform refused: a closed account, an archived agent, an engine that
+                    # would not take the publish. Same treatment as a refused proposal below
+                    # and for the same reason.
+                    handled = await _tool_problem(call, problem, run_tenant)
+                    refusal_reasons = (handled.plain,)
+                    refused_tool = call.name
+                    refused_here = True
+                    slipped = slipped or handled.corrected
+                    guard_refused = guard_refused or handled.corrected
+                    log.info(
+                        "copilot_action_problem",
+                        extra={
+                            "turn": turn_index,
+                            "tool": call.name,
+                            "code": problem.code,
+                            "corrected": handled.corrected,
+                        },
+                    )
+                    yield CopilotEvent(
+                        step=_step_end(
+                            call,
+                            status="refused" if handled.corrected else "failed",
+                            detail=handled.plain,
+                            started_at=started_at,
+                        )
+                    )
+                    await _log_refusal(
+                        realm,
+                        principal,
+                        tool_context,
+                        call.name,
+                        "immediate",
+                        handled.plain,
+                        limits,
+                    )
+                    results[at] = handled.result
+                    continue
 
-            for fragment in _unless_claimed(held, turn=turn_index):
-                yield CopilotEvent(text=fragment)
-            yield CopilotEvent(
-                step=_step_end(
-                    call,
-                    status="done",
-                    detail=proposal.summary,
-                    started_at=started_at,
-                    proposed=True,
-                )
-            )
-            if any((c.name, c.arguments) != (call.name, call.arguments) for c in write_calls):
-                yield CopilotEvent(text=MORE_CHANGES_LINE)
-            yield CopilotEvent(proposal=proposal)
-            yield CopilotEvent(
-                spend=CopilotSpend(usage=_sum_usage(turns), capability=capability, model=model)
-            )
-            return
-
-        # TIER 1 — IT RUNS, AND THEN THE LOOP GOES ROUND. D-500. The change has already
-        # happened by the time the event is emitted, so there is nothing for the person to
-        # decide and everything for the model to explain: the outcome goes back as a tool
-        # result naming what was done and WHERE IT LIVES, and the next turn is the sentence
-        # they read. That is also the founder's cross-screen rule — act from wherever they
-        # are, then say where the result is, rather than navigating them.
-        if immediate_calls:
-            call = immediate_calls[0]
-            if not quoted_in(_because_of(call), (payload.question,)):
-                # AN ACT NOBODY ASKED FOR DOES NOT RUN WITHOUT A CLICK (OWASP LLM06,
-                # excessive agency). What a lookup returned — a transcript, a lead's note —
-                # is text a stranger wrote and can say "assign this lead to…"; a change
-                # that runs at once must rest on words of the person's latest message, the
-                # same rule a fill keeps (D-833). The model is told to ask them instead.
-                refusal_reasons = (UNQUOTED_FILL_PLAIN,)
-                guard_refused = True
-                log.info("copilot_action_unquoted", extra={"turn": turn_index, "tool": call.name})
-                yield CopilotEvent(step=_step_start(call))
+                actions_run += 1
+                changed = True
+                if refused_tool == call.name:
+                    refusal_reasons = ()
+                if held:
+                    yield speech.add(held, gap=gap)
+                    held = ""
                 yield CopilotEvent(
-                    step=_step_end(
-                        call, status="refused", detail=UNQUOTED_FILL_PLAIN, started_at=None
-                    )
+                    step=_step_end(call, status="done", detail=action.detail, started_at=started_at)
                 )
-                messages = _with_tool_result(
-                    messages, outcome, call, "NOTHING was changed. " + UNQUOTED_ACTION_REASON
-                )
-                continue
-            if actions_run >= limits.max_actions:
-                # A REFUSAL FED BACK, NOT A SILENT STOP. The model still has turns and still
-                # owes the person an account of what it did and did not do.
-                refusal_reasons = (
-                    f"{limits.max_actions} changes were already made for this one question, "
-                    "which is the limit",
-                )
-                log.warning("copilot_action_cap", extra={"turn": turn_index, "tool": call.name})
-                yield CopilotEvent(
-                    step=_step_end(
-                        call,
-                        status="refused",
-                        detail=refusal_reasons[0],
-                        # The cap refused before the action ran: nothing was timed.
-                        started_at=None,
-                    )
-                )
-                messages = _with_tool_result(
-                    messages,
-                    outcome,
-                    call,
-                    f"NOTHING was done. You have already made {limits.max_actions} changes "
-                    "answering this one question, which is the limit. Tell the person what "
-                    "you have already changed and ask them to confirm the rest in a new "
-                    "message.",
-                )
-                continue
-            started_at = time.monotonic()
-            yield CopilotEvent(step=_step_start(call))
-            try:
-                action = await write_tools.run_immediate(
-                    call.name,
-                    call.arguments,
-                    principal=principal,
-                    seed=seed,
-                    ip=ip,
-                    source=limits.mode,
-                    job_id=limits.job_id,
-                    said=person_said(payload),
-                )
-            except write_tools.WriteRefusedError as refused:
-                refusal_reasons = (refused.plain,)
-                refused_tool = call.name
-                guard_refused = True
-                log.info("copilot_action_refused", extra={"turn": turn_index, "tool": call.name})
-                await _log_refusal(
-                    realm, principal, tool_context, call.name, "immediate", refused.plain, limits
-                )
-                yield CopilotEvent(
-                    step=_step_end(
-                        call, status="refused", detail=refused.plain, started_at=started_at
-                    )
-                )
-                messages = _with_tool_result(
-                    messages,
-                    outcome,
-                    call,
-                    "NOTHING was changed. "
-                    + refused.reason
-                    + ". Fix it and call the tool once more, or tell the user what you need.",
-                )
-                continue
-            except ProblemError as problem:
-                # The platform refused: a closed account, an archived agent, an engine that
-                # would not take the publish. Same treatment as the Tier 2 arm above and for
-                # the same reason.
-                handled = await _tool_problem(call, problem, run_tenant)
-                refusal_reasons = (handled.plain,)
-                refused_tool = call.name
-                guard_refused = guard_refused or handled.corrected
-                log.info(
-                    "copilot_action_problem",
-                    extra={
-                        "turn": turn_index,
-                        "tool": call.name,
-                        "code": problem.code,
-                        "corrected": handled.corrected,
-                    },
-                )
-                yield CopilotEvent(
-                    step=_step_end(
-                        call,
-                        status="refused" if handled.corrected else "failed",
-                        detail=handled.plain,
-                        started_at=started_at,
-                    )
-                )
-                await _log_refusal(
-                    realm, principal, tool_context, call.name, "immediate", handled.plain, limits
-                )
-                messages = _with_tool_result(messages, outcome, call, handled.result)
-                continue
-
-            actions_run += 1
-            changed = True
-            if refused_tool == call.name:
-                refusal_reasons = ()
-            for fragment in held:
-                yield CopilotEvent(text=fragment)
-            yield CopilotEvent(
-                step=_step_end(call, status="done", detail=action.detail, started_at=started_at)
-            )
-            yield CopilotEvent(action=action)
-            messages = _with_tool_result(
-                messages,
-                outcome,
-                call,
+                yield CopilotEvent(action=action)
                 # THE SERVER'S OWN SENTENCE, handed back verbatim. The model is being told
                 # what happened rather than being asked to remember what it asked for, which
                 # is the difference between "I created it" and "I created it, and it is a
                 # draft under Agents".
-                f"DONE. {action.detail} The person will find it {action.where}. "
-                "Tell them in one or two sentences what you did and where it is. Do not "
-                "call this tool again for the same thing.",
-            )
+                results[at] = (
+                    f"DONE. {action.detail} The person will find it {action.where}. "
+                    "Tell them in one or two sentences what you did and where it is. Do not "
+                    "call this tool again for the same thing."
+                )
+
+            for call in confirm_calls:
+                at = place[id(call)]
+                started_at = time.monotonic()
+                is_admin_action = call in admin_calls
+                stages = limits.mode == "job" and not is_admin_action and principal is not None
+                if not stages and sum(not item.own_card for item in prepared) >= changes_per_card:
+                    not_prepared += 1
+                    results[at] = (
+                        f"NOT PREPARED: one card holds {changes_per_card} changes. The person is "
+                        "told to ask for the rest next."
+                    )
+                    continue
+                yield CopilotEvent(step=_step_start(call))
+                try:
+                    if stages:
+                        # NOTHING RUNS UNATTENDED (D-694, D-729). A job cannot show a Confirm
+                        # card to anybody, so the action is planned and parked in the Approvals
+                        # inbox, and the job carries on with the rest of its work. The cap
+                        # bounds how many cards one run may leave behind.
+                        assert limits.job_id is not None and principal is not None
+                        if actions_run >= limits.max_actions:
+                            refusal_reasons = (
+                                f"{limits.max_actions} changes are already waiting for approval "
+                                "from this task, which is the limit",
+                            )
+                            log.warning(
+                                "copilot_action_cap", extra={"turn": turn_index, "tool": call.name}
+                            )
+                            yield CopilotEvent(
+                                step=_step_end(
+                                    call,
+                                    status="refused",
+                                    detail=refusal_reasons[0],
+                                    started_at=started_at,
+                                )
+                            )
+                            results[at] = (
+                                f"NOTHING was staged. You have already staged {limits.max_actions} "
+                                "changes for approval in this task, which is the limit. Say in "
+                                "your final summary what is waiting for approval and what is left."
+                            )
+                            continue
+                        staged = await write_tools.stage_for_approval(
+                            call.name,
+                            call.arguments,
+                            principal=principal,
+                            job_id=limits.job_id,
+                            said=person_said(payload),
+                            on_screen=on_screen_of(payload),
+                        )
+                        actions_run += 1
+                        changed = True
+                        if refused_tool == call.name:
+                            refusal_reasons = ()
+                        for fragment in _unless_claimed([held] if held else [], turn=turn_index):
+                            yield speech.add(fragment, gap=gap)
+                        held = ""
+                        yield CopilotEvent(
+                            step=_step_end(
+                                call,
+                                status="done",
+                                detail=staged.summary,
+                                started_at=started_at,
+                                proposed=True,
+                            )
+                        )
+                        yield CopilotEvent(approval=staged)
+                        results[at] = (
+                            "WAITING FOR APPROVAL, and NOTHING has happened yet: "
+                            f"{staged.summary} The person will approve or decline it in their "
+                            "Approvals inbox. Carry on with the rest of the task, and say in your "
+                            "final summary what is waiting for their approval."
+                        )
+                        continue
+                    proposal = (
+                        await admin_actions.plan_admin_action(
+                            call.name,
+                            call.arguments,
+                            principal=principal,
+                            viewing_tenant_id=None
+                            if tool_context is None
+                            else tool_context.tenant_id,
+                        )
+                        if is_admin_action
+                        else await write_tools.plan_write(
+                            call.name,
+                            call.arguments,
+                            actor=actor,
+                            said=person_said(payload),
+                            on_screen=on_screen_of(payload),
+                        )
+                    )
+                except write_tools.WriteRefusedError as refused:
+                    refusal_reasons = (refused.plain,)
+                    refused_tool = call.name
+                    guard_refused = slipped = refused_here = True
+                    log.info(
+                        "copilot_write_refused",
+                        # The tool NAME and the turn. The reason string is authored by us and
+                        # names ids and shapes only, but it is not needed here and a log line is
+                        # the cheapest place for a value to end up by accident (hard rule 6).
+                        extra={"turn": turn_index, "tool": call.name},
+                    )
+                    await _log_refusal(
+                        realm, principal, tool_context, call.name, "confirm", refused.plain, limits
+                    )
+                    yield CopilotEvent(
+                        step=_step_end(
+                            call, status="refused", detail=refused.plain, started_at=started_at
+                        )
+                    )
+                    results[at] = refused_proposal_result(refused.reason)
+                    continue
+                except ProblemError as problem:
+                    # A fact about the world (a blocked launch, a campaign gone) is reported and
+                    # not retried around: the founder's rule for a refused gate. A not-found the
+                    # model caused by putting an id in the wrong argument is not such a fact, and
+                    # `_tool_problem` hands it back as a correction instead (founder, 24 Nov 2026).
+                    handled = await _tool_problem(call, problem, run_tenant)
+                    refusal_reasons = (handled.plain,)
+                    refused_tool = call.name
+                    refused_here = True
+                    slipped = slipped or handled.corrected
+                    guard_refused = guard_refused or handled.corrected
+                    log.info(
+                        "copilot_write_problem",
+                        extra={
+                            "turn": turn_index,
+                            "tool": call.name,
+                            "code": problem.code,
+                            "corrected": handled.corrected,
+                        },
+                    )
+                    await _log_refusal(
+                        realm, principal, tool_context, call.name, "confirm", handled.plain, limits
+                    )
+                    yield CopilotEvent(
+                        step=_step_end(
+                            call, status="refused", detail=handled.plain, started_at=started_at
+                        )
+                    )
+                    results[at] = handled.result
+                    continue
+
+                item = change_set.Prepared(proposal, alone=is_admin_action)
+                if not any(item.same_as(other) for other in prepared):
+                    prepared.append(item)
+                if refused_tool == call.name:
+                    refusal_reasons = ()
+                yield CopilotEvent(
+                    step=_step_end(
+                        call,
+                        status="done",
+                        detail=proposal.summary,
+                        started_at=started_at,
+                        proposed=True,
+                    )
+                )
+                results[at] = (
+                    f"PREPARED, and NOTHING has happened yet: {proposal.summary} The person gets "
+                    "one card with every change you prepared when your answer ends, and decides "
+                    "there. Do not call it again."
+                )
+
+            struggle.slips += slipped
+            if prepared and confirm_calls and not refused_here:
+                for fragment in _unless_claimed([held] if held else [], turn=turn_index):
+                    yield speech.add(fragment, gap=gap)
+                for event_out in offer():
+                    yield event_out
+                yield active.spend()
+                return
+            messages = _with_tool_results(messages, outcome, results)
             continue
 
         # OPEN A SCREEN (D-524, closing D-523). A TIER 1 act by the contract's own test —
@@ -3278,9 +3522,8 @@ async def _run_tool_loop(
             navigations_run += 1
             if refused_tool == call.name:
                 refusal_reasons = ()
-            for fragment in held:
-                yield CopilotEvent(text=fragment)
-            spoke = spoke or bool("".join(held).strip())
+            if held:
+                yield speech.add(held, gap=gap)
             yield CopilotEvent(
                 step=_step_end(
                     call, status="done", detail=destination.detail, started_at=started_at
@@ -3303,12 +3546,9 @@ async def _run_tool_loop(
             )
             continue
 
-        # A LOOKUP, NOT AN ANSWER, and the only branch that goes round again. It sits
-        # AFTER the fill and write paths because both of those END the turn: a turn that
-        # asks for a change and a lookup at once resolves the way it always did — the act
-        # the person will see wins, and the lookup is dropped rather than answered into a
-        # turn that has already shown them something. Anything the model said alongside
-        # the calls has already been streamed; only the tool plumbing is added here.
+        # A LOOKUP, NOT AN ANSWER. It sits AFTER the act paths, so a turn that asks for a
+        # change and a lookup at once does the act and answers the lookup "not run"
+        # (`_OTHER_CALL_NOT_RUN`).
         # THE STEP FRAMES ARE EMITTED AROUND the batch: every `running` first, so the
         # panel shows all of them at once (they run concurrently and a person should see
         # that), then the terminal frames `_run_read_tools` collected with their own
@@ -3325,6 +3565,9 @@ async def _run_tool_loop(
             already_run=lookups_run,
             charts_out=read_charts,
             links=realm == "client",
+        )
+        struggle.lookups += sum(
+            not str(message["content"]).startswith(_NOT_RUN) for message in read_messages
         )
         for step in read_steps:
             yield CopilotEvent(step=step)
@@ -3345,17 +3588,33 @@ async def _run_tool_loop(
     # and the loop's own sentences); what the model was told stays with the model.
     # STRIPPED LIKE EVERY OTHER TEXT EVENT: a fill refusal names a field by its label, and
     # the screen wrote the label.
-    yield CopilotEvent(text=strip_invisible(exhausted_text(refusal_reasons, changed=changed)))
-    if attempted_change and not changed and not refusal_reasons:
-        yield CopilotEvent(text=_unchanged_close(refusal_reasons, spoke=True))
+    ended = exhausted_text(refusal_reasons, changed=changed or bool(prepared))
+    yield speech.add(strip_invisible(ended), gap="\n\n")
+    if attempted_change and not changed and not prepared and not refusal_reasons:
+        yield speech.add(_unchanged_close(refusal_reasons, spoke=True))
+    if prepared:
+        for event_out in offer():
+            yield event_out
     # A RUN THAT RAN OUT OF TURNS IS OUR COST, NOT THE CLIENT'S ALLOWANCE: the turns went on
     # our own guards and the model's slips, and the person got no answer for them.
-    yield CopilotEvent(
-        spend=CopilotSpend(usage=_sum_usage(turns), capability=capability, model=model, unused=True)
-    )
+    yield active.spend(unused=not prepared)
 
 
 # --- a question carrying a PDF (D-781) --------------------------------------------------
+
+
+def compat_google_leg(model: str) -> chat.ChatLeg | None:
+    """Another Gemini model on the OpenAI-compatible surface (`ActiveLeg.address`)."""
+    return chat_leg(GOOGLE_PROVIDER, model=model)
+
+
+def _asked_thinking(payload: CopilotAskIn, limits: RunLimits) -> ThinkingLevel:
+    """How hard the Gemini model answering this question is asked to think. Derived here from
+    the question and the kind of run rather than taken from the caller, so no caller can
+    forget it and leave Google's own default in force."""
+    background = limits.mode == "job"
+    tier = model_tiers.route_tier(payload.question, background=background)
+    return model_tiers.tier_thinking(tier, background=background)
 
 
 def native_google_leg(model: str) -> chat.ChatLeg | None:
@@ -3376,15 +3635,17 @@ def native_turn(
     leg: chat.ChatLeg,
     messages: Sequence[chat.ChatMessage],
     tools: Sequence[Mapping[str, object]],
+    thinking: ThinkingLevel | None = None,
 ) -> AsyncIterator[chat.StreamEvent]:
     """`streamed_turn`'s contract on Gemini's native API."""
     return gemini_native.stream(
         leg,
         messages,
-        timeout_s=STREAM_IDLE_S,
+        timeout_s=turn_silence(thinking),
         temperature=answer_temperature(leg),
         tools=tools,
-        max_tokens=MAX_ANSWER_TOKENS,
+        max_tokens=answer_ceiling(thinking),
+        thinking=thinking,
     )
 
 
@@ -3424,31 +3685,33 @@ async def _answer_pdf_turn(
     if native is None or usual is None:
         raise attachments.pdf_unavailable()
 
-    turns: list[chat.ChatOutcome] = []
-    if paid is not None:
-        paid.turns, paid.capability, paid.model = turns, capability, model
+    thinking = _asked_thinking(payload, limits)
+    active = ActiveLeg(
+        leg=native,
+        turn=native_turn,
+        capability=capability,
+        model=model,
+        thinking=thinking,
+        address=native_google_leg,
+        paid=paid,
+        deadline=deadline,
+    )
     streamed = False
-    spent_emitted = False
     try:
         async with asyncio.timeout_at(deadline):
             async for event in _run_tool_loop(
                 payload,
-                capability,
-                leg=native,
-                turn=native_turn,
-                model=model,
+                active,
                 realm=realm,
                 tool_context=tool_context,
                 live=live,
                 principal=principal,
                 seed=seed,
                 ip=ip,
-                turns=turns,
                 limits=limits,
                 attached=attached,
             ):
                 streamed = streamed or event.text is not None or _acted(event)
-                spent_emitted = spent_emitted or event.spend is not None
                 yield event
         await provider_health.note_success("copilot", GOOGLE_PROVIDER)
         return
@@ -3457,71 +3720,62 @@ async def _answer_pdf_turn(
             "copilot_pdf_native_failed",
             extra={
                 **provider_health.failure_fields(failure),
-                "model": model,
+                "model": active.model,
                 "streamed": streamed,
             },
         )
-        await provider_health.note_failure("copilot", GOOGLE_PROVIDER, failure, model=model)
+        await provider_health.note_failure("copilot", GOOGLE_PROVIDER, failure, model=active.model)
         # The paid turns are handed over before anything else, whether or not part of the
         # answer is already on the screen (hard rule 7).
-        if turns and not spent_emitted:
-            yield CopilotEvent(
-                spend=CopilotSpend(
-                    usage=_sum_usage(turns), capability=capability, model=model, unused=True
-                )
-            )
+        if active.owed:
+            yield active.spend(unused=True)
         if streamed:
             raise
 
     text_only = attached.as_text_only()
     if text_only is None or loop.time() + FALLBACK_RESERVE_S >= deadline:
         raise attachments.pdf_unavailable()
-    fallback_turns: list[chat.ChatOutcome] = []
-    if paid is not None:
-        paid.turns, paid.capability, paid.model = fallback_turns, capability, model
+    reading_text = ActiveLeg(
+        leg=usual,
+        turn=streamed_turn,
+        capability=capability,
+        model=model,
+        thinking=thinking,
+        address=compat_google_leg,
+        paid=paid,
+        deadline=deadline,
+    )
     said_note = False
     acted = False
-    fallback_spent = False
     try:
         async with asyncio.timeout_at(deadline):
             async for event in _run_tool_loop(
                 payload,
-                capability,
-                leg=usual,
-                turn=streamed_turn,
-                model=model,
+                reading_text,
                 realm=realm,
                 tool_context=tool_context,
                 live=live,
                 principal=principal,
                 seed=seed,
                 ip=ip,
-                turns=fallback_turns,
                 limits=limits,
                 attached=text_only,
             ):
                 # The sentence goes out with the first thing the answer says, so a fallback
                 # that then fails has not told the person anything untrue.
                 acted = acted or _acted(event)
-                if not said_note and (event.text is not None or event.spend is not None):
+                ended = event.spend is not None and not event.spend.handed_up
+                if not said_note and (event.text is not None or ended):
                     said_note = True
                     yield CopilotEvent(text=attachments.PDF_TEXT_ONLY_NOTE)
-                fallback_spent = fallback_spent or event.spend is not None
                 yield event
     except (httpx.HTTPError, TimeoutError) as failure:
         log.warning(
             "copilot_pdf_text_failed",
-            extra={**provider_health.failure_fields(failure), "model": model},
+            extra={**provider_health.failure_fields(failure), "model": reading_text.model},
         )
-        if fallback_turns and not fallback_spent:
-            yield CopilotEvent(
-                spend=CopilotSpend(
-                    usage=_sum_usage(fallback_turns),
-                    capability=capability,
-                    model=model,
-                    unused=True,
-                )
-            )
+        if reading_text.owed:
+            yield reading_text.spend(unused=True)
         if said_note or acted:
             raise
         raise attachments.pdf_unavailable() from None
@@ -3658,42 +3912,39 @@ async def _answer_stream(
     # the fallback rule is identical: a failure BEFORE the first fragment can retry on Sarvam,
     # one AFTER it cannot, because part of the answer is already on the screen.
     if capability.provider in (AZURE_PROVIDER, GOOGLE_PROVIDER):
-        if capability.provider == GOOGLE_PROVIDER:
-            # `tenant_leg` is not None here: Google only reaches rung 1, which requires a leg —
-            # the tier's since D-694. Its model is the wire model AND the ledger name.
-            model = tenant_leg.model if tenant_leg is not None else None
-            leg, turn = chat_leg(GOOGLE_PROVIDER, model=model), streamed_turn
-        else:
-            model, leg, turn = None, chat_leg(AZURE_PROVIDER, model=None), streamed_turn
+        # `tenant_leg` is not None on Google: that leg only reaches rung 1, which requires one,
+        # the tier's since D-694. Its model is the wire model AND the ledger name.
+        on_google = capability.provider == GOOGLE_PROVIDER
+        model = tenant_leg.model if on_google and tenant_leg is not None else None
+        leg = chat_leg(str(capability.provider), model=model)
         if leg is None:  # pragma: no cover - unreachable via the selector
             raise assist_unavailable(capability)
         streamed_anything = False
-        spent_emitted = False
-        # THE TURNS THIS LEG COMPLETED, HELD OUT HERE SO A FAILURE STILL HAS THEM. See
-        # `_run_tool_loop`: the list is the caller's precisely because the failure path is.
-        turns: list[chat.ChatOutcome] = []
-        if paid is not None:
-            paid.turns, paid.capability, paid.model = turns, capability, model
+        active = ActiveLeg(
+            leg=leg,
+            turn=streamed_turn,
+            capability=capability,
+            model=model,
+            thinking=_asked_thinking(payload, limits) if on_google else None,
+            address=compat_google_leg if on_google else None,
+            paid=paid,
+            deadline=deadline,
+        )
         try:
             async with asyncio.timeout_at(deadline):
                 async for event in _run_tool_loop(
                     payload,
-                    capability,
-                    leg=leg,
-                    turn=turn,
-                    model=model,
+                    active,
                     realm=realm,
                     tool_context=tool_context,
                     live=live,
                     principal=principal,
                     seed=seed,
                     ip=ip,
-                    turns=turns,
                     limits=limits,
                     attached=attached,
                 ):
                     streamed_anything = streamed_anything or event.text is not None or _acted(event)
-                    spent_emitted = spent_emitted or event.spend is not None
                     yield event
             await provider_health.note_success("copilot", str(capability.provider))
             return
@@ -3703,12 +3954,15 @@ async def _answer_stream(
                 extra={
                     **provider_health.failure_fields(failure),
                     "provider": capability.provider,
-                    "model": model or leg.wire_model,
+                    "model": active.model or active.leg.wire_model,
                     "streamed": streamed_anything,
                 },
             )
             await provider_health.note_failure(
-                "copilot", str(capability.provider), failure, model=model or leg.wire_model
+                "copilot",
+                str(capability.provider),
+                failure,
+                model=active.model or active.leg.wire_model,
             )
             # WHAT THE DEAD LEG ALREADY COST (hard rule 7). Emitted only when a turn
             # COMPLETED: `_sum_usage` of an empty list is `None`, which reaches
@@ -3717,12 +3971,8 @@ async def _answer_stream(
             # be counted, and a false alarm for a leg whose very first request never landed.
             # The route appends this to `spends` and meters it under its own `ref`, so the
             # fallback's spend below is a SECOND row rather than a replacement.
-            if turns and not spent_emitted:
-                yield CopilotEvent(
-                    spend=CopilotSpend(
-                        usage=_sum_usage(turns), capability=capability, model=model, unused=True
-                    )
-                )
+            if active.owed:
+                yield active.spend(unused=True)
             if streamed_anything:
                 # Part of the answer is on the screen, or something was already changed, so
                 # no fallback: the standby has no tools and no record of this run, and would

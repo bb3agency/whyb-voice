@@ -983,6 +983,9 @@ def test_the_proposal_event_model_is_the_shape_the_browser_is_told_about() -> No
         "confirm_action",
         # D-893: the plan a set action's card is about.
         "plan_id",
+        # D-1316: whether it may share a card, and the changes that share this one.
+        "own_card",
+        "more",
     }
 
 
