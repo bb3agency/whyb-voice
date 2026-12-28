@@ -183,8 +183,9 @@ def find_screen(named: str) -> Screen | None:
     return None
 
 
-def _may_open(screen: Screen, role: str | None) -> bool:
-    """May this role open this screen? Read off `core/rbac.ROLE_PERMISSIONS`.
+def _may_open(screen: Screen, role: str | None, granted: frozenset[str] = frozenset()) -> bool:
+    """May this role open this screen? Read off `core/rbac.ROLE_PERMISSIONS`, and off what the
+    account's owner switched on for staff (`granted`, `rbac.STAFF_SWITCHES`).
 
     `role is None` — a run nobody named, which production does not produce (`routes.py`
     asserts a role before it composes the viewer) — is refused rather than allowed: an
@@ -197,11 +198,15 @@ def _may_open(screen: Screen, role: str | None) -> bool:
         # the same as "open to any string": an unknown role holds no permissions anywhere
         # else in this product and must not acquire one here.
         return role in ROLE_PERMISSIONS
-    return role_has(role, screen.permission)
+    return screen.permission in granted or role_has(role, screen.permission)
 
 
 def resolve_destination(
-    arguments: str, *, role: str | None, current_route: str
+    arguments: str,
+    *,
+    role: str | None,
+    current_route: str,
+    granted: frozenset[str] = frozenset(),
 ) -> CopilotNavigateEvent:
     """The model's `open_screen` arguments → the frame the browser acts on.
 
@@ -225,7 +230,7 @@ def resolve_destination(
             "there is no screen with that name. Use a name exactly as it is written in the "
             "list of this console's screens"
         )
-    if not _may_open(screen, role):
+    if not _may_open(screen, role, granted):
         raise NavigationRefusedError(
             f"{screen.name} can only be opened by the account owner, so do not open it. Tell "
             "them the screen exists, that it is the owner's, and what they can ask the owner "

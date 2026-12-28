@@ -3250,6 +3250,7 @@ async def _run_tool_loop(
                     # description of a screen. `None` is refused inside `resolve_destination`
                     # rather than defaulted to a role.
                     role=None if tool_context is None else tool_context.role,
+                    granted=frozenset() if tool_context is None else tool_context.granted,
                     # WHERE THEY ARE, which is what makes "you are already there" decidable.
                     # It is the browser's own claim about its address and is used ONLY to
                     # avoid a pointless move — never to authorize one.

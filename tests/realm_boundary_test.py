@@ -370,6 +370,7 @@ def test_the_view_as_ruling_is_exactly_these_permissions() -> None:
             {
                 "agents:write",
                 "leads:write",
+                "calls:place",
                 "leads:dispatch",
                 "org:manage",
                 "kb:write",

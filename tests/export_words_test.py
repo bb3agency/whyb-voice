@@ -77,6 +77,8 @@ def _ts_map(source: str, const: str) -> dict[str, str]:
     word = r"\{ return say\(\"([^\"]+)\"\); \}"
     pairs = re.findall(rf"^  get (\w+)\(\) {word}", body, re.MULTILINE)
     pairs += re.findall(rf"^  (\w+): \{{\s*get label\(\) {word}", body, re.MULTILINE)
+    # A word that waits for its Telugu stands as plain English.
+    pairs += re.findall(r"^  (\w+): \"([^\"]+)\",", body, re.MULTILINE)
     return dict(pairs)
 
 

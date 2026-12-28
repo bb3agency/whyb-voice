@@ -295,7 +295,7 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
             "lead or a call, and see the calls placed this way."
         ),
         aliases=("call one person", "single call", "one call", "call a number", "quick call"),
-        permission="leads:dispatch",
+        permission="calls:place",
     ),
     Screen(
         route="/c/{slug}/leads",

@@ -244,6 +244,9 @@ class Viewer:
     on_screen: str | None
     #: The screens this role may not open, by NAME, in sidebar order. Empty for an owner.
     closed: tuple[str, ...]
+    #: Screens that are the owner's for other staff, and that this person's owner opened to them
+    #: (`rbac.STAFF_SWITCHES`). The directory calls them "Owner only.", being one text for all.
+    opened: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -538,13 +541,17 @@ def render_live(state: LiveState) -> str:
             attributes.append(f"looking_at={xml_attr(viewer.on_screen)}")
         if viewer.closed:
             attributes.append(f"screens_you_cannot_open={xml_attr(', '.join(viewer.closed))}")
+        if viewer.opened:
+            attributes.append(
+                f"screens_the_owner_lets_you_open={xml_attr(', '.join(viewer.opened))}"
+            )
         parts.append(f"<viewer {' '.join(attributes)}/>")
     parts.append("</live>")
     parts.append(LIVE_CLOSE)
     return "\n".join(parts)
 
 
-def viewer_for(*, role: str, route: str) -> Viewer:
+def viewer_for(*, role: str, route: str, granted: frozenset[str] = frozenset()) -> Viewer:
     """The `<viewer>` facts for one request — one place, so the rule is spelled once.
 
     The role is turned into PERMISSIONS here, against `core/rbac.ROLE_PERMISSIONS`, which
@@ -559,11 +566,13 @@ def viewer_for(*, role: str, route: str) -> Viewer:
     whole change exists to remove.
     """
     here = match_route(route)
+    held: frozenset[str] = ROLE_PERMISSIONS.get(role, frozenset())
     return Viewer(
         role=role,
         on_screen=None if here is None else where_is(here),
-        closed=tuple(
-            screen.name for screen in screens_closed_to(ROLE_PERMISSIONS.get(role, frozenset()))
+        closed=tuple(screen.name for screen in screens_closed_to(held | granted)),
+        opened=tuple(
+            screen.name for screen in screens_closed_to(held) if screen.permission in granted
         ),
     )
 

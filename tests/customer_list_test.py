@@ -28,7 +28,9 @@ async def _bring(headers: dict[str, str], *people: tuple[str, str | None]) -> An
         )
 
 
-async def test_the_agent_knows_a_regular_by_name_and_no_count_of_leads_moves() -> None:
+async def test_the_agent_knows_a_regular_by_name_and_no_count_of_leads_moves(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     tenant_id, agent, _slug, headers = await _dialable_tenant()
     ravi, walk_in, gone, held = (_fresh_phone() for _ in range(4))
     async with _client() as client:
@@ -42,7 +44,11 @@ async def test_the_agent_knows_a_regular_by_name_and_no_count_of_leads_moves() -
             text("UPDATE leads SET deleted_at = now(), name = NULL WHERE phone_e164 = :p"),
             {"p": gone},
         )
-        await session.execute(text("DELETE FROM outbox_messages"))
+
+    async def told(*_args: object, **_kwargs: object) -> int:
+        raise AssertionError("their CRM, where the file most often came from, is told nothing")
+
+    monkeypatch.setattr("apps.api.integrations.service.enqueue_events", told)
     answer = await _bring(
         headers,
         (ravi[3:], "Ravi  Kumar"),
@@ -66,8 +72,6 @@ async def test_the_agent_knows_a_regular_by_name_and_no_count_of_leads_moves() -
         assert rows[held][:2] == ("Sita", "manual")
         assert rows[gone][0] is None and rows[gone][3] is True
         assert await session.scalar(text(f"SELECT count(*) FROM {BECAME_LEADS_SQL} AS bl")) == 0
-        # Their CRM, where the file most often came from, is not told of new leads.
-        assert await session.scalar(text("SELECT count(*) FROM outbox_messages")) == 0
         known = await caller_variables(session, agent_id=agent, phone_e164=ravi, recall=False)
     assert known["name"] == "Ravi Kumar" and known["first_name"] == "Ravi"
     # The same file again changes nothing.

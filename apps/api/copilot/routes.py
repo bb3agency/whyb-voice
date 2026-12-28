@@ -461,7 +461,8 @@ async def ask_copilot(
     #     reason `tenant_id` is: `requires("copilot:use")` resolved a role to check it.
     assert principal.role is not None
     live = await live_state_block(
-        tenant_id, viewer_for(role=principal.role, route=payload.screen.route)
+        tenant_id,
+        viewer_for(role=principal.role, route=payload.screen.route, granted=principal.granted),
     )
     # MEMORY REACHES THE MODEL AS A `fact`, WHICH IS THE SEAM AND NOT A SHORTCUT.
     # `facts` is already defined as "read-only context the browser volunteers" and
@@ -819,6 +820,7 @@ async def ask_copilot(
             tool_context=service.ToolContext(
                 tenant_id=tenant_id,
                 role=principal.role,
+                granted=principal.granted,
                 # The gate above refused an account that has not turned Pip on.
                 unmasked=Unmasked(actor=principal, ip=client_request_ip(request)),
                 user_id=principal.client_user_id,

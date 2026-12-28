@@ -64,11 +64,11 @@ def _tomorrow(hour: int) -> datetime:
 
 def test_each_action_has_its_buttons_tier_permission_and_area() -> None:
     expected = {
-        "call_back": ("confirm", "leads:dispatch", "calls"),
+        "call_back": ("confirm", "calls:place", "calls"),
         "call_follow_up_set": ("immediate", "leads:write", "calls"),
         "call_translate": ("confirm", "org:manage", "calls"),
         "lead_whatsapp_send": ("confirm", "leads:dispatch", "calls"),
-        "callbacks_change_bulk": ("confirm", "leads:dispatch", "callbacks"),
+        "callbacks_change_bulk": ("confirm", "calls:place", "callbacks"),
     }
     assert {tool.name for tool in call_actions.CALL_ACTIONS} == set(expected)
     for tool in call_actions.CALL_ACTIONS:

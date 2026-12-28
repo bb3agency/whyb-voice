@@ -288,9 +288,14 @@ def find_admin_screen(named: str) -> AdminScreen | None:
 
 
 def resolve_admin_destination(
-    arguments: str, *, role: str | None, current_route: str
+    arguments: str,
+    *,
+    role: str | None,
+    current_route: str,
+    granted: frozenset[str] = frozenset(),
 ) -> CopilotNavigateEvent:
-    """`navigation.resolve_destination`'s three refusals, over the admin inventory."""
+    """`navigation.resolve_destination`'s three refusals, over the admin inventory. `granted` is a
+    client's staff switch, so it opens nothing here."""
     try:
         parsed = json.loads(arguments or "{}")
     except json.JSONDecodeError as exc:

@@ -51,7 +51,7 @@ from __future__ import annotations
 import json
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any, Final, Literal, cast, get_args
 from uuid import UUID
@@ -142,6 +142,8 @@ class ToolContext:
     #: to some default tenant, which is the one failure mode this Optional could have.
     tenant_id: UUID | None
     role: str | None
+    #: What the account's owner switched on for staff (`Principal.granted`).
+    granted: frozenset[str] = field(default=frozenset(), kw_only=True)
     #: Set when results may reach the model unmasked (D-788); None keeps every result
     #: redacted. It carries who is reading because an unmasked transcript read writes an
     #: audit row naming them.

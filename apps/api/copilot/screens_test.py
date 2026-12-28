@@ -245,7 +245,7 @@ def test_the_screens_shut_to_staff_are_the_ones_rbac_shuts() -> None:
     staff = screens_module.screens_closed_to(ROLE_PERMISSIONS["staff"])
     # Usage, Spend and Invoice are tabs inside a screen staff can open rather than screens of
     # their own (D-525); the owner's figures still refuse, per TAB, inside `billing/page.tsx`.
-    # AI usage and Make a call (`leads:dispatch`) refuse at the door.
+    # AI usage and Make a call (`calls:place`) refuse at the door.
     assert [screen.name for screen in staff] == ["Make a call", "AI usage"]
     assert screens_module.screens_closed_to(ROLE_PERMISSIONS["owner"]) == ()
     # The wallet is the one billing-shaped screen staff CAN open (`wallet:read`, 2 Sep
@@ -414,10 +414,24 @@ def test_a_staff_member_is_named_the_screens_they_cannot_open() -> None:
     staff = _render(context.viewer_for(role="staff", route="/c/acme/billing"))
     # Usage, Spend and Invoice are tabs of a screen staff
     # can open now (D-525), and their figures refuse inside it. AI usage and Make a call
-    # (`leads:dispatch`) are shut at the door.
+    # (`calls:place`) are shut at the door.
     assert 'screens_you_cannot_open="Make a call, AI usage"' in staff
     owner = _render(context.viewer_for(role="owner", route="/c/acme/billing"))
     assert "screens_you_cannot_open" not in owner
+
+
+def test_staff_whose_owner_lets_them_call_are_told_the_screen_is_open() -> None:
+    """D-1305. The directory says "Owner only." for everybody, so the person's own line says
+    otherwise, and Pip may take them there."""
+    granted = frozenset({"calls:place"})
+    told = _render(context.viewer_for(role="staff", route="/c/acme/billing", granted=granted))
+    assert 'screens_you_cannot_open="AI usage"' in told
+    assert 'screens_the_owner_lets_you_open="Make a call"' in told
+    ask, here = '{"screen": "Make a call"}', "/c/acme/billing"
+    opened = navigation.resolve_destination(ask, role="staff", current_route=here, granted=granted)
+    assert opened.screen == "Make a call"
+    with pytest.raises(navigation.NavigationRefusedError):
+        navigation.resolve_destination(ask, role="staff", current_route=here)
 
 
 def test_no_viewer_renders_no_element() -> None:
