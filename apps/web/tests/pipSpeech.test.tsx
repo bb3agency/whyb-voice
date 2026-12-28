@@ -315,7 +315,7 @@ describe("speaking to Pip", () => {
     await tick(1000);
     expect(screen.getAllByRole("status").some((line) => line.textContent?.startsWith("Listening."))).toBe(true);
     vi.useRealTimers();
-    await expectNoA11yViolations(view.container);
+    await expectNoA11yViolations(view.container, "Pip listening");
     vi.useFakeTimers();
   });
 });

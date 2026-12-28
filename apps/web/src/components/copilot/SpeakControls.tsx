@@ -17,6 +17,10 @@ import type { Speech } from "./useSpeech";
 /** Three bars that follow the voice, the middle one furthest. */
 const BARS = [0.6, 1, 0.75] as const;
 
+/** The same button while the microphone is on, in the red a recording has elsewhere. */
+const RECORDING_BUTTON =
+  "press inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-danger-soft text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger touch:h-11 touch:w-11";
+
 function clock(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
@@ -76,9 +80,11 @@ export function SpeakButton({ speech, onTypeInstead }: { speech: Speech; onTypeI
         aria-disabled={away || undefined}
         aria-label={on ? "Stop listening" : "Speak"}
         title={on ? undefined : "Speak in Telugu, Hindi, English or a mix"}
-        className={`${QUIET_ICON_BUTTON} press aria-disabled:cursor-default aria-disabled:text-ink-faint aria-disabled:hover:bg-transparent ${
-          on ? "bg-danger-soft text-danger hover:bg-danger-soft hover:text-danger" : ""
-        }`}
+        className={
+          on
+            ? RECORDING_BUTTON
+            : `${QUIET_ICON_BUTTON} press aria-disabled:cursor-default aria-disabled:text-ink-faint aria-disabled:hover:bg-transparent`
+        }
       >
         {on ? <Square aria-hidden className="h-3.5 w-3.5 fill-current" /> : <Mic aria-hidden className="h-4 w-4" />}
       </button>
@@ -101,14 +107,14 @@ export function SpeakProblem({ speech }: { speech: Speech }) {
         <div role="alert" className="flex flex-wrap items-center gap-x-1 px-1 pt-1 text-meta text-danger">
           <p className="min-w-0">{words}</p>
           {microphone.error === null && problem?.again === true ? (
-            <>
+            <span className="-ml-2 flex">
               <button type="button" onClick={speech.again} className={TEXT_ACTION_SM}>
                 Try again
               </button>
               <button type="button" onClick={speech.drop} className={TEXT_ACTION_SM}>
                 Leave it out
               </button>
-            </>
+            </span>
           ) : null}
         </div>
       ) : note !== null ? (

@@ -48,7 +48,7 @@ const SAY_SILENT_AFTER_S = 4;
 const BITS_PER_SECOND = 32_000;
 
 const NOTHING_HEARD: SpeechProblem = {
-  say: "We did not hear any words. Check your microphone, or hold the phone closer, then speak again.",
+  say: "We did not hear any words. Check your microphone, or speak closer to it, then try again.",
   again: false,
   goOn: false,
 };
@@ -153,9 +153,10 @@ export function useSpeech({
     // stood in. Only in a box that has the focus, because on an iPhone this alone can give it.
     const back = caret.current;
     caret.current = null;
-    if (back !== null && box.current !== null && document.activeElement === box.current) {
-      box.current.setSelectionRange(back.from, back.to);
-    }
+    if (back === null || box.current === null) return;
+    // Words added at the end of a long question are the ones to read.
+    if (place.current === value.length) box.current.scrollTop = box.current.scrollHeight;
+    if (document.activeElement === box.current) box.current.setSelectionRange(back.from, back.to);
   }, [value, box]);
   useEffect(() => {
     if (box.current !== null && document.activeElement === box.current) touched.current = true;

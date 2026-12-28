@@ -2167,6 +2167,8 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "assistant",
         "Assistant: our staff can speak to it",
         "A microphone in Pip's box on this console.",
+        details="Do not say a caller's name or number to it until the sub-processor page lists "
+        "this use.",
     ),
     "copilot_voice_daily_clips": _m(
         "language-models",

@@ -1138,7 +1138,9 @@ export function CopilotPanel({
           // visible hint under it was one more line for an owner to read.
           aria-describedby={questionChars >= QUESTION_COUNT_FROM ? `${keysId} ${lengthId}` : keysId}
           aria-invalid={overBy > 0 || undefined}
-          className="block w-full resize-none bg-transparent px-1 py-1 text-body text-ink placeholder:text-ink-faint focus:outline-none"
+          // Two lines, and more as the words need them where the browser can: what was spoken is long,
+          // and is read before it is sent.
+          className="block field-sizing-content max-h-[min(12rem,30dvh)] min-h-[calc(2lh+0.5rem)] w-full resize-none bg-transparent px-1 py-1 text-body text-ink placeholder:text-ink-faint focus:outline-none"
         />
         {questionChars >= QUESTION_COUNT_FROM && (
           <p

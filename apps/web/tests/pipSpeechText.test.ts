@@ -75,7 +75,7 @@ describe("what a failure says", () => {
     new ApiProblem(status, { type: `https://whybvoice.com/problems/${code}`, detail: "What it is.", remediation: "What to do.", retryable });
 
   it("offers the same recording again only where that can help", () => {
-    expect(speechProblem(refusal("copilot_speech_busy", 503, true))).toEqual({ say: "What it is. What to do.", again: true, goOn: true });
+    expect(speechProblem(refusal("copilot_speech_busy", 503, true))).toEqual({ say: "What it is.", again: true, goOn: true });
     expect(speechProblem(refusal("copilot_speech_unreadable", 422, false))).toMatchObject({ again: false, goOn: true });
     expect(speechProblem(refusal("copilot_speech_daily_limit", 429, false))).toMatchObject({ again: false, goOn: false });
   });

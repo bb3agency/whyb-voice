@@ -104,7 +104,8 @@ export interface SpeechProblem {
 export function speechProblem(error: unknown): SpeechProblem {
   if (error instanceof ApiProblem && error.status !== 0) {
     return {
-      say: [error.message, error.remediation].filter(Boolean).join(" "),
+      // What to do about one worth sending again stands beside it as a button.
+      say: [error.message, error.retryable ? null : error.remediation].filter(Boolean).join(" "),
       again: error.retryable,
       // Every other refusal is about the account or the day, and the next piece would meet it too.
       goOn: error.retryable || error.code === "copilot_speech_unreadable",

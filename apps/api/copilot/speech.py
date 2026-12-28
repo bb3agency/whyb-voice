@@ -146,8 +146,8 @@ def _busy() -> ProblemError:
     return ProblemError(
         kind="transient",
         code="copilot_speech_busy",
-        title="We could not turn that into words",
-        detail="What you said is still here.",
+        title="That was not written down",
+        detail="We could not turn that into words. What you said is still here.",
         remediation="Try again, or type it.",
     )
 

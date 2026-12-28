@@ -114,8 +114,10 @@ def test_a_clients_microphone_is_off_and_our_own_is_on_until_somebody_changes_it
 async def test_a_console_without_a_microphone_refuses_the_sound(
     ear: Ear, monkeypatch: pytest.MonkeyPatch, why: str
 ) -> None:
-    changed = ("copilot_voice_clients", False) if why == "the switch" else ("sarvam_api_key", None)
-    monkeypatch.setattr(get_settings(), *changed, raising=False)
+    if why == "the switch":
+        monkeypatch.setattr(get_settings(), "copilot_voice_clients", False, raising=False)
+    else:
+        monkeypatch.setattr(get_settings(), "sarvam_api_key", None, raising=False)
     _, slug, token = await _make_tenant()
     response = await _say(token, slug)
     assert (response.status_code, _code(response)) == (503, "copilot_speech_off")
