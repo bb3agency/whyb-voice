@@ -105,7 +105,7 @@ describe("Client requests", () => {
     const list = await screen.findByRole("list", { name: "What clients asked us for" });
     const rows = within(list).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
-    expect(rows[0]?.textContent).toContain("5 calls at once (has 2)");
+    expect(rows[0]?.textContent).toContain("5 calls at once (had 2)");
     expect(screen.getByRole("link", { name: "Answer Sunrise Clinic: more calls at once" })).toBeTruthy();
   });
 

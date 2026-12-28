@@ -447,7 +447,6 @@ async def test_raising_call_lines_through_the_assistant_answers_the_request() ->
     """A7-19: the raise takes the panel's confirmation and closes the open request."""
     token = await _make_admin(role="operator")
     tenant_id, _slug, _client_token = await _make_tenant()
-    await _asking_for_lines(tenant_id)
     from apps.api.tenancy.call_lines import read_call_lines
 
     async with tenant_session(tenant_id) as session:
@@ -459,6 +458,7 @@ async def test_raising_call_lines_through_the_assistant_answers_the_request() ->
             principal=_admin(token, "operator"),
             viewing_tenant_id=tenant_id,
         )
+    await _asking_for_lines(tenant_id)
     proposal = await admin_actions.plan_admin_action(
         "admin_call_lines_raise",
         json.dumps({"call_lines": before + 1}),
@@ -482,6 +482,29 @@ async def test_raising_call_lines_through_the_assistant_answers_the_request() ->
         ).scalar_one()
     assert after == before + 1
     assert answered == 1
+
+
+async def test_the_number_a_client_already_has_answers_what_it_asked_when_it_had_fewer() -> None:
+    """The default may rise past the number asked for while the request waits."""
+    from apps.api.tenancy.call_line_requests import open_request_for
+    from apps.api.tenancy.call_lines import read_call_lines
+
+    token = await _make_admin(role="operator")
+    tenant_id, _slug, _client_token = await _make_tenant()
+    await _asking_for_lines(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        now = (await read_call_lines(session, tenant_id=tenant_id)).lines
+        asked = await open_request_for(session, tenant_id=tenant_id)
+    assert asked is not None and asked.lines_at_request < now
+    proposal = await admin_actions.plan_admin_action(
+        "admin_call_lines_raise",
+        json.dumps({"call_lines": now}),
+        principal=_admin(token, "operator"),
+        viewing_tenant_id=tenant_id,
+    )
+    assert (await _confirm(token, proposal, role="operator")).applied is True
+    async with tenant_session(tenant_id) as session:
+        assert await open_request_for(session, tenant_id=tenant_id) is None
 
 
 async def test_a_change_the_clients_session_committed_keeps_its_token_spent(

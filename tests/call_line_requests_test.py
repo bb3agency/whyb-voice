@@ -260,6 +260,38 @@ async def test_a_raise_closes_the_request_and_the_clients_bell_says_so() -> None
     assert all(r["tenant_id"] != str(tenant_id) for r in listed.json())
 
 
+async def test_saving_the_number_the_client_already_has_answers_what_it_asked_when_it_had_fewer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The default rose to the number asked for while the request waited, so the save moved nothing
+    and the request stood under To review for good."""
+    tenant_id, _agent, owner = await _tenant()
+    operator = await _operator()
+    path = f"/v1/admin/organizations/{tenant_id}/call-lines"
+    headers = {**operator, "X-Confirm-Action": call_lines_confirmation(tenant_id)}
+    async with _client() as client:
+        await client.post(ASK, headers=owner, json={"wanted": 5})
+        kept = await client.put(path, headers=headers, json={"call_lines": 2})
+        assert kept.json()["open_request"] is not None, "what it had is no answer"
+        monkeypatch.setattr(get_settings(), "client_lines_most", 5)
+        cleared = await client.put(path, headers=headers, json={"call_lines": None})
+        assert cleared.json()["call_lines"] == 5 and cleared.json()["open_request"] is None
+
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text(
+                    "INSERT INTO call_line_requests (id, tenant_id, status, lines_at_request, "
+                    "wanted_lines, created_at, updated_at) "
+                    "VALUES (:id, :t, 'open', 2, 5, now(), now())"
+                ),
+                {"id": uuid.uuid4(), "t": tenant_id},
+            )
+        saved = await client.put(path, headers=headers, json={"call_lines": 5})
+        assert saved.json()["call_lines"] == 5 and saved.json()["open_request"] is None
+        listed = await client.get("/v1/admin/call-line-requests", headers=operator)
+    assert all(r["tenant_id"] != str(tenant_id) for r in listed.json())
+
+
 async def test_the_operators_list_is_one_scan_that_widens_nothing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

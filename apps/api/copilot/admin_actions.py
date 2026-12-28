@@ -411,11 +411,13 @@ async def _plan_call_lines_raise(
     tenant_id = _viewing(actor)
     name = await _client_name(session, tenant_id)
     state = await read_call_lines(session, tenant_id=tenant_id)
-    if parsed.call_lines <= state.lines:
+    asked = await requests_.open_request_for(session, tenant_id=tenant_id)
+    # The number it has already answers a client that had fewer when it asked.
+    answers = parsed.call_lines == state.lines and asked and asked.lines_at_request < state.lines
+    if parsed.call_lines <= state.lines and not answers:
         raise WriteRefusedError(
             f"{name} already has {state.lines} calls at once; raising means a larger number"
         )
-    asked = await requests_.open_request_for(session, tenant_id=tenant_id)
     return Plan(
         object_id=str(tenant_id),
         title="Raise this client's calls at once",
@@ -449,7 +451,7 @@ async def _execute_call_lines_raise(
         admin_id=actor.admin_user_id,
     )
     return Executed(
-        applied=moved,
+        applied=moved or closed is not None,
         detail=(
             f"The client now has {state.lines} calls at once"
             + ("; their request is answered." if closed is not None else ".")

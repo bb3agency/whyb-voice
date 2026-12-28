@@ -365,7 +365,7 @@ function AttentionBell() {
           : queue.href === null && lineRequests.data && lineRequests.data.length > 0
           ? lineRequests.data.map((ask) => ({
               id: `call-lines:${ask.tenant_id}`,
-              title: `${ask.name} wants ${ask.wanted_lines ?? "more"} call ${ask.wanted_lines === 1 ? "line" : "lines"} (has ${ask.lines_at_request})`,
+              title: `${ask.name} wants ${ask.wanted_lines ?? "more"} call ${ask.wanted_lines === 1 ? "line" : "lines"} (had ${ask.lines_at_request})`,
               href: callLinesPagePath(ask.tenant_id),
               tone: isLate(ask.created_at) ? "danger" : "warn",
               at: ask.created_at,

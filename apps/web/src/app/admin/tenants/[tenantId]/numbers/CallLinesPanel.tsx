@@ -8,7 +8,7 @@
  * read offers no control, so an operator never saves over a value they could not see.
  *
  * When the client has asked for more, the request sits beside the control: who asked, how
- * many, their note. Saving a higher number answers it. Decline closes it with a reason the client reads.
+ * many, their note. Saving more than they had when they asked answers it. Decline closes it with a reason the client reads.
  * The account-wide ceiling sits beside the limit, so a grant past it is visible. The console bell and the operators'
  * email link here with `?focus=call-lines`, which opens the control at the number asked for.
  */
@@ -106,7 +106,7 @@ export function CallLinesPanel({ tenantId, canWrite }: { tenantId: string; canWr
             {asked && (
               <NoticeBox
                 tone="info"
-                title={`Asked for ${asked.wanted_lines ?? "more"} (has ${asked.lines_at_request})`}
+                title={`Asked for ${asked.wanted_lines ?? "more"} (had ${asked.lines_at_request})`}
                 role="status"
                 action={
                   canWrite ? (
@@ -118,7 +118,7 @@ export function CallLinesPanel({ tenantId, canWrite }: { tenantId: string; canWr
               >
                 {asked.requested_by ?? "Someone at the account"}, {formatIST(asked.created_at)}.
                 {asked.note ? ` “${asked.note}”` : ""}
-                <span className="mt-1 block">Saving a higher number answers it.</span>
+                <span className="mt-1 block">Saving more than {asked.lines_at_request} answers it.</span>
               </NoticeBox>
             )}
             <SettingRows>

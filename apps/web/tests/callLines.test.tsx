@@ -138,7 +138,7 @@ describe("calls at once", () => {
       [PATH]: lines({ open_request: ASKED }),
       [`PUT ${PATH}`]: lines({ call_lines: 4, call_lines_chosen: 4, source: "organization" }),
     });
-    await screen.findByText("Asked for 4 (has 2)");
+    await screen.findByText("Asked for 4 (had 2)");
     expect(screen.getByText(/Asha.*“Festival rush”/)).toBeTruthy();
     const box = await screen.findByRole("spinbutton", { name: "Calls at once" });
     expect((box as HTMLInputElement).value).toBe("4");
@@ -147,7 +147,7 @@ describe("calls at once", () => {
     });
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     expect(JSON.parse(calls.find((c) => c.method === "PUT")?.body ?? "{}")).toEqual({ call_lines: 4 });
-    await waitFor(() => expect(screen.queryByText("Asked for 4 (has 2)")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Asked for 4 (had 2)")).toBeNull());
   });
 
   it("declines with a reason the client will read", async () => {

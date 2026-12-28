@@ -5,7 +5,7 @@ gets a request rather than a control. The lifecycle follows the quota-increase s
 platforms use (AWS Service Quotas: a request object that is PENDING until APPROVED or DENIED;
 Slack app requests: every reviewer is told, and the reviewer acts from the message):
 
-    open ──(an operator raises the lines above what the client had)──▶ done
+    open ──(an operator saves a number above what the client had)────▶ done
          └─(an operator declines, with a reason the client reads)────▶ declined
 
 * **One open request per client**, held by the unique partial index
@@ -18,8 +18,8 @@ Slack app requests: every reviewer is told, and the reviewer acts from the messa
 * **The client is told on its bell** from the resolved row itself
   (`notifications/service.feed`), not from a copy, for `NOTICE_DAYS`.
 * **Closing follows the cap.** `call_lines.set_call_lines` calls `close_on_raise` in the
-  transaction that moved the number, which is when the dial gate starts allowing it. A raise
-  to any number above what the client had counts, because an operator who grants 3 of the 5
+  transaction that saved the number, which is when the dial gate starts allowing it. Any number
+  above what the client had when it asked counts, because an operator who grants 3 of the 5
   asked for has answered the request.
 """
 

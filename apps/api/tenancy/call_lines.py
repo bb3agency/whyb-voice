@@ -112,9 +112,10 @@ def refuse_call_lines_out_of_range(lines: int | None) -> None:
 async def set_call_lines(
     session: AsyncSession, *, tenant_id: UUID, lines: int | None, admin_id: UUID | None = None
 ) -> tuple[CallLines, bool, LineRequest | None]:
-    """Set the client's calls at once (None: WHYB Voice's default). A raise above what the
-    client had when it asked closes its open request in this transaction. Answers the state,
-    whether it moved, and the request it closed."""
+    """Set the client's calls at once (None: WHYB Voice's default). A number above what the
+    client had when it asked closes its open request in this transaction, whether or not it moves
+    today's: the default may have risen since the client asked. Answers the state, whether it
+    moved, and the request it closed."""
     refuse_call_lines_out_of_range(lines)
     row = (
         await session.execute(
@@ -127,7 +128,6 @@ async def set_call_lines(
     ).first()
     if row is None:
         raise ProblemError.not_found("Business")
-    before = await read_call_lines(session, tenant_id=tenant_id)
     moved = row[0] != lines
     if moved:
         await session.execute(
@@ -135,11 +135,9 @@ async def set_call_lines(
             {"n": lines, "tid": tenant_id},
         )
     after = await read_call_lines(session, tenant_id=tenant_id)
-    closed = None
-    if after.lines != before.lines:
-        closed = await close_on_raise(
-            session, tenant_id=tenant_id, lines_in_force=after.lines, admin_id=admin_id
-        )
+    closed = await close_on_raise(
+        session, tenant_id=tenant_id, lines_in_force=after.lines, admin_id=admin_id
+    )
     log.info(
         "call_lines_set",
         extra={

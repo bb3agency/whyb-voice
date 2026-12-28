@@ -181,7 +181,7 @@ describe("the admin shell's bell (held accounts and identity checks)", () => {
 
     const button = await screen.findByLabelText("Waiting on us: 1");
     act(() => button.click());
-    const row = await screen.findByText("Sri Estates wants 4 call lines (has 2)");
+    const row = await screen.findByText("Sri Estates wants 4 call lines (had 2)");
     expect(row.closest("a")?.getAttribute("href")).toBe("/admin/tenants/t7/numbers?focus=call-lines");
   });
 
@@ -204,9 +204,9 @@ describe("the admin shell's bell (held accounts and identity checks)", () => {
     const button = await screen.findByLabelText("Waiting on us: 2");
     act(() => button.click());
     const dot = (text: string) => screen.getByText(text).closest("a")?.querySelector("[aria-hidden]")?.className ?? "";
-    await screen.findByText("Sri Estates wants 4 call lines (has 2)");
-    expect(dot("Sri Estates wants 4 call lines (has 2)")).toContain("bg-warn");
-    expect(dot("Kiran Stores wants 3 call lines (has 1)")).toContain("bg-danger");
+    await screen.findByText("Sri Estates wants 4 call lines (had 2)");
+    expect(dot("Sri Estates wants 4 call lines (had 2)")).toContain("bg-warn");
+    expect(dot("Kiran Stores wants 3 call lines (had 1)")).toContain("bg-danger");
   });
 
   it("never asks for identity checks an operator may not review", async () => {

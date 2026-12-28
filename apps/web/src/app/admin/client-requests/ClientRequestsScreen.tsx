@@ -170,7 +170,7 @@ function MoreCallsRow({ request, now }: { request: OpenCallLineRequest; now: num
       }
       about={
         <span className="text-ink">
-          {request.wanted_lines ? `${request.wanted_lines} calls at once` : "More calls at once"} (has {request.lines_at_request})
+          {request.wanted_lines ? `${request.wanted_lines} calls at once` : "More calls at once"} (had {request.lines_at_request})
         </span>
       }
       state={<Waited since={request.created_at} now={now} />}
