@@ -1,5 +1,5 @@
-"""The language an account's own screens are in: nobody's until the flag is on for the account,
-then the owner's choice, with the notes on calls going along (D-1221)."""
+"""The language an account's own screens are in: English until its owner chooses (D-1293), with the
+notes on calls going along (D-1221), and no choice where an operator took it away."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ pytestmark = [pytest.mark.rls]
 PATH = "/v1/organization/app-language"
 
 
-async def _open_for(tenant_id: uuid.UUID) -> None:
+async def _closed_for(tenant_id: uuid.UUID) -> None:
     admin_id = uuid7()
     async with untenanted_session() as session:
         await session.execute(
@@ -33,8 +33,8 @@ async def _open_for(tenant_id: uuid.UUID) -> None:
             session,
             tenant_id=tenant_id,
             flag="app_in_telugu",
-            enabled=True,
-            reason="Reading the Telugu screens before anybody else does",
+            enabled=False,
+            reason="They asked for English only",
             set_by_admin_id=admin_id,
         )
 
@@ -46,6 +46,7 @@ async def _notes(tenant_id: uuid.UUID) -> str:
 
 async def test_an_account_has_no_choice_and_reads_english_while_the_flag_is_off() -> None:
     tenant_id, _agent, _slug, headers = await _dialable_tenant()
+    await _closed_for(tenant_id)
     async with _client() as client:
         me = await client.get("/v1/me", headers=headers)
         assert me.json()["organization"]["app_language"] is None
@@ -62,7 +63,6 @@ async def test_an_account_has_no_choice_and_reads_english_while_the_flag_is_off(
 
 async def test_the_owner_chooses_and_the_notes_go_along() -> None:
     tenant_id, _agent, slug, headers = await _dialable_tenant()
-    await _open_for(tenant_id)
     async with _client() as client:
         me = await client.get("/v1/me", headers=headers)
         assert me.json()["organization"]["app_language"] == "en-IN", "nobody gets Telugu unasked"
@@ -99,7 +99,6 @@ async def test_the_owner_chooses_and_the_notes_go_along() -> None:
 
 async def test_notes_the_owner_put_in_a_third_language_stay_there() -> None:
     tenant_id, _agent, _slug, headers = await _dialable_tenant()
-    await _open_for(tenant_id)
     async with tenant_session(tenant_id) as session:
         await note_language.write_language(session, tenant_id, language="hi-IN")
     async with _client() as client:
@@ -108,10 +107,8 @@ async def test_notes_the_owner_put_in_a_third_language_stay_there() -> None:
 
 
 async def test_one_accounts_choice_is_not_another_accounts() -> None:
-    mine, _agent, _slug, headers = await _dialable_tenant()
-    theirs, _agent2, _slug2, their_headers = await _dialable_tenant()
-    await _open_for(mine)
-    await _open_for(theirs)
+    _mine, _agent, _slug, headers = await _dialable_tenant()
+    _theirs, _agent2, _slug2, their_headers = await _dialable_tenant()
     async with _client() as client:
         await client.put(PATH, headers=headers, json={"language": "te-IN"})
         me = await client.get("/v1/me", headers=their_headers)

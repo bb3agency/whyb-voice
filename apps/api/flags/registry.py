@@ -143,10 +143,10 @@ FLAGS: Final[dict[str, FlagSpec]] = {
     "app_in_telugu": FlagSpec(
         description=(
             "Let this client's owner choose Telugu for the app, on Settings. Until they choose "
-            "it, nothing changes. Turn it on for our own account to read the Telugu screens; "
-            "for a client, only once the founder has approved the words."
+            "it, nothing changes. Turned off, the client's screens are English again, whatever "
+            "the owner chose."
         ),
-        default=False,
+        default=True,
         consumed_by="apps.api.tenancy.app_language",
     ),
     "call_timing_breakdown": FlagSpec(

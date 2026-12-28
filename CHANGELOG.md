@@ -8,6 +8,9 @@ and rises by itself with every release (`apps/web/next.config.ts`). Dates are IS
 
 Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 
+- **The app can be read in Telugu.** An owner chooses it on Settings, under App language: the Dashboard,
+  Calls, Leads, Needs attention and Billing, with the menu and the buttons round every page. The other
+  pages are still in English. Nobody's screens change unasked, and callers hear no difference (D-1293).
 - **The console says it in fewer words.** The menu has 12 entries in place of 34, and the pages that
   belong together stand as tabs over one page: Call-backs and Make a call beside Calls, Follow-ups
   beside Leads, Improve and Practice calls beside Performance, Business details beside Knowledge.
