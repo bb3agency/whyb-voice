@@ -8497,6 +8497,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/campaigns/{campaign_id}/contacts/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move people nobody has called yet to another campaign */
+        post: operations["move_people_v1_campaigns__campaign_id__contacts_move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/contacts/people.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download the campaign's people — full phone numbers, owner-only, audit-logged */
+        post: operations["download_people_v1_campaigns__campaign_id__contacts_people_csv_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/contacts/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take people nobody has called yet off the campaign */
+        post: operations["remove_people_v1_campaigns__campaign_id__contacts_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/contacts/{contact_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Correct one person on the campaign: name and details, and the number before a call */
+        patch: operations["correct_person_v1_campaigns__campaign_id__contacts__contact_id__patch"];
+        trace?: never;
+    };
     "/v1/campaigns/{campaign_id}/cost-estimate": {
         parameters: {
             query?: never;
@@ -8830,6 +8898,173 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The raw lists of people given to this campaign, newest first */
+        get: operations["campaign_lists_v1_campaigns__campaign_id__lists_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/lists/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a list as a file: Excel, CSV, PDF, Word or text, or the photos of one register
+         * @description Stored, and read in the background; the list says `reading` until its people are ready to
+         *     check. The file is deleted once it has been read.
+         */
+        post: operations["add_files_v1_campaigns__campaign_id__lists_files_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/lists/google-sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a list from a Google spreadsheet the owner picked, every tab of it
+         * @description Read once, as a file is: a later change in the sheet does not follow. The connection is the
+         *     owner's own, which is why this asks for more than the other ways in.
+         */
+        post: operations["sheet_list_v1_campaigns__campaign_id__lists_google_sheet_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/lists/leads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a list made of the account's own leads
+         * @description Their names and numbers, checked as any list is. What a lead already told us reaches the
+         *     call by itself (`contact_details.lead_details`).
+         */
+        post: operations["leads_list_v1_campaigns__campaign_id__lists_leads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/lists/paste": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a list as pasted text: rows from a sheet, a message, or names and numbers */
+        post: operations["paste_list_v1_campaigns__campaign_id__lists_paste_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/lists/{list_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One list's rows: ready to add, to put right, or left out and why */
+        get: operations["list_page_v1_campaigns__campaign_id__lists__list_id__get"];
+        put?: never;
+        post?: never;
+        /** Remove a list, and with `people` everybody from it who has not been called */
+        delete: operations["remove_list_v1_campaigns__campaign_id__lists__list_id__delete"];
+        options?: never;
+        head?: never;
+        /** Rename a list, or say what its columns hold; every row is checked again */
+        patch: operations["change_list_v1_campaigns__campaign_id__lists__list_id__patch"];
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/lists/{list_id}/add": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add everybody ready on a list to the campaign; the rest stay to be put right */
+        post: operations["add_list_v1_campaigns__campaign_id__lists__list_id__add_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/lists/{list_id}/clean.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download a list as it was cleaned — full phone numbers, owner-only, audit-logged */
+        post: operations["download_clean_list_v1_campaigns__campaign_id__lists__list_id__clean_csv_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/lists/{list_id}/rows/{row_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Put one row right: its number, name or details, or leave the person out */
+        patch: operations["fix_list_row_v1_campaigns__campaign_id__lists__list_id__rows__row_id__patch"];
         trace?: never;
     };
     "/v1/campaigns/{campaign_id}/main-task": {
@@ -22404,6 +22639,11 @@ export interface components {
             /** Rule */
             rule: string;
         };
+        /** Body_add_files_v1_campaigns__campaign_id__lists_files_post */
+        Body_add_files_v1_campaigns__campaign_id__lists_files_post: {
+            /** Files */
+            files: string[];
+        };
         /** Body_contacts_from_excel_v1_campaigns_contacts_from_excel_post */
         Body_contacts_from_excel_v1_campaigns_contacts_from_excel_post: {
             /** File */
@@ -27280,6 +27520,10 @@ export interface components {
             business_outcome_label?: string | null;
             /** Call Id */
             call_id: string | null;
+            /** Details */
+            details?: {
+                [key: string]: string;
+            };
             /** Goal Reached */
             goal_reached?: ("yes" | "no" | "unclear") | null;
             /** Goal Reason */
@@ -27296,6 +27540,10 @@ export interface components {
             included: boolean;
             /** Last Attempt At */
             last_attempt_at: string | null;
+            /** List Id */
+            list_id?: string | null;
+            /** List Name */
+            list_name?: string | null;
             /** Name */
             name: string | null;
             /** Next Attempt At */
@@ -28429,6 +28677,17 @@ export interface components {
             labels: {
                 [key: string]: string;
             };
+        };
+        /** CorrectPersonIn */
+        CorrectPersonIn: {
+            /** Details */
+            details?: {
+                [key: string]: string;
+            } | null;
+            /** Name */
+            name?: string | null;
+            /** Phone */
+            phone?: string | null;
         };
         /**
          * CorrectionOut
@@ -36156,6 +36415,13 @@ export interface components {
             /** Status */
             status?: ("new" | "contacted" | "interested" | "hot" | "won" | "lost") | null;
         };
+        /** LeadsListIn */
+        LeadsListIn: {
+            /** Name */
+            name: string;
+            /** Status */
+            status?: string | null;
+        };
         /**
          * LeaveOutIn
          * @description Numbers to leave out of this campaign, as typed or pasted (any phone format).
@@ -36516,6 +36782,123 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** ListAddedOut */
+        ListAddedOut: {
+            about: components["schemas"]["ListOut"];
+            /** Added */
+            added: number;
+        };
+        /** ListChangeIn */
+        ListChangeIn: {
+            /** Name */
+            name?: string | null;
+            /** Roles */
+            roles?: ("phone" | "name" | "detail" | "skip")[] | null;
+        };
+        /** ListColumnOut */
+        ListColumnOut: {
+            /** Name */
+            name: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "phone" | "name" | "detail" | "skip";
+        };
+        /** ListOut */
+        ListOut: {
+            /** Added */
+            added: number;
+            /** Added At */
+            added_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Detail */
+            detail: string | null;
+            /** Files */
+            files: number;
+            /** Fix */
+            fix: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Left Out */
+            left_out: number;
+            /** Name */
+            name: string;
+            /** Pages */
+            pages: number | null;
+            /** Pages Read */
+            pages_read: number | null;
+            /** Parts */
+            parts: number;
+            /** Ready */
+            ready: number;
+            /** Rows Read */
+            rows_read: number;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "file" | "photos" | "paste" | "sheet" | "leads";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "reading" | "ready" | "failed";
+        };
+        /** ListPageOut */
+        ListPageOut: {
+            about: components["schemas"]["ListOut"];
+            /** Columns */
+            columns: components["schemas"]["ListColumnOut"][];
+            /** Items */
+            items: components["schemas"]["ListPersonOut"][];
+            /** Reasons */
+            reasons: {
+                [key: string]: number;
+            };
+            /** Total */
+            total: number;
+        };
+        /** ListPersonOut */
+        ListPersonOut: {
+            /** Details */
+            details: {
+                [key: string]: string;
+            };
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** May Be */
+            may_be: string[];
+            /** Name */
+            name: string | null;
+            /** Phone E164 */
+            phone_e164: string | null;
+            /** Problem */
+            problem: ("two" | "landline" | "foreign" | "letter" | "cut" | "short" | "long" | "none" | "name_long" | "detail_long") | null;
+            /** Reason */
+            reason: ("twice" | "on_campaign" | "do_not_call" | "no_number" | "outside_india" | "you") | null;
+            /** Skipped */
+            skipped: {
+                [key: string]: string;
+            };
+            /** Written */
+            written: string;
+        };
+        /** ListRemovedOut */
+        ListRemovedOut: {
+            /** People */
+            people: number;
+        };
         /** ListSizeOut */
         ListSizeOut: {
             /** Answer Rate */
@@ -36526,6 +36909,11 @@ export interface components {
             large_enough: boolean | null;
             /** People */
             people: number;
+        };
+        /** ListsOut */
+        ListsOut: {
+            /** Lists */
+            lists: components["schemas"]["ListOut"][];
         };
         /** LiveApplyFailureOut */
         LiveApplyFailureOut: {
@@ -37542,6 +37930,16 @@ export interface components {
         MoveOneOut: {
             /** Moved */
             moved: boolean;
+        };
+        /** MovePeopleIn */
+        MovePeopleIn: {
+            /** Contact Ids */
+            contact_ids: string[];
+            /**
+             * To Campaign Id
+             * Format: uuid
+             */
+            to_campaign_id: string;
         };
         /**
          * NationalDndScrubOut
@@ -38949,6 +39347,13 @@ export interface components {
             /** Revoked */
             revoked: number;
         };
+        /** PasteListIn */
+        PasteListIn: {
+            /** Name */
+            name?: string | null;
+            /** Text */
+            text: string;
+        };
         /** PasteScriptIn */
         PasteScriptIn: {
             /** Text */
@@ -39195,6 +39600,34 @@ export interface components {
             voice_tier_rates: components["schemas"]["VoiceTierRateOut"][];
             /** Worst Case Call Cost Inr */
             worst_case_call_cost_inr: string | null;
+        };
+        /** PeopleFileIn */
+        PeopleFileIn: {
+            /** List Id */
+            list_id?: string | null;
+            /** Outcome */
+            outcome?: ("connected" | "no_answer" | "busy" | "voicemail" | "failed" | "cut_short" | "do_not_call" | "calling" | "not_called") | null;
+            /** Q */
+            q?: string | null;
+        };
+        /** PeopleIn */
+        PeopleIn: {
+            /** Contact Ids */
+            contact_ids: string[];
+        };
+        /** PeopleMovedOut */
+        PeopleMovedOut: {
+            /** Moved */
+            moved: number;
+            /** Stayed */
+            stayed: number;
+        };
+        /** PeopleRemovedOut */
+        PeopleRemovedOut: {
+            /** Removed */
+            removed: number;
+            /** Stayed */
+            stayed: number;
         };
         /**
          * PerformanceFunnelOut
@@ -43560,6 +43993,29 @@ export interface components {
             /** Secret Header */
             secret_header: string;
         };
+        /** RowFixIn */
+        RowFixIn: {
+            /**
+             * Both
+             * @default false
+             */
+            both: boolean;
+            /**
+             * Call Landline
+             * @default false
+             */
+            call_landline: boolean;
+            /** Details */
+            details?: {
+                [key: string]: string;
+            } | null;
+            /** Leave Out */
+            leave_out?: boolean | null;
+            /** Name */
+            name?: string | null;
+            /** Phone */
+            phone?: string | null;
+        };
         /** RunEventOut */
         RunEventOut: {
             /**
@@ -44895,6 +45351,18 @@ export interface components {
             spreadsheet_id: string;
             /** Worksheet */
             worksheet: string;
+        };
+        /** SheetListIn */
+        SheetListIn: {
+            /**
+             * Credential Id
+             * Format: uuid
+             */
+            credential_id: string;
+            /** Name */
+            name: string;
+            /** Spreadsheet Id */
+            spreadsheet_id: string;
         };
         /** SheetTabsOut */
         SheetTabsOut: {
@@ -67357,6 +67825,7 @@ export interface operations {
                 offset?: number;
                 outcome?: ("connected" | "no_answer" | "busy" | "voicemail" | "failed" | "cut_short" | "do_not_call" | "calling" | "not_called") | null;
                 q?: string | null;
+                list_id?: string | null;
             };
             header?: never;
             path: {
@@ -67479,6 +67948,145 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["IncludeContactsOut"];
                 };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    move_people_v1_campaigns__campaign_id__contacts_move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MovePeopleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeopleMovedOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    download_people_v1_campaigns__campaign_id__contacts_people_csv_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Confirm-Action"?: string | null;
+            };
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PeopleFileIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    remove_people_v1_campaigns__campaign_id__contacts_remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PeopleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeopleRemovedOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    correct_person_v1_campaigns__campaign_id__contacts__contact_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                contact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectPersonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description RFC-9457 problem+json */
             default: {
@@ -68122,6 +68730,386 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IncludeContactsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    campaign_lists_v1_campaigns__campaign_id__lists_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    add_files_v1_campaigns__campaign_id__lists_files_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_add_files_v1_campaigns__campaign_id__lists_files_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    sheet_list_v1_campaigns__campaign_id__lists_google_sheet_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SheetListIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    leads_list_v1_campaigns__campaign_id__lists_leads_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeadsListIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    paste_list_v1_campaigns__campaign_id__lists_paste_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasteListIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_page_v1_campaigns__campaign_id__lists__list_id__get: {
+        parameters: {
+            query?: {
+                place?: "ready" | "fix" | "left_out";
+                reason?: ("twice" | "on_campaign" | "do_not_call" | "no_number" | "outside_india" | "you") | null;
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                campaign_id: string;
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListPageOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    remove_list_v1_campaigns__campaign_id__lists__list_id__delete: {
+        parameters: {
+            query?: {
+                people?: boolean;
+            };
+            header?: never;
+            path: {
+                campaign_id: string;
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListRemovedOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    change_list_v1_campaigns__campaign_id__lists__list_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListChangeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    add_list_v1_campaigns__campaign_id__lists__list_id__add_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListAddedOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    download_clean_list_v1_campaigns__campaign_id__lists__list_id__clean_csv_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Confirm-Action"?: string | null;
+            };
+            path: {
+                campaign_id: string;
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    fix_list_row_v1_campaigns__campaign_id__lists__list_id__rows__row_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                list_id: string;
+                row_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RowFixIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

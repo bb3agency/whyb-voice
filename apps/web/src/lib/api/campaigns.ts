@@ -578,7 +578,7 @@ function searchOf(params: Record<string, string | number | string[] | undefined>
 }
 
 /** Drop every read of this account's campaigns, and the attention bell they feed. */
-function refreshCampaigns(client: ReturnType<typeof useQueryClient>, org: string): void {
+export function refreshCampaigns(client: ReturnType<typeof useQueryClient>, org: string): void {
   void client.invalidateQueries({ queryKey: ["campaigns", org] });
   void client.invalidateQueries({ queryKey: ["campaign", org] });
   void client.invalidateQueries({ queryKey: ["campaign-check", org] });
@@ -616,6 +616,8 @@ export interface ContactResultsQuery {
   pageSize: number;
   outcome?: ContactOutcome;
   search?: string;
+  /** Only the people from one list. */
+  listId?: string;
 }
 
 export function useContactResults(
@@ -629,6 +631,7 @@ export function useContactResults(
     offset: (query.page - 1) * query.pageSize,
     outcome: query.outcome,
     q: query.search?.trim() || undefined,
+    list_id: query.listId,
   };
   return useQuery({
     queryKey: ["campaign", session.orgSlug, campaignId, "contacts", params],
@@ -778,20 +781,6 @@ export function addLeadsToCampaign(session: Session, chosen: LeadsToCampaign): P
       "lens" in chosen
         ? { lens: lensBody({ ...chosen.lens, columns: undefined }), expected_count: chosen.expectedCount }
         : { lead_ids: chosen.leadIds },
-  });
-}
-
-/** Switch people on or off for dialling: some by id, or everyone with `all`. */
-export function useIncludeContacts(session: Session, campaignId: string) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (body: Schemas["IncludeContactsIn"]) =>
-      apiRequest<Schemas["IncludeContactsOut"]>(
-        session,
-        `/v1/campaigns/${campaignId}/contacts/include`,
-        { method: "POST", body },
-      ),
-    onSuccess: () => refreshCampaigns(client, session.orgSlug),
   });
 }
 

@@ -97,7 +97,7 @@ async def test_ocr_images_record_the_reported_part_as_incomplete(
     leg = chat.ChatLeg(url="https://p.test/v1", api_key="k", wire_model=GEMINI, dialect="google")
     reads = iter([_usage(1000), None])
 
-    async def _read(leg: chat.ChatLeg, image: Any, http: Any) -> tuple[str, None, Any]:
+    async def _read(leg: chat.ChatLeg, image: Any, http: Any, prompt: str) -> tuple[str, None, Any]:
         return "We open at nine every day of the week.", None, next(reads)
 
     monkeypatch.setattr(document_ocr, "ocr_leg", lambda: leg)

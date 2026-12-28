@@ -264,6 +264,7 @@ from apps.workers.client_health import refresh_client_health
 from apps.workers.client_requests import notify_client_request
 from apps.workers.comp_notices import notify_comp
 from apps.workers.company_training_draft import draft_company_training
+from apps.workers.contact_lists import read_contact_list
 from apps.workers.copilot_jobs import run_copilot_job
 from apps.workers.copilot_memory import DISTILL_HOUR, DISTILL_MINUTE, distil_copilot_memories
 from apps.workers.copilot_plans import resume_copilot_plans, run_copilot_plan
@@ -978,6 +979,9 @@ FUNCTIONS: list[Any] = [
         # D-893 L8. Read one saved PDF or link again ("Read it again", the backfill script),
         # enqueued through the OUTBOX (`kb/reading.py`).
         read_kb_upload,
+        # D-1313. Reads one raw list of people added to a campaign, enqueued through the OUTBOX
+        # with the list's row (`campaigns/lists.queue_reading`).
+        read_contact_list,
         # A removed upload's objects, deleted after the removal commits (`kb/uploads.py`).
         delete_kb_upload_objects,
         # D-538. Queued in the SAME transaction as the closure it announces, so a client

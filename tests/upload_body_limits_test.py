@@ -9,6 +9,7 @@ from __future__ import annotations
 import uuid
 
 import pytest
+from apps.api.campaigns.list_routes import LIST_MAX_BYTES
 from apps.api.campaigns.workspace_routes import CONTACT_SHEET_MAX_BYTES
 from apps.api.compliance.kyc_documents import KYC_MAX_DOCUMENT_BYTES
 from apps.api.core.middleware import MAX_BODY_BYTES, ROUTE_BODY_LIMITS, body_limit_for
@@ -57,6 +58,13 @@ def test_a_file_added_to_a_campaign_or_line_may_be_as_large_as_a_knowledge_file(
     assert MAX_UPLOAD_BYTES <= wall <= MAX_UPLOAD_BYTES + 128 * 1024
     assert profile_for(f"/v1/{work}/01a1e3c3-7ca6-7030/sources/upload", "POST").name == "upload"
     assert body_limit_for("POST", f"/v1/{work}/a/b/sources/upload") == MAX_BODY_BYTES
+
+
+def test_a_raw_list_of_people_may_be_as_large_as_its_route_takes() -> None:
+    path = "/v1/campaigns/01a1e3c3-7ca6-7030/lists/files"
+    wall = body_limit_for("POST", path)
+    assert LIST_MAX_BYTES <= wall <= LIST_MAX_BYTES + 128 * 1024
+    assert profile_for(path, "POST").name == "upload"
 
 
 def test_the_proof_of_a_call_complaint_may_be_as_large_as_the_route_takes() -> None:

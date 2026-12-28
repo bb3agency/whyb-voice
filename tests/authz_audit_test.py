@@ -328,6 +328,14 @@ async def test_the_registry_accepts_a_route_that_declares_and_enforces_the_same_
 #: beside the path and `test_every_read_shaped_as_a_post_still_names_a_real_route`
 #: requires every entry to still name a live mutating-method route.
 READS_SHAPED_AS_POSTS: dict[str, str] = {
+    "/v1/campaigns/{campaign_id}/contacts/people.csv": (
+        "the campaign's people as a file (D-1313), as `/v1/leads/export.csv` is for leads: it "
+        "writes nothing but its audit row, and the search in its body can be a phone number"
+    ),
+    "/v1/campaigns/{campaign_id}/lists/{list_id}/clean.csv": (
+        "a raw list as it was cleaned (D-1313): it writes nothing but its audit row, and is a POST "
+        "for the emailed code every file of people asks for"
+    ),
     "/v1/find": (
         "the console's Find box (W7.4): looks up people, calls and screens and writes "
         "nothing; a POST because the term can be a phone number"

@@ -492,7 +492,14 @@ async def build_subject_export(
                 "SELECT c.id, ca.name, c.status, c.attempts, c.last_attempt_at, "
                 "(c.custom IS NOT NULL AND c.custom <> '{}'::jsonb), c.created_at "
                 "FROM campaign_contacts c JOIN campaigns ca ON ca.id = c.campaign_id "
-                "WHERE c.phone_e164 = :phone ORDER BY c.created_at ASC, c.id ASC"
+                "WHERE c.phone_e164 = :phone UNION ALL "
+                # On a list its owner has not added yet (D-1313): held about them all the same.
+                "SELECT r.id, ca.name, 'not_added_yet', 0, NULL, "
+                "(r.details IS NOT NULL AND r.details <> '{}'::jsonb), r.created_at "
+                "FROM contact_list_rows r JOIN contact_lists l ON l.id = r.list_id "
+                "JOIN campaigns ca ON ca.id = l.campaign_id "
+                "WHERE r.phone_e164 = :phone OR :phone = ANY(r.may_be) "
+                "ORDER BY 7 ASC, 1 ASC"
             ),
             {"phone": phone_e164},
         )

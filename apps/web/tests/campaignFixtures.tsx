@@ -117,7 +117,7 @@ export function resultsFixture(over: Partial<CampaignResults> = {}): CampaignRes
 }
 
 /** The people table's page size (`DraftPeople`, 0.4.37). */
-export const CONTACTS_PAGE = 10;
+export const CONTACTS_PAGE = 50;
 
 /** A page of the people table, as the detail page asks for it. */
 export const contactsPath = (id: string = FIXTURE_CAMPAIGN_ID, offset = 0) =>

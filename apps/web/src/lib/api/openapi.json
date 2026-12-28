@@ -9484,6 +9484,23 @@
         "title": "BlockerOut",
         "type": "object"
       },
+      "Body_add_files_v1_campaigns__campaign_id__lists_files_post": {
+        "properties": {
+          "files": {
+            "items": {
+              "contentMediaType": "application/octet-stream",
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          }
+        },
+        "required": [
+          "files"
+        ],
+        "title": "Body_add_files_v1_campaigns__campaign_id__lists_files_post",
+        "type": "object"
+      },
       "Body_contacts_from_excel_v1_campaigns_contacts_from_excel_post": {
         "properties": {
           "file": {
@@ -23927,6 +23944,13 @@
             ],
             "title": "Call Id"
           },
+          "details": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Details",
+            "type": "object"
+          },
           "goal_reached": {
             "anyOf": [
               {
@@ -23975,6 +23999,29 @@
               }
             ],
             "title": "Last Attempt At"
+          },
+          "list_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "List Id"
+          },
+          "list_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "List Name"
           },
           "name": {
             "anyOf": [
@@ -26750,6 +26797,58 @@
           "labels"
         ],
         "title": "CoreLabelsIn",
+        "type": "object"
+      },
+      "CorrectPersonIn": {
+        "additionalProperties": false,
+        "properties": {
+          "details": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                "maxProperties": 10,
+                "propertyNames": {
+                  "maxLength": 128,
+                  "minLength": 1
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "minLength": 8,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "title": "CorrectPersonIn",
         "type": "object"
       },
       "CorrectionOut": {
@@ -48360,6 +48459,34 @@
         "title": "LeadUpdateIn",
         "type": "object"
       },
+      "LeadsListIn": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "LeadsListIn",
+        "type": "object"
+      },
       "LeaveOutIn": {
         "additionalProperties": false,
         "description": "Numbers to leave out of this campaign, as typed or pasted (any phone format).",
@@ -49421,6 +49548,404 @@
         "title": "LinkIn",
         "type": "object"
       },
+      "ListAddedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "about": {
+            "$ref": "#/components/schemas/ListOut"
+          },
+          "added": {
+            "title": "Added",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "added",
+          "about"
+        ],
+        "title": "ListAddedOut",
+        "type": "object"
+      },
+      "ListChangeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "roles": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "phone",
+                    "name",
+                    "detail",
+                    "skip"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 60,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roles"
+          }
+        },
+        "title": "ListChangeIn",
+        "type": "object"
+      },
+      "ListColumnOut": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "phone",
+              "name",
+              "detail",
+              "skip"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "role"
+        ],
+        "title": "ListColumnOut",
+        "type": "object"
+      },
+      "ListOut": {
+        "additionalProperties": false,
+        "properties": {
+          "added": {
+            "title": "Added",
+            "type": "integer"
+          },
+          "added_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "fix": {
+            "title": "Fix",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "left_out": {
+            "title": "Left Out",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
+          },
+          "pages_read": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages Read"
+          },
+          "parts": {
+            "title": "Parts",
+            "type": "integer"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "integer"
+          },
+          "rows_read": {
+            "title": "Rows Read",
+            "type": "integer"
+          },
+          "source": {
+            "enum": [
+              "file",
+              "photos",
+              "paste",
+              "sheet",
+              "leads"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "reading",
+              "ready",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "source",
+          "state",
+          "detail",
+          "parts",
+          "files",
+          "rows_read",
+          "pages",
+          "pages_read",
+          "created_at",
+          "added_at",
+          "added",
+          "ready",
+          "fix",
+          "left_out"
+        ],
+        "title": "ListOut",
+        "type": "object"
+      },
+      "ListPageOut": {
+        "additionalProperties": false,
+        "properties": {
+          "about": {
+            "$ref": "#/components/schemas/ListOut"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/ListColumnOut"
+            },
+            "maxItems": 60,
+            "title": "Columns",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ListPersonOut"
+            },
+            "maxItems": 100,
+            "title": "Items",
+            "type": "array"
+          },
+          "reasons": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "twice",
+                "on_campaign",
+                "do_not_call",
+                "no_number",
+                "outside_india",
+                "you"
+              ]
+            },
+            "title": "Reasons",
+            "type": "object"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "about",
+          "columns",
+          "items",
+          "total",
+          "reasons"
+        ],
+        "title": "ListPageOut",
+        "type": "object"
+      },
+      "ListPersonOut": {
+        "additionalProperties": false,
+        "properties": {
+          "details": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Details",
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "may_be": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "May Be",
+            "type": "array"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone_e164": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone E164"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "enum": [
+                  "two",
+                  "landline",
+                  "foreign",
+                  "letter",
+                  "cut",
+                  "short",
+                  "long",
+                  "none",
+                  "name_long",
+                  "detail_long"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "twice",
+                  "on_campaign",
+                  "do_not_call",
+                  "no_number",
+                  "outside_india",
+                  "you"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "skipped": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Skipped",
+            "type": "object"
+          },
+          "written": {
+            "title": "Written",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "phone_e164",
+          "written",
+          "name",
+          "details",
+          "skipped",
+          "problem",
+          "may_be",
+          "reason"
+        ],
+        "title": "ListPersonOut",
+        "type": "object"
+      },
+      "ListRemovedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "people": {
+            "title": "People",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "people"
+        ],
+        "title": "ListRemovedOut",
+        "type": "object"
+      },
       "ListSizeOut": {
         "additionalProperties": false,
         "properties": {
@@ -49462,6 +49987,24 @@
           "large_enough"
         ],
         "title": "ListSizeOut",
+        "type": "object"
+      },
+      "ListsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "lists": {
+            "items": {
+              "$ref": "#/components/schemas/ListOut"
+            },
+            "maxItems": 50,
+            "title": "Lists",
+            "type": "array"
+          }
+        },
+        "required": [
+          "lists"
+        ],
+        "title": "ListsOut",
         "type": "object"
       },
       "LiveApplyFailureOut": {
@@ -52134,6 +52677,32 @@
           "moved"
         ],
         "title": "MoveOneOut",
+        "type": "object"
+      },
+      "MovePeopleIn": {
+        "additionalProperties": false,
+        "properties": {
+          "contact_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Contact Ids",
+            "type": "array"
+          },
+          "to_campaign_id": {
+            "format": "uuid",
+            "title": "To Campaign Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "contact_ids",
+          "to_campaign_id"
+        ],
+        "title": "MovePeopleIn",
         "type": "object"
       },
       "NationalDndScrubOut": {
@@ -56238,6 +56807,34 @@
         "title": "PasswordChangeOut",
         "type": "object"
       },
+      "PasteListIn": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "text": {
+            "maxLength": 400000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "PasteListIn",
+        "type": "object"
+      },
       "PasteScriptIn": {
         "additionalProperties": false,
         "properties": {
@@ -56887,6 +57484,117 @@
           "precedence_rule"
         ],
         "title": "PendingOut",
+        "type": "object"
+      },
+      "PeopleFileIn": {
+        "additionalProperties": false,
+        "properties": {
+          "list_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "List Id"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "connected",
+                  "no_answer",
+                  "busy",
+                  "voicemail",
+                  "failed",
+                  "cut_short",
+                  "do_not_call",
+                  "calling",
+                  "not_called"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "q": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q"
+          }
+        },
+        "title": "PeopleFileIn",
+        "type": "object"
+      },
+      "PeopleIn": {
+        "additionalProperties": false,
+        "properties": {
+          "contact_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Contact Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "contact_ids"
+        ],
+        "title": "PeopleIn",
+        "type": "object"
+      },
+      "PeopleMovedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "moved": {
+            "title": "Moved",
+            "type": "integer"
+          },
+          "stayed": {
+            "title": "Stayed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "moved",
+          "stayed"
+        ],
+        "title": "PeopleMovedOut",
+        "type": "object"
+      },
+      "PeopleRemovedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "removed": {
+            "title": "Removed",
+            "type": "integer"
+          },
+          "stayed": {
+            "title": "Stayed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "removed",
+          "stayed"
+        ],
+        "title": "PeopleRemovedOut",
         "type": "object"
       },
       "PerformanceFunnelOut": {
@@ -69804,6 +70512,79 @@
         "title": "RotateSecretOut",
         "type": "object"
       },
+      "RowFixIn": {
+        "additionalProperties": false,
+        "properties": {
+          "both": {
+            "default": false,
+            "title": "Both",
+            "type": "boolean"
+          },
+          "call_landline": {
+            "default": false,
+            "title": "Call Landline",
+            "type": "boolean"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                "maxProperties": 10,
+                "propertyNames": {
+                  "maxLength": 128,
+                  "minLength": 1
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "leave_out": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leave Out"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "title": "RowFixIn",
+        "type": "object"
+      },
       "RunEventOut": {
         "additionalProperties": false,
         "properties": {
@@ -73234,6 +74015,34 @@
           "credential_attached"
         ],
         "title": "SheetEndpointOut",
+        "type": "object"
+      },
+      "SheetListIn": {
+        "additionalProperties": false,
+        "properties": {
+          "credential_id": {
+            "format": "uuid",
+            "title": "Credential Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "spreadsheet_id": {
+            "pattern": "^[A-Za-z0-9_-]{20,200}$",
+            "title": "Spreadsheet Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "credential_id",
+          "spreadsheet_id",
+          "name"
+        ],
+        "title": "SheetListIn",
         "type": "object"
       },
       "SheetTabsOut": {
@@ -115845,6 +116654,23 @@
               ],
               "title": "Q"
             }
+          },
+          {
+            "in": "query",
+            "name": "list_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "List Id"
+            }
           }
         ],
         "responses": {
@@ -116015,6 +116841,218 @@
           }
         },
         "summary": "Switch people on or off for dialling; each is still called by their own status",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/contacts/move": {
+      "post": {
+        "operationId": "move_people_v1_campaigns__campaign_id__contacts_move_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MovePeopleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleMovedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Move people nobody has called yet to another campaign",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/contacts/people.csv": {
+      "post": {
+        "operationId": "download_people_v1_campaigns__campaign_id__contacts_people_csv_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Confirm-Action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeopleFileIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Download the campaign's people \u2014 full phone numbers, owner-only, audit-logged",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "calls:read_raw"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/contacts/remove": {
+      "post": {
+        "operationId": "remove_people_v1_campaigns__campaign_id__contacts_remove_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeopleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleRemovedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Take people nobody has called yet off the campaign",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/contacts/{contact_id}": {
+      "patch": {
+        "operationId": "correct_person_v1_campaigns__campaign_id__contacts__contact_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectPersonIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Correct one person on the campaign: name and details, and the number before a call",
         "tags": [
           "campaigns"
         ],
@@ -116902,6 +117940,675 @@
           }
         },
         "summary": "Put people left out of this campaign back on it",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/lists": {
+      "get": {
+        "operationId": "campaign_lists_v1_campaigns__campaign_id__lists_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The raw lists of people given to this campaign, newest first",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "leads:read"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/lists/files": {
+      "post": {
+        "description": "Stored, and read in the background; the list says `reading` until its people are ready to\ncheck. The file is deleted once it has been read.",
+        "operationId": "add_files_v1_campaigns__campaign_id__lists_files_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_add_files_v1_campaigns__campaign_id__lists_files_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Add a list as a file: Excel, CSV, PDF, Word or text, or the photos of one register",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/lists/google-sheet": {
+      "post": {
+        "description": "Read once, as a file is: a later change in the sheet does not follow. The connection is the\nowner's own, which is why this asks for more than the other ways in.",
+        "operationId": "sheet_list_v1_campaigns__campaign_id__lists_google_sheet_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SheetListIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Add a list from a Google spreadsheet the owner picked, every tab of it",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/lists/leads": {
+      "post": {
+        "description": "Their names and numbers, checked as any list is. What a lead already told us reaches the\ncall by itself (`contact_details.lead_details`).",
+        "operationId": "leads_list_v1_campaigns__campaign_id__lists_leads_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeadsListIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Add a list made of the account's own leads",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/lists/paste": {
+      "post": {
+        "operationId": "paste_list_v1_campaigns__campaign_id__lists_paste_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasteListIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Add a list as pasted text: rows from a sheet, a message, or names and numbers",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/lists/{list_id}": {
+      "delete": {
+        "operationId": "remove_list_v1_campaigns__campaign_id__lists__list_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "list_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "List Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "people",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "People",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListRemovedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Remove a list, and with `people` everybody from it who has not been called",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      },
+      "get": {
+        "operationId": "list_page_v1_campaigns__campaign_id__lists__list_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "list_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "List Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "place",
+            "required": false,
+            "schema": {
+              "default": "ready",
+              "enum": [
+                "ready",
+                "fix",
+                "left_out"
+              ],
+              "title": "Place",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reason",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "twice",
+                    "on_campaign",
+                    "do_not_call",
+                    "no_number",
+                    "outside_india",
+                    "you"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reason"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 9223372036854775807,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListPageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "One list's rows: ready to add, to put right, or left out and why",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "leads:read"
+      },
+      "patch": {
+        "operationId": "change_list_v1_campaigns__campaign_id__lists__list_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "list_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "List Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListChangeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Rename a list, or say what its columns hold; every row is checked again",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/lists/{list_id}/add": {
+      "post": {
+        "operationId": "add_list_v1_campaigns__campaign_id__lists__list_id__add_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "list_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "List Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListAddedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Add everybody ready on a list to the campaign; the rest stay to be put right",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/lists/{list_id}/clean.csv": {
+      "post": {
+        "operationId": "download_clean_list_v1_campaigns__campaign_id__lists__list_id__clean_csv_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "list_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "List Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Confirm-Action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Download a list as it was cleaned \u2014 full phone numbers, owner-only, audit-logged",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "calls:read_raw"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/lists/{list_id}/rows/{row_id}": {
+      "patch": {
+        "operationId": "fix_list_row_v1_campaigns__campaign_id__lists__list_id__rows__row_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "list_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "List Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Row Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RowFixIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Put one row right: its number, name or details, or leave the person out",
         "tags": [
           "campaigns"
         ],

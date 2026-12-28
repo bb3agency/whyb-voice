@@ -126,6 +126,12 @@ ROUTE_BODY_PATTERN_LIMITS: tuple[tuple[str, re.Pattern[str], int], ...] = (
         re.compile(r"/v1/campaigns/[^/]+/sources/upload"),
         20 * 1024 * 1024 + _MULTIPART_ROOM,
     ),
+    # `campaigns/list_routes.LIST_MAX_BYTES`: a raw list of people, or the photos of one.
+    (
+        "POST",
+        re.compile(r"/v1/campaigns/[^/]+/lists/files"),
+        20 * 1024 * 1024 + _MULTIPART_ROOM,
+    ),
     (
         "POST",
         re.compile(r"/v1/inbound-lines/[^/]+/sources/upload"),

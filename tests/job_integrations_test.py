@@ -508,7 +508,7 @@ async def test_a_new_spreadsheet_is_made_in_the_owner_s_drive(
         "egress_client",
         lambda **_: httpx.AsyncClient(transport=httpx.MockTransport(google)),
     )
-    monkeypatch.setattr(action_routes, "_sheets_token", token)
+    monkeypatch.setattr(action_routes, "sheets_token", token)
     tenant, slug, session_token, (varsha,) = await _business("Varsha")
     async with tenant_session(tenant) as s:
         await _campaign(s, tenant, varsha)

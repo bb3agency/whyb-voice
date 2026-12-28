@@ -1,20 +1,19 @@
 "use client";
 
-import { ListPlus } from "lucide-react";
+import { useState } from "react";
 
-import { ActionButton, useActionFeedback, useOnePress } from "@/components/arc/feedback";
 import { StatusPill } from "@/components/console/statusPill";
-import { ProblemNotice, RestrictionNote, formatCount } from "@/components/ui";
-import { useAddContacts } from "@/lib/api/campaigns";
+import { FilterChip, RestrictionNote, formatCount } from "@/components/ui";
 import { useCampaignWorkspace } from "@/lib/api/campaignWorkspace";
+import { useContactLists } from "@/lib/api/contactLists";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 
-import { ContactEditor } from "./ContactEditor";
 import { FoldSection } from "./FoldSection";
 import { LeaveOut } from "./LeaveOut";
 import { ContactResults } from "./ContactResults";
-import { useCampaignForm } from "./campaignForm";
+import { ListCheck } from "./ListCheck";
+import { AddLists, YourLists } from "./PeopleLists";
 import { peopleSectionId } from "./campaignSections";
 
 const STOPPED = "It is stopped. People saved here are called when you start it again.";
@@ -22,9 +21,9 @@ const STOPPED = "It is stopped. People saved here are called when you start it a
 export { peopleSectionId };
 
 /**
- * WHO A DRAFT WILL CALL, in one section (founder, 16 Nov 2026): "Add people", always open,
- * with an Excel, CSV, pasted or typed list, and under it the people already added. Both go to
- * the server, which dedupes, keeps India numbers only, and refuses once the campaign started.
+ * WHO A CAMPAIGN CALLS, in one section (founder, 16 Nov 2026; lists 28 Dec 2026, D-1313): the ways
+ * to add a list, the lists themselves, and everybody on the campaign. A list is cleaned and checked
+ * before its people are on the campaign (`ListCheck`).
  */
 export function DraftPeople({
   slug,
@@ -52,6 +51,18 @@ export function DraftPeople({
 }) {
   const { session } = useClientRealm();
   const add = useWriteAccess(session, "leads:dispatch", "add people");
+  const lists = useContactLists(session, campaignId);
+  // The list being checked, which stands in place of everything else here until it is left.
+  const [open, setOpen] = useState<string | null>(null);
+  const [listId, setListId] = useState<string | undefined>();
+  const [chosen, setShown] = useState<"lists" | "people" | null>(null);
+  // Lists while one waits to be checked or there is nobody yet; else the people.
+  const waiting = lists.data?.lists.some((list) => list.state !== "ready" || list.ready + list.fix > 0) ?? false;
+  const shown = chosen ?? (waiting || total === 0 ? "lists" : "people");
+  const showPeople = (only: string | undefined) => {
+    setListId(only);
+    setShown("people");
+  };
   return (
     <>
     <FoldSection
@@ -63,28 +74,43 @@ export function DraftPeople({
       // The tab's own work, so it stands open.
       defaultOpen
     >
-        {/* The same panel in every state (founder, 16 Nov 2026), saving people to a stopped
-            campaign too; it never dials again, which the note says. */}
         {stopped && <p className="mb-3 text-meta text-ink-muted">{STOPPED}</p>}
-        {/* Someone who may not add people is told before they prepare a list, not at its end. */}
-        {!add.unknown && add.reason ? (
-          <RestrictionNote reason={add.reason} />
+        {open ? (
+          <ListCheck campaignId={campaignId} listId={open} canWrite={canWrite} refusal={refusal} onBack={() => setOpen(null)} />
         ) : (
-          <AddPeoplePanel campaignId={campaignId} canWrite={canWrite} refusal={refusal} />
-        )}
-        {/* The people already added, under the ways to add more: one section, not two
-            (founder, 16 Nov 2026: "I don't see the point of having both"). */}
-        {total > 0 && (
-          <div className="mt-8 border-t border-line pt-6">
-            <ContactResults
-              slug={slug}
-              campaignId={campaignId}
-              maxAttempts={maxAttempts}
-              nextTry={nextTry}
-              live={live}
-              canWrite={canWrite}
-              refusal={refusal}
-            />
+          <div className="space-y-6">
+            {/* Someone who may not add people is told before they prepare a list, not at its end. */}
+            {!add.unknown && add.reason ? (
+              <RestrictionNote reason={add.reason} />
+            ) : (
+              <div className="space-y-3">
+                <ScriptDetails campaignId={campaignId} />
+                <AddLists campaignId={campaignId} canWrite={canWrite} refusal={refusal} />
+              </div>
+            )}
+            {(total > 0 || (lists.data?.lists.length ?? 0) > 0) && (
+              <div className="space-y-4">
+                <div role="group" aria-label="Show" className="flex flex-wrap gap-2">
+                  <FilterChip label="Lists" count={lists.data?.lists.length} active={shown === "lists"} onClick={() => setShown("lists")} />
+                  <FilterChip label="Everyone" count={total} active={shown === "people"} onClick={() => showPeople(undefined)} />
+                </div>
+                {shown === "lists" ? (
+                  <YourLists campaignId={campaignId} canWrite={canWrite} refusal={refusal} onOpen={setOpen} onShowPeople={showPeople} />
+                ) : (
+                  <ContactResults
+                    slug={slug}
+                    campaignId={campaignId}
+                    maxAttempts={maxAttempts}
+                    nextTry={nextTry}
+                    live={live}
+                    canWrite={canWrite}
+                    refusal={refusal}
+                    listId={listId}
+                    onList={setListId}
+                  />
+                )}
+              </div>
+            )}
           </div>
         )}
       </FoldSection>
@@ -112,98 +138,6 @@ function ScriptDetails({ campaignId }: { campaignId: string }) {
         ))}
       </ul>
       <span className="text-meta text-ink-muted">Name your columns the same.</span>
-    </div>
-  );
-}
-
-function AddPeoplePanel({
-  campaignId,
-  canWrite,
-  refusal,
-}: {
-  campaignId: string;
-  canWrite: boolean;
-  refusal: string | undefined;
-}) {
-  const { session } = useClientRealm();
-  const form = useCampaignForm();
-  const addContacts = useAddContacts(session, campaignId);
-  // Inline: a refusal sits under the button that was pressed. The count sentence below says what
-  // was added, so success needs no toast.
-  const contactsFeedback = useActionFeedback(addContacts, { errorDisplay: "inline" });
-  const { checked } = form;
-  const { batch } = checked;
-  const left = checked.ready.length - batch.contacts.length;
-  const result = addContacts.data;
-  // A second press would be answered "0 added, all on the list" over the first one's count.
-  const onePress = useOnePress();
-  const add = () =>
-    onePress((release) =>
-      addContacts.mutate(batch.contacts, {
-        onSuccess: () => {
-          // Only what was sent goes: a row that could not be read, one changed or added while
-          // the list was on its way, and the people of the next upload all stay.
-          const settled = new Set(batch.settles);
-          form.setContacts((now) => now.filter((entry) => !settled.has(entry)));
-        },
-        onSettled: release,
-      }),
-    );
-  return (
-    <div className="space-y-5">
-      <div className="space-y-3">
-        <ScriptDetails campaignId={campaignId} />
-        <ContactEditor entries={form.contacts} onChange={form.setContacts} label="People to add" />
-        {/* Only once there is someone to add: an empty list has nothing to save. */}
-        {checked.ready.length > 0 && (
-        <ActionButton
-          variant="primary"
-          title={refusal}
-          disabled={!canWrite}
-          status={contactsFeedback.status}
-          pendingLabel="Adding"
-          successLabel="Added"
-          onClick={add}
-        >
-          <ListPlus aria-hidden className="h-4 w-4" />
-          {left > 0
-            ? `Add the first ${formatCount(batch.contacts.length)} people`
-            : checked.ready.length === 1
-              ? "Add 1 person to the campaign"
-              : `Add ${formatCount(checked.ready.length)} people to the campaign`}
-        </ActionButton>
-        )}
-        {left > 0 && (
-          <p className="text-meta text-ink-muted">
-            One upload takes no more. The other {formatCount(left)} stay here for your next press.
-          </p>
-        )}
-        {addContacts.error && <ProblemNotice error={addContacts.error} />}
-      </div>
-      {result && (
-        <div role="status">
-          <ul aria-label="What was added" className="flex flex-wrap gap-x-4 gap-y-1">
-            <li>
-              <StatusPill tone="ok">{`${formatCount(result.added)} added`}</StatusPill>
-            </li>
-            {result.duplicate > 0 && (
-              <li>
-                <StatusPill>{`${formatCount(result.duplicate)} already on the list`}</StatusPill>
-              </li>
-            )}
-            {result.malformed > 0 && (
-              <li>
-                <StatusPill tone="warn">{`${formatCount(result.malformed)} unreadable, skipped`}</StatusPill>
-              </li>
-            )}
-            {(result.foreign ?? 0) > 0 && (
-              <li>
-                <StatusPill tone="warn">{`${formatCount(result.foreign ?? 0)} outside India, skipped`}</StatusPill>
-              </li>
-            )}
-          </ul>
-        </div>
-      )}
     </div>
   );
 }

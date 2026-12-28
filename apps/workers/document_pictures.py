@@ -285,11 +285,11 @@ async def read_pictures(
     deadline_s: float | None = None,
 ) -> PictureReading:
     """Read the collected pictures within `budget`, metering what the reader was paid for in
-    the caller's transaction (`kb_ingest._meter_ocr`, priced by
+    the caller's transaction (`kb_ingest.meter_ocr`, priced by
     `billing/rates.llm_inr_per_ktok`; an unattested price keeps the reader `unavailable`).
     `deadline_s` is the seconds left of the caller's own model budget, when it has one."""
     from apps.workers import document_ocr
-    from apps.workers.kb_ingest import _meter_ocr
+    from apps.workers.kb_ingest import meter_ocr
 
     pictures = collector.trim(budget)
     reading = PictureReading(not_read=list(collector.not_read))
@@ -313,7 +313,7 @@ async def read_pictures(
         reading.unavailable = unavailable
         return reading
     if transcripts.model is not None:
-        await _meter_ocr(
+        await meter_ocr(
             session,
             tenant_id=tenant_id,
             model=transcripts.model,

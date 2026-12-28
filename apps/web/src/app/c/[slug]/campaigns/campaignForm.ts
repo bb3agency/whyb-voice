@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useRef, useState } from "react";
 
 import {
   consentCollectedAt,
@@ -13,15 +13,14 @@ import {
 
 import { useLeadsLens, type LeadsLensState } from "../leads/useLeadsLens";
 
-import { checkContacts, type CheckedList, type ContactEntry } from "./contactList";
 
 /**
  * THE TWO FORMS' STATE, pulled out of the JSX.
  *
  * UX-DOCTRINE §6: "Pull the arithmetic out of the JSX. Key derivation, dirty comparison,
  * validation and wire mapping belong in a plain module beside the component." These two
- * hooks are that half — every `useState` the campaigns screen holds, plus the three
- * derived values (`checked`, `consentIso`, `provenanceAnswered`, `startIso`) the controls
+ * hooks are that half — every `useState` the campaigns screen holds, plus the
+ * derived values (`consentIso`, `provenanceAnswered`, `startIso`) the controls
  * read. The screen keeps them because ONE component must declare the copilot surface
  * (`lib/copilot/registry.ts` makes the innermost registration the live one), and the
  * surface names controls from both forms.
@@ -67,9 +66,6 @@ export interface CampaignFormState {
   setNumberId: (value: string) => void;
   templateId: string;
   setTemplateId: (value: string) => void;
-  /** The contact list as the editor holds it, before upload. */
-  contacts: ContactEntry[];
-  setContacts: Dispatch<SetStateAction<ContactEntry[]>>;
   consentSource: ConsentSource | "";
   setConsentSource: (value: ConsentSource | "") => void;
   consentDate: string;
@@ -88,7 +84,6 @@ export interface CampaignFormState {
   setFromLeads: (value: boolean) => void;
   leads: LeadsLensState;
   /** Each row's verdict, the counts, and the request the ready rows become. */
-  checked: CheckedList;
   /** The consent date as the API takes it, or `null` when it is unusable. */
   consentIso: string | null;
   /** Both halves of the declaration, or neither — the API refuses a half-filled one. */
@@ -124,7 +119,6 @@ export function useCampaignForm(): CampaignFormState {
   const [concurrency, setConcurrency] = useState(1);
   const [numberId, setNumberId] = useState("");
   const [templateId, setTemplateId] = useState("");
-  const [contacts, setContacts] = useState<ContactEntry[]>([]);
   const [retry, setRetry] = useState<RetryPolicy>(DEFAULT_RETRY);
   const [fromLeads, setFromLeads] = useState(false);
   const leads = useLeadsLens();
@@ -143,7 +137,6 @@ export function useCampaignForm(): CampaignFormState {
   const [windowStart, setWindowStart] = useState("10:00");
   const [windowEnd, setWindowEnd] = useState("18:00");
 
-  const checked = useMemo(() => checkContacts(contacts), [contacts]);
   // Both or neither, decided here so the two halves cannot be sent apart: the API
   // takes provenance as one nested object and refuses a half-filled one.
   const consentIso = consentCollectedAt(consentDate);
@@ -169,7 +162,6 @@ export function useCampaignForm(): CampaignFormState {
     setPurpose("");
     setMainTask("");
     setGoal("");
-    setContacts([]);
     setFromLeads(false);
     leads.clearFilters();
     setConsentSource("");
@@ -186,7 +178,6 @@ export function useCampaignForm(): CampaignFormState {
     concurrency, setConcurrency,
     numberId, setNumberId,
     templateId, setTemplateId,
-    contacts, setContacts,
     retry, setRetry,
     fromLeads, setFromLeads, leads,
     consentSource, setConsentSource,
@@ -194,7 +185,7 @@ export function useCampaignForm(): CampaignFormState {
     restrictHours, setRestrictHours,
     windowStart, setWindowStart,
     windowEnd, setWindowEnd,
-    checked, consentIso, provenanceAnswered, reset,
+    consentIso, provenanceAnswered, reset,
   };
 }
 

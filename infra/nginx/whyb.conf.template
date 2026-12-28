@@ -748,6 +748,21 @@ server {
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
+    # A raw list of people added to a campaign: a file, or the photos of one register.
+    location ~ ^/v1/campaigns/[^/]+/lists/files$ {
+        limit_req zone=client_api burst=240 nodelay;
+        client_max_body_size 20544k;
+        proxy_request_buffering off;
+        proxy_pass http://whyb_api;
+        include /etc/nginx/snippets/whyb-proxy.conf;
+    }
+    # One of its lists, looked through as its people are below.
+    location ~ ^/v1/campaigns/[^/]+/lists/[^/]+$ {
+        error_log /var/log/nginx/error.log crit;
+        limit_req zone=client_api burst=240 nodelay;
+        proxy_pass http://whyb_api;
+        include /etc/nginx/snippets/whyb-proxy.conf;
+    }
     # A campaign's people, looked up by name or number in the query, which the error log would
     # quote whole. In every other way the plain `/` below.
     location ~ ^/v1/campaigns/[^/]+/contacts$ {

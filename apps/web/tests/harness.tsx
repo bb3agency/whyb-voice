@@ -441,6 +441,9 @@ export function stubApi(routes: Routes): ApiCall[] {
         if (/^GET \/v1\/job-integrations\/(campaign|line)\/[^/]+$/.test(scoped)) {
           return jsonResponse({ agent_id: "agent-1", agent_name: "Priya", actions: [], results: [], columns: [] });
         }
+        // A CAMPAIGN'S RAW LISTS (D-1313), answered "none yet": its People tab reads them. A test
+        // about lists names the route.
+        if (/^GET \/v1\/campaigns\/[^/]+\/lists$/.test(scoped)) return jsonResponse({ lists: [] });
         if (scoped === "GET /v1/agents/languages") return jsonResponse(DEFAULT_AGENT_LANGUAGES);
         // THE WORKING ROSTER, answered "no agents" by default: the client shell reads it for
         // whether every agent helps customers (`useLeadNouns`), and none keeps the lead words

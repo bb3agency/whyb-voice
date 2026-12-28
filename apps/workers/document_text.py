@@ -198,7 +198,7 @@ def read_document(data: bytes, kind: IngestKind) -> DocumentParts:
         raise DocumentTooLargeError(size=len(data), limit=MAX_SOURCE_BYTES)
 
     if kind == "txt":
-        return DocumentParts(kind, [_clean(_decode(data))], 1, "document")
+        return DocumentParts(kind, [_clean(decode_text(data))], 1, "document")
     if kind == "csv":
         return _extract_csv(data)
     if kind == "docx":
@@ -336,7 +336,7 @@ def _offer_media(
         parts.pictures.offer(data, anchor=len(parts.blocks) - 1, where=where)
 
 
-def _decode(data: bytes) -> str:
+def decode_text(data: bytes) -> str:
     """Bytes → str, or a refusal that names the fix.
 
     UTF-8 AND UTF-16-WITH-A-BOM, AND THEN WE STOP. The tempting third arm is a cp1252
@@ -496,7 +496,7 @@ _CSV_DELIMITERS: Final = (",", ";", "\t", "|")
 
 
 def _extract_csv(data: bytes) -> DocumentParts:
-    text = _decode(data)
+    text = decode_text(data)
     lines = text.splitlines()
     if not lines:
         raise DocumentEmptyError(kind="csv")
@@ -593,6 +593,8 @@ def render_table(rows: Sequence[Sequence[object]], *, in_all: int = 0) -> tuple[
 #: Read across in one sheet. Far past any price list; without it one stray cell in the last
 #: column makes openpyxl fill every row out to 16,384 cells.
 MAX_COLUMNS_READ: Final = 1_024
+#: The last row an .xlsx can hold.
+EXCEL_LAST_ROW: Final = 1_048_576
 
 
 def _extract_xlsx(data: bytes) -> DocumentParts:
@@ -854,6 +856,66 @@ def _read_docx(archive: zipfile.ZipFile) -> DocumentParts:
     return parts
 
 
+def docx_grids_and_lines(data: bytes) -> Iterator[list[list[str]] | str]:
+    """A Word document's tables as cells and its paragraphs as lines, in order, for a reader that
+    wants the columns themselves and not `render_table`'s words (`workers/contact_lists`)."""
+    archive = open_ooxml(data, what="Word")
+    try:
+        root = _parse_part(archive, _DOCX_BODY_PART, what="Word")
+    finally:
+        archive.close()
+    body = root.find(f"{_W}body")
+    for element in () if body is None else _unwrapped(body):
+        if element.tag == f"{_W}p":
+            yield _paragraph_text(element)
+        elif element.tag == f"{_W}tbl":
+            yield list(_table_rows(element))
+
+
+def workbook_grids(data: bytes, *, max_rows: int) -> Iterator[list[list[str]]]:
+    """Each sheet of an Excel file that its owner sees, as the cells they see: hidden sheets and
+    hidden columns left out, an amount or a date as the sheet shows it."""
+    archive = open_ooxml(data, what="spreadsheet")
+    try:
+        parts = _sheet_parts(archive)
+        workbook = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+        try:
+            for sheet in workbook.worksheets:
+                if sheet.sheet_state != "visible":
+                    continue
+                part = parts.get(str(sheet.title))
+                hidden = _hidden_columns(archive, part) if part else frozenset()
+                # The size a sheet declares is a note its exporter wrote, sometimes only "A1".
+                sheet.reset_dimensions()
+                yield _shown_rows(sheet, hidden, max_rows)
+        finally:
+            workbook.close()
+    finally:
+        archive.close()
+
+
+def _shown_rows(sheet: Any, hidden: frozenset[int], max_rows: int) -> list[list[str]]:
+    rows: list[list[str]] = []
+    try:
+        for row in sheet.iter_rows(max_row=EXCEL_LAST_ROW, max_col=MAX_COLUMNS_READ):
+            if all(cell.value is None for cell in row):
+                continue
+            rows.append(
+                [
+                    cell_text(cell.value, cell.number_format, is_error=cell.data_type == "e")
+                    for column, cell in enumerate(row, 1)
+                    if column not in hidden
+                ]
+            )
+            if len(rows) > max_rows:
+                break
+    except MemoryError:
+        raise
+    except Exception as failure:
+        raise _malformed_xlsx() from failure
+    return rows
+
+
 #: Elements that only wrap others of the same level: a content control (Word's form fields and
 #: cover pages, and what a Google Docs export puts round what somebody suggested or commented
 #: on), a custom XML part, and a tracked insertion.
@@ -980,8 +1042,11 @@ __all__ = [
     "DocumentRefusedError",
     "assemble",
     "cell_text",
+    "decode_text",
+    "docx_grids_and_lines",
     "extract_document",
     "open_ooxml",
     "read_document",
     "render_table",
+    "workbook_grids",
 ]

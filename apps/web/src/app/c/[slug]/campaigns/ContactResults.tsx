@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { PhoneCall } from "lucide-react";
+import { Download, Pencil, PhoneCall } from "lucide-react";
 
 import { ChipGroup } from "@/components/arc/chip-group";
-import { useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { FilterToolbar } from "@/components/arc/filter-toolbar";
 import { SearchField } from "@/components/arc/search-field";
 import { EmptyState } from "@/components/console/emptyState";
@@ -13,6 +13,8 @@ import { TEXT_ACTION_SM } from "@/components/console/section";
 import { STATE_DOT, StatusPill } from "@/components/console/statusPill";
 import { Pagination } from "@/components/interior/pagination";
 import {
+  FIELD_INLINE,
+  QUIET_ICON_BUTTON,
   Skeleton,
   formatCount,
   formatIST,
@@ -21,17 +23,20 @@ import {
 } from "@/components/ui";
 import {
   useContactResults,
-  useIncludeContacts,
   type ContactOutcome,
   type ContactResult,
 } from "@/lib/api/campaigns";
+import { useContactLists, useDownloadPeople } from "@/lib/api/contactLists";
+import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { useFromHere } from "@/lib/useWayBack";
 import { GOAL_WORDS } from "@/lib/callReview";
 
 import { OUTCOME_ORDER, OUTCOME_WORDS } from "./CampaignResults";
+import { ChosenPeople } from "./ChosenPeople";
+import { EditPersonRow } from "./EditPersonRow";
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 50;
 
 const CELL = "px-3 py-3 first:pl-0 last:pr-0";
 /** The include box's cell: wide enough for a 44 px tap area on a phone. */
@@ -58,11 +63,11 @@ const OUTCOME_TONE: Record<ContactOutcome, NoticeTone> = {
  * here most. One page of the server's list at a time, filtered by outcome and searched by
  * name or the last digits of the number, so a list of five thousand stays a page.
  *
- * Columns: the include box, the person, their number (under the name on a phone), the
- * status (what happened, the tries and the next one), and the row's one action. The box
- * only decides whether a person may be dialled; who is actually rung still follows each
- * person's own status, so "include everyone" never re-calls people already reached
- * (founder, 16 Nov 2026).
+ * Columns: the box that picks a person, the person with what their file says about them, their
+ * number (under the name on a phone), the status (what happened, the tries and the next one), and
+ * the row's own actions. The people picked are left out, called, moved or removed together
+ * (`ChosenPeople`, founder, 28 Dec 2026). Who is rung still follows each person's own status, so
+ * nobody already reached is called again by being put back (founder, 16 Nov 2026).
  */
 export function ContactResults({
   slug,
@@ -72,6 +77,8 @@ export function ContactResults({
   live,
   canWrite,
   refusal,
+  listId,
+  onList,
 }: {
   slug: string;
   campaignId: string;
@@ -81,6 +88,9 @@ export function ContactResults({
   live: boolean;
   canWrite: boolean;
   refusal: string | undefined;
+  /** Only the people of this list. */
+  listId: string | undefined;
+  onList: (listId: string | undefined) => void;
 }) {
   const { session, href } = useClientRealm();
   const from = useFromHere();
@@ -89,19 +99,13 @@ export function ContactResults({
   const [typed, setTyped] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const people = useContactResults(session, campaignId, { page, pageSize: PAGE_SIZE, outcome, search }, live);
-  const include = useIncludeContacts(session, campaignId);
-  useActionFeedback(include, {
-    errorTitle: "Could not change who is included",
-    successToast: (_, asked) =>
-      asked.all
-        ? asked.included
-          ? "Everyone is included"
-          : "Everyone is left out"
-        : asked.included
-          ? "Included in this campaign"
-          : "Left out of this campaign",
-  });
+  const people = useContactResults(session, campaignId, { page, pageSize: PAGE_SIZE, outcome, search, listId }, live);
+  const lists = (useContactLists(session, campaignId).data?.lists ?? []).filter((list) => list.added > 0);
+  const file = useDownloadPeople(session, campaignId);
+  const filing = useActionFeedback(file, { successToast: "Your people are downloaded" });
+  const mayTake = useWriteAccess(session, "calls:read_raw", "download people");
+  const [picked, setPicked] = useState<ReadonlyMap<string, ContactResult>>(new Map());
+  const [editing, setEditing] = useState<string | null>(null);
   const data = people.data;
   const pages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
   // A page that lost its rows (the last person taken off, everyone under "Calling" moving
@@ -114,21 +118,44 @@ export function ContactResults({
   const all = data ? Object.values(data.counts).reduce((a, b) => a + b, 0) : 0;
 
   const shown = OUTCOME_ORDER.filter((o) => (data?.counts[o] ?? 0) > 0);
+  // A different set of people starts with nobody picked: an action never lands on someone who is
+  // no longer on the screen.
+  const fresh = () => {
+    setPage(1);
+    setPicked(new Map());
+  };
   const choose = (next: ContactOutcome | undefined) => {
     setOutcome(next);
-    setPage(1);
+    fresh();
   };
   const runSearch = (query: string) => {
     setSearch(query);
-    setPage(1);
+    fresh();
+  };
+  const pickList = (next: string | undefined) => {
+    onList(next);
+    fresh();
   };
   const clearAll = () => {
     setTyped("");
     runSearch("");
     choose(undefined);
+    pickList(undefined);
   };
+  const pick = (rows: ContactResult[], on: boolean) =>
+    setPicked((now) => {
+      const next = new Map(now);
+      for (const row of rows) {
+        if (on) next.set(row.id, row);
+        else next.delete(row.id);
+      }
+      return next;
+    });
   const active = [
     ...(outcome ? [{ id: "outcome", label: `Outcome: ${OUTCOME_WORDS[outcome]}`, onRemove: () => choose(undefined) }] : []),
+    ...(listId && lists.some((list) => list.id === listId)
+      ? [{ id: "list", label: `List: ${lists.find((list) => list.id === listId)?.name}`, onRemove: () => pickList(undefined) }]
+      : []),
     ...(search
       ? [
           {
@@ -143,7 +170,7 @@ export function ContactResults({
       : []),
   ];
 
-  const action = (row: ContactResult, who: string) =>
+  const openCall = (row: ContactResult, who: string) =>
     row.call_id ? (
       <Link
         href={from(href(`/c/${slug}/calls/${row.call_id}`))}
@@ -154,6 +181,25 @@ export function ContactResults({
         <span className="max-sm:sr-only">Open the call</span>
       </Link>
     ) : null;
+  const action = (row: ContactResult, who: string) => (
+    <span className="inline-flex items-center justify-end gap-1">
+      {openCall(row, who)}
+      {row.outcome === "calling" || row.outcome === "do_not_call" ? null : (
+        <button
+          type="button"
+          className={`press ${QUIET_ICON_BUTTON}`}
+          disabled={!canWrite}
+          title={refusal}
+          aria-label={`Edit ${who}`}
+          onClick={() => setEditing(row.id)}
+        >
+          <Pencil aria-hidden className="h-4 w-4" />
+        </button>
+      )}
+    </span>
+  );
+  const onPage = data?.items ?? [];
+  const pickedHere = onPage.filter((row) => picked.has(row.id)).length;
 
   return (
     <div className="space-y-4">
@@ -169,16 +215,51 @@ export function ContactResults({
             className="w-full sm:w-56"
           />
         }
+        tools={
+          all > 0 ? (
+            <ActionButton
+              variant="secondary-sm"
+              status={filing.status}
+              pendingLabel="Downloading"
+              successLabel="Downloaded"
+              disabled={!mayTake.allowed || data?.total === 0}
+              title={mayTake.reason ?? undefined}
+              onClick={() => file.mutate({ outcome, listId, search })}
+            >
+              <Download aria-hidden className="h-3.5 w-3.5" />
+              CSV
+            </ActionButton>
+          ) : undefined
+        }
         filters={
-          shown.length > 1 ? (
+          shown.length > 1 || lists.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2">
+            {lists.length > 0 && (
+              <select
+                aria-label="Show people from one list"
+                className={`${FIELD_INLINE} w-auto max-w-52`}
+                value={listId ?? ""}
+                onChange={(event) => pickList(event.target.value || undefined)}
+              >
+                <option value="">All lists</option>
+                {lists.map((list) => (
+                  <option key={list.id} value={list.id}>
+                    {list.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            {shown.length > 1 && (
             <ChipGroup
               mode="single"
               label="Show people by outcome"
               value={outcome ?? null}
               onChange={(next) => choose((next ?? undefined) as ContactOutcome | undefined)}
-              allLabel={data ? `Everyone ${formatCount(all)}` : "Everyone"}
+              allLabel="Any status"
               chips={shown.map((o) => ({ value: o, label: `${OUTCOME_WORDS[o]} ${formatCount(data?.counts[o] ?? 0)}` }))}
             />
+            )}
+            </div>
           ) : undefined
         }
         active={active}
@@ -202,18 +283,24 @@ export function ContactResults({
         )
       ) : (
         <>
+          {picked.size > 0 && (
+            <ChosenPeople
+              campaignId={campaignId}
+              people={[...picked.values()]}
+              shown={{ outcome, listId, search }}
+              total={data.total}
+              onPick={(everybody) => pick(everybody, true)}
+              canWrite={canWrite}
+              refusal={refusal}
+              onDone={() => setPicked(new Map())}
+            />
+          )}
           <div className="@container border-y border-line">
             <table aria-label="People on this campaign" className="w-full table-fixed border-collapse text-left">
               <thead className="border-b border-line">
                 <tr className="text-meta text-ink-muted">
                   <th scope="col" className={BOX_CELL}>
-                    <IncludeAll
-                      included={data.included ?? 0}
-                      everyone={data.everyone ?? 0}
-                      disabled={!canWrite || include.isPending}
-                      refusal={refusal}
-                      onChange={(on) => include.mutate({ all: true, included: on })}
-                    />
+                    <PickPage picked={pickedHere} here={onPage.length} onChange={(on) => pick(onPage, on)} />
                   </th>
                   <th scope="col" className={`${CELL} font-emphasis sm:w-44 @4xl:w-56`}>
                     Person
@@ -226,7 +313,7 @@ export function ContactResults({
                   <th scope="col" className={`${CELL} hidden font-emphasis sm:table-cell`}>
                     Status
                   </th>
-                  <th scope="col" className={`${CELL} w-14 sm:w-32`}>
+                  <th scope="col" className={`${CELL} w-24 sm:w-40`}>
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>
@@ -235,6 +322,16 @@ export function ContactResults({
                 {data.items.map((row) => {
                   const named = row.name?.trim();
                   const who = named || formatPhone(row.phone_e164);
+                  const told = Object.values(row.details ?? {}).join(", ");
+                  if (editing === row.id) {
+                    return (
+                      <tr key={row.id}>
+                        <td colSpan={5} className="py-3">
+                          <EditPersonRow campaignId={campaignId} person={row} onClose={() => setEditing(null)} />
+                        </td>
+                      </tr>
+                    );
+                  }
                   return (
                     <tr key={row.id} className="align-middle">
                       <td className={BOX_CELL}>
@@ -242,11 +339,9 @@ export function ContactResults({
                           <input
                             type="checkbox"
                             className="h-4 w-4 accent-brand-strong touch:h-5 touch:w-5"
-                            checked={row.included ?? true}
-                            disabled={!canWrite || include.isPending}
-                            title={refusal}
-                            aria-label={`Include ${who} in this campaign`}
-                            onChange={(e) => include.mutate({ all: false, contact_ids: [row.id], included: e.target.checked })}
+                            checked={picked.has(row.id)}
+                            aria-label={`Pick ${who}`}
+                            onChange={(e) => pick([row], e.target.checked)}
                           />
                         </label>
                       </td>
@@ -259,6 +354,7 @@ export function ContactResults({
                         {named ? (
                           <p className="text-meta whitespace-nowrap tabular-nums text-ink-muted @4xl:hidden">{formatPhone(row.phone_e164)}</p>
                         ) : null}
+                        {told ? <p className="line-clamp-2 text-meta text-ink-muted [overflow-wrap:anywhere]">{told}</p> : null}
                         <div className="mt-1.5 sm:hidden">
                           <PersonOutcome row={row} maxAttempts={maxAttempts} nextTry={nextTry} />
                         </div>
@@ -283,42 +379,24 @@ export function ContactResults({
   );
 }
 
-/**
- * The header box: ticked when everyone is included, a dash when some are. Pressing it
- * includes everyone (or, when all are in, leaves everyone out); each person is still
- * dialled by their own status.
- */
-function IncludeAll({
-  included,
-  everyone,
-  disabled,
-  refusal,
-  onChange,
-}: {
-  included: number;
-  everyone: number;
-  disabled: boolean;
-  refusal: string | undefined;
-  onChange: (on: boolean) => void;
-}) {
+/** The header box: picks everybody on this page, a dash while only some are. */
+function PickPage({ picked, here, onChange }: { picked: number; here: number; onChange: (on: boolean) => void }) {
   const box = useRef<HTMLInputElement>(null);
-  const all = everyone > 0 && included === everyone;
-  const some = included > 0 && !all;
+  const all = here > 0 && picked === here;
+  const some = picked > 0 && !all;
   useEffect(() => {
     if (box.current) box.current.indeterminate = some;
   }, [some]);
   return (
     <label className={BOX_HIT}>
-    <input
-      ref={box}
-      type="checkbox"
-      className="h-4 w-4 accent-brand-strong touch:h-5 touch:w-5"
-      checked={all}
-      disabled={disabled}
-      title={refusal ?? `${formatCount(included)} of ${formatCount(everyone)} included`}
-      aria-label={all ? "Leave everyone out of this campaign" : "Include everyone in this campaign"}
-      onChange={() => onChange(!all)}
-    />
+      <input
+        ref={box}
+        type="checkbox"
+        className="h-4 w-4 accent-brand-strong touch:h-5 touch:w-5"
+        checked={all}
+        aria-label={all ? "Pick nobody on this page" : "Pick everyone on this page"}
+        onChange={() => onChange(!all)}
+      />
     </label>
   );
 }

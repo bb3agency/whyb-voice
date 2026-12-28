@@ -1264,12 +1264,36 @@ async def refuse_lists_past_their_size(
         )
 
 
+async def assert_takes_people(session: AsyncSession, *, campaign_id: UUID) -> None:
+    """Refuse a campaign nobody can be added to: a promotional one that has started. A list is
+    held to it before it is read (`lists.begin`), and its people again as they are added."""
+    found = (
+        await session.execute(
+            text("SELECT status, classification FROM campaigns WHERE id = :cid FOR SHARE"),
+            {"cid": campaign_id},
+        )
+    ).first()
+    if found is None:
+        raise ProblemError.not_found("Campaign")
+    status, classification = str(found[0]), str(found[1])
+    if status not in PRE_LAUNCH and classification == "promotional":
+        raise ProblemError.business_rule(
+            "campaign_promotional_started",
+            "People can be added to a promotional campaign only before it starts.",
+            remediation=(
+                "Its national do-not-disturb check covered the list it started with. "
+                "Duplicate it to call more people."
+            ),
+        )
+
+
 async def add_contacts(
     session: AsyncSession,
     *,
     tenant_id: UUID,
     campaign_id: UUID,
     contacts: list[dict[str, Any]],
+    list_id: UUID | None = None,
 ) -> dict[str, int]:
     """CSV rows → contact rows. Dedupe inside the upload AND against the campaign
     (UNIQUE(campaign_id, phone)); malformed numbers are counted, never guessed at.
@@ -1305,25 +1329,7 @@ async def add_contacts(
     running. Unlocked, both read `draft`, and the upload's rows landed after the scrub,
     under a campaign whose confirmed count did not include them.
     """
-    found = (
-        await session.execute(
-            text("SELECT status, classification FROM campaigns WHERE id = :cid FOR SHARE"),
-            {"cid": campaign_id},
-        )
-    ).first()
-    if found is None:
-        raise ProblemError.not_found("Campaign")
-    status, classification = str(found[0]), str(found[1])
-    if status not in PRE_LAUNCH and classification == "promotional":
-        raise ProblemError.business_rule(
-            "campaign_promotional_started",
-            "People can be added to a promotional campaign only before it starts.",
-            remediation=(
-                "Its national do-not-disturb check covered the list it started with. "
-                "Duplicate it to call more people."
-            ),
-        )
-
+    await assert_takes_people(session, campaign_id=campaign_id)
     await refuse_lists_past_their_size(session, tenant_id=tenant_id, more=len(contacts))
     added, malformed, duplicate, foreign = 0, 0, 0, 0
     seen: set[str] = set()
@@ -1385,9 +1391,9 @@ async def add_contacts(
             await session.execute(
                 text(
                     "INSERT INTO campaign_contacts (id, tenant_id, campaign_id, phone_e164, "
-                    "name, custom, status, attempts, created_at, updated_at) "
+                    "name, custom, status, attempts, list_id, created_at, updated_at) "
                     "SELECT u.id, :tid, :cid, u.phone, u.name, CAST(u.custom AS jsonb), "
-                    "'pending', 0, now(), now() "
+                    "'pending', 0, :list, now(), now() "
                     "FROM unnest(CAST(:ids AS uuid[]), CAST(:phones AS text[]), "
                     "CAST(:names AS text[]), CAST(:customs AS text[])) "
                     "AS u(id, phone, name, custom) "
@@ -1401,6 +1407,8 @@ async def add_contacts(
                 {
                     "tid": tenant_id,
                     "cid": campaign_id,
+                    # The list each new person came from; somebody already there keeps theirs.
+                    "list": list_id,
                     "ids": ids,
                     "phones": phones,
                     "names": names,

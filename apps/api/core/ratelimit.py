@@ -392,6 +392,7 @@ RULES: tuple[Rule, ...] = (
     # `/v1/kb/links` is, and a file is stored as `/v1/kb/uploads` is.
     Rule("/v1/campaigns/*/sources/link", "costly", _m("POST")),
     Rule("/v1/campaigns/*/sources/upload", "upload", _m("POST")),
+    Rule("/v1/campaigns/*/lists/files", "upload", _m("POST")),
     Rule("/v1/inbound-lines/*/sources/link", "costly", _m("POST")),
     Rule("/v1/inbound-lines/*/sources/upload", "upload", _m("POST")),
     # Clients' WhatsApp (D-784): each makes several Graph calls on the client's own Meta

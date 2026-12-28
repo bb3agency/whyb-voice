@@ -34,10 +34,10 @@ const PERSON = {
 describe("the campaign screens on a phone", () => {
   it("gives each include box a thumb-sized label and puts the status under the person", async () => {
     await renderClientPage(
-      <ContactResults slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} maxAttempts={3} nextTry={(at) => at} live={false} canWrite refusal={undefined} />,
+      <ContactResults slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} maxAttempts={3} nextTry={(at) => at} live={false} listId={undefined} onList={() => {}} canWrite refusal={undefined} />,
       {
         "/v1/me": OWNER_ME,
-        [`/v1/campaigns/${FIXTURE_CAMPAIGN_ID}/contacts?limit=10&offset=0`]: contactsFixture({
+        [`/v1/campaigns/${FIXTURE_CAMPAIGN_ID}/contacts?limit=50&offset=0`]: contactsFixture({
           items: [PERSON],
           total: 1,
           everyone: 1,
@@ -46,9 +46,9 @@ describe("the campaign screens on a phone", () => {
         }),
       },
     );
-    const box = await screen.findByRole("checkbox", { name: "Include Sujatha Reddy in this campaign" });
+    const box = await screen.findByRole("checkbox", { name: "Pick Sujatha Reddy" });
     expect(box.closest("label")?.className).toContain("touch:min-h-11");
-    const all = screen.getByRole("checkbox", { name: "Leave everyone out of this campaign" });
+    const all = screen.getByRole("checkbox", { name: "Pick everyone on this page" });
     expect(all.closest("label")?.className).toContain("touch:min-w-11");
     // The Status column is for wider screens; on a phone the person's cell carries it.
     expect(screen.getByRole("columnheader", { name: "Status" }).className).toMatch(/\bhidden\b.*\bsm:table-cell\b/);
@@ -59,10 +59,10 @@ describe("the campaign screens on a phone", () => {
 
   it("says why a number that does not exist is not rung again", async () => {
     await renderClientPage(
-      <ContactResults slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} maxAttempts={3} nextTry={(at) => at} live={false} canWrite refusal={undefined} />,
+      <ContactResults slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} maxAttempts={3} nextTry={(at) => at} live={false} listId={undefined} onList={() => {}} canWrite refusal={undefined} />,
       {
         "/v1/me": OWNER_ME,
-        [`/v1/campaigns/${FIXTURE_CAMPAIGN_ID}/contacts?limit=10&offset=0`]: contactsFixture({
+        [`/v1/campaigns/${FIXTURE_CAMPAIGN_ID}/contacts?limit=50&offset=0`]: contactsFixture({
           items: [{ ...PERSON, outcome: "failed" as const, number_gone: true }, { ...PERSON, id: "0192f0aa-7777-7000-8000-000000000002" }],
           total: 2,
           everyone: 2,

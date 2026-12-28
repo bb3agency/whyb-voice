@@ -475,6 +475,9 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         by="the healer's open items about call mistakes, LIMIT `mistakes_waiting.WAITING_READ`."
     ),
     # W6.2: `controls.left_out_people` reads at most `controls.MAX_LEAVE_OUT` rows.
+    "GET /v1/campaigns/{campaign_id}/lists": BoundedByConstruction(
+        "`campaigns.lists.begin` refuses a campaign's fifty-first list (`MAX_LISTS`), under a lock."
+    ),
     "GET /v1/campaigns/{campaign_id}/left-out": BoundedByConstruction(
         by="at most `campaigns/controls.MAX_LEAVE_OUT` people, by the LIMIT in its query."
     ),

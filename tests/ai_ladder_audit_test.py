@@ -460,7 +460,9 @@ async def test_the_ocr_reading_carries_the_cached_count_to_its_meter(
         prompt_tokens=1200, output_tokens=80, cached_prompt_tokens=1000, cached_reported=True
     )
 
-    async def _read(leg: chat.ChatLeg, image: Any, http: Any) -> tuple[str, None, chat.TokenUsage]:
+    async def _read(
+        leg: chat.ChatLeg, image: Any, http: Any, prompt: str
+    ) -> tuple[str, None, chat.TokenUsage]:
         return "We open at nine every day of the week.", None, usage
 
     monkeypatch.setattr(document_ocr, "ocr_leg", lambda: leg)

@@ -370,7 +370,7 @@ async def _extract(
         if isinstance(refused, PaidOcrUnusableError):
             # Refused to the client, still paid to the vendor: metered in this transaction
             # beside the refusal, exactly as a kept read is metered beside its text.
-            await _meter_ocr(
+            await meter_ocr(
                 session,
                 tenant_id=tenant_id,
                 model=refused.model,
@@ -388,7 +388,7 @@ async def _extract(
         return None
 
     if extracted.model is not None:
-        await _meter_ocr(
+        await meter_ocr(
             session,
             tenant_id=tenant_id,
             model=extracted.model,
@@ -441,7 +441,7 @@ async def _read_with_pictures(
         raise
 
 
-async def _meter_ocr(
+async def meter_ocr(
     session: AsyncSession,
     *,
     tenant_id: UUID,

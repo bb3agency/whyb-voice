@@ -36,6 +36,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.rates import ROUNDING
 from apps.api.campaigns import complaint_spike
+from apps.api.campaigns.contact_details import contact_details_of
 from apps.api.campaigns.service import ON_THE_LIST_SQL
 from apps.api.compliance.optout import OPTOUT_PURPOSE
 from apps.api.core.errors import ProblemError
@@ -74,7 +75,7 @@ MAX_OPTOUTS_LISTED = 100
 _OUTCOME_SQL = """
     SELECT cc.id, cc.name, cc.phone_e164, cc.attempts, cc.last_attempt_at,
            cc.next_attempt_at, cc.last_call_id, cc.status, cc.created_at, cc.included,
-           cc.waiting_reason,
+           cc.waiting_reason, cc.custom, cc.list_id,
            CASE
              WHEN cc.status IN ('connected', 'completed') THEN 'connected'
              WHEN cc.status = 'cut_short' THEN 'cut_short'
@@ -145,6 +146,65 @@ async def _outcome_counts(session: AsyncSession, campaign_id: UUID) -> dict[str,
     return counts
 
 
+#: The people a filter leaves, for the page and for the file of the same people. A filter not set
+#: is a null, and a null leaves everybody.
+_SHOWN_SQL = """
+    WHERE (CAST(:outcome AS text) IS NULL OR r.outcome = :outcome)
+      AND (CAST(:list AS uuid) IS NULL OR r.list_id = :list)
+      AND (CAST(:search AS text) IS NULL OR r.name ILIKE :search OR r.phone_e164 LIKE :suffix)
+"""
+
+
+def _shown(
+    campaign_id: UUID, *, outcome: ContactOutcome | None, search: str | None, list_id: UUID | None
+) -> dict[str, Any]:
+    return {
+        "cid": campaign_id,
+        "outcome": outcome,
+        "list": list_id,
+        "search": contains_pattern(search) if search else None,
+        "suffix": phone_suffix_pattern(search) if search else None,
+    }
+
+
+#: The most people one file holds: every list a campaign can have, at its longest.
+MAX_PEOPLE_IN_FILE = 50_000
+
+
+async def people_shown(
+    session: AsyncSession,
+    *,
+    campaign_id: UUID,
+    list_id: UUID | None,
+    outcome: ContactOutcome | None,
+    search: str | None,
+) -> list[tuple[str, str | None, dict[str, str]]]:
+    """Everybody the filter leaves, with their details, in the order they were added. Somebody
+    whose number was erased is not in a file of people."""
+    await _campaign_status(session, campaign_id)
+    params = _shown(campaign_id, outcome=outcome, search=search, list_id=list_id)
+    rows = (
+        await session.execute(
+            text(
+                f"SELECT r.phone_e164, r.name, r.custom FROM ({_OUTCOME_SQL}) r {_SHOWN_SQL} "
+                "ORDER BY r.created_at, r.id LIMIT :limit"
+            ),
+            {**params, "limit": MAX_PEOPLE_IN_FILE + 1},
+        )
+    ).all()
+    if len(rows) > MAX_PEOPLE_IN_FILE:
+        raise ProblemError.business_rule(
+            "campaign_people_file_too_long",
+            f"A file holds {MAX_PEOPLE_IN_FILE:,} people at most.",
+            remediation="Pick one list, then download it again.",
+        )
+    return [
+        (str(phone), name, contact_details_of(custom))
+        for phone, name, custom in rows
+        if str(phone).startswith("+")
+    ]
+
+
 async def contacts_page(
     session: AsyncSession,
     *,
@@ -153,6 +213,7 @@ async def contacts_page(
     search: str | None,
     limit: int,
     offset: int,
+    list_id: UUID | None = None,
 ) -> ContactsPage:
     """One page of the campaign's people with their outcome, most recently tried first.
 
@@ -161,19 +222,15 @@ async def contacts_page(
     """
     status = await _campaign_status(session, campaign_id)
     counts = await _outcome_counts(session, campaign_id)
-    clauses: list[str] = []
-    params: dict[str, Any] = {"cid": campaign_id, "limit": limit, "offset": offset}
-    if outcome is not None:
-        clauses.append("r.outcome = :outcome")
-        params["outcome"] = outcome
-    if search:
-        clauses.append("(r.name ILIKE :search OR r.phone_e164 LIKE :phone_suffix)")
-        params["search"] = contains_pattern(search)
-        params["phone_suffix"] = phone_suffix_pattern(search)
-    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    params = _shown(campaign_id, outcome=outcome, search=search, list_id=list_id) | {
+        "limit": limit,
+        "offset": offset,
+    }
     total = int(
         (
-            await session.execute(text(f"SELECT count(*) FROM ({_OUTCOME_SQL}) r {where}"), params)
+            await session.execute(
+                text(f"SELECT count(*) FROM ({_OUTCOME_SQL}) r {_SHOWN_SQL}"), params
+            )
         ).scalar()
         or 0
     )
@@ -182,11 +239,12 @@ async def contacts_page(
             text(
                 f"SELECT r.id, r.name, r.phone_e164, r.outcome, r.attempts, r.last_attempt_at, "
                 f"r.next_attempt_at, r.last_call_id, r.status, g.goal_reached, g.goal_reason, "
-                f"r.included, g.business_outcome_label, r.waiting_reason, now() "
-                f"FROM ({_OUTCOME_SQL}) r "
+                f"r.included, g.business_outcome_label, r.waiting_reason, now(), r.custom, "
+                f"r.list_id, li.name "
+                f"FROM ({_OUTCOME_SQL}) r LEFT JOIN contact_lists li ON li.id = r.list_id "
                 # The person's verdict is their latest answered call's (D-913), call-backs
                 # included, as the summary counts it.
-                f"LEFT JOIN ({_LATEST_ANSWERED_SQL}) g ON g.to_e164 = r.phone_e164 {where} "
+                f"LEFT JOIN ({_LATEST_ANSWERED_SQL}) g ON g.to_e164 = r.phone_e164 {_SHOWN_SQL} "
                 # A total order, so OFFSET pages neither repeat nor skip a row.
                 "ORDER BY r.last_attempt_at DESC NULLS LAST, r.created_at, r.id "
                 "LIMIT :limit OFFSET :offset"
@@ -222,6 +280,9 @@ async def contacts_page(
                 "waiting_reason": r[13] if waiting else None,
                 "number_gone": r[7] in gone,
                 "waiting_until": r[6] if waiting and r[6] is not None and r[6] > r[14] else None,
+                "details": contact_details_of(r[15]),
+                "list_id": r[16],
+                "list_name": r[17],
             }
         )
     switched = (

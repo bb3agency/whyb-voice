@@ -217,6 +217,25 @@ _PROMPT: Final = (
 )
 
 
+#: A page of a list of people to call (`workers/contact_lists`, D-1313): a table, because which
+#: number is whose is what the page says, and a digit that cannot be read is marked rather than
+#: supplied, because a wrong number rings a stranger.
+PEOPLE_LIST_PROMPT: Final = (
+    "This is a page from a list of people: a register, a form, a printout or a screenshot. Copy "
+    "it as a table with one line per person, a TAB between cells, and the same number of cells on "
+    "every line. Leave a cell empty when it is blank on the page. "
+    "If the page shows column headings, write them as the first line. If it shows none, write "
+    "Phone and Name as the first line and put each person's number and name under them. "
+    "Copy every phone number digit by digit, exactly as it is written. Write ? for any digit you "
+    "cannot read clearly; never guess, correct or complete a number. When a person has two "
+    "numbers, write both in the one cell with / between them. "
+    "Keep names and other words in their own language and script: do not translate or correct "
+    "them. Leave out crossed-out lines. "
+    "Add no title, commentary, markdown or code fences. If the page has no people and no phone "
+    f"numbers, reply with exactly {NO_TEXT_SENTINEL}."
+)
+
+
 @dataclass(frozen=True, slots=True)
 class OcrImage:
     """One photograph, already fetched from object storage by the caller.
@@ -340,8 +359,10 @@ async def ocr_images(
     images: Sequence[OcrImage],
     *,
     client: httpx.AsyncClient | None = None,
+    prompt: str = _PROMPT,
 ) -> ExtractedText:
     """Photographs → one block of text, marked as a model's reading (`needs_confirmation`).
+    `prompt` asks for something other than a plain transcription (`PEOPLE_LIST_PROMPT`).
 
     Raises `OcrUnavailableError` when no leg is configured, `DocumentTooLargeError` when
     the caller hands us more or bigger images than the bounds allow, and
@@ -377,7 +398,7 @@ async def ocr_images(
                 discarded.append(f"page {image.position}: not_attempted")
                 unanswered = True
                 continue
-            text, reason, usage = await _transcribe(leg, image, http)
+            text, reason, usage = await _transcribe(leg, image, http, prompt)
             if reason is None or not reason.startswith(_UNANSWERED_PREFIX):
                 answered.append(usage)
             if reason is not None:
@@ -445,6 +466,7 @@ async def _transcribe(
     leg: chat.ChatLeg,
     image: OcrImage,
     http: httpx.AsyncClient,
+    prompt: str,
 ) -> tuple[str, str | None, chat.TokenUsage | None]:
     """One image → `(text, discard_reason_or_None, usage)`.
 
@@ -455,7 +477,7 @@ async def _transcribe(
     is recorded, the human sees it, and they can re-upload that page.
     """
     outcome, failed = await _ask(
-        leg, [{"type": "text", "text": _PROMPT}, _image_part(image)], http, OCR_MAX_OUTPUT_TOKENS
+        leg, [{"type": "text", "text": prompt}, _image_part(image)], http, OCR_MAX_OUTPUT_TOKENS
     )
     if outcome is None:
         return "", failed, None

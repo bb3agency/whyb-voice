@@ -869,7 +869,7 @@ async def connections_status(_: Principal = Depends(requires("org:read"))) -> Co
     )
 
 
-async def _sheets_token(session: AsyncSession, principal: Principal, credential_id: UUID) -> str:
+async def sheets_token(session: AsyncSession, principal: Principal, credential_id: UUID) -> str:
     """A live token for the account's own Google Sheets connection, or the refusal that says
     what to do."""
     tenant_id = _owner_only(principal)
@@ -939,7 +939,7 @@ async def sheets_picker(
     principal: Principal = Depends(requires("org:manage")),
 ) -> SheetsPickerOut:
     settings = get_settings()
-    token = await _sheets_token(session, principal, credential_id)
+    token = await sheets_token(session, principal, credential_id)
     return SheetsPickerOut(
         developer_key=settings.google_picker_api_key or "",
         app_id=settings.google_cloud_project_number or "",
@@ -962,7 +962,7 @@ class SheetTabsOut(Strict):
     tabs: list[str]
 
 
-async def _ask_sheets(request: PreparedRequest) -> Any:
+async def ask_sheets(request: PreparedRequest) -> Any:
     """One request to Google Sheets for an owner who is waiting on it."""
     try:
         async with egress_client(timeout=10.0) as http:
@@ -1003,7 +1003,7 @@ async def create_spreadsheet(
     request: Request,
     principal: CredentialOwner,
 ) -> SpreadsheetOut:
-    token = await _sheets_token(session, principal, credential_id)
+    token = await sheets_token(session, principal, credential_id)
     title, worksheet = payload.title.strip(), payload.worksheet.strip()
     if not title or not worksheet:
         raise ProblemError(
@@ -1012,7 +1012,7 @@ async def create_spreadsheet(
             title="Give the spreadsheet a name",
             detail="A new spreadsheet needs a name and a tab name.",
         )
-    made = await _ask_sheets(gsheets.new_spreadsheet(title=title, worksheet=worksheet, token=token))
+    made = await ask_sheets(gsheets.new_spreadsheet(title=title, worksheet=worksheet, token=token))
     if not isinstance(made, dict) or not made.get("spreadsheetId"):
         raise vendor_unreachable(oauth.label("google_sheets"))
     await write_audit(
@@ -1044,8 +1044,8 @@ async def spreadsheet_tabs(
     session: Session,
     principal: CredentialOwner,
 ) -> SheetTabsOut:
-    token = await _sheets_token(session, principal, credential_id)
-    body = await _ask_sheets(gsheets.read_tabs(spreadsheet_id=spreadsheet_id, token=token))
+    token = await sheets_token(session, principal, credential_id)
+    body = await ask_sheets(gsheets.read_tabs(spreadsheet_id=spreadsheet_id, token=token))
     return SheetTabsOut(tabs=gsheets.tabs_of(body))
 
 

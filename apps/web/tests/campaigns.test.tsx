@@ -501,49 +501,6 @@ describe("the call settings", () => {
   });
 });
 
-describe("adding people to a draft", () => {
-  it("offers no lead picker: people come from a file, a paste or one at a time", async () => {
-    await renderClientPage(campaignPage(), detail(progressFixture({ id: CAMPAIGN_ID, status: "draft" })));
-    await openTab("People");
-    await screen.findByRole("button", { name: /Add people/ });
-    expect(screen.queryByRole("searchbox", { name: "Search leads" })).toBeNull();
-    expect(screen.queryByText("From your leads")).toBeNull();
-  });
-});
-
-describe("adding a pasted list", () => {
-  const paste = (text: string) => {
-    fireEvent.click(screen.getByRole("button", { name: "Paste" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Paste rows" }), { target: { value: text } });
-    fireEvent.click(screen.getByRole("button", { name: "Add these rows" }));
-  };
-
-  it("keeps what was not sent: a row it could not read, and one added while the list was on its way", async () => {
-    let answer: (value: unknown) => void = () => undefined;
-    const { calls } = await renderClientPage(
-      campaignPage(),
-      detail(progressFixture({ id: CAMPAIGN_ID, status: "draft" }), {
-        [`POST /v1/campaigns/${CAMPAIGN_ID}/contacts`]: () => new Promise((resolve) => (answer = resolve)),
-      }),
-    );
-    await openTab("People");
-    await screen.findByRole("button", { name: "Paste" });
-    paste("9876543210,Priya\n12345,Bad");
-    const add = await screen.findByRole("button", { name: "Add 1 person to the campaign" });
-    await waitFor(() => expect((add as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(add);
-    fireEvent.click(add);
-    await waitFor(() => expect(calls.filter((c) => c.method === "POST" && c.path.endsWith("/contacts"))).toHaveLength(1));
-    paste("9876501234,Ravi");
-    answer({ added: 1, duplicate: 0, malformed: 0, foreign: 0, dnc_blocked: 0 });
-
-    expect(await screen.findByText("1 added")).toBeTruthy();
-    expect(screen.queryByText("Priya")).toBeNull();
-    expect(screen.getByText("Bad")).toBeTruthy();
-    expect(screen.getByText("Ravi")).toBeTruthy();
-  });
-});
-
 describe("one campaign's page", () => {
   it("offers Edit and Delete on a draft, and Delete restates what it does before it acts", async () => {
     const rendered = await renderClientPage(campaignPage(), detail(progressFixture()));

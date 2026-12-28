@@ -125,7 +125,7 @@ def _fake_reader(
         metered.append(kwargs)
 
     monkeypatch.setattr(document_ocr, "ocr_pictures", _read)
-    monkeypatch.setattr(kb_ingest, "_meter_ocr", _meter)
+    monkeypatch.setattr(kb_ingest, "meter_ocr", _meter)
     return calls, metered
 
 
@@ -304,7 +304,7 @@ async def test_a_reader_with_no_attested_price_makes_no_call_and_says_so(
     async def _meter(session: Any, **kwargs: Any) -> None:
         metered.append(kwargs)
 
-    monkeypatch.setattr(kb_ingest, "_meter_ocr", _meter)
+    monkeypatch.setattr(kb_ingest, "meter_ocr", _meter)
     tenant_id, _agent = await _tenant_with_published_agent()
     row = await _upload(tenant_id, _docx("Our menu:", _png()), "menu.docx")
     after = await _ingest(tenant_id, row)

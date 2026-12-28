@@ -124,7 +124,7 @@ describe("the status band", () => {
 });
 
 describe("the people before launch", () => {
-  it("lists them in a table, and the row's tick box takes one off the calls", async () => {
+  it("lists them in a table, and one picked is left out of the calls", async () => {
     const rendered = await renderClientPage(
       <ToastProvider>{campaignPage()}</ToastProvider>,
       routes(progressFixture({ total: 1 }), {
@@ -139,18 +139,14 @@ describe("the people before launch", () => {
     await openTab("People");
     const table = await screen.findByRole("table", { name: "People on this campaign" });
     expect(within(table).getByText("Lakshmi")).toBeTruthy();
-    // The include box replaced the row's take-off menu (0.4.57).
-    expect(within(table).queryByRole("button", { name: "More actions for Lakshmi" })).toBeNull();
-    const box = within(table).getByRole("checkbox", { name: "Include Lakshmi in this campaign" });
-    expect((box as HTMLInputElement).checked).toBe(true);
-    fireEvent.click(box);
+    fireEvent.click(within(table).getByRole("checkbox", { name: "Pick Lakshmi" }));
+    fireEvent.click(within(await screen.findByRole("group", { name: "The people you picked" })).getByRole("button", { name: "Leave out" }));
     const sent = await vi.waitFor(() => {
       const call = rendered.calls.find((c) => c.method === "POST" && c.path.endsWith("/contacts/include"));
       expect(call).toBeDefined();
       return JSON.parse(call!.body ?? "{}");
     });
     expect(sent).toMatchObject({ contact_ids: ["cc-1"], included: false });
-    // A tick saves at once, so it says so.
-    expect((await screen.findAllByText("Left out of this campaign")).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("1 person left out")).length).toBeGreaterThan(0);
   });
 });

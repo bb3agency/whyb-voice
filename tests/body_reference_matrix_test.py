@@ -212,6 +212,27 @@ _ROWS: Final[tuple[tuple[str, str, Any], ...]] = (
         "/v1/campaigns/{own:campaign_id}/contacts/include",
         {"contact_ids": ["{their:left_out_contact_id}"], "included": False},
     ),
+    ("GET", "/v1/campaigns/{own:campaign_id}/contacts?list_id={their:list_id}", None),
+    (
+        "POST",
+        "/v1/campaigns/{own:campaign_id}/contacts/remove",
+        {"contact_ids": ["{their:contact_id}"]},
+    ),
+    (
+        "POST",
+        "/v1/campaigns/{own:campaign_id}/contacts/move",
+        {"contact_ids": ["{their:contact_id}"], "to_campaign_id": "{their:campaign_id}"},
+    ),
+    (
+        "POST",
+        "/v1/campaigns/{own:campaign_id}/contacts/people.csv",
+        {"list_id": "{their:list_id}"},
+    ),
+    (
+        "POST",
+        "/v1/campaigns/{own:campaign_id}/lists/google-sheet",
+        {"credential_id": "{their:credential_id}", "spreadsheet_id": _SHEET, "name": "Body ref"},
+    ),
     (
         "POST",
         "/v1/campaigns/{own:campaign_id}/left-out/put-back",
@@ -511,6 +532,7 @@ _STEP_UP: Final[dict[str, str]] = {
     "/v1/numbers/own/purchase": "buy_number",
     "/v1/api-keys": "create_api_key",
     "/v1/leads/export.csv": "export_leads",
+    "/v1/campaigns/{own:campaign_id}/contacts/people.csv": "export_leads",
     "/v1/calls/export.csv": "export_calls",
 }
 

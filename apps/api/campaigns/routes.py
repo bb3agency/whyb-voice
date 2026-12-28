@@ -21,7 +21,7 @@ from decimal import Decimal
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from pydantic import AfterValidator, ConfigDict, Field, StringConstraints, model_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -41,6 +41,7 @@ from apps.api.campaigns import (
     line_types,
     number_holds,
     own_numbers,
+    people,
     results,
     scheduling,
     service,
@@ -59,6 +60,7 @@ from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta, role_has
 from apps.api.core.schemas import MAX_OFFSET, Instant, Strict, TypedPhone
+from apps.api.core.stepup import ClientActionCode, client_confirmation
 from apps.api.crm.schemas import LeadLensIn
 from apps.api.db.session import tenant_session
 from apps.api.reliability.once import make_once
@@ -340,6 +342,11 @@ class ContactResultOut(Strict):
     #: Why that verdict, one English sentence, redacted (`calls.goal_reason`); None without a
     #: verdict or for a call read before reasons were asked.
     goal_reason: str | None = None
+    #: What the agent is told about them, by their file's own column names; empty for most.
+    details: dict[str, str] = Field(default_factory=dict)
+    #: The list they came from; null for somebody added one by one.
+    list_id: UUID | None = None
+    list_name: str | None = None
 
 
 class ContactResultsOut(Strict):
@@ -2071,6 +2078,192 @@ async def include_campaign_contacts(
     return IncludeContactsOut(changed=changed)
 
 
+class CorrectPersonIn(Strict):
+    phone: TypedPhone | None = None
+    name: str | None = Field(default=None, max_length=120)
+    #: Only the details sent change; an empty one is taken away.
+    details: (
+        dict[
+            Annotated[str, StringConstraints(min_length=1, max_length=MAX_CONTACT_CUSTOM_KEY_LEN)],
+            Annotated[str, StringConstraints(max_length=MAX_CONTACT_CUSTOM_VALUE_LEN)],
+        ]
+        | None
+    ) = Field(default=None, max_length=MAX_CONTACT_CUSTOM_FIELDS)
+
+
+@router.patch(
+    "/{campaign_id}/contacts/{contact_id}",
+    status_code=204,
+    openapi_extra=permission_meta("leads:dispatch"),
+    summary="Correct one person on the campaign: name and details, and the number before a call",
+)
+async def correct_person(
+    campaign_id: UUID,
+    contact_id: UUID,
+    payload: CorrectPersonIn,
+    session: Session,
+    request: Request,
+    principal: Principal = Depends(requires("leads:dispatch")),
+) -> None:
+    await people.correct(
+        session,
+        campaign_id=campaign_id,
+        contact_id=contact_id,
+        phone=payload.phone,
+        name=payload.name,
+        details=payload.details,
+    )
+    await write_audit(
+        session,
+        action="campaign.contact_corrected",
+        actor=principal,
+        tenant_id=principal.tenant_id,
+        object_type="campaign",
+        object_id=str(campaign_id),
+        ip=client_request_ip(request),
+        # What was changed, never to what (hard rule 6).
+        summary={"contact_id": str(contact_id), "changed": sorted(payload.model_fields_set)},
+    )
+
+
+class PeopleIn(Strict):
+    contact_ids: list[UUID] = Field(min_length=1, max_length=people.MAX_PER_REQUEST)
+
+
+class PeopleRemovedOut(Strict):
+    removed: int
+    #: Already called, so they stay as the record of those calls.
+    stayed: int
+
+
+@router.post(
+    "/{campaign_id}/contacts/remove",
+    response_model=PeopleRemovedOut,
+    openapi_extra=permission_meta("leads:dispatch"),
+    summary="Take people nobody has called yet off the campaign",
+)
+async def remove_people(
+    campaign_id: UUID,
+    payload: PeopleIn,
+    session: Session,
+    request: Request,
+    principal: Principal = Depends(requires("leads:dispatch")),
+) -> PeopleRemovedOut:
+    removed = await controls.remove_contacts(
+        session, campaign_id=campaign_id, contact_ids=payload.contact_ids
+    )
+    await write_audit(
+        session,
+        action="campaign.contacts_removed",
+        actor=principal,
+        tenant_id=principal.tenant_id,
+        object_type="campaign",
+        object_id=str(campaign_id),
+        ip=client_request_ip(request),
+        summary={"removed": removed},
+    )
+    return PeopleRemovedOut(removed=removed, stayed=len(set(payload.contact_ids)) - removed)
+
+
+class MovePeopleIn(PeopleIn):
+    to_campaign_id: UUID
+
+
+class PeopleMovedOut(Strict):
+    moved: int
+    #: Already called on this campaign, so they stay on it.
+    stayed: int
+
+
+@router.post(
+    "/{campaign_id}/contacts/move",
+    response_model=PeopleMovedOut,
+    openapi_extra=permission_meta("leads:dispatch"),
+    summary="Move people nobody has called yet to another campaign",
+)
+async def move_people(
+    campaign_id: UUID,
+    payload: MovePeopleIn,
+    session: Session,
+    request: Request,
+    principal: Principal = Depends(requires("leads:dispatch")),
+) -> PeopleMovedOut:
+    assert principal.tenant_id is not None
+    await _campaign_exists(session, campaign_id)
+    moved = await people.move(
+        session,
+        tenant_id=principal.tenant_id,
+        campaign_id=campaign_id,
+        to_campaign_id=payload.to_campaign_id,
+        contact_ids=payload.contact_ids,
+    )
+    await write_audit(
+        session,
+        action="campaign.contacts_moved",
+        actor=principal,
+        tenant_id=principal.tenant_id,
+        object_type="campaign",
+        object_id=str(campaign_id),
+        ip=client_request_ip(request),
+        summary={"to": str(payload.to_campaign_id), **moved},
+    )
+    return PeopleMovedOut(**moved)
+
+
+class PeopleFileIn(Strict):
+    outcome: results.ContactOutcome | None = None
+    list_id: UUID | None = None
+    q: str | None = Field(default=None, max_length=60)
+
+
+@router.post(
+    "/{campaign_id}/contacts/people.csv",
+    # As `POST /v1/leads/export.csv` is gated, coded and audited: every number in full leaves with
+    # it. A POST for that code and for `q`, which may be a number; it writes nothing.
+    openapi_extra=permission_meta("calls:read_raw"),
+    summary="Download the campaign's people — full phone numbers, owner-only, audit-logged",
+    response_class=Response,
+)
+async def download_people(
+    campaign_id: UUID,
+    payload: PeopleFileIn,
+    session: Session,
+    request: Request,
+    code: ClientActionCode,
+    principal: Principal = Depends(requires("calls:read_raw")),
+    x_confirm_action: Annotated[str | None, Header(alias="X-Confirm-Action")] = None,
+) -> Response:
+    if not principal.impersonating:
+        await code.require(x_confirm_action, client_confirmation(request, "export_leads"))
+    content, rows = await people.as_csv(
+        session,
+        campaign_id=campaign_id,
+        list_id=payload.list_id,
+        outcome=payload.outcome,
+        search=payload.q.strip() if payload.q and payload.q.strip() else None,
+    )
+    await write_audit(
+        session,
+        action="campaign.people_exported",
+        actor=principal,
+        tenant_id=principal.tenant_id,
+        object_type="campaign",
+        object_id=str(campaign_id),
+        ip=client_request_ip(request),
+        summary={
+            "rows": rows,
+            "outcome": payload.outcome,
+            "list_id": str(payload.list_id) if payload.list_id else None,
+            "searched": bool(payload.q),
+        },
+    )
+    return Response(
+        content=content,
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="campaign-people.csv"'},
+    )
+
+
 class LeaveOutIn(Strict):
     """Numbers to leave out of this campaign, as typed or pasted (any phone format)."""
 
@@ -2324,11 +2517,13 @@ async def contact_results(
     offset: int = Query(0, ge=0, le=MAX_OFFSET),
     outcome: results.ContactOutcome | None = None,
     q: str | None = Query(None, max_length=60),
+    list_id: UUID | None = None,
     _: Principal = Depends(requires("leads:read")),
 ) -> ContactResultsOut:
     page = await results.contacts_page(
         session,
         campaign_id=campaign_id,
+        list_id=list_id,
         outcome=outcome,
         search=q.strip() if q else None,
         limit=limit,

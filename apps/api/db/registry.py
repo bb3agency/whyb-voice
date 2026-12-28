@@ -121,6 +121,10 @@ TENANT_TABLES = [
     "action_invocations",
     "campaigns",
     "campaign_contacts",
+    # D-1313 (migration a7d3e9b1c5f2): the raw lists a campaign's people come from, and the rows
+    # still to be added or put right.
+    "contact_lists",
+    "contact_list_rows",
     "dlt_templates",
     "prompt_versions",
     # What the former owned runtime's agent was supposed to run, and what its worker said it

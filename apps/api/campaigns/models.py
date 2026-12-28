@@ -451,6 +451,11 @@ class CampaignContact(PKMixin, TimestampMixin, Base):
             "phone_e164",
             postgresql_where=text("status = 'cut_short'"),
         ),
+        Index(
+            "ix_campaign_contacts_list_id",
+            "list_id",
+            postgresql_where=text("list_id IS NOT NULL"),
+        ),
     )
 
     tenant_id: Mapped[UUID] = mapped_column(
@@ -478,6 +483,84 @@ class CampaignContact(PKMixin, TimestampMixin, Base):
     #: people list shows for it; cleared by the claim that dials them.
     waiting_rule: Mapped[str | None] = mapped_column(Text)
     waiting_reason: Mapped[str | None] = mapped_column(Text)
+    #: The list this person came from (D-1313); None for anybody added one by one.
+    list_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("contact_lists.id", ondelete="SET NULL")
+    )
+
+
+LIST_SOURCES = ("file", "photos", "paste", "sheet", "leads")
+LIST_STATES = ("reading", "ready", "failed")
+#: What an owner settled about a row: left out by hand, or a landline to be called all the same.
+ROW_DECISIONS = ("leave_out", "call")
+
+
+class ContactList(PKMixin, TimestampMixin, Base):
+    """One raw list of people given to a campaign (`campaigns/lists.py`, D-1313)."""
+
+    __tablename__ = "contact_lists"
+    __table_args__ = (
+        CheckConstraint(f"source IN {LIST_SOURCES!r}", name="source_enum"),
+        CheckConstraint(f"state IN {LIST_STATES!r}", name="state_enum"),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    campaign_id: Mapped[UUID] = mapped_column(
+        ForeignKey("campaigns.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    source: Mapped[str] = mapped_column(String, nullable=False)
+    state: Mapped[str] = mapped_column(String, nullable=False)
+    #: Why nobody could be read from it, in the owner's words.
+    detail: Mapped[str | None] = mapped_column(Text)
+    #: `[{"name", "role"}, ...]` in the file's order.
+    columns: Mapped[list[dict[str, str]]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
+    files: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    #: Sheets or pages that gave at least one row.
+    parts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    rows_read: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    #: Pictures the reader has to look at, and how many it has.
+    pages: Mapped[int | None] = mapped_column(Integer)
+    pages_read: Mapped[int | None] = mapped_column(Integer)
+    added_at: Mapped[datetime | None]
+
+
+class ContactListRow(PKMixin, TimestampMixin, Base):
+    """One row of a raw list, until its person is added to the campaign and the row goes."""
+
+    __tablename__ = "contact_list_rows"
+    __table_args__ = (
+        CheckConstraint(f"decision IS NULL OR decision IN {ROW_DECISIONS!r}", name="decision_enum"),
+        Index("ix_contact_list_rows_tenant_id_phone_e164", "tenant_id", "phone_e164"),
+        Index("ix_contact_list_rows_list_id_position", "list_id", "position"),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
+    )
+    list_id: Mapped[UUID] = mapped_column(
+        ForeignKey("contact_lists.id", ondelete="CASCADE"), nullable=False
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: The row as the file has it, one cell per column.
+    cells: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
+    #: What the owner corrected: `phone`, `name`, `details`. It stands over the cells.
+    fixes: Mapped[dict[str, object] | None] = mapped_column(JSONB)
+    decision: Mapped[str | None] = mapped_column(String)
+    #: What `list_check.judge` made of it. No number while there is a `problem`.
+    phone_e164: Mapped[str | None] = mapped_column(Text)
+    name: Mapped[str | None] = mapped_column(Text)
+    details: Mapped[dict[str, str] | None] = mapped_column(JSONB)
+    problem: Mapped[str | None] = mapped_column(String)
+    #: The numbers it may mean, for the owner to choose from.
+    may_be: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), nullable=False, server_default=text("'{}'")
+    )
+    written: Mapped[str | None] = mapped_column(Text)
 
 
 class DltTemplate(PKMixin, TimestampMixin, Base):

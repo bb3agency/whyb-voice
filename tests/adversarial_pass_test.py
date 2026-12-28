@@ -804,6 +804,36 @@ async def _seed_one_of_everything(tenant_id: uuid.UUID, user_id: uuid.UUID) -> d
             {"i": left_out_id, "t": tenant_id, "c": uuid.UUID(ids["campaign_id"])},
         )
         ids["left_out_contact_id"] = str(left_out_id)
+        # Somebody on the campaign to be corrected, and a raw list with a row waiting (D-1313).
+        person_id, list_id, row_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+        params = {"i": person_id, "t": tenant_id, "c": uuid.UUID(ids["campaign_id"])}
+        await s.execute(
+            text(
+                "INSERT INTO campaign_contacts (id, tenant_id, campaign_id, phone_e164) "
+                "VALUES (:i, :t, :c, '+919000000007')"
+            ),
+            params,
+        )
+        await s.execute(
+            text(
+                "INSERT INTO contact_lists (id, tenant_id, campaign_id, name, source, state, "
+                "columns) VALUES (:i, :t, :c, 'Visitors', 'paste', 'ready', "
+                """'[{"name": "Phone", "role": "phone"}]')"""
+            ),
+            {**params, "i": list_id},
+        )
+        await s.execute(
+            text(
+                "INSERT INTO contact_list_rows (id, tenant_id, list_id, position, cells, "
+                "phone_e164) VALUES (:i, :t, :l, 1, '[\"9000000006\"]', '+919000000006')"
+            ),
+            {"i": row_id, "t": tenant_id, "l": list_id},
+        )
+        ids |= {
+            "contact_id": str(person_id),
+            "list_id": str(list_id),
+            "row_id": str(row_id),
+        }
     return ids
 
 
@@ -827,6 +857,9 @@ _MULTIPART_ROUTES: dict[str, dict[str, tuple[str, bytes, str]]] = {
     },
     "POST /v1/campaigns/{campaign_id}/sources/upload": {
         "file": ("idor-sweep.txt", b"idor sweep", "text/plain"),
+    },
+    "POST /v1/campaigns/{campaign_id}/lists/files": {
+        "files": ("idor-sweep.txt", b"Ravi 9000000005", "text/plain"),
     },
     "POST /v1/inbound-lines/{line_id}/sources/upload": {
         "file": ("idor-sweep.txt", b"idor sweep", "text/plain"),
@@ -978,6 +1011,57 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
         {},
     ),
     ("GET", "/v1/campaigns/{campaign_id}/contacts", {}, {}),
+    # D-1313: a neighbour's people corrected, removed, moved or taken away as a file, and their raw
+    # lists read, changed, added, removed or given one more.
+    ("PATCH", "/v1/campaigns/{campaign_id}/contacts/{contact_id}", {"name": "Taken"}, {}),
+    (
+        "POST",
+        "/v1/campaigns/{campaign_id}/contacts/remove",
+        {"contact_ids": ["{contact_id}"]},
+        {},
+    ),
+    (
+        "POST",
+        "/v1/campaigns/{campaign_id}/contacts/move",
+        {"contact_ids": ["{contact_id}"], "to_campaign_id": "{campaign_id}"},
+        {},
+    ),
+    (
+        "POST",
+        "/v1/campaigns/{campaign_id}/contacts/people.csv",
+        {},
+        {"X-Confirm-Action": "export_leads:{caller_slug}"},
+    ),
+    ("GET", "/v1/campaigns/{campaign_id}/lists", {}, {}),
+    ("POST", "/v1/campaigns/{campaign_id}/lists/files", {}, {}),
+    ("POST", "/v1/campaigns/{campaign_id}/lists/paste", {"text": "Ravi 9000000005"}, {}),
+    ("POST", "/v1/campaigns/{campaign_id}/lists/leads", {"name": "Mine"}, {}),
+    (
+        "POST",
+        "/v1/campaigns/{campaign_id}/lists/google-sheet",
+        {
+            "credential_id": "{credential_id}",
+            "spreadsheet_id": "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdefg",
+            "name": "Mine",
+        },
+        {},
+    ),
+    ("GET", "/v1/campaigns/{campaign_id}/lists/{list_id}", {}, {}),
+    ("PATCH", "/v1/campaigns/{campaign_id}/lists/{list_id}", {"name": "Taken"}, {}),
+    (
+        "PATCH",
+        "/v1/campaigns/{campaign_id}/lists/{list_id}/rows/{row_id}",
+        {"leave_out": True},
+        {},
+    ),
+    ("POST", "/v1/campaigns/{campaign_id}/lists/{list_id}/add", {}, {}),
+    (
+        "POST",
+        "/v1/campaigns/{campaign_id}/lists/{list_id}/clean.csv",
+        {},
+        {"X-Confirm-Action": "export_leads:{caller_slug}"},
+    ),
+    ("DELETE", "/v1/campaigns/{campaign_id}/lists/{list_id}", {}, {}),
     ("GET", "/v1/campaigns/{campaign_id}/results", {}, {}),
     ("GET", "/v1/campaigns/{campaign_id}/opt-outs", {}, {}),
     ("GET", "/v1/campaigns/{campaign_id}/cut-short", {}, {}),

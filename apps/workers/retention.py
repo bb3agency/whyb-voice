@@ -398,6 +398,9 @@ DERIVED_COPIES: Mapping[str, tuple[str, ...]] = {
         # the document callers read; and SECURITY-COMPLIANCE §1's retention table would
         # have needed a row this change cannot write.
         "campaign_contacts.phone_e164+name+custom",
+        # The rows of a raw list its owner never finished checking (D-1313): the same people one
+        # step earlier. Deleted, not anonymized, because no campaign counts them yet.
+        "contact_list_rows.cells+phone_e164+name+details",
         # A Follow-up run's copy of the number it calls (D-940): the lead's number, on the
         # lead's clock, from when the run started. Settled runs only; an open one ends
         # within its own `max_days` (at most `FOLLOW_UP_DAYS_CEILING`) and is taken next sweep.
@@ -1854,6 +1857,13 @@ SET phone_e164 = :anon || right(replace(id::text, '-', ''), 12),
 WHERE id IN (SELECT id FROM picked)
 """
 
+_CONTACT_LIST_ROW_EXPIRE_SQL = """
+WITH picked AS MATERIALIZED (
+  SELECT id FROM contact_list_rows WHERE created_at < :cutoff
+  ORDER BY created_at LIMIT :batch FOR UPDATE SKIP LOCKED)
+DELETE FROM contact_list_rows WHERE id IN (SELECT id FROM picked)
+"""
+
 #: What a client reads on a call-back this sweep stopped. A DIFFERENT SENTENCE from
 #: `CALLBACK_ERASED_REASON` and that is the whole point of the parameter: this person did
 #: not ask us for anything, and telling a client they did would be a false statement about
@@ -2458,6 +2468,11 @@ async def _apply_one(
             session, _CAMPAIGN_CONTACT_EXPIRE_SQL, {"cutoff": cutoff, "anon": ANONYMIZED_PHONE[:9]}
         )
         counts["deferred"] += int(deferred)
+        listed, deferred = await _sweep_in_batches(
+            session, _CONTACT_LIST_ROW_EXPIRE_SQL, {"cutoff": cutoff}
+        )
+        counts["campaign_contacts"] += listed
+        counts["deferred"] += int(deferred)
         counts["follow_up_runs"], deferred = await _sweep_in_batches(
             session, _FOLLOW_UP_RUN_EXPIRE_SQL, {"cutoff": cutoff, "anon": ANONYMIZED_PHONE[:9]}
         )
@@ -2842,6 +2857,23 @@ async def _erase_campaign_contacts(session: AsyncSession, *, phone: str | None =
         text(_CAMPAIGN_CONTACT_ERASE_SQL.format(predicate=predicate)), params
     )
     return int(rowcount_of(result) or 0)
+
+
+async def _erase_contact_list_rows(session: AsyncSession, *, phone: str) -> int:
+    """This subject's rows on raw lists nobody has added yet (D-1313).
+
+    By the digits in the cells as well as the number we read, because a row whose phone is still to
+    be put right holds it only as the file wrote it, beside a second number or in another column."""
+    erased = await session.execute(
+        text(
+            "DELETE FROM contact_list_rows WHERE phone_e164 = :phone OR :phone = ANY(may_be) "
+            "OR position(:national IN regexp_replace(cells::text, '[^0-9]', '', 'g')) > 0 "
+            "OR position(:national IN "
+            "regexp_replace(coalesce(fixes::text, ''), '[^0-9]', '', 'g')) > 0"
+        ),
+        {"phone": phone, "national": phone[-10:]},
+    )
+    return int(rowcount_of(erased) or 0)
 
 
 #: THE PROMISED CALL-BACK, WHICH IS `campaign_contacts`' GAP ONE TABLE ALONG (D-514).
@@ -3853,6 +3885,7 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
             {"phone": phone},
         )
         contacts_erased = await _erase_campaign_contacts(session, phone=phone)
+        listed_erased = await _erase_contact_list_rows(session, phone=phone)
 
         # AND THE SAME REACH FOR A PROMISE NOBODY HAS KEPT YET (D-514). Keyed on the number
         # for the identical reason: a call-back has no lead (the extraction has not run when
@@ -4112,7 +4145,8 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
                 "campaign_contacts": (
                     f"{contacts_erased} uploaded campaign contact row(s): phone "
                     "anonymized, name, pasted columns and dedupe hash cleared, and the "
-                    "row set to dnc_blocked so no campaign can dial it"
+                    f"row set to dnc_blocked so no campaign can dial it; {listed_erased} row(s) "
+                    "of uploaded lists not yet added to a campaign deleted"
                 ),
                 "scheduled_callbacks": (
                     f"{callbacks_erased} promised call-back(s): phone anonymized, the "
@@ -4670,6 +4704,7 @@ async def clear_erased_account(session: AsyncSession, *, tenant_id: UUID) -> dic
 _HAS_KB_OBJECT_SQL: Final = """
 SELECT 1 FROM kb_uploads UNION ALL SELECT 1 FROM first_run_recordings
 UNION ALL SELECT 1 FROM kb_teachings WHERE object_key IS NOT NULL
+UNION ALL SELECT 1 FROM contact_lists WHERE source IN ('file', 'photos')
 UNION ALL SELECT 1 FROM outbox_messages
   WHERE job = :job AND status <> 'published' AND payload->>'tenant_id' = :tid
 LIMIT 1
@@ -4773,6 +4808,10 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # each page issues object deletions; `_erase_tenant_leads` pages because each page
         # lists a prefix per lead. This touches neither.
         counts["campaign_contacts_erased"] = await _erase_campaign_contacts(session)
+        # The raw lists themselves, with every row still waiting on them (D-1313).
+        listed = await session.execute(text("DELETE FROM contact_list_rows"))
+        counts["campaign_contacts_erased"] += int(rowcount_of(listed) or 0)
+        await session.execute(text("DELETE FROM contact_lists"))
         # Its twin, one table along (D-514). Unpaged for the same reason as the line above.
         counts["scheduled_callbacks"] = await _erase_scheduled_callbacks(session)
         # Follow-up runs (D-940): stopped, and their copy of each number anonymized.

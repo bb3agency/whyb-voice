@@ -118,7 +118,7 @@ def _no_ocr(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
         metered.append(kwargs)
 
     monkeypatch.setattr(document_ocr, "ocr_images", _read)
-    monkeypatch.setattr(kb_ingest, "_meter_ocr", _meter)
+    monkeypatch.setattr(kb_ingest, "meter_ocr", _meter)
     return metered
 
 
@@ -155,9 +155,9 @@ def test_a_thin_page_with_no_image_keeps_its_words() -> None:
 
 
 def test_unmapped_glyphs_are_not_a_text_layer() -> None:
-    assert kb_read._is_text_layer(PRICE_PAGE)
-    assert not kb_read._is_text_layer(" " * 20)
-    assert not kb_read._is_text_layer("Rs ���� " * 10)
+    assert kb_read.is_text_layer(PRICE_PAGE)
+    assert not kb_read.is_text_layer(" " * 20)
+    assert not kb_read.is_text_layer("Rs ���� " * 10)
 
 
 def test_a_pdf_that_outruns_its_time_stops_at_the_next_page(

@@ -12,10 +12,10 @@ pypdf, page by page: `PdfReader(stream)`, `reader.pages`, `page.extract_text()`;
 (pypdf docs "Extract Text", "Encryption and Decryption" and `PageObject`, pypdf.readthedocs.io
 stable, read 26 Oct 2026; the installed version is the one in `uv.lock`). pypdf "will never be
 able to extract text from images", so a page with no text layer, or one too thin or garbled to
-be the page's words (`_is_text_layer`), is a scan when it carries an image: its largest image
+be the page's words (`is_text_layer`), is a scan when it carries an image: its largest image
 (`page.images`, each an `ImageFile` with `.name` and `.data`) is read by our Gemini reader
 through `document_ocr.ocr_images`, one page per call, and each call is metered to the
-client's AI usage in this transaction exactly as a photograph is (`kb_ingest._meter_ocr`).
+client's AI usage in this transaction exactly as a photograph is (`kb_ingest.meter_ocr`).
 At most `MAX_OCR_PAGES` scanned pages are read per document, the bound `MAX_OCR_IMAGES` puts
 on a photograph upload, so one large scan cannot spend without limit.
 
@@ -170,8 +170,8 @@ def read_pdf(data: bytes) -> PdfReading:
         except Exception as exc:
             log.info("kb_read_page_failed", extra={"page": number, "error": type(exc).__name__})
             words = ""
-        images = _page_images(page)
-        scan = None if words and _is_text_layer(words) else _largest_image(images)
+        images = page_images(page)
+        scan = None if words and is_text_layer(words) else largest_image(images)
         if scan is not None:
             reading.scans.append((number, *scan))
             # Read whole as the page; the reader is not asked about it twice.
@@ -195,7 +195,7 @@ MIN_TEXT_LAYER_CHARS: Final = 40
 MAX_UNMAPPED_SHARE: Final = 0.05
 
 
-def _is_text_layer(words: str) -> bool:
+def is_text_layer(words: str) -> bool:
     """Whether pypdf's text is the page's words, rather than a footer or unmapped glyphs."""
     dense = "".join(words.split())
     if len(dense) < MIN_TEXT_LAYER_CHARS:
@@ -204,7 +204,7 @@ def _is_text_layer(words: str) -> bool:
     return unmapped <= len(dense) * MAX_UNMAPPED_SHARE
 
 
-def _page_images(page: Any) -> list[tuple[bytes, str | None]]:
+def page_images(page: Any) -> list[tuple[bytes, str | None]]:
     """Every image on a page as `(bytes, mime)`, the mime None when the reader does not take
     the type as it is. One at a time by key, as pypdf advises: iterating `page.images`
     "will raise an exception on the first issue" (pypdf docs, "Extract Images", stable), so
@@ -227,7 +227,7 @@ def _page_images(page: Any) -> list[tuple[bytes, str | None]]:
     return found
 
 
-def _largest_image(images: list[tuple[bytes, str | None]]) -> tuple[bytes, str] | None:
+def largest_image(images: list[tuple[bytes, str | None]]) -> tuple[bytes, str] | None:
     """The biggest image on a page with no words, as `(bytes, mime)`, when the reader takes
     its type. A scanned page is one image the size of the page; the largest is that one."""
     best: tuple[bytes, str] | None = None
@@ -520,7 +520,7 @@ async def _read_scans(
     deadline: float,
 ) -> ScanReading:
     """Read scanned pages with the Gemini reader, metering each call to the client's AI
-    usage (`kb_ingest._meter_ocr`, priced by `billing/rates.llm_inr_per_ktok`, which refuses
+    usage (`kb_ingest.meter_ocr`, priced by `billing/rates.llm_inr_per_ktok`, which refuses
     an unattested model, so the reader is `unavailable` rather than unbilled). A page is
     started only while a whole request fits before `deadline` (`READ_MODEL_BUDGET_S`)."""
     from apps.workers.document_ocr import (
@@ -529,7 +529,7 @@ async def _read_scans(
         PaidOcrUnusableError,
         ocr_images,
     )
-    from apps.workers.kb_ingest import _meter_ocr
+    from apps.workers.kb_ingest import meter_ocr
 
     past_the_cap = max(0, len(scans) - MAX_OCR_PAGES)
     reading = ScanReading(missed=past_the_cap, not_tried=past_the_cap)
@@ -561,7 +561,7 @@ async def _read_scans(
             return reading
         except DocumentRefusedError as refused:
             if isinstance(refused, PaidOcrUnusableError):
-                await _meter_ocr(
+                await meter_ocr(
                     session,
                     tenant_id=tenant_id,
                     model=refused.model,
@@ -574,7 +574,7 @@ async def _read_scans(
             reading.missed += 1
             continue
         if extracted.model is not None:
-            await _meter_ocr(
+            await meter_ocr(
                 session,
                 tenant_id=tenant_id,
                 model=extracted.model,

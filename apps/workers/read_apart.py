@@ -26,13 +26,14 @@ from apps.api.core.logging import configure_logging, get_logger
 
 log = get_logger(__name__)
 
-Reader = Literal["document", "pdf", "contact_sheet"]
+Reader = Literal["document", "pdf", "contact_sheet", "people_list"]
 
 #: What may be run apart, by name: the child imports only the one it was asked for.
 READERS: Final[dict[Reader, tuple[str, str]]] = {
     "document": ("apps.workers.document_text", "read_document"),
     "pdf": ("apps.workers.kb_read", "read_pdf"),
     "contact_sheet": ("apps.api.campaigns.contact_sheet", "sheet_as_csv"),
+    "people_list": ("apps.workers.contact_lists", "read_people"),
 }
 
 #: The address space of one child, its libraries (about 400 MB of it) included. The largest
