@@ -23,10 +23,10 @@ export type Timeline = {
   total: number;
 };
 
-const RING = 2300;
+const RING = 1500;
 const PICK_UP = 700;
 const BREATH = 650;
-const HOLD = 5000;
+const HOLD = 3200;
 const CLEAR = 450;
 /** One bar of the sound strip. */
 export const BAR_MS = 110;

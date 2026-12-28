@@ -2,12 +2,9 @@ import demoCall from "./demoCall.json";
 import { Avatar, StatusPill, type LeadStatus } from "./kit";
 
 /**
- * The call and the lead it leaves, for one illustrative caller: Kavya, ringing a coaching
- * centre in Guntur about a long-term entrance-exam batch.
- *
- * The other mockups depict other trades (a dental clinic, a property office, a school, a
- * shop), so the site does not read as built for one line of work; this one leads because
- * it is the hero's, and `why-whyb-voice`, the auth showcase and `/roi` reuse it.
+ * One whole call, for one illustrative caller: Kavya, ringing a coaching centre in Guntur about a
+ * long-term entrance-exam batch. The language pages show it, beside words that name its trade. The
+ * home page's calls, one for each of several trades, are `heroCalls.json`.
  *
  * Telugu because an agent starts as a Telugu agent (`language_primary` defaults to
  * `te-IN`). The agent's first line carries both opening sentences every agent has on file
@@ -19,12 +16,8 @@ import { Avatar, StatusPill, type LeadStatus } from "./kit";
  * The spoken lines are the founder's, in `demoCall.json` beside this file: no Indian-language
  * words are hand-written in code. This module only lays them out.
  *
- * Field names are the education template's own (`whyb_shared/verticals.json`):
- * "Course", "Class / year", "Fee concern", "Demo booked". Speakers are labelled "Agent" and
- * "Caller", as the console's transcript labels them.
+ * Speakers are labelled "Agent" and "Caller", as the console's transcript labels them.
  */
-
-export const SAMPLE_BUSINESS: string = demoCall.business;
 
 /** A run of words, counted from 0 and both ends included, that puts a detail on the lead. */
 export type Heard = { from: number; to: number; value: string };
@@ -33,27 +26,30 @@ export type CallTurn = { who: "Agent" | "Caller"; te: string; en: string; heard?
 
 export const CALL_TURNS: readonly CallTurn[] = demoCall.turns as readonly CallTurn[];
 
+/** The clinic of the home page's console screens. */
+export const SAMPLE_CLINIC = "Sri Clinic";
+
 /**
- * A leads-table row for the coaching centre: Name (with source and age under it), Stage,
- * the template's "Course" and "Class / year". Four columns rather than the console's full
- * set, so nothing is cut mid-word at the width the hero gives the table.
+ * A leads-table row for the clinic the home page's screens show: Name (with source and age under
+ * it), Stage, and the clinic template's own fields (`whyb_shared/verticals.json`). Four columns
+ * rather than the console's full set, so nothing is cut mid-word at the width the table gets.
  */
 export type SampleLead = {
   name: string;
   status: LeadStatus;
-  course: string;
-  year: string;
+  reason: string;
+  slot: string;
   source: string;
   when: string;
 };
 
 export const SAMPLE_LEADS: readonly SampleLead[] = [
-  { name: "Kavya Reddy", status: "new", course: "EAMCET long-term", year: "Inter 2nd year", source: "Call", when: "just now" },
-  { name: "Sai Charan", status: "hot", course: "NEET repeater", year: "Class 12", source: "Call", when: "12 min ago" },
-  { name: "Harshitha K", status: "interested", course: "Class 10 foundation", year: "Class 9", source: "Campaign", when: "1 hr ago" },
-  { name: "Manoj Kumar", status: "contacted", course: "Weekend maths batch", year: "Class 8", source: "Call", when: "3 hr ago" },
-  { name: "Anitha Naidu", status: "won", course: "EAMCET crash course", year: "Inter 2nd year", source: "Campaign", when: "Yesterday" },
-  { name: "Imran Shaik", status: "lost", course: "Bank exams", year: "—", source: "Call", when: "Yesterday" },
+  { name: "Lakshmi Reddy", status: "new", reason: "Fever since yesterday", slot: "Tue, 10:30 am", source: "Call", when: "just now" },
+  { name: "Sai Charan", status: "hot", reason: "Tooth pain", slot: "Today, 6 pm", source: "Call", when: "12 min ago" },
+  { name: "Harshitha K", status: "interested", reason: "Skin check", slot: "Sat morning", source: "Campaign", when: "1 hr ago" },
+  { name: "Manoj Kumar", status: "contacted", reason: "Back pain", slot: "Wed evening", source: "Call", when: "3 hr ago" },
+  { name: "Anitha Naidu", status: "won", reason: "Full body check-up", slot: "Mon, 9 am", source: "Campaign", when: "Yesterday" },
+  { name: "Imran Shaik", status: "lost", reason: "Eye test", slot: "—", source: "Call", when: "Yesterday" },
 ];
 
 export function SampleLeadRow({
@@ -81,8 +77,8 @@ export function SampleLeadRow({
       <span className="w-24 shrink-0">
         <StatusPill status={lead.status} />
       </span>
-      <span className="min-w-0 flex-1 break-words text-ink">{lead.course}</span>
-      <span className="hidden w-28 shrink-0 break-words text-ink-muted md:block">{lead.year}</span>
+      <span className="min-w-0 flex-1 break-words text-ink">{lead.reason}</span>
+      <span className="hidden w-28 shrink-0 break-words text-ink-muted md:block">{lead.slot}</span>
     </span>
   );
 }
@@ -93,8 +89,8 @@ export function SampleLeadHeader() {
     <span className="flex items-center gap-3 border-b border-line bg-app/60 px-4 py-2 text-[13px] font-semibold text-ink-muted">
       <span className="w-40 shrink-0">Name</span>
       <span className="w-24 shrink-0">Stage</span>
-      <span className="min-w-0 flex-1">Course</span>
-      <span className="hidden w-28 shrink-0 md:block">Class / year</span>
+      <span className="min-w-0 flex-1">Symptom / reason</span>
+      <span className="hidden w-28 shrink-0 md:block">Preferred slot</span>
     </span>
   );
 }

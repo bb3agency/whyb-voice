@@ -1,16 +1,19 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CALL_TURNS } from "@/components/marketing/home/mockups/callCards";
+import type { CallTurn } from "@/components/marketing/home/mockups/callCards";
 import { beatAt, callClock, layOut, wordsOf } from "@/components/marketing/home/mockups/callTimeline";
 import { HeroCall } from "@/components/marketing/home/mockups/heroCall";
+import heroCalls from "@/components/marketing/home/mockups/heroCalls.json";
 
 const reader = vi.hoisted(() => ({ reduced: false }));
 vi.mock("@/components/marketing/motion", () => ({ useMotion: () => reader }));
 
-const CALL = layOut(CALL_TURNS);
+const CALLS = heroCalls.calls.map((call) => ({ ...call, turns: call.turns as readonly CallTurn[], time: layOut(call.turns as readonly CallTurn[]) }));
+const [FIRST, SECOND] = [CALLS[0]!, CALLS[1]!];
+const detailsOf = ({ turns }: { turns: readonly CallTurn[] }) => turns.flatMap(({ heard = [] }) => heard.map(({ value }) => value)).join(", ");
 
-describe("the call's timeline", () => {
+describe.each(CALLS)("the timeline of the $example's call", ({ turns: CALL_TURNS, time: CALL }) => {
   it("says every word once, in order, inside the call", () => {
     const words = CALL_TURNS.map(({ te }) => wordsOf(te));
     const spoken = CALL.beats.filter(({ phase, words: n }) => phase === "live" && n > 0);
@@ -79,22 +82,53 @@ describe("the hero's call", () => {
     }
   };
 
-  it("fills the lead as the caller is heard, saves it, then rings again", () => {
+  const savedLead = () => screen.getByText("New lead saved").nextElementSibling?.textContent;
+  const pressed = () => screen.getAllByRole("button", { pressed: true }).map((button) => button.textContent);
+
+  it("fills the lead as the caller is heard, saves it, then another business rings", () => {
     render(<HeroCall />);
     expect(screen.getByText("Listening")).toBeTruthy();
-    pass(CALL.hungUp - clock.currentTime + 100);
-    expect(screen.getByText("New lead saved")).toBeTruthy();
-    const details = CALL_TURNS.flatMap(({ heard = [] }) => heard.map(({ value }) => value));
-    expect(screen.getByText("New lead saved").nextElementSibling?.textContent).toBe(details.join(", "));
-    pass(CALL.total - CALL.hungUp);
+    expect(pressed()).toEqual([FIRST.trade]);
+    pass(FIRST.time.hungUp - clock.currentTime + 100);
+    expect(savedLead()).toBe(detailsOf(FIRST));
+    pass(FIRST.time.total - FIRST.time.hungUp);
     expect(screen.getByText("Incoming call")).toBeTruthy();
+    expect(pressed()).toEqual([SECOND.trade]);
+    expect(screen.getByRole("img").getAttribute("aria-label")).toBe(SECOND.label);
+  });
+
+  it("comes back to the first business after the last", () => {
+    render(<HeroCall />);
+    const last = CALLS.at(-1)!;
+    fireEvent.click(screen.getByRole("button", { name: last.trade }));
+    clock.currentTime = 0;
+    pass(last.time.total + 50);
+    expect(pressed()).toEqual([FIRST.trade]);
+  });
+
+  it("says of every call that it is an example, and of which kind of business", () => {
+    render(<HeroCall />);
+    for (const { trade, example, label } of CALLS) {
+      fireEvent.click(screen.getByRole("button", { name: trade }));
+      expect(screen.getByRole("img").textContent).toContain(`Example: ${example}`);
+      expect(label).toMatch(/^Example: /);
+    }
+  });
+
+  it("plays the business a visitor picks, even while paused", () => {
+    render(<HeroCall />);
+    fireEvent.click(screen.getByRole("button", { name: "Pause the example call" }));
+    fireEvent.click(screen.getByRole("button", { name: SECOND.trade }));
+    clock.currentTime = 0;
+    pass(SECOND.time.hungUp + 100);
+    expect(savedLead()).toBe(detailsOf(SECOND));
   });
 
   it("stops where it is when paused", () => {
     render(<HeroCall />);
     fireEvent.click(screen.getByRole("button", { name: "Pause the example call" }));
     expect(clock.pause).toHaveBeenCalled();
-    pass(CALL.total);
+    pass(FIRST.time.total);
     expect(screen.queryByText("New lead saved")).toBeNull();
     expect(screen.getByRole("button", { name: "Play the example call" })).toBeTruthy();
   });
@@ -102,7 +136,9 @@ describe("the hero's call", () => {
   it("shows a reader who asked for less motion the finished call, still", () => {
     reader.reduced = true;
     render(<HeroCall />);
-    expect(screen.getByText("New lead saved")).toBeTruthy();
+    expect(savedLead()).toBe(detailsOf(FIRST));
+    fireEvent.click(screen.getByRole("button", { name: SECOND.trade }));
+    expect(savedLead()).toBe(detailsOf(SECOND));
     expect(clock.play).not.toHaveBeenCalled();
   });
 });

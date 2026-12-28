@@ -1752,7 +1752,7 @@ html[data-long] body {
 }
 /* A line three turns old leaves whole, rather than as a sliver under the sound. */
 [data-marketing-root] .mk-line[data-line="gone"] { opacity: 0; }
-/* The business's light rings in the middle of the card and takes its place in the corner when the
+/* The business's sign rings in the middle of the card and takes its place in the corner when the
    call is answered. `cqw` is the card's width; 1rem / 1.25rem is its padding. */
 [data-marketing-root] .mk-caller { transition: transform 560ms var(--ease-in-out-strong); }
 [data-marketing-root] .mk-caller[data-ringing="yes"] {
