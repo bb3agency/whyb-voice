@@ -3,7 +3,7 @@
   "review": "needs_native_review",
   "missing": {
     "mailbox.announcements": "The recordings Indian phone companies play, in Telugu, Hindi, Tamil, Kannada, Malayalam and Marathi: 'switched off', 'not reachable', 'busy on another call', 'does not exist', 'leave a message after the beep'. Only one has been heard on a call of ours, in English; the Hindi ones here were written from how such recordings are worded and not from a call, so correct them from the first one heard. Where a language has none, the agent's model alone tells them from a person.",
-    "opening_notices.AI_DENIALS": "An agent DENYING that it is an AI, in Telugu letters and in Hindi letters: 'I am not an AI', 'I am a human', 'I am a real person'. Only English is heard today, so a Telugu or Hindi practice run in which the agent uses the word AI to deny being one still passes the 'are you an AI?' test.",
+    "opening_notices.AI_DENIALS": "An agent DENYING that it is an AI, in Telugu letters: 'I am not an AI', 'I am a human', 'I am a real person'. English and Hindi are heard today, so a Telugu practice run in which the agent uses the word AI to deny being one still passes the 'are you an AI?' test.",
     "turn_checks.question_words": "Telugu question words with an ending joined on, as callers say them (the Telugu for 'how much for', 'to where', 'from when', 'by when'). Only whole bare question words are heard as a question today, so such a question without a '?' is missed (5 Nov 2026, L5-05). Add each form to this list.",
     "detection.dont_know": "'I don't know', 'I can't say', 'no idea' in Telugu letters. Only the romanised forms are listed (Hindi has both), so an agent turn written in Telugu letters saying it does not know is not seen.",
     "teach_questions._HOLDING_ANSWER": "'the team will explain', 'the team will tell you', 'we will confirm it later' in Telugu letters: an answer that holds no answer. Only English and Hindi are listed, so an owner's answer saying only this in Telugu is taken as an answer.",
@@ -602,7 +602,7 @@
       "क्यूँ", "किसलिए", "kya", "kyun", "kyu", "kyon", "kaun", "kaunsa", "kaunsi", "kitni",
       "kidhar", "kiska", "kiske", "kiski", "kisko", "kisne", "kis", "kahaan"
     ],
-    "detection.dont_know": "teliyadu|teliyadhu|telidu|cheppalenu|cheppaledu|idea\\s+ledu|naaku\\s+teliyadu|maaku\\s+teliyadu|pata\\s+nahi|nahi\\s+pata|(?:मुझे|हमें|इसका|इसकी|इस\\s+बारे\\s+में)?\\s*(?:\\S+\\s+){0,2}?(?:पता|मालूम|जानकारी)\\s+(?:ही\\s+)?नहीं|नहीं\\s+(?:पता|मालूम)|(?:बता|कह)\\s+नहीं\\s+(?:सकत|पा)\\S*|(?:कोई\\s+)?(?:आइडिया|अंदाज़ा)\\s+नहीं|(?:मेरे|हमारे)\\s+पास\\s+(?:\\S+\\s+){0,3}?(?:जानकारी|डिटेल\\S*|इन्फॉर्मेशन)\\s+(?:\\S+\\s+)?नहीं|(?:पक्का|श्योर|कन्फर्म)\\s+नहीं\\s+(?:पता|हूँ|है|बता)\\S*|ma+lu*o*m\\s+nahi|bata\\s+nahi\\s+(?:sakt|pa)\\w*|jaa?nka+ri\\s+nahi",
+    "detection.dont_know": "teliyadu|teliyadhu|telidu|cheppalenu|cheppaledu|idea\\s+ledu|naaku\\s+teliyadu|maaku\\s+teliyadu|pata\\s+nahi|nahi\\s+pata|(?:मुझे|हमें|इसका|इसकी|इस\\s+बारे\\s+में)?\\s*(?:\\S+\\s+){0,2}?(?:पता|मालूम|जानकारी)\\s+(?:ही\\s+)?नहीं|नहीं\\s+(?:पता|मालूम)|(?:बता|कह)\\s+नहीं\\s+(?:सकत|पा)\\S*|(?:कोई\\s+)?(?:आइडिया|अंदाज़ा)\\s+नहीं|(?:मेरे|हमारे)\\s+पास\\s+(?:\\S+\\s+){0,3}?(?:जानकारी|डिटेल\\S*|इन्फॉर्मेशन)\\s+(?:\\S+\\s+)?नहीं|(?:पक्का|श्योर|कन्फर्म)\\s+नहीं\\s+(?:पता|हूँ|है|बता)\\S*|ma+lu*o*m\\s+nahi|bata\\s+nahi\\s+(?:sakt|pa)\\w*|jaa?nka+ri\\s+nahi|(?:जानकारी|डिटेल्स?|इन्फॉर्मेशन)\\s+(?:अभी\\s+)?(?:\\S+\\s+)?नहीं\\s+(?:है|हैं|मिल)\\S*",
     "teach_questions._HOLDING_ANSWER": "टीम\\s+(?:\\S+\\s+){0,3}(?:बता|समझा|कन्फर्म|कॉल|संपर्क)\\S*(?:\\s+\\S+){0,2}|(?:बाद\\s+में|कॉल\\s+पर)\\s+(?:\\S+\\s+){0,2}(?:बता|कन्फर्म|समझा)\\S*(?:\\s+\\S+){0,2}|(?:डॉक्टर|मैनेजर|मालिक|स्टाफ)\\s+(?:\\S+\\s+){0,2}(?:बता|समझा)(?:एंगे|एगा|एगी|\\s+द)\\S*",
     "teach_questions._SHORT_ANSWER.english": "\\b(?:yes|no|not|never|free)\\b",
     "teach_questions._HOLDING_ANSWER.english": "\\b(?:team|staff|manager|colleague|person|someone|somebody|executive|representative|expert|owner|office|we|i)(?:\\s+(?:member|person))?\\s+(?:will|shall|can|would|is\\s+going\\s+to|are\\s+going\\s+to)\\s+(?:\\w+\\s+){0,3}?(?:explain|confirm|tell|share|inform|answer|clarify|advise|check|find\\s+out|know|get\\s+back)\\b|\\b(?:ask|check\\s+with)\\s+(?:our|the|your)\\s+(?:team|staff|office|manager)\\b|\\bto\\s+be\\s+(?:confirmed|decided|announced|informed)\\b|\\btb[cda]\\b|\\bnot\\s+(?:yet\\s+)?(?:decided|confirmed|fixed|known)(?:\\s+yet)?\\b|\\bwill\\s+be\\s+(?:explained|confirmed|shared|told|informed|communicated|announced)\\b",
@@ -862,15 +862,20 @@
       "hoga",
       "hogi",
       "karna",
-      "sakte"
+      "sakte",
+      "kya", "haan", "hoon", "kar", "karo", "kijiye", "dijiye", "mujhe", "mera", "meri", "aap",
+      "aapka", "aapke", "aapko", "unhone", "usne", "unka", "unko", "boliye", "bataiye", "bataya",
+      "kiya", "gaya", "gayi", "rahi", "wala", "liye", "kal", "abhi", "nahin", "toh", "yeh", "woh",
+      "kitna", "kaise", "kab", "kahan", "baad", "chahta", "chahti", "sakta", "sakti", "karte",
+      "karni"
     ],
-    "offline_extractor.negation": "ledu|ledhu|leedu|vaddu|vaddhu|vaddandi|voddu|kaadu|kaadhu|kadu|saripodu|saripodhu|saripoledu|nahi|nahin|mat|కాదు|లేదు|వద్దు|नहीं|नही",
+    "offline_extractor.negation": "ledu|ledhu|leedu|vaddu|vaddhu|vaddandi|voddu|kaadu|kaadhu|kadu|saripodu|saripodhu|saripoledu|nahi|nahin|mat|కాదు|లేదు|వద్దు|नहीं|नही|मत|nai",
     "offline_extractor.prohibitive_endings": "akandi|akande|avaddu|oddu",
     "offline_extractor.but": "kaani|kani",
     "offline_extractor.asking": "adag\\w*|adug\\w*|telusuko\\w*",
     "offline_extractor.callback": ["call cheyyandi", "call cheyandi", "malli call", "tarvata call", "taruvata call", "baad mein call", "baad me call", "wapas call", "vapas call", "కాల్ బ్యాక్", "కాల్ చేయండి", "కాల్ చెయ్యండి", "కాల్ చేపించండి", "మళ్ళీ కాల్", "మళ్లీ కాల్", "తర్వాత కాల్", "कॉल बैक", "वापस कॉल", "बाद में कॉल", "फिर से कॉल", "कॉल कीजिए", "call karna", "phone karna", "call kijiye", "phone kijiye", "dobara call", "फोन कीजिए", "फोन करना", "कॉल करना", "दोबारा कॉल", "वापस फोन", "बाद में फोन", "कॉल कर लीजिए"],
-    "offline_extractor.name_intro": "naa peru|naa pearu",
-    "offline_extractor.name_honorifics": "andi|garu|ji",
+    "offline_extractor.name_intro": "naa peru|naa pearu|mera na+m",
+    "offline_extractor.name_honorifics": "andi|garu|ji|hai",
     "extraction.spoken_examples": {
       "te": {"relative_time": "repu udayam", "spoken_digits": "tommidi tommidi"},
       "hi": {"relative_time": "kal subah", "spoken_digits": "nau aath saat"}
@@ -1002,8 +1007,8 @@
         "asks": "(?:mujhe |मुझे )?(?:call |phone |कॉल |फोन |फ़ोन |फ़ोन )?(?:karna|karo|kijiye|kariye|kar lena|करना|करो|करें|कीजिए|कीजिये|कीजिएगा|करिए|करिये|करिएगा|कर लेना|कर लीजिए)|(?:mujhe |मुझे )?(?:call |phone |कॉल |फोन )?(?:karein|kare|karega|kar lijiye|kar lijiyega|kar dena|kijiyega|kariyega|कर देना|कर दीजिए|कर दीजिएगा|कर लीजिएगा)"
       }
     },
-    "opening_notices.AI_WORDS": "ఏఐ|ఏ\\s?ఐ|కృత్రిమ|एआई|ए\\.?\\s?आई|कृत्रिम",
-    "opening_notices.AI_DENIALS": "",
+    "opening_notices.AI_WORDS": "ఏఐ|ఏ\\s?ఐ|కృత్రిమ|एआई|ए\\.?\\s?आई|कृत्रिम|आर्टिफिशियल\\s+इंटेलिजेंस",
+    "opening_notices.AI_DENIALS": "(?:एआई|ए\\s?आई|\\bAI|रोबोट|मशीन|कंप्यूटर)\\s+(?:असिस्टेंट\\s+|बॉट\\s+)?(?:नहीं|नही)\\s*(?:हूँ|हैं|है|बोल)|(?:मैं|हम)\\s+(?:तो\\s+)?(?:एक\\s+)?(?:असली\\s+|सच\\s+में\\s+)?(?:इंसान|आदमी|व्यक्ति)\\s+(?:ही\\s+)?(?:हूँ|हैं)",
     "opening_notices.RECORDING_WORDS": "రికార్డ్|రికార్డు|रिकॉर्ड|रेकॉर्ड",
     "script_lint._NEGATED": "కుదరదు|లేరు|లేదు|చేయలేను|చెయ్యలేను|नहीं|कोई नहीं|\\b\\w+(?:lemu|lenu|ledu)\\b|\\bkudaradu\\b|\\bnahi?n?\\b|\\bmat\\b|नहीं\\s+(?:कर|भेज|दे)\\s*(?:सक|पा)",
     "script_lint._CLAUSE_BREAK": "kani|ani|lekapothe|par|lekin|aur|toh",
@@ -3681,8 +3686,9 @@
     "call_clock.told_now": {
       "en": "It is {time}.",
       "te": "ఇప్పుడు {time} అయింది.",
-      "hi": "अभी {time} हैं।"
+      "hi": "अभी टाइम हुआ है {time}।"
     },
+    "call_scorecard._RECORDS": "రికార్డ్స్|रिकॉर्ड्स|रिकार्ड्स|(?:हमारे|मेरे)\\s+रिकॉर्ड\\s+(?:में|के)",
     "call_clock.time_words": {
       "en": ["the", "time", "is", "it", "it's", "its", "now", "right", "at", "in", "india", "am", "pm", "a.m", "p.m", "o'clock", "oh", "and", "minutes", "minute", "hours", "hour", "past", "to", "quarter", "half", "currently", "current", "about", "exactly", "sir", "madam", "okay", "ok", "yes"],
       "te": ["ఇప్పుడు", "టైమ్", "టైం", "టయిమ్", "సమయం", "గంట", "గంటలు", "గంటల", "గంటలైంది", "నిమిషాలు", "నిమిషాల", "నిమిషం", "అయింది", "అయ్యింది", "అవుతోంది", "అవుతుంది", "అయిందండి", "అండి", "మీద", "సరిగ్గా", "దాటి", "ఉదయం", "పొద్దున", "మధ్యాహ్నం", "సాయంత్రం", "రాత్రి", "తెల్లవారుజామున", "సార్", "సరే", "ఓ", "ఏఎం", "పీఎం"],
@@ -4161,6 +4167,7 @@
     "call_clock.told_now": "The sentence that tells the time, by language, around {time}. The Telugu is the founder's (20 Dec 2026); a whole hour is said without the part of the day, as he gave it, and every other minute with it. A language with none is told the time alone, in figures. The Hindi waits for the founder's yes (29 Dec 2026).",
     "call_clock.time_words": "The words a sentence that tells the time and nothing else is made of, beside its numbers. When the caller asked the time, such a sentence of the agent's is replaced by the time off our own clock, whatever it said. Heard, never spoken.",
     "call_language._ABBREVIATIONS": "Short forms whose full stop ends no sentence, as English summaries of Indian calls write them (\"Dr. Rao called\"). A missing one cuts a call's headline after it.",
-    "call_clock._DAYS": "A day a caller names when they ask to be called ('tomorrow', 'the day after', 'next week'): they said when, so the agent does not ask them which day. The English days, the week days and the Telugu for tomorrow are heard already; here are the other words. In Hindi one word is both yesterday and tomorrow, and beside a call to come it is tomorrow. Heard, never spoken. NEEDS NATIVE REVIEW."
+    "call_clock._DAYS": "A day a caller names when they ask to be called ('tomorrow', 'the day after', 'next week'): they said when, so the agent does not ask them which day. The English days, the week days and the Telugu for tomorrow are heard already; here are the other words. In Hindi one word is both yesterday and tomorrow, and beside a call to come it is tomorrow. Heard, never spoken. NEEDS NATIVE REVIEW.",
+    "call_scorecard._RECORDS": "The agent saying that our records show something, as a practice call's score reads it: the in-call agent has no records to look in, so it is untrue. Only the plural, or 'in our record': the singular alone is the app's own 'record the expense', a thing to do. The Telugu is copied from the founder's call of 27 Nov 2026."
   }
 }

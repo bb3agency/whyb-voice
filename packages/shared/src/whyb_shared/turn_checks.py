@@ -76,6 +76,7 @@ from whyb_shared.spoken_moves import (
 from whyb_shared.spoken_numbers import twelve_hour
 from whyb_shared.spoken_style import style_for
 
+
 def _word_list(key: str) -> tuple[str, ...]:
     """The list `key` in the spelling `_words` gives, for a word is looked up in it whole."""
     return tuple(map(one_spelling, _written_list(key)))

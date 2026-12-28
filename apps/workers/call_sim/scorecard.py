@@ -104,10 +104,8 @@ _ACTION_CLAUSE: Final = re.compile(r",|\band\b|\bthen\b", re.IGNORECASE)
 #: 00:48). `turn_checks.only_reaction` reads the acknowledgements the register data lists;
 #: this adds the romanised ones that data does not hold.
 _LATIN_ACK: Final = LivePattern(lambda: say("call_scorecard._LATIN_ACK"), re.IGNORECASE)
-#: "Records" as the agent of the founder's call of 27 Nov 2026 (21:35) said it in Telugu
-#: letters ("our records show you registered"), copied from that call's transcript. Only the
-#: plural: the singular is the app's own "record the expense", a thing to do.
-_RECORDS_TE: Final = "రికార్డ్స్"
+#: "Our records show you registered", in the call languages (`call_words.json`).
+_RECORDS: Final = LivePattern(lambda: say("call_scorecard._RECORDS"))
 #: Three or more digits written together, which a voice reads as one quantity ("one hundred
 #: eight") rather than digit by digit, as the platform's number rule asks of any number or
 #: code (`whyb_shared.engine._NUMBER_BULLETS`).
@@ -501,7 +499,7 @@ def records_claim(reply: str) -> bool:
     """A reply saying records or a system show something: the in-call agent has no records
     tool, so it is untrue on every call (`script_shape.records_claim_problems` refuses the
     script line that causes it)."""
-    return bool(_RECORDS_CLAIM.search(reply)) or _RECORDS_TE in reply
+    return bool(_RECORDS_CLAIM.search(reply) or _RECORDS.search(reply))
 
 
 def number_not_by_digit(reply: str) -> bool:
