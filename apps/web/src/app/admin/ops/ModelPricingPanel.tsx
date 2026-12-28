@@ -461,13 +461,14 @@ function ModelPriceForm({ price, inline }: { price: ModelPrice; inline: InlineFo
   const [input, setInput] = useState("");
   const [output, setOutput] = useState("");
   const [cached, setCached] = useState("");
+  const [startsOn, setStartsOn] = useState("");
   const from = price.reference_verified ? "The company publishes" : "We noted, unchecked,";
   return (
     <PriceForm
       id={`price-${price.model}`}
       inline={inline}
       save={save}
-      dirty={[input, output, cached].some((text) => text.trim() !== "")}
+      dirty={[input, output, cached, startsOn].some((text) => text.trim() !== "")}
       onSend={(sourceNote) =>
         save.mutate(
           {
@@ -477,47 +478,65 @@ function ModelPriceForm({ price, inline }: { price: ModelPrice; inline: InlineFo
             outputUsdPerMtok: output.trim(),
             cachedInputUsdPerMtok: cached.trim() || undefined,
             sourceNote,
+            effectiveFrom: (startsOn ? istDateToInstant(startsOn) : null) ?? undefined,
           },
           { onSuccess: inline.saved },
         )
       }
     >
       {(valid) => (
-        <fieldset>
-          <legend className="mb-2 text-meta text-ink-muted">US dollars for a million tokens</legend>
-          <div className={AMOUNTS}>
-            <Amount
-              label="Input price"
-              name="inputUsd"
-              ask="Enter the input price you were billed, in figures like 0.15."
-              value={input}
-              onChange={setInput}
-              hint={`${from} ${withoutPadding(price.reference_input_usd_per_mtok)}. Check your invoice.`}
-              valid={valid}
-            />
-            <Amount
-              label="Output price"
-              name="outputUsd"
-              ask="Enter the output price you were billed, in figures like 0.60."
-              value={output}
-              onChange={setOutput}
-              hint={`${from} ${withoutPadding(price.reference_output_usd_per_mtok)}.`}
-              valid={valid}
-            />
-            <Amount
-              label="Cached input price (optional)"
-              name="cachedUsd"
-              ask="Enter it in figures like 0.05, or leave it empty."
-              value={cached}
-              onChange={setCached}
-              hint="The invoice's cached input line. Empty: billed at the input price."
-              valid={valid}
-              optional
-            />
-          </div>
-        </fieldset>
+        <>
+          <fieldset>
+            <legend className="mb-2 text-meta text-ink-muted">US dollars for a million tokens</legend>
+            <div className={AMOUNTS}>
+              <Amount
+                label="Input price"
+                name="inputUsd"
+                ask="Enter the input price you were billed, in figures like 0.15."
+                value={input}
+                onChange={setInput}
+                hint={`${from} ${withoutPadding(price.reference_input_usd_per_mtok)}. Check your invoice.`}
+                valid={valid}
+              />
+              <Amount
+                label="Output price"
+                name="outputUsd"
+                ask="Enter the output price you were billed, in figures like 0.60."
+                value={output}
+                onChange={setOutput}
+                hint={`${from} ${withoutPadding(price.reference_output_usd_per_mtok)}.`}
+                valid={valid}
+              />
+              <Amount
+                label="Cached input price (optional)"
+                name="cachedUsd"
+                ask="Enter it in figures like 0.05, or leave it empty."
+                value={cached}
+                onChange={setCached}
+                hint="The invoice's cached input line. Empty: billed at the input price."
+                valid={valid}
+                optional
+              />
+            </div>
+          </fieldset>
+          <StartsOn value={startsOn} onChange={setStartsOn} />
+        </>
       )}
     </PriceForm>
+  );
+}
+
+/** A price that changes on a known day is recorded ahead, so nobody has to remember the day. */
+function StartsOn({ value, onChange }: { value: string; onChange: (day: string) => void }) {
+  return (
+    <DatePicker
+      label="Starts on (India time, optional)"
+      hint="Empty means from now. A later date starts at midnight that day."
+      value={value || null}
+      min={todayIST()}
+      clearable
+      onChange={(day) => onChange(day ?? "")}
+    />
   );
 }
 
@@ -678,14 +697,7 @@ function InrLlmPriceForm({ price, inline }: { price: InrLlmPrice; inline: Inline
               />
             </div>
           </fieldset>
-          <DatePicker
-            label="Starts on (India time, optional)"
-            hint="Empty means from now. A later date starts at midnight that day."
-            value={startsOn || null}
-            min={todayIST()}
-            clearable
-            onChange={(day) => setStartsOn(day ?? "")}
-          />
+          <StartsOn value={startsOn} onChange={setStartsOn} />
         </>
       )}
     </PriceForm>

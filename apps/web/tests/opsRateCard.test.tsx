@@ -1104,6 +1104,32 @@ describe("the rupee price of the standby model (Sarvam 105B)", () => {
     expect(body.effective_from).toBe(new Date(`${firstOfNext}T00:00:00+05:30`).toISOString());
   });
 
+  it("records a dollar price ahead of the day it changes", async () => {
+    const path = `POST ${OPS_MODEL_PRICES_PATH}/gpt-4o-mini`;
+    const { calls } = renderOps(routes({ [path]: {} }));
+
+    const row = (await screen.findByRole("button", { name: /^(Record|Change): GPT-4o mini price$/ })).closest(
+      "li",
+    ) as HTMLElement;
+    fireEvent.click(within(row).getByRole("button", { name: /^(Record|Change): GPT-4o mini price$/ }));
+    fireEvent.change(within(row).getByLabelText(/^Input price/), { target: { value: "1.50" } });
+    fireEvent.change(within(row).getByLabelText(/^Output price/), { target: { value: "7.50" } });
+    const firstOfNext = await pickFirstOfNextMonth(
+      within(row).getByRole("button", { name: /Starts on/ }),
+    );
+    fireEvent.change(within(row).getByLabelText(/^Read from/), { target: { value: "The price page" } });
+    fireEvent.change(within(row).getByLabelText(/Type CONFIRM/), { target: { value: "CONFIRM" } });
+    fireEvent.submit(within(row).getByLabelText(/^Input price/).closest("form") as HTMLFormElement);
+
+    const write = await waitForCall(calls, path);
+    expect(JSON.parse(write.body ?? "null")).toEqual({
+      input_usd_per_mtok: "1.50",
+      output_usd_per_mtok: "7.50",
+      source_note: "The price page",
+      effective_from: new Date(`${firstOfNext}T00:00:00+05:30`).toISOString(),
+    });
+  });
+
   it("keeps the dollar list when the rupee read fails", async () => {
     renderOps(
       routes({
