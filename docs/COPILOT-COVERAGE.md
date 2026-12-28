@@ -22,7 +22,7 @@ D-935 troubleshooting and line-protection healer, D-936 proactive notes, D-937 P
 | Screen | Action or question | Pip tool:action | Tier | Status |
 |---|---|---|---|---|
 | any | "Take me to X" / open a screen | open_screen | nav | COVERED |
-| any | "How do I ...?" (help entry and the screen) | settings_find:help_lookup | read | BUILT (D-938) |
+| any | "How do I ...?" (help entry and the screen) | settings_find:help_lookup | read | BUILT (D-938; articles D-1318) |
 | any | Turn Pip on or off for the account | screen only | - | NEVER (screen only: the owner's own consent record) |
 | any | "Why is my line down / what's wrong?" | troubleshooting | - | OWNED ELSEWHERE (D-935) |
 | any | Pip speaks up unprompted with a note | proactive notes | - | OWNED ELSEWHERE (D-936) |

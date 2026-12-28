@@ -59,6 +59,7 @@ import { PanelDrafts } from "./PanelDrafts";
 import { RunHeader } from "./RunHeader";
 import { RunTimeline } from "./RunTimeline";
 import { useLiveRunView } from "./useLiveRunView";
+import { NextSteps } from "./NextSteps";
 import { panelFrame, type PanelPlacement } from "./panelFrame";
 import { useSheetFit } from "./useSheetFit";
 import { usePageFit } from "./usePageFit";
@@ -1016,6 +1017,18 @@ export function CopilotPanel({
           </div>
         )}
 
+        {/* WHAT TO ASK NEXT (D-1318), last in the transcript so it leaves with the next question. */}
+        {realm === "client" && quickReplies.length === 0 && !wantsQuota && (
+          <NextSteps
+            conversation={conversation}
+            surface={surface}
+            business={business}
+            waiting={liveView.state === "waiting"}
+            disabled={tray.busy}
+            onAsk={askWith}
+            onNavigate={onNavigate}
+          />
+        )}
       </div>
       {/* TURNS THAT ARRIVED BELOW A READER WHO SCROLLED UP — usually from another device
           (D-782). The console's one "new items" control, offered instead of moving them. */}

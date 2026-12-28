@@ -1662,7 +1662,9 @@ async def _run_one_read_tool(
     with step_results.collecting() as offered:
         frame, result = await _run_one_read_tool_timed(call, context=context, registry=registry)
     if frame.status == "done":
-        frame = frame.model_copy(update={"results": offered.event(links=links)})
+        frame = frame.model_copy(
+            update={"results": offered.event(links=links), "next": offered.next}
+        )
     return frame, result
 
 

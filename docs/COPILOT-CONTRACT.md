@@ -279,7 +279,18 @@ copy the body.
 * **`navigate`** — open a screen: `{tool, screen, route, where, detail, reversal}`; the
   browser checks `route` against its own sidebar list.
 * **`step`**, **`text`**, **`fill`**, **`done`**, **`error`** — unchanged (route
-  descriptions in `copilot/routes.py`).
+  descriptions in `copilot/routes.py`). A finished `step` may carry `next` (D-1318): what the
+  panel offers under the answer, each `{label, ask}` (sent as the person's question) or
+  `{label, screen, route, where}`. It comes from `copilot/next_steps.json` by tool, filtered by
+  the person's permissions, or from the help article `help_lookup` used. **A new client read
+  tool needs an entry there** (`next_steps_test.py`).
+
+**Help articles (D-1318).** `copilot/help_library/<id>.json`, one topic each; the format is
+`help_library.Article`. A word the screen shows is written `[[Start campaign]]` and looked for in
+the web files the article cites; a figure set on the console is `{setting:name}`. So a renamed
+button, a moved page or a changed figure turns `help_library_test.py` red: correct the article in
+the same change. Words owners use for ours go in `copilot/help_words.json`, and real questions with
+the article each must find in `copilot/help_questions.json`.
 * **Attachments (D-781)** are not a frame: the browser uploads each file first
   (a PDF goes as it is, with its browser-extracted text as a sibling naming it in
   `X-Upload-Text-Of`; a PDF turn runs only on Gemini: native first, then its text on the

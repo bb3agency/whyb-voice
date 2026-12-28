@@ -1,20 +1,21 @@
-"""`help_lookup`: "how do I…" about WHYB Voice, answered from the product's own words (D-938).
+"""`help_lookup`: "how do I…" and "why is…" about WHYB Voice, answered from its own articles.
 
-Pip already carries the screen directory in its prompt, so it can say WHERE a screen is. What
-it could not do was answer "how do I add a team member" without composing a procedure of its
-own, and an invented procedure is a wrong answer delivered confidently. This read returns only
-text the product already ships:
+Pip carries the screen directory in its prompt, so it can say WHERE a screen is. What it may not
+do is compose a procedure, and an invented procedure is a wrong answer delivered confidently.
+This read returns only text the product ships:
 
-* the screen that does it — its sidebar name, where it sits and its one-line summary
-  (`screens.CLIENT_SCREENS`, guarded against `clientNav.ts` by `screens_test.py`);
-* the term, if the question names one — the console's own glossary (`GLOSSARY`, a mirror of
-  `apps/web/src/lib/glossary.tsx`, guarded by `help_test.py` so the two cannot drift);
-* what Pip can do about it for this person — the area action's own line and the screen its
-  result lands on (`areas.ENTRY_LINES`, `ActionTool.where`), filtered by the caller's role,
-  so "I can do that for you" is never offered to someone the action would refuse.
+* the one to three articles that answer the question (`help_search`, `help_library/`): steps with
+  the words the screens show, what is needed first, and the screen it is done on;
+* the term, if the question names one: the console's own glossary (`GLOSSARY`, a mirror of
+  `apps/web/src/lib/glossary.tsx`, guarded by `coverage_actions_test.py`);
+* what Pip can do about it for this person: the area action's own line (`areas.ENTRY_LINES`),
+  filtered by the caller's role, so "I can do that for you" is never offered to someone the
+  action would refuse;
+* the matching screens, only where no article answers.
 
-Matching is word overlap against names, summaries, aliases and action lines, not a model: the
-answer must be one of these entries or nothing, and "nothing matched" is said as such.
+The panel gets the articles' links and what to ask next with the same call (`step_results`).
+Nothing here asks a model: the answer is one of these entries or nothing, and "nothing matched"
+is said as such.
 """
 
 from __future__ import annotations
@@ -26,9 +27,11 @@ from typing import Any, Final
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.copilot import help_library, help_search, next_steps, step_results
+from apps.api.copilot.help_library import Article
 from apps.api.copilot.screens import CLIENT_SCREENS, Screen, where_is
 from apps.api.copilot.tools import ReadTool, ToolContext, _clean
-from apps.api.core.rbac import role_has
+from apps.api.core.rbac import STAFF_SWITCHES, Permission, role_has
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,7 +41,7 @@ class GlossaryEntry:
 
 
 #: `apps/web/src/lib/glossary.tsx` `GLOSSARY`, client wording (`gloss`), key for key.
-#: `help_test.py` parses that file and fails when the two differ.
+#: `coverage_actions_test.py` parses that file and fails when the two differ.
 GLOSSARY: Final[dict[str, GlossaryEntry]] = {
     "dlt": GlossaryEntry("DLT", "India's telecom message registry"),
     "pe": GlossaryEntry(
@@ -74,6 +77,11 @@ _STOP: Final = frozenset(
 )  # fmt: skip
 _WORD: Final = re.compile(r"[a-z0-9]+")
 _SCREENS_SHOWN: Final = 2
+#: Related questions put on the panel beside the button that opens the screen.
+_NEXT_ASKS: Final = 2
+#: Permissions an owner may hand to staff, beside the ones in `STAFF_SWITCHES`
+#: (`kb/curation.py`): the role alone does not say no.
+_OWNER_MAY_ALLOW: Final[frozenset[Permission]] = frozenset({*STAFF_SWITCHES.values(), "kb:write"})
 _ACTIONS_SHOWN: Final = 3
 
 
@@ -144,25 +152,80 @@ def _action_lines(question: set[str], role: str | None) -> list[str]:
     ]
 
 
+def _may(context: ToolContext, permission: Permission | None) -> bool:
+    if permission is None or permission in context.granted:
+        return True
+    return context.role is not None and role_has(context.role, permission)
+
+
+def _who_may(context: ToolContext, article: Article) -> str | None:
+    """What to say about who does this, when this person's role does not hold it."""
+    if context.role is None or _may(context, article.permission):
+        return None
+    if article.permission in _OWNER_MAY_ALLOW:
+        return "Staff can do this only if the account owner has allowed it."
+    return "This person's role cannot do it. The account owner can."
+
+
+def _offer(context: ToolContext, found: list[Article]) -> None:
+    """The articles as links on the step, and what to open or ask next."""
+    step_results.offer(
+        [
+            step_results.ResultRow(
+                title=article.title,
+                subtitle=where_is(article.on_screen()),
+                href=article.href() if _may(context, article.on_screen().permission) else None,
+            )
+            for article in found
+        ],
+        total=len(found),
+    )
+    best, library = found[0], help_library.by_id()
+    screen = best.on_screen()
+    related = [library[other] for other in best.related]
+    step_results.offer_next(
+        [
+            *([next_steps.open_screen(screen)] if _may(context, screen.permission) else []),
+            *(
+                next_steps.ask(article.questions[0])
+                for article in related
+                if _may(context, article.permission)
+            ),
+        ][: _NEXT_ASKS + 1]
+    )
+
+
 async def _help_lookup(session: AsyncSession, context: ToolContext, args: Mapping[str, Any]) -> str:
     del session
-    question = _words(str(args.get("question") or ""))
-    if not question:
+    asked = str(args.get("question") or "")
+    found = [article for _score_, article in help_search.search(asked)]
+    question = _words(asked)
+    if not question and not found:
         return "`question` was empty: pass what the person wants to do, in their words."
     lines = [
-        *_screen_lines(question, context.role),
+        *([] if found else _screen_lines(question, context.role)),
         *_glossary_lines(question),
         *_action_lines(question, context.role),
     ]
+    if found:
+        _offer(context, found)
+        lines = [
+            *(
+                help_library.passage(article, who=_who_may(context, article), brief=at > 0)
+                for at, article in enumerate(found)
+            ),
+            *lines,
+        ]
     if not lines:
         return (
             "No help entry matches. Say you do not know how, and name the closest screen from "
             "the directory if one fits; never describe steps that are not written here."
         )
     return _clean(
-        "WHYB Voice's own help. Answer from these lines only; never add steps they do not "
-        "state. Offer to do it if an action is listed, or open_screen to take them there.\n"
-        + "\n".join(lines)
+        "WHYB Voice's own help, best match first. Answer from these lines only, in the person's "
+        "language, with the button names as written; never add steps they do not state. If none "
+        "answers the question, say you do not have it. Offer to do it if an action is listed, or "
+        "open_screen to take them there.\n" + "\n".join(lines)
     )
 
 
@@ -171,7 +234,9 @@ HELP_LOOKUP: Final = ReadTool(
     description="How to do something in WHYB Voice: the screen, the term, and what Pip can do.",
     parameters={
         "type": "object",
-        "properties": {"question": {"type": "string"}},
+        "properties": {
+            "question": {"type": "string", "description": "Their words, then the same in English."}
+        },
         "required": ["question"],
         "additionalProperties": False,
     },
