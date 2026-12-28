@@ -29,6 +29,7 @@ from typing import Any, Final
 from whyb_shared.call_words import Live, LivePattern, say, table
 from whyb_shared.call_words import words as word_list
 from whyb_shared.calling_window import clock_words, ist_wall_clock
+from whyb_shared.devanagari import one_spelling
 from whyb_shared.spoken_numbers import times_in, whole_in_words
 
 CLOCK_RULE: Final = "Say the time only if they ask."
@@ -138,11 +139,16 @@ def time_now(now: datetime, language: str) -> str:
     return sentence.replace("{time}", said) if said else f"{clock_words(at)}."
 
 
+def _plain(word: str) -> str:
+    """A word as the lists are looked up by: no marks around it, and one spelling of it."""
+    return one_spelling(word.strip(".\"'()").casefold())
+
+
 _NUMBER_WORDS: Final[Live[frozenset[str]]] = Live(
-    lambda: frozenset(word.casefold() for word in table("number_reading.numbers"))
+    lambda: frozenset(map(_plain, table("number_reading.numbers")))
 )
 _TIME_WORDS: Final[Live[frozenset[str]]] = Live(
-    lambda: frozenset(w.casefold() for row in table("call_clock.time_words").values() for w in row)
+    lambda: frozenset(_plain(w) for row in table("call_clock.time_words").values() for w in row)
 )
 _FIGURES: Final = re.compile(r"\d{1,2}(?:[:.]\d{2})?(?:[ap]\.?m\.?)?", re.IGNORECASE)
 _WORD: Final = re.compile(r"[^\s,!?;\-\u0964]+")
@@ -155,19 +161,19 @@ def _words_of_a_time(language: str) -> frozenset[str]:
     if times is None:
         return frozenset()
     said = [str(words) for name in _SAID_IN for words in times.block.get(name) or ()]
-    return frozenset(word.casefold() for words in said for word in words.split())
+    return frozenset(_plain(word) for words in said for word in words.split())
 
 
 def names_a_number(text: str) -> bool:
     """A number in words is in `text`, on its own or in a time ("at eleven")."""
-    return any(word.strip(".\"'()").casefold() in _NUMBER_WORDS() for word in _WORD.findall(text))
+    return any(_plain(word) in _NUMBER_WORDS() for word in _WORD.findall(text))
 
 
 def only_tells_a_time(text: str, language: str) -> bool:
     """`text` is a time of day and nothing else ("The time is two forty-four pm")."""
     counted = _NUMBER_WORDS() | _words_of_a_time(language)
     around, found = _TIME_WORDS(), False
-    for word in (w.strip(".\"'()").casefold() for w in _WORD.findall(text)):
+    for word in map(_plain, _WORD.findall(text)):
         number = word in counted or _FIGURES.fullmatch(word) is not None
         found = found or number
         if word and not number and word not in around:
@@ -222,6 +228,7 @@ _WAIT_OR_DAY: Final = LivePattern(
             rf"(?<![A-Za-z])(?:{say('call_clock._MINUTES')}|{say('call_clock._HOURS')})",
             _A_DAY_WORD.pattern,
             say("turn_checks._TOMORROW"),
+            say("call_clock._DAYS"),
             *(
                 rf"(?<![A-Za-z]){re.escape(name)}(?![A-Za-z])"
                 for day in range(1, 8)

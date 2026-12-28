@@ -475,7 +475,7 @@ def test_a_reply_that_got_through_is_followed_by_one_line_and_once() -> None:
 
 def test_the_founders_lines_are_said_as_he_gave_them() -> None:
     said = call_words.table("call_moments.said")
-    written = {(lang, m): lines for lang in said for m, lines in said[lang].items() if lines}
+    written = {("te", m): lines for m, lines in said["te"].items() if lines}
     assert written == {
         ("te", "hello"): ("చెప్పండి.",),
         ("te", "there"): ("హా ఉన్నానండి.",),
@@ -511,7 +511,7 @@ def test_a_check_of_the_line_has_a_line_of_its_own(said: str, line: str) -> None
     watch = watching()
     spoken = talk("a flat", "Near the lake?", said)
     assert watch.line_answer(spoken, "te-IN") == line
-    assert watch.line_answer(spoken, "hi-IN") == "", "where nobody wrote one the model answers"
+    assert watch.line_answer(spoken, "ta-IN") == "", "where nobody wrote one the model answers"
     if line:
         watch.line_said(line)
         again = watch.line_answer(spoken, "te-IN")
@@ -533,7 +533,7 @@ ASKS = {
 def test_what_the_agent_asks_is_in_the_founders_words_or_the_models() -> None:
     asks = call_words.table("call_moments.asks")
     assert {key: " ".join(lines) for key, lines in asks["te"].items()} == ASKS
-    assert not any(lines for tag in ("en", "hi") for lines in asks[tag].values())
+    assert not any(lines for lines in asks["en"].values())
     for line in ASKS.values():
         assert Wording("te-IN").line(line) == Wording("te-IN").reply(line) == line
 

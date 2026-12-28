@@ -268,7 +268,7 @@ def test_the_last_words_are_the_founders(said: str) -> None:
     line = watch.parting(spoken, watch.ending(spoken), "te-IN")
     assert line == LINES[said] == Wording("te-IN").line(line)
     assert says_goodbye(line), "the reading after the call knows it for our goodbye"
-    assert watch.parting(spoken, "goodbye", "hi-IN") == "", "where he wrote none the model says it"
+    assert watch.parting(spoken, "goodbye", "ta-IN") == "", "where he wrote none the model says it"
     assert watch.parting(spoken, "said", "te-IN") == watch.parting(spoken, None, "te-IN") == ""
     assert watch.parting(spoken, "lost", "te-IN") == LOST and says_goodbye(LOST)
 

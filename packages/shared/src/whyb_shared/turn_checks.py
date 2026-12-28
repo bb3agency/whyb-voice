@@ -830,6 +830,12 @@ def _asks_wh(clause: str) -> bool:
     )
 
 
+def _asks_openly(question: str) -> bool:
+    """A question that wants more than yes or no. The Hindi word for "what" at either end of one
+    only marks it as a question."""
+    return _asks_wh(_HI_QUESTION.sub(" ", " ".join(_words(question))))
+
+
 def _joined_questions(question: str) -> int:
     """How many questions one "?" sentence asks: its "and"-joined parts that each carry a
     question word, at least one."""
@@ -2153,7 +2159,7 @@ def asks_done_too_soon(reply: str) -> str | None:
     question, before = pieces[-1], [*parts[:-1], *pieces[:-1]]
     if not before or len(_OR.split(question)) > 1 or _EITHER.search(question):
         return None
-    if _asks_wh(_HI_QUESTION.sub(" ", " ".join(_words(question)))):
+    if _asks_openly(question):
         return None
     if not any(_gives_action(clause) for clause in before):
         return None
@@ -2320,7 +2326,8 @@ def _stock_opener(replies: Sequence[str]) -> tuple[str, int] | None:
     counts: dict[str, int] = {}
     for reply in replies:
         said = opener(reply)
-        if said is not None:
+        # A word of respect alone is no reaction: Hindi opens most polite replies with "ji".
+        if said is not None and without_courtesies(said):
             counts[said] = counts.get(said, 0) + 1
     same = next(((said, n) for said, n in counts.items() if n >= STOCK_OPENER_REPLIES), None)
     if same is not None:
@@ -2577,7 +2584,7 @@ def suggested_answer(parts: Sequence[str]) -> str | None:
     for asked, guess in pairwise(questions):
         if (
             not _asks_wh(asked)
-            or _asks_wh(guess)
+            or _asks_openly(guess)
             or _restates(guess)
             or _EITHER.search(guess)
             or _ASKS_TO_TELL.search(guess)
