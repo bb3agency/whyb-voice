@@ -326,7 +326,7 @@ def _few(answer: Answer) -> list[str]:
                     measure, None if first is None else first.key, second.key if second else None
                 )
                 if cell.few:
-                    name = ", ".join(m.label for m in (first, second) if m is not None)
+                    name = " ".join(m.label for m in (first, second) if m is not None)
                     found.append(f"{name or MEASURE_DEFS[measure].label} ({cell.whole})")
     return list(dict.fromkeys(found))
 
