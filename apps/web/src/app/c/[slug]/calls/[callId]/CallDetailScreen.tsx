@@ -209,7 +209,7 @@ export function CallDetailScreen({
    * while impersonating" (D-22): D-587 made `leads:dispatch` writable in a view-as
    * session, so an operator now gets a working button and an audit row naming them.
    */
-  const write = useWriteAccess(session, "leads:dispatch", say("call them back"));
+  const write = useWriteAccess(session, "calls:place", say("call them back"));
   // The save's own permission (`POST /v1/calls/{call_id}/test-case`), which Pip's
   // `call_test_prepare` also holds (D-822).
   const testWrite = useWriteAccess(session, "agents:write", say("save a call as a test"));

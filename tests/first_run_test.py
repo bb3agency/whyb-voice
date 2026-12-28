@@ -958,6 +958,7 @@ async def test_a_piece_that_could_not_be_saved_keeps_no_sound(
 # ------------------------------------------------------------------ "this number is mine"
 
 
+@pytest.mark.usefixtures("tick_alone")
 async def test_the_own_number_tick_is_audited_by_reference_only() -> None:
     tenant_id = await _tenant()
     headers = await _owner(tenant_id)
@@ -991,6 +992,7 @@ async def test_the_own_number_tick_is_audited_by_reference_only() -> None:
     assert tuple(stored) == ("own_number", ref)
 
 
+@pytest.mark.usefixtures("tick_alone")
 async def test_a_number_attested_before_is_answered_by_reference_and_only_to_its_account() -> None:
     """The screens pre-tick "this number is my own" for a number this account already
     attested; the answer comes from the keyed reference, never a stored number."""
@@ -1020,11 +1022,11 @@ async def test_a_number_attested_before_is_answered_by_reference_and_only_to_its
             "/v1/trial/own-number", headers=headers, json={"number": "not a number"}
         )
     assert before.status_code == 200, before.text
-    assert before.json() == {"attested": False}
-    assert after.json() == {"attested": True}
-    assert another.json() == {"attested": False}
-    assert elsewhere.json() == {"attested": False}
-    assert unreadable.json() == {"attested": False}
+    assert before.json() == {"attested": False, "needs_code": False}
+    assert after.json() == {"attested": True, "needs_code": False}
+    assert another.json() == {"attested": False, "needs_code": False}
+    assert elsewhere.json() == {"attested": False, "needs_code": False}
+    assert unreadable.json() == {"attested": False, "needs_code": False}
 
 
 # ------------------------------------------------------------------ pure rules

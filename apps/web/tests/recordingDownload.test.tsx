@@ -88,7 +88,7 @@ function routes(permissions: string[], download: unknown) {
   };
 }
 
-const OWNER = ["calls:read", "calls:read_raw", "leads:read"];
+const OWNER = ["calls:read", "calls:read_raw", "recordings:play", "leads:read"];
 const FILE = {
   url: "https://cdn.example.test/rec.mp3?sig=save",
   filename: "raghava-organics-call-2026-10-10-1752.mp3",

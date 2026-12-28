@@ -75,7 +75,7 @@ function OwnAccount() {
         <SessionsSection
           authn={clientAuthn}
           signInPath={CLIENT_SIGN_IN_PATH}
-          lifetime="Ends after 12 hours idle, or 14 days at most."
+          lifetime="Ends after 12 hours idle, 3 days on a phone, or 14 days at most."
           everywhereHint="Your phone, other browsers, and this one."
           everywhereConsequence="Signs you out on every device, this one too. Sign in again with your password."
         />

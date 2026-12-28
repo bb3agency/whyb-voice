@@ -78,6 +78,8 @@ company's support desk.
 | B2 | Low credit / credit run out | wallet crosses the low or empty level | billing address | `workers/wallet_alerts.py` |
 | B3 | Credit lapsing | a credit lot nears its lapse date | billing address | `workers/credit_expiry.py` |
 | B4 | Auto-recharge started / done / failed / switched off | the auto-recharge flow | billing address | `workers/razorpay_jobs.py` |
+| B4b | Payment received | a payment by card or UPI is credited, or our staff record a bank transfer (D-1300) | billing address | `workers/razorpay_jobs.py` |
+| B9 | Statement ready | a closed month's statement is issued (`workers/invoices.py`, D-1300); one email however many months were caught up on | billing address | `workers/razorpay_jobs.py` |
 | B5 | Mandate approved / ended | the card or UPI mandate is confirmed or ends | billing address | `workers/razorpay_jobs.py` |
 | B6 | Complimentary credit / made a paid account | a super admin grants credit or converts a trial | billing address | `workers/comp_notices.py` |
 | B7 | Calling rates changing | the rate card changes for this client | billing address | `workers/rate_card_notice.py` |
@@ -107,12 +109,13 @@ company's support desk.
 | O5 | Erasure request to a voice platform: Data deletion request: {n} calls / agents | an erasure reaches calls or agents Bolna holds, which it deletes only on a written request; at most once per task, its own ids only | Bolna's support address (`processor_erasure.MANUAL_ERASURE_ADDRESSES`) | `workers/engine_erasure_requests.py` |
 | O9 | A client asks us for anything else (D-1225) | a client presses an "Ask us" and says yes | every super admin and admin | `workers/client_requests.py` |
 | O8 | Call mistakes the healer could not settle (D-1224) | an item opens on Call mistakes, or a script's opening causes one; one email for all that are new that hour | every super admin and admin | `workers/mistake_notices.py` |
+| O10 | A client signed up (D-1301) | a person opens a business on the sign-up page; at most 20 in an India day | every super admin and admin | `workers/team_news.py` |
+| O11 | A payment dispute ended: won, lost or closed (D-1301) | the outcome the client is told of in B8 | every super admin and admin | `workers/team_news.py` |
 | O6 | A client asks for more calls at once | a client asks from its Numbers page | every super admin and admin | `workers/call_line_requests.py` |
 
 ### Not sent
 
-Welcome and onboarding, agent published, number bought, top-up receipt for a manual payment
-(only auto-recharge mails, B4), invoice delivery, refunds, Pip job finished, WhatsApp
+Welcome and onboarding, agent published, number bought, refunds, Pip job finished, WhatsApp
 connection events, account erasure completed, sign-in from a new device. A new one is built
 with `product_email`, names its purpose, and is added here and to
 `tests/email_senders_test.py`.
@@ -237,6 +240,7 @@ Footer reason lines:
 | B3 | Some of your credit lapses on {date} | Credit lapsing soon | Amount, date, not refunded, oldest credit is used first. No amount in the subject (lock screens). | See your credit |
 | B4a | Topping up your balance: {amount} | Top-up in progress | Why, the bank's notice before money is taken, one to two days, how to stop it. | Open billing |
 | B4b | Payment received: {amount} | Payment received | Added to calling credit; the receipt is on the billing page. On a closed account: the money arrived, reply to have it returned, and no button. | Open billing |
+| B9 | Your statement for {month} is ready | same | What it lists; it can be printed or saved as a PDF. | Open the statement |
 | B4c | Your automatic top-up didn't go through | Top-up failed | The balance has not changed; add credit or check the payment method. | Add credit |
 | B4d | Auto-recharge is off | Auto-recharge is off | The reason, and how to turn it on again. | Open billing |
 | B5a | Automatic top-ups approved | Your payment method is approved | Approval does not switch auto-recharge on; the owner turns it on and chooses amounts. | Open billing |

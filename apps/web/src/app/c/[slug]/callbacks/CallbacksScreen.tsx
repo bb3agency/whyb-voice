@@ -234,7 +234,7 @@ export function CallbacksScreen() {
   });
   // The answer comes when the dialog has gone, wherever the person has scrolled to.
   const changeFeedback = useActionFeedback(change, { errorDisplay: "inline", successToast: changedWords });
-  const write = useWriteAccess(session, "leads:dispatch", "change these");
+  const write = useWriteAccess(session, "calls:place", "change these");
   const [stopping, setStopping] = useState<ScheduledCallback | null>(null);
   const [moving, setMoving] = useState<Moving | null>(null);
   const [stoppingMany, setStoppingMany] = useState<string[] | null>(null);

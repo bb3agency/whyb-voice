@@ -34,7 +34,7 @@ import { everyRowOpen } from "./rows";
 const OWNER: Me = {
   impersonating: false,
   withheld_acts: [],
-  permissions: ["agents:read", "leads:read", "leads:dispatch", "kb:write", "billing:read", "calls:read"],
+  permissions: ["agents:read", "leads:read", "leads:dispatch", "calls:place", "kb:write", "billing:read", "calls:read"],
   realm: "client",
   role: "owner",
   user_id: "user_1",

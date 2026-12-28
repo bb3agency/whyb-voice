@@ -701,3 +701,33 @@ describe("the owner invitation's confirmation", () => {
     );
   });
 });
+
+describe("what staff may also do (D-1305)", () => {
+  const PATH = "/v1/organization/staff-switches";
+  const team = { "/v1/members": [OWNER, STAFF], "/v1/team/members": [], "/v1/invitations": [] };
+
+  it("saves one switch and leaves the other as it was", async () => {
+    const { calls } = await renderClientPage(<TeamPage />, {
+      ...team,
+      "/v1/me": ME,
+      [`GET ${PATH}`]: { may_place_calls: false, may_play_recordings: true },
+      [`PUT ${PATH}`]: { may_place_calls: true, may_play_recordings: true },
+    });
+    const recordings = await screen.findByRole("switch", { name: /Play recordings/ });
+    expect((recordings as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole("switch", { name: /Make calls/ }));
+    await waitFor(() => expect((screen.getByRole("switch", { name: /Make calls/ }) as HTMLInputElement).checked).toBe(true));
+    const saved = calls.find((call) => call.method === "PUT" && call.path === PATH);
+    expect(JSON.parse(saved!.body!)).toEqual({ may_place_calls: true, may_play_recordings: true });
+  });
+
+  it("shows staff what they may do, and lets them change nothing", async () => {
+    await renderClientPage(<TeamPage />, {
+      ...team,
+      "/v1/me": STAFF_ME,
+      [PATH]: { may_place_calls: true, may_play_recordings: false },
+    });
+    const calls = await screen.findByRole("switch", { name: /Make calls/ });
+    expect(calls.hasAttribute("disabled") || calls.getAttribute("aria-disabled") === "true").toBe(true);
+  });
+});

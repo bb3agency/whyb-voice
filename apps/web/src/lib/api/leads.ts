@@ -194,6 +194,18 @@ export function useAddLead(session: Session) {
   });
 }
 
+export type CustomersAdded = Schemas["CustomersOut"];
+
+/** The customers a business already has, from its file (D-1306). */
+export function useBringCustomers(session: Session) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (customers: Schemas["CustomersIn"]["customers"]) =>
+      apiRequest<CustomersAdded>(session, "/v1/leads/customer-list", { method: "POST", body: { customers } }),
+    onSuccess: () => void client.invalidateQueries({ queryKey: ["leads", session.orgSlug] }),
+  });
+}
+
 /**
  * The saved lead on every page and row already on screen, until the re-read `invalidateEditedLead`
  * asks for lands. Without it a control shows its new value while it saves, falls back to the old one

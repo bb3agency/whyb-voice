@@ -26,7 +26,7 @@ const ME: Me = {
   user_id: "u1",
   realm: "client",
   role: "owner",
-  permissions: ["leads:read", "leads:write", "leads:dispatch", "calls:read_raw"],
+  permissions: ["leads:read", "leads:write", "leads:dispatch", "calls:place", "calls:read_raw", "recordings:play"],
   impersonating: false,
   withheld_acts: [],
   organization: { id: "o1", name: "Sri Clinic", slug: "acme", status: "active" },

@@ -26,7 +26,7 @@ import { renderClientPage, type Routes } from "./harness";
 const ME: Me = {
   impersonating: false,
   withheld_acts: [],
-  permissions: ["leads:read", "leads:dispatch", "billing:read"],
+  permissions: ["leads:read", "leads:dispatch", "calls:place", "billing:read"],
   realm: "client",
   role: "owner",
   user_id: "user_1",

@@ -54,6 +54,15 @@ async def add_lead(session: AsyncSession, *, tenant_id: UUID, request: AddLeadIn
                 session, await service.set_lead_name(session, held[0], name=name)
             )
         return AddLeadOut(lead_id=held[0], added=False)
+    lead_id, new = await make_lead(
+        session, tenant_id=tenant_id, phone=phone, agent_id=await lead_agent(session), name=name
+    )
+    return AddLeadOut(lead_id=lead_id, added=new)
+
+
+async def lead_agent(session: AsyncSession) -> UUID:
+    """The agent a lead nobody has spoken to is kept under: the account's calling agent, else its
+    oldest."""
     agent_id = await account_calling_agent(session) or await session.scalar(
         text(
             "SELECT id FROM agents WHERE deleted_at IS NULL "
@@ -66,10 +75,7 @@ async def add_lead(session: AsyncSession, *, tenant_id: UUID, request: AddLeadIn
             "A lead belongs to an agent, and you have none yet.",
             remediation="Make your first agent, then add this person.",
         )
-    lead_id, new = await make_lead(
-        session, tenant_id=tenant_id, phone=phone, agent_id=agent_id, name=name
-    )
-    return AddLeadOut(lead_id=lead_id, added=new)
+    return UUID(str(agent_id))
 
 
-__all__ = ["AddLeadIn", "AddLeadOut", "add_lead"]
+__all__ = ["AddLeadIn", "AddLeadOut", "add_lead", "lead_agent"]

@@ -45,7 +45,7 @@ const OWNER = {
   user_id: "u1",
   realm: "client",
   role: "owner",
-  permissions: [...PERMISSIONS, "calls:read_raw"],
+  permissions: [...PERMISSIONS, "calls:read_raw", "recordings:play"],
   impersonating: false,
   organization: {
     id: "o1",

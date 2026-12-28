@@ -28,7 +28,7 @@ teachingOpen();
 const OWNER: Me = {
   impersonating: false,
   withheld_acts: [],
-  permissions: ["agents:read", "kb:write", "org:read", "org:manage", "calls:read", "calls:read_raw", "leads:read"],
+  permissions: ["agents:read", "kb:write", "org:read", "org:manage", "calls:read", "calls:read_raw", "recordings:play", "leads:read"],
   realm: "client",
   role: "owner",
   user_id: "user_1",

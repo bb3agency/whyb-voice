@@ -52,7 +52,15 @@ from apps.api.core.schemas import MAX_OFFSET, Strict
 
 LeadStatus = Literal["new", "contacted", "interested", "hot", "won", "lost"]
 #: How a lead came to us. Stable machine words; plain labels are the screen's job.
-LeadSource = Literal["inbound_call", "webhook", "campaign", "manual", "test_call", "outbound_call"]
+LeadSource = Literal[
+    "inbound_call",
+    "webhook",
+    "campaign",
+    "manual",
+    "test_call",
+    "outbound_call",
+    "customer_list",
+]
 
 
 class TranscriptTurnOut(Strict):

@@ -103,7 +103,15 @@ _LEADING_FIXED: tuple[LeadColumn, ...] = (
         "fixed",
         "enum",
         row_key="source",
-        enum_values=("inbound_call", "webhook", "campaign", "manual", "test_call", "outbound_call"),
+        enum_values=(
+            "inbound_call",
+            "webhook",
+            "campaign",
+            "manual",
+            "test_call",
+            "outbound_call",
+            "customer_list",
+        ),
     ),
     # What the last call came to and what is next, read through the last call
     # (`crm.service._LEAD_COLUMNS`). Columns rather than screen-only extras so the chooser

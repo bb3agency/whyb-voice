@@ -77,6 +77,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.admin import service as admin_service
+from apps.api.admin.team_news import owe_signed_up
 from apps.api.authn.subjects import load_subject
 from apps.api.billing.referrals import attribute_referral
 from apps.api.billing.trials import end_if_used_before, start_new_account_trial
@@ -541,6 +542,7 @@ async def create_self_serve_tenant(
             session, tenant_id=tenant_id, actor=None, ip=ip, reason="self-serve signup"
         )
         await end_if_used_before(session, tenant_id=tenant_id, user_id=user_id)
+        await owe_signed_up(session, tenant_id=tenant_id)
         await attribute_referral(session, tenant_id=tenant_id, referred_by=referred_by)
         await write_audit(
             session,

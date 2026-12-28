@@ -8048,7 +8048,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Short-lived presigned link to OUR copy of the recording — owner-only, audited */
+        /** Short-lived link to OUR copy of the recording, for the owner and staff they allow */
         get: operations["get_recording_v1_calls__call_id__recording_get"];
         put?: never;
         post?: never;
@@ -14491,6 +14491,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/leads/customer-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring in customers the business already has, so its agents know them by name
+         * @description `leads:dispatch`, as a campaign's list: a whole file is the owner's to bring in.
+         */
+        post: operations["bring_in_customers_v1_leads_customer_list_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/leads/export.csv": {
         parameters: {
             query?: never;
@@ -18426,6 +18446,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organization/staff-switches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What this account's staff may do beyond their role */
+        get: operations["read_staff_switches_v1_organization_staff_switches_get"];
+        /** Let staff call one person, or play recordings */
+        put: operations["set_staff_switches_v1_organization_staff_switches_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/performance": {
         parameters: {
             query?: never;
@@ -18853,6 +18891,40 @@ export interface paths {
          *     own attestations, by keyed reference; a number it cannot read is simply not attested.
          */
         post: operations["read_own_number_v1_trial_own_number_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/trial/own-number/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a code to a phone on WhatsApp, to show it is the caller's own */
+        post: operations["send_own_number_code_v1_trial_own_number_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/trial/own-number/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enter the code; the phone is then the account's own for test calls */
+        post: operations["confirm_own_number_code_v1_trial_own_number_confirm_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -29001,6 +29073,29 @@ export interface components {
              */
             tenant_id: string;
         };
+        /** CustomerIn */
+        CustomerIn: {
+            /** Name */
+            name?: string | null;
+            /** Phone */
+            phone: string;
+        };
+        /** CustomersIn */
+        CustomersIn: {
+            /** Customers */
+            customers: components["schemas"]["CustomerIn"][];
+        };
+        /** CustomersOut */
+        CustomersOut: {
+            /** Added */
+            added: number;
+            /** Already */
+            already: number;
+            /** Named */
+            named: number;
+            /** Unreadable */
+            unreadable: number;
+        };
         /** CutShortOut */
         CutShortOut: {
             /** People */
@@ -35631,7 +35726,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "inbound_call" | "webhook" | "campaign" | "manual" | "test_call" | "outbound_call";
+            source: "inbound_call" | "webhook" | "campaign" | "manual" | "test_call" | "outbound_call" | "customer_list";
             /**
              * Status
              * @enum {string}
@@ -38604,6 +38699,13 @@ export interface components {
             /** Changed */
             changed: boolean;
         };
+        /** OwnNumberCodeIn */
+        OwnNumberCodeIn: {
+            /** Code */
+            code: string;
+            /** Number */
+            number: string;
+        };
         /** OwnNumberIn */
         OwnNumberIn: {
             /** Number */
@@ -38613,6 +38715,8 @@ export interface components {
         OwnNumberOut: {
             /** Attested */
             attested: boolean;
+            /** Needs Code */
+            needs_code: boolean;
         };
         /**
          * OwnNumbersStatusOut
@@ -45444,6 +45548,13 @@ export interface components {
             pronunciation?: string | null;
             /** Role */
             role?: string | null;
+        };
+        /** StaffSwitches */
+        StaffSwitches: {
+            /** May Place Calls */
+            may_place_calls: boolean;
+            /** May Play Recordings */
+            may_play_recordings: boolean;
         };
         /**
          * StageBranch
@@ -78601,6 +78712,39 @@ export interface operations {
             };
         };
     };
+    bring_in_customers_v1_leads_customer_list_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomersIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomersOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     export_leads_v1_leads_export_csv_post: {
         parameters: {
             query?: never;
@@ -85872,6 +86016,68 @@ export interface operations {
             };
         };
     };
+    read_staff_switches_v1_organization_staff_switches_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffSwitches"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    set_staff_switches_v1_organization_staff_switches_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffSwitches"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffSwitches"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     performance_panel_v1_performance_get: {
         parameters: {
             query?: {
@@ -86639,6 +86845,68 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OwnNumberOut"];
                 };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    send_own_number_code_v1_trial_own_number_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnNumberIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    confirm_own_number_code_v1_trial_own_number_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnNumberCodeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description RFC-9457 problem+json */
             default: {

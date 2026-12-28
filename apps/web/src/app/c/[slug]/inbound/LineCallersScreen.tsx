@@ -69,7 +69,7 @@ export function LineCallersScreen({ slug, lineId }: { slug: string; lineId: stri
   const callers = useLineCallers(session, lineId);
   // The list is the newest of them; how many there are is the line's own count, as its button says.
   const waiting = todayOf(useInboundToday(session).data, lineId)?.waiting ?? 0;
-  const dial = useWriteAccess(session, "leads:dispatch", "place calls");
+  const dial = useWriteAccess(session, "calls:place", "place calls");
   const params = useSearchParams();
   const [show, setShow] = useState<Show | null>(() => initialShow(params.get("show")));
   const back = { href: href(`/c/${slug}/inbound/${encodeURIComponent(lineId)}`), label: line.data?.name ?? "Inbound" };

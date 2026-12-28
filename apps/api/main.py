@@ -373,6 +373,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.tenancy.routes import router as tenancy_router
     from apps.api.tenancy.signup_routes import public_router as public_signup_router
     from apps.api.tenancy.signup_routes import router as signup_router
+    from apps.api.tenancy.staff_switches import router as staff_switches_router
     from apps.api.whatsapp.admin_routes import router as admin_whatsapp_router
     from apps.api.whatsapp.caller_message_routes import router as caller_message_router
     from apps.api.whatsapp.hook_routes import router as whatsapp_hook_router
@@ -382,6 +383,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.worker.voice_routes import router as voice_worker_router
 
     application.include_router(tenancy_router)
+    application.include_router(staff_switches_router)
     application.include_router(account_closure_router)
     application.include_router(billing_address_router)
     # D-170's first-party authentication. Mounted unconditionally and gated per request by

@@ -532,7 +532,7 @@ describe("Make a call", () => {
   it("accepts the agreements in place when a call is refused for them, then asks for it again", async () => {
     window.history.replaceState(null, "", "/c/acme/make-a-call");
     const page = await renderClientPage(<MakeCallPage />, {
-      "/v1/me": { ...OWNER_ME, permissions: [...OWNER_ME.permissions, "leads:write", "leads:dispatch"] },
+      "/v1/me": { ...OWNER_ME, permissions: [...OWNER_ME.permissions, "leads:write", "leads:dispatch", "calls:place"] },
       "/v1/agents": [AGENT],
       "/v1/calls?placed_by_person=true&limit=10&test_calls=false": [],
       "/v1/callbacks?limit=200&open_only=true&booked_by_person=true": [],

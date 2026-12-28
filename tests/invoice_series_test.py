@@ -452,3 +452,13 @@ async def test_the_worker_issues_a_due_month_once() -> None:
     again = await invoices_worker.issue_tenant(tenant, opened=MONTH, now=NOW, delay_days=1)
     assert first == {"issued": 1, "blocked": 0}
     assert again == {"issued": 0, "blocked": 0}
+    async with untenanted_session() as session:
+        told = await session.execute(
+            text(
+                "SELECT payload FROM outbox_messages WHERE job = 'send_payment_notice' "
+                "AND payload->>'tenant_id' = :t"
+            ),
+            {"t": str(tenant)},
+        )
+        (notice,) = [row[0] for row in told]
+    assert (notice["kind"], notice["reason"]) == ("statement_ready", MONTH), "told once"

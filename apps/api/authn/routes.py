@@ -119,7 +119,7 @@ from apps.api.authn.sessions import (
     VerifiedSession,
     verify_session,
 )
-from apps.api.core.auth import client_request_ip
+from apps.api.core.auth import asked_from_phone, client_request_ip
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
@@ -371,7 +371,7 @@ async def _live_session(request: Request, realm: str) -> VerifiedSession:
     token = read_token(request, realm)
     if not token:
         raise ProblemError.unauthorized("Your session is not valid. Sign in again.")
-    outcome = await verify_session(token=token, realm=realm)
+    outcome = await verify_session(token=token, realm=realm, on_phone=asked_from_phone(request))
     return outcome.require_live()
 
 

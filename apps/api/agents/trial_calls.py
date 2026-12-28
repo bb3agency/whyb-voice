@@ -44,6 +44,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.config import OWN_KEY_ENGINES
 
+from apps.api.agents import phone_proof
 from apps.api.agents.paid_test_calls import (
     own_number_call_seconds,
     read_paid_test_access,
@@ -141,7 +142,7 @@ def trial_calling_ready() -> bool:
     return acting_engine_name() in TRIAL_CALL_ENGINES and bool(settings.trial_caller_number)
 
 
-def _bad_number() -> ProblemError:
+def bad_number() -> ProblemError:
     return ProblemError(
         kind="validation",
         code="trial_call_number_invalid",
@@ -177,7 +178,8 @@ def own_number_ref(tenant_id: UUID, phone_e164: str) -> str:
 
 async def attest_own_number(*, principal: Principal, number: str, ip: str | None) -> None:
     """Record that the person placing a test call said the number is their own (founder,
-    23 Oct 2026: a tick, not a code sent to the phone). In the hash-chained audit log, by
+    23 Oct 2026: a tick), once they have shown it by a code where one can be sent
+    (`phone_proof`, D-1304). In the hash-chained audit log, by
     keyed reference only.
 
     In its own transaction, committed before the dial, never on the request's. An audit
@@ -192,7 +194,15 @@ async def attest_own_number(*, principal: Principal, number: str, ip: str | None
     tenant_id = principal.tenant_id
     phone = normalize_phone(number)
     if phone is None:
-        raise _bad_number()
+        raise bad_number()
+    ref = own_number_ref(tenant_id, phone)
+    async with tenant_session(tenant_id) as asking:
+        before = await number_attested_before(asking, tenant_id=tenant_id, number=phone)
+        unproved = await phone_proof.needs_code(
+            asking, tenant_id=tenant_id, ref=ref, attested_before=before
+        )
+    if unproved:
+        raise phone_proof.not_proved()
     async with tenant_session(tenant_id) as attest_session:
         await write_audit(
             attest_session,
@@ -202,7 +212,7 @@ async def attest_own_number(*, principal: Principal, number: str, ip: str | None
             # The keyed reference is the row's object, so `number_attested_before` can find
             # it: an audit `summary` goes to the log stream, never to the table.
             object_type=OWN_NUMBER_OBJECT,
-            object_id=own_number_ref(tenant_id, phone),
+            object_id=ref,
             ip=ip,
         )
 
@@ -310,7 +320,7 @@ async def place_trial_call(
     assert tenant_id is not None
     phone = normalize_phone(number)
     if phone is None:
-        raise _bad_number()
+        raise bad_number()
     # The dial hold, asked before the idempotency claim and BEFORE the line or campaign
     # holder is published: `dispatch_call` refuses a held dial too, but only after that
     # publish, which is itself an engine request that times out the same way. Asked here,
@@ -766,8 +776,11 @@ __all__ = [
     "TRIAL_CALL_ENGINES",
     "TRIAL_CALL_ROUTE",
     "TrialCallResult",
+    "attest_own_number",
+    "bad_number",
     "number_attested_before",
     "own_number_calls_placeable",
+    "own_number_ref",
     "place_trial_call",
     "trial_calling_ready",
 ]

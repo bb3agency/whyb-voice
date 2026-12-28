@@ -17,7 +17,7 @@ const OWNER = {
   user_id: "u1",
   realm: "client",
   role: "owner",
-  permissions: ["org:read", "org:manage", "calls:read_raw"],
+  permissions: ["org:read", "org:manage", "calls:read_raw", "recordings:play"],
   impersonating: false,
   withheld_acts: [],
   organization: { id: "o1", name: "Sri Clinic", slug: "acme", status: "active" },

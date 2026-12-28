@@ -20,14 +20,18 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
+from pydantic import Field
 from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.agents import phone_proof
 from apps.api.agents.paid_test_calls import rings_from
 from apps.api.agents.test_call_reads import TestCallOut, read_test_call, recent_test_calls
 from apps.api.agents.trial_calls import (
     attest_own_number,
+    bad_number,
     number_attested_before,
+    own_number_ref,
     place_trial_call,
 )
 from apps.api.agents.trial_panel import TrialPanelOut
@@ -41,6 +45,7 @@ from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict, TypedPhone
 from apps.api.core.settings import get_settings
 from apps.api.engine.loop_wake import AWAKE_FOR_S
+from apps.api.ingest.service import normalize_phone
 from apps.api.reliability.service import require_idempotency_key
 
 log = get_logger(__name__)
@@ -207,6 +212,8 @@ class OwnNumberIn(Strict):
 class OwnNumberOut(Strict):
     #: Someone at this account already ticked "this number is my own" for it.
     attested: bool
+    #: The phone has to show it is theirs first: `POST /own-number/code`, then `/confirm`.
+    needs_code: bool
 
 
 @router.post(
@@ -221,11 +228,59 @@ async def read_own_number(
     """A read sent as a POST for the reason the body gives. Answers only for this account's
     own attestations, by keyed reference; a number it cannot read is simply not attested."""
     assert principal.tenant_id is not None
-    return OwnNumberOut(
-        attested=await number_attested_before(
-            session, tenant_id=principal.tenant_id, number=payload.number
-        )
+    attested = await number_attested_before(
+        session, tenant_id=principal.tenant_id, number=payload.number
     )
+    phone = normalize_phone(payload.number)
+    return OwnNumberOut(
+        attested=attested,
+        needs_code=phone is not None
+        and await phone_proof.needs_code(
+            session,
+            tenant_id=principal.tenant_id,
+            ref=own_number_ref(principal.tenant_id, phone),
+            attested_before=attested,
+        ),
+    )
+
+
+class OwnNumberCodeIn(OwnNumberIn):
+    code: str = Field(min_length=4, max_length=12)
+
+
+def _own_ref(principal: Principal, number: str) -> tuple[UUID, str, str]:
+    """(the account, the number, its reference)."""
+    assert principal.tenant_id is not None
+    phone = normalize_phone(number)
+    if phone is None:
+        raise bad_number()
+    return principal.tenant_id, phone, own_number_ref(principal.tenant_id, phone)
+
+
+@router.post(
+    "/own-number/code",
+    status_code=204,
+    openapi_extra=permission_meta("leads:dispatch"),
+    summary="Send a code to a phone on WhatsApp, to show it is the caller's own",
+)
+async def send_own_number_code(payload: OwnNumberIn, principal: TrialCaller) -> None:
+    tenant_id, phone, ref = _own_ref(principal, payload.number)
+    await phone_proof.send_code(tenant_id=tenant_id, phone_e164=phone, ref=ref)
+
+
+@router.post(
+    "/own-number/confirm",
+    status_code=204,
+    openapi_extra=permission_meta("leads:dispatch"),
+    summary="Enter the code; the phone is then the account's own for test calls",
+)
+async def confirm_own_number_code(payload: OwnNumberCodeIn, principal: TrialCaller) -> None:
+    tenant_id, _, ref = _own_ref(principal, payload.number)
+    verdict = await phone_proof.confirm_code(
+        principal=principal, tenant_id=tenant_id, ref=ref, code=payload.code
+    )
+    if verdict != "right":
+        raise phone_proof.refuse_code(verdict)
 
 
 @router.get(

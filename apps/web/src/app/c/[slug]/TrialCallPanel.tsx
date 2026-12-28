@@ -228,7 +228,7 @@ export function TrialCallCard({
   // Found again after a change to the agent: an owner tests, edits and tests again, from the same phone.
   const [agentId, setAgentId] = useKeptState(`trial-call:${session.orgSlug}:agent`, "");
   const [number, setNumber] = useKeptState(`trial-call:${session.orgSlug}:number`, "");
-  const { mine: numberIsMine, setMine: setNumberIsMine } = useOwnNumberTick(number);
+  const { mine: numberIsMine, ticked, setMine: setNumberIsMine, prove, wait: ownWait } = useOwnNumberTick(number);
   const offerPaperwork = usePaperwork();
 
   // Every agent can be test-called, including a draft and one that only answers calls: a
@@ -382,7 +382,8 @@ export function TrialCallCard({
               </label>
               <div className="basis-full">
                 <OwnNumberTick
-                  mine={numberIsMine}
+                  mine={ticked}
+                  prove={prove}
                   onChange={(on) => {
                     setNumberIsMine(on);
                     place.reset();
@@ -398,8 +399,8 @@ export function TrialCallCard({
                         agentsLoading: agents.isPending,
                         number,
                         canCall: trial.can_call,
-                        mine: numberIsMine,
-                      });
+                        mine: ticked,
+                      }) ?? (prove && ownWait);
                   return (
                     // After the tick, as in every other test-call form, with what it waits for beside it.
                     <div className="flex basis-full flex-wrap items-center gap-x-3 gap-y-1">

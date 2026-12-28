@@ -38,7 +38,7 @@ const AGENT_ID = "0192f0aa-4444-7000-8000-000000000002";
 const ME: Me = {
   impersonating: false,
   withheld_acts: [],
-  permissions: ["leads:read", "leads:dispatch"],
+  permissions: ["leads:read", "leads:dispatch", "calls:place"],
   realm: "client",
   role: "owner",
   user_id: "user_1",

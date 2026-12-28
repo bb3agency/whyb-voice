@@ -242,7 +242,7 @@ const PLEDGE = {
 function routes(over: Record<string, unknown> = {}) {
   return {
     // Trying a script by typing asks for the permission a test call does.
-    "/v1/me": { ...OWNER_ME, permissions: [...OWNER_ME.permissions, "leads:dispatch"] },
+    "/v1/me": { ...OWNER_ME, permissions: [...OWNER_ME.permissions, "leads:dispatch", "calls:place"] },
     "/v1/first-run": run(),
     "/v1/agents": [],
     "/v1/business-profile": businessProfileFixture(),

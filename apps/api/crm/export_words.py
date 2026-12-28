@@ -21,6 +21,7 @@ from apps.api.crm.lead_definition import stage_name
 SOURCE_WORDS: Final[dict[str, str]] = {
     "inbound_call": "Incoming call",
     "outbound_call": "Outgoing call",
+    "customer_list": "Your customer list",
     "test_call": "Test call",
     "campaign": "Campaign",
     "webhook": "Website form",

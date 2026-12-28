@@ -28,7 +28,7 @@ import { SHORT_LINE, defaultCopyUnder, longLines } from "./shortCopy";
 const ME: Me = {
   impersonating: false,
   withheld_acts: [],
-  permissions: ["agents:read", "org:read", "org:manage", "leads:read", "leads:dispatch"],
+  permissions: ["agents:read", "org:read", "org:manage", "leads:read", "leads:dispatch", "calls:place"],
   realm: "client",
   role: "owner",
   user_id: "user_1",

@@ -172,6 +172,29 @@ async def test_a_lines_answer_alerts_on_its_calls() -> None:
     )
 
 
+async def test_an_emergency_alerts_before_the_owner_has_saved_anything() -> None:
+    t = await _tenant(with_line=False)
+    await _verified_contact(t)
+    urgency = {
+        "key": "urgency",
+        "label": "Urgency",
+        "type": "enum",
+        "enum_values": ["Emergency", "same_day", "routine"],
+        "required": True,
+    }
+    line_id = await _line(t, [urgency, VISIT_DAY])
+    async with tenant_session(t.tenant_id) as session:
+        view = await service.read_job_rule(session, HolderRef("line", line_id))
+    assert not view.saved and view.rule.on_fields == (FieldTrigger("urgency", ("Emergency",)),)
+    calls = [await _call(t, inbound_line_id=line_id) for _ in range(2)]
+    assert await _after(t, calls[0], {"urgency": "Emergency"}) == "queued"
+    assert await _after(t, calls[1], {"urgency": "routine"}) == "not_worth_telling"
+    # Unticked by the owner, it stays unticked.
+    await _save(t, HolderRef("line", line_id), Rule())
+    later = await _call(t, inbound_line_id=line_id)
+    assert await _after(t, later, {"urgency": "Emergency"}) == "not_worth_telling"
+
+
 async def test_an_agent_level_leftover_no_longer_alerts() -> None:
     """A rule row from before D-1040 still holds the agent's outcomes and answers; nothing
     reads them, and a call with no job alerts on no answer."""

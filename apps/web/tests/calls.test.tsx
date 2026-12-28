@@ -219,7 +219,7 @@ describe("the call log", () => {
   });
 
   it("offers Make a call to somebody who may place one, and to nobody else", async () => {
-    const seen = await renderClientPage(page, routes([call()], { "/v1/me": { ...ME, permissions: ["calls:read", "leads:dispatch"] } }));
+    const seen = await renderClientPage(page, routes([call()], { "/v1/me": { ...ME, permissions: ["calls:read", "leads:dispatch", "calls:place"] } }));
     const link = await screen.findByRole("link", { name: "Make a call" });
     expect(link.getAttribute("href")).toBe("/c/acme/make-a-call");
     seen.unmount();
@@ -328,7 +328,7 @@ describe("the call log", () => {
 describe("exporting the call log (REDESIGN-2)", () => {
   it("downloads the same filtered log, for an owner who may read raw calls", async () => {
     stubDownloads();
-    const owner: Me = { ...ME, permissions: ["calls:read", "calls:read_raw"] };
+    const owner: Me = { ...ME, permissions: ["calls:read", "calls:read_raw", "recordings:play"] };
     const { calls } = await renderClientPage(page, {
       "/v1/me": owner,
       "/v1/agents": [],
@@ -755,7 +755,7 @@ describe("an agent chosen by a link", () => {
 describe("calling the unanswered again from one campaign's calls", () => {
   it("is not offered over a list with no calls in it", async () => {
     await renderClientPage(page, routes([call()], {
-      "/v1/me": { ...ME, permissions: ["calls:read", "leads:read", "leads:dispatch"] },
+      "/v1/me": { ...ME, permissions: ["calls:read", "leads:read", "leads:dispatch", "calls:place"] },
       "/v1/agents": [agentRow({ id: "agent-out", direction: "outbound" })],
       "/v1/calls?outcome=missed&limit=100": [],
     }));
@@ -767,7 +767,7 @@ describe("calling the unanswered again from one campaign's calls", () => {
   it("is not offered when the list is narrowed to fewer than the unanswered", async () => {
     window.history.replaceState(null, "", "/?status=busy");
     await renderClientPage(page, {
-      "/v1/me": { ...ME, permissions: ["calls:read", "leads:read", "leads:dispatch"] },
+      "/v1/me": { ...ME, permissions: ["calls:read", "leads:read", "leads:dispatch", "calls:place"] },
       "/v1/agents": [agentRow({ id: "agent-out", direction: "outbound" })],
       "/v1/calls/views": { items: [] }, "/v1/campaigns": [], "/v1/inbound-lines": { lines: [] },
       "/v1/calls?status=busy&limit=100": [call()],
@@ -785,7 +785,7 @@ describe("calling the unanswered again from one campaign's calls", () => {
   it("plans over that campaign's people, not every unanswered person on the account", async () => {
     window.history.replaceState(null, "", "/?campaign_id=cmp-1");
     const { calls } = await renderClientPage(page, {
-      "/v1/me": { ...ME, permissions: ["calls:read", "leads:read", "leads:dispatch"] },
+      "/v1/me": { ...ME, permissions: ["calls:read", "leads:read", "leads:dispatch", "calls:place"] },
       "/v1/agents": [agentRow({ id: "agent-out", direction: "outbound" })],
       "/v1/calls/views": { items: [] }, "/v1/campaigns": [], "/v1/inbound-lines": { lines: [] },
       "/v1/calls?campaign_id=cmp-1&limit=100": [call()],

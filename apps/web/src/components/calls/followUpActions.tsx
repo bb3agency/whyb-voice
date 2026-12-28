@@ -283,8 +283,8 @@ export function useFollowUpActions(
 
   const mayWrite = useWriteAccess(session, "leads:write", say("mark calls and leads"));
   // One permission, three acts: each says its own when it is held.
-  const mayDispatch = useWriteAccess(session, "leads:dispatch", say("call people"));
-  const mayBook = useWriteAccess(session, "leads:dispatch", say("book a call-back"));
+  const mayDispatch = useWriteAccess(session, "calls:place", say("call people"));
+  const mayBook = useWriteAccess(session, "calls:place", say("book a call-back"));
   const maySend = useWriteAccess(session, "leads:dispatch", say("send messages"));
 
   // --- call now, call back later: both open Make a call, the one form (founder, 5 Nov 2026) ---

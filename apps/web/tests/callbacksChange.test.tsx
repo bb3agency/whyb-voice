@@ -23,7 +23,7 @@ const OWNER: Me = {
   user_id: "u1",
   realm: "client",
   role: "owner",
-  permissions: ["leads:read", "leads:dispatch"],
+  permissions: ["leads:read", "leads:dispatch", "calls:place"],
   impersonating: false,
   withheld_acts: [],
   organization: { id: "o1", name: "Sri Clinic", slug: "acme", status: "active" },

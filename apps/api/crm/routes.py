@@ -60,6 +60,7 @@ from apps.api.crm.captured import (
     with_known_name,
     with_list_columns,
 )
+from apps.api.crm.customer_list import CustomersIn, CustomersOut, add_customers
 from apps.api.crm.lead_dial import call_back_check, place_call_back
 from apps.api.crm.lens import LEAD_ROW_FILTER_FIELDS, LeadRowFilters
 from apps.api.crm.live_calls import MAX_LIVE_IDS, CallLiveOut, read_live_calls
@@ -565,14 +566,15 @@ async def get_words_so_far(
     # the role SEC-COMP §5 and DATA-MODEL §2 both say never sees one — while the raw
     # transcript beside it was already `calls:read_raw` + audit. The route had the audit
     # half of hard rule 5 and not the role half; this is the other half.
-    openapi_extra=permission_meta("calls:read_raw"),
-    summary="Short-lived presigned link to OUR copy of the recording — owner-only, audited",
+    # `recordings:play` since D-1305: the owner's, and staff's only where the owner switched it on.
+    openapi_extra=permission_meta("recordings:play"),
+    summary="Short-lived link to OUR copy of the recording, for the owner and staff they allow",
 )
 async def get_recording(
     call_id: UUID,
     session: Session,
     request: Request,
-    principal: Principal = Depends(requires("calls:read_raw")),
+    principal: Principal = Depends(requires("recordings:play")),
 ) -> RecordingLinkOut:
     ref = await service.recording_ref_for(session, call_id)
     await write_audit(
@@ -1478,6 +1480,34 @@ async def add_one_lead(
     return out
 
 
+@router.post(
+    "/leads/customer-list",
+    response_model=CustomersOut,
+    openapi_extra=permission_meta("leads:dispatch"),
+    summary="Bring in customers the business already has, so its agents know them by name",
+)
+async def bring_in_customers(
+    payload: CustomersIn,
+    session: Session,
+    request: Request,
+    principal: Principal = Depends(requires("leads:dispatch")),
+) -> CustomersOut:
+    """`leads:dispatch`, as a campaign's list: a whole file is the owner's to bring in."""
+    assert principal.tenant_id is not None  # client realm; `requires()` resolves it
+    out = await add_customers(session, tenant_id=principal.tenant_id, customers=payload.customers)
+    await write_audit(
+        session,
+        action="leads.customer_list_added",
+        actor=principal,
+        tenant_id=principal.tenant_id,
+        object_type="organization",
+        object_id=str(principal.tenant_id),
+        ip=client_request_ip(request),
+        summary=out.model_dump(),
+    )
+    return out
+
+
 @router.get("/leads/{lead_id}", response_model=LeadOut, openapi_extra=permission_meta("leads:read"))
 async def get_lead(
     lead_id: UUID, session: Session, _: Principal = Depends(requires("leads:read"))
@@ -1855,14 +1885,14 @@ async def find(
 @router.post(
     "/one-calls",
     response_model=OneCallOut,
-    openapi_extra=permission_meta("leads:dispatch"),
+    openapi_extra=permission_meta("calls:place"),
     summary="Make a call: one AI call to one person now or at a time — gated, idempotent",
 )
 async def make_one_call(
     payload: OneCallIn,
     session: Session,
     request: Request,
-    principal: Principal = Depends(requires("leads:dispatch")),
+    principal: Principal = Depends(requires("calls:place")),
 ) -> OneCallOut:
     """Reaches the person by number, lead or earlier call, then dials through
     `crm/lead_dial` or books through the call-back path (`crm/one_call.py`). The key is
@@ -2040,14 +2070,14 @@ async def callback_eligibility(
 @router.post(
     "/calls/{call_id}/callback",
     response_model=CallbackOut,
-    openapi_extra=permission_meta("leads:dispatch"),
+    openapi_extra=permission_meta("calls:place"),
     summary="AI callback with prior-call context (D-21) — same gate, bounded chain",
 )
 async def call_back(
     call_id: UUID,
     session: Session,
     request: Request,
-    principal: Principal = Depends(requires("leads:dispatch")),
+    principal: Principal = Depends(requires("calls:place")),
 ) -> CallbackOut:
     """Re-dispatch the same agent to the same lead, carrying what happened last time.
     `crm/lead_dial.place_call_back`, which Pip's `call_back` calls too; idempotent on the

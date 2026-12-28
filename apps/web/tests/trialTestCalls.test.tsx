@@ -15,6 +15,7 @@ import {
 } from "@/lib/api/trialCalls";
 
 import { OWNER_ME, activeTrialBlock, agentRow, prepaidWallet } from "./fixtures/sharedReads";
+import { expectNoA11yViolations } from "./a11y";
 import { problem, renderClientPage } from "./harness";
 
 /**
@@ -207,6 +208,40 @@ describe("the test-call panel", () => {
     expect(JSON.parse(post!.body!)).toEqual({ agent_id: "agent-out", number: "9876543210", number_is_mine: true });
     // A number that is one's own rings at any hour, so a shop that closes at nine is not told to wait.
     expect(screen.getByText(/^Test calls: any time, up to/)).toBeTruthy();
+  });
+
+  it("asks for the code first when the phone has not shown it is theirs (D-1304)", async () => {
+    const agent = agentRow({ id: "agent-out", name: "Caller", direction: "outbound" });
+    const { container, calls } = await renderClientPage(<TrialCallCard trial={panel()} {...HREFS} />, {
+      "/v1/agents": [agent],
+      "/v1/me": OWNER_ME,
+      "POST /v1/trial/own-number": { attested: false, needs_code: true },
+      "POST /v1/trial/own-number/code": null,
+      "POST /v1/trial/own-number/confirm": null,
+    });
+    await screen.findByRole("option", { name: "Caller" });
+    fireEvent.change(screen.getByPlaceholderText("9876543210 or +919876543210"), { target: { value: "9876543210" } });
+    await waitFor(() => expect(calls.some((call) => call.path === "/v1/trial/own-number")).toBe(true));
+    fireEvent.click(screen.getByRole("checkbox", { name: /This number is my own/ }));
+    const send = await screen.findByRole("button", { name: "Send the code" });
+    expect(screen.getByRole("button", { name: "Call me" }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByText("Enter the code from WhatsApp first.")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(send);
+    });
+    const field = await screen.findByLabelText("Code from WhatsApp");
+    fireEvent.change(field, { target: { value: "123456" } });
+    await expectNoA11yViolations(container, "the phone's code");
+    // Enter confirms the code; it does not place the call.
+    await act(async () => {
+      fireEvent.keyDown(field, { key: "Enter" });
+    });
+    await waitFor(() => expect(screen.queryByLabelText("Code from WhatsApp")).toBeNull());
+    const sent = (path: string) => JSON.parse(calls.find((call) => call.path === path)!.body!);
+    expect(sent("/v1/trial/own-number/code")).toEqual({ number: "9876543210" });
+    expect(sent("/v1/trial/own-number/confirm")).toEqual({ number: "9876543210", code: "123456" });
+    expect(screen.getByRole("button", { name: "Call me" }).getAttribute("aria-disabled")).toBeNull();
+    expect(calls.some((call) => call.path === "/v1/trial/calls" && call.method === "POST")).toBe(false);
   });
 
   it("offers a Clear voice beside Add credit when the trial's Studio minutes are used", async () => {

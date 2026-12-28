@@ -73,10 +73,11 @@ export function RawTranscriptControl({
   );
 }
 
-/** May this session play a call's recording? The recording's routes ask `calls:read_raw`, as
- *  the full transcript's do: the owner's, and never staff's. */
+/** May this session play a call's recording? Its own permission (D-1305): the owner's, and
+ *  staff's where the owner lets them. Saving it as a file stays the
+ *  owner's, with the full transcript. */
 export function useListenAccess(session: Session): WriteAccess {
-  return useWriteAccess(session, "calls:read_raw", say("play recordings"));
+  return useWriteAccess(session, "recordings:play", say("play recordings"));
 }
 
 export interface RawTranscriptAccess {
@@ -200,7 +201,7 @@ function downloadRefusal(error: unknown): string {
   return say("Download failed. Try again in a moment.");
 }
 
-/** "Download recording", beside the player's speed and volume. Owner-only, like playing. */
+/** "Download recording", beside the player's speed and volume: the owner's only. */
 export function DownloadRecordingButton({ session, callId }: { session: Session; callId: string }) {
   const download = useRecordingDownload(session, callId);
   // The refusal is said under the button (`downloadRefusal`), so it is not toasted too.

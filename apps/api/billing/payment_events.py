@@ -27,6 +27,7 @@ from apps.api.admin.service import tenant_exists
 from apps.api.billing.auto_recharge import (
     apply_token_status,
     note_mandate_payment,
+    owe_payment_received_notice,
     settle_charge,
     token_status_of_event,
 )
@@ -35,6 +36,7 @@ from apps.api.billing.payment_objects import (
     AUTO_RECHARGE,
     MANDATE,
     PLATFORM_FEE,
+    TOPUP,
     ObjectRoute,
     route_for,
     verify_order,
@@ -219,6 +221,11 @@ async def apply_captured(
                 order_id=payment.order_id,
                 payment_id=payment.payment_id,
                 captured=True,
+            )
+        if result.recorded and (route is None or route.purpose == TOPUP):
+            # An automatic top-up sends an email of its own (`auto_recharge.settle_charge`).
+            await owe_payment_received_notice(
+                session, tenant_id=payment.tenant_id, amount_inr=payment.amount_inr
             )
         if payment.international and result.recorded:
             # Credited: the money is real. Alarmed: international cards should be off on

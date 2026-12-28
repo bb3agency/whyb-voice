@@ -7,6 +7,7 @@ exhaustive. TENANT_TABLES drives RLS policy creation and the coverage check.
 
 from apps.api.actions import models as actions_models
 from apps.api.agents import models as agents_models
+from apps.api.agents import phone_proof_models
 from apps.api.announcements import models as announcements_models
 from apps.api.api_keys import models as api_keys_models
 from apps.api.authn import models as authn_models
@@ -89,6 +90,7 @@ __all__ = [
     "notifications_models",
     "ops_balance_models",
     "ops_models",
+    "phone_proof_models",
     "public_api_models",
     "quality_models",
     "reliability_models",
@@ -639,6 +641,9 @@ TENANT_TABLES = [
     # Numbers an account stopped answering (D-1288, migration a1f7c3e8d592). NOT append-only: an
     # entry counts its calls, and goes when the number is answered again or its person erased.
     "blocked_callers",
+    # Phones an account proved to be its own by a code (D-1304, migration b9d3f6a1c827): a keyed
+    # hash each, never a number.
+    "phone_proofs",
     # D-869 (migration b9e4d2a7c513): which announcements an account has put away, and how
     # far each person has read the bell's feed. Neither holds a caller's data; both are an
     # account's own state and FORCE-RLS'd like every other one.

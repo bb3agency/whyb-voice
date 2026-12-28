@@ -1090,7 +1090,7 @@ describe("the calling credit tile", () => {
 
 describe("this week", () => {
   /** An owner: may add credit, create agents and run campaigns. */
-  const OWNER: Me = { ...ME, permissions: ["calls:read", "leads:read", "org:manage", "leads:dispatch"] };
+  const OWNER: Me = { ...ME, permissions: ["calls:read", "leads:read", "org:manage", "leads:dispatch", "calls:place"] };
 
   async function recap(over: Record<string, unknown>) {
     await renderClientPage(page, routes({ "/v1/me": OWNER, ...over }));

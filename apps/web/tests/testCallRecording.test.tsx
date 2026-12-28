@@ -52,7 +52,7 @@ describe("a test call's recording", () => {
   it("keeps the player and says playback stopped when the fresh link is refused", async () => {
     let mints = 0;
     const { container } = await renderClientPage(<TestCallList slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, {
-      "/v1/me": { ...OWNER_ME, permissions: [...OWNER_ME.permissions, "calls:read_raw"] },
+      "/v1/me": { ...OWNER_ME, permissions: [...OWNER_ME.permissions, "calls:read_raw", "recordings:play"] },
       [`/v1/campaigns/${FIXTURE_CAMPAIGN_ID}/test-calls`]: [
         { call_id: "call-1", placed_at: "2026-11-16T04:00:00Z", status: "completed", duration_s: 40, has_recording: true, can_end: false },
       ],

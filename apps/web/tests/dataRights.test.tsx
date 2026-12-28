@@ -41,7 +41,7 @@ const OWNER: Me = {
   withheld_acts: [],
   permissions: [
     "calls:read",
-    "calls:read_raw",
+    "calls:read_raw", "recordings:play",
     "leads:read",
     "org:read",
     "org:manage",

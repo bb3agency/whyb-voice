@@ -19,7 +19,7 @@ like `refused` and left to guess.
 
 PERMISSIONS. Reading is `leads:read` — a call-back belongs to the same screen as the lead
 it came from, and a person who may see the lead may see what was promised to them.
-Moving and cancelling are `leads:dispatch`, the permission that already governs who may
+Moving and cancelling are `calls:place`, the permission that already governs who may
 cause a call to be placed: when it rings, or whether it does, is the same decision, which
 is `dnc_routes.py`'s argument for the same pairing.
 """
@@ -51,7 +51,7 @@ Session = Annotated[AsyncSession, Depends(db, scope="function")]
 # `**/routes.py` and this module is one — but the aliases are still clearer, and they are
 # what `dnc_routes.py` does.
 Reader = Annotated[Principal, Depends(requires("leads:read"))]
-Dispatcher = Annotated[Principal, Depends(requires("leads:dispatch"))]
+Dispatcher = Annotated[Principal, Depends(requires("calls:place"))]
 
 #: The most promises one page returns. Bounded because the list is CALLER-CONTROLLED in
 #: the strictest sense this product has — every row was minted by somebody on a phone call
@@ -247,7 +247,7 @@ async def _read_back(session: AsyncSession, callback_id: UUID) -> ScheduledCallb
 @router.delete(
     "/{callback_id}",
     response_model=ScheduledCallbackOut,
-    openapi_extra=permission_meta("leads:dispatch"),
+    openapi_extra=permission_meta("calls:place"),
     summary="Call off a promised call-back",
     description=(
         "Stops a call-back that has not gone out yet. A call-back that is already being "
@@ -282,7 +282,7 @@ class CallbackMoveIn(BaseModel):
 @router.patch(
     "/{callback_id}",
     response_model=ScheduledCallbackOut,
-    openapi_extra=permission_meta("leads:dispatch"),
+    openapi_extra=permission_meta("calls:place"),
     summary="Move a waiting call-back to another time, 09:00-21:00 IST",
     description=(
         "Moves a call-back that has not gone out yet. Refused when it is already being "
@@ -297,7 +297,7 @@ async def move_callback(
     request: Request,
     principal: Dispatcher,
 ) -> ScheduledCallbackOut:
-    """`leads:dispatch` for `cancel_callback`'s reason: when a phone rings is the same
+    """`calls:place` for `cancel_callback`'s reason: when a phone rings is the same
     decision as whether it does. No `Idempotency-Key`: moving to one time twice is one move."""
     assert principal.tenant_id is not None
     swipe.check_schedule_time(payload.at, now=datetime.now(UTC))
@@ -334,7 +334,7 @@ class CallbacksBulkOut(BaseModel):
 @router.post(
     "/bulk",
     response_model=CallbacksBulkOut,
-    openapi_extra=permission_meta("leads:dispatch"),
+    openapi_extra=permission_meta("calls:place"),
     summary="Move or call off many waiting call-backs at once",
     description=(
         "The Call-backs screen's selection. Each one is changed on its own: one that is "

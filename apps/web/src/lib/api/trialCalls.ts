@@ -78,6 +78,21 @@ export function useOwnNumberCheck(session: Session) {
   });
 }
 
+/** A code to that phone on WhatsApp, to show it is the person's own (D-1304). */
+export function useSendOwnNumberCode(session: Session) {
+  return useMutation({
+    mutationFn: (number: string) =>
+      apiRequest<void>(session, "/v1/trial/own-number/code", { method: "POST", body: { number } }),
+  });
+}
+
+export function useConfirmOwnNumberCode(session: Session) {
+  return useMutation({
+    mutationFn: (entered: { number: string; code: string }) =>
+      apiRequest<void>(session, "/v1/trial/own-number/confirm", { method: "POST", body: entered }),
+  });
+}
+
 /** One test call as the dashboard card follows it (D-885). */
 export type TestCall = Schemas["TestCallOut"];
 

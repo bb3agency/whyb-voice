@@ -140,7 +140,7 @@ CALL_BACK: Final = ActionTool(
     name="call_back",
     tier="confirm",
     undo=None,
-    permission="leads:dispatch",
+    permission="calls:place",
     object_type="call",
     # `place_call_back` writes `call.callback_dispatched` itself; this row records that the
     # person confirmed the assistant's proposal.
@@ -642,7 +642,7 @@ CHANGE_CALLBACKS: Final = plans.SetAction(
 
 CALLBACKS_CHANGE_BULK: Final = plans.set_action_tool(
     name="callbacks_change_bulk",
-    permission="leads:dispatch",
+    permission="calls:place",
     object_type="callback",
     audit_action="callback.bulk_changed",
     where="on the Call-backs screen",

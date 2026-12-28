@@ -80,7 +80,7 @@ from apps.api.copilot.prompt import function_tool
 from apps.api.copilot.run_control import StartedDraft
 from apps.api.copilot.sanitize import strip_invisible
 from apps.api.core.context import Principal
-from apps.api.core.rbac import Permission, role_has, withheld_from_view_as
+from apps.api.core.rbac import Permission, holds, withheld_from_view_as
 from apps.api.db.ownership import assert_visible
 
 # The one predicate for "may this person curate knowledge" — the role table PLUS the
@@ -207,6 +207,8 @@ class ToolActor:
     user_id: UUID
     role: str
     impersonating: bool
+    #: What their owner switched on for staff (`Principal.granted`).
+    granted: frozenset[str] = frozenset()
     #: The person's own messages in the conversation the call came from, latest last; empty
     #: when no conversation is behind it (a confirm, an approval). Planners read it only as
     #: the owner's WORDING (`quotes.owners_wording`), never as permission for anything.
@@ -237,6 +239,7 @@ def actor_for(principal: Principal) -> ToolActor | None:
         user_id=principal.user_id,
         role=principal.role,
         impersonating=principal.impersonating,
+        granted=principal.granted,
     )
 
 
@@ -249,6 +252,7 @@ def principal_of(actor: ToolActor) -> Principal:
         tenant_id=actor.tenant_id,
         role=actor.role,
         impersonating=actor.impersonating,
+        granted=actor.granted,
     )
 
 
@@ -311,7 +315,7 @@ def assistant_closed_to(actor: ToolActor) -> str | None:
 async def may_act(session: AsyncSession, actor: ToolActor, permission: Permission) -> bool:
     """`core/auth.requires`'s ladder, in a form a non-route caller can ask.
 
-    NOT a re-derivation: the role table is `rbac.role_has` and the view-as clause is
+    NOT a re-derivation: the permission is `rbac.holds` and the view-as clause is
     `rbac.withheld_from_view_as`, both imported. A second copy of either would be a second
     answer to "may this person do this", and the two would diverge on the day one of them
     was updated — which is exactly what D-587 would have caused had this file still spelled
@@ -336,7 +340,7 @@ async def may_act(session: AsyncSession, actor: ToolActor, permission: Permissio
             role=actor.role,
             impersonating=actor.impersonating,
         )
-    if not role_has(actor.role, permission):
+    if not holds(principal_of(actor), permission):
         return False
     return not (actor.impersonating and withheld_from_view_as(permission) is not None)
 

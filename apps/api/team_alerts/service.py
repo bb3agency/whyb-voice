@@ -9,9 +9,9 @@ and each person once per channel per call, whatever told them first. Three ways 
   agent already told the team during it. The rule is exactly what is ticked: an outcome that
   moves a lead to Hot used to alert whatever the owner chose, which a business whose best
   outcome is not a sale ("App installed") could not switch off (founder, 5 Nov 2026). Until
-  the owner saves a job's rule, it is every positive outcome its agent has now
-  (`default_rule`). A call with no job (an agent's own test call) alerts only when the team
-  was told during it.
+  the owner saves a job's rule, it is every positive outcome its agent has now, and an answer
+  that says "emergency" (`default_rule`). A call with no job (an agent's own test call) alerts
+  only when the team was told during it.
 * **During the call** (`queue_in_call`, the agent's `tell_the_team` action): the agent says what
   the problem is and the team addresses are told at once; the owner hears after the call, once
   there is a lead to open. The action exists on an agent only while the agent's in-call switch
@@ -720,15 +720,28 @@ def _stored(rule: Rule) -> dict[str, Any]:
     }
 
 
-def default_rule(outcomes: list[Choice]) -> Rule:
-    """A job's rule until its owner saves one: every positive outcome its agent has now.
+#: The answer a business type's own choices call a danger (a clinic's Urgency, `verticals.json`).
+_EMERGENCY: Final = "emergency"
+
+
+def default_rule(outcomes: list[Choice], fields: list[Choice]) -> Rule:
+    """A job's rule until its owner saves one: every positive outcome its agent has now, and any
+    answer that says "emergency" (D-1302): somebody whose gum will not stop bleeding is no
+    positive outcome, and the bell alone reached nobody away from the screen.
 
     Derived on every read rather than written when the job is made or its agent's outcomes are
     drafted, because the outcomes change under it (the starting set, then the AI draft, then
     the owner's edits) and a stored copy would hold the keys of a list that is gone. Once the
     owner saves, the rule is theirs and no redraft touches it.
     """
-    return Rule(on_outcomes=tuple(o.key for o in outcomes if o.positive))
+    return Rule(
+        on_outcomes=tuple(o.key for o in outcomes if o.positive),
+        on_fields=tuple(
+            FieldTrigger(f.key, danger)
+            for f in fields
+            if (danger := tuple(v for v in f.values if v.strip().lower() == _EMERGENCY))
+        )[:MAX_FIELD_TRIGGERS],
+    )
 
 
 def _offered(rule: Rule, outcomes: list[Choice], fields: list[Choice]) -> Rule:
@@ -762,7 +775,7 @@ async def read_job_rule(session: AsyncSession, job: HolderRef) -> JobRuleView:
         job=job,
         name=str(row[1]),
         agent_id=agent_id,
-        rule=_offered(saved or default_rule(outcomes), outcomes, fields),
+        rule=_offered(saved or default_rule(outcomes, fields), outcomes, fields),
         saved=saved is not None,
         outcomes=outcomes,
         fields=fields,
@@ -829,13 +842,18 @@ async def _job_rule_for_call(session: AsyncSession, call_id: UUID, agent_id: UUI
     if found is None:
         return None
     job = HolderRef(found.kind, found.id)
-    raw = (
-        await session.execute(text(_job_sql(job, "team_alert_rule")), {"id": job.id})
-    ).scalar_one_or_none()
+    row = (
+        await session.execute(
+            text(_job_sql(job, "team_alert_rule, extraction_fields")), {"id": job.id}
+        )
+    ).first()
+    raw, noted = (None, None) if row is None else (row[0], row[1])
     saved = stored_rule(raw)
     if saved is not None:
         return saved
-    return default_rule(await _job_outcomes(session, job))
+    return default_rule(
+        await _job_outcomes(session, job), _enum_choices(business_only(noted or []))
+    )
 
 
 async def _assert_room_for_action(session: AsyncSession, agent_id: UUID) -> None:

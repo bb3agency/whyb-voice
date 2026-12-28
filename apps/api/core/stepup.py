@@ -192,11 +192,12 @@ def client_confirmation(request: Request, verb: str) -> str:
 async def _subject_for(request: Request, realm: str) -> UUID | None:
     from apps.api.authn.cookies import read_token
     from apps.api.authn.sessions import verify_session
+    from apps.api.core.auth import asked_from_phone
 
     token = read_token(request, realm)
     if not token:
         return None
-    outcome = await verify_session(token=token, realm=realm)
+    outcome = await verify_session(token=token, realm=realm, on_phone=asked_from_phone(request))
     return None if outcome.session is None else outcome.session.subject_id
 
 

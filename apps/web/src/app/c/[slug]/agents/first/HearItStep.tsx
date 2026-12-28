@@ -8,6 +8,7 @@ import { useActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
 import { CallLine, CardBox, CardFoot } from "@/components/onboarding/callCard";
 import { useOwnNumberTick } from "@/components/ownNumberTick";
+import { PhoneCode } from "@/components/phoneCode";
 import { useTestCallsPaused } from "@/components/phoneService";
 import { PART, STAGE_ROWS } from "@/components/onboarding/stage";
 import {
@@ -520,12 +521,13 @@ function CallYou({
             ) : null}
             <TickRow
               name="mine"
-              checked={own.mine}
+              checked={own.ticked}
               onChange={own.setMine}
               label="This number is my own"
               hint="Test calls only ring a phone you own."
             />
           </ul>
+          {own.prove && <PhoneCode key={own.prove.number} phone={own.prove} />}
           {docs.length > 0 && readiness.data?.acceptance_statement ? (
             <p className="mt-2 text-meta text-ink-faint">{readiness.data.acceptance_statement}</p>
           ) : null}

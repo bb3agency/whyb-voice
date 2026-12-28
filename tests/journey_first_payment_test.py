@@ -235,7 +235,7 @@ async def test_from_the_trial_to_a_dispute_the_client_is_told_and_everything_com
     campaign_id = await _campaign(
         Account(client.tenant_id, client.agent_id, ""), contacts=3, status="running"
     )
-    assert await client.told() == []
+    assert await client.told() == ["Payment received: ₹2,000"]
 
     # Running low, then out in the middle of the day.
     await _spend(client.tenant_id, "-1900.00")

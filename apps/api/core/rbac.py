@@ -74,6 +74,7 @@ from apps.api.core.console_links import (
     ADMIN_ORIGIN_PREFIXES,
     ADMIN_REALM_PREFIXES,
 )
+from apps.api.core.context import Principal
 
 Permission = Literal[
     "agents:read",
@@ -83,6 +84,12 @@ Permission = Literal[
     "leads:read",
     "leads:write",
     "leads:dispatch",
+    # One call to one person, and listening to one recording (D-1305): the parts of
+    # `leads:dispatch` and `calls:read_raw` an owner may hand to staff by a switch
+    # (`STAFF_SWITCHES`), so campaigns, the do-not-call list, exports and full transcripts stay
+    # the owner's whatever is switched on.
+    "calls:place",
+    "recordings:play",
     "billing:read",
     # SEEING THE PREPAID WALLET — the balance, its ledger, the runway and the top-up
     # attempts behind them (`billing/wallet_routes.py`), and nothing else.
@@ -326,6 +333,8 @@ ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
     ),
     "owner": frozenset(
         {
+            "calls:place",
+            "recordings:play",
             "agents:read",
             # D-587 — see the note on `staff` above, which carries the whole argument. The
             # owner holds it for the obvious reason and staff for the decided one.
@@ -380,6 +389,8 @@ ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
             "agents:read",
             "agents:write",
             "calls:read",
+            "calls:place",
+            "recordings:play",
             "calls:read_raw",
             # HELD, AND STILL UNREACHABLE, AND BOTH ARE STILL CORRECT — but the reason
             # changed with D-499 and this comment used to give the old one. The tier
@@ -427,6 +438,7 @@ MUTATING_PERMISSIONS: frozenset[Permission] = frozenset(
         "agents:write",
         "leads:write",
         "leads:dispatch",
+        "calls:place",
         "org:manage",
         "kb:write",
         # ASKING THE ASSISTANT SPENDS THE ACCOUNT'S AI ALLOWANCE, so it is a mutation of
@@ -499,6 +511,7 @@ VIEW_AS_MUTATIONS: Mapping[Permission, str | None] = MappingProxyType(
         "agents:write": None,
         "leads:write": None,
         "leads:dispatch": None,
+        "calls:place": None,
         "org:manage": None,
         "kb:write": None,
         # The operator's OWN assistant, which spends `platform_ai_usage` — ours — on every
@@ -760,6 +773,23 @@ GRANTED_PERMISSIONS: frozenset[str] = frozenset[str]().union(*ROLE_PERMISSIONS.v
 
 def role_has(role: str, permission: Permission) -> bool:
     return permission in ROLE_PERMISSIONS.get(role, frozenset())
+
+
+#: What an account's owner may switch on for all its staff, by the `organizations` column that
+#: holds it (D-1305). Read with the membership on every request (`auth._client_principal`).
+STAFF_SWITCHES: Final[Mapping[str, Permission]] = MappingProxyType(
+    {
+        "staff_may_place_calls": "calls:place",
+        "staff_may_play_recordings": "recordings:play",
+    }
+)
+
+
+def holds(principal: Principal, permission: Permission) -> bool:
+    """Whether this person may: by their role, or by what their owner switched on."""
+    return permission in principal.granted or (
+        principal.role is not None and role_has(principal.role, permission)
+    )
 
 
 class MissingPolicyError(RuntimeError):

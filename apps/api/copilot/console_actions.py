@@ -607,7 +607,7 @@ CALL_PLACE: Final = ActionTool(
     name="call_place",
     tier="confirm",
     undo=None,
-    permission="leads:dispatch",
+    permission="calls:place",
     object_type="lead",
     # `place_lead_call` writes `lead.call_dispatched` itself; this row records that the
     # person confirmed the assistant's proposal.

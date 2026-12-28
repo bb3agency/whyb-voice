@@ -153,7 +153,7 @@ export const COOKIE_NOTICE: LegalDocument = {
               "It is set to last until your session's own final expiry and no longer, " +
                 "so it survives closing your browser or your phone putting the tab to " +
                 "sleep. Our server is the authority and can end it sooner: a client " +
-                "session ends after 12 hours of inactivity, and after 14 days no matter " +
+                "session ends after 12 hours of inactivity (3 days on a phone), and after 14 days no matter " +
                 "how active you are. Signing out ends it immediately on our server, so " +
                 "the cookie stops working whether or not your browser still has it.",
             ],

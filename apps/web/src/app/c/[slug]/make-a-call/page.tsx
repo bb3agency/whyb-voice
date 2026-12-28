@@ -13,17 +13,18 @@ import { MakeCallScreen } from "./MakeCallScreen";
 /**
  * `/c/{slug}/make-a-call`: one AI call to one person, now or at a time (founder, 5 Nov 2026).
  * The one form every Call button opens; `?lead=`, `?call=`, `?agent=` and `?when=later`
- * pre-fill it (`lib/api/oneCall.makeCallHref`). Placing a call is `leads:dispatch`.
+ * pre-fill it (`lib/api/oneCall.makeCallHref`). Placing a call is
+ * `calls:place`: an owner's, and staff's where the owner lets them (Settings, Team).
  */
 export default function MakeCallPage() {
   const { session, href } = useClientRealm();
   const me = useMe(session);
   const params = useSearchParams();
-  const refused = me.data !== undefined && !me.data.permissions.includes("leads:dispatch");
+  const refused = me.data !== undefined && !me.data.permissions.includes("calls:place");
   if (refused) {
     return (
       <Panel className="space-y-3">
-        <RestrictionNote reason="Only an account owner can place calls. Ask them to make this call." />
+        <RestrictionNote reason="Staff cannot make calls on this account yet. An owner can allow it under Settings, Team." />
         <Link href={href(`/c/${session.orgSlug}/calls`)} className={SECONDARY_BUTTON}>
           Back to Calls
         </Link>

@@ -73,7 +73,7 @@ describe("the client's campaign screens", () => {
 describe("where such a business would start a call", () => {
   const BOUND: Me = {
     ...ME,
-    permissions: ["leads:read", "leads:dispatch", "calls:read"],
+    permissions: ["leads:read", "leads:dispatch", "calls:place", "calls:read"],
     needs_1600_number: true,
   };
   const AGENT = { id: "agent-1", name: "Asha", published: true, status: "live", direction: "outbound" };

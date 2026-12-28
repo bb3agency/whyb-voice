@@ -1,12 +1,13 @@
 "use client";
 
 import { BiggerFiles } from "@/components/askUs/BiggerFiles";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useMemo, useState, useRef } from "react";
 import { flushSync } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { useIsMutating } from "@tanstack/react-query";
-import { Columns3, Download, ListChecks, SquareKanban, TableProperties, UserPlus } from "lucide-react";
+import { Columns3, Download, FileUp, ListChecks, SquareKanban, TableProperties, UserPlus } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { FilterToolbar, type ActiveFilter } from "@/components/arc/filter-toolbar";
@@ -85,6 +86,9 @@ import { LEADS_AS_LIST, PAGE_SIZE, exportRefusal } from "./leadsTable";
 import { useLeadRowKit } from "./useLeadRowKit";
 import { useLeadsCopilotSurface } from "./leadsCopilotSurface";
 import { useLeadsLens } from "./useLeadsLens";
+
+/** The file reader and its table, loaded by the few who open it. */
+const BringCustomers = dynamic(() => import("./BringCustomers").then((m) => m.BringCustomers));
 
 type LeadsView = "table" | "desk";
 
@@ -197,6 +201,7 @@ export function LeadsScreen() {
   const bulkRun = useActionFeedback(bulk, { errorDisplay: "inline" });
   const mayEditLead = useWriteAccess(session, "leads:write", say("edit a lead"));
   const mayDispatch = useWriteAccess(session, "leads:dispatch", say("call a lead from this table"));
+  const mayCall = useWriteAccess(session, "calls:place", say("call a lead from this table"));
   const me = useMe(session);
   /**
    * Saving a view asks TWO questions since D-587: `leads:write` is writable in a view-as
@@ -298,12 +303,12 @@ export function LeadsScreen() {
      (src/lib/agentState.ts), shared with the agents screen and the campaign picker. */
   const dialers = agents.data?.filter(canDialOut);
   const selectedAgentId = agentId || dialers?.[0]?.id || "";
-  const canCall = mayDispatch.allowed && selectedAgentId !== "";
+  const canCall = mayCall.allowed && selectedAgentId !== "";
 
   /**
    * A read that did not answer is said out loud — otherwise the Call column, the agent
    * picker and "Assigned to me" vanish exactly as they would for an account without the
-   * feature. A KNOWN refusal (staff without `leads:dispatch`) is not this, and gets no
+   * feature. A KNOWN refusal (staff without `calls:place`) is not this, and gets no
    * sentence: "you cannot" and "we could not find out" are different answers.
    */
   const unavailable =
@@ -372,6 +377,7 @@ export function LeadsScreen() {
 
   const { orgSlug } = session;
   const [adding, setAdding] = useState(false);
+  const [bringing, setBringing] = useState(false);
   const addSource = useMemo(
     () => (
       <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
@@ -383,9 +389,14 @@ export function LeadsScreen() {
             Add one by hand
           </button>
         ) : null}
+        {mayDispatch.allowed ? (
+          <button type="button" className={TEXT_ACTION} onClick={() => setBringing(true)}>
+            Bring in your customers
+          </button>
+        ) : null}
       </div>
     ),
-    [href, orgSlug, mayEditLead.allowed],
+    [href, orgSlug, mayEditLead.allowed, mayDispatch.allowed],
   );
 
   const plan = (planId: string, onDismiss: () => void) => (
@@ -521,6 +532,9 @@ export function LeadsScreen() {
     ...(mayEditLead.allowed
       ? [{ id: "add", label: `Add a ${nouns.lead}`, icon: <UserPlus className="h-4 w-4" />, onSelect: () => setAdding(true) }]
       : []),
+    ...(mayDispatch.allowed
+      ? [{ id: "bring", label: "Bring in your customers", icon: <FileUp className="h-4 w-4" />, onSelect: () => setBringing(true) }]
+      : []),
     {
       id: "export",
       label: say("Export CSV"),
@@ -585,6 +599,7 @@ export function LeadsScreen() {
     <PageStack>
       <CampaignTop list />
       <AddLead open={adding} onClose={() => setAdding(false)} />
+      {bringing ? <BringCustomers open onClose={() => setBringing(false)} /> : null}
       <PageTop
         actions={nobodyYet || (leads.error && !leads.data) ? undefined : (
           <>

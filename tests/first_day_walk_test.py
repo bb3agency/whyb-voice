@@ -31,6 +31,7 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
 from apps.workers import kyc_notices, trial_notices
 from apps.workers.trials import _close_if_expired, close_if_minutes_used
+from apps.workers.whatsapp import SendResult, SendStatus
 from sqlalchemy import text
 from tests.conftest import PDF_BYTES, FakeS3, mark_paid_for_tests
 from tests.kyc_two_paths_test import PNG_BYTES, _admin_headers, confirmed
@@ -204,8 +205,15 @@ def _address(who: str) -> str:
 
 
 async def test_a_shop_owner_gets_from_the_sign_up_page_to_an_agent_that_answers(
-    made: list[UUID], post: Post, s3: FakeS3
+    made: list[UUID], post: Post, s3: FakeS3, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    codes: list[str] = []
+
+    async def whatsapp(_to: object, _key: str, variables: tuple[str, ...]) -> SendResult:
+        codes.append(variables[0])
+        return SendResult(SendStatus.DELIVERED)
+
+    monkeypatch.setattr("apps.api.ops.admin_warnings.send_whatsapp", whatsapp)
     email = _address("owner")
     async with _browser() as gave_up:
         await _signs_up(gave_up, email)
@@ -263,6 +271,15 @@ async def test_a_shop_owner_gets_from_the_sign_up_page_to_an_agent_that_answers(
             await browser.put(f"{line}/script", json={"script": script, "expected_version": 0})
         )
         assert saved["script"]["opening_line"] == script["opening_line"]
+        # Her phone shows it is hers, once, before the agent rings it.
+        phone = {"number": "98765 43210"}
+        assert _ok(await browser.post("/v1/trial/own-number", json=phone))["needs_code"] is True
+        sent = await browser.post("/v1/trial/own-number/code", json=phone)
+        assert sent.status_code == 204, sent.text
+        shown = await browser.post(
+            "/v1/trial/own-number/confirm", json={**phone, "code": codes[-1]}
+        )
+        assert shown.status_code == 204, shown.text
         rung = _ok(
             await browser.post(
                 f"{line}/test-call",

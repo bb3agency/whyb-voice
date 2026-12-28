@@ -19,6 +19,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 
+from apps.api.billing.auto_recharge import owe_statement_notice
 from apps.api.billing.invoice import SERIES_START_MONTH
 from apps.api.billing.invoice_series import issue_due_at, issue_invoice
 from apps.api.billing.plans import ist_billing_month
@@ -80,6 +81,9 @@ async def issue_tenant(
             outcome, blockers = await issue_invoice(
                 session, tenant_id=tenant_id, month=month, now=now
             )
+            if outcome == "issued" and month == due[-1]:
+                # The newest month only, however many were caught up on: the page lists them all.
+                await owe_statement_notice(session, tenant_id=tenant_id, month=month)
         if outcome == "issued":
             counts["issued"] += 1
         elif outcome == "waiting":

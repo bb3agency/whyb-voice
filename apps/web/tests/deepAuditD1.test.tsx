@@ -27,7 +27,7 @@ import { noneReady, notShared } from "./fixtures/actions";
 const OWNER: Me = {
   impersonating: false,
   withheld_acts: [],
-  permissions: ["calls:read", "calls:read_raw", "leads:read", "org:read", "org:manage"],
+  permissions: ["calls:read", "calls:read_raw", "recordings:play", "leads:read", "org:read", "org:manage"],
   realm: "client",
   role: "owner",
   user_id: "user_1",
@@ -141,7 +141,7 @@ describe("D1-04 a call-back's due mark counts down on an open screen", () => {
     };
     const list = "/v1/callbacks?limit=200&open_only=false";
     const view = await renderClientPage(<CallbacksPage />, {
-      "/v1/me": { ...OWNER, permissions: ["leads:read", "leads:dispatch"] },
+      "/v1/me": { ...OWNER, permissions: ["leads:read", "leads:dispatch", "calls:place"] },
       [list]: [row],
     });
     expect((await screen.findAllByText("In 2 min")).length).toBeGreaterThan(0);
@@ -290,7 +290,7 @@ describe("D1-09 a view-as operator is not offered the owner's acts on do-not-cal
     user_id: "op1",
     realm: "client",
     role: "owner",
-    permissions: ["org:read", "org:manage", "leads:read", "leads:dispatch"],
+    permissions: ["org:read", "org:manage", "leads:read", "leads:dispatch", "calls:place"],
     impersonating: true,
     withheld_acts: ["compliance.dnc_optout_restore", "integrations.connect"],
     organization: { id: "o1", name: "Sri Clinic", slug: "acme", status: "active" },

@@ -38,7 +38,7 @@ import { noContent, problem, renderClientPage, stillLoading, type Routes } from 
 const ME: Me = {
   impersonating: false,
   withheld_acts: [],
-  permissions: ["leads:read", "leads:dispatch", "billing:read", "kb:write"],
+  permissions: ["leads:read", "leads:dispatch", "calls:place", "billing:read", "kb:write"],
   realm: "client",
   role: "owner",
   user_id: "user_1",

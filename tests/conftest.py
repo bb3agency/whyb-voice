@@ -1466,3 +1466,14 @@ SET_BUSINESS_HOURS_SQL = (
     "VALUES (gen_random_uuid(), :tid, coalesce(CAST(:hours AS jsonb), '{}'::jsonb)) "
     "ON CONFLICT (tenant_id) DO UPDATE SET hours = EXCLUDED.hours"
 )
+
+
+@pytest.fixture
+def tick_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Our WhatsApp cannot send a code yet, so the tick is all a number is asked for
+    (`agents/phone_proof`)."""
+
+    async def cannot_go() -> bool:
+        return False
+
+    monkeypatch.setattr("apps.api.agents.phone_proof.codes_can_go", cannot_go)

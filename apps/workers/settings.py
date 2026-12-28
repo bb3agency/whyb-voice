@@ -525,6 +525,7 @@ from apps.workers.step_outcomes import SWEEP_MINUTE as STEP_OUTCOMES_SWEEP_MINUT
 from apps.workers.step_outcomes import sweep_step_outcomes, write_step_outcomes
 from apps.workers.teach_questions import draft_teach_question
 from apps.workers.team_alerts import deliver_team_alert, send_team_contact_code
+from apps.workers.team_news import tell_our_team
 from apps.workers.terms_notice import (
     SWEEP_HOUR_IST as TERMS_NOTICE_HOUR_IST,
 )
@@ -910,6 +911,8 @@ FUNCTIONS: list[Any] = [
         # Every operator's email when a client asks for more calls at once, from the outbox
         # (`tenancy/call_line_requests.ask_for_more`).
         notify_call_lines_request,
+        # And when a client signs up, or its payment dispute ends (`admin/team_news`).
+        tell_our_team,
         # The same for anything else a client asked us for (`tenancy/client_requests.ask`).
         notify_client_request,
         # The written erasure request to a voice platform that deletes no single call, from

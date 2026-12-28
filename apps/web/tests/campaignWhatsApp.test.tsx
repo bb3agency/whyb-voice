@@ -24,13 +24,13 @@ const OWNER: Me = {
   user_id: "u1",
   realm: "client",
   role: "owner",
-  permissions: ["leads:read", "leads:dispatch", "org:manage"],
+  permissions: ["leads:read", "leads:dispatch", "calls:place", "org:manage"],
   impersonating: false,
   withheld_acts: [],
   organization: { id: "o1", name: "Rytu Khata", slug: "acme", status: "active" },
 };
 /** Runs campaigns but may not send WhatsApp templates. */
-const DISPATCHER: Me = { ...OWNER, role: "staff", permissions: ["leads:read", "leads:dispatch"] };
+const DISPATCHER: Me = { ...OWNER, role: "staff", permissions: ["leads:read", "leads:dispatch", "calls:place"] };
 
 function made(overrides: Partial<CampaignWhatsAppMade> = {}): CampaignWhatsAppMade {
   return {

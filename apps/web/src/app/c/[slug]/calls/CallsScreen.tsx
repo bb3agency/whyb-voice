@@ -316,6 +316,7 @@ export function CallsScreen({ slug }: { slug: string }) {
   });
   const exportAccess = useWriteAccess(session, "calls:read_raw", say("export your calls"));
   const dispatch = useWriteAccess(session, "leads:dispatch", say("call people again"));
+  const place = useWriteAccess(session, "calls:place", say("place calls"));
   const filtered = Boolean(
     status ||
     agentId ||
@@ -740,7 +741,7 @@ export function CallsScreen({ slug }: { slug: string }) {
       <PageTop
         actions={
           <>
-            {dispatch.allowed ? (
+            {place.allowed ? (
               <Link
                 href={href(makeCallHref(slug))}
                 // White beside the title on a phone, where a green square alone reads as "answer".

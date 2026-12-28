@@ -20,7 +20,7 @@ from apps.api.actions.models import ACTION_KINDS
 from apps.api.admin.service import INVITE_TTL
 from apps.api.api_keys import service as api_keys
 from apps.api.authn.otp import OTP_LIFETIME
-from apps.api.authn.sessions import REALM_TIMEOUTS
+from apps.api.authn.sessions import PHONE_IDLE, REALM_TIMEOUTS
 from apps.api.authn.tokens import TOKEN_LIFETIMES
 from apps.api.billing.rates import CLIENT_PULSE_SECONDS, VOICE_TIER_LABELS
 from apps.api.callbacks.service import GRACE
@@ -101,7 +101,10 @@ def _indian(rupees: Decimal) -> str:
 
 _KEPT = {row["data_category"]: int(row["ttl_days"]) for row in DEFAULT_RETENTION_POLICIES}
 _IDLE, _MOST = REALM_TIMEOUTS["client"].idle, REALM_TIMEOUTS["client"].absolute
-_SESSION = f"Ends after {_hours(_IDLE)} hours idle, or {_MOST.days} days at most."
+_SESSION = (
+    f"Ends after {_hours(_IDLE)} hours idle, {PHONE_IDLE.days} days on a phone, "
+    f"or {_MOST.days} days at most."
+)
 _RESET = f"Works once, for {_hours(TOKEN_LIFETIMES['password_reset'])} hour."
 _RETRYING = sum(integrations.WEBHOOK_RETRY_SCHEDULE, timedelta())
 _STEP = int(CLIENT_PULSE_SECONDS)

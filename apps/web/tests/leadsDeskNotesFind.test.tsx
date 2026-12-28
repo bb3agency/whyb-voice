@@ -108,7 +108,7 @@ describe("the desk", () => {
   });
 
   it("counts and exports every stage it shows, whatever stage the table was on", async () => {
-    await renderClientPage(<LeadsPage />, { ...leadsRoutes(), "/v1/me": { ...ME, permissions: [...ME.permissions, "calls:read_raw"] } });
+    await renderClientPage(<LeadsPage />, { ...leadsRoutes(), "/v1/me": { ...ME, permissions: [...ME.permissions, "calls:read_raw", "recordings:play"] } });
     fireEvent.click(await screen.findByRole("radio", { name: /^Contacted/ }));
     await waitFor(async () => expect((await pageMenuItem(/Export CSV/)).textContent).toContain("0 people"));
     fireEvent.click(await pageMenuItem("Show as a desk"));

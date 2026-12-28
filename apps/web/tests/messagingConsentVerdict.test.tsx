@@ -23,7 +23,7 @@ const PHONE = "+919876543210";
 const ME: Me = {
   impersonating: false,
   withheld_acts: [],
-  permissions: ["leads:read", "leads:dispatch"],
+  permissions: ["leads:read", "leads:dispatch", "calls:place"],
   realm: "client",
   role: "owner",
   user_id: "user_1",

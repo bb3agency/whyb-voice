@@ -147,6 +147,9 @@ class Principal:
     #: column that stores "which person did this" stays a valid `users.id`, and
     #: `api_key_id` names the key that acted: `write_audit` records the key as the actor.
     kind: PrincipalKind = "session"
+    #: Permissions this person's owner switched on for staff, beyond the role's
+    #: (`rbac.STAFF_SWITCHES`). Empty for everybody else; asked through `rbac.holds`.
+    granted: frozenset[str] = frozenset()
     api_key_id: UUID | None = None
 
     @property

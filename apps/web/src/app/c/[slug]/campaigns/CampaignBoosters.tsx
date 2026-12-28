@@ -28,7 +28,7 @@ import { ImproveCard as Card } from "@/components/improve/ImproveCard";
 import { OpeningTestCard } from "@/components/improve/OpeningTestCard";
 import { RetrySpreadCard } from "@/components/improve/RetrySpreadCard";
 import { TestCallsPausedNote, useTestCallsPaused } from "@/components/phoneService";
-import { OWN_NUMBER_WAIT, OwnNumberTick, useOwnNumberTick } from "@/components/ownNumberTick";
+import { OwnNumberTick, useOwnNumberTick } from "@/components/ownNumberTick";
 import {
   FIELD,
   FIELD_LABEL,
@@ -204,7 +204,7 @@ export function TestCallForm({
   const [typing, setTyping] = useState(false);
   // The owner's own word (D-855), required: a test call rings only their own phone. It clears
   // when the number changes, unless this account already said the new number is its own.
-  const { mine, setMine } = useOwnNumberTick(number);
+  const { mine, ticked, setMine, prove, wait: ownWait } = useOwnNumberTick(number);
   // A second press before the button shows it is calling would be refused, over the first's call.
   const onePress = useOnePress();
   const result = call.data;
@@ -265,7 +265,7 @@ export function TestCallForm({
               // offered; the words under the number say why, in the server's words (W1.7).
               disabled={!canCall}
               title={refusal}
-              waitingFor={paused ? TEST_CALLS_PAUSED : typed && !mine ? OWN_NUMBER_WAIT() : null}
+              waitingFor={paused ? TEST_CALLS_PAUSED : typed ? ownWait : null}
               onClick={callMe}
             >
               Call me
@@ -278,7 +278,7 @@ export function TestCallForm({
           {typed ? formatPhone(number) : "your phone"}
         </ValueChip>
         <RingsFromWords from={from.data} />
-        <OwnNumberTick mine={mine} onChange={setMine} brief />
+        <OwnNumberTick mine={ticked} prove={prove} onChange={setMine} brief />
         <OpenUnder open={choosing}>
           <div className="space-y-3">
             {saved.error != null && !loaded && (

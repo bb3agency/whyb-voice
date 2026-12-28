@@ -63,7 +63,7 @@ from apps.api.compliance.service import (
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.core.owner_text import ist_day
+from apps.api.core.owner_text import ist_day, month_words
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
@@ -260,6 +260,7 @@ _TOP_UP_KINDS: Final = frozenset(
         "mandate_ended",
         "recharge_limit_reached",
         "payment_received",
+        "statement_ready",
     }
 )
 
@@ -524,6 +525,13 @@ def compose(
                 "Reply to this email if you want it returned.",
             ]
             cta = None
+    elif kind == "statement_ready":
+        subject = heading = f"Your statement for {month_words(reason or 'last month')} is ready"
+        lines = [
+            "It lists your calls and other charges and what you paid. You can read it, print it or "
+            "save it as a PDF on your billing page.",
+        ]
+        cta, path = "Open the statement", "/billing?tab=statements"
     elif kind == "recharge_failed":
         subject = "Your automatic top-up didn't go through"
         heading = "Top-up failed"
@@ -614,6 +622,8 @@ async def send_payment_notice(ctx: dict[str, Any], payload: dict[str, Any]) -> s
     if row is None:
         return "tenant_missing"
     slug, business = row
+    if kind == "statement_ready" and closed:
+        return "account_closed"  # nobody can sign in to open it
     if address is None:
         alert("WORKER_DELIVERY", "payment_notice_no_billing_email", tenant_id=str(tenant_id))
         return "no_billing_email"

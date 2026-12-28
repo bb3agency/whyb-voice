@@ -770,9 +770,8 @@ async def owe_dispute_opened_notice(
 async def owe_payment_received_notice(
     session: AsyncSession, *, tenant_id: UUID, amount_inr: Decimal
 ) -> None:
-    """The client email that money it is waiting for has arrived: a bank transfer our staff
-    recorded, or an online payment found by the daily reconciliation. Call it in the
-    transaction that credited the money, only when it did."""
+    """The client email that money has arrived: a payment online, or a bank transfer our staff
+    recorded. Call it in the transaction that credited the money, only when it did."""
     await enqueue_outbox(
         session,
         job=PAYMENT_NOTICE_JOB,
@@ -782,6 +781,21 @@ async def owe_payment_received_notice(
             "amount_inr": str(to_paise(amount_inr)),
             "reason": None,
         },
+    )
+
+
+async def owe_statement_notice(session: AsyncSession, *, tenant_id: UUID, month: str) -> None:
+    """The client email that a month's statement is ready. Once for each month."""
+    await enqueue_outbox_once(
+        session,
+        job=PAYMENT_NOTICE_JOB,
+        payload={
+            "tenant_id": str(tenant_id),
+            "kind": "statement_ready",
+            "amount_inr": None,
+            "reason": month,
+        },
+        dedupe_key=f"statement-ready:{tenant_id}:{month}",
     )
 
 
@@ -1533,6 +1547,7 @@ __all__ = [
     "owe_dispute_outcome_notice",
     "owe_payment_received_notice",
     "owe_spend_limit_notice",
+    "owe_statement_notice",
     "pending_mandates",
     "read_auto_recharge",
     "refresh_pending_mandate",

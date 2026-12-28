@@ -100,7 +100,7 @@ describe("the campaign copy tables", () => {
 const ME: Me = {
   impersonating: false,
   withheld_acts: [],
-  permissions: ["leads:read", "leads:dispatch"],
+  permissions: ["leads:read", "leads:dispatch", "calls:place"],
   realm: "client",
   role: "owner",
   user_id: "user_1",

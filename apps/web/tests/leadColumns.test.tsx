@@ -44,8 +44,8 @@ const ME: Me = {
   permissions: [
     "leads:read",
     "leads:write",
-    "leads:dispatch",
-    "calls:read_raw",
+    "leads:dispatch", "calls:place",
+    "calls:read_raw", "recordings:play",
   ],
   impersonating: false,
   withheld_acts: [],
@@ -506,6 +506,37 @@ describe("a person added by hand", () => {
         name: "Ravi Kumar",
       }),
     );
+  });
+
+  it("brings in the customers a business already has, names and numbers only (D-1306)", async () => {
+    const { calls } = await renderClientPage(
+      <LeadsPage />,
+      routes({
+        "/v1/me": { ...ME, role: "owner", permissions: ["leads:read", "leads:write", "leads:dispatch", "calls:place"] },
+        "/v1/contact-import/columns": { columns: [] },
+        "POST /v1/leads/customer-list": { added: 1, named: 1, already: 0, unreadable: 0 },
+      }),
+    );
+    fireEvent.click(await pageMenuItem("Bring in your customers"));
+    const sheet = await screen.findByRole("dialog", { name: "Bring in your customers" });
+    expect(await within(sheet).findByText("Only names and numbers are kept.")).toBeTruthy();
+    fireEvent.click(within(sheet).getByRole("button", { name: /Paste/ }));
+    fireEvent.change(within(sheet).getByRole("textbox", { name: /Paste/ }), {
+      target: { value: "phone,name,plan\n9876543210,Ravi Kumar,gold\n9876543211,Sita," },
+    });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Add these rows" }));
+    // What each column is, then the rows are in the list.
+    fireEvent.click(await within(sheet).findByRole("button", { name: "Add 2 rows" }));
+    const go = await within(sheet).findByRole("button", { name: "Bring in 2 customers" });
+    fireEvent.click(go);
+    expect(await within(sheet).findByText("1 customer brought in. 1 on file got a name.")).toBeTruthy();
+    const sent = calls.find((call) => call.method === "POST" && call.path === "/v1/leads/customer-list");
+    expect(JSON.parse(sent!.body!)).toEqual({
+      customers: [
+        { phone: "+919876543210", name: "Ravi Kumar" },
+        { phone: "+919876543211", name: "Sita" },
+      ],
+    });
   });
 
   it("is offered to nobody who may not change a lead", async () => {

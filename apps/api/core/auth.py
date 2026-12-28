@@ -104,8 +104,10 @@ from apps.api.core.owner_text import ist_day
 from apps.api.core.ratelimit import Decision, consume, profile_for, too_many_requests
 from apps.api.core.rbac import (
     MUTATING_PERMISSIONS,
+    STAFF_SWITCHES,
     VIEW_AS_WITHHELD_ACTS,
     Permission,
+    holds,
     role_has,
     withheld_from_view_as,
 )
@@ -241,7 +243,7 @@ def _verify_dev_token(token: str, realm: Realm) -> VerifiedCaller | None:
     )
 
 
-async def verify_token(token: str, realm: Realm) -> VerifiedCaller:
+async def verify_token(token: str, realm: Realm, *, on_phone: bool = False) -> VerifiedCaller:
     """A proved credential for THIS realm — and on the admin realm, only ever one that
     completed a second factor.
 
@@ -268,7 +270,8 @@ async def verify_token(token: str, realm: Realm) -> VerifiedCaller:
     dev = _dev_caller(token, realm)
     if dev is not None:
         return dev
-    return _proved_caller((await verify_session(token=token, realm=realm)).require_live(), realm)
+    outcome = await verify_session(token=token, realm=realm, on_phone=on_phone)
+    return _proved_caller(outcome.require_live(), realm)
 
 
 def _dev_caller(token: str, realm: Realm) -> VerifiedCaller | None:
@@ -297,6 +300,17 @@ def _proved_caller(session: VerifiedSession, realm: Realm) -> VerifiedCaller:
         subject_id=session.subject_id,
         mfa_verified_at=session.mfa_verified_at,
     )
+
+
+def asked_from_phone(request: Request) -> bool:
+    """Is this request a phone's browser's? By its client hint, else by the "Mobi" every phone
+    browser puts in its User-Agent (MDN, "Browser detection using the user agent"). It decides only
+    how long an unused sign-in is kept (`sessions.PHONE_IDLE`), and a stolen cookie that says so
+    wins nothing it could not have by being used."""
+    hint = request.headers.get("sec-ch-ua-mobile")
+    if hint is not None:
+        return hint.strip() == "?1"
+    return "Mobi" in request.headers.get("user-agent", "")
 
 
 def _credential(request: Request, realm: Realm) -> str:
@@ -373,8 +387,10 @@ def _account_closed(
     )
 
 
+#: Beside the role, the columns of `rbac.STAFF_SWITCHES`.
 _MEMBERSHIP_OF = (
-    "SELECT m.tenant_id, m.role FROM users u "
+    "SELECT m.tenant_id, m.role, o.staff_may_place_calls, o.staff_may_play_recordings "
+    "FROM users u "
     "LEFT JOIN (memberships m JOIN organizations o ON o.id = m.tenant_id "
     "AND o.deleted_at IS NULL AND o.status <> 'churned'{slug}) ON m.user_id = u.id "
     "WHERE u.id = :uid AND u.deactivated_at IS NULL ORDER BY m.created_at LIMIT 2"
@@ -478,10 +494,17 @@ async def _client_principal(
         user_id=verified.subject_id,
         tenant_id=rows[0].tenant_id,
         role=rows[0].role,
+        granted=frozenset(
+            permission
+            for column, permission in STAFF_SWITCHES.items()
+            if rows[0].role == "staff" and rows[0]._mapping[column]
+        ),
     )
 
 
-async def _signed_in_client(token: str, org_slug: str | None) -> Principal:
+async def _signed_in_client(
+    token: str, org_slug: str | None, *, on_phone: bool = False
+) -> Principal:
     dev = _dev_caller(token, "client")
     if dev is not None:
         return await _load_client_principal(dev, org_slug)
@@ -491,7 +514,7 @@ async def _signed_in_client(token: str, org_slug: str | None) -> Principal:
         await credentials_to_user(session, caller.subject_id)
         return await _client_principal(session, caller, org_slug)
 
-    return await verify_session_then(token=token, realm="client", read=read)
+    return await verify_session_then(token=token, realm="client", on_phone=on_phone, read=read)
 
 
 # --- D-22 / D-587 / SEC-COMP §5: BOTH halves of the trail, and what each one means -----
@@ -993,7 +1016,9 @@ async def current_identity(request: Request) -> UUID:
     the flow that also sets the password (`authn/invitations.py`), in one transaction, and
     the session is issued from it.
     """
-    verified = await verify_token(_credential(request, "client"), "client")
+    verified = await verify_token(
+        _credential(request, "client"), "client", on_phone=asked_from_phone(request)
+    )
     return await _live_subject(verified)
 
 
@@ -1135,7 +1160,12 @@ async def current_principal(request: Request) -> Principal:
     if memoised is not None:
         return memoised
     principal = _remember_principal(
-        request, await _signed_in_client(_credential(request, "client"), named_org(request))
+        request,
+        await _signed_in_client(
+            _credential(request, "client"),
+            named_org(request),
+            on_phone=asked_from_phone(request),
+        ),
     )
     await charge_tenant_quota(request, principal)
     return principal
@@ -1385,7 +1415,7 @@ def requires(
             if realm == "client"
             else await current_any(request)
         )
-        if principal.role is None or not role_has(principal.role, permission):
+        if not holds(principal, permission):
             raise ProblemError.forbidden("You do not have permission to do this.")
         await enforce_write_rules(request, principal, permission)
         return principal
@@ -1634,7 +1664,7 @@ async def still_entitled(request: Request, principal: Principal, permission: Per
         current.user_id == principal.user_id
         and current.tenant_id == principal.tenant_id
         and current.role is not None
-        and role_has(current.role, permission)
+        and holds(current, permission)
     )
 
 

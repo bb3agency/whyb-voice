@@ -21,7 +21,7 @@ const OWNER: Me = {
   user_id: "u1",
   realm: "client",
   role: "owner",
-  permissions: ["calls:read", "leads:read", "leads:write", "leads:dispatch"],
+  permissions: ["calls:read", "leads:read", "leads:write", "leads:dispatch", "calls:place"],
   impersonating: false,
   withheld_acts: [],
   organization: { id: "o1", name: "Rytu Store", slug: "acme", status: "active" },
@@ -448,7 +448,7 @@ describe("the recent list and who may use the screen", () => {
 
   it("refuses a role that cannot place calls, in words, with no form", async () => {
     await renderClientPage(page, routes({ "/v1/me": STAFF }));
-    expect(await screen.findByText(/Only an account owner can place calls/)).toBeTruthy();
+    expect(await screen.findByText(/Staff cannot make calls on this account yet/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Call now" })).toBeNull();
   });
 });

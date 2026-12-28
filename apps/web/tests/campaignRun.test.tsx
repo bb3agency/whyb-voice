@@ -25,7 +25,7 @@ const LAUNCHED = { status: "running", launched_at: "2026-10-14T04:30:00Z" } as c
 const ME: Me = {
   impersonating: false,
   withheld_acts: [],
-  permissions: ["leads:read", "leads:dispatch", "billing:read"],
+  permissions: ["leads:read", "leads:dispatch", "calls:place", "billing:read"],
   realm: "client",
   role: "owner",
   user_id: "user_1",

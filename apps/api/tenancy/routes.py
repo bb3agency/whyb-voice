@@ -31,6 +31,7 @@ from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import (
     ROLE_PERMISSIONS,
+    STAFF_SWITCHES,
     VIEW_AS_WITHHELD_ACTS,
     permission_meta,
     withheld_from_view_as,
@@ -164,6 +165,7 @@ async def me(session: Session, principal: Principal = Depends(requires("org:read
     # drift. The preview stays a preview — the routes still refuse, and every screen keeps
     # its ProblemNotice as the backstop.
     permissions = set(ROLE_PERMISSIONS.get(principal.role or "", frozenset()))
+    permissions.update(p for p in STAFF_SWITCHES.values() if p in principal.granted)
     if await may_curate_knowledge(
         session,
         realm=principal.realm,

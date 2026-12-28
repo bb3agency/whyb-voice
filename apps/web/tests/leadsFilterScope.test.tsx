@@ -51,8 +51,8 @@ const ME: Me = {
   permissions: [
     "leads:read",
     "leads:write",
-    "leads:dispatch",
-    "calls:read_raw",
+    "leads:dispatch", "calls:place",
+    "calls:read_raw", "recordings:play",
   ],
   impersonating: false,
   withheld_acts: [],

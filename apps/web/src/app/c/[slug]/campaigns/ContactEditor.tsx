@@ -87,10 +87,14 @@ export function ContactEditor({
   entries,
   onChange,
   label = "Contacts",
+  use = "campaign",
 }: {
   entries: ContactEntry[];
   onChange: (next: ContactEntry[]) => void;
   label?: string;
+  /** What the list is for: a campaign, or the customers a business already has, of whom only the
+   *  name and the number are kept. */
+  use?: "campaign" | "customers";
 }) {
   const { session } = useClientRealm();
   const { callerNoun } = useBusinessCapabilities();
@@ -151,7 +155,7 @@ export function ContactEditor({
       `${formatCount(rows.length)} ${rows.length === 1 ? "row" : "rows"} read from ${source}.` +
         (dropped.length ? ` Left out: ${dropped.join(", ")}.` : "") +
         // They are not on the campaign yet: that button stands under up to fifty rows.
-        ` ${rows.length === 1 ? "Add it" : "Add them"} to the campaign below.`,
+        (use === "campaign" ? ` ${rows.length === 1 ? "Add it" : "Add them"} to the campaign below.` : ""),
     );
     setPage(1);
   };
@@ -283,7 +287,7 @@ export function ContactEditor({
               // Two short lines, not one long one, on a phone-width row.
               <>
                 <span className="block">{FILE_HINT}</span>
-                <span className="block">{COLUMNS_HINT}</span>
+                <span className="block">{use === "campaign" ? COLUMNS_HINT : "Only names and numbers are kept."}</span>
               </>
             }
             compact

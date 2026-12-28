@@ -93,7 +93,15 @@ TRANSLATION_STATES = ("pending", "ready", "failed", "not_needed", "unavailable")
 LEAD_STATUS_SETTERS = ("system", "person")
 SENTIMENTS: tuple[Sentiment, ...] = ("positive", "neutral", "negative")
 SPEAKERS: tuple[Speaker, ...] = ("agent", "caller")
-LEAD_SOURCES = ("inbound_call", "webhook", "campaign", "manual", "test_call", "outbound_call")
+LEAD_SOURCES = (
+    "inbound_call",
+    "webhook",
+    "campaign",
+    "manual",
+    "test_call",
+    "outbound_call",
+    "customer_list",
+)
 LEAD_STATUSES: tuple[LeadStatus, ...] = (
     "new",
     "contacted",

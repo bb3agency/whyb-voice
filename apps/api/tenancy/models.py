@@ -343,6 +343,14 @@ class Organization(PKMixin, TimestampMixin, Base):
     staff_may_curate_knowledge: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=false()
     )
+    #: May this account's staff call one person, and play a recording (D-1305)? The owner's
+    #: switches on the Team screen, each one permission (`core/rbac.STAFF_SWITCHES`).
+    staff_may_place_calls: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=false()
+    )
+    staff_may_play_recordings: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=false()
+    )
     #: The owner's once-a-day summary (D-944), off until they turn it on; and the IST day the
     #: last one was claimed for, compare-and-set by `workers/owner_digest` so a doubled tick
     #: sends one summary.

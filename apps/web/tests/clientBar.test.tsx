@@ -83,7 +83,7 @@ describe("the calls and the credit", () => {
 
 describe("New", () => {
   it("offers what an owner starts, each on its own page", async () => {
-    await bar({ "/v1/me": { ...ME, permissions: [...ME.permissions, "org:manage", "leads:dispatch", "kb:write"] } });
+    await bar({ "/v1/me": { ...ME, permissions: [...ME.permissions, "org:manage", "leads:dispatch", "calls:place", "kb:write"] } });
     await screen.findByRole("button", { name: "New" });
     press("New");
     const items = menu().getAllByRole("menuitem");

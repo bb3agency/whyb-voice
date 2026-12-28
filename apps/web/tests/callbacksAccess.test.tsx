@@ -27,7 +27,7 @@ function me(role: "owner" | "staff", permissions: string[]): Me {
   };
 }
 
-const OWNER = me("owner", ["leads:read", "leads:dispatch"]);
+const OWNER = me("owner", ["leads:read", "leads:dispatch", "calls:place"]);
 const STAFF = me("staff", ["leads:read", "leads:write"]);
 
 const WAITING: ScheduledCallback = {

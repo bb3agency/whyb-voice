@@ -616,7 +616,7 @@ describe("calling a lead when no agent makes calls", () => {
   it("says why Call is held and offers the way to set an agent up", async () => {
     await renderClientPage(
       page(),
-      routes({ "/v1/me": { ...ME, permissions: [...ME.permissions, "leads:dispatch"] } }),
+      routes({ "/v1/me": { ...ME, permissions: [...ME.permissions, "leads:dispatch", "calls:place"] } }),
     );
     await screen.findByText("No agent makes calls yet. Set one up first.");
     const setUp = screen.getByRole("link", { name: "Set up an agent" });

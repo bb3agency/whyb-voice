@@ -483,10 +483,10 @@ const ME = {
   role: "owner",
   permissions: [
     "calls:read",
-    "calls:read_raw",
+    "calls:read_raw", "recordings:play",
     "leads:read",
     "leads:write",
-    "leads:dispatch",
+    "leads:dispatch", "calls:place",
     "campaigns:read",
     "campaigns:write",
     "kb:read",

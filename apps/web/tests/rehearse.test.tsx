@@ -17,7 +17,7 @@ import { problem, renderClientPage } from "./harness";
 const ME: Me = {
   impersonating: false,
   withheld_acts: [],
-  permissions: ["agents:read", "leads:read", "leads:dispatch"],
+  permissions: ["agents:read", "leads:read", "leads:dispatch", "calls:place"],
   realm: "client",
   role: "owner",
   user_id: "user_1",

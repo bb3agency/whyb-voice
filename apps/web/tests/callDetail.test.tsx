@@ -37,7 +37,7 @@ function me(over: Partial<Me> = {}): Me {
     user_id: "u1",
     realm: "client",
     role: "owner",
-    permissions: ["calls:read", "calls:read_raw", "leads:read"],
+    permissions: ["calls:read", "calls:read_raw", "recordings:play", "leads:read"],
     impersonating: false,
     withheld_acts: [],
     organization: {

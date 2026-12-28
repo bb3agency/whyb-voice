@@ -18,6 +18,7 @@ export function NewMenu({ slug }: { slug: string }) {
   const { session, href } = useClientRealm();
   const agents = useWriteAccess(session, "org:manage", say("make an agent")).allowed;
   const dispatch = useWriteAccess(session, "leads:dispatch", say("place calls")).allowed;
+  const call = useWriteAccess(session, "calls:place", say("place calls")).allowed;
   const teach = useWriteAccess(session, "kb:write", say("teach your agents")).allowed;
 
   const row = (path: string, label: string, detail: string, Icon: ComponentType<{ className?: string }>): MenuItem => ({
@@ -32,7 +33,8 @@ export function NewMenu({ slug }: { slug: string }) {
     ),
   });
   const items: MenuItem[] = [
-    ...(dispatch ? [row("/campaigns/new", say("Campaign"), say("Call a list of people"), Megaphone), row("/make-a-call", say("Call"), say("Call one person"), PhoneOutgoing)] : []),
+    ...(dispatch ? [row("/campaigns/new", say("Campaign"), say("Call a list of people"), Megaphone)] : []),
+    ...(call ? [row("/make-a-call", say("Call"), say("Call one person"), PhoneOutgoing)] : []),
     ...(teach ? [row("/knowledge?teach=1", say("Knowledge"), say("Teach your agents"), BookOpen)] : []),
     ...(agents ? [row("/agents/new", say("Agent"), say("Another voice for your business"), Bot)] : []),
   ];

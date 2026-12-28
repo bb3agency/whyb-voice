@@ -29,7 +29,7 @@ import { createContext, useContext, type ReactNode } from "react";
 import { PhoneOutgoing } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { OWN_NUMBER_WAIT, OwnNumberTick, useOwnNumberTick } from "@/components/ownNumberTick";
+import { OwnNumberTick, useOwnNumberTick } from "@/components/ownNumberTick";
 import { Section } from "@/components/console/section";
 import { TryPart } from "@/components/improvement/TryPart";
 import {
@@ -236,7 +236,7 @@ function TrialTestCall({
   const place = usePlaceTrialCall(session);
   // The outcome is said under the form (calling now, the server's refusal, or the problem).
   const placeFeedback = useActionFeedback(place, { errorDisplay: "inline" });
-  const { mine: numberIsMine, setMine: setNumberIsMine } = useOwnNumberTick(number);
+  const { mine: numberIsMine, ticked, setMine: setNumberIsMine, prove, wait: ownWait } = useOwnNumberTick(number);
   // The call on the card below, held until it is over: a second press is a second billed call.
   const placed = place.data?.status === "queued" ? (place.data.call_id ?? null) : null;
   const following = useTestCall(session, placed);
@@ -290,7 +290,8 @@ function TrialTestCall({
           />
         </label>
         <OwnNumberTick
-          mine={numberIsMine}
+          mine={ticked}
+          prove={prove}
           onChange={(on) => {
             setNumberIsMine(on);
             place.reset();
@@ -305,8 +306,8 @@ function TrialTestCall({
           disabled={!trial.can_call || number.trim() === ""}
           waitingFor={
             trial.can_call && number.trim() !== ""
-              ? !numberIsMine
-                ? OWN_NUMBER_WAIT()
+              ? ownWait !== null
+                ? ownWait
                 : calling && callStatus !== "success"
                   ? "One call at a time."
                   : null

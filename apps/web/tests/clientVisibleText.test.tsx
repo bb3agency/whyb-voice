@@ -107,7 +107,7 @@ const ME: Me = {
   user_id: "u1",
   realm: "client",
   role: "owner",
-  permissions: ["calls:read", "leads:read", "leads:dispatch"],
+  permissions: ["calls:read", "leads:read", "leads:dispatch", "calls:place"],
   impersonating: false,
   withheld_acts: [],
   organization: { id: "o1", name: "Sri Traders", slug: "acme", status: "active" },

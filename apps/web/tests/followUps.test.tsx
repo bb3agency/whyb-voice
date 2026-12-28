@@ -49,7 +49,7 @@ function me(role: "owner" | "staff", permissions: string[]): Me {
   };
 }
 
-const OWNER = me("owner", ["leads:read", "leads:dispatch"]);
+const OWNER = me("owner", ["leads:read", "leads:dispatch", "calls:place"]);
 const STAFF = me("staff", ["leads:read", "leads:write"]);
 
 const ID = "0192f0aa-7777-7000-8000-000000000001";

@@ -46,10 +46,10 @@ const OWNER = {
   permissions: [
     "agents:read",
     "calls:read",
-    "calls:read_raw",
+    "calls:read_raw", "recordings:play",
     "leads:read",
     "leads:write",
-    "leads:dispatch",
+    "leads:dispatch", "calls:place",
     "billing:read",
     "org:read",
     "org:manage",

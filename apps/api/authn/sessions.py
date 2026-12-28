@@ -197,6 +197,13 @@ REALM_TIMEOUTS: Final[dict[str, RealmTimeouts]] = {
     "client": RealmTimeouts(idle=timedelta(hours=12), absolute=timedelta(days=14)),
 }
 
+#: On a phone a client session may sit idle this long (D-1303). An owner closes the shop at nine
+#: and opens it at nine: twelve hours asked for the password every morning on the device that is
+#: in their pocket and has a lock of its own. Long enough for a weekend, and the fourteen days
+#: still end it. A computer keeps the twelve hours, because a shop's is often everybody's.
+PHONE_IDLE: Final = timedelta(days=3)
+PHONE_IDLE_REALM: Final = "client"
+
 #: The realm whose accounts carry the "Stay signed in" switch (`admin_users.stay_signed_in`).
 STAY_SIGNED_IN_REALM: Final = "admin"
 
@@ -222,6 +229,14 @@ def session_policy(realm: str, *, switch_on: bool, second_factor_proved: bool) -
     if realm == STAY_SIGNED_IN_REALM and switch_on and second_factor_proved:
         return SessionPolicy(timeouts=STAY_SIGNED_IN_TIMEOUTS, stay_signed_in=True)
     return SessionPolicy(timeouts=REALM_TIMEOUTS[realm], stay_signed_in=False)
+
+
+def _idle_allowed(realm: str, policy: SessionPolicy) -> timedelta:
+    """The longest any session of this realm may have been given: how long THIS one was is on its
+    row, written by the device that used it last."""
+    if realm == PHONE_IDLE_REALM:
+        return max(policy.timeouts.idle, PHONE_IDLE)
+    return policy.timeouts.idle
 
 
 def _absolute_ceiling(realm: str, *, switch_on: bool) -> timedelta:
@@ -477,7 +492,9 @@ def _find_session(realm: str) -> TextClause:
 _FIND_SESSION: Final = {realm: _find_session(realm) for realm in REALM_TIMEOUTS}
 
 
-async def verify_session(*, token: str, realm: str, now: datetime | None = None) -> SessionOutcome:
+async def verify_session(
+    *, token: str, realm: str, on_phone: bool = False, now: datetime | None = None
+) -> SessionOutcome:
     """Turn a presented token into a live session for THIS realm, or a named refusal.
 
     ═══ THIS FUNCTION OWNS ITS TRANSACTION, AND THAT IS THE DESIGN ═══
@@ -515,13 +532,14 @@ async def verify_session(*, token: str, realm: str, now: datetime | None = None)
     """
     refuse_unknown_realm(realm)
     async with credential_session() as session:
-        return await _verify_within(session, token=token, realm=realm, now=now)
+        return await _verify_within(session, token=token, realm=realm, on_phone=on_phone, now=now)
 
 
 async def verify_session_then[Found](
     *,
     token: str,
     realm: str,
+    on_phone: bool = False,
     read: Callable[[AsyncSession, VerifiedSession], Awaitable[Found]],
 ) -> Found:
     """`verify_session`, and what the caller reads about that person, in one transaction.
@@ -538,7 +556,9 @@ async def verify_session_then[Found](
     refusal: ProblemError | None = None
     found: Found | None = None
     async with credential_session() as session:
-        outcome = await _verify_within(session, token=token, realm=realm, now=None)
+        outcome = await _verify_within(
+            session, token=token, realm=realm, on_phone=on_phone, now=None
+        )
         if outcome.session is not None:
             try:
                 found = await read(session, outcome.session)
@@ -600,7 +620,7 @@ async def session_still_live(
         realm, switch_on=switch_on, second_factor_proved=mfa_verified_at is not None
     )
     absolute_bound = min(absolute_expires_at, family_started_at + policy.timeouts.absolute)
-    idle_bound = min(idle_expires_at, last_seen_at + policy.timeouts.idle)
+    idle_bound = min(idle_expires_at, last_seen_at + _idle_allowed(realm, policy))
     if at >= absolute_bound or at >= idle_bound:
         return None
     return VerifiedSession(
@@ -616,7 +636,7 @@ async def session_still_live(
 
 
 async def _verify_within(
-    session: AsyncSession, *, token: str, realm: str, now: datetime | None
+    session: AsyncSession, *, token: str, realm: str, on_phone: bool, now: datetime | None
 ) -> SessionOutcome:
     """The decision itself, on a session that is COMMITTED by the caller above.
 
@@ -675,7 +695,7 @@ async def _verify_within(
         realm, switch_on=switch_on, second_factor_proved=mfa_verified_at is not None
     )
     absolute_bound = min(absolute_expires_at, family_started_at + policy.timeouts.absolute)
-    idle_bound = min(idle_expires_at, last_seen_at + policy.timeouts.idle)
+    idle_bound = min(idle_expires_at, last_seen_at + _idle_allowed(realm, policy))
     if at >= absolute_bound:
         log.info("auth_session_not_live", extra={"realm": realm, "session_id": str(session_id)})
         return SessionOutcome(session=None, refusal="absolute_expired")
@@ -683,7 +703,12 @@ async def _verify_within(
         log.info("auth_session_not_live", extra={"realm": realm, "session_id": str(session_id)})
         return SessionOutcome(session=None, refusal="idle_expired")
 
-    if at - last_seen_at >= IDLE_WRITE_FLOOR:
+    slide = PHONE_IDLE if on_phone and realm == PHONE_IDLE_REALM else policy.timeouts.idle
+    # The second half: the first request of a phone that has just signed in.
+    if (
+        at - last_seen_at >= IDLE_WRITE_FLOOR
+        or idle_expires_at + IDLE_WRITE_FLOOR < last_seen_at + slide
+    ):
         # Guarded on `revoked_at IS NULL AND superseded_at IS NULL` even though both were
         # just read: a concurrent sign-out between the SELECT and here must not have its
         # revocation quietly outlived by a slide. Losing this race is a skip, not a fault
@@ -694,7 +719,7 @@ async def _verify_within(
                 "updated_at = :now WHERE id = :id AND revoked_at IS NULL "
                 "AND superseded_at IS NULL"
             ),
-            {"now": at, "idle": at + policy.timeouts.idle, "id": session_id},
+            {"now": at, "idle": at + slide, "id": session_id},
         )
 
     return SessionOutcome(
@@ -981,6 +1006,7 @@ async def shorten_subject_sessions(
 
 __all__ = [
     "IDLE_WRITE_FLOOR",
+    "PHONE_IDLE",
     "REALM_TIMEOUTS",
     "REFUSALS",
     "STAY_SIGNED_IN_REALM",

@@ -286,6 +286,7 @@ def test_the_call_limit_is_the_console_limit_or_what_is_left(
     assert access.call_seconds == expected
 
 
+@pytest.mark.usefixtures("tick_alone")
 async def test_the_own_number_tick_lets_the_placed_call_be_recorded(line: Line) -> None:
     """D-863. "Call me now" on the first run sends `number_is_mine`, whose audit row takes the
     audit chain's advisory lock (`compliance.audit.lock_chain`). Written on the request's

@@ -28625,6 +28625,82 @@
         "title": "CreditsOut",
         "type": "object"
       },
+      "CustomerIn": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "phone"
+        ],
+        "title": "CustomerIn",
+        "type": "object"
+      },
+      "CustomersIn": {
+        "additionalProperties": false,
+        "properties": {
+          "customers": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerIn"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "title": "Customers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "customers"
+        ],
+        "title": "CustomersIn",
+        "type": "object"
+      },
+      "CustomersOut": {
+        "additionalProperties": false,
+        "properties": {
+          "added": {
+            "title": "Added",
+            "type": "integer"
+          },
+          "already": {
+            "title": "Already",
+            "type": "integer"
+          },
+          "named": {
+            "title": "Named",
+            "type": "integer"
+          },
+          "unreadable": {
+            "title": "Unreadable",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "added",
+          "named",
+          "already",
+          "unreadable"
+        ],
+        "title": "CustomersOut",
+        "type": "object"
+      },
       "CutShortOut": {
         "additionalProperties": false,
         "properties": {
@@ -47096,7 +47172,8 @@
               "campaign",
               "manual",
               "test_call",
-              "outbound_call"
+              "outbound_call",
+              "customer_list"
             ],
             "title": "Source",
             "type": "string"
@@ -55450,6 +55527,29 @@
         "title": "OwnNameOut",
         "type": "object"
       },
+      "OwnNumberCodeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "maxLength": 12,
+            "minLength": 4,
+            "title": "Code",
+            "type": "string"
+          },
+          "number": {
+            "maxLength": 32,
+            "minLength": 8,
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "code"
+        ],
+        "title": "OwnNumberCodeIn",
+        "type": "object"
+      },
       "OwnNumberIn": {
         "additionalProperties": false,
         "properties": {
@@ -55472,10 +55572,15 @@
           "attested": {
             "title": "Attested",
             "type": "boolean"
+          },
+          "needs_code": {
+            "title": "Needs Code",
+            "type": "boolean"
           }
         },
         "required": [
-          "attested"
+          "attested",
+          "needs_code"
         ],
         "title": "OwnNumberOut",
         "type": "object"
@@ -74738,6 +74843,25 @@
           "name"
         ],
         "title": "StaffMember",
+        "type": "object"
+      },
+      "StaffSwitches": {
+        "additionalProperties": false,
+        "properties": {
+          "may_place_calls": {
+            "title": "May Place Calls",
+            "type": "boolean"
+          },
+          "may_play_recordings": {
+            "title": "May Play Recordings",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "may_place_calls",
+          "may_play_recordings"
+        ],
+        "title": "StaffSwitches",
         "type": "object"
       },
       "StageBranch": {
@@ -113397,7 +113521,7 @@
         "tags": [
           "callbacks"
         ],
-        "x-whyb-permission": "leads:dispatch"
+        "x-whyb-permission": "calls:place"
       }
     },
     "/v1/callbacks/{callback_id}": {
@@ -113438,7 +113562,7 @@
         "tags": [
           "callbacks"
         ],
-        "x-whyb-permission": "leads:dispatch"
+        "x-whyb-permission": "calls:place"
       },
       "patch": {
         "description": "Moves a call-back that has not gone out yet. Refused when it is already being placed or has ended (409), or when a calling rule that waiting cannot lift refuses the number (422).",
@@ -113487,7 +113611,7 @@
         "tags": [
           "callbacks"
         ],
-        "x-whyb-permission": "leads:dispatch"
+        "x-whyb-permission": "calls:place"
       }
     },
     "/v1/calls": {
@@ -114351,7 +114475,7 @@
         "tags": [
           "crm"
         ],
-        "x-whyb-permission": "leads:dispatch"
+        "x-whyb-permission": "calls:place"
       }
     },
     "/v1/calls/{call_id}/follow-up": {
@@ -114608,11 +114732,11 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Short-lived presigned link to OUR copy of the recording \u2014 owner-only, audited",
+        "summary": "Short-lived link to OUR copy of the recording, for the owner and staff they allow",
         "tags": [
           "crm"
         ],
-        "x-whyb-permission": "calls:read_raw"
+        "x-whyb-permission": "recordings:play"
       }
     },
     "/v1/calls/{call_id}/recording/download": {
@@ -131017,6 +131141,45 @@
         "x-whyb-permission": "leads:write"
       }
     },
+    "/v1/leads/customer-list": {
+      "post": {
+        "description": "`leads:dispatch`, as a campaign's list: a whole file is the owner's to bring in.",
+        "operationId": "bring_in_customers_v1_leads_customer_list_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomersIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomersOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Bring in customers the business already has, so its agents know them by name",
+        "tags": [
+          "crm"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
     "/v1/leads/export.csv": {
       "post": {
         "description": "The SAME filters `POST /v1/leads/search` takes, with the same meanings, so \"export what I\nam looking at\" is expressible. It accepted `agent_id` alone once, so a client who\nfiltered the table to `hot` and pressed Export downloaded every contact in the account\nwith full numbers \u2014 the widest possible read of the narrowest possible request.\nWidening the filters does NOT widen the gate: this stays `calls:read_raw` and stays\naudited, and a narrower request is not a cheaper permission.\n\nThe COLUMN CHOOSER and the FACETS mean exactly what they mean on the list \u2014 see\n`_COLUMNS_Q` for why an unknown column is dropped and an unknown facet is refused.\nThat mirroring is a correctness requirement here rather than a nicety: the screen and\nthe file must not disagree about which rows and which columns, because the file is the\none carrying the whole contact list out of the building in a single click.",
@@ -133048,7 +133211,7 @@
         "tags": [
           "crm"
         ],
-        "x-whyb-permission": "leads:dispatch"
+        "x-whyb-permission": "calls:place"
       }
     },
     "/v1/ops/activity": {
@@ -141134,6 +141297,70 @@
         "x-whyb-permission": "org:manage"
       }
     },
+    "/v1/organization/staff-switches": {
+      "get": {
+        "operationId": "read_staff_switches_v1_organization_staff_switches_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffSwitches"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "What this account's staff may do beyond their role",
+        "tags": [
+          "tenancy"
+        ],
+        "x-whyb-permission": "org:read"
+      },
+      "put": {
+        "operationId": "set_staff_switches_v1_organization_staff_switches_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffSwitches"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffSwitches"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Let staff call one person, or play recordings",
+        "tags": [
+          "tenancy"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
     "/v1/performance": {
       "get": {
         "operationId": "performance_panel_v1_performance_get",
@@ -142097,6 +142324,68 @@
           "billing"
         ],
         "x-whyb-permission": "org:read"
+      }
+    },
+    "/v1/trial/own-number/code": {
+      "post": {
+        "operationId": "send_own_number_code_v1_trial_own_number_code_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnNumberIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Send a code to a phone on WhatsApp, to show it is the caller's own",
+        "tags": [
+          "billing"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/trial/own-number/confirm": {
+      "post": {
+        "operationId": "confirm_own_number_code_v1_trial_own_number_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnNumberCodeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Enter the code; the phone is then the account's own for test calls",
+        "tags": [
+          "billing"
+        ],
+        "x-whyb-permission": "leads:dispatch"
       }
     },
     "/v1/trial/rings-from": {

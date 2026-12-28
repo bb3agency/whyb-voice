@@ -31,7 +31,7 @@ const DIAGNOSIS = { campaign: "/v1/campaigns/camp-1/diagnosis", line: "/v1/inbou
 const OWNER: Me = {
   impersonating: false,
   withheld_acts: [],
-  permissions: ["agents:read", "leads:read", "leads:dispatch", "org:manage", "kb:write"],
+  permissions: ["agents:read", "leads:read", "leads:dispatch", "calls:place", "org:manage", "kb:write"],
   realm: "client",
   role: "owner",
   user_id: "user_1",

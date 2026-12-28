@@ -103,6 +103,25 @@ function invalidateTeam(client: ReturnType<typeof useQueryClient>, org: string) 
   void client.invalidateQueries({ queryKey: teamKeys.invitations(org) });
 }
 
+export type StaffSwitches = components["schemas"]["StaffSwitches"];
+
+/** What this account's staff may do beyond their role: the owner's two switches (D-1305). */
+export function useStaffSwitches(session: Session) {
+  return useQuery({
+    queryKey: ["staff-switches", session.orgSlug],
+    queryFn: () => apiRequest<StaffSwitches>(session, "/v1/organization/staff-switches"),
+  });
+}
+
+export function useSetStaffSwitches(session: Session) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (switches: StaffSwitches) =>
+      apiRequest<StaffSwitches>(session, "/v1/organization/staff-switches", { method: "PUT", body: switches }),
+    onSuccess: (saved) => client.setQueryData(["staff-switches", session.orgSlug], saved),
+  });
+}
+
 export function useSetMemberRole(session: Session) {
   const client = useQueryClient();
   return useMutation({

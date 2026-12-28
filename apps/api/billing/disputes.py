@@ -47,6 +47,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.admin.team_news import owe_dispute_ended
 from apps.api.billing.auto_recharge import (
     owe_dispute_opened_notice,
     owe_dispute_outcome_notice,
@@ -388,14 +389,22 @@ async def _owe_outcome_notice(
     """Promise the client's "your dispute is resolved" email, the one `DISPUTE_HOLD_REASON`
     tells them to expect. Keyed on the phase too, so a won chargeback challenged again and
     decided again is told again."""
+    outcome = (
+        f"dispute-outcome:{dispute.dispute_id}:{dispute.phase or 'chargeback'}:{dispute.status}"
+    )
     await owe_dispute_outcome_notice(
         session,
         tenant_id=tenant_id,
         status=dispute.status,
         amount_inr=moved,
-        dedupe_key=(
-            f"dispute-outcome:{dispute.dispute_id}:{dispute.phase or 'chargeback'}:{dispute.status}"
-        ),
+        dedupe_key=outcome,
+    )
+    await owe_dispute_ended(
+        session,
+        tenant_id=tenant_id,
+        outcome=dispute.status,
+        amount_inr=moved,
+        dedupe_key=outcome,
     )
 
 

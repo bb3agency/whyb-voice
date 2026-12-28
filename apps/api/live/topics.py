@@ -310,6 +310,10 @@ _PERSONAL = (
 #: Tables whose writes announce nothing, with the reason. A new table goes in one map or
 #: the other; the test refuses a table in neither.
 QUIET_TABLES: Final[dict[str, str]] = {
+    "phone_proofs": (
+        "whether a phone has shown it is the account's own before a test call; asked as a number "
+        "is typed, and told to the one page that sent the code"
+    ),
     "whatsapp_people": (
         "which number a WhatsApp id stands for, matched by a worker so a STOP finds its person; "
         "no screen shows it, and the consent it ends announces itself"

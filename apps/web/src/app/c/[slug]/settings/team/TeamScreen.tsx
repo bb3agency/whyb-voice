@@ -43,6 +43,7 @@ import { asText } from "@/lib/copilot/types";
 
 import { ROLES } from "./roles";
 import { InviteInline } from "./InviteForm";
+import { StaffMay } from "./StaffMay";
 import { InviteRow, PersonRow, type TeamContext } from "./teamRows";
 
 /**
@@ -470,6 +471,7 @@ export function TeamScreen() {
       <RestrictionNote reason={write.reason} />
       {write.allowed ? <InviteInline email={email} setEmail={setEmail} role={role} setRole={setRole} /> : null}
       {team}
+      {people?.some((member) => member.role === "staff") ? <StaffMay canChange={write.allowed} /> : null}
 
       {/* Closes only on success. A refused removal (the last owner, a stale row) leaves the
           person on the account, and closing the dialog would say otherwise. */}
