@@ -933,9 +933,7 @@ describe("one campaign's page", () => {
     expect(container.textContent).toContain("None of these");
     expect(container.textContent).toContain("Registered on the app");
     expect(container.textContent).toContain("Not given");
-    expect(screen.getByRole("link", { name: "All its leads" }).getAttribute("href")).toBe(
-      `/c/acme/leads?campaign_id=${CAMPAIGN_ID}`,
-    );
+    expect(screen.getByRole("button", { name: "All its leads" })).toBeTruthy();
   });
 
   it("starts a finished campaign again from where it stopped (0.4.47)", async () => {

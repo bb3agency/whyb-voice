@@ -154,6 +154,7 @@ export function CampaignResults({
   results,
   action,
   steps,
+  onSeeLeads,
 }: {
   slug: string;
   campaignId: string;
@@ -162,6 +163,8 @@ export function CampaignResults({
   action?: ReactNode;
   /** The steps the run goes through, at the foot of the first row. */
   steps?: ReactNode;
+  /** Opens the Leads tab. */
+  onSeeLeads: () => void;
 }) {
   const { href } = useClientRealm();
   const from = useFromHere();
@@ -265,9 +268,9 @@ export function CampaignResults({
                 </p>
               )}
               <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
-                <Link href={href(`/c/${slug}/leads?campaign_id=${campaignId}`)} className={TEXT_ACTION}>
+                <button type="button" className={TEXT_ACTION} onClick={onSeeLeads}>
                   All its {nouns.leads}
-                </Link>
+                </button>
                 <Link href={href(`/c/${slug}/calls?campaign_id=${campaignId}`)} className={TEXT_ACTION}>
                   All its calls
                 </Link>

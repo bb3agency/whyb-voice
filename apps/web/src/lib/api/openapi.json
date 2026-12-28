@@ -46754,6 +46754,11 @@
             ],
             "title": "Last Outcome"
           },
+          "leads_only": {
+            "default": false,
+            "title": "Leads Only",
+            "type": "boolean"
+          },
           "search": {
             "anyOf": [
               {
@@ -47415,6 +47420,11 @@
               }
             ],
             "title": "Last Outcome"
+          },
+          "leads_only": {
+            "default": false,
+            "title": "Leads Only",
+            "type": "boolean"
           },
           "limit": {
             "default": 50,

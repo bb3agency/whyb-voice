@@ -35592,6 +35592,11 @@ export interface components {
             last_call_to?: string | null;
             /** Last Outcome */
             last_outcome?: ("call_back_booked" | "needs_you" | "answered" | "transferred" | "hung_up_early" | "missed") | null;
+            /**
+             * Leads Only
+             * @default false
+             */
+            leads_only: boolean;
             /** Search */
             search?: string | null;
             /** Status */
@@ -35780,6 +35785,11 @@ export interface components {
             last_call_to?: string | null;
             /** Last Outcome */
             last_outcome?: ("call_back_booked" | "needs_you" | "answered" | "transferred" | "hung_up_early" | "missed") | null;
+            /**
+             * Leads Only
+             * @default false
+             */
+            leads_only: boolean;
             /**
              * Limit
              * @default 50

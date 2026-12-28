@@ -110,7 +110,14 @@ function rememberedLens(initial: { campaignId?: string; status?: string; memoryK
  */
 export function useLeadsLens(
   needKey: string = "need",
-  initial: { campaignId?: string; status?: string; testCalls?: false; memoryKey?: string } = {},
+  initial: {
+    campaignId?: string;
+    status?: string;
+    testCalls?: false;
+    memoryKey?: string;
+    /** The list on a campaign's own page: its people only, whatever is cleared. */
+    ofCampaign?: string;
+  } = {},
 ) {
   // Opening a lead and pressing Back comes back to the same filters and page
   // (`lib/screenMemory`). A link that names a stage or a campaign opens on that alone.
@@ -160,7 +167,10 @@ export function useLeadsLens(
   /** Captured details the rows must match ("city contains Hyd"). */
   const [captured, setCaptured] = useState<CapturedFilter[]>(kept.captured ?? []);
   /** The leads one campaign reached, set by the link from its results (D-905). */
-  const [campaignId, setCampaignId] = useState<string | undefined>(initial.campaignId ?? kept.campaignId);
+  const [linkedCampaign, setCampaignId] = useState<string | undefined>(initial.campaignId ?? kept.campaignId);
+  const campaignId = initial.ofCampaign ?? linkedCampaign;
+  /** Only the people who became a lead, which is how a campaign's own list opens. */
+  const [leadsOnly, setLeadsOnly] = useState(initial.ofCampaign !== undefined);
   const [activeViewId, setActiveViewId] = useState<string | undefined>(kept.activeViewId);
   const [offset, setOffset] = useState(kept.offset ?? 0);
   useRememberScreen(initial.memoryKey ?? null, {
@@ -205,6 +215,7 @@ export function useLeadsLens(
     callback_open: callbackOpen,
     captured: captured.length ? captured : undefined,
     campaign_id: campaignId,
+    leads_only: leadsOnly || undefined,
     columns: chosenColumns ?? DEFAULT_LEAD_COLUMNS.map((key) => (key === "need" ? needKey : key)),
   };
 
@@ -241,6 +252,7 @@ export function useLeadsLens(
     callback_open: () => setCallbackOpen(undefined),
     captured: () => setCaptured([]),
     campaign_id: () => setCampaignId(undefined),
+    leads_only: () => setLeadsOnly(initial.ofCampaign !== undefined),
   };
   const clearFilters = () => {
     for (const clear of Object.values(clearFilter)) clear();
@@ -348,6 +360,8 @@ export function useLeadsLens(
     setFacetValues,
     chosenColumns,
     setChosenColumns,
+    leadsOnly,
+    setLeadsOnly,
     created,
     setCreated,
     lastCall,

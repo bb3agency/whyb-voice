@@ -944,6 +944,58 @@ async def test_results_count_interested_people_apart_from_everyone_called() -> N
     assert summary["hot_leads"] == 1
 
 
+async def test_a_campaigns_leads_are_its_own_and_so_is_their_file() -> None:
+    """The Leads tab: the people this campaign turned into leads, as its results count them."""
+    account = await _account()
+    campaign_id = await _campaign(account, contacts=3, status="running")
+    other_id = await _campaign(account, contacts=1, status="running")
+    for n, (status, called_by) in enumerate(
+        (
+            ("interested", campaign_id),
+            ("won", campaign_id),
+            ("contacted", campaign_id),
+            ("hot", other_id),
+        )
+    ):
+        phone = f"+91987650020{n}"
+        lead_id = await _lead(account, phone=phone, status=status)
+        call_id = await _call(account, called_by, status="completed", to=phone, duration=30)
+        async with tenant_session(account.tenant_id) as session:
+            await session.execute(
+                text("UPDATE calls SET lead_id = :l WHERE id = :c"), {"l": lead_id, "c": call_id}
+            )
+    async with tenant_session(account.tenant_id) as session:
+        slug = await session.scalar(text("SELECT slug FROM organizations"))
+    confirmed = {
+        **account.headers,
+        "X-Org-Slug": str(slug),
+        "X-Confirm-Action": f"export_leads:{slug}",
+    }
+    lens = {"campaign_id": str(campaign_id), "leads_only": True}
+    from apps.api.main import app
+
+    # The whole application: this file's own client serves the campaign routes alone.
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as client:
+        summary = (
+            await client.get(f"/v1/campaigns/{campaign_id}/results", headers=account.headers)
+        ).json()
+        found = await client.post("/v1/leads/search", headers=account.headers, json=lens)
+        everyone = await client.post(
+            "/v1/leads/search", headers=account.headers, json={"campaign_id": str(campaign_id)}
+        )
+        file = await client.post("/v1/leads/export.csv", headers=confirmed, json=lens)
+    assert found.status_code == 200, found.text
+    leads = found.json()
+    assert {item["phone_e164"] for item in leads["items"]} == {"+919876500200", "+919876500201"}
+    assert leads["total"] == summary["interested_leads"] == 2
+    assert leads["status_counts_matching_search"]["interested"] == 1
+    assert leads["status_counts_matching_search"]["contacted"] == 0
+    assert everyone.json()["total"] == summary["leads"] == 3
+    assert file.status_code == 200, file.text
+    assert "919876500200" in file.text and "919876500201" in file.text
+    assert "919876500202" not in file.text and "919876500203" not in file.text
+
+
 async def test_results_break_down_the_agents_outcomes_and_each_choice_field() -> None:
     """D-905: counts per business outcome over the answered calls, and per value of each
     enum the campaign notes over the people reached, with the gaps counted too. Only this

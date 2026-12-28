@@ -17,12 +17,12 @@ import { lookup } from "@/lib/lookup";
 
 import { openFold } from "./FoldSection";
 
-export type CampaignTab = "script" | "people" | "settings" | "checks" | "progress" | "calls" | "improve";
+export type CampaignTab = "script" | "people" | "settings" | "checks" | "progress" | "leads" | "calls" | "improve";
 
 /** A draft or scheduled campaign: get it ready. Checks is last because Start follows it. */
 export const DRAFT_TABS: readonly CampaignTab[] = ["script", "people", "settings", "checks"];
 /** A launched campaign: how it is going first, the set-up after it. */
-export const LAUNCHED_TABS: readonly CampaignTab[] = ["progress", "calls", "script", "people", "settings", "improve"];
+export const LAUNCHED_TABS: readonly CampaignTab[] = ["progress", "leads", "calls", "script", "people", "settings", "improve"];
 
 /**
  * Old `?tab=` values, so a saved link or a link from another screen still opens where its

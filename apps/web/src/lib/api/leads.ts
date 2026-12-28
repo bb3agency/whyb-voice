@@ -401,6 +401,8 @@ export interface LeadLens {
   captured?: CapturedFilter[];
   /** Leads one campaign reached: any of its calls spoke to them (D-905). */
   campaign_id?: string;
+  /** Only the people who became a lead: everybody called has a row. */
+  leads_only?: boolean;
 }
 
 export type CapturedFilter = Schemas["CapturedFieldFilterIn"];
@@ -455,6 +457,7 @@ export function lensBody(
   }
   if (lens.callback_open !== undefined) body.callback_open = lens.callback_open;
   if (lens.test_calls === false) body.test_calls = false;
+  if (lens.leads_only) body.leads_only = true;
   if (lens.captured?.length) body.captured = lens.captured;
   if (lens.columns?.length) body.columns = lens.columns.join(",");
   const f: string[] = [];
@@ -685,7 +688,7 @@ export function rereadMovedLeads(client: QueryClient, org: string, error: unknow
  * leaders in `core/spreadsheet_safety.py`.
  */
 
-export function useExportLeads(session: Session) {
+export function useExportLeads(session: Session, fileName = "leads") {
   return useMutation({
     // POST to the SAME path as the GET — one route with two request shapes, not a second
     // export — because the lens carries the search term and a search term is a phone
@@ -702,6 +705,6 @@ export function useExportLeads(session: Session) {
       );
     },
     // The byte-order mark, the IST file name and the save itself: `lib/csvDownload`.
-    onSuccess: (csv) => saveCsv(csv, "leads"),
+    onSuccess: (csv) => saveCsv(csv, fileName),
   });
 }

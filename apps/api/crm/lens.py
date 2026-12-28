@@ -27,7 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.plans import IST
 from apps.api.core.errors import ProblemError
-from apps.api.crm.lead_definition import stage_name
+from apps.api.crm.lead_definition import BECAME_LEADS_SQL, stage_name
 from apps.api.crm.note_language import in_callers_words
 from apps.api.crm.schemas import CallLensIn, CapturedFieldFilterIn, LeadLensIn
 from apps.api.db.like import contains_pattern
@@ -226,6 +226,7 @@ LEAD_ROW_FILTER_FIELDS: Final = frozenset(
         "captured",
         "campaign_id",
         "inbound_line_id",
+        "leads_only",
     }
 )
 
@@ -247,6 +248,7 @@ class LeadRowFilters:
     captured: tuple[CapturedFieldFilterIn, ...] = field(default_factory=tuple)
     campaign_id: UUID | None = None
     inbound_line_id: UUID | None = None
+    leads_only: bool = False
 
     @classmethod
     def of(cls, lens: LeadLensIn) -> LeadRowFilters:
@@ -265,6 +267,7 @@ class LeadRowFilters:
             captured=tuple(lens.captured),
             campaign_id=lens.campaign_id,
             inbound_line_id=lens.inbound_line_id,
+            leads_only=lens.leads_only,
         )
 
 
@@ -324,6 +327,8 @@ def lead_row_clauses(filters: LeadRowFilters, params: dict[str, Any]) -> list[st
             "AND c.inbound_line_id = :lens_inbound_line_id)"
         )
         params["lens_inbound_line_id"] = filters.inbound_line_id
+    if filters.leads_only:
+        out.append(f"l.id IN (SELECT bl.id FROM {BECAME_LEADS_SQL} AS bl)")
     for index, wanted in enumerate(filters.captured):
         params[f"lens_ck{index}"] = wanted.key
         if wanted.op == "equals":

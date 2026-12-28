@@ -23,10 +23,12 @@ import {
   Skeleton,
   formatCount,
 } from "@/components/ui";
+import { EmptyState } from "@/components/console/emptyState";
+import { EmptySketch } from "@/components/console/emptySketch";
 import { InfoTip } from "@/components/console/infoTip";
 import { PageTop } from "@/components/console/pageTop";
-import { FiltersButton, ListCard, PageMenu, QuickFilters, SearchButton } from "@/components/console/listTools";
-import { PageStack } from "@/components/console/panel";
+import { FiltersButton, IN_CARD, ListCard, PageMenu, QuickFilters, SearchButton } from "@/components/console/listTools";
+import { PageStack, Panel } from "@/components/console/panel";
 import { TEXT_ACTION } from "@/components/console/section";
 import { PlanCard } from "@/components/copilot/PlanCard";
 import { PipMark } from "@/components/illustration/pip";
@@ -51,6 +53,7 @@ import {
   type Lead,
   type LeadBulkResult,
   type LeadColumn,
+  type LeadLens,
   type LeadStatus,
   lensKey,
 } from "@/lib/api/leads";
@@ -58,6 +61,7 @@ import { useLeadFields } from "@/lib/api/leadFields";
 import { lookup } from "@/lib/lookup";
 import { useReadAhead } from "@/lib/readAhead";
 import { useMediaQuery } from "@/lib/useMediaQuery";
+import { useFromHere } from "@/lib/useWayBack";
 import { useStageLabel } from "@/lib/api/leadStages";
 import { say, sayCount, sayWith } from "@/lib/words/say";
 
@@ -92,6 +96,17 @@ const BringCustomers = dynamic(() => import("./BringCustomers").then((m) => m.Br
 
 type LeadsView = "table" | "desk";
 
+const NO_PARAMS = new URLSearchParams();
+
+/** The lens without what a campaign's page holds it to, which nobody set as a filter. */
+const unheld = (lens: LeadLens): LeadLens => ({ ...lens, campaign_id: undefined, leads_only: undefined });
+
+/** "Diwali offer" is `diwali-offer-leads`; letters of any script stay. */
+function fileNameOf(campaign: string): string {
+  const name = campaign.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
+  return name ? `${name}-leads` : "leads";
+}
+
 /** Before the first answer: the same two empty lists each time, or every draw would be a new table. */
 const NO_COLUMNS: LeadColumn[] = [];
 const NO_LEADS: Lead[] = [];
@@ -100,6 +115,24 @@ const NO_LEADS: Lead[] = [];
 const PHONE = "(max-width: 639px)";
 const EVERY_STAGE: ReadonlySet<string> = new Set(["", ...STATUSES]);
 const STAGES_ON_A_PHONE: ReadonlySet<string> = new Set(["", "new"]);
+
+/** The list on a campaign's own page. */
+export interface OfCampaign {
+  readonly id: string;
+  readonly name: string;
+  /** Its leads and everybody it called, as its results count them. */
+  readonly leads: number | undefined;
+  readonly called: number | undefined;
+}
+
+/** The stages a lead stands at (`crm/lead_definition.LEAD_BAND`); `lost` is one that was. */
+const LEAD_STAGES = ["interested", "hot", "won"] as const satisfies readonly LeadStatus[];
+const ITS_LEADS = "leads";
+const EVERYONE = "everyone";
+const ITS_CHOICES: ReadonlySet<string> = new Set([ITS_LEADS, ...LEAD_STAGES, EVERYONE]);
+const ITS_CHOICES_ON_A_PHONE: ReadonlySet<string> = new Set([ITS_LEADS]);
+/** What its table shows of the columns every lead has; what the campaign notes follows them. */
+const ITS_COLUMNS: ReadonlySet<string> = new Set(["name", "phone", "status", "last_call"]);
 
 /** Which view this browser last chose, per account. Storage can be absent or refuse. */
 function viewKey(org: string): string {
@@ -144,8 +177,11 @@ function keepView(org: string, view: LeadsView): void {
  * Numbers render in full (D-436), never in a URL: search is a POST body (`LeadLensIn`).
  * The CSV export stays behind `calls:read_raw` with an audit row, because taking the whole
  * list is a different act from reading one row.
+ *
+ * `campaign`: the same list on a campaign's page, held to that campaign. It opens on the people who
+ * became leads, as a table of what the campaign notes, with the CSV as a button.
  */
-export function LeadsScreen() {
+export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
   const stageLabel = useStageLabel();
   // `href` carries the D-22 operator marker forward on the links to each lead.
   const { session, href } = useClientRealm();
@@ -153,28 +189,38 @@ export function LeadsScreen() {
   const leadFields = useLeadFields(session);
   const needKey = leadFields.data?.need_key ?? "need";
   // A campaign's results link here with `?campaign_id=` to show the leads it reached.
-  const params = useSearchParams();
+  const address = useSearchParams();
+  // On a campaign's page the address is the campaign's, not this list's.
+  const params = campaign ? NO_PARAMS : address;
+  const from = useFromHere();
   const f = useLeadsLens(needKey, {
+    ofCampaign: campaign?.id,
     campaignId: params.get("campaign_id") || undefined,
     status: params.get("status") || undefined,
     // As the call log's links spell it: the people behind a count that leaves test calls out.
     testCalls: params.get("test_calls") === "false" ? false : undefined,
-    memoryKey: `${session.orgSlug}:leads`,
+    memoryKey: campaign ? undefined : `${session.orgSlug}:leads`,
   });
   // Table first on every render the server makes; the remembered view arrives after mount,
   // so the first paint never disagrees with the server's HTML.
   const [view, setView] = useState<LeadsView>("table");
   // A link to one stage, or to tick people for a Follow-up, is about the table: the desk shows every
   // stage and has nothing to tick.
-  const [forTable] = useState(() => params.has(START_FOLLOW_UP_PARAM) || Boolean(params.get("status")));
+  const [forTable] = useState(() => campaign !== undefined || params.has(START_FOLLOW_UP_PARAM) || Boolean(params.get("status")));
   useEffect(() => {
     if (!forTable) setView(readView(session.orgSlug));
   }, [forTable, session.orgSlug]);
   const [deskStage, setDeskStage] = useState<LeadStatus>("new");
   /** The rows on screen. On the desk the stages are the columns, so the table's stage narrows
       nothing there: neither the count, nor the export. */
-  const lens = view === "desk" ? { ...f.lens, status: undefined } : f.lens;
-  const filtered = anyFilterInForce(lens);
+  const lens =
+    view === "desk"
+      ? { ...f.lens, status: undefined }
+      : campaign && f.chosenColumns === undefined
+        ? { ...f.lens, columns: undefined }
+        : f.lens;
+  // What a campaign's list is held to is not a filter somebody set.
+  const filtered = anyFilterInForce(campaign ? unheld(lens) : lens);
   const chooseView = (next: LeadsView) => {
     // A phone's desk is one stage at a time, so it opens on the stage being read.
     const stage = STATUSES.find((each) => each === f.status);
@@ -186,7 +232,7 @@ export function LeadsScreen() {
   const leads = useLeadsUnderLens(session, lens, { limit: PAGE_SIZE, offset: f.offset || undefined });
   const facets = useLeadFacets(session, lens);
   const savedViews = useSavedViews(session);
-  const exportLeads = useExportLeads(session);
+  const exportLeads = useExportLeads(session, campaign ? fileNameOf(campaign.name) : undefined);
   const nouns = useLeadNouns();
   // Pressed in a menu, which has closed by the time the file is ready: a toast says it arrived.
   const exporting = useActionFeedback(exportLeads, {
@@ -276,7 +322,12 @@ export function LeadsScreen() {
   if (answer && (shown.offset !== offset || lensKey(shown.lens) !== lensKey(lens))) setShown({ lens, offset });
 
   /** The SERVER's resolved columns — what the CSV header is built from — not our request. */
-  const columns = leads.data?.columns ?? NO_COLUMNS;
+  const sent = leads.data?.columns ?? NO_COLUMNS;
+  const itsOwn = campaign !== undefined && f.chosenColumns === undefined;
+  const columns = useMemo(
+    () => (itsOwn ? sent.filter((column) => column.kind !== "fixed" || ITS_COLUMNS.has(column.key)) : sent),
+    [itsOwn, sent],
+  );
   const items = leads.data?.items ?? NO_LEADS;
 
   /**
@@ -329,6 +380,7 @@ export function LeadsScreen() {
   });
 
   useLeadsCopilotSurface({
+    declared: campaign === undefined,
     status: lens.status,
     setStatus: (next) => {
       // Asked for one stage: the desk has no such view of itself.
@@ -350,11 +402,12 @@ export function LeadsScreen() {
   });
 
   /** No columns chosen: a line each. */
-  const oneLine = f.chosenColumns === undefined;
+  const oneLine = f.chosenColumns === undefined && campaign === undefined;
   const readAhead = useReadAhead(usePrefetchLead(session));
+  const backHere = useCallback((path: string) => from(href(path)), [from, href]);
   const kit = useLeadRowKit({
     session,
-    href,
+    href: campaign ? backHere : href,
     items,
     columns,
     rows,
@@ -444,7 +497,8 @@ export function LeadsScreen() {
   const panelId = useId();
 
   /** The server said this account has nobody yet, filters or not: there is nothing to narrow. */
-  const nobodyYet = total === 0 && !filtered && !f.askTerm;
+  const none = total === 0 && !filtered && !f.askTerm;
+  const nobodyYet = none && campaign === undefined;
   const desk = view === "desk" && !nobodyYet;
   const needLabel = leads.data?.available_columns.find((column) => column.key === needKey)?.label ?? null;
 
@@ -452,8 +506,9 @@ export function LeadsScreen() {
   const calls = f.callFilters(capturedFieldsOf(leads.data));
   const labelOf = (options: readonly { value: string; label: string }[], value: string) =>
     options.find((each) => each.value === value)?.label ?? value;
+  const narrowedBeyondStage = campaign !== undefined && narrowedBeyondStatus(unheld(lens));
   const active: ActiveFilter[] = [
-    ...(f.campaignId ? [{ id: "campaign", label: say("One campaign's {leads}", { leads: nouns.leads }), onRemove: () => f.setCampaignId(undefined) }] : []),
+    ...(f.campaignId && !campaign ? [{ id: "campaign", label: say("One campaign's {leads}", { leads: nouns.leads }), onRemove: () => f.setCampaignId(undefined) }] : []),
     ...(f.assignedTo ? [{ id: "mine", label: say("Assigned to me"), onRemove: () => f.setAssignedTo(undefined) }] : []),
     ...(f.created ? [{ id: "created", label: say("Came in {start}", { start: formatDateRange(f.created.start, f.created.end) }), onRemove: () => f.setCreated(null) }] : []),
     ...(f.lastCall ? [{ id: "last-call", label: say("Last called {start}", { start: formatDateRange(f.lastCall.start, f.lastCall.end) }), onRemove: () => f.setLastCall(null) }] : []),
@@ -526,7 +581,7 @@ export function LeadsScreen() {
     </>
   );
   /** Nothing stands between the tabs and the list, so from `xl` this shares the tabs' line. */
-  const besideTabs = !exportAccess.reason && !mayEditLead.reason && unavailable === null;
+  const besideTabs = campaign === undefined && !exportAccess.reason && !mayEditLead.reason && unavailable === null;
 
   const more: MenuItem[] = [
     ...(mayEditLead.allowed
@@ -555,7 +610,7 @@ export function LeadsScreen() {
       // promises. The item is disabled then, so this is the belt.
       // With the search as typed: the list follows it a moment later, and a press in that
       // moment took everybody.
-      onSelect: () => exporting.run({ ...lens, search: f.search.trim() || undefined, ask: undefined }),
+      onSelect: () => exportFile(),
     },
     ...(desk
       ? []
@@ -580,6 +635,10 @@ export function LeadsScreen() {
     },
   ];
 
+  const exportFile = () => exporting.run({ ...lens, search: f.search.trim() || undefined, ask: undefined });
+  const ON_THE_LISTS_PAGE: ReadonlySet<string> = new Set(["add", "bring", "export", "view"]);
+  const itsMenu = more.filter((item) => !ON_THE_LISTS_PAGE.has(item.id));
+
   /** Everybody the other filters leave: each person is at one stage. Unknown if the server left a stage out. */
   const everyone = STATUSES.reduce<number | undefined>((sum, stage) => {
     const count = leads.data ? stageCount(stage) : undefined;
@@ -595,12 +654,26 @@ export function LeadsScreen() {
     })),
   ];
 
+  /** A campaign's two totals are its results' own, so they are left off once a filter narrows the rows. */
+  const itsCount = (n: number | undefined) => (n === undefined || narrowedBeyondStage ? undefined : formatCount(n));
+  const itsChoices = campaign
+    ? [
+        { value: ITS_LEADS, label: nouns.Leads, count: itsCount(campaign.leads) },
+        ...LEAD_STAGES.map((s) => ({ value: s, label: stageLabel(s), count: leads.data ? formatCount(stageCount(s)) : undefined })),
+        { value: EVERYONE, label: "Everyone called", count: itsCount(campaign.called) },
+      ]
+    : [];
+  const chooseIts = (next: string) => {
+    f.setStatus(LEAD_STAGES.find((stage) => stage === next));
+    f.setLeadsOnly(next !== EVERYONE);
+  };
+
   return (
     <PageStack>
-      <CampaignTop list />
+      {campaign ? null : <CampaignTop list />}
       <AddLead open={adding} onClose={() => setAdding(false)} />
       {bringing ? <BringCustomers open onClose={() => setBringing(false)} /> : null}
-      <PageTop
+      {campaign ? null : <PageTop
         actions={nobodyYet || (leads.error && !leads.data) ? undefined : (
           <>
             <button
@@ -620,7 +693,7 @@ export function LeadsScreen() {
             <PageMenu label={say("More for your {leads}", { leads: nouns.leads })} busy={exporting.status === "pending"} items={more} />
           </>
         )}
-      />
+      />}
       <div className="space-y-2 empty:hidden">
         <RestrictionNote reason={exportAccess.reason} />
         <RestrictionNote reason={mayEditLead.reason} />
@@ -634,6 +707,21 @@ export function LeadsScreen() {
           }`}
         >
           {whoRings}
+          {campaign ? (
+            <span className="flex items-center gap-2 max-sm:ml-auto">
+              <button
+                type="button"
+                className={`${SECONDARY_BUTTON} min-h-9`}
+                disabled={!mayExport || Boolean(f.askTerm) || exporting.status === "pending" || !total}
+                title={exportRefused ?? undefined}
+                onClick={exportFile}
+              >
+                <Download aria-hidden className="h-4 w-4" />
+                {exporting.status === "pending" ? "Preparing…" : "Download CSV"}
+              </button>
+              <PageMenu label={say("More for your {leads}", { leads: nouns.leads })} busy={false} items={itsMenu} />
+            </span>
+          ) : null}
         </div>
         <ListCard>
           {nobodyYet ? null : (
@@ -654,10 +742,11 @@ export function LeadsScreen() {
                   <QuickFilters
                     label={desk ? say("Stage to show") : say("Filter by stage")}
                     moreLabel={say("More stages")}
-                    options={stages}
-                    inSight={phone ? STAGES_ON_A_PHONE : EVERY_STAGE}
-                    value={desk ? deskStage : (f.status ?? "")}
+                    options={campaign ? itsChoices : stages}
+                    inSight={campaign ? (phone ? ITS_CHOICES_ON_A_PHONE : ITS_CHOICES) : phone ? STAGES_ON_A_PHONE : EVERY_STAGE}
+                    value={campaign ? (f.status ?? (f.leadsOnly ? ITS_LEADS : EVERYONE)) : desk ? deskStage : (f.status ?? "")}
                     onValueChange={(next) => {
+                      if (campaign) return chooseIts(next);
                       const stage = STATUSES.find((each) => each === next);
                       if (!desk) f.setStatus(stage);
                       else if (stage) setDeskStage(stage);
@@ -815,7 +904,22 @@ export function LeadsScreen() {
               aria-busy={leads.isPlaceholderData || undefined}
               className={`scroll-mt-4 border-t border-line outline-none transition-opacity ${leads.isPlaceholderData ? "opacity-50" : ""}`}
             >
-            <LeadTable
+            {campaign && none ? (
+              <Panel className={IN_CARD}>
+              <EmptyState
+                illustration={<EmptySketch kind="leads" />}
+                message={f.leadsOnly ? `No ${nouns.leads} from this campaign yet.` : "It has called nobody yet."}
+                hint={f.leadsOnly ? "Anyone who shows interest on a call appears here." : undefined}
+                action={
+                  f.leadsOnly && campaign.called ? (
+                    <button type="button" className={SECONDARY_BUTTON} onClick={() => f.setLeadsOnly(false)}>
+                      See everyone it called
+                    </button>
+                  ) : undefined
+                }
+              />
+              </Panel>
+            ) : <LeadTable
               kit={kit}
               choosing={choosing}
               oneLine={oneLine}
@@ -826,7 +930,7 @@ export function LeadsScreen() {
                   ? `Sorted within this page's ${formatCount(items.length)} leads.`
                   : undefined
               }
-            />
+            />}
             </div>
           )}
           {/* Under the rows and held at the foot of the screen, so ticking somebody moves no row. */}
@@ -961,7 +1065,7 @@ export function LeadsScreen() {
               items={items}
               offset={shown.offset}
               page={f.offset}
-              lens={shown.lens}
+              lens={campaign ? unheld(shown.lens) : shown.lens}
               onOffsetChange={(next) => {
                 f.setOffset(next);
                 rowsTop.current?.scrollIntoView?.({ block: "start" });

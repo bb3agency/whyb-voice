@@ -21,6 +21,7 @@ import { PAGE_SIZE } from "./leadsTable";
  * registration the live one), so this hook is called once, by the screen.
  */
 export function useLeadsCopilotSurface({
+  declared,
   status,
   setStatus,
   search,
@@ -36,6 +37,8 @@ export function useLeadsCopilotSurface({
   readOnly,
   activeViewId,
 }: {
+  /** False on a campaign's page, which declares itself. */
+  declared: boolean;
   status: string | undefined;
   setStatus: (value: string | undefined) => void;
   search: string;
@@ -75,7 +78,7 @@ export function useLeadsCopilotSurface({
    * off a real call and can be anything a caller said; the keys are the client's own
    * schema, which is already the vocabulary the extraction screen sends.
    */
-  useCopilotSurface({
+  useCopilotSurface(!declared ? null : {
     route: "/c/{slug}/leads",
     title: "Leads",
     realm: "client",

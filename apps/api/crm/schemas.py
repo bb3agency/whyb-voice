@@ -984,6 +984,8 @@ class LeadLensIn(Strict):
     #: Leads one inbound line spoke to: any of its calls reached them (D-1006), so "call
     #: them again" from one line's missed calls acts on that line's callers only.
     inbound_line_id: UUID | None = None
+    #: Only the people who became a lead (`crm/lead_definition`): everybody called has a row.
+    leads_only: bool = False
 
 
 class LeadSearchIn(LeadLensIn):

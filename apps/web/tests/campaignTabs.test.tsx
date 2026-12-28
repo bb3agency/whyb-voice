@@ -68,7 +68,7 @@ describe("the campaign page's tabs", () => {
   it("gives a launched campaign Progress first and Improve last, with no Checks", async () => {
     await renderClientPage(campaignPage(), routes(progressFixture(LAUNCHED)));
     await screen.findByRole("tab", { name: "Progress" });
-    expect(tabNames()).toEqual(["Progress", "Calls", "Script", "People", "Settings", "Improve"]);
+    expect(tabNames()).toEqual(["Progress", "Leads", "Calls", "Script", "People", "Settings", "Improve"]);
     expect(selected()).toBe("Progress");
   });
 

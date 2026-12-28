@@ -544,6 +544,7 @@ describe("the derivation is exhaustive over the lens, not over the filters we re
         "assigned_to",
         "callback_open",
         "campaign_id",
+        "leads_only",
         "captured",
         "created_from",
         "created_to",

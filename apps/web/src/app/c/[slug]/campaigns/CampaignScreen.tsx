@@ -34,6 +34,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { usePhoneServiceDown } from "@/lib/api/phoneService";
 import { placeOf } from "@/lib/places";
 import { useClientRealm } from "@/lib/api/session";
+import { useLeadNouns } from "@/lib/businessCapabilities";
 
 import { AnswersOnlyNotice } from "../CallingOutNotice";
 import { RecordLoading } from "../ClientPageTop";
@@ -89,6 +90,7 @@ const CampaignDays = dynamic(() => import("./CampaignTimeline").then((m) => m.Ca
   loading: panelLoading,
 });
 const CampaignCalls = dynamic(() => import("./CampaignCalls").then((m) => m.CampaignCalls), { loading: panelLoading });
+const CampaignLeads = dynamic(() => import("./CampaignLeads").then((m) => m.CampaignLeads), { loading: panelLoading });
 const CampaignQuestions = dynamic(() => import("./CampaignQuestions").then((m) => m.CampaignQuestions), {
   loading: panelLoading,
 });
@@ -98,7 +100,12 @@ const SET_UP_TABS: readonly CampaignTab[] = ["script", "people", "settings", "ch
 /** The open tab is lit in the campaigns' own colour, as the menu's row is (`data-place` round the tabs). */
 const TAB_ACCENT = "bg-(--place-tint) text-ink";
 
-function tabLabel(tab: CampaignTab, checksLeft: number | null, questions: number | null): string {
+function tabLabel(
+  tab: CampaignTab,
+  checksLeft: number | null,
+  questions: number | null,
+  leads: { name: string; count: number | undefined },
+): string {
   switch (tab) {
     case "script":
       return "Script";
@@ -110,6 +117,8 @@ function tabLabel(tab: CampaignTab, checksLeft: number | null, questions: number
       return checksLeft ? `Checks ${formatCount(checksLeft)}` : "Checks";
     case "progress":
       return "Progress";
+    case "leads":
+      return leads.count ? `${leads.name} ${formatCount(leads.count)}` : leads.name;
     case "calls":
       return "Calls";
     case "improve":
@@ -125,7 +134,7 @@ function tabLabel(tab: CampaignTab, checksLeft: number | null, questions: number
  *   **People**, **Settings** (when it calls, alerts, the rest), **Checks** (the compliance
  *   gate). Start campaign sits in the page header, so it is in reach on every tab.
  * - Launched: **Progress** first, because how it is going is what an owner comes back for,
- *   then **Calls**, the same set-up tabs, and **Improve** (questions to answer first).
+ *   then **Leads** (who it won, and their CSV), **Calls**, the same set-up tabs, and **Improve** (questions to answer first).
  *
  * Why it is not calling, when it is not, sits above the tabs: a pause or a refusal is the
  * first thing the owner must act on. Every figure is the server's or is not shown.
@@ -182,6 +191,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
   const status = data?.status ?? null;
   const launched = status !== null && !["draft", "scheduled"].includes(status);
   const live = status === "running" || status === "paused";
+  const nouns = useLeadNouns();
   const results = useCampaignResults(session, campaignId, live, launched);
   // The Improve tab counts them; a draft has no Improve tab, so it asks for none.
   const questions = useCampaignQuestions(session, campaignId, launched);
@@ -467,6 +477,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
             slug={slug}
             campaignId={campaignId}
             results={results}
+            onSeeLeads={() => selectTab("leads")}
             steps={<RunSteps progress={data} />}
             action={
               <AskAssistant
@@ -482,6 +493,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
         </AfterCutShort>
       </FoldGroup>
     ),
+    leads: () => <CampaignLeads id={campaignId} name={data.name} results={results.data} />,
     // The calls and their recordings; who was called, person by person, is on People.
     calls: () => (
       <FoldGroup rows>
@@ -520,7 +532,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
 
   const items: TabItem[] = shownTabs.map((tab) => ({
     value: tab,
-    label: tabLabel(tab, launched ? null : checksLeft, questions.data?.length ?? null),
+    label: tabLabel(tab, launched ? null : checksLeft, questions.data?.length ?? null, { name: nouns.Leads, count: results.data?.interested_leads }),
     accent: TAB_ACCENT,
   }));
 
