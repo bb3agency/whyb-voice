@@ -340,18 +340,26 @@ def _won_by_rule(cases: Sequence[Case], heals: Sequence[FleetHeal]) -> Proposal 
 
 def _not_offered(case: Case) -> frozenset[str]:
     """The rules a person is not offered for a case: taken out before, or tried and no better."""
-    return case.taken_out | speech_heal.failed_rules(case.tries)
+    no_better = {h.rule for h in case.tries if h.rule and _replayed(h) and not _helped(h)}
+    return case.taken_out | speech_heal.failed_rules(case.tries) | no_better
+
+
+def _replayed(heal: FleetHeal) -> bool:
+    return measured([heal])[1].replies > 0
+
+
+def _helped(heal: FleetHeal) -> bool:
+    before, after = measured([heal])
+    return after.share < before.share
 
 
 def best_try(case: Case) -> FleetHeal | None:
     """The try of a case that left the mistake least often on its replay, less the rules callers
-    heard it after: a person is not offered one that already failed."""
+    heard it after and the ones whose replay showed the mistake as often with them: a person is
+    not offered one that already failed. The second is read from the replay itself, because a rule
+    built from the agent's own words comes here without its text."""
     failed = _not_offered(case)
-    tried = [
-        h
-        for h in case.tries
-        if (h.proof or {}).get("after", {}).get("replies") and h.rule not in failed
-    ]
+    tried = [h for h in case.tries if _replayed(h) and h.rule not in failed and _helped(h)]
     if not tried:
         return None
     return min(tried, key=lambda h: measured([h])[1].share)
