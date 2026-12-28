@@ -1,33 +1,35 @@
 {
-  "_owner": "Founder-owned spoken lines for the home page's example calls, one for each kind of business, in the order they play (D-1314). Edit the te lines here; code never hand-writes them. `heard` marks the words, counted from 0, that put a detail on the lead; move it with the words.",
+  "_owner": "Founder-owned spoken lines for the home page's example calls, one for each kind of business, in the order they play, in the languages an agent speaks (D-1314). Edit the lines here; code never hand-writes them. `heard` marks the words, counted from 0, that put a detail on the lead; move it with the words.",
   "calls": [
     {
       "trade": "Clinic",
       "example": "clinic",
-      "label": "Example: a caller asks a clinic in Telugu for the doctor's time tomorrow. The AI agent offers 10:30 in the morning and takes the name, and a new lead is saved.",
+      "label": "Example: a caller asks a clinic in Hindi if the doctor is in tomorrow. The AI agent says yes, from 10 in the morning, the caller goes on in English and takes 11, and a new lead is saved.",
       "turns": [
         {
           "who": "Agent",
-          "te": "నమస్కారం. నేను AI అసిస్టెంట్‌ని, ఈ కాల్ రికార్డ్ చేయబడుతోంది. మీకు ఎలా సహాయం చేయగలను?",
-          "en": "Namaskaram. I am an AI assistant, and this call is recorded. How can I help?"
+          "lang": "hi",
+          "says": "नमस्ते। मैं एक AI असिस्टेंट हूँ, और यह कॉल रिकॉर्ड की जा रही है। मैं आपकी क्या मदद कर सकती हूँ?",
+          "en": "Namaste. I am an AI assistant, and this call is being recorded. How can I help you?"
         },
         {
           "who": "Caller",
-          "te": "డాక్టర్ గారి అపాయింట్‌మెంట్ రేపు దొరుకుతుందా?",
-          "en": "Can I get an appointment with the doctor tomorrow?",
+          "lang": "hi",
+          "says": "क्या कल डॉक्टर उपलब्ध हैं?",
+          "en": "Is the doctor in tomorrow?",
           "heard": [{ "from": 2, "to": 2, "value": "Doctor visit" }]
         },
         {
           "who": "Agent",
-          "te": "రేపు ఉదయం 10:30కి ఖాళీ ఉంది. మీ పేరు చెప్తారా?",
-          "en": "Tomorrow at 10:30 in the morning is free. May I have your name?",
-          "heard": [{ "from": 0, "to": 2, "value": "Tue 10:30" }]
+          "lang": "hi",
+          "says": "जी हाँ, सुबह दस बजे से।",
+          "en": "Yes, from 10 am."
         },
         {
           "who": "Caller",
-          "te": "నా పేరు లక్ష్మి.",
-          "en": "My name is Lakshmi.",
-          "heard": [{ "from": 2, "to": 2, "value": "Lakshmi" }]
+          "lang": "en",
+          "says": "Great, I will come at 11 am. I am Neha.",
+          "heard": [{ "from": 5, "to": 6, "value": "11 am" }, { "from": 9, "to": 9, "value": "Neha" }]
         }
       ]
     },
@@ -38,24 +40,28 @@
       "turns": [
         {
           "who": "Agent",
-          "te": "నమస్కారం. నేను AI అసిస్టెంట్‌ని, ఈ కాల్ రికార్డ్ చేయబడుతోంది. మీకు ఎలా సహాయం చేయగలను?",
+          "lang": "te",
+          "says": "నమస్కారం. నేను AI అసిస్టెంట్‌ని, ఈ కాల్ రికార్డ్ చేయబడుతోంది. మీకు ఎలా సహాయం చేయగలను?",
           "en": "Namaskaram. I am an AI assistant, and this call is recorded. How can I help?"
         },
         {
           "who": "Caller",
-          "te": "కొంపల్లిలో 2BHK ఫ్లాట్ ఉందా?",
+          "lang": "te",
+          "says": "కొంపల్లిలో 2BHK ఫ్లాట్ ఉందా?",
           "en": "Do you have a 2BHK flat in Kompally?",
           "heard": [{ "from": 1, "to": 2, "value": "2BHK flat" }]
         },
         {
           "who": "Agent",
-          "te": "ఉంది. ఆదివారం ఉదయం చూడటానికి వస్తారా?",
+          "lang": "te",
+          "says": "ఉంది. ఆదివారం ఉదయం చూడటానికి వస్తారా?",
           "en": "We do. Will you come to see it on Sunday morning?",
           "heard": [{ "from": 1, "to": 2, "value": "Sunday" }]
         },
         {
           "who": "Caller",
-          "te": "వస్తాను. నా పేరు ప్రవీణ్.",
+          "lang": "te",
+          "says": "వస్తాను. నా పేరు ప్రవీణ్.",
           "en": "I will. My name is Praveen.",
           "heard": [{ "from": 3, "to": 3, "value": "Praveen" }]
         }
@@ -64,59 +70,63 @@
     {
       "trade": "Restaurant",
       "example": "restaurant",
-      "label": "Example: a caller asks a restaurant in Telugu for a table for six tonight. The AI agent notes it for 8 o'clock and takes the name, and a new lead is saved.",
+      "label": "Example: a caller asks a restaurant in English for a table for six tonight. The AI agent notes it for 8 o'clock and takes the name, and a new lead is saved.",
       "turns": [
         {
           "who": "Agent",
-          "te": "నమస్కారం. నేను AI అసిస్టెంట్‌ని, ఈ కాల్ రికార్డ్ చేయబడుతోంది. మీకు ఎలా సహాయం చేయగలను?",
-          "en": "Namaskaram. I am an AI assistant, and this call is recorded. How can I help?"
+          "lang": "en",
+          "says": "Hello. I am an AI assistant, and this call is recorded. How can I help?"
         },
         {
           "who": "Caller",
-          "te": "ఈ రోజు రాత్రి 8 గంటలకు ఆరుగురికి టేబుల్ కావాలి.",
-          "en": "I want a table for six at 8 tonight.",
-          "heard": [{ "from": 5, "to": 5, "value": "Table for 6" }]
+          "lang": "en",
+          "says": "I need a table for six at 8 tonight.",
+          "heard": [{ "from": 3, "to": 5, "value": "Table for 6" }]
         },
         {
           "who": "Agent",
-          "te": "సరే, రాత్రి 8 గంటలకు నోట్ చేసుకున్నాను. ఎవరి పేరు మీద?",
-          "en": "Sure, I have noted it for 8 at night. In whose name?",
-          "heard": [{ "from": 1, "to": 3, "value": "8 PM" }]
+          "lang": "en",
+          "says": "Sure, I have noted 8 pm. What name shall I put?",
+          "heard": [{ "from": 4, "to": 5, "value": "8 PM" }]
         },
         {
           "who": "Caller",
-          "te": "హరీష్.",
-          "en": "Harish.",
-          "heard": [{ "from": 0, "to": 0, "value": "Harish" }]
+          "lang": "en",
+          "says": "Arjun Mehta.",
+          "heard": [{ "from": 0, "to": 1, "value": "Arjun Mehta" }]
         }
       ]
     },
     {
       "trade": "Coaching",
       "example": "coaching centre",
-      "label": "Example: a caller asks a coaching centre in Telugu about its EAMCET batch and fees. The AI agent offers a demo class and the caller chooses Saturday morning, and a new lead is saved.",
+      "label": "Example: a parent asks a coaching centre in Hindi about NEET for their son. The AI agent offers a demo class on Friday, the parent says yes, and a new lead is saved.",
       "turns": [
         {
           "who": "Agent",
-          "te": "నమస్కారం. నేను AI అసిస్టెంట్‌ని, ఈ కాల్ రికార్డ్ చేయబడుతోంది. మీకు ఎలా సహాయం చేయగలను?",
-          "en": "Namaskaram. I am an AI assistant, and this call is recorded. How can I help?"
+          "lang": "hi",
+          "says": "नमस्ते। मैं एक AI असिस्टेंट हूँ, और यह कॉल रिकॉर्ड की जा रही है। मैं आपकी क्या मदद कर सकती हूँ?",
+          "en": "Namaste. I am an AI assistant, and this call is being recorded. How can I help you?"
         },
         {
           "who": "Caller",
-          "te": "EAMCET లాంగ్ టర్మ్ బ్యాచ్ ఉందా? ఫీజు ఎంత?",
-          "en": "Do you have an EAMCET long-term batch? What are the fees?",
-          "heard": [{ "from": 0, "to": 2, "value": "EAMCET" }]
+          "lang": "hi",
+          "says": "मेरा बेटा NEET दोबारा देना चाहता है। उसने इस साल 12वीं पास की है।",
+          "en": "My son wants to sit NEET again. He finished Class 12 this year.",
+          "heard": [{ "from": 2, "to": 3, "value": "NEET repeater" }]
         },
         {
           "who": "Agent",
-          "te": "ఉంది. ఫీజు వివరాలు కౌన్సెలర్ చెబుతారు — ముందుగా డెమో క్లాస్ నోట్ చేసుకోనా?",
-          "en": "We do. The counsellor will go through the fees — shall I note a demo class first?"
+          "lang": "hi",
+          "says": "हमारा रिपीटर बैच है। क्या वह शुक्रवार को एक डेमो क्लास में बैठना चाहेगा?",
+          "en": "We have a repeater batch. Would he like to sit in a demo class on Friday?",
+          "heard": [{ "from": 6, "to": 9, "value": "Demo on Friday" }]
         },
         {
           "who": "Caller",
-          "te": "అవును. శనివారం ఉదయం. నా పేరు కావ్య.",
-          "en": "Yes. Saturday morning. My name is Kavya.",
-          "heard": [{ "from": 5, "to": 5, "value": "Kavya" }]
+          "lang": "hi",
+          "says": "हाँ। फ़ीस कितनी है?",
+          "en": "Yes. What is the fee?"
         }
       ]
     }

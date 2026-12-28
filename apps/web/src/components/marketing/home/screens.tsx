@@ -20,7 +20,7 @@ const SCREENS: readonly { name: string; short: string; words: string; file: stri
   {
     name: "Transcript and recording",
     short: "Transcript",
-    words: "Read it in Telugu or English, or listen to the call.",
+    words: "Read it as it was said or in English, or listen to the call.",
     file: "call",
     alt: "One call opened: the Telugu conversation, a button to listen, and a summary of what the caller asked for.",
   },
@@ -35,7 +35,7 @@ const SCREENS: readonly { name: string; short: string; words: string; file: stri
 
 /** The day they were taken, in their address: a browser keeps a picture for hours, and would show the
  *  screens as they were. Change it with the pictures. */
-const TAKEN = "2026-12-27";
+const TAKEN = "2026-12-28";
 
 export function Screens() {
   const [chosen, setChosen] = useState(0);

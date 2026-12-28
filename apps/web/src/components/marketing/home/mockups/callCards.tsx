@@ -19,10 +19,7 @@ import { Avatar, StatusPill, type LeadStatus } from "./kit";
  * Speakers are labelled "Agent" and "Caller", as the console's transcript labels them.
  */
 
-/** A run of words, counted from 0 and both ends included, that puts a detail on the lead. */
-export type Heard = { from: number; to: number; value: string };
-
-export type CallTurn = { who: "Agent" | "Caller"; te: string; en: string; heard?: readonly Heard[] };
+export type CallTurn = { who: "Agent" | "Caller"; te: string; en: string };
 
 export const CALL_TURNS: readonly CallTurn[] = demoCall.turns as readonly CallTurn[];
 
@@ -44,12 +41,12 @@ export type SampleLead = {
 };
 
 export const SAMPLE_LEADS: readonly SampleLead[] = [
-  { name: "Lakshmi Reddy", status: "new", reason: "Fever since yesterday", slot: "Tue, 10:30 am", source: "Call", when: "just now" },
-  { name: "Sai Charan", status: "hot", reason: "Tooth pain", slot: "Today, 6 pm", source: "Call", when: "12 min ago" },
-  { name: "Harshitha K", status: "interested", reason: "Skin check", slot: "Sat morning", source: "Campaign", when: "1 hr ago" },
-  { name: "Manoj Kumar", status: "contacted", reason: "Back pain", slot: "Wed evening", source: "Call", when: "3 hr ago" },
-  { name: "Anitha Naidu", status: "won", reason: "Full body check-up", slot: "Mon, 9 am", source: "Campaign", when: "Yesterday" },
-  { name: "Imran Shaik", status: "lost", reason: "Eye test", slot: "—", source: "Call", when: "Yesterday" },
+  { name: "Neha Gupta", status: "new", reason: "Fever since yesterday", slot: "Tue, 10:30 am", source: "Call", when: "just now" },
+  { name: "Arjun Mehta", status: "hot", reason: "Tooth pain", slot: "Today, 6 pm", source: "Call", when: "12 min ago" },
+  { name: "Harshitha Reddy", status: "interested", reason: "Skin check", slot: "Sat morning", source: "Campaign", when: "1 hr ago" },
+  { name: "Rohit Singh", status: "contacted", reason: "Back pain", slot: "Wed evening", source: "Call", when: "3 hr ago" },
+  { name: "Simran Kaur", status: "won", reason: "Full body check-up", slot: "Mon, 9 am", source: "Campaign", when: "Yesterday" },
+  { name: "Imran Khan", status: "lost", reason: "Eye test", slot: "—", source: "Call", when: "Yesterday" },
 ];
 
 export function SampleLeadRow({

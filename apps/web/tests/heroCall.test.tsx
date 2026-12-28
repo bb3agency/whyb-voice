@@ -1,7 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { CallTurn } from "@/components/marketing/home/mockups/callCards";
 import { beatAt, callClock, layOut, wordsOf } from "@/components/marketing/home/mockups/callTimeline";
 import { HeroCall } from "@/components/marketing/home/mockups/heroCall";
 import heroCalls from "@/components/marketing/home/mockups/heroCalls.json";
@@ -9,16 +8,17 @@ import heroCalls from "@/components/marketing/home/mockups/heroCalls.json";
 const reader = vi.hoisted(() => ({ reduced: false }));
 vi.mock("@/components/marketing/motion", () => ({ useMotion: () => reader }));
 
-const CALLS = heroCalls.calls.map((call) => ({ ...call, turns: call.turns as readonly CallTurn[], time: layOut(call.turns as readonly CallTurn[]) }));
+type Turn = { who: "Agent" | "Caller"; lang: string; says: string; heard?: readonly { from: number; to: number; value: string }[] };
+const CALLS = heroCalls.calls.map((call) => ({ ...call, turns: call.turns as readonly Turn[], time: layOut(call.turns as readonly Turn[]) }));
 const [FIRST, SECOND] = [CALLS[0]!, CALLS[1]!];
-const detailsOf = ({ turns }: { turns: readonly CallTurn[] }) => turns.flatMap(({ heard = [] }) => heard.map(({ value }) => value)).join(", ");
+const detailsOf = ({ turns }: { turns: readonly Turn[] }) => turns.flatMap(({ heard = [] }) => heard.map(({ value }) => value)).join(", ");
 
 describe.each(CALLS)("the timeline of the $example's call", ({ turns: CALL_TURNS, time: CALL }) => {
   it("says every word once, in order, inside the call", () => {
-    const words = CALL_TURNS.map(({ te }) => wordsOf(te));
+    const words = CALL_TURNS.map(({ says }) => wordsOf(says));
     const spoken = CALL.beats.filter(({ phase, words: n }) => phase === "live" && n > 0);
     expect(spoken.map(({ turn, words: n }) => words[turn]![n - 1])).toEqual(words.flat());
-    expect(words.map((line) => line.join(" "))).toEqual(CALL_TURNS.map(({ te }) => te));
+    expect(words.map((line) => line.join(" "))).toEqual(CALL_TURNS.map(({ says }) => says));
     const times = CALL.beats.map(({ at }) => at);
     expect(times).toEqual([...times].sort((a, b) => a - b));
     expect(CALL.total).toBeGreaterThan(CALL.hungUp);
@@ -38,12 +38,18 @@ describe.each(CALLS)("the timeline of the $example's call", ({ turns: CALL_TURNS
   });
 
   it("marks only words the line really has", () => {
-    const marks = CALL_TURNS.flatMap(({ te, heard = [] }) => heard.map((run) => ({ ...run, last: wordsOf(te).length - 1 })));
+    const marks = CALL_TURNS.flatMap(({ says, heard = [] }) => heard.map((run) => ({ ...run, last: wordsOf(says).length - 1 })));
     expect(marks.length).toBeGreaterThan(0);
     for (const { from, to, last } of marks) {
       expect(from).toBeLessThanOrEqual(to);
       expect(to).toBeLessThanOrEqual(last);
     }
+  });
+});
+
+describe("the hero's calls together", () => {
+  it("are heard in every language an agent speaks, so the site reads as made for all of them", () => {
+    expect(new Set(CALLS.flatMap(({ turns }) => turns.map(({ lang }) => lang)))).toEqual(new Set(["hi", "te", "en"]));
   });
 });
 

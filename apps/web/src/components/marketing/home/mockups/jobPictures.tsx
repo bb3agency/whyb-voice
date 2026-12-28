@@ -80,7 +80,7 @@ export function MissedPicture() {
 export function EnquiryPicture() {
   return (
     <List>
-      <Row title="Sneha Rao" note="Website form" step={1} end={<StatusPill status="new" />} />
+      <Row title="Sneha Kapoor" note="Website form" step={1} end={<StatusPill status="new" />} />
       <Row title="First call" step={2} end={<Tag tone="amber">No answer</Tag>} />
       <Row title="Second call" step={3} end={<Tag tone="emerald">Answered</Tag>} />
     </List>
@@ -132,9 +132,9 @@ export function ListPicture() {
 export function ReminderPicture() {
   return (
     <List>
-      <Row title="Sat, 10:00 am" note="Manasa Rao" step={1} end={<Tag tone="emerald">Coming</Tag>} />
-      <Row title="Sat, 11:30 am" note="Manoj Kumar" step={2} end={<Tag tone="emerald">Coming</Tag>} />
-      <Row title="Sat, 1:00 pm" note="Harshitha K" step={3} end={<Tag tone="amber">No answer</Tag>} />
+      <Row title="Sat, 10:00 am" note="Pooja Sharma" step={1} end={<Tag tone="emerald">Coming</Tag>} />
+      <Row title="Sat, 11:30 am" note="Karthik Iyer" step={2} end={<Tag tone="emerald">Coming</Tag>} />
+      <Row title="Sat, 1:00 pm" note="Imran Khan" step={3} end={<Tag tone="amber">No answer</Tag>} />
     </List>
   );
 }
@@ -142,8 +142,8 @@ export function ReminderPicture() {
 export function HandoverPicture() {
   return (
     <Talk>
-      <Said who="Caller" lang="te" words={founderLine("marketing.handover.0")} english="Can I speak to someone about the fee?" step={1} />
-      <Said who="Agent" lang="te" words={founderLine("marketing.handover.1")} english="Yes. I am putting you through now." step={2} />
+      <Said who="Caller" words="Can I speak to someone about the fee?" step={1} />
+      <Said who="Agent" words="Yes. I am putting you through now." step={2} />
       <List>
         <Row title="Your phone" note="About the fee" step={3} end={<Tag tone="emerald">Connected</Tag>} />
       </List>

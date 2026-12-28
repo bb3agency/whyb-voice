@@ -29,7 +29,7 @@ const WORDS = [
   ["\\b\\d{2,}:\\d\\d:\\d\\d\\b", "0:42"],
 ];
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
 for (const [suffix, size] of Object.entries(SIZES)) {
   const context = await browser.newContext({ ...size, deviceScaleFactor: 2, colorScheme: "light", reducedMotion: "reduce" });
   await context.route(/\/v1\/.*announcements/, (route) =>

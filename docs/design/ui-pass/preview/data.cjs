@@ -9,7 +9,7 @@ const day = (n) => ago(24 * n).slice(0, 10);
 const OUTCOMES = ["call_back_booked", "answered", "missed", "needs_you", "answered", "hung_up_early", "answered", "transferred"];
 const STAGES = ["new", "contacted", "interested", "hot", "won", "lost"];
 
-const OWNER = ["agents:read", "agents:write", "billing:read", "calls:read", "calls:read_raw", "copilot:use", "kb:write", "leads:dispatch", "leads:read", "leads:write", "org:manage", "org:read", "wallet:read"];
+const OWNER = ["agents:read", "agents:write", "billing:read", "calls:place", "calls:read", "calls:read_raw", "copilot:use", "kb:write", "leads:dispatch", "leads:read", "leads:write", "org:manage", "org:read", "recordings:play", "wallet:read"];
 const STAFF_PERMS = ["agents:read", "agents:write", "calls:read", "copilot:use", "leads:read", "leads:write", "org:read", "wallet:read"];
 const ADMIN = [...OWNER, "copilot:admin", "admin:tenants", "admin:impersonate", "admin:operators", "ops:manage", "platform:config", "platform:secrets", "billing:comp"];
 
@@ -112,7 +112,7 @@ for (const n of ["MemberOut", "TeamMemberOut", "MemberContactOut"]) HAND[n] = (o
 for (const n of ["InvitationOut", "PendingInviteOut"]) HAND[n] = (o, i) => ({ ...o, email: `new.person${i + 1}@sri-clinic.example.com`, role: "staff", expires_at: ahead(60 + i * 24), invited_at: ago(20 + i * 9) });
 HAND.OperatorOut = (o, i) => ({ ...o, name: ["Operator one", "Operator two", "Operator three"][i], email: `operator.${["one", "two", "three"][i]}@example.com`, role: i ? "operator" : "superadmin", activated: i < 2 });
 HAND.AttentionOut = (o) => ({ ...o, total: 3, counts: { call_needs_you: 1, lead_hot: 1, delivery_failed: 1 } });
-const ATT = [["call_needs_you", "Suresh Babu wants to speak to the doctor", "Called 2 hours ago about a report", "calls/" + uuid("call", 3)], ["lead_hot", "Venkat Rao is ready to book", "Asked for Saturday morning", "leads/" + uuid("lead", 3)], ["delivery_failed", "Clinic calendar did not get an update", "Tried 3 times since 9:00 am", "integrations"]];
+const ATT = [["call_needs_you", "Arjun Mehta wants to speak to the doctor", "Called 2 hours ago about a report", "calls/" + uuid("call", 3)], ["lead_hot", "Rohit Singh is ready to book", "Asked for Saturday morning", "leads/" + uuid("lead", 3)], ["delivery_failed", "Clinic calendar did not get an update", "Tried 3 times since 9:00 am", "integrations"]];
 HAND.AttentionItemOut = (o, i) => ({ ...o, id: `attention-${i}`, kind: ATT[i][0], title: ATT[i][1], detail: ATT[i][2], href: "/" + ATT[i][3], rule: null, occurred_at: ago(2 + i * 5) });
 HAND.NotificationFeedOut = (o) => ({ ...o, unread: 2, attention_total: 3, seen_through: ago(10) });
 HAND.NotificationOut = (o, i) => ({ ...o, id: `notification-${i}`, source: ["attention", "campaign", "milestone"][i], kind: ["call_needs_you", "campaign_finished", "calls_100"][i], title: [ATT[0][1], "Dental offer follow-up has finished", "Asha has answered 100 calls"][i], detail: [ATT[0][2], "92 of 120 people answered", null][i], tone: ["warning", "success", "info"][i], unread: i < 2, href: "/attention", link_label: "Open", occurred_at: ago(2 + i * 8) });

@@ -44,15 +44,15 @@ export const page: TradePageCopy = {
           caption: "An example claim call to an insurance office in Vijayawada, written out in English.",
           lines: [
             { who: "Agent", says: "Hello, Sujatha Insurance Services. How can I help?" },
-            { who: "Caller", says: "My car was hit near Benz Circle. I have a policy through you people." },
+            { who: "Caller", says: "My car was hit near the flyover. I have a policy through you people." },
             { who: "Agent", says: "I'm sorry to hear that. Is everyone safe?" },
             { who: "Caller", says: "Yes, only the car. Will they pay the full amount?" },
-            { who: "Agent", says: "I can't say what will be paid. Our claims person, Ravi, can guide you. Shall I connect you to him now?" },
+            { who: "Agent", says: "I can't say what will be paid. Our claims person, Rohan, can guide you. Shall I connect you to him now?" },
           ],
         },
         {
           kind: "p",
-          text: "If Ravi does not pick up, the caller comes back to the agent and is offered a call back or a message.",
+          text: "If Rohan does not pick up, the caller comes back to the agent and is offered a call back or a message.",
         },
       ],
     },

@@ -22,7 +22,7 @@ export const TRADE_CALLS: Readonly<Record<string, TradeCall>> = {
     asks: "My daughter has had a fever since yesterday. Should I give her another dose?",
     says: "I can’t advise on medicine. The doctor has to do that. If you feel she can’t wait until morning, please take her to the nearest hospital now. Or shall I book the first free time tomorrow, 9:20?",
     noted: [
-      ["Name", "Sahasra"],
+      ["Name", "Anaya"],
       ["Symptom / reason", "Fever since yesterday"],
       ["Preferred slot", "Tomorrow, 9:20 am"],
     ],
@@ -32,22 +32,22 @@ export const TRADE_CALLS: Readonly<Record<string, TradeCall>> = {
     asks: "A little high. I was thinking 55. Is your project RERA registered?",
     says: "Yes. Shall I send the registration number on WhatsApp to this number, so you can check it?",
     noted: [
-      ["Name", "Praveen"],
+      ["Name", "Rahul"],
       ["Budget (lakhs)", "55"],
-      ["Location", "Kompally"],
+      ["Location", "Wakad"],
       ["Site visit", "Sunday, 11 am"],
     ],
     end: "Visit agreed",
   },
   insurance: {
     asks: "Yes, only the car. Will they pay the full amount?",
-    says: "I can’t say what will be paid. Our claims person, Ravi, can guide you. Shall I connect you to him now?",
+    says: "I can’t say what will be paid. Our claims person, Rohan, can guide you. Shall I connect you to him now?",
     noted: [
       ["Policy type", "Car"],
       ["What they want", "To make a claim"],
-      ["Notes", "Hit near Benz Circle, everyone safe"],
+      ["Notes", "Hit near the flyover, everyone safe"],
     ],
-    end: "Passed to Ravi",
+    end: "Passed to Rohan",
   },
   "coaching-institutes": {
     asks: "My son. He finished tenth. What is the fee for your two year JEE batch?",
@@ -73,7 +73,7 @@ export const TRADE_CALLS: Readonly<Record<string, TradeCall>> = {
     asks: "Takeaway. Two chicken biryani and one veg, all full, and one paneer sixty five. No, make it two.",
     says: "So that’s two full chicken biryani, one full veg biryani, and two paneer sixty five. Right?",
     noted: [
-      ["Name", "Harish"],
+      ["Name", "Kabir"],
       ["Booking or order", "Takeaway, three biryanis, two paneer 65"],
       ["Preferred time", "In ten minutes"],
     ],
@@ -94,7 +94,7 @@ export const TRADE_CALLS: Readonly<Record<string, TradeCall>> = {
     says: "It may not be the gas, so the technician checks first. The visit is 400 rupees, and he tells you the cost before he starts. Is that all right?",
     noted: [
       ["Service wanted", "AC not cooling"],
-      ["Area", "Miyapur"],
+      ["Area", "Andheri"],
       ["Slot agreed", "Tomorrow, 6 pm"],
     ],
     end: "Visit booked",

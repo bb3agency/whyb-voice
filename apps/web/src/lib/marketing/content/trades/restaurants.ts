@@ -44,8 +44,8 @@ export const page: TradePageCopy = {
             { who: "Agent", says: "So that's two full chicken biryani, one full veg biryani, and two paneer sixty five. Right?" },
             { who: "Caller", says: "Right. How long?" },
             { who: "Agent", says: "The counter will confirm the time. What name shall I put?" },
-            { who: "Caller", says: "Harish. I'm ten minutes away." },
-            { who: "Agent", says: "Harish, ten minutes away. The counter will call this number if anything has run out." },
+            { who: "Caller", says: "Kabir. I'm ten minutes away." },
+            { who: "Agent", says: "Kabir, ten minutes away. The counter will call this number if anything has run out." },
           ],
         },
         {

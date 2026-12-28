@@ -39,7 +39,7 @@ export const page: TradePageCopy = {
           kind: "script",
           caption: "An example call the agent places to a portal enquiry, written out in English.",
           lines: [
-            { who: "Agent", says: "Hello Praveen garu, this is Lakshmi from Skyline Properties. You asked about our flats in Kompally this morning. Can you talk now?" },
+            { who: "Agent", says: "Hello Rahul ji, this is Meera from Skyline Properties. You asked about our flats in Wakad this morning. Can you talk now?" },
             { who: "Buyer", says: "Tell me the price first." },
             { who: "Agent", says: "Two bedroom flats start at 62 lakh. The final figure depends on the floor. Does that suit you?" },
             { who: "Buyer", says: "A little high. I was thinking 55. Is your project RERA registered?" },

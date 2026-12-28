@@ -15,7 +15,7 @@ const STEPS: readonly { at: string; name: string; words: string; result: string;
     at: "0:04",
     name: "Knows who is calling",
     words: "Finds the number in HubSpot or Zoho CRM.",
-    result: "Ramesh Naidu",
+    result: "Amit Patel",
     mark: "hubspot.png",
     href: "/integrations/hubspot",
   },

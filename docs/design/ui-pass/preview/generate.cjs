@@ -11,9 +11,9 @@ const nameOf = (ref) => ref.split("/").pop();
 const say = (n) => { const t = n.replace(/_/g, " ").trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
 const pick = (list, i) => list[((i % list.length) + list.length) % list.length];
 
-const PEOPLE = ["Anjali Reddy", "Suresh Babu", "Priya Nair", "Venkat Rao", "Fatima Begum", "Karthik Varma", "Sunitha Devi", "Ramesh Chowdary", "Deepa Krishnan", "Imran Shaik", "Padma Latha", "Arjun Naidu"];
+const PEOPLE = ["Neha Sharma", "Arjun Mehta", "Priya Nair", "Rohit Singh", "Fatima Khan", "Karthik Iyer", "Simran Kaur", "Amit Patel", "Deepa Krishnan", "Imran Shaik", "Ananya Das", "Suresh Reddy"];
 const STAFF = ["Dr. Meera Rao", "Kiran Kumar", "Swathi Prasad"];
-const AGENTS = ["Asha", "Ravi", "Lakshmi"];
+const AGENTS = ["Asha", "Ravi", "Riya"];
 const CLIENTS = ["Sri Clinic", "Godavari Motors", "Vidya Degree College", "Amaravati Homes", "Kaveri Dental Care"];
 const phone = (i) => `+9190000000${String(10 + (i % 90))}`;
 const line = (i) => `+9180000000${String(10 + (i % 90))}`;

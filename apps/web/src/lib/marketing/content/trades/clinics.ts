@@ -39,8 +39,8 @@ export const page: TradePageCopy = {
             { who: "Agent", says: "Hello, this is the children's clinic in Guntur. How can I help you?" },
             { who: "Caller", says: "My daughter has had a fever since yesterday. Should I give her another dose?" },
             { who: "Agent", says: "I can't advise on medicine. The doctor has to do that. If you feel she can't wait until morning, please take her to the nearest hospital now. Or shall I book the first free time tomorrow, 9:20?" },
-            { who: "Caller", says: "Please do. Her name is Sahasra, she is four." },
-            { who: "Agent", says: "Sahasra is booked for 9:20 tomorrow morning. I will pass on that you asked about the dose." },
+            { who: "Caller", says: "Please do. Her name is Anaya, she is four." },
+            { who: "Agent", says: "Anaya is booked for 9:20 tomorrow morning. I will pass on that you asked about the dose." },
           ],
         },
         {

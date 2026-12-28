@@ -48,18 +48,18 @@ export const page: TradePageCopy = {
       blocks: [
         {
           kind: "script",
-          caption: "An example call to an appliance repair business in Hyderabad, written out in English.",
+          caption: "An example call to an appliance repair business in Mumbai, written out in English.",
           lines: [
             { who: "Agent", says: "CoolCare Services, hello. What needs fixing?" },
             { who: "Caller", says: "AC is on but no cooling. How much for gas filling?" },
             { who: "Agent", says: "It may not be the gas, so the technician checks first. The visit is 400 rupees, and he tells you the cost before he starts. Is that all right?" },
-            { who: "Caller", says: "Okay. Can he come today? I am in Miyapur, near the metro." },
-            { who: "Agent", says: "We cover Miyapur. The next free time is 5 this evening." },
+            { who: "Caller", says: "Okay. Can he come today? I am in Andheri, near the metro." },
+            { who: "Agent", says: "We cover Andheri. The next free time is 5 this evening." },
             { who: "Caller", says: "I reach home at 6:30." },
             { who: "Agent", says: "Tomorrow at 10, or at 6 in the evening?" },
             { who: "Caller", says: "Tomorrow 6. It's a split AC, five years old." },
             { who: "Agent", says: "Booked for 6 tomorrow evening. Which flat is it?" },
-            { who: "Caller", says: "402, Lakshmi Towers." },
+            { who: "Caller", says: "402, Lotus Towers." },
           ],
         },
       ],

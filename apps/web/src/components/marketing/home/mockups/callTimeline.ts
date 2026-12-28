@@ -1,10 +1,13 @@
-import type { CallTurn } from "./callCards";
-
 /**
  * One call, laid out in time: when each word is said, and how loud the line is at each moment.
  * Everything the hero's call shows (its words, its clock, its sound, its lead) is read from this,
  * so none of it can fall out of step. Pure and fixed, so the server and the browser agree.
  */
+
+export type Speaker = "Agent" | "Caller";
+
+/** One turn of a call, in the language it is said in. */
+export type SpokenTurn = { readonly who: Speaker; readonly says: string };
 
 export type Phase = "ringing" | "live" | "ended" | "clearing";
 
@@ -12,7 +15,7 @@ export type Phase = "ringing" | "live" | "ended" | "clearing";
 export type Beat = { at: number; phase: Phase; turn: number; words: number };
 
 /** `level` 0 is a silent line. */
-export type Sound = { level: number; who: CallTurn["who"] | null };
+export type Sound = { level: number; who: Speaker | null };
 
 export type Timeline = {
   beats: readonly Beat[];
@@ -38,7 +41,7 @@ export function wordsOf(line: string): string[] {
 
 function spokenFor(word: string): number {
   const length = Math.min(560, 110 + word.length * 34);
-  return /[.,?—]$/.test(word) ? length + 160 : length;
+  return /[.,?।—]$/.test(word) ? length + 160 : length;
 }
 
 /** A fixed scatter in 0..1: the same bar is the same height on every draw. */
@@ -47,25 +50,25 @@ function scatter(n: number): number {
   return x - Math.floor(x);
 }
 
-export function layOut(turns: readonly CallTurn[]): Timeline {
+export function layOut(turns: readonly SpokenTurn[]): Timeline {
   const beats: Beat[] = [{ at: 0, phase: "ringing", turn: 0, words: 0 }];
-  const spoken: { from: number; to: number; who: CallTurn["who"] }[] = [];
+  const spoken: { from: number; to: number; who: Speaker }[] = [];
   let at = RING;
   beats.push({ at, phase: "live", turn: 0, words: 0 });
   at += PICK_UP;
   turns.forEach((turn, t) => {
     if (t > 0) at += BREATH;
-    wordsOf(turn.te).forEach((word, w) => {
+    wordsOf(turn.says).forEach((word, w) => {
       beats.push({ at, phase: "live", turn: t, words: w + 1 });
       const length = spokenFor(word);
-      const pause = /[.,?—]$/.test(word) ? 160 : 0;
+      const pause = /[.,?।—]$/.test(word) ? 160 : 0;
       spoken.push({ from: at, to: at + length - pause, who: turn.who });
       at += length;
     });
   });
   const hungUp = at + 400;
   const last = turns.length - 1;
-  const all = wordsOf(turns[last]!.te).length;
+  const all = wordsOf(turns[last]!.says).length;
   beats.push({ at: hungUp, phase: "ended", turn: last, words: all });
   beats.push({ at: hungUp + HOLD, phase: "clearing", turn: last, words: all });
 

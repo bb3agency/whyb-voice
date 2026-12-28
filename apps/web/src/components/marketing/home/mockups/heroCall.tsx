@@ -7,13 +7,12 @@ import { LightField } from "@/components/light/lightField";
 import { useMotion } from "@/components/marketing/motion";
 import type { LightName } from "@/lib/light/palettes";
 
-import type { CallTurn } from "./callCards";
-import { BAR_MS, beatAt, callClock, layOut, wordsOf, type Beat, type Timeline } from "./callTimeline";
+import { BAR_MS, beatAt, callClock, layOut, wordsOf, type Beat, type Speaker, type Timeline } from "./callTimeline";
 import heroCalls from "./heroCalls.json";
 
 /**
  * The hero's picture: a phone call happening, in one white card on our light. It rings, the agent
- * answers in Telugu, each word is written as it is said, and what the caller tells it goes on the
+ * answers, each word is written as it is said, and what the caller tells it goes on the
  * lead under the call. Then another kind of business rings, and a visitor can pick one.
  *
  * Several businesses, each named as an example, because one made-up business standing alone here
@@ -47,7 +46,7 @@ const travel = ({ hungUp }: Timeline) => (hungUp / BAR_MS) * STEP;
 const slid = (call: Timeline, at: number) => `translateX(${-(Math.min(at, call.hungUp) / BAR_MS) * STEP}px)`;
 
 /** The strip as three paths, not two hundred elements: silence, the agent, the caller. */
-function bars({ sounds }: Timeline, of: CallTurn["who"] | null): string {
+function bars({ sounds }: Timeline, of: Speaker | null): string {
   let d = "";
   if (of === null) for (let x = 3; x < LEAD_IN; x += STEP) d += `M${x} 20v.01`;
   sounds.forEach(({ who, level }, i) => {
@@ -62,14 +61,17 @@ function bars({ sounds }: Timeline, of: CallTurn["who"] | null): string {
   return d;
 }
 
+/** `heard`: a run of words, counted from 0 and both ends included, that puts a detail on the lead. */
+type Turn = { who: Speaker; lang: string; says: string; heard?: readonly { from: number; to: number; value: string }[] };
+
 const CALLS = heroCalls.calls.map(({ turns: spoken, ...call }) => {
-  const turns = spoken as readonly CallTurn[];
+  const turns = spoken as readonly Turn[];
   const time = layOut(turns);
   return {
     ...call,
     ...LOOKS[call.trade]!,
     turns,
-    lines: turns.map((turn) => wordsOf(turn.te)),
+    lines: turns.map((turn) => wordsOf(turn.says)),
     time,
     strip: { quiet: bars(time, null), agent: bars(time, "Agent"), caller: bars(time, "Caller") },
     finished: time.beats.findIndex((beat) => beat.phase === "ended"),
@@ -85,7 +87,7 @@ function said({ lines }: Call, beat: Beat, turn: number): number {
 }
 
 function Line({ call, turn, count, live, gone }: { call: Call; turn: number; count: number; live: boolean; gone: boolean }) {
-  const { who, heard = [] } = call.turns[turn]!;
+  const { who, lang, heard = [] } = call.turns[turn]!;
   const words = call.lines[turn]!;
   const agent = who === "Agent";
   const ref = useRef<HTMLSpanElement>(null);
@@ -137,7 +139,7 @@ function Line({ call, turn, count, live, gone }: { call: Call; turn: number; cou
   return (
     <span
       ref={ref}
-      lang="te"
+      lang={lang}
       data-line={count === 0 ? "wait" : gone ? "gone" : "said"}
       className={`mk-line relative mt-2 block max-w-[88%] shrink-0 rounded-2xl text-base leading-[1.6] text-balance text-ink ${
         agent ? "origin-bottom-right self-end rounded-br-sm bg-brand-soft" : "origin-bottom-left self-start rounded-bl-sm bg-app"
