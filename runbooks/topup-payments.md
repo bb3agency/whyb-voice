@@ -111,6 +111,10 @@ Dashboard → Accounts & Settings → **Webhooks** → **+ Add New Webhook**
   (`payments/payments/capture-settings.md`). This is Razorpay's default; confirm it. We never
   capture through the API: a payment Razorpay does not capture is refunded by Razorpay, and
   the daily reconciliation alarms (`uncaptured:`) on one left authorised for over an hour.
+  Our live account stands at 12 minutes instead of 3 days, the founder's choice (read in the
+  dashboard, 28 Dec 2026): a payment authorised later than that is refunded by Razorpay.
+- **The account takes at most ₹50,000 a payment** (dashboard, 28 Dec 2026), so
+  `wallet_topup_max_inr` may not stand above 50000 until Razorpay raises it.
 - Account & Settings → **International payments**: keep the toggle **OFF**
   (`payments/international-payments/international-debit-credit-cards.md`). It is off until
   requested. One arriving anyway is credited and alarmed (`razorpay_international_payment`).
@@ -122,7 +126,8 @@ Dashboard → Accounts & Settings → **Webhooks** → **+ Add New Webhook**
   was not found in Razorpay's India docs (18 Dec 2026), so confirm the setting is off.
 - All payment methods Razorpay enables by default stay on: debit and credit cards,
   netbanking, UPI, EMI and wallets (`.../web-integration/standard/integration-steps.md`).
-- **Recurring Payments must be active on the account.** Razorpay's overview says the
+- **Recurring Payments must be active on the account.** On our live account they are **not yet**: the
+  webhook form offers no `token.*` event (28 Dec 2026). Razorpay's overview says the
   recurring methods are "available by default" (`payments/recurring-payments.md`) while the
   UPI integration guide says to raise a request to activate them
   (`payments/recurring-payments/upi/integrate.md`). Raise the request from the dashboard
