@@ -2099,11 +2099,10 @@ async def replan_staged(
 
 @dataclass(frozen=True, slots=True)
 class StagedApproval:
-    """An action a background job or a WhatsApp chat reached, now waiting for a person."""
+    """An action a background job reached, now waiting for a person."""
 
     action_id: UUID
     tool: str
-    tier: ActionTier
     title: str
     summary: str
     cost: str | None
@@ -2115,15 +2114,11 @@ async def stage_for_approval(
     raw_arguments: str,
     *,
     principal: Principal,
-    job_id: UUID | None,
-    source: Literal["job", "whatsapp"] = "job",
+    job_id: UUID,
     said: Sequence[str] | None = None,
     on_screen: OnScreen | None = None,
 ) -> StagedApproval:
     """Any action inside a background job: plan it, and park it in the inbox (D-694, D-729).
-
-    `source` "whatsapp" is the same thing for a question asked on our WhatsApp number (D-1320),
-    where a phone somebody else holds must not change anything by itself.
 
     NOTHING RUNS UNATTENDED, which is the founder's rule for routines and the reason this
     exists. Both tiers come here: an immediate-tier change is harmless when the person is
@@ -2142,10 +2137,7 @@ async def stage_for_approval(
         # paid inside it does not roll back with it: such a step is asked in conversation,
         # where its confirmation card keeps the money from being spent twice.
         raise WriteRefusedError(
-            f"`{name}` can only be asked for in the assistant panel of the dashboard, so tell the "
-            "person to ask for it there"
-            if source == "whatsapp"
-            else f"`{name}` is asked in conversation, not in a background task, so leave it out "
+            f"`{name}` is asked in conversation, not in a background task, so leave it out "
             "and tell the person to ask for it directly"
         )
     actor = actor_for(principal)
@@ -2178,11 +2170,7 @@ async def stage_for_approval(
         )
         pending = _pending_args(tool, plan, parsed_arguments)
         action_id = await action_log.same_pending(
-            session,
-            job_id=job_id,
-            tool=tool.name,
-            pending_args=pending,
-            chat_of=actor.user_id if source == "whatsapp" else None,
+            session, job_id=job_id, tool=tool.name, pending_args=pending
         ) or await action_log.insert(
             session,
             action_log.NewAction(
@@ -2190,7 +2178,7 @@ async def stage_for_approval(
                 tool=tool.name,
                 tier=tool.tier,
                 status="pending_approval",
-                source=source,
+                source="job",
                 object_type=tool.object_type,
                 actor_id=actor.user_id,
                 tenant_id=actor.tenant_id,
@@ -2204,7 +2192,6 @@ async def stage_for_approval(
     return StagedApproval(
         action_id=action_id,
         tool=tool.name,
-        tier=tool.tier,
         title=strip_invisible(plan.title),
         summary=strip_invisible(plan.summary),
         cost=None if plan.cost is None else strip_invisible(plan.cost),

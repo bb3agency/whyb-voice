@@ -70,7 +70,7 @@ import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Final
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlencode
 
 import httpx
 
@@ -667,87 +667,6 @@ async def template_status(*, template_id: str, token: str) -> tuple[str | None, 
     )
 
 
-async def send_message(*, phone_number_id: str, token: str, message: dict[str, Any]) -> str | None:
-    """A free-form message from a number, inside the 24 hours after the person last wrote.
-    `message` is Meta's own body without `messaging_product`. Answers Meta's id for it."""
-    answer = await _call(
-        "send",
-        "POST",
-        f"/{phone_number_id}/messages",
-        token=token,
-        body={"messaging_product": "whatsapp", "recipient_type": "individual", **message},
-    )
-    sent = answer.get("messages") if isinstance(answer, dict) else None
-    first = sent[0] if isinstance(sent, list) and sent else None
-    found = first.get("id") if isinstance(first, dict) else None
-    return found if isinstance(found, str) else None
-
-
-async def mark_read(*, phone_number_id: str, token: str, message_id: str) -> None:
-    """Two blue ticks and "typing…" on a message we are about to answer. Meta takes both in one
-    call and drops the typing after 25 seconds or our answer (typing-indicators, read 28 Dec
-    2026)."""
-    await _call(
-        "mark_read",
-        "POST",
-        f"/{phone_number_id}/messages",
-        token=token,
-        body={
-            "messaging_product": "whatsapp",
-            "status": "read",
-            "message_id": message_id,
-            "typing_indicator": {"type": "text"},
-        },
-    )
-
-
-#: The hosts Meta's media addresses are on (the audio webhook's example is
-#: `lookaside.fbsbx.com`, read 28 Dec 2026). Our token goes with the request, so it goes nowhere
-#: else.
-_MEDIA_HOSTS: Final = (".fbsbx.com", ".facebook.com")
-
-
-async def download_media(
-    *, phone_number_id: str, token: str, media_id: str, max_bytes: int
-) -> bytes | None:
-    """The file behind an incoming message, or None when it is over `max_bytes`. Its address
-    works for 5 minutes and only with our token (business-phone-numbers/media, read 28 Dec
-    2026)."""
-    about = await _call(
-        "media_read",
-        "GET",
-        f"/{media_id}",
-        token=token,
-        query={"phone_number_id": phone_number_id},
-    )
-    found = about if isinstance(about, dict) else {}
-    size, url = found.get("file_size"), found.get("url")
-    if isinstance(size, int) and size > max_bytes:
-        return None
-    parts = urlsplit(url) if isinstance(url, str) else None
-    if parts is None or parts.scheme != "https":
-        raise GraphError("media_read", status=0, meta_code=None)
-    if not f".{parts.hostname or ''}".endswith(_MEDIA_HOSTS):
-        log.warning("whatsapp_media_host_unknown")
-        raise GraphError("media_read", status=0, meta_code=None)
-    try:
-        async with egress_client(timeout=GRAPH_TIMEOUT_S, follow_redirects=False) as http:
-            capped = await read_capped(
-                http,
-                http.build_request("GET", str(url), headers={"Authorization": f"Bearer {token}"}),
-                max_bytes=max_bytes,
-                deadline_s=GRAPH_TIMEOUT_S,
-            )
-    except (httpx.HTTPError, TimeoutError) as exc:
-        log.warning("whatsapp_media_unread", extra={"error": type(exc).__name__})
-        raise GraphError("media_download", status=0, meta_code=None) from exc
-    if capped.overflowed:
-        return None
-    if capped.response.status_code != 200:
-        raise GraphError("media_download", status=capped.response.status_code, meta_code=None)
-    return capped.response.content
-
-
 def dumps(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
 
@@ -767,17 +686,14 @@ __all__ = [
     "components",
     "create_code_template",
     "create_template",
-    "download_media",
     "dumps",
     "edit_template",
     "error_code",
     "exchange_code",
     "find_template",
     "first_phone_number_id",
-    "mark_read",
     "phone_info",
     "register_number",
-    "send_message",
     "set_pin",
     "subscribe_app",
     "template_status",

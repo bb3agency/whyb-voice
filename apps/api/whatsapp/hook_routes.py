@@ -44,7 +44,6 @@ from apps.api.reliability.service import (
     mark_inbox_enqueued,
     mark_inbox_failed,
 )
-from apps.api.whatsapp.own_inbox import queue_own_messages
 from apps.api.whatsapp.webhooks import MAX_EVENTS_PER_DELIVERY, WabaEvent, extract_events
 
 log = get_logger(__name__)
@@ -206,8 +205,6 @@ async def whatsapp_events(request: Request) -> WhatsAppHookAckOut:
             async with untenanted_session() as session:
                 await mark_inbox_enqueued(session, row_id=claim.row_id)
             accepted += 1
-        # What people write to OUR number, for Pip (D-1320). Nothing while its switch is off.
-        await queue_own_messages(payload)
     except ProblemError:
         raise
     except Exception as exc:

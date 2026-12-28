@@ -1022,10 +1022,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # An account reached the in-app assistant's daily fair-use cap (D-694). Bounded, one
     # account, and the client has already been told; an operator decides whether to raise it.
     "copilot_fair_use_reached": "attention",
-    # Pip on our WhatsApp number (D-1320): Meta refused an answer, or a message failed here.
-    # The person was told to use the dashboard, where Pip works as before.
-    "pip_whatsapp_cannot_send": "attention",
-    "pip_whatsapp_message_failed": "attention",
     # The free trials' share of the AI brake is gone: AI help is off for them, not for others.
     "ai_trials_share_used": "attention",
     # One client's caller alerts reached the day's bound of emails.

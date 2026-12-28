@@ -465,12 +465,6 @@ from apps.workers.pip_notes import (
     SWEEP_MINUTE as PIP_NOTES_SWEEP_MINUTE,
 )
 from apps.workers.pip_notes import detect_pip_notes, sweep_pip_notes
-from apps.workers.pip_whatsapp import SWEEP_MINUTE as PIP_WHATSAPP_MINUTE
-from apps.workers.pip_whatsapp import (
-    answer_pip_whatsapp,
-    sweep_pip_whatsapp,
-    tell_pip_whatsapp_outcome,
-)
 from apps.workers.pipecat_cloud_secrets import push_pipecat_cloud_secrets
 from apps.workers.pipeline import (
     ingest_engine_event,
@@ -638,10 +632,6 @@ FUNCTIONS: list[Any] = [
         check_whatsapp_token,
         # An assistant background job (D-694), from the outbox (`copilot/jobs.create_job`).
         run_copilot_job,
-        # Pip on our WhatsApp number (D-1320): a person's waiting messages, from Meta's webhook,
-        # and what an approval given in the dashboard did, from the outbox.
-        answer_pip_whatsapp,
-        tell_pip_whatsapp_outcome,
         # An approved Pip plan (D-893), from the outbox (`copilot/plans.approve`).
         run_copilot_plan,
         # A custom business's one AI draft of its lead fields (founder decision 15), from
@@ -1520,13 +1510,6 @@ CRON_JOBS = [
         walk=fleet_wide("one tenant_session per tenant with a worklist row"),
         minute={TRANSCRIPT_SWEEP_MINUTE},
         max_tries=WORKER_MAX_TRIES,
-    ),
-    # PIP ON WHATSAPP (D-1320): what was said there is forgotten after a day, and links that ran
-    # out or whose person left are ended though nobody wrote.
-    _cron(
-        traced_job(sweep_pip_whatsapp),
-        walk=fleet_wide("one tenant_session per account with a linked number"),
-        minute={PIP_WHATSAPP_MINUTE},
     ),
     # THE ASSISTANT'S ROUTINES (D-694, migration d3a7f5c19e42). Every minute, because the
     # minute IS the resolution of the schedule a person picked ("weekdays at 9:00"), at :30s

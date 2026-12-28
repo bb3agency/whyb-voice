@@ -21,7 +21,6 @@ function routes(over: Routes = {}): Routes {
     [pipQualityUrl("client", 7)]: pipQualityReport(),
     [pipQualityUrl("admin", 7)]: pipQualityReport({ realm: "admin", by_area: [], by_tool: [] }),
     [pipQualityUrl("client", 30)]: pipQualityReport({ window_days: 30 }),
-    "/v1/ops/pip-whatsapp": { switched_on: false, missing: [], people: 0, accounts: 0, messages: 0 },
     ...over,
   };
 }

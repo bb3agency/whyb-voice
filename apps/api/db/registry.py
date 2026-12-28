@@ -548,12 +548,6 @@ TENANT_TABLES = [
     # DELETEd whole by tenant erasure with the account's objects, and the bucket's 30-day
     # lifecycle rule is the backstop. NOT append-only.
     "copilot_uploads",
-    # The WhatsApp numbers people linked to Pip and their short conversation there (migration
-    # a4e8c2d7f135, D-1320). A link is deleted when it ends and takes its turns with it; a turn
-    # lives a day. The links policy also admits a READ of the rows whose number or WhatsApp id
-    # `app.whatsapp_person` names. NOT append-only.
-    "copilot_whatsapp_links",
-    "copilot_whatsapp_turns",
     # Tenant API keys (migration b1e7c4a9d2f3, D-1047): a digest of the secret, its scopes
     # and bindings. NOT append-only: `last_used_at` moves and a key is revoked in place.
     # The policy also admits a READ of the one row whose digest `app.api_key_sha256` names.

@@ -42,7 +42,6 @@ import { asText } from "@/lib/copilot/types";
 
 import { ReadFailure, Refused } from "@/components/admin/readFailure";
 import { useClientNames } from "../useClientNames";
-import { PipWhatsAppUse } from "./PipWhatsAppUse";
 
 const REALM_OPTIONS: { value: PipRealm; label: string }[] = [
   { value: "client", label: "Client Pip" },
@@ -58,8 +57,7 @@ export function PipQualityScreen() {
   const [days, setDays] = useKeptState("ops.pip-quality:days", PIP_DEFAULT_WINDOW_DAYS);
   const [realm, setRealm] = useKeptState<PipRealm>("ops.pip-quality:realm", "client");
   const access = useAdminAccess("ops:manage", "read Pip's quality scores");
-  const mayRead = useMayRead(access);
-  const report = usePipQuality(realm, days, mayRead);
+  const report = usePipQuality(realm, days, useMayRead(access));
   const data = report.data;
 
   useCopilotSurface({
@@ -168,10 +166,7 @@ export function PipQualityScreen() {
           </Panel>
         </>
       ) : (
-        <>
-          <PipQualityReportView report={data} />
-          <PipWhatsAppUse enabled={mayRead} />
-        </>
+        <PipQualityReportView report={data} />
       )}
     </PageStack>
   );

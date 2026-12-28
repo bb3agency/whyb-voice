@@ -409,8 +409,6 @@ QUIET_TABLES: Final[dict[str, str]] = {
     "copilot_conversation_turns": _PERSONAL,
     "admin_copilot_conversation_turns": _PERSONAL,
     "copilot_uploads": _PERSONAL,
-    "copilot_whatsapp_links": "one person's own link; their settings screen asks while it waits",
-    "copilot_whatsapp_turns": "said on WhatsApp and shown there; no screen lists it",
     "admin_copilot_uploads": _PERSONAL,
     "copilot_consents": (
         "read with the conversation, which every panel re-reads when it opens and when its "

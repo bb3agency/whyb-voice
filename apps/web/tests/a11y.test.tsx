@@ -5541,7 +5541,6 @@ const ADMIN_SCREENS: Screen[] = [
         permissions: [...ADMIN_ME.permissions, "ops:manage"],
       },
       "/v1/ops/copilot-quality?days=7&realm=client": pipQualityReport(),
-      "/v1/ops/pip-whatsapp": { switched_on: true, missing: [], people: 3, accounts: 2, messages: 40 },
     },
   },
   {

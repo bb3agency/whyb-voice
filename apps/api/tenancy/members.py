@@ -510,10 +510,6 @@ async def remove_member(
     await session.execute(
         text("DELETE FROM push_subscriptions WHERE user_id = :u"), {"u": target_user_id}
     )
-    # Pip stops answering their WhatsApp number about this account, and what was said goes.
-    await session.execute(
-        text("DELETE FROM copilot_whatsapp_links WHERE user_id = :u"), {"u": target_user_id}
-    )
     # And their mailbox and phone hear about no more callers, if they were on "Tell my team".
     alerts_stopped = await stop_alerts_to_person(session, user_id=target_user_id)
     # Their API keys are revoked, not merely suspended by the missing membership: that check

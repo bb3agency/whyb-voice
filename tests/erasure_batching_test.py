@@ -98,7 +98,6 @@ def test_every_batched_arm_actually_carries_the_limit() -> None:
     for sql in (
         retention._COPILOT_TURN_SUBJECT_SQL,
         retention._COPILOT_MEMORY_SUBJECT_SQL,
-        retention._PIP_WHATSAPP_SUBJECT_SQL,
         retention._COPILOT_PLAN_ERASE_SQL,
         retention._OUTBOX_SUBJECT_SQL,
         retention._OUTBOX_TENANT_SQL,
@@ -123,7 +122,6 @@ def test_the_unindexable_arms_are_the_batched_ones() -> None:
         "_COPILOT_TURN_SUBJECT_SQL",
         "_INTEGRATION_EVENTS_SUBJECT_SQL",
         "_OUTBOX_SUBJECT_SQL",
-        "_PIP_WHATSAPP_SUBJECT_SQL",
         "_SAVED_VIEW_ERASE_SQL",
     ]
     assert all("LIMIT :batch" in getattr(retention, name) for name in digit_matchers)

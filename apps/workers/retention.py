@@ -3118,15 +3118,6 @@ DELETE FROM copilot_conversation_turns WHERE id IN (
 """
 
 
-#: What was said to Pip on WhatsApp (D-1320) holds a day of the same kind of turn.
-_PIP_WHATSAPP_SUBJECT_SQL = """
-DELETE FROM copilot_whatsapp_turns WHERE id IN (
-  SELECT id FROM copilot_whatsapp_turns
-  WHERE strpos(regexp_replace(content, '[^0-9]', '', 'g'), :digits) > 0
-  LIMIT :batch)
-"""
-
-
 async def _erase_copilot_turns(session: AsyncSession, *, phone: str) -> int:
     """Delete every stored copilot turn that names this number. Returns the row count.
 
@@ -3137,13 +3128,7 @@ async def _erase_copilot_turns(session: AsyncSession, *, phone: str) -> int:
     digits = "".join(character for character in phone if character.isdigit())[-10:]
     if not digits:
         return 0
-    # A member of the team who linked this very number to Pip on WhatsApp (D-1320) links it again.
-    await session.execute(
-        text("DELETE FROM copilot_whatsapp_links WHERE right(phone_e164, 10) = :digits"),
-        {"digits": digits},
-    )
-    erased = await _delete_in_batches(session, _COPILOT_TURN_SUBJECT_SQL, {"digits": digits})
-    return erased + await _delete_in_batches(session, _PIP_WHATSAPP_SUBJECT_SQL, {"digits": digits})
+    return await _delete_in_batches(session, _COPILOT_TURN_SUBJECT_SQL, {"digits": digits})
 
 
 _COPILOT_MEMORY_SUBJECT_SQL = """
@@ -4877,10 +4862,6 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # typed, so it destroys every row rather than matching any.
         turns = await session.execute(text("DELETE FROM copilot_conversation_turns"))
         counts["copilot_turns_erased"] = int(rowcount_of(turns) or 0)
-        # And what was said to Pip on WhatsApp, with the numbers linked to it (D-1320).
-        said_there = await session.execute(text("DELETE FROM copilot_whatsapp_turns"))
-        counts["copilot_turns_erased"] += int(rowcount_of(said_there) or 0)
-        await session.execute(text("DELETE FROM copilot_whatsapp_links"))
         # What our own operators' console assistant holds from looking at this account: its
         # answers can name the account's callers, and the Undo states hold its settings. The
         # activity row stays as the record of what an operator did.
@@ -5301,7 +5282,7 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
                 "copilot_conversation_turns": (
                     f"{counts['copilot_turns_erased']} in-app assistant conversation "
                     "turn(s) deleted: the chat panel's own history, on every device it "
-                    "was open on, and any chat with it on WhatsApp"
+                    "was open on"
                 ),
                 "copilot_uploads": (
                     f"{counts['copilot_uploads_erased']} file(s) attached to the in-app "

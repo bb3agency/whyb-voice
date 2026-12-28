@@ -332,9 +332,6 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         by="the SQL's own LIMIT, `agents/reconciliation.DRIFTED_AGENTS_LIMIT` (50); the count "
         "beside it on `GET /v1/ops/platform` is never cut."
     ),
-    "GET /v1/ops/pip-whatsapp": BoundedByConstruction(
-        by="the five settings `copilot/whatsapp_links.missing_setup` names; the rest are counts."
-    ),
     "GET /v1/ops/public-lookups": BoundedByConstruction(
         by="one sentence per step still to do, two at most (`public_lookup/offer.missing`)."
     ),

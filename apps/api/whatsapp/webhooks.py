@@ -12,8 +12,7 @@ delivery's error code and a digest of Meta's message id (`message_ref`), whose r
 the person's number. A status's `recipient_id` is that number, and is kept only beside the
 person's WhatsApp id, which is matched to it (`people`); of an inbound customer message only the
 sender and whether it asks to stop are kept, never its words (WHYB Voice keeps no WhatsApp
-inbox — founder decision 6, send-only). What a person writes to OUR number for Pip is read apart
-(`own_inbox`, D-1320). Coexistence echoes (`smb_message_echoes`) are likewise
+inbox — founder decision 6, send-only). Coexistence echoes (`smb_message_echoes`) are likewise
 not stored while coexistence is off; showing them is a condition of turning it on (OPERATIONS
 gate W-6).
 """
@@ -246,7 +245,7 @@ _STOP_WORDS: Final = frozenset(
 )
 
 
-def asks_to_stop(message: dict[str, Any]) -> bool:
+def _asks_to_stop(message: dict[str, Any]) -> bool:
     """Whether the message is only a request to stop. A typed one holds its words in
     `text.body`, a tapped template button in `button.text`, a tapped reply button in
     `interactive.button_reply.title` (Meta's webhooks/reference/messages pages, REPORTED: read
@@ -397,7 +396,7 @@ def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEve
         number_id = _id(metadata.get("phone_number_id")) if isinstance(metadata, dict) else None
         # A message a person sent to the client's number (D-940): only that it arrived, from
         # which number, and whether it is nothing but a request to stop. Its text goes no
-        # further than that question (`asks_to_stop`). Its id travels only as `message_ref`:
+        # further than that question (`_asks_to_stop`). Its id travels only as `message_ref`:
         # the raw `wamid.` holds the number in clear and would otherwise ride the queued job.
         # The digest still tells two replies apart.
         messages = value.get("messages")
@@ -414,7 +413,7 @@ def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEve
             answered = _s(context.get("id"), 256) if isinstance(context, dict) else None
             wrote = _s(message.get("from_user_id"), 256)
             if sender is None and answered is None and wrote is None:
-                if asks_to_stop(message):
+                if _asks_to_stop(message):
                     log.warning("whatsapp_stop_from_nobody_known", extra={"waba_id": waba_id})
                 continue
             reply_id = _s(message.get("id"), 256)
@@ -428,7 +427,7 @@ def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEve
                         from_e164=f"+{sender}" if sender else None,
                         answers=message_ref(answered) if answered and not sender else None,
                         person_ref=person_ref(wrote) if wrote else None,
-                        stop="yes" if asks_to_stop(message) else None,
+                        stop="yes" if _asks_to_stop(message) else None,
                         message_ref=message_ref(reply_id) if reply_id else None,
                         number_id=number_id,
                     ),
@@ -559,7 +558,6 @@ __all__ = [
     "UNPAUSED",
     "WABA_OBJECT",
     "WabaEvent",
-    "asks_to_stop",
     "event_from_payload",
     "extract_events",
     "message_ref",
