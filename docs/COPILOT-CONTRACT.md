@@ -975,3 +975,24 @@ one name for many people is never a correction.
   account on the bulk queue, keyed by account and hour. Operators have none:
   their menu counts the clients at risk.
 * Tests: `tests/pip_notes_test.py`, `apps/web/tests/pipNotes.test.tsx`.
+
+## 25. Pip on WhatsApp (D-1320, `workers/pip_whatsapp.py`)
+
+A person's message to our own number runs through `service.run_copilot` with
+`service.WHATSAPP_LIMITS`. A new tool needs nothing extra to work there. What follows from its
+tier and shape:
+
+- **Every change is staged** (`write_tools.stage_for_approval(source="whatsapp")`), so its planner
+  must be able to plan again from `pending_args`, as for a job. An `immediate` tool is then offered
+  Yes and No buttons and, once done, Undo. A `confirm` tool gets one button that opens the Approvals
+  page. `pip_whatsapp._decide` reads the tier from the registry at the moment of the tap.
+- An `external_spend` tool is refused, with words that send the person to the panel.
+- `open_screen` becomes a link, `set_fields` and `run_in_background` are refused.
+- A chart or table is written as its total, a few lines and a link (`whatsapp_layout.chart_message`),
+  so a read tool gives its figures through `ChartSpec` and never as markdown it expects to be drawn.
+- `title`, `summary`, `cost` and `reversal` are shown whole, however long.
+- When an approval is given in the dashboard, `whatsapp_links.queue_outcome` has the result told on
+  WhatsApp, if the person wrote there in the last 24 hours.
+
+Pip's own sentences there, and the words it reads as yes, no and switch, are in
+`whyb_shared/pip_whatsapp.json`.
