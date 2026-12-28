@@ -103,13 +103,15 @@ const HIDE: Record<NonNullable<DataColumn<unknown>["hideBelow"]>, string> = {
 };
 
 /* Opaque, so rows scrolled under a pinned column do not show through it, with the row's own tint
-   while the pointer is on it. Its edge stands only while something is behind it, or the first
-   letters of the next column read as the end of this one. Drawn by a pseudo-element: a cell of a
-   table with collapsed borders paints no `box-shadow`. */
-const PINNED = "sm:sticky sm:z-raised sm:bg-surface sm:group-hover/row:bg-[color-mix(in_srgb,var(--text)_4%,var(--surface))]";
-const EDGE = "after:pointer-events-none after:absolute after:inset-y-0 after:hidden after:w-2 after:border-line after:to-transparent after:from-ink/5";
-const EDGE_LEFT = `${EDGE} after:left-full after:border-l after:bg-linear-to-r sm:[[data-past-start]_&]:after:block`;
-const EDGE_RIGHT = `${EDGE} after:right-full after:border-r after:bg-linear-to-l sm:[[data-more-end]_&]:after:block`;
+   while the pointer is on it. While something is behind it the next column fades out under its edge:
+   a line and a shade there read as a fault in the page. Drawn by a pseudo-element: a cell of a table
+   with collapsed borders paints no `box-shadow`. High contrast draws no fade, so there it is a line. */
+const PINNED =
+  "[--ground:var(--surface)] group-hover/row:[--ground:color-mix(in_srgb,var(--text)_4%,var(--surface))] sm:sticky sm:z-raised sm:bg-(--ground)";
+const EDGE =
+  "after:pointer-events-none after:absolute after:inset-y-px after:hidden after:w-8 after:from-(--ground) after:to-transparent forced-colors:after:border-[CanvasText]";
+const EDGE_LEFT = `${EDGE} after:left-full after:bg-linear-to-r forced-colors:after:border-l sm:[[data-past-start]_&]:after:block`;
+const EDGE_RIGHT = `${EDGE} after:right-full after:bg-linear-to-l forced-colors:after:border-r sm:[[data-more-end]_&]:after:block`;
 const PIN: Record<NonNullable<DataColumn<unknown>["pin"]>, string> = {
   "left-0": `${PINNED} ${EDGE_LEFT} left-0`,
   "left-12": `${PINNED} ${EDGE_LEFT} left-12`,
@@ -121,7 +123,7 @@ const PIN_AFTER_TICKS = `${PINNED} ${EDGE_LEFT} left-(--ticks)`;
 const TICKS = "[--ticks:2.5rem] touch:[--ticks:4.25rem]";
 
 /** The pinned cell of a ticked row: the row's own tint, made opaque for the same reason. */
-const PIN_CHOSEN = "sm:bg-[color-mix(in_srgb,var(--brand-soft)_60%,var(--surface))]!";
+const PIN_CHOSEN = "[--ground:color-mix(in_srgb,var(--brand-soft)_60%,var(--surface))]!";
 
 /*
  * ON A PHONE EACH ROW IS A CARD, in CSS alone: the header row hides, a row is a block, its

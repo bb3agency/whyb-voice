@@ -5,6 +5,7 @@ import { Lock } from "lucide-react";
 
 import { Tooltip } from "@/components/arc/tooltip";
 import { AheadLink } from "@/components/console/aheadLink";
+import { TabCount } from "@/components/console/tabCount";
 import { PLACE_TAB, PLACE_TAB_ON } from "@/components/interior/tabs";
 import { ScrollRegion } from "@/components/ui";
 import { useOpenInView } from "@/lib/useOpenInView";
@@ -120,17 +121,5 @@ function Row({ place, counts }: { place: AdminPlace; counts: Counts }) {
         </div>
       </ScrollRegion>
     </nav>
-  );
-}
-
-/** How many wait under a tab. The client console's own is in its shell, which holds that realm's session. */
-function TabCount({ value }: { value: number }) {
-  return (
-    <span
-      data-place="festival"
-      className="ml-2 rounded-md bg-(--place-tint) px-1.5 text-meta font-semibold text-(--place) [[aria-current=page]>&]:bg-surface"
-    >
-      {value > 99 ? "99+" : value}
-    </span>
   );
 }

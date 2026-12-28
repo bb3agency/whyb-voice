@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 
+import { TabCount } from "@/components/console/tabCount";
 import { useDraftHold } from "@/components/draftHold";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
@@ -22,7 +23,6 @@ import { UnsavedRegistry } from "@/lib/useUnsavedGuard";
 
 import { CampaignTop } from "../campaigns/CampaignTop";
 import { openFold } from "../campaigns/FoldSection";
-import { TabCount } from "../PlaceTabs";
 import { AddArea } from "./AddArea";
 import { HowTheySpeak } from "./HowTheySpeak";
 import { ANCHORS, WhatItKnows } from "./WhatItKnows";

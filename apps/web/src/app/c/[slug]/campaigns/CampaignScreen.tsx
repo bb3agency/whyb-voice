@@ -14,6 +14,7 @@ import { PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { AskAssistant } from "@/components/copilot/AskAssistant";
 import { Tabs, type TabItem } from "@/components/interior/tabs";
+import { TabCount } from "@/components/console/tabCount";
 import { NoticeBox, ProblemNotice, RestrictionNote, Skeleton, formatCount, formatIST } from "@/components/ui";
 import {
   useCampaignProgress,
@@ -100,12 +101,7 @@ const SET_UP_TABS: readonly CampaignTab[] = ["script", "people", "settings", "ch
 /** The open tab is lit in the campaigns' own colour, as the menu's row is (`data-place` round the tabs). */
 const TAB_ACCENT = "bg-(--place-tint) text-ink";
 
-function tabLabel(
-  tab: CampaignTab,
-  checksLeft: number | null,
-  questions: number | null,
-  leads: { name: string; count: number | undefined },
-): string {
+function tabLabel(tab: CampaignTab, leads: string): string {
   switch (tab) {
     case "script":
       return "Script";
@@ -114,15 +110,15 @@ function tabLabel(
     case "settings":
       return "Settings";
     case "checks":
-      return checksLeft ? `Checks ${formatCount(checksLeft)}` : "Checks";
+      return "Checks";
     case "progress":
       return "Progress";
     case "leads":
-      return leads.count ? `${leads.name} ${formatCount(leads.count)}` : leads.name;
+      return leads;
     case "calls":
       return "Calls";
     case "improve":
-      return questions ? `Improve ${formatCount(questions)}` : "Improve";
+      return "Improve";
   }
 }
 
@@ -530,10 +526,16 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
     ),
   };
 
+  const counts: Partial<Record<CampaignTab, number | null>> = {
+    checks: launched ? null : checksLeft,
+    leads: results.data?.interested_leads,
+    improve: questions.data?.length,
+  };
   const items: TabItem[] = shownTabs.map((tab) => ({
     value: tab,
-    label: tabLabel(tab, launched ? null : checksLeft, questions.data?.length ?? null, { name: nouns.Leads, count: results.data?.interested_leads }),
+    label: tabLabel(tab, nouns.Leads),
     accent: TAB_ACCENT,
+    after: counts[tab] ? <TabCount value={counts[tab]} /> : undefined,
   }));
 
   return (
