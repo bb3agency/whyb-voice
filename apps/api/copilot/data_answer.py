@@ -122,7 +122,7 @@ def _entry(cell: Cell, unit: Unit) -> Entry:
     return Entry(f"{text} few" if cell.few else text, format(cell.value, "f"))
 
 
-def _change(now: Cell, before: Cell, unit: Unit) -> Entry:
+def change(now: Cell, before: Cell, unit: Unit) -> Entry:
     """`now` less `before`: points between two rates, and for the rest the percentage too."""
     if now.value is None or before.value is None:
         return _BLANK
@@ -176,7 +176,7 @@ def _figures(answer: Answer, first: str | None) -> list[Entry]:
             out.append(_said(str(cell.whole or 0)))
         if answer.earlier is not None:
             before = answer.cell_before(measure, first)
-            out += [_entry(before, unit), _change(cell, before, unit)]
+            out += [_entry(before, unit), change(cell, before, unit)]
     return out
 
 
@@ -209,7 +209,7 @@ def _by_nothing(answer: Answer) -> Table:
         row = [_said(_heading(measure)), _entry(cell, unit)]
         if answer.earlier is not None:
             before = answer.cell_before(measure)
-            row += [_entry(before, unit), _change(cell, before, unit)]
+            row += [_entry(before, unit), change(cell, before, unit)]
         rows.append(row)
     return Table("", columns, rows)
 
@@ -256,7 +256,7 @@ def _by_one(answer: Answer) -> Table:
         for measure in answer.asked.measures:
             unit = MEASURE_DEFS[measure].unit
             gap.append(
-                _change(answer.cell(measure, pair[0].key), answer.cell(measure, pair[1].key), unit)
+                change(answer.cell(measure, pair[0].key), answer.cell(measure, pair[1].key), unit)
             )
             if _of(measure) is not None:
                 gap.append(_BLANK)
@@ -280,7 +280,7 @@ def _by_two(answer: Answer, measure: Measure) -> Table:
         row += [_entry(answer.cell(measure, key, m.key), unit) for m in across]
         if pair is not None:
             row.append(
-                _change(
+                change(
                     answer.cell(measure, key, pair[0].key),
                     answer.cell(measure, key, pair[1].key),
                     unit,
@@ -612,6 +612,7 @@ __all__ = [
     "OPENS",
     "answer_spec",
     "answer_text",
+    "change",
     "counted",
     "handle",
     "tables",

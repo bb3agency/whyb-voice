@@ -17,7 +17,7 @@ import pytest
 import pytest_asyncio
 from apps.api.analytics import proof
 from apps.api.analytics import service as analytics
-from apps.api.analytics.data_figures import MAX_ROWS, Answer, answer
+from apps.api.analytics.data_figures import MAX_ROWS, Answer, Cell, answer
 from apps.api.analytics.data_measures import MEASURE_DEFS
 from apps.api.analytics.data_query import (
     DIMENSIONS,
@@ -280,6 +280,20 @@ async def test_a_campaigns_people_goal_and_opt_outs_are_its_results(shop: Accoun
     noted = {v["value"]: Decimal(v["count"]) for v in field["values"] if v["count"]}
     noted["Not noted"] = Decimal(field["not_captured"])
     assert _by(sizes, "people_answered") == noted
+
+
+async def test_one_campaigns_credit_is_its_own_whether_or_not_it_is_split(shop: Account) -> None:
+    """FAILS IF a question narrowed to one campaign answers with all the account's credit."""
+    where = {"campaign": ["Diwali offer"]}
+    total = await _ask(shop, measures=["spent"], dates="all", where=where)
+    monthly = await _ask(shop, measures=["spent"], by=["month"], dates="all", where=where)
+    everything = await _ask(shop, measures=["spent"], dates="all")
+    async with tenant_session(shop.id) as session:
+        screen = await results.summary(session, campaign_id=shop.diwali, include_spend=True)
+    assert total.cell("spent").value == screen["credits_spent_inr"]
+    assert sum(v or 0 for v in _by(monthly, "spent").values()) == screen["credits_spent_inr"]
+    assert total.call_credit_only and "calls themselves took" in data_answer.counted(total)
+    assert (everything.cell("spent").value or 0) > (total.cell("spent").value or 0)
 
 
 async def test_costs_are_billings_cost_per_result(shop: Account) -> None:
@@ -706,6 +720,28 @@ def test_the_set_of_questions_covers_three_languages_and_most_of_the_shape() -> 
     assert len(used) > len(MEASURES) * 0.75 and len(split) > len(DIMENSIONS) * 0.75
     assert any("\u0c00" <= c <= "\u0c7f" for q in QUESTIONS for c in q["question"])
     assert any("\u0900" <= c <= "\u097f" for q in QUESTIONS for c in q["question"])
+
+
+# --- the words, without a database ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("now", "before", "unit", "text"),
+    [
+        ("12", "10", "count", "+2 (+20.0%)"),
+        ("9", "12", "count", "-3 (-25.0%)"),
+        ("5", "5", "count", "0"),
+        ("5", "0", "count", "+5"),
+        ("41.2", "38.0", "percent", "+3.2 points"),
+        ("30.0", "38.5", "percent", "-8.5 points"),
+        ("1250.50", "2000.00", "inr", "-₹749.50 (-37.5%)"),
+    ],
+)
+def test_a_change_says_which_way_and_by_how_much(
+    now: str, before: str, unit: Any, text: str
+) -> None:
+    change = data_answer.change(Cell(Decimal(now)), Cell(Decimal(before)), unit)
+    assert change.text == text
 
 
 # --- days, without a database --------------------------------------------------------------------
