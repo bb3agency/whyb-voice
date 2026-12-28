@@ -28,8 +28,8 @@ export function RowValue({
   children?: ReactNode;
 }) {
   return (
-    <span className="flex min-w-0 items-center gap-3">
-      <span className={`min-w-0 flex-1 truncate max-sm:text-right max-sm:text-meta ${chip ? "max-sm:hidden" : ""}`}>
+    <span data-chip={chip ? "" : undefined} className="flex min-w-0 items-center gap-3">
+      <span className={`min-w-0 flex-1 truncate max-sm:text-right max-sm:text-meta ${chip ? "w-0 max-sm:hidden" : ""}`}>
         {children}
       </span>
       {chip ? (

@@ -332,8 +332,9 @@ export function FoldSection({
           data-place={look.place}
           className={`relative flex min-h-14.5 items-center gap-x-3 rounded-[inherit] px-(--panel-x) py-2.5 ${open ? "rounded-b-none bg-(--place-tint)" : ""}`}
         >
-          {/* A long name takes a second line on a phone, and never the arrow's place. */}
-          <h2 className="min-w-33 shrink sm:min-w-36.5 sm:shrink-0">
+          {/* A long name takes a second line where the row is short, and never the place of the arrow
+              or of a state (`data-chip`), which is said whole. */}
+          <h2 className="min-w-33 shrink sm:min-w-36.5">
             {/* As in the card below: the button holds the name alone and its ::after is the whole row. */}
             <button
               type="button"
@@ -354,7 +355,7 @@ export function FoldSection({
               <span className="text-body font-semibold text-ink">{title}</span>
             </button>
           </h2>
-          <div className={`pointer-events-none min-w-0 flex-1 truncate text-body text-ink-muted ${aside && phoneAside ? "max-sm:invisible" : ""}`}>{value}</div>
+          <div className={`pointer-events-none min-w-0 flex-1 truncate text-body text-ink-muted sm:has-[[data-chip]]:min-w-min ${aside && phoneAside ? "max-sm:invisible" : ""}`}>{value}</div>
           {aside ? (
             <span
               data-place="festival"
