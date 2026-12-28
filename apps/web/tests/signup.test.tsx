@@ -956,10 +956,30 @@ describe("a set-up left half-way", () => {
       vertical: "clinic",
       billingEmail: "a@b.example",
       partnerCode: "",
+      mobile: "",
     });
     stubApi({});
     await mount();
     expect(name()).toBe("");
+  });
+
+  it("sends the WhatsApp number when one is given, and says when it is half typed", async () => {
+    const calls = stubApi({ [SIGNUP]: CREATED });
+    await mount();
+    fill();
+    const number = screen.getByLabelText("Your WhatsApp number (optional)") as HTMLInputElement;
+    fireEvent.change(number, { target: { value: "98480" } });
+    fireEvent.click(screen.getByRole("button", { name: "Set up my business" }));
+    expect(await screen.findByText("Enter a 10-digit mobile number.")).toBeTruthy();
+    expect(document.activeElement).toBe(number);
+    const made = () => calls.filter((c) => c.path === "/v1/auth/signup");
+    expect(made()).toHaveLength(0);
+    fireEvent.change(number, { target: { value: "98480 12345" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Set up my business" }));
+    });
+    await vi.waitFor(() => expect(made()).toHaveLength(1));
+    expect(JSON.parse(String(made()[0]!.body)).mobile).toBe("98480 12345");
   });
 
   it("is forgotten once the business is made", async () => {

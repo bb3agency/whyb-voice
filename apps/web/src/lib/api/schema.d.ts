@@ -44985,6 +44985,8 @@ export interface components {
             billing_email?: string | null;
             /** Business Name */
             business_name: string;
+            /** Mobile */
+            mobile?: string | null;
             /** Partner Code */
             partner_code?: string | null;
             /**
@@ -50627,7 +50629,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "service_low" | "service_fine" | "admin_code";
+            key: "service_low" | "service_fine" | "admin_code" | "client_paid" | "payment_received";
             /** Name */
             name: string;
             /**

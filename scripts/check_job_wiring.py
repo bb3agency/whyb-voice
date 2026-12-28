@@ -515,7 +515,10 @@ CONDITIONAL_KEYS: dict[str, dict[str, str]] = {
     "send_payment_notice": {"held_inr": "only for the kind that says a payment is held"},
     "tell_our_team": {
         "outcome": "only for a dispute that ended",
-        "amount_inr": "only for a dispute that ended",
+        "amount_inr": "not for a sign-up",
+        "payment_id": "only for a payment",
+        "paid_at": "only for a payment",
+        "paid_for": "only for a payment",
     },
     "send_push": {"test_device_id": "only for the test button's own push"},
 }

@@ -500,6 +500,8 @@ class CapturedPayment:
     #: When the client paid (the payment's own `created_at`), which can be days before we hear
     #: of it. None when the provider did not say.
     paid_at: datetime | None = None
+    #: How it was paid, in the provider's own code (`upi`, `card`), or None when not said.
+    method: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -1223,6 +1225,7 @@ def extract_captured_payment(envelope: Any, *, tenant_hint: UUID | None = None) 
 
     order_id = entity.get("order_id")
     token_id = entity.get("token_id")
+    method = entity.get("method")
     return CapturedPayment(
         payment_id=payment_id.strip(),
         tenant_id=tenant_id,
@@ -1233,6 +1236,7 @@ def extract_captured_payment(envelope: Any, *, tenant_hint: UUID | None = None) 
         international=entity.get("international") is True,
         token_id=token_id.strip() if isinstance(token_id, str) and token_id.strip() else None,
         paid_at=paid_at_of(entity.get("created_at")),
+        method=method.strip() if isinstance(method, str) and method.strip() else None,
     )
 
 

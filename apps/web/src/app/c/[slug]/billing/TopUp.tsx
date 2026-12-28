@@ -36,7 +36,7 @@ import { useOwnAccess } from "@/lib/api/hooks";
 import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 import { GST_STATUS_SENTENCE } from "@/lib/gstStatus";
 import { formatINRExact, formatPayableINR } from "@/lib/numberDisplay";
-import type { CreditLanding } from "@/lib/api/wallet";
+import { useWallet, type CreditLanding } from "@/lib/api/wallet";
 import { paymentFailedProblem } from "@/lib/razorpayCheckout";
 import { ApiProblem, type Session } from "@/lib/api/client";
 
@@ -53,6 +53,7 @@ import {
   type TierLabels,
 } from "./lots";
 import { UNCONFIRMED, answeredBy } from "./unconfirmed";
+import { PaymentStep, type PaymentMoment } from "./PaymentStep";
 import { CUSTOM, type TopUpPayment } from "./useTopUpPayment";
 
 /**
@@ -72,8 +73,8 @@ import { CUSTOM, type TopUpPayment } from "./useTopUpPayment";
  *
  * ## The payment
  *
- * Once the server has priced the choice, the order takes the packs' place: what happened to
- * the payment, the amount and the reference, with one button at the foot for what comes next.
+ * Once the server has priced the choice, the order takes the packs' place (`PaymentStep`):
+ * the amount and where the payment stands, with one button at the foot for what comes next.
  * One step at a time keeps the outcome in view on a phone, where it used to be drawn above a
  * long list of packs. "Change amount" goes back. The payment's own states live in
  * `useTopUpPayment`, which outlives this drawer.
@@ -113,6 +114,10 @@ export function TopUp({
   /* Credit was added for something: what sent the owner here, or the guide a first payment opens.
      Offered once the credit is on the balance, which is what that place was waiting for. */
   const guide = useGoLive(session, landing === "landed");
+  /* The new balance, as the server says it: shown once the read after the landing has moved it. */
+  const balance = useWallet(session).data?.balance_inr ?? null;
+  const [balanceBefore, setBalanceBefore] = useState(balance);
+  if (landing !== "landed" && balance !== balanceBefore) setBalanceBefore(balance);
   const onward = useWayBack(landing === "landed" && goLiveOffered(guide.data) ? "go-live" : null);
 
   if (capability.isLoading) return <PickerSkeleton />;
@@ -144,22 +149,23 @@ export function TopUp({
     return (
       <>
         <div ref={outcome} tabIndex={-1} className="space-y-5 outline-none">
-          {paid && landing !== null ? <PaymentOutcome landing={landing} /> : null}
-          {stage.at === "unverified" && !paid ? <DoNotPayAgain error={payment.confirmError} /> : null}
-          {stage.at === "failed" && <ProblemNotice error={PAYMENT_FAILED} />}
-          {stage.at === "blocked" && <ProblemNotice error={stage.problem} />}
-          <OrderPanel
-            order={order}
-            /* "Nothing charged yet" only while that is known. Once the window has answered,
-               the money may have moved, whatever the answer was. */
-            state={
-              paid
-                ? "paid"
-                : stage.at === "verifying" || stage.at === "unverified" || stage.at === "failed"
-                  ? "unknown"
-                  : "unpaid"
-            }
-          />
+          {bank ? (
+            <BankOrder order={order} />
+          ) : (
+            <PaymentStep at={moment(stage.at, landing)} amountInr={order.amount_inr} reference={order.receipt} balanceInr={balance === balanceBefore ? null : balance}>
+              {stage.at === "unverified" && !paid ? (
+                <DoNotPayAgain error={payment.confirmError} />
+              ) : stage.at === "failed" ? (
+                <ProblemNotice error={PAYMENT_FAILED} />
+              ) : stage.at === "blocked" ? (
+                <ProblemNotice error={stage.problem} />
+              ) : landing === "late" ? (
+                <Why className="text-center">
+                  <p>{say("Do not pay again. Credit is added once for each payment that goes through.")}</p>
+                </Why>
+              ) : null}
+            </PaymentStep>
+          )}
         </div>
         <FormFoot>
           {paid || bank || stage.at === "unverified" ? (
@@ -331,34 +337,17 @@ function DoNotPayAgain({ error }: { error: Error | null }) {
 }
 
 /**
- * A payment the Checkout callback verified. The signature proves the bank APPROVED it, not
- * that it was captured: Razorpay holds an authorised payment until it is captured and
- * refunds it automatically if it is not captured within 3 days
+ * Where the payment stands. Approved is not paid in: the callback's signature proves the bank
+ * APPROVED it, and Razorpay refunds one that is not captured in time
  * (https://razorpay.com/docs/payments/payments/capture-settings/, read 5 Nov 2026). Only the
  * credit landing is "added" (e2e audit OB-17).
  */
-export const PAYMENT_OUTCOME = {
-  waiting: { tone: "ok", get title() { return say("Payment approved"); }, get line() { return say("Adding your credit…"); } },
-  landed: { tone: "ok", get title() { return say("Credit added"); }, get line() { return say("It is on your balance now."); } },
-  late: {
-    tone: "warn",
-    get title() { return say("Taking longer than usual"); },
-    get line() { return say("It shows under Unfinished payments until it lands."); },
-  },
-} as const;
-
-function PaymentOutcome({ landing }: { landing: CreditLanding }) {
-  const copy = PAYMENT_OUTCOME[landing];
-  return (
-    <NoticeBox tone={copy.tone} title={copy.title}>
-      <p role="status">{copy.line}</p>
-      {landing === "late" ? (
-        <Why>
-          <p>{say("Do not pay again. Credit is added once for each payment that goes through.")}</p>
-        </Why>
-      ) : null}
-    </NoticeBox>
-  );
+function moment(at: TopUpPayment["stage"]["at"], landing: CreditLanding | null): PaymentMoment {
+  if (landing === "landed") return "added";
+  if (at === "verified") return landing === "late" ? "late" : "adding";
+  if (at === "verifying") return "checking";
+  if (at === "opening" || at === "open") return at;
+  return at === "idle" ? "unpaid" : "trouble";
 }
 
 /** The bank-transfer state's words, short enough for one phone line each. */
@@ -401,43 +390,23 @@ function selection(
 /** Built once: the same sentence every time, without the vendor's own description. */
 const PAYMENT_FAILED: ApiProblem = paymentFailedProblem();
 
-/**
- * The order the server priced: the amount as it sent it (the figure a bank transfer must
- * match to the paisa), how to pay, and the references to quote.
- */
-function OrderPanel({
-  order,
-  state,
-}: {
-  order: TopUpIntent;
-  state: "unpaid" | "paid" | "unknown";
-}) {
-  const bank = order.provider_order_id === null;
+/** A bank transfer's order: the figure it must match to the paisa, and the reference to quote. */
+function BankOrder({ order }: { order: TopUpIntent }) {
   return (
     <div className="settings-enter rounded-card border border-line px-4 py-3.5 text-body text-ink-muted">
       <p className="font-semibold text-ink">
-        {formatPayableINR(order.amount_inr)}
-        {state === "paid" ? ` · ${say("paid")}` : state === "unpaid" ? ` · ${say("nothing charged yet")}` : null}
+        {formatPayableINR(order.amount_inr)} · {say("nothing charged yet")}
       </p>
-      {bank ? (
-        <>
-          <p className="mt-1">
-            {sayWith("Transfer {bold} by bank. Quote the reference below.", { bold: <strong className="font-semibold text-ink">{formatPayableINR(order.amount_inr)}</strong> })}
-          </p>
-          <Why label={say("How it works")}>
-            <p>
-              {say("Card and UPI payment isn’t on for your account yet. Pay us by bank transfer quoting the reference below, and the credit is added once the payment lands. Your balance will not change until then.")}
-            </p>
-          </Why>
-        </>
-      ) : state === "unpaid" ? (
-        <p className="mt-1">{say("Pay in the window that opens here.")}</p>
-      ) : (
-        <p className="mt-1">{say("Quote the reference if you ask us about it.")}</p>
-      )}
+      <p className="mt-1">
+        {sayWith("Transfer {bold} by bank. Quote the reference below.", { bold: <strong className="font-semibold text-ink">{formatPayableINR(order.amount_inr)}</strong> })}
+      </p>
+      <Why label={say("How it works")}>
+        <p>
+          {say("Card and UPI payment isn’t on for your account yet. Pay us by bank transfer quoting the reference below, and the credit is added once the payment lands. Your balance will not change until then.")}
+        </p>
+      </Why>
       {/* The statement's GST sentence, said again where the money is taken. */}
-      {state === "unpaid" && <p className="mt-2 text-meta text-ink-muted">{GST_STATUS_SENTENCE}</p>}
-      {/* Our reference only: the provider's own order id is ours to look up from it (OB-26). */}
+      <p className="mt-2 text-meta text-ink-muted">{GST_STATUS_SENTENCE}</p>
       <p className="mt-2 flex items-center gap-1 text-meta text-ink-muted">
         <span>
           {say("Reference")}{" "}<MonoValue>{order.receipt}</MonoValue>

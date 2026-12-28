@@ -2784,6 +2784,18 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Admin number code template name",
         "Template that sends the code confirming an admin's number.",
     ),
+    "whatsapp_template_client_paid": _m(
+        "notifications",
+        "whatsapp",
+        "Client paid template name",
+        "Template telling admins a client has paid.",
+    ),
+    "whatsapp_template_payment_received": _m(
+        "notifications",
+        "whatsapp",
+        "Payment received template name",
+        "Template telling a client their payment arrived.",
+    ),
     "whatsapp_cloud_graph_version": _m(
         "notifications",
         "whatsapp",

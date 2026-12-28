@@ -389,6 +389,8 @@ const MESSAGE_NAME: Record<WarningMessage["key"], string> = {
   service_low: "A service is running out",
   service_fine: "A service is fine again",
   admin_code: "The code for your number",
+  client_paid: "A client has paid",
+  payment_received: "Payment received, to the client",
 };
 
 const MESSAGE_STATE: Record<WarningMessage["status"], { tone: NoticeTone; word: string }> = {

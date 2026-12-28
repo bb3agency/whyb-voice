@@ -32,7 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.authn import codes
 from apps.api.compliance.audit import write_audit
-from apps.api.core.console_links import ADMIN_CONSOLE_BASE
+from apps.api.core.console_links import ADMIN_CONSOLE_BASE, CONSOLE_BASE
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -55,8 +55,16 @@ CODE_TTL: Final = timedelta(minutes=10)
 CODE_MAX_ATTEMPTS: Final = 5
 RESEND_WAIT: Final = timedelta(seconds=60)
 
-TemplateKey = Literal["service_low", "service_fine", "admin_code"]
-TEMPLATE_KEYS: Final[tuple[TemplateKey, ...]] = ("service_low", "service_fine", "admin_code")
+TemplateKey = Literal[
+    "service_low", "service_fine", "admin_code", "client_paid", "payment_received"
+]
+TEMPLATE_KEYS: Final[tuple[TemplateKey, ...]] = (
+    "service_low",
+    "service_fine",
+    "admin_code",
+    "client_paid",
+    "payment_received",
+)
 
 
 # --- our own WhatsApp -----------------------------------------------------------------
@@ -76,6 +84,8 @@ def template_name(key: TemplateKey) -> str:
         "service_low": cfg.whatsapp_template_service_low,
         "service_fine": cfg.whatsapp_template_service_fine,
         "admin_code": cfg.whatsapp_template_admin_code,
+        "client_paid": cfg.whatsapp_template_client_paid,
+        "payment_received": cfg.whatsapp_template_payment_received,
     }[key]
 
 
@@ -92,7 +102,7 @@ _READY_TTL_S: Final = 3600
 
 @dataclass(frozen=True, slots=True)
 class OwnWhatsApp:
-    """What Meta last said about our number and the three messages."""
+    """What Meta last said about our number and the messages."""
 
     #: Console settings still empty, by name.
     missing: tuple[str, ...] = ()
@@ -256,6 +266,7 @@ async def submit_templates(actor: Principal, *, ip: str | None) -> OwnWhatsApp:
                     minutes=int(draft["minutes"]),
                 )
             else:
+                console = CONSOLE_BASE if draft.get("to") == "client" else ADMIN_CONSOLE_BASE
                 await graph.create_template(
                     waba_id=account,
                     token=token,
@@ -270,7 +281,7 @@ async def submit_templates(actor: Principal, *, ip: str | None) -> OwnWhatsApp:
                         button={
                             "kind": "link",
                             "text": draft["button"]["text"],
-                            "value": f"{ADMIN_CONSOLE_BASE}{draft['button']['path']}",
+                            "value": f"{console}{draft['button']['path']}",
                         },
                     ),
                 )
@@ -516,8 +527,8 @@ async def _send_code(number: str, code: str) -> bool:
 async def send_whatsapp(
     destination: Destination, key: TemplateKey, variables: tuple[str, ...]
 ) -> SendResult:
-    """One of our three messages to one admin. Their confirmed number is the opt-in Meta asks
-    us to be able to show; without one nothing goes."""
+    """One of our own messages to one person. An admin's confirmed number, or the agreement a
+    client's owner gave, is the opt-in Meta asks us to be able to show; without one nothing goes."""
     if destination.opt_in_at is None:
         return SendResult(SendStatus.REJECTED, reason="recipient_not_opted_in")
     if not (await own_whatsapp()).can_send(key):

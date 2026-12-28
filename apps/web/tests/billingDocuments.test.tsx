@@ -246,7 +246,7 @@ describe("the payment receipt", () => {
   it("prints 2500.10 as ₹2,500.10 exactly, once", () => {
     const { container } = render(<ReceiptDocument data={receipt()} />);
 
-    expect(valueBeside(container, "Amount received")).toBe("₹2,500.10");
+    expect(screen.getByText("Amount received").parentElement?.textContent).toContain("₹2,500.10");
     expect(screen.getAllByText("₹2,500.10")).toHaveLength(1);
   });
 

@@ -127,6 +127,13 @@ ALERT_NOTICE_TEXT = (
     "from this screen."
 )
 
+#: The words beside the optional number on the sign-up form (D-1308), which `BusinessForm.tsx`
+#: shows. Typing a number under them is the agreement; the box starts empty.
+SIGNUP_NOTICE_VERSION = "whatsapp-signup-v1"
+SIGNUP_NOTICE_TEXT = (
+    "We send your payments, daily report and account updates here. You can stop them in Settings."
+)
+
 # What a caller may record. There is no `declined` member: nobody asks a client on our
 # behalf and writes down the no — an owner who has not opted in simply has no row, and
 # absence is the default of the world. (`consent_ledger` needs `declined` because there
@@ -259,6 +266,7 @@ async def record_alert_optin(
     recorded_by_user_id: UUID | None = None,
     recorded_by_admin_id: UUID | None = None,
     evidence: dict[str, str] | None = None,
+    notice: str = ALERT_NOTICE_VERSION,
 ) -> AlertOptIn:
     """Append one row. Never updates, never deletes (hard rule 4).
 
@@ -295,7 +303,7 @@ async def record_alert_optin(
             "There is no mobile number on this account to send alerts to.",
             remediation="Add your mobile number under Your account, then opt in.",
         )
-    notice_version = ALERT_NOTICE_VERSION if status == "granted" else None
+    notice_version = notice if status == "granted" else None
     if status == "granted":
         _assert_grant_is_evidenced(
             channel=channel,
@@ -400,6 +408,8 @@ __all__ = [
     "ALERT_NOTICE_VERSION",
     "NO_OPT_IN",
     "RECORDABLE_STATUSES",
+    "SIGNUP_NOTICE_TEXT",
+    "SIGNUP_NOTICE_VERSION",
     "AlertOptIn",
     "AlertSubject",
     "alert_subject",

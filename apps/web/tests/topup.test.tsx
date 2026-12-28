@@ -606,7 +606,7 @@ describe("the top-up panel", () => {
     fireEvent.click(screen.getByRole("radio", { name: /^₹50,000/ }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
-    await screen.findByText(/nothing charged yet/);
+    await screen.findByText(/^Finish in the payment window|^Opening the payment window/);
     const sent = calls.find((c) => c.path === "/v1/billing/topups/intent");
     expect(sent?.body).toBe(JSON.stringify({ pack_id: "max" }));
   });
@@ -1218,6 +1218,7 @@ describe("the payment window", () => {
     expect(await screen.findAllByRole("alert")).toHaveLength(1);
     expect(screen.getByText("We could not confirm this payment was genuine.")).toBeTruthy();
     expect(container.textContent).not.toContain("nothing charged yet");
+    expect(container.textContent).not.toContain("Nothing has been charged");
     await waitFor(() => expect(document.activeElement?.textContent).toContain("Do not pay again"));
     // The server owns this wording; a paraphrase would be a second implementation of it.
     expect(container.textContent).toContain(

@@ -78,11 +78,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.admin import service as admin_service
 from apps.api.admin.team_news import owe_signed_up
+from apps.api.authn.mobile_number import write_own
 from apps.api.authn.subjects import load_subject
 from apps.api.billing.referrals import attribute_referral
 from apps.api.billing.trials import end_if_used_before, start_new_account_trial
 from apps.api.compliance.audit import write_audit
+from apps.api.compliance.models import ALERT_OPTIN_SELF_SERVE
 from apps.api.compliance.outbound_pledge_routes import accept_pledge_and_audit
+from apps.api.compliance.whatsapp_optin import SIGNUP_NOTICE_VERSION, record_alert_optin
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.loadshed import get_platform_status
@@ -93,6 +96,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.session import user_session
 from apps.api.legal import catalogue
 from apps.api.legal.routes import accept_and_audit
+from apps.api.notifications.daily_summary import write_switch
 from apps.api.tenancy.models import BUSINESS_NAME_MAX, BUSINESS_NAME_MIN
 
 log = get_logger(__name__)
@@ -508,6 +512,45 @@ async def _made_already(
     return None
 
 
+async def _message_the_owner_there(
+    session: AsyncSession,
+    *,
+    owner: Principal,
+    user_id: UUID,
+    tenant_id: UUID,
+    mobile: str,
+    ip: str | None,
+) -> None:
+    """The WhatsApp number given at sign-up: kept as the owner's own, with their agreement, and the
+    daily report the form promised switched on. Each is theirs to change in Settings."""
+    await write_own(session, user_id=user_id, phone=mobile, ip=ip)
+    await record_alert_optin(
+        session,
+        tenant_id=tenant_id,
+        user_id=user_id,
+        phone_e164=mobile,
+        status="granted",
+        channel=ALERT_OPTIN_SELF_SERVE,
+        recorded_by_user_id=user_id,
+        notice=SIGNUP_NOTICE_VERSION,
+    )
+    await write_switch(session, enabled=True)
+    await write_audit(
+        session,
+        action="whatsapp_alert_optin.recorded",
+        actor=owner,
+        tenant_id=tenant_id,
+        object_type="whatsapp_alert_optin_ledger",
+        object_id=None,
+        ip=ip,
+        summary={
+            "status": "granted",
+            "channel": ALERT_OPTIN_SELF_SERVE,
+            "notice_version": SIGNUP_NOTICE_VERSION,
+        },
+    )
+
+
 async def create_self_serve_tenant(
     *,
     user_id: UUID,
@@ -519,6 +562,7 @@ async def create_self_serve_tenant(
     terms: SignupTerms,
     ip: str | None = None,
     referred_by: UUID | None = None,
+    mobile: str | None = None,
 ) -> dict[str, Any]:
     """The tenant, its tier and its owner — in ONE transaction.
 
@@ -581,6 +625,11 @@ async def create_self_serve_tenant(
             text_sha256=terms.pledge_text_sha256,
             ip=ip,
         )
+
+        if mobile is not None:
+            await _message_the_owner_there(
+                session, owner=owner, user_id=user_id, tenant_id=tenant_id, mobile=mobile, ip=ip
+            )
 
     async def _again() -> dict[str, Any] | None:
         return await _made_already(

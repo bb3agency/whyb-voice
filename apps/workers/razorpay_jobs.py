@@ -63,17 +63,20 @@ from apps.api.compliance.service import (
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.core.owner_text import ist_day, month_words
+from apps.api.core.owner_text import ist_day, ist_moment, month_words
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
+from apps.api.core.settings import get_settings
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.api.go_live.guide import read_go_live
+from apps.api.ops.admin_warnings import send_whatsapp
 from apps.api.team_alerts.departed import account_alert_address
 from apps.api.tenancy.closure import read_closure
 from apps.workers.account_closure import account_recipients
 from apps.workers.auth_email import CONSOLE_BASE
 from apps.workers.email_render import Email, account_reason, billing_reason, product_email
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
+from apps.workers.whatsapp import resolve_destination
 
 log = get_logger(__name__)
 
@@ -593,6 +596,44 @@ async def _going_live(session: AsyncSession, *, tenant_id: UUID) -> bool:
     return guide.marker is not None and guide.marker.due and guide.current != "done"
 
 
+#: The notices that say money has arrived, which the owner also gets by WhatsApp (D-1308).
+_MONEY_ARRIVED: Final = frozenset({"payment_received", "recharge_captured"})
+
+
+async def _whatsapp_the_owner(tenant_id: UUID, payload: dict[str, Any]) -> None:
+    """To an owner who agreed to WhatsApp. One try: the email says the same and is tried again."""
+    if not get_settings().whatsapp_enabled:
+        return
+    async with tenant_session(tenant_id) as session:
+        destination = await resolve_destination(session, tenant_id)
+        if destination is None or destination.opt_in_at is None:
+            return
+        business = await session.scalar(
+            text("SELECT name FROM organizations WHERE id = :tid"), {"tid": tenant_id}
+        )
+        balance = (await get_balance(session, tenant_id=tenant_id)).amount_inr
+    said = payload.get("paid_at")
+    paid_at = datetime.fromisoformat(str(said)) if said else datetime.now(UTC)
+    try:
+        sent = await send_whatsapp(
+            destination,
+            "payment_received",
+            (
+                str(business),
+                display_inr(str(payload["amount_inr"])),
+                ist_moment(paid_at),
+                display_inr(balance),
+            ),
+        )
+    except Exception as exc:
+        log.warning("payment_whatsapp_failed", extra={"error": type(exc).__name__})
+        return
+    log.info(
+        "payment_whatsapp_sent",
+        extra={"tenant_id": str(tenant_id), "delivered": sent.delivered},
+    )
+
+
 async def send_payment_notice(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     tenant_id = UUID(str(payload["tenant_id"]))
     kind = str(payload["kind"])
@@ -624,6 +665,10 @@ async def send_payment_notice(ctx: dict[str, Any], payload: dict[str, Any]) -> s
     slug, business = row
     if kind == "statement_ready" and closed:
         return "account_closed"  # nobody can sign in to open it
+    # Before the email and on the first try only: a mail outage must not keep it back, and a retry
+    # of the email must not send it again.
+    if kind in _MONEY_ARRIVED and not closed and job_try(ctx) == 1:
+        await _whatsapp_the_owner(tenant_id, payload)
     if address is None:
         alert("WORKER_DELIVERY", "payment_notice_no_billing_email", tenant_id=str(tenant_id))
         return "no_billing_email"

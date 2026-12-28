@@ -24,6 +24,7 @@ from typing import Any, Final, Literal
 from uuid import UUID
 
 from apps.api.admin.service import tenant_exists
+from apps.api.admin.team_news import owe_client_paid
 from apps.api.billing.auto_recharge import (
     apply_token_status,
     note_mandate_payment,
@@ -225,8 +226,13 @@ async def apply_captured(
         if result.recorded and (route is None or route.purpose == TOPUP):
             # An automatic top-up sends an email of its own (`auto_recharge.settle_charge`).
             await owe_payment_received_notice(
-                session, tenant_id=payment.tenant_id, amount_inr=payment.amount_inr
+                session,
+                tenant_id=payment.tenant_id,
+                amount_inr=payment.amount_inr,
+                paid_at=payment.paid_at,
             )
+        if result.recorded:
+            await owe_client_paid(session, payment=payment, paid_for="credit")
         if payment.international and result.recorded:
             # Credited: the money is real. Alarmed: international cards should be off on
             # the account (`runbooks/topup-payments.md` A5).
@@ -306,7 +312,9 @@ async def _apply_fee_payment(
             payment_ref=payment.payment_id,
             paid_at=datetime.now(UTC),
         )
-        if not recorded:
+        if recorded:
+            await owe_client_paid(session, payment=payment, paid_for="monthly_fee")
+        else:
             settled_by = await paid_with(session, charge_id=charge.id)
             if settled_by is not None and settled_by != payment.payment_id.strip():
                 # A second, different payment for a fee already paid (a bank transfer

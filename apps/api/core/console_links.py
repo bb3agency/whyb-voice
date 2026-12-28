@@ -48,6 +48,8 @@ CLIENT_FORGOT_PASSWORD_PATH = "/auth/forgot-password"
 CLIENT_ACCEPT_INVITE_PATH = "/auth/accept-invitation"
 #: The operator console's alarm board, linked from every alert email.
 ADMIN_OPS_ALERTS_PATH = "/admin/ops/alerts"
+#: Every payment our provider holds, with who made it.
+ADMIN_PAYMENTS_PATH = "/admin/payments"
 
 #: Where DigiLocker sends the owner's browser back (D-1213): one page for every client, because
 #: it returns only to "the exact URI registered" with it.
@@ -191,6 +193,10 @@ ADMIN_BALANCES_PATH = "/admin/balances"
 
 def admin_balances_link() -> str:
     return f"{ADMIN_CONSOLE_BASE}{ADMIN_BALANCES_PATH}"
+
+
+def admin_payments_link() -> str:
+    return f"{ADMIN_CONSOLE_BASE}{ADMIN_PAYMENTS_PATH}"
 
 
 def ops_alerts_link() -> str:

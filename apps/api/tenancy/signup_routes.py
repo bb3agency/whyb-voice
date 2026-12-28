@@ -29,6 +29,7 @@ from whyb_shared import verticals
 
 from apps.api.admin.service import _free_slug_like as free_slug_like
 from apps.api.admin.service import assert_slug_available
+from apps.api.authn.mobile_number import normalised
 from apps.api.billing.referrals import resolve_partner_code
 from apps.api.billing.trials import USED_BEFORE_REASON, read_trial, used_before
 from apps.api.compliance.outbound_pledge import PLEDGE_TEXT, PLEDGE_TEXT_SHA256, PLEDGE_VERSION
@@ -251,6 +252,9 @@ class SignupIn(BaseModel):
     #: without one. An unknown code is refused with a field message rather than dropped, so
     #: the person can correct it; their own account's code is refused too.
     partner_code: str | None = Field(default=None, max_length=24)
+    #: The owner's own WhatsApp number, optional (D-1308). Giving it is their agreement to our
+    #: messages, in the words shown beside it (`whatsapp_optin.SIGNUP_NOTICE_TEXT`).
+    mobile: str | None = Field(default=None, max_length=32)
     #: REQUIRED, both: no account is made without its agreements and the pledge, each its
     #: own tick (D-855). The person signing up becomes the owner and is the accepter.
     agreements: SignupAgreementsIn
@@ -414,6 +418,7 @@ async def signup(payload: SignupIn, request: Request, user_id: Identity) -> Sign
     # see the same string — a name whose only content is spacing or invisible characters
     # is refused here rather than becoming a workspace nobody can name.
     business_name = clean_business_name(payload.business_name)
+    mobile = normalised(payload.mobile, field="mobile")
     slug = payload.slug or derive_slug(business_name)
     async with admin_session() as directory:
         referred_by = await resolve_partner_code(
@@ -432,6 +437,7 @@ async def signup(payload: SignupIn, request: Request, user_id: Identity) -> Sign
         ip=caller_ip,
         referred_by=referred_by,
         terms=terms,
+        mobile=mobile,
     )
 
     async with tenant_session(created["id"]) as session:

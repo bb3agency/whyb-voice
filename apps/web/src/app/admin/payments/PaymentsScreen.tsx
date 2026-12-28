@@ -7,6 +7,7 @@ import { CreditCard, GitCompare, History, ReceiptText, RefreshCw, Scale } from "
 
 import { useAdminAccess } from "@/app/admin/access";
 import { useClientNames } from "@/app/admin/ops/useClientNames";
+import { PaymentRow } from "@/app/admin/payments/PaymentRow";
 import { FoldGroup, FoldSection, NOT_LOADED, openFold } from "@/app/c/[slug]/campaigns/FoldSection";
 import { StatusPill, sentenceCase } from "@/components/admin/kit";
 import { LeaveDraftDialog } from "@/components/admin/leaveDraft";
@@ -45,6 +46,7 @@ import {
   EVIDENCE_KINDS,
   RECENT_PAYMENTS_LIMIT,
   type Dispute,
+  type RecentPayment,
   needsAnswer,
   useAcceptDispute,
   useContestDispute,
@@ -70,19 +72,6 @@ const SUMMARY_MAX = 1000;
 /** The API host Razorpay posts to is this deployment's own API (`API_BASE`), never a written-in
  *  production address that would be wrong in every other environment; the path comes from the status read. */
 const WEBHOOK_HOST = API_BASE;
-
-/** Razorpay's own method codes, as a person writes them. */
-const METHODS: Record<string, string> = {
-  upi: "UPI",
-  emi: "EMI",
-  netbanking: "Net banking",
-  card: "Card",
-  wallet: "Wallet",
-  paylater: "Pay later",
-};
-
-const TEXT_LINK =
-  "rounded-sm text-brand-strong underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand dark:text-brand-bright";
 
 /**
  * Payments (D-699): is Razorpay set up and in which mode, what to register as the webhook,
@@ -343,30 +332,7 @@ export function PaymentsScreen() {
                     <>
                       <ul aria-label="Recent payments" className="divide-y divide-line">
                         {recent.data.map((p) => (
-                          <li
-                            key={p.payment_id}
-                            className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0"
-                          >
-                            <div className="min-w-0 text-meta text-ink-muted">
-                              <p className="text-body font-semibold text-ink">{sentenceCase(p.status)}</p>
-                              <p>
-                                {formatIST(new Date(p.created_at * 1000).toISOString())}
-                              </p>
-                              <p>
-                                {p.method ? (lookup(METHODS, p.method) ?? sentenceCase(p.method)) : "Method not given"}
-                                {p.international ? ", international" : ""}
-                              </p>
-                              <p className="font-mono [overflow-wrap:anywhere]">{p.payment_id}</p>
-                            </div>
-                            <div className="shrink-0 text-right text-meta text-ink-muted">
-                              <p className="text-body font-semibold tabular-nums text-ink">{formatINRExact(p.amount_inr)}</p>
-                              {p.tenant_id ? (
-                                <PayerLink tenantId={p.tenant_id} />
-                              ) : (
-                                "No order record"
-                              )}
-                            </div>
-                          </li>
+                          <PaidRow key={p.payment_id} payment={p} />
                         ))}
                       </ul>
                       {recent.data.length >= RECENT_PAYMENTS_LIMIT && (
@@ -385,7 +351,6 @@ export function PaymentsScreen() {
               ) : (
                 <p className="text-body text-ink-muted">Nothing is read from Razorpay until you press Load 3 days.</p>
               )}
-              <p className="text-meta text-ink-muted">Refunds are on each client&apos;s Credits page.</p>
             </RowBody>
           </FoldSection>
 
@@ -507,12 +472,18 @@ function isLate(respondBy: string): boolean {
 }
 
 /** Who paid. Razorpay's row carries our order's client id and no name. */
-function PayerLink({ tenantId }: { tenantId: string }) {
+function PaidRow({ payment }: { payment: RecentPayment }) {
   const nameOf = useClientNames();
+  const tenantId = payment.tenant_id;
   return (
-    <Link href={`/admin/tenants/${encodeURIComponent(tenantId)}/credits`} className={TEXT_LINK}>
-      {nameOf(tenantId) ?? "Open their credits"}
-    </Link>
+    <PaymentRow
+      payment={payment}
+      payer={
+        tenantId
+          ? { name: nameOf(tenantId) ?? "Open their credits", href: `/admin/tenants/${encodeURIComponent(tenantId)}/credits` }
+          : null
+      }
+    />
   );
 }
 

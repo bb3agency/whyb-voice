@@ -62,6 +62,21 @@ describe("the console junction for a person in more than one account", () => {
   });
 });
 
+describe("the console junction from the button in a WhatsApp message", () => {
+  it("goes on to the billing page of the business that is chosen", async () => {
+    window.history.replaceState(null, "", "/c?open=billing");
+    try {
+      await renderClientPage(<ClientConsoleJunction />, {
+        "/v1/me": problem(400, { type: "https://whybvoice.com/problems/org_required", title: "Account not specified" }),
+        "/v1/auth/client/accounts": { accounts: [{ slug: "rytu-khata", name: "Rytu Khata", role: "owner" }], more: false },
+      });
+      expect((await screen.findByRole("link", { name: /Rytu Khata/ })).getAttribute("href")).toBe("/c/rytu-khata/billing");
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+});
+
 describe("the console junction for a person with no business yet", () => {
   it("sends them to set one up, with the partner's code they came with", async () => {
     const replace = vi.fn();

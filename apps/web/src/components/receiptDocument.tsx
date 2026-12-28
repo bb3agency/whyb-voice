@@ -4,18 +4,18 @@
 // 820d3c51604faa10d44126e019c1fad51b54d96f, apps/web/src/components/pdf/default.tsx.
 // MIT licence, Copyright (c) 2025 Invoicely. Full notice: ./billing/LICENSE.
 
+import { Check } from "lucide-react";
+
 import {
   DocumentSheet,
   Masthead,
-  MetaRows,
   PartyCard,
   PartyDetail,
-  TotalsBlock,
 } from "@/components/billing/documentParts";
 import { formatINRExact, formatIST } from "@/components/ui";
 import { WrapAddress } from "@/components/wrapAddress";
 import type { PaymentReceipt } from "@/lib/api/wallet";
-import { SUPPLIER_NAME } from "@/lib/companyFacts";
+import { SUPPLIER_NAME, SUPPORT_EMAIL } from "@/lib/companyFacts";
 
 /**
  * THE receipt sheet for one credit payment — a document, not a panel.
@@ -48,7 +48,7 @@ import { SUPPLIER_NAME } from "@/lib/companyFacts";
  * (`lib/numberDisplay.ts`); nothing here adds, subtracts or
  * rounds — `amount_inr` is the total the SERVER summed across every ledger row that
  * belongs to this payment, including rows that have scrolled off the client's page. It is
- * printed ONCE, in the totals block: a one-item receipt has no line table whose row would
+ * printed ONCE, at the top: a one-item receipt has no line table whose row would
  * only repeat the same figure.
  */
 export function ReceiptDocument({ data }: { data: PaymentReceipt }) {
@@ -65,14 +65,31 @@ export function ReceiptDocument({ data }: { data: PaymentReceipt }) {
         number={data.payment_ref}
       />
 
-      <MetaRows
-        rows={[
-          ["Received on", formatIST(data.received_at, { year: true })],
-          ["For", "Calling credit"],
-        ]}
-      />
+      <div className="mt-6 border-t border-neutral-200 pt-6">
+        <p className="text-meta text-neutral-600">Amount received</p>
+        <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <span className="text-[2.75rem] font-semibold leading-none tracking-tight tabular-nums">
+            {formatINRExact(data.amount_inr)}
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-full border border-current px-2.5 py-0.5 text-meta font-semibold text-[#0b6b3d]">
+            <Check aria-hidden className="size-3.5" strokeWidth={2.75} />
+            Paid
+          </span>
+        </p>
+        <p className="mt-2 text-body text-neutral-700">
+          For calling credit, on {formatIST(data.received_at, { year: true })}
+        </p>
+        {/* A payment recorded across more than one entry is one we later corrected upwards.
+            The amount above is the TOTAL, and saying how it got there is what stops a client
+            comparing a single ledger row against a bank statement and finding it short. */}
+        {data.entries > 1 && (
+          <p className="mt-1 text-meta text-neutral-600">
+            This payment was recorded in {data.entries} parts; the amount above is the total.
+          </p>
+        )}
+      </div>
 
-      <div className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,14.5rem),1fr))] gap-3">
+      <div className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,14.5rem),1fr))] gap-3">
         <PartyCard heading="Paid by">
           <p className="font-semibold">{data.organization_name}</p>
           {data.organization_billing_email !== null && (
@@ -89,20 +106,9 @@ export function ReceiptDocument({ data }: { data: PaymentReceipt }) {
         </PartyCard>
       </div>
 
-      <div className="mt-6 flex flex-col items-end gap-1">
-        <TotalsBlock rows={[]} totalLabel="Amount received" total={formatINRExact(data.amount_inr)} />
-        {/* A payment recorded across more than one entry is one we later corrected upwards.
-            The amount above is the TOTAL, and saying how it got there is what stops a client
-            comparing a single ledger row against a bank statement and finding it short. */}
-        {data.entries > 1 && (
-          <p className="text-xs text-neutral-600">
-            This payment was recorded in {data.entries} parts; the amount above is the total.
-          </p>
-        )}
-      </div>
-
-      <div className="mt-6 border-t border-neutral-200 pt-3 text-xs text-neutral-600">
+      <div className="mt-6 space-y-2 border-t border-neutral-200 pt-4 text-xs text-neutral-600">
         <p>{data.note}</p>
+        <p>Questions about this payment? Write to {SUPPORT_EMAIL}.</p>
       </div>
     </DocumentSheet>
   );

@@ -489,6 +489,7 @@ async def _check_payment(
         international=payment.international,
         token_id=payment.token_id,
         paid_at=paid_at_of(payment.created_at),
+        method=payment.method,
     )
     try:
         result = await apply_captured(

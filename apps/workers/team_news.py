@@ -1,4 +1,6 @@
-"""Email every operator what happened with a client: it signed up, or its payment dispute ended.
+"""Tell every operator what happened with a client: it signed up, it paid, or its payment dispute
+ended. By email, and a payment also by WhatsApp to each admin who switched that on for the warnings
+(`ops/admin_warnings`).
 
 Promised by `admin/team_news` through the outbox. Every live super admin and admin is told, as they
 are of a client's request (`workers/call_line_requests.mail_operators`, which also decides when a
@@ -7,6 +9,7 @@ send is tried again). Logs carry ids only (hard rule 6).
 
 from __future__ import annotations
 
+from datetime import datetime
 from decimal import Decimal
 from typing import Any, Final
 from uuid import UUID
@@ -18,12 +21,15 @@ from apps.api.admin.team_news import TEAM_NEWS_JOB
 from apps.api.billing.display import display_inr
 from apps.api.billing.trials import USED_BEFORE_REASON, read_trial
 from apps.api.core.brand import PRODUCT
-from apps.api.core.console_links import admin_client_link
+from apps.api.core.console_links import admin_client_link, admin_payments_link
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import ist_moment
 from apps.api.core.queue import job_try
-from apps.api.db.session import admin_session, tenant_session
+from apps.api.db.session import admin_session, tenant_session, untenanted_session
+from apps.api.ops.admin_warnings import everybody, send_whatsapp
 from apps.workers.call_line_requests import mail_operators
 from apps.workers.email_render import OPERATOR_REASON, Email, product_email
+from apps.workers.whatsapp import Destination
 
 log = get_logger(__name__)
 
@@ -88,6 +94,89 @@ def dispute_ended_email(*, business: str, outcome: str, amount_inr: str, tenant_
     )
 
 
+#: Razorpay's method codes (api/payments/entity, "method") as a person says them. One not listed is
+#: said as the provider spells it.
+_METHODS: Final[dict[str, str]] = {
+    "upi": "UPI",
+    "card": "Card",
+    "netbanking": "Net banking",
+    "wallet": "Wallet",
+    "emi": "EMI",
+    "paylater": "Pay later",
+}
+
+
+def method_words(code: str | None) -> str:
+    if not code:
+        return "Online"
+    return _METHODS.get(code, code.replace("_", " ").capitalize())
+
+
+def client_paid_email(
+    *, business: str, amount_inr: str, method: str, paid_at: str, payment_id: str, paid_for: str
+) -> Email:
+    amount = display_inr(amount_inr)
+    line = (
+        "It paid their monthly fee."
+        if paid_for == "monthly_fee"
+        else "The credit is on their balance."
+    )
+    return product_email(
+        subject=f"{PRODUCT}: {business} paid {amount}",
+        preheader=line,
+        heading=f"{business} paid {amount}",
+        lines=[line],
+        facts=[
+            ("Client", business),
+            ("Amount", amount),
+            ("Paid with", method),
+            ("Paid on", paid_at),
+            ("Payment ID", payment_id),
+        ],
+        cta="Open payments",
+        url=admin_payments_link(),
+        reason=OPERATOR_REASON,
+    )
+
+
+async def _whatsapp_admins(values: tuple[str, ...], *, tenant_id: UUID) -> None:
+    """One try each: the email says the same and is tried again until it arrives."""
+    async with untenanted_session() as session:
+        admins = await everybody(session)
+    sent = 0
+    for admin in admins:
+        if admin.whatsapp_to is None:
+            continue
+        to = Destination(to_e164=admin.whatsapp_to, opt_in_at=admin.verified_at)
+        try:
+            sent += (await send_whatsapp(to, "client_paid", values)).delivered
+        except Exception as exc:
+            log.warning("team_news_whatsapp_failed", extra={"error": type(exc).__name__})
+    log.info("team_news_whatsapp_sent", extra={"tenant_id": str(tenant_id), "sent": sent})
+
+
+async def _client_paid(business: str, payload: dict[str, Any], *, attempt: int) -> Email:
+    amount, payment_id = str(payload["amount_inr"]), str(payload["payment_id"])
+    method = method_words(payload.get("method"))
+    paid_at = ist_moment(datetime.fromisoformat(str(payload["paid_at"])))
+    paid_for = str(payload["paid_for"])
+    # Before the email and on the first try only: a mail outage must not keep it back, and a retry
+    # of the email must not send it again. Its fixed words say "balance", which a fee never reaches.
+    if attempt == 1 and paid_for == "credit":
+        await _whatsapp_admins(
+            (display_inr(amount), business, method, paid_at, payment_id),
+            tenant_id=UUID(str(payload["tenant_id"])),
+        )
+    return client_paid_email(
+        business=business,
+        amount_inr=amount,
+        method=method,
+        paid_at=paid_at,
+        payment_id=payment_id,
+        paid_for=paid_for,
+    )
+
+
 async def _signed_up_today(tenant_id: UUID) -> int:
     """The place of this sign-up among its India day's, from 1."""
     async with admin_session() as session:
@@ -131,6 +220,8 @@ async def tell_our_team(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
             tenant_id=tenant_id,
             last_today=place == SIGN_UP_EMAILS_A_DAY,
         )
+    elif payload["kind"] == "client_paid":
+        message = await _client_paid(business, payload, attempt=job_try(ctx))
     else:
         message = dispute_ended_email(
             business=business,
@@ -146,7 +237,9 @@ async def tell_our_team(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
 __all__ = [
     "JOB_NAME",
     "SIGN_UP_EMAILS_A_DAY",
+    "client_paid_email",
     "dispute_ended_email",
+    "method_words",
     "signed_up_email",
     "tell_our_team",
 ]

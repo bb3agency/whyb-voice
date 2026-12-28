@@ -111,6 +111,7 @@ company's support desk.
 | O8 | Call mistakes the healer could not settle (D-1224) | an item opens on Call mistakes, or a script's opening causes one; one email for all that are new that hour | every super admin and admin | `workers/mistake_notices.py` |
 | O10 | A client signed up (D-1301) | a person opens a business on the sign-up page; at most 20 in an India day | every super admin and admin | `workers/team_news.py` |
 | O11 | A payment dispute ended: won, lost or closed (D-1301) | the outcome the client is told of in B8 | every super admin and admin | `workers/team_news.py` |
+| O12 | A client paid, for credit or a monthly fee (D-1308) | a payment online is credited, once for each; not a bank transfer one of us recorded | every super admin and admin, and by WhatsApp (credit only) to those who switched it on under Warn me | `workers/team_news.py` |
 | O6 | A client asks for more calls at once | a client asks from its Numbers page | every super admin and admin | `workers/call_line_requests.py` |
 
 ### Not sent

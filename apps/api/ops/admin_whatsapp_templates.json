@@ -1,5 +1,5 @@
 {
-  "_about": "WHYB Voice's own WhatsApp messages to its admins about outside services running out (D-1169). 'Send to Meta' on the Balances page submits them word for word; each is used only once Meta approves it. The names are the console settings under 'setting'. No body names a client, an amount of ours or an account number, and none starts or ends with a blank, which Meta refuses.",
+  "_about": "The WhatsApp messages WHYB Voice sends from its own number and submits itself: outside services running out (D-1169) and a client's payment (D-1308), to our admins, and the payment to the client's owner ('to': 'client'). 'Send to Meta' on the Balances page submits them word for word; each is used only once Meta approves it. The names are the console settings under 'setting'. No fixed word names a client, an amount or an account number, and none starts or ends with a blank, which Meta refuses.",
   "service_low": {
     "setting": "whatsapp_template_service_low",
     "category": "UTILITY",
@@ -27,5 +27,24 @@
     "setting": "whatsapp_template_admin_code",
     "category": "AUTHENTICATION",
     "minutes": 10
+  },
+  "client_paid": {
+    "setting": "whatsapp_template_client_paid",
+    "category": "UTILITY",
+    "header": "A client has paid",
+    "body": "💰 *Amount:* {{1}}\n🏢 *Client:* {{2}}\n💳 *Paid with:* {{3}}\n🗓️ *Paid on:* {{4}}\n🧾 *Payment ID:* {{5}}\n\nThe credit is on their balance.",
+    "examples": ["₹5,000", "Sunrise Homes", "UPI", "28 Dec 2026, 02:38 pm IST", "pay_AbCdEfGhIjKlMn"],
+    "footer": "WHYB Voice system alert",
+    "button": { "text": "Open payments", "path": "/admin/payments" }
+  },
+  "payment_received": {
+    "setting": "whatsapp_template_payment_received",
+    "to": "client",
+    "category": "UTILITY",
+    "header": "Payment received",
+    "body": "🏢 *Account:* {{1}}\n💰 *Amount:* {{2}}\n🗓️ *Paid on:* {{3}}\n👛 *Balance now:* {{4}}\n\nYour receipt is on your billing page.",
+    "examples": ["Sunrise Homes", "₹5,000", "28 Dec 2026, 02:38 pm IST", "₹5,240"],
+    "footer": "WHYB Voice account alert",
+    "button": { "text": "Open billing", "path": "/c?open=billing" }
   }
 }

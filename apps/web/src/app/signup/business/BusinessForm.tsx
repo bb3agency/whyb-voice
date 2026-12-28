@@ -37,6 +37,7 @@ import {
 } from "@/lib/api/signup";
 import { CLIENT_CONSOLE_PATH } from "@/lib/authn/clientAuthn";
 import { dropAnswers, keepAnswers, keptAnswers, rememberPlace } from "@/lib/authn/lastPlace";
+import { normalizePhone } from "@/lib/phoneNumber";
 import type { WaitingInvitation } from "@/lib/authn/waitingInvitations";
 import { businessTypeOption, useBusinessTypes } from "@/lib/businessTypes";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
@@ -69,6 +70,7 @@ const FIELD_IDS = {
   vertical_template: "signup-vertical",
   billing_email: "signup-billing-email",
   partner_code: "signup-partner-code",
+  mobile: "signup-mobile",
 } satisfies Record<string, string>;
 
 type ProblemField = NonNullable<ApiProblem["fields"]>[number];
@@ -171,6 +173,10 @@ export function BusinessForm({
   // this business gets, so it is a choice the person makes, never one we make for them.
   const [vertical, setVertical] = useState<string>(kept?.vertical ?? "");
   const [email, setEmail] = useState(kept?.billingEmail ?? "");
+  const [mobile, setMobile] = useState(kept?.mobile ?? "");
+  // Half a number is not called wrong while it is being typed.
+  const [mobileLeft, setMobileLeft] = useState(false);
+  const mobileWrong = mobile.trim() !== "" && normalizePhone(mobile) === null;
   // A partner's link carries its code as `?partner=` (D-1055, `lib/api/partners.ts`), and wins
   // over one typed earlier; the field stays editable either way.
   const [partnerCode, setPartnerCode] = useState(() => partnerCodeFromLocation() || (kept?.partnerCode ?? ""));
@@ -247,8 +253,8 @@ export function BusinessForm({
   const making = created !== undefined;
   useEffect(() => {
     if (making) return;
-    keepAnswers(who, { businessName, slug: ownSlug, vertical, billingEmail: email, partnerCode });
-  }, [making, who, businessName, ownSlug, vertical, email, partnerCode]);
+    keepAnswers(who, { businessName, slug: ownSlug, vertical, billingEmail: email, partnerCode, mobile });
+  }, [making, who, businessName, ownSlug, vertical, email, partnerCode, mobile]);
 
   const problem = signup.error instanceof ApiProblem ? signup.error : null;
   const fields = problem?.fields ?? NO_FIELDS;
@@ -354,6 +360,11 @@ export function BusinessForm({
           setEditingSlug(true);
           return;
         }
+        if (mobileWrong) {
+          setMobileLeft(true);
+          document.getElementById(FIELD_IDS.mobile)?.focus();
+          return;
+        }
         // No account without both ticks; the server refuses one without them too.
         if (!terms.data) {
           void terms.refetch();
@@ -373,6 +384,7 @@ export function BusinessForm({
           plan_tier: "self_serve",
           ...(email.trim() ? { billing_email: email.trim() } : {}),
           ...(partnerCode.trim() ? { partner_code: partnerCode.trim() } : {}),
+          ...(mobile.trim() ? { mobile: mobile.trim() } : {}),
           ...signupTermsPayload(terms.data),
         }, {
           // The address we made from the name was taken: in the box, ready to be changed.
@@ -477,6 +489,29 @@ export function BusinessForm({
             </button>
           </p>
         ) : null}
+
+        <Field
+          id={FIELD_IDS.mobile}
+          label="Your WhatsApp number (optional)"
+          hint="We send your payments, daily report and account updates here. You can stop them in Settings."
+          error={mobileWrong && mobileLeft ? "Enter a 10-digit mobile number." : fieldMessage(fields, "mobile")}
+        >
+          {(props) => (
+            <input
+              {...props}
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              enterKeyHint="next"
+              value={mobile}
+              onChange={(e) => setMobile(e.target.value)}
+              onBlur={() => setMobileLeft(true)}
+              placeholder="98765 43210"
+              maxLength={20}
+              className={`${FIELD} ${STAGE_FIELD}`}
+            />
+          )}
+        </Field>
 
         {more ? (
           <>

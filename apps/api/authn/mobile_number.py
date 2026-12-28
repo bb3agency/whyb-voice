@@ -28,6 +28,7 @@ from typing import Final, Literal
 from uuid import UUID
 
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance.audit import write_audit
 from apps.api.core.context import Principal
@@ -63,17 +64,17 @@ class OwnMobileChange:
     change: Change
 
 
-def invalid_number() -> ProblemError:
+def invalid_number(field: str = "phone") -> ProblemError:
     return ProblemError(
         kind="validation",
         code="mobile_number_invalid",
         title="Check your mobile number",
         detail="Enter a 10-digit mobile number, or the full number starting with +.",
-        fields=[{"field": "phone", "rule": "format", "message": "Not a mobile number."}],
+        fields=[{"field": field, "rule": "format", "message": "Not a mobile number."}],
     )
 
 
-def normalised(raw: str | None) -> str | None:
+def normalised(raw: str | None, *, field: str = "phone") -> str | None:
     """E.164 from what the person typed, or None for "remove it".
 
     `ingest.normalize_phone` is the repo's one door from a typed number to E.164: a bare
@@ -84,7 +85,7 @@ def normalised(raw: str | None) -> str | None:
         return None
     phone = normalize_phone(raw)
     if phone is None:
-        raise invalid_number()
+        raise invalid_number(field)
     return phone
 
 
@@ -96,28 +97,43 @@ def _change(before: str | None, after: str | None) -> Change:
     return "added" if before is None else "changed"
 
 
+async def write_own(
+    session: AsyncSession, *, user_id: UUID, phone: str | None, ip: str | None
+) -> Change:
+    """The same in the caller's transaction, for a number already `normalised`."""
+    row = (await session.execute(_SET_OWN, {"uid": user_id, "phone": phone})).first()
+    if row is None:
+        # The session was verified a moment ago, so the row exists unless it was
+        # removed in between; the session refusal is the honest answer to that.
+        raise ProblemError.unauthorized("Your session is not valid. Sign in again.")
+    change = _change(row[0], phone)
+    if change != "unchanged":
+        await write_audit(
+            session,
+            action=AUDIT_ACTION,
+            actor=Principal(realm="client", user_id=user_id, tenant_id=None, role=None),
+            object_type="auth_subject",
+            object_id=str(user_id),
+            ip=ip,
+            summary={"change": change, "by": "self"},
+        )
+    return change
+
+
 async def set_own(*, user_id: UUID, raw: str | None, ip: str | None) -> OwnMobileChange:
     """Set, change or clear the caller's own number. Audits a change, not a repeat."""
     phone = normalised(raw)
     async with untenanted_session() as session:
-        row = (await session.execute(_SET_OWN, {"uid": user_id, "phone": phone})).first()
-        if row is None:
-            # The session was verified a moment ago, so the row exists unless it was
-            # removed in between; the session refusal is the honest answer to that.
-            raise ProblemError.unauthorized("Your session is not valid. Sign in again.")
-        change = _change(row[0], phone)
-        if change != "unchanged":
-            await write_audit(
-                session,
-                action=AUDIT_ACTION,
-                actor=Principal(realm="client", user_id=user_id, tenant_id=None, role=None),
-                object_type="auth_subject",
-                object_id=str(user_id),
-                ip=ip,
-                summary={"change": change, "by": "self"},
-            )
+        change = await write_own(session, user_id=user_id, phone=phone, ip=ip)
     log.info("own_mobile_number_set", extra={"user_id": str(user_id), "change": change})
     return OwnMobileChange(change=change)
 
 
-__all__ = ["AUDIT_ACTION", "OwnMobileChange", "invalid_number", "normalised", "set_own"]
+__all__ = [
+    "AUDIT_ACTION",
+    "OwnMobileChange",
+    "invalid_number",
+    "normalised",
+    "set_own",
+    "write_own",
+]

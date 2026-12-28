@@ -21,6 +21,9 @@
  * opening (`ConsoleOpening`), not a page of its own. `replace`, never `push`: leaving it in the history means Back from the dashboard
  * lands here and immediately bounces forward again — a Back button that does nothing.
  *
+ * `?open=billing` goes on to the billing page: a WhatsApp button has one fixed address for
+ * everybody, so it cannot name the business.
+ *
  * WHAT IT DOES NOT DO IS INVENT AN ACCOUNT. A person who belongs to more than one gets
  * `org_required` from `/v1/me`; this then lists their accounts
  * (`GET /v1/auth/client/accounts`) and lets them choose, rather than sending them to
@@ -108,6 +111,8 @@ function useOnward(): (path: string) => void {
  */
 const SIDE_READ_MS = 4_000;
 
+const wantsBilling = () => new URLSearchParams(window.location.search).get("open") === "billing";
+
 function Resolve() {
   // `useUnscopedMe` (lib/api/hooks.ts) — the same read `/auth/account` makes, from the
   // same place, under its own key. It used to be written out here; the day a second page
@@ -148,7 +153,8 @@ function Resolve() {
   // `replace`, never `push`: see the module docstring — this junction must not sit in the history.
   useEffect(() => {
     if (slug) rememberPlace("dashboard");
-    if (slug && decided) onward(due ? `/c/${slug}/agents/first` : goLiveDue ? `/c/${slug}/go-live` : `/c/${slug}`);
+    if (slug && wantsBilling()) onward(`/c/${slug}/billing`);
+    else if (slug && decided) onward(due ? `/c/${slug}/agents/first` : goLiveDue ? `/c/${slug}/go-live` : `/c/${slug}`);
   }, [slug, decided, due, goLiveDue, onward]);
 
   // A signed-in person with no workspace yet (a new self-serve account, D-703) goes to
@@ -212,7 +218,7 @@ function ChooseAccount() {
         {accounts.data.accounts.map((account) => (
           <li key={account.slug}>
             <a
-              href={`/c/${account.slug}`}
+              href={`/c/${account.slug}${wantsBilling() ? "/billing" : ""}`}
               className="-mx-3 flex items-center justify-between gap-3 rounded-md px-3 py-3 text-ink hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >
               <span className="flex min-w-0 items-center gap-3">

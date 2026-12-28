@@ -1949,6 +1949,12 @@ class Settings(BaseSettings):
     whatsapp_template_service_low: str = Field(default="whyb_service_balance_v1", max_length=128)
     whatsapp_template_service_fine: str = Field(default="whyb_service_fine_v1", max_length=128)
     whatsapp_template_admin_code: str = Field(default="whyb_admin_code_v1", max_length=128)
+    # A client's payment has come in: one message to our admins, one to the client's owner
+    # (D-1308). Same file, same rule: sent only once Meta approved them.
+    whatsapp_template_client_paid: str = Field(default="whyb_client_paid_v1", max_length=128)
+    whatsapp_template_payment_received: str = Field(
+        default="whyb_payment_received_v1", max_length=128
+    )
 
     # ---- Auto-healer (D-701) --------------------------------------------------------
     # The global kill switch. Off stops every automatic repair, every line hold and every

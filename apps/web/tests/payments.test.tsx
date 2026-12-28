@@ -567,7 +567,7 @@ describe("payments page", () => {
     // Who paid is said by name, as a link to its page, not as a raw id.
     expect((await screen.findAllByRole("link", { name: "Sri Clinic" }))[0]?.getAttribute("href")).toBe("/admin/tenants/t1/credits");
     expect(screen.queryByText(/client t1/)).toBeNull();
-    expect(screen.getAllByText("Captured").length).toBeGreaterThan(0);
+    expect(within(paid).getAllByText("Paid").length).toBeGreaterThan(0);
   });
 
   it("takes at most five evidence files and says so before anything is uploaded", async () => {

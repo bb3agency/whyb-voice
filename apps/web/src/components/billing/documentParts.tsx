@@ -3,8 +3,7 @@
 // apps/web/src/components/pdf/vercel.tsx. MIT licence, Copyright (c) 2025 Invoicely.
 // Full notice: ./LICENSE.
 //
-// What was taken is the DESIGN: the masthead with the document number set large in a
-// monospace face, the label/value metadata rows, the side-by-side party cards, the
+// What was taken is the DESIGN: the label/value metadata rows, the side-by-side party cards, the
 // filled header bar over the line items, and the right-hand totals block with the total
 // set largest. Their components draw a PDF through @react-pdf/renderer; these are plain
 // HTML, and the PDF is the browser's own print-to-PDF via `lib/printDocument.ts`, which
@@ -17,9 +16,13 @@
 // Their colours were not taken: the bar and the cards are one pale neutral tint, as the console's
 // tables are, and no grey lighter than neutral-600 sits on it (WCAG 1.4.3).
 
+/* eslint-disable @next/next/no-img-element -- argued in `components/brand.tsx`: no `sharp` in this lockfile. */
 import type { ReactNode } from "react";
 
 import clsx from "clsx";
+
+import { BrandWordmark } from "@/components/brand";
+import { lightStill } from "@/lib/light/palettes";
 
 /**
  * The paper. White with dark ink rather than theme tokens, because browsers drop
@@ -60,10 +63,20 @@ export function Masthead({
   number: string;
 }) {
   return (
-    <header className="border-b border-neutral-200 pb-4">
-      <h2 className="text-body font-bold uppercase tracking-[0.2em]">{title}</h2>
-      <p className="mt-3 text-meta text-neutral-600">{numberLabel}</p>
-      <p className="break-all font-mono text-2xl font-semibold tracking-tight">{number}</p>
+    <header>
+      {/* Pictures and not backgrounds: a browser leaves backgrounds out of what it prints. */}
+      <div className="relative -mx-4 -mt-4 flex h-24 items-center overflow-hidden rounded-t-card px-4 sm:-mx-6 sm:-mt-6 sm:h-28 sm:px-6 print:mx-0 print:mt-0 print:rounded-2xl">
+        <img src={lightStill("garden")} alt="" width={256} height={256} className="absolute inset-0 size-full object-cover" />
+        <span className="relative rounded-2xl rounded-bl-sm bg-white py-1 pl-3 pr-4">
+          <BrandWordmark height={48} />
+        </span>
+      </div>
+      <div className="mt-5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="text-title">{title}</h2>
+        <p className="text-meta text-neutral-600">
+          {numberLabel} <span className="break-all font-mono text-neutral-900">{number}</span>
+        </p>
+      </div>
     </header>
   );
 }
@@ -85,7 +98,7 @@ export function MetaRows({ rows }: { rows: ReadonlyArray<readonly [string, React
 /** One party to the document, or the place of supply, on a tinted card. */
 export function PartyCard({ heading, children }: { heading: string; children: ReactNode }) {
   return (
-    <section className="rounded-lg bg-neutral-100 p-3 text-body break-inside-avoid">
+    <section className="rounded-2xl border border-neutral-200 p-4 text-body break-inside-avoid">
       <h3 className="text-meta font-semibold text-neutral-600">{heading}</h3>
       <div className="mt-1.5 space-y-0.5">{children}</div>
     </section>
@@ -117,7 +130,7 @@ export function TotalsBlock({
       {rows.map(([label, value]) => (
         <div key={label} className="flex items-center justify-between gap-4 max-[18rem]:flex-wrap max-[18rem]:gap-y-0">
           <dt className="text-neutral-600">{label}</dt>
-          <dd className="font-mono tabular-nums">{value}</dd>
+          <dd className="tabular-nums">{value}</dd>
         </div>
       ))}
       <div
@@ -127,7 +140,7 @@ export function TotalsBlock({
         )}
       >
         <dt className="whitespace-nowrap text-body font-semibold">{totalLabel}</dt>
-        <dd className="font-mono text-xl font-bold tracking-tight tabular-nums">{total}</dd>
+        <dd className="text-title tracking-tight tabular-nums">{total}</dd>
       </div>
     </dl>
   );

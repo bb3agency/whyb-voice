@@ -768,10 +768,10 @@ async def owe_dispute_opened_notice(
 
 
 async def owe_payment_received_notice(
-    session: AsyncSession, *, tenant_id: UUID, amount_inr: Decimal
+    session: AsyncSession, *, tenant_id: UUID, amount_inr: Decimal, paid_at: datetime | None = None
 ) -> None:
-    """The client email that money has arrived: a payment online, or a bank transfer our staff
-    recorded. Call it in the transaction that credited the money, only when it did."""
+    """The client's email and WhatsApp that money has arrived: a payment online, or a bank transfer
+    our staff recorded. Call it in the transaction that credited the money, only when it did."""
     await enqueue_outbox(
         session,
         job=PAYMENT_NOTICE_JOB,
@@ -780,6 +780,7 @@ async def owe_payment_received_notice(
             "kind": "payment_received",
             "amount_inr": str(to_paise(amount_inr)),
             "reason": None,
+            "paid_at": (paid_at or datetime.now(UTC)).isoformat(),
         },
     )
 
@@ -1414,6 +1415,7 @@ async def _credit_late_capture(tenant_id: UUID, payment: ProviderPayment, *, ord
             international=payment.international,
             token_id=payment.token_id,
             paid_at=paid_at_of(payment.created_at),
+            method=payment.method,
         ),
         route=route,
     )

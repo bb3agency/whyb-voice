@@ -51,7 +51,7 @@ class WarningMessageOut(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    key: Literal["service_low", "service_fine", "admin_code"]
+    key: warnings.TemplateKey
     name: str
     #: Null for the code, whose words Meta writes.
     header: str | None

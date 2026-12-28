@@ -19,6 +19,7 @@ export interface SetupAnswers {
   vertical: string;
   billingEmail: string;
   partnerCode: string;
+  mobile: string;
 }
 
 interface Kept {
@@ -73,6 +74,7 @@ export function keptAnswers(who: string): SetupAnswers | null {
     vertical: text(kept.typed.vertical, 80),
     billingEmail: text(kept.typed.billingEmail, 254),
     partnerCode: text(kept.typed.partnerCode, 24),
+    mobile: text(kept.typed.mobile, 32),
   };
 }
 

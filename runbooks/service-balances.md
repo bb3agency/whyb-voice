@@ -40,8 +40,9 @@ Balances > **WhatsApp set-up** lists what is missing and disappears when nothing
 2. **Number.** It must say Connected in WhatsApp Manager. Register it there once Meta's review of
    the account is done.
 3. **Payment method** on our WhatsApp account in Meta. Meta charges for each delivered message.
-4. Press **Send to Meta** on Balances. That submits three messages: a service needs attention, it
-   is fine again, and the code for an admin's number. Review "can take up to 24 hours" (Meta).
+4. Press **Send to Meta** on Balances. That submits five messages: a service needs attention, it
+   is fine again, the code for an admin's number, a client has paid, and payment received (to the
+   client). Only those Meta does not hold yet are sent. Review "can take up to 24 hours" (Meta).
 5. Nothing more: sending starts by itself when Meta approves. Then add your number under Warn me
    and type the code.
 

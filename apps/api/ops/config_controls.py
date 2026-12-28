@@ -113,6 +113,8 @@ FREE_TEXT: Final[dict[str, str]] = {
     "whatsapp_template_service_low": "a template name registered with Meta",
     "whatsapp_template_service_fine": "a template name registered with Meta",
     "whatsapp_template_admin_code": "a template name registered with Meta",
+    "whatsapp_template_client_paid": "a template name registered with Meta",
+    "whatsapp_template_payment_received": "a template name registered with Meta",
     "whatsapp_cloud_phone_number_id": "an id from the Meta console",
     "whatsapp_cloud_account_id": "an id from the Meta console",
     "whatsapp_cloud_graph_version": "a Graph API version Meta publishes",

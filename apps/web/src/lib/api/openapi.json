@@ -73480,6 +73480,18 @@
             "title": "Business Name",
             "type": "string"
           },
+          "mobile": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mobile"
+          },
           "partner_code": {
             "anyOf": [
               {
@@ -88619,7 +88631,9 @@
             "enum": [
               "service_low",
               "service_fine",
-              "admin_code"
+              "admin_code",
+              "client_paid",
+              "payment_received"
             ],
             "title": "Key",
             "type": "string"
