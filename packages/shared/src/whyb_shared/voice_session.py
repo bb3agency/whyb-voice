@@ -140,6 +140,9 @@ class TurnTaking(BaseModel):
     more_to_come: list[str] = Field(default_factory=list, max_length=_WORDS_MAX)
     #: Digits as they are said.
     digits: list[str] = Field(default_factory=list, max_length=_WORDS_MAX)
+    #: "Ten" to "ninety-nine" where they are one word, with their figures: Hindi gives a phone
+    #: number in these ("ninety-eight, seventy-six").
+    digit_pairs: dict[str, str] = Field(default_factory=dict, max_length=_WORDS_MAX)
     #: A pattern found in a line of the agent's that asks for a phone number.
     number_question: str = Field(default="", max_length=4000)
     #: Said before a digit to say it two or three times ("double nine").

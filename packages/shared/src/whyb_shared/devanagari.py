@@ -60,6 +60,9 @@ _PIECE: Final = re.compile(
     )
 )
 _UNDOTTED: Final = str.maketrans({**_DOTTED, _NUKTA: "", _TILT: _DOT})
+_TWO_CHARACTERS: Final[dict[int, str]] = {
+    ord(dotted): plain + _NUKTA for dotted, plain in _DOTTED.items()
+}
 _FOLDS: Final = tuple(
     (re.compile(found), written)
     for found, written in (
@@ -97,7 +100,7 @@ def either_spelling(pattern: str) -> str:
     stands in a character class or behind a look-behind, which must keep its width, is left."""
     if _ANY.search(pattern) is None:
         return pattern
-    pattern = pattern.translate(str.maketrans({d: p + _NUKTA for d, p in _DOTTED.items()}))
+    pattern = pattern.translate(_TWO_CHARACTERS)
     out: list[str] = []
     at = 0
     while at < len(pattern):

@@ -241,6 +241,11 @@ def _turn_taking(cfg: AgentConfig) -> TurnTaking:
             *call_words.words("turn_checks._DIGIT_WORDS.4"),
             *call_words.words("turn_taking.english_digits"),
         ],
+        digit_pairs={
+            word: str(value)
+            for word, value in call_words.table("number_reading.numbers").items()
+            if str(value).isdecimal() and 10 <= int(value) <= 99
+        },
         number_question=call_words.say("turn_checks._PHONE_NUMBER"),
         keypad_wait_ms=settings.own_loop_keypad_wait_ms,
         ask_after_quiet_ms=settings.own_loop_ask_after_quiet_ms,

@@ -174,6 +174,8 @@ NEVER = (
     "aainda call mat karna",
     "मुझे अपनी लिस्ट से हटा दो",
     "mujhe list se hata do",
+    "list se hata do",
+    "अपनी लिस्ट से हटा दीजिए",
 )
 
 ANOTHER_TIME_OR_THING = (

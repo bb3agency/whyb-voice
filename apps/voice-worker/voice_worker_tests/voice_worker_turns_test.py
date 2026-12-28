@@ -27,6 +27,14 @@ WORDS = {
     "stop": ["wait", "ఆగండి"],
     "more_to_come": ["and", "కానీ", "my"],
     "digits": ["nine", "eight", "four", "సున్నా"],
+    "digit_pairs": {
+        "अट्ठानवे": "98",
+        "छिहत्तर": "76",
+        "चौवन": "54",
+        "दस": "10",
+        "ninety": "90",
+        "forty": "40",
+    },
     "number_question": "phone number",
 }
 LONG = (
@@ -80,6 +88,15 @@ def test_what_only_shows_the_caller_is_listening(said: str, listens: bool) -> No
         ("09848 012345", "Your phone number please?", 0),
         ("+91 98480 12345", "Your phone number please?", 0),
         ("nine eight four nine eight", "Your name?", 2500),
+        ("अट्ठानवे छिहत्तर", "Your phone number please?", 2500),
+        ("अट्ठानवे छिहत्तर चौवन दस छिहत्तर", "Your phone number please?", 0),
+        ("ninety eight forty", "Your phone number please?", 2500),
+        (
+            "ninety eight forty eight ninety eight forty eight ninety",
+            "Your phone number please?",
+            0,
+        ),
+        ("दस", "Your phone number please?", 0),
         ("flat 702", "Your address?", 0),
         ("85,000", "How much?", 0),
         ("2026", "Which year?", 0),

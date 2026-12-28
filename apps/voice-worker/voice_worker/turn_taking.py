@@ -106,6 +106,7 @@ class CallerWords:
         self._stop = _Phrases(cfg.stop)
         self._more = _Phrases(cfg.more_to_come)
         self._digits = {_squeezed(word) for phrase in cfg.digits for word in plain_words(phrase)}
+        self._pairs = {_squeezed(word.casefold()): two for word, two in cfg.digit_pairs.items()}
         self._times = {
             _squeezed(word): times
             for times, phrases in ((2, cfg.twice), (3, cfg.thrice))
@@ -160,18 +161,27 @@ class CallerWords:
 
     def _in_a_number(self, text: str, agent: str) -> bool:
         digits = ""
+        unit = False
         for raw in reversed(text.split()):
             word = "".join(plain_words(raw))
             bare = re.sub(r"[-\s]", "", word)
             # A grouped figure (85,000) is an amount, and an amount is said whole.
             if bare.isdecimal():
                 digits = "".join(str(unicodedata.digit(ch)) for ch in bare) + digits
+                unit = False
             elif _squeezed(word) in self._digits:
                 # Which digit does not matter, only that there is one; it could begin a mobile.
                 digits = MOBILE_LEADING_DIGITS[-1] + digits
+                unit = True
+            elif (two := self._pairs.get(_squeezed(word))) is not None:
+                # "Ninety eight" in two words is one pair, and "ninety" alone is two digits.
+                tens = unit and two.endswith("0") and two != "10"
+                digits = (two[0] if tens else two) + digits
+                unit = False
             elif (times := self._times.get(_squeezed(word))) is not None:
                 # "double nine" is two digits; with none after it yet, one is still to be said.
                 digits = (digits[:1] or MOBILE_LEADING_DIGITS[-1]) * (times - 1) + digits
+                unit = False
             else:
                 break
         if digits.startswith("91") and len(digits) > _MOBILE_DIGITS:
