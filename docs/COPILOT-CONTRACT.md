@@ -252,7 +252,7 @@ copy the body.
    `tests/fixtures/copilot_tool_choice.json` (and one it must not, as `forbid`, if it
    overlaps a sibling). CI checks the fixture against the live arrays with no model
    (`make copilot-eval`); an operator with a key scores the real model with
-   `make copilot-eval PROVIDER=google MODEL=<fast or planning tier id>` (or
+   `make copilot-eval PROVIDER=google MODEL=<fast, planning or hard tier id>` (or
    `PROVIDER=azure`), before and after a prompt or description change, on both tiers.
    For whole answers and their cost (D-816), run the live eval on a deployment with the real
    keys and a demo account, never in CI: `uv run python -m scripts.copilot_tool_eval --live
@@ -273,12 +273,22 @@ copy the body.
   `POST /v1/copilot/actions/{action_id}/undo` (admin: `/v1/admin/copilot/actions/...`).
 * **`proposal`** — a confirm action, nothing has happened:
   `{token, tool, title, summary, object_type, object_id, current, proposed, cost, reversal,
-  expires_at, confirm_action}`. Post `token` unchanged to `POST /v1/copilot/confirm` (admin:
-  `POST /v1/admin/copilot/confirm`, sending `confirm_action` as `X-Confirm-Action`).
+  expires_at, confirm_action, plan_id, own_card, more}`. Post `token` unchanged to
+  `POST /v1/copilot/confirm` (admin: `POST /v1/admin/copilot/confirm`, sending
+  `confirm_action` as `X-Confirm-Action`). `more` holds the other changes prepared in the same
+  answer, in the order they run (D-1316): the card lists them all with a tick and posts the
+  ticked tokens to `POST /v1/copilot/confirm-set`, which answers one result per token
+  (`done`, `failed`, `skipped`, `already`). Each is confirmed as if alone
+  (`copilot/change_set.py`). A change with a cost, a plan, an emailed code or
+  `ActionTool.own_card` never shares a card: set `own_card=True` on a tool that rings or
+  messages people without a `cost` line.
 * **`job`** — the request became a background job: `{job_id, status, goal, detail}`.
 * **`navigate`** — open a screen: `{tool, screen, route, where, detail, reversal}`; the
   browser checks `route` against its own sidebar list.
-* **`step`**, **`text`**, **`fill`**, **`done`**, **`error`** — unchanged (route
+* **`text`** — whole sentences, lines or tables, sent while the model is still writing where
+  nothing can make them false, and when the turn has ended otherwise
+  (`copilot/live_answer.py`, D-1316). A piece sent is never taken back.
+* **`step`**, **`fill`**, **`done`**, **`error`** — unchanged (route
   descriptions in `copilot/routes.py`).
 * **Attachments (D-781)** are not a frame: the browser uploads each file first
   (a PDF goes as it is, with its browser-extracted text as a sibling naming it in
@@ -309,9 +319,9 @@ person).
 | `GET/POST /v1/copilot/routines`, `PATCH/DELETE /v1/copilot/routines/{id}` | The person's routines: `{name, instruction, schedule: {days: ["mon"..], time: "HH:MM" IST}, enabled}`; at most 20 per person. Switching one on, or changing its schedule, re-derives `next_run_at` from now. |
 | `POST /v1/copilot/routines/{id}/run`, `GET /v1/copilot/routines/{id}/runs?limit` | Run once now (the schedule is untouched; `409 copilot_routine_not_started` when the person already has two tasks running), and the run history with each run's task status. |
 
-Limits: an interactive answer keeps `MAX_TURNS` 6, `TOTAL_BUDGET_S` 90 and three immediate
+Limits: an interactive answer keeps `MAX_TURNS` 8, `TOTAL_BUDGET_S` 90 and three immediate
 actions (`service.INTERACTIVE_LIMITS`, held under nginx's read timeout by
-`deadline_test.py`). A background job runs `service.job_limits`: 16 turns, 240 s, 20
+`deadline_test.py`), and one card holds `copilot_changes_per_card` changes (5). A background job runs `service.job_limits`: 16 turns, 240 s, 20
 changes; inside it a confirm action is STAGED in the inbox
 (`write_tools.stage_for_approval`), never proposed and never run.
 

@@ -149,7 +149,9 @@ form fields, and can open another screen of the console. Streams `text/event-str
   `title`, `summary`, the `current` → `proposed` pair, `cost` when it is non-null and
   `reversal` always, and a Confirm button that posts `token` back, unchanged, to
   `POST /v1/copilot/confirm`. Doing nothing is a valid answer and leaves the world
-  untouched; the token stops working at `expires_at`.
+  untouched; the token stops working at `expires_at`. When `more` is not empty, the answer
+  prepared several changes: list this one and those, each with a tick, and post the tokens
+  left ticked to `POST /v1/copilot/confirm-set`.
 * `event: action` · `data: {"tool": "...", "title": "...", "detail": "...",
   "object_type": "...", "object_id": "...", "applied": true, "reversal": "...",
   "where": "...", "action_id": "..."|null, "undoable_until": "..."|null}` — an

@@ -300,6 +300,41 @@ def test_a_handover_is_not_counted_as_a_fallback() -> None:
     assert not capture.fell_back
 
 
+async def test_a_background_task_thinks_harder_than_an_answer(
+    priced: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked = _models(monkeypatch, [_prose("Nothing to do.")])
+    payload = CopilotAskIn.model_validate(
+        {
+            "screen": {"route": "/c/x/leads", "title": "Background job", "realm": "client"},
+            "question": "tidy my leads",
+        }
+    )
+    limits = service.job_limits(uuid7())
+    async for _ in service.run_copilot(payload, tenant_leg=LEG, limits=limits):
+        pass
+    assert asked[0][2]["reasoning_effort"] == "medium"
+    assert asked[0][2]["max_tokens"] == service.answer_ceiling("medium")
+
+
+def test_what_was_done_and_read_travels_with_the_question() -> None:
+    """FAILS IF: the stronger model is not told that a change was made, or what the person has
+    already read, and so makes it or says it again."""
+    call = {"id": "c1", "type": "function", "function": {"name": "leads_do", "arguments": "{}"}}
+    work = brain.work_done(
+        [
+            {"role": "assistant", "content": None, "tool_calls": [call]},
+            {"role": "tool", "tool_call_id": "c1", "content": "DONE. The lead is hot now."},
+            {"role": "user", "content": "a note of ours"},
+        ]
+    )
+    assert work == ["leads_do {}\nDONE. The lead is hot now."]
+    told = brain.handover(work, shown="You have 12 leads. ", note="98 was wrong.")["content"]
+    assert "never make it again" in told
+    assert "«You have 12 leads.»" in told and told.endswith("98 was wrong.")
+    assert told.index(brain.WORK_OPEN) < told.index("DONE. The lead") < told.index(brain.WORK_CLOSE)
+
+
 # --- the daily share -----------------------------------------------------------------------
 
 

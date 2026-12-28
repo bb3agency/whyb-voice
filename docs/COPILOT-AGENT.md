@@ -228,7 +228,9 @@ THIS document, recorded because the document was wrong and the code is right:
 - **Streaming is no longer a function of the leg (closed by D-694).** Both tool-capable
   legs stream. The assistant runs on console-chosen Gemini tiers for every account rather
   than on the account's own model, and the Gemini leg streams with tools; how Gemini shapes
-  a streamed tool call is not on Google's page and is OPERATIONS §2 gate 61.
+  a streamed tool call is not on Google's page and is OPERATIONS §2 gate 61. Each tier thinks
+  at a level set in the console, and a question the small model shows it cannot finish goes to
+  the stronger one, once, inside a daily cap (`copilot/brain.py` states the rule, D-1316).
 - **Gemini function-calling wire details.** Google's OpenAI-compatibility page was read on
   9 Oct 2026 (ai.google.dev/gemini-api/docs/openai, last updated 2026-09-02): streaming,
   function calling, `stream_options.include_usage` and `reasoning_effort` are documented;

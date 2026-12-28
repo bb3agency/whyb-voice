@@ -1099,6 +1099,12 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         by="the same one routine and its seven-day schedule."
     ),
     # --- D-893 plans ------------------------------------------------------------------
+    "POST /v1/copilot/confirm-set": BoundedByConstruction(
+        by=(
+            "one result per token sent, and `CopilotConfirmSetIn.tokens` takes at most "
+            "`copilot.schemas.MAX_CHANGES_PER_SET` (10)."
+        )
+    ),
     "GET /v1/copilot/plans/{plan_id}": _ONE_PLAN,
     "POST /v1/copilot/plans/{plan_id}/approve": _ONE_PLAN,
     "POST /v1/copilot/plans/{plan_id}/cancel": _ONE_PLAN,
