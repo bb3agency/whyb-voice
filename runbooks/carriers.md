@@ -262,7 +262,7 @@ the phone line alone) makes of the same calls at our 30-second step.
      `plivo_number_foreign_application`;
    - deletes a `calevate-hold-<digits>` application its number no longer points at (the healer's
      forwarding left behind), and a second calls application on the main account that no number uses;
-   - raises `plivo_application_unknown`, with the ids, for every other application. It never deletes
+   - raises `plivo_application_unknown`, with their names, for every other application. It never deletes
      one. Once you know what an application is for (Bolna connected to this account makes its own),
      add its id to **Plivo applications we accept** (`plivo_known_applications`, comma separated).
 

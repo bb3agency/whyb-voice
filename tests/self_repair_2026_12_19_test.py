@@ -10,6 +10,7 @@ The language model is a fake throughout; the rest is the loop as it runs.
 from __future__ import annotations
 
 import dataclasses
+import itertools
 import json
 import uuid
 from collections.abc import AsyncIterator, Callable, Sequence
@@ -601,7 +602,7 @@ async def test_one_rule_waiting_for_calls_holds_up_no_other(loop: Brain) -> None
 
 
 @pytest.mark.rls
-async def test_tries_spent_open_one_item_that_proposes_a_rule_and_accepting_it_puts_it_in(
+async def test_tries_spent_open_one_item_that_offers_no_rule_known_to_change_nothing(
     loop: Brain, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     raised: list[str] = []
@@ -626,10 +627,36 @@ async def test_tries_spent_open_one_item_that_proposes_a_rule_and_accepting_it_p
         _all, asks = await repair_cases.read_asks(session)
     (ask,) = asks
     assert (ask.kind, ask.everyone, len(ask.cases[0].tries)) == ("several_actions", False, 3)
+    assert ask.proposal is None, "each rule we have was replayed and the mistake stayed at 4 of 4"
+
+
+@pytest.mark.rls
+async def test_a_person_is_offered_the_rule_that_helped_and_accepting_it_puts_it_in(
+    loop: Brain, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def no_rule(*_a: Any, **_k: Any) -> None:
+        return None
+
+    monkeypatch.setattr(repair_replay, "write_rule", no_rule)
+    # Each rule stops some of the four replies, too few to go in on its replay alone.
+    kind = "several_actions"
+    helps = {has(kind, 1): itertools.count(2), has(kind, 2): itertools.count(3)}
+    loop.cures[kind] = lambda p: any(has_it(p) and next(n) < 4 for has_it, n in helps.items())
+    place = await _agent()
+    await _call(place, kind)
+    assert "on_trial=1" in await _heal(place)
+    await _published(place)
+    for n in range(3):
+        await _call(place, kind, at=datetime.now(UTC) + timedelta(seconds=n + 1))
+    assert "came_back=1" in await _heal(place)
+    assert await call_mistake_watch.watch_call_mistakes({}) == "opened=1 closed=0"
+    async with admin_session() as session:
+        _all, asks = await repair_cases.read_asks(session)
+    (ask,) = asks
     proposal = ask.proposal
     assert proposal is not None and proposal.scope == "agents" and not proposal.proven
-    assert proposal.rule in ready_rules("several_actions")
-    assert (proposal.before.made, proposal.after.made) == (4, 4)
+    assert proposal.rule == ready_rules(kind)[1], "the first one was tried on calls and came back"
+    assert (proposal.before.made, proposal.after.made) == (4, 3)
     with pytest.raises(ProblemError):
         repair_cases.check_unchanged(ask, scope="everyone", rule_key=proposal.rule_key)
     async with tenant_session(place.tenant) as session:
@@ -1079,7 +1106,7 @@ async def test_the_founders_agent_ends_with_every_mistake_in_somebodys_hands(
     by_kind = {a.kind: a for a in asks}
     assert set(by_kind) == {"asked_done_too_soon"}
     for ask in asks:
-        assert ask.proposal is not None
+        assert ask.proposal is None, "no rule we have changed anything on its replays"
         assert all(case.tries for case in ask.cases)
 
     # The owner's page says who has each one, and none is left bare.
@@ -1178,6 +1205,58 @@ def test_what_goes_on_trial() -> None:
     unjudged = _try("unproven", "not_judged", hours_ago=1, kind="restated", rule="none tried")
     first = speech_heal.rule_on_trial("restated", [unjudged], [], in_force="")
     assert first is not None and first.text == ready_rules("restated")[0]
+
+
+def test_a_person_is_not_offered_a_rule_whose_replay_changed_nothing() -> None:
+    def tried(rule: str | None, before: int, after: int, *, key: str) -> speech_heal.FleetHeal:
+        return speech_heal.FleetHeal(
+            id=uuid7(),
+            tenant_id=uuid7(),
+            client_slug="a",
+            agent_id=uuid7(),
+            agent_name="Asha",
+            kinds=("restated",),
+            state="unproven",
+            ended_because="no_win",
+            block_chars=20,
+            calls_watched=0,
+            applied_at=datetime.now(UTC),
+            settled_at=None,
+            engine="pipecat",
+            source="ready",
+            rule_key=key,
+            rule=rule,
+            proof={
+                "before": {"made": before, "replies": 10},
+                "after": {"made": after, "replies": 10},
+            },
+        )
+
+    def offered(*tries: speech_heal.FleetHeal) -> repair_cases.Proposal | None:
+        case = repair_cases.Case(
+            kind="restated",
+            tenant_id=uuid7(),
+            client_slug="a",
+            agent_id=uuid7(),
+            agent_name="Asha",
+            state="person",
+            calls=(repair_cases.CaseCall(uuid7(), datetime.now(UTC), 1),),
+            tries=tries,
+        )
+        (ask,) = repair_cases.asks([case], [], {})
+        return ask.proposal
+
+    ready = ready_rules("restated")
+    # One rule in the agent's own words, whose text is held back here, and every rule we ship.
+    useless = [tried(rule, 6, 6, key=f"ready:{n}") for n, rule in enumerate(ready, 1)]
+    assert offered(tried(None, 6, 6, key="words"), *useless) is None
+
+    helped = offered(tried(None, 6, 6, key="words"), *useless[1:], tried(ready[0], 6, 3, key="r"))
+    assert helped is not None and helped.rule == ready[0]
+    # A rule we have not tried is still offered.
+    if len(ready) > 1:
+        untried = offered(useless[0])
+        assert untried is not None and untried.rule == ready[1]
 
 
 @dataclass

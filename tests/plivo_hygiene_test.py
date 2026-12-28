@@ -658,3 +658,18 @@ async def test_without_plivo_keys_there_is_no_address_to_change(
     monkeypatch.setattr(PlivoCarrier, "ready", lambda self: False)
     assert "nothing to change" in await refresh_plivo_addresses.run()
     assert plivo.sent == []
+
+
+async def test_an_application_we_did_not_make_is_named_to_the_operator(
+    plivo: PlivoAccount, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """By name: its id is a run of digits, which the alert masks as if it were a phone number."""
+    plivo.app(plivo_hygiene.OUR_APPLICATION)
+    plivo.app("Default")
+    get_settings().plivo_known_applications = ""
+    told: dict[str, dict[str, str]] = {}
+    monkeypatch.setattr(sweep, "alert", lambda _stage, code, **said: told.update({code: said}))
+
+    await sweep.sweep_plivo_account({})
+
+    assert told["plivo_application_unknown"]["apps"] == "Default"

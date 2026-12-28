@@ -359,7 +359,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "plivo_recordings_found": "page",
     # A check on an attested figure, never a cost: nothing is metered from Plivo's list.
     "plivo_price_drift": "attention",
-    "plivo_price_not_compared": "attention",
+    # Said every day until somebody knows what the list is in, which may be never: noted, not asked.
+    "plivo_price_not_compared": "record",
     # Landline checking stopped by itself; campaigns still dial, without the count.
     "plivo_lookup_stood_down": "attention",
     # A phone company's complaint about a client's call (TRAI's UCC process): its

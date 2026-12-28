@@ -185,7 +185,7 @@ async def sweep_plivo_account(ctx: dict[str, Any]) -> str:
     used = {n.application_id for n in numbers if n.application_id}
     known = _known_applications()
     unknown = sorted(
-        a.app_id
+        a.name
         for a in applications
         if not is_calls_application(a.name)
         and not a.name.startswith(HOLD_PREFIX)
@@ -271,11 +271,12 @@ def _alarm(tally: Counter[str], unknown: list[str]) -> None:
             "plivo_application_unknown",
             detail=(
                 f"{len(unknown)} application(s) on our phone carrier account were not made by "
-                "us and are not on the accepted list. Find out what each is for, delete it in "
-                "the carrier console or add its id to plivo_known_applications."
+                "us and are not on the accepted list."
             ),
             count=str(len(unknown)),
-            app_ids=",".join(unknown)[:500],
+            # By name: an id is a long run of digits, which the alert's masking of phone numbers
+            # takes out, and the carrier's console lists them by name.
+            apps=", ".join(unknown)[:200],
         )
 
 
