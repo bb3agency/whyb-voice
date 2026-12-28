@@ -1,0 +1,44 @@
+{
+  "id": "pause-a-campaign",
+  "title": "Pause a campaign and start it again",
+  "kind": "how",
+  "questions": [
+    "How do I pause a campaign?",
+    "How do I stop a campaign?",
+    "How do I resume a paused campaign?",
+    "Will it start from the beginning again?",
+    "Can I stop the calls right now?"
+  ],
+  "also": [
+    "stop calls right now",
+    "hold the campaign for today",
+    "continue a stopped campaign"
+  ],
+  "answer": "Press [[Stop]] on the campaign. No new calls are made, and you can start it again from where it stopped.",
+  "steps": [
+    "Open [[Campaigns]] and open the campaign.",
+    "Press [[Stop]], then [[Stop campaign]].",
+    "To go on, press [[Start campaign]], then [[Start campaign]] again."
+  ],
+  "notes": [
+    "Calls that are ringing or talking when you stop are allowed to finish.",
+    "It then says Paused. Everybody keeps their place and the tries they have had.",
+    "The pause button on its row in [[Campaigns]] does the same, without asking first."
+  ],
+  "screen": "/c/{slug}/campaigns",
+  "permission": "leads:dispatch",
+  "related": [
+    "why-a-campaign-paused",
+    "change-a-running-campaign",
+    "copy-or-delete-a-campaign",
+    "start-a-campaign"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/campaigns/CampaignsListScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignHeaderActions.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/StartCampaign.tsx",
+    "apps/api/campaigns/controls.py",
+    "apps/api/campaigns/service.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

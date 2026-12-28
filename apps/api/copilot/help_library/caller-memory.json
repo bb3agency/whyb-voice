@@ -1,0 +1,48 @@
+{
+  "id": "caller-memory",
+  "title": "Remember people who call again",
+  "kind": "how",
+  "questions": [
+    "How does my agent remember callers?",
+    "Can it remember people who called before?",
+    "How do I switch off caller memory?",
+    "What does it keep about a caller?",
+    "Why is caller memory paused?"
+  ],
+  "also": [
+    "treats an old customer as new",
+    "remembers what we talked about last time",
+    "recognise a returning caller",
+    "forget a caller"
+  ],
+  "answer": "Switch it on for each agent. It then keeps a short note about each caller and uses it on that person's next calls with you.",
+  "steps": [
+    "Open [[Agents]], then the agent, and open [[Settings]].",
+    "Switch on [[Remember callers and book their call-backs]].",
+    "The first time, read the statement and tick [[I have read this and confirm it is true of my business.]]",
+    "Press [[Confirm and switch on]]."
+  ],
+  "notes": [
+    "It keeps what they wanted, what happened, and choices like language or call time. It never keeps health details or amounts of money.",
+    "Notes are deleted after 180 days, or sooner if the person asks.",
+    "It is charged, within your spending limit. Nothing about it is said on calls, so your privacy notice must say it.",
+    "If it says paused, the statement changed. Press [[Accept and resume]]."
+  ],
+  "screen": "/c/{slug}/agents",
+  "permission": "org:manage",
+  "related": [
+    "privacy-notice",
+    "data-requests",
+    "call-backs"
+  ],
+  "fixed": {
+    "180": "apps/api/compliance/retention_defaults.py CALLER_MEMORY_DAYS"
+  },
+  "sources": [
+    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/agentSections.tsx",
+    "apps/web/src/app/c/[slug]/agents/panels/callerContinuity.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/agents/routes.py",
+    "apps/api/compliance/retention_defaults.py"
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "id": "privacy-notice",
+  "title": "Get a privacy notice for your callers",
+  "kind": "how",
+  "questions": [
+    "What is the privacy notice?",
+    "How do I tell callers what I keep?",
+    "Where do I get a privacy policy for calls?",
+    "Can I share the notice on WhatsApp?",
+    "Do I need a notice for my customers?"
+  ],
+  "also": [
+    "privacy policy for my website",
+    "what to tell customers about their data"
+  ],
+  "answer": "We write a draft from your own settings: what your agents collect and how long it is kept. You fill in the blanks and give it to your callers.",
+  "steps": [
+    "Open [[Settings]], then [[Privacy notice]].",
+    "For a short one, use [[Short notice for callers]]. Pick a language, then press [[Copy]], [[Download]] or [[Share on WhatsApp]].",
+    "For the full one, fill in the blanks listed under [[Fill the blanks]].",
+    "Under [[Full notice]], press [[Copy]] or [[Print or save as PDF]]."
+  ],
+  "notes": [
+    "It is a draft, not legal advice. Ask your advocate to check it.",
+    "What you type in the blanks is saved on your device only.",
+    "When you change what your agents collect, open it again and give out the new one."
+  ],
+  "screen": "/c/{slug}/caller-notice",
+  "related": [
+    "call-notices",
+    "data-requests",
+    "caller-memory",
+    "if-data-leaks"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/caller-notice/copy.ts",
+    "apps/web/src/app/c/[slug]/caller-notice/page.tsx",
+    "apps/web/src/app/c/[slug]/caller-notice/FillPanel.tsx",
+    "apps/web/src/app/c/[slug]/caller-notice/ShortNotice.tsx",
+    "apps/api/compliance/caller_notice.py",
+    "apps/api/compliance/caller_notice_routes.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

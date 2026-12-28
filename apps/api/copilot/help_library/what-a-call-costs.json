@@ -1,0 +1,53 @@
+{
+  "id": "what-a-call-costs",
+  "title": "What a call costs",
+  "kind": "what",
+  "questions": [
+    "What does a call cost?",
+    "How much is one minute?",
+    "Why is Studio more than Clear?",
+    "Do I pay if nobody answers?",
+    "Are test calls free?",
+    "What are my rates?"
+  ],
+  "also": [
+    "per minute charge",
+    "how is a call charged",
+    "price list",
+    "is a missed call charged"
+  ],
+  "answer": "You pay for the time talked, at the minute rate of the agent's voice: Clear or Studio. [[Your rates]] on Billing shows both.",
+  "steps": [
+    "Open [[Billing]], then [[Your rates]], to see what a minute costs you.",
+    "Time is counted in steps of 30 seconds. A part step is rounded up.",
+    "A call nobody answers costs nothing.",
+    "Credit keeps the rates you bought it at until it is used. Your oldest credit is used first.",
+    "Each phone number also has a monthly rent, taken from the same credit."
+  ],
+  "notes": [
+    "You choose the voice on the agent's own page. Changing it changes the rate of its next calls.",
+    "Test calls are free in the free trial. After your first payment they are charged like other calls.",
+    "We add no GST. The price you see is what you pay."
+  ],
+  "screen": "/c/{slug}/billing",
+  "link": "/billing",
+  "related": [
+    "where-credit-went",
+    "voice-and-language",
+    "when-credit-expires",
+    "add-credit"
+  ],
+  "fixed": {
+    "30": "apps/api/billing/rates.py CLIENT_PULSE_SECONDS"
+  },
+  "sources": [
+    "apps/web/src/app/c/[slug]/billing/UsageView.tsx",
+    "apps/web/src/app/c/[slug]/billing/WhatCallsCost.tsx",
+    "apps/web/src/app/c/[slug]/billing/LotsPanel.tsx",
+    "apps/web/src/app/c/[slug]/billing/VoiceTiers.tsx",
+    "apps/web/src/lib/gstStatus.ts",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/billing/rates.py",
+    "apps/api/billing/number_rental.py"
+  ]
+}

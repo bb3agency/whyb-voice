@@ -1,0 +1,46 @@
+{
+  "id": "missed-callers",
+  "title": "Call back people you missed",
+  "kind": "how",
+  "questions": [
+    "How do I call back missed callers?",
+    "Who called and got no answer?",
+    "Can my agent ring missed callers back?",
+    "Where do I see missed calls today?"
+  ],
+  "also": [
+    "who called and we missed",
+    "calls outside shop hours",
+    "night calls"
+  ],
+  "answer": "Each inbound line lists callers who are still waiting. You can call them one by one, or let your agent ring missed callers back.",
+  "steps": [
+    "Open [[Inbound]], then the line.",
+    "Press [[Call back]] at the top. It shows only when someone is waiting.",
+    "Press [[Call back]] beside a person.",
+    "To have it done for you, open [[Outside hours]] on the line and switch on [[Call back missed callers]]."
+  ],
+  "notes": [
+    "Your agent rings a missed caller back once, in calling hours. It never rings a number on your do-not-call list.",
+    "The list covers the last 7 days. Anyone reached since then drops off.",
+    "A caller who hangs up before it answers may be missing from the list."
+  ],
+  "screen": "/c/{slug}/inbound",
+  "permission": "leads:dispatch",
+  "related": [
+    "call-backs",
+    "make-a-call",
+    "campaign-days-and-hours"
+  ],
+  "fixed": {
+    "7": "apps/api/inbound/today.py OWED_WINDOW_DAYS"
+  },
+  "sources": [
+    "apps/web/src/app/c/[slug]/inbound/LineToday.tsx",
+    "apps/web/src/app/c/[slug]/inbound/LineCallersScreen.tsx",
+    "apps/web/src/app/c/[slug]/inbound/InboundLineScreen.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/inbound/routes.py",
+    "apps/api/inbound/today.py"
+  ]
+}

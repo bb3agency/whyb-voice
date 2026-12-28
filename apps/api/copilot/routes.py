@@ -58,6 +58,7 @@ from apps.api.copilot import (
     live_sync,
     memory,
     model_tiers,
+    next_steps,
     plans,
     quality,
     run_control,
@@ -867,7 +868,7 @@ async def ask_copilot(
                 # allowed to depend on one. It carries a bounded preview of a tool's
                 # arguments and result, so it is also the one frame that must never be
                 # logged or stored (hard rule 6); it is neither.
-                yield ServerSentEvent(event="step", data=event.step)
+                yield ServerSentEvent(event="step", data=next_steps.offered(event.step, principal))
             if event.action is not None:
                 # A TIER 1 ACTION THAT HAS ALREADY HAPPENED (D-500). Its `audit_log` row was
                 # written inside `run_immediate`, in the same transaction as the change, so

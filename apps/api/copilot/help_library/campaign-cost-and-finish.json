@@ -1,0 +1,49 @@
+{
+  "id": "campaign-cost-and-finish",
+  "title": "What a campaign may cost and when it ends",
+  "kind": "what",
+  "questions": [
+    "How much will my campaign cost?",
+    "When will my campaign finish?",
+    "How long will it take to call everyone?",
+    "Why does it say the cost is not known yet?",
+    "What did my campaign cost so far?"
+  ],
+  "also": [
+    "how long will the campaign take",
+    "estimate before starting",
+    "budget for a campaign"
+  ],
+  "answer": "The [[Before it dials]] box on a draft shows about what it will cost and when it may finish.",
+  "steps": [
+    "The cost is a range. It comes from your own calls in the last 30 days and the price of a minute.",
+    "Until there are enough of your calls, it says the cost is not known yet.",
+    "The finish time depends on the people, calls at once, hours, days and tries you chose.",
+    "Once it is calling, [[Progress]] shows [[Done by about]]. The time moves as calls go on.",
+    "[[Spent]] on [[Progress]] shows what it has cost so far."
+  ],
+  "notes": [
+    "If credit runs out on the way, the campaign pauses. It goes on by itself when you add credit.",
+    "On a phone, press the arrow on [[Before it dials]] to open it."
+  ],
+  "screen": "/c/{slug}/campaigns",
+  "related": [
+    "what-a-call-costs",
+    "calls-at-once",
+    "campaign-results",
+    "add-credit"
+  ],
+  "fixed": {
+    "30": "apps/api/campaigns/estimate.py LOOKBACK_DAYS"
+  },
+  "sources": [
+    "apps/web/src/app/c/[slug]/campaigns/CampaignReceipt.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/campaignSummary.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignRun.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignResults.tsx",
+    "apps/api/campaigns/estimate.py",
+    "apps/api/campaigns/finish.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

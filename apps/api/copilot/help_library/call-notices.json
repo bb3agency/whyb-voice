@@ -1,0 +1,41 @@
+{
+  "id": "call-notices",
+  "title": "Say it is an AI, or that the call is recorded",
+  "kind": "how",
+  "questions": [
+    "How do I turn off the AI notice?",
+    "Does my agent say the call is recorded?",
+    "Can I stop it saying it is an AI?",
+    "Where do I change the recording notice?",
+    "What if a caller asks if it is a robot?"
+  ],
+  "also": [
+    "says it is a robot",
+    "says the call is recorded",
+    "do not say you are AI",
+    "remove recording message"
+  ],
+  "answer": "There are separate switches for the AI notice and the recording notice. Each one covers every agent, inbound line and campaign on your account.",
+  "steps": [
+    "Open [[Settings]], then [[Call notices]].",
+    "Switch [[Say it is an AI assistant]] on or off.",
+    "Switch [[Say the call is being recorded]] on or off."
+  ],
+  "notes": [
+    "Changes take effect on the next call. Pip rewrites your greetings to match.",
+    "If a caller asks, the agent always tells the truth about being an AI and about recording. This cannot be switched off.",
+    "With the recording notice off, calls are still recorded. Telling callers is still your duty."
+  ],
+  "screen": "/c/{slug}/settings/call-notices",
+  "permission": "org:manage",
+  "related": [
+    "opening-line",
+    "privacy-notice",
+    "no-recording"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/settings/call-notices/CallNoticesScreen.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/agents/routes.py"
+  ]
+}

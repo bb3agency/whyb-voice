@@ -1,0 +1,51 @@
+{
+  "id": "start-here",
+  "title": "From a new account to real calls",
+  "kind": "how",
+  "questions": [
+    "How do I get started?",
+    "What do I do first?",
+    "How do I go live?",
+    "What are the steps to take real calls?",
+    "I just signed up, what now?"
+  ],
+  "also": [
+    "just signed up",
+    "first step",
+    "created my account, what now",
+    "how does this work"
+  ],
+  "answer": "Build an agent, try it with test calls, add credit, verify your business, get a number, then put it live. Your Dashboard shows the next thing to do.",
+  "steps": [
+    "On the [[Dashboard]], press [[Build my agent]]. Pick its job, tell it about your business, and hear it call you.",
+    "When you are happy with it, press [[Add credit]]. This ends the free trial and opens the rest.",
+    "Do [[Verify your business]]. Accept the agreements and the no-cold-calls pledge too.",
+    "Do [[Get your number]]. It is registered to your business.",
+    "Do [[Put it live]]. The line on your number goes live, and its agent is switched on.",
+    "To call a list of people, open [[Campaigns]]."
+  ],
+  "notes": [
+    "Until you add credit, your agent only makes test calls, to a phone that is yours.",
+    "You can accept the agreements while we check your business.",
+    "If people already know your number, you can keep it and forward its calls to the new one."
+  ],
+  "screen": "/c/{slug}",
+  "permission": "org:manage",
+  "related": [
+    "free-trial",
+    "add-credit",
+    "verify-your-business",
+    "get-a-phone-number"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/_ui/copy.ts",
+    "apps/web/src/app/c/[slug]/NextSteps.tsx",
+    "apps/web/src/app/c/[slug]/go-live/GoLiveGuide.tsx",
+    "apps/web/src/lib/goLiveSteps.ts",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/web/src/app/c/[slug]/TrialLockNotice.tsx",
+    "apps/api/go_live/guide.py",
+    "apps/api/compliance/trial_access.py",
+    "apps/api/billing/first_payment.py"
+  ]
+}

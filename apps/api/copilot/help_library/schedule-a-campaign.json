@@ -1,0 +1,49 @@
+{
+  "id": "schedule-a-campaign",
+  "title": "Start a campaign later",
+  "kind": "how",
+  "questions": [
+    "How do I schedule a campaign?",
+    "Can a campaign start by itself tomorrow?",
+    "How do I set a start date and time?",
+    "How do I cancel a planned start?"
+  ],
+  "also": [
+    "start tomorrow at ten",
+    "start on a date"
+  ],
+  "answer": "In the draft's call settings, open [[Start later]] and pick a day and time.",
+  "steps": [
+    "Open the draft, then [[Settings]].",
+    "Open [[Call settings]], then [[Start later]] at the bottom.",
+    "Pick the [[Start date]] and [[Start time (IST)]].",
+    "Press [[Schedule start]]."
+  ],
+  "notes": [
+    "Everything on [[Checks]] is looked at again when the time comes. If something is not ready, it does not start.",
+    "We keep trying for 24 hours. After that it is a draft again, and we tell you.",
+    "To call it off, open [[Settings]] and press [[Cancel scheduled start]].",
+    "You can plan up to 180 days ahead."
+  ],
+  "screen": "/c/{slug}/campaigns",
+  "permission": "leads:dispatch",
+  "related": [
+    "start-a-campaign",
+    "campaign-will-not-start",
+    "campaign-days-and-hours",
+    "campaign-messages-and-alerts"
+  ],
+  "fixed": {
+    "24": "apps/api/campaigns/scheduling.py GRACE",
+    "180": "apps/api/campaigns/scheduling.py MAX_HORIZON"
+  },
+  "sources": [
+    "apps/web/src/app/c/[slug]/campaigns/CampaignScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/OtherCallSettings.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/ArmingForms.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/ScheduleFields.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/ScheduleCards.tsx",
+    "apps/api/campaigns/scheduling.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

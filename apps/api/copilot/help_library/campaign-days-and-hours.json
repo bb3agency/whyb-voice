@@ -1,0 +1,49 @@
+{
+  "id": "campaign-days-and-hours",
+  "title": "Choose a campaign's days and hours",
+  "kind": "how",
+  "questions": [
+    "When does a campaign call people?",
+    "How do I change the calling hours?",
+    "How do I stop calls on Sunday?",
+    "Can it call early in the morning or at night?",
+    "Does it call on holidays?"
+  ],
+  "also": [
+    "only call in the evening",
+    "calls on Sunday",
+    "calls stop at night after 9",
+    "calling time window",
+    "morning only"
+  ],
+  "answer": "A campaign calls in your business hours unless you give it its own. No call goes out before 9 am or after 9 pm India time.",
+  "steps": [
+    "Open the campaign, then [[Settings]].",
+    "Open [[Call settings]].",
+    "Under [[When to call]], set [[From]] and [[To]], and tick the [[Days]].",
+    "Press [[Save]]."
+  ],
+  "notes": [
+    "To go back to your usual hours, press [[Use business hours]], then [[Save]].",
+    "Your usual hours are in [[Leads]], then [[Sources and hours]], under [[How new leads are called]].",
+    "Holidays are set there too, in [[Holidays (no calls)]]. No campaign calls anybody on a holiday."
+  ],
+  "screen": "/c/{slug}/campaigns",
+  "permission": "leads:dispatch",
+  "related": [
+    "how-tries-and-retries-work",
+    "campaign-is-not-calling",
+    "change-a-running-campaign"
+  ],
+  "fixed": {
+    "9": "packages/shared/src/whyb_shared/calling_window.py DEFAULT_WINDOW"
+  },
+  "sources": [
+    "apps/web/src/app/c/[slug]/campaigns/CampaignScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/OtherCallSettings.tsx",
+    "apps/web/src/app/c/[slug]/lead-sources/CallingPlan.tsx",
+    "packages/shared/src/whyb_shared/calling_window.py",
+    "apps/api/campaigns/service.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

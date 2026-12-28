@@ -1,0 +1,47 @@
+{
+  "id": "change-a-running-campaign",
+  "title": "Change a campaign that has started",
+  "kind": "how",
+  "questions": [
+    "Can I change a campaign while it is running?",
+    "How do I edit a running campaign?",
+    "Can I change the agent in the middle?",
+    "How do I make it call faster?",
+    "Why can't I change the number it calls from?"
+  ],
+  "also": [
+    "change the script while it is running",
+    "edit in the middle",
+    "add numbers to a live campaign"
+  ],
+  "answer": "You can change most things while it is calling, without stopping it. The next calls use the change.",
+  "steps": [
+    "Open [[Campaigns]] and open the campaign.",
+    "For what it says, open [[Script]], change it and save.",
+    "For another agent, open [[Agent]] on the same tab and choose one.",
+    "For hours, days, tries or [[Calls at once]], open [[Settings]], then [[Call settings]], and press [[Save]].",
+    "For more people, open [[People]] and add a list."
+  ],
+  "notes": [
+    "The number it calls from cannot change after it starts. Use [[Duplicate]] to make a new draft with another number.",
+    "Changes do not reach a call that is already going on."
+  ],
+  "screen": "/c/{slug}/campaigns",
+  "permission": "leads:dispatch",
+  "related": [
+    "campaign-script",
+    "add-people-to-a-campaign",
+    "campaign-days-and-hours",
+    "copy-or-delete-a-campaign"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/campaigns/CampaignsListScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignBoosters.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/OtherCallSettings.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignHeaderActions.tsx",
+    "apps/api/campaigns/controls.py",
+    "apps/api/campaigns/workspace_routes.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

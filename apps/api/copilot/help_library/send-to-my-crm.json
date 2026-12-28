@@ -1,0 +1,53 @@
+{
+  "id": "send-to-my-crm",
+  "title": "Send leads to your CRM",
+  "kind": "how",
+  "questions": [
+    "How do I send leads to my CRM?",
+    "How do I connect Zoho CRM?",
+    "Does it work with HubSpot?",
+    "Can I connect LeadSquared or Zapier?",
+    "How do I push calls to my own software?"
+  ],
+  "also": [
+    "HubSpot, Zoho, LeadSquared",
+    "new customers into our software automatically",
+    "Tally, Salesforce"
+  ],
+  "answer": "It depends on your CRM. Zoho CRM and HubSpot are used by your agent on the call. LeadSquared, Zapier, Make, Pabbly Connect or your own system get each result as it happens.",
+  "steps": [
+    "Open [[Integrations]].",
+    "For [[Zoho CRM]] or [[HubSpot]], press [[Connect]] on its box and sign in.",
+    "Then open [[Used on calls]], press [[Add an integration]] and choose [[Save callers to Zoho or HubSpot]].",
+    "For any other, press [[Send results somewhere]] and pick it.",
+    "Paste the link or keys it asks for, choose what to send, and press the button at the bottom.",
+    "Type the code we email you. Where the screen offers it, press [[Send a test]]."
+  ],
+  "notes": [
+    "In Zoho CRM and HubSpot we add a record or update the one we find. We never delete anything.",
+    "Zapier needs a paid plan for this.",
+    "For your own system, copy the signing secret when it is shown. It is not shown again.",
+    "Only an owner can do this."
+  ],
+  "screen": "/c/{slug}/integrations",
+  "permission": "org:manage",
+  "related": [
+    "connect-an-app",
+    "google-sheet",
+    "delivery-failed",
+    "developers"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/integrations/ConnectedAccounts.tsx",
+    "apps/web/src/app/c/[slug]/integrations/SharedSetups.tsx",
+    "apps/web/src/app/c/[slug]/integrations/IntegrationsScreen.tsx",
+    "apps/web/src/app/c/[slug]/integrations/AddDestinationDrawer.tsx",
+    "apps/web/src/app/c/[slug]/integrations/automations.ts",
+    "apps/web/src/app/c/[slug]/integrations/WebhookForm.tsx",
+    "apps/web/src/app/c/[slug]/integrations/LeadSquaredForm.tsx",
+    "apps/web/src/app/c/[slug]/integrations/DestinationAdded.tsx",
+    "apps/web/src/app/c/[slug]/agents/actions/jobs.ts",
+    "apps/api/integrations/routes.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

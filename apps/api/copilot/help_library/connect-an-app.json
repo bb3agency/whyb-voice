@@ -1,0 +1,50 @@
+{
+  "id": "connect-an-app",
+  "title": "Connect an app your agents use",
+  "kind": "how",
+  "questions": [
+    "How do I connect an app?",
+    "How do I connect my Google Calendar?",
+    "Can the agent book into my calendar?",
+    "How do I let my agent take bookings?",
+    "How do I connect my payment account?"
+  ],
+  "also": [
+    "Google Calendar",
+    "Razorpay",
+    "link another software",
+    "app disconnected"
+  ],
+  "answer": "Open Integrations and sign in to the app. Then set up what your agents do with it, and switch it on where you want it used.",
+  "steps": [
+    "Open [[Integrations]].",
+    "Press [[Connect]] on the app's box and sign in. For an app that gives you a key, open [[Keys]], press [[Add a key]] and type the code we email you.",
+    "Open [[Used on calls]] and press [[Add an integration]].",
+    "Choose what it should do, such as [[Send a payment link]], fill in the details and press [[Save]].",
+    "Under [[Agents that may use it]], switch on your agents.",
+    "Then switch it on in each campaign or line you already have."
+  ],
+  "notes": [
+    "New campaigns and lines start with it switched on.",
+    "[[Not available yet]] means that app is not open for your account. Press [[Ask us]].",
+    "If a box says [[Needs reconnecting]], press [[Manage]], then [[Reconnect]].",
+    "Only an owner can connect an app."
+  ],
+  "screen": "/c/{slug}/integrations",
+  "permission": "org:manage",
+  "related": [
+    "google-sheet",
+    "send-to-my-crm",
+    "whatsapp",
+    "what-an-agent-can-do-on-a-call"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/integrations/ConnectedAccounts.tsx",
+    "apps/web/src/app/c/[slug]/integrations/SharedSetups.tsx",
+    "apps/web/src/app/c/[slug]/integrations/SetupDrawer.tsx",
+    "apps/web/src/app/c/[slug]/agents/actions/jobs.ts",
+    "apps/api/actions/routes.py",
+    "apps/api/core/stepup.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

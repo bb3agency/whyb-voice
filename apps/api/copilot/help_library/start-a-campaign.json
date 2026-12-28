@@ -1,0 +1,49 @@
+{
+  "id": "start-a-campaign",
+  "title": "Start a campaign",
+  "kind": "how",
+  "questions": [
+    "How do I start a campaign?",
+    "How do I launch my campaign?",
+    "Where is the button to begin calling?",
+    "What happens when I press Start campaign?"
+  ],
+  "also": [
+    "list is ready, begin calling",
+    "launch now",
+    "go live with the campaign"
+  ],
+  "answer": "Press [[Start campaign]] at the top of the campaign, read what it will do, and press [[Start campaign]] again.",
+  "steps": [
+    "Open [[Campaigns]] and open the campaign.",
+    "Look at [[Before it dials]]: the people, hours, tries and likely cost.",
+    "Press [[Start campaign]].",
+    "If it says [[This campaign cannot start yet]], fix what it lists. Those parts are outlined in red.",
+    "If it says [[Start this campaign?]], press [[Start campaign]]."
+  ],
+  "needs": [
+    "Credit, a verified business, a number that can make calls and a live agent.",
+    "People on the list, and where the list came from."
+  ],
+  "notes": [
+    "Numbers on the do-not-call list are skipped when it starts, and checked again before every call.",
+    "Outside your calling hours it waits, and calls when they open.",
+    "You can stop it at any time."
+  ],
+  "screen": "/c/{slug}/campaigns",
+  "permission": "leads:dispatch",
+  "related": [
+    "campaign-will-not-start",
+    "schedule-a-campaign",
+    "after-everyone-is-called-once",
+    "pause-a-campaign"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/campaigns/CampaignsListScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/StartCampaign.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignReceipt.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignHeaderActions.tsx",
+    "apps/api/campaigns/service.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

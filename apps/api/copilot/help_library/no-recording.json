@@ -1,0 +1,49 @@
+{
+  "id": "no-recording",
+  "title": "Why a call has no recording",
+  "kind": "why",
+  "questions": [
+    "Why is there no recording?",
+    "Why can't I play this call?",
+    "Where did my old recording go?",
+    "The Listen button does not work",
+    "Why is the transcript empty?"
+  ],
+  "also": [
+    "recording is missing",
+    "audio not there",
+    "recording disappeared"
+  ],
+  "answer": "Usually the recording is past the time we keep it, or nobody spoke on the call.",
+  "steps": [
+    "It is too old. We delete recordings after a set time, which is written at the bottom of [[Calls]].",
+    "Nobody picked up, or nobody spoke. Then there is nothing to play.",
+    "The call has only just ended. Wait a few minutes and open it again.",
+    "You are staff, and the owner has not switched on [[Play recordings]] for staff in [[Settings]], [[Team]].",
+    "The call was put through to your own phone. Those calls are not recorded.",
+    "The person asked for their data to be erased, so the recording can no longer be opened."
+  ],
+  "notes": [
+    "The transcript and summary usually stay longer than the recording.",
+    "If a recent answered call has no recording after some time, tell us from [[Help]]."
+  ],
+  "screen": "/c/{slug}/calls",
+  "related": [
+    "listen-to-a-call",
+    "read-a-call",
+    "get-help",
+    "data-requests"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/calls/RetentionLine.tsx",
+    "apps/web/src/app/c/[slug]/calls/[callId]/TranscriptCard.tsx",
+    "apps/web/src/app/c/[slug]/calls/[callId]/CallHeader.tsx",
+    "apps/web/src/app/c/[slug]/calls/[callId]/transcriptAccess.tsx",
+    "apps/web/src/app/c/[slug]/HelpMenu.tsx",
+    "apps/api/crm/recording_download.py",
+    "apps/api/crm/call_retention.py",
+    "apps/api/compliance/deletion.py",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/web/src/app/c/[slug]/settings/team/StaffMay.tsx"
+  ]
+}

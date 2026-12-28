@@ -1,0 +1,51 @@
+{
+  "id": "add-a-lead",
+  "title": "Add people to your leads",
+  "kind": "how",
+  "questions": [
+    "How do I add a lead myself?",
+    "How do I upload my customer list?",
+    "Can I add one person by hand?",
+    "How do I import my contacts?",
+    "How will the agent know my regular customers?"
+  ],
+  "also": [
+    "save a walk in customer's number",
+    "enter a contact by hand",
+    "import old customers",
+    "person already exists"
+  ],
+  "answer": "Add one person by hand, or bring in a file of the customers you already have. Nobody is called when you do this.",
+  "steps": [
+    "Open [[Leads]].",
+    "Open the dots menu at the top right.",
+    "For one person, choose the line that adds a lead. Fill in [[Phone number]] and the name, then press [[Add]].",
+    "For many people, choose [[Bring in your customers]], add your file, check it, then press the button at the bottom."
+  ],
+  "needs": [
+    "At least one agent. Every lead is kept under an agent."
+  ],
+  "notes": [
+    "Your agents can then greet these people by name when they call.",
+    "Someone already on file is not added again. If they had no name, they get the one you gave.",
+    "Staff can add one person. Only an owner can bring in a file.",
+    "To call a list of people, make a campaign instead."
+  ],
+  "screen": "/c/{slug}/leads",
+  "permission": "leads:write",
+  "related": [
+    "find-a-lead",
+    "connect-a-lead-source",
+    "create-a-campaign",
+    "call-a-lead"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/leads/LeadsScreen.tsx",
+    "apps/web/src/app/c/[slug]/leads/AddLead.tsx",
+    "apps/web/src/app/c/[slug]/leads/BringCustomers.tsx",
+    "apps/api/crm/add_lead.py",
+    "apps/api/crm/customer_list.py",
+    "apps/api/crm/routes.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

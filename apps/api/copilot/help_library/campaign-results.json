@@ -1,0 +1,50 @@
+{
+  "id": "campaign-results",
+  "title": "See how a campaign is going",
+  "kind": "how",
+  "questions": [
+    "How do I see campaign results?",
+    "Where do I see who answered?",
+    "How many people picked up?",
+    "How do I listen to the campaign's calls?",
+    "How do I download the results?"
+  ],
+  "also": [
+    "how many said yes",
+    "who is interested from the campaign",
+    "success report",
+    "how many people picked up"
+  ],
+  "answer": "Open the campaign. The [[Progress]] tab has the totals, and [[People]] shows what happened with each person.",
+  "steps": [
+    "Open [[Campaigns]] and open the campaign.",
+    "On [[Progress]], see how many were called, how many you spoke to, and the [[Next try]].",
+    "Look at the figures: [[Picked up]], [[Interested]], [[Call-backs]], [[Opted out]] and [[Spent]].",
+    "Open [[How it went]] and [[Outcomes]] for more.",
+    "Press [[Calls]] to listen to the calls.",
+    "On [[People]], press [[Everyone]] to see each person's last result and tries. Press [[CSV]] to download them."
+  ],
+  "notes": [
+    "[[Picked up]] is the share of the people called who answered.",
+    "If [[Calls we cut short]] shows, a fault on our side ended them. Nobody there is called again unless you choose it.",
+    "Downloading people is for the account owner."
+  ],
+  "screen": "/c/{slug}/campaigns",
+  "related": [
+    "call-the-unanswered-again",
+    "find-a-lead",
+    "listen-to-a-call",
+    "campaign-messages-and-alerts"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/campaigns/CampaignsListScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignRun.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignResults.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/DraftPeople.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/ContactResults.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CutShortPeople.tsx",
+    "apps/api/campaigns/results.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

@@ -553,6 +553,9 @@ class CopilotStepEvent(BaseModel):
     #: The rows a listing read found (campaigns, agents, sources, calls, leads), on its
     #: terminal frame only; `None` on every other step.
     results: CopilotStepResults | None = None
+    #: What the panel may offer to ask or open once the answer is in (`next_steps`), on a
+    #: terminal frame only: a question to send, or a screen of the console.
+    next: list[CopilotCheckFix] | None = None
 
 
 class CopilotRunEvent(BaseModel):

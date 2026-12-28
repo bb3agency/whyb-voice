@@ -1,0 +1,47 @@
+{
+  "id": "what-is-noted",
+  "title": "Choose what your agent writes down",
+  "kind": "how",
+  "questions": [
+    "How do I change what the agent notes?",
+    "What details does my agent collect?",
+    "Can the agent ask for an address?",
+    "How do I add a new question to note?",
+    "How do I rename a detail?"
+  ],
+  "also": [
+    "ask for budget and area",
+    "collect the email",
+    "detail is empty after the call",
+    "questions the agent should ask",
+    "fields"
+  ],
+  "answer": "Every campaign and inbound line has its own list of details. The agent asks for them and writes them on the lead.",
+  "steps": [
+    "Open [[Leads]], then [[What is noted]].",
+    "Open the campaign or line you want to change.",
+    "Change or remove a detail, or press [[Add a detail]]. Then press [[Save]].",
+    "To name the details every call takes, open [[Always captured]] and press [[Rename]].",
+    "To see what new ones begin with, open [[New campaigns and lines start with]]."
+  ],
+  "notes": [
+    "Name, what they want, a good time, another number, language and notes are always taken.",
+    "A live campaign or line uses the new list from its next call. Old leads keep their answers.",
+    "Staff can look, but only an owner can change the list."
+  ],
+  "screen": "/c/{slug}/settings/lead-details",
+  "permission": "org:manage",
+  "related": [
+    "correct-a-detail",
+    "lead-stages",
+    "campaign-script"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/settings/lead-details/LeadDetailsScreen.tsx",
+    "apps/web/src/components/leadFields/LeadDetailsView.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignNotes.tsx",
+    "packages/shared/src/whyb_shared/lead_fields.py",
+    "apps/api/core/rbac.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

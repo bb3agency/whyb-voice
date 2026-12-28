@@ -1,0 +1,45 @@
+{
+  "id": "ai-usage",
+  "title": "AI help included each month",
+  "kind": "what",
+  "questions": [
+    "What is AI usage?",
+    "Why has AI help stopped?",
+    "How much AI help do I have left?",
+    "Does asking Pip cost money?",
+    "How do I add more AI help?"
+  ],
+  "also": [
+    "Pip limit reached",
+    "AI allowance finished",
+    "buy more AI help"
+  ],
+  "answer": "AI help on your screens, like Pip and call summaries you rewrite, is paid by us up to a monthly allowance. It is separate from the cost of calls.",
+  "steps": [
+    "Open [[Billing]], then [[AI usage]], to see what is used and what is left.",
+    "It counts asking Pip, writing scripts, questions about calls, and preparing files and facts for your agents.",
+    "When it is used up, this help waits for the next month. Calls, campaigns and leads go on.",
+    "To get more this month, press [[See what more AI help costs]]. Nothing is taken from your credit until you accept.",
+    "If it says [[AI help is paused right now]], it is paused for everyone and comes back by itself."
+  ],
+  "notes": [
+    "You can add more once a month.",
+    "Unused help does not move to the next month."
+  ],
+  "screen": "/c/{slug}/ai-assist",
+  "permission": "billing:read",
+  "related": [
+    "what-pip-can-do",
+    "where-credit-went",
+    "what-a-call-costs"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/ai-assist/copy.ts",
+    "apps/web/src/app/c/[slug]/ai-assist/notices.tsx",
+    "apps/web/src/app/c/[slug]/ai-assist/AiAssistScreen.tsx",
+    "apps/web/src/components/aiExtraDialog.tsx",
+    "apps/web/src/app/c/[slug]/billing/WhatCallsCost.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/billing/ai_quota.py"
+  ]
+}

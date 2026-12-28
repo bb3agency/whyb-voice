@@ -1,0 +1,45 @@
+{
+  "id": "if-a-line-fails",
+  "title": "If a line fails",
+  "kind": "how",
+  "questions": [
+    "What happens if my line fails?",
+    "How do I set a backup phone?",
+    "Can calls ring my phone if the agent breaks?",
+    "What does Switch it back on mean?",
+    "Who answers if the agent stops working?"
+  ],
+  "also": [
+    "number is down, what happens to customers",
+    "network problem",
+    "backup phone",
+    "outage"
+  ],
+  "answer": "If most of an agent's calls start failing, we step in and tell you. Save a backup phone, so callers can be passed to your team.",
+  "steps": [
+    "Open [[Inbound]], then [[If a line fails]].",
+    "In the first line, press the phone number, or the words that say there is none.",
+    "Type an Indian mobile number your team answers. Press [[Save backup phone]]."
+  ],
+  "notes": [
+    "That line also says how the backup phone is used now. If it says [[not in use yet]], callers hear a message to try again later.",
+    "While a line is held, campaigns using that agent pause. They start again when it is back.",
+    "To put a held line back yourself, press [[Switch it back on]].",
+    "After a problem, the screen lists the calls to ring back."
+  ],
+  "screen": "/c/{slug}/settings/line-protection",
+  "permission": "org:manage",
+  "related": [
+    "agent-not-answering",
+    "forwarding-not-working",
+    "hand-over-to-a-person"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/settings/line-protection/LineProtectionScreen.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/healer/protection.py",
+    "apps/api/healer/notices.py",
+    "apps/api/healer/routes.py",
+    "apps/api/healer/health.py"
+  ]
+}

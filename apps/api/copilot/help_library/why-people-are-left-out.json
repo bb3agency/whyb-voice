@@ -1,0 +1,46 @@
+{
+  "id": "why-people-are-left-out",
+  "title": "Why people on your list were left out",
+  "kind": "why",
+  "questions": [
+    "Why were some people left out of my list?",
+    "Why is my list shorter than my file?",
+    "What does To fix mean on a list?",
+    "Why does it say do not call for some people?",
+    "Where did the missing numbers go?"
+  ],
+  "also": [
+    "uploaded 500 but only 320 taken",
+    "numbers skipped",
+    "fix the skipped numbers",
+    "fewer people than my list"
+  ],
+  "answer": "Open the list and press [[Left out]]. It shows how many people were left out for each reason.",
+  "steps": [
+    "[[Twice in this list]]: the same number is there more than once. It is kept once.",
+    "[[Already on this campaign]]: they are already going to be called.",
+    "[[Asked not to be called]]: the number is on the do-not-call list.",
+    "[[No phone number]]: nothing in that row could be a phone number.",
+    "[[Outside India]]: campaigns call Indian numbers only.",
+    "[[Left out by you]]: you chose this. Press [[Put back]] to undo it."
+  ],
+  "notes": [
+    "People under [[To fix]] are not lost. They wait for you to correct the number.",
+    "For a landline, press [[Call it]] to keep it. If a row holds more than one mobile number, choose the one to call."
+  ],
+  "screen": "/c/{slug}/campaigns",
+  "related": [
+    "add-people-to-a-campaign",
+    "people-list-format",
+    "do-not-call",
+    "why-was-someone-not-called"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/campaigns/ListCheck.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/PeopleLists.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/DraftPeople.tsx",
+    "apps/api/campaigns/lists.py",
+    "apps/api/campaigns/list_check.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "id": "calls-at-once",
+  "title": "How many calls at the same time",
+  "kind": "how",
+  "questions": [
+    "How many calls can run at once?",
+    "Can two people call at the same time?",
+    "How do I get more lines?",
+    "Why are my campaign calls slow?",
+    "Can I have more calls at once?"
+  ],
+  "also": [
+    "second caller gets a busy tone",
+    "two customers call together",
+    "lines, channels",
+    "campaign is slow, make it faster",
+    "ten people at once"
+  ],
+  "answer": "[[Phone numbers]] shows the most calls your account can have at the same time, in and out together. You can ask for more there.",
+  "steps": [
+    "Open [[Inbound]], then [[Phone numbers]].",
+    "Find the line that ends [[at the same time]], and press the number of calls in it.",
+    "If it shows [[Add a line]], press that to add one now.",
+    "Or press [[Need more? Ask us.]] Set [[How many at once]] and press [[Send]]."
+  ],
+  "notes": [
+    "A free trial can have {setting:trial_client_lines} at a time. You can ask for more after you pay.",
+    "Some lines are always yours. The rest are shared, so you get them when they are free.",
+    "If extra lines cost a monthly price, the screen shows it.",
+    "When every line is in use, a new outgoing call has to wait for one to end."
+  ],
+  "screen": "/c/{slug}/phone-number",
+  "permission": "org:manage",
+  "related": [
+    "how-tries-and-retries-work",
+    "campaign-is-not-calling",
+    "get-a-phone-number"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/phone-number/PhoneNumberScreen.tsx",
+    "apps/web/src/app/c/[slug]/phone-number/AddCallLine.tsx",
+    "apps/web/src/components/callLines/AskForMoreLines.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/tenancy/call_lines.py",
+    "apps/api/tenancy/call_lines_routes.py",
+    "apps/api/tenancy/call_line_requests.py"
+  ]
+}

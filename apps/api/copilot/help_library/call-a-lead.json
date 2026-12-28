@@ -1,0 +1,54 @@
+{
+  "id": "call-a-lead",
+  "title": "Have your agent call one lead",
+  "kind": "how",
+  "questions": [
+    "How do I call one lead?",
+    "Can my agent call this person now?",
+    "How do I call a customer back?",
+    "Can I pick a time to call a lead?",
+    "Why is the call button missing on a lead?"
+  ],
+  "also": [
+    "call from the lead page",
+    "call this customer now",
+    "ring an enquiry"
+  ],
+  "answer": "Press Call now on the lead. You say why you are calling, and your agent makes the call. Staff can do it when the owner allows it.",
+  "steps": [
+    "Open [[Leads]] and press the phone icon beside the person, or open them and press [[Call now]].",
+    "Check the agent, then write why you are calling, in one line.",
+    "Choose [[Now]] or [[At a time]].",
+    "Press [[Call now]], or [[Book the call]] for a later time."
+  ],
+  "needs": [
+    "A live agent that makes calls.",
+    "Credit in your account, and a verified business."
+  ],
+  "notes": [
+    "The do-not-call list, calling hours and your credit are checked first. If a check stops the call, the screen says why.",
+    "A later call can be up to 30 days ahead.",
+    "To cancel or move a booked call, open [[Call-backs]]."
+  ],
+  "screen": "/c/{slug}/leads",
+  "permission": "calls:place",
+  "related": [
+    "call-backs",
+    "make-a-call",
+    "why-was-someone-not-called",
+    "send-a-whatsapp"
+  ],
+  "fixed": {
+    "30": "packages/shared/src/whyb_shared/calling_window.py MAX_AHEAD"
+  },
+  "sources": [
+    "apps/web/src/app/c/[slug]/leads/CallControl.tsx",
+    "apps/web/src/app/c/[slug]/leads/DialerPicker.tsx",
+    "apps/web/src/app/c/[slug]/make-a-call/MakeCallScreen.tsx",
+    "apps/web/src/components/calls/followUpActions.tsx",
+    "apps/api/crm/one_call.py",
+    "apps/api/crm/swipe.py",
+    "packages/shared/src/whyb_shared/calling_window.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

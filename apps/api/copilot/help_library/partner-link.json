@@ -1,0 +1,38 @@
+{
+  "id": "partner-link",
+  "title": "Refer a business",
+  "kind": "how",
+  "questions": [
+    "How do I refer another business?",
+    "Can I earn credit by inviting others?",
+    "Where is my partner link?",
+    "What do I get if I recommend you?"
+  ],
+  "also": [
+    "earn commission",
+    "refer a friend",
+    "reseller"
+  ],
+  "answer": "Make a partner link on Billing and share it. The screen says what you earn when a business you refer first pays.",
+  "steps": [
+    "Open [[Billing]], then [[Partner link]].",
+    "Press [[Make my link]].",
+    "Press [[Copy link]] and send it to them."
+  ],
+  "notes": [
+    "[[The terms]] beside it say how it works.",
+    "If no reward is shown yet, sign-ups through your link are still recorded."
+  ],
+  "screen": "/c/{slug}/billing",
+  "permission": "org:manage",
+  "related": [
+    "add-credit",
+    "where-credit-went"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/billing/PartnerLinkPanel.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/billing/referrals.py",
+    "apps/api/billing/referral_routes.py"
+  ]
+}

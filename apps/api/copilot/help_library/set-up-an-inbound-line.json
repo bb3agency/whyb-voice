@@ -1,0 +1,53 @@
+{
+  "id": "set-up-an-inbound-line",
+  "title": "Set up an inbound line",
+  "kind": "how",
+  "questions": [
+    "How do I set up incoming calls?",
+    "How do I make my agent answer calls?",
+    "How do I create an inbound line?",
+    "How do I add a number to a line?",
+    "What is an inbound line?"
+  ],
+  "also": [
+    "agent for incoming calls",
+    "receptionist picks up the shop phone",
+    "different agent for each number"
+  ],
+  "answer": "An inbound line is what your number says when someone calls. Choose an agent, say what the line is for, keep a script, and add a number.",
+  "steps": [
+    "Open [[Inbound]] and press [[New line]].",
+    "Choose whose voice answers and press [[Start the line]].",
+    "Under [[Goal]], write what the line should do for callers. Press [[Save]].",
+    "Open [[Script]] and press [[Let Pip write it]]. Read the draft and press [[Keep]] to put it live.",
+    "Open [[Numbers]], press [[Add a number]], choose it and press [[Add it]].",
+    "Open [[Test call]] to hear it on your phone."
+  ],
+  "needs": [
+    "An agent that is switched on.",
+    "A phone number, which needs a verified business."
+  ],
+  "notes": [
+    "A number answers with one line. Adding it here moves it from its old line.",
+    "You can test the line before it has a number."
+  ],
+  "screen": "/c/{slug}/inbound",
+  "permission": "org:manage",
+  "related": [
+    "get-a-phone-number",
+    "inbound-line-not-live",
+    "change-what-an-agent-says",
+    "missed-callers"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/inbound/InboundListScreen.tsx",
+    "apps/web/src/app/c/[slug]/inbound/InboundLineScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignWorkspace.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/PipGenerateBand.tsx",
+    "apps/web/src/components/scriptDraft/ScriptDraftView.tsx",
+    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/agentHeader.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/inbound/routes.py",
+    "apps/api/campaigns/number_catalog.py"
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "id": "bills-and-receipts",
+  "title": "Get a bill or a receipt",
+  "kind": "how",
+  "questions": [
+    "Where are my bills and receipts?",
+    "How do I download an invoice?",
+    "Can I get a GST invoice?",
+    "How do I print a receipt?",
+    "How do I get my monthly statement?"
+  ],
+  "also": [
+    "GST invoice",
+    "last month's bill",
+    "proof of payment",
+    "tax invoice for my CA",
+    "bill is higher than expected"
+  ],
+  "answer": "Both are on Billing. [[Statements]] has one for each month, and [[Payments]] has a receipt for each payment.",
+  "steps": [
+    "Open [[Billing]].",
+    "For a month, open [[Statements]] and press [[Open]] beside it.",
+    "For one payment, open [[Payments]] and press [[Receipt]] beside it.",
+    "Press [[Print or save as PDF]]."
+  ],
+  "notes": [
+    "We are not registered for GST. We charge none and cannot give a GST tax invoice.",
+    "Your first statement comes after your first month."
+  ],
+  "screen": "/c/{slug}/billing",
+  "link": "/billing?tab=statements",
+  "permission": "billing:read",
+  "related": [
+    "billing-address",
+    "where-credit-went",
+    "payment-not-showing"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/billing/tabs.ts",
+    "apps/web/src/app/c/[slug]/billing/StatementsView.tsx",
+    "apps/web/src/app/c/[slug]/billing/WalletLedgerPanel.tsx",
+    "apps/web/src/app/c/[slug]/billing/ReceiptSheet.tsx",
+    "apps/web/src/lib/gstStatus.ts",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/billing/wallet_routes.py"
+  ]
+}

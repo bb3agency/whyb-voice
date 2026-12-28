@@ -1,0 +1,51 @@
+{
+  "id": "what-staff-can-do",
+  "title": "What staff can and cannot do",
+  "kind": "what",
+  "questions": [
+    "What can my staff do?",
+    "What is the difference between owner and staff?",
+    "Can staff see my credit?",
+    "How do I let staff make calls?",
+    "Can staff listen to recordings?",
+    "How do I make someone an owner?"
+  ],
+  "also": [
+    "hide pages from staff",
+    "receptionist cannot see billing",
+    "limit what employees see",
+    "roles"
+  ],
+  "answer": "Staff work with leads, calls and agents. Only an owner handles payments, campaigns, the team and exports.",
+  "steps": [
+    "Staff can see leads and calls, change leads, and change an agent's voice.",
+    "Staff can see the credit balance and [[Payments]]. They cannot add credit.",
+    "To let staff call one person at a time, open [[Settings]], then [[Team]]. Under [[Staff may also]], switch on [[Make calls]].",
+    "[[Play recordings]], in the same place, lets staff listen to calls.",
+    "To let staff add knowledge, open [[Knowledge]], then [[Who can add]].",
+    "To change someone's role, pick it beside their name on [[Team]] and press [[Save role]]. We may email you a code when you make someone an owner."
+  ],
+  "notes": [
+    "These switches are for all staff together, not one person.",
+    "[[Staff may also]] shows once somebody on your team is staff."
+  ],
+  "screen": "/c/{slug}/settings/team",
+  "related": [
+    "invite-a-teammate",
+    "remove-a-teammate",
+    "add-facts"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/settings/team/StaffMay.tsx",
+    "apps/web/src/app/c/[slug]/settings/team/roles.ts",
+    "apps/web/src/app/c/[slug]/settings/team/teamRows.tsx",
+    "apps/web/src/app/c/[slug]/settings/team/TeamScreen.tsx",
+    "apps/web/src/app/c/[slug]/knowledge/permissions.tsx",
+    "apps/web/src/app/c/[slug]/billing/tabs.ts",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/core/rbac.py",
+    "apps/api/tenancy/staff_switches.py",
+    "apps/api/tenancy/routes.py",
+    "apps/api/agents/publishing_routes.py"
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "id": "shown-as-spam",
+  "title": "Your number shows as spam",
+  "kind": "how",
+  "questions": [
+    "Why does my number show as spam?",
+    "How do I remove the spam label?",
+    "People see Suspected spam when we call",
+    "Customers do not pick up because it says spam"
+  ],
+  "also": [
+    "Truecaller spam",
+    "fraud label"
+  ],
+  "answer": "People's phones and apps add that label, not us. These steps can help it go.",
+  "steps": [
+    "Ask the people you call to save your number.",
+    "If they blocked it, ask them to take it off their blocked list.",
+    "Open [[Inbound]], then [[Phone numbers]]. Beside [[Shown as spam?]], press [[See them]], then use [[Register with Hiya]]. It is free.",
+    "Pause calls from that number until the label goes."
+  ],
+  "notes": [
+    "That service may not take Indian numbers yet. Its form tells you."
+  ],
+  "screen": "/c/{slug}/phone-number",
+  "related": [
+    "get-a-phone-number",
+    "pause-a-campaign",
+    "complaints"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/phone-number/SpamLabels.tsx",
+    "apps/web/src/app/c/[slug]/phone-number/PhoneNumberScreen.tsx",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

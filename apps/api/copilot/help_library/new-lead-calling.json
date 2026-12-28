@@ -1,0 +1,50 @@
+{
+  "id": "new-lead-calling",
+  "title": "Why a new lead was not called",
+  "kind": "why",
+  "questions": [
+    "Why was my new lead not called?",
+    "How soon are new leads called?",
+    "How do I make the agent call new leads?",
+    "Which agent calls my website leads?",
+    "Leads are coming in but nobody calls them"
+  ],
+  "also": [
+    "call a new enquiry immediately",
+    "website enquiry should get a call at once",
+    "enquiry came but no call went"
+  ],
+  "answer": "New leads are called by the Call new leads Follow-up, inside your calling hours. The person's own page says why a call was stopped.",
+  "steps": [
+    "Your hours were closed. Open [[Leads]], [[Sources and hours]], then [[How new leads are called]] to see your hours and what happens after them.",
+    "The lead is on hold. Look under [[Waiting for you]] on the same screen.",
+    "Calling is switched off. The source then says [[Leads arrive but nobody calls them]]. Press [[Switch on calling]] beside it.",
+    "The form did not ask for permission to call, or the person said no.",
+    "You are out of credit, still on a free trial, or your business is not verified.",
+    "The number is on a do-not-call list or is outside India.",
+    "Your agent is not live, or it only answers calls."
+  ],
+  "notes": [
+    "The reason is written on the lead, under [[History]], and in [[Needs attention]].",
+    "To change the wait, the agent or the tries, open [[Follow-ups]] and choose the one that calls new leads."
+  ],
+  "screen": "/c/{slug}/lead-sources",
+  "related": [
+    "leads-on-hold",
+    "follow-ups",
+    "why-was-someone-not-called",
+    "connect-a-lead-source"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/lead-sources/CallingPlan.tsx",
+    "apps/web/src/app/c/[slug]/lead-sources/SourcesList.tsx",
+    "apps/web/src/app/c/[slug]/lead-sources/HeldLeads.tsx",
+    "apps/web/src/app/c/[slug]/lead-sources/LeadSourcesScreen.tsx",
+    "apps/web/src/app/c/[slug]/leads/[leadId]/LeadTimeline.tsx",
+    "apps/api/crm/attention.py",
+    "apps/api/ingest/service.py",
+    "apps/api/ingest/lead_policy.py",
+    "apps/api/follow_ups/runner.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

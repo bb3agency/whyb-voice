@@ -1,0 +1,52 @@
+{
+  "id": "hand-over-to-a-person",
+  "title": "Put callers through to a person",
+  "kind": "how",
+  "questions": [
+    "How do I let callers reach a person?",
+    "Can my agent transfer a call to me?",
+    "How do I add someone to take calls?",
+    "Callers want to talk to a human",
+    "Why did a transfer not go through?"
+  ],
+  "also": [
+    "customer wants to talk to a human",
+    "transfer to my mobile",
+    "call was not connected to me",
+    "speak to the manager"
+  ],
+  "answer": "Choose who takes the call on the agent's page. When a caller asks for a person, the agent rings the first one on the list who is free.",
+  "steps": [
+    "Open [[Knowledge]], then [[Business details]].",
+    "Under [[People who take calls]], add each person and press [[Save]].",
+    "Open [[Agents]], then the agent, and open [[Hand over to]].",
+    "Switch on [[Let callers reach your team]].",
+    "Add people from your team, in the order they should be tried.",
+    "Press [[Save the list]]."
+  ],
+  "needs": [
+    "Your opening hours must be filled in. Without them nobody is rung.",
+    "Each person needs an Indian mobile number."
+  ],
+  "notes": [
+    "Outside your hours, or if nobody picks up, the agent offers a call-back instead.",
+    "When someone is away, switch them off in the list. They keep their place."
+  ],
+  "screen": "/c/{slug}/agents",
+  "permission": "org:manage",
+  "related": [
+    "call-backs",
+    "business-details",
+    "what-an-agent-can-do-on-a-call"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/settings/business/ProfileSection.tsx",
+    "apps/web/src/lib/api/businessProfile.ts",
+    "apps/web/src/app/c/[slug]/agents/panels/handover.tsx",
+    "apps/web/src/app/c/[slug]/agents/panels/handoverRow.tsx",
+    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/agentSections.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/agents/handoff.py",
+    "apps/api/agents/handoff_routes.py"
+  ]
+}

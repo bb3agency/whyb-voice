@@ -1,0 +1,49 @@
+{
+  "id": "pip-approvals",
+  "title": "Say yes or no to what Pip wants to do",
+  "kind": "how",
+  "questions": [
+    "Where do I approve what Pip asks?",
+    "Why is Pip waiting for me?",
+    "How do I say no to Pip?",
+    "Does Pip call people without asking?",
+    "What does waiting for you mean?"
+  ],
+  "also": [
+    "Pip is asking me to confirm",
+    "pending approval"
+  ],
+  "answer": "Pip does not call people, spend money or make bigger changes until you approve. In a chat you press the button on its card. Work from a routine waits under Approvals.",
+  "steps": [
+    "In the chat, read the card. It says what changes, the cost, and if it can be undone.",
+    "Press the button on the card to go ahead, or [[Dismiss]].",
+    "For work Pip did in the background, open Pip's own page, then [[Approvals]].",
+    "Press [[Review]] to see what would change.",
+    "Press [[Approve]] or [[Decline]]."
+  ],
+  "notes": [
+    "A card in the chat stops working after 5 minutes. Ask Pip again for a fresh one.",
+    "What waits under Approvals ends after 24 hours if you do nothing. Then nothing is changed.",
+    "Pip can do only what your own role allows."
+  ],
+  "screen": "/c/{slug}/assistant",
+  "permission": "copilot:use",
+  "related": [
+    "undo-what-pip-did",
+    "pip-routines",
+    "what-pip-can-do"
+  ],
+  "fixed": {
+    "5": "apps/api/copilot/write_tools.py PROPOSAL_TTL",
+    "24": "apps/api/copilot/action_log.py APPROVAL_TTL"
+  },
+  "sources": [
+    "apps/web/src/components/copilot/ProposalCard.tsx",
+    "apps/web/src/components/copilot/PlanCard.tsx",
+    "apps/web/src/components/copilot/workspace/ApprovalsInbox.tsx",
+    "apps/web/src/components/copilot/workspace/AssistantWorkspace.tsx",
+    "apps/api/copilot/action_log.py",
+    "apps/api/copilot/write_tools.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

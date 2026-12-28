@@ -1,0 +1,43 @@
+{
+  "id": "no-cold-calls-pledge",
+  "title": "The no-cold-calls pledge",
+  "kind": "what",
+  "questions": [
+    "What is the no-cold-calls pledge?",
+    "Can I call numbers from a list I bought?",
+    "Who am I allowed to call?",
+    "How do I accept the pledge?",
+    "Why do I have to promise no cold calls?"
+  ],
+  "also": [
+    "purchased database",
+    "cold calling",
+    "unknown people",
+    "promise about calls"
+  ],
+  "answer": "It is your promise that your agents call only people who already deal with you or asked to be called. No call goes out until the owner accepts it.",
+  "steps": [
+    "Your agents may call your customers, people who enquired with you, and people who asked you to call.",
+    "They must never call numbers from a list you bought, rented or copied from somewhere.",
+    "You stop calling anyone who asks you to stop.",
+    "To accept it, open [[Settings]], then [[Verify your business]]. Read the last step, tick the box and press [[Accept the pledge]]."
+  ],
+  "notes": [
+    "Test calls need it too. Agents can answer incoming calls without it.",
+    "If the pledge changes, we ask you to accept it again. Calls out wait until you do.",
+    "If you break it, your calls out can be stopped."
+  ],
+  "screen": "/c/{slug}/verify-business",
+  "permission": "org:manage",
+  "related": [
+    "verify-your-business",
+    "consent-for-a-list",
+    "do-not-call"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/verify-business/Steps.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/compliance/outbound_pledge.py",
+    "apps/api/compliance/service.py"
+  ]
+}

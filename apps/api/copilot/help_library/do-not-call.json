@@ -1,0 +1,49 @@
+{
+  "id": "do-not-call",
+  "title": "Stop calls to a person",
+  "kind": "how",
+  "questions": [
+    "How do I stop calls to someone?",
+    "How do I add a number to do not call?",
+    "How do I block a number?",
+    "A customer asked us not to call. What now?",
+    "How do I take a number off do not call?"
+  ],
+  "also": [
+    "never phone this person again",
+    "block list, how did this number get in",
+    "remove a number from the list",
+    "customer said do not disturb"
+  ],
+  "answer": "Add the number on [[Do not call]]. No agent or campaign calls it after that.",
+  "steps": [
+    "Open [[Settings]], then [[Do not call]].",
+    "Under [[Check or add a number]], type the number, or paste many.",
+    "Pick the [[Reason]].",
+    "Press the button that adds them. It shows how many."
+  ],
+  "notes": [
+    "A person who asks an agent to stop calling is added by itself.",
+    "Every call is checked against this list just before it goes out.",
+    "Press [[Remove]] on a number your team added. For a person who asked to stop, press [[Restore]] and say why. Calling them again without a yes breaks the law.",
+    "The number is also taken off call-backs that were booked for it."
+  ],
+  "screen": "/c/{slug}/do-not-call",
+  "permission": "leads:dispatch",
+  "related": [
+    "only-call-people-who-agreed",
+    "why-was-someone-not-called",
+    "complaints",
+    "take-people-off-a-campaign"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/do-not-call/copy.ts",
+    "apps/web/src/app/c/[slug]/do-not-call/sources.ts",
+    "apps/web/src/app/c/[slug]/do-not-call/NumberField.tsx",
+    "apps/web/src/app/c/[slug]/do-not-call/SuppressedList.tsx",
+    "apps/web/src/app/c/[slug]/do-not-call/RestoreDialog.tsx",
+    "apps/api/compliance/dnc.py",
+    "apps/api/campaigns/passed_over.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

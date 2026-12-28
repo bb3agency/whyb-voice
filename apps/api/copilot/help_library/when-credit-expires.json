@@ -1,0 +1,45 @@
+{
+  "id": "when-credit-expires",
+  "title": "When credit expires",
+  "kind": "what",
+  "questions": [
+    "When does my credit expire?",
+    "How long does my credit last?",
+    "Will I lose unused credit?",
+    "Can I get expired credit back?",
+    "Why did some of my credit disappear?"
+  ],
+  "also": [
+    "validity of the balance",
+    "how many days does the balance last",
+    "will I lose my money"
+  ],
+  "answer": "Credit you buy can expire some months after it is added. Billing shows the date for each purchase.",
+  "steps": [
+    "Open [[Billing]], then [[Your rates]]. Each purchase says [[Expires]] with a date, or [[No expiry]].",
+    "Where credit expires, credit bought now lasts {setting:credit_pack_expiry_months} months. [[Add credit]] shows the last day before you pay.",
+    "Your oldest credit is used first.",
+    "Only what is still unused on that day expires. It is not refunded."
+  ],
+  "notes": [
+    "We email you 30 days before.",
+    "Credit you already have keeps the terms you bought it on."
+  ],
+  "screen": "/c/{slug}/billing",
+  "related": [
+    "where-credit-went",
+    "add-credit",
+    "what-a-call-costs"
+  ],
+  "fixed": {
+    "30": "apps/api/billing/credit_expiry.py LAPSE_NOTICE_WINDOW"
+  },
+  "sources": [
+    "apps/web/src/app/c/[slug]/billing/UsageView.tsx",
+    "apps/web/src/app/c/[slug]/billing/LotsPanel.tsx",
+    "apps/web/src/app/c/[slug]/billing/WhatCallsCost.tsx",
+    "apps/web/src/app/c/[slug]/billing/BillingScreen.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/billing/credit_expiry.py"
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "id": "get-help",
+  "title": "Get help from us",
+  "kind": "how",
+  "questions": [
+    "How do I contact support?",
+    "Can I talk to a person?",
+    "What is your support number?",
+    "How do I report a problem?",
+    "Where are the guides?"
+  ],
+  "also": [
+    "customer care number",
+    "talk to a human at WHYB Voice",
+    "support phone, email",
+    "report a problem"
+  ],
+  "answer": "Press the question mark at the top of any screen. It has short guides and the ways to reach us.",
+  "steps": [
+    "Press [[Help]], the question mark at the top.",
+    "To talk to us, choose [[Talk to us on WhatsApp]] or [[Call us]]. If you do not see those, choose [[Write to us]].",
+    "For short guides, choose [[How WHYB Voice works]].",
+    "For a quick tour of the screens, choose [[Show me around]]."
+  ],
+  "notes": [
+    "The hours we answer are shown beside the choice.",
+    "Say which screen you were on and what you saw. For a call, tell us the time and the agent.",
+    "Pip can also answer most questions about your account at any time."
+  ],
+  "screen": "/c/{slug}",
+  "link": "/help",
+  "related": [
+    "what-pip-can-do",
+    "start-here",
+    "if-data-leaks",
+    "needs-attention"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/HelpMenu.tsx",
+    "apps/web/src/app/c/[slug]/help/page.tsx",
+    "apps/web/src/lib/companyFacts.ts",
+    "apps/web/src/lib/helpPages.ts",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

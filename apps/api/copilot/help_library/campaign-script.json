@@ -1,0 +1,51 @@
+{
+  "id": "campaign-script",
+  "title": "Write what a campaign says",
+  "kind": "how",
+  "questions": [
+    "How do I write a campaign script?",
+    "How do I change what the campaign says?",
+    "Can Pip write the script for me?",
+    "Can I copy a script from another campaign?",
+    "How do I edit the opening line of a campaign?"
+  ],
+  "also": [
+    "what the agent should tell people",
+    "use each person's name and due amount in the call",
+    "personal details in the call",
+    "write the talk"
+  ],
+  "answer": "The campaign's [[Script]] tab holds what the agent says on its calls. Pip can write it, and you can change any part.",
+  "steps": [
+    "Open the campaign, then [[Script]].",
+    "In [[Goal]], write what the calls should achieve, and press [[Save]].",
+    "In [[Files]], pick files and notes for Pip to read, if you have any.",
+    "In [[Script]], press [[Let Pip write it]]. Read the draft, then press [[Keep]] or [[Discard]].",
+    "To change it yourself, press [[Edit script]]. In [[Call steps]], choose a box, change it and press [[Save flow]].",
+    "Hear it with [[Test call]]."
+  ],
+  "notes": [
+    "Only this campaign's calls use it. The agent's own script stays as it is.",
+    "On a campaign that is calling, a saved change is used from the next calls.",
+    "To reuse a script, press [[Start from another script]]."
+  ],
+  "screen": "/c/{slug}/campaigns",
+  "permission": "leads:dispatch",
+  "related": [
+    "campaign-test-call",
+    "change-a-running-campaign",
+    "opening-line",
+    "ai-usage"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/campaigns/CampaignScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignWorkspace.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/PipGenerateBand.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignFlow.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CopyScript.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignBoosters.tsx",
+    "apps/web/src/components/scriptDraft/ScriptDraftView.tsx",
+    "apps/api/campaigns/workspace_routes.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

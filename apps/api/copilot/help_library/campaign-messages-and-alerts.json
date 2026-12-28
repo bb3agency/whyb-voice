@@ -1,0 +1,45 @@
+{
+  "id": "campaign-messages-and-alerts",
+  "title": "What a campaign tells you, and when",
+  "kind": "what",
+  "questions": [
+    "What alerts do I get from a campaign?",
+    "How will I know when a campaign finishes?",
+    "How do I get told about good calls?",
+    "Can the team hear about campaign calls?",
+    "How do I turn off campaign emails?"
+  ],
+  "also": [
+    "tell me when the campaign is over",
+    "campaign email"
+  ],
+  "answer": "You are told when everybody has been called once, when it finishes, and when a planned start fails. You also choose which calls to hear about.",
+  "steps": [
+    "Everybody called once: a bell alert and an email, with how it went so far. WhatsApp too, if it is on for you.",
+    "The campaign finished: a bell alert and an email.",
+    "A planned start did not happen: a bell alert and an email with what to fix.",
+    "Somebody asked not to be called: a bell alert.",
+    "For single calls, open the campaign's [[Settings]], then [[Alerts]]. Choose which endings you and your team hear about, and press [[Save alerts]]."
+  ],
+  "notes": [
+    "To switch these off or choose bell, email or WhatsApp, open [[Settings]] in the menu, then [[Alerts]].",
+    "To add teammates, press [[Who hears]] there."
+  ],
+  "screen": "/c/{slug}/campaigns",
+  "related": [
+    "alerts",
+    "after-everyone-is-called-once",
+    "campaign-whatsapp-follow-up",
+    "schedule-a-campaign"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/campaigns/CampaignScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/JobAlerts.tsx",
+    "apps/web/src/app/c/[slug]/settings/alerts/AlertsScreen.tsx",
+    "apps/web/src/app/c/[slug]/settings/alerts/AlertTable.tsx",
+    "apps/api/notifications/preferences.py",
+    "apps/workers/campaign_round.py",
+    "apps/api/campaigns/scheduling.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

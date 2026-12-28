@@ -91,6 +91,12 @@ function screenOf(route: string): Screen {
   }
 }
 
+/** The questions this screen has of its own; none on a screen that would show the general ones. */
+export function screenQuestions(route: string, business?: BusinessCapabilities): readonly string[] {
+  const screen = screenOf(route);
+  return screen === "other" || screen === "first_agent" ? [] : suggestedQuestions(route, business);
+}
+
 /** The screens whose last question gives way to one of the business's own. */
 const OWN_QUESTION_SCREENS: ReadonlySet<Screen> = new Set<Screen>(["dashboard", "calls", "leads", "other"]);
 

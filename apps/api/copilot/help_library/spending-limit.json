@@ -1,0 +1,41 @@
+{
+  "id": "spending-limit",
+  "title": "Set a spending limit",
+  "kind": "how",
+  "questions": [
+    "How do I set a spending limit?",
+    "Can I cap what I spend in a month?",
+    "Why does it say limit reached?",
+    "How do I stop spending too much?",
+    "How do I raise my monthly limit?"
+  ],
+  "also": [
+    "do not spend more than this in a month",
+    "cap on cost"
+  ],
+  "answer": "Set the most minutes or rupees you want to use in a month. When it is reached, outgoing calls stop. Incoming calls still work.",
+  "steps": [
+    "Open [[Billing]], then [[Spending limit]].",
+    "Press the minutes or the amount in the sentence.",
+    "Type your limit and press [[Save limit]]. Leave it empty to take your own limit off."
+  ],
+  "notes": [
+    "Your plan may have a limit too. The lower one counts.",
+    "If you have already used that much this month, outgoing calls stop as soon as you save.",
+    "To start calls again before the next month, raise the limit here."
+  ],
+  "screen": "/c/{slug}/billing",
+  "permission": "org:manage",
+  "related": [
+    "where-credit-went",
+    "low-credit-alert",
+    "campaign-is-not-calling"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/billing/SpendLimit.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/billing/caps.py",
+    "apps/api/billing/cap_routes.py",
+    "apps/api/compliance/service.py"
+  ]
+}

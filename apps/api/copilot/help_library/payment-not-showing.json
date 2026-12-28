@@ -1,0 +1,44 @@
+{
+  "id": "payment-not-showing",
+  "title": "I paid, but the credit is not there",
+  "kind": "why",
+  "questions": [
+    "Why is my payment not showing?",
+    "I paid but my credit did not come",
+    "My money was cut but the balance is the same",
+    "My recharge failed, was I charged?",
+    "Can I pay again safely?"
+  ],
+  "also": [
+    "money deducted but balance did not increase",
+    "payment successful but no credit",
+    "double payment"
+  ],
+  "answer": "Open Billing and look at [[Unfinished payments]]. It shows each payment that has not become credit yet, and what to do.",
+  "steps": [
+    "[[Still settling]] or [[Verifying]]: your bank has not finished. Do not pay again. The credit is added by itself.",
+    "[[Never finished]]: we could not confirm it. If your bank shows the money taken, send us the reference under [[Details]].",
+    "[[Did not go through]]: nothing was charged. Press [[Try again]].",
+    "You paid by bank transfer: the credit comes when the transfer reaches us. Quote the reference shown when you asked to pay.",
+    "Your balance was below zero: a new payment first clears what you owed, and the rest is your credit."
+  ],
+  "notes": [
+    "Credit is added once for each payment that goes through.",
+    "To write to us, open [[Help]] at the top of the screen."
+  ],
+  "screen": "/c/{slug}/billing",
+  "permission": "billing:read",
+  "related": [
+    "add-credit",
+    "where-credit-went",
+    "out-of-credit"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/billing/UnfinishedPayments.tsx",
+    "apps/web/src/app/c/[slug]/billing/TopUp.tsx",
+    "apps/web/src/app/c/[slug]/billing/WalletHero.tsx",
+    "apps/web/src/app/c/[slug]/HelpMenu.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/billing/payment_routes.py"
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "id": "add-credit",
+  "title": "Add calling credit",
+  "kind": "how",
+  "questions": [
+    "How do I add credit?",
+    "How do I recharge?",
+    "How do I top up my account?",
+    "Where do I pay?",
+    "Can I pay by UPI or card?",
+    "How do I add money for calls?",
+    "What is the smallest amount I can add?"
+  ],
+  "also": [
+    "payment methods UPI card netbanking",
+    "payment failed while adding money",
+    "buy a pack",
+    "bank transfer",
+    "minimum amount"
+  ],
+  "answer": "Press [[Add credit]] on Billing, choose an amount and pay. Your balance goes up when the payment is confirmed.",
+  "steps": [
+    "Open [[Billing]] and press [[Add credit]].",
+    "Pick a pack, or press [[Other amount]] and type your own.",
+    "Press [[Continue]]. A payment window opens.",
+    "Pay there, then come back and wait for [[Credit added]]."
+  ],
+  "notes": [
+    "One payment can be from ₹{setting:wallet_topup_min_inr} to ₹{setting:wallet_topup_max_inr}.",
+    "To get help choosing, type your minutes under [[Minutes you call in a month]].",
+    "If the screen says [[Pay by bank transfer]], online payment is not on. The credit comes when your transfer reaches us.",
+    "If it says [[Do not pay again]], wait. The credit comes when the payment is confirmed."
+  ],
+  "screen": "/c/{slug}/billing",
+  "link": "/billing?tab=credits",
+  "permission": "org:manage",
+  "related": [
+    "payment-not-showing",
+    "auto-recharge",
+    "what-a-call-costs",
+    "when-credit-expires"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/billing/BillingScreen.tsx",
+    "apps/web/src/app/c/[slug]/billing/TopUp.tsx",
+    "apps/web/src/app/c/[slug]/billing/PaymentStep.tsx",
+    "apps/web/src/app/c/[slug]/billing/useTopUpPayment.ts",
+    "apps/web/src/app/c/[slug]/billing/tabs.ts",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/billing/payment_routes.py",
+    "apps/api/billing/topup_band.py"
+  ]
+}

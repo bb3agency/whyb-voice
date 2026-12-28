@@ -1,0 +1,54 @@
+{
+  "id": "test-an-agent",
+  "title": "Try and test an agent",
+  "kind": "how",
+  "questions": [
+    "How do I test my agent?",
+    "Can I hear my agent before customers do?",
+    "How do I make a test call?",
+    "I want to chat with my agent",
+    "How do I check it answers correctly?"
+  ],
+  "also": [
+    "talk to the bot myself before going live",
+    "hear it on my phone",
+    "try the bot"
+  ],
+  "answer": "Chat with it, have it ring your own phone, or run a full test. You do all of it on the agent's page.",
+  "steps": [
+    "Open [[Agents]], then the agent, and press [[Try it]].",
+    "Press [[Chat]] and type what a caller would say.",
+    "To hear it, press [[Call me]], type your number, tick [[This number is my own]] and press [[Call me]] again.",
+    "To hear a line's or campaign's own script, choose it beside Try it on and press [[Open its test call]].",
+    "To check many questions at once, press [[Test it]], then [[Run the tests]]."
+  ],
+  "needs": [
+    "A new agent must be made ready first: press [[Get it ready]] at the top of its page."
+  ],
+  "notes": [
+    "Staff can chat with an agent. Test calls and the full test need the owner.",
+    "After you add credit, a test call is billed like any call.",
+    "A paying account can place {setting:paid_test_daily_call_cap} test calls a day.",
+    "If asked, enter the code sent to you on WhatsApp to show the phone is yours."
+  ],
+  "screen": "/c/{slug}/agents",
+  "related": [
+    "change-what-an-agent-says",
+    "wrong-answers",
+    "set-up-an-inbound-line",
+    "campaign-test-call"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/agentHeader.tsx",
+    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/tryOn.tsx",
+    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/tryIt.tsx",
+    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/training.tsx",
+    "apps/web/src/app/c/[slug]/agents/[agentId]/test/TestSummary.tsx",
+    "apps/web/src/components/ownNumberTick.tsx",
+    "apps/web/src/app/c/[slug]/agents/AgentLifecycle.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/agents/paid_test_calls.py",
+    "apps/api/inbound/routes.py",
+    "apps/api/teach/routes.py"
+  ]
+}

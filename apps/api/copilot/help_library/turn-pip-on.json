@@ -1,0 +1,46 @@
+{
+  "id": "turn-pip-on",
+  "title": "Turn Pip on or off",
+  "kind": "how",
+  "questions": [
+    "How do I turn Pip on?",
+    "Why is Pip off?",
+    "How do I switch Pip off?",
+    "What does Pip share when it is on?",
+    "My staff cannot use Pip"
+  ],
+  "also": [
+    "enable the assistant",
+    "Pip says it is off",
+    "switch off Pip"
+  ],
+  "answer": "Pip is off until an account owner turns it on once, for everyone on the account.",
+  "steps": [
+    "Press Ask Pip at the top of any screen.",
+    "Read [[What is shared]].",
+    "Tick the box to say you have read it.",
+    "Press the button that turns Pip on.",
+    "To turn it off later, open Pip's own page, then [[Settings]]. Press the button that turns Pip off and confirm."
+  ],
+  "notes": [
+    "When Pip is on, what your team types, the files they attach and what Pip reads for them go to the AI that answers. Names and numbers are not hidden.",
+    "If that changes in an important way, Pip asks the owner to turn it on again.",
+    "While Pip is off, nobody can ask it anything, and no task or routine runs. What it already did stays."
+  ],
+  "screen": "/c/{slug}/assistant",
+  "permission": "org:manage",
+  "related": [
+    "what-pip-can-do",
+    "pip-approvals",
+    "ai-usage"
+  ],
+  "sources": [
+    "apps/web/src/components/copilot/PipConsent.tsx",
+    "apps/web/src/components/copilot/CopilotDock.tsx",
+    "apps/web/src/components/copilot/workspace/PipSwitch.tsx",
+    "apps/web/src/components/copilot/workspace/AssistantWorkspace.tsx",
+    "apps/api/copilot/consent.py",
+    "apps/api/copilot/routes.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

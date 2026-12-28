@@ -1,0 +1,51 @@
+{
+  "id": "what-an-agent-can-do-on-a-call",
+  "title": "What an agent can do during a call",
+  "kind": "what",
+  "questions": [
+    "What can my agent do on a call?",
+    "Can my agent take bookings?",
+    "Can it send a payment link?",
+    "Can it send a WhatsApp during the call?",
+    "Can it save callers to my CRM?"
+  ],
+  "also": [
+    "book an appointment",
+    "send a payment link during the call",
+    "check the calendar",
+    "take an order"
+  ],
+  "answer": "It can use the apps you connect, while the caller is on the line. Set one up in Integrations, allow it for the agent, then switch it on for a line or campaign.",
+  "steps": [
+    "[[Know who is calling]]: greets callers by name from your CRM or sheet.",
+    "Bookings: checks your Google Calendar and books callers in.",
+    "[[Send a WhatsApp message]]: sends your approved messages.",
+    "[[Send a payment link]]: sends the link on WhatsApp. The money is paid to you.",
+    "[[Save callers to Zoho or HubSpot]]: saves the caller as a lead.",
+    "[[Write callers into a Google Sheet]]: adds a row for each call.",
+    "To set one up, open [[Integrations]], then [[Used on calls]], and press [[Add an integration]].",
+    "Then allow it under [[Actions]] on the agent's page, and switch it on under [[Integrations]] on the line or campaign."
+  ],
+  "notes": [
+    "If a row in the list says something is wrong, fix it there first. The agent cannot use it until then.",
+    "It can also put a caller through to a person."
+  ],
+  "screen": "/c/{slug}/integrations",
+  "permission": "org:manage",
+  "related": [
+    "connect-an-app",
+    "hand-over-to-a-person",
+    "whatsapp",
+    "google-sheet"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/agents/actions/jobs.ts",
+    "apps/web/src/app/c/[slug]/integrations/SharedSetups.tsx",
+    "apps/web/src/app/c/[slug]/agents/actions/Actions.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/JobIntegrations.tsx",
+    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/agentSections.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/actions/routes.py",
+    "apps/api/actions/job_routes.py"
+  ]
+}

@@ -146,6 +146,11 @@ EXPECTED: dict[str, dict[str, Any]] = {
             ),
             # The rows a listing read found (`step_results`).
             "results": '{"anyOf": [{"$ref": "#/$defs/CopilotStepResults"}, {"type": "null"}]}',
+            # D-1318: what the panel may offer to ask or open after the answer (`next_steps`).
+            "next": (
+                '{"anyOf": [{"items": {"$ref": "#/$defs/CopilotCheckFix"}, "type": "array"}, '
+                '{"type": "null"}]}'
+            ),
         },
         "required": ["args", "id", "status", "tool"],
     },

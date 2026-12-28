@@ -1,0 +1,4893 @@
+{
+  "_about": "What owners write for a word the help articles use, so a question in Telugu, Hindi, their mix with English, or other English words finds its article. Matched against questions only; none of it is ever shown or said. Each key is the article word (or words) it stands for. Letters of four or more also match longer forms of the word; native script from two letters. An entry with a space is matched as a phrase. A key that starts with @ is one article, for a phrase that only it answers. `_together` lists words that mean one thing side by side. `_fillers` lists words that carry no meaning in a question, so they are not counted as words the library does not know. `_instead` lists words read as another word. `_stop` lists the English ones.",
+  "_stop": {
+    "words": [
+      "a",
+      "also",
+      "am",
+      "an",
+      "and",
+      "are",
+      "as",
+      "at",
+      "be",
+      "by",
+      "can",
+      "could",
+      "did",
+      "do",
+      "does",
+      "doing",
+      "done",
+      "for",
+      "from",
+      "get",
+      "gets",
+      "getting",
+      "had",
+      "has",
+      "have",
+      "he",
+      "hello",
+      "here",
+      "hi",
+      "i",
+      "if",
+      "im",
+      "in",
+      "into",
+      "is",
+      "it",
+      "its",
+      "me",
+      "my",
+      "of",
+      "ok",
+      "okay",
+      "on",
+      "only",
+      "or",
+      "our",
+      "please",
+      "she",
+      "sir",
+      "so",
+      "some",
+      "than",
+      "that",
+      "the",
+      "their",
+      "them",
+      "then",
+      "there",
+      "these",
+      "they",
+      "this",
+      "those",
+      "to",
+      "up",
+      "us",
+      "want",
+      "was",
+      "we",
+      "were",
+      "what",
+      "which",
+      "who",
+      "will",
+      "with",
+      "would",
+      "you",
+      "your"
+    ]
+  },
+  "_instead": {
+    "ai": [
+      "agent"
+    ],
+    "assistant": [
+      "agent"
+    ],
+    "ఏఐ": [
+      "agent"
+    ],
+    "एआई": [
+      "agent"
+    ]
+  },
+  "_together": {
+    "words": [
+      "do not call",
+      "call back",
+      "call backs",
+      "follow up",
+      "follow ups",
+      "hand over",
+      "phone number",
+      "left out",
+      "opening line",
+      "inbound line",
+      "business details",
+      "test call",
+      "spending limit",
+      "web page",
+      "google sheet",
+      "free trial",
+      "lead source",
+      "own number",
+      "same time",
+      "sign in",
+      "api key",
+      "api keys",
+      "data request",
+      "privacy notice",
+      "one person",
+      "what they know",
+      "ai model",
+      "ai help",
+      "call notices",
+      "number health"
+    ]
+  },
+  "_fillers": {
+    "te": [
+      "aa",
+      "adhi",
+      "adi",
+      "aithe",
+      "andi",
+      "ani",
+      "ante",
+      "appudu",
+      "avi",
+      "avtunda",
+      "avuthunda",
+      "avuthundi",
+      "avutunda",
+      "avutundi",
+      "ayina",
+      "ayindi",
+      "ayithe",
+      "ayyindi",
+      "chaala",
+      "chala",
+      "cheppandi",
+      "chesanu",
+      "chesaru",
+      "chesina",
+      "cheste",
+      "chesthe",
+      "chestunda",
+      "chestundi",
+      "cheyadam",
+      "cheyadaniki",
+      "cheyagalada",
+      "cheyalante",
+      "cheyali",
+      "cheyocha",
+      "cheyochu",
+      "cheyyadam",
+      "cheyyali",
+      "daani",
+      "daanni",
+      "edaina",
+      "edo",
+      "ee",
+      "em",
+      "emaina",
+      "emi",
+      "epudu",
+      "evaraina",
+      "evariki",
+      "evaru",
+      "ga",
+      "garu",
+      "idi",
+      "inka",
+      "ippudu",
+      "istara",
+      "isthara",
+      "ivi",
+      "ivvadam",
+      "ivvali",
+      "kaani",
+      "kaavali",
+      "kabatti",
+      "kani",
+      "kavala",
+      "kavali",
+      "ki",
+      "kinda",
+      "kooda",
+      "kosam",
+      "ku",
+      "kuda",
+      "lo",
+      "lopala",
+      "maa",
+      "maaku",
+      "maku",
+      "malli",
+      "mana",
+      "mee",
+      "meeku",
+      "meeru",
+      "memu",
+      "mundu",
+      "na",
+      "naa",
+      "naaku",
+      "naku",
+      "nannu",
+      "neeku",
+      "nenu",
+      "ni",
+      "nu",
+      "nunchi",
+      "nundi",
+      "nuvvu",
+      "oka",
+      "okati",
+      "paina",
+      "pedithe",
+      "pettali",
+      "petti",
+      "raavali",
+      "ravali",
+      "rayi",
+      "tarvata",
+      "tarwata",
+      "telusukovali",
+      "tho",
+      "unda",
+      "undha",
+      "undi",
+      "unna",
+      "unnayi",
+      "untayi",
+      "unte",
+      "untundi",
+      "vaallu",
+      "vachina",
+      "vachindi",
+      "vallu",
+      "varaku",
+      "vastayi",
+      "vasthayi",
+      "vasthunda",
+      "vasthundi",
+      "vastunda",
+      "vastundi",
+      "vellali",
+      "vellindi",
+      "velthundi",
+      "veltundi",
+      "అంటే",
+      "అందులో",
+      "అక్కడ",
+      "అది",
+      "అని",
+      "అప్పుడు",
+      "అయింది",
+      "అయితే",
+      "అయ్యింది",
+      "అవుతుందా",
+      "అవుతుంది",
+      "ఆ",
+      "ఇంకా",
+      "ఇక్కడ",
+      "ఇది",
+      "ఇప్పుడు",
+      "ఇవ్వాలి",
+      "ఇస్తుంది",
+      "ఈ",
+      "ఉంటుంది",
+      "ఉంటే",
+      "ఉందా",
+      "ఉంది",
+      "ఉన్న",
+      "ఉన్నాయి",
+      "ఎవరు",
+      "ఎవరైనా",
+      "ఏ",
+      "ఏం",
+      "ఏదైనా",
+      "ఏదో",
+      "ఏమి",
+      "ఏమిటి",
+      "ఏమైనా",
+      "ఒక",
+      "కానీ",
+      "కావాలంటే",
+      "కావాలి",
+      "కి",
+      "కూడా",
+      "కోసం",
+      "చాలా",
+      "చెయ్యడం",
+      "చెయ్యాలి",
+      "చేయడం",
+      "చేయడానికి",
+      "చేయాలి",
+      "చేయొచ్చా",
+      "చేశాను",
+      "చేసి",
+      "చేసిన",
+      "చేసుకోవాలి",
+      "చేస్తారు",
+      "చేస్తుంది",
+      "చేస్తే",
+      "తర్వాత",
+      "తో",
+      "దాని",
+      "దాన్ని",
+      "నన్ను",
+      "నా",
+      "నాకు",
+      "నాది",
+      "ని",
+      "ను",
+      "నుంచి",
+      "నుండి",
+      "నేను",
+      "పెట్టాలి",
+      "మన",
+      "మా",
+      "మాకు",
+      "మీ",
+      "మీకు",
+      "మీరు",
+      "ముందు",
+      "మేము",
+      "రావాలి",
+      "లో",
+      "వచ్చింది",
+      "వరకు",
+      "వస్తాయి",
+      "వస్తుందా",
+      "వస్తుంది",
+      "వాళ్ళ",
+      "వాళ్ళు",
+      "వెళ్తాయా",
+      "వెళ్తుంది",
+      "వెళ్ళాలి"
+    ],
+    "hi": [
+      "aa",
+      "aane",
+      "aap",
+      "aapka",
+      "aata",
+      "aate",
+      "aati",
+      "aaya",
+      "aayi",
+      "abhi",
+      "agar",
+      "apna",
+      "apne",
+      "apni",
+      "aur",
+      "bahut",
+      "bhai",
+      "bhi",
+      "chahiye",
+      "chahta",
+      "chahte",
+      "de",
+      "dena",
+      "dene",
+      "di",
+      "diya",
+      "do",
+      "ek",
+      "gaya",
+      "gaye",
+      "gayi",
+      "hai",
+      "hain",
+      "hamara",
+      "hamare",
+      "hamari",
+      "hame",
+      "hi",
+      "ho",
+      "hoga",
+      "hogi",
+      "hoon",
+      "hota",
+      "hote",
+      "hoti",
+      "hu",
+      "hua",
+      "hue",
+      "hui",
+      "hum",
+      "humara",
+      "humare",
+      "humko",
+      "hun",
+      "inko",
+      "is",
+      "iska",
+      "iske",
+      "isme",
+      "isse",
+      "jaati",
+      "jata",
+      "jate",
+      "jati",
+      "jaye",
+      "jayega",
+      "jayegi",
+      "ji",
+      "jyada",
+      "ka",
+      "kar",
+      "kare",
+      "karen",
+      "karke",
+      "karna",
+      "karne",
+      "karo",
+      "karta",
+      "karte",
+      "karti",
+      "karu",
+      "ke",
+      "ki",
+      "kiya",
+      "ko",
+      "koi",
+      "kuch",
+      "kuchh",
+      "kya",
+      "lage",
+      "lagta",
+      "lagti",
+      "le",
+      "lekin",
+      "lena",
+      "lene",
+      "liya",
+      "liye",
+      "mai",
+      "main",
+      "matlab",
+      "me",
+      "mein",
+      "mera",
+      "mere",
+      "meri",
+      "mil",
+      "milega",
+      "milta",
+      "milti",
+      "mujhe",
+      "na",
+      "par",
+      "pe",
+      "phir",
+      "raha",
+      "rahe",
+      "rahi",
+      "rakhe",
+      "rakhna",
+      "saath",
+      "sab",
+      "sakta",
+      "sakte",
+      "sakti",
+      "sath",
+      "se",
+      "tak",
+      "tha",
+      "the",
+      "thi",
+      "to",
+      "toh",
+      "unko",
+      "us",
+      "uska",
+      "uske",
+      "usme",
+      "usse",
+      "wala",
+      "wale",
+      "wali",
+      "wo",
+      "woh",
+      "ya",
+      "ye",
+      "yeh",
+      "zyada",
+      "अगर",
+      "अपना",
+      "अपनी",
+      "अपने",
+      "अभी",
+      "आ",
+      "आई",
+      "आज",
+      "आता",
+      "आती",
+      "आते",
+      "आने",
+      "आप",
+      "आपका",
+      "आया",
+      "इनको",
+      "इस",
+      "इसका",
+      "इसके",
+      "इसमें",
+      "इससे",
+      "इसे",
+      "उनको",
+      "उस",
+      "उसका",
+      "उसके",
+      "उसमें",
+      "उससे",
+      "उसे",
+      "एक",
+      "और",
+      "कर",
+      "करके",
+      "करता",
+      "करती",
+      "करते",
+      "करना",
+      "करने",
+      "करूँ",
+      "करूं",
+      "करें",
+      "करो",
+      "कल",
+      "का",
+      "किया",
+      "की",
+      "कुछ",
+      "के",
+      "को",
+      "कोई",
+      "क्या",
+      "गई",
+      "गए",
+      "गया",
+      "चाहता",
+      "चाहिए",
+      "जाए",
+      "जाएगा",
+      "जाएगी",
+      "जाता",
+      "जाती",
+      "जाते",
+      "जिसने",
+      "जिसे",
+      "जी",
+      "ज्यादा",
+      "तक",
+      "तो",
+      "था",
+      "थी",
+      "थे",
+      "दिया",
+      "दी",
+      "दे",
+      "देना",
+      "देने",
+      "दो",
+      "न",
+      "पर",
+      "फिर",
+      "बहुत",
+      "भी",
+      "मतलब",
+      "मिल",
+      "मिलता",
+      "मिलेगा",
+      "मुझे",
+      "में",
+      "मेरा",
+      "मेरी",
+      "मेरे",
+      "मैं",
+      "यह",
+      "या",
+      "ये",
+      "रखना",
+      "रखें",
+      "रहा",
+      "रही",
+      "रहे",
+      "लगता",
+      "लगती",
+      "लिए",
+      "लिया",
+      "ले",
+      "लेकिन",
+      "लेना",
+      "लेने",
+      "वह",
+      "वाला",
+      "वाली",
+      "वाले",
+      "वो",
+      "सकता",
+      "सकती",
+      "सकते",
+      "सब",
+      "साथ",
+      "से",
+      "हम",
+      "हमारा",
+      "हमारी",
+      "हमारे",
+      "हमें",
+      "ही",
+      "हुआ",
+      "हुई",
+      "हुए",
+      "हूँ",
+      "हूं",
+      "है",
+      "हैं",
+      "हो",
+      "होगा",
+      "होगी",
+      "होता",
+      "होती",
+      "होते"
+    ]
+  },
+  "en": {
+    "agent": [
+      "bot",
+      "bots",
+      "robot",
+      "receptionist",
+      "voice agent",
+      "ai girl",
+      "ai assistant"
+    ],
+    "credit": [
+      "balance",
+      "wallet",
+      "recharge",
+      "topup",
+      "top up",
+      "add money",
+      "put money",
+      "load money",
+      "prepaid",
+      "money"
+    ],
+    "add credit": [
+      "recharge",
+      "topup",
+      "top up",
+      "add money",
+      "put money",
+      "load money",
+      "upi"
+    ],
+    "pay payment": [
+      "paid",
+      "paying",
+      "transaction",
+      "upi",
+      "card"
+    ],
+    "bill receipt": [
+      "invoice",
+      "invoices",
+      "gst bill",
+      "tax invoice",
+      "bills"
+    ],
+    "cost price minute": [
+      "rate",
+      "rates",
+      "charge",
+      "charges",
+      "charged",
+      "pricing",
+      "expensive",
+      "fee"
+    ],
+    "teammate team": [
+      "staff",
+      "employee",
+      "employees",
+      "colleague",
+      "colleagues",
+      "coworker",
+      "manager",
+      "login for",
+      "another user"
+    ],
+    "staff": [
+      "employee",
+      "employees",
+      "worker",
+      "workers"
+    ],
+    "remove teammate": [
+      "left the job",
+      "resigned",
+      "left my company",
+      "quit"
+    ],
+    "forwarding": [
+      "divert",
+      "diverting",
+      "forward",
+      "forwarded",
+      "call divert",
+      "star code"
+    ],
+    "own number": [
+      "existing number",
+      "old number",
+      "shop number",
+      "my number",
+      "landline",
+      "office number",
+      "current number"
+    ],
+    "phone number": [
+      "sim",
+      "virtual number",
+      "new number",
+      "buy number"
+    ],
+    "stop pause": [
+      "paused",
+      "halt",
+      "halted",
+      "stopped",
+      "hold",
+      "halfway",
+      "interrupted",
+      "short while",
+      "for a while"
+    ],
+    "start": [
+      "launch",
+      "launching",
+      "begin",
+      "run",
+      "go live",
+      "grey",
+      "greyed"
+    ],
+    "get started": [
+      "signed up",
+      "sign up",
+      "new here",
+      "begin",
+      "first step",
+      "first thing"
+    ],
+    "list people": [
+      "contacts",
+      "excel",
+      "csv",
+      "contact list",
+      "customers list",
+      "database",
+      "sheet of numbers"
+    ],
+    "left out": [
+      "skipped",
+      "missing people",
+      "less people",
+      "only taken",
+      "rejected numbers",
+      "not taken"
+    ],
+    "call": [
+      "ring",
+      "rang",
+      "dial",
+      "dialing",
+      "phone them",
+      "calling",
+      "phoned"
+    ],
+    "one person": [
+      "single person",
+      "just one",
+      "one customer",
+      "one guy",
+      "only one"
+    ],
+    "not answering": [
+      "not picking",
+      "not picking up",
+      "does not pick",
+      "dead",
+      "silent",
+      "not responding",
+      "not lifting"
+    ],
+    "wrong": [
+      "incorrect",
+      "mistake",
+      "mistakes",
+      "false"
+    ],
+    "teach fact": [
+      "train",
+      "learn",
+      "doesnt know",
+      "dont know",
+      "know about"
+    ],
+    "file": [
+      "pdf",
+      "document",
+      "documents",
+      "brochure",
+      "photo",
+      "catalogue",
+      "catalog",
+      "upload",
+      "uploaded",
+      "menu card"
+    ],
+    "web page link": [
+      "website",
+      "url"
+    ],
+    "say name": [
+      "pronounce",
+      "pronunciation",
+      "pronounces",
+      "pronouncing"
+    ],
+    "greeting first": [
+      "hello line",
+      "opening",
+      "welcome",
+      "first line",
+      "starting line",
+      "intro"
+    ],
+    "script says": [
+      "dialogue",
+      "dialogues",
+      "wording",
+      "conversation flow"
+    ],
+    "voice": [
+      "accent",
+      "male",
+      "female",
+      "tone",
+      "sound like",
+      "sounds like",
+      "robotic"
+    ],
+    "language": [
+      "telugu",
+      "hindi",
+      "tamil",
+      "kannada",
+      "english",
+      "marathi"
+    ],
+    "person hand over": [
+      "transfer",
+      "human",
+      "real person",
+      "live person",
+      "connect to me",
+      "real human"
+    ],
+    "business details": [
+      "timings",
+      "opening hours",
+      "address",
+      "shop timing",
+      "holiday",
+      "holidays"
+    ],
+    "bookings": [
+      "appointment",
+      "appointments",
+      "booking",
+      "slot",
+      "slots",
+      "reservation"
+    ],
+    "consent agreed": [
+      "permission",
+      "opt in",
+      "opted",
+      "proof",
+      "allowed to call"
+    ],
+    "do not call": [
+      "dnd",
+      "dnc",
+      "blacklist",
+      "block list",
+      "blocklist",
+      "never call",
+      "stop calling",
+      "unsubscribe"
+    ],
+    "stop answering number": [
+      "block",
+      "blocked",
+      "spammer",
+      "spam caller",
+      "nuisance"
+    ],
+    "spam": [
+      "fraud",
+      "scam",
+      "truecaller",
+      "spam label"
+    ],
+    "retries tries": [
+      "retry",
+      "attempt",
+      "attempts",
+      "try again",
+      "how many times",
+      "redial"
+    ],
+    "unanswered missed": [
+      "didnt pick",
+      "did not pick",
+      "didnt answer",
+      "didnt lift",
+      "not reached",
+      "no answer"
+    ],
+    "results answered": [
+      "report",
+      "reports",
+      "outcome",
+      "how many said yes",
+      "conversion",
+      "response"
+    ],
+    "lead": [
+      "enquiry",
+      "enquiries",
+      "inquiry",
+      "prospect",
+      "prospects",
+      "customer",
+      "walk in"
+    ],
+    "stage": [
+      "status",
+      "won",
+      "converted",
+      "closed",
+      "hot",
+      "interested",
+      "mark"
+    ],
+    "assign teammate lead": [
+      "give lead",
+      "handle",
+      "hand this",
+      "allocate"
+    ],
+    "download export": [
+      "excel file",
+      "export",
+      "save as",
+      "csv file",
+      "take out",
+      "backup"
+    ],
+    "recording listen": [
+      "recordings",
+      "hear",
+      "audio",
+      "listen",
+      "playback"
+    ],
+    "transcript said": [
+      "read what",
+      "conversation text",
+      "written conversation",
+      "transcription"
+    ],
+    "alerts": [
+      "notification",
+      "notifications",
+      "notify",
+      "alert me",
+      "inform me",
+      "reminder to me"
+    ],
+    "password sign-in": [
+      "otp",
+      "log in",
+      "login",
+      "signin",
+      "cant login",
+      "forgot",
+      "email change"
+    ],
+    "close account delete": [
+      "delete account",
+      "leave",
+      "cancel subscription",
+      "shut",
+      "deactivate"
+    ],
+    "verify business papers": [
+      "kyc",
+      "documents needed",
+      "pan",
+      "aadhaar",
+      "aadhar",
+      "udyam",
+      "verification",
+      "approve my business"
+    ],
+    "crm": [
+      "zoho",
+      "hubspot",
+      "leadsquared",
+      "software",
+      "zapier",
+      "salesforce",
+      "pabbly"
+    ],
+    "google sheet": [
+      "spreadsheet",
+      "sheets",
+      "google sheets"
+    ],
+    "connect app": [
+      "integration",
+      "integrations",
+      "integrate",
+      "link",
+      "calendar",
+      "google calendar",
+      "razorpay"
+    ],
+    "api key developer": [
+      "api",
+      "developer",
+      "webhook",
+      "programmer",
+      "software guy"
+    ],
+    "did not reach sheet crm": [
+      "sync",
+      "syncing",
+      "delivery failed",
+      "not updating",
+      "sheet stopped"
+    ],
+    "data request": [
+      "personal data",
+      "erase",
+      "right to delete",
+      "their data"
+    ],
+    "privacy notice": [
+      "privacy policy",
+      "privacy page",
+      "how we keep"
+    ],
+    "data leaks": [
+      "hacked",
+      "hack",
+      "breach",
+      "leaked",
+      "leak",
+      "stolen"
+    ],
+    "undo": [
+      "revert",
+      "take back",
+      "reverse",
+      "put back",
+      "restore"
+    ],
+    "help support": [
+      "contact you",
+      "customer care",
+      "helpline",
+      "your company",
+      "speak to someone",
+      "support"
+    ],
+    "follow-up": [
+      "followup",
+      "follow up",
+      "automation",
+      "remind",
+      "reminder",
+      "sequence"
+    ],
+    "call-back": [
+      "callback",
+      "call back",
+      "call later",
+      "call me later"
+    ],
+    "how doing": [
+      "performance",
+      "analytics",
+      "stats",
+      "doing good",
+      "doing well"
+    ],
+    "better": [
+      "improve",
+      "suggestions",
+      "tips",
+      "suggest"
+    ],
+    "remember": [
+      "memory",
+      "remembers",
+      "recognise",
+      "recognize",
+      "last week",
+      "last time"
+    ],
+    "at once same time": [
+      "parallel",
+      "simultaneous",
+      "simultaneously",
+      "concurrent",
+      "together",
+      "at a time"
+    ],
+    "copy": [
+      "duplicate",
+      "clone",
+      "same as before",
+      "reuse"
+    ],
+    "expire": [
+      "validity",
+      "valid",
+      "expires",
+      "expiry",
+      "lapse"
+    ],
+    "trial free": [
+      "demo",
+      "free minutes",
+      "free trial",
+      "without paying"
+    ],
+    "spending limit": [
+      "budget",
+      "cap",
+      "maximum spend",
+      "limit spending"
+    ],
+    "automatically": [
+      "auto",
+      "autopay",
+      "automatic",
+      "by itself",
+      "on its own"
+    ],
+    "wait hold": [
+      "stuck",
+      "waiting",
+      "pending",
+      "after hours",
+      "held"
+    ],
+    "refer": [
+      "referral",
+      "commission",
+      "partner",
+      "affiliate"
+    ],
+    "not calling": [
+      "not going",
+      "nobody called",
+      "zero calls",
+      "not happening"
+    ],
+    "@start-here": [
+      "signed up",
+      "sign up",
+      "new account",
+      "first step",
+      "where do i begin",
+      "get started"
+    ],
+    "@what-staff-can-do": [
+      "receptionist cant",
+      "staff cant",
+      "staff cannot",
+      "staff see",
+      "cant see billing",
+      "staff access",
+      "staff permission",
+      "visible to",
+      "receptionist sees",
+      "my receptionist",
+      "my staff see"
+    ],
+    "@what-is-noted": [
+      "note down",
+      "ask and save",
+      "collect",
+      "capture",
+      "make it ask",
+      "write down"
+    ],
+    "@why-people-are-left-out": [
+      "taken",
+      "only added",
+      "not added",
+      "rejected",
+      "skipped",
+      "missing from list"
+    ],
+    "@create-an-agent": [
+      "new bot",
+      "make bot",
+      "another bot",
+      "new agent",
+      "second agent"
+    ],
+    "@what-pip-can-do": [
+      "what can pip",
+      "use pip",
+      "pip says it cant",
+      "pip cannot"
+    ],
+    "@close-account": [
+      "delete account",
+      "close account",
+      "shut account"
+    ],
+    "@get-help": [
+      "real person in your company",
+      "contact you",
+      "talk to you",
+      "customer care",
+      "complaint about app"
+    ],
+    "@free-trial": [
+      "trial over",
+      "free days",
+      "trial end",
+      "trial finished"
+    ],
+    "@verify-your-business": [
+      "which documents",
+      "what documents",
+      "kyc",
+      "how long verification",
+      "approval"
+    ],
+    "@calls-at-once": [
+      "at once",
+      "same time",
+      "two calls",
+      "many calls together",
+      "lines"
+    ],
+    "@out-of-credit": [
+      "credit over",
+      "balance over",
+      "zero balance",
+      "balance finish",
+      "no balance",
+      "run out"
+    ],
+    "@campaign-results": [
+      "how many said",
+      "who said yes",
+      "who answered",
+      "picked up",
+      "responded positively",
+      "positive",
+      "how many people on my list"
+    ],
+    "@listen-to-a-call": [
+      "hear the call",
+      "listen",
+      "call recording"
+    ],
+    "@read-a-call": [
+      "what was said",
+      "transcript",
+      "summary"
+    ],
+    "@lead-stages": [
+      "stage",
+      "mark as",
+      "converted",
+      "won",
+      "interested"
+    ],
+    "@call-backs": [
+      "call later",
+      "call tomorrow",
+      "promised"
+    ],
+    "@opening-line": [
+      "first line",
+      "greeting",
+      "hello",
+      "begin each call",
+      "start each call",
+      "start the call"
+    ],
+    "@say-names-right": [
+      "pronounce",
+      "pronunciation",
+      "says our name"
+    ],
+    "@if-data-leaks": [
+      "hacked",
+      "leaked",
+      "stolen"
+    ],
+    "@delivery-failed": [
+      "sheet stopped",
+      "not updating",
+      "not syncing"
+    ],
+    "@make-a-call": [
+      "ring just one",
+      "one person",
+      "single call",
+      "call i place",
+      "from the dashboard"
+    ],
+    "@people-list-format": [
+      "which format",
+      "file format",
+      "column",
+      "columns",
+      "sample file"
+    ],
+    "@how-tries-and-retries-work": [
+      "how many times",
+      "how many tries",
+      "retry"
+    ],
+    "@forwarding-not-working": [
+      "forwarding not",
+      "divert not"
+    ],
+    "@pause-an-agent": [
+      "switch off agent",
+      "turn off",
+      "switch off",
+      "stop my agent",
+      "off for today"
+    ],
+    "@spending-limit": [
+      "maximum spend",
+      "limit",
+      "cap",
+      "overspend",
+      "maximum",
+      "per day limit"
+    ],
+    "@app-language": [
+      "app in telugu",
+      "app language",
+      "screen in telugu"
+    ],
+    "@practice-calls": [
+      "practice call",
+      "practice calls",
+      "rehearse",
+      "pretend",
+      "pretending"
+    ],
+    "@needs-attention": [
+      "to do",
+      "urgent",
+      "needs attention",
+      "flagged",
+      "for me to look",
+      "needs you",
+      "to look at"
+    ],
+    "@agreements": [
+      "contract",
+      "terms",
+      "terms and conditions",
+      "agreement"
+    ],
+    "@what-an-agent-can-do-on-a-call": [
+      "send location",
+      "while talking",
+      "during the call",
+      "on the call"
+    ],
+    "@send-to-my-crm": [
+      "hubspot",
+      "zoho",
+      "leadsquared"
+    ],
+    "@whatsapp": [
+      "whatsapp not going",
+      "whatsapp not sent"
+    ],
+    "@assign-a-lead": [
+      "one sales guy",
+      "to one person only"
+    ],
+    "campaign": [
+      "bulk call",
+      "bulk calls",
+      "bulk calling",
+      "mass call"
+    ],
+    "hour": [
+      "weekday",
+      "weekdays",
+      "monday to friday",
+      "office timings",
+      "working hours",
+      "office hours",
+      "timing"
+    ],
+    "@campaign-days-and-hours": [
+      "weekdays",
+      "restrict outgoing",
+      "only call between",
+      "call only",
+      "10 to 6"
+    ],
+    "@get-a-phone-number": [
+      "fresh line",
+      "one more line",
+      "another number",
+      "second branch",
+      "one more number"
+    ],
+    "@export-leads": [
+      "to a spreadsheet",
+      "spreadsheet file",
+      "save every enquiry"
+    ],
+    "@no-recording": [
+      "sound file",
+      "no sound",
+      "no audio"
+    ],
+    "@why-a-campaign-paused": [
+      "stop by themselves",
+      "stopped by itself",
+      "halfway",
+      "by themselves"
+    ],
+    "alert": [
+      "informed",
+      "inform",
+      "told when"
+    ],
+    "@alerts": [
+      "not informed",
+      "was i not informed"
+    ],
+    "@complaints": [
+      "reported our call",
+      "reported us",
+      "complained"
+    ],
+    "@call-a-lead": [
+      "from their record",
+      "from the record"
+    ],
+    "@consent-for-a-list": [
+      "agreed to be",
+      "agreed to"
+    ],
+    "@no-cold-calls-pledge": [
+      "strangers",
+      "unknown people",
+      "promise"
+    ],
+    "@set-up-an-inbound-line": [
+      "pick up when",
+      "when customers phone",
+      "answer when",
+      "when customers call"
+    ],
+    "@test-an-agent": [
+      "rehearse",
+      "before real customers",
+      "before going live",
+      "how it speaks"
+    ],
+    "@improve": [
+      "raise the quality",
+      "quality of",
+      "better"
+    ],
+    "@privacy-notice": [
+      "use their information",
+      "their information",
+      "statement telling"
+    ],
+    "@wrong-answers": [
+      "claim",
+      "claims",
+      "do not have",
+      "dont have",
+      "makes up"
+    ],
+    "@ai-usage": [
+      "smart features",
+      "charged separately",
+      "ai features"
+    ],
+    "@change-a-running-campaign": [
+      "under way",
+      "underway",
+      "already running",
+      "while it runs"
+    ],
+    "@where-credit-went": [
+      "deducted",
+      "so much money",
+      "money gone"
+    ],
+    "@campaign-is-not-calling": [
+      "not a single",
+      "single call has gone",
+      "no call has gone",
+      "even though i launched"
+    ],
+    "@campaign-will-not-start": [
+      "error"
+    ],
+    "@why-was-someone-not-called": [
+      "one individual",
+      "never get a call",
+      "never got a call"
+    ]
+  },
+  "te": {
+    "add": [
+      "cheyyadam add",
+      "yaad cheyali",
+      "cherchali",
+      "cherchadam",
+      "pettali",
+      "చేర్చ",
+      "యాడ్",
+      "ఆడ్",
+      "పెట్టాలి"
+    ],
+    "start": [
+      "modalu",
+      "modalupettali",
+      "prarambhinchali",
+      "start cheyali",
+      "nadipinchali",
+      "nokkithe",
+      "మొదలు",
+      "ప్రారంభ",
+      "స్టార్ట్",
+      "లాంచ్",
+      "నడిపించ"
+    ],
+    "get started first": [
+      "ippudu first",
+      "modata",
+      "mundu em",
+      "కొత్తగా",
+      "ముందు ఏం",
+      "మొదట"
+    ],
+    "stop": [
+      "apali",
+      "aapali",
+      "aapeyali",
+      "aapocha",
+      "aapadam",
+      "aagipoyindi",
+      "aagipothundi",
+      "aagipothunnayi",
+      "ఆపాలి",
+      "ఆపడం",
+      "ఆపేయ",
+      "ఆగిపో",
+      "నిలిపి",
+      "స్టాప్",
+      "ఆపొచ్చు"
+    ],
+    "pause": [
+      "pause ayindi",
+      "పాజ్",
+      "ఆగిపోయింది",
+      "aagipoyindi"
+    ],
+    "delete remove": [
+      "teeseyali",
+      "theeseyali",
+      "tiseyadam",
+      "teesesthe",
+      "tholaginchali",
+      "తీసేయ",
+      "తీసేస్తే",
+      "తొలగించ",
+      "డిలీట్"
+    ],
+    "change": [
+      "marchali",
+      "maarchali",
+      "marcheyali",
+      "marchukovali",
+      "marchadam",
+      "మార్చ",
+      "మార్చాలి",
+      "ఛేంజ్",
+      "చేంజ్"
+    ],
+    "call": [
+      "phone cheyali",
+      "phone cheyyali",
+      "kaallu",
+      "కాల్",
+      "కాల్స్",
+      "ఫోన్ చేయ",
+      "ఫోన్లు",
+      "ఫోన్లన్నీ"
+    ],
+    "campaign": [
+      "kampain",
+      "campain",
+      "క్యాంపెయిన్",
+      "క్యాంపైన్",
+      "కాంపైన్",
+      "క్యాంపేన్"
+    ],
+    "agent": [
+      "ejent",
+      "ఏజెంట్",
+      "ఏజంట్",
+      "బాట్"
+    ],
+    "lead": [
+      "లీడ్",
+      "లీడ్స్",
+      "enquiry vachina"
+    ],
+    "customer person": [
+      "vinayogadarudu",
+      "కస్టమర్",
+      "కస్టమర్ల",
+      "వినియోగదారు",
+      "మనిషి"
+    ],
+    "people": [
+      "vallaki",
+      "vallaku",
+      "vaallaki",
+      "janam",
+      "వాళ్ళకి",
+      "వాళ్లకి",
+      "వాళ్ళని",
+      "జనం",
+      "అందరికీ",
+      "andariki",
+      "వాళ్ళు"
+    ],
+    "one person": [
+      "okkariki",
+      "okkadike",
+      "okka number",
+      "okka manishi",
+      "ఒక్కరికి",
+      "ఒక్క మనిషి",
+      "ఒకరికి",
+      "ఒక్కళ్ళకి"
+    ],
+    "credit": [
+      "dabbulu",
+      "dabbu",
+      "balance",
+      "డబ్బు",
+      "డబ్బులు",
+      "బ్యాలెన్స్",
+      "క్రెడిట్",
+      "బాలెన్స్"
+    ],
+    "add credit": [
+      "recharge cheyali",
+      "dabbulu veyali",
+      "dabbu kattali",
+      "రీఛార్జ్",
+      "రీచార్జ్",
+      "డబ్బులు వేయ",
+      "డబ్బు వేయ",
+      "డబ్బులు కట్ట"
+    ],
+    "pay payment": [
+      "kattali",
+      "kattanu",
+      "kattesanu",
+      "payment",
+      "కట్టా",
+      "కట్టాను",
+      "పేమెంట్",
+      "చెల్లింపు"
+    ],
+    "credit runs out": [
+      "ayipoyindi",
+      "ayipothe",
+      "aipothe",
+      "అయిపోతే",
+      "అయిపోయింది",
+      "ఖాళీ అయితే"
+    ],
+    "cost price": [
+      "entha",
+      "entha avutundi",
+      "kharchu",
+      "dhara",
+      "rate entha",
+      "ఎంత",
+      "ఖర్చు",
+      "ధర",
+      "ఛార్జ్",
+      "చార్జ్",
+      "రేటు",
+      "లెక్క"
+    ],
+    "bill receipt": [
+      "raseedu",
+      "billu",
+      "రసీదు",
+      "బిల్లు",
+      "బిల్",
+      "ఇన్వాయిస్"
+    ],
+    "why": [
+      "enduku",
+      "endhuku",
+      "yenduku",
+      "ఎందుకు",
+      "కారణం",
+      "karanam"
+    ],
+    "how": [
+      "ela",
+      "yela",
+      "elaa",
+      "ఎలా"
+    ],
+    "where": [
+      "ekkada",
+      "yekkada",
+      "ఎక్కడ"
+    ],
+    "when": [
+      "eppudu",
+      "yeppudu",
+      "ఎప్పుడు"
+    ],
+    "how many": [
+      "enni",
+      "entha mandi",
+      "ఎన్ని",
+      "ఎంతమంది",
+      "ఎంత మంది",
+      "ennisarlu",
+      "ఎన్నిసార్లు"
+    ],
+    "not": [
+      "ledu",
+      "ledhu",
+      "raavatledu",
+      "ravatledu",
+      "raavatam ledu",
+      "velladam ledu",
+      "avvatledu",
+      "avvatam ledu",
+      "లేదు",
+      "రావట్లేదు",
+      "అవ్వట్లేదు",
+      "వెళ్ళట్లేదు",
+      "పోలేదు",
+      "కావట్లేదు",
+      "రాలేదు"
+    ],
+    "not calling": [
+      "velladam ledu",
+      "vellatledu",
+      "calls vellatledu",
+      "కాల్స్ వెళ్ళట్లేదు",
+      "కాల్స్ పోవట్లేదు",
+      "కాల్స్ వెళ్లట్లేదు"
+    ],
+    "not answering": [
+      "ettatledu",
+      "ethatledu",
+      "yettatledu",
+      "lift cheyatledu",
+      "ఎత్తట్లేదు",
+      "ఎత్తడం లేదు",
+      "తీయట్లేదు",
+      "లిఫ్ట్ చేయట్లేదు",
+      "ఆన్సర్ చేయట్లేదు"
+    ],
+    "unanswered missed": [
+      "ettaledu",
+      "ethani",
+      "ettani",
+      "ettakapothe",
+      "ettakunte",
+      "lift cheyani",
+      "lift cheyakapothe",
+      "ఎత్తని",
+      "ఎత్తకపోతే",
+      "ఎత్తలేదు",
+      "లిఫ్ట్ చేయని",
+      "మిస్డ్",
+      "మిస్"
+    ],
+    "again": [
+      "malli",
+      "malla",
+      "marosari",
+      "మళ్ళీ",
+      "మళ్లీ",
+      "మరోసారి"
+    ],
+    "number": [
+      "nambar",
+      "నంబర్",
+      "నెంబర్",
+      "నంబరు"
+    ],
+    "own number": [
+      "paatha number",
+      "patha number",
+      "naa number",
+      "maa number",
+      "sontha number",
+      "పాత నంబర్",
+      "మా నంబర్",
+      "సొంత నంబర్",
+      "ల్యాండ్‌లైన్",
+      "office number"
+    ],
+    "phone number": [
+      "kotha number",
+      "కొత్త నంబర్",
+      "నంబర్ కొన",
+      "number konali"
+    ],
+    "forwarding": [
+      "forward avvatledu",
+      "ఫార్వర్డ్",
+      "ఫార్వార్డ్",
+      "స్టార్ కోడ్",
+      "డైవర్ట్"
+    ],
+    "teammate team staff": [
+      "staff ki",
+      "udyogi",
+      "udyogulu",
+      "pani chese vallu",
+      "ఉద్యోగి",
+      "ఉద్యోగం",
+      "స్టాఫ్",
+      "సిబ్బంది",
+      "టీమ్",
+      "పని చేసే వాళ్ళ"
+    ],
+    "remove teammate": [
+      "maanesina",
+      "manesina",
+      "maanesadu",
+      "మానేసిన",
+      "మానేశాడు",
+      "మానేసారు"
+    ],
+    "staff": [
+      "kanipinchakunda",
+      "కనిపించకుండా"
+    ],
+    "wrong": [
+      "thappu",
+      "tappu",
+      "తప్పు",
+      "తప్పుగా"
+    ],
+    "fix": [
+      "sari cheyali",
+      "saricheyali",
+      "baagu cheyali",
+      "సరిచేయ",
+      "సరి చేయ",
+      "బాగు చేయ",
+      "కరెక్ట్"
+    ],
+    "teach fact": [
+      "nerpinchali",
+      "nerpali",
+      "nerpadam",
+      "teliyadu",
+      "theliyadu",
+      "నేర్పించ",
+      "నేర్పాలి",
+      "నేర్పడం",
+      "తెలియదు",
+      "తెలియట్లేదు"
+    ],
+    "file": [
+      "ఫైల్",
+      "పిడిఎఫ్",
+      "ఫోటో",
+      "బ్రోచర్",
+      "అప్‌లోడ్",
+      "అప్లోడ్",
+      "డాక్యుమెంట్",
+      "patram",
+      "పత్రాలు"
+    ],
+    "web page link": [
+      "వెబ్‌సైట్",
+      "వెబ్సైట్",
+      "లింక్"
+    ],
+    "says": [
+      "cheppali",
+      "cheppindi",
+      "cheptundi",
+      "cheppadu",
+      "matladali",
+      "matladutundi",
+      "matladutundo",
+      "మాట్లాడ",
+      "చెప్ప",
+      "చెప్తుంది",
+      "చెబుతుంది"
+    ],
+    "script": [
+      "స్క్రిప్ట్",
+      "maatalu",
+      "మాటలు"
+    ],
+    "greeting first": [
+      "namaskaram",
+      "palakarimpu",
+      "modati maata",
+      "గ్రీటింగ్",
+      "పలకరింపు",
+      "మొదటి మాట",
+      "నమస్కారం"
+    ],
+    "voice": [
+      "gonthu",
+      "gontu",
+      "గొంతు",
+      "వాయిస్",
+      "స్వరం"
+    ],
+    "language": [
+      "bhasha",
+      "భాష",
+      "తెలుగులో",
+      "హిందీలో",
+      "telugu lo"
+    ],
+    "name": [
+      "peru",
+      "పేరు",
+      "పేర్లు"
+    ],
+    "say name": [
+      "peru thappu",
+      "uchcharana",
+      "palakatledu",
+      "ఉచ్చారణ",
+      "పేరు తప్పు",
+      "పలక"
+    ],
+    "person hand over": [
+      "manishi tho",
+      "manishitho",
+      "naaku kalapali",
+      "kalapatledu",
+      "కలపట్లేదు",
+      "కలపాలి",
+      "మనిషితో",
+      "ట్రాన్స్ఫర్"
+    ],
+    "remember": [
+      "gurthu",
+      "gurtu",
+      "gurthupettu",
+      "గుర్తు",
+      "గుర్తుపెట్ట"
+    ],
+    "caller": [
+      "chesina vallu",
+      "phone chesina",
+      "చేసిన వాళ్ళు",
+      "కాలర్"
+    ],
+    "recorded recording": [
+      "రికార్డ్",
+      "రికార్డింగ్"
+    ],
+    "listen": [
+      "vinali",
+      "vinadam",
+      "vinocha",
+      "vinochu",
+      "vinipinchatledu",
+      "వినాలి",
+      "వినడం",
+      "వినొచ్చ",
+      "వినపడ",
+      "వినిపించ"
+    ],
+    "read": [
+      "chadavali",
+      "chadavadam",
+      "చదవ"
+    ],
+    "see": [
+      "choodali",
+      "chudali",
+      "chusedi",
+      "kanipistundi",
+      "kanipinchatledu",
+      "చూడ",
+      "చూసే",
+      "కనిపి",
+      "కనబడ"
+    ],
+    "find": [
+      "vethakali",
+      "vetakadam",
+      "dorakatledu",
+      "వెతక",
+      "వెతికే",
+      "దొరక",
+      "కనుక్కో"
+    ],
+    "send": [
+      "pampali",
+      "pampinchali",
+      "pampadam",
+      "పంప",
+      "పంపాలి",
+      "పంపడం"
+    ],
+    "did not reach sheet crm": [
+      "vellakunda",
+      "cheraledu",
+      "వెళ్ళకుండా",
+      "చేరలేదు",
+      "చేరట్లేదు"
+    ],
+    "hours": [
+      "samayam",
+      "time ela",
+      "sayantram",
+      "raatri",
+      "ratri",
+      "udayam",
+      "సమయం",
+      "టైమ్",
+      "టైమింగ్",
+      "సాయంత్రం",
+      "రాత్రి",
+      "ఉదయం",
+      "ఆదివారం",
+      "aadivaram"
+    ],
+    "holiday": [
+      "selavu",
+      "సెలవు"
+    ],
+    "tries retries": [
+      "enni sarlu",
+      "ennisarlu",
+      "ఎన్ని సార్లు",
+      "ఎన్నిసార్లు",
+      "సార్లు"
+    ],
+    "list": [
+      "లిస్ట్",
+      "జాబితా",
+      "jabitha",
+      "ఎక్సెల్",
+      "కాంటాక్ట్"
+    ],
+    "left out": [
+      "skip aina",
+      "tagginayi",
+      "thakkuva",
+      "స్కిప్",
+      "తక్కువ",
+      "తగ్గిపో",
+      "వదిలేసిన"
+    ],
+    "consent agreed": [
+      "anumathi",
+      "oppukunnaru",
+      "oppukunnattu",
+      "అనుమతి",
+      "ఒప్పుకున్న",
+      "పర్మిషన్",
+      "చేయమన్నారు",
+      "కన్సెంట్"
+    ],
+    "do not call": [
+      "cheyoddu",
+      "cheyyoddu",
+      "cheyavaddu",
+      "చేయొద్దు",
+      "చెయ్యొద్దు",
+      "బ్లాక్ లిస్ట్",
+      "చేయవద్దు"
+    ],
+    "stop answering number": [
+      "block cheyali",
+      "బ్లాక్",
+      "వేధిస్తున్న",
+      "visigistunnaru"
+    ],
+    "spam": [
+      "స్పామ్",
+      "ఫ్రాడ్"
+    ],
+    "results": [
+      "phalitalu",
+      "yes annaru",
+      "ఫలితాలు",
+      "రిజల్ట్",
+      "రిపోర్ట్",
+      "avunu annaru"
+    ],
+    "how doing": [
+      "pani teeru",
+      "ela chestundi",
+      "పనితీరు",
+      "ఎలా చేస్తుంది",
+      "taggayi"
+    ],
+    "better": [
+      "salahalu",
+      "మెరుగు",
+      "సలహా",
+      "సలహాలు",
+      "బాగు చేయడానికి"
+    ],
+    "stage": [
+      "maarindi",
+      "స్టేటస్",
+      "స్టేజ్",
+      "ఇంట్రెస్టెడ్",
+      "మారింది"
+    ],
+    "assign teammate": [
+      "appaginchali",
+      "appagincali",
+      "అప్పగించ",
+      "ఇవ్వాలి"
+    ],
+    "download export": [
+      "డౌన్‌లోడ్",
+      "డౌన్లోడ్",
+      "ఎక్స్‌పోర్ట్"
+    ],
+    "note": [
+      "raasukovali",
+      "rasukovali",
+      "raayatledu",
+      "రాసుకో",
+      "రాయట్లేదు",
+      "నోట్",
+      "వివరాలు",
+      "vivaralu"
+    ],
+    "call-back": [
+      "repu cheyamannadu",
+      "tarvata cheyamannaru",
+      "repu cheyamanna",
+      "రేపు చేయమన్న",
+      "తర్వాత చేయమన్న",
+      "కాల్ బ్యాక్",
+      "కాల్‌బ్యాక్"
+    ],
+    "follow-up": [
+      "ఫాలోఅప్",
+      "ఫాలో అప్",
+      "గుర్తు చేయ",
+      "gurthu cheyali"
+    ],
+    "bookings": [
+      "apaintment",
+      "అపాయింట్‌మెంట్",
+      "అపాయింట్మెంట్",
+      "బుకింగ్",
+      "బుక్"
+    ],
+    "whatsapp": [
+      "వాట్సాప్",
+      "వాట్సప్",
+      "వాట్సాప్‌"
+    ],
+    "message": [
+      "sandesam",
+      "మెసేజ్",
+      "సందేశం"
+    ],
+    "connect app": [
+      "kalapali",
+      "కనెక్ట్",
+      "జత చేయ",
+      "కలపడం"
+    ],
+    "alerts": [
+      "అలర్ట్",
+      "నోటిఫికేషన్",
+      "తెలియజేయ",
+      "naaku cheppali"
+    ],
+    "password sign-in": [
+      "పాస్‌వర్డ్",
+      "పాస్వర్డ్",
+      "లాగిన్",
+      "ఓటీపీ"
+    ],
+    "account": [
+      "ఖాతా",
+      "అకౌంట్",
+      "khaata",
+      "khata"
+    ],
+    "close account": [
+      "account moosey",
+      "మూసేయ",
+      "క్లోజ్"
+    ],
+    "verify business papers": [
+      "dhruveekarana",
+      "ధృవీకరణ",
+      "వెరిఫై",
+      "వెరిఫికేషన్",
+      "ఆధార్",
+      "పాన్",
+      "కాగితాలు",
+      "kagithalu"
+    ],
+    "business": [
+      "vyaparam",
+      "వ్యాపారం",
+      "షాప్",
+      "బిజినెస్",
+      "కంపెనీ"
+    ],
+    "address": [
+      "adrasu",
+      "అడ్రస్",
+      "చిరునామా"
+    ],
+    "free trial": [
+      "uchitam",
+      "ఉచిత",
+      "ట్రయల్",
+      "ఫ్రీ"
+    ],
+    "month limit": [
+      "neelaki entha",
+      "nelaki",
+      "నెలకి",
+      "లిమిట్",
+      "పరిమితి"
+    ],
+    "last expire": [
+      "enni rojulu",
+      "enthakalam",
+      "ఎన్ని రోజులు",
+      "ఎంతకాలం",
+      "గడువు",
+      "ఎక్స్‌పైర్"
+    ],
+    "at once same time": [
+      "okesari",
+      "ఒకేసారి",
+      "ఒకే సారి",
+      "okkasariga"
+    ],
+    "undo": [
+      "venakki",
+      "వెనక్కి",
+      "రద్దు",
+      "raddu"
+    ],
+    "data leaks": [
+      "హ్యాక్",
+      "లీక్",
+      "దొంగ"
+    ],
+    "data delete": [
+      "డేటా",
+      "సమాచారం",
+      "samacharam"
+    ],
+    "help support": [
+      "sahayam",
+      "సహాయం",
+      "సపోర్ట్",
+      "హెల్ప్"
+    ],
+    "complains complaint": [
+      "firyadu",
+      "ఫిర్యాదు",
+      "కంప్లైంట్"
+    ],
+    "model": [
+      "మోడల్"
+    ],
+    "make create": [
+      "tayaru",
+      "cheyadam ela",
+      "తయారు",
+      "క్రియేట్",
+      "సృష్టి"
+    ],
+    "test": [
+      "pariksha",
+      "టెస్ట్",
+      "పరీక్ష",
+      "ట్రై"
+    ],
+    "pip": [
+      "పిప్"
+    ],
+    "slow not calling": [
+      "స్లో",
+      "నెమ్మది",
+      "త్వరగా",
+      "tvaraga",
+      "slow ga"
+    ],
+    "waiting hold": [
+      "హోల్డ్",
+      "వెయిటింగ్",
+      "ఆగి ఉన్న"
+    ],
+    "spent": [
+      "ekkuva vachindi",
+      "ఎక్కువ వచ్చింది",
+      "ఎటు పోయ",
+      "ఎక్కడికి పోయ"
+    ],
+    "ends cut": [
+      "kat avutundi",
+      "కట్ అవు",
+      "కట్",
+      "మధ్యలో"
+    ],
+    "@start-here": [
+      "ippudu first",
+      "modata em",
+      "mundu em",
+      "account create chesanu",
+      "ముందు ఏం",
+      "మొదట ఏం",
+      "ఎలా మొదలు"
+    ],
+    "@what-staff-can-do": [
+      "kanipinchakunda",
+      "కనిపించకుండా",
+      "staff ki em",
+      "స్టాఫ్ ఏం",
+      "స్టాఫ్ కి ఏం",
+      "ఏమేమి చూడ",
+      "రిసెప్షనిస్ట్",
+      "emi chudagala"
+    ],
+    "@create-an-agent": [
+      "inko agent",
+      "kotha agent",
+      "rendo agent",
+      "ఇంకో ఏజెంట్",
+      "కొత్త ఏజెంట్",
+      "రెండో ఏజెంట్"
+    ],
+    "@test-an-agent": [
+      "naa phone lo",
+      "నా ఫోన్ లో",
+      "agent ela matladutundo",
+      "ట్రై చేసి",
+      "try chesi",
+      "ముందే విన",
+      "ela matladutundo",
+      "live pettey mundu",
+      "లైవ్ పెట్టే ముందు",
+      "ఎలా మాట్లాడుతుందో"
+    ],
+    "@caller-memory": [
+      "malli chesthe",
+      "malli phone",
+      "kotha vaadila",
+      "మళ్ళీ చేస్తే",
+      "ముందు మాట్లాడిన",
+      "mundu matladina"
+    ],
+    "@campaign-days-and-hours": [
+      "aadivaram",
+      "sunday",
+      "raatri",
+      "sayantram",
+      "ఆదివారం",
+      "రాత్రి",
+      "సాయంత్రం",
+      "ఏ టైమ్ లో",
+      "e time lo"
+    ],
+    "@do-not-call": [
+      "block list",
+      "blocklist",
+      "బ్లాక్ లిస్ట్",
+      "ఇంకెప్పుడూ",
+      "inkeppudu",
+      "కాల్ చేయొద్దు"
+    ],
+    "@call-backs": [
+      "cheyamanna",
+      "రేపు చేయమన్న",
+      "తర్వాత చేయమన్న",
+      "చేయమన్న వాళ్ళ",
+      "repu call"
+    ],
+    "@find-a-call": [
+      "ninna",
+      "నిన్న",
+      "paatha calls",
+      "పాత కాల్స్",
+      "వచ్చిన ఫోన్",
+      "vachina calls",
+      "వచ్చిన కాల్"
+    ],
+    "@performance": [
+      "ee vaaram",
+      "ee nela",
+      "taggayi",
+      "taggindi",
+      "ఈ వారం",
+      "ఈ నెల",
+      "తగ్గాయి",
+      "తగ్గింది"
+    ],
+    "@what-pip-can-do": [
+      "pip em",
+      "pip emi",
+      "పిప్ ఏం",
+      "పిప్ తో"
+    ],
+    "@voice-and-language": [
+      "robo",
+      "రోబో",
+      "gonthu",
+      "గొంతు",
+      "voice",
+      "aadavalla",
+      "magavalla",
+      "వాయిస్",
+      "ఆడవాళ్ళ",
+      "మగవాళ్ళ",
+      "telugu lo matlada",
+      "తెలుగులో మాట్లాడ",
+      "హిందీలో మాట్లాడ",
+      "హిందీ",
+      "తమిళ",
+      "bhasha marchali",
+      "భాష మార్చ",
+      "telugu ravadam"
+    ],
+    "@what-is-noted": [
+      "note lo",
+      "khaali ga",
+      "adagali",
+      "adagadam",
+      "నోట్ లో",
+      "ఖాళీగా",
+      "అడగాలి",
+      "ఏం అడగ"
+    ],
+    "@improve": [
+      "baagu",
+      "బాగు చేయ",
+      "inka baaga",
+      "ఇంకా బాగా",
+      "బాగా మాట్లాడ"
+    ],
+    "@get-help": [
+      "mee company",
+      "మీ కంపెనీ",
+      "customer care",
+      "కస్టమర్ కేర్",
+      "mee tho matladali",
+      "మీతో మాట్లాడ"
+    ],
+    "@free-trial": [
+      "trial enni",
+      "ట్రయల్ ఎన్ని",
+      "ఫ్రీ ట్రయల్",
+      "ట్రయల్"
+    ],
+    "@verify-your-business": [
+      "documents",
+      "document",
+      "kagithalu",
+      "డాక్యుమెంట్స్",
+      "ఏ పత్రాలు",
+      "verify avvaledu",
+      "వెరిఫై",
+      "రిజెక్ట్",
+      "reject"
+    ],
+    "@no-cold-calls-pledge": [
+      "konna list",
+      "కొన్న లిస్ట్",
+      "కొన్న నంబర్లు",
+      "pledge"
+    ],
+    "@agreements": [
+      "agreement",
+      "అగ్రిమెంట్",
+      "ఒప్పందం",
+      "terms",
+      "టర్మ్స్",
+      "షరతులు",
+      "sharatulu"
+    ],
+    "@add-credit": [
+      "dabbulu ela",
+      "recharge",
+      "రీఛార్జ్",
+      "డబ్బులు ఎలా వే",
+      "డబ్బు ఎలా"
+    ],
+    "@what-a-call-costs": [
+      "call ki entha",
+      "nimishaniki entha",
+      "minute ki entha",
+      "నిమిషానికి",
+      "కాల్ కి ఎంత"
+    ],
+    "@where-credit-went": [
+      "dabbulu ekkadiki",
+      "ekkadiki poyayi",
+      "tondaraga ayipo",
+      "ఎక్కడికి పోయ",
+      "త్వరగా అయిపో",
+      "తొందరగా అయిపో"
+    ],
+    "@out-of-credit": [
+      "balance ayipothe",
+      "dabbulu ayipothe",
+      "balance lekapothe",
+      "బ్యాలెన్స్ అయిపోతే",
+      "డబ్బులు అయిపోతే",
+      "బ్యాలెన్స్ లేకపోతే",
+      "బ్యాలెన్స్ జీరో"
+    ],
+    "@low-credit-alert": [
+      "balance thaggithe",
+      "takkuva unte",
+      "తక్కువ అయితే",
+      "తగ్గితే",
+      "బ్యాలెన్స్ తక్కువ",
+      "ayipoye mundu",
+      "ayipovadaniki mundu",
+      "అయిపోయే ముందు",
+      "అయిపోకముందే"
+    ],
+    "@spending-limit": [
+      "limit pettali",
+      "limit ela",
+      "లిమిట్",
+      "ఇంతకంటే ఎక్కువ"
+    ],
+    "@auto-recharge": [
+      "automatic ga",
+      "auto recharge",
+      "ఆటోమేటిక్ గా",
+      "ఆటో",
+      "ade recharge",
+      "danantata",
+      "దానంతట అదే రీఛార్జ్",
+      "దానంతట"
+    ],
+    "@bills-and-receipts": [
+      "bill kavali",
+      "gst bill",
+      "receipt",
+      "రసీదు",
+      "బిల్లు",
+      "జీఎస్టీ"
+    ],
+    "@when-credit-expires": [
+      "enni rojulu untundi",
+      "expire",
+      "ఎన్ని రోజులు",
+      "గడువు",
+      "ఎక్స్‌పైర్"
+    ],
+    "@ai-usage": [
+      "ai help",
+      "ai usage",
+      "ఏఐ వాడకం",
+      "assistant vaadi",
+      "పిప్ వాడినందుకు",
+      "ఏఐ కి ఛార్జ్"
+    ],
+    "@get-a-phone-number": [
+      "kotha number",
+      "number kavali",
+      "number konali",
+      "కొత్త నంబర్",
+      "నంబర్ కావాలి",
+      "నంబర్ తీసుకో"
+    ],
+    "@use-my-own-number": [
+      "paatha number",
+      "office number",
+      "naa number ne",
+      "maa shop number",
+      "పాత నంబర్",
+      "నా నంబర్",
+      "మా నంబర్",
+      "మా షాప్ నంబర్"
+    ],
+    "@forwarding-not-working": [
+      "forward avvatledu",
+      "ఫార్వర్డ్ అవ్వట్లేదు",
+      "ఫార్వర్డ్ పని"
+    ],
+    "@calls-at-once": [
+      "okesari",
+      "ఒకేసారి",
+      "ఒకే టైమ్"
+    ],
+    "@if-a-line-fails": [
+      "line paadaithe",
+      "line down",
+      "లైన్ పని",
+      "లైన్ ఫెయిల్",
+      "backup"
+    ],
+    "@invite-a-teammate": [
+      "staff ni add",
+      "staff ki login",
+      "స్టాఫ్ ని యాడ్",
+      "లాగిన్ ఇవ్వ",
+      "login ivvali",
+      "manager ki",
+      "మేనేజర్ కి",
+      "partner ki",
+      "పార్టనర్ కి",
+      "ఆహ్వానం"
+    ],
+    "@remove-a-teammate": [
+      "udyogam manesina",
+      "maanesina",
+      "మానేసిన",
+      "మానేస్తే"
+    ],
+    "@alerts": [
+      "alerts",
+      "notification",
+      "మెసేజ్ రావాలి",
+      "అలర్ట్",
+      "నోటిఫికేషన్"
+    ],
+    "@your-account-and-password": [
+      "password",
+      "marchipoya",
+      "పాస్‌వర్డ్",
+      "మర్చిపోయ",
+      "ఓటీపీ",
+      "ఈమెయిల్ మార్చ"
+    ],
+    "@close-account": [
+      "account close",
+      "account delete",
+      "అకౌంట్ క్లోజ్",
+      "అకౌంట్ డిలీట్",
+      "ఖాతా మూసే",
+      "service vaddu",
+      "service aapeyali",
+      "సర్వీస్ వద్దు",
+      "అకౌంట్ పూర్తిగా",
+      "ఇక వద్దు"
+    ],
+    "@change-what-an-agent-says": [
+      "matalu marchali",
+      "em cheppali",
+      "maatalu",
+      "మాటలు మార్చ",
+      "చెప్పేది మార్చ",
+      "ఏం చెప్పాలో",
+      "పాతదే చెప్తు"
+    ],
+    "@opening-line": [
+      "modata em chepp",
+      "hello",
+      "మొదట ఏం చెప్ప",
+      "హలో",
+      "మొదటి మాట",
+      "call ettagane"
+    ],
+    "@call-notices": [
+      "ai ani",
+      "record avutundi ani",
+      "AI అని",
+      "రికార్డ్ అవుతుందని",
+      "ఏఐ అని"
+    ],
+    "@hand-over-to-a-person": [
+      "manishi tho",
+      "naaku connect",
+      "నాకు కనెక్ట్",
+      "మనిషితో",
+      "కలపట్లేదు",
+      "naaku transfer"
+    ],
+    "@what-an-agent-can-do-on-a-call": [
+      "appointment book",
+      "call lo ne",
+      "అపాయింట్‌మెంట్",
+      "అపాయింట్మెంట్ బుక్",
+      "కాల్ లోనే",
+      "payment link",
+      "పేమెంట్ లింక్"
+    ],
+    "@pause-an-agent": [
+      "agent ni aapali",
+      "konchem sepu aapali",
+      "ఏజెంట్ ని ఆప",
+      "ఏజెంట్ ఆఫ్",
+      "కొంచెం సేపు ఆప",
+      "kasepu",
+      "agent ni off",
+      "ni ela aapali",
+      "shop close",
+      "ఏఐ ని ఆప"
+    ],
+    "@agent-not-answering": [
+      "phone ettatledu",
+      "call ettatledu",
+      "lift cheyatledu",
+      "ఎత్తట్లేదు",
+      "ఎత్తడం లేదు",
+      "లిఫ్ట్ చేయట్లేదు",
+      "ఆన్సర్ చేయట్లేదు",
+      "raavatledu calls"
+    ],
+    "@ai-model": [
+      "ai model",
+      "AI మోడల్",
+      "మోడల్"
+    ],
+    "@add-facts": [
+      "nerpinchali",
+      "nerpali",
+      "rates cheppali",
+      "నేర్పించ",
+      "నేర్పాలి",
+      "ధరలు చెప్ప"
+    ],
+    "@add-files-and-links": [
+      "pdf",
+      "file pettali",
+      "website link",
+      "పిడిఎఫ్",
+      "ఫైల్",
+      "వెబ్‌సైట్",
+      "menu card",
+      "మెనూ కార్డ్"
+    ],
+    "@questions-it-could-not-answer": [
+      "teliyadu ani",
+      "jawabu ivvani",
+      "తెలియదు అని",
+      "సమాధానం ఇవ్వ",
+      "జవాబు తెలియ",
+      "teliyani prashnalu",
+      "తెలియని ప్రశ్న",
+      "ఏవి అడిగారో",
+      "జవాబు చెప్పలేక"
+    ],
+    "@wrong-answers": [
+      "thappu chepp",
+      "tappu chepp",
+      "తప్పు చెప్ప",
+      "తప్పుగా చెప్ప",
+      "తప్పు సమాధానం",
+      "తప్పు రేటు",
+      "లేని సర్వీస్",
+      "leni service",
+      "ledani",
+      "లేనిది ఉందని"
+    ],
+    "@business-details": [
+      "shop timing",
+      "address marchali",
+      "అడ్రస్",
+      "షాప్ టైమింగ్",
+      "selavu"
+    ],
+    "@say-names-right": [
+      "peru thappu",
+      "peru sariga",
+      "పేరు తప్పు",
+      "పేరు సరిగా",
+      "పలకట్లేదు"
+    ],
+    "@set-up-an-inbound-line": [
+      "vachina calls ki",
+      "calls ki answer",
+      "incoming",
+      "వచ్చే కాల్స్",
+      "ఇన్‌కమింగ్",
+      "ఇన్‌బౌండ్",
+      "inbound",
+      "ఎత్తేలా",
+      "ettela",
+      "ఫోన్ చేస్తే"
+    ],
+    "@inbound-line-not-live": [
+      "line live",
+      "లైన్ లైవ్",
+      "ready kaaledu",
+      "రెడీ కాలేదు",
+      "యాక్టివ్ కాలేదు",
+      "active kaaledu",
+      "draft ani",
+      "inka start avvaledu",
+      "number teesukunna",
+      "నంబర్ తీసుకున్నా"
+    ],
+    "@practice-calls": [
+      "practice call",
+      "ప్రాక్టీస్"
+    ],
+    "@call-handling": [
+      "cut avutundi",
+      "madhyalo",
+      "entha sepu",
+      "కట్ అవుతుంది",
+      "మధ్యలో",
+      "ఎంతసేపు",
+      "ఎంత సేపు",
+      "కట్ చేస్తుంది",
+      "cut chestundi"
+    ],
+    "@create-a-campaign": [
+      "campaign ela tayaru",
+      "kotha campaign",
+      "andariki call",
+      "కొత్త క్యాంపెయిన్",
+      "అందరికీ కాల్",
+      "అందరికీ ఒకేసారి"
+    ],
+    "@people-list-format": [
+      "excel ela undali",
+      "ఎక్సెల్ ఎలా",
+      "ఏ ఫార్మాట్",
+      "e format"
+    ],
+    "@add-people-to-a-campaign": [
+      "numbers add",
+      "list upload",
+      "list ekkinchali",
+      "నంబర్లు యాడ్",
+      "లిస్ట్ అప్",
+      "నంబర్లు ఎక్కించ",
+      "లిస్ట్ పెట్ట",
+      "inka konni numbers",
+      "ఇంకొన్ని నంబర్లు",
+      "ఇంకా కొన్ని నంబర్లు",
+      "numbers ela kalapali"
+    ],
+    "@why-people-are-left-out": [
+      "skip ayyay",
+      "skip aina",
+      "konni numbers",
+      "కొన్ని నంబర్లు",
+      "స్కిప్",
+      "తగ్గిపోయ"
+    ],
+    "@consent-for-a-list": [
+      "permission",
+      "anumathi",
+      "పర్మిషన్",
+      "అనుమతి",
+      "చేయమన్నారు అని"
+    ],
+    "@campaign-script": [
+      "em matladali",
+      "campaign script",
+      "ఏం మాట్లాడాలి",
+      "స్క్రిప్ట్",
+      "ఏం మాట్లాడాలో",
+      "ఎలా రాయాలి",
+      "em matladalo"
+    ],
+    "@campaign-test-call": [
+      "campaign test",
+      "mundu naaku call",
+      "ముందు నాకు కాల్",
+      "టెస్ట్ కాల్",
+      "trial call",
+      "ట్రయల్ కాల్"
+    ],
+    "@start-a-campaign": [
+      "campaign start",
+      "క్యాంపెయిన్ స్టార్ట్",
+      "క్యాంపెయిన్ మొదలు"
+    ],
+    "@campaign-will-not-start": [
+      "start avvatledu",
+      "start avvadam ledu",
+      "స్టార్ట్ అవ్వట్లేదు",
+      "మొదలవ్వట్లేదు",
+      "లాంచ్ అవ్వట్లేదు",
+      "ఎర్రర్",
+      "error vastundi"
+    ],
+    "@how-tries-and-retries-work": [
+      "ettakapothe",
+      "enni sarlu",
+      "ఎత్తకపోతే",
+      "ఎన్ని సార్లు",
+      "ఎన్నిసార్లు"
+    ],
+    "@after-everyone-is-called-once": [
+      "andariki okasari",
+      "అందరికీ ఒకసారి",
+      "ఒకసారి అయ్యాక",
+      "okasari ayyaka",
+      "list motham aipo",
+      "list ayipoyaka",
+      "లిస్ట్ అయిపో",
+      "లిస్ట్ మొత్తం అయి",
+      "అందరికీ కాల్ అయ్యా",
+      "అయిపోయాక",
+      "aipoyaka"
+    ],
+    "@pause-a-campaign": [
+      "campaign aapali",
+      "campaign ni aapali",
+      "క్యాంపెయిన్ ఆప",
+      "క్యాంపెయిన్ ని ఆప",
+      "క్యాంపెయిన్ కాసేపు",
+      "campaign kasepu"
+    ],
+    "@why-a-campaign-paused": [
+      "campaign aagipoyindi",
+      "daanantata ade",
+      "క్యాంపెయిన్ ఆగిపో",
+      "దానంతట అదే ఆగ"
+    ],
+    "@campaign-is-not-calling": [
+      "calls vellatledu",
+      "okkariki kuda",
+      "కాల్స్ వెళ్ళట్లేదు",
+      "కాల్స్ పోవట్లేదు",
+      "ఒక్క కాల్ కూడా",
+      "ఒక్కరికి కూడా",
+      "okka call kuda",
+      "call kuda vella"
+    ],
+    "@campaign-results": [
+      "enta mandi",
+      "entha mandi",
+      "yes annaru",
+      "ఎంతమంది",
+      "ఎంత మంది",
+      "ఎవరెవరు"
+    ],
+    "@change-a-running-campaign": [
+      "nadustunna campaign",
+      "నడుస్తున్న క్యాంపెయిన్",
+      "running lo",
+      "nadusthund",
+      "nadustund",
+      "నడుస్తుండగా",
+      "మధ్యలో మార్చ"
+    ],
+    "@make-a-call": [
+      "okkariki",
+      "okka number ki",
+      "ఒక్కరికి",
+      "ఒక్క నంబర్",
+      "ఒకరికి కాల్"
+    ],
+    "@why-was-someone-not-called": [
+      "ki enduku vellaledu",
+      "ఎందుకు వెళ్ళలేదు",
+      "ఒకాయనకి"
+    ],
+    "@complaints": [
+      "complaint",
+      "fir yadu",
+      "కంప్లైంట్",
+      "ఫిర్యాదు"
+    ],
+    "@find-a-lead": [
+      "lead vethak",
+      "customer vethak",
+      "లీడ్ వెతక",
+      "కస్టమర్ ని వెతక",
+      "కస్టమర్ నంబర్ ఎక్కడ"
+    ],
+    "@add-a-lead": [
+      "customer ni add",
+      "kotha customer",
+      "కొత్త కస్టమర్",
+      "కస్టమర్ ని యాడ్"
+    ],
+    "@lead-stages": [
+      "interested ki",
+      "స్టేటస్",
+      "ఇంట్రెస్టెడ్",
+      "స్టేజ్"
+    ],
+    "@assign-a-lead": [
+      "staff ki ivvali",
+      "appagin",
+      "స్టాఫ్ కి ఇవ్వ",
+      "అప్పగించ",
+      "స్టాఫ్ కి అప్ప"
+    ],
+    "@export-leads": [
+      "download",
+      "excel lo",
+      "డౌన్‌లోడ్",
+      "డౌన్లోడ్",
+      "ఎక్సెల్ లో"
+    ],
+    "@call-a-lead": [
+      "ee lead ki call",
+      "ఈ లీడ్ కి కాల్",
+      "ఈ కస్టమర్ కి కాల్",
+      "lead page",
+      "లీడ్ పేజీ"
+    ],
+    "@follow-ups": [
+      "follow up",
+      "gurthu cheyali",
+      "ఫాలోఅప్",
+      "ఫాలో అప్",
+      "గుర్తు చేయ"
+    ],
+    "@connect-a-lead-source": [
+      "facebook leads",
+      "website form",
+      "indiamart",
+      "ఫేస్‌బుక్",
+      "ఫేస్బుక్",
+      "వెబ్‌సైట్ ఫామ్",
+      "ఇండియామార్ట్"
+    ],
+    "@new-lead-calling": [
+      "kotha lead ki",
+      "కొత్త లీడ్ కి",
+      "కొత్త లీడ్స్ కి",
+      "raagane",
+      "ventane call",
+      "రాగానే",
+      "వెంటనే కాల్"
+    ],
+    "@leads-on-hold": [
+      "hold lo",
+      "హోల్డ్ లో",
+      "వెయిటింగ్ లో"
+    ],
+    "@listen-to-a-call": [
+      "recording",
+      "call vinali",
+      "రికార్డింగ్",
+      "కాల్ వినా",
+      "వినాలంటే"
+    ],
+    "@no-recording": [
+      "recording ledu",
+      "recording raaledu",
+      "రికార్డింగ్ లేదు",
+      "రికార్డింగ్ కనిపించ",
+      "రికార్డింగ్ రా"
+    ],
+    "@needs-attention": [
+      "ivala em cheyali",
+      "ఈరోజు ఏం",
+      "ఇవాళ ఏం",
+      "eeroju em",
+      "చూడాల్సినవి",
+      "chudalsinavi",
+      "అర్జెంట్"
+    ],
+    "@connect-an-app": [
+      "calendar",
+      "క్యాలెండర్",
+      "యాప్ కనెక్ట్",
+      "razorpay"
+    ],
+    "@google-sheet": [
+      "google sheet",
+      "గూగుల్ షీట్",
+      "షీట్"
+    ],
+    "@send-to-my-crm": [
+      "crm",
+      "zoho",
+      "సీఆర్ఎం",
+      "జోహో"
+    ],
+    "@whatsapp": [
+      "whatsapp connect",
+      "వాట్సాప్ కనెక్ట్",
+      "వాట్సాప్",
+      "whatsapp message ela"
+    ],
+    "@delivery-failed": [
+      "sheet lo raatledu",
+      "sheet ki raa",
+      "షీట్ లో రా",
+      "షీట్ కి రా",
+      "data vellatledu",
+      "ఆగిపోయిన డేటా"
+    ],
+    "@developers": [
+      "api",
+      "developer",
+      "డెవలపర్"
+    ],
+    "@messaging-consent": [
+      "message ki permission",
+      "మెసేజ్ పర్మిషన్",
+      "message ki oppu",
+      "మెసేజ్ కి ఒప్పు"
+    ],
+    "@data-requests": [
+      "data delete",
+      "naa data teeseyandi",
+      "డేటా డిలీట్",
+      "డేటా తీసేయ",
+      "సమాచారం తీసేయ",
+      "vivaralu motham",
+      "vivaralu teese",
+      "వివరాలు మొత్తం",
+      "వివరాలు తీసే",
+      "నా గురించి ఏం"
+    ],
+    "@privacy-notice": [
+      "privacy",
+      "ప్రైవసీ"
+    ],
+    "@if-data-leaks": [
+      "hack",
+      "leak",
+      "హ్యాక్",
+      "లీక్"
+    ],
+    "@undo-what-pip-did": [
+      "pip chesina",
+      "pip maarchi",
+      "పిప్ చేసిన",
+      "పిప్ మార్చ"
+    ],
+    "@pip-routines": [
+      "roju pip",
+      "prati roju",
+      "ప్రతి రోజు",
+      "ప్రతిరోజూ",
+      "రోజూ",
+      "prathi vaaram",
+      "somavaram",
+      "ప్రతి వారం",
+      "సోమవారం"
+    ],
+    "@turn-pip-on": [
+      "pip on",
+      "pip off",
+      "పిప్ ఆన్",
+      "పిప్ ఆఫ్"
+    ]
+  },
+  "hi": {
+    "add": [
+      "jode",
+      "jodna",
+      "jodu",
+      "daalna",
+      "जोड़",
+      "जोड़ना",
+      "ऐड",
+      "एड"
+    ],
+    "start": [
+      "shuru",
+      "chalu",
+      "chalana",
+      "chalaye",
+      "शुरू",
+      "चालू",
+      "स्टार्ट",
+      "लॉन्च",
+      "चलाना"
+    ],
+    "get started first": [
+      "sabse pehle",
+      "pehle kya",
+      "naya hu",
+      "सबसे पहले",
+      "पहले क्या",
+      "शुरुआत"
+    ],
+    "stop": [
+      "band",
+      "rokna",
+      "roku",
+      "roke",
+      "ruk gaya",
+      "ruk gayi",
+      "बंद",
+      "रोक",
+      "रुक",
+      "स्टॉप"
+    ],
+    "pause": [
+      "ruk gaya",
+      "ruk gayi",
+      "रुक गया",
+      "रुक गई",
+      "पॉज",
+      "पॉज़"
+    ],
+    "delete remove": [
+      "hatana",
+      "hataye",
+      "hatao",
+      "nikalna",
+      "mitana",
+      "हटा",
+      "हटाना",
+      "निकाल",
+      "मिटा",
+      "डिलीट"
+    ],
+    "change": [
+      "badalna",
+      "badle",
+      "badlu",
+      "badlo",
+      "बदल",
+      "बदलना",
+      "बदलें",
+      "चेंज"
+    ],
+    "call": [
+      "phone karna",
+      "phone lagana",
+      "phone lage",
+      "kol",
+      "कॉल",
+      "काल",
+      "फोन",
+      "फ़ोन"
+    ],
+    "campaign": [
+      "kampain",
+      "campain",
+      "abhiyan",
+      "कैंपेन",
+      "कैम्पेन",
+      "अभियान"
+    ],
+    "agent": [
+      "ejent",
+      "एजेंट",
+      "एजेन्ट",
+      "बॉट",
+      "रोबोट"
+    ],
+    "lead": [
+      "lid",
+      "लीड",
+      "लीड्स",
+      "पूछताछ",
+      "poochtach"
+    ],
+    "customer person": [
+      "grahak",
+      "customar",
+      "aadmi",
+      "ग्राहक",
+      "कस्टमर",
+      "आदमी",
+      "व्यक्ति"
+    ],
+    "people": [
+      "log",
+      "logo",
+      "logon",
+      "लोग",
+      "लोगों",
+      "सबको",
+      "sabko"
+    ],
+    "one person": [
+      "ek aadmi",
+      "ek insaan",
+      "sirf ek",
+      "ek hi bande",
+      "एक आदमी",
+      "सिर्फ एक",
+      "एक ही",
+      "एक ग्राहक"
+    ],
+    "credit": [
+      "paisa",
+      "paise",
+      "rupay",
+      "पैसा",
+      "पैसे",
+      "बैलेंस",
+      "क्रेडिट",
+      "बैलन्स"
+    ],
+    "add credit": [
+      "paisa dale",
+      "paise dale",
+      "paise daalna",
+      "रिचार्ज",
+      "रीचार्ज",
+      "पैसे डाल",
+      "पैसा डाल",
+      "यूपीआई"
+    ],
+    "pay payment": [
+      "bhugtan",
+      "chukana",
+      "पेमेंट",
+      "भुगतान",
+      "चुकाना"
+    ],
+    "credit runs out": [
+      "khatam",
+      "खत्म",
+      "ख़त्म",
+      "समाप्त"
+    ],
+    "cost price": [
+      "kitna paisa",
+      "kitna katega",
+      "kharcha",
+      "kharch",
+      "daam",
+      "kitne ka",
+      "खर्च",
+      "खर्चा",
+      "दाम",
+      "कीमत",
+      "चार्ज",
+      "कटेगा",
+      "महंगा"
+    ],
+    "bill receipt": [
+      "raseed",
+      "rasid",
+      "रसीद",
+      "बिल",
+      "इनवॉइस",
+      "इनवॉयस"
+    ],
+    "why": [
+      "kyu",
+      "kyon",
+      "kyun",
+      "क्यों",
+      "क्यूं",
+      "क्यूँ",
+      "वजह"
+    ],
+    "how": [
+      "kaise",
+      "kese",
+      "kaisay",
+      "कैसे"
+    ],
+    "where": [
+      "kaha",
+      "kahan",
+      "kidhar",
+      "कहां",
+      "कहाँ",
+      "किधर"
+    ],
+    "when": [
+      "kab",
+      "कब"
+    ],
+    "how many": [
+      "kitne",
+      "kitni",
+      "कितने",
+      "कितनी"
+    ],
+    "not": [
+      "nahi",
+      "nahin",
+      "nhi",
+      "नहीं",
+      "नही"
+    ],
+    "not calling": [
+      "phone nahi laga",
+      "call nahi ja",
+      "nahi laga raha",
+      "कॉल नहीं जा",
+      "फोन नहीं जा",
+      "फोन नहीं लग"
+    ],
+    "not answering": [
+      "utha nahi raha",
+      "nahi utha raha",
+      "jawab nahi",
+      "uthata nahi",
+      "नहीं उठा रहा",
+      "जवाब नहीं",
+      "उठाता नहीं"
+    ],
+    "unanswered missed": [
+      "nahi uthaya",
+      "phone nahi uthaya",
+      "नहीं उठाया",
+      "मिस्ड",
+      "छूटी",
+      "chhuti",
+      "miss hui"
+    ],
+    "again": [
+      "dobara",
+      "phir se",
+      "fir se",
+      "wapas",
+      "दोबारा",
+      "फिर से",
+      "दुबारा"
+    ],
+    "number": [
+      "nambar",
+      "नंबर",
+      "नम्बर"
+    ],
+    "own number": [
+      "purana number",
+      "apna number",
+      "apne mobile",
+      "mera number",
+      "पुराना नंबर",
+      "अपना नंबर",
+      "मेरा नंबर",
+      "लैंडलाइन"
+    ],
+    "phone number": [
+      "naya number",
+      "नया नंबर",
+      "नंबर खरीद",
+      "number kharid",
+      "number lena"
+    ],
+    "forwarding": [
+      "forward nahi",
+      "divert",
+      "फॉरवर्ड",
+      "डायवर्ट"
+    ],
+    "teammate team staff": [
+      "karmchari",
+      "naukar",
+      "ladka",
+      "ladki",
+      "kaam karne wala",
+      "कर्मचारी",
+      "स्टाफ",
+      "टीम",
+      "लड़का",
+      "लड़की"
+    ],
+    "remove teammate": [
+      "chhod gaya",
+      "chod gaya",
+      "kaam chhod",
+      "छोड़ गया",
+      "छोड़ दिया",
+      "नौकरी छोड़"
+    ],
+    "wrong": [
+      "galat",
+      "galti",
+      "गलत",
+      "गलती",
+      "ग़लत"
+    ],
+    "fix": [
+      "theek",
+      "thik",
+      "sahi kare",
+      "sudhare",
+      "ठीक",
+      "सही कर",
+      "सुधार"
+    ],
+    "teach fact": [
+      "sikhaye",
+      "sikhana",
+      "sikhau",
+      "pata nahi",
+      "सिखा",
+      "सिखाना",
+      "पता नहीं",
+      "मालूम नहीं"
+    ],
+    "file": [
+      "kagaz",
+      "फाइल",
+      "फ़ाइल",
+      "फोटो",
+      "पीडीएफ",
+      "अपलोड",
+      "ब्रोशर",
+      "दस्तावेज"
+    ],
+    "web page link": [
+      "वेबसाइट",
+      "लिंक"
+    ],
+    "says": [
+      "bolta",
+      "bolti",
+      "bole",
+      "bolna",
+      "bolwana",
+      "kehta",
+      "बोल",
+      "बोलता",
+      "कहता",
+      "कहना"
+    ],
+    "script": [
+      "स्क्रिप्ट",
+      "baatein",
+      "बातें"
+    ],
+    "greeting first": [
+      "namaste",
+      "pehli baat",
+      "shuruaati",
+      "नमस्ते",
+      "पहली बात",
+      "ग्रीटिंग",
+      "पहली लाइन"
+    ],
+    "voice": [
+      "awaz",
+      "awaaz",
+      "aawaz",
+      "आवाज",
+      "आवाज़",
+      "वॉइस"
+    ],
+    "language": [
+      "bhasha",
+      "भाषा",
+      "हिंदी में",
+      "hindi me",
+      "hindi mein"
+    ],
+    "name": [
+      "naam",
+      "नाम"
+    ],
+    "say name": [
+      "naam galat",
+      "uchcharan",
+      "naam theek",
+      "उच्चारण",
+      "नाम गलत",
+      "नाम अजीब"
+    ],
+    "person hand over": [
+      "asli aadmi",
+      "insaan se",
+      "mujhse baat",
+      "असली आदमी",
+      "इंसान",
+      "ट्रांसफर",
+      "मुझसे बात"
+    ],
+    "remember": [
+      "yaad",
+      "pehchan",
+      "याद",
+      "पहचान"
+    ],
+    "caller": [
+      "phone karne wale",
+      "फोन करने वाले",
+      "कॉलर"
+    ],
+    "recorded recording": [
+      "रिकॉर्ड",
+      "रिकॉर्डिंग",
+      "रिकार्डिंग"
+    ],
+    "listen": [
+      "sunna",
+      "sunu",
+      "sune",
+      "sunai",
+      "सुन",
+      "सुनना",
+      "सुनूं"
+    ],
+    "read": [
+      "padhna",
+      "padhe",
+      "padhu",
+      "पढ़",
+      "पढ़ना"
+    ],
+    "see": [
+      "dekhna",
+      "dekhe",
+      "dekhu",
+      "dikhta",
+      "dikh",
+      "देख",
+      "देखें",
+      "दिख"
+    ],
+    "find": [
+      "dhundhna",
+      "dhunde",
+      "dhundu",
+      "khojna",
+      "ढूंढ",
+      "ढूँढ",
+      "खोज",
+      "मिल नहीं"
+    ],
+    "send": [
+      "bhejna",
+      "bheje",
+      "bheju",
+      "भेज",
+      "भेजना"
+    ],
+    "did not reach sheet crm": [
+      "nahi pahucha",
+      "bhejna fail",
+      "नहीं पहुंचा",
+      "नहीं पहुँचा"
+    ],
+    "hours": [
+      "samay",
+      "shaam",
+      "subah",
+      "raat",
+      "itwar",
+      "ravivar",
+      "समय",
+      "टाइम",
+      "टाइमिंग",
+      "शाम",
+      "सुबह",
+      "रात",
+      "रविवार",
+      "इतवार"
+    ],
+    "holiday": [
+      "chhutti",
+      "chutti",
+      "छुट्टी"
+    ],
+    "tries retries": [
+      "kitni baar",
+      "baar baar",
+      "कितनी बार",
+      "बार बार"
+    ],
+    "list": [
+      "suchi",
+      "लिस्ट",
+      "सूची",
+      "एक्सेल",
+      "कॉन्टैक्ट"
+    ],
+    "left out": [
+      "chhoot gaye",
+      "kam log",
+      "छूट गए",
+      "कम लोग",
+      "छोड़ दिए"
+    ],
+    "consent agreed": [
+      "ijazat",
+      "permission",
+      "saboot",
+      "manzuri",
+      "अनुमति",
+      "इजाजत",
+      "सबूत",
+      "मंजूरी",
+      "सहमति"
+    ],
+    "do not call": [
+      "phone mat karna",
+      "call mat",
+      "mat karna",
+      "मत करना",
+      "मत करो",
+      "कॉल न कर",
+      "फोन न कर"
+    ],
+    "stop answering number": [
+      "ब्लॉक",
+      "pareshan",
+      "परेशान"
+    ],
+    "spam": [
+      "स्पैम",
+      "फ्रॉड"
+    ],
+    "results": [
+      "nateeja",
+      "natija",
+      "haan bola",
+      "नतीजा",
+      "नतीजे",
+      "हां बोला",
+      "हाँ बोला",
+      "रिपोर्ट",
+      "रिजल्ट"
+    ],
+    "how doing": [
+      "kaisa chal raha",
+      "kaisa kaam",
+      "कैसा चल रहा",
+      "कैसा काम"
+    ],
+    "better": [
+      "behtar",
+      "accha banaye",
+      "sudhar",
+      "बेहतर",
+      "सुझाव",
+      "sujhav"
+    ],
+    "stage": [
+      "pakka",
+      "स्टेटस",
+      "स्टेज",
+      "पक्का"
+    ],
+    "assign teammate lead": [
+      "sambhalne",
+      "saunpna",
+      "संभाल",
+      "सौंप"
+    ],
+    "download export": [
+      "डाउनलोड",
+      "एक्सपोर्ट"
+    ],
+    "note": [
+      "likhna",
+      "likhe",
+      "likhta",
+      "jankari",
+      "लिख",
+      "जानकारी",
+      "डिटेल",
+      "नोट"
+    ],
+    "call-back": [
+      "baad me phone",
+      "baad me call",
+      "shaam ko phone karo",
+      "kal phone",
+      "बाद में फोन",
+      "बाद में कॉल",
+      "कॉल बैक",
+      "कॉलबैक"
+    ],
+    "follow-up": [
+      "yaad dilana",
+      "yaad dilane",
+      "याद दिला",
+      "फॉलोअप",
+      "फॉलो अप",
+      "दिन बाद"
+    ],
+    "bookings": [
+      "अपॉइंटमेंट",
+      "अपॉइन्टमेंट",
+      "बुकिंग",
+      "बुक"
+    ],
+    "whatsapp": [
+      "व्हाट्सएप",
+      "व्हाट्सऐप",
+      "वॉट्सऐप",
+      "वाट्सएप"
+    ],
+    "message": [
+      "sandesh",
+      "मैसेज",
+      "संदेश"
+    ],
+    "connect app": [
+      "jodna",
+      "jode",
+      "कनेक्ट",
+      "जोड़ें",
+      "कैलेंडर"
+    ],
+    "alerts": [
+      "सूचना",
+      "नोटिफिकेशन",
+      "अलर्ट",
+      "suchna"
+    ],
+    "password sign-in": [
+      "पासवर्ड",
+      "लॉगिन",
+      "ओटीपी"
+    ],
+    "account": [
+      "khata",
+      "खाता",
+      "अकाउंट"
+    ],
+    "close account": [
+      "khata band",
+      "account band",
+      "खाता बंद",
+      "अकाउंट बंद"
+    ],
+    "verify business papers": [
+      "satyapan",
+      "सत्यापन",
+      "वेरिफाई",
+      "वेरिफिकेशन",
+      "आधार",
+      "पैन",
+      "कागज",
+      "दस्तावेज़",
+      "जमा"
+    ],
+    "business": [
+      "dukan",
+      "dhandha",
+      "vyapar",
+      "karobar",
+      "दुकान",
+      "धंधा",
+      "व्यापार",
+      "कारोबार",
+      "बिजनेस",
+      "कंपनी"
+    ],
+    "address": [
+      "pata aur",
+      "ka pata",
+      "पता बदल",
+      "एड्रेस",
+      "का पता"
+    ],
+    "hours address business details": [
+      "khulne",
+      "khulne ka time",
+      "खुलने",
+      "टाइमिंग"
+    ],
+    "free trial": [
+      "muft",
+      "मुफ्त",
+      "फ्री",
+      "ट्रायल"
+    ],
+    "month limit": [
+      "mahine",
+      "महीने",
+      "लिमिट",
+      "सीमा",
+      "seema"
+    ],
+    "last expire": [
+      "kitne din",
+      "kab tak",
+      "कितने दिन",
+      "कब तक",
+      "एक्सपायर"
+    ],
+    "at once same time": [
+      "ek saath",
+      "ek sath",
+      "एक साथ"
+    ],
+    "undo": [
+      "wapas lana",
+      "वापस ला",
+      "पहले जैसा",
+      "pehle jaisa"
+    ],
+    "data leaks": [
+      "chori",
+      "हैक",
+      "लीक",
+      "चोरी"
+    ],
+    "data": [
+      "डेटा",
+      "डाटा"
+    ],
+    "help support": [
+      "madad",
+      "sahayata",
+      "मदद",
+      "सहायता",
+      "सपोर्ट"
+    ],
+    "complains complaint": [
+      "shikayat",
+      "शिकायत"
+    ],
+    "model": [
+      "dimag",
+      "दिमाग",
+      "मॉडल"
+    ],
+    "make create": [
+      "banana",
+      "banaye",
+      "banau",
+      "बना",
+      "बनाना",
+      "बनाएं"
+    ],
+    "test": [
+      "jaanch",
+      "try karna",
+      "टेस्ट",
+      "जांच",
+      "ट्राई"
+    ],
+    "pip": [
+      "पिप"
+    ],
+    "copy": [
+      "jaisa hi",
+      "waisa hi",
+      "जैसा ही",
+      "वैसा ही",
+      "कॉपी"
+    ],
+    "waiting hold": [
+      "intezar",
+      "atka",
+      "इंतजार",
+      "अटका",
+      "होल्ड"
+    ],
+    "spent": [
+      "kahan gaya",
+      "kaha gaya",
+      "itni jaldi",
+      "कहां गए",
+      "कहाँ गए",
+      "इतनी जल्दी"
+    ],
+    "quiet silence": [
+      "chup",
+      "चुप",
+      "खामोश"
+    ],
+    "api key developer": [
+      "सॉफ्टवेयर वाले",
+      "डेवलपर"
+    ],
+    "@start-here": [
+      "sabse pehle",
+      "pehle kya",
+      "naya account",
+      "सबसे पहले",
+      "पहले क्या",
+      "नया अकाउंट"
+    ],
+    "@what-staff-can-do": [
+      "staff ko kya",
+      "staff kya",
+      "कर्मचारी क्या",
+      "स्टाफ क्या",
+      "staff se chhupana"
+    ],
+    "@create-an-agent": [
+      "naya bot",
+      "naya agent",
+      "dusra bot",
+      "dusra agent",
+      "ek aur bot",
+      "नया बॉट",
+      "नया एजेंट",
+      "दूसरा एजेंट",
+      "एक और बॉट"
+    ],
+    "@test-an-agent": [
+      "live karne se pehle",
+      "khud baat",
+      "pehle sunna",
+      "khud sunna",
+      "लाइव करने से पहले",
+      "खुद बात",
+      "पहले सुन",
+      "try karke"
+    ],
+    "@hand-over-to-a-person": [
+      "asli aadmi",
+      "insaan se",
+      "असली आदमी",
+      "इंसान से",
+      "mujhse baat karwa",
+      "मुझसे बात"
+    ],
+    "@caller-memory": [
+      "pehle baat",
+      "purana grahak",
+      "पुराना ग्राहक",
+      "पहले बात"
+    ],
+    "@campaign-days-and-hours": [
+      "shaam ko",
+      "subah",
+      "raat ko",
+      "itwar",
+      "sunday",
+      "कितने बजे",
+      "kitne baje",
+      "रविवार",
+      "शाम को",
+      "रात को",
+      "सुबह"
+    ],
+    "@how-tries-and-retries-work": [
+      "kitni baar",
+      "कितनी बार",
+      "nahi uthaya use dobara",
+      "नहीं उठाया उसे दोबारा",
+      "nahi uthaye to"
+    ],
+    "@do-not-call": [
+      "phone mat",
+      "call mat",
+      "mat karna",
+      "kabhi phone",
+      "फोन मत",
+      "कॉल मत",
+      "कभी फोन",
+      "कभी कॉल"
+    ],
+    "@campaign-script": [
+      "kya bolna hai",
+      "क्या बोलना",
+      "क्या बोले",
+      "kya bole"
+    ],
+    "@why-was-someone-not-called": [
+      "ko call kyu nahi",
+      "ko phone kyu nahi",
+      "को कॉल क्यों नहीं",
+      "को फोन क्यों नहीं",
+      "baaki sab",
+      "बाकी सब"
+    ],
+    "@call-backs": [
+      "phone karo",
+      "ko phone karna",
+      "kal call karna",
+      "bola phone",
+      "फोन करो",
+      "कल फोन",
+      "बाद में फोन"
+    ],
+    "@follow-ups": [
+      "din baad",
+      "yaad dilana",
+      "दिन बाद",
+      "याद दिला"
+    ],
+    "@find-a-call": [
+      "pichhle hafte",
+      "kal ki call",
+      "purani call",
+      "baatcheet",
+      "पिछले हफ्ते",
+      "पुरानी कॉल",
+      "बातचीत"
+    ],
+    "@improve": [
+      "behtar",
+      "बेहतर",
+      "din ba din"
+    ],
+    "@what-pip-can-do": [
+      "pip se kya",
+      "पिप से",
+      "पिप क्या",
+      "pip kya",
+      "pip mere liye",
+      "kya kya kaam",
+      "क्या क्या काम",
+      "क्या-क्या काम"
+    ],
+    "@what-is-noted": [
+      "kya likhta",
+      "kya poochhe",
+      "kya puche",
+      "क्या पूछे",
+      "डिटेल लिख",
+      "जानकारी लिख"
+    ],
+    "@where-credit-went": [
+      "itni jaldi",
+      "kaha gaye",
+      "kahan gaye",
+      "kaha gaya",
+      "इतनी जल्दी",
+      "कहां गए",
+      "कहाँ गए",
+      "कहां गया",
+      "kat gaye",
+      "पैसे क्यों कट",
+      "कट गए"
+    ],
+    "@get-help": [
+      "aapse baat",
+      "customer care",
+      "aapki company",
+      "कस्टमर केयर",
+      "आपसे बात",
+      "आपकी कंपनी",
+      "aapki team",
+      "आपकी टीम"
+    ],
+    "@free-trial": [
+      "trial",
+      "free me",
+      "ट्रायल",
+      "फ्री में",
+      "मुफ्त में"
+    ],
+    "@verify-your-business": [
+      "documents",
+      "kaunse kagaz",
+      "kyc",
+      "कौन से कागज",
+      "आधार",
+      "पैन",
+      "वेरिफाई",
+      "वेरिफिकेशन",
+      "reject",
+      "रिजेक्ट"
+    ],
+    "@no-cold-calls-pledge": [
+      "kharidi hui list",
+      "खरीदी हुई लिस्ट",
+      "खरीदे हुए नंबर",
+      "pledge"
+    ],
+    "@agreements": [
+      "agreement",
+      "एग्रीमेंट",
+      "शर्तें",
+      "sharte",
+      "contract",
+      "कॉन्ट्रैक्ट"
+    ],
+    "@add-credit": [
+      "paisa kaise",
+      "paise kaise",
+      "recharge",
+      "रिचार्ज",
+      "पैसे कैसे डाल",
+      "यूपीआई"
+    ],
+    "@what-a-call-costs": [
+      "ek minute",
+      "call ka kitna",
+      "एक मिनट",
+      "कॉल का कितना",
+      "कितना पैसा कट"
+    ],
+    "@out-of-credit": [
+      "paise khatam",
+      "balance khatam",
+      "पैसे खत्म हो",
+      "बैलेंस खत्म",
+      "पैसा खत्म",
+      "बैलेंस ज़ीरो"
+    ],
+    "@low-credit-alert": [
+      "paise kam",
+      "balance kam",
+      "पैसे कम",
+      "बैलेंस कम",
+      "khatam hone se pehle",
+      "खत्म होने से पहले"
+    ],
+    "@spending-limit": [
+      "isse zyada kharch",
+      "limit",
+      "लिमिट",
+      "ज्यादा खर्च"
+    ],
+    "@auto-recharge": [
+      "apne aap recharge",
+      "automatic",
+      "ऑटो",
+      "अपने आप रिचार्ज",
+      "ऑटोमैटिक"
+    ],
+    "@bills-and-receipts": [
+      "bill",
+      "invoice",
+      "रसीद",
+      "बिल",
+      "जीएसटी",
+      "इनवॉइस"
+    ],
+    "@when-credit-expires": [
+      "kitne din tak",
+      "expire",
+      "कितने दिन तक",
+      "एक्सपायर",
+      "कब तक चल"
+    ],
+    "@ai-usage": [
+      "ai help",
+      "ai usage",
+      "एआई हेल्प",
+      "assistant ka",
+      "पिप का खर्च",
+      "पिप के पैसे"
+    ],
+    "@get-a-phone-number": [
+      "naya number",
+      "number chahiye",
+      "नया नंबर",
+      "नंबर चाहिए",
+      "नंबर कैसे ले",
+      "नंबर कैसे मिले",
+      "एक और फोन नंबर",
+      "ek aur number",
+      "dusri branch",
+      "दूसरी ब्रांच"
+    ],
+    "@use-my-own-number": [
+      "purana number",
+      "apna number",
+      "mera hi number",
+      "पुराना नंबर",
+      "अपना नंबर",
+      "मेरा ही नंबर",
+      "अपने पुराने नंबर",
+      "number hi use",
+      "purana dukan",
+      "पुराने नंबर"
+    ],
+    "@forwarding-not-working": [
+      "divert lagaya",
+      "forward nahi",
+      "फॉरवर्ड नहीं",
+      "डायवर्ट"
+    ],
+    "@calls-at-once": [
+      "ek saath",
+      "ek sath",
+      "एक साथ",
+      "एक ही समय",
+      "busy aata",
+      "बिजी",
+      "साथ में फोन"
+    ],
+    "@if-a-line-fails": [
+      "line kharab",
+      "लाइन खराब",
+      "लाइन बंद",
+      "backup",
+      "बैकअप"
+    ],
+    "@invite-a-teammate": [
+      "staff ko add",
+      "staff ko login",
+      "स्टाफ को जोड़",
+      "लॉगिन दे",
+      "login dena",
+      "स्टाफ को लॉगिन",
+      "ईमेल क्यों नहीं मिला",
+      "partner ko",
+      "पार्टनर को",
+      "manager ko",
+      "मैनेजर को",
+      "निमंत्रण"
+    ],
+    "@remove-a-teammate": [
+      "kaam chhod",
+      "naukri chhod",
+      "नौकरी छोड़",
+      "काम छोड़",
+      "access hata"
+    ],
+    "@alerts": [
+      "notification",
+      "alert",
+      "नोटिफिकेशन",
+      "अलर्ट",
+      "मुझे खबर",
+      "mujhe pata chale"
+    ],
+    "@your-account-and-password": [
+      "password",
+      "bhool gaya",
+      "otp",
+      "पासवर्ड",
+      "भूल गया",
+      "ओटीपी",
+      "ईमेल बदल"
+    ],
+    "@close-account": [
+      "account band",
+      "khata band",
+      "अकाउंट बंद",
+      "खाता बंद",
+      "अकाउंट डिलीट",
+      "service nahi chahiye",
+      "सर्विस नहीं चाहिए",
+      "सर्विस बंद"
+    ],
+    "@change-what-an-agent-says": [
+      "baatein badal",
+      "kya bolta hai badal",
+      "बातें बदल",
+      "पुराना ही",
+      "बोलने वाली बात",
+      "जो बोलता है"
+    ],
+    "@opening-line": [
+      "pehle kya bole",
+      "namaste",
+      "पहले क्या बोल",
+      "नमस्ते",
+      "फोन उठाते ही",
+      "phone uthate hi"
+    ],
+    "@voice-and-language": [
+      "awaz",
+      "aurat ki",
+      "mard ki",
+      "आवाज",
+      "आवाज़",
+      "औरत की",
+      "हिंदी में बात",
+      "hindi me baat",
+      "हिंदी बोलता",
+      "तेलुगु में",
+      "भाषा बदल",
+      "bhasha badal",
+      "telugu me jawab",
+      "hindi bolta"
+    ],
+    "@call-notices": [
+      "ai hai ye",
+      "record ho rahi",
+      "AI है",
+      "रिकॉर्ड हो रही",
+      "एआई है",
+      "record ho raha",
+      "रिकॉर्ड हो रहा"
+    ],
+    "@what-an-agent-can-do-on-a-call": [
+      "appointment",
+      "booking",
+      "अपॉइंटमेंट",
+      "बुकिंग",
+      "पेमेंट लिंक",
+      "payment link bhej"
+    ],
+    "@pause-an-agent": [
+      "bot band",
+      "agent band",
+      "thodi der band",
+      "बॉट बंद",
+      "एजेंट बंद",
+      "थोड़ी देर बंद",
+      "कुछ दिन बंद",
+      "bot ko band",
+      "बॉट को बंद"
+    ],
+    "@agent-not-answering": [
+      "phone nahi utha",
+      "call nahi utha",
+      "नहीं उठा रहा",
+      "फोन नहीं उठाता",
+      "कॉल नहीं उठाता",
+      "जवाब नहीं दे",
+      "nahi uthata",
+      "ghanti bajti",
+      "घंटी",
+      "उठाता"
+    ],
+    "@ai-model": [
+      "dimag",
+      "ai model",
+      "दिमाग",
+      "मॉडल"
+    ],
+    "@add-facts": [
+      "sikhaye",
+      "sikhau",
+      "rate batana",
+      "सिखाऊं",
+      "सिखाएं",
+      "सिखाना",
+      "रेट बता",
+      "rate kaise bataye",
+      "naye rate",
+      "नए रेट",
+      "नई सर्विस",
+      "naye service"
+    ],
+    "@add-files-and-links": [
+      "pdf",
+      "file",
+      "website",
+      "पीडीएफ",
+      "फाइल",
+      "वेबसाइट",
+      "कैटलॉग",
+      "मेनू"
+    ],
+    "@questions-it-could-not-answer": [
+      "pata nahi bol",
+      "jawab nahi pata",
+      "पता नहीं बोल",
+      "जवाब नहीं पता",
+      "जिसका जवाब",
+      "nahi pata",
+      "नहीं पता",
+      "mujhe nahi pata",
+      "kaunse sawal",
+      "कौन से सवाल",
+      "jin sawalo",
+      "jawab nahi aaya",
+      "जिन सवालों"
+    ],
+    "@wrong-answers": [
+      "galat bata",
+      "galat jawab",
+      "galat rate",
+      "गलत बता",
+      "गलत जवाब",
+      "गलत रेट",
+      "गलत दाम"
+    ],
+    "@business-details": [
+      "dukan ka",
+      "khulne ka",
+      "दुकान का समय",
+      "दुकान का पता",
+      "खुलने का",
+      "छुट्टी"
+    ],
+    "@say-names-right": [
+      "naam galat",
+      "naam sahi",
+      "नाम गलत",
+      "नाम सही",
+      "नाम अजीब",
+      "अजीब तरीके से"
+    ],
+    "@set-up-an-inbound-line": [
+      "aane wali call",
+      "incoming",
+      "inbound",
+      "आने वाली कॉल",
+      "इनकमिंग",
+      "इनबाउंड",
+      "call uthaye"
+    ],
+    "@inbound-line-not-live": [
+      "line live",
+      "लाइन लाइव",
+      "active nahi",
+      "एक्टिव",
+      "चालू नहीं हुआ नंबर",
+      "नंबर चालू नहीं"
+    ],
+    "@practice-calls": [
+      "practice call",
+      "प्रैक्टिस"
+    ],
+    "@call-handling": [
+      "beech me kat",
+      "chup ho",
+      "kitni der",
+      "बीच में कट",
+      "चुप",
+      "कितनी देर",
+      "beech me",
+      "kaat deta",
+      "kat jata",
+      "काट देता",
+      "कट जाता",
+      "बीच में"
+    ],
+    "@create-a-campaign": [
+      "naya campaign",
+      "sabko call",
+      "sau logo",
+      "नया कैंपेन",
+      "सबको कॉल",
+      "सबको फोन",
+      "सौ लोगों",
+      "sab customers",
+      "customers ko offer",
+      "सब ग्राहकों"
+    ],
+    "@people-list-format": [
+      "excel kaisi",
+      "कैसी एक्सेल",
+      "किस फॉर्मेट",
+      "kis format",
+      "फॉर्मेट"
+    ],
+    "@add-people-to-a-campaign": [
+      "number dale",
+      "list dale",
+      "list upload",
+      "नंबर डाल",
+      "लिस्ट डाल",
+      "लिस्ट अपलोड",
+      "लोगों को जोड़"
+    ],
+    "@why-people-are-left-out": [
+      "kam log",
+      "number chhoot",
+      "कम लोग",
+      "नंबर छूट",
+      "पूरे नंबर नहीं",
+      "लिस्ट से हट"
+    ],
+    "@consent-for-a-list": [
+      "permission",
+      "ijazat",
+      "saboot",
+      "परमिशन",
+      "इजाजत",
+      "अनुमति",
+      "सबूत"
+    ],
+    "@campaign-test-call": [
+      "pehle mujhe call",
+      "test call",
+      "पहले मुझे कॉल",
+      "टेस्ट कॉल",
+      "trial call",
+      "ट्रायल कॉल",
+      "apne phone pe",
+      "sabko call jane se pehle",
+      "अपने फोन पर"
+    ],
+    "@start-a-campaign": [
+      "campaign shuru",
+      "campaign chalu",
+      "कैंपेन शुरू",
+      "कैंपेन चालू"
+    ],
+    "@campaign-will-not-start": [
+      "shuru nahi ho",
+      "chalu nahi ho",
+      "शुरू नहीं हो",
+      "चालू नहीं हो",
+      "स्टार्ट नहीं हो",
+      "लॉन्च नहीं"
+    ],
+    "@after-everyone-is-called-once": [
+      "sabko ek baar",
+      "सबको एक बार",
+      "एक बार फोन हो",
+      "sabko call ho",
+      "सबको कॉल हो",
+      "khatam kyu nahi dikhata",
+      "लिस्ट पूरी"
+    ],
+    "@pause-a-campaign": [
+      "campaign rok",
+      "campaign band",
+      "कैंपेन रोक",
+      "कैंपेन बंद",
+      "campaign ko thodi",
+      "thodi der ke liye",
+      "कैंपेन को थोड़ी",
+      "थोड़ी देर के लिए"
+    ],
+    "@why-a-campaign-paused": [
+      "apne aap ruk",
+      "campaign ruk",
+      "अपने आप रुक",
+      "कैंपेन रुक",
+      "अपने आप बंद"
+    ],
+    "@campaign-is-not-calling": [
+      "ek bhi call",
+      "ek bhi phone",
+      "call nahi ja",
+      "एक भी कॉल",
+      "एक भी फोन",
+      "कॉल नहीं जा",
+      "फोन नहीं जा"
+    ],
+    "@campaign-results": [
+      "kitne logo ne",
+      "haan bola",
+      "कितने लोगों ने",
+      "हां बोला",
+      "हाँ बोला"
+    ],
+    "@change-a-running-campaign": [
+      "chalte campaign",
+      "चलते कैंपेन",
+      "चलते हुए",
+      "बीच में बदल"
+    ],
+    "@make-a-call": [
+      "ek aadmi ko",
+      "ek hi bande",
+      "sirf ek",
+      "एक आदमी को",
+      "सिर्फ एक",
+      "एक ही ग्राहक",
+      "call laga raha",
+      "कॉल लगा"
+    ],
+    "@complaints": [
+      "shikayat",
+      "शिकायत"
+    ],
+    "@find-a-lead": [
+      "grahak kaise dhundh",
+      "lead dhundh",
+      "ग्राहक को ढूंढ",
+      "लीड ढूंढ",
+      "ग्राहक कैसे ढूंढ"
+    ],
+    "@add-a-lead": [
+      "grahak jod",
+      "grahak ko save",
+      "ग्राहक जोड़",
+      "ग्राहक को जोड़",
+      "ग्राहक का नंबर डाल",
+      "नया ग्राहक",
+      "naya grahak"
+    ],
+    "@lead-stages": [
+      "pakka ho gaya",
+      "स्टेटस",
+      "स्टेज",
+      "पक्का हो"
+    ],
+    "@assign-a-lead": [
+      "staff ko de",
+      "sambhal",
+      "स्टाफ को दे",
+      "संभाल",
+      "सौंप",
+      "salesman ko",
+      "सेल्समैन को",
+      "apne staff ko"
+    ],
+    "@export-leads": [
+      "download",
+      "excel me",
+      "डाउनलोड",
+      "एक्सेल में",
+      "list nikal",
+      "लिस्ट कैसे निकाल",
+      "लिस्ट निकाल"
+    ],
+    "@call-a-lead": [
+      "is grahak ko call",
+      "is lead ko",
+      "इस ग्राहक को",
+      "इस लीड को",
+      "lead page",
+      "लीड पेज"
+    ],
+    "@connect-a-lead-source": [
+      "facebook",
+      "website form",
+      "indiamart",
+      "फेसबुक",
+      "इंडियामार्ट",
+      "वेबसाइट फॉर्म"
+    ],
+    "@new-lead-calling": [
+      "naye lead ko",
+      "nayi lead",
+      "नई लीड",
+      "नए लीड",
+      "नयी लीड",
+      "turant",
+      "aate hi",
+      "तुरंत",
+      "आते ही"
+    ],
+    "@leads-on-hold": [
+      "hold pe",
+      "hold par",
+      "होल्ड पर",
+      "अटक",
+      "रुकी हुई लीड"
+    ],
+    "@listen-to-a-call": [
+      "recording",
+      "sunu",
+      "sunna",
+      "रिकॉर्डिंग",
+      "कैसे सुन",
+      "सुनूं"
+    ],
+    "@no-recording": [
+      "recording nahi",
+      "रिकॉर्डिंग नहीं",
+      "रिकॉर्डिंग क्यों नहीं"
+    ],
+    "@needs-attention": [
+      "aaj kya karna",
+      "aaj sabse",
+      "आज क्या करना",
+      "आज सबसे",
+      "dhyan dena",
+      "dhyan",
+      "ध्यान देना",
+      "ध्यान"
+    ],
+    "@performance": [
+      "mahine kaisa",
+      "is hafte",
+      "इस हफ्ते",
+      "इस महीने कैसा",
+      "कितनी कॉल आई",
+      "kitni call aayi"
+    ],
+    "@connect-an-app": [
+      "calendar",
+      "कैलेंडर",
+      "razorpay",
+      "ऐप कैसे जोड़"
+    ],
+    "@google-sheet": [
+      "google sheet",
+      "गूगल शीट",
+      "शीट"
+    ],
+    "@send-to-my-crm": [
+      "crm",
+      "zoho",
+      "सीआरएम",
+      "ज़ोहो",
+      "जोहो",
+      "हबस्पॉट",
+      "अपने आप पहुंच"
+    ],
+    "@whatsapp": [
+      "whatsapp jod",
+      "whatsapp connect",
+      "व्हाट्सएप जोड़",
+      "व्हाट्सएप कनेक्ट",
+      "व्हाट्सएप"
+    ],
+    "@delivery-failed": [
+      "sheet me nahi",
+      "शीट में नहीं",
+      "नहीं पहुंच",
+      "bhejna fail"
+    ],
+    "@developers": [
+      "api",
+      "developer",
+      "डेवलपर"
+    ],
+    "@messaging-consent": [
+      "message ki permission",
+      "मैसेज की परमिशन",
+      "मैसेज भेजने की",
+      "message ke liye haan",
+      "मैसेज के लिए हां"
+    ],
+    "@data-requests": [
+      "data delete",
+      "data hata",
+      "data mita",
+      "डेटा डिलीट",
+      "डेटा हटा",
+      "डाटा हटा",
+      "जानकारी मिटा",
+      "डेटा मिटा",
+      "kya data rakha",
+      "क्या डेटा रखा",
+      "मेरे बारे में क्या"
+    ],
+    "@privacy-notice": [
+      "privacy",
+      "प्राइवेसी"
+    ],
+    "@if-data-leaks": [
+      "leak ho",
+      "hack",
+      "लीक हो",
+      "हैक",
+      "चोरी हो"
+    ],
+    "@undo-what-pip-did": [
+      "pip ne",
+      "पिप ने"
+    ],
+    "@pip-routines": [
+      "roz pip",
+      "har roz",
+      "har subah",
+      "हर रोज",
+      "हर दिन",
+      "हर सुबह",
+      "रोज़",
+      "pip har",
+      "पिप हर",
+      "सोमवार",
+      "somvar",
+      "har hafte",
+      "हर हफ्ते"
+    ],
+    "@turn-pip-on": [
+      "pip chalu",
+      "pip band",
+      "पिप चालू",
+      "पिप बंद"
+    ],
+    "@campaign-messages-and-alerts": [
+      "खबर मुझे",
+      "khabar"
+    ]
+  }
+}

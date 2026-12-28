@@ -1,0 +1,51 @@
+{
+  "id": "delivery-failed",
+  "title": "Why a result did not reach your sheet or CRM",
+  "kind": "why",
+  "questions": [
+    "Why did my sheet stop updating?",
+    "Why did a lead not reach my CRM?",
+    "What does delivery failed mean?",
+    "How do I send a lead again?",
+    "My Google Sheet is not getting new calls"
+  ],
+  "also": [
+    "data stopped going to the other software",
+    "send the failed ones again",
+    "sync error"
+  ],
+  "answer": "Open Integrations, then Deliveries. Each row says whether it arrived, and the reason if it did not.",
+  "steps": [
+    "The app is not connected any more. If it says [[Not connected]], press [[Connect Google Sheets]] and sign in again.",
+    "The sheet or its tab was moved, renamed or deleted. Rename it back, or choose the sheet again.",
+    "Your keys were changed in the other app. Add it again with the new keys.",
+    "The other system was down or refused it. Ask whoever looks after it.",
+    "It is paused, because everything failed for three days. Fix the cause, then press [[Resume]]. What was kept is then sent.",
+    "It was never set to send this. Look at what it says under [[Results go to]]."
+  ],
+  "notes": [
+    "When the other side is down, we try again by ourselves for about a day.",
+    "After you fix it, press [[Send again]] beside the row.",
+    "Nothing is lost here. The lead and the call stay in your account."
+  ],
+  "screen": "/c/{slug}/integrations",
+  "permission": "org:manage",
+  "related": [
+    "google-sheet",
+    "send-to-my-crm",
+    "needs-attention",
+    "get-help"
+  ],
+  "fixed": {
+    "three": "apps/api/integrations/breaker.py STREAK"
+  },
+  "sources": [
+    "apps/web/src/app/c/[slug]/integrations/DeliveryLog.tsx",
+    "apps/web/src/app/c/[slug]/integrations/EndpointList.tsx",
+    "apps/web/src/app/c/[slug]/integrations/IntegrationsScreen.tsx",
+    "apps/api/crm/attention.py",
+    "apps/api/integrations/breaker.py",
+    "apps/api/integrations/service.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "id": "data-requests",
+  "title": "Answer a customer who asks about their data",
+  "kind": "how",
+  "questions": [
+    "How do I delete a customer's data?",
+    "A customer wants to see their data",
+    "How do I erase someone's details?",
+    "How long do I have to answer a data request?",
+    "Can my agent forget a caller?"
+  ],
+  "also": [
+    "customer wants everything deleted",
+    "what data do you hold about me",
+    "erase his number and recordings",
+    "right to be forgotten"
+  ],
+  "answer": "Log the request, then send them their data or erase it. The law gives you 90 days to answer, and the screen keeps the count.",
+  "steps": [
+    "Open [[Settings]], then [[Data requests]].",
+    "Press [[Log a request]]. Fill in what they asked for, how, and their number.",
+    "To show them their data, press [[Export their data]], then [[Build the export]]. Save the file and send it to them.",
+    "To delete it, press [[Erase their data]]. Check the number, type ERASE and press [[Erase this person's data]].",
+    "When you have answered, use [[Close this request]]."
+  ],
+  "notes": [
+    "Erasing cannot be undone. A few records are kept, and the certificate lists each one.",
+    "A finished erasure closes its request by itself.",
+    "To make your agents forget one caller, press [[Forget]] under [[What your agents remember]]. That erases the person's data too.",
+    "Only an owner can do this."
+  ],
+  "screen": "/c/{slug}/data-rights",
+  "permission": "org:manage",
+  "related": [
+    "privacy-notice",
+    "if-data-leaks",
+    "caller-memory",
+    "do-not-call"
+  ],
+  "fixed": {
+    "90": "apps/api/compliance/models.py RIGHTS_RESPONSE_DAYS"
+  },
+  "sources": [
+    "apps/web/src/app/c/[slug]/data-rights/page.tsx",
+    "apps/web/src/app/c/[slug]/data-rights/copy.ts",
+    "apps/web/src/app/c/[slug]/data-rights/deskCopy.ts",
+    "apps/web/src/app/c/[slug]/data-rights/RightsDesk.tsx",
+    "apps/web/src/app/c/[slug]/data-rights/Erasure.tsx",
+    "apps/web/src/app/c/[slug]/data-rights/RememberedCallers.tsx",
+    "apps/api/compliance/rights_desk.py",
+    "apps/api/compliance/models.py",
+    "apps/api/compliance/deletion.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

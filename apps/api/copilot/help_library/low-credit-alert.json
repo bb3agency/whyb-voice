@@ -1,0 +1,45 @@
+{
+  "id": "low-credit-alert",
+  "title": "Be warned when credit is low",
+  "kind": "how",
+  "questions": [
+    "How do I get a low credit warning?",
+    "How do I change the low balance alert?",
+    "Can you email me before credit runs out?",
+    "How do I stop the low credit email?",
+    "Who gets the low credit email?"
+  ],
+  "also": [
+    "no warning before credit finished",
+    "tell me before the balance is over",
+    "reminder to recharge"
+  ],
+  "answer": "We email you when your credit falls below an amount. You choose the amount on Billing.",
+  "steps": [
+    "Open [[Billing]], then [[Low-credit email]].",
+    "Press the amount in [[Email me when credit falls below]].",
+    "Type a new amount and press [[Save]]."
+  ],
+  "notes": [
+    "The usual amount is ₹{setting:wallet_low_balance_default_inr}. [[Use the usual amount]] puts it back.",
+    "Zero stops this email. You are still emailed when credit runs out, because calls stop then.",
+    "It goes to the [[Billing address]] in Settings."
+  ],
+  "screen": "/c/{slug}/billing",
+  "permission": "org:manage",
+  "related": [
+    "out-of-credit",
+    "auto-recharge",
+    "add-credit",
+    "alerts"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/billing/LowBalanceAlertPanel.tsx",
+    "apps/web/src/app/c/[slug]/billing/MoneySetting.tsx",
+    "apps/web/src/app/c/[slug]/settings/BillingAddress.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/billing/wallet_routes.py",
+    "apps/workers/wallet_alerts.py",
+    "apps/api/team_alerts/departed.py"
+  ]
+}

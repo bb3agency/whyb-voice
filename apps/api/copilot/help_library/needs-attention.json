@@ -1,0 +1,48 @@
+{
+  "id": "needs-attention",
+  "title": "What Needs attention shows",
+  "kind": "what",
+  "questions": [
+    "What is Needs attention?",
+    "What should I do first today?",
+    "Why does the bell have a number on it?",
+    "How do I clear the attention list?",
+    "Where do I see problems?"
+  ],
+  "also": [
+    "calls that need you",
+    "what is urgent",
+    "clear the list",
+    "today's work",
+    "the number beside Needs attention"
+  ],
+  "answer": "It is one list of what needs a person: leads to call, calls to look at, and things that stopped working. The most urgent is first.",
+  "steps": [
+    "[[Calls not being answered]] and [[Credit low]]: add credit.",
+    "[[Goal reached]] and [[Needs you]]: open the lead or the call and act on it.",
+    "[[Call blocked]]: a lead was not called, and the row says why.",
+    "[[Call failed]] or [[Cut short by us]]: open the call, or press [[Call again]].",
+    "[[Not working on calls]], [[WhatsApp stopped]] or [[Delivery failed]]: an app you connected needs fixing.",
+    "[[Papers not accepted]]: send your papers again.",
+    "[[Customer data request due]]: answer the person before the date."
+  ],
+  "notes": [
+    "Open [[Needs attention]] and press a row. It takes you to the place to fix it.",
+    "When a call is dealt with, open its menu, press [[Mark this call]] and choose [[Done]]."
+  ],
+  "screen": "/c/{slug}/attention",
+  "permission": "leads:read",
+  "related": [
+    "low-credit-alert",
+    "delivery-failed",
+    "why-was-someone-not-called",
+    "find-a-call"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/attention/rows.tsx",
+    "apps/web/src/app/c/[slug]/attention/page.tsx",
+    "apps/web/src/components/calls/followUpActions.tsx",
+    "apps/api/crm/attention.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "id": "campaign-test-call",
+  "title": "Hear a campaign before it starts",
+  "kind": "how",
+  "questions": [
+    "How do I test a campaign?",
+    "Can I hear the campaign call first?",
+    "How do I ring my own phone with the campaign?",
+    "How do I check the script before calling people?"
+  ],
+  "also": [
+    "try the campaign on my own phone first",
+    "test call did not come",
+    "sample call"
+  ],
+  "answer": "Use [[Test call]] on the campaign's [[Script]] tab. The agent rings your phone with this campaign's own script.",
+  "steps": [
+    "Open the campaign, then [[Script]].",
+    "Open [[Test call]].",
+    "Press the number to choose or type the phone to ring.",
+    "Tick [[This number is my own]]. Type the code if we ask for one.",
+    "Press [[Call me]] and answer your phone."
+  ],
+  "notes": [
+    "The page says which number it rings from. A call from your own number is billed like any call.",
+    "The call shows under [[Your test calls]]. You can play it there once its recording is ready.",
+    "A test call does not call anybody on your list."
+  ],
+  "screen": "/c/{slug}/campaigns",
+  "permission": "leads:dispatch",
+  "related": [
+    "campaign-script",
+    "test-an-agent",
+    "start-a-campaign"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/campaigns/CampaignScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignBoosters.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/TestCallList.tsx",
+    "apps/web/src/components/ownNumberTick.tsx",
+    "apps/api/campaigns/workspace_routes.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

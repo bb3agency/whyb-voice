@@ -1,0 +1,42 @@
+{
+  "id": "call-the-unanswered-again",
+  "title": "Call the people a campaign missed",
+  "kind": "how",
+  "questions": [
+    "How do I call the unanswered people again?",
+    "Can I retry people who never picked up?",
+    "How do I redial everyone who did not answer?",
+    "The campaign finished but many did not answer"
+  ],
+  "also": [
+    "people who did not pick up in a finished campaign",
+    "second campaign for unanswered numbers"
+  ],
+  "answer": "Once the campaign has finished or been stopped, make a new draft with only the people it never reached.",
+  "steps": [
+    "Open the campaign, then [[Improve]].",
+    "In [[Call the unanswered again]], press [[Make a draft for the unanswered]].",
+    "Check the new draft, and answer [[Checks]] again.",
+    "Press [[Start campaign]]."
+  ],
+  "notes": [
+    "The draft keeps the script and settings. Its retries go to other times of day.",
+    "From a paused campaign it takes only people whose tries ran out. The others stay and are called when you start it again.",
+    "People who answered, or asked not to be called, are not on it."
+  ],
+  "screen": "/c/{slug}/campaigns",
+  "permission": "leads:dispatch",
+  "related": [
+    "how-tries-and-retries-work",
+    "consent-for-a-list",
+    "start-a-campaign",
+    "campaign-results"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/campaigns/CampaignScreen.tsx",
+    "apps/web/src/components/improve/CallAgainCard.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/StartCampaign.tsx",
+    "apps/api/campaigns/controls.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

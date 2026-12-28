@@ -435,6 +435,8 @@ export interface CopilotStep {
   field_ids?: string[] | null;
   /** What a read tool found (campaigns, agents, sources, calls, leads), for the step's row. */
   results?: StepResults | null;
+  /** What to ask or open once the answer is in (`lib/copilot/nextSteps.ts`). */
+  next?: CopilotCheckFix[] | null;
 }
 
 /** One troubleshoot check's button: a console screen, or a sentence sent to Pip. */

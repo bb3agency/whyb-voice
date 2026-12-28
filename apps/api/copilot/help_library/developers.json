@@ -1,0 +1,51 @@
+{
+  "id": "developers",
+  "title": "Make an API key for your developer",
+  "kind": "how",
+  "questions": [
+    "How do I get an API key?",
+    "Can my developer connect our software?",
+    "How do I stop an old API key?",
+    "Do you have webhooks?",
+    "My API key stopped working"
+  ],
+  "also": [
+    "webhook docs for my tech person",
+    "API documentation",
+    "integrate with our own software",
+    "give the software team a key"
+  ],
+  "answer": "Open Integrations, then For developers, and make a key. Give it only to the person or tool that needs it.",
+  "steps": [
+    "Open [[Integrations]], then [[For developers]].",
+    "Press [[Make a key]].",
+    "Give it a name and choose [[What it may do]].",
+    "Press [[Make the key]] and type the code we email you.",
+    "Copy the key now. It is not shown again."
+  ],
+  "notes": [
+    "A key stops after 90 days unless you press [[Renew]].",
+    "To stop a key at once, open its menu and press [[Revoke]]. That cannot be undone.",
+    "If a request was refused, [[Recent requests]] says why.",
+    "Only an owner can make a key. To have results sent to your own system, press [[Send results somewhere]] on Integrations."
+  ],
+  "screen": "/c/{slug}/integrations",
+  "link": "/integrations/developers",
+  "permission": "org:manage",
+  "related": [
+    "send-to-my-crm",
+    "delivery-failed",
+    "connect-an-app"
+  ],
+  "fixed": {
+    "90": "apps/api/api_keys/service.py LIFETIME"
+  },
+  "sources": [
+    "apps/web/src/app/c/[slug]/integrations/IntegrationsScreen.tsx",
+    "apps/web/src/app/c/[slug]/integrations/developers/DevelopersScreen.tsx",
+    "apps/web/src/app/c/[slug]/integrations/developers/presets.ts",
+    "apps/api/api_keys/service.py",
+    "apps/api/api_keys/routes.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

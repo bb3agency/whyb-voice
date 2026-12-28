@@ -1,0 +1,46 @@
+{
+  "id": "export-leads",
+  "title": "Download your leads or calls",
+  "kind": "how",
+  "questions": [
+    "How do I download my leads?",
+    "How do I export leads to Excel?",
+    "Can I download my call list?",
+    "How do I get a CSV of my customers?",
+    "Why can't I export my leads?"
+  ],
+  "also": [
+    "excel of all customers",
+    "take a backup",
+    "CSV download",
+    "download calls"
+  ],
+  "answer": "Use Export CSV on Leads or on Calls. The file opens in Excel or Google Sheets. Only an account owner can do this.",
+  "steps": [
+    "Open [[Leads]], or [[Calls]] for a list of calls.",
+    "Set the filters you want. The file holds only what matches them.",
+    "Open the dots menu at the top right.",
+    "Press [[Export CSV]] and type the code we email you."
+  ],
+  "notes": [
+    "The leads file has each name and full phone number, then the columns on your screen. Change them with [[Choose columns]].",
+    "If you asked a question in the search, clear it first. The export waits until you do.",
+    "A very large file is refused. Use fewer dates or one stage, or press [[Or ask us for bigger files]]."
+  ],
+  "screen": "/c/{slug}/leads",
+  "permission": "calls:read_raw",
+  "related": [
+    "google-sheet",
+    "find-a-lead",
+    "find-a-call"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/leads/LeadsScreen.tsx",
+    "apps/web/src/app/c/[slug]/calls/CallsScreen.tsx",
+    "apps/web/src/app/c/[slug]/leads/ColumnChooser.tsx",
+    "apps/web/src/components/askUs/BiggerFiles.tsx",
+    "apps/api/crm/service.py",
+    "apps/api/crm/routes.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

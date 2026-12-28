@@ -1,0 +1,49 @@
+{
+  "id": "add-people-to-a-campaign",
+  "title": "Add people to a campaign",
+  "kind": "how",
+  "questions": [
+    "How do I add people to a campaign?",
+    "How do I upload my contacts?",
+    "How do I import numbers from Excel?",
+    "Can I use my leads or a Google Sheet as the list?",
+    "Can I add more people after it has started?"
+  ],
+  "also": [
+    "upload excel of numbers",
+    "import contacts into a campaign",
+    "put more numbers",
+    "paste numbers",
+    "load list"
+  ],
+  "answer": "Open the campaign's [[People]] tab, add your list, check it, and add the people who are ready.",
+  "steps": [
+    "Open [[Campaigns]], open the campaign, then [[People]].",
+    "Drop your files on [[Drop your lists here]]. Or choose [[Paste]], [[Google Sheet]], [[From my leads]] or [[One person]].",
+    "When the list has been read, press [[Check list]].",
+    "Open [[To fix]] and correct those numbers, or press [[Leave out]].",
+    "Look at [[Ready]], then press the button at the bottom that adds them. It shows how many."
+  ],
+  "notes": [
+    "Checking a list does not add anybody. They are on the campaign only after the last step.",
+    "You can add people while it is calling. They are called before anybody gets a next try.",
+    "If the campaign was stopped or has finished, they are called when you start it again."
+  ],
+  "screen": "/c/{slug}/campaigns",
+  "permission": "leads:dispatch",
+  "related": [
+    "people-list-format",
+    "why-people-are-left-out",
+    "consent-for-a-list",
+    "take-people-off-a-campaign"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/campaigns/CampaignScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/DraftPeople.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/PeopleLists.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/ListCheck.tsx",
+    "apps/api/campaigns/lists.py",
+    "apps/api/campaigns/service.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

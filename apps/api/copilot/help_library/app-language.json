@@ -1,0 +1,36 @@
+{
+  "id": "app-language",
+  "title": "Use the app in Telugu or English",
+  "kind": "how",
+  "questions": [
+    "How do I change the app language?",
+    "Can I use this app in Telugu?",
+    "How do I change the screens back to English?",
+    "Does the app language change what callers hear?"
+  ],
+  "also": [
+    "screens in Telugu",
+    "menu language",
+    "read the app in my language"
+  ],
+  "answer": "Change it under [[App language]] in Settings. It is for everybody on your team.",
+  "steps": [
+    "Open [[Settings]], then [[App language]].",
+    "Choose [[English]] or Telugu."
+  ],
+  "notes": [
+    "The notes on your calls change with it.",
+    "Callers hear no difference. The language an agent speaks is set on the agent."
+  ],
+  "screen": "/c/{slug}/settings",
+  "permission": "org:manage",
+  "related": [
+    "voice-and-language",
+    "your-account-and-password"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/settings/AppLanguage.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/tenancy/app_language.py"
+  ]
+}

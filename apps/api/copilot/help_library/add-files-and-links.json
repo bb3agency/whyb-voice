@@ -1,0 +1,55 @@
+{
+  "id": "add-files-and-links",
+  "title": "Add a file, a photo or a web page",
+  "kind": "how",
+  "questions": [
+    "How do I upload my price list?",
+    "Can my agent read my website?",
+    "How do I add a PDF?",
+    "Can I send a photo of my menu?",
+    "Why was my file not read?"
+  ],
+  "also": [
+    "upload brochure, menu card, catalogue, PDF",
+    "read our website",
+    "file uploaded but agent does not use it",
+    "document not read"
+  ],
+  "answer": "Send it in Knowledge. We read it, and every agent can use what it says.",
+  "steps": [
+    "Open [[Knowledge]] and press [[Teach your agents]].",
+    "For a file, choose [[Photo or file]] and add it under [[Your file or photo]].",
+    "For a web page, choose [[Website link]], type the [[Web address]] and press [[Save link]].",
+    "Look at it under [[Files]] or [[Web pages]]. [[In use]] means your agents have it.",
+    "If it says [[Check what we read]], press [[Read it and confirm]], then [[Yes, this is right]]."
+  ],
+  "notes": [
+    "You can send PDF, Word, Excel, CSV, text or a photo, up to 20 MB each.",
+    "A link reads that one page, not the whole website.",
+    "If it could not be read, open it and press [[Read it again]], or send a clearer copy.",
+    "The owner can let staff add too, under [[Who can add]]."
+  ],
+  "screen": "/c/{slug}/knowledge",
+  "permission": "kb:write",
+  "related": [
+    "add-facts",
+    "wrong-answers",
+    "questions-it-could-not-answer"
+  ],
+  "fixed": {
+    "20": "apps/api/kb/uploads.py MAX_UPLOAD_BYTES"
+  },
+  "sources": [
+    "apps/web/src/app/c/[slug]/knowledge/KnowledgeScreen.tsx",
+    "apps/web/src/app/c/[slug]/knowledge/AddArea.tsx",
+    "apps/web/src/app/c/[slug]/knowledge/AddDocument.tsx",
+    "apps/web/src/app/c/[slug]/knowledge/uploadCopy.ts",
+    "apps/web/src/app/c/[slug]/knowledge/UploadList.tsx",
+    "apps/web/src/app/c/[slug]/knowledge/ReaderDrawer.tsx",
+    "apps/web/src/app/c/[slug]/knowledge/WhatItKnows.tsx",
+    "apps/web/src/app/c/[slug]/knowledge/permissions.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/kb/routes.py",
+    "apps/api/kb/uploads.py"
+  ]
+}

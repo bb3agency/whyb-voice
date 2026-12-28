@@ -1,0 +1,44 @@
+{
+  "id": "campaign-whatsapp-follow-up",
+  "title": "Send a WhatsApp message after calls",
+  "kind": "how",
+  "questions": [
+    "Can it send a WhatsApp after the call?",
+    "How do I follow up a campaign on WhatsApp?",
+    "How do I send details after a campaign call?",
+    "Can people get a message if the call was cut?"
+  ],
+  "also": [
+    "message after the campaign call"
+  ],
+  "answer": "On the campaign's [[Improve]] tab, set up [[Follow up on WhatsApp]]. Pip writes the message, and WhatsApp must approve it.",
+  "steps": [
+    "Open the campaign, then [[Improve]].",
+    "In [[Follow up on WhatsApp]], press [[Connect WhatsApp]] if it asks you to.",
+    "Press [[Set up WhatsApp follow-up]]. Pip writes the message.",
+    "Wait while WhatsApp checks the message.",
+    "When it is approved, switch on [[Send after calls]]."
+  ],
+  "needs": [
+    "A WhatsApp business account connected to this account."
+  ],
+  "notes": [
+    "It goes to people whose call did not finish, or who asked for details.",
+    "The [[Improve]] tab shows once the campaign has started.",
+    "If WhatsApp turns the message down, press [[Write it again]]."
+  ],
+  "screen": "/c/{slug}/campaigns",
+  "permission": "org:manage",
+  "related": [
+    "whatsapp",
+    "follow-ups",
+    "campaign-results",
+    "messaging-consent"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/campaigns/CampaignScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignBoosters.tsx",
+    "apps/api/follow_ups/campaign_routes.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

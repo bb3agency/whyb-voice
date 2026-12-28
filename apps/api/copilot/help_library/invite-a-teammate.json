@@ -1,0 +1,45 @@
+{
+  "id": "invite-a-teammate",
+  "title": "Add someone to your team",
+  "kind": "how",
+  "questions": [
+    "How do I add a teammate?",
+    "How do I give my staff a login?",
+    "How do I invite a colleague?",
+    "Can more than one person use this account?"
+  ],
+  "also": [
+    "give my manager a login",
+    "invitation email did not come",
+    "partner wants access",
+    "another user"
+  ],
+  "answer": "Invite them by email from Team. They get a link and set up their own sign-in.",
+  "steps": [
+    "Open [[Settings]], then [[Team]].",
+    "Type their email address in the invite line at the top.",
+    "Pick their role: [[Owner]] or [[Staff]].",
+    "Press [[Send invite]]."
+  ],
+  "notes": [
+    "The link works once, for 72 hours. If it does not arrive, check spam or press [[Send again]] on their row.",
+    "Sending again makes a new link, and the old one stops working.",
+    "To invite an owner, you may have to enter a code we email you."
+  ],
+  "screen": "/c/{slug}/settings/team",
+  "permission": "org:manage",
+  "related": [
+    "what-staff-can-do",
+    "remove-a-teammate"
+  ],
+  "fixed": {
+    "72": "apps/api/admin/service.py INVITE_TTL"
+  },
+  "sources": [
+    "apps/web/src/app/c/[slug]/settings/team/InviteForm.tsx",
+    "apps/web/src/app/c/[slug]/settings/team/teamRows.tsx",
+    "apps/web/src/lib/api/members.ts",
+    "apps/api/tenancy/routes.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

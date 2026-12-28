@@ -1,0 +1,51 @@
+{
+  "id": "make-a-call",
+  "title": "Have an agent call one person",
+  "kind": "how",
+  "questions": [
+    "How do I make a call to one person?",
+    "Can my agent call just one customer?",
+    "How do I book a call for later?",
+    "How do I call without a campaign?",
+    "Why can't my staff make calls?"
+  ],
+  "also": [
+    "call only one number",
+    "quick call",
+    "single customer",
+    "book a call for later"
+  ],
+  "answer": "Use [[Make a call]]. An agent calls one person now, or at a time you pick.",
+  "steps": [
+    "Open [[Calls]], then [[Make a call]].",
+    "Choose the agent, and type the phone number and the name.",
+    "Write why you are calling, in one line. The agent says it.",
+    "To add more, press [[Anything else your agent should know]].",
+    "Choose [[Now]] and press [[Call now]]. Or choose [[At a time]], pick the day and time, and press [[Book the call]]."
+  ],
+  "needs": [
+    "Credit, a verified business and a live agent that makes calls."
+  ],
+  "notes": [
+    "If the call is not allowed, the page says why. Outside calling hours it offers to book it instead.",
+    "Booked calls show under [[Booked for later]]. Press [[Move or cancel]] to change one.",
+    "Staff can use it when the owner allows it under [[Settings]], then [[Team]]."
+  ],
+  "screen": "/c/{slug}/make-a-call",
+  "permission": "calls:place",
+  "related": [
+    "call-a-lead",
+    "call-backs",
+    "do-not-call",
+    "why-was-someone-not-called"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/make-a-call/MakeCallScreen.tsx",
+    "apps/web/src/app/c/[slug]/make-a-call/RecentOneCalls.tsx",
+    "apps/web/src/app/c/[slug]/make-a-call/page.tsx",
+    "apps/web/src/components/calls/followUpActions.tsx",
+    "apps/api/crm/one_call.py",
+    "apps/api/compliance/service.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

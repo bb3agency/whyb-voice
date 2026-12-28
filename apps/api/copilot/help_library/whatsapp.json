@@ -1,0 +1,50 @@
+{
+  "id": "whatsapp",
+  "title": "Connect your WhatsApp",
+  "kind": "how",
+  "questions": [
+    "How do I connect WhatsApp?",
+    "Can my agent send WhatsApp messages?",
+    "Can I keep my WhatsApp Business app?",
+    "Who pays for WhatsApp messages?",
+    "Why is my WhatsApp message not approved?"
+  ],
+  "also": [
+    "connect our WhatsApp business number",
+    "message template rejected",
+    "WhatsApp disconnected"
+  ],
+  "answer": "Connect your own WhatsApp number on Integrations. Your agents and campaigns then send your approved messages from it.",
+  "steps": [
+    "Open [[Integrations]] and press [[Connect]] on [[WhatsApp]].",
+    "Under [[How do you use WhatsApp today?]], pick the line that fits you.",
+    "Follow the steps, press [[Connect WhatsApp]] and sign in with your Facebook login.",
+    "Save the PIN if one is shown. We cannot show it again.",
+    "Add UPI or a card in WhatsApp Manager.",
+    "Wait until your messages are approved. You see them under [[Ready-made messages]]."
+  ],
+  "notes": [
+    "Meta checks every message before it can be used. Press [[Add a message]] for one of your own.",
+    "You pay Meta for messages. We add nothing, and your calling credit is not used.",
+    "A new number only sends. You will not see what people reply.",
+    "If it says [[Reconnect needed]], press [[Reconnect WhatsApp]]. Your messages stay."
+  ],
+  "screen": "/c/{slug}/integrations",
+  "permission": "org:manage",
+  "related": [
+    "send-a-whatsapp",
+    "messaging-consent",
+    "campaign-messages-and-alerts",
+    "connect-an-app"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/integrations/whatsapp/WhatsAppSection.tsx",
+    "apps/web/src/app/c/[slug]/integrations/whatsapp/WhatsAppEntry.tsx",
+    "apps/web/src/app/c/[slug]/integrations/whatsapp/Templates.tsx",
+    "apps/web/src/app/c/[slug]/integrations/whatsapp/steps.ts",
+    "apps/web/src/app/c/[slug]/integrations/whatsapp/AccountControl.tsx",
+    "apps/web/src/app/c/[slug]/integrations/whatsapp/KeyGuides.tsx",
+    "apps/api/whatsapp/routes.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

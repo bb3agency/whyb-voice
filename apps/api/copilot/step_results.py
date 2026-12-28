@@ -28,12 +28,12 @@ from dataclasses import dataclass, field
 from typing import Final
 
 from apps.api.copilot.sanitize import strip_invisible
-from apps.api.copilot.schemas import CopilotResultItem, CopilotStepResults
+from apps.api.copilot.schemas import CopilotCheckFix, CopilotResultItem, CopilotStepResults
 
 MAX_ITEMS: Final = 8
 MAX_TITLE_CHARS: Final = 120
 MAX_SUBTITLE_CHARS: Final = 160
-_HREF: Final = re.compile(r"^/c/\{slug\}(/[A-Za-z0-9_-]+)*$")
+_HREF: Final = re.compile(r"^/c/\{slug\}(/[A-Za-z0-9_-]+)*(\?[a-z]+=[a-z-]+)?$")
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,6 +49,8 @@ class Offered:
 
     rows: list[ResultRow] = field(default_factory=list)
     total: int | None = None
+    #: What to ask or open after this answer, from a tool that knows better than `next_steps`.
+    next: list[CopilotCheckFix] | None = None
 
     def event(self, *, links: bool = True) -> CopilotStepResults | None:
         if self.total is None:
@@ -77,6 +79,13 @@ def offer(rows: Iterable[ResultRow], *, total: int) -> None:
     offered.total = total
 
 
+def offer_next(steps: Iterable[CopilotCheckFix]) -> None:
+    """What the panel may offer after this call's answer."""
+    offered = _OFFERED.get()
+    if offered is not None:
+        offered.next = list(steps)
+
+
 @contextmanager
 def collecting() -> Iterator[Offered]:
     offered = Offered()
@@ -94,4 +103,4 @@ def _line(value: str | None, limit: int) -> str:
     return flat if len(flat) <= limit else flat[: limit - 1] + "…"
 
 
-__all__ = ["MAX_ITEMS", "Offered", "ResultRow", "collecting", "offer"]
+__all__ = ["MAX_ITEMS", "Offered", "ResultRow", "collecting", "offer", "offer_next"]

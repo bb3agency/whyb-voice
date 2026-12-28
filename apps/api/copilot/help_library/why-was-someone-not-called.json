@@ -1,0 +1,51 @@
+{
+  "id": "why-was-someone-not-called",
+  "title": "Why a person was not called",
+  "kind": "why",
+  "questions": [
+    "Why was someone not called?",
+    "Why did the campaign skip a person?",
+    "Why did my customer not get a call?",
+    "Why does a person say Not called yet?",
+    "Why can't my agent call this number?"
+  ],
+  "also": [
+    "everyone got a call except one person",
+    "one customer did not get a call"
+  ],
+  "answer": "Find the person on the campaign's [[People]] tab, under [[Everyone]]. The [[Status]] column says what happened.",
+  "steps": [
+    "[[Do not call]]: the number is on the do-not-call list, or the person has not agreed to be called.",
+    "[[Not called yet]]: their turn has not come, or the campaign is paused or outside its hours.",
+    "[[Not included, so not called]]: somebody on your account left them out. Press [[Put back]].",
+    "They had as many calls from you as one person may get: {setting:person_daily_call_cap} in 24 hours. We try again when that time is over.",
+    "They were on another call with you, or all lines were busy. That does not use up a try.",
+    "[[This number does not exist. Check it.]] Add the correct number as a new person.",
+    "They are not on the campaign at all. Look at who was left out of the list."
+  ],
+  "notes": [
+    "For a call you make yourself, [[Make a call]] says the reason on the page."
+  ],
+  "screen": "/c/{slug}/campaigns",
+  "related": [
+    "why-people-are-left-out",
+    "do-not-call",
+    "campaign-is-not-calling",
+    "how-tries-and-retries-work"
+  ],
+  "fixed": {
+    "24": "apps/api/compliance/pacing.py PERSON_PACING_WINDOW"
+  },
+  "sources": [
+    "apps/web/src/app/c/[slug]/campaigns/CampaignScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/DraftPeople.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/ContactResults.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignResults.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/ChosenPeople.tsx",
+    "apps/api/campaigns/waiting_words.json",
+    "apps/workers/campaign_dispatch.py",
+    "apps/api/compliance/service.py",
+    "apps/api/compliance/pacing.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

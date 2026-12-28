@@ -1,0 +1,55 @@
+{
+  "id": "create-an-agent",
+  "title": "Create an agent",
+  "kind": "how",
+  "questions": [
+    "How do I create an agent?",
+    "How do I add another agent?",
+    "I want a new voice for my calls",
+    "How do I set up my first agent?",
+    "Can I have more than one agent?"
+  ],
+  "also": [
+    "make a new bot",
+    "second agent",
+    "add button does not let me",
+    "AI receptionist for my shop"
+  ],
+  "answer": "Make it on the Agents page: a name, a language and a voice. Then give it a job, because what it says is written on the job.",
+  "steps": [
+    "Open [[Agents]] and press [[New agent]]. With no agent yet, press [[Meet your agent]] and follow the steps.",
+    "Type the name callers will hear and pick the language it greets them in.",
+    "Press [[Create agent]].",
+    "Play a few voices, choose one and press [[Use this voice]].",
+    "Give it a job: press [[New Inbound line]] to answer calls, or [[New campaign]] to call people.",
+    "Write the script on that line or campaign.",
+    "Open the agent and switch on [[Taking calls]]."
+  ],
+  "needs": [
+    "Before it can take calls it needs your opening hours, what you offer, and usually your address and a person who can take a call."
+  ],
+  "notes": [
+    "A new agent starts switched off. It says nothing until it has a job.",
+    "You can have several agents."
+  ],
+  "screen": "/c/{slug}/agents",
+  "permission": "org:manage",
+  "related": [
+    "change-what-an-agent-says",
+    "voice-and-language",
+    "set-up-an-inbound-line",
+    "test-an-agent"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/agents/page.tsx",
+    "apps/web/src/app/c/[slug]/agents/Roster.tsx",
+    "apps/web/src/app/c/[slug]/agents/new/BuildAgent.tsx",
+    "apps/web/src/app/c/[slug]/agents/new/NameStep.tsx",
+    "apps/web/src/app/c/[slug]/agents/new/GiveItAJob.tsx",
+    "apps/web/src/components/engineCatalogueList.tsx",
+    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/agentHeader.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/agents/lifecycle.py",
+    "apps/api/tenancy/business_profile.py"
+  ]
+}

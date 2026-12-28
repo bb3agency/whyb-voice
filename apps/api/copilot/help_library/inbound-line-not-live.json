@@ -1,0 +1,49 @@
+{
+  "id": "inbound-line-not-live",
+  "title": "Why an inbound line is not live",
+  "kind": "why",
+  "questions": [
+    "Why is my inbound line not live?",
+    "My line says Not answering",
+    "Why does my line say Draft?",
+    "It says last change not live",
+    "I can't put my line live"
+  ],
+  "also": [
+    "line not ready",
+    "incoming number not active",
+    "activate the line",
+    "says draft"
+  ],
+  "answer": "The word beside the line's name says what is missing. Open Inbound, then the line, and find it here.",
+  "steps": [
+    "[[Draft]]: it has no script. Write the [[Goal]], press [[Let Pip write it]], then [[Keep]].",
+    "[[Not live yet]]: the script is saved but callers do not hear it. Press [[Put it live]].",
+    "[[Not answering]]: its agent is switched off. Open the agent and switch on [[Taking calls]].",
+    "[[No number yet]]: callers cannot reach it. Open [[Numbers]] and press [[Add a number]].",
+    "[[Last change not live]]: callers hear the older version. Press [[Put it live]].",
+    "[[Paused]]: our phone service is down for now, so no line answers.",
+    "If it says a line in the script needs fixing, let Pip fix it, or press [[Show me]] to change it yourself.",
+    "If its agent was deleted, open [[Agent]] on the line and choose another."
+  ],
+  "screen": "/c/{slug}/inbound",
+  "related": [
+    "agent-not-answering",
+    "set-up-an-inbound-line",
+    "get-a-phone-number"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/inbound/lineStatus.tsx",
+    "apps/web/src/app/c/[slug]/inbound/InboundListScreen.tsx",
+    "apps/web/src/app/c/[slug]/inbound/InboundLineScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignWorkspace.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/PipGenerateBand.tsx",
+    "apps/web/src/components/scriptDraft/ScriptDraftView.tsx",
+    "apps/web/src/components/scriptChecks/ScriptNeedsFix.tsx",
+    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/agentHeader.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/web/src/lib/api/phoneService.ts",
+    "apps/api/inbound/routes.py",
+    "apps/api/agents/service.py"
+  ]
+}

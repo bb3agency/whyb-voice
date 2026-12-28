@@ -1,0 +1,46 @@
+{
+  "id": "out-of-credit",
+  "title": "What happens when credit runs out",
+  "kind": "what",
+  "questions": [
+    "What happens when my credit runs out?",
+    "My balance is zero, will calls still work?",
+    "Why did all my calls stop?",
+    "Why does my balance show minus?",
+    "Can I lose my number if I do not pay?"
+  ],
+  "also": [
+    "balance is zero",
+    "money finished in the middle of a campaign",
+    "calls stopped after the balance ended"
+  ],
+  "answer": "All calls stop, in and out. Add credit and they start again.",
+  "steps": [
+    "No calls go out. Campaigns and call-backs wait.",
+    "Agents stop answering. Callers hear a short message to try again later. It says nothing about your account.",
+    "A call already going on is finished, so the balance can go a little below zero.",
+    "Your next payment first clears what you owe. The rest is new credit."
+  ],
+  "notes": [
+    "If the balance stays below zero for {setting:number_hold_after_negative_days} days, your phone numbers are put on hold. The screen shows the day you would lose them.",
+    "A number that is lost cannot be got back.",
+    "If your own number forwards to us, switch call forwarding off until you add credit. Then your own phone rings.",
+    "On a free trial, an empty balance does not stop test calls."
+  ],
+  "screen": "/c/{slug}/billing",
+  "related": [
+    "add-credit",
+    "low-credit-alert",
+    "auto-recharge",
+    "agent-not-answering"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/billing/WalletHero.tsx",
+    "apps/web/src/app/c/[slug]/HeldNumberNotice.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/compliance/service.py",
+    "apps/api/agents/service.py",
+    "apps/api/campaigns/number_holds.py",
+    "apps/workers/wallet_alerts.py"
+  ]
+}
