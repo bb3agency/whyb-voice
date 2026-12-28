@@ -1685,8 +1685,14 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "D-1184: section 3 names what the business set-up form keeps in the browser until "
                 "it is finished. NOT MATERIAL: no tracking was added and nothing accepted changes.",
             ),
+            Revision(
+                "9",
+                False,
+                "D-1303: a client's sign-in on a phone lasts 3 days between uses. NOT MATERIAL: "
+                "the 14-day end is unchanged and nothing accepted changes.",
+            ),
         ),
-        effective_date="2026-12-18",
+        effective_date="2026-12-28",
     ),
 )
 

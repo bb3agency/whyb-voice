@@ -1452,8 +1452,15 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: false,
         contentHash: "sha256:65e98a821ddbbcbd21e469de64740013ef1f369d00c9572ce9d483f1e7461829",
       },
+      // D-1303: a client's sign-in on a phone lasts 3 days between uses. NOT MATERIAL: the 14-day
+      // end is unchanged and nothing accepted changes.
+      {
+        revision: "9",
+        material: false,
+        contentHash: "sha256:428700800578bfe29b5c7623f841c98371571e9897a166c6d6805b52cf5a5473",
+      },
     ],
-    effectiveDate: "2026-12-18",
+    effectiveDate: "2026-12-28",
   },
 };
 
