@@ -350,7 +350,7 @@ async def create_agent(
 
     `languages_extra` is the reply languages after the main one; None gives the default
     (`languages.default_extra_languages`: the business profile's languages when it lists
-    any, else Telugu then English; founder 18 Oct 2026, D-815). `language_primary` None
+    any, else English; founder 18 Oct 2026, D-815). `language_primary` None
     gives `languages.new_agent_language`: the profile's first language this account may
     choose, else the language most of its agents speak, else the platform default.
     """

@@ -180,3 +180,5 @@ def test_the_server_knows_every_heading_the_browser_knows() -> None:
     assert set(browser["phone"]) <= set(server["phone"])
     assert set(browser["phoneMaybe"]) <= set(server["phone_maybe"])
     assert set(browser["name"]) <= set(server["name"])
+    assert set(browser["person"]) <= set(server["person"])
+    assert set(browser["notThePerson"]) <= set(server["not_the_person"])

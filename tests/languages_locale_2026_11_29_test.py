@@ -66,7 +66,7 @@ async def test_a_new_account_starts_where_its_agents_already_are() -> None:
     body = await _languages(token)
     assert body["new_agent_language"] == "te-IN"
     assert _extra_of(body, "te-IN") == ["en-IN"]
-    assert _extra_of(body, "hi-IN") == ["te-IN", "en-IN"]
+    assert _extra_of(body, "hi-IN") == ["en-IN"]
 
 
 async def test_the_business_profile_decides_the_next_agents_languages() -> None:

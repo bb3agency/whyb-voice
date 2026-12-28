@@ -16,7 +16,7 @@ import pytest
 from apps.api.agents import default_agent
 from apps.api.agents.default_agent import DefaultAgent, read_default_agent
 from apps.api.agents.hosted_voices import HostedVoiceRow
-from apps.api.agents.voice_pick import choose_voice
+from apps.api.agents.voice_pick import choose_voice, preferred_for
 from apps.api.core import platform_config as pc
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
@@ -158,6 +158,24 @@ def test_the_admins_voice_wins_where_this_account_may_use_it() -> None:
     # Not among this account's candidates (another language, or no longer offered).
     got = choose_voice([sita], [bindu], None, preferred="byok:other")
     assert got is not None and got.row.vendor_label == "Sita"
+
+
+def test_the_admins_telugu_voice_gives_way_to_a_hindi_one_for_a_hindi_agent() -> None:
+    kavitha = _voice("engine:k", accent="te-IN", label="Kavitha")
+    kavya = _voice("engine:h", accent="hi-IN", label="Kavya")
+    kabir = _voice("engine:m", accent="hi-IN", label="Kabir", gender="male")
+    every = _voice("engine:e", accent=None, label="Priya")
+
+    def kept(usable: list[HostedVoiceRow], preferred: str, language: str) -> bool:
+        return preferred_for(usable, preferred, language=language) == preferred
+
+    assert not kept([kavitha, kavya], "engine:k", "hi-IN")
+    assert kept([kavitha, kavya], "engine:k", "te-IN")
+    # Every one of these voices speaks English, and one with no accent speaks all of them.
+    assert kept([kavitha, kavya], "engine:k", "en-IN")
+    assert kept([every, kavya], "engine:e", "hi-IN")
+    # A man's voice is no stand-in for a woman's name, and a Telugu voice beats no voice.
+    assert kept([kavitha, kabir], "engine:k", "hi-IN")
 
 
 def test_a_mans_default_gets_a_mans_voice_and_no_womans_flags() -> None:

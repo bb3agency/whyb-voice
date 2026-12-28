@@ -179,6 +179,9 @@ def test_spoken_digits_in_hindi_are_caught_too() -> None:
         "నా నంబర్ తొమ్మిది ఎనిమిది ఏడు ఆరు ఐదు నాలుగు మూడు రెండు ఒకటి సున్నా అండి",
         "నైన్ ఎయిట్ సెవెన్ సిక్స్ ఫైవ్ ఫోర్ త్రీ టూ వన్ జీరో.",
         "मेरा नंबर नौ आठ सात छह पाँच चार तीन दो एक शून्य है",
+        # English digits, spelt with the dot under the letter as often as without.
+        "नाइन एट सेवन सिक्स फ़ाइव फ़ोर थ्री टू वन ज़ीरो",
+        "नाइन एट सेवन सिक्स फाइव फोर थ्री टू वन जीरो",
     ],
 )
 def test_a_number_read_aloud_in_the_languages_own_letters_is_caught(said: str) -> None:

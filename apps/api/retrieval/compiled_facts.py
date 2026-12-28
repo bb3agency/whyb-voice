@@ -71,6 +71,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_words import Live, words
+from whyb_shared.letters import one_spelling
 from whyb_shared.retrieval import (
     Passage,
     Provenance,
@@ -171,7 +172,11 @@ def tokens(value: str) -> frozenset[str]:
     would then rank as a content word on every question containing "does".
     """
     content = (
-        frozenset(token for token in (w.casefold() for w in WORD.findall(value)) if len(token) > 1)
+        frozenset(
+            token
+            for token in (w.casefold() for w in WORD.findall(one_spelling(value)))
+            if len(token) > 1
+        )
         - _STOPWORDS()
     )
     return frozenset(_singular(token) for token in content)

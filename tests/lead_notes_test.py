@@ -241,6 +241,11 @@ async def test_the_tenant_erasure_and_the_lead_clock_delete_the_words() -> None:
         ("Zakir", "ज़ाकिर"),
         ("Chhaya Pandit", "छाया पंडित"),
         ("Fatima", "फ़ातिमा"),
+        ("Vikram Singh", "विक्रम सिंह"),
+        ("Singh", "సింగ్"),
+        ("Singhania", "सिंघानिया"),
+        ("Gyanesh", "ज्ञानेश"),
+        ("Gnaneswar", "జ్ఞానేశ్వర్"),
         # The "m" ends one word and the "p" or "b" begins the next.
         ("Lakshmi", "లక్ష్మి ప్రసాద్"),
         ("Lakshmi Prasad", "లక్ష్మి ప్రసాద్"),

@@ -60,16 +60,16 @@ def test_the_first_reply_language_is_the_main_language() -> None:
 @pytest.mark.parametrize(
     ("primary", "business", "expected"),
     [
-        # No business list: the main language, then Telugu, then English.
+        # No business list: the main language, then English; an English agent's is Telugu.
         ("te-IN", None, ["en-IN"]),
         ("en-IN", [], ["te-IN"]),
-        ("hi-IN", None, ["te-IN", "en-IN"]),
+        ("hi-IN", None, ["en-IN"]),
         # The business list is the starting list, in its order, without the main language.
         ("te-IN", ["hi-IN", "te-IN"], ["hi-IN"]),
         ("en-IN", ["en-IN"], []),
     ],
 )
-def test_a_new_agent_starts_from_the_business_list_else_telugu_then_english(
+def test_a_new_agent_starts_from_the_business_list_else_its_language_and_english(
     primary: str, business: list[str] | None, expected: list[str]
 ) -> None:
     assert default_extra_languages(primary, business) == expected
