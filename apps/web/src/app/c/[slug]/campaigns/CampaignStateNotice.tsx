@@ -28,7 +28,7 @@ import { BLOCKER_COPY, OUTAGE_WAIT, PAUSE_COPY, blockerDestination } from "./blo
 /**
  * WHY THIS CAMPAIGN IS NOT CALLING, when that is the case — one quiet left-rule notice.
  *
- * - A paused campaign names its pause (`pause_reason`) with the way out: add credit, raise
+ * - A campaign that paused itself names why (`pause_reason`) with the way out: add credit, raise
  *   the limit, or (a complaint spike) read the opt-outs and confirm, which the server
  *   requires before Resume works.
  * - A running campaign the gate would refuse says "Not calling" with each reason and its
@@ -55,7 +55,7 @@ export function CampaignStateNotice({
   const from = useFromHere();
   const at = (path: string) => from(href(`/c/${slug}${path}`));
 
-  if (progress.status === "paused" && progress.pause_reason) {
+  if (progress.status === "paused" && progress.pause_reason && progress.pause_reason !== "person") {
     const copy = lookup(PAUSE_COPY, progress.pause_reason);
     const fix =
       progress.pause_reason === "out_of_credit"

@@ -359,10 +359,11 @@ export const OUTAGE_WAIT = {
 
 /**
  * Why a paused campaign is paused, one line each (`ProgressOut.pause_reason`). Every
- * automatic pause names itself; a person's pause is the plain word.
+ * automatic pause names itself; a person's pause is the plain word beside the name, with Start
+ * next to it, and has nothing more to say.
  */
-export const PAUSE_COPY: Record<PauseReason, { title: string; text: string }> = {
-  person: { title: "Paused", text: "Start to carry on where it stopped." },
+export const PAUSE_COPY: Record<PauseReason, { title: string; text?: string }> = {
+  person: { title: "Paused" },
   maintenance: {
     title: "Paused for maintenance",
     text: "Planned work. It resumes by itself.",

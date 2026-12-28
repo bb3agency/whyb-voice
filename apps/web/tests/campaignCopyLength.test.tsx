@@ -63,7 +63,7 @@ describe("the campaign copy tables", () => {
     const lines = [
       ...Object.values(OWNER_BADGE),
       ...Object.values(LIST_PROVENANCE_COPY).map((copy) => copy.badge),
-      ...Object.values(PAUSE_COPY).flatMap((copy) => [copy.title, copy.text]),
+      ...Object.values(PAUSE_COPY).flatMap((copy) => (copy.text ? [copy.title, copy.text] : [copy.title])),
       ...CONSENT_SOURCES.flatMap((source) => [source.label, source.hint]),
       fireTimeLine("start", "arming"),
       fireTimeLine("repeat", "arming"),
