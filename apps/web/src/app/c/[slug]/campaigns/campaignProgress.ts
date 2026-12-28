@@ -1,6 +1,7 @@
 import type { TaskStep, TaskStepHold } from "@/components/interior/task-steps";
 import { formatCount, formatIST } from "@/components/ui";
 import type { CampaignProgress } from "@/lib/api/campaigns";
+import { serverNow } from "@/lib/serverClock";
 import { whenWords } from "./callingWindow";
 
 /**
@@ -40,6 +41,26 @@ function count(progress: CampaignProgress, status: string): number {
   return progress.contacts[status] ?? 0;
 }
 
+/** Nothing is being called: paused, refused by the gate, outside its hours, or on a holiday. */
+function isHeld(progress: CampaignProgress): boolean {
+  return (
+    progress.status === "paused" ||
+    (progress.status === "running" &&
+      (progress.not_calling.length > 0 || progress.waiting_for_calling_hours || Boolean(progress.holiday_today)))
+  );
+}
+
+/**
+ * When somebody is tried again, after "Next try". The server's time is the earliest the wait after
+ * the last try allows, so it means nothing while the campaign is paused, and one that has passed is
+ * a try that goes out as soon as it calls.
+ */
+export function nextTryWords(progress: CampaignProgress, at: string): string {
+  const passed = Date.parse(at) <= serverNow();
+  if (progress.status === "paused" || (passed && isHeld(progress))) return "when it starts again";
+  return passed ? "soon" : formatIST(at);
+}
+
 export function campaignRun(progress: CampaignProgress): CampaignRun {
   const dnc = count(progress, "dnc_blocked");
   const pending = count(progress, "pending");
@@ -76,7 +97,7 @@ export function campaignRun(progress: CampaignProgress): CampaignRun {
             label: "Trying again: no answer",
             meta:
               retriesWaiting > 0
-                ? `${formatCount(retriesWaiting)} waiting${progress.next_retry_at ? ` · next ${formatIST(progress.next_retry_at)}` : ""}`
+                ? `${formatCount(retriesWaiting)} waiting${progress.next_retry_at ? ` · next ${nextTryWords(progress, progress.next_retry_at)}` : ""}`
                 : undefined,
           },
         ]
@@ -97,11 +118,7 @@ export function campaignRun(progress: CampaignProgress): CampaignRun {
   else if (onCallNow > 0) current = 2;
   else current = lastIndex;
 
-  const held =
-    progress.status === "paused" ||
-    (progress.status === "running" &&
-      (progress.not_calling.length > 0 || progress.waiting_for_calling_hours || Boolean(progress.holiday_today)));
-  const hold: TaskStepHold | undefined = stopped ? "stopped" : held ? "paused" : undefined;
+  const hold: TaskStepHold | undefined = stopped ? "stopped" : isHeld(progress) ? "paused" : undefined;
 
   return {
     steps,

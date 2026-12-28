@@ -34,7 +34,7 @@ const PERSON = {
 describe("the campaign screens on a phone", () => {
   it("gives each include box a thumb-sized label and puts the status under the person", async () => {
     await renderClientPage(
-      <ContactResults slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} maxAttempts={3} live={false} canWrite refusal={undefined} />,
+      <ContactResults slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} maxAttempts={3} nextTry={(at) => at} live={false} canWrite refusal={undefined} />,
       {
         "/v1/me": OWNER_ME,
         [`/v1/campaigns/${FIXTURE_CAMPAIGN_ID}/contacts?limit=10&offset=0`]: contactsFixture({
@@ -59,7 +59,7 @@ describe("the campaign screens on a phone", () => {
 
   it("says why a number that does not exist is not rung again", async () => {
     await renderClientPage(
-      <ContactResults slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} maxAttempts={3} live={false} canWrite refusal={undefined} />,
+      <ContactResults slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} maxAttempts={3} nextTry={(at) => at} live={false} canWrite refusal={undefined} />,
       {
         "/v1/me": OWNER_ME,
         [`/v1/campaigns/${FIXTURE_CAMPAIGN_ID}/contacts?limit=10&offset=0`]: contactsFixture({

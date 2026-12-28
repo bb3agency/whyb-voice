@@ -41,7 +41,7 @@ import { DraftPeople } from "./DraftPeople";
 import { ArmingForms } from "./ArmingForms";
 import { AgentSection, ImproveTab, TestCallSection } from "./CampaignBoosters";
 import { CampaignNotes } from "./CampaignNotes";
-import { campaignRun } from "./campaignProgress";
+import { campaignRun, nextTryWords } from "./campaignProgress";
 import { CampaignHeaderActions } from "./CampaignHeaderActions";
 import { CampaignReceipt } from "./CampaignReceipt";
 import { CampaignResults, ResultFigures } from "./CampaignResults";
@@ -397,6 +397,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
           slug={slug}
           campaignId={campaignId}
           maxAttempts={data.retry_policy.max_attempts}
+          nextTry={(at) => nextTryWords(data, at)}
           canWrite={write.allowed}
           refusal={refusal}
           total={data.total}

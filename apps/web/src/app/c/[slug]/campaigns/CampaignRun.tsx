@@ -16,7 +16,7 @@ import { lookup } from "@/lib/lookup";
 import { serverNow } from "@/lib/serverClock";
 
 import { AtOnceHint } from "./CampaignSettings";
-import { campaignRun, runSentence } from "./campaignProgress";
+import { campaignRun, nextTryWords, runSentence } from "./campaignProgress";
 import { BASED_ON, endWords, fastest, rangeWords, SPEED_WORDS } from "./finishTime";
 
 /**
@@ -95,7 +95,7 @@ export function CampaignRun({ progress, campaignId }: { progress: CampaignProgre
             <Fact label="Spoke" value={formatCount(run.spoke)} flash={String(run.spoke)} />
             <Fact
               label="Next try"
-              value={run.retriesWaiting > 0 && run.nextRetryAt ? formatIST(run.nextRetryAt) : "None"}
+              value={run.retriesWaiting > 0 && run.nextRetryAt ? capital(nextTryWords(progress, run.nextRetryAt)) : "None"}
               hint={run.retriesWaiting > 0 ? `${formatCount(run.retriesWaiting)} waiting` : undefined}
               flash={run.nextRetryAt ?? ""}
             />
@@ -119,6 +119,8 @@ export function RunSteps({ progress }: { progress: CampaignProgress }) {
   const run = campaignRun(progress);
   return <TaskSteps size="md" steps={run.steps} current={run.current} hold={run.hold} label="Where this campaign is" />;
 }
+
+const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 function Fact({ label, value, hint, flash }: { label: string; value: string; hint?: string; flash?: string }) {
   return (

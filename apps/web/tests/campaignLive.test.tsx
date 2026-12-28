@@ -187,6 +187,28 @@ describe("the live panel of a running campaign", () => {
     expect(container.textContent).not.toContain("On a call now");
   });
 
+  it.each([
+    ["paused", { status: "paused", pause_reason: "person" } as const, "When it starts again"],
+    ["due and calling", {}, "Soon"],
+    ["due outside its hours", { waiting_for_calling_hours: true }, "When it starts again"],
+  ])("names no day that has passed as the next try: %s", async (_, over, words) => {
+    await renderClientPage(
+      campaignPage(),
+      routes(
+        progressFixture({
+          ...LAUNCHED,
+          contacts: { pending: 3 },
+          total: 3,
+          retries_waiting: 3,
+          next_retry_at: "2020-01-01T06:00:00Z",
+          ...over,
+        }),
+      ),
+    );
+    await openTab("Progress");
+    expect((await screen.findByText("Next try")).nextElementSibling?.textContent).toBe(`${words}3 waiting`);
+  });
+
   it("opens on its progress, with the people a tab away", async () => {
     await renderClientPage(
       campaignPage(),

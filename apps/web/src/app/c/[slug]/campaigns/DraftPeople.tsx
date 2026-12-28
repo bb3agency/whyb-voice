@@ -30,6 +30,7 @@ export function DraftPeople({
   slug,
   campaignId,
   maxAttempts,
+  nextTry,
   canWrite,
   refusal,
   total,
@@ -39,6 +40,7 @@ export function DraftPeople({
   slug: string;
   campaignId: string;
   maxAttempts: number;
+  nextTry: (at: string) => string;
   canWrite: boolean;
   refusal: string | undefined;
   /** People already on the draft. People to call is left out while there are none. */
@@ -78,6 +80,7 @@ export function DraftPeople({
               slug={slug}
               campaignId={campaignId}
               maxAttempts={maxAttempts}
+              nextTry={nextTry}
               live={live}
               canWrite={canWrite}
               refusal={refusal}

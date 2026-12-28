@@ -68,6 +68,7 @@ export function ContactResults({
   slug,
   campaignId,
   maxAttempts,
+  nextTry,
   live,
   canWrite,
   refusal,
@@ -75,6 +76,8 @@ export function ContactResults({
   slug: string;
   campaignId: string;
   maxAttempts: number;
+  /** The words after "Next try" for one person's time (`nextTryWords`). */
+  nextTry: (at: string) => string;
   live: boolean;
   canWrite: boolean;
   refusal: string | undefined;
@@ -257,14 +260,14 @@ export function ContactResults({
                           <p className="text-meta whitespace-nowrap tabular-nums text-ink-muted @4xl:hidden">{formatPhone(row.phone_e164)}</p>
                         ) : null}
                         <div className="mt-1.5 sm:hidden">
-                          <PersonOutcome row={row} maxAttempts={maxAttempts} />
+                          <PersonOutcome row={row} maxAttempts={maxAttempts} nextTry={nextTry} />
                         </div>
                       </th>
                       <td className={`${CELL} hidden whitespace-nowrap text-body tabular-nums text-ink-muted @4xl:table-cell`}>
                         {named ? formatPhone(row.phone_e164) : ""}
                       </td>
                       <td className={`${CELL} hidden sm:table-cell`}>
-                        <PersonOutcome row={row} maxAttempts={maxAttempts} />
+                        <PersonOutcome row={row} maxAttempts={maxAttempts} nextTry={nextTry} />
                       </td>
                       <td className={`${CELL} text-right`}>{action(row, who)}</td>
                     </tr>
@@ -321,7 +324,15 @@ function IncludeAll({
 }
 
 /** What happened to one person: the outcome, the tries used, and what comes next. */
-function PersonOutcome({ row, maxAttempts }: { row: ContactResult; maxAttempts: number }) {
+function PersonOutcome({
+  row,
+  maxAttempts,
+  nextTry,
+}: {
+  row: ContactResult;
+  maxAttempts: number;
+  nextTry: (at: string) => string;
+}) {
   if (row.included === false && row.attempts === 0) {
     return <p className="text-meta text-ink-muted">Not included, so not called</p>;
   }
@@ -330,7 +341,7 @@ function PersonOutcome({ row, maxAttempts }: { row: ContactResult; maxAttempts: 
     row.goal_reached ? GOAL_WORDS[row.goal_reached] : null,
     row.attempts > 0 ? `Try ${formatCount(row.attempts)} of ${formatCount(maxAttempts)}` : null,
     row.will_retry && row.next_attempt_at
-      ? `Next try ${formatIST(row.next_attempt_at)}`
+      ? `Next try ${nextTry(row.next_attempt_at)}`
       : row.last_attempt_at && row.outcome !== "calling"
         ? `Last ${formatIST(row.last_attempt_at)}`
         : null,
@@ -347,7 +358,7 @@ function PersonOutcome({ row, maxAttempts }: { row: ContactResult; maxAttempts: 
       {row.waiting_reason ? (
         <p className="max-w-prose text-meta text-ink-muted [text-wrap:pretty]">
           {row.waiting_reason}
-          {row.waiting_until && !row.will_retry ? ` Next try ${formatIST(row.waiting_until)}.` : null}
+          {row.waiting_until && !row.will_retry ? ` Next try ${nextTry(row.waiting_until)}.` : null}
         </p>
       ) : null}
       {row.included === false ? <p className="text-meta text-ink-muted">Not included: no more calls</p> : null}
