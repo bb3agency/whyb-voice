@@ -709,7 +709,7 @@ def test_the_lapse_email_states_the_amount_the_way_the_client_screens_do() -> No
         business="Acme",
         slug="s",
     )
-    assert "\n\n₹1,23,456.5 of your calling credit" in email.text
+    assert "\n\n₹1,23,456.5\n\nThis much of your credit lapses on" in email.text
     assert email.subject == "Some of your credit lapses on 5 Jan 2027", "the date, no amount"
 
 
@@ -742,7 +742,7 @@ async def test_a_lot_lapsing_within_thirty_days_is_warned_once_by_email(
     assert await worker.notify_credit_lapsing({"job_try": 1}, payload) == "sent"
     [mail] = mailbox.sent
     assert mail["to"] == "owner@example.test"
-    assert "₹750 of your calling credit" in mail["body"]
+    assert "₹750\n\nThis much of your credit lapses on" in mail["body"]
     assert worker.ist_moment(lot.expires_at) in mail["body"]
     for vendor in ("Razorpay", "Bolna", "Plivo", "Cartesia", "Sarvam"):
         assert vendor not in mail["body"]

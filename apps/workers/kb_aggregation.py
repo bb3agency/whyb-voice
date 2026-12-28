@@ -373,10 +373,11 @@ def compose_digest(body: str, *, business: str, slug: str) -> Email:
     every other word here is fixed, so nothing about a call gets in past that check."""
     title, _, rest = body.partition("\n")
     return product_email(
+        look="questions",
         subject=DIGEST_SUBJECT,
         preheader="A week of what your callers asked, and what your agent could not answer.",
         heading="What your callers asked",
-        lines=["Here is what callers asked last week, and the details your agent often missed."],
+        lines=["Last week's questions, and what your agent could not answer."],
         detail=(title, rest.strip()),
         cta="Add answers",
         url=f"{CONSOLE_BASE}/c/{slug}/knowledge",

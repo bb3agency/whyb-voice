@@ -1,8 +1,7 @@
 """The email palette must be the SAME palette, and a second copy is how it stops being.
 
-`apps/web/src/app/globals.css` is the one place a screen reads a colour from — its own
-docstring says a literal hex is how a design language decays, and the tokens are named for
-their role so a rebrand is one edit.
+`apps/web/src/app/look.css` is where every screen reads its colours from, and the tokens are
+named for their role so a rebrand is one edit.
 
 An email cannot read that file: no stylesheet, no cascade worth trusting, no build step.
 So `apps/api/core/brand.py` restates the values, which creates exactly the drift the CSS
@@ -20,7 +19,7 @@ from pathlib import Path
 import pytest
 from apps.api.core import brand
 
-CSS = Path(__file__).resolve().parents[1] / "apps/web/src/app/globals.css"
+CSS = Path(__file__).resolve().parents[1] / "apps/web/src/app/look.css"
 
 #: `brand.py` constant -> the CSS custom property it mirrors. Kept as data so a new token
 #: is one row, and so the failure message can name both sides.
@@ -30,6 +29,8 @@ MIRRORED: tuple[tuple[str, str], ...] = (
     ("BRAND_SOFT", "--brand-soft"),
     ("APP", "--app"),
     ("SURFACE", "--surface"),
+    ("WELL", "--surface-muted"),
+    ("SUCCESS", "--success"),
     ("LINE", "--line"),
     ("TEXT", "--text"),
     ("TEXT_MUTED", "--text-muted"),
@@ -44,14 +45,10 @@ MIRRORED: tuple[tuple[str, str], ...] = (
 
 
 def _css_tokens() -> dict[str, str]:
-    """`--brand: #16a05d;` -> {"--brand": "#16a05d"}, from the `:root` block only.
-
-    The `.dark` block is still in that file (D-471 keeps it rather than deleting 429
-    unreachable variants), and reading a value out of it would silently give the email a
-    colour no user can see on the web.
-    """
+    """`--brand: #16a05d;` -> {"--brand": "#16a05d"}, from the look's own colours only."""
     text = CSS.read_text(encoding="utf-8")
-    root = text[text.index(":root {") : text.index("}", text.index(":root {"))]
+    start = text.index(':root[data-look="whyb"]:not(.dark) {')
+    root = text[start : text.index("\n}", start)]
     return {
         name: value.strip().lower()
         for name, value in re.findall(r"(--[a-z-]+):\s*(#[0-9a-fA-F]{3,8})\s*;", root)
@@ -62,7 +59,7 @@ def test_the_css_still_declares_the_tokens_this_guard_reads() -> None:
     """The premise. FAILS IF: `:root` moves, or a token is renamed — either of which would
     otherwise make every comparison below vacuously pass on an empty dict."""
     tokens = _css_tokens()
-    assert len(tokens) >= 9, f"only {len(tokens)} tokens parsed from globals.css: {tokens}"
+    assert len(tokens) >= 9, f"only {len(tokens)} tokens parsed from look.css: {tokens}"
     for _, css_name in MIRRORED:
         assert css_name in tokens, f"{css_name} is gone from :root — brand.py mirrors a ghost"
 
@@ -72,7 +69,7 @@ def test_every_email_colour_matches_the_screen_it_came_from(attr: str, css_name:
     css_value = _css_tokens()[css_name]
     py_value = getattr(brand, attr).lower()
     assert py_value == css_value, (
-        f"brand.{attr} is {py_value} but {css_name} is {css_value} in globals.css. The "
+        f"brand.{attr} is {py_value} but {css_name} is {css_value} in look.css. The "
         "email and the console are now two different greens; fix brand.py, never this test."
     )
 

@@ -49,14 +49,12 @@ def waiting_email(new: Sequence[Waiting]) -> Email:
     ]
     decide = any(w.where == "decide" for w in new)
     return product_email(
+        look="team_warn",
         subject=f"{PRODUCT}: {heading}",
         preheader="The automatic fixes did not settle it.",
         heading=heading,
         lines=[
-            "Agents still make "
-            + ("this mistake" if one else "these mistakes")
-            + " on real calls, and the automatic fixes did not settle "
-            + ("it." if one else "them."),
+            "Agents still make " + ("it" if one else "them") + " on real calls.",
             "Open the page to read what was tried, then use the fix we propose or dismiss it."
             if decide
             else "A repair may not change an opening, so the line's owner or our team rewrites it.",

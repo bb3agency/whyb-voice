@@ -29,6 +29,7 @@ _MINUTES: Final = int(billing_address.CODE_TTL.total_seconds() // 60)
 
 def compose_code(business: str, code: str) -> Email:
     return product_email(
+        look="sign_in",
         subject="Your code for the billing address",
         preheader="Enter this code to use this address for billing.",
         heading="Confirm this billing address",
@@ -37,8 +38,8 @@ def compose_code(business: str, code: str) -> Email:
             "account emails.",
             "Enter this code in Settings to start using it.",
         ],
-        code=(code, f"It expires in {_MINUTES} minutes."),
-        note="Didn't ask for this? You can ignore this email. Nothing changes without the code.",
+        code=(code, f"Works for {_MINUTES} minutes"),
+        note="Not you? You can ignore this email. Nothing changes without the code.",
         reason=f"You got this because an owner of {business} entered this address on {PRODUCT}.",
     )
 

@@ -150,8 +150,9 @@ async def test_from_mornings_to_evenings_no_call_is_told_twice(
     async with tenant_session(tenant_id) as session:
         assert await daily_summary.write_slot(session, slot="evening")
     assert await owner_digest.send_one(tenant_id, day=day + timedelta(days=1)) == "sent"
-    assert "2 calls answered and 0 missed yesterday." in sent.mails[0]["body"]
-    assert "1 call answered and 0 missed today." in sent.mails[-1]["body"]
+    assert "2 answered\n0 missed" in sent.mails[0]["body"]
+    assert sent.mails[0]["body"].startswith("Yesterday. Your day on the phones")
+    assert "1 answered\n0 missed" in sent.mails[-1]["body"]
 
 
 async def _settled(tenant_id: UUID, agent_id: UUID, *, began: datetime, at: datetime) -> None:
@@ -214,7 +215,7 @@ async def test_the_next_evening_is_sent_from_the_last_ones_cut(
     sent = proof._Sent()
     monkeypatch.setattr(owner_digest, "get_transport", lambda _purpose: sent)
     assert await owner_digest.send_one(tenant_id, day=day + timedelta(days=1)) == "sent"
-    assert "1 call answered and 0 missed since yesterday evening." in sent.mails[0]["body"]
+    assert "1 answered\n0 missed" in sent.mails[0]["body"]
 
 
 async def test_changing_when_it_comes_leaves_no_hours_out() -> None:

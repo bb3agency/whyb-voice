@@ -11,9 +11,10 @@ import re
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
-from apps.api.core import alarm_guide, console_links
+from apps.api.core import alarm_guide, brand, console_links
 from apps.api.core.alert_email import AlertEmail, EpisodeView, compose_alert, compose_clear
 from apps.api.core.alerting import AlertNotice
+from apps.api.core.email_layout import look_url
 
 CODE = "engine_dial_setup_refused"
 PHONE = "+919876543210"
@@ -188,13 +189,16 @@ def test_every_value_is_escaped_in_the_html() -> None:
         _notice(detail="<script>alert(1)</script>", ids={"tenant_id": '"><img src=x>'})
     )
     assert "<script>" not in message.html
-    assert "<img" not in message.html
+    assert message.html.count("<img") == 2, "the logo and the strip, and nothing from a value"
     assert "&lt;script&gt;" in message.html
 
 
-def test_the_html_fetches_nothing_and_pins_a_light_scheme() -> None:
+def test_the_html_fetches_two_pictures_of_ours_and_pins_a_light_scheme() -> None:
+    """Both have words beside them or none to lose, so an alarm about the site that serves them
+    reads the same without."""
     markup = _compose().html.lower()
-    for tag in ("<img", "<link", "<script", "@import", "url("):
+    assert re.findall(r'<img src="([^"]+)"', markup) == [brand.LOGO_URL, look_url("alarm")]
+    for tag in ("<link", "<script", "@import", "url("):
         assert tag not in markup
     assert 'name="color-scheme" content="light"' in markup
 

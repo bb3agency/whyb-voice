@@ -37,6 +37,7 @@ from apps.api.billing.display import display_count, display_inr
 from apps.api.billing.history import spent_between
 from apps.api.billing.plans import IST
 from apps.api.core.console_links import CONSOLE_BASE
+from apps.api.core.email_layout import NO_NAME
 from apps.api.core.errors import ProblemError
 from apps.api.crm.attention import goal_outcome_labels
 from apps.api.crm.lead_definition import (
@@ -328,12 +329,24 @@ def email_lines(summary: DailySummary) -> list[str]:
     ]
 
 
+def email_tiles(summary: DailySummary) -> list[tuple[str, str]]:
+    words = summary.words
+    return [
+        (display_count(summary.answered), "answered"),
+        (display_count(summary.missed), "missed"),
+        (
+            display_count(summary.leads),
+            words.new_lead if summary.leads == 1 else words.new_leads,
+        ),
+    ]
+
+
 def email_facts(summary: DailySummary) -> list[tuple[str, str]]:
     words = summary.words
     facts = [
-        (f"Spent {summary.when}", display_inr(summary.spent_inr)),
+        ("Spent", display_inr(summary.spent_inr)),
         (
-            f"Cost per {words.lead} {summary.when}",
+            f"Cost per {words.lead}",
             display_inr(summary.per_lead_inr)
             if summary.per_lead_inr is not None
             else f"No {words.leads}",
@@ -342,7 +355,7 @@ def email_facts(summary: DailySummary) -> list[tuple[str, str]]:
     facts += [
         (
             lead.goal or stage_name("hot", summary.stages),
-            f"{lead.name or 'Name not captured'} ({lead.phone_masked})",
+            f"{lead.name or NO_NAME} ({lead.phone_masked})",
         )
         for lead in summary.top_hot
     ]
@@ -435,6 +448,7 @@ __all__ = [
     "email_facts",
     "email_lines",
     "email_subject",
+    "email_tiles",
     "read_slot",
     "read_switch",
     "whatsapp_variables",

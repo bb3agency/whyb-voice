@@ -24,6 +24,8 @@ API endpoint would undo that quietly.
 
 from __future__ import annotations
 
+import re
+
 #: The registrable domain every host below sits under, and the ONE place it is written for
 #: the api and workers (D-933, docs/REBRAND-MAP.md §2B). Here rather than in `core/brand`
 #: because voice-runtime loads this module at boot and must not gain an import for it;
@@ -151,6 +153,18 @@ def console_base(realm: str) -> str:
     """The hostname for `realm`. Anything that is not `admin` is the client console —
     the same defaulting `authn/service` uses, stated once."""
     return ADMIN_CONSOLE_BASE if realm == "admin" else CONSOLE_BASE
+
+
+#: Where a person of ours answers, for somebody signed in or not.
+HELP_URL = f"mailto:support@{DOMAIN}"
+
+_ACCOUNT_HOME = re.compile(rf"^{re.escape(CONSOLE_BASE)}/c/[^/?#]+")
+
+
+def home_of(url: str) -> str | None:
+    """The dashboard of the client account that `url` is a page of; None for any other page."""
+    found = _ACCOUNT_HOME.match(url)
+    return found.group() if found else None
 
 
 def _link(base: str, path: str, token: str) -> str:

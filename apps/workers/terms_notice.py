@@ -113,6 +113,8 @@ def compose(owed: Sequence[Owed], *, by: date, business: str, slug: str) -> Emai
     # a product email has lines, and is told under a label.
     one = len(changes) <= 1
     return product_email(
+        look="agreement",
+        tag=(f"Accept by {last}", "neutral"),
         subject=f"We have updated our {names}",
         preheader=f"Please accept by {last}. Nothing stops before then.",
         heading="We have updated our agreements",

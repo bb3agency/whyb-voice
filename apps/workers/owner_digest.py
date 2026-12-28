@@ -42,6 +42,7 @@ from apps.api.notifications.daily_summary import (
     email_facts,
     email_lines,
     email_subject,
+    email_tiles,
     whatsapp_variables,
     window_for,
 )
@@ -89,10 +90,15 @@ _PREVIOUS = text(
 
 def compose_email(summary: DailySummary) -> Email:
     return product_email(
+        look="report",
         subject=email_subject(summary),
         preheader=email_lines(summary)[0],
+        # What every figure below covers.
+        tag=(summary.when[0].upper() + summary.when[1:], "neutral"),
         heading="Your day on the phones",
-        lines=email_lines(summary),
+        # The tiles say the first of them.
+        lines=email_lines(summary)[1:],
+        tiles=email_tiles(summary),
         facts=email_facts(summary),
         note=summary.covers,
         cta="Open your dashboard",

@@ -1,7 +1,8 @@
-"""Every email a person receives from the product, composed in ONE frame (D-933).
+"""Every email a person receives from the product, composed in ONE frame (D-933, D-1312).
 
-`product_email` is the frame: logo, one heading, up to three short lines, one button, and a
-footer saying who sent it and why. The job that sends an email owns its words and passes them
+`product_email` is the frame: the logo, a strip that says at a glance what kind of email it is, one
+heading, the one thing it is about, up to three short lines, one button, and a footer saying who
+sent it and why. The job that sends an email owns its words and passes them
 here; the sign-in and account mails have no job of their own that knows them, so their words
 are in `render` below. `docs/EMAILS.md` lists every email and its wording. Operator alarms
 keep their own frame (`apps/api/core/alert_email`).
@@ -35,6 +36,7 @@ from apps.api.authn.tokens import TOKEN_LIFETIMES
 from apps.api.core import brand, console_links
 from apps.api.core import email_layout as layout
 from apps.api.core.brand import PRODUCT
+from apps.api.core.email_layout import LookName, Tone
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,74 +53,121 @@ class Email:
 #: The most lines a product email's body carries (D-933): what happened and what to do,
 #: with anything longer behind the button, in the facts, or in the note.
 PRODUCT_EMAIL_MAX_LINES: Final = 3
+#: More than this do not stand side by side on a phone.
+PRODUCT_EMAIL_MAX_TILES: Final = 3
 
 
 def product_email(
     *,
+    look: LookName,
     subject: str,
     preheader: str,
     heading: str,
     lines: Sequence[str],
     reason: str,
+    tag: tuple[str, Tone] | None = None,
+    figure: tuple[str, str | None] | None = None,
+    person: tuple[str, str] | None = None,
+    tiles: Sequence[tuple[str, str]] = (),
     cta: str | None = None,
     url: str | None = None,
+    copy_link: bool = False,
     facts: Sequence[tuple[str, str]] = (),
     note: str | None = None,
+    note_tone: Tone | None = None,
     settings_url: str | None = None,
     code: tuple[str, str] | None = None,
     detail: tuple[str, str] | None = None,
 ) -> Email:
-    """One email in the product frame.
+    """One email in the product frame, its parts in the order a reader needs them.
 
-    `reason` is the footer's "why you got this" sentence. `settings_url` is for mail a person
-    can switch off; leave it out for security and billing mail. `code` is a one-time code and
-    its caption. `detail` is a label over longer text (a call's summary, a week's counts).
-    `note` is the tinted block under the button. A blank line in `detail` or `note` starts a
-    paragraph and nothing else in any value is read as structure, so text a caller or a lead
-    form supplied can never become the button.
+    `look` is the strip over the card (`email_layout.LOOKS`). `tag` is a word on how things stand,
+    over the heading. The one thing the email is about stands under the heading: a `figure` (an
+    amount, and what became of it), a `person` (their name, and one line), or up to three `tiles`
+    (a number, its word). `reason` is the footer's "why you got this" sentence. `settings_url` is
+    for mail a person can switch off; leave it out for security and billing mail. `code` is a
+    one-time code and its caption. `detail` is a label over longer text (a call's summary, a
+    week's counts). `note` is the last word under the button, tinted with `note_tone` where it must
+    not be skimmed past. `copy_link` prints the button's link in full: for a link that is the only
+    way in. A blank line in `detail` or `note` starts a paragraph and nothing else in any value is
+    read as structure, so text a caller or a lead form supplied can never become the button.
     """
-    if not 1 <= len(lines) <= PRODUCT_EMAIL_MAX_LINES:
+    if len(lines) > PRODUCT_EMAIL_MAX_LINES or not (lines or figure or person or tiles):
         raise ValueError(f"a product email carries 1 to {PRODUCT_EMAIL_MAX_LINES} lines")
     if (cta is None) != (url is None):
         raise ValueError("a button needs both its label and its link")
+    if len(tiles) > PRODUCT_EMAIL_MAX_TILES:
+        raise ValueError(f"a product email carries at most {PRODUCT_EMAIL_MAX_TILES} tiles")
+    links = _ways_on(url, settings_url, ours=reason == OPERATOR_REASON)
 
-    text_parts = [heading, *lines]
+    text_parts = [f"{tag[0]}. {heading}" if tag else heading]
+    if figure:
+        text_parts.append(" · ".join(word for word in figure if word))
+    if person:
+        text_parts.append("\n".join(person))
+    text_parts += lines
+    if tiles:
+        text_parts.append("\n".join(f"{number} {word}" for number, word in tiles))
     if code:
         text_parts += [f"    {code[0]}", code[1]]
-    if facts:
-        text_parts.append("\n".join(f"{label}: {value}" for label, value in facts))
     if detail:
         text_parts.append(f"{detail[0]}:\n{detail[1]}")
+    if facts:
+        text_parts.append("\n".join(f"{label}: {value}" for label, value in facts))
     if cta and url:
         text_parts.append(f"{cta}:\n{url}")
     if note:
         text_parts.append(note)
-    footer = [reason, f"{brand.LEGAL_ENTITY_NAME} · {brand.REGISTERED_ADDRESS}"]
-    if settings_url:
-        footer.append(f"Notification settings: {settings_url}")
+    footer = [f"{label}: {link.removeprefix('mailto:')}" for label, link in links]
+    footer += [reason, f"{brand.LEGAL_ENTITY_NAME} · {brand.REGISTERED_ADDRESS}"]
     text = "\n\n".join(text_parts) + "\n\n— " + PRODUCT + "\n" + "\n".join(footer) + "\n"
 
-    body = layout.heading(heading) + "".join(layout.paragraph(line) for line in lines)
+    body = layout.badge(tag[0], tone=tag[1]) if tag else ""
+    body += layout.heading(heading)
+    if figure:
+        body += layout.figure(figure[0], word=figure[1])
+    if person:
+        body += layout.person(*person)
+    for at, line in enumerate(lines):
+        # What stands under the last line brings its own room.
+        body += layout.paragraph(line, margin=0 if at == len(lines) - 1 else 10)
+    if tiles:
+        body += layout.tiles(tiles)
     if code:
         body += layout.code_panel(code[0], caption=code[1])
+    if detail:
+        body += layout.quote(detail[0], "<br><br>".join(_blocks(detail[1])))
     if facts:
         body += layout.facts(facts)
-    if detail:
-        body += layout.section_label(detail[0]) + "".join(
-            layout.paragraph_html(block, size=14) for block in _blocks(detail[1])
-        )
     if cta and url:
-        body += layout.button(cta, url) + layout.fallback_link(url)
+        body += layout.button(cta, url)
+        if copy_link:
+            body += layout.fallback_link(url)
     if note:
-        body += layout.callout(markup="<br><br>".join(_blocks(note)))
+        body += layout.callout(markup="<br><br>".join(_blocks(note)), tone=note_tone)
     html = layout.shell(
+        look=look,
         preheader=preheader,
         body=body,
-        footer=(),
-        logo_url=brand.LOGO_URL,
-        footer_html=layout.product_footer(reason=reason, settings_url=settings_url),
+        footer_html=layout.product_footer(reason=reason, links=links),
     )
     return Email(subject=subject, text=text, html=html)
+
+
+def _ways_on(url: str | None, settings_url: str | None, *, ours: bool) -> list[tuple[str, str]]:
+    """The footer's links: the account the email is about, a person of ours, and where to turn it
+    off. No dashboard in a mail that signs somebody in, whose reader may have none yet. Our own
+    team (`ours`) has nobody to ask but itself, and gets the console."""
+    if ours:
+        return [("Open console", console_links.ADMIN_CONSOLE_BASE)]
+    ways = []
+    home = console_links.home_of(url or settings_url or "")
+    if home and home != url:
+        ways.append(("Open dashboard", home))
+    ways.append(("Help", console_links.HELP_URL))
+    if settings_url and settings_url != url:
+        ways.append(("Notification settings", settings_url))
+    return ways
 
 
 def _blocks(text: str) -> list[str]:
@@ -153,7 +202,7 @@ def alerts_reason(business: str) -> str:
 # --- sign-in and account mail --------------------------------------------------------------
 
 _OTP_MINUTES: Final = int(OTP_LIFETIME.total_seconds() // 60)
-_OTP_EXPIRY: Final = f"It expires in {_OTP_MINUTES} minutes and works once."
+_OTP_EXPIRY: Final = f"Works once, for {_OTP_MINUTES} minutes"
 
 
 @dataclass(frozen=True, slots=True)
@@ -163,6 +212,8 @@ class _CodeCopy:
     lead: str
     #: What an unexpected code means for this purpose, and what to do about it.
     unexpected: str
+    #: The code says somebody may be in, so what to do about it is tinted.
+    alarming: bool = False
 
 
 _CODE_COPY: Final[dict[str, _CodeCopy]] = {
@@ -171,40 +222,34 @@ _CODE_COPY: Final[dict[str, _CodeCopy]] = {
         lead="Enter this code to finish signing in.",
         # This code is only sent after a correct password (`authn/models.OTP_PURPOSES`).
         unexpected=(
-            "Didn't ask for this? It is sent only after your password was entered correctly, "
-            "so someone may know your password. Do not share this code, and change your "
-            "password."
+            "Not you? This is sent only after your password was entered correctly, so someone "
+            "may know it. Do not share this code, and change your password."
         ),
+        alarming=True,
     ),
     "otp_step_up": _CodeCopy(
         heading="Confirm it's you",
         lead="Enter this code to confirm the change you asked for.",
         unexpected=(
-            "Didn't ask for this? It is sent only from a signed-in session, so someone may be "
-            "using your account. Do not share this code, and change your password."
+            "Not you? This is sent only from a signed-in session, so someone may be using your "
+            "account. Do not share this code, and change your password."
         ),
+        alarming=True,
     ),
     "otp_email_verify": _CodeCopy(
         heading="Confirm your email address",
         lead=f"Enter this code in {PRODUCT} to confirm this address is yours.",
-        unexpected=(
-            "Didn't ask for this? You can ignore this email. Nothing changes without the code."
-        ),
+        unexpected=("Not you? You can ignore this email. Nothing changes without the code."),
     ),
     "otp_signup": _CodeCopy(
         heading="Finish creating your account",
         lead=f"Enter this code to finish creating your {PRODUCT} account.",
-        unexpected=(
-            "Didn't ask for this? You can ignore this email. No account is created without "
-            "the code."
-        ),
+        unexpected=("Not you? You can ignore this email. No account is created without the code."),
     ),
     "otp_email_change": _CodeCopy(
         heading="Confirm your new email address",
         lead=f"Enter this code in {PRODUCT} to sign in with this address from now on.",
-        unexpected=(
-            "Didn't ask for this? You can ignore this email. Nothing changes without the code."
-        ),
+        unexpected=("Not you? You can ignore this email. Nothing changes without the code."),
     ),
 }
 
@@ -276,24 +321,26 @@ _SETUP_LIFE: Final = _in_words(TOKEN_LIFETIMES["admin_bootstrap"])
 def _invitation(*, url: str, business: str, inviter: str) -> Email:
     if business and inviter:
         subject = f"{inviter} invited you to {business} on {PRODUCT}"
-        lead = f"{inviter} invited you to their team. Set a password to get started."
+        lead = f"{inviter} invited you to their team on {PRODUCT}. Set a password to start."
     elif business:
         subject = f"You have been invited to {business} on {PRODUCT}"
-        lead = f"You have been invited to the {business} account. Set a password to get started."
+        lead = f"You are invited to the {business} account on {PRODUCT}. Set a password to start."
     else:
         subject = SUBJECTS["invite_password"]
-        lead = "You have been invited to join a team. Set a password to get started."
+        lead = f"You are invited to join a team on {PRODUCT}. Set a password to start."
     life = _in_words(INVITE_TTL)
     return product_email(
+        look="invite",
+        copy_link=True,
         subject=subject,
         preheader=f"Set your password to join. The link expires in {life}.",
-        heading=f"Join {business or 'your team'} on {PRODUCT}",
+        heading=f"Join {business or 'your team'}",
         lines=[lead],
         cta="Accept the invitation",
         url=url,
         note=(
-            f"The link works once and expires in {life}. If you were not expecting this, you "
-            "can ignore this email. Nothing happens until the link is opened."
+            f"The link works once, for {life}. Not expecting this? You can ignore this email. "
+            "Nothing happens until the link is opened."
         ),
         reason=f"You got this because someone invited this email address to {PRODUCT}.",
     )
@@ -310,15 +357,17 @@ def render(
 
     if kind == "password_reset":
         return product_email(
+            look="sign_in",
+            copy_link=True,
             subject=subject,
             preheader=f"Choose a new password. The link expires in {_RESET_LIFE}.",
             heading="Reset your password",
-            lines=["Choose a new password with the button below."],
+            lines=["Choose a new one, and you are back in."],
             cta="Choose a new password",
             url=console_links.password_reset_link(realm, secret),
             note=(
-                f"The link works once and expires in {_RESET_LIFE}. If you "
-                "didn't ask for this, you can ignore this email. Your password has not changed."
+                f"The link works once, for {_RESET_LIFE}. Not you? You can ignore this email. Your "
+                "password has not changed."
             ),
             reason=SECURITY_REASON,
         )
@@ -332,6 +381,8 @@ def render(
 
     if kind == "signup_existing_account":
         return product_email(
+            look="sign_in",
+            copy_link=True,
             subject=subject,
             preheader="Someone tried to create an account with this address.",
             heading="You already have an account",
@@ -342,32 +393,31 @@ def render(
             cta="Choose a new password",
             url=console_links.password_reset_link(realm, secret),
             note=(
-                f"The link works once and expires in {_RESET_LIFE}. If this "
-                "wasn't you, you can ignore this email. Your account and password have not changed."
+                f"The link works once, for {_RESET_LIFE}. Not you? You can ignore this email. Your "
+                "account and password have not changed."
             ),
             reason=SECURITY_REASON,
         )
 
     if kind == "password_changed":
         return product_email(
+            look="security",
             subject=subject,
             preheader="If this was you, there is nothing to do.",
             heading="Your password was changed",
             lines=[
-                f"The password for your {PRODUCT} account was changed. Every other device was "
-                "signed out.",
+                "Every other device was signed out.",
                 "If this was you, there is nothing to do.",
             ],
             cta="Choose a new password",
             url=console_links.forgot_password_link(realm),
-            note=(
-                "If this wasn't you, choose a new password straight away and reply to this email."
-            ),
+            note=("Not you? Choose a new password straight away, and reply to this email."),
             reason=SECURITY_REASON,
         )
 
     if kind == "google_linked":
         return product_email(
+            look="security",
             subject=subject,
             preheader="If this was you, there is nothing to do.",
             heading="Google can now sign you in",
@@ -377,14 +427,15 @@ def render(
                 "If this was you, there is nothing to do.",
             ],
             note=(
-                "If this wasn't you, change the password of that Google account first, then reply "
-                "to this email."
+                "Not you? Change the password of that Google account first, then reply to this "
+                "email."
             ),
             reason=SECURITY_REASON,
         )
 
     if kind == "email_change_asked":
         return product_email(
+            look="security",
             subject=subject,
             preheader="If this was you, there is nothing to do.",
             heading="Your sign-in email is about to change",
@@ -396,14 +447,15 @@ def render(
             cta="Choose a new password",
             url=console_links.forgot_password_link(realm),
             note=(
-                "If this wasn't you, choose a new password now. That signs everybody out, and "
-                "your email stays as it is."
+                "Not you? Choose a new password now. That signs everybody out, and your email "
+                "stays as it is."
             ),
             reason=SECURITY_REASON,
         )
 
     if kind == "email_changed":
         return product_email(
+            look="security",
             subject=subject,
             preheader="If this was you, there is nothing to do.",
             heading="Your sign-in email was changed",
@@ -412,12 +464,13 @@ def render(
                 "in to it, and every other device was signed out.",
                 "If this was you, there is nothing to do.",
             ],
-            note="If this wasn't you, reply to this email straight away.",
+            note="Not you? Reply to this email straight away.",
             reason=SECURITY_REASON,
         )
 
     if kind == "email_change_taken":
         return product_email(
+            look="security",
             subject=subject,
             preheader="Someone wanted to use this address for another login.",
             heading="You already have an account",
@@ -426,12 +479,14 @@ def render(
                 "because this address has an account already.",
                 "If this was you, sign in with this address, or use a different one.",
             ],
-            note="If this wasn't you, you can ignore this email.",
+            note="Not you? You can ignore this email.",
             reason=SECURITY_REASON,
         )
 
     if kind == "admin_bootstrap":
         return product_email(
+            look="sign_in",
+            copy_link=True,
             subject=subject,
             preheader="Set your password to finish setting up your administrator account.",
             heading="Set up your administrator account",
@@ -439,8 +494,8 @@ def render(
             cta="Set your password",
             url=console_links.admin_bootstrap_link(secret),
             note=(
-                f"The link works once and expires in {_SETUP_LIFE}. If it "
-                "expires, ask whoever gave you the account to send another."
+                f"The link works once, for {_SETUP_LIFE}. After that, ask whoever gave you the "
+                "account to send another."
             ),
             reason=(
                 "You got this because an administrator account was created for this email address."
@@ -449,12 +504,14 @@ def render(
 
     copy = _CODE_COPY[kind]
     return product_email(
+        look="sign_in",
         subject=subject,
-        preheader=f"{secret} is your code. {_OTP_EXPIRY}",
+        preheader=f"{secret} is your code. {_OTP_EXPIRY}.",
         heading=copy.heading,
         lines=[copy.lead],
         code=(secret, _OTP_EXPIRY),
         note=copy.unexpected,
+        note_tone="warn" if copy.alarming else None,
         reason=SECURITY_REASON,
     )
 
@@ -462,6 +519,7 @@ def render(
 __all__ = [
     "OPERATOR_REASON",
     "PRODUCT_EMAIL_MAX_LINES",
+    "PRODUCT_EMAIL_MAX_TILES",
     "SECURITY_REASON",
     "SUBJECTS",
     "WITHOUT_SECRET",

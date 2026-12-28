@@ -62,37 +62,42 @@ def compose_decision(decision: str, *, reason: str | None, business: str, slug: 
     url = f"{CONSOLE_BASE}/c/{slug}/verify-business"
     if decision == "approve":
         return product_email(
+            look="verified",
+            tag=("Approved", "brand"),
             subject="Your business is verified",
             preheader="We checked your documents.",
             heading="Your business is verified",
-            lines=["We checked your documents. Your business is verified."],
+            lines=["Next: get your phone number, and switch your agent on."],
             cta="See what is next",
             url=url,
             reason=account_reason(business),
         )
     if decision == DIGILOCKER_ASKED:
         return product_email(
+            look="check",
+            tag=("Outgoing calls paused", "warn"),
             subject="One more check for your business",
             preheader="Your outgoing calls are paused until it is done.",
             heading="One more check for your business",
             lines=[
-                "We need to check the business owner's identity through DigiLocker.",
-                "Outgoing calls are paused until this is done. Incoming calls carry on.",
+                "Please show who owns the business, through DigiLocker.",
+                "Outgoing calls are paused until it is done. Incoming calls carry on.",
             ],
-            facts=[("Why we asked", reason or "to confirm who owns the business.")],
+            facts=[("Why we asked", reason or "To confirm who owns the business.")],
             cta="Do the check",
             url=url,
             reason=account_reason(business),
         )
     return product_email(
+        look="check",
+        tag=("Not verified yet", "warn"),
         subject="We could not verify your business",
         preheader="Here is what we found, and how to fix it.",
         heading="We could not verify your business",
         lines=[
-            "We checked your documents and could not verify your business yet.",
-            "Fix it and send it again.",
+            "We checked your documents. Fix what we found, and send them again.",
         ],
-        facts=[("What we found", reason or "something in your documents did not match.")],
+        facts=[("What we found", reason or "Something in your documents did not match.")],
         cta="Fix and send again",
         url=url,
         reason=account_reason(business),

@@ -65,6 +65,7 @@ from whyb_shared.calling_window import IST, clock_words
 
 from apps.api.campaigns import results as campaign_results
 from apps.api.core.alerting import alert
+from apps.api.core.email_layout import NO_NAME
 from apps.api.core.logging import get_logger
 from apps.api.core.owner_text import shown_or
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
@@ -515,27 +516,23 @@ def _compose(
     that says only "a lead was marked hot" is one nobody opens.
     """
     words = words or CallerWords()
-    facts = [
-        ("Name", shown_or(name, "not captured")),
-        ("Phone", redact(phone).text),
-        ("Stage", stage_name(status, stages)),
-    ]
+    facts = [("Stage", stage_name(status, stages))]
     if triggers:
         facts.append(("Why", _one_line(", ".join(triggers))))
     spoken = _without_blank_lines(redact(summary).text) if summary else ""
     return product_email(
+        look="lead",
+        tag=("Test call", "neutral") if test_call else None,
         subject=subject,
         preheader="This was a test call, so nobody is waiting."
         if test_call
         else "Your AI agent flagged a call for you to follow up.",
         heading="Your test call was flagged" if test_call else "Someone is waiting for you",
-        lines=[
-            f"Your AI agent flagged this {words.lead} for you.",
-            *([f"This was a test call, so no {words.caller} is waiting."] if test_call else []),
-            "Open the lead to see the full number and call back.",
-        ],
+        person=(shown_or(name, NO_NAME), redact(phone).text),
+        lines=[f"This was a test call, so no {words.caller} is waiting."] if test_call else [],
         facts=facts,
-        detail=("Call summary", spoken) if spoken else None,
+        detail=("About the call", spoken) if spoken else None,
+        note=f"The full number is on the {words.lead}'s page.",
         cta="Open the lead",
         url=f"{CONSOLE_BASE}/c/{slug}/leads/{lead_id}",
         reason=alerts_reason(business),
@@ -636,6 +633,7 @@ def compose_digest(titles: list[tuple[str, str]], *, held: int, folded: int, slu
     facts = list(titles[:DIGEST_ITEMS])
     more = len(titles) - len(facts)
     return product_email(
+        look="alerts",
         subject=subject,
         preheader=first,
         heading="Alerts that waited",
@@ -766,13 +764,10 @@ async def notify_campaign_finished(ctx: dict[str, Any], payload: dict[str, Any])
             session, campaign_id=campaign_id, include_spend=False
         )
         words = await caller_words_for(session, tenant_id)
-        title = campaign_finished.title(
-            str(name),
-            campaign_finished.figures(result),
-            words,
-            goal=campaign_finished.goal_reached(result),
-            cut_short=int(result["outcomes"]["cut_short"]),
-        )
+        figures = campaign_finished.figures(result)
+        goal = campaign_finished.goal_reached(result)
+        cut_short = int(result["outcomes"]["cut_short"])
+        title = campaign_finished.title(str(name), figures, words, goal=goal, cut_short=cut_short)
         href = f"/campaigns/{campaign_id}"
         await preferences.post_bell(
             session,
@@ -800,10 +795,12 @@ async def notify_campaign_finished(ctx: dict[str, Any], payload: dict[str, Any])
         log.warning("campaign_finished_no_recipient", extra={"campaign_id": str(campaign_id)})
         return "no_recipient"
     email = product_email(
+        look="campaign",
         subject="Your campaign finished",
         preheader=title,
         heading="Your campaign finished",
-        lines=[title],
+        lines=campaign_finished.lines(str(name), figures, cut_short=cut_short),
+        tiles=campaign_finished.tiles(figures, words, goal=goal),
         cta="See the results",
         url=f"{CONSOLE_BASE}/c/{slug}{href}",
         reason="You got this because campaign alerts are on in your alert settings.",
@@ -872,6 +869,8 @@ async def notify_campaign_not_started(ctx: dict[str, Any], payload: dict[str, An
         return "no_recipient"
     headline = campaign_not_started.subject(stage)
     email = product_email(
+        look="campaign_off",
+        tag=("Not started", "warn"),
         subject=headline,
         preheader=title,
         heading=headline,
@@ -903,6 +902,8 @@ SAMPLE_WHATSAPP_REASON: Final = "Sample alert, not a real call"
 
 def compose_sample(slug: str) -> Email:
     return product_email(
+        look="alerts",
+        tag=("Sample", "neutral"),
         subject=SAMPLE_SUBJECT,
         preheader="This is a sample. No call happened.",
         heading="This is a sample",

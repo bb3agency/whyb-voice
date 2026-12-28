@@ -495,9 +495,9 @@ def test_the_warning_email_says_what_has_actually_stopped_and_what_callers_hear(
     )
     body = email.text
     assert "still get through" not in body
-    assert body.startswith("Your calls have stopped\n\n")
+    assert body.startswith("Calls stopped. Your credit has run out\n\n")
     first = body.split("\n\n")[1]
-    assert "your calls have stopped" in first.lower()
+    assert "stopped answering incoming calls and making outgoing ones" in first
     assert "incoming" in first
     assert "gives no reason and says nothing about your account" in body, (
         "the owner is not told what their callers hear, which is the reputational half"

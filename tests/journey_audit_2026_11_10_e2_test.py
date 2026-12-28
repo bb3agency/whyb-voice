@@ -144,14 +144,14 @@ async def test_a_hidden_caller_is_not_shown_to_the_team_as_the_business_number(
     # While the call is live the pipeline has not marked it yet.
     body = await _in_call_alert_body(monkeypatch, hidden_marked=False, lead_phone=None)
     assert _BUSINESS not in body, "the team would ring the business itself"
-    assert f"Phone: {team_worker.HIDDEN_CALLER_PHONE}" in body
+    assert team_worker.HIDDEN_CALLER_PHONE in body[:200].lower()
 
 
 async def test_a_hidden_caller_who_gave_a_number_is_shown_by_that_number(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     body = await _in_call_alert_body(monkeypatch, hidden_marked=True, lead_phone=_GIVEN)
-    assert f"Phone: {_GIVEN}" in body
+    assert f"\n{_GIVEN}\n" in body
     assert _BUSINESS not in body
 
 

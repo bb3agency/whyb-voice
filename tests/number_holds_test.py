@@ -102,7 +102,7 @@ def test_the_hold_email_names_the_agent_and_the_ist_day_and_no_number_or_provide
     )
     body = email.text
     assert email.subject == "Calls to your number have stopped"
-    assert "The number your agent Anjali answers: Saturday 7 November 2026." in body
+    assert "The number Anjali answers: Saturday 7 November 2026" in body
     assert "/c/sri-clinic/credits" in body
     assert "below zero for 7 days" in body
     lowered = body.lower()
@@ -121,9 +121,9 @@ def test_the_closed_account_email_asks_for_a_reopening_not_a_top_up() -> None:
     )
     body = email.text
     assert email.subject == "Your numbers will be released from 7 Nov 2026"
-    assert "This is a reminder." in body
+    assert "A reminder. Because" in body
     assert "reopen your account" in body and "/credits" not in body
-    assert "Your number with no agent on it: Saturday 7 November 2026." in body
+    assert "A number with no agent: Saturday 7 November 2026" in body
 
 
 # --- the flow, end to end ----------------------------------------------------------------

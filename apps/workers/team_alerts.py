@@ -31,6 +31,7 @@ from apps.api.compliance.audit import write_audit
 from apps.api.core.alerting import alert
 from apps.api.core.brand import PRODUCT
 from apps.api.core.console_links import CONSOLE_BASE
+from apps.api.core.email_layout import NO_NAME
 from apps.api.core.logging import get_logger
 from apps.api.core.owner_text import shown_or
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
@@ -169,20 +170,18 @@ async def send_team_contact_code(ctx: dict[str, Any], payload: dict[str, Any]) -
 
 def compose_code(business: str, code: str) -> Email:
     name = _one_line(business)
-    expiry = f"It expires in {_CODE_MINUTES} minutes."
+    expiry = f"Works for {_CODE_MINUTES} minutes"
     return product_email(
+        look="sign_in",
         subject=CODE_SUBJECT,
         preheader="Enter this code to receive caller alerts.",
         heading="Confirm this address",
         lines=[
             f"Someone at {name} added this address to hear about callers who need a person.",
-            f"Enter this code in Settings, Alerts to start receiving caller alerts for {name}.",
+            "Enter this code in Settings, Alerts to start.",
         ],
         code=(code, expiry),
-        note=(
-            "Didn't ask for this? You can ignore this email. Nothing will be sent here without "
-            "the code."
-        ),
+        note=("Not you? You can ignore this email. Nothing is sent here without the code."),
         reason=f"You got this because someone at {name} added this address on {PRODUCT}.",
     )
 
@@ -404,8 +403,6 @@ def compose_alert(
     when = at.astimezone(IST).strftime("%d %b %Y, %I:%M %p IST") if at else "not recorded"
     agent, name = _one_line(agent_name), _one_line(business)
     facts = [
-        ("Name", shown_or(caller_name, "not captured")),
-        ("Phone", phone or "not recorded"),
         ("Call time", when),
         *(_fact(line) for line in (_reason_line(r) for r in reasons) if line),
     ]
@@ -413,18 +410,23 @@ def compose_alert(
         facts.append(("What the agent noted", _one_line(problem)))
     spoken = _without_blank_lines(summary) if summary else ""
     return product_email(
+        look="lead",
+        tag=("Test call", "neutral") if test_call else None,
         subject=f"{ALERT_SUBJECT}: {agent}",
         preheader=f"{TEST_CALL_WORDS}: nobody is waiting."
         if test_call
         else f"A caller of {name} is waiting to hear from you.",
         heading=ALERT_SUBJECT,
+        person=(
+            shown_or(caller_name, NO_NAME),
+            phone[:1].upper() + phone[1:] or "Number not recorded",
+        ),
         lines=[
-            f"{agent} needs someone from your team to follow up with a caller.",
             *([f"{TEST_CALL_WORDS}: nobody is waiting."] if test_call else []),
-            "Open the call to hear it and see the details.",
+            f"{agent} asks someone from your team to call them back.",
         ],
         facts=facts,
-        detail=("Call summary", spoken) if spoken else None,
+        detail=("About the call", spoken) if spoken else None,
         cta="Open the call",
         url=link,
         reason=alerts_reason(name),

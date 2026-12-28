@@ -60,6 +60,7 @@ def signed_up_email(
             "The Clients page lists them all."
         )
     return product_email(
+        look="team_client",
         subject=f"{PRODUCT}: {business} signed up",
         preheader=lines[0],
         heading=f"{business} signed up",
@@ -83,6 +84,7 @@ def dispute_ended_email(*, business: str, outcome: str, amount_inr: str, tenant_
         else f"The {held} we held is back in their calling credit."
     )
     return product_email(
+        look="team_dispute",
         subject=f"{PRODUCT}: payment dispute {outcome}, {business}",
         preheader=line,
         heading=f"Payment dispute {outcome}",
@@ -122,13 +124,12 @@ def client_paid_email(
         else "The credit is on their balance."
     )
     return product_email(
+        look="team_paid",
         subject=f"{PRODUCT}: {business} paid {amount}",
         preheader=line,
         heading=f"{business} paid {amount}",
         lines=[line],
         facts=[
-            ("Client", business),
-            ("Amount", amount),
             ("Paid with", method),
             ("Paid on", paid_at),
             ("Payment ID", payment_id),

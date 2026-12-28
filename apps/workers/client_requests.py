@@ -38,10 +38,11 @@ def operator_email(
     if request.note:
         facts.append(("Their note", request.note))
     return product_email(
+        look="team_ask",
         subject=f"{PRODUCT}: {business} asks for: {kind.title}",
         preheader=kind.title,
-        heading=f"{business} asks for something",
-        lines=[f"{kind.title}.", kind.then, "Or say no, with a reason they will read."],
+        heading=f"{business} asks: {kind.title}",
+        lines=[kind.then, "Or say no, with a reason they will read."],
         facts=facts,
         cta="Answer the request",
         url=admin_client_requests_link(),

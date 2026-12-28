@@ -15,7 +15,7 @@ from uuid import UUID
 
 import pytest
 from apps.api.billing.service import WALLET_LEVEL_EMPTY, WALLET_LEVEL_LOW
-from apps.api.core import brand
+from apps.api.core import brand, console_links
 from apps.api.healer import notices
 from apps.api.tenancy.call_line_requests import LineRequest
 from apps.workers import (
@@ -104,6 +104,7 @@ def _line_notice(state: str) -> Email:
         requeued=1,
     )
     return product_email(
+        look="trouble",
         subject=notice.headline,
         preheader=notice.what_we_did,
         heading=notice.headline,
@@ -209,18 +210,20 @@ def test_every_email_is_in_the_product_frame(name: str) -> None:
     words = re.sub(r"<[^>]+>|https?://\S+", " ", f"{email.subject}\n{email.text}")
     assert "!" not in words, words
     links = re.findall(r'href="([^"]+)"', email.html)
+    # Under the card: the account the email is about, a person of ours, and where to turn it off.
+    footer = {f"https://app.{brand.DOMAIN}/c/acme", console_links.HELP_URL}
     if path is None:
-        assert links == [], "an email with no button links nowhere"
+        assert links == [console_links.HELP_URL], "an email with no button leads only to a person"
         return
     url = path if path.startswith("http") else f"https://app.{brand.DOMAIN}{path}"
-    assert links == [url]
+    assert links[0] == url
+    assert {link for link in links[1:] if not link.endswith("/settings/alerts")} <= footer
     assert f":\n{url}\n" in email.text, "the text part carries the same link"
 
 
 def test_a_closed_account_is_told_the_erasure_date_and_how_to_stop_it() -> None:
     text = EMAILS["closed"][0].text
-    assert "permanently erased on 6 Dec 2026" in text
-    assert "cannot be undone" in text
+    assert "erased on 6 Dec 2026 unless the account is reopened before then. That cannot be" in text
     assert "a copy of your data, reply to this email before that date" in text
     assert "Reason: Moved away" in text
     assert "No erasure is scheduled" in EMAILS["closed, nothing erased"][0].text
@@ -228,28 +231,29 @@ def test_a_closed_account_is_told_the_erasure_date_and_how_to_stop_it() -> None:
 
 def test_the_old_address_is_told_what_to_do_if_it_was_not_them() -> None:
     text = EMAILS["address changed"][0].text
-    assert "Reply to this email or telephone us straight away" in text
+    assert "Reply to this email straight away. We will change it back" in text
     assert "@" not in text.split("— ")[0], "neither address is named"
 
 
 def test_maintenance_names_the_zone_and_says_the_phones_stay_answered() -> None:
     email = EMAILS["maintenance advance"][0]
     assert email.subject == "Planned maintenance on 7 Nov 2026"
-    assert "from 07 Nov 2026, 12:00 am IST to 07 Nov 2026, 02:00 am IST" in email.text
-    assert "Your phone numbers keep ringing" in email.text
+    assert "From: 07 Nov 2026, 12:00 am IST\nUntil: 07 Nov 2026, 02:00 am IST" in email.text
+    assert "from 07 Nov 2026, 12:00 am IST to 07 Nov 2026, 02:00 am IST" in email.html
+    assert "Callers are answered, and told when to call back" in email.text
     assert "Nothing is deleted" in email.text
     assert "Why: Moving to a faster server." in email.text
 
 
 def test_a_number_given_up_cannot_come_back() -> None:
     for name in ("held", "held, closed account", "released"):
-        assert "We cannot get it back" in EMAILS[name][0].text, name
+        assert "we cannot get it back" in EMAILS[name][0].text.lower(), name
 
 
 def test_a_gift_says_nothing_is_owed() -> None:
     email = EMAILS["gift"][0]
     assert email.subject == "₹1,500 of credit added to your account"
-    assert "no payment was taken and nothing is owed" in email.text
+    assert "No payment was taken and nothing is owed" in email.text
     assert "Balance now: ₹2,000" in email.text
 
 
@@ -263,7 +267,7 @@ def test_operator_mail_names_the_client_and_why_they_got_it() -> None:
         reason="outage goodwill",
     )
     assert "₹1500.25 of credit granted" in granted.subject, "the exact amount, not the display one"
-    assert "by Umesh" in granted.text and "Reason given: outage goodwill" in granted.text
+    assert "Done by: Umesh" in granted.text and "Reason given: outage goodwill" in granted.text
     asked = call_line_requests.operator_email(
         business=BUSINESS,
         slug="acme",

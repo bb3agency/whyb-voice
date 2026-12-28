@@ -43,6 +43,7 @@ from apps.api.billing.platform_fee import (
     list_charges,
 )
 from apps.api.core.alerting import alert
+from apps.api.core.email_layout import LookName, Tone
 from apps.api.core.logging import get_logger
 from apps.api.core.owner_text import ist_day, ist_moment, month_words
 from apps.api.core.transport import EmailPurpose, get_transport
@@ -78,34 +79,37 @@ def compose(notice: Notice, *, charge: FeeCharge, business: str, slug: str) -> E
     """The email, in a business owner's words. Incoming calls are always named as
     unaffected, because that is the first thing an owner worries about."""
     amount = display_inr(charge.amount_inr)
+    look: LookName = "soon"
+    tag: tuple[str, Tone] = ("Payment due", "warn")
     pause = ist_moment(charge.grace_ends_at)
     month = month_words(charge.period)
-    facts = [("Amount", amount), ("Month", month)]
+    facts = [("Month", month)]
     if notice == "issued":
         subject = f"Your platform fee for {month} is due"
         heading = "Platform fee due"
         lines = [
-            f"Please pay {amount} by {pause}. After that, outgoing calls pause until it is paid.",
-            "It is paid separately from your calling credit, which it never touches.",
+            f"Please pay by {pause}. After that, outgoing calls pause until it is paid.",
+            "It is separate from your calling credit, which it never touches.",
         ]
         facts.append(("Pay by", pause))
     elif notice == "reminder":
         subject = f"Reminder: platform fee due {ist_day(charge.grace_ends_at)}"
         heading = "Platform fee still unpaid"
-        lines = [
-            f"Your platform fee for {month} is still unpaid. Outgoing calls pause at {pause} "
-            f"unless you pay {amount} before then."
-        ]
+        lines = [f"Outgoing calls pause at {pause} unless you pay before then."]
         facts.append(("Pay by", pause))
     else:
         subject = "Outgoing calls paused: platform fee unpaid"
         heading = "Outgoing calls are paused"
+        look, tag = "stopped", ("Outgoing calls paused", "danger")
         lines = [
-            f"Your platform fee for {month} ({amount}) is unpaid, so outgoing calls are "
-            "paused. They resume as soon as it is paid."
+            f"Your platform fee for {month} is unpaid. Outgoing calls start again as soon as it is "
+            "paid."
         ]
-    lines.append("Incoming calls keep being answered either way.")
+    lines.append("Incoming calls are answered either way.")
     return product_email(
+        look=look,
+        tag=tag,
+        figure=(amount, None),
         subject=subject,
         preheader=lines[0],
         heading=heading,

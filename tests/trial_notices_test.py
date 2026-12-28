@@ -188,8 +188,8 @@ async def test_an_invoiced_client_is_told_their_invoice_carries_on(mailbox: Reco
     await notify_trial_started({}, {"tenant_id": str(tenant_id), "trial_id": str(trial_id)})
 
     body = mailbox.sent[0]["body"]
-    assert "billed on your monthly invoice as usual" in body
-    assert "calls are paid from your calling credit" not in body
+    assert "on your monthly invoice as usual" in body
+    assert "calls are paid from your credit" not in body
     assert "/billing?tab=credits" not in body
     _assert_no_money(body)
 
@@ -239,7 +239,7 @@ async def test_the_ending_email_goes_once_inside_the_window(mailbox: Recorder) -
     mail = mailbox.sent[0]
     assert mail["subject"] == "Your free trial ends in about a day"
     assert "Your free trial ends at " in mail["body"] and " IST." in mail["body"]
-    assert "Add credit now so calls carry on" in mail["body"]
+    assert "Add credit now, so nothing stops" in mail["body"]
     assert "/billing?tab=credits" in mail["body"]
     _assert_no_money(mail["body"])
 
@@ -287,7 +287,7 @@ async def test_the_invoiced_ending_email_asks_for_nothing(mailbox: Recorder) -> 
 
     assert await notify_ending_if_due(tenant_id, now=now) == "sent"
     body = mailbox.sent[0]["body"]
-    assert "billed on your monthly invoice as usual" in body
+    assert "on your monthly invoice as usual" in body
     assert "Add credit" not in body
     _assert_no_money(body)
 
@@ -305,7 +305,7 @@ async def test_an_account_that_has_not_paid_is_told_its_trial_is_test_calls(
     started = mailbox.sent[0]["body"]
     assert "or until you have used your 30 free minutes of test calls" in started
     assert "Place test calls from your dashboard" in started
-    assert "once you add credit and verify your business" in started
+    assert "add credit and verify your business" in started
     assert "answering calls" not in started and "stop answering" not in started
     _assert_no_money(started)
 
@@ -346,7 +346,7 @@ def test_an_unpaid_invoiced_account_is_not_told_to_add_credit() -> None:
     body = trial_notices.compose_started(
         trial=trial, prepaid=False, business="Acme", slug="s", restricted=True
     ).text
-    assert "once your account is set up for billing" in body
+    assert "your account needs billing" in body
     assert "add credit" not in body.lower()
     assert "whichever comes first" not in body
 
@@ -464,7 +464,7 @@ async def test_free_minutes_used_up_end_the_trial_and_send_one_email(mailbox: Re
     assert mail["subject"] == "Your free test minutes are used"
     assert "You have used the 2 free minutes of test calls" in mail["body"]
     assert "add credit and verify your business" in mail["body"]
-    assert "contact us" in mail["body"]
+    assert "Reply to this email" in mail["body"]
     _assert_no_money(mail["body"])
 
 
@@ -505,5 +505,5 @@ def test_a_paid_account_is_told_its_calls_carry_on() -> None:
     invoiced = trial_notices.compose_minutes_used(
         trial=trial, prepaid=False, business="Acme", slug="s", restricted=False
     ).text
-    assert "paid from your calling credit" in prepaid
-    assert "billed on your monthly invoice as usual" in invoiced
+    assert "paid from your credit" in prepaid
+    assert "on your monthly invoice as usual" in invoiced

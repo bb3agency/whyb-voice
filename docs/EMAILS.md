@@ -1,7 +1,7 @@
 # Emails: every message the platform sends
 
-**Live (D-933, applied with the WHYB Voice name, D-1127).** Part 1 lists every email, Part 2
-the senders, Part 3 the words. The code is the source of truth for the exact sentences: each
+**Live (D-933, applied with the WHYB Voice name, D-1127; the look of the site, D-1312).** Part 1
+lists every email, Part 2 the senders, Part 3 the words, and how one is built is below. The code is the source of truth for the exact sentences: each
 composer is named in Part 1, and `tests/email_wording_test.py`,
 `tests/owner_messages_guard_test.py` and `tests/auth_email_html_test.py` render them.
 
@@ -12,6 +12,31 @@ by `tests/brand_tokens_test.py`); `{app}` = `https://app.{domain}`; `{business}`
 client's business name; `{agent}` = the agent's name. A name or domain written into an email
 module as a literal is refused by `tests/email_brand_guard_test.py`.
 
+### How an email looks (D-1312)
+
+`apps/api/core/email_layout.py` draws the parts and `product_email` puts them in one order: the
+logo, a strip, a word on how things stand (`tag`), the heading, the one thing it is about (an
+amount, a person or up to three numbers), at most three short lines, a code, what a caller said, the
+facts, one button, a last word. Under the card: the account's dashboard, Help (an email to
+`support@{domain}`), the settings where the mail can be switched off, why it came, and who sent it.
+
+- **The strip** (`LOOKS`) says what kind of email it is before a word is read. Good and ordinary news
+  stands on the light its page has on the site (`apps/web/src/lib/places.ts`): sign-in on the sea,
+  money on green, leads on festival, campaigns on rose, reports on evening, agents on garden. What
+  stopped, is about to, or waits for the reader stands on one quiet colour, and so does mail to our
+  own team. `product_email` refuses an email that names no look, and nothing is said by the strip
+  alone.
+- **The pictures** are drawn by `apps/web/scripts/email-pictures.mjs` into
+  `apps/web/public/brand/email/`, from `LOOKS`, the site's lights and icons, and the logo's own vector
+  drawing. Run it after changing any of them; `tests/email_looks_test.py` holds the files to the list.
+- **The logo** is never cut out of a picture and has no rim (founder, 28 Dec 2026). Gmail shows no
+  SVG, so it is a PNG drawn from the vector on nothing. UNVERIFIED on a real phone: that the
+  one-colour gradient behind it keeps its ground light where Gmail darkens the mail (reported by
+  others, not documented by Google).
+- **Colours** are the site's (`apps/web/src/app/look.css`), mirrored in `core/brand.py` and held equal
+  by `tests/brand_tokens_test.py`. The letters are the reader's own system font: Gmail loads none.
+- **The full link** is printed only under a button that is the only way in (invitation, reset, set-up).
+
 ---
 
 ## 1. Inventory
@@ -21,8 +46,8 @@ Sender purposes (Part 2): **SEC** security · **NOT** notifications · **BIL** b
 (`support@whybvoice.com`) and has a plain-text part saying what the HTML says.
 
 Every email a person receives is built by `apps/workers/email_render.product_email`. Four do
-not use it, and why: O1 and O2 are alarms with their own layout (`core/alert_email.py`,
-D-790); O4 is sent by the host's scripts, not the app; O5 is a plain-text letter to another
+not use it, and why: O1 and O2 are alarms, which have parts of their own in the same frame
+(`core/alert_email.py`, D-790); O4 is sent by the host's scripts, not the app; O5 is a plain-text letter to another
 company's support desk.
 
 ### Sign-in and account security (`apps/workers/auth_email.py`, words in `apps/workers/email_render.render`)
@@ -200,7 +225,7 @@ Footer reason lines:
 
 | # | Subject | Heading | Says | Button |
 |---|---|---|---|---|
-| A7 | {inviter} invited you to {business} on {Product} | Join {business} on {Product} | Set a password to get started. Works once, expires in 72 hours. An invitation from our own team names the business alone. Both names are cut to 60 characters. | Accept the invitation |
+| A7 | {inviter} invited you to {business} on {Product} | Join {business} | Who invited them; set a password to start. Works once, for 72 hours. An invitation from our own team names the business alone. Both names are cut to 60 characters. | Accept the invitation |
 | N1 | Your {Product} account is closed | Your account is closed | What has stopped; the erasure date and how to reopen or get a copy before it, or that no erasure is scheduled; the operator's reason; what happens to rented numbers. | (none: nobody can sign in, so a reply is the way back) |
 | N2 | Your {Product} account is open again | Your account is open again | The team can sign in, agents can be published and answer again, the erasure is cancelled; what came back paused and where to start it again; what the closing ended for good. | Open your dashboard |
 | N1b | Outgoing calls are stopped on your {Product} account | We have stopped your outgoing calls | What stopped, that incoming calls are still answered, the operator's reason, reply to put it right. | Open your dashboard |
@@ -218,9 +243,9 @@ Footer reason lines:
 | N8c | We released your phone number | Your number was released | Why, which, that it cannot come back, no more rent. | Open phone numbers (none on a closed account) |
 | N9 | What your callers asked last week | What your callers asked | `render_digest`'s text unchanged: counts only, checked by `assert_text_carries_no_call_content` before it is framed. | Add answers |
 | N10 | Your business is verified · We could not verify your business | same | Approved; or the reviewer's reason and to send it again. | See what is next · Fix and send again |
-| N11 | Since yesterday evening: {n} calls answered, {n} new leads (Today: the first time, Yesterday: in the morning). It names what it covers; a later call is in the next one | Your day on the phones | Answered and missed; new leads; call-backs waiting. Facts: spent today, cost per lead, up to three people at the goal stage with the number masked. | Open your dashboard |
+| N11 | Since yesterday evening: {n} calls answered, {n} new leads (Today: the first time, Yesterday: in the morning). It names what it covers; a later call is in the next one | Your day on the phones | Three numbers: answered, missed, new leads. How many reached the goal; call-backs waiting. Facts: spent today, cost per lead, up to three people at the goal stage with the number masked. | Open your dashboard |
 | N12 | We archived your campaign “{campaign}” · We deleted your draft campaign “{campaign}” | without the name | What happened, what was kept, why. | Open campaigns |
-| N13 | Your campaign finished | same | The result in one line. | See the results |
+| N13 | Your campaign finished | same | Its name; three numbers: called, new leads, reached the goal (or call-backs, where it has none). | See the results |
 | N19 | Your planned campaign has not started · Your planned campaign did not start | same | Which campaign and when it was due; what to do, and until when we keep trying. | Open the campaign |
 | N14 | While you were away: {n} alerts · {n} more alerts that waited | Alerts that waited | Each one, up to ten, then how many more. | Open your dashboard |
 | N15 | Sample alert from your AI agent | This is a sample | No call happened and nobody is waiting. | Open your alert settings |
@@ -233,17 +258,17 @@ Footer reason lines:
 
 | # | Subject | Heading | Says | Button |
 |---|---|---|---|---|
-| B1a | Your platform fee for {month} is due | Platform fee due | Amount, pay by, separate from calling credit, incoming calls keep being answered. | Pay now |
+| B1a | Your platform fee for {month} is due | Platform fee due | The amount large, pay by, separate from calling credit, incoming calls keep being answered. | Pay now |
 | B1b | Reminder: platform fee due {date} | Platform fee still unpaid | Outgoing calls pause then unless it is paid. | Pay now |
 | B1c | Outgoing calls paused: platform fee unpaid | Outgoing calls are paused | They resume as soon as it is paid; incoming calls continue. | Pay now |
-| B2a | Your calling credit is low: {balance} left | Credit running low | About how many minutes are left on each voice quality; what stops at zero. | Add credit |
-| B2b | Your calling credit has run out | Your calls have stopped | Both outgoing and incoming stopped; what callers hear; adding credit restarts both. | Add credit |
-| B3 | Some of your credit lapses on {date} | Credit lapsing soon | Amount, date, not refunded, oldest credit is used first. No amount in the subject (lock screens). | See your credit |
+| B2a | Your calling credit is low: {balance} left | Your credit is running low | What is left, as a tag; about how many minutes on each voice quality; what stops at zero. | Add credit |
+| B2b | Your calling credit has run out | Your credit has run out | Tag: Calls stopped. Agents neither answer nor call; what callers hear; calls start again with credit. | Add credit |
+| B3 | Some of your credit lapses on {date} | Some of your credit lapses soon | The amount large, date, not refunded, oldest credit is used first. No amount in the subject (lock screens). | See your credit |
 | B4a | Topping up your balance: {amount} | Top-up in progress | Why, the bank's notice before money is taken, one to two days, how to stop it. | Open billing |
-| B4b | Payment received: {amount} | Payment received | Added to calling credit; the receipt is on the billing page. On a closed account: the money arrived, reply to have it returned, and no button. | Open billing |
+| B4b | Payment received: {amount} | Payment received | The amount large, "Added"; the balance now and when it was paid; what comes next, if anything. On a closed account: the money arrived, reply to have it returned, and no button. | See the receipt |
 | B9 | Your statement for {month} is ready | same | What it lists; it can be printed or saved as a PDF. | Open the statement |
-| B4c | Your automatic top-up didn't go through | Top-up failed | The balance has not changed; add credit or check the payment method. | Add credit |
-| B4d | Auto-recharge is off | Auto-recharge is off | The reason, and how to turn it on again. | Open billing |
+| B4c | Your automatic top-up didn't go through | Your top-up did not go through | The balance has not changed; add credit or check the payment method. | Add credit |
+| B4d | Auto top-up is off | same | The reason, and how to turn it on again. | Open billing |
 | B5a | Automatic top-ups approved | Your payment method is approved | Approval does not switch auto-recharge on; the owner turns it on and chooses amounts. | Open billing |
 | B5b | Your automatic top-up approval has ended | Automatic top-ups are off | The reason; approve again to keep the balance topped up. | Open billing |
 | B6a | {amount} of credit added to your account | Credit added | A gift: no payment was taken and nothing is owed. Amount and balance. | Open your dashboard |
@@ -255,8 +280,8 @@ Footer reason lines:
 
 | # | Subject | Heading | Says | Button |
 |---|---|---|---|---|
-| L1 | {the call's outcome}: a call your AI agent flagged · A call your AI agent flagged for you (prefixed "Test call: " for the business's own test calls) | Someone is waiting for you (Your test call was flagged) | Your AI agent flagged this {lead noun} for you. Facts: name, masked number, stage by the business's own name, why. Then the redacted summary. | Open the lead |
-| L2 | A caller needs your team: {agent} | A caller needs your team | {agent} needs someone to follow up. Facts: name, full number, time, reasons, what the agent noted. Then the redacted summary. | Open the call |
+| L1 | {the call's outcome}: a call your AI agent flagged · A call your AI agent flagged for you (prefixed "Test call: " for the business's own test calls) | Someone is waiting for you (Your test call was flagged) | The person: name and masked number. The redacted summary; the stage by the business's own name; why. The full number is on the lead's page. | Open the lead |
+| L2 | A caller needs your team: {agent} | A caller needs your team | The person: name and full number. Which agent asks; the redacted summary; time, reasons, what the agent noted. | Open the call |
 
 The hot-lead mail carries a masked number and a redacted summary (`redact()`): its recipient is
 the billing address, which no role check stands behind. The team alert carries the full number,

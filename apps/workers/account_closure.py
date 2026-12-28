@@ -161,14 +161,14 @@ def _reopened(
     waits for the owner (`tenancy/reopened`). Without it an owner looks for a number that is
     gone, waits for a top-up that will never come, or wonders why nobody is being called."""
     lines = [
-        f"The account for {business} is back. Your team can sign in, and your agents can be "
-        "published and take calls again.",
-        "The scheduled erasure is cancelled. Your calls, transcripts and leads were not erased.",
+        f"The account for {business} is back: your team can sign in, and your agents can be "
+        "published and take calls.",
+        "Nothing was erased. Your calls, transcripts and leads are all here.",
     ]
     if suspended:
         lines.append(
-            "Outgoing calls are still paused, as they were before the account closed. Reply to "
-            "this email and we will tell you what to do."
+            "Outgoing calls are still paused, as they were before. Reply to this email and we will "
+            "tell you what to do."
         )
     changed: list[tuple[str, str]] = []
     if paused_campaigns:
@@ -221,6 +221,7 @@ def _reopened(
             )
         )
     return product_email(
+        look="back_on",
         subject=f"Your {PRODUCT} account is open again",
         preheader="The scheduled erasure is cancelled, and your records are still here.",
         heading="Your account is open again",
@@ -228,7 +229,7 @@ def _reopened(
         facts=changed,
         cta="Open your dashboard",
         url=f"{CONSOLE_BASE}/c/{slug}",
-        note="If you did not expect this, reply to this email straight away.",
+        note="Not expecting this? Reply to this email straight away.",
         reason=account_reason(business),
     )
 
@@ -237,19 +238,21 @@ def _suspension(*, business: str, slug: str, reason: str | None, out_of_credit: 
     """The email that says we stopped a client's outgoing calls, in the operator's own words for
     why. It is the client's only warning before a call is refused."""
     return product_email(
+        look="stopped",
+        tag=("Suspended", "danger"),
         subject=f"Outgoing calls are stopped on your {PRODUCT} account",
         preheader="Your team can still sign in."
         if out_of_credit
         else "Incoming calls are still answered.",
         heading="We have stopped your outgoing calls",
         lines=[
-            f"We have suspended the account for {business}. It makes no outgoing calls and runs no "
-            "campaigns until we lift this.",
-            "Your team can still sign in. Your calling credit has run out too, so incoming calls "
-            "are not answered until you add credit."
+            f"We have suspended the account for {business}. No outgoing calls or campaigns run "
+            "until we lift this.",
+            "Your team can still sign in. Your credit has run out too, so incoming calls are not "
+            "answered until you add credit."
             if out_of_credit
             else "Your agents still answer incoming calls, and your team can still sign in.",
-            "To put this right, or if you think it is a mistake, reply to this email.",
+            "To put this right, or if it is a mistake, reply to this email.",
         ],
         facts=[("Reason", reason)] if reason else [],
         cta="Open your dashboard",
@@ -263,6 +266,8 @@ def _suspension_lifted(*, business: str, slug: str, also_stopped: str | None) ->
     lifting the suspension does not change."""
     if also_stopped is not None:
         return product_email(
+            look="stopped",
+            tag=("Outgoing calls still stopped", "danger"),
             subject=f"We lifted the suspension on your {PRODUCT} account",
             preheader="One more thing keeps outgoing calls stopped.",
             heading="The suspension is lifted",
@@ -275,14 +280,14 @@ def _suspension_lifted(*, business: str, slug: str, also_stopped: str | None) ->
             reason=account_reason(business),
         )
     return product_email(
+        look="back_on",
         subject=f"Your {PRODUCT} account can call out again",
         preheader="The suspension is lifted.",
         heading="Your outgoing calls are back on",
         lines=[
-            f"We have lifted the suspension on the account for {business}. It can make outgoing "
-            "calls again.",
-            "Campaigns that were running carry on by themselves. Pause them on the Campaigns page "
-            "if you do not want that.",
+            f"The suspension of {business} is lifted, and it can call out again.",
+            "Campaigns that were running carry on by themselves. You can pause them on the "
+            "Campaigns page.",
         ],
         cta="Open your dashboard",
         url=f"{CONSOLE_BASE}/c/{slug}",
@@ -346,6 +351,7 @@ def _compose(
         # would be trying to read, and would tell a compromised inbox where the account's
         # notices now go.
         return product_email(
+            look="security",
             subject=f"Your {PRODUCT} notice address changed",
             preheader="Account notices now go to a different address.",
             heading="Your notice address changed",
@@ -355,8 +361,8 @@ def _compose(
                 "If you asked for this, there is nothing to do.",
             ],
             note=(
-                "Didn't expect this? Reply to this email or telephone us straight away. We "
-                "will change it back and check who asked."
+                "Not expecting this? Reply to this email straight away. We will change it back and "
+                "check who asked."
             ),
             reason=(
                 f"You got this because this address received the notices for {business} on "
@@ -365,19 +371,17 @@ def _compose(
         )
 
     closed = (
-        f"The account for {business} is closed. Nobody can sign in, no outgoing calls or "
-        "campaigns run, and your agents no longer take calls."
+        f"The account for {business} is closed. Nobody can sign in, and your agents no longer "
+        "make or take calls."
     )
     numbers = (
-        "A number you rent through us is kept for you for a short time, and no rent is "
-        "charged for it. We will email you the date each one will be given up unless the "
-        "account is reopened before then."
+        "We keep a number you rent through us for a short time, free of rent. We will email you "
+        "the date each one is given up unless the account is reopened before then."
     )
     if erase_now:
         lines = [
             closed,
-            "Your call records, transcripts and leads are being permanently erased today. This "
-            "cannot be undone.",
+            "Your calls, transcripts and leads are being erased today. This cannot be undone.",
         ]
         preheader = "Your data is being erased today."
         numbers = (
@@ -387,10 +391,9 @@ def _compose(
     elif erase_on:
         lines = [
             closed,
-            f"Your call records, transcripts and leads are permanently erased on {erase_on} "
-            "unless the account is reopened before then. After that it cannot be undone.",
-            "To reopen the account, or to get a copy of your data, reply to this email "
-            "before that date.",
+            f"Your calls, transcripts and leads are erased on {erase_on} unless the account is "
+            "reopened before then. That cannot be undone.",
+            "To reopen it, or to get a copy of your data, reply to this email before that date.",
         ]
         preheader = f"Your data is erased on {erase_on} unless you reopen the account."
     else:
@@ -415,6 +418,7 @@ def _compose(
             f"straight away and we will open it again.\n\n{numbers}"
         )
     return product_email(
+        look="closed",
         subject=f"Your {PRODUCT} account is closed",
         preheader=preheader,
         heading="Your account is closed",

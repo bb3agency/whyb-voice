@@ -191,6 +191,7 @@ def compose_email(changes: Sequence[ServiceChange]) -> Email:
         else "Pay before it runs out."
     )
     return product_email(
+        look="alarm" if stopped else "team_warn" if _is_trouble(worst) else "team_fine",
         subject=heading + (": calls have stopped" if stopped else ""),
         preheader=f"{_left(worst)}. {line}",
         heading=heading,
@@ -246,6 +247,7 @@ TEST_EMAIL_HEADING: Final = "This is a test. Nothing is wrong."
 def compose_test() -> tuple[Email, tuple[str, ...]]:
     """What "Send me a test" sends: the same email frame and the same WhatsApp template."""
     email = product_email(
+        look="team_fine",
         subject="Test: a warning about a service",
         preheader=TEST_EMAIL_HEADING,
         heading=TEST_EMAIL_HEADING,

@@ -83,7 +83,7 @@ def title(
     """The campaign's own goal is counted when it has one: what it set out to do is the
     figure its owner reads first, whatever the business."""
     called, leads, call_backs = numbers
-    label = " ".join(name.split())[:80] or "Your campaign"
+    label = _label(name)
     reached = "" if goal is None else f"{display_count(goal)} reached the goal, "
     return (
         f"{label} finished: {counted(called, 'person', 'people')} called, "
@@ -93,4 +93,46 @@ def title(
     )
 
 
-__all__ = ["JOB", "KIND", "dedupe_key", "figures", "goal_reached", "queue", "title"]
+def _label(name: str) -> str:
+    return " ".join(name.split())[:80] or "Your campaign"
+
+
+def tiles(
+    numbers: tuple[int, int, int], words: CallerWords, *, goal: int | None = None
+) -> list[tuple[str, str]]:
+    """The email's three numbers: called, who became a lead, and the campaign's own goal, or the
+    call-backs asked for where it has none."""
+    called, leads, call_backs = numbers
+    last = (
+        (display_count(goal), "reached the goal")
+        if goal is not None
+        else (display_count(call_backs), "call-back" if call_backs == 1 else "call-backs")
+    )
+    return [
+        (display_count(called), "person called" if called == 1 else "people called"),
+        (display_count(leads), words.new_lead if leads == 1 else words.new_leads),
+        last,
+    ]
+
+
+def lines(name: str, numbers: tuple[int, int, int], *, cut_short: int = 0) -> list[str]:
+    """What stands over the numbers: the campaign, and what the three do not say."""
+    call_backs = numbers[2]
+    more = [
+        f"{counted(call_backs, 'person', 'people')} asked for a call back." if call_backs else "",
+        f"We cut {counted(cut_short, 'call', 'calls')} short." if cut_short else "",
+    ]
+    return [_label(name), *([said] if (said := " ".join(filter(None, more))) else [])]
+
+
+__all__ = [
+    "JOB",
+    "KIND",
+    "dedupe_key",
+    "figures",
+    "goal_reached",
+    "lines",
+    "queue",
+    "tiles",
+    "title",
+]

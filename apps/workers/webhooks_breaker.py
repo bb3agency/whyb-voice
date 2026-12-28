@@ -96,15 +96,16 @@ def compose(*, business: str, destination: str, since: datetime | None, slug: st
     """What stopped, that nothing is lost, and the one button."""
     started = f" since {ist_day(since)}" if since is not None else ""
     return product_email(
+        look="trouble",
+        tag=("Paused", "warn"),
         subject=f"We paused sending to {destination}",
         preheader="Nothing is lost. Resume it when it works again.",
         heading=f"We paused sending to {destination}",
         lines=[
-            f"Every delivery from {business} to {destination} has failed{started}, so we have "
-            "paused it.",
-            "Nothing is lost. We keep every new lead and call result for it, and send them in "
-            "order when you resume.",
-            "Fix the destination, then press Resume. You can send a test first to check it works.",
+            f"Everything we sent there for {business} has failed{started}.",
+            "Nothing is lost. We keep every new lead and call result, and send them in order when "
+            "you resume.",
+            "Fix the destination, send a test, then press Resume.",
         ],
         cta="Open Integrations",
         url=f"{CONSOLE_BASE}/c/{slug}/integrations",

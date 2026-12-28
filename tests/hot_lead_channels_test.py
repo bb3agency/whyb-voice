@@ -40,6 +40,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from apps.api.core import console_links
 from apps.api.core.logging import JsonFormatter
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
@@ -712,9 +713,12 @@ async def test_text_a_caller_controls_cannot_become_the_alert_button(
     lead_url = f"{notifications.CONSOLE_BASE}/c/{slug}/leads/{payload['lead_id']}"
     assert f'href="{lead_url}"' in html, "the alert's one button must open the lead"
     settings = f"{notifications.CONSOLE_BASE}/c/{slug}/settings/alerts"
-    assert re.findall(r'href="([^"]+)"', html) == [lead_url, settings], (
-        "the alert links to the lead and to the alert settings, and nowhere else"
-    )
+    assert re.findall(r'href="([^"]+)"', html) == [
+        lead_url,
+        f"{console_links.CONSOLE_BASE}/c/{slug}",
+        console_links.HELP_URL,
+        settings,
+    ], "the alert links to the lead, the account, our help and its settings, and nowhere else"
 
 
 def test_the_alert_names_the_agent_not_a_receptionist() -> None:
@@ -730,6 +734,6 @@ def test_the_alert_names_the_agent_not_a_receptionist() -> None:
         slug="acme",
         lead_id=uuid.uuid4(),
     ).text
-    assert "\n\nYour AI agent flagged" in body
+    assert body.startswith("Someone is waiting for you\n\nRavi\n")
     assert "receptionist" not in body.lower()
     assert "receptionist" not in notifications.HOT_LEAD_SUBJECT.lower()

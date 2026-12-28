@@ -49,19 +49,18 @@ def operator_email(
 ) -> Email:
     wanted = wanted_phrase(request)
     lines = request.lines_at_request
-    facts = [("Calls now", str(lines)), ("Asked for", wanted)]
+    facts = [("Client", f"{business} (/{slug})"), ("Calls now", str(lines)), ("Asked for", wanted)]
     if asked_by:
         facts.append(("Asked by", asked_by))
     if request.note:
         facts.append(("Their note", request.note))
     return product_email(
+        look="team_ask",
         subject=f"{PRODUCT}: {business} asks for more calls at once ({lines} → {wanted})",
         preheader=f"From {lines} to {wanted}.",
         heading=f"{business} asks for more calls at once",
         lines=[
-            f"{business} (/{slug}) has {lines} {'call' if lines == 1 else 'calls'} at once and "
-            f"asks for {wanted}.",
-            f"Raise {business}'s call lines, or decline with a reason they will read.",
+            "Raise their call lines, or say no with a reason they will read.",
         ],
         facts=facts,
         cta="Answer the request",

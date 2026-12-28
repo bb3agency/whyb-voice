@@ -124,7 +124,7 @@ async def test_an_owner_closes_changes_their_mind_and_closes_again(
     told = await _read_mail(tenant_id, mailbox)
     assert {mail["subject"].split(" ", 1)[1] for mail in told} >= {"to your number have stopped"}
     kept = [mail for mail in told if mail["subject"] == "Calls to your number have stopped"]
-    assert kept and all("ask us to reopen your account" in mail["body"] for mail in kept)
+    assert kept and all("we reopen your account" in mail["body"] for mail in kept)
     assert not any("add credit" in mail["body"] for mail in told)
     [closed, *_] = [mail for mail in told if "account is closed" in mail["subject"]]
     day = await _run(

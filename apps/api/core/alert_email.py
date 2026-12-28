@@ -284,12 +284,12 @@ def compose_alert(
         if ids:
             body.append(layout.facts(ids, mono_values=True))
         if detail:
-            body.append(layout.paragraph("Detail, redacted", size=12, margin=4))
+            body.append(layout.section_label("Detail, redacted"))
             body.append(_linked(layout.mono_block(detail)))
     body += [
-        layout.divider(margin=18),
-        layout.paragraph("Technical", color=brand.TEXT, size=13, margin=6),
+        layout.section_label("Technical"),
         layout.facts(technical, mono_values=True),
+        layout.divider(margin=18),
         layout.paragraph(
             f"Search the logs for code={code} for the full context.",
             size=12,
@@ -297,7 +297,7 @@ def compose_alert(
         ),
     ]
     preheader = summary.affects if summary is not None else f"{headline} on {service}."
-    html = layout.shell(preheader=preheader, body="".join(body), footer=_FOOTER)
+    html = layout.shell(look="alarm", preheader=preheader, body="".join(body), footer=_FOOTER)
     return AlertEmail(subject=subject, text=text, html=html)
 
 
@@ -359,6 +359,7 @@ def compose_clear(
         f"status:  {word.upper()} — {status}",
     ]
     html = layout.shell(
+        look="alarm_over",
         preheader=lead,
         footer=_FOOTER,
         body=(
@@ -369,8 +370,7 @@ def compose_clear(
             + layout.section_label("When (IST)")
             + layout.facts(timing)
             + layout.button(f"Open {_OPS_ALERTS_LABEL}", link)
-            + layout.divider(margin=4)
-            + layout.paragraph("Technical", color=brand.TEXT, size=13, margin=6)
+            + layout.section_label("Technical")
             + layout.facts(technical, mono_values=True)
         ),
     )

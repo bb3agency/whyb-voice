@@ -233,14 +233,16 @@ async def tell_owner(tenant_id: UUID, complaint_id: UUID) -> int:
     due_day = f"{due.astimezone(IST):%d %b %Y}"
     # The complainant's number is on the screen behind the sign-in, not in a mail.
     message = product_email(
+        look="complaint",
+        tag=(f"Your proof by {due_day}", "warn"),
         subject="Someone complained about a call from your number",
         preheader=f"We stopped all calls to them. We need your proof by {due_day}.",
         heading="Someone complained about a call",
         lines=[
             f"Someone complained about a call from {from_e164}{called}.",
             "We have stopped all calls to them.",
-            "Send our team proof they agreed to your calls: your logo, the date they agreed "
-            f"and their number. We need it by {due_day}.",
+            "Send us proof they agreed to your calls: your logo, the date they agreed and their "
+            "number.",
         ],
         cta="See it",
         url=f"{CONSOLE_BASE}/c/{slug}{CLIENT_HREF}",

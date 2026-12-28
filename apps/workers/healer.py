@@ -2190,7 +2190,10 @@ async def _notify_tenant(tenant_id: UUID, failures: Counter[str] | None = None) 
                         worst_signal=(last_outcome or "").removeprefix("signal:") or None,
                         has_proposal=has_proposal,
                     )
+                    good = str(state) == "resolved"
                     email = product_email(
+                        look="back_on" if good else "trouble",
+                        tag=("Needs you", "warn") if notice.must_act and not good else None,
                         subject=notice.headline,
                         preheader=notice.what_we_did,
                         heading=notice.headline,

@@ -89,14 +89,13 @@ def client_email(
     needs_credit: bool = False,
 ) -> Email:
     """The owner's email. `needs_credit` as in `notice_text`."""
-    facts = [("Amount", _inr(amount)), ("Balance now", _inr(balance))] if amount is not None else []
+    facts = [("Balance now", _inr(balance))] if amount is not None else []
     if kind == "grant":
         assert amount is not None
         subject = f"{_inr(amount)} of credit added to your account"
         heading = "Credit added"
         lines = [
-            f"We added {_inr(amount)} of calling credit to {business}. It is a gift: no payment "
-            "was taken and nothing is owed.",
+            f"A gift for {business}. No payment was taken and nothing is owed.",
             "It pays for calls like any other credit.",
         ]
     else:
@@ -105,26 +104,28 @@ def client_email(
         lines = [
             f"{business} is now on a paid account."
             + (" No payment was taken." if kind == "paid" else ""),
-            "Your trial limits are lifted: you can verify your business, get your own phone "
-            "number, answer calls and run campaigns.",
+            "You can verify your business, get your own phone number, answer calls and run "
+            "campaigns.",
         ]
         if needs_credit and amount is not None:
             # A gift smaller than what the account owed.
             lines.append(
-                f"We also added {_inr(amount)} of calling credit, on us. It went to what was "
-                "already owed, so add some more to start calling."
+                f"We also added {_inr(amount)} of credit, on us. It went to what was already owed, "
+                "so add some more to start calling."
             )
         elif needs_credit:
             lines.append(
-                "Calls and phone numbers are paid from calling credit, and you have none yet. "
-                "Add some to start."
+                "Calls and phone numbers are paid from your credit, and you have none yet. Add "
+                "some to start."
             )
         elif amount is not None:
-            lines.append(f"We also added {_inr(amount)} of calling credit, on us.")
+            lines.append(f"We also added {_inr(amount)} of credit, on us.")
     return product_email(
+        look="gift" if kind == "grant" else "verified",
         subject=subject,
         preheader=lines[0],
         heading=heading,
+        figure=(_inr(amount), "Added") if kind == "grant" and amount is not None else None,
         lines=lines,
         facts=facts,
         cta="Add credit" if kind != "grant" and needs_credit else "Open your dashboard",
@@ -150,14 +151,15 @@ def superadmin_email(
     else:
         what = "made a paid account" + (f" with {_inr_exact(amount)} of credit" if amount else "")
     return product_email(
+        look="team_gift",
         subject=f"{PRODUCT}: {business} {what}",
         preheader=f"By {actor}, with no payment.",
         heading=f"{business}: {what}",
-        lines=[f"{business} (/{slug}): {what}, with no payment, by {actor}."],
-        facts=[("Reason given", reason)],
+        lines=["No payment was taken."],
+        facts=[("Client", f"{business} (/{slug})"), ("Done by", actor), ("Reason given", reason)],
         note=(
-            "Every grant and complimentary conversion is sent to every super admin. If you did "
-            "not expect this one, check the client's credits page and the audit log now."
+            "Every super admin gets this. Not expecting it? Check the client's credits page and "
+            "the audit log now."
         ),
         reason=OPERATOR_REASON,
     )

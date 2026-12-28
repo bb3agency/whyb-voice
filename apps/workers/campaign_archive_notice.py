@@ -103,10 +103,9 @@ def compose(
     if event == EVENT_ARCHIVED:
         heading = "We archived your campaign"
         lines = [
-            f"Our team archived the campaign “{campaign}” on the {business} account. It no "
-            "longer calls anyone.",
-            "Its calls, leads and charges are all kept. You can see it under Archived on your "
-            "Campaigns page, and Restore brings it back.",
+            f"“{campaign}” no longer calls anyone.",
+            "Its calls, leads and charges are all kept. It is under Archived on your Campaigns "
+            "page, and Restore brings it back.",
         ]
         if call_backs:
             lines.append(
@@ -116,17 +115,16 @@ def compose(
     elif not draft:
         heading = "We deleted your campaign"
         lines = [
-            f"Our team deleted the finished campaign “{campaign}” on the {business} account, "
-            "with its list of people.",
+            f"“{campaign}” had finished. It is gone, with its list of people.",
             "Its calls, leads and charges are all kept.",
         ]
     else:
         heading = "We deleted your draft campaign"
         lines = [
-            f"Our team deleted the draft campaign “{campaign}” on the {business} account.",
-            "It had not called anyone, so no calls or charges were affected.",
+            f"“{campaign}” was a draft. It had not called anyone, and nothing was charged.",
         ]
     return product_email(
+        look="campaign_off",
         subject=subject(event, campaign, draft=draft),
         preheader=f"Why: {reason}",
         heading=heading,
@@ -134,7 +132,7 @@ def compose(
         facts=[("Why", reason)],
         cta="Open campaigns",
         url=_campaigns_url(event, slug),
-        note="If you did not expect this, reply to this email.",
+        note="Not expecting this? Reply to this email.",
         reason=account_reason(business),
     )
 

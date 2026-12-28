@@ -116,15 +116,15 @@ async def warn_expiring_api_keys(ctx: dict[str, Any]) -> str:
 
 def compose(*, business: str, key: str, expires_at: datetime, slug: str) -> Email:
     return product_email(
+        look="soon",
         subject=f"Your API key “{key}” stops on {ist_day(expires_at)}",
         preheader="Renew it with one press, and nothing you run has to change.",
         heading=f"“{key}” stops working on {ist_day(expires_at)}",
         lines=[
             f"Your own software uses this key to work with {business}. After that day we refuse "
-            "everything it sends: calls, leads and reads.",
-            "Press Renew to keep it for another 90 days. The key stays the same, so there is "
-            "nothing to change in your software.",
-            "If you no longer need it, you can leave it.",
+            "everything it sends.",
+            "Press Renew to keep it for another 90 days. The key stays the same, so your software "
+            "needs no change.",
         ],
         cta="Open API keys",
         url=f"{CONSOLE_BASE}/c/{slug}{KEYS_PATH}",

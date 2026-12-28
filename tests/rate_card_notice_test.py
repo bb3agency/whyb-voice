@@ -165,7 +165,7 @@ def test_the_body_says_the_date_the_rates_and_that_bought_credit_is_untouched() 
     body = email.text
     assert email.subject == "Your calling rates change on 1 December 2026"
     assert "1 December 2026" in body
-    assert "already bought is NOT affected" in body
+    assert "already bought is not affected" in body
     assert "keeps the rates it was bought at" in body
     for label, price in prices:
         assert f"A minute on {label}" in body

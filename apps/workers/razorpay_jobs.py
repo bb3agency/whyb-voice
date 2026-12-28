@@ -61,6 +61,7 @@ from apps.api.compliance.service import (
     spend_capped,
 )
 from apps.api.core.alerting import alert
+from apps.api.core.email_layout import LookName, Tone
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.owner_text import ist_day, ist_moment, month_words
@@ -342,6 +343,7 @@ def compose_dispute(
     if held <= 0:
         credit = "Your calling credit did not change."
     return product_email(
+        look="statement" if kind != "dispute_lost" else "agreement",
         subject=heading,
         preheader=outcome,
         heading=heading,
@@ -381,12 +383,14 @@ def compose_dispute_opened(
         f"{display_inr(held)} is held out of your calling credit until then. " if held > 0 else ""
     )
     return product_email(
+        look="stopped",
+        tag=("Outgoing calls paused", "danger"),
         subject="Outgoing calls paused: a payment is disputed",
         preheader="They start again once your bank decides.",
         heading="A payment is disputed",
         lines=[
-            f"Your bank told us that a payment of {amount} to us is disputed. Outgoing calls are "
-            "paused until it decides.",
+            f"Your bank told us that a payment of {amount} is disputed. Outgoing calls wait until "
+            "it decides.",
             kept
             + _incoming_sentence(out_of_credit=out_of_credit)
             + (
@@ -397,7 +401,6 @@ def compose_dispute_opened(
             ),
             "If nobody at your business disputed it, tell your bank, and reply to this email.",
         ],
-        facts=[("Payment", amount)],
         cta="See your credit",
         url=f"{CONSOLE_BASE}/c/{slug}/billing",
         reason=account_reason(business),
@@ -425,14 +428,16 @@ def compose_spend_limit(
         else "To go on this month, reply to this email and we will help."
     )
     return product_email(
+        look="stopped",
+        tag=("Outgoing calls stopped", "danger"),
         subject="Outgoing calls stopped: monthly limit reached",
         preheader=f"The limit starts again on {reached.until}.",
         heading="You reached your monthly limit",
         lines=[
-            f"Your calls this month have reached {whose}, {reached.limit}, so outgoing calls have "
-            f"stopped. {_incoming_sentence(out_of_credit=out_of_credit)}",
+            f"This month's calls have reached {whose}. "
+            f"{_incoming_sentence(out_of_credit=out_of_credit)}",
             f"{go_on} Otherwise they can start again on {reached.until}.",
-            "Campaigns that were running are paused. Press Resume on each one to go on with it.",
+            "Campaigns that were running are paused. Press Resume on each to go on.",
         ],
         facts=[("Monthly limit", reached.limit), ("Starts again", reached.until)],
         cta="Open billing",
@@ -469,6 +474,8 @@ def compose(
     closed: bool = False,
     going_live: bool = False,
     still_to_pay: str | None = None,
+    balance_inr: str | None = None,
+    paid_at: datetime | None = None,
 ) -> Email:
     """The email for one payment or automatic top-up notice, in the client's words. `going_live`:
     the steps of the go-live guide its first payment opened are not done yet. `still_to_pay`: its
@@ -477,18 +484,22 @@ def compose(
     amount = known or "the amount you chose"
     cta: str | None = "Open billing"
     path = "/billing"
+    look: LookName = "paid"
+    tag: tuple[str, Tone] | None = None
+    figure: tuple[str, str | None] | None = None
+    facts = [("Amount", known)] if known else []
     if kind == "recharge_started":
         subject = f"Topping up your balance: {known}" if known else "Topping up your balance"
         heading = "Top-up in progress"
+        look, figure, facts = "statement", (known, "On its way") if known else None, []
         lines = [
-            f"Your calling credit is below the level you set, so we are adding {amount} with "
-            "the payment method you approved.",
-            "Your bank or UPI app will send you a notice before the money is taken, as the "
-            "rules for automatic payments require. The payment usually completes within one "
-            "to two days"
+            "Your credit is below the level you set, so we are adding this with the payment method "
+            "you approved.",
+            "Your bank or UPI app tells you before the money is taken. It usually takes one to two "
+            "days"
             + (
-                ". Your credit has run out, so your calls stay stopped until then. Add credit "
-                "now to start them sooner."
+                ". Your credit has run out, so your calls stay stopped until then. Add credit now "
+                "to start them sooner."
                 if out_of_credit
                 else ", and your calls keep running meanwhile."
             ),
@@ -498,9 +509,13 @@ def compose(
         subject = f"Payment received: {known}" if known else "Payment received"
         heading = "Payment received"
         lines = [
-            f"We added {amount} to your calling credit.",
-            "The receipt is on your billing page.",
+            "It is on your calling credit now.",
         ]
+        cta = "See the receipt"
+        figure = (known, "Added") if known else None
+        facts = [("Balance now", display_inr(balance_inr))] if balance_inr else []
+        if paid_at is not None:
+            facts.append(("Paid on", ist_moment(paid_at)))
         if still_to_pay is not None:
             lines.append(
                 f"Add {display_inr(still_to_pay)} more to open calling, your own phone number and "
@@ -509,7 +524,7 @@ def compose(
             cta = "Add credit"
         elif out_of_credit:
             lines.append(
-                "That went to what was already owed, so your calls stay stopped until you add more "
+                "It went to what was already owed, so your calls stay stopped until you add more "
                 "credit."
             )
             cta = "Add credit"
@@ -528,62 +543,65 @@ def compose(
                 "Reply to this email if you want it returned.",
             ]
             cta = None
+            figure, facts = (known, None) if known else None, []
     elif kind == "statement_ready":
         subject = heading = f"Your statement for {month_words(reason or 'last month')} is ready"
         lines = [
-            "It lists your calls and other charges and what you paid. You can read it, print it or "
-            "save it as a PDF on your billing page.",
+            "It lists your calls, other charges and what you paid. You can print it or save it as "
+            "a PDF.",
         ]
+        look = "statement"
         cta, path = "Open the statement", "/billing?tab=statements"
     elif kind == "recharge_failed":
         subject = "Your automatic top-up didn't go through"
-        heading = "Top-up failed"
+        heading = "Your top-up did not go through"
+        look, tag = "trouble", ("Not collected", "warn")
         lines = [
-            f"We could not collect {amount} with your approved payment method, so your balance "
-            "has not changed.",
-            "Your calls keep running while you have credit. Add credit now, or check your "
-            "payment method.",
+            f"We could not collect {amount} with your approved payment method. Your balance has "
+            "not changed.",
+            "Your calls keep running while you have credit. Add some now, or check your payment "
+            "method.",
         ]
         cta = "Add credit"
     elif kind == "auto_recharge_disabled":
         subject = heading = "Auto top-up is off"
+        look = "low"
         lines = [
             reason or "Auto top-up has been turned off.",
             "Add credit yourself, or turn it on again on your billing page.",
         ]
     elif kind == "recharge_limit_reached":
         subject = heading = "No more automatic top-ups this month"
+        look, facts = "low", [("Monthly limit", known)] if known else []
         lines = [
-            "Your calling credit is below the level you set, but another automatic top-up would "
-            f"go past the {known or 'monthly limit'} you allow in a month. We will not charge "
-            "you again before next month.",
-            "To keep your calls running, add credit yourself, or raise the monthly limit on your "
-            "billing page.",
+            "Your credit is below the level you set, but another top-up would go past the most you "
+            "allow in a month. We will not charge you again before next month.",
+            "To keep your calls running, add credit yourself, or raise the limit on your billing "
+            "page.",
         ]
         cta = "Add credit"
     elif kind == "mandate_confirmed":
         # Approving a payment method does not turn auto-recharge on: that is a second step.
         subject = "Automatic top-ups approved"
         heading = "Your payment method is approved"
-        lines = [
-            "Your payment method is approved for automatic top-ups.",
-            "Turn auto top-up on and choose your amounts on your billing page.",
-        ]
+        lines = ["One step is left: turn auto top-up on and choose your amounts."]
     else:
         subject = "Your automatic top-up approval has ended"
         heading = "Automatic top-ups are off"
+        look = "low"
         lines = [
             f"{reason or 'Your automatic top-up approval has ended.'} Auto top-up is off.",
             "Approve a payment method again to keep your balance topped up.",
         ]
     return product_email(
+        look=look,
+        tag=tag,
         subject=subject,
         preheader=lines[0],
         heading=heading,
+        figure=figure,
         lines=lines,
-        facts=[("Monthly limit" if kind == "recharge_limit_reached" else "Amount", known)]
-        if known
-        else [],
+        facts=facts,
         cta=cta,
         url=f"{CONSOLE_BASE}/c/{slug}{path}" if cta is not None else None,
         reason=billing_reason(business),
@@ -653,6 +671,7 @@ async def send_payment_notice(ctx: dict[str, Any], payload: dict[str, Any]) -> s
         ).first()
         address = await account_alert_address(session, tenant_id=tenant_id)
         out_of_credit = await credits_exhausted(session, tenant_id=tenant_id)
+        balance = (await get_balance(session, tenant_id=tenant_id)).amount_inr
         closed = (await read_closure(session, tenant_id=tenant_id)).is_closed
         going_live = kind == "payment_received" and await _going_live(session, tenant_id=tenant_id)
         short = (
@@ -682,6 +701,8 @@ async def send_payment_notice(ctx: dict[str, Any], payload: dict[str, Any]) -> s
         closed=closed,
         going_live=going_live,
         still_to_pay=str(short) if short > 0 else None,
+        balance_inr=str(to_paise(balance)),
+        paid_at=datetime.fromisoformat(str(said)) if (said := payload.get("paid_at")) else None,
     )
     transport = get_transport(EmailPurpose.BILLING)
     delivered = await asyncio.to_thread(

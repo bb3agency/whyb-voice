@@ -348,7 +348,7 @@ def ist_day(moment: datetime) -> str:
 
 
 def _which(agent: str | None) -> str:
-    return f"The number your agent {agent} answers" if agent else "Your number with no agent on it"
+    return f"The number {agent} answers" if agent else "A number with no agent"
 
 
 def _why(reason: str, *, days: int) -> str:
@@ -375,7 +375,7 @@ def compose(
     plural = len(rows) > 1
     numbers = "numbers" if plural else "number"
     dates = [at for _r, at, _a in rows if at is not None]
-    facts = [(_which(agent), f"{ist_day(at)}.") for _r, at, agent in rows if at is not None]
+    facts = [(_which(agent), ist_day(at)) for _r, at, agent in rows if at is not None]
     if event == NOTICE_RELEASED:
         forwards = "whoever gets that number next will be rung by your callers"
     else:
@@ -390,13 +390,13 @@ def compose(
         lines = [
             f"Because {why}, we have given up "
             + ("these phone numbers" if plural else "this phone number")
-            + f" of {business}.",
-            "A number we give up goes back to the phone company, and anyone can take it. We "
-            "cannot get it back. No rent is charged for it any more.",
+            + f" of {business}. No rent is charged any more.",
+            "It goes back to the phone company, and anyone can take it. We cannot get it back.",
         ]
         if not closed:
             lines.append("Once your credit is above zero you can get a new number.")
         return product_email(
+            look="closed",
             subject=f"We released your phone {numbers}",
             preheader=lines[0],
             heading=f"Your {numbers} " + ("were" if plural else "was") + " released",
@@ -408,8 +408,8 @@ def compose(
             reason=account_reason(business),
         )
     lead = (
-        f"Because {why}, calls to the phone {numbers} {business} rents through us have "
-        f"stopped: nobody answers {'them' if plural else 'it'}, and no rent is charged."
+        f"Because {why}, nobody answers the phone {numbers} {business} rents through us. No rent "
+        "is charged."
     )
     if event == NOTICE_REMINDER:
         subject = (
@@ -420,26 +420,27 @@ def compose(
             else f"Your {numbers} will be released soon"
         )
         heading = f"Your {numbers} will be released"
-        lead = "This is a reminder. " + lead
+        lead = f"A reminder. {lead}"
     else:
         subject = heading = f"Calls to your {numbers} have stopped"
     return product_email(
+        look="stopped",
+        tag=("Not answering", "danger"),
         subject=subject,
         preheader=f"You can still keep your {numbers}. Here is how, and by when.",
         heading=heading,
         lines=[
             lead,
-            f"We will give up {'each number' if plural else 'the number'} on the date below. It "
-            "goes back to the phone company then, and anyone can take it. We cannot get it "
-            "back.",
+            f"We give up {'each number' if plural else 'the number'} on the date below. Anyone can "
+            "take it then, and we cannot get it back.",
             (
-                "To keep a number, ask us to reopen your account before that date: reply to "
-                "this email. Reopening puts each number back on the agent it was on."
+                "To keep a number, reply to this email before that date and we reopen your "
+                "account, with each number on the agent it was on."
             )
             if closed
             else (
-                "To keep a number, add credit so your balance is back to zero or more before "
-                "that date. Calls start again straight away, on the same agent as before."
+                "To keep a number, add credit so your balance is zero or more before that date. "
+                "Calls start again straight away."
             ),
         ],
         facts=facts,

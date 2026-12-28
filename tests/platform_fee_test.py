@@ -355,7 +355,7 @@ async def test_the_notice_ladder_and_its_copy() -> None:
             business="Fee Clinic",
             slug="fee-clinic",
         ).text
-        assert "Incoming calls keep being answered" in body
+        assert "Incoming calls are answered either way" in body
         assert "₹1,999" in body
 
 

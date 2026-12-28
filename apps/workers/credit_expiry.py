@@ -168,17 +168,17 @@ def compose_lapse_notice(
     amount = display_inr(remaining)
     lapses = ist_moment(expires_at)
     return product_email(
+        look="soon",
+        figure=(amount, None),
         # No amount in the subject: it shows in a lock-screen preview.
         subject=f"Some of your credit lapses on {ist_day(expires_at)}",
         preheader="Use it before then, or it is removed from your balance.",
-        heading="Credit lapsing soon",
+        heading="Some of your credit lapses soon",
         lines=[
-            f"{amount} of your calling credit lapses on {lapses}. Use it before then, or it is "
-            "removed from your balance and is not refunded.",
-            "Your calls always use your oldest credit first, so calls you make before then use "
-            "this credit before any you bought later.",
+            f"This much of your credit lapses on {lapses}. After that it leaves your balance and "
+            "is not refunded.",
+            "Calls use your oldest credit first, so calls you make before then use this.",
         ],
-        facts=[("Amount", amount), ("Lapses on", lapses)],
         cta="See your credit",
         url=f"{CONSOLE_BASE}/c/{slug}/billing?tab=credits",
         reason=billing_reason(business),

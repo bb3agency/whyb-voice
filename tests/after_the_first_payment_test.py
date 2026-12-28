@@ -134,7 +134,7 @@ async def test_a_dispute_that_opens_tells_the_owners_why_calls_stopped(
     assert await _notices(tenant_id, "dispute_opened") == 1
 
     body = await _read(monkeypatch, tenant_id, "dispute_opened")
-    assert "Outgoing calls are paused until it decides." in body
+    assert "Outgoing calls wait until it decides." in body
     assert "₹400 is held out of your calling credit" in body
     assert "Incoming calls keep working." in body
 
@@ -268,7 +268,7 @@ async def test_the_monthly_limit_of_auto_recharge_is_told_once(
         assert await auto_recharge.maybe_start_recharge(tenant_id) == "monthly_cap_reached"
     assert await _notices(tenant_id, "recharge_limit_reached") == 1
     body = await _read(monkeypatch, tenant_id, "recharge_limit_reached")
-    assert "go past the ₹2,000 you allow in a month" in body
+    assert "Monthly limit: ₹2,000" in body
 
 
 async def test_a_top_up_started_on_an_empty_wallet_does_not_promise_calls(
@@ -303,10 +303,10 @@ async def test_reaching_the_monthly_limit_tells_the_client_whose_limit_it_is(
     async with tenant_session(tenant_id) as session:
         await session.execute(text("UPDATE organizations SET billing_email = 'owner@example.com'"))
     body = await _read(monkeypatch, tenant_id, "spend_limit_reached")
-    assert "10 minutes, so outgoing calls have stopped." in body
+    assert "Monthly limit: 10 minutes" in body
     assert ("the monthly limit you set" in body) is own
     assert ("raise the limit on your billing page" in body) is own
-    assert "Press Resume on each one" in body
+    assert "Press Resume on each" in body
 
 
 # --- money on a closed account -------------------------------------------------------------
@@ -406,7 +406,7 @@ async def test_a_payment_whose_report_never_came_is_told_when_it_is_found(
     assert report.credited_late == [paid.payment_id]
     assert await _notices(tenant_id, "payment_received") == 1
     body = await _read(monkeypatch, tenant_id, "payment_received")
-    assert "We added ₹2,000 to your calling credit." in body
+    assert "₹2,000 · Added\n\nIt is on your calling credit now." in body
     assert "/go-live" in body, "its first payment opened the guide"
 
 

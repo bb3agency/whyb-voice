@@ -1058,14 +1058,14 @@ def _compose(
     starts, ends = ist_moment(starts_at), ist_moment(ends_at)
     if kind == "ended":
         return product_email(
+            look="back_on",
             subject="Maintenance is finished",
             preheader=f"{PRODUCT} is available again.",
             heading="Everything is back",
             lines=[
-                f"The planned maintenance is finished. Your dashboard for {business} is "
-                "available again.",
-                "Any campaign that was running has resumed from exactly where it stopped. No "
-                "contact was skipped and none was called twice.",
+                f"Maintenance is finished, and the dashboard for {business} is open.",
+                "Campaigns went on from where they stopped. Nobody was skipped and nobody was "
+                "called twice.",
             ],
             cta="Open your dashboard",
             url=f"{CONSOLE_BASE}/c/{slug}",
@@ -1074,48 +1074,52 @@ def _compose(
     if kind == "cancelled":
         first = f"The maintenance planned from {starts} to {ends} will not happen."
         return product_email(
+            look="back_on",
             subject="Planned maintenance is called off",
             preheader=first,
             heading="Planned maintenance is called off",
             lines=[
                 first,
-                "Your dashboard stays available, your phone numbers are answered as usual and "
-                "your campaigns keep calling. There is nothing you need to do.",
+                "Everything goes on as usual. There is nothing you need to do.",
             ],
             cta="Open your dashboard",
             url=f"{CONSOLE_BASE}/c/{slug}",
             reason=account_reason(business),
         )
-    subject, heading, first = {
+    # The preview line names the times in a sentence; the card has them in rows.
+    subject, heading, preheader, first = {
         "advance": (
             f"Planned maintenance on {ist_day(starts_at)}",
             "Planned maintenance",
             f"{PRODUCT} will be unavailable from {starts} to {ends}.",
+            f"{PRODUCT} is closed between these times.",
         ),
         "amended": (
             f"Planned maintenance has changed: {ist_day(starts_at)}",
             "Planned maintenance has changed",
             f"It now runs from {starts} to {ends}.",
+            "It now runs between these times.",
         ),
         "active": (
             "Maintenance has started",
             "Maintenance has started",
             f"{PRODUCT} is in planned maintenance until about {ends}.",
+            f"{PRODUCT} is closed for a while.",
         ),
     }[kind]
     return product_email(
+        look="maintenance",
         subject=subject,
-        preheader=first,
+        preheader=preheader,
         heading=heading,
         lines=[
             first,
-            "Your phone numbers keep ringing. Callers are answered and told we are briefly "
-            "closed and when to call back. Outgoing campaigns pause, and resume by themselves "
-            "from exactly where they stopped.",
-            "Your dashboard, reports and settings are not reachable during the window. Nothing "
-            "is deleted, and there is nothing you need to do.",
+            "Callers are answered, and told when to call back. Campaigns pause, and go on by "
+            "themselves from where they stopped.",
+            "Your dashboard is closed meanwhile. Nothing is deleted, and there is nothing you "
+            "need to do.",
         ],
-        facts=[("Why", reason)] if reason else [],
+        facts=[("From", starts), ("Until", ends), *([("Why", reason)] if reason else [])],
         cta="See live status",
         url=STATUS_PAGE_URL,
         reason=account_reason(business),

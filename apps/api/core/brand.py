@@ -1,16 +1,15 @@
 """The brand, in the one form an email client can read.
 
-`apps/web/src/app/globals.css` is where these values live for every SCREEN, and no screen
-hardcodes a hex. An email cannot read that file — it has no stylesheet, no cascade worth
-relying on, and no build step — so the values are restated here, once, with the CSS
+`apps/web/src/app/look.css` is where these values live for every SCREEN, and no screen
+hardcodes a hex. An email cannot read that file (it has no stylesheet, no cascade worth
+relying on, and no build step), so the values are restated here, once, with the CSS
 custom property each one mirrors named beside it. `tests/brand_tokens_test.py` reads both
 files and fails if they drift, which is what keeps this from becoming the second palette.
 
 **WHY NOT NILO.** The product's typeface is Nilo, a local font served by `next/font/local`.
 Email clients do not load `@font-face` reliably (Gmail's web client strips it outright),
-so the mail uses a system stack chosen to sit in the same place: a neutral geometric
-grotesque, no serifs, no personality that fights the wordmark. A webfont link that
-silently fails is worse than choosing the fallback deliberately.
+and fetching one would tell its host who opened the mail, so the mail uses a system stack
+chosen to sit in the same place: a neutral grotesque that does not fight the wordmark.
 """
 
 from __future__ import annotations
@@ -20,31 +19,35 @@ from typing import Final
 from apps.api.core.console_links import DOMAIN as _DOMAIN
 
 #: Mirrors `--brand` — the resting green.
-BRAND: Final = "#1f8a4c"
+BRAND: Final = "#17904f"
 #: Mirrors `--brand-strong` — the primary button.
-BRAND_STRONG: Final = "#14683a"
-#: Mirrors `--brand-soft` — the tint behind icon medallions and callouts.
-BRAND_SOFT: Final = "#e5f1e0"
+BRAND_STRONG: Final = "#00603b"
+#: Mirrors `--brand-soft` — the tint behind a good word and what a caller said.
+BRAND_SOFT: Final = "#def5e7"
 #: Mirrors `--app` — the page behind the cards.
-APP: Final = "#f9f3e4"
+APP: Final = "#f3f7f4"
 #: Mirrors `--surface` — the card itself.
-SURFACE: Final = "#fffcf4"
+SURFACE: Final = "#ffffff"
+#: Mirrors `--surface-muted` — the grey a team email stands under.
+WELL: Final = "#eaf1ec"
 #: Mirrors `--line` — hairline borders.
-LINE: Final = "#e6dbc2"
+LINE: Final = "#dfe8e2"
+#: Mirrors `--success` — letters on `BRAND_SOFT`.
+SUCCESS: Final = "#0b6b3f"
 #: Mirrors `--text`, `--text-muted`, `--text-faint`. All three carry small text on the
 #: web and are held to WCAG 1.4.3 AA against `--surface`; the same holds in mail, where
 #: the card behind it is the same `SURFACE`.
-TEXT: Final = "#1e2b3c"
-TEXT_MUTED: Final = "#4d4a45"
-TEXT_FAINT: Final = "#655f56"
+TEXT: Final = "#10201a"
+TEXT_MUTED: Final = "#4a5b53"
+TEXT_FAINT: Final = "#5d6e66"
 #: Mirror `--danger`, `--danger-soft`, `--danger-line`: the state that needs action now.
-DANGER: Final = "#a81e32"
-DANGER_SOFT: Final = "#fbe9e6"
-DANGER_LINE: Final = "#f0c3bd"
+DANGER: Final = "#b3261e"
+DANGER_SOFT: Final = "#ffe3e0"
+DANGER_LINE: Final = "#f6bfb9"
 #: Mirror `--warn`, `--warn-soft`, `--warn-line`: a caution worth reading, not an outage.
-WARN: Final = "#86500a"
-WARN_SOFT: Final = "#fbf0d4"
-WARN_LINE: Final = "#ecd59c"
+WARN: Final = "#8a5300"
+WARN_SOFT: Final = "#fff0cf"
+WARN_LINE: Final = "#f2d795"
 
 #: The body stack. `-apple-system` and `BlinkMacSystemFont` resolve to SF/Segoe on the
 #: two clients that render most of our mail; `Helvetica Neue` and `Arial` cover the rest
@@ -75,11 +78,12 @@ SPOKEN_PRODUCT: Final = "W H Y B Voice"
 TAGLINE: Final = "We Help Your Business."
 #: The registrable domain, defined in `core/console_links` with the hosts under it.
 DOMAIN: Final = _DOMAIN
-#: The logo an email header shows (served by the web app from `apps/web/public/brand/`).
-#: Absolute, because a mail client has no base URL to resolve a relative one against.
-#: The wordmark with a white rim: a phone's mail app turns the card dark and leaves pictures
-#: alone, where the plain wordmark is black on black. On the light card the rim is not seen.
-LOGO_URL: Final = f"https://app.{DOMAIN}/brand/whyb-email-logo.png"
+#: What every email shows is served by the web app from `apps/web/public/brand/email/` and drawn by
+#: `apps/web/scripts/email-pictures.mjs`. Absolute, because a mail client has no base URL.
+EMAIL_PICTURES_URL: Final = f"https://app.{DOMAIN}/brand/email"
+#: The logo, from its vector drawing (`docs/design/whyb-logo/`), on nothing: no rim and no ground of
+#: its own. A PNG because Gmail shows no SVG. `email_layout.shell` keeps a light ground under it.
+LOGO_URL: Final = f"{EMAIL_PICTURES_URL}/logo.png"
 
 #: MIRROR `LEGAL_ENTITY_NAME` and `REGISTERED_ADDRESS` in
 #: `apps/web/src/lib/legal/placeholders.ts`, the values the legal pages publish, so an email
@@ -97,6 +101,7 @@ __all__ = [
     "DANGER_LINE",
     "DANGER_SOFT",
     "DOMAIN",
+    "EMAIL_PICTURES_URL",
     "FONT_MONO",
     "FONT_STACK",
     "LEGAL_ENTITY_NAME",
@@ -106,6 +111,7 @@ __all__ = [
     "REGISTERED_ADDRESS",
     "SLUG",
     "SPOKEN_PRODUCT",
+    "SUCCESS",
     "SURFACE",
     "TAGLINE",
     "TEXT",
@@ -114,4 +120,5 @@ __all__ = [
     "WARN",
     "WARN_LINE",
     "WARN_SOFT",
+    "WELL",
 ]

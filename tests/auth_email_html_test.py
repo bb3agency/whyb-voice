@@ -11,9 +11,10 @@ tests below pin the parts that are correctness rather than taste:
    between them is a person clicking one thing and reading another.
 3. **Nothing is injected.** A token reaches the markup through `escape()`. Tokens are
    URL-safe today, which is exactly why nobody would notice the day one is not.
-4. **One remote fetch, our own logo.** Anything else loaded from a URL leaks the open to
-   whoever hosts it, so a tracking pixel or a webfont link is a defect. The logo's address
-   is the same for every reader, so loading it says nothing about who opened the mail.
+4. **Two remote fetches, our own logo and the strip over the card.** Anything else loaded from
+   a URL leaks the open to whoever hosts it, so a tracking pixel or a webfont link is a defect.
+   Both addresses are the same for every reader, so loading them says nothing about who opened
+   the mail.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from datetime import timedelta
 import pytest
 from apps.api.authn.tokens import TOKEN_LIFETIMES
 from apps.api.core import brand, console_links
+from apps.api.core.email_layout import LOOKS, look_url
 from apps.workers import email_render
 
 LINK_KINDS = (
@@ -102,12 +104,13 @@ def test_a_hostile_secret_cannot_break_out_of_the_markup(kind: str) -> None:
 
 
 @pytest.mark.parametrize("kind", LINK_KINDS + CODE_KINDS)
-def test_the_logo_is_the_only_thing_an_email_fetches(kind: str) -> None:
-    """No tracking pixel, no webfont, no remote CSS: the logo alone, at one address for every
-    reader."""
+def test_an_email_fetches_its_logo_and_its_strip_and_nothing_else(kind: str) -> None:
+    """No tracking pixel, no webfont, no remote CSS: two pictures of ours, each at one address for
+    every reader."""
     message = email_render.render(kind, _realm_for(kind), "tok_abc123")
-    assert re.findall(r'<img src="([^"]+)"', message.html) == [brand.LOGO_URL]
-    assert message.html.lower().count("<img") == 1
+    logo, strip = re.findall(r'<img src="([^"]+)"', message.html)
+    assert logo == brand.LOGO_URL and strip in {look_url(name) for name in LOOKS}
+    assert message.html.lower().count("<img") == 2
     for tag in ("<link", "<script", "@import", "url("):
         assert tag not in message.html.lower(), f"the mail reaches the network via {tag!r}"
 
@@ -152,8 +155,8 @@ def test_an_invitation_names_the_business_and_the_teammate() -> None:
         "invite_password", "client", "tok", business="Acme Homes", inviter="Ravi Kumar"
     )
     assert message.subject == f"Ravi Kumar invited you to Acme Homes on {brand.PRODUCT}"
-    assert f"Join Acme Homes on {brand.PRODUCT}" in message.text
-    assert "expires in 72 hours" in message.text
+    assert message.text.startswith("Join Acme Homes\n") and brand.PRODUCT in message.text
+    assert "works once, for 72 hours" in message.text
 
 
 def test_a_mailed_link_says_the_life_its_own_clock_gives_it(
@@ -161,7 +164,7 @@ def test_a_mailed_link_says_the_life_its_own_clock_gives_it(
 ) -> None:
     monkeypatch.setattr(email_render, "INVITE_TTL", timedelta(hours=48))
     message = email_render.render("invite_password", "client", "tok", business="Acme Homes")
-    assert message.text.count("expires in 48 hours") == 1
+    assert message.text.count("works once, for 48 hours") == 1
     assert "The link expires in 48 hours." in message.html
     for kind, realm in (
         ("password_reset", "client"),
@@ -171,7 +174,7 @@ def test_a_mailed_link_says_the_life_its_own_clock_gives_it(
         token = "admin_bootstrap" if kind == "admin_bootstrap" else "password_reset"
         hours = TOKEN_LIFETIMES[token] // timedelta(hours=1)
         said = "one hour" if hours == 1 else f"{hours} hours"
-        assert f"expires in {said}" in email_render.render(kind, realm, "tok").text, kind
+        assert f"works once, for {said}" in email_render.render(kind, realm, "tok").text, kind
 
 
 def test_an_invitation_from_our_own_console_names_the_business_alone() -> None:
@@ -211,8 +214,8 @@ def test_the_code_mail_states_the_verifier_s_real_expiry_in_both_parts(kind: str
     message = email_render.render(kind, "client", "482913")
     assert message.html is not None
     for part in (message.text, _seen(message.html)):
-        assert f"expires in {minutes} minutes" in part
-        assert "Didn't ask for this?" in part
+        assert f"Works once, for {minutes} minutes" in part
+        assert "Not you?" in part
 
 
 @pytest.mark.parametrize("kind", CODE_KINDS)
@@ -222,6 +225,8 @@ def test_the_code_mail_text_and_html_say_the_same_thing(kind: str) -> None:
     seen = _seen(message.html)
     for line in message.text.splitlines():
         line = line.strip()
+        # "Help" is a link in the one part, and has its address beside it in the other.
+        line = re.sub(r"^Help: \S+$", "Help", line)
         if line and line != f"— {brand.PRODUCT}":
             assert line in seen, f"only in the text part: {line!r}"
 
@@ -245,7 +250,7 @@ def test_the_preheader_carries_the_code_and_its_expiry() -> None:
     assert html is not None
     preheader = re.search(r"<div style=\"display:none[^\"]*\">([^<]+)</div>", html)
     assert preheader is not None and "482913" in preheader.group(1)
-    assert "expires" in preheader.group(1)
+    assert "Works once, for" in preheader.group(1)
 
 
 @pytest.mark.parametrize("kind", CODE_KINDS + LINK_KINDS)

@@ -253,7 +253,7 @@ async def test_a_client_asked_for_digilocker_is_told_why_and_what_stops(
 
 def test_an_approval_email_is_short_and_links_the_screen() -> None:
     email = kyc_notices.compose_decision("approve", reason=None, business="Acme", slug="acme")
-    assert "We checked your documents. Your business is verified." in email.text
+    assert "Approved. Your business is verified\n\nNext: get your phone number" in email.text
     assert "/c/acme/verify-business\n" in email.text
 
 

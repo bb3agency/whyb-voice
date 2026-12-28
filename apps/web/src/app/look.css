@@ -3,8 +3,8 @@
  *
  * A SEPARATE FILE, and every rule is scoped to `:root[data-look="whyb"]`, which the root layout writes
  * (`lib/look.ts`). `globals.css` `:root` keeps the khata values, which
- * printed documents, emails and an unmarked page still read. `tests/lookScope.test.ts` refuses a rule
- * here that could reach an unmarked page.
+ * printed documents and an unmarked page still read. Emails copy the colours here
+ * (`apps/api/core/brand.py`).
  *
  * Ratios are WCAG 2.x. White / canvas / well are `--surface` / `--app` / `--surface-muted`;
  * `tests/lookTokens.test.ts` recomputes every pair.

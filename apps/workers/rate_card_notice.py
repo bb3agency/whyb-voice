@@ -146,16 +146,16 @@ def compose(
     "lot", no vendor name. The reader runs a clinic, not a billing system.
     """
     return product_email(
+        look="agreement",
+        tag=(f"From {starts_on}", "neutral"),
         subject=f"Your calling rates change on {starts_on}",
         preheader="Credit you have already bought is not affected.",
         heading="Your rates are changing",
         lines=[
-            f"From {starts_on}, the per-minute rates for new calling credit are changing.",
-            "Credit you have already bought is NOT affected. Every top-up keeps the rates it "
-            "was bought at for as long as that credit lasts, so nothing you have already paid "
-            "for changes price.",
-            f"The rates below apply only to credit you buy on or after {starts_on}. You can "
-            "buy credit at today's rates any time before then.",
+            "Credit you have already bought is not affected. It keeps the rates it was bought at "
+            "for as long as it lasts.",
+            f"The rates below are for credit you buy on or after {starts_on}. Until then you can "
+            "buy at today's rates.",
         ],
         facts=[
             (f"A minute on {label}", f"{exact_inr(price)}, whatever amount you buy")
@@ -169,13 +169,13 @@ def compose(
 
 def compose_withdrawn(*, starts_on: str, business: str, slug: str) -> Email:
     return product_email(
+        look="agreement",
         subject=f"Your calling rates will not change on {starts_on}",
         preheader="The change we wrote to you about is called off.",
         heading="Your rates are not changing",
         lines=[
-            f"We wrote to you that your calling rates would change on {starts_on}. That change "
-            "is called off.",
-            "Nothing changes on that date, and you do not have to do anything.",
+            f"We wrote that your calling rates would change on {starts_on}. That is called off.",
+            "There is nothing you need to do.",
         ],
         cta="See your credit",
         url=f"{CONSOLE_BASE}/c/{slug}/credits",

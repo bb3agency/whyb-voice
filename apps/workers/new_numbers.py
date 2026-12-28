@@ -214,6 +214,7 @@ async def notify_new_number(ctx: dict[str, Any], payload: dict[str, Any]) -> str
         alert("WORKER_DELIVERY", "new_number_notice_no_address", tenant_id=str(tenant_id))
         return "no_address"
     message = product_email(
+        look="number",
         subject=subject,
         preheader=lines[0],
         heading=subject,

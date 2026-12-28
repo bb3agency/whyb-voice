@@ -106,13 +106,12 @@ def _days(count: int) -> str:
 def _after_the_trial(*, prepaid: bool) -> str:
     if prepaid:
         return (
-            "When the trial ends, calls are paid from your calling credit. If there is no "
-            "credit then, your agents stop making outgoing calls and stop answering incoming "
-            "ones, so add credit before then to keep them going."
+            "After that, calls are paid from your credit. With none, your agents stop making and "
+            "answering calls, so add some before then."
         )
     return (
-        "When the trial ends, your calls are billed on your monthly invoice as usual. "
-        "There is nothing you need to do."
+        "After that, your calls are on your monthly invoice as usual. There is nothing you need "
+        "to do."
     )
 
 
@@ -127,12 +126,12 @@ def _go_live(*, prepaid: bool) -> str:
     """How an account that has not paid yet goes live, as `TRIAL_REFUSALS` words it."""
     if prepaid:
         return (
-            "Answering your business's calls and calling your leads open once you add "
-            "credit and verify your business."
+            "To answer your business's calls and call your leads, add credit and verify your "
+            "business."
         )
     return (
-        "Answering your business's calls and calling your leads open once your account is "
-        "set up for billing. Contact us when you are ready."
+        "To answer your business's calls and call your leads, your account needs billing. Reply "
+        "when you are ready."
     )
 
 
@@ -160,22 +159,22 @@ def compose_started(
         )
         lines = [
             f"It runs for {_days(trial.days)}, until {until}.",
-            "Place test calls from your dashboard to hear your agents for yourself. They are "
-            "on us. When the trial ends, test calls stop.",
+            "Place test calls from your dashboard and hear your agents for yourself. They are on "
+            "us.",
             _go_live(prepaid=prepaid),
         ]
         preheader = "Place test calls from your dashboard. They are on us."
     else:
         lines = [
             f"It runs for {_days(trial.days)}, until {ends}.",
-            "Until then, calls are on us: nothing is taken from your calling credit, and an "
-            "empty balance does not stop your agents making or answering calls. Every call "
-            "still shows in your usage.",
+            "Until then, calls are on us: nothing is taken from your credit, and an empty balance "
+            "does not stop your agents.",
             _after_the_trial(prepaid=prepaid),
         ]
         preheader = "Calls are on us until your trial ends."
     cta, url = _button(prepaid=prepaid, slug=slug)
     return product_email(
+        look="trial",
         subject="Your free trial has started",
         preheader=preheader,
         heading="Your trial has started",
@@ -199,17 +198,18 @@ def compose_ending(
         after = f"After that, test calls stop. {_go_live(prepaid=prepaid)}"
     elif prepaid:
         after = (
-            "After that, calls are paid from your calling credit. If there is no credit "
-            "then, your agents stop making outgoing calls and stop answering incoming ones. "
-            "Add credit now so calls carry on without a break."
+            "After that, calls are paid from your credit. With none, your agents stop making and "
+            "answering calls. Add credit now, so nothing stops."
         )
     else:
         after = (
-            "After that, your calls are billed on your monthly invoice as usual. There is "
-            "nothing you need to do."
+            "After that, your calls are on your monthly invoice as usual. There is nothing you "
+            "need to do."
         )
     cta, url = _button(prepaid=prepaid, slug=slug)
     return product_email(
+        look="soon",
+        tag=("About a day left", "warn"),
         subject="Your free trial ends in about a day",
         preheader="Here is what happens to your calls when it ends.",
         heading="Your trial ends soon",
@@ -301,24 +301,25 @@ def compose_minutes_used(
     the minutes the client was given, no vendor name."""
     minutes = _free_minutes(trial) or "free minutes"
     if restricted:
-        after = f"To keep going: {_go_live(prepaid=prepaid)}"
+        after = _go_live(prepaid=prepaid)
     elif prepaid:
         after = (
-            "Your calls carry on, paid from your calling credit. If there is no credit, your "
-            "agents stop making and answering calls, so add credit to keep them going."
+            "Your calls carry on, paid from your credit. With none, your agents stop making and "
+            "answering calls, so add some."
         )
     else:
-        after = "Your calls carry on and are billed on your monthly invoice as usual."
+        after = "Your calls carry on, and are on your monthly invoice as usual."
     cta, url = _button(prepaid=prepaid, slug=slug)
     return product_email(
+        look="soon",
+        tag=("Test minutes used", "warn"),
         subject="Your free test minutes are used",
         preheader="Here is how to keep going.",
         heading="Your test minutes are used",
         lines=[
-            f"You have used the {minutes} of test calls in your free trial, so the trial has "
-            "ended.",
+            f"You have used the {minutes} of test calls in your free trial, so it has ended.",
             after,
-            "If you would like to talk it through first, contact us.",
+            "Want to talk it through first? Reply to this email.",
         ],
         cta=cta,
         url=url,

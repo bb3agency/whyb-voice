@@ -8,7 +8,7 @@ import struct
 from pathlib import Path
 
 import pytest
-from apps.api.core import brand
+from apps.api.core import brand, console_links
 from apps.workers.email_render import PRODUCT_EMAIL_MAX_LINES, Email, product_email
 
 SETTINGS_URL = "https://app.example.test/c/acme/settings/notifications"
@@ -16,6 +16,7 @@ SETTINGS_URL = "https://app.example.test/c/acme/settings/notifications"
 
 def _receipt(**overrides: object) -> Email:
     args: dict[str, object] = {
+        "look": "paid",
         "subject": "Payment received: ₹2,000",
         "preheader": "₹2,000 is now in your calling credit.",
         "heading": "Payment received",
@@ -54,7 +55,10 @@ def test_the_html_is_accessible_and_previewable() -> None:
     assert f'alt="{brand.PRODUCT}"' in html, "a blocked logo must still say who wrote"
     assert f'src="{brand.LOGO_URL}"' in html and brand.LOGO_URL.startswith("https://")
     assert "₹2,000 is now in your calling credit." in html, "the preheader"
-    assert "<style" not in html, "Gmail strips <style>; every style is inline"
+    styles = re.findall(r"<style>(.*?)</style>", html)
+    assert len(styles) == 1 and styles[0].startswith("@media (max-width:520px){"), (
+        "a client may drop <style> whole, so it holds only what makes a phone's column roomier"
+    )
     assert 'role="presentation"' in html
 
 
@@ -109,6 +113,50 @@ def test_longer_text_keeps_its_lines_and_cannot_become_the_button() -> None:
 
 def test_a_note_keeps_its_paragraphs() -> None:
     assert "First.<br><br>Second &amp; last." in _receipt(note="First.\n\nSecond & last.").html
+
+
+def test_what_the_email_is_about_stands_in_both_parts() -> None:
+    email = _receipt(
+        lines=[],
+        tag=("Calls stopped", "danger"),
+        figure=("₹2,000", "Added"),
+        person=("Ravi Kumar", "+91 98765 43210"),
+        tiles=[("42", "answered"), ("3", "missed")],
+    )
+    for said in (
+        "Calls stopped. Payment received",
+        "₹2,000 · Added",
+        "Ravi Kumar\n+91 98765 43210",
+        "42 answered\n3 missed",
+    ):
+        assert said in email.text, said
+    for said in ("Calls stopped", "₹2,000", "Added", "Ravi Kumar", "RK", "42", "missed"):
+        assert f">{said}<" in email.html, said
+
+
+def test_more_numbers_than_a_phone_has_room_for_are_refused() -> None:
+    with pytest.raises(ValueError, match="tiles"):
+        _receipt(tiles=[("1", "a")] * 4)
+
+
+def test_the_link_is_printed_only_where_it_is_the_only_way_in() -> None:
+    url = "https://app.example.test/c/acme/billing"
+    assert _receipt().html.count(url) == 1
+    assert _receipt(copy_link=True).html.count(url) == 2
+
+
+def test_the_footer_leads_to_the_account_and_to_a_person() -> None:
+    page = f"{console_links.CONSOLE_BASE}/c/acme/billing"
+    email = _receipt(url=page)
+    assert f'href="{console_links.CONSOLE_BASE}/c/acme"' in email.html
+    assert f'href="{console_links.HELP_URL}"' in email.html
+    assert "Help: support@" in email.text and "mailto:" not in email.text
+    # A mail that signs somebody in names no dashboard: its reader may have none yet.
+    assert "Open dashboard" not in _receipt(url=f"{console_links.CONSOLE_BASE}/auth/x").html
+
+
+def test_a_debt_keeps_its_minus_sign_beside_it() -> None:
+    assert ">-₹1,000</span>." in _receipt(lines=["Your balance is now -₹1,000."]).html
 
 
 def test_the_logo_keeps_its_shape() -> None:

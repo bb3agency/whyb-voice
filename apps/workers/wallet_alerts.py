@@ -68,6 +68,7 @@ from apps.api.billing.service import (
 from apps.api.billing.trials import trial_billing_active
 from apps.api.billing.wallet import TierMinutes, tier_minutes
 from apps.api.core.alerting import alert
+from apps.api.core.email_layout import LookName, Tone
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import job_try
 from apps.api.core.transport import EmailPurpose, get_transport
@@ -144,32 +145,36 @@ def compose(
     "Studio". The reader is a small-business owner, not an operator.
     """
     money = display_inr(balance_inr)
+    look: LookName
+    tag: tuple[str, Tone]
     if level == WALLET_LEVEL_EMPTY:
         subject = "Your calling credit has run out"
-        heading = "Your calls have stopped"
+        heading = "Your credit has run out"
+        look, tag = "stopped", ("Calls stopped", "danger")
         preheader = "Your agents have stopped answering. Add credit to start taking calls again."
         lines = [
-            f"Your calling credit is now {money}, so your calls have stopped: the outgoing "
-            "ones, and the incoming ones your agents were answering.",
-            "People ringing you now hear a short apology asking them to try again later. It "
-            "gives no reason and says nothing about your account.",
+            f"Your credit is now {money}. Your agents have stopped answering incoming calls and "
+            "making outgoing ones.",
+            "Callers hear a short apology. It gives no reason and says nothing about your account.",
             # Credit does not lift the pause a dispute puts on outgoing calls (D-699).
-            "Add credit and your agents answer again straight away. Outgoing calls stay "
-            "paused until the bank decides the disputed payment."
+            "Add credit and your agents answer again straight away. Outgoing calls stay paused "
+            "until the bank decides the disputed payment."
             if payment_disputed
-            else "Add credit and both start again straight away. There is nothing else to do "
-            "and nobody to call.",
+            else "Calls start again as soon as you add credit.",
         ]
     else:
         subject = f"Your calling credit is low: {money} left"
-        heading = "Credit running low"
+        heading = "Your credit is running low"
+        look, tag = "low", (f"{money} left", "warn")
+        runway = _runway_sentence(minutes_left or ()).strip()
         preheader = "Add credit before your calls stop."
         lines = [
-            f"Your calling credit is down to {money}.{_runway_sentence(minutes_left or ())}",
-            "When it reaches zero your calls stop: outgoing ones, and the incoming ones your "
-            "agents answer. Adding credit before then keeps the phone answered.",
+            *([runway] if runway else []),
+            "When it reaches zero, your agents stop answering and making calls.",
         ]
     return product_email(
+        look=look,
+        tag=tag,
         subject=subject,
         preheader=preheader,
         heading=heading,

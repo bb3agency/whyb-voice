@@ -234,7 +234,7 @@ def test_a_business_that_sells_nothing_hears_about_interested_users_not_leads() 
     app = CallerWords(sells=False, caller_noun="user")
     assert email_subject(_summary(app)) == "Today: 3 calls answered, 2 interested users"
     assert email_lines(_summary(app))[1] == "2 interested users, 1 of them reached a goal."
-    assert email_facts(_summary(app))[1][0] == "Cost per interested user today"
+    assert email_facts(_summary(app))[1][0] == "Cost per interested user"
     assert hot_lead_subject(app, None) == HOT_LEAD_SUBJECT
     assert hot_lead_subject(app, "Using the app") == "Using the app: a call your AI agent flagged"
     body = _compose(
@@ -248,7 +248,7 @@ def test_a_business_that_sells_nothing_hears_about_interested_users_not_leads() 
         lead_id=uuid.uuid4(),
         words=app,
     ).text
-    assert "\n\nYour AI agent flagged this interested user for you." in body
+    assert "The full number is on the interested user's page." in body
     assert "Stage: Goal reached" in body
 
 
@@ -271,7 +271,7 @@ def test_an_unjudged_business_reads_neutral_words_in_its_summary() -> None:
 @pytest.mark.parametrize("words", [CallerWords(sells=True, caller_noun="customer")])
 def test_a_selling_business_keeps_its_lead_words(words: CallerWords) -> None:
     assert email_subject(_summary(words)) == "Today: 3 calls answered, 2 new leads"
-    assert email_facts(_summary(words))[1][0] == "Cost per lead today"
+    assert email_facts(_summary(words))[1][0] == "Cost per lead"
     assert hot_lead_subject(words, None) == HOT_LEAD_SUBJECT
     body = _compose(
         "Ravi",
@@ -284,7 +284,7 @@ def test_a_selling_business_keeps_its_lead_words(words: CallerWords) -> None:
         lead_id=uuid.uuid4(),
         words=words,
     ).text
-    assert "\n\nYour AI agent flagged this lead for you." in body
+    assert "The full number is on the lead's page." in body
 
 
 @pytest.mark.parametrize(
