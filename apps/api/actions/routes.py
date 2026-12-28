@@ -45,7 +45,6 @@ from apps.api.actions.execution import (
     execute_action,
 )
 from apps.api.actions.schema import PreparedRequest
-from apps.api.authn.subjects import load_subject
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import assert_view_as_may, client_request_ip, requires
 from apps.api.core.context import Principal
@@ -619,12 +618,7 @@ async def oauth_connect(
     assert principal.user_id is not None
     oauth.require_configured(kind)
     state = oauth.mint_state(kind, tenant_id=tenant_id, user_id=principal.user_id)
-    hint = None
-    if kind in oauth.GOOGLE_KINDS:
-        # The owner's own sign-in address, so Google offers the account they use with us.
-        subject = await load_subject("client", principal.user_id)
-        hint = subject.email if subject is not None else None
-    return ConnectOut(authorize_url=oauth.authorize_url(kind, state=state, login_hint=hint))
+    return ConnectOut(authorize_url=oauth.authorize_url(kind, state=state))
 
 
 def _exchange_refused(kind: oauth.OAuthKind, label: str) -> ProblemError:

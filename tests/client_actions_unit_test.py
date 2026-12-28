@@ -201,6 +201,8 @@ def test_each_consent_url_asks_for_offline_access_with_its_own_scopes(oauth_apps
     hubspot = oauth.authorize_url("hubspot", state="s")
     assert google.startswith("https://accounts.google.com/o/oauth2/v2/auth?")
     assert "access_type=offline" in google and "prompt=select_account+consent" in google
+    # A named account that is not signed in here opens the sign-in form, not the list.
+    assert "login_hint" not in google
     assert zoho.startswith("https://accounts.zoho.in/oauth/v2/auth?")
     assert "ZohoSearch.securesearch.READ" in zoho and "access_type=offline" in zoho
     assert hubspot.startswith("https://app.hubspot.com/oauth/authorize?")

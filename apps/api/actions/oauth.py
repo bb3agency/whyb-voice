@@ -363,13 +363,14 @@ def state_refused(kind: OAuthKind) -> ProblemError:
 # --- the three legs --------------------------------------------------------------------
 
 
-def authorize_url(kind: OAuthKind, *, state: str, login_hint: str | None = None) -> str:
+def authorize_url(kind: OAuthKind, *, state: str) -> str:
     """The consent URL a client is sent to.
 
-    For Google, `login_hint` is the address the person signed in to WHYB Voice with, so
-    Google offers that same account, and `include_granted_scopes` keeps whatever that
-    account already granted us: Calendar and Sheets end up on ONE Google account, asked
-    for only when each is connected.
+    For Google, `include_granted_scopes` keeps whatever the chosen account already granted
+    us, so Calendar and Sheets are asked for only when each is connected. No `login_hint`:
+    for an account not signed in on this browser Google answers it by "prefilling the email
+    field in the sign-in form" (developers.google.com/identity/protocols/oauth2/web-server,
+    read 28 Dec 2026), which hid the list of the accounts that are.
     """
     require_configured(kind)
     client_id, _, redirect = _client(kind)
@@ -389,8 +390,6 @@ def authorize_url(kind: OAuthKind, *, state: str, login_hint: str | None = None)
             "include_granted_scopes": "true",
             "state": state,
         }
-        if login_hint:
-            params["login_hint"] = login_hint
         return f"{GOOGLE_AUTH_URL}?{urlencode(params)}"
     if kind == "zoho_crm":
         params = {
