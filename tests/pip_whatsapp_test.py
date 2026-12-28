@@ -199,6 +199,11 @@ async def _linked(meta: Meta, *, role: str = "owner", phone: str | None = None) 
 async def _staff() -> tuple[UUID, str, str]:
     """A staff member of an account whose owner turned Pip on."""
     tenant_id, slug, _ = await make_tenant_with_pip()
+    return tenant_id, slug, await _colleague(tenant_id)
+
+
+async def _colleague(tenant_id: UUID) -> str:
+    """One more person on this account's team, as their sign-in token."""
     user_id = uuid.uuid4()
     async with untenanted_session() as session:
         await session.execute(
@@ -213,7 +218,7 @@ async def _staff() -> tuple[UUID, str, str]:
             ),
             {"i": uuid.uuid4(), "t": tenant_id, "u": user_id},
         )
-    return tenant_id, slug, f"dev:client:{user_id}"
+    return f"dev:client:{user_id}"
 
 
 async def _link(meta: Meta, person: Person, **about: Any) -> None:
@@ -570,14 +575,16 @@ async def test_nothing_from_whatsapp_reaches_the_standby(
     def _dead(*_a: Any, **_k: Any) -> AsyncIterator[chat.StreamEvent]:
         raise httpx.ConnectError("down")
 
-    async def _standby(*_a: Any, **_k: Any) -> Any:
-        raise AssertionError("the standby was asked")
-        yield
+    asked: list[int] = []
+
+    async def _standby(*_a: Any, **_k: Any) -> AsyncIterator[service.CopilotEvent]:
+        asked.append(1)
+        yield service.CopilotEvent(text="From the standby.")
 
     monkeypatch.setattr(chat, "stream", _dead)
     monkeypatch.setattr(service, "_answer_via_sarvam", _standby)
     await _write(meta, _text(person.phone, "calls today?"))
-    assert len(meta.texts) == 1, meta.texts
+    assert asked == [] and len(meta.texts) == 1
 
 
 async def test_a_fault_of_ours_is_told_once_and_the_next_message_is_answered(
@@ -633,7 +640,8 @@ async def test_a_change_the_dashboard_makes_at_once_waits_here_for_a_yes_and_can
     assert (await _lead(person))[1] == before, "nothing may change before the yes"
     buttons = meta.buttons()
     assert list(buttons) == ["Yes, do it", "No"]
-    assert "Shall I do it?" in meta.texts[-1]
+    shown = meta.texts[-1]
+    assert "Shall I do it?" in shown and shown.startswith("*Change this lead's status*\nLead: ")
 
     await _write(meta, _tap(person.phone, buttons["Yes, do it"]))
     assert (await _lead(person))[1] == "hot"
@@ -718,9 +726,11 @@ async def test_a_colleagues_change_cannot_be_decided_by_its_id(
     _says(monkeypatch, _set_status(lead), "Waiting.")
     await _write(meta, _text(owner.phone, "mark this lead hot"))
     yes = meta.buttons()["Yes, do it"]
-    stranger = await _linked(meta)
-    await _write(meta, _tap(stranger.phone, yes))
-    assert "already decided" in meta.texts[0]
+    colleague = Person((owner.tenant_id, owner.slug, await _colleague(owner.tenant_id)), _phone())
+    await _link(meta, colleague)
+    for other in (colleague, await _linked(meta)):
+        await _write(meta, _tap(other.phone, yes))
+        assert "already decided" in meta.texts[0]
     assert (await _lead(owner))[1] == before
 
 
@@ -856,20 +866,8 @@ async def test_the_settings_read_tells_each_state_and_only_ones_own(
     days = datetime.fromisoformat(mine["ends_at"]) - datetime.now(UTC)
     assert timedelta(days=89) < days < timedelta(days=91)
 
-    colleague = uuid.uuid4()
-    async with untenanted_session() as session:
-        await session.execute(
-            text("INSERT INTO users (id, email) VALUES (:i, :e)"),
-            {"i": colleague, "e": f"{colleague}@example.com"},
-        )
-    await person.scalar(
-        "INSERT INTO memberships (id, tenant_id, user_id, role) VALUES (:i, :t, :u, 'staff') "
-        "RETURNING 1",
-        i=uuid.uuid4(),
-        t=person.tenant_id,
-        u=colleague,
-    )
-    other = Person((person.tenant_id, person.slug, f"dev:client:{colleague}"), _phone())
+    colleague = await _colleague(person.tenant_id)
+    other = Person((person.tenant_id, person.slug, colleague), _phone())
     assert (await other.call("GET", "/v1/copilot/whatsapp")).json()["status"] == "not_linked"
 
     unlinked = await person.call("DELETE", "/v1/copilot/whatsapp")

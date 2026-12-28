@@ -854,10 +854,44 @@ async def _show(member: Member, run: Run, chat: Chat, *, several: bool) -> None:
         await _ask_for(member, staged, chat)
 
 
+#: Whose record a change is about, by the id in its arguments. In the dashboard the person sees the
+#: lead they are on; here "this lead" is nobody until it is named.
+_ABOUT: Final = {
+    "lead_id": ("Lead", text("SELECT name, phone_e164 FROM leads WHERE id = :id")),
+    "call_id": (
+        "Call with",
+        text(
+            "SELECT l.name, l.phone_e164 FROM calls c JOIN leads l ON l.id = c.lead_id "
+            "WHERE c.id = :id"
+        ),
+    ),
+    "campaign_id": ("Campaign", text("SELECT name, NULL FROM campaigns WHERE id = :id")),
+    "agent_id": ("Agent", text("SELECT name, NULL FROM agents WHERE id = :id")),
+}
+
+
+async def _named(member: Member, action_id: UUID, change: str) -> list[str]:
+    """The records a waiting change is about, those its own words do not already name."""
+    lines: list[str] = []
+    async with tenant_session(member.link.tenant_id) as session:
+        row = await action_log.read_for_update(session, realm="client", action_id=action_id)
+        args = row.pending_args if row is not None and row.pending_args is not None else {}
+        for key, (kind, statement) in _ABOUT.items():
+            try:
+                found = (await session.execute(statement, {"id": UUID(str(args[key]))})).first()
+            except (KeyError, ValueError):
+                continue
+            who = [part for part in found or () if part]
+            if who and str(who[0]) not in change:
+                lines.append(f"{kind}: {', '.join(str(part) for part in who)}")
+    return lines
+
+
 async def _ask_for(member: Member, staged: write_tools.StagedApproval, chat: Chat) -> None:
     """Exactly what will change, what it costs and whether it can be taken back, then the way to
     say yes: a button for what can be undone, the dashboard for everything else."""
-    lines = [f"*{staged.title}*", staged.summary]
+    about = await _named(member, staged.action_id, f"{staged.title}\n{staged.summary}")
+    lines = [f"**{staged.title}**", *about, staged.summary]
     if staged.cost:
         lines.append(say("cost", cost=staged.cost))
     if staged.reversal:
