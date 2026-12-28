@@ -1543,7 +1543,7 @@
         "delivery": ["ghar tak", "bhejte ho", "घर तक", "भेजते हो", "भेजते हैं"],
         "parking": ["gadi khadi", "gaadi khadi", "गाड़ी खड़ी"],
         "upi": ["phone pe", "फोन पे", "फ़ोन पे", "फोनपे", "गूगल पे", "यूपीआई", "पेटीएम"],
-        "instalment": ["kist", "किस्त", "किश्त", "ईएमआई", "किस्तों", "kiston", "emi"]
+        "instalment": ["kist", "किस्त", "किश्त", "ईएमआई", "किस्तों", "kiston"]
       },
       "en": {
         "place": ["adress", "adres", "addres", "location"],
