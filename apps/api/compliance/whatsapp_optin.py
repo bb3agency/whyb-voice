@@ -129,9 +129,10 @@ ALERT_NOTICE_TEXT = (
 
 #: The words beside the optional number on the sign-up form (D-1308), which `BusinessForm.tsx`
 #: shows. Typing a number under them is the agreement; the box starts empty.
-SIGNUP_NOTICE_VERSION = "whatsapp-signup-v1"
+# v1 (28 Dec 2026, for an hour) said "account updates".
+SIGNUP_NOTICE_VERSION = "whatsapp-signup-v2"
 SIGNUP_NOTICE_TEXT = (
-    "We send your payments, daily report and account updates here. You can stop them in Settings."
+    "We send your payments, daily report and account news here. You can stop them in Settings."
 )
 
 # What a caller may record. There is no `declined` member: nobody asks a client on our

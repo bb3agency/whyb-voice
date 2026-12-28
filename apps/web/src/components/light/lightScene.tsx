@@ -30,7 +30,7 @@ export function LightScene({
 }) {
   return (
     <div className={`${short ? "min-h-72" : "min-h-[max(20rem,56dvh)]"} relative isolate flex w-full items-center justify-center overflow-hidden rounded-3xl p-5`}>
-      <LightField light={light} className="-z-10" />
+      <LightField light={light} className="z-below" />
       <div className="settings-enter w-full max-w-80 rounded-[2.25rem] rounded-br-lg bg-surface px-6 pb-9 pt-7 text-center shadow-[0_1px_2px_rgb(0_0_0/0.06),0_24px_48px_-20px_rgb(0_0_0/0.28)]">
         <div className="mx-auto grid size-20 place-items-center">{mark}</div>
         {children}

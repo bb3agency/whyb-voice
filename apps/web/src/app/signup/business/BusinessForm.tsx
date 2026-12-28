@@ -493,7 +493,12 @@ export function BusinessForm({
         <Field
           id={FIELD_IDS.mobile}
           label="Your WhatsApp number (optional)"
-          hint="We send your payments, daily report and account updates here. You can stop them in Settings."
+          hint={
+            <>
+              We send your payments, daily report and account news here.{" "}
+              <span>You can stop them in Settings.</span>
+            </>
+          }
           error={mobileWrong && mobileLeft ? "Enter a 10-digit mobile number." : fieldMessage(fields, "mobile")}
         >
           {(props) => (

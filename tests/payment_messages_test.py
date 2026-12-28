@@ -209,7 +209,8 @@ async def test_no_number_and_no_message(
 
 def test_the_form_shows_the_words_the_agreement_is_kept_under() -> None:
     form = Path("apps/web/src/app/signup/business/BusinessForm.tsx").read_text(encoding="utf-8")
-    assert whatsapp_optin.SIGNUP_NOTICE_TEXT in form
+    for sentence in whatsapp_optin.SIGNUP_NOTICE_TEXT.split(". "):
+        assert sentence in form
 
 
 def test_each_message_fills_every_blank_of_its_template() -> None:
