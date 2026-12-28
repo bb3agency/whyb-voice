@@ -188,8 +188,8 @@ def _summary(**overrides: Any) -> DailySummary:
 
 def test_the_email_names_hot_leads_with_masked_numbers_and_one_button() -> None:
     email = owner_digest.compose_email(_summary())
-    assert "Sita Rao ([phone ••21])" in email.text
-    assert "Name not captured ([phone ••09])" in email.text
+    assert "Sita Rao (number ending 21)" in email.text
+    assert "Name not captured (number ending 09)" in email.text
     assert "https://app." in email.text and "/c/ravi-dental" in email.text
     assert email.html is not None and email.html.count("Open your dashboard") >= 1
     assert "₹123.4" in email.text
@@ -690,7 +690,7 @@ async def test_one_summary_per_ist_day_with_masked_numbers(monkeypatch: pytest.M
     assert await owner_digest.send_one(tenant_id, day=today) == "not_claimed"
     assert len(sent.mails) == first_run
     for mail in sent.mails:
-        assert "Sita Rao ([phone ••21])" in mail["body"]
+        assert "Sita Rao (number ending 21)" in mail["body"]
         assert "9876543221" not in mail["body"] and "9876543221" not in (mail["html"] or "")
 
 

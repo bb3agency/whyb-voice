@@ -352,6 +352,15 @@ def tiles(items: Sequence[tuple[str, str]]) -> str:
 NO_NAME: Final = "Name not captured"
 
 
+_MASKED_TAIL: Final = re.compile(r"••(\d{2})\]")
+
+
+def hidden_number(masked: str) -> str:
+    """A number `redact` has already hidden, in a reader's words: "number ending 21"."""
+    tail = _MASKED_TAIL.search(masked)
+    return f"number ending {tail[1]}" if tail else "number hidden"
+
+
 def person(name: str, under: str) -> str:
     """Who the email is about: their first letters, their name, and one line."""
     letters = (

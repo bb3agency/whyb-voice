@@ -144,7 +144,7 @@ def _summary(stages: dict[str, str]) -> DailySummary:
         missed=1,
         leads=3,
         hot_leads=2,
-        top_hot=(HotLead(name="Ravi", phone_masked="+91XXXXXXXX10"),),
+        top_hot=(HotLead(name="Ravi", phone_masked="[phone ••10]"),),
         spent_inr=Decimal("12.50"),
         per_lead_inr=None,
         follow_ups_waiting=0,
@@ -156,7 +156,7 @@ def _summary(stages: dict[str, str]) -> DailySummary:
 def test_the_daily_summary_says_the_goal_in_the_businesss_words() -> None:
     assert "3 interested farmers, 2 of them at App installed." in email_lines(_summary(APP))
     assert "3 interested farmers, 2 of them reached a goal." in email_lines(_summary({}))
-    assert ("App installed", "Ravi (+91XXXXXXXX10)") in email_facts(_summary(APP))
+    assert ("App installed", "Ravi (number ending 10)") in email_facts(_summary(APP))
 
 
 def test_needs_you_names_the_goal_stage_when_no_outcome_does() -> None:

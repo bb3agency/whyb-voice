@@ -65,7 +65,7 @@ from whyb_shared.calling_window import IST, clock_words
 
 from apps.api.campaigns import results as campaign_results
 from apps.api.core.alerting import alert
-from apps.api.core.email_layout import NO_NAME
+from apps.api.core.email_layout import NO_NAME, hidden_number
 from apps.api.core.logging import get_logger
 from apps.api.core.owner_text import shown_or
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
@@ -528,7 +528,7 @@ def _compose(
         if test_call
         else "Your AI agent flagged a call for you to follow up.",
         heading="Your test call was flagged" if test_call else "Someone is waiting for you",
-        person=(shown_or(name, NO_NAME), redact(phone).text),
+        person=(shown_or(name, NO_NAME), hidden_number(redact(phone).text).capitalize()),
         lines=[f"This was a test call, so no {words.caller} is waiting."] if test_call else [],
         facts=facts,
         detail=("About the call", spoken) if spoken else None,

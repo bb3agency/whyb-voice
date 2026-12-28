@@ -37,7 +37,7 @@ from apps.api.billing.display import display_count, display_inr
 from apps.api.billing.history import spent_between
 from apps.api.billing.plans import IST
 from apps.api.core.console_links import CONSOLE_BASE
-from apps.api.core.email_layout import NO_NAME
+from apps.api.core.email_layout import NO_NAME, hidden_number
 from apps.api.core.errors import ProblemError
 from apps.api.crm.attention import goal_outcome_labels
 from apps.api.crm.lead_definition import (
@@ -355,7 +355,7 @@ def email_facts(summary: DailySummary) -> list[tuple[str, str]]:
     facts += [
         (
             lead.goal or stage_name("hot", summary.stages),
-            f"{lead.name or NO_NAME} ({lead.phone_masked})",
+            f"{lead.name or NO_NAME} ({hidden_number(lead.phone_masked)})",
         )
         for lead in summary.top_hot
     ]

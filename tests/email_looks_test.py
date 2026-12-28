@@ -9,7 +9,17 @@ from struct import unpack
 
 import pytest
 from apps.api.core import brand
-from apps.api.core.email_layout import LOOKS, NO_NAME, LookName, look_url, person, shell, tiles
+from apps.api.core.email_layout import (
+    LOOKS,
+    NO_NAME,
+    LookName,
+    hidden_number,
+    look_url,
+    person,
+    shell,
+    tiles,
+)
+from apps.workers.redaction import redact
 
 ROOT = Path(__file__).resolve().parents[1]
 PICTURES = ROOT / "apps/web/public/brand/email"
@@ -93,3 +103,8 @@ def test_a_caller_without_a_name_is_not_given_initials() -> None:
 def test_the_numbers_side_by_side_are_cells_of_one_row_so_they_share_a_height() -> None:
     markup = tiles([("12", "answered"), ("4", "interested callers")])
     assert markup.count("<tr>") == markup.count("<table") == 1
+
+
+def test_a_hidden_number_is_said_in_words_and_never_shows_more_than_its_last_two_digits() -> None:
+    assert hidden_number(redact("+919876543210").text) == "number ending 10"
+    assert hidden_number("+[redacted]") == "number hidden"
