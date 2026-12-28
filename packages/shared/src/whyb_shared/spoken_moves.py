@@ -15,6 +15,7 @@ from typing import Final, Protocol
 
 from whyb_shared.call_words import Live as _Live
 from whyb_shared.call_words import LivePattern as _LivePattern
+from whyb_shared.call_words import compiled as _compiled
 from whyb_shared.call_words import extend as _extend
 from whyb_shared.call_words import say as _say_entry
 from whyb_shared.call_words import table
@@ -141,7 +142,7 @@ class _Thing:
 
 def _things() -> tuple[_Thing, ...]:
     def joined(words: Sequence[str]) -> re.Pattern[str]:
-        return re.compile("|".join(words) or _NEVER_MATCH, re.IGNORECASE)
+        return _compiled("|".join(words) or _NEVER_MATCH, re.IGNORECASE)
 
     return tuple(
         _Thing(name, joined(row["said"]), joined([*row["said"], *row["backed_by"]]))
@@ -182,7 +183,7 @@ def unbacked_thing(
 
 def _claims() -> tuple[_Thing, ...]:
     def joined(words: Sequence[str]) -> re.Pattern[str]:
-        return re.compile("|".join(words) or _NEVER_MATCH, re.IGNORECASE)
+        return _compiled("|".join(words) or _NEVER_MATCH, re.IGNORECASE)
 
     return tuple(
         _Thing(name, joined(row["said"]), joined(row["backed_by"]))

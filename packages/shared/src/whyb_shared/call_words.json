@@ -41,7 +41,7 @@
       "నా",
       "సా"
     ],
-    "turn_checks._HI_QUESTION": "^क्या\\s|\\sक्या$",
+    "turn_checks._HI_QUESTION": "^क्या\\s|\\sक्या$|\\s(?:है|हैं|हो|था|थे|थी|होगा|जाएगा|जाएगी)\\s(?:ना|न)$|^kya\\s|\\skya$|\\s(?:hai|hain|ho|hoga)\\sna$",
     "turn_checks._POLITE_STATEMENT": "(?:ింద|ుంద|ఉంద|ాన|ామ|ార|ాయ|లేద)ండి$",
     "turn_checks._FILLER": [
       "a",
@@ -135,7 +135,9 @@
       "कब",
       "कैसे",
       "क्यों",
-      "कौनसा"
+      "कौनसा",
+      "किधर", "किसका", "किसकी", "किसके", "किसको", "किसने", "किसे", "किस", "कौनसी", "कौनसे",
+      "क्यूँ"
     ],
     "turn_checks._TE_NUMBER": "ఒకటి|ఒక|రెండు|మూడు|నాలుగు|ఐదు|అయిదు|ఆరు|ఏడు|ఎనిమిది|తొమ్మిది|పది|ఇరవై|ముప్పై|నలభై|యాభై|అరవై|డెబ్బై|ఎనభై|తొంభై|వంద|వందల|నూరు|నూట|వెయ్యి|వేల|వేలు",
     "turn_checks._HI_NUMBER": "एक|दो|तीन|चार|पाँच|पांच|छह|छः|सात|आठ|नौ|दस|बीस|तीस|चालीस|पचास|साठ|सत्तर|अस्सी|नब्बे|सौ|हज़ार|हजार|डेढ़|ढाई",
@@ -191,10 +193,10 @@
     "turn_checks._CALLER_DONE_WITH_TOPIC": "thank|that'?s all|nothing else|థాంక్స్|థ్యాంక్స్|ధన్యవాద|అంతే|धन्यवाद|शुक्रिया|थैंक|बस इतना",
     "turn_checks._GOODBYE": "\\bgood\\s?bye\\b|\\bbye\\b|గుడ్\\s?బై|(?:^|[\\s,.!?])బై(?=[\\s,.!?]|$)|ఉంటాను\\s*మరి|(?:^|[,.!?]\\s*)ఉంటాను(?:\\s*అండి)?\\s*[.!?]*$|ఉంటానండి|ఉంటాం\\s*మరి|(?:^|[,.!?]\\s*)సెలవు(?:\\s*అండి)?\\s*[.!?]*$|अलविदा|बाय",
     "turn_checks._CALLER_CLOSES": "\\bbye\\b|thank|that'?s all|nothing|\\bno\\b|not interested|\\bok(?:ay)?\\b|బై|థాంక్స్|థ్యాంక్స్|ధన్యవాద|లేదు|లేదండి|వద్దు|వద్దండి|చాలు|అంతే|సరే|नहीं|बस|धन्यवाद|शुक्रिया|ठीक है|बाय",
-    "turn_checks._SLOWER": "slow(?:ly|er)?|too fast|ఫాస్ట్.?గా|స్పీడ్.?గా|(?:बहुत|इतना|इतनी)\\s+तेज|నెమ్మదిగా|మెల్లగా|నిదానంగా|స్లోగా|धीरे",
-    "turn_checks._ASKS_REPEAT": "మళ్ళా|మళ్ళీ|మళ్లీ|మరలా|ఇంకోసారి|फिर से|दोबारा|एक बार और|(?:ఏమన్నారు|ఏం\\s+(?:అన్నారు|చెప్పారు))(?:\\s+(?:అండి|సార్|మీరు))*\\W*$|(?:వినపడ|వినిపించ|వినబడ)లేద|सुनाई\\s+नहीं\\s+दि|क्या\\s+(?:बोला|कहा|बोले)|नहीं\\s+सुना",
-    "turn_checks._NOTHING": "(?:ఏం|ఏమి|\\bem|\\bemi)\\s+(?:అవసరం\\s+|avasaram\\s+)?(?:లేదు|లేదండి|లేవు|లేవండి|వద్దు|వద్దండి|అక్కర్లేదు|అక్కర్లేదండి|అక్కరలేదు|అక్కరలేదండి|ledu|ledandi|vaddu|vaddandi)",
-    "turn_checks._CALLER_SIGNS_OFF": "\\bnothing (?:else|more)\\b|\\bthat(?:'?s| is) (?:all|it)\\b|\\bbye\\b|\\b(?:i'?ll|i will|we'?ll|will) (?:call|ring|phone|contact) (?:you )?(?:back )?(?:later|again|tomorrow|another time|when)|\\b(?:call|talk|speak) (?:to you |you )?later\\b|బై|అంతే|అంతేనండి|ఇంకేమీ\\s+లేదు|ఇంకేం\\s+లేదు|ఇంకేమీ\\s+లేదండి|ఇంకేం\\s+లేదండి|తర్వాత\\s+(?:కాల్\\s+చేస్తా|మాట్లాడతా)న(?:ు|ండి)|మళ్ళీ\\s+కాల్\\s+చేస్తాన(?:ు|ండి)|(?:ఇక|ఇంక)\\s+చాలు(?:అండి)?|^\\W*(?:చాలు|చాలండి|చాలు\\s+అండి)\\W*$|ఇంకేం\\s+వద్దు|ఇంకేమీ\\s+వద్దు|ఇంకేం\\s+వద్దండి|ఇంకేమీ\\s+వద్దండి|बस इतना|बाय",
+    "turn_checks._SLOWER": "slow(?:ly|er)?|too fast|ఫాస్ట్.?గా|స్పీడ్.?గా|(?:बहुत|इतना|इतनी|थोड़ा|काफी)\\s+(?:तेज़|फास्ट|जल्दी)\\s+(?:में\\s+)?(?:बोल|बता|बात)|(?:बहुत|इतना|इतनी)\\s+तेज़|(?:आराम|शांति)\\s+से\\s+(?:बोल|बता|समझा)|धीमे|\\bdh(?:ee|i)re\\b|\\ba+ram\\s+se\\s+(?:bol|bata)|\\b(?:bahut|bohot|itna|itni)\\s+(?:tez|fast|jaldi)\\b|నెమ్మదిగా|మెల్లగా|నిదానంగా|స్లోగా|धीरे",
+    "turn_checks._ASKS_REPEAT": "మళ్ళా|మళ్ళీ|మళ్లీ|మరలా|ఇంకోసారి|(?:फिर से|दोबारा|दुबारा)(?!\\s+(?:कॉल|फोन|call|phone))|एक बार (?:और|फिर)|वापस\\s+(?:बोल|बता|कह)|रिपीट|सॉरी\\W+क्या|\\b(?:phir se|dobara|dubara)\\b(?!\\s+(?:call|phone))|\\bek baar (?:aur|phir)\\b|\\brepeat\\b|(?:ఏమన్నారు|ఏం\\s+(?:అన్నారు|చెప్పారు))(?:\\s+(?:అండి|సార్|మీరు))*\\W*$|(?:వినపడ|వినిపించ|వినబడ)లేద|सुनाई\\s+नहीं\\s+दि|(?:^\\W*|(?:आपने|तुमने|आप|अभी)\\s+|(?:हैलो|हेलो|सॉरी|जी|हाँ|सर|अरे)\\W+)क्या\\s+(?:बोला|कहा|बोले|कह\\s+रहे|बोल\\s+रहे)|नहीं\\s+सुना(?!ई)|सुना\\s+(?:ही\\s+)?नहीं|\\bsuna(?:i|yi)\\s+(?:nahi|nahin|nai)\\s+di|(?:^\\W*|\\b(?:aapne|aap|abhi|sorry|hello|haan|ji)\\W+)kya\\s+(?:bola|kaha|bole|keh\\s+rahe|bol\\s+rahe)\\b|\\b(?:nahi|nahin|nai)\\s+suna\\b|\\bsuna\\s+(?:nahi|nahin|nai)\\b",
+    "turn_checks._NOTHING": "(?:ఏం|ఏమి|\\bem|\\bemi)\\s+(?:అవసరం\\s+|avasaram\\s+)?(?:లేదు|లేదండి|లేవు|లేవండి|వద్దు|వద్దండి|అక్కర్లేదు|అక్కర్లేదండి|అక్కరలేదు|అక్కరలేదండి|ledu|ledandi|vaddu|vaddandi)|(?:कैसे|कहाँ|कब|कौन|क्या|कितना|कितने|कितनी)\\s+भी(?=[\\s,.!?।]|$)|(?:हाँ|जी|बिल्कुल|अरे)\\W+क्यों\\s+नहीं|\\b(?:kaise|kahan|kab|kaun|kya|kitna|kitne|kitni)\\s+bhi\\b|\\b(?:haan|ji|bilkul)\\W+kyu?n?\\s+nahi",
+    "turn_checks._CALLER_SIGNS_OFF": "\\bnothing (?:else|more)\\b|\\bthat(?:'?s| is) (?:all|it)\\b|\\bbye\\b|\\b(?:i'?ll|i will|we'?ll|will) (?:call|ring|phone|contact) (?:you )?(?:back )?(?:later|again|tomorrow|another time|when)|\\b(?:call|talk|speak) (?:to you |you )?later\\b|బై|అంతే|అంతేనండి|ఇంకేమీ\\s+లేదు|ఇంకేం\\s+లేదు|ఇంకేమీ\\s+లేదండి|ఇంకేం\\s+లేదండి|తర్వాత\\s+(?:కాల్\\s+చేస్తా|మాట్లాడతా)న(?:ు|ండి)|మళ్ళీ\\s+కాల్\\s+చేస్తాన(?:ు|ండి)|(?:ఇక|ఇంక)\\s+చాలు(?:అండి)?|^\\W*(?:చాలు|చాలండి|చాలు\\s+అండి)\\W*$|ఇంకేం\\s+వద్దు|ఇంకేమీ\\s+వద్దు|ఇంకేం\\s+వద్దండి|ఇంకేమీ\\s+వద్దండి|बस\\s+(?:इतना|इतनी|यही|इतने)(?:\\s+(?:ही|सा|पूछना|जानना|काम))*(?:\\s+(?:था|थी|है))?|(?:^\\W*(?:(?:नहीं|जी|हाँ|अभी|और|बस|अच्छा|ठीक\\s+है|ओके|मुझे)\\W+)*)कुछ\\s+(?:और\\s+)?नहीं(?:\\s+(?:चाहिए|पूछना|जी|सर|बस|है))*\\W*$|^\\W*(?:(?:नहीं|जी|हाँ|अच्छा|ओके|ठीक\\s+है|धन्यवाद|शुक्रिया|हो\\s+गया)\\W+)*बस(?:\\W+(?:जी|सर|हो\\s+गया|ठीक\\s+है|धन्यवाद|शुक्रिया))*\\W*$|(?:बाद\\s+में|कल|फिर|शाम\\s+को)\\s+(?:मैं\\s+)?(?:कॉल|फोन|बात)\\s+(?:कर\\s+)?(?:करता|करती|करूंगा|करूंगी|लूंगा|लूंगी)(?:\\s+हूँ)?|बाय|\\bbas\\s+(?:itna|itni|yahi)(?:\\s+(?:hi|puchna|poochna))*(?:\\s+(?:tha|thi|hai))?|^\\W*(?:(?:nahi|ji|haan|aur|bas|abhi|theek\\s+hai|ok)\\W+)*kuch\\s+(?:aur\\s+)?nahi(?:\\s+(?:chahiye|puchna|ji|sir|bas))*\\W*$|^\\W*(?:(?:nahi|ji|haan|theek\\s+hai|ok|ho\\s+gaya)\\W+)*bas(?:\\W+(?:ji|sir|ho\\s+gaya))*\\W*$|\\b(?:baad\\s+mei?n?|kal|phir)\\s+(?:main\\s+)?(?:call|phone|baat)\\s+(?:kar\\s+)?(?:kart[ai]|kar[ou]+n?g[ai]|l[ou]+n?g[ai])(?:\\s+h[ou]+n?)?",
     "turn_checks._STUCK": "",
     "turn_checks._THIRD_PERSON": "",
     "turn_checks.stall_words": {
@@ -224,8 +226,48 @@
         ]
       },
       "hi": {
-        "acknowledgements": [],
-        "waits": []
+        "acknowledgements": [
+          "ठीक", "ठीक है", "ठीक है जी", "ठीक ठीक", "अच्छा", "अच्छा जी", "अच्छा अच्छा",
+          "अच्छा ठीक है", "अच्छी बात है", "बहुत अच्छा", "बहुत अच्छे", "बहुत अच्छी बात है",
+          "बढ़िया", "बहुत बढ़िया", "हाँ", "हाँ जी", "हाँ हाँ", "जी", "जी हाँ", "जी जी",
+          "जी ठीक है", "जी अच्छा", "हाँ ठीक है", "सही", "सही है", "सही बात है", "बिल्कुल",
+          "बिलकुल", "जी बिल्कुल", "ज़रूर", "जी ज़रूर", "ओके", "ओके जी", "कोई बात नहीं",
+          "कोई दिक्कत नहीं", "कोई परेशानी नहीं", "कोई प्रॉब्लम नहीं", "समझ गया", "समझ गई",
+          "समझ गए", "मैं समझ गया", "मैं समझ गई", "हम समझ गए", "समझ आ गया", "समझ में आ गया",
+          "पक्का", "चलिए", "चलो", "चलिए ठीक है", "चलो ठीक है", "चलेगा", "धन्यवाद", "आपका धन्यवाद",
+          "बहुत धन्यवाद", "बहुत बहुत धन्यवाद", "शुक्रिया", "बहुत शुक्रिया", "आपका शुक्रिया",
+          "थैंक यू", "थैंक्यू", "थैंक्स", "बहुत खुशी हुई", "खुशी हुई", "वाह", "अरे वाह",
+          "परफेक्ट", "सर", "मैडम", "सर जी", "हम्म", "हूँ", "ओह", "ओहो", "अरे",
+          "theek hai", "thik hai", "theek", "thik", "theek hai ji", "accha", "achha", "acha",
+          "accha ji", "acchi baat hai", "bahut accha", "badhiya", "haan", "haan ji", "han ji",
+          "haa", "ji", "ji haan", "ji ji", "sahi hai", "sahi", "bilkul", "zaroor", "zarur",
+          "jarur", "koi baat nahi", "koi dikkat nahi", "samajh gaya", "samajh gayi", "samajh gaye",
+          "chaliye", "chalo", "chalega", "dhanyavaad", "dhanyavad", "shukriya"
+        ],
+        "waits": [
+          "एक मिनट", "एक मिनट रुकिए", "एक मिनट रुको", "एक मिनट रुकना", "एक मिनट होल्ड कीजिए",
+          "एक मिनट दीजिए", "एक मिनट दो", "हाँ एक मिनट", "एक मिनट हाँ", "बस एक मिनट",
+          "सिर्फ एक मिनट", "ज़रा एक मिनट", "दो मिनट", "दो मिनट रुकिए", "दो मिनट रुको",
+          "दो मिनट होल्ड कीजिए", "एक सेकंड", "एक सेकेंड", "एक सेकंड रुकिए", "एक सेकंड रुको",
+          "एक सेकेंड रुकिए", "दो सेकंड", "बस दो मिनट", "ज़रा रुकिए", "ज़रा रुको", "रुकिए ज़रा",
+          "रुको ज़रा", "थोड़ा रुकिए", "थोड़ा रुको", "थोड़ी देर रुकिए", "रुक जाइए", "रुक जाओ",
+          "रुकिएगा", "रुकना", "रुकना ज़रा", "ठहरिए", "ठहरो", "ज़रा ठहरिए", "होल्ड करना",
+          "होल्ड कीजिए", "होल्ड करो", "होल्ड करिए", "होल्ड पर रहिए", "होल्ड पर रहो",
+          "लाइन पर रहिए", "लाइन पर रहो", "लाइन पर रहना", "लाइन पे रहिए", "लाइन पे रहना",
+          "लाइन पर बने रहिए", "वेट कीजिए", "वेट करो", "वेट करिए", "वेट करना", "एक मिनट वेट कीजिए",
+          "इंतज़ार कीजिए", "देख कर बताता हूँ", "देखकर बताता हूँ", "देखकर बताती हूँ",
+          "देख कर बताती हूँ", "चेक करके बताता हूँ", "चेक करके बताती हूँ", "पूछ कर बताता हूँ",
+          "पूछकर बताता हूँ", "पूछ कर बताती हूँ", "पूछकर बताती हूँ", "एक मिनट देखता हूँ",
+          "एक मिनट देखती हूँ", "रुकिए देखता हूँ", "रुकिए देखती हूँ", "रुको देखता हूँ", "ek minute",
+          "ek min", "ek minat", "ek minute rukiye", "ek minute ruko", "ek min rukiye",
+          "ek minute hold kijiye", "haan ek minute", "ek second", "ek sec", "ek second rukiye",
+          "do minute", "do minute rukiye", "zara rukiye", "zara ruko", "jara rukiye",
+          "thoda rukiye", "thoda ruko", "rukiye zara", "ruko zara", "ruk jaiye", "ruk jao",
+          "rukna", "hold kijiye", "hold karo", "hold kariye", "hold pe rahiye", "line pe rahiye",
+          "line par rahiye", "line pe rehna", "wait kijiye", "wait karo", "wait kariye",
+          "dekh kar batata hu", "dekh kar batata hoon", "check karke batata hu",
+          "check karke batata hoon"
+        ]
       }
     },
     "turn_checks._ASKS_IF_NOW_SUITS": "good time|(?:is|if) (?:now|this) (?:a good time|ok|okay|fine)|can (?:you|we) talk|free to talk|(?:got|have) a (?:minute|moment)|మాట్లాడొచ్చా|మాట్లాడవచ్చా|మాట్లాడగలరా|మాట్లాడటం కుదురుతుందా|మాట్లాడడం కుదురుతుందా|మాట్లాడటానికి (?:సమయం|టైమ్|వీలు)|ఇప్పుడు కుదురుతుందా|ఫ్రీగా ఉన్నారా|बात कर सकते|बात कर सकती|अभी बात|बात करने का (?:समय|टाइम)|सही समय",
@@ -293,7 +335,7 @@
     "turn_checks._offered_numbers": "ా",
     "turn_checks._PACE_PROMISE": "\\bi(?:'ll| will| shall)\\s+(?:speak|talk|go)\\s+(?:a bit\\s+|more\\s+)?slow(?:ly|er)?\\b|\\bi(?:'ll| will) slow down\\b|(?:నెమ్మదిగా|మెల్లగా|నిదానంగా|స్లోగా)\\s+(?:\\S+\\s+)?మాట్లాడ(?:తా|ుతా)|धीरे\\s+(?:से\\s+)?बोल(?:ूँ|ूं)",
     "turn_checks._CALLER_DONE": "\\bdone\\b|\\bdid it\\b|\\bit worked\\b|\\bit(?:\\Ws| is) (?:there|saved|added|open|installed|showing)\\b|\\bi(?:\\Wve| have)? ?(?:added|saved|tapped|clicked|pressed|installed|typed|opened|entered)\\b|అయింది|అయ్యింది|అయిపోయింది|ఐంది|చేశాను|చేసాను|చేసేశాను|చేసేసాను|నొక్కాను|చేశానండి|చేసానండి|చేసేశానండి|చేసేసానండి|నొక్కానండి|వచ్చింది|కనిపిస్తోంది|కనిపిస్తుంది|हो\\s*(?:गया|गई|गए)|कर\\s*(?:दिया|लिया|दी|ली)|दबा\\s*(?:दिया|दी)|आ\\s*(?:गया|गई)",
-    "turn_checks._CALLER_NOT": "\\bnot\\b|n\\Wt\\b|\\bnever\\b|లేదు|లేదండి|కాలేదు|రాలేదు|అవ్వలేదు|नहीं|नही",
+    "turn_checks._CALLER_NOT": "\\bnot\\b|n\\Wt\\b|\\bnever\\b|లేదు|లేదండి|కాలేదు|రాలేదు|అవ్వలేదు|नहीं|नही|^\\W*(?:जी\\W+)?ना(?:\\W+(?:जी|सर|ना))*\\W*$|\\b(?:nahi|nahin|nai)\\b|^\\W*(?:ji\\W+)?na(?:\\W+(?:ji|sir|na))*\\W*$",
     "turn_checks._SAID_BEFORE": "\\b(?:as|like) i (?:said|told you|mentioned)\\b|\\bi (?:already |just )?(?:told|said to) you\\b|\\bi (?:already |just )?mentioned\\b|చెప్పాను\\s*(?:కదా|కద|గా)|(?:ముందే|ఇందాకే?|ఇంతకు ముందే?)\\s+(?:\\S+\\s+){0,3}చెప్పాను|मैंने (?:पहले |अभी )?(?:ही )?(?:बताया|कहा)|बताया था (?:ना|न)",
     "turn_checks._PRICE_WORD": "rupee|rupees|price|ధర|రూపాయ\\S*|रुपय\\S*|रुपए|रुपये|कीमत|दाम",
     "turn_checks._CHANNELS": [
@@ -309,7 +351,7 @@
     "turn_checks._ASKS_ABOUT_IT": "^\\W*(?:have|did|had|has)\\s+you\\b|^\\W*क्या\\s",
     "turn_checks._ENQUIRY_WORDS": "enquir|inquir|ఎంక్వ|पूछताछ|इंक्वायरी|इन्क्वायरी",
     "turn_checks._CALLER_HISTORY": "enquir|inquir|last time|before|earlier|already|previous|ఎంక్వ|ఇంతకు\\s*ముందు|ఇంతకుముందు|పోయిన\\s*సారి|ముందే|గతంలో|पहले|पिछली|पूछताछ|इंक्वायरी|इन्क्वायरी",
-    "turn_checks._ASKS_WHO": "who (?:is|are) (?:this|you)|who'?s (?:this|calling)|who (?:made|makes|built|owns|runs) (?:this|it)|why (?:are you|did you) call|ఎవరండి|ఎవరు మాట్లాడ|మీరు ఎవరు|ఎవరు మీరు|మీరేంటి|ఎవరు (?:చేశారు|తయారు)|ఎందుకు (?:కాల్|ఫోన్)|(?:आप|कौन) (?:कौन|बोल)|क्यों (?:कॉल|फोन)",
+    "turn_checks._ASKS_WHO": "who (?:is|are) (?:this|you)|who'?s (?:this|calling)|who (?:made|makes|built|owns|runs) (?:this|it)|why (?:are you|did you) call|ఎవరండి|ఎవరు మాట్లాడ|మీరు ఎవరు|ఎవరు మీరు|మీరేంటి|ఎవరు (?:చేశారు|తయారు)|ఎందుకు (?:కాల్|ఫోన్)|(?:आप|तुम)\\s+(?:लोग\\s+)?(?:हैं\\s+|हो\\s+)?कौन(?!\\s*(?:सा|सी|से))|कौन\\s+(?:बोल|बात\\s+कर)|^\\W*(?:(?:हैलो|हेलो|जी|हाँ|अरे|अच्छा)\\W+)*(?:(?:ये|यह)\\s+)?कौन(?:\\s+(?:है|हैं|हो|जी|सर|आप|साहब|भाई))*\\W*$|क्यों\\s+(?:कॉल|फोन|call|phone)|(?:कॉल|फोन|call|phone)\\s+(?:आपने\\s+)?क्यों|\\b(?:aap|tum)\\s+(?:log\\s+)?kaun\\b(?!\\s*s[aie]\\b)|\\bkaun\\s+(?:bol|baat\\s+kar)|^\\W*(?:(?:hello|ji|haan|arre|accha)\\W+)*(?:(?:ye|yeh)\\s+)?kaun(?:\\s+(?:hai|hain|ho|ji|aap))*\\W*$|\\bk(?:yu|yun|yon|iu)\\s+(?:call|phone)\\b|\\b(?:call|phone)\\s+(?:aapne\\s+)?k(?:yu|yun|yon)\\b",
     "turn_checks._GIVES_NAME": "my name is|this is \\w+ here|నా పేరు|मेरा नाम",
     "turn_checks._ASKS_NAME": "(?:what(?:'s| is) )?your (?:good )?name\\b.*\\?|మీ పేరు.*\\?|(?:आपका|आप का) (?:शुभ )?नाम.*\\?",
     "turn_checks._WEEKDAYS.1": [
@@ -535,7 +577,10 @@
       "kahan",
       "kaise",
       "emi",
-      "em"
+      "em",
+      "किधर", "किसका", "किसकी", "किसके", "किसको", "किसने", "किसे", "किस", "कौनसी", "कौनसे",
+      "क्यूँ", "किसलिए", "kya", "kyun", "kyu", "kyon", "kaun", "kaunsa", "kaunsi", "kitni",
+      "kidhar", "kiska", "kiske", "kiski", "kisko", "kisne", "kis", "kahaan"
     ],
     "detection.dont_know": "teliyadu|teliyadhu|telidu|cheppalenu|cheppaledu|idea\\s+ledu|naaku\\s+teliyadu|maaku\\s+teliyadu|pata\\s+nahi|nahi\\s+pata",
     "teach_questions._HOLDING_ANSWER": "",
@@ -825,35 +870,35 @@
       "hi": [
         [
           "call_mat_karo",
-          "\\b(call|phone|fone|kaal)\\s+(mat|nahi|nahin|na)\\s+\\w*(karo|kariye|kijiye|karna|karein|kare|kar)\\b"
+          "\\b(?:calls?|phone|fone|fon|kaal)\\s+(?:mat|na|naa)\\s+(?:k(?:aro|ariye|ariyega|arie|ijiye|ijiyega|ijie|ijiega|arna|arein|aren|are|iya karo|iya karein|iya kijiye)|lagana|lagao|lagaiye)\\b|\\b(?:calls?|phone|fone|fon|kaal)\\s+(?:nahi|nahin|nai)\\s+k(?:aro|ariye|ariyega|arie|ijiye|ijiyega|ijie|ijiega|arna|arein|aren|are|iya karo|iya karein|iya kijiye)\\b(?! (?:tha|thi|pad))|\\bmat\\s+(?:calls?|phone|fone|fon|kaal)\\s+k(?:aro|ariye|ariyega|arie|ijiye|ijiyega|ijie|ijiega|arna|arein|aren|are|iya karo|iya karein|iya kijiye)\\b|\\bmat\\s+k(?:aro|ariye|ariyega|arie|ijiye|ijiyega|ijie|ijiega|arna|arein|aren|are|iya karo|iya karein|iya kijiye)\\s+(?:calls?|phone|fone|fon)\\b(?= ?$| (?:mujhe|humein|hume|dobara|please|plz))|\\b(?:calls|(?:mujhe|humein|hume|aapke|aapka|koi) call)\\s+(?:nahi|nahin|nai) chahiye\\b|\\b(?:dobara|dubara|phir se|aage se|aainda) (?:call|phone|fone|fon) (?:na|nahi|nahin|mat) aa(?:ye|e|na|ni)\\b|\\b(?:call|phone|fone|fon)\\b[\\w ]{0,25}\\b(?:dobara|dubara|phir se|aage se|aainda|kabhi) mat k(?:aro|ariye|ariyega|arie|ijiye|ijiyega|ijie|ijiega|arna|arein|aren|are|iya karo|iya karein|iya kijiye)\\b"
         ],
         [
           "disturb_mat_karo",
-          "\\b(?:disturb|distrub|pareshan|pareshaan)\\s+(?:mat|na)\\s+(?:karo|kariye|kijiye|karna|karein|kare)\\b"
+          "\\b(?:disturb|distrub|pareshan|pareshaan|tang)\\s+(?:(?:mat|na)\\s+k(?:aro|ariye|ariyega|arie|ijiye|ijiyega|ijie|ijiega|arna|arein|aren|are|iya karo|iya karein|iya kijiye)|karna\\s+(?:band\\s+k(?:ar\\w*|ijiye|ijiyega)|chh?od\\s+(?:do|dijiye|den)))\\b"
         ],
         [
           "do_not_disturb_deva",
-          "(?:डिस्टर्ब|disturb|परेशान)\\s*(?:मत|न|ना)\\s*(?:करो|करें|कीजिए|कीजिये|करिए|करिये|करना|किया करो|किया कीजिए)"
+          "(?:डिस्टर्ब|disturb|परेशान|तंग)\\s*(?:(?:मत|न|ना)\\s*(?:करो|करें|कीजिए|करिए|करना|किया करो|किया करें|किया कीजिए)|करना (?:(?:बंद|बन्द) (?:कर|कीजि)|छोड़ (?:दो|दें|दीजि)))"
         ],
         [
           "number_hata_do",
-          "\\b(number|nambar|list|suchi)\\b[\\w ]{0,25}\\bhata\\w*\\b"
+          "\\b(?:number|nambar)\\b[\\w ]{0,25}\\bhata\\w*\\b(?! (?:kar|ke) )|\\b(?:mujhe|humein|hume|mera|meri|hamara|naam)\\b[\\w ]{0,20}\\b(?:list|suchi)\\b[\\w ]{0,8}\\b(?:hata|nikaa?l)\\w*\\b|\\b(?:list|suchi)\\b[\\w ]{0,8}\\b(?:mera|hamara) naam\\b[\\w ]{0,8}\\bhata\\w*\\b|\\b(?:number|nambar)\\b[\\w ]{0,25}\\b(?:delete|remove) k(?:ar (?:do|den|dijiye|dijiyega|dena)|aro|ariye|arein|ijiye)\\b|\\b(?:number|nambar|naam)\\b[\\w ]{0,15}\\blist\\b[\\w ]{0,8}\\b(?:nikaa?l|kaa?t)\\w*\\b|\\blist\\b[\\w ]{0,20}\\b(?:number|nambar|naam)\\b[\\w ]{0,8}\\b(?:nikaa?l|kaa?t)\\w*\\b|\\b(?:number|nambar|naam)\\b[\\w ]{0,8}\\b(?:nikaa?l|kaa?t)\\w*\\b[\\w ]{0,8}\\blist\\b"
         ],
         [
           "band_karo",
-          "\\b(calls|call karna|phone karna|fone karna)\\b[\\w ]{0,15}\\bband kar\\w*\\b"
+          "\\b(?:calls|(?:call|phone|fone) karna)\\b[\\w ]{0,15}\\b(?:band k(?:ar\\w*|ijiye|ijiyega)|chh?od (?:do|dijiye|den))\\b"
         ],
         [
           "do_not_call_deva",
-          "(?:कॉल|फोन|फ़ोन|फ़ोन)\\s*(मत|न|ना)\\s*(करो|करें|कीजिए|कीजिये|करिए|करिये|करना|किया करो|किया कीजिए|लगाना|लगाइए)|(?:आगे से|अब से|दोबारा|फिर से) (?:कॉल|फोन|फ़ोन|फ़ोन) नहीं (?:करना|करें|करो|कीजिए)|(?:मत|न) (?:कॉल|फोन|फ़ोन|फ़ोन) (?:करो|करें|कीजिए|करिए|करना)|(?:कॉल|फोन|फ़ोन|फ़ोन) करना (?:बंद|बन्द) (?:कर|कीजि)"
+          "(?:कॉल|फोन)\\s*(?:मत|न|ना)\\s*(?:करो|करें|कीजिए|कीजिएगा|करिए|करिएगा|करना|किया करो|किया करें|किया कीजिए|लगाना|लगाओ|लगाइए)|(?:आगे से|अब से|दोबारा|दुबारा|फिर से|आइंदा) (?:कॉल|फोन) नहीं (?:करना|करें|करो|कीजिए)|(?:मत|न) (?:कॉल|फोन) (?:करो|करें|कीजिए|कीजिएगा|करिए|करिएगा|करना|किया करो|किया करें|किया कीजिए|लगाना|लगाओ|लगाइए)|मत (?:करो|करें|कीजिए|कीजिएगा|करिए|करिएगा|करना|किया करो|किया करें|किया कीजिए|लगाना|लगाओ|लगाइए) (?:कॉल|फोन)(?= ?$| (?:मुझे|हमें|दोबारा|दुबारा|प्लीज))|(?:कॉल|फोन) करना (?:(?:बंद|बन्द) (?:कर|कीजि)|छोड़ (?:दो|दें|दीजि))|(?:कॉल|कॉल्स|फोन) बंद करवा|(?:दोबारा|दुबारा|फिर से|आगे से|आइंदा|अब से) (?:कॉल|फोन) (?:न|ना|मत|नहीं) (?:आए|आना|आनी|आने)|(?:कॉल|फोन) (?:नहीं|न|ना|मत) (?:आना|आनी|आने) चाहिए|(?:कॉल|फोन)(?![ऀ-ॿ])[^\\n]{0,30} (?:दोबारा|दुबारा|फिर से|आगे से|आइंदा|फिर कभी|कभी) मत (?:करो|करें|कीजिए|कीजिएगा|करिए|करिएगा|करना|किया करो|किया करें|किया कीजिए|लगाना|लगाओ|लगाइए)|(?:कॉल|फोन) करने की (?:कोई )?ज़रूरत नहीं (?:है )?(?:दोबारा|दुबारा|फिर से|आगे से|आइंदा|फिर कभी|कभी)|(?:डीएनडी|डी एन डी|dnd) (?:में|पर) (?:डाल|रख|कर|लगा)"
         ],
         [
           "no_calls_deva",
-          "(?:कॉल|कॉल्स|फोन|फ़ोन|फ़ोन) (?:ना|नहीं|नही) (?:करो|करें|कीजिए|कीजिये|करिए|करिये|करना(?! (?:था|पड़)))(?![ऀ-ॿ])|(?:कॉल|कॉल्स) (?:नहीं|नही) चाहिए"
+          "(?:कॉल|कॉल्स|फोन) (?:ना|नहीं|नही) (?:करो|करें|कीजिए|करिए|करना(?! (?:था|पड़)))(?![ऀ-ॿ])|(?:कॉल|कॉल्स) (?:नहीं|नही) चाहिए|(?:आपके|आपका|आपकी|ऐसे|इस तरह के|कंपनी के|तुम्हारे) (?:कोई )?(?:फोन|कॉल|कॉल्स) (?:नहीं|नही) चाहिए"
         ],
         [
           "remove_number_deva",
-          "(नंबर|नम्बर)[^\\n]{0,20}(?:हटा|डिलीट (?:कर दो|कर दें|कर दीजि|करो|करें|कीजि|करि))"
+          "(?:नंबर)[^\\n]{0,20}(?:हटा(?! ?(?:कर|के)(?![ऀ-ॿ]))|डिलीट (?:कर दो|कर दें|कर दीजि|कर देना|करो|करें|कीजि|करि))|(?:नंबर|नाम)[^\\n]{0,15}लिस्ट[^\\n]{0,10}(?:निकाल|काट|हटा)|लिस्ट[^\\n]{0,20}(?:नंबर|नाम)[^\\n]{0,8}(?:निकाल|काट|हटा)|(?:नंबर|नाम)[^\\n]{0,8}(?:निकाल|काट|हटा)[^\\n]{0,15}लिस्ट|(?:मुझे|हमें|हमको|मुझको)[^\\n]{0,15}लिस्ट[^\\n]{0,8}(?:हटा|निकाल)"
         ]
       ]
     },
@@ -874,8 +919,8 @@
         "to_me": "naaku|naku|నాకు|మాకు"
       },
       "hi": {
-        "latin": "aaj|aj|parso|is (?:time|samay|waqt)(?: par| pe)?|(?:subah|dopahar|dopeher|shaam|sham|raat)(?: ko| mein| me)?|(?:(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?|(?:som|mangal|budh|guru|shukra|shani|ravi|it)vaa?r)(?: ko)?|(?:ghante|ghanta|minute)(?: tak| ke liye)?|baje(?: ke baad| se pehle| tak)?|(?:din|hafte) tak|is hafte",
-        "native": "आज|परसों|इस (?:समय|वक्त|वक़्त|टाइम)(?: पर| पे)?|(?:सुबह|दोपहर|शाम|रात)(?: को| में| के समय| के वक्त)?|(?:(?:सोम|मंगल|बुध|गुरु|गुरू|बृहस्पति|शुक्र|शनि|रवि|इत)वार|संडे|मंडे)(?: को)?|(?:घंटे|घंटा|मिनट)(?: तक| के लिए)?|बजे(?: के बाद| से पहले| तक)?|थोड़ी देर(?: तक)?|(?:दिन|हफ्ते|हफ़्ते|महीने) तक|इस महीने|इस (?:हफ्ते|हफ़्ते|सप्ताह)",
+        "latin": "aaj|aj|parso|is (?:time|samay|waqt)(?: par| pe)?|(?:subah|dopahar|dopeher|shaam|sham|raat)(?: ko| mein| me)?|(?:(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?|(?:som|mangal|budh|guru|shukra|shani|ravi|it)vaa?r)(?: ko)?|(?:ghante|ghanta|minute)(?: tak| ke liye)?|baje(?: ke baad| se pehle| tak)?|(?:din|hafte) tak|is hafte|tab|us (?:time|samay|waqt)(?: par| pe| mein| me)?|kal(?: subah| dopahar| shaam| sham| raat)?(?: ko| mein| me)?|(?:morning|evening|afternoon|night)(?: mein| me| ko)?|(?:office|lunch|kaam)(?: ke)? (?:time|samay|hours)(?: mein| me| par| pe)?|din (?:mein|me)|(?:do|teen|char|chaar|paanch|kuch|thode|\\d+) din(?: tak| ke liye)?|thodi der(?: tak)?|(?:mahine|week) tak|is (?:mahine|week)",
+        "native": "आज|परसों|इस (?:समय|वक्त|वक़्त|टाइम)(?: पर| पे)?|(?:सुबह|दोपहर|शाम|रात)(?: को| में| के समय| के वक्त)?|(?:(?:सोम|मंगल|बुध|गुरु|गुरू|बृहस्पति|शुक्र|शनि|रवि|इत)वार|संडे|मंडे)(?: को)?|(?:घंटे|घंटा|मिनट)(?: तक| के लिए)?|बजे(?: के बाद| से पहले| तक)?|थोड़ी देर(?: तक)?|(?:दिन|हफ्ते|हफ़्ते|महीने) तक|इस महीने|इस (?:हफ्ते|हफ़्ते|सप्ताह)|तब|उस (?:समय|वक्त|वक़्त|टाइम)(?: पर| पे| में)?|कल(?: सुबह| दोपहर| शाम| रात)?(?: को| में)?|(?:ट्यूजडे|ट्यूसडे|वेडनेसडे|वेन्सडे|थर्सडे|फ्राइडे|सैटरडे|सेटरडे|टुडे|टुमॉरो)(?: को)?|(?:मॉर्निंग|इवनिंग|ईवनिंग|आफ्टरनून|नाइट)(?: में| को)?|(?:ऑफिस|लंच|काम)(?: के)? (?:टाइम|समय|वक्त)(?: में| पर| पे)?|दिन में|(?:दो|तीन|चार|पाँच|कुछ|थोड़े|\\d+) (?:दिन|दिनों)(?: तक| के लिए)?|(?:छुट्टी|त्योहार|त्यौहार) (?:के दिन|पर|में|वाले दिन)",
         "to_me": "mujhe|humein|मुझे|हमें"
       }
     },
@@ -890,7 +935,7 @@
     "optout.busy_now": {
       "en": { "words": "meeting|busy|driving|sleeping|asleep|working|at work|in class|office|hospital|eating|travelling|traveling" },
       "te": { "words": "meetinglo|busyga|nidra|మీటింగ్|బిజీ|డ్రైవింగ్|నిద్ర|పనిలో|పని లో|ఆఫీస్|ఆఫీసు|హాస్పిటల్|క్లాస్|భోజనం|ప్రయాణం" },
-      "hi": { "words": "so raha|so rahi|kaam|मीटिंग|बिज़ी|बिजी|व्यस्त|ड्राइव|ड्राइविंग|सो रहा|सो रही|काम|ऑफिस|ऑफ़िस|हॉस्पिटल|अस्पताल|क्लास|खाना|सफर" }
+      "hi": { "words": "so raha|so rahi|kaam|मीटिंग|बिज़ी|बिजी|व्यस्त|ड्राइव|ड्राइविंग|सो रहा|सो रही|काम|ऑफिस|ऑफ़िस|हॉस्पिटल|अस्पताल|क्लास|खाना|सफर|गाड़ी चला|बाहर हू|स्कूल|ट्रेन में|बाइक|पूजा|gaadi chala|gadi chala|so rah|khana|bahar hu|vyast|class" }
     },
     "optout.for_good": {
       "te": {
@@ -898,8 +943,8 @@
         "never": "eppudoo|eppatiki|ఎప్పుడూ|ఎప్పుడు కూడా|ఎప్పటికీ"
       },
       "hi": {
-        "again": "dobara|dubara|phir se|दोबारा|दुबारा|फिर से|आगे से|बता रहा|बता रही|बोल रहा|बोल रही|कह रहा|कह रही",
-        "never": "kabhi bhi|kabhi mat|kabhi nahi|कभी भी|कभी मत|कभी नहीं|किसी भी दिन"
+        "again": "dobara|dubara|phir se|दोबारा|दुबारा|फिर से|आगे से|बता रहा|बता रही|बोल रहा|बोल रही|कह रहा|कह रही|आइंदा|फिर कभी|aainda|phir kabhi|aage se|bata raha|bata rahi|bol raha|bol rahi|keh raha|keh rahi|kah raha|kah rahi",
+        "never": "kabhi bhi|kabhi mat|kabhi nahi|कभी भी|कभी मत|कभी नहीं|किसी भी दिन|हमेशा के लिए|कभी|hamesha ke liye|kabhi|kisi bhi din"
       }
     },
     "optout.then_call": {
@@ -908,8 +953,8 @@
         "asks": "(?:naaku |naku |నాకు )?(?:call |phone |కాల్ |ఫోన్ )?(?:cheyandi|cheyyandi|cheyi|చేయండి|చెయ్యండి|చేయి|చెయ్యి)"
       },
       "hi": {
-        "times": "kal|parso|baad (?:mein|me)|(?:subah|dopahar|shaam|sham|raat)(?: ko| mein| me)?|(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?(?: ko)?|baje(?: ke baad)?|कल|परसों|बाद में|(?:सुबह|दोपहर|शाम|रात)(?: को| में)?|(?:(?:सोम|मंगल|बुध|गुरु|गुरू|बृहस्पति|शुक्र|शनि|रवि|इत)वार|संडे|मंडे)(?: को)?|बजे(?: के बाद)?|घंटे (?:बाद|में)|अगले हफ्ते|(?:som|mangal|budh|guru|shukra|shani|ravi)vaa?r(?: ko)?|अगले महीने",
-        "asks": "(?:mujhe |मुझे )?(?:call |phone |कॉल |फोन |फ़ोन |फ़ोन )?(?:karna|karo|kijiye|kariye|kar lena|करना|करो|करें|कीजिए|कीजिये|कीजिएगा|करिए|करिये|करिएगा|कर लेना|कर लीजिए)"
+        "times": "kal|parso|baad (?:mein|me)|(?:subah|dopahar|shaam|sham|raat)(?: ko| mein| me)?|(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?(?: ko)?|baje(?: ke baad)?|कल|परसों|बाद में|(?:सुबह|दोपहर|शाम|रात)(?: को| में)?|(?:(?:सोम|मंगल|बुध|गुरु|गुरू|बृहस्पति|शुक्र|शनि|रवि|इत)वार|संडे|मंडे)(?: को)?|बजे(?: के बाद)?|घंटे (?:बाद|में)|अगले हफ्ते|(?:som|mangal|budh|guru|shukra|shani|ravi)vaa?r(?: ko)?|अगले महीने|(?:थोड़ी देर|आधे घंटे|एक घंटे|\\S+ (?:दिन|घंटे|मिनट)) (?:बाद|में)|कल (?:सुबह|दोपहर|शाम|रात)(?: को| में)?|(?:ट्यूजडे|ट्यूसडे|वेडनेसडे|वेन्सडे|थर्सडे|फ्राइडे|सैटरडे|सेटरडे)(?: को)?|(?:मॉर्निंग|इवनिंग|ईवनिंग|आफ्टरनून)(?: में| को)?|दिन में|(?:thodi der|aadhe ghante|ek ghante|\\S+ (?:din|ghante|minute|minat)) (?:baad|mein|me)|kal (?:subah|dopahar|shaam|sham|raat)(?: ko| mein| me)?|din (?:mein|me)|agle (?:hafte|week|mahine)",
+        "asks": "(?:mujhe |मुझे )?(?:call |phone |कॉल |फोन |फ़ोन |फ़ोन )?(?:karna|karo|kijiye|kariye|kar lena|करना|करो|करें|कीजिए|कीजिये|कीजिएगा|करिए|करिये|करिएगा|कर लेना|कर लीजिए)|(?:mujhe |मुझे )?(?:call |phone |कॉल |फोन )?(?:karein|kare|karega|kar lijiye|kar lijiyega|kar dena|kijiyega|kariyega|कर देना|कर दीजिए|कर दीजिएगा|कर लीजिएगा)"
       }
     },
     "opening_notices.AI_WORDS": "ఏఐ|ఏ\\s?ఐ|కృత్రిమ|एआई|ए\\.?\\s?आई|कृत्रिम",
@@ -1073,7 +1118,7 @@
     "call_purpose._INDIC_EVERYDAY_BEFORE": {
       "छूट": "(?:टैक्स|आयकर|कर|जीएसटी)\\s*$"
     },
-    "spoken_guard._GREETING_HEAD.greetings": "నమస్కారం|నమస్కారాలు|నమస్తే|హలో|హాయ్|नमस्ते|नमस्कार|हैलो|हेलो",
+    "spoken_guard._GREETING_HEAD.greetings": "నమస్కారం|నమస్కారాలు|నమస్తే|హలో|హాయ్|नमस्ते|नमस्कार|हैलो|हेलो|हलो|हाय|राम राम|जय श्री राम|जय श्री कृष्णा|राधे राधे|प्रणाम|आदाब|सलाम|अस्सलाम वालेकुम|अस्सलामु अलैकुम|सत श्री अकाल|राम राम जी",
     "spoken_guard._GREETING_HEAD.honorifics": "అండి|గారు|जी",
     "step_writer.DOUBLED_PARTICLES": ["అండి"],
     "query_terms.EXPANSIONS": {
@@ -1973,13 +2018,111 @@
         "let_me": ["వినండి", "ఆపండి", "నేను చెప్పేది వినండి", "ఒక్కసారి వినండి"]
       },
       "hi": {
-        "hello": [],
-        "there": [],
-        "hear_me": ["मेरी आवाज़ आ रही है", "मेरी आवाज आ रही है", "सुनाई दे रहा है", "आपको सुनाई दे रहा है"],
-        "listening": [],
-        "hold": ["रुकिए", "एक मिनट प्लीज", "एक मिनट प्लीज़", "रुको", "रुकिये", "ठहरिए", "एक मिनट", "एक सेकंड", "rukiye", "ruko", "ek minute"],
-        "back": [],
-        "let_me": ["सुनिए", "सुनो", "suniye"]
+        "hello": ["हलो", "हैल्लो", "हैलो जी", "हाय", "सुनिए हैलो", "helo", "hallo", "halo", "haloo", "hi"],
+        "there": [
+          "आप हैं", "आप हैं क्या", "आप हैं ना", "आप हो", "आप हो क्या", "आप हो ना", "लाइन पर हैं",
+          "लाइन पर हैं क्या", "लाइन पर हैं ना", "लाइन पर हो", "लाइन पर हो क्या", "लाइन पर हो ना",
+          "लाइन पे हैं", "लाइन पे हैं क्या", "लाइन पे हैं ना", "लाइन पे हो", "लाइन पे हो क्या",
+          "लाइन पे हो ना", "आप लाइन पर हैं", "आप लाइन पर हैं क्या", "आप लाइन पर हैं ना",
+          "आप लाइन पर हो", "आप लाइन पर हो क्या", "आप लाइन पर हो ना", "आप लाइन पे हैं",
+          "आप लाइन पे हैं क्या", "आप लाइन पे हैं ना", "आप वहाँ हैं", "आप वहाँ हैं क्या",
+          "आप वहाँ हैं ना", "आप वहीं हैं", "आप वहीं हैं क्या", "आप वहीं हैं ना", "वहाँ हैं",
+          "वहाँ हैं क्या", "वहाँ हैं ना", "कोई है", "कोई है क्या", "कोई है ना", "कोई है वहाँ",
+          "कोई है वहाँ क्या", "कोई है वहाँ ना", "कोई है लाइन पर", "कोई है लाइन पर क्या",
+          "कोई है लाइन पर ना", "हैं आप", "हैं आप क्या", "हैं आप ना", "हो आप", "हो आप क्या",
+          "हो आप ना", "aap hain", "aap hain kya", "aap hain na", "aap hai", "aap hai kya",
+          "aap hai na", "aap ho", "aap ho kya", "aap ho na", "line par hain", "line par hain kya",
+          "line par hain na", "line par ho", "line par ho kya", "line par ho na", "line pe hain",
+          "line pe hain kya", "line pe hain na", "line pe ho", "line pe ho kya", "line pe ho na",
+          "aap line par hain", "aap line par hain kya", "aap line par hain na", "aap line pe hain",
+          "aap line pe hain kya", "aap line pe hain na", "aap wahan hain", "aap wahan hain kya",
+          "aap wahan hain na", "koi hai", "koi hai kya", "koi hai na"
+        ],
+        "hear_me": [
+          "मेरी आवाज़ आ रही है", "मेरी आवाज आ रही है", "सुनाई दे रहा है", "आपको सुनाई दे रहा है",
+          "मेरी आवाज़ आ रही है क्या", "मेरी आवाज़ आ रही है ना", "मेरी आवाज़ आ रही है आपको",
+          "मेरी आवाज़ आ रही है आपको क्या", "मेरी आवाज़ आ रही है आपको ना",
+          "आपको मेरी आवाज़ आ रही है", "आपको मेरी आवाज़ आ रही है क्या",
+          "आपको मेरी आवाज़ आ रही है ना", "आवाज़ आ रही है", "आवाज़ आ रही है क्या",
+          "आवाज़ आ रही है ना", "आवाज़ आ रही है मेरी", "आवाज़ आ रही है मेरी क्या",
+          "आवाज़ आ रही है मेरी ना", "मेरी आवाज़ सुनाई दे रही है",
+          "मेरी आवाज़ सुनाई दे रही है क्या", "मेरी आवाज़ सुनाई दे रही है ना",
+          "आपको मेरी आवाज़ सुनाई दे रही है", "आपको मेरी आवाज़ सुनाई दे रही है क्या",
+          "आपको मेरी आवाज़ सुनाई दे रही है ना", "सुनाई दे रही है मेरी आवाज़",
+          "सुनाई दे रही है मेरी आवाज़ क्या", "सुनाई दे रही है मेरी आवाज़ ना",
+          "आवाज़ सुनाई दे रही है", "आवाज़ सुनाई दे रही है क्या", "आवाज़ सुनाई दे रही है ना",
+          "मैं सुनाई दे रहा हूँ", "मैं सुनाई दे रहा हूँ क्या", "मैं सुनाई दे रहा हूँ ना",
+          "मैं सुनाई दे रही हूँ", "मैं सुनाई दे रही हूँ क्या", "मैं सुनाई दे रही हूँ ना",
+          "सुनाई दे रहा है क्या", "सुनाई दे रहा है ना", "आपको सुनाई दे रहा है क्या",
+          "आपको सुनाई दे रहा है ना", "मुझे सुन पा रहे हैं", "मुझे सुन पा रहे हैं क्या",
+          "मुझे सुन पा रहे हैं ना", "मुझे सुन पा रही हैं", "मुझे सुन पा रही हैं क्या",
+          "मुझे सुन पा रही हैं ना", "आप मुझे सुन पा रहे हैं", "आप मुझे सुन पा रहे हैं क्या",
+          "आप मुझे सुन पा रहे हैं ना", "आप मुझे सुन पा रही हैं", "आप मुझे सुन पा रही हैं क्या",
+          "आप मुझे सुन पा रही हैं ना", "आप सुन पा रहे हैं", "आप सुन पा रहे हैं क्या",
+          "आप सुन पा रहे हैं ना", "सुन पा रहे हैं", "सुन पा रहे हैं क्या", "सुन पा रहे हैं ना",
+          "सुन पा रही हैं", "सुन पा रही हैं क्या", "सुन पा रही हैं ना", "सुन पा रहे हो",
+          "सुन पा रहे हो क्या", "सुन पा रहे हो ना", "मेरी बात सुनाई दे रही है",
+          "मेरी बात सुनाई दे रही है क्या", "मेरी बात सुनाई दे रही है ना", "मेरी वॉइस आ रही है",
+          "मेरी वॉइस आ रही है क्या", "मेरी वॉइस आ रही है ना", "मेरी वॉयस आ रही है",
+          "मेरी वॉयस आ रही है क्या", "मेरी वॉयस आ रही है ना", "क्या मेरी आवाज़ आ रही है",
+          "क्या मेरी आवाज़ आ रही है आपको", "क्या आपको मेरी आवाज़ आ रही है", "क्या आवाज़ आ रही है",
+          "क्या मैं सुनाई दे रहा हूँ", "क्या मैं सुनाई दे रही हूँ", "क्या सुनाई दे रहा है",
+          "क्या आप मुझे सुन पा रहे हैं", "क्या आप मुझे सुन पा रही हैं", "meri awaaz aa rahi hai",
+          "meri awaz aa rahi hai", "meri aawaz aa rahi hai", "aapko meri awaaz aa rahi hai",
+          "awaaz aa rahi hai", "awaz aa rahi hai", "aawaz aa rahi hai", "sunai de raha hai",
+          "sunayi de raha hai", "aapko sunai de raha hai", "mujhe sun pa rahe hain",
+          "aap mujhe sun pa rahe hain", "sun pa rahe hain", "sun paa rahe hain", "sun pa rahe ho",
+          "sun paa rahe ho", "meri voice aa rahi hai", "kya meri awaaz aa rahi hai",
+          "kya meri awaz aa rahi hai", "kya meri aawaz aa rahi hai",
+          "kya aapko meri awaaz aa rahi hai", "meri awaaz aa rahi hai kya",
+          "meri awaaz aa rahi hai na", "meri awaz aa rahi hai kya", "meri awaz aa rahi hai na",
+          "meri aawaz aa rahi hai kya", "meri aawaz aa rahi hai na",
+          "aapko meri awaaz aa rahi hai kya", "aapko meri awaaz aa rahi hai na",
+          "awaaz aa rahi hai kya", "awaaz aa rahi hai na", "awaz aa rahi hai kya",
+          "awaz aa rahi hai na", "aawaz aa rahi hai kya", "aawaz aa rahi hai na",
+          "sunai de raha hai kya", "sunai de raha hai na", "sunayi de raha hai kya",
+          "sunayi de raha hai na", "aapko sunai de raha hai kya", "aapko sunai de raha hai na",
+          "mujhe sun pa rahe hain kya", "mujhe sun pa rahe hain na",
+          "aap mujhe sun pa rahe hain kya", "aap mujhe sun pa rahe hain na",
+          "sun pa rahe hain kya", "sun pa rahe hain na", "sun paa rahe hain kya",
+          "sun paa rahe hain na", "sun pa rahe ho kya", "sun pa rahe ho na", "sun paa rahe ho kya",
+          "sun paa rahe ho na", "meri voice aa rahi hai kya", "meri voice aa rahi hai na"
+        ],
+        "listening": [
+          "सुन रहे हैं", "सुन रहे हैं क्या", "सुन रहे हैं ना", "सुन रहे हो", "सुन रहे हो क्या",
+          "सुन रहे हो ना", "सुन रही हैं", "सुन रही हैं क्या", "सुन रही हैं ना", "सुन रही हो",
+          "सुन रही हो क्या", "सुन रही हो ना", "आप सुन रहे हैं", "आप सुन रहे हैं क्या",
+          "आप सुन रहे हैं ना", "आप सुन रही हैं", "आप सुन रही हैं क्या", "आप सुन रही हैं ना",
+          "आप सुन रहे हो", "आप सुन रहे हो क्या", "आप सुन रहे हो ना", "मेरी बात सुन रहे हैं",
+          "मेरी बात सुन रहे हैं क्या", "मेरी बात सुन रहे हैं ना", "मेरी बात सुन रही हैं",
+          "मेरी बात सुन रही हैं क्या", "मेरी बात सुन रही हैं ना", "आप मेरी बात सुन रहे हैं",
+          "आप मेरी बात सुन रहे हैं क्या", "आप मेरी बात सुन रहे हैं ना", "मुझे सुन रहे हैं",
+          "मुझे सुन रहे हैं क्या", "मुझे सुन रहे हैं ना", "क्या आप सुन रहे हैं",
+          "क्या आप सुन रही हैं", "sun rahe hain", "sun rahe hain kya", "sun rahe hain na",
+          "sun rahe hai", "sun rahe hai kya", "sun rahe hai na", "sun rahe ho", "sun rahe ho kya",
+          "sun rahe ho na", "aap sun rahe hain", "aap sun rahe hain kya", "aap sun rahe hain na",
+          "aap sun rahe ho", "aap sun rahe ho kya", "aap sun rahe ho na",
+          "meri baat sun rahe hain", "meri baat sun rahe hain kya", "meri baat sun rahe hain na"
+        ],
+        "hold": ["रुकिए", "एक मिनट प्लीज", "एक मिनट प्लीज़", "रुको", "रुकिये", "ठहरिए", "एक मिनट", "एक सेकंड", "rukiye", "ruko", "ek minute", "रुकिए रुकिए", "रुको रुको", "एक मिनट एक मिनट"],
+        "back": [
+          "बोलिए", "बताइए", "बोलो", "बताओ", "कहिए", "हाँ बोलिए", "हाँ बताइए", "हाँ बोलो",
+          "हाँ बताओ", "हाँ कहिए", "जी बोलिए", "जी बताइए", "जी बोलो", "जी बताओ", "जी कहिए",
+          "हाँ जी बोलिए", "हाँ जी बताइए", "हाँ जी बोलो", "हाँ जी बताओ", "हाँ जी कहिए",
+          "हाँ अब बोलिए", "हाँ अब बताइए", "हाँ अब बोलो", "हाँ अब बताओ", "हाँ अब कहिए", "अब बोलिए",
+          "अब बताइए", "अब बोलो", "अब बताओ", "अब कहिए", "हाँ तो बोलिए", "हाँ तो बताइए",
+          "हाँ तो बोलो", "हाँ तो बताओ", "हाँ तो कहिए", "जी अब बोलिए", "जी अब बताइए", "जी अब बोलो",
+          "जी अब बताओ", "जी अब कहिए", "चलिए अब बोलिए", "चलिए अब बताइए", "चलिए अब बोलो",
+          "चलिए अब बताओ", "चलिए अब कहिए", "वापस आ गया", "वापस आ गई", "मैं आ गया", "मैं आ गई",
+          "हाँ मैं आ गया", "हाँ मैं आ गई", "आ गया मैं", "आ गई मैं", "मैं वापस आ गया",
+          "मैं वापस आ गई", "हाँ आ गया", "हाँ आ गई", "haan boliye", "haan bataiye", "haan bolo",
+          "haan batao", "ji boliye", "ji bataiye", "ji bolo", "ji batao", "haan ji boliye",
+          "haan ji bataiye", "haan ji bolo", "haan ji batao", "ab boliye", "ab bataiye", "ab bolo",
+          "ab batao", "haan ab boliye", "haan ab bataiye", "haan ab bolo", "haan ab batao",
+          "boliye", "bataiye", "main aa gaya", "main aa gayi", "wapas aa gaya", "wapas aa gayi",
+          "haan aa gaya"
+        ],
+        "let_me": ["सुनिए", "सुनो", "suniye", "सुनिए तो", "सुनो तो", "सुनिए सुनिए", "अरे सुनिए", "अरे सुनो", "मेरी बात सुनिए", "मेरी बात सुनो", "मेरी बात तो सुनिए", "मेरी बात तो सुनो", "मेरी पूरी बात सुनिए", "पहले मेरी बात सुनिए", "पहले मेरी बात सुनो", "सुनिए मेरी बात", "सुनो मेरी बात", "एक बात सुनिए", "एक बात सुनो", "बोलने दीजिए", "बोलने दो", "मुझे बोलने दीजिए", "मुझे बोलने दो", "पहले मुझे बोलने दीजिए", "पहले मुझे बोलने दो", "मुझे बात पूरी करने दीजिए", "मुझे बात पूरी करने दो", "मेरी बात पूरी होने दीजिए", "चुप रहिए", "बस कीजिए", "बस करो", "suno", "suniye to", "suno to", "meri baat suno", "meri baat suniye", "pehle meri baat suniye", "pehle meri baat suno", "ek baat suno", "mujhe bolne do", "mujhe bolne dijiye", "bolne dijiye", "bolne do"]
       }
     },
     "call_moments.said": {
@@ -2177,7 +2320,71 @@
         ["सॉरी", "sorry"],
         ["दैट्स ऑल", "that's all"],
         ["नथिंग", "nothing"],
-        ["रिमूव माय नंबर", "remove my number"]
+        ["रिमूव माय नंबर", "remove my number"],
+        ["यप", "yep"],
+        ["डू", "do"],
+        ["मी", "me"],
+        ["माय", "my"],
+        ["दिस", "this"],
+        ["इट", "it"],
+        ["एनीमोर", "anymore"],
+        ["नेवर", "never"],
+        ["वांट", "want"],
+        ["आई डोंट", "i don't"],
+        ["आई डोन्ट", "i don't"],
+        ["डोन्ट", "don't"],
+        ["कॉल दिस नंबर", "call this number"],
+        ["डोंट कॉल", "don't call"],
+        ["डोन्ट कॉल", "don't call"],
+        ["कॉल बैक", "call back"],
+        ["टुडे", "today"],
+        ["कैंट टॉक", "can't talk"],
+        ["आई कैंट", "i can't"],
+        ["टॉक", "talk"],
+        ["वन सेकंड", "one second"],
+        ["होल्ड", "hold"],
+        ["ऑन", "on"],
+        ["हैंग ऑन", "hang on"],
+        ["हैंग अप", "hang up"],
+        ["गुडबाय", "goodbye"],
+        ["गुड बाय", "goodbye"],
+        ["बाय बाय", "bye bye"],
+        ["सी यू", "see you"],
+        ["टेक केयर", "take care"],
+        ["कैन यू हियर मी", "can you hear me"],
+        ["कैन यू", "can you"],
+        ["हियर मी", "hear me"],
+        ["हियर यू", "hear you"],
+        ["आई कैन", "i can"],
+        ["आर यू देयर", "are you there"],
+        ["ओके जी", "ok"],
+        ["ओकेय", "ok"],
+        ["या ओके", "ok"],
+        ["हाउ मेनी", "how many"],
+        ["व्हेन", "when"],
+        ["वेन", "when"],
+        ["व्हाय", "why"],
+        ["वाय", "why"],
+        ["व्हेयर", "where"],
+        ["हू इज दिस", "who is this"],
+        ["हू इज़", "who is"],
+        ["वेलकम", "welcome"],
+        ["लिसन", "listen"],
+        ["वेट अ मिनट", "wait a minute"],
+        ["अ", "a"],
+        ["नो नो", "no no"],
+        ["नॉट रिक्वायर्ड", "not required"],
+        ["नो नीड", "no need"],
+        ["नो थैंक्स", "no thanks"],
+        ["आस्क", "ask"],
+        ["ग्रेट", "great"],
+        ["परफेक्ट", "perfect"],
+        ["एब्सोल्यूटली", "absolutely"],
+        ["डेफिनेटली", "definitely"],
+        ["मे बी", "maybe"],
+        ["मेबी", "maybe"],
+        ["आई सी", "i see"],
+        ["गॉट इट", "got it"]
       ]
     },
     "turn_checks.courtesies": [
@@ -2196,13 +2403,13 @@
       "andi",
       "garu"
     ],
-    "call_moments.confused": "(?:అర్థం|అర్ధం) (?:కాలే|కావట్లే|కావడం లే|అవ్వలే|అవ్వట్లే)ద(?:ు|ండి)|समझ\\s+(?:में\\s+)?नहीं\\s+आ|नहीं\\s+समझ|(?:అర్థ|అర్ధ)మ(?:వ్వ|వట్|య్యే)?లేద",
+    "call_moments.confused": "(?:అర్థం|అర్ధం) (?:కాలే|కావట్లే|కావడం లే|అవ్వలే|అవ్వట్లే)ద(?:ు|ండి)|समझ\\s+(?:में\\s+)?(?:कुछ\\s+)?नहीं\\s+(?:आ|पा)|(?<!आप )नहीं\\s+समझ|समझ(?:ा|ी)\\s+(?:ही\\s+)?नहीं|पल्ले\\s+(?:कुछ\\s+)?नहीं|^\\W*(?:(?:जी|हाँ|सर|अरे)\\W+)*(?:क्या\\s+)?मतलब(?:\\s+(?:क्या|है|हुआ|इसका|आपका|जी|सर))*\\W*$|(?:इसका|आपका|उसका)\\s+(?:क्या\\s+)?मतलब|\\bsamajh\\s+(?:me(?:i)?n?\\s+)?(?:kuch\\s+)?(?:nahi|nahin|nai)\\s+(?:a+|pa+)|\\b(?:nahi|nahin|nai)\\s+samjh?[ai]\\b|\\bsamjh?[ai]\\s+(?:nahi|nahin|nai)\\b|\\bsamjh?a\\s+(?:nahi|nahin)\\b|^\\W*(?:kya\\s+)?matlab(?:\\s+(?:kya|hai|iska|aapka))*\\W*$|(?:అర్థ|అర్ధ)మ(?:వ్వ|వట్|య్యే)?లేద",
     "asked_questions.offers.english": "\\bshall (?:we|i)\\b|\\bcan (?:i|we) (?:help|show|guide|walk|send|book)\\b|\\b(?:would|do) you (?:like|want|need)\\b|\\bwant me to\\b|\\bif you(?:'d| would)? (?:want|need|like)\\b|\\bi can (?:help|guide|walk) you\\b",
     "asked_questions.offers": "కావాలా|కావాలంటే|కావాలి అంటే|మంటారా|చేయాలా|చెయ్యనా|చేయనా|చూపించనా|ద్దామా|(?:హెల్ప్|సహాయం|గైడ్) చేస్తాను|चाहिए\\s*(?:क्या)?\\s*\\?|(?:चाहिए|चाहें|चाहते हैं|चाहती हैं) तो|(?:मदद|गाइड|हेल्प) (?:करूँ|करूं|कर दूँ|कर दूं|कर सकता|कर सकती)",
     "call_moments.asks_why.english": "\\bwhat(?: is|'?s) the (?:use|point|benefit)\\b|\\bwhat(?: is|'?s) (?:it|this|that)(?: all)?(?: about| for)?\\W*$|\\bwhat for\\b|\\bwhy (?:should|would|must) (?:i|we)\\b|\\bwhy do (?:i|we) need\\b|\\bwhat (?:would|will|do|can) i (?:do with|get|gain)\\b|\\bhow (?:does|will|would) (?:it|this|that) help (?:me|us)\\b|\\bwhy (?:me|us)\\b|\\bwho (?:asked|told) you to\\b|\\b(?:where|how|who)\\b[^.?!]{0,16}\\b(?:get|got|gave)\\b[^.?!]{0,12}\\bmy number\\b|\\bwhere are you (?:calling|speaking|talking) from\\b|\\bwhich company(?: is (?:this|it)| are you\\b[^.?!]{0,20}| (?:sir|madam))?\\W*$",
-    "call_moments.asks_why": "(?:ఎ|ె)ందుక(?:ు|ండి|ు\\s+అండి)?\\W*$|(?:నేనేం|నేను ఏం|నేనేమి) చేస్తాను|(?:ఏం|ఏమి|నాకేం) (?:లాభం|ఉపయోగం)|(?:ఇదేంటి|ఇది ఏంటి|ఏంటిది)|(?:किसलिए|किस लिए)|क्यों\\W*$|क्या (?:फ़ायदा|फायदा)|(?:इसका|इस का) (?:मैं )?क्या कर(?:ूँ|ूं)|(?:यह|ये) क्या है|(?:ఎ|ె)ందుక(?:ు|ని)\\s+(?:(?:కాల్|ఫోన్)\\s+)?(?:చేశారు|చేసారు|చేశావు|చేస్తున్నారు|చేస్తున్నావు)|ఎవరు\\s+(?:\\S+\\s+){0,2}(?:చేయమన్నారు|చెయ్యమన్నారు|చేయమని)|(?:నా|మా)\\s*(?:నంబర్|నెంబర్|number)\\s+(?:\\S+\\s+){0,2}(?:ఎవరు|ఎక్కడ|ఎలా)|किसने\\s+(?:\\S+\\s+){0,3}(?:कहा|बोला)|मेरा\\s*(?:नंबर|number)\\s+(?:\\S+\\s+){0,2}(?:किसने|कहाँ|कहां|कैसे)|क्यों\\s+(?:किया|कर\\s+रहे)|ఎక్కడ\\s*(?:నుంచి|నుండి)\\s+(?:కాల్|ఫోన్|మాట్లాడ)|(?:దేనికి|ఎందుకోసం|దేనికోసం)\\s+(?:కాల్|ఫోన్)|^\\W*(?:ఇది\\s+)?ఏ\\s+(?:కంపెనీ|విషయం|షాప్)(?:\\s+(?:అండి|నుంచి|గురించి))?\\W*$|(?:कहाँ|कहां)\\s+से\\s+(?:बोल|कॉल|फोन|फ़ोन)|(?:किस|कौन\\s*सी)\\s+(?:कंपनी|कम्पनी)(?:\\s+(?:से|है|सर))*\\s*(?:\\W*$|बोल)",
+    "call_moments.asks_why": "(?:ఎ|ె)ందుక(?:ు|ండి|ు\\s+అండి)?\\W*$|(?:నేనేం|నేను ఏం|నేనేమి) చేస్తాను|(?:ఏం|ఏమి|నాకేం) (?:లాభం|ఉపయోగం)|(?:ఇదేంటి|ఇది ఏంటి|ఏంటిది)|(?:किसलिए|किस लिए)|क्यों\\W*$|क्या (?:फ़ायदा|फायदा)|(?:इसका|इस का) (?:मैं )?क्या कर(?:ूँ|ूं)|(?:यह|ये) क्या है|(?:ఎ|ె)ందుక(?:ు|ని)\\s+(?:(?:కాల్|ఫోన్)\\s+)?(?:చేశారు|చేసారు|చేశావు|చేస్తున్నారు|చేస్తున్నావు)|ఎవరు\\s+(?:\\S+\\s+){0,2}(?:చేయమన్నారు|చెయ్యమన్నారు|చేయమని)|(?:నా|మా)\\s*(?:నంబర్|నెంబర్|number)\\s+(?:\\S+\\s+){0,2}(?:ఎవరు|ఎక్కడ|ఎలా)|किसने\\s+(?:\\S+\\s+){0,3}(?:कहा|बोला)|नंबर\\s+(?:\\S+\\s+){0,2}(?:किसने|कहाँ|कैसे)\\s+(?:\\S+\\s+){0,2}(?:मिला|दिया|लिया|आया)|किस\\s+(?:बारे\\s+में|सिलसिले\\s+में|काम\\s+(?:से|के\\s+लिए))\\s+(?:\\S+\\s+){0,2}(?:कॉल|फोन|बात|call|phone)|^\\W*(?:(?:हाँ|जी|हैलो|अच्छा|तो|अरे|बोलिए)\\W+)*(?:किस\\s+बारे\\s+में|क्या\\s+काम)(?:\\s+(?:है|हैं|था|जी|सर|आपको|बोलिए|बताइए))*\\W*$|मेरा\\s*(?:नंबर|number)\\s+(?:\\S+\\s+){0,2}(?:किसने|कहाँ|कहां|कैसे)|क्यों\\s+(?:किया|कर\\s+रहे)|ఎక్కడ\\s*(?:నుంచి|నుండి)\\s+(?:కాల్|ఫోన్|మాట్లాడ)|(?:దేనికి|ఎందుకోసం|దేనికోసం)\\s+(?:కాల్|ఫోన్)|^\\W*(?:ఇది\\s+)?ఏ\\s+(?:కంపెనీ|విషయం|షాప్)(?:\\s+(?:అండి|నుంచి|గురించి))?\\W*$|(?:कहाँ|कहां)\\s+से\\s+(?:बोल|कॉल|फोन|फ़ोन)|(?:किस|कौन\\s*सी)\\s+(?:कंपनी|कम्पनी)(?:\\s+(?:से|है|सर))*\\s*(?:\\W*$|बोल)|\\bk(?:yu|yun|yon)\\W*$|\\bkis\\s*liye\\b|\\bkya\\s+(?:fayda|faayda)|\\bkisne\\s+(?:\\w+\\s+){0,3}(?:kaha|bola)|\\bnumber\\s+(?:\\w+\\s+){0,2}(?:kisne|kahaa?n|kaise)\\s+(?:\\w+\\s+){0,2}(?:mila|diya|liya|aaya)|\\bk(?:yu|yun|yon)\\s+(?:kiya|kar\\s+rah)|\\bkahaa?n\\s+se\\s+(?:bol|call|phone|baat)|\\bkis\\s+company(?:\\s+(?:se|hai|sir))*\\s*(?:\\W*$|bol|call)|\\bkaun\\s*si\\s+company(?:\\s+(?:se|hai|sir))*\\s*(?:\\W*$|bol|call)|^\\W*(?:(?:haan|ji|hello|accha|to)\\W+)*(?:kis\\s+ba+re\\s+me(?:i)?n?|kya\\s+ka+m)(?:\\s+(?:hai|hain|tha|ji|sir))*\\W*$",
     "call_moments.lets_go.english": "\\bnot (?:at all )?interested\\b|\\bno interest\\b|\\b(?:don'?t|do not) (?:need|want) (?:it|this|that|any|anything)\\b|\\bno need\\b|\\b(?:cut|end|disconnect) (?:the |this )?(?:call|phone)\\b|\\bhang up\\b",
-    "call_moments.lets_go": "(?:ఇంట్రెస్ట్|ఆసక్తి|అవసరం) లేద(?:ు|ండి)|(?:కాల్|ఫోన్) కట్ చే|కట్ (?:చేయండి|చెయ్యండి|చేసేయండి)|(?:इंटरेस्ट|दिलचस्पी|ज़रूरत|जरूरत) नहीं|नहीं चाहिए|(?:कॉल|फ़ोन|फोन) (?:काट|रख|बंद)",
+    "call_moments.lets_go": "(?:ఇంట్రెస్ట్|ఆసక్తి|అవసరం) లేద(?:ు|ండి)|(?:కాల్|ఫోన్) కట్ చే|కట్ (?:చేయండి|చెయ్యండి|చేసేయండి)|(?:इंटरेस्ट|दिलचस्पी|ज़रूरत|जरूरत) नहीं|नहीं चाहिए|(?:कॉल|फ़ोन|फोन) (?:काट|रख|बंद)|(?:इंटरेस्टेड|इंट्रेस्टेड|इच्छुक) नहीं|नहीं\\s+(?:लेना|लेनी|लेने)|रहने\\s+(?:दो|दीजिए|दें)|^\\W*(?:(?:जी|नहीं|मुझे|हमें|सर|अरे)\\W+)*(?:नहीं\\s+करना|छोड़िए|छोड़ो|जाने\\s+दीजिए|जाने\\s+दो)(?:\\s+(?:है|जी|सर|मुझे))*\\W*$|\\b(?:interest|interested|[zj]a?r[ou]+rat)\\s+(?:nahi|nahin|nai)\\b|\\b(?:nahi|nahin|nai)\\s+(?:chahiye|chaiye|lena|leni)\\b|\\breh?ne\\s+(?:do|dijiye)\\b",
     "call_moments.in_letters": {
       "te": {
         "call": "కాల్",
@@ -2233,7 +2440,21 @@
     "call_moments.goodbye": {
       "en": ["bye", "bye bye", "goodbye", "good bye", "good night", "see you", "take care", "talk to you later", "speak to you later"],
       "te": ["నమస్తే", "నమస్తే అండి", "నమస్కారం", "నమస్కారం అండి", "ఉంటాను", "ఉంటానండి", "ఉంటా", "బై", "బై బై", "సెలవు", "పెట్టేస్తున్నాను", "పెట్టేస్తున్నా", "ఫోన్ పెట్టేస్తున్నాను", "namaste"],
-      "hi": ["नमस्ते", "नमस्कार", "अलविदा", "बाय", "बाय बाय", "रखता हूँ", "रखता हूं", "रखती हूँ", "रखती हूं", "फिर मिलते हैं"],
+      "hi": [
+        "नमस्ते", "नमस्कार", "अलविदा", "बाय", "बाय बाय", "रखता हूँ", "रखता हूं", "रखती हूँ", "रखती हूं", "फिर मिलते हैं",
+        "फोन रखता हूँ", "फोन रखती हूँ", "रखते हैं", "राम राम", "जय श्री राम", "जय श्री कृष्णा",
+        "राधे राधे", "खुदा हाफिज़", "अल्लाह हाफिज़", "सत श्री अकाल", "शुभ रात्रि", "फिर मिलेंगे",
+        "मिलते हैं", "फिर बात करते हैं", "फिर बात करेंगे", "फिर बात करूंगा", "फिर बात करूंगी",
+        "फिर बात होगी", "बाद में बात करते हैं", "बाद में बात करेंगे", "बाद में बात करूंगा",
+        "बाद में बात करूंगी", "बाद में बात करता हूँ", "बाद में बात करती हूँ", "चलता हूँ",
+        "चलती हूँ", "चलते हैं", "गुड नाइट", "गुडबाय", "बाय जी", "ओके बाय", "rakhta hu",
+        "rakhta hoon", "rakhti hu", "rakhti hoon", "phone rakhta hu", "phone rakhta hoon",
+        "phone rakhti hu", "phone rakhti hoon", "ram ram", "jai shri ram", "khuda hafiz",
+        "allah hafiz", "phir milte hain", "phir milenge", "phir baat karte hain",
+        "phir baat karenge", "baad mein baat karte hain", "baad me baat karte hain",
+        "baad mein baat karenge", "baad me baat karenge", "chalta hu", "chalta hoon", "chalti hu",
+        "chalti hoon", "chalte hain", "namaskar", "alvida"
+      ],
       "ta": ["வணக்கம்", "பை"],
       "kn": ["ನಮಸ್ಕಾರ", "ಬೈ"],
       "ml": ["നമസ്കാരം", "ബൈ"],
@@ -2243,12 +2464,12 @@
       "or": ["ନମସ୍କାର", "ବାଏ"]
     },
     "call_moments.hang_up.english": "\\b(?:cut|end|disconnect|drop) (?:the |this )?(?:call|phone|line)\\b|\\bhang up\\b|\\bput (?:down the phone|the phone down)\\b|^\\W*(?:(?:just|please|ok|okay|enough)\\W+)*(?:cut|disconnect)(?: it)?\\W*$",
-    "call_moments.hang_up": "(?:కాల్|ఫోన్)\\s*(?:ని\\s*)?కట్\\s*చ(?:ే|ె)(?:సి|సెయ్|సేయ్|సేయి|సెయ్యి|య్|యి|య్యి|యండి|య్యండి|సేయండి|సెయ్యండి|సేస్తాను|సేస్తున్నాను|స్తాను|స్తున్నాను)(?![ఀ-౿])|^\\W*(?:(?:ఇక|ఇంక|ఇంకా|సరే|ఓకే|ok|okay|ప్లీజ్|please|సార్|sir|అండి|చాలు|చాల్లే|మీరు|నువ్వు)\\W+)*కట్\\s*చ(?:ే|ె)(?:సి|సెయ్|సేయ్|సేయి|సెయ్యి|య్|యి|య్యి|యండి|య్యండి|సేయండి|సెయ్యండి|సేస్తాను|సేస్తున్నాను|స్తాను|స్తున్నాను)(?:\\s+అండి)?\\W*$|ఫోన్\\s*(?:ని\\s*)?పెట్ట(?:ేయ|ెయ్య|ేసేయ|ేస్తా|ేస్తున్నా|(?:ండి|ి|ు)\\W*$)|(?:ప్రస్తుతానికి|ఇప్పటికి|ఇక|ఇంక|ఇంకా)\\s+పెట్టేయ|కాల్\\s*(?:ని\\s*)?(?:ఆపండి|ఆపేయండి|ఆపెయ్యండి|పెట్టేయండి)|(?:कॉल|फ़ोन|फोन)\\s*(?:काट|रख|बंद\\s*कर|कट\\s*कर)\\s*(?:दो|दीजिए|दीजिये|देना|रहा|रही|ता|ती|िए|ो)",
+    "call_moments.hang_up": "(?:కాల్|ఫోన్)\\s*(?:ని\\s*)?కట్\\s*చ(?:ే|ె)(?:సి|సెయ్|సేయ్|సేయి|సెయ్యి|య్|యి|య్యి|యండి|య్యండి|సేయండి|సెయ్యండి|సేస్తాను|సేస్తున్నాను|స్తాను|స్తున్నాను)(?![ఀ-౿])|^\\W*(?:(?:ఇక|ఇంక|ఇంకా|సరే|ఓకే|ok|okay|ప్లీజ్|please|సార్|sir|అండి|చాలు|చాల్లే|మీరు|నువ్వు)\\W+)*కట్\\s*చ(?:ే|ె)(?:సి|సెయ్|సేయ్|సేయి|సెయ్యి|య్|యి|య్యి|యండి|య్యండి|సేయండి|సెయ్యండి|సేస్తాను|సేస్తున్నాను|స్తాను|స్తున్నాను)(?:\\s+అండి)?\\W*$|ఫోన్\\s*(?:ని\\s*)?పెట్ట(?:ేయ|ెయ్య|ేసేయ|ేస్తా|ేస్తున్నా|(?:ండి|ి|ు)\\W*$)|(?:ప్రస్తుతానికి|ఇప్పటికి|ఇక|ఇంక|ఇంకా)\\s+పెట్టేయ|కాల్\\s*(?:ని\\s*)?(?:ఆపండి|ఆపేయండి|ఆపెయ్యండి|పెట్టేయండి)|(?:कॉल|फोन)\\s*(?:को\\s+)?(?:(?:काट|रख|बंद\\s*कर|कट\\s*कर)\\s*(?:दो|दीजिए|देना|दें|रहा|रही|ता|ती|िए|ो)|(?:बंद|कट)\\s*कीजिए)|^\\W*(?:(?:बस|अब|हाँ|जी|नहीं|ठीक\\s+है|ओके|अच्छा|सर|प्लीज|आप)\\W+)*(?:कट\\s*(?:करो|करिए|कीजिए|कर\\s*(?:दो|दीजिए|दें))|काट\\s*(?:दो|दीजिए|दें)|रख\\s*(?:दो|दीजिए|दें)\\s+(?:फोन|कॉल))(?:\\s+(?:जी|सर|प्लीज|फोन|कॉल|इसे|इसको))*\\W*$|\\b(?:call|phone|fone)\\s+(?:ko\\s+)?(?:(?:kaa?t|rakh|(?:band|cut|kat)\\s+kar)\\s+(?:do|dijiye|dijie|dena|den|raha|rahi)|(?:kaa?t|rakh)(?:o|iye|ta|ti)|(?:band|cut|kat)\\s+k(?:aro|ariye|ijiye))\\b|^\\W*(?:(?:bas|ab|haan|ji|nahi|theek\\s+hai|ok|okay|sir|please|aap)\\W+)*(?:cut\\s+k(?:aro|ariye|ijiye|ar\\s+(?:do|dijiye))|kaa?t\\s+(?:do|dijiye))(?:\\s+(?:ji|sir|please))*\\W*$",
     "call_moments.will_ring.english": "\\bi(?:['’]ll| will) (?:do it(?: myself)?|(?:ring|call) myself)\\b",
-    "call_moments.will_ring": "నేనే\\s+(?:(?!లిఫ్ట్|రిసీవ్|ఆన్సర్|పికప్|lift|receive|answer|pick)\\S+\\s+){0,2}చేస్తా(?![రవడ])|मैं\\s+(?:ही|खुद|ख़ुद)\\s+(?:\\S+\\s+){0,2}(?:करूंगा|करूँगा|करूंगी|करूँगी|कर\\s+लूंगा|कर\\s+लूँगा)",
-    "call_moments.another_time": "\\b(?:you|later|again|tomorrow|myself|back|afterwards)\\b|మళ్ళీ|మళ్లీ|తర్వాత|తరువాత|రేపు|నేనే|మీకు|వీలైనప్పుడు|फिर|बाद\\s+में|कल|मैं\\s+ही|आपको|दोबारा",
+    "call_moments.will_ring": "నేనే\\s+(?:(?!లిఫ్ట్|రిసీవ్|ఆన్సర్|పికప్|lift|receive|answer|pick)\\S+\\s+){0,2}చేస్తా(?![రవడ])|मैं\\s+(?:ही|खुद|ख़ुद)\\s+(?:\\S+\\s+){0,2}(?:करूंगा|करूँगा|करूंगी|करूँगी|कर\\s+लूंगा|कर\\s+लूँगा)|\\bmai?n?\\s+(?:hi|khud)\\s+(?:\\w+\\s+){0,2}(?:kar[ou]+n?g[ai]|kar\\s+l[ou]+n?g[ai])\\b",
+    "call_moments.another_time": "\\b(?:you|later|again|tomorrow|myself|back|afterwards)\\b|మళ్ళీ|మళ్లీ|తర్వాత|తరువాత|రేపు|నేనే|మీకు|వీలైనప్పుడు|फिर|बाद\\s+में|कल|मैं\\s+ही|आपको|दोबारा|खुद|अपने\\s+आप|परसों|शाम|सुबह|\\b(?:phir|baad\\s+mei?n?|kal|khud|aapko|apko|dobara|parso|sha+m|subah)\\b",
     "call_moments.cannot_hear.english": "\\b(?:can['’]?t|cannot|can not|couldn['’]?t|not able to|unable to) hear (?:you|anything|your|a thing)\\b|\\bi (?:can['’]?t|cannot|don['’]?t) hear\\W*$|\\byour (?:voice|audio|sound) (?:is |was )?(?:not|isn['’]?t) (?:coming|clear|audible|there)\\b|\\byour voice is (?:breaking|cutting)\\b|\\byou(?:['’]re| are) not audible\\b",
-    "call_moments.cannot_hear": "(?:మీ|నీ)\\s*(?:మాట|మాటలు|వాయిస్|voice|గొంతు|సౌండ్|sound)\\s+(?:\\S+\\s+){0,2}?(?:వినిపించ|వినిపిస్త|వినపడ|వినబడ|విన్పించ|రావ)(?:ట్లే|ట్ల|డం\\s*లే|టం\\s*లే|లే)|^\\W*(?:(?:hello|హలో|లేదు|no|సార్|sir|అండి|నాకు|ఏమీ|అసలు|సరిగ్గా|సరిగా)\\W+)*(?:వినిపించ|వినపడ|వినబడ|విన్పించ)(?:ట్లే|ట్ల|డం\\s*లే|టం\\s*లే|లే)|(?:आपकी|तुम्हारी)\\s*(?:आवाज़|आवाज|voice)\\s+(?:\\S+\\s+){0,2}?नहीं|(?:सुनाई|सुनायी)\\s*नहीं\\s*(?:दे|आ)|^\\W*(?:(?:hello|हेलो|हैलो|नहीं)\\W+)*(?:आवाज़|आवाज)\\s*नहीं\\s*आ|(?:వాయిస్|voice|గొంతు)\\s+(?:బ్రేక్|break|కట్|cut)\\s+అవ|(?:आवाज़|आवाज|voice)\\s+(?:कट|टूट|break)",
+    "call_moments.cannot_hear": "(?:మీ|నీ)\\s*(?:మాట|మాటలు|వాయిస్|voice|గొంతు|సౌండ్|sound)\\s+(?:\\S+\\s+){0,2}?(?:వినిపించ|వినిపిస్త|వినపడ|వినబడ|విన్పించ|రావ)(?:ట్లే|ట్ల|డం\\s*లే|టం\\s*లే|లే)|^\\W*(?:(?:hello|హలో|లేదు|no|సార్|sir|అండి|నాకు|ఏమీ|అసలు|సరిగ్గా|సరిగా)\\W+)*(?:వినిపించ|వినపడ|వినబడ|విన్పించ)(?:ట్లే|ట్ల|డం\\s*లే|టం\\s*లే|లే)|(?:आपकी|आपका|तुम्हारी)\\s*(?:आवाज़|वॉइस|वॉयस|साउंड|voice)\\s+(?:\\S+\\s+){0,3}?(?:नहीं|कट|टूट|धीमी|कम\\s+आ)|सुनाई\\s*नहीं\\s*(?:दे|आ|पड़)|सुन\\s+नहीं\\s+पा\\s*(?:रहा|रही|या|यी)|^\\W*(?:(?:hello|हेलो|हैलो|हलो|नहीं|सर|जी|अरे|मुझे|अभी|भाई|no|sir)\\W+)*(?:आवाज़|वॉइस|वॉयस)\\s*(?:(?:भी|ही|तो|साफ|ठीक|सही|क्लियर|clear|बिल्कुल|से|अब|अभी|बहुत|थोड़ी|काफी)\\s+){0,3}(?:नहीं\\s*(?:आ|है)|धीमी|कम\\s+आ)|\\b(?:aapki|apki|aapka|tumhari)\\s+(?:a+wa+z|voice|sound)\\s+(?:\\w+\\s+){0,3}?(?:nahi|nahin|nai|kat|toot|tut|dheemi|dhimi)\\b|\\bsuna(?:i|yi)\\s+(?:nahi|nahin|nai)\\s+(?:de|aa|pad)|\\bsun\\s+(?:nahi|nahin|nai)\\s+pa+\\s+rah[ai]\\b|^\\W*(?:(?:hello|helo|nahi|sir|ji|arre|mujhe)\\W+)*a+wa+z\\s+(?:\\w+\\s+){0,2}?(?:nahi|nahin|nai)\\s+(?:a+|hai)\\b|^\\W*(?:(?:hello|helo|sir|ji)\\W+)*a+wa+z\\s+(?:\\w+\\s+){0,2}?(?:kat|toot|tut)\\b|(?:వాయిస్|voice|గొంతు)\\s+(?:బ్రేక్|break|కట్|cut)\\s+అవ|(?:आवाज़|वॉइस|वॉयस|voice)\\s+(?:(?:बहुत|बार|बीच|में|थोड़ी|से)\\s+){0,3}(?:कट|टूट|फट|ब्रेक|break)",
     "call_moments.joking.english": "\\b(?:just |only )?(?:joking|kidding)\\b|\\b(?:just|was|is) a joke\\b",
     "call_moments.joking": "(?:joke|జోక్)\\s*(?:చేశా|చేస్తున్నా|లే|అండి|\\W*$)|సరదాకి|(?:मज़ाक|मजाक|joke)\\s*(?:कर|था|है|\\W*$)",
     "call_moments.offers_to_stop.english": "\\b(?:stop|end) (?:this|the) call\\b|\\bremove your number\\b|\\b(?:not|never) call you again\\b|\\b(?:talk|speak)(?: to you)? (?:later|another time)\\b|\\bcall you (?:later|another time)\\b",
@@ -3023,20 +3244,20 @@
     "turn_checks._ABBREVIATION": "\\b(?:rs|dr|mr|mrs|ms|no|st|vs|etc|approx)\\.$",
     "turn_checks._ASKS_REPEAT.english": "repeat|again|once more|one more time|pardon|come again|(?:didn'?t|did not|couldn'?t|could not|can'?t|cannot) (?:hear|catch|get|follow)|cut off|breaking up|what did you (?:say|tell)|\\bsorry,? what\\b",
     "ends_call.asks.english": "(?<!not )(?<!n't )(?<!n’t )(?<!never )\\b(?:cut|end|hang\\s+up|disconnect|drop|close)\\s+(?:(?:off|the|this|my)\\s+){0,2}(?:call|phone|line)\\b|(?<!not )(?<!n't )(?<!n’t )(?<!never )(?<!i'll )(?<!will )(?<!you )\\bhang\\s+up\\b|\\bput\\s+the\\s+phone\\s+down\\b",
-    "ends_call.asks": "కట్\\s*(?:చేయండి|చెయ్యండి|చేసేయండి|చేసెయ్యండి|చేసేయ్|చేసెయ్|చెయ్యి|చేయి|చెయ్)(?![\\u0c00-\\u0c7f])|(?:కాల్|ఫోన్)\\s*(?:పెట్టేయండి|పెట్టెయ్యండి|ఆపేయండి|ఆపెయ్యండి)|\\bcut\\s+che(?:y(?:andi|yandi|yi|i)?|sey(?:andi|yandi|i)?)\\b|(?:कॉल|फ़ोन|फ़ोन|फोन)\\s*(?:को\\s+)?(?:काट|कट|बंद|बन्द|रख)\\s*(?:कर\\s*)?(?:दो|दीजिए|दीजिये|दे|करो|करिए|कीजिए|कीजिये)|\\b(?:phone|call)\\s+(?:kaat|kat|cut|band|rakh)\\s+(?:kar\\s+)?(?:do|dijiye|de|karo|kijiye)\\b|(?:கால்|ஃபோன்|போன்)\\S*\\s*(?:கட்\\s*(?:பண்ணு|பண்ணுங்க|பண்ணிடுங்க)|வைங்க|வச்சிடுங்க)|(?:ಕಾಲ್|ಕರೆ|ಫೋನ್)\\S*\\s*(?:ಕಟ್\\s*ಮಾಡಿ|ಇಡಿ)|(?:കോൾ|കോള്‍|ഫോൺ)\\S*\\s*(?:കട്ട്\\s*(?:ചെയ്യൂ|ചെയ്യ്|ചെയ്തോളൂ)|വെക്കൂ|വെച്ചോളൂ)|(?:कॉल|फोन)\\s*(?:कट\\s*करा|ठेवा|ठेवून\\s+द्या|बंद\\s*करा)",
-    "turn_checks._ASKS_OUR_CALL": "(?<!not )(?<!n't )(?<!n\\u2019t )(?<!never )(?<!no need to )(?<!not need to )(?<!n't need to )(?<!not have to )(?<!n't have to )\\b(?:call|ring|phone|contact)\\s+(?:me|us)\\b|\\bgive\\s+(?:me|us)\\s+a\\s+(?:call|ring)\\b|\\b(?:can|could|will|would)\\s+you\\s+(?:please\\s+)?(?:call|ring|phone)\\b|(?:^|[.,!?]\\s*|\\b(?:please|ok|okay|so|and|just|now|but|then)\\s+)(?:call|ring|phone)\\s+(?:back|later|again|tomorrow|after|in\\s+the|at|on|this|around)\\b|(?:కాల్|ఫోన్)\\s*(?:బ్యాక్\\s*)?(?:చేయ|చెయ్|చేసి|చేస్తార|చేస్తావ)|\\b(?:call|phone)\\s+(?:chey|chest(?:aa?)[rv])|(?:कॉल|फ़ोन|फ़ोन|फोन)\\s*(?:बैक\\s*)?(?:कर\\s+)?(?:करो|करना|करिए|करिये|कीजिए|कीजिये|कीजिएगा|करें(?!गे)|करा|कर\\s+(?:दो|देना|दीजिए|लेना|लो|लीजिए))|आप\\s+(?:\\S+\\s+){0,4}?(?:कॉल|फ़ोन|फ़ोन|फोन)\\s+(?:कर\\s+)?(?:करेंगे|लेंगे|देंगे)|(?:கால்|ஃபோன்|போன்)\\s*(?:பண்ணு(?:ங்க|ங்கள்|ம்)|செய்யுங்கள்|செய்யவும்)|கூப்பிடுங்க|அழையுங்கள்|(?:ಕಾಲ್|ಫೋನ್|ಕರೆ)\\s*(?:ಮಾಡಿ|ಮಾಡು(?!ತ್ತ|ವೆ)|ಮಾಡ್ತೀರಾ)|വിളിക്കൂ|വിളിക്കണം|വിളിക്കാമോ|വിളിക്കുമോ|(?:കോൾ|ഫോൺ)\\s*ചെയ്യ(?:ൂ|ണം|ാമോ)",
+    "ends_call.asks": "కట్\\s*(?:చేయండి|చెయ్యండి|చేసేయండి|చేసెయ్యండి|చేసేయ్|చేసెయ్|చెయ్యి|చేయి|చెయ్)(?![\\u0c00-\\u0c7f])|(?:కాల్|ఫోన్)\\s*(?:పెట్టేయండి|పెట్టెయ్యండి|ఆపేయండి|ఆపెయ్యండి)|\\bcut\\s+che(?:y(?:andi|yandi|yi|i)?|sey(?:andi|yandi|i)?)\\b|(?:कॉल|फ़ोन|फ़ोन|फोन)\\s*(?:को\\s+)?(?:काट|कट|बंद|बन्द|रख)\\s*(?:कर\\s*)?(?:दो|दीजिए|दीजिये|दे|करो|करिए|कीजिए|कीजिये)|\\b(?:phone|call)\\s+(?:kaat|kat|cut|band|rakh)\\s+(?:kar\\s+)?(?:do|dijiye|de|karo|kariye|kijiye)\\b|\\b(?:phone|call)\\s+(?:rakh|kaa?t)(?:o|iye)\\b|^\\W*(?:(?:bas|ab|ji|ok|okay|sir|please)\\W+)*(?:cut\\s+k(?:aro|ijiye|ar\\s+do)|kaa?t\\s+(?:do|dijiye))\\W*$|(?:கால்|ஃபோன்|போன்)\\S*\\s*(?:கட்\\s*(?:பண்ணு|பண்ணுங்க|பண்ணிடுங்க)|வைங்க|வச்சிடுங்க)|(?:ಕಾಲ್|ಕರೆ|ಫೋನ್)\\S*\\s*(?:ಕಟ್\\s*ಮಾಡಿ|ಇಡಿ)|(?:കോൾ|കോള്\u200d|ഫോൺ)\\S*\\s*(?:കട്ട്\\s*(?:ചെയ്യൂ|ചെയ്യ്|ചെയ്തോളൂ)|വെക്കൂ|വെച്ചോളൂ)|(?:कॉल|फोन)\\s*(?:कट\\s*करा|ठेवा|ठेवून\\s+द्या|बंद\\s*करा)",
+    "turn_checks._ASKS_OUR_CALL": "(?<!not )(?<!n't )(?<!n\\u2019t )(?<!never )(?<!no need to )(?<!not need to )(?<!n't need to )(?<!not have to )(?<!n't have to )\\b(?:call|ring|phone|contact)\\s+(?:me|us)\\b|\\bgive\\s+(?:me|us)\\s+a\\s+(?:call|ring)\\b|\\b(?:can|could|will|would)\\s+you\\s+(?:please\\s+)?(?:call|ring|phone)\\b|(?:^|[.,!?]\\s*|\\b(?:please|ok|okay|so|and|just|now|but|then)\\s+)(?:call|ring|phone)\\s+(?:back|later|again|tomorrow|after|in\\s+the|at|on|this|around)\\b|(?:కాల్|ఫోన్)\\s*(?:బ్యాక్\\s*)?(?:చేయ|చెయ్|చేసి|చేస్తార|చేస్తావ)|\\b(?:call|phone)\\s+(?:chey|chest(?:aa?)[rv])|(?:कॉल|फ़ोन|फ़ोन|फोन)\\s*(?:बैक\\s*)?(?:कर\\s+)?(?:करो|करना(?!\\s+(?:भूल\\s+ग|था|चाहता|चाहती|पड़))|करिए|कीजिए|कीजिये|कीजिएगा|करें(?!गे)|करा|कर\\s+(?:दो|देना|दीजिए|लेना|लो|लीजिए))|आप\\s+(?:\\S+\\s+){0,4}?(?:कॉल|फोन)\\s+(?:कर\\s+)?(?:करेंगे|करेंगी|लेंगे|देंगे|सकते|सकती|पाएंगे)|कॉल\\s*बैक\\s+(?:चाहिए|दे)|(?:कॉल|फोन)\\s*(?:करवा|लगा)(?:इए|इएगा|ओ|ना(?!\\s+मत)|\\s*(?:दो|दीजिए|देना))|(?:कीजिए|कीजिएगा|करिए|करो|करना|कर\\s+(?:देना|दीजिए|लेना|दो))\\s+(?:कॉल|फोन)(?=\\W*$)|\\b(?:call|phone)\\s+(?:back\\s+)?(?:k(?:aro|ariye|ariyega|ijiye|ijiyega|ijie|arein|are)|karna(?!\\s+(?:bho+l\\s+ga|tha|chaht|pad))|kar\\s+(?:do|dena|dijiye|dijiyega|lena|lo|lijiye|lijiyega)|karwa\\w*(?:\\s+(?:do|dijiye))?|laga(?:na|o|iye))\\b|\\baap\\s+(?:\\w+\\s+){0,4}?(?:call|phone)\\s+(?:kar\\s+)?(?:karenge|lenge|denge|sakte|sakti)\\b|(?:கால்|ஃபோன்|போன்)\\s*(?:பண்ணு(?:ங்க|ங்கள்|ம்)|செய்யுங்கள்|செய்யவும்)|கூப்பிடுங்க|அழையுங்கள்|(?:ಕಾಲ್|ಫೋನ್|ಕರೆ)\\s*(?:ಮಾಡಿ|ಮಾಡು(?!ತ್ತ|ವೆ)|ಮಾಡ್ತೀರಾ)|വിളിക്കൂ|വിളിക്കണം|വിളിക്കാമോ|വിളിക്കുമോ|(?:കോൾ|ഫോൺ)\\s*ചെയ്യ(?:ൂ|ണം|ാമോ)",
     "turn_checks._NOT_OUR_CALL.english": "\\b(?:do not|don['’]?t|never)\\s+(?:ever\\s+)?(?:call|ring|phone|contact)(?:\\s+(?:me|us))?(?:\\s+(?:again|back|any\\s*more|ever))?\\b|\\bnot\\s+to\\s+(?:ever\\s+)?(?:call|ring|phone|contact)(?:\\s+(?:me|us))?(?:\\s+(?:again|back|any\\s*more|ever))?\\b|\\b(?:do not|don['’]?t)\\s+want\\s+(?:you|anyone|anybody|them|your\\s+\\w+)\\s+to\\s+(?:ever\\s+)?(?:call|ring|phone|contact)(?:\\s+(?:me|us))?(?:\\s+(?:again|back|any\\s*more|ever))?\\b|\\b(?:no|not|don['’]?t)\\s+(?:need|have)\\s+(?:for\\s+you\\s+)?to\\s+(?:call|ring|phone|contact)(?:\\s+(?:me|us))?(?:\\s+(?:again|back|any\\s*more|ever))?\\b|\\bwhy\\s+(?:do|did|are|have|would)\\s+you\\b[^.,!?]{0,30}?\\b(?:call|ring|phone|contact)\\s+(?:me|us)\\b|\\b(?:stop|not\\s+want\\s+you|don['’]?t\\s+want\\s+you|why\\s+are\\s+you(?:\\s+\\w+){0,3})\\s+(?:calling|ringing|phoning|contacting)\\b|\\bwho\\s+(?:told|asked)\\s+you\\s+to\\s+(?:call|ring|phone|contact)(?:\\s+(?:me|us))?(?:\\s+(?:again|back|any\\s*more|ever))?\\b",
-    "turn_checks._NOT_OUR_CALL": "(?:కాల్|ఫోన్)(?:స్|లు)?\\s*(?:బ్యాక్\\s*)?(?:చేయ|చెయ్య|చెయ్)(?:కండి|కు(?![ఀ-౿])|కూడద|వద్ద|ొద్ద|ద్ద|లేద|ట్లేద|క్కర|నక్కర|నవసరం\\s*లేద|(?:ాల్సిన|వలసిన)\\s+(?:(?:పని|అవసరం)\\s*)?లేద|డం\\s+(?:ఆప|మాన)|టం\\s+(?:ఆప|మాన))[ఀ-౿]*|ఎందుకు\\s+(?:\\S+\\s+){0,3}?(?:కాల్|ఫోన్)(?:స్|లు)?\\s*(?:బ్యాక్\\s*)?చేస్తార[ఀ-౿]*|\\b(?:call|phone)s?\\s+che(?:y|yy)(?:a?k(?:andi|u)|a?koodadu|a?kudadu|od+u|a?vad+u)\\b|\\b(?:call|phone)\\s+(?:mat|na|nahin?)\\s+k(?:ar|ij)\\w*|(?:मत|नहीं|न)\\s+(?:कॉल|फ़ोन|फ़ोन|फोन)\\s*(?:बैक\\s*)?कर\\S*|(?:कॉल|फ़ोन|फ़ोन|फोन)\\s*(?:बैक\\s*)?(?:मत|नहीं|न|ना)\\s+क(?:र|ी)\\S*|(?:कॉल|फ़ोन|फ़ोन|फोन)\\s*(?:करना\\s+(?:बंद|बन्द|छोड़|छोड़)\\s*\\S*|करने\\s+की\\s+(?:कोई\\s+)?(?:ज़रूरत|ज़रूरत|जरूरत)\\s+नहीं)",
+    "turn_checks._NOT_OUR_CALL": "(?:కాల్|ఫోన్)(?:స్|లు)?\\s*(?:బ్యాక్\\s*)?(?:చేయ|చెయ్య|చెయ్)(?:కండి|కు(?![ఀ-౿])|కూడద|వద్ద|ొద్ద|ద్ద|లేద|ట్లేద|క్కర|నక్కర|నవసరం\\s*లేద|(?:ాల్సిన|వలసిన)\\s+(?:(?:పని|అవసరం)\\s*)?లేద|డం\\s+(?:ఆప|మాన)|టం\\s+(?:ఆప|మాన))[ఀ-౿]*|ఎందుకు\\s+(?:\\S+\\s+){0,3}?(?:కాల్|ఫోన్)(?:స్|లు)?\\s*(?:బ్యాక్\\s*)?చేస్తార[ఀ-౿]*|\\b(?:call|phone)s?\\s+che(?:y|yy)(?:a?k(?:andi|u)|a?koodadu|a?kudadu|od+u|a?vad+u)\\b|\\b(?:call|phone)\\s+(?:mat|na|nahin?)\\s+k(?:ar|ij)\\w*|(?:मत|नहीं|न)\\s+(?:कॉल|फ़ोन|फ़ोन|फोन)\\s*(?:बैक\\s*)?कर\\S*|(?:कॉल|फ़ोन|फ़ोन|फोन)\\s*(?:बैक\\s*)?(?:मत|नहीं|न|ना)\\s+क(?:र|ी)\\S*|(?:कॉल|फ़ोन|फ़ोन|फोन)\\s*(?:करना\\s+(?:बंद|बन्द|छोड़|छोड़)\\s*\\S*|करने\\s+की\\s+(?:कोई\\s+)?(?:ज़रूरत|ज़रूरत|जरूरत)\\s+नहीं)|मत\\s+कर\\S*\\s+(?:कॉल|फोन)|(?:कॉल|फोन)\\s*(?:करवाना|करना|लगाना)\\s+मत(?!\\s+भूल)|(?:कॉल|फोन)\\s*(?:मत|न|ना)\\s+(?:लगा|करवा)\\S*|(?:कॉल|फोन)\\s+क्यों\\s+(?:करते|करती|कर\\s+रह)\\S*|क्यों\\s+(?:(?!नहीं)\\S+\\s+){0,3}?(?:कॉल|फोन)\\s+(?:करते|करती|कर\\s+रह)\\S*|(?:कॉल|फोन)\\s*करना\\s+छोड़\\s*\\S*|\\bmat\\s+(?:kar|kij)\\w*\\s+(?:call|phone)\\b|\\bmat\\s+(?:call|phone)\\s+(?:kar|kij)\\w*|\\b(?:call|phone)\\s+(?:karna|karwana|lagana)\\s+mat\\b(?!\\s+bh)|\\b(?:call|phone)\\s+(?:mat|na)\\s+(?:laga|karwa)\\w*|\\b(?:call|phone)\\s+ky[ou]+n?\\s+kar(?:te|ti|\\s+rah)\\w*|\\bky[ou]+n?\\s+(?:(?!nahi)\\w+\\s+){0,3}?(?:call|phone)\\s+kar(?:te|ti|\\s+rah)\\w*|\\b(?:call|phone)\\s+karne\\s+ki\\s+(?:koi\\s+)?[zj]a?r[ou]+rat\\s+(?:nahi|nahin)\\b|\\b(?:call|phone)\\s+karna\\s+(?:band|chh?od)\\s*\\w*",
     "turn_checks._CALL_THEN": "(?:తర్వాత|తరువాత|రేపు|ఎల్లుండి|ఉదయం|పొద్దున|మధ్యాహ్నం|సాయంత్రం|రాత్రి|గంట\\S*|నిమిష\\S*|\\S+వారం|\\S*ింటికి|(?:\\d+|[A-Za-z]+)\\s*కి)\\s+(?:(?!కట్)\\S+\\s+){0,2}(?:చేయండి|చెయ్యండి|చేయి|చెయ్యి|చెయ్)(?![ఀ-౿])|(?:बाद\\s+में|कल|परसों|सुबह|दोपहर|शाम|रात|बजे|मिनट|घंटे|घण्टे|\\S+वार)\\s+(?:(?!कट|काट|बंद)\\S+\\s+){0,2}(?:करना|करो|कीजिए|कीजिये|करिए|कर\\s+(?:देना|दीजिए|लेना))|\\b(?:repu|tarvata|taruvata|sa+yantram|udayam|poddunna?|kal|sha+m|subah|ba+d\\s+mein?)\\s+(?:(?!cut|kat)\\w+\\s+){0,2}(?:che(?:y|yy)andi|karna|karo|kijiye|kariye)\\b",
     "turn_checks._WRONG_NUMBER.english": "\\bwrong (?:number|person)\\b|\\bnot the right (?:number|person)\\b|\\b(?:nobody|no ?one|no \\w+) (?:by|with|of) (?:that|this) name\\b|\\b(?:does not|doesn['’]?t|do not|don['’]?t) (?:live|work|stay) here\\b",
-    "turn_checks._WRONG_NUMBER": "(?:రాంగ్|తప్పు|wrong)\\s*(?:నంబర్|నెంబర్|number)|(?:ఆ|అలాంటి|ఈ)\\s+పేరు\\S*\\s+(?:\\S+\\s+){0,2}(?:ఎవరూ|ఎవరు)\\s+లేరు|(?:गलत|ग़लत|ग़लत|रॉन्ग|रॉंग|रांग)\\s*(?:नंबर|नम्बर|number)|इस\\s+नाम\\s+(?:का|की|के)\\s+(?:\\S+\\s+){0,2}कोई\\s+नहीं",
+    "turn_checks._WRONG_NUMBER": "(?:రాంగ్|తప్పు|wrong)\\s*(?:నంబర్|నెంబర్|number)|(?:ఆ|అలాంటి|ఈ)\\s+పేరు\\S*\\s+(?:\\S+\\s+){0,2}(?:ఎవరూ|ఎవరు)\\s+లేరు|(?:गलत|ग़लत|ग़लत|रॉन्ग|रॉंग|रांग)\\s*(?:नंबर|नम्बर|number)|इस\\s+नाम\\s+(?:का|की|के)\\s+(?:\\S+\\s+){0,2}कोई\\s+नहीं|\\b(?:galat|ghalat|rong)\\s+(?:number|nambar)\\b|\\bis\\s+naam\\s+(?:ka|ki|ke)\\s+(?:\\w+\\s+){0,2}koi\\s+(?:nahi|nahin)\\b|(?:यहाँ|यहां)\\s+(?:\\S+\\s+){0,3}(?:नाम|कोई)\\s+(?:\\S+\\s+){0,3}नहीं\\s+(?:रहत|है)|(?:कहीं|किसी)\\s+और\\s+(?:को|का|जगह)\\s+लग\\s+गय",
     "turn_checks._PUTS_OFF.english": "\\bi(?:['’]?m| am) (?:(?:very|a bit|a little|just|still|now|currently|really) )*(?:driving|busy|travell?ing|(?:in|at) (?:a |the |my |an )?(?:meeting|hospital|office|class|work|train|bus))\\b|\\bnot now\\b|\\bi(?:['’]?ll| will) (?:think (?:about|over|and)|see\\b|let you know|decide|come (?:there|tomorrow|later|to\\b))|\\bwe(?:['’]?ll| will) see\\b|\\b(?:have|got|need) to go\\b|\\bgotta go\\b|\\bi(?:['’]?ve)?(?: have)? already (?:bought|have|got|taken)\\b|\\bi have (?:it|one) already\\b|\\bleave it\\W*(?:$|[.,])|\\bhave a (?:nice|good|great) (?:day|evening)\\b|\\bsee you (?:then|there|tomorrow|soon)\\b|\\bfor your (?:help|time)\\b|\\bhanging up\\b|\\b(?:maybe|some other|another) (?:later|time)\\b|\\bnot required\\b|\\bthat(?:['’]?ll| will) do\\b|^\\W*(?:nope|i(?:['’]?m| am) good|al(?:l )?right then|cool)\\W*$",
-    "turn_checks._PUTS_OFF": "(?:డ్రైవింగ్|మీటింగ్|బిజీ|హాస్పిటల్|ఆఫీస్|ఆఫీసు|క్లాస్|పని)(?:\\s*(?:లో|గా))?\\s*ఉన్నా(?:ను|ం|నండి|మండి)|డ్రైవ్\\s*చేస్తున్నా|ఇప్పుడు\\s+(?:కాద|కుదరద|వీలు\\s*కాద|వద్ద)(?:ు|ండి)|చూద్దాం|చూస్తాన(?:ు|ండి)|ఆలోచించి\\s+(?:\\S+\\s+){0,2}చెప్తా|(?:రేపు|తర్వాత|మళ్ళీ|సాయంత్రం)\\s+(?:\\S+\\s+){0,2}వస్తా(?:ను|ం|నండి)|ఆల్రెడీ\\s+(?:\\S+\\s+){0,2}(?:కొన్నా|తీసుకున్నా)|(?:गाड़ी|गाड़ी|गाडी)\\s+चला\\s+रह|ड्राइव\\s+कर\\s+रह|(?:मीटिंग|अस्पताल|ऑफिस|ऑफ़िस|क्लास)\\s+में\\s+(?:हूँ|हूं)|(?:बिज़ी|बिज़ी|बिजी|व्यस्त)\\s+(?:हूँ|हूं)|अभी\\s+नहीं|देखते\\s+हैं|सोच\\s*कर\\s+बता|बता\\s+(?:दूँगा|दूंगा|दूँगी|दूंगी)|(?:कल|शाम\\s+को|बाद\\s+में)\\s+(?:\\S+\\s+){0,2}(?:आऊँगा|आऊंगा|आऊँगी|आऊंगी|आता\\s+(?:हूँ|हूं)|आती\\s+(?:हूँ|हूं))|पहले\\s+से\\s+ले\\s+लि|रहने\\s+(?:दो|दीजिए|दीजिये)|(?:छोड़|छोड़)(?:\\s+दीजिए|िए)|बाद\\s+में\\s+देख|सोच\\s+के\\s+बता|(?:चलता|चलती|रखता|रखती)\\s+(?:हूँ|हूं)\\W*$|(?:फिर|बाद\\s+में)\\s+बात\\s+कर",
+    "turn_checks._PUTS_OFF": "(?:డ్రైవింగ్|మీటింగ్|బిజీ|హాస్పిటల్|ఆఫీస్|ఆఫీసు|క్లాస్|పని)(?:\\s*(?:లో|గా))?\\s*ఉన్నా(?:ను|ం|నండి|మండి)|డ్రైవ్\\s*చేస్తున్నా|ఇప్పుడు\\s+(?:కాద|కుదరద|వీలు\\s*కాద|వద్ద)(?:ు|ండి)|చూద్దాం|చూస్తాన(?:ు|ండి)|ఆలోచించి\\s+(?:\\S+\\s+){0,2}చెప్తా|(?:రేపు|తర్వాత|మళ్ళీ|సాయంత్రం)\\s+(?:\\S+\\s+){0,2}వస్తా(?:ను|ం|నండి)|ఆల్రెడీ\\s+(?:\\S+\\s+){0,2}(?:కొన్నా|తీసుకున్నా)|(?:गाड़ी|गाड़ी|गाडी)\\s+चला\\s+रह|ड्राइव\\s+कर\\s+रह|(?:मीटिंग|अस्पताल|ऑफिस|ऑफ़िस|क्लास)\\s+में\\s+(?:हूँ|हूं)|(?:बिज़ी|बिज़ी|बिजी|व्यस्त)\\s+(?:हूँ|हूं)|अभी\\s+नहीं|देखते\\s+हैं|सोच\\s*कर\\s+बता|बता\\s+(?:दूँगा|दूंगा|दूँगी|दूंगी)|(?:कल|शाम\\s+को|बाद\\s+में)\\s+(?:\\S+\\s+){0,2}(?:आऊँगा|आऊंगा|आऊँगी|आऊंगी|आता\\s+(?:हूँ|हूं)|आती\\s+(?:हूँ|हूं))|पहले\\s+से\\s+ले\\s+लि|रहने\\s+(?:दो|दीजिए|दीजिये)|(?:छोड़|छोड़)(?:\\s+दीजिए|िए)|बाद\\s+में\\s+देख|सोच\\s+के\\s+बता|(?:चलता|चलती|रखता|रखती)\\s+(?:हूँ|हूं)\\W*$|(?:फिर|बाद\\s+में)\\s+बात\\s+कर|ड्राइविंग\\s+(?:कर\\s+रह|में)|(?:बाहर|काम\\s+(?:में|पर)|क्लास\\s+में|स्कूल\\s+में|ट्रेन\\s+में|बाइक\\s+पर|खाना\\s+खा\\s+रहा|खाना\\s+खा\\s+रही)(?:\\s+(?:हूँ|हैं)|\\W*$)|काम\\s+कर\\s+रहा|काम\\s+कर\\s+रही|सो\\s+रहा|सो\\s+रही|(?:समय|टाइम|वक्त)\\s+नहीं|(?:बिज़ी|व्यस्त)\\s+(?:चल\\s+रह|हैं)|थोड़ा\\s+(?:बिज़ी|व्यस्त)|सोचेंगे|सोचूंगा|सोचूंगी|सोचता\\s+हूँ|सोचती\\s+हूँ|देखता\\s+हूँ|देखती\\s+हूँ|देखेंगे|देखूंगा|देखूंगी|(?:सोच|पूछ|देख|बात\\s+कर)\\s*(?:कर|के)?\\s+बता|बाद\\s+में\\s+(?:बता|आ)|ले\\s+(?:चुका|चुकी|चुके|लिया|ली)(?=\\W*$|\\s+(?:है|हूँ|हैं))|आऊंगा\\W*$|आऊंगी\\W*$|आएंगे\\W*$|\\bga+di\\s+chala\\s+rah|\\bdriv(?:e|ing)\\s+(?:kar|mein|me|pe)\\b|\\b(?:meeting|office|hospital|class|kaam)\\s+(?:mei?n?|pe|par)\\s+h[ou]+n?\\b|\\bbusy\\s+h[ou]+n?\\b|\\b(?:time|samay|waqt)\\s+(?:nahi|nahin)\\b|\\babhi\\s+(?:nahi|nahin)\\b|\\b(?:soch|pu+chh?|dekh)\\s*(?:kar|ke)\\s+bata|\\bbaad\\s+mei?n?\\s+(?:bata|dekh|baat\\s+kar)|\\bdekh(?:te\\s+hain|ta\\s+h[ou]+n?|ti\\s+h[ou]+n?|enge)\\b|\\bsochenge\\b|\\b(?:kal|sha+m\\s+ko|baad\\s+mei?n?)\\s+(?:\\w+\\s+){0,2}(?:a+[ou]+n?g[ai]|aata\\s+h[ou]+n?|aati\\s+h[ou]+n?)\\b|\\bso\\s+rah[ai]\\b|\\bphir\\s+baat\\s+kar",
     "turn_checks._SPEAKS_TO_US.english": "\\bi (?:need|want|paid|ordered|booked|came|am interested|have (?:a|an|one|some) (?:doubt|question|problem|complaint|issue))\\b",
     "turn_checks._SPEAKS_TO_US": "\\S+\\s+\\S*(?:ండి|ండీ)\\W*$|నాకు\\s+(?:\\S+\\s+){0,3}(?:కావాలి|ఇంట్రెస్ట్|డౌట్|ఉంది)|మాట్లాడాలి|\\S+\\s+\\S*(?:िए|िये|इए|इये)\\W*$|मुझे\\s+(?:\\S+\\s+){0,3}(?:चाहिए|है)|बात\\s+करनी",
     "turn_checks._CALLS_US.english": "\\b(?:i|we)(?:\\s*['\\u2019]\\s*ll|\\s+will|\\s+shall|\\s*['\\u2019]?\\s*(?:a?m|a?re)\\s+going\\s+to)\\s+(?:(?:just|only|definitely|surely|certainly|probably|maybe|also|then|again|personally|myself|rather|try\\s+to|try\\s+and)\\s+){0,2}(?:(?:call|ring|phone|contact)(?:\\s+(?:you|u|back|again|later|myself|when|whenever|if|once|after|tomorrow|tonight)\\b|\\s*(?:[.!?;]|$))|give\\s+you\\s+a\\s+(?:call|ring)\\b)",
-    "turn_checks._CALLS_US": "(?:కాల్|ఫోన్)\\s*(?:బ్యాక్\\s*)?చేస్తా(?![రవడ])|\\b(?:call|phone)\\s+chest(?:aa?)(?![rvd])|(?:कॉल|फ़ोन|फ़ोन|फोन)\\s*(?:बैक\\s*)?(?:कर\\s*(?:लूंगा|लूँगा|लूंगी|लूँगी)|(?:कर\\s*)?(?:करूंगा|करूँगा|करूंगी|करूँगी|दूंगा|दूँगा|दूंगी|दूँगी|करता\\s+हू[ंँ]|करती\\s+हू[ंँ]))|(?:हम|मैं)\\s+(?:\\S+\\s+){0,4}?(?:कॉल|फ़ोन|फ़ोन|फोन)\\s+(?:कर\\s+लेंगे|(?:कर\\s+)?(?:करेंगे|देंगे))|(?:கால்|ஃபோன்|போன்|கால|ஃபோன)\\s*(?:பண்றேன்|பண்ணுறேன்|பண்ணுவேன்|பண்ணுகிறேன்|பண்றோம்|செய்கிறேன்|செய்வேன்)|கூப்பிட(?:ுறேன்|றேன்|ுகிறேன்|ுவேன்)|அழைக்கிறேன்|அழைப்பேன்|(?:ಕಾಲ್|ಫೋನ್|ಕರೆ)\\s*(?:ಮಾಡ್ತೀನಿ|ಮಾಡ್ತೇನೆ|ಮಾಡುತ್ತೇನೆ|ಮಾಡ್ತೀವಿ|ಮಾಡುತ್ತೇವೆ|ಮಾಡುವೆ)|വിളിക്കാം|വിളിച്ചോളാം|(?:കോൾ|ഫോൺ)\\s*ചെയ്യാം|ഞാൻ\\s+(?:\\S+\\s+){0,4}?വിളിക്കും|(?:कॉल|फोन)\\s*(?:करेन|करीन)|मी\\s+(?:\\S+\\s+){0,4}?(?:कॉल|फोन)\\s*(?:करतो|करते)",
-    "turn_checks._ASKS_WHEN_TO_CALL": "\\b(?:when|what\\s+time|which\\s+day|shall|should|can|may)\\b[^.?!]{0,30}\\b(?:i|we)\\s+(?:call|ring|phone)\\b|\\b(?:when|what\\s+time|which\\s+day)\\b[^.?!]{0,30}\\bcall\\s+you\\b|(?:కాల్|ఫోన్)\\s*(?:బ్యాక్\\s*)?(?:చేయమంటార|చెయ్యమంటార|చేయమన్నార|చేయాల|చెయ్యాల|చేయొచ్చ|చేయవచ్చ|చేయనా|చెయ్యనా)|(?:कॉल|फ़ोन|फ़ोन|फोन)\\s*(?:कर\\s+)?(?:करूं|करूँ|करें|सकत)|(?:கால்|ஃபோன்|போன்)\\s*பண்ண(?:ட்டும|லாம)|கூப்பிட(?:ட்டும|லாம)|(?:ಕಾಲ್|ಫೋನ್|ಕರೆ)\\s*ಮಾಡ(?:ಲಿ|ಬೇಕು|ಬಹುದು)|വിളിക്ക(?:ട്ടെ|ണ്ടത്|ാമോ)|(?:कॉल|फोन)\\s*कर(?:ू|ायचा|ावा)",
+    "turn_checks._CALLS_US": "(?:కాల్|ఫోన్)\\s*(?:బ్యాక్\\s*)?చేస్తా(?![రవడ])|\\b(?:call|phone)\\s+chest(?:aa?)(?![rvd])|(?:कॉल|फ़ोन|फ़ोन|फोन)\\s*(?:बैक\\s*)?(?:कर\\s*(?:लूंगा|लूँगा|लूंगी|लूँगी)|(?:कर\\s*)?(?:करूंगा|करूँगा|करूंगी|करूँगी|दूंगा|दूँगा|दूंगी|दूँगी|करता\\s+हू[ंँ]|करती\\s+हू[ंँ]))|(?:कॉल|फोन)\\s*लगा(?:ता|ती|ऊंगा|ऊंगी)|\\b(?:call|phone)\\s+(?:back\\s+)?(?:(?:kar\\s+)?(?:kar[ou]+n?g[ai]|l[ou]+n?g[ai]|d[ou]+n?g[ai])|kart[ai]\\s+h[ou]+n?|lagat[ai]\\s+h[ou]+n?)\\b|\\b(?:hum|main|mai|mein)\\s+(?:\\w+\\s+){0,4}?(?:call|phone)\\s+(?:kar\\s+)?(?:karenge|lenge|denge)\\b|(?:हम|मैं)\\s+(?:\\S+\\s+){0,4}?(?:कॉल|फ़ोन|फ़ोन|फोन)\\s+(?:कर\\s+लेंगे|(?:कर\\s+)?(?:करेंगे|देंगे))|(?:கால்|ஃபோன்|போன்|கால|ஃபோன)\\s*(?:பண்றேன்|பண்ணுறேன்|பண்ணுவேன்|பண்ணுகிறேன்|பண்றோம்|செய்கிறேன்|செய்வேன்)|கூப்பிட(?:ுறேன்|றேன்|ுகிறேன்|ுவேன்)|அழைக்கிறேன்|அழைப்பேன்|(?:ಕಾಲ್|ಫೋನ್|ಕರೆ)\\s*(?:ಮಾಡ್ತೀನಿ|ಮಾಡ್ತೇನೆ|ಮಾಡುತ್ತೇನೆ|ಮಾಡ್ತೀವಿ|ಮಾಡುತ್ತೇವೆ|ಮಾಡುವೆ)|വിളിക്കാം|വിളിച്ചോളാം|(?:കോൾ|ഫോൺ)\\s*ചെയ്യാം|ഞാൻ\\s+(?:\\S+\\s+){0,4}?വിളിക്കും|(?:कॉल|फोन)\\s*(?:करेन|करीन)|मी\\s+(?:\\S+\\s+){0,4}?(?:कॉल|फोन)\\s*(?:करतो|करते)",
+    "turn_checks._ASKS_WHEN_TO_CALL": "\\b(?:when|what\\s+time|which\\s+day|shall|should|can|may)\\b[^.?!]{0,30}\\b(?:i|we)\\s+(?:call|ring|phone)\\b|\\b(?:when|what\\s+time|which\\s+day)\\b[^.?!]{0,30}\\bcall\\s+you\\b|(?:కాల్|ఫోన్)\\s*(?:బ్యాక్\\s*)?(?:చేయమంటార|చెయ్యమంటార|చేయమన్నార|చేయాల|చెయ్యాల|చేయొచ్చ|చేయవచ్చ|చేయనా|చెయ్యనా)|(?:कॉल|फ़ोन|फ़ोन|फोन)\\s*(?:कर\\s+)?(?:करूं|करूँ|करें|सकत)|(?:கால்|ஃபோன்|போன்)\\s*பண்ண(?:ட்டும|லாம)|கூப்பிட(?:ட்டும|லாம)|(?:ಕಾಲ್|ಫೋನ್|ಕರೆ)\\s*ಮಾಡ(?:ಲಿ|ಬೇಕು|ಬಹುದು)|വിളിക്ക(?:ട്ടെ|ണ്ടത്|ാമോ)|(?:कॉल|फोन)\\s*कर(?:ू|ायचा|ावा)|\\b(?:call|phone)\\s+(?:kar\\s+)?(?:kar[ou]+n?|karein|sakt[aei])\\b(?!g)|\\bkab\\s+(?:call|phone)\\b|\\bkis\\s+(?:time|samay)\\s+(?:call|phone)\\b",
     "turn_checks._CALL_ME_BACK": "\\b(?:call|ring|phone) me (?:back|later|again|tomorrow|after|in)\\b",
     "turn_checks._CLAUSES": "and|but|so",
     "turn_checks._COUNTED.not_things": "minutes?|mins?|seconds?|secs?|moments?|hours?|hrs?|digits?",

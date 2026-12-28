@@ -47,6 +47,7 @@ from typing import Final, Literal, cast, get_args
 from whyb_shared.call_script import CallScript
 from whyb_shared.call_words import Live as _Live
 from whyb_shared.call_words import LivePattern as _LivePattern
+from whyb_shared.call_words import compiled as _compiled
 from whyb_shared.call_words import extend as _extend
 from whyb_shared.call_words import say as _say
 from whyb_shared.call_words import table
@@ -120,7 +121,7 @@ def _indic(
     words: Iterable[str], category: Category, language: Language, severity: Severity
 ) -> _Rule:
     alternatives = "|".join(re.escape(unicodedata.normalize("NFC", word)) for word in words)
-    return _Rule(re.compile(f"(?:{alternatives})"), category, language, severity)
+    return _Rule(_compiled(f"(?:{alternatives})"), category, language, severity)
 
 
 def _indic_rules() -> tuple[_Rule, ...]:
@@ -288,7 +289,7 @@ _NEGATIVE_IDIOMS: Final = re.compile(
 #: patterns are the founder's (`call_words.json`), keyed by the word as written.
 def _patterns_by_word(key: str) -> dict[str, re.Pattern[str]]:
     return {
-        unicodedata.normalize("NFC", word): re.compile(pattern)
+        unicodedata.normalize("NFC", word): _compiled(pattern)
         for word, pattern in table(key).items()
     }
 

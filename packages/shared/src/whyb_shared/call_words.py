@@ -40,6 +40,8 @@ from functools import cache
 from importlib import resources
 from typing import Any, Final
 
+from whyb_shared.devanagari import either_spelling
+
 #: A regular expression that matches nothing: what an emptied entry becomes, so the check
 #: it feeds finds nothing rather than everything.
 NEVER: Final = "(?!)"
@@ -273,6 +275,12 @@ class Live[T]:
         return self._value
 
 
+def compiled(source: str, flags: int | re.RegexFlag = 0) -> re.Pattern[str]:
+    """A pattern made of the entries, finding each Hindi word in every way it is written. What a
+    check compiles for itself goes through here too, or it hears one spelling only."""
+    return re.compile(either_spelling(source), flags)
+
+
 class LivePattern:
     """A compiled regular expression over the entries, used as one: `search`, `match`,
     `findall` and the rest answer from the pattern built from the newest installed words."""
@@ -280,7 +288,7 @@ class LivePattern:
     __slots__ = ("_live",)
 
     def __init__(self, source: Callable[[], str], flags: int | re.RegexFlag = 0) -> None:
-        self._live: Live[re.Pattern[str]] = Live(lambda: re.compile(source(), flags))
+        self._live: Live[re.Pattern[str]] = Live(lambda: compiled(source(), flags))
 
     @property
     def compiled(self) -> re.Pattern[str]:
@@ -403,6 +411,7 @@ __all__ = [
     "LivePattern",
     "Trial",
     "about",
+    "compiled",
     "edited",
     "entry_notes",
     "extend",

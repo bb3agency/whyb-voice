@@ -431,7 +431,7 @@ def _another_time(said: str, refusal: re.Match[str]) -> bool:
 
 _COMPILED: Final[call_words.Live[tuple[tuple[str, str, re.Pattern[str]], ...]]] = call_words.Live(
     lambda: tuple(
-        (rule, language, re.compile(pattern.replace("{not_now}", _not_now_english()), re.UNICODE))
+        (rule, language, call_words.compiled(pattern.replace("{not_now}", _not_now_english())))
         for rule, language, pattern in (*_PATTERNS, *_founder_patterns())
     )
 )

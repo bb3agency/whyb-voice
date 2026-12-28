@@ -42,10 +42,12 @@ from whyb_shared.call_clock import speaks_of_time
 from whyb_shared.call_script import CallScript
 from whyb_shared.call_words import Live as _Live
 from whyb_shared.call_words import LivePattern as _LivePattern
+from whyb_shared.call_words import compiled as _compiled
 from whyb_shared.call_words import extend as _extend
 from whyb_shared.call_words import say as _say
 from whyb_shared.call_words import table
-from whyb_shared.call_words import words as _word_list
+from whyb_shared.call_words import words as _written_list
+from whyb_shared.devanagari import one_spelling
 from whyb_shared.languages import built_languages, conversational_languages, find_language
 from whyb_shared.spoken_guard import (
     has_indic_letters,
@@ -73,6 +75,11 @@ from whyb_shared.spoken_moves import (
 )
 from whyb_shared.spoken_numbers import twelve_hour
 from whyb_shared.spoken_style import style_for
+
+def _word_list(key: str) -> tuple[str, ...]:
+    """The list `key` in the spelling `_words` gives, for a word is looked up in it whole."""
+    return tuple(map(one_spelling, _written_list(key)))
+
 
 Kind = Literal[
     "brackets",
@@ -480,7 +487,7 @@ def is_question(sentence: str) -> bool:
 
 
 def _words(sentence: str) -> list[str]:
-    stripped = (w.strip(_PUNCTUATION).lower() for w in sentence.split())
+    stripped = (w.strip(_PUNCTUATION).lower() for w in one_spelling(sentence).split())
     return [w for w in stripped if w]
 
 
@@ -1395,7 +1402,7 @@ _EN_ACKNOWLEDGEMENTS: Final = _Live(lambda: _word_list("turn_checks._EN_ACKNOWLE
 #: A reply made only of acknowledgements, read over `_words` with the apostrophe made
 #: straight. Any other word ("share", "pincode") makes it a turn that carries something.
 _ACKNOWLEDGEMENT: Final = _Live(
-    lambda: re.compile(
+    lambda: _compiled(
         (lambda a: rf"(?:{a})(?:\s+(?:{a}))*")(
             _phrases(
                 (
@@ -1558,7 +1565,7 @@ def _asks_by_word(said: str) -> bool:
     """A "?" or a Telugu or Hindi question word, bare or with an ending joined on."""
     if "?" in said or _WIDE_QUESTION in said:
         return True
-    words = [w.lower() for w in _TOKEN.findall(_NOTHING.sub(" ", said))]
+    words = [w.lower() for w in _TOKEN.findall(one_spelling(_NOTHING.sub(" ", said)))]
     return any(
         w in _QUESTION_WORDS() or (_QUESTION_STEM.match(w) and not _INDEFINITE_ENDING.search(w))
         for w in words
@@ -1810,7 +1817,7 @@ _NUMBER_VALUES: Final[_Live[dict[str, int]]] = _Live(
             for value, word in enumerate(words)
             if word
         }
-        | {_say("turn_checks._NUMBER_VALUES.5"): 5, _say("turn_checks._NUMBER_VALUES.6"): 5}
+        | {one_spelling(_say(f"turn_checks._NUMBER_VALUES.{n}")): 5 for n in (5, 6)}
     )
 )
 _DIGITS: Final = re.compile(r"\d+")
@@ -1944,7 +1951,7 @@ def spelled_out(reply: str) -> str | None:
     "r y t u"), or None."""
     run: list[str] = []
     best: list[str] = []
-    for token in _TOKEN_BREAK.split(reply.translate(_JOINERS)):
+    for token in _TOKEN_BREAK.split(one_spelling(reply.translate(_JOINERS))):
         if token and _letter_name(token):
             run.append(token)
             if len(run) > len(best):
@@ -2169,7 +2176,7 @@ def claims_said_before(text: str) -> bool:
 def _fact_words(sentence: str) -> set[str]:
     """The words of a sentence that carry a fact a caller could be wrong-footed by: digits,
     number words and price words."""
-    numbers = re.compile(f"(?:{_EN_NUMBER()}|{_TE_NUMBER()}|{_HI_NUMBER()})", re.IGNORECASE)
+    numbers = _compiled(f"(?:{_EN_NUMBER()}|{_TE_NUMBER()}|{_HI_NUMBER()})", re.IGNORECASE)
     return {
         w
         for w in _words(sentence)
@@ -2331,7 +2338,7 @@ def _stock_opener(replies: Sequence[str]) -> tuple[str, int] | None:
 #: places that are not this call: WhatsApp is left out because an agent may rightly offer it.
 _CHANNELS: Final[_Live[tuple[re.Pattern[str], ...]]] = _Live(
     lambda: tuple(
-        re.compile(pattern, re.IGNORECASE) for pattern in _word_list("turn_checks._CHANNELS")
+        _compiled(pattern, re.IGNORECASE) for pattern in _written_list("turn_checks._CHANNELS")
     )
 )
 #: The caller as the subject: "you", "మీరు", "आपने".
@@ -2498,7 +2505,7 @@ _TOMORROW_WEEKDAY: Final = _LivePattern(
 
 
 def _index_of(word: str, groups: tuple[tuple[str, ...], ...]) -> int:
-    folded = word.casefold()
+    folded = one_spelling(word.casefold())
     return next(i for i, group in enumerate(groups) if folded in group)
 
 
@@ -2948,7 +2955,7 @@ def chosen_call_back_time(reply: str) -> str | None:
 
 
 _NEXT_LINE: Final = _Live(
-    lambda: re.compile(
+    lambda: _compiled(
         _phrases(
             (*_word_list("turn_checks._EN_NEXT_WORDS"), *_word_list("turn_checks._NEXT_WORDS"))
         ),
