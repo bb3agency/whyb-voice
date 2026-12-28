@@ -50,8 +50,12 @@ describe("the sentences of Alerts", () => {
     expect((await screen.findByText(/WhatsApp is not on yet: it needs your mobile number\./)).closest("[role=row]")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Set it up" }));
     expect(await screen.findByRole("link", { name: "Add your mobile number" })).toBeTruthy();
-    // Switched off, it promises nothing, so nothing is said.
-    fireEvent.click(screen.getByRole("checkbox", { name: /by WhatsApp$/ }));
+    // Switched off, one promises nothing.
+    // Once, however many alerts have WhatsApp on: under the first that has.
+    const [first, second] = screen.getAllByRole("checkbox", { name: /by WhatsApp$/ });
+    fireEvent.click(first);
+    expect(screen.getByText(/WhatsApp is not on yet/).closest("[role=row]")).toBe(second.closest("[role=row]"));
+    fireEvent.click(second);
     expect(screen.queryByText(/WhatsApp is not on yet/)).toBeNull();
   });
 

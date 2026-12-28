@@ -158,6 +158,8 @@ function Places({
       return next;
     });
 
+  const firstOnWhatsApp = prefs.kinds.find((row) => (row.cells.whatsapp ?? "none") !== "none" && !off.has(`${row.key}:whatsapp`))?.key;
+
   return (
     <form
       noValidate
@@ -201,9 +203,9 @@ function Places({
                 onChange={(on) => toggle(`${row.key}:${channel.key}`, on)}
               />
             ))}
-            {/* Said under the button that looks on: the reason stood folded away in "Who hears", and
-                an owner counted on a message that nothing was sending. */}
-            {whatsAppWaits && (row.cells.whatsapp ?? "none") !== "none" && !off.has(`${row.key}:whatsapp`) ? (
+            {/* Said under the first button that looks on: the reason stood folded away in "Who hears",
+                and an owner counted on a message that nothing was sending. */}
+            {whatsAppWaits && row.key === firstOnWhatsApp ? (
               <p role="cell" className="basis-full text-meta text-ink">
                 WhatsApp is not on yet: {whatsAppWaits.why}.{" "}
                 <button type="button" className={INLINE_LINK} onClick={whatsAppWaits.onSetUp}>
