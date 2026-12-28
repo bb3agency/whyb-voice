@@ -31,7 +31,8 @@ export function Hero({ open, rateCard }: { open: boolean; rateCard: PublicRateCa
           and calls your leads
         </h1>
         <p className="mt-4 max-w-md text-lg leading-7 text-pretty text-ink-muted">
-          Day and night, in Telugu, Hindi and English. Every caller is saved as a lead.
+          For clinics, property offices, restaurants, hotels and any business that gets calls. Day and night, in
+          Telugu, Hindi and English.
         </p>
         <div className="mt-7 flex flex-wrap items-center gap-2">
           <AppHostLink href="/signup" data-hero-door="" className={CTA_PRIMARY}>

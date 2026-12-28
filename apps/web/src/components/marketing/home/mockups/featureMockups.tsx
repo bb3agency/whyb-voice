@@ -17,8 +17,7 @@ import { founderLine } from "@/lib/founderLines";
  * the "date · length · line · direction" line), the "Conversation" card with "Agent"/"Caller"
  * turns, and the right-hand cards "Summary", "What they told you" and "Key moments".
  *
- * An illustrative dental clinic in Hyderabad, so this section shows a different trade from
- * the hero's coaching centre; the captured fields are the clinic template's
+ * An illustrative dental clinic in Hyderabad; the captured fields are the clinic template's
  * (`whyb_shared/verticals.json`).
  */
 export const CLINIC_TURNS: readonly CallTurn[] = [
