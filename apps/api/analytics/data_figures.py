@@ -66,6 +66,7 @@ from apps.api.analytics.proof import per_unit, reaches_goal
 from apps.api.analytics.service import Window, summary_buckets, today_ist
 from apps.api.billing.ai_quota import OVERAGE_META_KIND
 from apps.api.billing.history import spend_series
+from apps.api.billing.plans import billing_month_of_ist_date
 from apps.api.billing.service import to_paise
 from apps.api.compliance.optout import OPTOUT_PURPOSE
 from apps.api.core.settings import get_settings
@@ -256,7 +257,7 @@ async def _read_wallet(
 
 def _calendar_key(dim: Dimension, day: date) -> str:
     if dim == "month":
-        return f"{day:%Y-%m}"
+        return billing_month_of_ist_date(day)
     return (day - timedelta(days=day.weekday()) if dim == "week" else day).isoformat()
 
 

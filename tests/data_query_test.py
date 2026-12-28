@@ -322,6 +322,34 @@ async def test_credit_by_agent_is_billings_split(shop: Account) -> None:
     assert {m.key: found.cell("spent", m.key).value for m in found.members[0]} == split
 
 
+async def test_a_noted_detail_narrows_to_the_same_calls_it_splits(shop: Account) -> None:
+    split = await _ask(shop, measures=["calls"], by=["detail"], detail="size", dates="last_69_days")
+    named = {k: v for k, v in _by(split, "calls").items() if v and k in {"Small", "Large"}}
+    assert named, _by(split, "calls")
+    for size, calls in named.items():
+        only = await _ask(
+            shop,
+            measures=["calls"],
+            dates="last_69_days",
+            detail="size",
+            where={"detail": [size]},
+        )
+        assert only.cell("calls").value == calls
+
+
+async def test_people_on_record_are_narrowed_by_the_campaign_or_line_they_were_on(
+    shop: Account,
+) -> None:
+    async def people(**where: Any) -> Decimal:
+        found = await _ask(shop, measures=["contacts"], dates="last_60_days", where=where)
+        return found.cell("contacts").value or Decimal(0)
+
+    assert 0 < await people(campaign=["diwali"]) < await people()
+    assert 0 < await people(line=["front desk"]) < await people()
+    with pytest.raises(DataQueryError, match="People on record cannot be narrowed by language"):
+        await people(language=["Telugu"])
+
+
 async def test_people_on_record_by_stage_are_the_leads_screens(shop: Account) -> None:
     window = analytics.resolve_window(days=60, to=None)
     found = await _ask(shop, measures=["contacts"], by=["stage"], dates="last_60_days")
