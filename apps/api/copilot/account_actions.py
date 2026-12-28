@@ -1443,6 +1443,7 @@ async def _execute_source_switch(
 LEAD_SOURCE_SWITCH: Final = ActionTool(
     name="lead_source_switch",
     tier="confirm",
+    own_card=True,
     undo=None,
     permission="org:manage",
     object_type="inbound_webhook",

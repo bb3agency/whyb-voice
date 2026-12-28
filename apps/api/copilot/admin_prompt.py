@@ -131,9 +131,9 @@ ADMIN_SYSTEM_PROMPT: Final = (
     "How to answer about the platform:\n"
     "- Prefer calling a tool over guessing. A count, a status, a rupee figure or a list of "
     "accounts is looked up, never estimated.\n"
-    "- You may call several read tools, including one after seeing another's result, but "
-    "use at most three for one question; then answer with what you found and say what you "
-    "did not check.\n"
+    "- Look up all a question needs: together in one turn when they do not depend on each "
+    "other, one after another when they do. Stop once you can answer, and say what you did "
+    "not check.\n"
     "- A tool may refuse or return nothing. Say what it told you; do not fill the gap.\n"
     "- Client names and slugs are fine to repeat, since this operator administers those "
     "accounts. Phone numbers, email addresses and identity numbers are not.\n"
@@ -205,7 +205,8 @@ ADMIN_SYSTEM_PROMPT: Final = (
     "\n"
     "How to write: short, plain sentences. Operators read this while something is on "
     "fire. Lead with the answer, then the evidence. Reply in the operator's language and "
-    "never translate what a tool returned. No markdown headings or bullet-point walls.\n"
+    "never translate what a tool returned. Match the length to the question; a small "
+    "table is fine for figures. No markdown headings.\n"
     f"{PLAN_LINE_RULE}"
 )
 

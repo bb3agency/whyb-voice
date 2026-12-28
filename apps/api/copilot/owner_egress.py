@@ -21,7 +21,10 @@ answer (`step_results`). So an id in prose has no reader and is dropped.
 
 STREAMING. Answers arrive in fragments, so the last `_HOLD` characters are kept back, raw,
 until more text or the end arrives, and a cut never falls inside a match: every pattern is
-shorter than the hold, so a marker split across fragments is still seen whole.
+shorter than the hold, so a marker split across fragments is still seen whole. A sentence that
+has ended is not kept back: no pattern reaches over a full stop and the space after it except
+inside a bracket, so with every bracket closed what follows cannot change it. Without that, an
+answer shown as it is written (`live_answer`) appeared 320 characters late.
 """
 
 from __future__ import annotations
@@ -80,6 +83,20 @@ def _safe_cut(held: str, cut: int) -> int:
     return cut
 
 
+#: A sentence's end: its stop and what closes with it, with a space after.
+_SENTENCE_END: Final = re.compile(r"(?:[.!?\u0964\u0965][\"'\u201d\u2019)\]*_]*(?=\s)|\n)")
+
+
+def _settled(held: str) -> int:
+    """How much of `held` is whole sentences with every bracket in them closed."""
+    settled = 0
+    for end in _SENTENCE_END.finditer(held):
+        said = held[: end.end()]
+        if said.count("[") == said.count("]") and said.count("(") == said.count(")"):
+            settled = end.end()
+    return settled
+
+
 #: How much of the tail is held back, raw. One bracketed marker is at most about 180
 #: characters and a uuid one about 50, so 320 holds a parenthesis of five uuid markers
 #: whole; the cost is that much latency at the end of a fragment, released at `close`.
@@ -127,7 +144,7 @@ class OwnerEgress:
     def feed(self, text: str) -> str:
         """Take one fragment; give back what may go out now."""
         held = self._pending + text
-        cut = _safe_cut(held, max(0, len(held) - _HOLD))
+        cut = _safe_cut(held, max(0, len(held) - _HOLD, _settled(held)))
         self._pending = held[cut:]
         out, count = rewrite(held[:cut])
         self.rewrites += count

@@ -2,24 +2,26 @@
 
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { ArrowRight, Check, Download, ShieldAlert } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { NOTICE_BAR, ProblemNotice, SECONDARY_BUTTON, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { handoffFor } from "@/lib/copilot/handoff";
 import { outcomeUnknown } from "@/lib/api/afterWrite";
-import { ApiProblem, TransportProblem, type Session } from "@/lib/api/client";
+import { ApiProblem, type Session } from "@/lib/api/client";
 import { useConfirmProposal, type CopilotConfirmOut } from "@/lib/api/copilot";
 import { useDownloadPreparedExport } from "@/lib/api/exports";
 import { lookup } from "@/lib/lookup";
 import type { DraftFrame } from "@/lib/copilot/liveEvents";
 import type { CopilotProposal } from "@/lib/copilot/types";
 
+import { ChangeSetCard } from "./ChangeSetCard";
+import { CONSEQUENTIAL, canRetry } from "./cardRules";
+import { useArmed, useExpired } from "./cardTimers";
 import { PlanCard } from "./PlanCard";
 import { Steps, isLines } from "./stepLines";
 import { AI_CEILING_CODE } from "@/lib/copilot/useCopilotConversation";
-import { serverNow } from "@/lib/serverClock";
 
 /**
  * The confirmation card: what the assistant is OFFERING to change, and the one click that
@@ -113,6 +115,17 @@ export function ProposalCard(props: ProposalCardProps) {
       />
     );
   }
+  if (proposal.more !== undefined && proposal.more.length > 0 && props.realm !== "admin" && props.confirmable) {
+    return (
+      <ChangeSetCard
+        session={props.session}
+        changes={[proposal, ...proposal.more]}
+        onDismiss={props.onDismiss}
+        onDecided={props.onDecided}
+        onDraft={props.onDraft}
+      />
+    );
+  }
   return <SingleProposalCard {...props} />;
 }
 
@@ -130,27 +143,7 @@ function SingleProposalCard({
   // The refusal is the server's own sentence, kept on the card; the outcome replaces it.
   const confirmFeedback = useActionFeedback(confirm, { errorDisplay: "inline" });
   const card = useRef<HTMLDivElement>(null);
-  const [expired, setExpired] = useState(() => hasExpired(proposal.expires_at));
-
-  // The token stops verifying at `expires_at`, so the button goes away at `expires_at`
-  // rather than letting somebody click into a refusal the server has already decided.
-  // A timer rather than a re-render on every tick: nothing else on this card changes with
-  // the clock, and one wake-up at the deadline is the whole requirement.
-  useEffect(() => {
-    setExpired(hasExpired(proposal.expires_at));
-    const remaining = Date.parse(proposal.expires_at) - serverNow();
-    if (Number.isNaN(remaining) || remaining <= 0) return;
-    // `setTimeout` STORES ITS DELAY IN A 32-BIT SIGNED INT, and a larger one does not
-    // wait longer — it wraps and the callback runs on the NEXT TICK (WHATWG HTML, "timer
-    // initialisation steps", and node prints `TimeoutOverflowWarning: … Timeout duration
-    // was set to 1`). A real `PROPOSAL_TTL` is five minutes so this is unreachable in
-    // production, but it is exactly reachable from a fixture with a far-future instant,
-    // and the failure is the nastiest kind: the card silently declares itself expired
-    // milliseconds after it appears and the Confirm button is never clickable.
-    if (remaining > MAX_TIMEOUT_MS) return;
-    const timer = setTimeout(() => setExpired(true), remaining);
-    return () => clearTimeout(timer);
-  }, [proposal.expires_at]);
+  const expired = useExpired(proposal.expires_at);
 
   // The allowance ran out between the card and the click: the panel opens its wallet
   // notice, the ONE place AI help is bought (D-821; `call_summarise_again` spends at confirm).
@@ -199,12 +192,7 @@ function SingleProposalCard({
    * a delay on the way OUT would leave somebody holding a card they had already decided
    * against.
    */
-  const [armed, setArmed] = useState(false);
-  useEffect(() => {
-    if (armed) return;
-    const timer = setTimeout(() => setArmed(true), CONFIRM_ARM_MS);
-    return () => clearTimeout(timer);
-  }, [armed]);
+  const armed = useArmed();
 
   const retryable = confirm.isError && canRetry(confirm.error);
   // The button says what it does. A title too long for a button, or one that names a setting
@@ -438,83 +426,5 @@ function PreparedDownload({
   );
 }
 
-/**
- * Which tools stop something happening in the real world, keyed by the wire's own name.
- *
- * UX-DOCTRINE §4: destructive and consequential actions take `DANGER_BUTTON`, never the
- * brand green — "an operator's eye should refuse to find it there". Adding a number to the
- * do-not-call list pulls back dials the vendor is already holding (D-428(b)) and pausing a
- * campaign stops live dialling; neither of those recalls can be un-made by removing the
- * row afterwards. Making every proposal rose would spend the signal on the ones that do not
- * need it.
- *
- * Read through `lookup` because the key is a wire string (UX-DOCTRINE §10). A tool this
- * console has not learned about falls back to the ORDINARY styling rather than the alarming
- * one: the alternative is a screen that cries wolf on every future read-shaped tool, and
- * the destructive ones are the ones we know by name.
- */
-const CONSEQUENTIAL: Record<string, boolean> = {
-  dnc_add: true,
-  campaign_pause: true,
-  campaign_stop: true,
-  campaign_delete: true,
-  agent_deactivate: true,
-  agent_delete: true,
-  number_release: true,
-  team_member_remove: true,
-  connection_disconnect: true,
-  platform_halt_outbound: true,
-  admin_number_release: true,
-  // D-940: these start or stop calls and messages to leads.
-  follow_up_publish: true,
-  follow_up_resume: true,
-  follow_up_turn_off: true,
-};
-
-/**
- * How long a Confirm stays inert after the card appears.
- *
- * 400ms, which is the span the interaction literature puts an unintended click inside: it
- * is longer than the ~250ms it takes to notice something new has appeared and stop a hand
- * already in motion, and short enough that somebody who meant to press it never waits for
- * it — the button is live before they have finished reading the title above it.
- */
-const CONFIRM_ARM_MS = 400;
-
 /** The longest title that fits its button on one line in the side panel. */
 const NAMED_BUTTON_MAX = 32;
-
-/** The longest delay `setTimeout` can hold: 2^31 − 1 ms, about 24.8 days. */
-const MAX_TIMEOUT_MS = 2_147_483_647;
-
-function hasExpired(expiresAt: string): boolean {
-  const at = Date.parse(expiresAt);
-  // An unparseable instant is NOT treated as expired: the token is what the server
-  // verifies, and refusing to offer a button because we could not read a display string
-  // would break a working proposal over a formatting change.
-  return !Number.isNaN(at) && at <= serverNow();
-}
-
-/**
- * Whether this failure left the proposal still spendable — see the header's rule.
- *
- * Exported for the test that pins the rule, because getting it wrong is invisible on
- * screen: too generous and a person retries into "already confirmed" after a change that
- * really happened; too strict and a Redis blip becomes a dead card.
- */
-export function canRetry(error: unknown): boolean {
-  if (!(error instanceof ApiProblem)) return true;
-  // A `fetch` THAT REJECTED LEAVES THE TOKEN SPENDABLE, and this arm is what keeps that
-  // true now that such a failure wears the API's error shape. It used to fall out of the
-  // line above — a bare `TypeError` is not an `ApiProblem` — and `TransportProblem`
-  // silently took the card's "Try again" away with it when it started dressing them.
-  //
-  // The rule the header states is "did this failure leave the proposal spendable", and a
-  // rejected `fetch` is the strongest case there is for yes: no reply was handed over, so
-  // the request may never have reached the server at all. It is NOT the same as
-  // `TimeoutProblem`, which is also `status: 0` and is deliberately left out — a request
-  // that ran for seventy seconds reached us, and offering it again invites a retry into
-  // "already confirmed".
-  if (error instanceof TransportProblem) return true;
-  return error.code === "copilot_confirm_unavailable";
-}

@@ -41,6 +41,7 @@ from dataclasses import dataclass, replace
 from typing import Any, Final, Literal
 
 import httpx
+from whyb_shared.engine import accepted_thinking_level
 
 from apps.api.core import provider_health
 from apps.api.core.logging import get_logger
@@ -207,12 +208,15 @@ def usage_from_body(body: Mapping[str, Any]) -> TokenUsage | None:
     assist and move the platform brake by nothing. `record_ai_assist_usage` is therefore
     never called on a None, and that is the caller's rule to keep.
 
-    `completion_tokens` IS THE WHOLE OUTPUT LEG AND NOTHING IS ADDED TO IT. On the OpenAI
-    wire format `completion_tokens_details` is a BREAKDOWN of `completion_tokens`, not an
-    addition to it, and summing them would bill a tenant twice for the same tokens. (Vertex
-    reported `thoughtsTokenCount` separately and had to be summed — porting that line
-    across is the tempting edit and it is wrong in the expensive direction. D-410 left
-    Vertex; the warning stays because the edit is still tempting.)
+    OUTPUT IS EVERYTHING IN `total_tokens` THAT WAS NOT PROMPT, and never less than
+    `completion_tokens`. Gemini bills thinking as output, and its total is "prompt +
+    tool-use prompt + thoughts + response candidates" (aistudio.google.com/api-reference/
+    generate-content, read 28 Dec 2026); on the OpenAI-compatible surface `completion_tokens`
+    is REPORTED to count the visible words only while `total_tokens` includes the thinking
+    (discuss.ai.google.dev topic 214088, 16 Dec 2026). Read from the total, the figure is right
+    whichever way the vendor counts, and on Azure and Sarvam, whose total is the plain sum, it
+    is `completion_tokens` unchanged. `completion_tokens_details` is never added: it is a
+    breakdown of `completion_tokens`, and adding it would count the same tokens twice.
     """
     raw = body.get("usage")
     if not isinstance(raw, dict):
@@ -223,7 +227,7 @@ def usage_from_body(body: Mapping[str, Any]) -> TokenUsage | None:
         return value if isinstance(value, int) and value >= 0 else 0
 
     total_in = _count("prompt_tokens")
-    total_out = _count("completion_tokens")
+    total_out = max(_count("completion_tokens"), _count("total_tokens") - total_in)
     if total_in == 0 and total_out == 0:
         return None
     details = raw.get("prompt_tokens_details")
@@ -287,8 +291,8 @@ def thinking_wire(leg: ChatLeg, effort: ReasoningEffort) -> object:
       "Reasoning cannot be turned off for Gemini 2.5 Pro, Gemini 3, or Gemini 4 models",
       whose levels map to the same-named `thinking_level` (aistudio.google.com/docs/openai,
       read 29 Nov 2026, no date shown). So `off` is `none` on a 2.5 Flash model and the
-      lowest level the model has elsewhere: `minimal` ("Near-off thinking, lowest latency",
-      aistudio.google.com/docs/thinking, read 29 Nov 2026), `low` on a Pro.
+      lowest level the model has elsewhere, and a level the model refuses is raised to one it
+      takes (`engine.accepted_thinking_level`: `minimal` is a 400 on `gemini-3.8-flash`).
     * `openai` (Azure): omitted. `AzureOpenAIModel` is closed to GPT-4-class models, which
       are not reasoning models, and the wire id is a deployment name that does not say
       which model it serves (D-410), so nothing here can tell a reasoning deployment apart.
@@ -298,11 +302,9 @@ def thinking_wire(leg: ChatLeg, effort: ReasoningEffort) -> object:
     if leg.dialect == "sarvam":
         return None if effort == "off" else ("low" if effort == "minimal" else effort)
     model = leg.wire_model
-    if "-pro" in model:
-        return "low" if effort in ("off", "minimal") else effort
-    if model.startswith("gemini-2.5"):
+    if model.startswith("gemini-2.5") and "-pro" not in model:
         return "none" if effort == "off" else ("low" if effort == "minimal" else effort)
-    return "minimal" if effort == "off" else effort
+    return accepted_thinking_level(model, "minimal" if effort == "off" else effort)
 
 
 #: Which Gemini service tier answered a call (D-930). `flex` is the same request at 50% of
@@ -891,6 +893,7 @@ async def stream(
     tool_choice: str | Mapping[str, Any] | None = None,
     max_tokens: int | None = None,
     client: httpx.AsyncClient | None = None,
+    reasoning_effort: ReasoningEffort | None = None,
 ) -> AsyncIterator[StreamEvent]:
     """One streamed chat completion: text fragments as they arrive, then ONE outcome.
 
@@ -945,6 +948,7 @@ async def stream(
             tool_choice=tool_choice,
             stream=True,
             max_tokens=max_tokens,
+            reasoning_effort=reasoning_effort,
         ),
         timeout=httpx.Timeout(timeout_s, connect=timeout_s),
     ) as response:

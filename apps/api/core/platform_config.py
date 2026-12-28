@@ -815,6 +815,17 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # `copilot/model_tiers.py` and `copilot/fair_use.py`; nothing is published anywhere.
     "copilot_fast_model": AppliesRule(LIVE),
     "copilot_planning_model": AppliesRule(LIVE),
+    # D-1316, read per question by `copilot/model_tiers.py`, `copilot/brain.py` and the loop.
+    "copilot_fast_thinking": AppliesRule(LIVE),
+    "copilot_planning_thinking": AppliesRule(LIVE),
+    "copilot_background_thinking": AppliesRule(LIVE),
+    "copilot_hard_model": AppliesRule(LIVE),
+    "copilot_hard_thinking": AppliesRule(LIVE),
+    "copilot_hard_daily_account_cap": AppliesRule(LIVE),
+    "copilot_hard_daily_platform_cap": AppliesRule(LIVE),
+    "copilot_hard_after_slips": AppliesRule(LIVE),
+    "copilot_hard_after_lookups": AppliesRule(LIVE),
+    "copilot_changes_per_card": AppliesRule(LIVE),
     "copilot_azure_fallback": AppliesRule(LIVE),
     "copilot_daily_message_cap": AppliesRule(LIVE),
     "copilot_daily_ktok_cap": AppliesRule(LIVE),

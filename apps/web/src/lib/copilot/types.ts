@@ -290,6 +290,13 @@ export interface CopilotProposal {
    * `GET /v1/copilot/plans/{plan_id}` and Confirm with this token approves exactly it.
    */
   plan_id?: string | null;
+  /** This change has a card of its own and is never listed beside others (D-1316). */
+  own_card?: boolean;
+  /**
+   * The other changes prepared in the same answer, in the order they run (D-1316). Each has
+   * its own token; the card lists them all with a tick and sends the ticked ones together.
+   */
+  more?: CopilotProposal[];
 }
 
 /**

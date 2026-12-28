@@ -118,8 +118,10 @@ def test_a_model_run_sends_the_production_turn_and_records_names_only(
         used: chat.ChatLeg,
         messages: Sequence[chat.ChatMessage],
         tools: Sequence[Mapping[str, object]],
+        thinking: str | None = None,
     ) -> AsyncIterator[chat.StreamEvent]:
         assert used is leg
+        assert thinking == "low", "the eval asks as production does"
         system: Any = messages[0]
         realm = "admin" if system["content"] == ADMIN_SYSTEM_PROMPT else "client"
         assert list(tools) in (
@@ -382,7 +384,7 @@ def test_a_refused_call_is_handed_back_and_the_next_turn_is_what_is_scored(
     handed_back: list[str] = []
 
     async def streamed_turn(
-        _leg: object, messages: Sequence[chat.ChatMessage], _tools: object
+        _leg: object, messages: Sequence[chat.ChatMessage], *_asked: object
     ) -> AsyncIterator[chat.StreamEvent]:
         last: Any = messages[-1]
         if last["role"] == "tool":

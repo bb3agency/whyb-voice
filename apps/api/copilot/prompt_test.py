@@ -634,11 +634,23 @@ def test_capitals_are_kept_for_labels_and_the_load_bearing_rules_only() -> None:
     assert capital_runs(prompt_module.CLOSING_RULES) <= ALLOWED_CAPITAL_RUNS
 
 
-def test_the_prompt_sets_a_read_tool_budget_and_an_early_stop() -> None:
-    """A stated budget with a stopping rule (OpenAI GPT-5 prompting guide, S16): the loop's
-    `MAX_TURNS` bounds cost, the sentence keeps the model from spending it on one question."""
-    assert "use at most three for one question" in prompt_module.SYSTEM_PROMPT
-    assert "say what you did not check" in prompt_module.SYSTEM_PROMPT
+def test_the_prompt_lets_a_question_take_its_lookups_and_says_when_to_stop() -> None:
+    """A stopping rule (OpenAI GPT-5 prompting guide, S16) in place of a count: "at most three"
+    made Pip answer a comparison from half its figures (D-1316). `MAX_TURNS` bounds cost."""
+    assert "at most three" not in prompt_module.SYSTEM_PROMPT
+    assert "Stop once you can answer, and say what you did not check" in prompt_module.SYSTEM_PROMPT
+
+
+def test_the_prompt_asks_for_several_changes_in_one_turn() -> None:
+    """FAILS IF: the model is told to do one thing at a time while the loop puts every change of
+    a turn on one card (`change_set`)."""
+    assert "call every action in the same turn" in prompt_module.SYSTEM_PROMPT
+    assert "One action per turn" not in prompt_module.SYSTEM_PROMPT
+
+
+def test_only_a_turn_that_calls_a_tool_opens_with_a_plan() -> None:
+    """A plan line holds the turn's words back (`live_answer`), so an answer must have none."""
+    assert "An answer that calls no tool has none." in prompt_module.PLAN_LINE_RULE
 
 
 # --- the latest message, the present screen, how edits are kept (D-832) --------------------

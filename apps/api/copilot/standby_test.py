@@ -72,7 +72,7 @@ async def test_a_change_request_is_declined_without_calling_the_standby(
     sent = _record(monkeypatch, chat.ChatOutcome(content="never used"))
     texts = await _texts(_ask(question))
     assert sent == []
-    assert texts == [service.standby_change_refusal(question)]
+    assert "".join(texts) == service.standby_change_refusal(question)
     assert "Nothing was changed." in texts[0]
 
 
@@ -109,7 +109,7 @@ async def test_a_standby_that_runs_out_says_so_without_blaming_the_question(
 ) -> None:
     _record(monkeypatch, chat.ChatOutcome(content="", finish_reason="length"))
     texts = await _texts(_ask("Explain how campaigns work"))
-    assert texts == [service.STANDBY_TRUNCATED_MESSAGE]
+    assert "".join(texts) == service.STANDBY_TRUNCATED_MESSAGE
     assert "narrower" not in texts[0]
 
 

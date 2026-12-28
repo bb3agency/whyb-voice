@@ -53,6 +53,7 @@ from apps.api.compliance.audit import write_audit
 from apps.api.copilot import (
     action_log,
     attachments,
+    change_set,
     jobs,
     live_sync,
     memory,
@@ -78,6 +79,8 @@ from apps.api.copilot.schemas import (
     CopilotAskIn,
     CopilotConfirmIn,
     CopilotConfirmOut,
+    CopilotConfirmSetIn,
+    CopilotConfirmSetOut,
     CopilotConsentIn,
     CopilotConsentOut,
     CopilotConversationClearedOut,
@@ -146,7 +149,9 @@ form fields, and can open another screen of the console. Streams `text/event-str
   `title`, `summary`, the `current` → `proposed` pair, `cost` when it is non-null and
   `reversal` always, and a Confirm button that posts `token` back, unchanged, to
   `POST /v1/copilot/confirm`. Doing nothing is a valid answer and leaves the world
-  untouched; the token stops working at `expires_at`.
+  untouched; the token stops working at `expires_at`. When `more` is not empty, the answer
+  prepared several changes: list this one and those, each with a tick, and post the tokens
+  left ticked to `POST /v1/copilot/confirm-set`.
 * `event: action` · `data: {"tool": "...", "title": "...", "detail": "...",
   "object_type": "...", "object_id": "...", "applied": true, "reversal": "...",
   "where": "...", "action_id": "..."|null, "undoable_until": "..."|null}` — an
@@ -853,7 +858,7 @@ async def ask_copilot(
                 yield ServerSentEvent(event="fill", data=CopilotFillEvent(items=list(event.fill)))
             if event.proposal is not None:
                 proposed = event.proposal.tool
-                proposal_line = transcript.suggested(event.proposal.title, event.proposal.summary)
+                proposal_line = transcript.suggested(*change_set.heading_of(event.proposal))
                 yield ServerSentEvent(event="proposal", data=event.proposal)
             if event.step is not None:
                 # PURELY OBSERVATIONAL and deliberately NOT accumulated: a step is a frame
@@ -1086,6 +1091,45 @@ async def confirm_copilot_proposal(
         principal=principal,
         ip=client_request_ip(request),
         code_check=account_code_check(code, request, x_confirm_action),
+    )
+
+
+_CONFIRM_SET_DESCRIPTION = """\
+Carry out the changes a person left ticked on a card that listed several.
+
+Post the `token` of each, **unchanged** and in the card's order. They run one after another,
+each exactly as `POST /v1/copilot/confirm` runs it: its own check of the person, the account
+and the permission, its own transaction, its own `audit_log` row, its own Undo. One that is
+refused changes nothing and does not stop the others, except a later change to the same thing,
+which is reported as `skipped`.
+
+`200` with one result per token, in the same order. A token works once: pressing again returns
+`already` for a change that was made. A change that calls or messages someone, spends money or
+needs an emailed code is refused here and has a card of its own.
+
+Requires `copilot:use`, and each tool's own permission on top of it.\
+"""
+
+
+@router.post(
+    "/copilot/confirm-set",
+    response_model=CopilotConfirmSetOut,
+    openapi_extra=permission_meta("copilot:use"),
+    summary="Do the changes the person left ticked, in order, each on its own",
+    description=_CONFIRM_SET_DESCRIPTION,
+)
+async def confirm_copilot_proposals(
+    payload: Annotated[CopilotConfirmSetIn, Body()],
+    request: Request,
+    principal: Principal = Depends(requires("copilot:use")),
+) -> CopilotConfirmSetOut:
+    """`confirm_copilot_proposal` for several. No `Depends(db)`: each change opens a transaction
+    of its own, so one that fails cannot undo another."""
+    tenant_id, _ = _client_ids(principal)
+    async with tenant_session(tenant_id) as session:
+        await refuse_if_withdrawn(session, tenant_id=tenant_id)
+    return await change_set.confirm_set(
+        payload.tokens, principal=principal, tenant_id=tenant_id, ip=client_request_ip(request)
     )
 
 

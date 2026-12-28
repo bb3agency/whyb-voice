@@ -567,6 +567,10 @@ class ActionTool:
     #: task's approval then keeps the call AS ASKED and plans it again from that; without this
     #: the approval refuses its own arguments (`write_tools._pending_args`).
     replans_as_asked: bool = False
+    #: Once made, it can ring or message people without costing anything by itself, so its
+    #: `cost` line does not say so. Such a change is confirmed on a card of its own, as one
+    #: with a cost, a plan or an emailed code always is (`write_tools.plan_write`, D-1316).
+    own_card: bool = False
 
     def __post_init__(self) -> None:
         # A CONFIRM action may declare an Undo too (D-893 F4): it needed a click because it

@@ -163,5 +163,7 @@ def test_the_live_block_sits_between_the_screen_and_the_rules() -> None:
 
 
 def test_the_admin_prompt_sets_the_same_read_tool_budget() -> None:
-    assert "use at most three for one question" in admin_module.ADMIN_SYSTEM_PROMPT
-    assert "say what you did not check" in admin_module.ADMIN_SYSTEM_PROMPT
+    assert "Look up all a question needs" in admin_module.ADMIN_SYSTEM_PROMPT
+    assert "Stop once you can answer, and say what you did not check" in (
+        admin_module.ADMIN_SYSTEM_PROMPT
+    )

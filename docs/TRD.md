@@ -247,7 +247,8 @@ Models (per-agent config, BYOK):
     invented here and none is in the code** — OPERATIONS §2 gate 16f.
   - **Dashboard AI** (user-triggered, over the REDACTED copy) — **Gemini is the main
     model** (founder, 27 Oct 2026, D-899): Pip and the dashboard assists run the platform's
-    Gemini leg (`copilot_fast_model` / `copilot_planning_model`, `agents/assist_leg.py`) for
+    Gemini leg (`copilot_fast_model` / `copilot_planning_model`, and for the rare question
+    those cannot finish `copilot_hard_model`, D-1316; `agents/assist_leg.py`) for
     every account whose own leg cannot serve, behind the Google dashboard data-use
     attestation; this Azure resource is an optional rung used only when configured and
     Gemini cannot serve; Sarvam is the disclosed last resort. An unpriced Pip Gemini model is

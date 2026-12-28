@@ -78,6 +78,7 @@ export const AnswerText = memo(function AnswerText({
 }) {
   const list = blocks(text);
   const revealClass = useReveal(list, reveal);
+  const arrivals = useArrivals(reveal);
   return (
     <div className={className}>
       {list.map((block, i) => {
@@ -93,7 +94,9 @@ export const AnswerText = memo(function AnswerText({
           return (
             <ul key={i} className={`mt-1 list-disc space-y-1 pl-5 text-ink first:mt-0 ${cls}`} style={delay(cls, i)}>
               {block.items.map((item, j) => (
-                <li key={j} lang={scriptLang(item)}>{inline(item, `${i}-${j}`)}</li>
+                <li key={j} lang={scriptLang(item)} className={arrivals.item(i, j, block.items.length)}>
+                  {inline(item, `${i}-${j}`)}
+                </li>
               ))}
             </ul>
           );
@@ -102,7 +105,9 @@ export const AnswerText = memo(function AnswerText({
           return (
             <ol key={i} className={`mt-1 list-decimal space-y-1 pl-5 text-ink first:mt-0 ${cls}`} style={delay(cls, i)}>
               {block.items.map((item, j) => (
-                <li key={j} lang={scriptLang(item)}>{inline(item, `${i}-${j}`)}</li>
+                <li key={j} lang={scriptLang(item)} className={arrivals.item(i, j, block.items.length)}>
+                  {inline(item, `${i}-${j}`)}
+                </li>
               ))}
             </ol>
           );
@@ -141,7 +146,11 @@ export const AnswerText = memo(function AnswerText({
         }
         return (
           <p key={i} lang={scriptLang(block.lines.join(" "))} className={`mt-2 whitespace-pre-wrap text-ink first:mt-0 ${cls}`} style={delay(cls, i)}>
-            {inline(block.lines.join("\n"), String(i))}
+            {arrivals.text(i, block.lines.join("\n")).map((piece, j) => (
+              <span key={j} className={piece.arrived ? "answer-reveal-text" : undefined}>
+                {inline(piece.text, `${i}-${j}`)}
+              </span>
+            ))}
           </p>
         );
       })}
@@ -152,8 +161,8 @@ export const AnswerText = memo(function AnswerText({
 /**
  * THE ANSWER ARRIVING, AS A QUIET FADE (founder, REDESIGN-2; motion dial 2).
  *
- * Block by block — a paragraph, a list — rather than word by word: an answer arrives in a
- * few large deltas, so a per-word stagger would hold back text that is already here, and a
+ * Block by block — a paragraph, a list — rather than word by word: an answer arrives in
+ * whole sentences, so a per-word stagger would hold back text that is already here, and a
  * typewriter caret is theatre. Each new block fades in over 200 ms with a 2px blur and lift
  * (`.answer-reveal` in globals.css), later blocks of the same arrival 60 ms apart, capped so
  * the whole answer is readable within about half a second. Reduced motion shows it at once
@@ -185,6 +194,47 @@ function useReveal(list: Block[], reveal: boolean): (index: number) => string {
     for (const block of list) SHOWN.add(signature(block));
   });
   return (index) => (reveal && decided.current.get(index) ? "answer-reveal" : "");
+}
+
+/**
+ * WHAT ARRIVES INTO A BLOCK ALREADY ON SCREEN fades in too, and only it. The answer comes a
+ * sentence or a list line at a time (`apps/api/copilot/live_answer.py`), so a paragraph grows
+ * under the reader's eye: the words already there keep their DOM nodes and never move or fade
+ * again, and the new ones come in with a plain 160 ms fade, no lift, so the line they join does
+ * not shimmy. Off under reduced motion (the CSS).
+ */
+function useArrivals(reveal: boolean) {
+  const texts = useRef(new Map<number, { text: string; cuts: number[] }>());
+  const lists = useRef(new Map<number, number>());
+  return {
+    /** A paragraph cut where each arrival began; one piece when nothing has arrived into it. */
+    text(index: number, text: string): { text: string; arrived: boolean }[] {
+      const whole = [{ text, arrived: false }];
+      if (!reveal) return whole;
+      const seen = texts.current.get(index);
+      if (seen === undefined || !text.startsWith(seen.text)) {
+        texts.current.set(index, { text, cuts: [] });
+        return whole;
+      }
+      if (text.length > seen.text.length) {
+        seen.cuts.push(seen.text.length);
+        seen.text = text;
+      }
+      const ends = [...seen.cuts, text.length];
+      const pieces = ends.map((end, i) => ({ text: text.slice(ends[i - 1] ?? 0, end), arrived: i > 0 }));
+      // Bold or code that opens in one piece and closes in the next is only readable whole.
+      return pieces.every((piece) => piece.text.split("**").length % 2 === 1 && piece.text.split("`").length % 2 === 1)
+        ? pieces
+        : whole;
+    },
+    /** The class of one list line: a fade for a line that joined a list already on screen. */
+    item(index: number, line: number, count: number): string | undefined {
+      if (!reveal) return undefined;
+      const first = lists.current.get(index) ?? count;
+      lists.current.set(index, first);
+      return line >= first ? "answer-reveal" : undefined;
+    },
+  };
 }
 
 /** Later blocks of one arrival start a little after earlier ones, never more than 240 ms. */

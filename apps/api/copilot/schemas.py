@@ -369,8 +369,8 @@ class CopilotFillEvent(BaseModel):
     items: list[CopilotFillItem]
 
 
-class CopilotProposalEvent(BaseModel):
-    """`event: proposal` — a described, server-signed intent. NOTHING HAS HAPPENED YET.
+class CopilotProposalChange(BaseModel):
+    """One change on a proposal card: a described, server-signed intent. NOTHING HAS HAPPENED YET.
 
     THE FIELDS ARE THE SENTENCE A PERSON APPROVES, and they are separate fields rather than
     one blob of prose because the browser has to be able to render the two halves of the
@@ -428,6 +428,20 @@ class CopilotProposalEvent(BaseModel):
     #: `GET /v1/copilot/plans/{plan_id}` for who, why, when, the estimate and who is left
     #: out, and Confirm with this token approves exactly that plan.
     plan_id: str | None = None
+    #: True when this change is confirmed on a card of its own (it calls or messages someone,
+    #: spends money, needs an emailed code or is a plan) and never beside others.
+    own_card: bool = False
+
+
+class CopilotProposalEvent(CopilotProposalChange):
+    """`event: proposal`: the change to confirm, and any others prepared with it (D-1316).
+
+    With `more` empty this is one change, confirmed at `POST /v1/copilot/confirm`. Otherwise
+    the card lists this one and then `more`, in the order they run, each with its own signed
+    token; the ones the person keeps ticked go to `POST /v1/copilot/confirm-set`. The first
+    change stays at the top level, so a panel loaded before this existed still shows one."""
+
+    more: list[CopilotProposalChange] = Field(default_factory=list)
 
 
 class CopilotCheckFix(BaseModel):
@@ -737,6 +751,45 @@ class CopilotConfirmOut(BaseModel):
     #: Set when the change queued a script draft (`script_draft`): the panel opens its draft
     #: stream under the confirmed card, as it does for `event: draft` during a run.
     draft: CopilotDraftEvent | None = None
+
+
+#: The most changes one confirm may carry: the bound of `Settings.copilot_changes_per_card`.
+MAX_CHANGES_PER_SET: Final = 10
+
+
+class CopilotConfirmSetIn(BaseModel):
+    """`POST /v1/copilot/confirm-set`: the tokens of the changes the person kept ticked, in the
+    order the card listed them. Nothing else, for `CopilotConfirmIn`'s reason."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tokens: Annotated[
+        list[Annotated[str, Field(min_length=1, max_length=MAX_CONFIRM_TOKEN_CHARS)]],
+        Field(min_length=1, max_length=MAX_CHANGES_PER_SET),
+    ]
+
+
+class CopilotSetResult(BaseModel):
+    """What became of one change of a set.
+
+    `done`: made, or already so (`outcome.applied` says which). `failed`: refused, and nothing
+    of it was made. `skipped`: not tried, because an earlier change to the same thing failed.
+    `already`: this very change was confirmed before, by an earlier press."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["done", "failed", "skipped", "already"]
+    #: What happened, in a sentence: the change's own receipt, or why it was not made.
+    detail: str
+    outcome: CopilotConfirmOut | None = None
+
+
+class CopilotConfirmSetOut(BaseModel):
+    """One result per token sent, in the same order."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    results: list[CopilotSetResult]
 
 
 class CopilotDoneEvent(BaseModel):

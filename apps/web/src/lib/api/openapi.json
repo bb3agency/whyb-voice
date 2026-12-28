@@ -24840,6 +24840,46 @@
         "title": "CopilotConfirmOut",
         "type": "object"
       },
+      "CopilotConfirmSetIn": {
+        "additionalProperties": false,
+        "description": "`POST /v1/copilot/confirm-set`: the tokens of the changes the person kept ticked, in the\norder the card listed them. Nothing else, for `CopilotConfirmIn`'s reason.",
+        "properties": {
+          "tokens": {
+            "items": {
+              "maxLength": 65536,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Tokens",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tokens"
+        ],
+        "title": "CopilotConfirmSetIn",
+        "type": "object"
+      },
+      "CopilotConfirmSetOut": {
+        "additionalProperties": false,
+        "description": "One result per token sent, in the same order.",
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/CopilotSetResult"
+            },
+            "title": "Results",
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "title": "CopilotConfirmSetOut",
+        "type": "object"
+      },
       "CopilotConsentIn": {
         "additionalProperties": false,
         "description": "Echoes what the panel showed, so a panel opened before a new version cannot accept\nwords the owner never saw.",
@@ -26360,6 +26400,42 @@
           "realm"
         ],
         "title": "CopilotScreen",
+        "type": "object"
+      },
+      "CopilotSetResult": {
+        "additionalProperties": false,
+        "description": "What became of one change of a set.\n\n`done`: made, or already so (`outcome.applied` says which). `failed`: refused, and nothing\nof it was made. `skipped`: not tried, because an earlier change to the same thing failed.\n`already`: this very change was confirmed before, by an earlier press.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CopilotConfirmOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "done",
+              "failed",
+              "skipped",
+              "already"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "detail"
+        ],
+        "title": "CopilotSetResult",
         "type": "object"
       },
       "CopilotStopOut": {
@@ -122874,7 +122950,7 @@
     },
     "/v1/copilot/ask": {
       "post": {
-        "description": "Answers a question about the screen the caller is on, answers questions about the\naccount's own business by reading it (calls, leads, campaigns, agents, performance \u2014\nread-only, under the caller's own permissions and RLS scope), can fill that screen's\nform fields, and can open another screen of the console. Streams `text/event-stream`:\n\n* `event: run` \u00b7 `data: {\"run_id\": \"...\", \"started_at\": \"...\"}` \u2014 the FIRST frame of every\n  answer. Time the \"Working\" header from `started_at`; `POST /v1/copilot/runs/{run_id}/stop`\n  stops it.\n* `event: thought` \u00b7 `data: {\"delta\": \"...\", \"turn\": 0}` \u2014 a fragment of Pip's one-line plan\n  for the current model turn (the Thinking line). A higher `turn` starts a new line. Never\n  part of the answer, never stored.\n* `event: draft` \u00b7 `data: {\"holder_kind\": \"campaign\"|\"inbound_line\", \"holder_id\": \"...\",\n  \"proposal_id\": \"...\"}` \u2014 this answer started a script draft; open its draft stream.\n* `event: stopped` \u00b7 `data: {\"reason\": \"person\"}` \u2014 the person pressed Stop. The LAST\n  frame: no `done` follows. What was already said stands; drafts this answer started are\n  cancelled.\n* `event: text` \u00b7 `data: {\"delta\": \"...\"}` \u2014 one fragment of the answer.\n* `event: fill` \u00b7 `data: {\"items\": [{\"field_id\": \"...\", \"value\": ...}]}` \u2014 at most one\n  per response. Every item has been re-validated server-side against the `fields` this\n  request declared: a field that is not `writable`, a `select` value outside its own\n  `options`, or a wrong type refuses the WHOLE fill. Write these into local form state,\n  highlight them, and offer one Undo; nothing is saved until the user presses Save.\n* `event: proposal` \u00b7 `data: {\"token\": \"...\", \"tool\": \"...\", \"title\": \"...\",\n  \"summary\": \"...\", \"object_type\": \"...\", \"object_id\": \"...\", \"current\": \"...\",\n  \"proposed\": \"...\", \"cost\": null|\"...\", \"reversal\": \"...\", \"expires_at\": \"...\"}` \u2014 at most\n  one per response, and it is NOT a change. NOTHING HAS HAPPENED. This is a **Tier 2**\n  action: one that reaches a caller or spends money, and therefore needs a person. Show\n  `title`, `summary`, the `current` \u2192 `proposed` pair, `cost` when it is non-null and\n  `reversal` always, and a Confirm button that posts `token` back, unchanged, to\n  `POST /v1/copilot/confirm`. Doing nothing is a valid answer and leaves the world\n  untouched; the token stops working at `expires_at`.\n* `event: action` \u00b7 `data: {\"tool\": \"...\", \"title\": \"...\", \"detail\": \"...\",\n  \"object_type\": \"...\", \"object_id\": \"...\", \"applied\": true, \"reversal\": \"...\",\n  \"where\": \"...\", \"action_id\": \"...\"|null, \"undoable_until\": \"...\"|null}` \u2014 an\n  **immediate** action that **has already happened**: reversible, reaching no caller,\n  spending nothing (D-694). Render it as a RECEIPT, never as an offer. While\n  `undoable_until` is in the future, offer an Undo that posts to\n  `POST /v1/copilot/actions/{action_id}/undo`. `applied: false` means the world was\n  already in that state, and then there is nothing to undo.\n* `event: job` \u00b7 `data: {\"job_id\": \"...\", \"status\": \"queued\", \"goal\": \"...\",\n  \"detail\": \"...\"}` \u2014 the request was handed to a BACKGROUND JOB. Follow it on\n  `GET /v1/copilot/jobs/{job_id}`; anything irreversible it reaches waits on\n  `GET /v1/copilot/approvals`.\n* `event: navigate` \u00b7 `data: {\"tool\": \"open_screen\", \"screen\": \"...\", \"route\": \"...\",\n  \"where\": \"...\", \"detail\": \"...\", \"reversal\": \"...\"}` \u2014 OPEN THIS SCREEN. At most one per\n  response. A **Tier 1** frame: reversible (the back button), reaching no caller, spending\n  nothing, so there is no token and no Confirm button \u2014 render it as a RECEIPT beside the\n  answer, exactly like `action`. It is the one frame on this stream the browser must ACT\n  on, and the only one where the server has decided WHERE but not WHEN.\n  * `route` is a route TEMPLATE carrying a literal `{slug}` (`/c/{slug}/billing`) and is a\n    constant read out of the server's own screen inventory \u2014 never assembled, and never\n    anything the model wrote (the tool it comes from takes a screen NAME). Substitute your\n    own slug, CHECK the result against your own navigation list, and refuse anything that\n    is not in it; then change route with the app's own router. Never a full page load and\n    never an external address.\n  * **ASK BEFORE YOU MOVE IF THE SCREEN BEING LEFT MAY HOLD UNSAVED WORK.** The server\n    knows a form exists; only you know whether it is dirty, and a half-typed campaign\n    discarded by a screen change is work this assistant destroyed without asking. Prefer\n    asking when you cannot tell.\n  * `screen` and `where` are the console's own words for the destination and are what a\n    person is told and a screen reader announces. `route` is never rendered or spoken.\n* `event: chart` \u00b7 `data: {\"chart\": \"...\", \"args\": {\"days\": 30}, \"kind\": \"line\"|\"bar\"|\n  \"stacked_bar\"|\"pie\"|\"number\"|\"table\", \"title\": \"...\", \"unit\": \"...\", \"x\": {...}|null,\n  \"series\": [...], \"columns\": [...], \"rows\": [...], \"total\": null|\"...\", \"counted\": \"...\",\n  \"window_from\": null|\"YYYY-MM-DD\", \"window_to\": ..., \"shown\": null|N, \"of\": null|N,\n  \"open\": null|{\"screen\", \"path\", \"query\"}}` \u2014 a chart or table of the account's own data\n  (D-934). DATA, NEVER MARKUP: draw it with the console's chart components and offer its\n  table. Every value is a decimal string. `chart` and `args` are the query: pin them with\n  `POST /v1/copilot/pins` and the card re-runs under each viewer's permissions.\n* `event: step` \u00b7 `data: {\"id\": \"...\", \"tool\": \"...\", \"status\":\n  \"running\"|\"done\"|\"refused\"|\"failed\", \"args\": \"...\", \"detail\": null|\"...\",\n  \"elapsed_ms\": null|123, \"results\": null|{\"kind\": \"list\", \"items\": [{\"title\": \"...\",\n  \"subtitle\": null|\"...\", \"href\": null|\"/c/{slug}/...\"}], \"total\": N}}` \u2014 one tool call as\n  it happens, two frames per call sharing an `id`: `running` when it starts, then one\n  terminal frame with `elapsed_ms`. A lookup that lists campaigns, agents, sources, calls\n  or leads puts up to eight of its rows in `results` (`href` is a route template: put your\n  own slug in and check it against your own routes). Purely\n  observational \u2014 dropping every one of them loses no outcome \u2014 and safe to render live so\n  a person can see which of their data was read and how long it took.\n* `event: done` \u00b7 `data: {\"disclosure\": null|\"...\", \"metered\": true}` \u2014 `disclosure` is\n  non-null when a substitute model answered and MUST be shown.\n* `event: error` \u00b7 `data: {problem+json}` \u2014 a refusal that happened after the stream\n  opened. Permission, rate-limit and request-validation refusals arrive as ordinary\n  problem+json responses with their real status instead.\n\n`history` is what the browser replays and it still dies with the request \u2014 the server keeps\nno thread. What IS kept is one redacted, capped memory row per answered question\n(`copilot_memories`), which the assistant recalls on later questions from the same person;\nit expires on the account's own `copilot_memory` retention policy and is destroyed by\noffboarding. Free to the account, up to a daily fair-use cap per account (D-694):\npast it the request is refused with `copilot_daily_limit_reached`.\nRequires `copilot:use` \u2014 held by owners and staff.",
+        "description": "Answers a question about the screen the caller is on, answers questions about the\naccount's own business by reading it (calls, leads, campaigns, agents, performance \u2014\nread-only, under the caller's own permissions and RLS scope), can fill that screen's\nform fields, and can open another screen of the console. Streams `text/event-stream`:\n\n* `event: run` \u00b7 `data: {\"run_id\": \"...\", \"started_at\": \"...\"}` \u2014 the FIRST frame of every\n  answer. Time the \"Working\" header from `started_at`; `POST /v1/copilot/runs/{run_id}/stop`\n  stops it.\n* `event: thought` \u00b7 `data: {\"delta\": \"...\", \"turn\": 0}` \u2014 a fragment of Pip's one-line plan\n  for the current model turn (the Thinking line). A higher `turn` starts a new line. Never\n  part of the answer, never stored.\n* `event: draft` \u00b7 `data: {\"holder_kind\": \"campaign\"|\"inbound_line\", \"holder_id\": \"...\",\n  \"proposal_id\": \"...\"}` \u2014 this answer started a script draft; open its draft stream.\n* `event: stopped` \u00b7 `data: {\"reason\": \"person\"}` \u2014 the person pressed Stop. The LAST\n  frame: no `done` follows. What was already said stands; drafts this answer started are\n  cancelled.\n* `event: text` \u00b7 `data: {\"delta\": \"...\"}` \u2014 one fragment of the answer.\n* `event: fill` \u00b7 `data: {\"items\": [{\"field_id\": \"...\", \"value\": ...}]}` \u2014 at most one\n  per response. Every item has been re-validated server-side against the `fields` this\n  request declared: a field that is not `writable`, a `select` value outside its own\n  `options`, or a wrong type refuses the WHOLE fill. Write these into local form state,\n  highlight them, and offer one Undo; nothing is saved until the user presses Save.\n* `event: proposal` \u00b7 `data: {\"token\": \"...\", \"tool\": \"...\", \"title\": \"...\",\n  \"summary\": \"...\", \"object_type\": \"...\", \"object_id\": \"...\", \"current\": \"...\",\n  \"proposed\": \"...\", \"cost\": null|\"...\", \"reversal\": \"...\", \"expires_at\": \"...\"}` \u2014 at most\n  one per response, and it is NOT a change. NOTHING HAS HAPPENED. This is a **Tier 2**\n  action: one that reaches a caller or spends money, and therefore needs a person. Show\n  `title`, `summary`, the `current` \u2192 `proposed` pair, `cost` when it is non-null and\n  `reversal` always, and a Confirm button that posts `token` back, unchanged, to\n  `POST /v1/copilot/confirm`. Doing nothing is a valid answer and leaves the world\n  untouched; the token stops working at `expires_at`. When `more` is not empty, the answer\n  prepared several changes: list this one and those, each with a tick, and post the tokens\n  left ticked to `POST /v1/copilot/confirm-set`.\n* `event: action` \u00b7 `data: {\"tool\": \"...\", \"title\": \"...\", \"detail\": \"...\",\n  \"object_type\": \"...\", \"object_id\": \"...\", \"applied\": true, \"reversal\": \"...\",\n  \"where\": \"...\", \"action_id\": \"...\"|null, \"undoable_until\": \"...\"|null}` \u2014 an\n  **immediate** action that **has already happened**: reversible, reaching no caller,\n  spending nothing (D-694). Render it as a RECEIPT, never as an offer. While\n  `undoable_until` is in the future, offer an Undo that posts to\n  `POST /v1/copilot/actions/{action_id}/undo`. `applied: false` means the world was\n  already in that state, and then there is nothing to undo.\n* `event: job` \u00b7 `data: {\"job_id\": \"...\", \"status\": \"queued\", \"goal\": \"...\",\n  \"detail\": \"...\"}` \u2014 the request was handed to a BACKGROUND JOB. Follow it on\n  `GET /v1/copilot/jobs/{job_id}`; anything irreversible it reaches waits on\n  `GET /v1/copilot/approvals`.\n* `event: navigate` \u00b7 `data: {\"tool\": \"open_screen\", \"screen\": \"...\", \"route\": \"...\",\n  \"where\": \"...\", \"detail\": \"...\", \"reversal\": \"...\"}` \u2014 OPEN THIS SCREEN. At most one per\n  response. A **Tier 1** frame: reversible (the back button), reaching no caller, spending\n  nothing, so there is no token and no Confirm button \u2014 render it as a RECEIPT beside the\n  answer, exactly like `action`. It is the one frame on this stream the browser must ACT\n  on, and the only one where the server has decided WHERE but not WHEN.\n  * `route` is a route TEMPLATE carrying a literal `{slug}` (`/c/{slug}/billing`) and is a\n    constant read out of the server's own screen inventory \u2014 never assembled, and never\n    anything the model wrote (the tool it comes from takes a screen NAME). Substitute your\n    own slug, CHECK the result against your own navigation list, and refuse anything that\n    is not in it; then change route with the app's own router. Never a full page load and\n    never an external address.\n  * **ASK BEFORE YOU MOVE IF THE SCREEN BEING LEFT MAY HOLD UNSAVED WORK.** The server\n    knows a form exists; only you know whether it is dirty, and a half-typed campaign\n    discarded by a screen change is work this assistant destroyed without asking. Prefer\n    asking when you cannot tell.\n  * `screen` and `where` are the console's own words for the destination and are what a\n    person is told and a screen reader announces. `route` is never rendered or spoken.\n* `event: chart` \u00b7 `data: {\"chart\": \"...\", \"args\": {\"days\": 30}, \"kind\": \"line\"|\"bar\"|\n  \"stacked_bar\"|\"pie\"|\"number\"|\"table\", \"title\": \"...\", \"unit\": \"...\", \"x\": {...}|null,\n  \"series\": [...], \"columns\": [...], \"rows\": [...], \"total\": null|\"...\", \"counted\": \"...\",\n  \"window_from\": null|\"YYYY-MM-DD\", \"window_to\": ..., \"shown\": null|N, \"of\": null|N,\n  \"open\": null|{\"screen\", \"path\", \"query\"}}` \u2014 a chart or table of the account's own data\n  (D-934). DATA, NEVER MARKUP: draw it with the console's chart components and offer its\n  table. Every value is a decimal string. `chart` and `args` are the query: pin them with\n  `POST /v1/copilot/pins` and the card re-runs under each viewer's permissions.\n* `event: step` \u00b7 `data: {\"id\": \"...\", \"tool\": \"...\", \"status\":\n  \"running\"|\"done\"|\"refused\"|\"failed\", \"args\": \"...\", \"detail\": null|\"...\",\n  \"elapsed_ms\": null|123, \"results\": null|{\"kind\": \"list\", \"items\": [{\"title\": \"...\",\n  \"subtitle\": null|\"...\", \"href\": null|\"/c/{slug}/...\"}], \"total\": N}}` \u2014 one tool call as\n  it happens, two frames per call sharing an `id`: `running` when it starts, then one\n  terminal frame with `elapsed_ms`. A lookup that lists campaigns, agents, sources, calls\n  or leads puts up to eight of its rows in `results` (`href` is a route template: put your\n  own slug in and check it against your own routes). Purely\n  observational \u2014 dropping every one of them loses no outcome \u2014 and safe to render live so\n  a person can see which of their data was read and how long it took.\n* `event: done` \u00b7 `data: {\"disclosure\": null|\"...\", \"metered\": true}` \u2014 `disclosure` is\n  non-null when a substitute model answered and MUST be shown.\n* `event: error` \u00b7 `data: {problem+json}` \u2014 a refusal that happened after the stream\n  opened. Permission, rate-limit and request-validation refusals arrive as ordinary\n  problem+json responses with their real status instead.\n\n`history` is what the browser replays and it still dies with the request \u2014 the server keeps\nno thread. What IS kept is one redacted, capped memory row per answered question\n(`copilot_memories`), which the assistant recalls on later questions from the same person;\nit expires on the account's own `copilot_memory` retention policy and is destroyed by\noffboarding. Free to the account, up to a daily fair-use cap per account (D-694):\npast it the request is refused with `copilot_daily_limit_reached`.\nRequires `copilot:use` \u2014 held by owners and staff.",
         "operationId": "ask_copilot_v1_copilot_ask_post",
         "requestBody": {
           "content": {
@@ -122977,6 +123053,45 @@
           }
         },
         "summary": "Do the change the assistant proposed \u2014 once, for the person who confirmed it",
+        "tags": [
+          "copilot"
+        ],
+        "x-whyb-permission": "copilot:use"
+      }
+    },
+    "/v1/copilot/confirm-set": {
+      "post": {
+        "description": "Carry out the changes a person left ticked on a card that listed several.\n\nPost the `token` of each, **unchanged** and in the card's order. They run one after another,\neach exactly as `POST /v1/copilot/confirm` runs it: its own check of the person, the account\nand the permission, its own transaction, its own `audit_log` row, its own Undo. One that is\nrefused changes nothing and does not stop the others, except a later change to the same thing,\nwhich is reported as `skipped`.\n\n`200` with one result per token, in the same order. A token works once: pressing again returns\n`already` for a change that was made. A change that calls or messages someone, spends money or\nneeds an emailed code is refused here and has a card of its own.\n\nRequires `copilot:use`, and each tool's own permission on top of it.",
+        "operationId": "confirm_copilot_proposals_v1_copilot_confirm_set_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopilotConfirmSetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopilotConfirmSetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Do the changes the person left ticked, in order, each on its own",
         "tags": [
           "copilot"
         ],

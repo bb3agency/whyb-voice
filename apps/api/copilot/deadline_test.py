@@ -95,11 +95,14 @@ def test_the_total_budget_is_deliberately_longer_than_the_edge_read_timeout() ->
 
 
 def test_the_whole_loop_cannot_outlast_the_total_budget() -> None:
-    """`MAX_TURNS` turns of `STREAM_IDLE_S` silence each is the worst case the httpx
-    timeouts alone permit, and it has to be inside the wall clock `asyncio.timeout`
-    enforces — otherwise the outer bound is decoration and a wedged provider holds the
-    connection for `MAX_TURNS * STREAM_IDLE_S`."""
-    assert service.MAX_TURNS * service.STREAM_IDLE_S <= service.TOTAL_BUDGET_S
+    """One wedged turn ends by its own silence, with time left to say so on the standby. The
+    turns together are bounded by the wall clock (`asyncio.timeout_at`, one instant for the
+    whole question: `loop_test` runs it out), not by the sum of their silences: a turn that
+    thinks may be silent for `THINKING_IDLE_S`, and few turns of a question ever are."""
+    for thinking in (None, "minimal", "low", "medium", "high"):
+        silence = service.turn_silence(thinking)
+        assert silence + service.FALLBACK_RESERVE_S < service.TOTAL_BUDGET_S
+        assert _proxy_read_timeout_s() > silence
 
 
 def test_the_standby_request_fits_inside_the_total_budget() -> None:
@@ -108,19 +111,10 @@ def test_the_standby_request_fits_inside_the_total_budget() -> None:
     assert service.STREAM_IDLE_S < service.STANDBY_ANSWER_S <= service.TOTAL_BUDGET_S
 
 
-def test_the_turn_cap_is_in_the_three_to_six_range_the_design_argues_for() -> None:
-    """Fewer than three and a refused fill can never be corrected; more than six and one
-    click can buy seven paid round trips.
-
-    ⚠ **THE UPPER BOUND WAS FIVE AND WAS RAISED DELIBERATELY WITH THE READ TOOLS.** The
-    shape that did not fit under five is the one those tools exist for: look something up,
-    look something up that depended on the first answer, answer in prose — three turns
-    before a word is written, with a refused fill and its correction still to come. Six is
-    also where the arithmetic above stops giving: `MAX_TURNS * STREAM_IDLE_S <=
-    TOTAL_BUDGET_S` is 90 <= 90 at six and is violated at seven, so the wall clock — the
-    brake that actually bounds a wedged provider — is what caps this, not a taste for round
-    numbers."""
-    assert 3 <= service.MAX_TURNS <= 6
+def test_the_turn_cap_is_in_the_range_the_design_argues_for() -> None:
+    """Fewer than five and a question that looks one thing up after another has no turn left to
+    correct a refused call; more than eight and one click buys nine paid round trips."""
+    assert 5 <= service.MAX_TURNS <= 8
 
 
 def test_every_budget_is_a_positive_number_of_seconds() -> None:

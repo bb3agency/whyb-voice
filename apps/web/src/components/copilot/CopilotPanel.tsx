@@ -61,6 +61,7 @@ import { RunTimeline } from "./RunTimeline";
 import { useLiveRunView } from "./useLiveRunView";
 import { panelFrame, type PanelPlacement } from "./panelFrame";
 import { useSheetFit } from "./useSheetFit";
+import { ANSWER, useSteadyAnswer } from "./useSteadyAnswer";
 import { usePageFit } from "./usePageFit";
 import {
   AttachButton,
@@ -423,6 +424,15 @@ export function CopilotPanel({
    * `scrollHeight`/`clientHeight` are 0 in jsdom, so an untouched test element reads as
    * "at the bottom" and follows — which is what a test that is not about scrolling wants.
    */
+  const placeHeld = useSteadyAnswer(
+    transcript,
+    conversation.streaming !== null && conversation.streaming !== "",
+    conversation.proposal === null &&
+      conversation.actions.length === 0 &&
+      conversation.charts.length === 0 &&
+      !conversation.steps.some((step) => step.diagnosis),
+    reduced === true,
+  );
   const [unseen, setUnseen] = useState(0);
   const fromElsewhere = conversation.turns.filter((turn) => turn.fresh === "elsewhere").length;
   const counted = useRef(fromElsewhere);
@@ -432,12 +442,12 @@ export function CopilotPanel({
     const el = transcript.current;
     if (el === null) return;
     if (stick.current) {
-      el.scrollTop = el.scrollHeight;
+      if (!placeHeld.current) el.scrollTop = el.scrollHeight;
       return;
     }
     // Scrolled up: count what arrived below instead of moving the reader (D-782).
     if (grew > 0) setUnseen((count) => count + grew);
-  }, [conversation.turns, conversation.streaming, conversation.answeringElsewhere, fromElsewhere]);
+  }, [conversation.turns, conversation.streaming, conversation.answeringElsewhere, fromElsewhere, placeHeld]);
 
   const surface = holder.read();
   const batch = conversation.batch;
@@ -790,7 +800,7 @@ export function CopilotPanel({
               conversation.streaming !== "" && (
                 // Through the SAME renderer as a finished answer, so a list does not
                 // arrive as asterisks and then reflow into bullets when the stream ends.
-                <PipTurn>
+                <PipTurn answer="live">
                   <AnswerText text={conversation.streaming} reveal />
                 </PipTurn>
               )
@@ -1260,9 +1270,9 @@ function enterFrom(placement: PanelPlacement, reduced: boolean) {
 
 /** One of Pip's answers, with Pip's face beside it. The face is decorative: the panel is
  *  titled Pip, and a screen reader hears the answer without a name read before every turn. */
-function PipTurn({ children }: { children: ReactNode }) {
+function PipTurn({ children, answer }: { children: ReactNode; answer?: "live" | "latest" }) {
   return (
-    <div className="group/turn flex items-start gap-2">
+    <div {...{ [ANSWER]: answer }} className="group/turn flex items-start gap-2">
       <PipMark size={20} className="mt-px shrink-0" />
       <div className="min-w-0 flex-1">{children}</div>
     </div>
@@ -1295,7 +1305,7 @@ const AnswerTurn = memo(function AnswerTurn({
   realm: "client" | "admin";
 }) {
   return (
-    <PipTurn>
+    <PipTurn answer={latest ? "latest" : undefined}>
       {instead === null ? (
         <AnswerText
           text={turn.content}

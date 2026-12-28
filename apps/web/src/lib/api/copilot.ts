@@ -223,6 +223,35 @@ export function useConfirmProposal(
   });
 }
 
+export const COPILOT_CONFIRM_SET_PATH = "/v1/copilot/confirm-set";
+
+export type CopilotSetResult = Schemas["CopilotSetResult"];
+
+/**
+ * The ticked changes of one card, made together (D-1316): one request, the tokens in the card's
+ * order, and one result for each. A failed change is a result and not an error, so this rejects
+ * only when nothing was tried or nobody knows; sending it again is safe, because a token is
+ * taken once and a spent one comes back as `already`.
+ */
+export function useConfirmChanges(session: Session) {
+  const client = useQueryClient();
+  return useMutation<CopilotSetResult[], unknown, string[]>({
+    mutationFn: async (tokens) => {
+      const body = { tokens } satisfies Schemas["CopilotConfirmSetIn"];
+      const out = await apiRequest<Schemas["CopilotConfirmSetOut"]>(session, COPILOT_CONFIRM_SET_PATH, {
+        method: "POST",
+        body,
+      });
+      return out.results;
+    },
+    onSuccess: (results) => {
+      for (const { outcome } of results) {
+        if (outcome?.applied) refreshAfterConfirm(client, session.orgSlug, outcome.tool);
+      }
+    },
+  });
+}
+
 /** The admin realm's confirm door (D-694): admin actions, with the button's step-up. */
 export const ADMIN_COPILOT_CONFIRM_PATH = "/v1/admin/copilot/confirm";
 

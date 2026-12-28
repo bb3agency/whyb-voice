@@ -22,14 +22,18 @@ paid model has to be one a reader can predict:
     planning  ⇐  the question is a background job, OR
                  it is at least `LONG_QUESTION_CHARS` long, OR
                  it lists two or more numbered steps, OR
-                 it contains a MULTI-STEP or ROUTINE marker (`PLANNING_MARKERS`)
+                 it contains a MULTI-STEP or ROUTINE marker (`planning_markers.json`)
     fast      ⇐  everything else
+    hard      ⇐  never from the question alone: `brain.py` hands a question over once the
+                 smaller model has shown it cannot finish it (D-1316)
 
-The markers are English (and Tenglish) words, kept in `planning_markers.json`. A Telugu- or
-Hindi-script request reaches the planning tier through length or numbered steps, and
-otherwise runs on the fast tier — which
-still has every tool and the same turn budget, so the cost of a miss is a weaker plan, not
-a refusal.
+The markers cover English, Telugu and Hindi, the last two in their own scripts and in Latin
+letters, so a request is routed alike in each.
+
+THINKING (D-1316). Google's default on both small models is `minimal`
+(aistudio.google.com/docs/thinking, read 28 Dec 2026), so a level is always sent
+(`tier_thinking`), chosen in the console per tier. `chat.thinking_wire` raises a level the
+model would refuse.
 """
 
 from __future__ import annotations
@@ -37,24 +41,18 @@ from __future__ import annotations
 import re
 from typing import Final, Literal
 
+from whyb_shared.engine import ThinkingLevel
+
 from apps.api.agents.assist_leg import google_leg_for
 from apps.api.copilot import word_lists
 from apps.api.core.settings import get_settings
 from apps.workers.extraction import TenantModelLeg
 
-ModelTier = Literal["fast", "planning"]
+ModelTier = Literal["fast", "planning", "hard"]
 
 #: A question this long is a brief, not a lookup.
 LONG_QUESTION_CHARS: Final = 400
 
-#: Words that mean "do several things" or "do this on a schedule", from
-#: `whyb_shared/planning_markers.json` (`word_lists.planning_markers`).
-PLANNING_MARKERS: Final[tuple[str, ...]] = word_lists.planning_markers()
-
-_MARKER_RE: Final = re.compile(
-    r"\b(?:" + "|".join(re.escape(marker) for marker in PLANNING_MARKERS) + r")\b",
-    re.IGNORECASE,
-)
 _NUMBERED_STEP_RE: Final = re.compile(r"(?m)^\s*\d{1,2}[.)]\s+\S")
 
 
@@ -64,7 +62,7 @@ def route_tier(question: str, *, background: bool = False) -> ModelTier:
         return "planning"
     if len(_NUMBERED_STEP_RE.findall(question)) >= 2:
         return "planning"
-    if _MARKER_RE.search(question):
+    if word_lists.planning_markers().found_in(question):
         return "planning"
     return "fast"
 
@@ -72,7 +70,21 @@ def route_tier(question: str, *, background: bool = False) -> ModelTier:
 def tier_model(tier: ModelTier) -> str:
     """The console setting for this tier."""
     settings = get_settings()
-    return settings.copilot_planning_model if tier == "planning" else settings.copilot_fast_model
+    return {
+        "fast": settings.copilot_fast_model,
+        "planning": settings.copilot_planning_model,
+        "hard": settings.copilot_hard_model,
+    }[tier]
+
+
+def tier_thinking(tier: ModelTier, *, background: bool = False) -> ThinkingLevel:
+    """How hard this tier's model is asked to think. A background job has nobody waiting."""
+    settings = get_settings()
+    if tier == "hard":
+        return settings.copilot_hard_thinking
+    if background:
+        return settings.copilot_background_thinking
+    return settings.copilot_fast_thinking if tier == "fast" else settings.copilot_planning_thinking
 
 
 def tier_leg(tier: ModelTier) -> TenantModelLeg:
@@ -83,9 +95,9 @@ def tier_leg(tier: ModelTier) -> TenantModelLeg:
 
 __all__ = [
     "LONG_QUESTION_CHARS",
-    "PLANNING_MARKERS",
     "ModelTier",
     "route_tier",
     "tier_leg",
     "tier_model",
+    "tier_thinking",
 ]

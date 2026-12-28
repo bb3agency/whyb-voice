@@ -42,7 +42,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Final, Literal
 
-from whyb_shared.engine import keeps_default_temperature
+from whyb_shared.engine import ThinkingLevel, keeps_default_temperature
 
 from apps.api.core.logging import get_logger
 from apps.workers.chat import ReasoningEffort
@@ -147,6 +147,17 @@ STANDBY_THINKING: Final[ReasoningEffort] = "off"
 THINKING_HEADROOM_TOKENS: Final = 1_024
 
 
+#: Room for thinking above an answer's own ceiling, by level, for a person's question to Pip.
+#: `medium` and `high` are the budgets Google maps those levels to on 2.5
+#: (aistudio.google.com/docs/openai, read 28 Dec 2026). `low` is given four times its own
+#: 1,024, because Gemini 3 publishes no bound for a level, thinking draws on the same ceiling
+#: as the words, and a turn that spends all of it on thinking answers nothing. A ceiling is
+#: paid for only as far as it is used.
+THINKING_ROOM_TOKENS: Final[Mapping[ThinkingLevel, int]] = MappingProxyType(
+    {"minimal": 1_024, "low": 4_096, "medium": 8_192, "high": 24_576}
+)
+
+
 def task_settings(task: str) -> TaskSettings:
     """`task`'s settings. An unknown name raises: a task with no stated settings must not
     run on a default nobody chose."""
@@ -217,6 +228,7 @@ __all__ = [
     "STANDBY_THINKING",
     "TASKS",
     "THINKING_HEADROOM_TOKENS",
+    "THINKING_ROOM_TOKENS",
     "GenerationRecord",
     "OutputFormat",
     "TaskSettings",

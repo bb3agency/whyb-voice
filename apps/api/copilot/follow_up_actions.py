@@ -654,6 +654,7 @@ async def _execute_publish(
 FOLLOW_UP_PUBLISH: Final = ActionTool(
     name="follow_up_publish",
     tier="confirm",
+    own_card=True,
     undo=None,
     permission=_PERMISSION,
     object_type="follow_up",
@@ -804,6 +805,7 @@ async def _execute_resume(
 FOLLOW_UP_RESUME: Final = ActionTool(
     name="follow_up_resume",
     tier="confirm",
+    own_card=True,
     undo=_STATUS_UNDO,
     permission=_PERMISSION,
     object_type="follow_up",
