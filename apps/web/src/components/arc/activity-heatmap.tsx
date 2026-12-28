@@ -39,8 +39,9 @@ export type ActivityHeatmapProps = ChartStateProps & {
   unit?: string;
   fewerLabel?: string;
   moreLabel?: string;
-  /** The readout's figure in words, for a grid of something other than a count: "41.2%". */
-  format?: (value: number) => string;
+  /** The readout for one square in words, for a grid of something other than a count: "41.2%", or
+   *  "-" where there was nothing to measure. */
+  read?: (weekday: number, hour: number) => string;
   /** Rows to stand behind "Show as table" instead of the marks' own: figures the marks leave out. */
   table?: ChartTable;
   className?: string;
@@ -59,7 +60,7 @@ export function ActivityHeatmap({
   unit = "calls",
   fewerLabel = "Fewer",
   moreLabel = "More",
-  format,
+  read,
   table,
   className,
   ...state
@@ -126,7 +127,7 @@ export function ActivityHeatmap({
               {weekdays[hover.d] ?? DAYS[hover.d]} {hourWords(hover.h)}
             </span>
             {" · "}
-            {format ? format(grid[hover.d][hover.h]) : `${formatCount(grid[hover.d][hover.h])} ${unit}`}
+            {read ? read(hover.d, hover.h) : `${formatCount(grid[hover.d][hover.h])} ${unit}`}
           </ChartTooltip>
         ) : null}
         <div className="mt-3 flex items-center justify-end gap-1.5 text-[0.75rem] text-ink-faint">

@@ -71,6 +71,13 @@ export function countedWords(spec: Pick<ChartSpec, "chart" | "counted">): { lead
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hourWords(hour));
 
+/** One square of a weekday-by-hour spec in words; "-" where there was nothing to work a rate out from. */
+export function heatWords(spec: ChartSpec, weekday: number, hour: number): string {
+  const day = (spec.series ?? []).find((s) => s.key === `d${weekday + 1}`);
+  const at = (spec.x?.labels ?? []).indexOf(HOURS[hour] ?? "");
+  return displayValue(spec, day?.values[at] ?? (spec.unit === "count" ? "0" : ""));
+}
+
 /** The cells of a weekday-by-hour spec: a row per series, keyed `d1` for Monday to `d7`. */
 export function heatCells(spec: ChartSpec): HeatmapCell[] {
   const hours = (spec.x?.labels ?? []).map((label) => HOURS.indexOf(label));
@@ -89,7 +96,8 @@ export function specCsv(spec: ChartSpec): string {
   let rows: string[][];
   if (spec.kind === "table" || (spec.rows?.length ?? 0) > 0) {
     columns = spec.columns.map((c) => c.label);
-    rows = spec.rows;
+    // An empty cell is how a spreadsheet says "none", and leaves a column of figures one.
+    rows = spec.chart === DATA_CHART ? spec.rows.map((row) => row.map((c) => (c === "-" ? "" : c))) : spec.rows;
   } else if (!spec.x) {
     columns = spec.series.map((s) => s.label);
     rows = [spec.series.map((s) => s.values[0] ?? "0")];

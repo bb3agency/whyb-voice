@@ -33,7 +33,8 @@ export function saveCsv(csv: string, basename: string): void {
 /** One CSV cell. A value a spreadsheet would run as a formula is prefixed with `'`, as the
  *  server's exports do (`core/spreadsheet_safety.py`), and quoting follows RFC 4180. */
 export function csvCell(value: string): string {
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  // A plain negative number runs as nothing but itself, and with the mark it would not sum.
+  const safe = /^[=+\-@\t\r]/.test(value) && !/^-\d+(\.\d+)?$/.test(value) ? `'${value}` : value;
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 

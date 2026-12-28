@@ -7,12 +7,14 @@ import { LineChart } from "@/components/arc/line-chart";
 import { ExpandableText } from "@/components/arc/expandable-text";
 import { ScrollRegion, StatTile } from "@/components/ui";
 import {
+  DATA_CHART,
   axisLabel,
   countedWords,
   cutNote,
   displayValue,
   fullTable,
   heatCells,
+  heatWords,
   plotValue,
   tableFigure,
   type ChartSpec,
@@ -87,7 +89,7 @@ function Drawn({ spec, hideTitle, counted }: { spec: ChartSpec; hideTitle: boole
                         <Cell
                           key={c}
                           scope={c === 0 ? "row" : undefined}
-                          className={`py-1.5 pr-3 font-normal text-ink [overflow-wrap:anywhere] ${spec.columns[c]?.numeric ? "text-right tabular-nums" : "text-left"}`}
+                          className={`py-1.5 pr-3 font-normal text-ink [overflow-wrap:anywhere] ${spec.columns[c]?.numeric ? "whitespace-nowrap text-right tabular-nums" : "text-left"}`}
                         >
                           {spec.columns[c]?.numeric ? tableFigure(cell) : cell}
                         </Cell>
@@ -117,7 +119,7 @@ function Drawn({ spec, hideTitle, counted }: { spec: ChartSpec; hideTitle: boole
         cells={heatCells(spec)}
         fewerLabel={counts ? "Fewer" : "Lower"}
         moreLabel={counts ? "More" : "Higher"}
-        format={format}
+        read={(weekday, hour) => heatWords(spec, weekday, hour)}
         table={table}
         empty={empty}
       />
@@ -179,7 +181,7 @@ function Drawn({ spec, hideTitle, counted }: { spec: ChartSpec; hideTitle: boole
       }))}
       stacked={spec.kind === "stacked_bar"}
       orientation={x?.bucket === "category" ? "horizontal" : "vertical"}
-      showValues={x?.bucket === "category" && spec.series.length === 1}
+      showValues={x?.bucket === "category" && spec.series.length <= (spec.chart === DATA_CHART ? 2 : 1)}
       formatTick={format}
       table={table}
       height={180}

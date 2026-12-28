@@ -361,7 +361,9 @@ async def test_two_campaigns_by_hour_with_the_difference_worked_out(shop: Accoun
         f"Difference ({first.label} less {second.label})",
         "All",
     ]
-    for member, row in zip(found.members[0], table.rows, strict=False):
+    rang = [m for m in found.members[0] if found.cell("answer_rate", m.key).whole]
+    assert [row[0].text for row in table.rows] == [*(m.label for m in rang), "All"]
+    for member, row in zip(rang, table.rows, strict=False):
         a, b = (found.cell("answer_rate", member.key, g.key).value for g in (first, second))
         assert row[3].bare == ("-" if a is None or b is None else format(a - b, "f"))
     async with tenant_session(shop.id) as session:
@@ -541,10 +543,13 @@ async def test_every_figure_the_model_is_given_may_be_quoted(shop: Account) -> N
 async def test_a_rate_over_a_few_calls_is_marked(
     shop: Account, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    query = {"measures": ["answer_rate"], "by": ["day"], "dates": "last_7_days"}
-    assert "Too few to judge by: " in await _tool(shop, **query)
+    query = {"measures": ["answer_rate"], "by": ["direction", "agent"], "dates": "last_7_days"}
+    said = await _tool(shop, **query)
+    assert "oo few to judge by" in said and " few" in said
+    many = await _tool(shop, measures=["answer_rate"], by=["weekday", "hour"])
+    assert "of these rest on fewer than 20, too few to judge by." in many
     monkeypatch.setattr(get_settings(), "pip_data_small_sample", 1)
-    assert "Too few" not in await _tool(shop, **query)
+    assert "oo few to judge by" not in await _tool(shop, **query)
 
 
 async def test_nothing_counted_says_which_days(shop: Account) -> None:
@@ -617,6 +622,8 @@ async def test_the_chart_follows_the_question(shop: Account) -> None:
 
     line = await spec(measures=["calls", "answered"], by=["week"])
     assert (line.kind, len(line.series), line.x and line.x.bucket) == ("line", 2, "week")
+    # The first week is cut by the days asked for, and says the day it was cut at.
+    assert line.x is not None and line.x.labels[0] == str(line.window_from)
     pair = await spec(measures=["answer_rate"], by=["hour", "campaign"])
     assert (pair.kind, pair.unit, len(pair.series)) == ("bar", "percent", 2)
     bar = await spec(measures=["leads"], by=["campaign"])

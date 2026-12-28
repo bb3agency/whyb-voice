@@ -43,11 +43,12 @@ from apps.api.copilot.chart_spec import (
 )
 from apps.api.copilot.pin_models import MAX_PIN_TITLE
 from apps.api.core.owner_text import group_indian
+from apps.api.core.settings import get_settings
 
 #: The most lines a grouped chart tells apart by colour, and the most named rows it draws.
 _MAX_SERIES: Final = 4
 _MAX_BARS: Final = 12
-#: How many thin groups the note under a chart names.
+#: The most thin groups the note under a chart names; past it they are counted.
 _FEW_NAMED: Final = 6
 
 _CHART_UNIT: Final[dict[Unit, ChartUnit]] = {
@@ -236,11 +237,13 @@ def _with_any(answer: Answer, at: int) -> list[Member]:
 
     def any_at(key: str) -> bool:
         where: GroupKey = (key, None) if at == 0 else (None, key)
-        return any(
-            found.get((where, m), _NONE).value
+        cells = [
+            found.get((where, m), _NONE)
             for found in (answer.cells, answer.before)
             for m in answer.asked.measures
-        )
+        ]
+        # A rate of nought over some calls is a finding; one over no calls is not.
+        return any(cell.value or (cell.value is not None and cell.whole) for cell in cells)
 
     return [member for member in answer.members[at] if any_at(member.key)]
 
@@ -364,8 +367,12 @@ def counted(answer: Answer) -> str:
         out.append(f"Only {'; '.join(answer.scope.words)}.")
     few = _few(answer)
     if few:
-        more = "" if len(few) <= _FEW_NAMED else f" and {len(few) - _FEW_NAMED} more"
-        out.append(f"Too few to judge by: {', '.join(few[:_FEW_NAMED])}{more}.")
+        out.append(
+            f"Too few to judge by: {', '.join(few)}."
+            if len(few) <= _FEW_NAMED
+            else f"{len(few)} of these rest on fewer than "
+            f"{get_settings().pip_data_small_sample}, too few to judge by."
+        )
     sources = {s for m in answer.asked.measures for s in MEASURE_DEFS[m].sources}
     if sources & {"calls", "leads", "callbacks"}:
         out.append("Your own test calls are left out.")
@@ -427,7 +434,7 @@ def _bare(cell: Cell) -> str:
 def _axis(answer: Answer, at: int, shown: Sequence[Member]) -> ChartAxis:
     dim = answer.dims[at]
     bucket: ChartBucket = _BUCKET.get(dim, "category")
-    labels = [_first_day(dim, m) if dim in CALENDAR else m.label for m in shown]
+    labels = [_first_day(answer, dim, m) if dim in CALENDAR else m.label for m in shown]
     return ChartAxis(
         label=_dimension(answer, at).removesuffix(" from"), bucket=bucket, labels=labels
     )
@@ -442,8 +449,10 @@ _BUCKET: Final[dict[Dimension, ChartBucket]] = {
 }
 
 
-def _first_day(dim: Dimension, member: Member) -> str:
-    return f"{member.key}-01" if dim == "month" else member.key
+def _first_day(answer: Answer, dim: Dimension, member: Member) -> str:
+    """The first day of a bucket that was asked about: a week cut by the start says that start."""
+    first = f"{member.key}-01" if dim == "month" else member.key
+    return max(first, answer.window.start.isoformat())
 
 
 class _Drawing(NamedTuple):
