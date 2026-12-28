@@ -21,8 +21,8 @@
  * opening (`ConsoleOpening`), not a page of its own. `replace`, never `push`: leaving it in the history means Back from the dashboard
  * lands here and immediately bounces forward again — a Back button that does nothing.
  *
- * `?open=billing` goes on to the billing page: a WhatsApp button has one fixed address for
- * everybody, so it cannot name the business.
+ * `?open=billing` and `?open=campaigns` go on to that page: a WhatsApp button has one fixed address
+ * for everybody, so it cannot name the business.
  *
  * WHAT IT DOES NOT DO IS INVENT AN ACCOUNT. A person who belongs to more than one gets
  * `org_required` from `/v1/me`; this then lists their accounts
@@ -111,7 +111,11 @@ function useOnward(): (path: string) => void {
  */
 const SIDE_READ_MS = 4_000;
 
-const wantsBilling = () => new URLSearchParams(window.location.search).get("open") === "billing";
+/** The page a WhatsApp button asked for, as the end of an account's address; "" for its dashboard. */
+const asked = () => {
+  const open = new URLSearchParams(window.location.search).get("open");
+  return open === "billing" || open === "campaigns" ? `/${open}` : "";
+};
 
 function Resolve() {
   // `useUnscopedMe` (lib/api/hooks.ts) — the same read `/auth/account` makes, from the
@@ -153,7 +157,7 @@ function Resolve() {
   // `replace`, never `push`: see the module docstring — this junction must not sit in the history.
   useEffect(() => {
     if (slug) rememberPlace("dashboard");
-    if (slug && wantsBilling()) onward(`/c/${slug}/billing`);
+    if (slug && asked()) onward(`/c/${slug}${asked()}`);
     else if (slug && decided) onward(due ? `/c/${slug}/agents/first` : goLiveDue ? `/c/${slug}/go-live` : `/c/${slug}`);
   }, [slug, decided, due, goLiveDue, onward]);
 
@@ -218,7 +222,7 @@ function ChooseAccount() {
         {accounts.data.accounts.map((account) => (
           <li key={account.slug}>
             <a
-              href={`/c/${account.slug}${wantsBilling() ? "/billing" : ""}`}
+              href={`/c/${account.slug}${asked()}`}
               className="-mx-3 flex items-center justify-between gap-3 rounded-md px-3 py-3 text-ink hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >
               <span className="flex min-w-0 items-center gap-3">

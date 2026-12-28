@@ -12,6 +12,7 @@ export function alertPreferencesFixture(over: Partial<AlertPreferences> = {}): A
   return {
     kinds: [
       row("hot_lead", "A call flagged for you", { bell: "on", computer: "on", phone: "on", email: "on", whatsapp: "on" }),
+      row("campaign_first_round", "Everyone on a campaign was called once", { bell: "on", computer: "none", phone: "none", email: "on", whatsapp: "on" }),
       row("campaign_finished", "A campaign finished", { bell: "on", computer: "none", phone: "none", email: "on", whatsapp: "none" }),
       row(
         "credit_low",

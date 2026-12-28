@@ -598,6 +598,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "whatsapp_template_admin_code": AppliesRule(LIVE),
     "whatsapp_template_client_paid": AppliesRule(LIVE),
     "whatsapp_template_payment_received": AppliesRule(LIVE),
+    "whatsapp_template_campaign_round": AppliesRule(LIVE),
     "whatsapp_cloud_account_id": AppliesRule(LIVE),
     "whatsapp_template_line_restored": AppliesRule(LIVE),
     "healer_enabled": AppliesRule(LIVE),

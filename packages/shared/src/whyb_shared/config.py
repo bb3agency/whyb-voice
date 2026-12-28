@@ -1955,6 +1955,8 @@ class Settings(BaseSettings):
     whatsapp_template_payment_received: str = Field(
         default="whyb_payment_received_v1", max_length=128
     )
+    # Everyone on a client's campaign has been called once (D-1315). Same file, same rule.
+    whatsapp_template_campaign_round: str = Field(default="whyb_campaign_round_v1", max_length=128)
 
     # ---- Auto-healer (D-701) --------------------------------------------------------
     # The global kill switch. Off stops every automatic repair, every line hold and every
@@ -2442,8 +2444,8 @@ class Settings(BaseSettings):
     campaign_whatsapp_follow_up_wait_minutes: int = Field(default=10, ge=0, le=1440)
     #: The most calls one campaign may ask to have at once (its slider).
     campaign_max_concurrency: int = Field(default=10, ge=1, le=CAMPAIGN_CONCURRENCY_CEILING)
-    #: The most tries a campaign may make per person (D-773).
-    campaign_max_retry_attempts: int = Field(default=5, ge=1, le=CAMPAIGN_RETRY_ATTEMPTS_CEILING)
+    #: The most tries a campaign may make per person: three (founder, 28 Dec 2026, D-1315).
+    campaign_max_retry_attempts: int = Field(default=3, ge=1, le=CAMPAIGN_RETRY_ATTEMPTS_CEILING)
     #: The longest gap a campaign may leave between two tries, in minutes. The gaps offered
     #: are `campaigns/service.RETRY_GAP_MENU` up to this.
     campaign_retry_gap_max_minutes: int = Field(

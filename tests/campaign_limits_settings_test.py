@@ -29,7 +29,7 @@ KEYS = (
 def test_the_defaults_are_the_limits_campaigns_had() -> None:
     settings = get_settings()
     assert settings.campaign_max_concurrency == 10
-    assert settings.campaign_max_retry_attempts == 5
+    assert settings.campaign_max_retry_attempts == 3
     assert campaigns.retry_gap_choices() == (15, 30, 60, 120, 240, 1440)
     for key in KEYS:
         assert applies_rule(key).applies == LIVE
@@ -86,7 +86,7 @@ async def test_the_limits_route_and_a_raised_pace_saves(monkeypatch: pytest.Monk
         assert limits.status_code == 200, limits.text
         assert limits.json() == {
             "max_concurrency": 10,
-            "max_retry_attempts": 5,
+            "max_retry_attempts": 3,
             "retry_gap_choices": [15, 30, 60, 120, 240, 1440],
         }
         refused = await client.patch(

@@ -144,12 +144,12 @@ async def test_edit_changes_a_draft_and_its_retry_policy_and_undo_puts_them_back
 async def test_edit_keeps_the_chosen_gaps_when_only_the_tries_change() -> None:
     tenant_id, _slug, token = await _make_tenant()
     campaign_id = await _make_campaign(tenant_id, status="draft")
-    await _run(tenant_id, token, "campaign_edit", {"campaign_id": str(campaign_id), "tries": 4})
+    await _run(tenant_id, token, "campaign_edit", {"campaign_id": str(campaign_id), "tries": 2})
     policy = (
         await _row(tenant_id, "SELECT retry_policy FROM campaigns WHERE id = :i", i=campaign_id)
     )[0]
-    assert policy["max_attempts"] == 4
-    assert len(policy["backoff_minutes"]) == 3
+    assert policy["max_attempts"] == 2
+    assert len(policy["backoff_minutes"]) == 1
 
 
 async def test_edit_undo_refuses_after_a_later_change_and_edit_refuses_a_launched_one() -> None:

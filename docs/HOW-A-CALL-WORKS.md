@@ -73,7 +73,10 @@ and again within about a second each time a call ends.
    mailbox is hung up on), then her first line with the name filled in. A call back also says
    why it rings (they asked, we missed them, our last call broke off) and she is told what was said on
    that call. A call we place never opens with "how can I help you".
-5. **Afterwards:** busy or no answer is tried again after 30 minutes, then 2 hours, at another time of day, 3
+5. **Everyone once first:** nobody is tried a second time while somebody has not been called. When
+   everyone has been, the owner gets a summary by email, WhatsApp and on the bell: calls made, who
+   answered, who is interested, call-backs booked, how many are called again. The campaign goes on.
+6. **Afterwards:** busy or no answer is tried again after 30 minutes, then 2 hours, at another time of day, 3
    tries in all unless changed. "Don't call me again" puts them on the do-not-call list at once.
 
 The campaign's page says how many calls at once it can have now and why, and when it should end, as a

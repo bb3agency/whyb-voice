@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { campaignRun, runSentence } from "@/app/c/[slug]/campaigns/campaignProgress";
+import { campaignRun, firstRoundLine, runSentence } from "@/app/c/[slug]/campaigns/campaignProgress";
 import type { Me } from "@/lib/api/client";
 
 import {
@@ -57,6 +57,25 @@ describe("where a campaign is in its run", () => {
     );
     expect(run.steps[run.current].id).toBe("retry");
     expect(run.called).toBe(100);
+  });
+
+  it("says when everyone had been called once, and who is still to be tried", () => {
+    const progress = progressFixture({
+      ...LAUNCHED,
+      first_round_at: "2026-10-14T12:45:00Z",
+      contacts: { pending: 8, connected: 80, failed: 12 },
+      total: 100,
+      retries_waiting: 8,
+    });
+    const run = campaignRun(progress);
+    expect(run.steps.find((s) => s.id === "first")?.meta).toMatch(/^Everyone called by 14 Oct/);
+    expect(firstRoundLine(progress, run)).toMatch(/^Everyone was called once by 14 Oct.* 8 people to call again, up to 3 calls each\.$/);
+    // Nothing is left to call, or people were added since: the line would be untrue.
+    const over = { ...progress, status: "completed" as const };
+    expect(firstRoundLine(over, campaignRun(over))).toBeUndefined();
+    const added = { ...progress, contacts: { ...progress.contacts, pending: 20 }, total: 112 };
+    expect(firstRoundLine(added, campaignRun(added))).toBeUndefined();
+    expect(campaignRun(added).steps.find((s) => s.id === "first")?.meta).toBe("100 of 112");
   });
 
   it("keeps the people it tried as called once it is stopped", () => {

@@ -6531,7 +6531,7 @@
             "items": {
               "type": "string"
             },
-            "maxItems": 70,
+            "maxItems": 75,
             "title": "Off",
             "type": "array"
           },
@@ -61617,6 +61617,18 @@
           "finish": {
             "$ref": "#/components/schemas/CampaignFinishOut"
           },
+          "first_round_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Round At"
+          },
           "goal": {
             "anyOf": [
               {
@@ -89452,7 +89464,8 @@
               "service_fine",
               "admin_code",
               "client_paid",
-              "payment_received"
+              "payment_received",
+              "campaign_round"
             ],
             "title": "Key",
             "type": "string"

@@ -63,14 +63,14 @@ describe("the console junction for a person in more than one account", () => {
 });
 
 describe("the console junction from the button in a WhatsApp message", () => {
-  it("goes on to the billing page of the business that is chosen", async () => {
-    window.history.replaceState(null, "", "/c?open=billing");
+  it.each(["billing", "campaigns"])("goes on to the %s page of the business that is chosen", async (page) => {
+    window.history.replaceState(null, "", `/c?open=${page}`);
     try {
       await renderClientPage(<ClientConsoleJunction />, {
         "/v1/me": problem(400, { type: "https://whybvoice.com/problems/org_required", title: "Account not specified" }),
         "/v1/auth/client/accounts": { accounts: [{ slug: "rytu-khata", name: "Rytu Khata", role: "owner" }], more: false },
       });
-      expect((await screen.findByRole("link", { name: /Rytu Khata/ })).getAttribute("href")).toBe("/c/rytu-khata/billing");
+      expect((await screen.findByRole("link", { name: /Rytu Khata/ })).getAttribute("href")).toBe(`/c/rytu-khata/${page}`);
     } finally {
       window.history.replaceState(null, "", "/");
     }

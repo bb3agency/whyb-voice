@@ -77,7 +77,12 @@ from apps.api.crm.stage_labels import stage_labels
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import admin_session, tenant_session
-from apps.api.notifications import campaign_finished, campaign_not_started, preferences
+from apps.api.notifications import (
+    campaign_finished,
+    campaign_not_started,
+    campaign_round,
+    preferences,
+)
 from apps.api.team_alerts import service as team_alerts
 from apps.api.team_alerts.departed import account_alert_address
 from apps.api.tenancy.caller_words import CallerWords, caller_words_for
@@ -647,7 +652,7 @@ def compose_digest(titles: list[tuple[str, str]], *, held: int, folded: int, slu
     )
 
 
-async def _send_to_each(email: Email, recipients: list[str]) -> int:
+async def send_to_each(email: Email, recipients: list[str]) -> int:
     """How many of `recipients` the mail server accepted it for."""
     return sum([await _send_email(address, email) for address in recipients])
 
@@ -681,6 +686,13 @@ async def release_one(tenant_id: UUID, *, now: datetime) -> str:
                     call_id=UUID(str(ref["call_id"])),
                     triggers=[str(t) for t in ref.get("triggers") or []],
                 )
+            elif ref.get("campaign_id") and ref.get("at"):
+                await campaign_round.queue_whatsapp(
+                    session,
+                    tenant_id=tenant_id,
+                    campaign_id=UUID(str(ref["campaign_id"])),
+                    at=datetime.fromisoformat(str(ref["at"])),
+                )
             released.append(UUID(str(row[0])))
         emails = [r for r in rows if r[2] == "email"]
         if emails:
@@ -702,7 +714,7 @@ async def release_one(tenant_id: UUID, *, now: datetime) -> str:
             )
             if not recipients:
                 log.warning("held_alerts_no_recipient", extra={"tenant_id": str(tenant_id)})
-            elif await _send_to_each(digest, recipients):
+            elif await send_to_each(digest, recipients):
                 released += [UUID(str(r[0])) for r in emails]
             else:
                 # Kept waiting: the next tick tries again. Ids only (hard rule 6).
@@ -806,7 +818,7 @@ async def notify_campaign_finished(ctx: dict[str, Any], payload: dict[str, Any])
         reason="You got this because campaign alerts are on in your alert settings.",
         settings_url=f"{CONSOLE_BASE}/c/{slug}/settings/alerts",
     )
-    if await _send_to_each(email, recipients):
+    if await send_to_each(email, recipients):
         log.info("campaign_finished_notified", extra={"campaign_id": str(campaign_id)})
         return "sent"
     if attempt < WORKER_MAX_TRIES:
@@ -880,7 +892,7 @@ async def notify_campaign_not_started(ctx: dict[str, Any], payload: dict[str, An
         reason="You got this because campaign alerts are on in your alert settings.",
         settings_url=f"{CONSOLE_BASE}/c/{slug}/settings/alerts",
     )
-    if await _send_to_each(email, recipients):
+    if await send_to_each(email, recipients):
         log.info("campaign_not_started_notified", extra={"campaign_id": str(campaign_id)})
         return "sent"
     if attempt < WORKER_MAX_TRIES:
@@ -942,7 +954,7 @@ async def send_alert_sample(ctx: dict[str, Any], payload: dict[str, Any]) -> str
     if channel == "email":
         if not address:
             return "no_address"
-        sent = await _send_to_each(compose_sample(slug), [str(address)])
+        sent = await send_to_each(compose_sample(slug), [str(address)])
         return "sent" if sent else "undelivered"
     settings = get_settings()
     if (

@@ -201,7 +201,7 @@ async def test_a_draft_is_edited_and_the_fields_changed_are_audited() -> None:
                 "name": "Renamed",
                 "concurrency": 2,
                 "calling_hours": {"start": "10:00", "end": "13:00"},
-                "retry_policy": {"max_attempts": 4, "gaps_minutes": [15, 60, 1440]},
+                "retry_policy": {"max_attempts": 3, "gaps_minutes": [15, 1440]},
             },
         )
     assert response.status_code == 204, response.text
@@ -212,7 +212,7 @@ async def test_a_draft_is_edited_and_the_fields_changed_are_audited() -> None:
     )
     assert row[0] == "Renamed" and row[1] == 2
     assert row[2] == {"start": "10:00", "end": "13:00"}
-    assert row[3] == {"max_attempts": 4, "backoff_minutes": [15, 60, 1440], "spread": True}
+    assert row[3] == {"max_attempts": 3, "backoff_minutes": [15, 1440], "spread": True}
     assert await _audits(account.tenant_id, campaign_id) == ["campaign.updated"]
 
 

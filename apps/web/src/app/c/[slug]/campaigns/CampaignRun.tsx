@@ -16,7 +16,7 @@ import { lookup } from "@/lib/lookup";
 import { serverNow } from "@/lib/serverClock";
 
 import { AtOnceHint } from "./CampaignSettings";
-import { campaignRun, nextTryWords, runSentence } from "./campaignProgress";
+import { campaignRun, firstRoundLine, nextTryWords, runSentence } from "./campaignProgress";
 import { BASED_ON, endWords, fastest, rangeWords, SPEED_WORDS } from "./finishTime";
 
 /**
@@ -42,6 +42,7 @@ export function CampaignRun({ progress, campaignId }: { progress: CampaignProgre
   // Its end is said only while it calls: a paused or waiting campaign says that instead.
   const ends = running && run.hold === undefined && finish.state === "ready" && finish.at ? endWords(finish.at, now) : null;
   const speeding = running && run.hold === undefined && progress.speed.limited_by !== "not_calling";
+  const roundDone = firstRoundLine(progress, run);
   const fraction = run.callable > 0 ? Math.min(1, run.called / run.callable) : 0;
 
   return (
@@ -84,6 +85,7 @@ export function CampaignRun({ progress, campaignId }: { progress: CampaignProgre
             style={{ transform: `scaleX(${fraction})` }}
           />
         </div>
+        {roundDone ? <p className="mt-2 text-meta text-ink-muted">{roundDone}</p> : null}
       </div>
 
       {speeding ? <SpeedNow progress={progress} onCallNow={run.onCallNow} calling={calling} now={now} /> : null}

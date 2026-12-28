@@ -84,14 +84,20 @@ class AlertKind:
 #: (`workers/push_alerts`, D-1054), the low-credit
 #: email (`workers/wallet_alerts`), number, complaint and KYC emails (`workers/number_holds`,
 #: `workers/carrier_complaints`,
-#: `workers/new_numbers`, `workers/kyc_notices`), and the campaign-finished and
-#: campaign-not-started emails (`workers/notifications`).
+#: `workers/new_numbers`, `workers/kyc_notices`), the campaign-finished and
+#: campaign-not-started emails (`workers/notifications`), and the first-round summary
+#: (`workers/campaign_round`).
 KINDS: Final[tuple[AlertKind, ...]] = (
     AlertKind(
         "hot_lead", "A call flagged for you", ("bell", "computer", "phone", "email", "whatsapp")
     ),
     AlertKind("callback_asked", "Someone asked for a call-back", ("bell",)),
     AlertKind("message_left", "Someone left you a message", ("bell",)),
+    AlertKind(
+        "campaign_first_round",
+        "Everyone on a campaign was called once",
+        ("bell", "email", "whatsapp"),
+    ),
     AlertKind("campaign_finished", "A campaign finished", ("bell", "email")),
     AlertKind("campaign_not_started", "A planned campaign did not start", ("bell", "email")),
     AlertKind("opt_out", "Someone asked not to be called", ("bell",)),

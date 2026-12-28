@@ -40743,6 +40743,8 @@ export interface components {
             /** Effective Concurrency */
             effective_concurrency: number;
             finish: components["schemas"]["CampaignFinishOut"];
+            /** First Round At */
+            first_round_at?: string | null;
             /** Goal */
             goal: string | null;
             /**
@@ -51107,7 +51109,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "service_low" | "service_fine" | "admin_code" | "client_paid" | "payment_received";
+            key: "service_low" | "service_fine" | "admin_code" | "client_paid" | "payment_received" | "campaign_round";
             /** Name */
             name: string;
             /**

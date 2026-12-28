@@ -14,7 +14,8 @@ import { whenWords } from "./callingWindow";
  *   (`contacts.dnc_blocked`).
  * - **Compliance checks passed**: a campaign only has a `launched_at` once the launch gate
  *   let it through, so this step is done for every launched campaign.
- * - **Calling everyone once**: people not yet tried are `pending` minus `retries_waiting`.
+ * - **Calling everyone once**: people not yet tried are `pending` minus `retries_waiting`, and
+ *   `first_round_at` is when the last of them had been called (D-1315).
  * - **Trying again**: only when the campaign retries at all (`retry_policy.max_attempts`).
  * - **All calls made**: the server's `completed`.
  *
@@ -88,7 +89,10 @@ export function campaignRun(progress: CampaignProgress): CampaignRun {
     {
       id: "first",
       label: "Calling everyone once",
-      meta: `${formatCount(called)} of ${formatCount(callable)}${onCallNow > 0 ? ` · ${formatCount(onCallNow)} on a call now` : ""}`,
+      meta:
+        notCalled === 0 && progress.first_round_at
+          ? `Everyone called by ${formatIST(progress.first_round_at)}`
+          : `${formatCount(called)} of ${formatCount(callable)}${onCallNow > 0 ? ` · ${formatCount(onCallNow)} on a call now` : ""}`,
     },
     ...(retries
       ? [
@@ -132,6 +136,17 @@ export function campaignRun(progress: CampaignProgress): CampaignRun {
     nextRetryAt: progress.next_retry_at ?? null,
     spoke,
   };
+}
+
+/**
+ * Said under the bar once everyone has had a first call and others are still to be tried, or
+ * undefined. The bar is full by then, so without it a campaign that still calls looks finished.
+ */
+export function firstRoundLine(progress: CampaignProgress, run: CampaignRun): string | undefined {
+  if (!progress.first_round_at || run.notCalled > 0 || run.retriesWaiting === 0) return undefined;
+  if (progress.status !== "running" && progress.status !== "paused") return undefined;
+  const who = `${formatCount(run.retriesWaiting)} ${run.retriesWaiting === 1 ? "person" : "people"}`;
+  return `Everyone was called once by ${formatIST(progress.first_round_at)}. ${who} to call again, up to ${formatCount(progress.retry_policy.max_attempts)} calls each.`;
 }
 
 /** The one line under the progress figure: what the campaign is doing this minute. */

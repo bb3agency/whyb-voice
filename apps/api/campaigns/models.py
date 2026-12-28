@@ -311,6 +311,9 @@ class Campaign(PKMixin, TimestampMixin, Base):
     calling_days: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
     engine_campaign_ref: Mapped[str | None] = mapped_column(Text)
     launched_at: Mapped[datetime | None]
+    #: When nobody on the list was left uncalled (D-1315, `notifications/campaign_round.mark`).
+    #: Cleared by a start that has people never called; NULL until that moment.
+    first_round_at: Mapped[datetime | None]
     #: WHICH MAINTENANCE WINDOW PAUSED THIS CAMPAIGN, if one did (D-544).
     #:
     #: The whole of "a campaign halted by maintenance must come back where it was". The

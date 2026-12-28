@@ -863,7 +863,7 @@ campaigns(id, tenant_id, agent_id, name, classification ENUM[promotional,transac
   complaint_reviewed_at NULL,
     -- the client confirmed they read the opt-outs behind a complaint-spike pause; Resume
     -- is refused until it is set, and both spike windows restart from it.
-  calling_hours JSONB, engine_campaign_ref TEXT, launched_at,
+  calling_hours JSONB, engine_campaign_ref TEXT, launched_at, first_round_at,  -- everyone called once (D-1315)
   consent_source TEXT NULL CHECK (consent_source IS NULL OR consent_source IN
     ('existing_customer','inbound_enquiry','web_form_optin','offline_form_optin',
      'purchased_list')),

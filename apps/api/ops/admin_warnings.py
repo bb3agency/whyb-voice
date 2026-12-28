@@ -56,7 +56,7 @@ CODE_MAX_ATTEMPTS: Final = 5
 RESEND_WAIT: Final = timedelta(seconds=60)
 
 TemplateKey = Literal[
-    "service_low", "service_fine", "admin_code", "client_paid", "payment_received"
+    "service_low", "service_fine", "admin_code", "client_paid", "payment_received", "campaign_round"
 ]
 TEMPLATE_KEYS: Final[tuple[TemplateKey, ...]] = (
     "service_low",
@@ -64,6 +64,7 @@ TEMPLATE_KEYS: Final[tuple[TemplateKey, ...]] = (
     "admin_code",
     "client_paid",
     "payment_received",
+    "campaign_round",
 )
 
 
@@ -86,6 +87,7 @@ def template_name(key: TemplateKey) -> str:
         "admin_code": cfg.whatsapp_template_admin_code,
         "client_paid": cfg.whatsapp_template_client_paid,
         "payment_received": cfg.whatsapp_template_payment_received,
+        "campaign_round": cfg.whatsapp_template_campaign_round,
     }[key]
 
 

@@ -209,7 +209,7 @@ def _one_run(
     (miss, miss_spread), (talk, talk_spread) = holds
     later = [(group.due.timestamp(), group.tried, group.people) for group in rest.waiting]
     heapq.heapify(later)
-    ready: list[list[int]] = []  # [tries had, people], first come first called
+    ready: list[list[int]] = []  # [tries had, people]: first calls, then first come first called
     owed = 0.0  # line-seconds already spent past the last step
     last = rest.now.timestamp()
     steps = len(clock.starts)
@@ -218,7 +218,14 @@ def _one_run(
         began, length = clock.starts[step], clock.lengths[step]
         while later and later[0][0] < began + length:
             _due, tried, people = heapq.heappop(later)
-            if ready and ready[-1][0] == tried:
+            # Whoever was never called goes before anybody's second try, as the dialler claims
+            # them (`workers/campaign_dispatch`).
+            if tried == 0 and ready:
+                if ready[0][0] == 0:
+                    ready[0][1] += people
+                else:
+                    ready.insert(0, [tried, people])
+            elif ready and ready[-1][0] == tried:
                 ready[-1][1] += people
             else:
                 ready.append([tried, people])

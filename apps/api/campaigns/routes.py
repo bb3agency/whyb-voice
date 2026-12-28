@@ -730,6 +730,8 @@ class ProgressOut(Strict):
     finish: CampaignFinishOut
     status: str
     launched_at: datetime | None
+    #: When everyone on the list had been called once; None while somebody has not.
+    first_round_at: datetime | None = None
     concurrency: int
     contacts: dict[str, int]
     total: int

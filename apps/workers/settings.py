@@ -215,6 +215,10 @@ from apps.workers.campaign_finish import (
     learn_how_calls_go,
 )
 from apps.workers.campaign_improve import campaign_improve
+from apps.workers.campaign_round import (
+    notify_campaign_first_round,
+    send_campaign_round_whatsapp,
+)
 from apps.workers.campaign_script import draft_campaign_script, draft_line_script
 from apps.workers.campaign_whatsapp_follow_up import write_campaign_whatsapp_follow_up
 from apps.workers.carrier_accounts import CHECK_HOUR_IST as CARRIER_ACCOUNT_HOUR
@@ -801,6 +805,8 @@ FUNCTIONS: list[Any] = [
         # D-1048. A finished campaign's bell item and email, queued with its `completed`
         # write; and the alert settings' "Send me a sample".
         notify_campaign_finished,
+        notify_campaign_first_round,
+        send_campaign_round_whatsapp,
         # D-1217. A planned start refused at its time, or given up.
         notify_campaign_not_started,
         send_alert_sample,

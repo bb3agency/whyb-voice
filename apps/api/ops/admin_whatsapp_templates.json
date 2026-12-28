@@ -1,5 +1,5 @@
 {
-  "_about": "The WhatsApp messages WHYB Voice sends from its own number and submits itself: outside services running out (D-1169) and a client's payment (D-1308), to our admins, and the payment to the client's owner ('to': 'client'). 'Send to Meta' on the Balances page submits them word for word; each is used only once Meta approves it. The names are the console settings under 'setting'. No fixed word names a client, an amount or an account number, and none starts or ends with a blank, which Meta refuses.",
+  "_about": "The WhatsApp messages WHYB Voice sends from its own number and submits itself: outside services running out (D-1169) and a client's payment (D-1308), to our admins, and to the client's owner ('to': 'client') the payment and the summary of a campaign's first round (D-1315). 'Send to Meta' on the Balances page submits them word for word; each is used only once Meta approves it. The names are the console settings under 'setting'. No fixed word names a client, an amount or an account number, and none starts or ends with a blank, which Meta refuses.",
   "service_low": {
     "setting": "whatsapp_template_service_low",
     "category": "UTILITY",
@@ -46,5 +46,15 @@
     "examples": ["Sunrise Homes", "₹5,000", "28 Dec 2026, 02:38 pm IST", "₹5,240"],
     "footer": "WHYB Voice account alert",
     "button": { "text": "Open billing", "path": "/c?open=billing" }
+  },
+  "campaign_round": {
+    "setting": "whatsapp_template_campaign_round",
+    "to": "client",
+    "category": "UTILITY",
+    "header": "Your calls report",
+    "body": "Account report from WHYB Voice: everyone on your calling list has been called once.\n\n📋 *List:* {{1}}\n\n📞 Calls made: *{{2}}*\n✅ Answered: *{{3}}*\n🙋 Callers interested: *{{4}}*\n⏰ Call-backs booked: *{{5}}*\n🔁 To call again: *{{6}}*\n\nYou get this report because WhatsApp alerts are on for your account.",
+    "examples": ["January admissions", "960", "430", "64", "31", "530"],
+    "footer": "WHYB Voice account report",
+    "button": { "text": "Open dashboard", "path": "/c?open=campaigns" }
   }
 }

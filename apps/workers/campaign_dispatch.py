@@ -191,7 +191,7 @@ from apps.api.engine.vendor_http import (
 )
 from apps.api.integrations import events as integration_events
 from apps.api.integrations import service as integrations
-from apps.api.notifications import campaign_finished
+from apps.api.notifications import campaign_finished, campaign_round
 from apps.api.tenancy.call_lines import CALL_LINES_BUSY_RULE
 
 # The call-back pass this tick runs (D-514). NOT an arq job of its own, and the reason is
@@ -1298,9 +1298,10 @@ async def _dispatch_for_campaign(
             log.info("campaign_dispatch_held_off", extra={"campaign_id": str(campaign_id)})
             return {"dialled": 0, "blocked": 0, "exhausted": 0}
 
-        # CAS claim: pending → dialing, oldest first, due-for-retry respected.
+        # CAS claim: pending → dialing, due-for-retry respected, somebody never called before
+        # anybody's second try (D-1315: everyone is called once first), then oldest first.
         #
-        # MATERIALIZED and `ORDER BY created_at, id` are both load-bearing, and the
+        # MATERIALIZED and the `ORDER BY` ending in `id` are both load-bearing, and the
         # concurrency test is what proved it. Written the obvious way —
         # `WHERE id IN (SELECT ... LIMIT :n FOR UPDATE SKIP LOCKED)` — the planner is
         # free to put the LIMIT subquery on the inner side of a nested-loop semi-join
@@ -1323,9 +1324,10 @@ async def _dispatch_for_campaign(
         # `picked` also carries the contact's previous try (its time and call), so a
         # refusal that rang nobody can put both back (`_refuse_contact`).
         #
-        # RETURNING has no order of its own, so the outer SELECT dials the batch oldest
-        # first too: when a hold or a full account stops the batch part-way, the contacts
-        # left waiting are the newest, not whichever the UPDATE happened to return last.
+        # RETURNING has no order of its own, so the outer SELECT dials the batch in the same
+        # order (`attempts` counts this try by then): when a hold or a full account stops the
+        # batch part-way, the contacts left waiting are the newest, not whichever the UPDATE
+        # happened to return last.
         claimed = (
             await session.execute(
                 text(
@@ -1336,7 +1338,7 @@ async def _dispatch_for_campaign(
                     "  AND (next_attempt_at IS NULL OR next_attempt_at <= now()) "
                     "  AND EXISTS (SELECT 1 FROM campaigns c WHERE c.id = :cid "
                     "    AND c.status = 'running' AND c.archived_at IS NULL) "
-                    "  ORDER BY created_at, id LIMIT :n FOR UPDATE SKIP LOCKED"
+                    "  ORDER BY attempts > 0, created_at, id LIMIT :n FOR UPDATE SKIP LOCKED"
                     ") "
                     ", claimed AS ("
                     "  UPDATE campaign_contacts c SET status = 'dialing', "
@@ -1347,7 +1349,7 @@ async def _dispatch_for_campaign(
                     "  picked.prior_at, picked.prior_call, c.created_at"
                     ") "
                     "SELECT id, phone_e164, name, custom, attempts, prior_at, prior_call "
-                    "FROM claimed ORDER BY created_at, id"
+                    "FROM claimed ORDER BY attempts > 1, created_at, id"
                 ),
                 {"cid": campaign_id, "n": slots, "max_attempts": max_attempts},
             )
@@ -1703,6 +1705,11 @@ async def _settle_finished_campaign(
     returns False.
     """
     if await _anyone_left(session, campaign_id):
+        at = await campaign_round.mark(session, campaign_id=campaign_id)
+        if at is not None:
+            await campaign_round.queue(
+                session, tenant_id=tenant_id, campaign_id=campaign_id, at=at, over=False
+            )
         return False
     # Asked again with the campaign held: an upload reads the status `FOR SHARE`
     # (`campaigns.service.add_contacts`) and may commit people between the count above and the
@@ -1731,6 +1738,12 @@ async def _settle_finished_campaign(
         # The owner's bell and email (D-1048), promised in the same transaction for the
         # same reason.
         await campaign_finished.queue(session, tenant_id=tenant_id, campaign_id=campaign_id)
+        # Nobody was left for a second try, so the first round ended with it (D-1315).
+        at = await campaign_round.mark(session, campaign_id=campaign_id)
+        if at is not None:
+            await campaign_round.queue(
+                session, tenant_id=tenant_id, campaign_id=campaign_id, at=at, over=True
+            )
         # Its engine agent goes with the same write, as on Stop, rather than at the hourly
         # sweep. The deletion is owed through the outbox and waits out a call still on it.
         await end_campaign_agent(session, campaign_id=campaign_id)

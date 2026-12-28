@@ -391,6 +391,7 @@ const MESSAGE_NAME: Record<WarningMessage["key"], string> = {
   admin_code: "The code for your number",
   client_paid: "A client has paid",
   payment_received: "Payment received, to the client",
+  campaign_round: "Everyone called once, to the client",
 };
 
 const MESSAGE_STATE: Record<WarningMessage["status"], { tone: NoticeTone; word: string }> = {

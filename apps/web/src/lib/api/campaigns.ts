@@ -483,7 +483,7 @@ export type CampaignLimits = Schemas["CampaignLimitsOut"];
  */
 export const DEFAULT_CAMPAIGN_LIMITS: CampaignLimits = {
   max_concurrency: 10,
-  max_retry_attempts: 5,
+  max_retry_attempts: 3,
   retry_gap_choices: [15, 30, 60, 120, 240, 1440],
 };
 export type CostEstimate = Schemas["CostEstimateOut"];

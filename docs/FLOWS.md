@@ -506,7 +506,12 @@ lives at real addresses: `/c/{slug}/campaigns` (paged list, status filter, searc
   archived.", D-1218): `call_backs_waiting` on the campaign and Pip's card say how many before
   the owner confirms, and Restore does not bring them back. Call-backs outside any campaign are
   untouched, and so is one a person booked for a lead; the Call-backs page shows "On hold".
-- **Retries.** 1 to the console's `campaign_max_retry_attempts` (5) tries per person and the gap before each, chosen per campaign.
+- **Retries.** 1 to the console's `campaign_max_retry_attempts` (3) tries per person and the gap before each, chosen per campaign.
+- **Everyone once first (D-1315).** The dialler claims people never called before anybody's
+  second try. When nobody is left uncalled, `campaigns.first_round_at` is set and the owner is told
+  by bell, email and WhatsApp what came of it (`notifications/campaign_round`,
+  `workers/campaign_round`); the campaign goes on until everyone is reached or out of tries.
+  People added later do not send it again, and a start with people never called has a round of its own.
 - **Automatic pauses say why.** A paused campaign carries `pause_reason`: a person,
   maintenance, the healer, a complaint spike, out of credit, or the spending cap. The
   dispatcher pauses a running campaign at the spending cap or out of credit before it

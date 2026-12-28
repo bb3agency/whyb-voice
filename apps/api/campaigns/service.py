@@ -210,7 +210,7 @@ RETRY_GAP_MENU: Final[tuple[int, ...]] = (15, 30, 60, 120, 240, 1440, 2880, 4320
 
 def max_retry_attempts() -> int:
     """How many times a campaign may try one person: the console's
-    `campaign_max_retry_attempts` (5 by default, D-773)."""
+    `campaign_max_retry_attempts` (3 by default, D-1315)."""
     return get_settings().campaign_max_retry_attempts
 
 
@@ -1965,7 +1965,12 @@ async def launch_campaign(
     result = await session.execute(
         text(
             "UPDATE campaigns SET status = 'running', launched_at = COALESCE(launched_at, now()), "
-            "dnc_scrubbed_at = now(), updated_at = now() "
+            "dnc_scrubbed_at = now(), updated_at = now(), "
+            # A start with people never called has a first round of its own to be told of. One
+            # that only goes on trying people already called has none.
+            "first_round_at = CASE WHEN EXISTS (SELECT 1 FROM campaign_contacts cc "
+            "  WHERE cc.campaign_id = campaigns.id AND cc.status = 'pending' AND cc.included "
+            "  AND cc.attempts = 0) THEN NULL ELSE coalesce(first_round_at, now()) END "
             "WHERE id = :cid AND status = ANY(:startable) AND archived_at IS NULL"
         ),
         {"cid": campaign_id, "startable": list(STARTABLE)},
@@ -2518,7 +2523,7 @@ async def campaign_progress(session: AsyncSession, campaign_id: UUID) -> dict[st
                 # number would appear on the handset. Both are properties of the
                 # irreversible act being confirmed.
                 "  c.calling_hours, p.e164, c.skip_recent_days, c.calling_days, "
-                f"  {effective_hours_sql('c')} "
+                f"  {effective_hours_sql('c')}, c.first_round_at "
                 # LEFT: `number_id` is nullable and `ON DELETE SET NULL`, so a campaign
                 # whose number was released still has to render. NULL means "the platform
                 # picks at dial time", which is what the screen must say rather than
@@ -2586,6 +2591,7 @@ async def campaign_progress(session: AsyncSession, campaign_id: UUID) -> dict[st
         ),
         "status": campaign[0],
         "launched_at": campaign[1],
+        "first_round_at": campaign[12],
         "concurrency": campaign[2],
         "contacts": counts,
         "total": sum(counts.values()),
