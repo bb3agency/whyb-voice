@@ -52,7 +52,7 @@ export function PhoneCode({ phone }: { phone: PhoneToProve }) {
                   event.preventDefault();
                   enter();
                 }}
-                className={`${FIELD} w-32`}
+                className={`${FIELD} w-32!`}
               />
             </div>
             <ActionButton variant="primary-sm" status={confirming.status} successLabel="Confirmed" disabled={code.trim().length < 4} onClick={enter}>

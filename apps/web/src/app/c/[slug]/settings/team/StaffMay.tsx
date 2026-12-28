@@ -25,14 +25,14 @@ export function StaffMay({ canChange }: { canChange: boolean }) {
           <Row
             name="may_place_calls"
             label="Make calls"
-            hint="Call one person, and move or cancel call-backs. Calls use your credit. Campaigns stay yours."
+            hint="Call one person, and move or cancel call-backs. Calls use the account's credit. Campaigns stay with the owner."
             switches={switches.data}
             canChange={canChange}
           />
           <Row
             name="may_play_recordings"
             label="Play recordings"
-            hint="Listen to a call. Saving it as a file stays yours."
+            hint="Listen to a call. Saving it as a file stays with the owner."
             switches={switches.data}
             canChange={canChange}
           />

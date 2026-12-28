@@ -312,7 +312,7 @@ export function ContactEditor({
           <p aria-live="polite" className="flex flex-wrap items-baseline gap-x-3 gap-y-1 tabular-nums">
             <span className="text-heading text-ink">{formatCount(checked.counts.ready)} ready</span>
             {checked.counts.invalid > 0 && (
-              <span className="text-meta text-danger">{formatCount(checked.counts.invalid)} cannot be called</span>
+              <span className="text-meta text-danger">{formatCount(checked.counts.invalid)} {use === "campaign" ? "cannot be called" : "cannot be brought in"}</span>
             )}
             {checked.counts.duplicate > 0 && (
               <span className="text-meta text-ink-muted">
@@ -460,7 +460,7 @@ export function ContactEditor({
             />
             {problems > 0 && (
               <button type="button" onClick={keepReady} className={SECONDARY_BUTTON_SM}>
-                Remove {formatCount(problems)} that won&apos;t be called
+                Remove {formatCount(problems)} that won&apos;t be {use === "campaign" ? "called" : "brought in"}
               </button>
             )}
           </div>
@@ -482,7 +482,7 @@ export function ContactEditor({
       <p className="flex items-start gap-1.5 text-xs text-ink-muted">
         <ShieldCheck aria-hidden className="mt-px h-3.5 w-3.5 shrink-0 text-success" />
         <span>
-          Do-not-call numbers are never dialled. Max {formatCount(MAX_CONTACTS_PER_UPLOAD)} per upload.
+          {use === "campaign" ? "Do-not-call numbers are never dialled. " : ""}Max {formatCount(MAX_CONTACTS_PER_UPLOAD)} per upload.
         </span>
       </p>
     </section>
@@ -524,7 +524,7 @@ function ContactTable({
     <div>
       <table className="w-full text-left text-sm max-sm:block">
         <caption id={captionId} className="sr-only">
-          Contacts and whether each will be called
+          Contacts and whether each can be used
         </caption>
         <thead className="max-sm:block">
           <tr className="border-b border-line bg-surface-muted text-xs text-ink-faint max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto]">
