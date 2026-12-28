@@ -626,7 +626,7 @@ export function BusinessForm({
       >
         <p className="min-w-0 text-sm leading-5 text-pretty text-ink-muted max-sm:w-full max-sm:text-center sm:flex-1">
           {availability.data?.free_trial === false
-            ? "Your free trial was used by your other business, so this one starts with credit."
+            ? "Your other business used the free trial. Start with credit."
             : "Free trial starts now, with test calls to your phone."}
         </p>
       </StageBar>

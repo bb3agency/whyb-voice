@@ -30,7 +30,7 @@ export function BusinessReady({ created }: { created: SignupOut }) {
           <p className={`mt-2 ${SAID}`}>
             {created.free_trial
               ? "Nothing is charged during your free trial."
-              : "Your free trial was used by your other business. Add credit to hear your agent call."}
+              : "Your other business used the free trial. Add credit to call."}
           </p>
         </div>
         <ol aria-label="What happens next">

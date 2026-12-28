@@ -1282,7 +1282,7 @@ function appliedOutcome(record: KycRecord): { tone: NoticeTone; title: string; b
         body: record.is_verified
           ? "Your business is verified."
           : record.name_match === false
-            ? "The name there differs from the owner's name here, so we are checking it."
+            ? "The owner's name there is different, so we are checking it."
             : "We are checking the business now.",
       }
     : {

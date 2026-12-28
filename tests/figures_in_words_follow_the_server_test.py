@@ -103,7 +103,7 @@ _KEPT = {row["data_category"]: int(row["ttl_days"]) for row in DEFAULT_RETENTION
 _IDLE, _MOST = REALM_TIMEOUTS["client"].idle, REALM_TIMEOUTS["client"].absolute
 _SESSION = (
     f"Ends after {_hours(_IDLE)} hours idle, {PHONE_IDLE.days} days on a phone, "
-    f"or {_MOST.days} days at most."
+    f"{_MOST.days} at most."
 )
 _RESET = f"Works once, for {_hours(TOKEN_LIFETIMES['password_reset'])} hour."
 _RETRYING = sum(integrations.WEBHOOK_RETRY_SCHEDULE, timedelta())
