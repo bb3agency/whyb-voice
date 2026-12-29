@@ -40,6 +40,7 @@ from apps.api.compliance.service import check_dispatch
 from apps.api.core.alerting import record_compliance_block
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
+from apps.api.core.owner_text import ist_moment
 from apps.api.crm import service
 from apps.api.crm.schemas import CallbackEligibilityOut, CallbackOut, CallLeadOut
 from apps.api.db.session import tenant_session
@@ -293,6 +294,27 @@ async def _through_for(
     return again.agent_id, through, again
 
 
+async def _refuse_when_called_back(session: AsyncSession, call_id: UUID) -> None:
+    """Refuse a call back about a call they were called back about already, once that call is over:
+    `place_call_back` makes one per call, so the press would be answered "queued" from the first
+    one's record and ring nobody. The next is made from that newer call, which is also what counts
+    it (`service.MAX_CALLBACK_DEPTH`). One still on is a second press at once, answered from its
+    record; one that failed may have rung nobody, and the press after it is a new attempt."""
+    rung_at = await session.scalar(
+        text(
+            "SELECT max(created_at) FROM calls WHERE callback_of_call_id = :cid "
+            "AND not_placed_reason IS NULL AND status = ANY(:over)"
+        ),
+        {"cid": call_id, "over": list(service.CALLBACK_STATUSES)},
+    )
+    if rung_at is not None:
+        raise ProblemError.business_rule(
+            "callback_already_placed",
+            f"We called them back about this call on {ist_moment(rung_at)}.",
+            remediation="Open that call to call them again.",
+        )
+
+
 async def call_back_check(
     session: AsyncSession, *, tenant_id: UUID, call_id: UUID
 ) -> CallbackEligibilityOut:
@@ -302,6 +324,7 @@ async def call_back_check(
     plays = await played_message.plays_again(session, call_id)
     try:
         plan = await service.plan_callback(session, call_id)
+        await _refuse_when_called_back(session, call_id)
         agent_id, through, _again = await _through_for(
             session, tenant_id=tenant_id, call_id=call_id, plan=plan
         )
@@ -381,14 +404,15 @@ async def place_call_back(
     assert principal.tenant_id is not None
     tenant_id = principal.tenant_id
     plan = await service.plan_callback(session, call_id)
+    await _refuse_when_called_back(session, call_id)
     # A call back that was accepted and then never placed (every line in use, our account
-    # refused) rang nobody, so the press after it is a new attempt. Under the same key it would
-    # be answered "queued" from the record of the one that never went out.
+    # refused), or that failed, rang nobody we know of, so the press after it is a new attempt.
+    # Under the same key it would be answered "queued" from the record of that one.
     unrung = (
         await session.execute(
             text(
                 "SELECT count(*) FROM calls WHERE callback_of_call_id = :cid "
-                "AND not_placed_reason IS NOT NULL"
+                "AND (not_placed_reason IS NOT NULL OR status = 'failed')"
             ),
             {"cid": call_id},
         )

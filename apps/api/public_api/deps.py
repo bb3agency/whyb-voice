@@ -129,7 +129,7 @@ async def attempt_on_record(
         found = await session.execute(
             text(
                 "SELECT 1 FROM calls WHERE callback_of_call_id = :cid "
-                "AND not_placed_reason IS NULL LIMIT 1"
+                "AND not_placed_reason IS NULL AND status <> 'failed' LIMIT 1"
             ),
             {"cid": follow_up_of},
         )

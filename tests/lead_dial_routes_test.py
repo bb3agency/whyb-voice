@@ -539,6 +539,31 @@ async def test_two_tabs_pressing_callback_on_one_call_place_one_call() -> None:
     assert int(dialled or 0) == 1, "one follow-up call row for two presses"
 
 
+async def test_a_press_after_the_call_back_ended_says_so_and_rings_nobody() -> None:
+    """The call they were called back with is over, unanswered. Its own Call back rings them again;
+    this one's used to answer "queued" for a day while nobody was rung."""
+    tenant_id, agent_id, _slug, headers = await _dialable_tenant()
+    lead_id, phone = await _lead(tenant_id, agent_id)
+    parent = await _finished_call(tenant_id, agent_id, lead_id, phone)
+
+    async with _client() as http:
+        first = (await http.post(f"/v1/calls/{parent}/callback", headers=headers)).json()
+        assert first["status"] == "queued", first
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text("UPDATE calls SET status = 'no_answer', ended_at = now() WHERE id = :c"),
+                {"c": first["call_id"]},
+            )
+        asked = (await http.get(f"/v1/calls/{parent}/callback", headers=headers)).json()
+        pressed = await http.post(f"/v1/calls/{parent}/callback", headers=headers)
+        again = (await http.post(f"/v1/calls/{first['call_id']}/callback", headers=headers)).json()
+
+    assert (asked["eligible"], asked["rule"]) == (False, "callback_already_placed"), asked
+    assert pressed.status_code == 422, pressed.text
+    assert (again["status"], again["follow_up_number"]) == ("queued", 2), again
+    await _settle_calls(tenant_id)
+
+
 async def test_two_people_pressing_callback_on_one_call_place_one_call() -> None:
     tenant_id, agent_id, slug, headers = await _dialable_tenant()
     lead_id, phone = await _lead(tenant_id, agent_id)
