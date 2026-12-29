@@ -83,8 +83,7 @@ async def test_scanned_pages_stop_at_the_reading_budget(monkeypatch: pytest.Monk
     monkeypatch.setattr(kb_read, "reading_paused", _not_paused)
     scans = [(n, b"x", "image/png") for n in range(1, 21)]
     reading = await kb_read._read_scans(
-        None,  # type: ignore[arg-type]  # nothing is metered: the fake reports no model
-        tenant_id=uuid.uuid4(),
+        None,  # type: ignore[arg-type]  # only the paused check reads it, and that is faked
         scans=scans,
         deadline=100.0,
     )

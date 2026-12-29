@@ -15,7 +15,8 @@ able to extract text from images", so a page with no text layer, or one too thin
 be the page's words (`is_text_layer`), is a scan when it carries an image: its largest image
 (`page.images`, each an `ImageFile` with `.name` and `.data`) is read by our Gemini reader
 through `document_ocr.ocr_images`, one page per call, and each call is metered to the
-client's AI usage in this transaction exactly as a photograph is (`kb_ingest.meter_ocr`).
+client's AI usage in this transaction exactly as a photograph is (`kb_ingest.meter_ocr`), once
+the last of them has answered.
 At most `MAX_OCR_PAGES` scanned pages are read per document, the bound `MAX_OCR_IMAGES` puts
 on a photograph upload, so one large scan cannot spend without limit.
 
@@ -42,7 +43,7 @@ import io
 import time
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 from uuid import UUID
 
 from sqlalchemy import text
@@ -53,6 +54,7 @@ from whyb_shared.document_ingest import (
     MAX_ROWS_PER_TABLE,
     OCR_IMAGE_MIME_TYPES,
     DocumentRefusedError,
+    ExtractedText,
     OcrUnansweredError,
     OcrUnavailableError,
 )
@@ -61,7 +63,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.db.session import tenant_session
 from apps.api.kb import service as kb_service
-from apps.api.kb.models import READ_COPY_KINDS, READ_FAILED, READ_READING, READ_READY
+from apps.api.kb.models import READ_COPY_KINDS, READ_FAILED, READ_READY
 from apps.api.kb.reading import READ_KB_UPLOAD_JOB
 from apps.workers.document_pictures import (
     NOT_READ_NOT_NOW,
@@ -70,6 +72,9 @@ from apps.workers.document_pictures import (
     reading_paused,
 )
 from apps.workers.read_apart import ReadStoppedError, read_apart
+
+if TYPE_CHECKING:
+    from apps.workers.document_ocr import PaidOcrUnusableError
 
 log = get_logger(__name__)
 
@@ -478,6 +483,26 @@ UPDATE kb_uploads u
 """
 
 
+_ONE_READER: Final = "SELECT pg_try_advisory_xact_lock(hashtextextended(:key, 0))"
+_HELD_SQL: Final = (
+    "SELECT s.is_active FROM kb_uploads u JOIN kb_sources s ON s.id = u.source_id "
+    "WHERE u.id = :id FOR UPDATE OF u"
+)
+
+
+async def one_reader(session: AsyncSession, source_id: UUID) -> bool:
+    """Whether this transaction is the one that reads the file: a reading is paid for. The upload's
+    own row is not held for it, because a scan takes minutes and Remove waits for that row."""
+    key = f"kb_read:{source_id}"
+    return bool((await session.execute(text(_ONE_READER), {"key": key})).scalar())
+
+
+async def still_there(session: AsyncSession, upload_id: UUID) -> bool | None:
+    """Whether the upload is live now that it has been read, held to the commit so that it cannot
+    be removed while its words are stored; None when it was removed meanwhile."""
+    return (await session.execute(text(_HELD_SQL), {"id": upload_id})).scalar_one_or_none()
+
+
 async def _mark(
     session: AsyncSession,
     upload_id: UUID,
@@ -503,6 +528,18 @@ class ScanReading:
     #: The reader is switched off on this deployment (no key, or its price not attested),
     #: so no scanned page was read at all. The client is told, and "Read it again" retries.
     unavailable: bool = False
+    #: What the reader was paid for, for `kb_ingest.meter_ocr`.
+    paid: list[dict[str, Any]] = field(default_factory=list)
+
+
+def _paid_for(answer: ExtractedText | PaidOcrUnusableError) -> dict[str, Any]:
+    return {
+        "model": answer.model,
+        "prompt_tokens": answer.prompt_tokens,
+        "output_tokens": answer.output_tokens,
+        "cached_tokens_in": answer.cached_prompt_tokens,
+        "usage_incomplete": answer.usage_incomplete,
+    }
 
 
 #: Said when a PDF has scanned pages and the reader is off: the truth, no vendor named.
@@ -515,21 +552,21 @@ OCR_OFF_DETAIL: Final = (
 async def _read_scans(
     session: AsyncSession,
     *,
-    tenant_id: UUID,
     scans: list[tuple[int, bytes, str]],
     deadline: float,
 ) -> ScanReading:
-    """Read scanned pages with the Gemini reader, metering each call to the client's AI
-    usage (`kb_ingest.meter_ocr`, priced by `billing/rates.llm_inr_per_ktok`, which refuses
-    an unattested model, so the reader is `unavailable` rather than unbilled). A page is
-    started only while a whole request fits before `deadline` (`READ_MODEL_BUDGET_S`)."""
+    """Read scanned pages with the Gemini reader (whose price `billing/rates.llm_inr_per_ktok`
+    refuses while unattested, so it is `unavailable` rather than unbilled). A page is
+    started only while a whole request fits before `deadline` (`READ_MODEL_BUDGET_S`).
+
+    What each call cost is left in `paid` for the caller to meter once no call is still to come:
+    metering takes the platform's one row of AI spend to the commit, and every client's AI
+    answers wait for that row."""
     from apps.workers.document_ocr import (
         OCR_TIMEOUT_S,
         OcrImage,
-        PaidOcrUnusableError,
         ocr_images,
     )
-    from apps.workers.kb_ingest import meter_ocr
 
     past_the_cap = max(0, len(scans) - MAX_OCR_PAGES)
     reading = ScanReading(missed=past_the_cap, not_tried=past_the_cap)
@@ -561,28 +598,12 @@ async def _read_scans(
             return reading
         except DocumentRefusedError as refused:
             if isinstance(refused, PaidOcrUnusableError):
-                await meter_ocr(
-                    session,
-                    tenant_id=tenant_id,
-                    model=refused.model,
-                    prompt_tokens=refused.prompt_tokens,
-                    output_tokens=refused.output_tokens,
-                    cached_tokens_in=refused.cached_prompt_tokens,
-                    usage_incomplete=refused.usage_incomplete,
-                )
+                reading.paid.append(_paid_for(refused))
             log.info("kb_read_scan_refused", extra={"page": number, "code": refused.code})
             reading.missed += 1
             continue
         if extracted.model is not None:
-            await meter_ocr(
-                session,
-                tenant_id=tenant_id,
-                model=extracted.model,
-                prompt_tokens=extracted.prompt_tokens,
-                output_tokens=extracted.output_tokens,
-                cached_tokens_in=extracted.cached_prompt_tokens,
-                usage_incomplete=extracted.usage_incomplete,
-            )
+            reading.paid.append(_paid_for(extracted))
         read.append((number, extracted.text))
     return reading
 
@@ -651,22 +672,25 @@ async def read_saved_copy(
 ) -> str:
     """Read one saved PDF or link into its copy, in the caller's transaction. Returns an
     outcome word. Idempotent: a copy already read (or a reading that failed) is left alone
-    unless `force`, because a scanned PDF's reading is paid for."""
+    unless `force`, because a scanned PDF's reading is paid for. "being_read" when another job is
+    reading it now, and "gone" when it was removed, before or while it was read."""
+    if not await one_reader(session, source_id):
+        return "being_read"
     row = (await session.execute(text(_ROW_SQL), {"sid": source_id})).first()
     if row is None:
         return "gone"
     upload_id, kind, key, url = UUID(str(row[0])), str(row[1]), row[2], row[3]
-    state, known_digest, is_active = row[4], row[5], bool(row[6])
+    state, known_digest = row[4], row[5]
     if kind not in READ_COPY_KINDS:
         return "not_a_copy"
     if state in (READ_READY, READ_FAILED) and not force:
         return f"already_{state}"
-    await _mark(session, upload_id, READ_READING)
 
     detail: str | None = None
     pages: int | None = None
     if kind == "pdf":
         from apps.workers.document_ocr import OCR_TIMEOUT_S
+        from apps.workers.kb_ingest import meter_ocr
         from apps.workers.storage import read_kb_object
 
         data = await read_kb_object(str(key)) if key else None
@@ -690,9 +714,7 @@ async def read_saved_copy(
                 session, upload_id=upload_id, source_id=source_id, detail=unreadable.detail
             )
         deadline = _clock() + READ_MODEL_BUDGET_S
-        scanned = await _read_scans(
-            session, tenant_id=tenant_id, scans=reading.scans, deadline=deadline
-        )
+        scanned = await _read_scans(session, scans=reading.scans, deadline=deadline)
         # Scanned pages and pictures share one document's reads (`MAX_OCR_IMAGES`, the
         # bound the OCR cost assertion is stated over) and one model budget; the scans are
         # the pages' own words, so they come first.
@@ -704,6 +726,10 @@ async def read_saved_copy(
             # The reader starts no batch past its deadline, and one batch is one request.
             deadline_s=deadline - _clock() - OCR_TIMEOUT_S,
         )
+        for page in scanned.paid:
+            await meter_ocr(session, tenant_id=tenant_id, **page)
+        if await still_there(session, upload_id) is None:
+            return "gone"
         unanswered = (
             scanned.unavailable
             or pictures.unavailable is not None
@@ -761,6 +787,9 @@ async def read_saved_copy(
         return await _not_read(
             session, upload_id=upload_id, source_id=source_id, detail=empty, pages=pages
         )
+    is_active = await still_there(session, upload_id)
+    if is_active is None:
+        return "gone"
     try:
         stored = await kb_service.store_read_copy(
             session, tenant_id=tenant_id, source_id=source_id, sections=sections
@@ -818,6 +847,9 @@ async def read_kb_upload(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
         # own transaction: a publish takes the knowledge lock and makes vendor calls, and a
         # slow vendor must not roll back a paid reading.
         async with tenant_session(tenant_id) as session:
+            held = text("SELECT 1 FROM kb_uploads WHERE source_id = :sid FOR UPDATE")
+            if (await session.execute(held, {"sid": source_id})).first() is None:
+                return "gone"
             await kb_service.publish_source(session, tenant_id=tenant_id, source_id=source_id)
         return "read:sent"
     return outcome
