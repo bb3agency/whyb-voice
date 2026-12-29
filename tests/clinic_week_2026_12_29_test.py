@@ -338,7 +338,9 @@ async def test_a_family_booked_for_one_time_answers_once(answer: str, state: str
     the second child."""
     tenant_id, agent_id, _ = await clinic()
     first, second = await _two_at_once(tenant_id)
-    more = {"day": f"{soon(3):%Y-%m-%d}", "time": "11:00 am"} if answer == "new_time" else {}
+    more: dict[str, Any] = (
+        {"day": f"{soon(3):%Y-%m-%d}", "time": "11:00 am"} if answer == "new_time" else {}
+    )
     await _says(tenant_id, agent_id, answer=answer, **more)
     for row in (first, second):
         after = await held(tenant_id, row.id)
@@ -348,7 +350,11 @@ async def test_a_family_booked_for_one_time_answers_once(answer: str, state: str
 async def test_a_family_booked_for_one_time_is_moved_together(google: Calendar) -> None:
     tenant_id, agent_id, _ = await clinic(calendar=True)
     first, second = await _two_at_once(tenant_id)
-    wants = {"day": f"{soon(3):%Y-%m-%d}", "time": "11:00 am", "confirmed": "yes"}
+    wants: dict[str, Any] = {
+        "day": f"{soon(3):%Y-%m-%d}",
+        "time": "11:00 am",
+        "confirmed": "yes",
+    }
     assert (await _says(tenant_id, agent_id, answer="new_time", **wants)).status == "moved"
     for row in (first, second):
         assert (await held(tenant_id, row.id)).starts_at == soon(3, "11:00")
