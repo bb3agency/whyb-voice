@@ -345,21 +345,31 @@ async def pull(tenant_id: UUID, channel_row_id: UUID) -> Pulled:
         )
         if isinstance(listed, _Gone):
             return await _pulled(session, channel_row_id, Pulled(problem=listed.problem), now)
-        changed = added = 0
+        changed = 0
+        added: list[events.Event] = []
         seen: set[str] = set()
         for event in listed:
             seen.add(event.id)
             row = await _row_of(session, calendar, event)
             if row is None:
-                if events.is_booking(event) and resolved.take_new_events and resolved.shown:
-                    added += await _add(session, calendar, event, tenant_id, resolved, now)
+                if (
+                    events.is_booking(event)
+                    and resolved.take_new_events
+                    and resolved.shown
+                    and await _add(session, calendar, event, tenant_id, resolved, now)
+                ):
+                    added.append(event)
                 continue
             if etags.get(event.id, row.event_etag) == row.event_etag:
                 changed += await _meet(session, row, event, tenant_id=tenant_id)
         changed += await _missing(
             session, calendar, token, client, seen, first=first, last=last, tenant_id=tenant_id
         )
-        return await _pulled(session, channel_row_id, Pulled(changed, added), now)
+        for event in added:
+            # An erasure that ran while this read went on could not see what it adds.
+            if await _erased(session, event):
+                raise CalendarUnavailableError
+        return await _pulled(session, channel_row_id, Pulled(changed, len(added)), now)
 
 
 async def _etags(session: AsyncSession, calendar: CalendarRef) -> dict[str, str | None]:
@@ -444,6 +454,14 @@ async def _row_of(
     return await service.get(session, UUID(str(found)), lock=True) if found is not None else None
 
 
+async def _erased(session: AsyncSession, event: events.Event) -> bool:
+    """Whether its person asked to be erased after it was written down. That emptied the bookings
+    we held; an event further ahead, or the next of a repeating one, still names them and would
+    have them rung."""
+    assert event.phone_e164 is not None
+    return await erased_since(session, phone_e164=event.phone_e164, at=event.created)
+
+
 async def _add(
     session: AsyncSession,
     calendar: CalendarRef,
@@ -451,15 +469,10 @@ async def _add(
     tenant_id: UUID,
     resolved: own.Resolved,
     now: datetime,
-) -> int:
+) -> bool:
     assert event.starts_at is not None and event.ends_at is not None
-    if event.starts_at <= now:
-        return 0
-    assert event.phone_e164 is not None
-    # The erasure emptied the bookings we held; an event further ahead, or the next of a repeating
-    # one, still names them and would have them rung.
-    if await erased_since(session, phone_e164=event.phone_e164, at=event.created):
-        return 0
+    if event.starts_at <= now or await _erased(session, event):
+        return False
     _, new = await service.create(
         session,
         service.New(
@@ -477,7 +490,7 @@ async def _add(
         now=now,
         resolved=resolved,
     )
-    return int(new)
+    return new
 
 
 async def _meet(
