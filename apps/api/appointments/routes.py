@@ -89,7 +89,7 @@ async def _audit(
 _LAST_CALLS: Final = text(
     "SELECT DISTINCT ON (appointment_id) appointment_id, kind, at FROM appointment_steps "
     "WHERE appointment_id = ANY(:ids) AND kind IN ('reminder_answered', 'reminder_missed', "
-    "'reminder_tried', 'reminder_refused', 'late_answered', 'late_missed', 'late_refused') "
+    "'reminder_tried', 'late_answered', 'late_missed') "
     "ORDER BY appointment_id, at DESC, id DESC"
 )
 
