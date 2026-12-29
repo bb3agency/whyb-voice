@@ -269,7 +269,7 @@ async def test_a_list_whose_job_was_lost_is_ended_and_its_file_deleted(
         ]
         await session.execute(
             text("UPDATE contact_lists SET updated_at = :at WHERE id = :id"),
-            {"at": datetime.now(UTC) - timedelta(hours=2), "id": lost},
+            {"at": datetime.now(UTC) - timedelta(hours=7), "id": lost},
         )
         await lists.queue_reading(
             session, tenant_id=account.tenant_id, list_id=lost, files=[("key", "xlsx")]

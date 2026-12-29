@@ -67,10 +67,6 @@ STALE_AFTER: Final = timedelta(minutes=15)
 #: longer than any backlog after an outage of the queue, whose work still runs late.
 UNCLAIMED_AFTER: Final = timedelta(hours=6)
 
-#: How long a list may say "Reading". Past the 20 minutes its screen gives it, so a job that waited
-#: behind a backlog still finds its list.
-UNREAD_LIST_AFTER: Final = timedelta(hours=1)
-
 #: How far back the outbox is read for tenants. Far longer than the gap between a message
 #: and its run, and far shorter than the outbox's 90-day prune floor.
 TENANT_LOOKBACK: Final = timedelta(days=2)
@@ -137,7 +133,7 @@ RETURNING r.id, old.object_key IS NOT NULL, old.status IN ('queued', 'hearing')
 #: is the file, somebody's whole customer list, which only the job that is gone would delete.
 _END_LISTS_SQL: Final = """
 UPDATE contact_lists SET state = 'failed', detail = :detail, updated_at = now()
-WHERE state = 'reading' AND updated_at < :unread
+WHERE state = 'reading' AND updated_at < :unclaimed
 RETURNING id
 """
 
@@ -168,7 +164,6 @@ async def end_interrupted_work(ctx: dict[str, Any]) -> str:
     now = datetime.now(UTC)
     cutoff = now - STALE_AFTER
     unclaimed = now - UNCLAIMED_AFTER
-    unread = now - UNREAD_LIST_AFTER
     tenants = await tenants_with_recent_work(now)
     jobs_ended = teachings_ended = readings_ended = recordings_ended = lists_ended = failed = 0
     for tenant_id in tenants:
@@ -214,7 +209,7 @@ async def end_interrupted_work(ctx: dict[str, Any]) -> str:
                         )
                 unread_lists = (
                     await session.scalars(
-                        text(_END_LISTS_SQL), {"detail": GIVEN_UP_DETAIL, "unread": unread}
+                        text(_END_LISTS_SQL), {"detail": GIVEN_UP_DETAIL, "unclaimed": unclaimed}
                     )
                 ).all()
                 lists_ended += len(unread_lists)
