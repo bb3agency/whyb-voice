@@ -94,6 +94,7 @@ from apps.api.integrations.egress_guard import (
     egress_client,
     read_capped,
 )
+from apps.api.reliability.service import enqueue_outbox
 from apps.workers.google_sheets import asked_too_often
 from apps.workers.redaction import redact
 
@@ -410,25 +411,29 @@ async def execute_action(
 
     if audit:
         # DEFERRED so this path writes no DB row (hard rule 3). Ids and outcome only.
-        await enqueue(
-            ACTION_AUDIT_JOB,
-            {
-                "tenant_id": str(tool.tenant_id),
-                "agent_id": str(tool.agent_id),
-                "tool_id": str(tool.id),
-                "kind": tool.kind,
-                "provider": tool.provider or "",
-                "status": result.status,
-                "source": source,
-                "call_ref": (
-                    f"{JOB_REF_PREFIX}{facts.job_id}" if facts.job_id else facts.call_ref or ""
-                ),
-                "credential_id": None if tool.credential_id is None else str(tool.credential_id),
-                "duration_ms": int((time.monotonic() - started) * 1000),
-                "message_ref": result.message_ref,
-                "to_caller": result.to_caller,
-            },
-        )
+        record = {
+            "tenant_id": str(tool.tenant_id),
+            "agent_id": str(tool.agent_id),
+            "tool_id": str(tool.id),
+            "kind": tool.kind,
+            "provider": tool.provider or "",
+            "status": result.status,
+            "source": source,
+            "call_ref": (
+                f"{JOB_REF_PREFIX}{facts.job_id}" if facts.job_id else facts.call_ref or ""
+            ),
+            "credential_id": None if tool.credential_id is None else str(tool.credential_id),
+            "duration_ms": int((time.monotonic() - started) * 1000),
+            "message_ref": result.message_ref,
+            "to_caller": result.to_caller,
+        }
+        try:
+            await enqueue(ACTION_AUDIT_JOB, record)
+        except Exception as exc:
+            # The booking is made or the message sent by now. Raised, it would undo our own record
+            # of it, tell the caller it failed, and have it done a second time.
+            log.warning("action_record_not_queued", extra={"error": type(exc).__name__})
+            await enqueue_outbox(session, job=ACTION_AUDIT_JOB, payload=record)
     return result
 
 
