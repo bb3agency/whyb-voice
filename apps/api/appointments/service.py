@@ -316,6 +316,44 @@ async def replan_all(session: AsyncSession, *, tenant_id: UUID, now: datetime) -
     return len(found)
 
 
+#: At most this many of one account's bookings are planned at once; the next pass takes the rest.
+_STOPPED_AT_ONCE: Final = 500
+
+
+async def replan_stopped(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> int:
+    """Bookings ahead that no call was planned for because no agent could place one, or because
+    calls were off, where that is so no longer. How many now have a call."""
+    waiting = await session.scalar(
+        text(
+            "SELECT EXISTS (SELECT 1 FROM appointments WHERE starts_at > :now "
+            "AND no_call_reason IN ('no_agent', 'off'))"
+        ),
+        {"now": now},
+    )
+    if not waiting:
+        return 0
+    resolved = await own.resolve(session, tenant_id=tenant_id)
+    figures = resolved.figures
+    calls_on = figures.reminder_on or figures.late_on
+    if not (resolved.shown and calls_on) or resolved.agent_id is None:
+        return 0
+    rows = (
+        await session.execute(
+            text(
+                f"SELECT {_COLUMNS} FROM appointments WHERE starts_at > :now "
+                "AND no_call_reason IN ('no_agent', 'off') ORDER BY starts_at, id LIMIT :n "
+                "FOR UPDATE SKIP LOCKED"
+            ),
+            {"now": now, "n": _STOPPED_AT_ONCE},
+        )
+    ).mappings()
+    planned = 0
+    for row in [_row(each) for each in rows]:
+        await replan(session, row, resolved, now=now)
+        planned += (await get(session, row.id)).next_call_at is not None
+    return planned
+
+
 # --- changing one ---------------------------------------------------------------------------
 
 
@@ -878,6 +916,7 @@ __all__ = [
     "per_day",
     "replan",
     "replan_all",
+    "replan_stopped",
     "said_coming",
     "steps",
     "today",

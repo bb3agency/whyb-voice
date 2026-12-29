@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 from uuid import UUID
 
@@ -14,6 +15,7 @@ from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
 from apps.api.engine.in_call_actions import CALL_ID_HEADER, SECRET_HEADER
 from apps.api.ingest.service import normalize_phone
+from apps.workers.appointments import bookings_catch_up
 from sqlalchemy import text
 from tests.appointments_calls_test import PERSON, _ring, _says
 from tests.appointments_support import (
@@ -135,6 +137,39 @@ async def test_the_agent_asks_for_the_person_the_booking_is_for(
     row = await book(tenant_id, soon(), phone=LAKSHMI, name="Ravi")
     context = await _dials(monkeypatch, tenant_id, row.id)
     assert context.lead_name == "Ravi"
+
+
+async def test_bookings_made_before_an_agent_could_call_are_reminded_once_one_can() -> None:
+    tenant_id, agent_id, _ = await clinic()
+
+    async def can_call(can: bool) -> None:
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text("UPDATE agents SET direction = :way WHERE id = :id"),
+                {"way": "outbound" if can else "inbound", "id": agent_id},
+            )
+
+    await can_call(False)
+    row = await book(tenant_id, soon())
+    assert (row.no_call_reason, row.next_call_at) == ("no_agent", None)
+    await bookings_catch_up({})
+    assert (await held(tenant_id, row.id)).no_call_reason == "no_agent"
+    await can_call(True)
+    await bookings_catch_up({})
+    after = await held(tenant_id, row.id)
+    assert (after.no_call_reason, after.next_call_at) == (None, soon() - timedelta(minutes=120))
+
+
+async def test_bookings_kept_while_the_page_was_off_are_reminded_once_it_is_on() -> None:
+    """The page follows what the business is judged to do, which no save of its settings tells."""
+    tenant_id, _, _ = await clinic(shown=None)
+    row = await book(tenant_id, soon())
+    assert (row.no_call_reason, row.next_call_at) == ("off", None)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(text("UPDATE appointment_settings SET shown = true"))
+    await bookings_catch_up({})
+    after = await held(tenant_id, row.id)
+    assert (after.no_call_reason, after.call_kind) == (None, "reminder")
 
 
 async def test_pip_counts_who_is_booked_and_not_who_cancelled() -> None:

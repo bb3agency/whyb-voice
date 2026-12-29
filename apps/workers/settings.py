@@ -157,7 +157,9 @@ from apps.workers.api_requests import flush_api_requests, sweep_api_requests
 from apps.workers.appointments import (
     CALENDAR_TICK_MINUTES,
     CALENDAR_TICK_SECOND,
+    CATCH_UP_MINUTES,
     appointment_tick,
+    bookings_catch_up,
     calendar_tick,
     pull_calendar,
     push_appointment,
@@ -1771,6 +1773,18 @@ CRON_JOBS = [
             "per account with a call due or to read back, resuming after the last one handled"
         ),
         second={APPOINTMENT_TICK_SECOND},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # Bookings made before an agent could call, or while the page was off, are planned once that
+    # has changed. Repeating it is safe: one with a call planned is not looked at.
+    _cron(
+        traced_job(bookings_catch_up),
+        walk=bounded(
+            "one admin read (the directory), then one tenant_session per live account that reads "
+            "one EXISTS-sized query, resuming after the last one handled"
+        ),
+        minute=set(range(7, 60, CATCH_UP_MINUTES)),
+        second={CALENDAR_TICK_SECOND},
         max_tries=WORKER_MAX_TRIES,
     ),
     # D-1333: Google's channels renewed before they end, and each calendar read again on its own

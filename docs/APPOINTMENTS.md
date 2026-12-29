@@ -60,6 +60,9 @@ calendar_id, channel_id, token_hash, resource_id, expires_at, last_pulled_at, la
    arrived or cancelled, and only on a day somebody has marked at least one arrival: a desk
    that marks nobody would have everyone in its waiting room rung.
 
+A booking made while no agent could call, or while calls were off, is planned within ten minutes of
+that changing (`bookings_catch_up`).
+
 The minute tick books a due call as a `scheduled_callbacks` row keyed
 `appointment:<id>:<version>:<kind>:<attempt>`, and the call-back tick dials it. There is no second
 dial path: calling hours, Do not call, credit, the halt, KYC, the line budget and the notices are the
@@ -75,7 +78,7 @@ if they are coming, and answers with the in-call tool `answer_appointment`
 (`coming`, `new_time` with a day and time, `cancel`).
 
 A new time is taken on the spot when the client's calendar is connected, the time is inside its
-booking hours (else the business's own week) and free, counting bookings Google has not been given
+booking hours (else the business's own week), on no holiday callers are told it is shut, and free, counting bookings Google has not been given
 yet; otherwise it is kept as `wanted_at` and the owner decides. The same tool
 serves a caller who rings in about their booking, found by the number they ring from.
 
