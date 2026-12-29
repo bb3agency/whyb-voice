@@ -982,6 +982,7 @@ const TEACH_QUESTION = {
   draft_source_kind: "profile",
   draft_source_label: "Your business profile",
   drafting: false,
+  question_kept: true,
 };
 
 /** Mistakes on real calls (D-949), one in each state, for the Training tab's card. */

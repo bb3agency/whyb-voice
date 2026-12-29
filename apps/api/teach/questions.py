@@ -777,6 +777,13 @@ def _asked_in_our_words(question: Question) -> str:
     return TOPIC_QUESTIONS.get(question.key, "")
 
 
+def keeps_the_question(question: Question) -> bool:
+    """Whether the fact an answer becomes says what it answers. Where it does not, "Yes, till
+    eight" tells the agents nothing and no search finds it, so whoever answers is asked for words
+    that stand by themselves."""
+    return bool(_asked_in_our_words(question))
+
+
 def refuse_holding(answer: str) -> None:
     if holding_answer(answer):
         raise ProblemError.business_rule(
@@ -1093,6 +1100,7 @@ __all__ = [
     "find_question",
     "inputs_hash",
     "inputs_marker",
+    "keeps_the_question",
     "latest_dismissal",
     "list_questions",
     "plain_question",

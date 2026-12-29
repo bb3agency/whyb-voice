@@ -240,7 +240,10 @@ KNOWLEDGE_QUESTION_SETTLE: Final = ActionTool(
         "`propose_knowledge`." + PROPOSES_ONLY,
         {
             "question_key": {"type": "string"},
-            "answer": _NULLABLE_TEXT,
+            "answer": {
+                **_NULLABLE_TEXT,
+                "description": "Whole: agents get it without the question. Never a bare yes or no.",
+            },
             "answers_question": {
                 "anyOf": [{"type": "boolean"}, {"type": "null"}],
                 "description": "True only if it answers that exact question.",

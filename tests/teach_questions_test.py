@@ -255,7 +255,10 @@ async def test_a_short_answer_is_kept_with_the_question_it_answers() -> None:
     await _gap(tenant_id, agent_id, "Can I get a refund?")
     await _gap(tenant_id, agent_id, "What about the warranty?")
     await _gap(tenant_id, agent_id, "Zumba classes for grandmother Lakshmi?")
-    raw = next(q for q in (await _list(tenant_id)).items if q.key.startswith("q_"))
+    listed = (await _list(tenant_id)).items
+    raw = next(q for q in listed if q.key.startswith("q_"))
+    # Whoever answers is told which answers have to stand without their question.
+    assert [q.key for q in listed if not questions.keeps_the_question(q)] == [raw.key]
     await _answer(tenant_id, "refund", "No")
     await _answer(tenant_id, "warranty", "No")
     await _answer(tenant_id, raw.key, "Yes, on Sundays")

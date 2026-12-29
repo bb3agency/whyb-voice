@@ -195,4 +195,5 @@ export const CALLER_QUESTION: TeachQuestion = {
   draft_source_kind: null,
   draft_source_label: null,
   drafting: false,
+  question_kept: true,
 };

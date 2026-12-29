@@ -39,7 +39,7 @@ import { scriptLang } from "@/lib/languageNames";
 
 import { useRemovedQuestions, type RemovedQuestion } from "./useRemovedQuestions";
 import { useVoiceWords } from "./useVoiceWords";
-import { ANSWER_HOW } from "./answerHow";
+import { ANSWER_ALONE, ANSWER_HOW } from "./answerHow";
 
 /** Rows before "Show all". */
 const FIRST_SHOWN = 10;
@@ -449,13 +449,14 @@ function AnswerForm({
           value={text}
           disabled={busy}
           onChange={(event) => setText(event.target.value)}
-          placeholder="The facts, in your own words"
+          placeholder={question.question_kept ? "The facts, in your own words" : "Like: We have a dentist for children"}
           aria-describedby={`${inputId}-how`}
           // Grows with its words, so a drafted answer is read whole before it is kept.
           className={`${FIELD} field-sizing-content min-h-20 mt-0 bg-surface`}
         />
         {valid.error("answer")}
         <p id={`${inputId}-how`} className={FIELD_HINT}>
+          {question.question_kept ? null : `${ANSWER_ALONE} `}
           {ANSWER_HOW}
         </p>
         {question.draft && question.draft_source_label ? (

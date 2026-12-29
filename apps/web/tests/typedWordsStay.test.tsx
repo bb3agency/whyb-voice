@@ -170,6 +170,7 @@ const QUESTION = {
   draft: null,
   draft_source_label: null,
   drafting: false,
+  question_kept: true,
 };
 
 describe("an answer being typed", () => {

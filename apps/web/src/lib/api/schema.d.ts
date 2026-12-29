@@ -48767,6 +48767,8 @@ export interface components {
             latest_call_id: string | null;
             /** Question */
             question: string;
+            /** Question Kept */
+            question_kept: boolean;
             /** Times */
             times: number;
             /** Topic */
