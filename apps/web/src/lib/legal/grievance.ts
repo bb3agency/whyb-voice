@@ -219,14 +219,10 @@ export const GRIEVANCE: LegalDocument = {
             "published in the Official Gazette rather than by naming dates — the Data " +
             "Protection Board framework on publication, the Consent Manager provisions " +
             "twelve months later, and the substantive obligations including grievance " +
-            "redressal eighteen months later. Eighteen months from a November 2025 " +
-            "publication lands in the middle of May 2027. We do not print the exact day, " +
-            "because we have not read the gazette copy ourselves and the sources we have " +
-            "read disagree by one day about when it was published; the derived date " +
-            "moves with it and nothing on this page turns on which. Until then the 2011 " +
+            "redressal eighteen months later. Until then the 2011 " +
             "rules under the Information Technology Act 2000 are the operative privacy " +
-            "law and their one-month clock is the binding one. We are not waiting for " +
-            "2027 to honour any of it, and the commitments in the middle column apply " +
+            "law and their one-month clock is the binding one. We are not waiting for that to " +
+            "honour any of it, and the commitments in the middle column apply " +
             "now.",
         },
         {
@@ -359,10 +355,9 @@ export const GRIEVANCE: LegalDocument = {
                 "Data Protection Act 2023 gives a data principal the right to complain to " +
                 "the Board about a Data Fiduciary or a Consent Manager — and we would " +
                 "rather tell you the timing than let you find it out at the Board's " +
-                "door: that right sits in the part of the Act that commences eighteen " +
-                "months after the DPDP Rules 2025 were published, which is the middle of " +
-                "May 2027 (section 2 explains why we give it as a period), though the " +
-                "Board itself has existed since November 2025. Until then a complaint " +
+                "door: that right sits in the part of the Act that commences eighteen months " +
+                "after the DPDP Rules 2025 were published, though the Board itself already " +
+                "exists. Until then a complaint " +
                 "about personal data is made under the Information Technology Act 2000 " +
                 "and the 2011 rules made under it, which is exactly why the Grievance " +
                 "Officer named above is the first step and why we publish their name " +

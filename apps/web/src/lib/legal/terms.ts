@@ -570,10 +570,8 @@ export const TERMS_OF_SERVICE: LegalDocument = {
             "The Data Processing Addendum governs our handling of Caller Data and forms " +
             "part of this agreement. In summary: you are the Data Fiduciary, we are your " +
             "Data Processor, we act on your documented instructions, we do not use your " +
-            "callers' data for our own purposes or to train any model of ours, what a " +
-            "vendor's own terms permit that vendor to do is stated rather than promised " +
-            "away (clause 2 of that Addendum, which was narrowed on 27 August 2026 for " +
-            "exactly that reason), and the sub-processors we use are named.",
+            "callers' data for our own purposes or to train any model of ours, we do not let our " +
+            "providers train their AI on personal data (clause 2 of that Addendum), and the sub-processors we use are named.",
         },
         {
           kind: "para",

@@ -615,8 +615,16 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 notified_on=date(2026, 12, 28),
                 summary=_LIST_PHOTOS,
             ),
+            Revision(
+                "40",
+                False,
+                "D-1323: we do not let our providers train their AI on personal data. "
+                "Section 3.2 says who handles Google information and that it is deleted on "
+                "request. "
+                "NOT MATERIAL: a client is promised more, and nobody receives anything new.",
+            ),
         ),
-        effective_date="2026-12-28",
+        effective_date="2026-12-29",
     ),
     LegalDocumentSpec(
         slug="terms",
@@ -865,8 +873,14 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "D-1239: clause 6.1 says credit bought lasts at least 12 months and lapses on the "
                 "date shown for it. NOT MATERIAL: the term promised stays the least a client gets.",
             ),
+            Revision(
+                "29",
+                False,
+                "D-1323: the summary of the Data Processing Addendum says that our providers do "
+                "not train their AI on personal data. NOT MATERIAL: nobody receives anything new.",
+            ),
         ),
-        effective_date="2026-12-26",
+        effective_date="2026-12-29",
     ),
     LegalDocumentSpec(
         slug="acceptable-use",
@@ -1204,8 +1218,15 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 notified_on=date(2026, 12, 27),
                 summary=_AS_WE_WORK_TODAY,
             ),
+            Revision(
+                "26",
+                False,
+                "D-1323: we do not let our providers train their AI on personal data, and no "
+                "date is printed. NOT MATERIAL: a client is promised more, and nobody receives "
+                "anything new.",
+            ),
         ),
-        effective_date="2026-12-27",
+        effective_date="2026-12-29",
     ),
     LegalDocumentSpec(
         slug="subprocessors",
@@ -1532,8 +1553,15 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 notified_on=date(2026, 12, 28),
                 summary=_LIST_PHOTOS,
             ),
+            Revision(
+                "33",
+                False,
+                "D-1323: we do not let our providers train their AI on personal data, and no "
+                "date is printed. NOT MATERIAL: a client is promised more, and nobody receives "
+                "anything new.",
+            ),
         ),
-        effective_date="2026-12-28",
+        effective_date="2026-12-29",
     ),
     LegalDocumentSpec(
         slug="refunds",
@@ -1647,8 +1675,13 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "mailbox on the new domain. NOT MATERIAL: the same officer answers, at a new "
                 "address.",
             ),
+            Revision(
+                "5",
+                False,
+                "D-1323: no date is printed. NOT MATERIAL: nobody receives anything new.",
+            ),
         ),
-        effective_date="2026-12-18",
+        effective_date="2026-12-29",
     ),
     LegalDocumentSpec(
         slug="cookies",

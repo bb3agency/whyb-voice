@@ -67,6 +67,7 @@ function voice(over: Partial<HostedVoice> = {}): HostedVoice {
     voice_id: "engine:anjali",
     vendor_id: "anjali",
     company: "Sarvam",
+    company_owner: "Sarvam",
     label: "Anjali",
     vendor_label: "Anjali",
     client_name: null,
@@ -127,6 +128,7 @@ const STUDIO = voice({
   voice_id: "byok:meera",
   vendor_id: "meera",
   company: "Cartesia",
+  company_owner: "Cartesia",
   label: "Meera",
   vendor_label: "Meera",
   source: "byok",
@@ -437,7 +439,7 @@ describe("the offered voices list", () => {
 
     const anjali = within(await screen.findByRole("listitem", { name: "Anjali" }));
     expect(anjali.queryByText(/engine:anjali/)).toBeNull();
-    expect(anjali.getByText("Telugu")).toBeTruthy();
+    expect(anjali.getByText("Sarvam, Telugu")).toBeTruthy();
     // A missing preview is a small badge, not a paragraph.
     expect(within(row("Kavya")).getByText("No preview")).toBeTruthy();
     expect(calls.some((c) => c.path === ALL_PATH)).toBe(false);
@@ -1149,9 +1151,10 @@ describe("the filters, as functions", () => {
   });
 
   it("says a voice's gender, language and tones in one short line", () => {
-    expect(metaLine(voice())).toBe("Telugu");
-    expect(metaLine(STUDIO)).toBe("Feminine, Telugu");
-    expect(metaLine(voice({ gender_tag: "female", tones: ["calm", "warm"] }))).toBe("Female, Telugu, calm, warm");
+    expect(metaLine(voice())).toBe("Sarvam, Telugu");
+    expect(metaLine(STUDIO)).toBe("Cartesia, feminine, Telugu");
+    expect(metaLine(voice({ company: "Koyal", company_owner: "Plivo" }))).toBe("Plivo, Telugu");
+    expect(metaLine(voice({ gender_tag: "female", tones: ["calm", "warm"] }))).toBe("Sarvam, female, Telugu, calm, warm");
   });
 });
 

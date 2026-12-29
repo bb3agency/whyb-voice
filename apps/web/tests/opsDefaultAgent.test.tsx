@@ -21,6 +21,7 @@ function voice(over: Partial<HostedVoice> = {}): HostedVoice {
     voice_id: "byok:meera",
     vendor_id: "meera",
     company: "Cartesia",
+    company_owner: "Cartesia",
     label: "Meera",
     vendor_label: "Meera",
     client_name: "Clear 1",

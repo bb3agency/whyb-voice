@@ -94,6 +94,6 @@ export function findByVoiceId(voices: HostedVoice[], pasted: string): HostedVoic
 export function metaLine(voice: HostedVoice): string {
   const gender = genderOf(voice);
   const accent = accentOf(voice);
-  const words = [gender, accent, ...voice.tones].filter((word): word is string => Boolean(word)).join(", ");
+  const words = [voice.company_owner, gender, accent, ...voice.tones].filter((word): word is string => Boolean(word)).join(", ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }

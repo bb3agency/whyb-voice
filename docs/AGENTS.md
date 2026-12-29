@@ -81,9 +81,10 @@ one constant spells it and no endpoint is built outside `azure_openai_base_url()
 resource's region and its **Regional-not-Global** deployment type are attested by a human
 (OPERATIONS §2 gates 20 and 20c). **(b) Sarvam is an Indian company, which is not a residency
 claim.** Its privacy policy says personal data *"may be transferred to and processed in
-countries outside India"*, and its ToS v2.0 (eff. 29 Jul 2026) s.17.5 permits training on
-Inputs/Outputs, displaceable only by a signed order form (s.6.2) — we have none, so the
-client-facing no-training promise is narrowed to OUR conduct. VENDOR-PUBLISHED, read by the
+countries outside India"*, and it trains on inputs and outputs unless the account switches
+that off. It is switched off in our Sarvam and Cartesia accounts since 29 December 2026
+(D-1323), so the legal pages say we do not let our providers train on personal data; never
+switch either back on. VENDOR-PUBLISHED, read by the
 founder 27 Aug 2026 and relayed; `sarvam.ai` is egress-blocked from this container.
 
 Our code: admin console, client dashboards, schema-driven extraction + mini-CRM, knowledge
