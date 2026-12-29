@@ -19,24 +19,27 @@ LONG = (
 async def test_talking_over_the_sentence_before_it_does_not_lose_the_last_line(
     stand: Stand, voice: str
 ) -> None:
-    """The time is up six seconds before the limit, while a long sentence is being said, so the
-    last line waits behind it when the caller cuts the sentence off."""
+    """The time is up while a long sentence is being said, so the last line waits behind it when the
+    caller cuts the sentence off. The loop is told that the time is up once the sentence sounds:
+    waited for by the clock, a slow machine reached the limit before the model had answered."""
     key, call = stand.call(
         LONG,
         words=("when do you open", "hello hello are you listening to me"),
         voice=voice,
-        manners={"max_call_seconds": 30, "end_after_silence_s": None},
+        manners={"end_after_silence_s": None},
     )
     phone = await stand.phone(key)
-    began = time.monotonic()
     await phone.until_agent_stops()
-    await asyncio.sleep(max(0.0, 21.3 - (time.monotonic() - began)))
     phone.say(0.6)
     await phone.until_agent_speaks()
-    await asyncio.sleep(max(0.0, 24.4 - (time.monotonic() - began)))
+    (live,) = stand.board.live
+    await live.conductor.finish("time_limit", "time_up")
     phone.say(1.5)
     await asyncio.wait_for(phone.closed.wait(), 30)
     quiet = time.monotonic() - phone.last_sound_at
-    heard = said_by(await report_of(call), "agent")
+    report = await report_of(call)
+    heard = said_by(report, "agent")
     assert len(heard) == 3, heard
+    assert LONG.startswith(heard[1]) and heard[1] != LONG, "what they talked over was cut"
+    assert report["end_reason"] == "time_limit"
     assert quiet < 5
