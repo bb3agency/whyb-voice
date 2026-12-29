@@ -2293,6 +2293,10 @@ async def _played_call_stages(
         else:
             priced = await _engine_minute_cost(tenant_id, call_id, snapshot)
             line_minutes, line_inr = priced.billed_minutes, priced.inr_per_min
+            if priced.priced and not line_minutes:
+                # Nobody picked up. A row with no quantity is read as its whole cost
+                # (`billing.service._ROW_COST_SQL`), so a minute's price may not stand on it.
+                line_inr = Decimal(0)
         async with tenant_session(tenant_id) as session:
             await lock_call_writes(session, call_id)
             charge = await meter_played_call(

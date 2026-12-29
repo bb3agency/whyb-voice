@@ -814,8 +814,12 @@ def _heard_apart(call: Mapping[str, Any], report: CallReport | None) -> list[Cal
 
 
 def _billed_as(call: Mapping[str, Any], heard: list[CallBackupUsage]) -> CallBilling | None:
-    if call.get("lineSeconds"):
-        return CallBilling(keys="llm", carrier_only=True, billed_seconds=call["lineSeconds"])
+    # No agent of ours speaks on a call that plays a message, so its line is all that is paid for,
+    # and nothing at all when nobody picked up.
+    if call.get("lineSeconds") or call.get("plays"):
+        return CallBilling(
+            keys="llm", carrier_only=True, billed_seconds=call.get("lineSeconds") or 0
+        )
     billing = ran_on(call.get("spokenBy"))
     if billing is None or not heard:
         return billing

@@ -19,7 +19,7 @@ from uuid import UUID
 import carrier_routes
 import httpx
 import pytest
-from apps.api.billing.service import usage_summary
+from apps.api.billing.service import margin_for_tenant, usage_summary
 from apps.api.campaigns import message_routes, played_message
 from apps.api.campaigns import service as campaigns
 from apps.api.core.errors import ProblemError
@@ -285,6 +285,9 @@ async def test_a_message_of_three_seconds_is_not_heard_in_no_time(
 async def test_nobody_answering_costs_nothing(
     line_priced: None, our_engine: None, place: Place
 ) -> None:
+    # Priced as well: an agent's minute, which nobody was given.
+    await _attest("pipecat", "studio", "3.90")
+    await _attest("pipecat", "byok_llm_voice", "2.10")
     handle = await _plays(place)
     row = await records.read_call(handle)
     await callback(
@@ -301,6 +304,11 @@ async def test_nobody_answering_costs_nothing(
         row.tenant_id, "SELECT 1 FROM usage_events WHERE call_id = :c AND qty > 0", c=call.id
     )
     assert not await _all(row.tenant_id, "SELECT 1 FROM credit_ledger WHERE reason = 'usage'")
+    # A row with no quantity is read as its whole cost, so the price of a minute left on it was
+    # added to our cost once for everybody who did not pick up.
+    async with tenant_session(row.tenant_id) as session:
+        month = await margin_for_tenant(session, tenant_id=row.tenant_id)
+    assert (month["cost_inr"], month["legs_unpriced"]) == (Decimal("0.00"), 0)
 
 
 async def test_with_no_sound_left_for_it_the_call_ends_by_itself(
