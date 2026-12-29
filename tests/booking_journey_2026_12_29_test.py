@@ -194,3 +194,35 @@ async def test_somebody_who_said_not_to_ring_back_is_not_planned_again() -> None
     assert (after.next_call_at, after.call_booked_at, after.state) == (None, None, "booked")
     await appointment_tick({})
     assert (await dispatch_due_callbacks(tenant_id, slots=5))["dialled"] == 0
+
+
+async def test_nobody_is_said_to_be_rung_within_a_minute_at_night(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id, _, _ = await clinic()
+    row, owner = await book(tenant_id, soon()), await _owner(tenant_id)
+    monkeypatch.setattr(appointment_routes, "within_window", lambda _at: False)
+    async with _client() as http:
+        ring = await http.post(f"{BASE}/{row.id}/call-now", headers=owner)
+    assert ring.status_code == 409
+    assert "between 9 am and 9 pm" in ring.json()["detail"]
+    assert (await held(tenant_id, row.id)).next_call_at == row.next_call_at
+
+
+async def test_pip_counts_who_is_booked_and_not_who_cancelled() -> None:
+    tenant_id, _, _ = await clinic()
+    row = await book(tenant_id, soon())
+    await book(tenant_id, soon(clock="17:30"), phone=LAKSHMI, name="Lakshmi")
+    async with tenant_session(tenant_id) as session:
+        await service.cancel(
+            session,
+            await service.get(session, row.id, lock=True),
+            tenant_id=tenant_id,
+            by=PERSON,
+        )
+        told = await APPOINTMENTS_LIST.run(
+            session,
+            ToolContext(tenant_id=tenant_id, role="client_owner"),
+            {"day": f"{soon():%Y-%m-%d}"},
+        )
+    assert "1 booked" in told and "1 cancelled" in told
