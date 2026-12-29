@@ -12,8 +12,9 @@ message in the transaction that saved the change. Three jobs carry it out:
   fix, with a backoff ladder. When it gives up the run records the agent and
   `live_apply_agent_failed` is raised.
 * `resume_live_apply` — every five minutes, re-enqueues any open run whose lease lapsed
-  without progress (a worker restart, a lost continuation, a maintenance window). It is
-  what makes the outbox's at-least-once delivery enough.
+  without progress (a worker restart, a lost continuation, a maintenance window), and walks
+  again one that has waited hours for an agent's retry nobody holds any more. It is what makes
+  the outbox's at-least-once delivery enough.
 
 Which agents: the routes of every engine in reach (`engine_agent_routes`, readable from an
 untenanted session; two engines while a switch is under way), each confirmed live or ready
@@ -68,6 +69,10 @@ MAINTENANCE_DEFER_S: Final = 600
 #: is judged by its age: every save it absorbs writes `updated_at`, so on a busy day a run whose
 #: first message was lost would look fresh for ever and hold every client's change with it.
 STALE_AFTER_S: Final = 120
+#: A walked run that waits on an agent's retry and has not moved for this long has lost the retry
+#: (a worker killed on its last try, a queue that was emptied). Longer than any ladder: the
+#: longest is a maintenance window's, and each fresh one says so on the run (`_queue_retry`).
+RETRY_LOST_AFTER_S: Final = 7200
 #: How often `resume_live_apply` runs (`workers/settings.py` registers it on this cadence).
 RESUME_INTERVAL_S: Final = 300
 #: Runs one tick of it re-queues at most.
@@ -125,6 +130,17 @@ _FINISH: Final = text(
     "UPDATE live_apply_runs SET status = 'done', finished_at = now(), lease_until = NULL, "
     "updated_at = now() WHERE id = :id AND status = 'running' AND walked_at IS NOT NULL "
     "AND retrying = 0"
+)
+
+# Which agents' retries were lost is not on the run, only how many, so the whole run is walked
+# again and counted afresh. Converging an agent that already holds the settings changes nothing.
+_WALK_AGAIN: Final = text(
+    "UPDATE live_apply_runs SET walked_at = NULL, cursor_tenant_id = NULL, "
+    "cursor_agent_id = NULL, total = NULL, applied = 0, failed = 0, retrying = 0, "
+    "failures = CAST('[]' AS jsonb), lease_until = NULL, updated_at = now() WHERE id IN ("
+    "SELECT id FROM live_apply_runs WHERE status = 'running' AND walked_at IS NOT NULL "
+    "AND retrying > 0 AND updated_at < now() - make_interval(secs => :lost) "
+    "ORDER BY updated_at LIMIT :limit FOR UPDATE SKIP LOCKED) RETURNING id"
 )
 
 
@@ -191,7 +207,12 @@ async def _record_failure(
 
 
 async def _queue_retry(run_id: UUID, *, tenant_id: UUID, agent_id: UUID) -> None:
+    """A fresh ladder for one agent. The run is marked as moving, so it is not taken for one
+    whose retry was lost (`RETRY_LOST_AFTER_S`)."""
     async with untenanted_session() as session:
+        await session.execute(
+            text("UPDATE live_apply_runs SET updated_at = now() WHERE id = :id"), {"id": run_id}
+        )
         await queue_agent_retry(session, run_id, tenant_id=tenant_id, agent_id=agent_id)
 
 
@@ -365,6 +386,15 @@ async def resume_live_apply(ctx: dict[str, Any]) -> str:
     """Re-enqueue the walk of every open run that stopped moving, some a tick."""
     del ctx
     async with untenanted_session() as session:
+        lost = (
+            (
+                await session.execute(
+                    _WALK_AGAIN, {"lost": RETRY_LOST_AFTER_S, "limit": MAX_RESUMES_PER_TICK}
+                )
+            )
+            .scalars()
+            .all()
+        )
         stalled = (
             (
                 await session.execute(
@@ -384,11 +414,11 @@ async def resume_live_apply(ctx: dict[str, Any]) -> str:
             .all()
         )
     tick = int(time.time()) // RESUME_INTERVAL_S
-    for run_id in stalled:
+    for run_id in (*lost, *stalled):
         await resume_walk(run_id, tick=tick)
-    if stalled:
-        log.warning("live_apply_resumed", extra={"runs": len(stalled)})
-    return f"resumed={len(stalled)}"
+    if lost or stalled:
+        log.warning("live_apply_resumed", extra={"runs": len(stalled), "retries_lost": len(lost)})
+    return f"resumed={len(lost) + len(stalled)}"
 
 
 async def apply_platform_prompt_on_start() -> None:
