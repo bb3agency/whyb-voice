@@ -37,6 +37,7 @@ from apps.api.ingest.service import normalize_phone
 from apps.api.integrations import job_destinations
 from apps.api.integrations import service as integrations
 from apps.api.integrations.service import HELD_SECRET_SQL
+from apps.api.tenancy.own_words import words_here
 
 router = APIRouter(prefix="/v1/job-integrations", tags=["actions"])
 Session = Annotated[AsyncSession, Depends(db, scope="function")]
@@ -53,7 +54,7 @@ RESULT_COLUMNS: Final[tuple[tuple[str, str], ...]] = (
     ("duration_s", "Seconds on call"),
     ("direction", "Direction"),
     ("call_id", "Call ID"),
-    ("lead_id", "Lead ID"),
+    ("lead_id", "ID"),
 )
 
 
@@ -213,6 +214,8 @@ async def _read(session: AsyncSession, job: Job) -> JobIntegrationsOut:
     notes = await read_notes(session, job.kind, job.id)
     allowed = await service.actions_enabled(session, agent_id=notes.agent_id)
     stopped = await stopped_actions(session)
+    person = (await words_here(session)).person
+    headings = {**dict(RESULT_COLUMNS), "lead_id": integrations.person_id_heading(person)}
     return JobIntegrationsOut(
         agent_id=notes.agent_id,
         agent_name=notes.agent_name,
@@ -230,7 +233,7 @@ async def _read(session: AsyncSession, job: Job) -> JobIntegrationsOut:
                 ColumnOut(field=f"{integrations.FIELDS_KEY}.{f.key}", heading=f.label)
                 for f in with_core(notes.fields)
             ),
-            *(ColumnOut(field=field, heading=heading) for field, heading in RESULT_COLUMNS),
+            *(ColumnOut(field=field, heading=heading) for field, heading in headings.items()),
         ],
     )
 

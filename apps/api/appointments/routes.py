@@ -29,6 +29,7 @@ from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta
+from apps.api.core.upload_route import UploadRoute
 from apps.api.crm.one_call import normalised_phone
 from apps.api.ingest.service import PUBLISHED_AGENT
 from apps.api.reliability.engine_actions import sync_client_actions_now
@@ -42,7 +43,7 @@ Reader = Annotated[Principal, Depends(requires("leads:read"))]
 Writer = Annotated[Principal, Depends(requires("leads:dispatch"))]
 Owner = Annotated[Principal, Depends(requires("org:manage"))]
 
-router = APIRouter(prefix="/v1/appointments", tags=["appointments"])
+router = APIRouter(prefix="/v1/appointments", tags=["appointments"], route_class=UploadRoute)
 
 #: How far back and ahead a day may be asked for.
 _REACH: Final = timedelta(days=400)
@@ -741,7 +742,9 @@ async def change_one(
     row = await _held(session, appointment_id)
     if row.updated_at != body.expected_updated_at:
         raise ProblemError.conflict(
-            "appointment_changed", "This changed since you opened it. Look again, then change it."
+            "appointment_changed",
+            "This changed since you opened it.",
+            remediation="Look at it again, then change it.",
         )
     sets: dict[str, Any] = {}
     if "name" in body.model_fields_set:

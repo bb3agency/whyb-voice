@@ -1127,13 +1127,16 @@ def why_line_in(tag: str | None, why: CallWhy | None) -> str:
     return (style.openings or {}).get(f"{WHY_PREFIX}{why}", "").strip() if style is not None else ""
 
 
-def booking_line_in(tag: str | None, kind: str, *, booking: str, business: str, when: str) -> str:
+def booking_line_in(
+    tag: str | None, kind: str, *, booking: str, business: str, when: str, time: str
+) -> str:
     """What an agent says of somebody's booking on a `reminder` or a `late` call, once it knows it
-    is them: `{booking}` is the business's own word, `{when}` its day and time. "" while no line is
-    approved in this language."""
+    is them: `{booking}` is the business's own word, `{when}` its day and time, `{time}` the time
+    alone. "" while no line is approved in this language."""
     style = style_for(tag)
     line = (style.openings or {}).get(f"booking_{kind}", "").strip() if style is not None else ""
-    for slot, words in (("{booking}", booking), ("{business}", business), ("{when}", when)):
+    slots = {"{booking}": booking, "{business}": business, "{when}": when, "{time}": time}
+    for slot, words in slots.items():
         line = line.replace(slot, words)
     return line
 

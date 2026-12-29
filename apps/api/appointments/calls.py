@@ -16,7 +16,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import IST, clock_words, ist_wall_clock
-from whyb_shared.spoken_numbers import said_when
+from whyb_shared.spoken_numbers import said_at, said_when
 from whyb_shared.spoken_style import booking_line_in
 
 from apps.api.actions.execution import agent_language
@@ -195,6 +195,9 @@ async def line_for(
     now: datetime,
 ) -> str:
     """The approved line of this call with the business's own words in it, or ""."""
+    when = said_when(at, language, now=now) or _when(at, now)
+    local = ist_wall_clock(at)
+    today = local.date() == ist_wall_clock(now).date()
     business = await session.scalar(
         text("SELECT name FROM organizations WHERE id = :id"), {"id": tenant_id}
     )
@@ -203,7 +206,9 @@ async def line_for(
         kind,
         booking=(await words_for(session, tenant_id)).booking,
         business=str(business or ""),
-        when=said_when(at, language, now=now) or _when(at, now),
+        when=when,
+        # The time alone means today's.
+        time=said_at(local, language) if today else when,
     )
 
 
@@ -211,7 +216,7 @@ def _when(at: datetime, now: datetime) -> str:
     local = at.astimezone(IST)
     days = (local.date() - ist_wall_clock(now).date()).days
     day = {0: "today", 1: "tomorrow"}.get(days, f"on {local:%A} {local.day} {local:%B}")
-    return f"{day} at {clock_words(local)}"
+    return f"{day} at {clock_words(local).lower()}"
 
 
 def brief(row: service.Row, kind: CallKind, *, booking: str, line: str, now: datetime) -> str:
@@ -220,8 +225,8 @@ def brief(row: service.Row, kind: CallKind, *, booking: str, line: str, now: dat
     asks = (
         f"Their {booking} is {when}.{whom} Remind them and ask only if they are coming."
         if kind == "reminder"
-        else f"Their {booking} was {when} and they have not come.{whom} Ask only if they are on "
-        "the way."
+        else f"Their {booking} was {when} and they have not come.{whom} Ask only if they are still "
+        "coming or want another time."
     )
     said = f' Say it like this: "{line}"' if line else ""
     return (

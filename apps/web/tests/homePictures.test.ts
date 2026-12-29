@@ -13,9 +13,9 @@ import shown from "./fixtures/homePicturesMenu.json";
 describe("the home page's pictures of the console", () => {
   it("show the menu the console has now", () => {
     expect(shown, "Take the pictures again: scripts/home-pictures.mjs").toEqual(
-      // They show a business that calls its people leads and keeps no bookings here.
+      // They show a clinic: patients, and their appointments.
       sidebarEntries(
-        inAccountWords(withBookings(clientNavigation("sri-clinic"), "sri-clinic", false), "sri-clinic", ownWordsOf({ person: "lead", people: "leads" })),
+        inAccountWords(withBookings(clientNavigation("sri-clinic"), "sri-clinic", true), "sri-clinic", ownWordsOf({ person: "patient", people: "patients", booking: "appointment", bookings: "appointments" })),
       ).map((entry) => entry.label),
     );
   });

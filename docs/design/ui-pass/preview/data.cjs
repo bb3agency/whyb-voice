@@ -75,7 +75,12 @@ const leadColumns = (asked) => { const known = (asked || "").split(",").map((key
 HAND.LeadColumnOut = (o, i) => COLUMNS[i % COLUMNS.length];
 HAND.LeadOut = (o, i) => ({ ...o, ...lead(i) });
 HAND.LeadFacetsOut = () => ({ facets: [{ key: "reason", label: "Reason for the visit", values: FIELDS[0].enum_values.map((v, j) => ({ value: v, count: 5 - j })) }], omitted_field_count: 0 });
-HAND.LeadStagesOut = () => ({ stages: STAGES.map((key, i) => ({ key, default_label: ["New", "Contacted", "Interested", "Hot", "Won", "Lost"][i], label: ["New", "Contacted", "Interested", "Ready to book", "Visited", "Not coming"][i], named: i > 2 })) });
+// The sample business is a clinic, and its screens speak its words (D-1334).
+const CLINIC_STAGES = ["New", "Spoken to", "Wants a visit", "Booked", "Visited", "Not coming"];
+const CLINIC_WORDS = { person: "patient", people: "patients", booking: "appointment", bookings: "appointments" };
+HAND.OwnWordsOut = () => ({ ...CLINIC_WORDS, owner_set: [], suggested: CLINIC_WORDS, takes_bookings: true, arrived_is_won: true, stages: Object.fromEntries(STAGES.map((key, i) => [key, CLINIC_STAGES[i]])) });
+HAND.AppointmentSettingsOut = (o) => ({ ...o, shown: true });
+HAND.LeadStagesOut = () => ({ stages: STAGES.map((key, i) => ({ key, default_label: ["New", "Contacted", "Interested", "Hot", "Won", "Lost"][i], label: CLINIC_STAGES[i], named: i > 0 })) });
 HAND.LeadNoteOut = (o, i) => ({ ...o, body: pick(["Prefers Saturday mornings.", "Asked for the female doctor.", "Daughter will come along."], i), author_name: pick(STAFF, i), edited_at: null, created_at: ago(5 + i * 20) });
 HAND.LeadTimelineEventOut = (o, i) => ({ ...o, type: pick(["call", "status_changed", "note"], i), title: pick(["Call answered by Asha", "Moved to Interested", "Note added"], i), detail: pick(["Booked a dental check-up.", "From New", "Prefers Saturday mornings."], i), actor_kind: i ? "member" : "system", actor_name: i ? STAFF[0] : null, occurred_at: ago(3 + i * 26), moments: [], note: null, call_id: i ? null : uuid("call", 8) });
 HAND.ExtractionField = (o, i) => ({ ...FIELDS[i % 4] });

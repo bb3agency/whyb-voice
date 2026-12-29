@@ -432,7 +432,7 @@ async def test_a_finished_calls_row_carries_the_callers_number_and_name(
     call that showed the business's own number is known only through its lead."""
     business = "+914000000222"
     tenant_id, endpoint_id = await _tenant_with_sheet(
-        events=("call.completed",), mapping=service.standard_sheet_mapping()
+        events=("call.completed",), mapping=service.standard_sheet_mapping("person")
     )
     call_id, lead_id = uuid7(), uuid7()
     async with tenant_session(tenant_id) as session:
@@ -488,7 +488,7 @@ async def test_a_finished_calls_row_carries_the_callers_number_and_name(
 def test_every_event_shares_one_heading_row_and_loses_nothing_a_person_reads() -> None:
     """One tab takes every event under one heading row, so the layout may not depend on the
     event; and a field an event writes by default has a column in it."""
-    mapping = service.standard_sheet_mapping()
+    mapping = service.standard_sheet_mapping("person")
     written = {name for name, _ in service.STANDARD_SHEET_LAYOUT}
     instants = {"occurred_at", "completed_at", "changed_at", "recorded_at", "added_at"}
     #: The stored outcome key beside its own label, and the Follow-up object of a missed call.

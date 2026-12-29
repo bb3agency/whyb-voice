@@ -65,6 +65,7 @@ from apps.api.integrations.routes import (
     list_endpoints,
 )
 from apps.api.main import app
+from apps.api.tenancy.own_words import save_own_words, words_here
 from apps.workers import outbound_webhooks
 from apps.workers.outbound_webhooks import deliver_outbound_webhook
 from apps.workers.sheets_sync import (
@@ -429,7 +430,9 @@ async def test_a_client_can_configure_a_sheet_where_delivery_exists(
     assert url == SHEET_ID, "stored canonical — a #gid fragment must not read as a tab"
     assert secret_ref is not None, "the account's own Google Sheets connection is attached"
     assert list(events) == ["lead.created", "call.completed"]
-    assert mapping == {"worksheet": "Enquiries", **service.standard_sheet_mapping()}
+    async with tenant_session(tenant_id) as session:
+        person = (await words_here(session)).person
+    assert mapping == {"worksheet": "Enquiries", **service.standard_sheet_mapping(person)}
     assert active is True
 
 
@@ -485,13 +488,16 @@ async def test_the_route_reports_the_connection_it_attached(
     assert created.credential_attached is True
 
 
-async def test_the_default_worksheet_is_the_one_the_worker_would_use(
+async def test_a_new_sheet_is_in_the_business_s_own_words_and_stays_in_them(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """FAILS IF: a clinic's sheet says Leads, or a word changed later moves a sheet in use."""
     _sheets_enabled(monkeypatch)
     tenant_id = await _tenant()
 
     async with tenant_session(tenant_id) as session:
+        patients = {"person": "patient", "people": "patients"}
+        await save_own_words(session, tenant_id=tenant_id, words=patients)
         created = await create_sheets_endpoint(
             CreateSheetEndpointIn(
                 credential_id=await _connected(session, tenant_id),
@@ -504,8 +510,7 @@ async def test_the_default_worksheet_is_the_one_the_worker_would_use(
             _CODE,
             _CONFIRM,
         )
-        # A tab name that is only whitespace is the same as not naming one — storing it
-        # would leave a config row whose mapping disagrees with the tab we append to.
+        # A tab name that is only whitespace is the same as not naming one.
         blank = await create_sheets_endpoint(
             CreateSheetEndpointIn(
                 credential_id=await _connected(session, tenant_id),
@@ -519,12 +524,11 @@ async def test_the_default_worksheet_is_the_one_the_worker_would_use(
             _CODE,
             _CONFIRM,
         )
-    assert created.worksheet == service.DEFAULT_WORKSHEET
-    assert blank.worksheet == service.DEFAULT_WORKSHEET
-    rows = await _endpoint_rows(tenant_id)
-    assert ["worksheet" in row[5] for row in rows] == [False, False], (
-        "an unconfigured worksheet stores nothing, not a copy of the default"
-    )
+        await save_own_words(session, tenant_id=tenant_id, words={"people": "clients"})
+    assert (created.worksheet, blank.worksheet) == ("Patients", "Patients")
+    for row in await _endpoint_rows(tenant_id):
+        assert service.sheet_worksheet(row[5]) == "Patients"
+        assert row[5]["headers"]["lead_id"] == "Patient ID"
 
 
 async def test_a_url_that_is_not_a_spreadsheet_is_refused(

@@ -112,6 +112,7 @@ from apps.api.integrations.payload import FIELDS_KEY, event_value
 from apps.api.integrations.sealed_signing import open_signing_secret, seal_signing_secret
 from apps.api.public_api.version import CURRENT_VERSION
 from apps.api.reliability.service import enqueue_outbox, enqueue_outbox_once
+from apps.api.tenancy.own_words import capitalised
 
 log = get_logger(__name__)
 
@@ -2041,6 +2042,8 @@ async def call_completed_payload(
 _SHEET_URL_RE = re.compile(r"/spreadsheets/d/([A-Za-z0-9_-]{20,})")
 _SHEET_ID_RE = re.compile(r"^[A-Za-z0-9_-]{20,}$")
 
+#: The tab of a sheet connected before a tab was always saved with it. A new one is under the
+#: business's own word for its people.
 DEFAULT_WORKSHEET = "Leads"
 
 # Appended to every row and named in every header. It is the same id as the envelope's
@@ -2136,18 +2139,25 @@ STANDARD_SHEET_LAYOUT: Final[tuple[tuple[str, str], ...]] = (
     ("expires_at", "Permission ends (IST)"),
     ("contacts_total", "People in campaign"),
     ("contacts_reached", "People reached"),
-    ("lead_id", "Lead ID"),
+    ("lead_id", "ID"),
     ("call_id", "Call ID"),
     ("campaign_id", "Campaign ID"),
     ("inbound_line_id", "Line ID"),
 )
 
 
-def standard_sheet_mapping() -> dict[str, Any]:
-    """`STANDARD_SHEET_LAYOUT` as an endpoint's `mapping` holds it."""
+def person_id_heading(person: str) -> str:
+    """The heading over a person's id, in the business's own word: "Patient ID"."""
+    return f"{capitalised(person)} ID"
+
+
+def standard_sheet_mapping(person: str) -> dict[str, Any]:
+    """`STANDARD_SHEET_LAYOUT` as an endpoint's `mapping` holds it, for a business that calls one
+    of its people `person`. Saved when the sheet is connected, so a word changed later never puts
+    a value under another heading."""
     return {
         "columns": [name for name, _ in STANDARD_SHEET_LAYOUT],
-        "headers": dict(STANDARD_SHEET_LAYOUT),
+        "headers": {**dict(STANDARD_SHEET_LAYOUT), "lead_id": person_id_heading(person)},
     }
 
 

@@ -40,7 +40,7 @@ export const OPENING_LABELS: Readonly<Record<string, string>> = {
   why_follow_up: "Why we are calling: about the last call we had",
   why_new_lead: "Why we are calling: they sent an enquiry",
   booking_reminder: "The call before a booking, with {booking}, {business} and {when}",
-  booking_late: "The call to someone who has not come, with {booking}, {business} and {when}",
+  booking_late: "The call to someone who has not come, with {booking}, {business}, {when} and {time}",
 };
 
 export interface Described {

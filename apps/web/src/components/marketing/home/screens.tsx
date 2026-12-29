@@ -25,17 +25,17 @@ const SCREENS: readonly { name: string; short: string; words: string; file: stri
     alt: "One call opened: the Telugu conversation, a button to listen, and a summary of what the caller asked for.",
   },
   {
-    name: "Leads",
-    short: "Leads",
-    words: "Each lead shows its stage, so you know who to call first.",
+    name: "People",
+    short: "People",
+    words: "Each person shows a stage, so you know who to call first.",
     file: "leads",
-    alt: "The Leads screen: each person with a stage such as New, Contacted or Interested, what they asked for, and a button to call.",
+    alt: "A clinic's Patients screen: each person with a stage such as New, Booked or Visited, what they asked for, and a button to call.",
   },
 ];
 
 /** The day they were taken, in their address: a browser keeps a picture for hours, and would show the
  *  screens as they were. Change it with the pictures. */
-const TAKEN = "2026-12-28";
+const TAKEN = "2026-12-29";
 
 export function Screens() {
   const [chosen, setChosen] = useState(0);

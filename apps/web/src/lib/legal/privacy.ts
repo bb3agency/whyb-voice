@@ -357,7 +357,9 @@ export const PRIVACY_POLICY: LegalDocument = {
                     "We use what Google gives us only for the feature you chose it for. " +
                     "\"Continue with Google\" gives us your name, email address and account " +
                     "identifier, to sign you in. Connecting Google Calendar lets your agent " +
-                    "see when you are free and add the bookings callers make to it. " +
+                    "see when you are free, add bookings to it, and keep them the same in both " +
+                    "places: we read bookings and events that have a phone number, and change or " +
+                    "remove the ones booked here. " +
                     "Connecting Google Sheets lets us read and add rows only in the " +
                     "spreadsheets you pick in Google's file picker. We do not sell this " +
                     "information, use it for advertising, or use it to train AI models, and " +

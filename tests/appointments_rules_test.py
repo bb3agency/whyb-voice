@@ -6,9 +6,11 @@ from dataclasses import replace
 from datetime import datetime, time, timedelta
 
 import pytest
-from apps.api.appointments import rules
+from apps.api.appointments import calls, rules
 from apps.api.appointments.rules import Figures, Planned
 from whyb_shared.calling_window import IST
+from whyb_shared.spoken_numbers import said_at, said_when
+from whyb_shared.spoken_style import booking_line_in
 
 FIGURES = Figures(
     reminder_on=True,
@@ -109,3 +111,40 @@ def test_every_figure_is_the_caller_s() -> None:
     assert rules.late_at(_at("16:30"), replace(own, late_minutes=25), now=_at("16:00")) == _at(
         "16:30"
     ) + timedelta(minutes=25)
+
+
+@pytest.mark.parametrize(
+    ("language", "reminder", "late"),
+    [
+        (
+            "te-IN",
+            "Sri Clinic లో మీ appointment ఈ రోజు సాయంత్రం నాలుగున్నరకి ఉంది అండి. వస్తున్నారా?",
+            "మీ appointment ఉంది కదా అండి సాయంత్రం నాలుగున్నరకి, వస్తున్నారా లేదా reschedule చేయమంటారా?",
+        ),
+        (
+            "hi-IN",
+            "Sri Clinic में आज शाम साढ़े चार बजे आपके नाम से appointment बुक है जी। आप आ रहे हैं ना?",
+            "आपके नाम से आज शाम साढ़े चार बजे appointment बुक है जी, आप रास्ते में हैं क्या?",
+        ),
+        (
+            "en-IN",
+            "Your appointment at Sri Clinic is today at 4:30 pm. Are you coming?",
+            "We expected you today at 4:30 pm. Are you on your way?",
+        ),
+    ],
+)
+def test_the_lines_are_said_as_the_founder_approved_them(
+    language: str, reminder: str, late: str
+) -> None:
+    at, now = _at("16:30"), _at("14:30")
+    when = said_when(at, language, now=now) or calls._when(at, now)
+    for kind, line in (("reminder", reminder), ("late", late)):
+        said = booking_line_in(
+            language,
+            kind,
+            booking="appointment",
+            business="Sri Clinic",
+            when=when,
+            time=said_at(at, language),
+        )
+        assert said == line

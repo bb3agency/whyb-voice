@@ -205,6 +205,12 @@ _LIST_PHOTOS: Final = (
     "from a Google Sheet you choose."
 )
 
+_CALENDAR_BOTH_WAYS: Final = (
+    "Connecting Google Calendar lets your agent see when you are free, add bookings to it, and "
+    "keep them the same in both places: we read bookings and events that have a phone number, "
+    "and change or remove the ones booked here."
+)
+
 # Every published document, in the order `apps/web/src/lib/legal/index.ts` lists them, so
 # the console and the public `/legal` index read the same sequence.
 #
@@ -622,6 +628,15 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "Section 3.2 says who handles Google information and that it is deleted on "
                 "request. "
                 "NOT MATERIAL: a client is promised more, and nobody receives anything new.",
+            ),
+            Revision(
+                "41",
+                True,
+                "D-1333: section 3.2 says that a connected Google Calendar is kept the same as our "
+                "bookings, and what we read and change in it. MATERIAL: we read more of a "
+                "client's calendar than when they are free.",
+                notified_on=date(2026, 12, 29),
+                summary=_CALENDAR_BOTH_WAYS,
             ),
         ),
         effective_date="2026-12-29",

@@ -476,6 +476,13 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: false,
         contentHash: "sha256:5184fed2f5cd62cf4660d64fbaa984adf14098103e6a4c9e51ab68bf22fe34c2",
       },
+      // D-1333: a connected Google Calendar is kept the same as our bookings, and what we read and
+      // change in it. MATERIAL: we read more of a client's calendar than when they are free.
+      {
+        revision: "41",
+        material: true,
+        contentHash: "sha256:54e437a2404cb60e58c30d2cb6f421454a8008d60782313ec2baf17a596b7c1e",
+      },
     ],
     effectiveDate: "2026-12-29",
   },

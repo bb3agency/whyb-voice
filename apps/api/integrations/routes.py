@@ -60,6 +60,7 @@ from apps.api.integrations.service import (
     HELD_SECRET_SQL,
     opens_call_content,
 )
+from apps.api.tenancy.own_words import capitalised, words_here
 
 # The API asking the delivery path whether it can deliver. Imported rather than
 # re-derived from settings so there is ONE answer: a config surface that decided for
@@ -779,13 +780,10 @@ async def create_sheets_endpoint(
             fields=[{"field": "spreadsheet", "rule": "spreadsheet_ref", "message": "Unrecognised"}],
         )
 
-    # Only a worksheet we would actually use gets stored. A whitespace-only tab name is
-    # the same as not naming one, and writing it down would leave a config row whose
-    # `mapping` disagrees with the tab the worker appends to.
-    mapping: dict[str, Any] = {}
+    # The tab is always saved, so a word the business changes later never moves its rows.
+    words = await words_here(session)
     worksheet = (payload.worksheet or "").strip()
-    if worksheet:
-        mapping["worksheet"] = worksheet
+    mapping: dict[str, Any] = {"worksheet": worksheet or capitalised(words.people)}
     if payload.name and payload.name.strip():
         mapping[service.SHEET_NAME_KEY] = payload.name.strip()
     if payload.columns:
@@ -809,7 +807,7 @@ async def create_sheets_endpoint(
         )
     # After the check above, which refuses an event no sheet can take by its having no layout.
     if not payload.columns:
-        mapping |= service.standard_sheet_mapping()
+        mapping |= service.standard_sheet_mapping(words.person)
 
     try:
         connection = await creds.resolve_credential(
@@ -897,8 +895,7 @@ async def create_sheets_endpoint(
         id=endpoint_id,
         kind=service.SHEET_KIND,
         spreadsheet_id=spreadsheet_id,
-        # Reported through the worker's own resolver, so "Leads" is never a default
-        # this file happens to agree with.
+        # Reported through the worker's own resolver, so the two cannot disagree.
         worksheet=service.sheet_worksheet(mapping),
         events=list(payload.events),
         active=True,
