@@ -1246,8 +1246,7 @@ class Settings(BaseSettings):
     )
     commitment_offer_days: int = Field(default=14, ge=1, le=90)
     commitment_prices: Annotated[str, AfterValidator(_commitment_prices)] = Field(
-        default="25000 = 4.25 / 5.75, 50000 = 4.00 / 5.50, 100000 = 3.75 / 5.25, "
-        "200000 = 3.50 / 5.00",
+        default="100000 = 4.25 / 5.50, 200000 = 4.10 / 5.25",
         max_length=600,
     )
     #: The wallet balance below which a client is warned, for every client that has not

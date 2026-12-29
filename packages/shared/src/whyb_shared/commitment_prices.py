@@ -1,5 +1,5 @@
 """The list of prices suggested for a committed monthly amount (D-1326), as an operator types it:
-"100000 = 3.75 / 5.25, 200000 = 3.50 / 5.00". Read here so that the setting is checked as it is
+"100000 = 4.25 / 5.50, 200000 = 4.10 / 5.25". Read here so that the setting is checked as it is
 saved and the offer form reads the same thing."""
 
 from __future__ import annotations

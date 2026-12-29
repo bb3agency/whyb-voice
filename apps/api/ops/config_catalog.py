@@ -2434,7 +2434,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Prices we suggest for a monthly amount",
         "Amount = Clear / Studio, with commas between.",
         details="Only a suggestion on the offer form, beside what a minute costs us. Example: "
-        "100000 = 3.75 / 5.25, 200000 = 3.50 / 5.00.",
+        "100000 = 4.25 / 5.50, 200000 = 4.10 / 5.25.",
     ),
     "wallet_low_balance_default_inr": _m(
         "billing",

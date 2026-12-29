@@ -63,6 +63,7 @@ SEGMENTED_MAX: Final = 3
 #: Strings with no closed set and no format beyond their pattern: identifiers another
 #: system issues and no API here lists, or prose printed verbatim. Each says why.
 FREE_TEXT: Final[dict[str, str]] = {
+    "commitment_prices": "amounts with a price for each voice, checked as they are saved",
     "closed_engines": "written by This engine is gone; a list, which no control here takes",
     "bolna_webhook_source_ips": "a list of network addresses the voice platform publishes",
     "plivo_known_applications": "a list of ids the phone company gave applications made by hand",
