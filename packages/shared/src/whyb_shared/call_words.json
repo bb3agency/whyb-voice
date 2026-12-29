@@ -1010,6 +1010,7 @@
     },
     "opening_notices.AI_WORDS": "ఏఐ|ఏ\\s?ఐ|కృత్రిమ|एआई|ए\\.?\\s?आई|कृत्रिम|आर्टिफिशियल\\s+इंटेलिजेंस",
     "opening_notices.AI_DENIALS": "(?:एआई|ए\\s?आई|\\bAI|रोबोट|मशीन|कंप्यूटर)\\s+(?:असिस्टेंट\\s+|बॉट\\s+)?(?:नहीं|नही)\\s*(?:हूँ|हैं|है|बोल)|(?:मैं|हम)\\s+(?:तो\\s+)?(?:एक\\s+)?(?:असली\\s+|सच\\s+में\\s+)?(?:इंसान|आदमी|व्यक्ति)\\s+(?:ही\\s+)?(?:हूँ|हैं)",
+    "opening_notices.ASKS_WHAT_WE_ARE.english": "\\b(?:ro|chat)?bots?\\b|\\brobo\\b|\\bmachine\\b|\\bcomputer\\b|\\bautomated\\b|\\bhuman\\b|\\b(?:real|actual|live)\\s+(?:person|man|woman)\\b",
     "opening_notices.ASKS_WHAT_WE_ARE": "రోబో|రోబాట్|మెషీన|మెషిన|మిషన|మనిష|మనుష|కంప్యూటర|రికార్డి|रोबोट|रोबो|मशीन|कंप्यूटर|कम्प्यूटर|इंसान|इन्सान",
     "opening_notices.RECORDING_WORDS": "రికార్డ్|రికార్డు|रिकॉर्ड|रेकॉर्ड",
     "script_lint._NEGATED": "కుదరదు|లేరు|లేదు|చేయలేను|చెయ్యలేను|नहीं|कोई नहीं|\\b\\w+(?:lemu|lenu|ledu)\\b|\\bkudaradu\\b|\\bnahi?n?\\b|\\bmat\\s+k(?:ar|ij)|नहीं\\s+(?:कर|भेज|दे)\\s*(?:सक|पा)",

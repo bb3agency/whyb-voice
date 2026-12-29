@@ -31,6 +31,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from whyb_shared.call_words import LivePattern as _LivePattern
 from whyb_shared.call_words import extend as _extend
+from whyb_shared.call_words import say as _say
 from whyb_shared.invisible_text import plain_joins
 
 #: Words that say "AI" in the languages agents speak. The staged languages write "AI" in
@@ -63,8 +64,7 @@ AI_DENIAL_WORDS: Final = _LivePattern(
 #: person?"), beside `AI_WORDS`.
 _WHAT_WE_ARE: Final = _LivePattern(
     lambda: _extend(
-        r"\b(?:ro|chat)?bots?\b|\brobo\b|\bmachine\b|\bcomputer\b|\bautomated\b"
-        r"|\bhuman\b|\b(?:real|actual|live)\s+(?:person|man|woman)\b",
+        _say("opening_notices.ASKS_WHAT_WE_ARE.english"),
         "opening_notices.ASKS_WHAT_WE_ARE",
     ),
     re.IGNORECASE,
