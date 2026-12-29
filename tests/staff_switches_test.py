@@ -117,3 +117,111 @@ def test_the_owner_needs_no_switch_and_staff_hold_neither_by_role() -> None:
             Principal(role="staff", granted=frozenset({permission}), **who),  # type: ignore[arg-type]
             permission,
         )
+
+
+async def _switch(owner: dict[str, str], **body: bool) -> None:
+    async with _client() as client:
+        assert (await client.put(SWITCHES, headers=owner, json=body)).status_code == 200
+
+
+@pytest.mark.parametrize("still_on", [True, False])
+async def test_a_plan_staff_approved_runs_while_the_owner_lets_them_call(still_on: bool) -> None:
+    """Calling off many call-backs is a plan the worker runs after the press. FAILS IF the
+    worker reads the role without the switch: staff who may call approve it, and nothing is
+    done. Switched off before it runs, nothing is."""
+    from apps.api.copilot.call_actions_test import _statuses, _waiting_callbacks
+    from apps.workers.copilot_plans import run_copilot_plan
+    from tests.lead_dial_routes_test import _lead
+
+    tenant_id, agent_id, slug, owner = await _dialable_tenant()
+    await _lead(tenant_id, agent_id)
+    _user, token = await _make_member(tenant_id, "staff")
+    ids = await _waiting_callbacks(tenant_id, 2)
+    await _switch(owner, may_place_calls=True)
+    async with _client() as client:
+        plan = await client.post(
+            "/v1/copilot/plans",
+            headers=_h(token, slug),
+            json={
+                "tool": "callbacks_change_bulk",
+                "args": {"change": "cancel", "callback_ids": [str(i) for i in ids]},
+            },
+        )
+        assert plan.status_code == 201, plan.text
+        approved = await client.post(
+            f"/v1/copilot/plans/{plan.json()['id']}/approve",
+            headers=_h(token, slug),
+            json={"plan_hash": plan.json()["plan_hash"]},
+        )
+        assert approved.status_code == 200, approved.text
+    await _switch(owner, may_place_calls=still_on)
+    outcome = await run_copilot_plan(
+        {}, {"tenant_id": str(tenant_id), "plan_id": plan.json()["id"]}
+    )
+    assert outcome == ("done" if still_on else "forbidden")
+    after = [status for status, _at in await _statuses(tenant_id, ids)]
+    assert after == ["cancelled" if still_on else "scheduled"] * 2
+
+
+@pytest.mark.parametrize("meanwhile", ["nothing", "switched_off", "made_staff"])
+async def test_a_task_acts_with_what_its_person_may_do_and_stops_when_that_is_taken_away(
+    monkeypatch: pytest.MonkeyPatch, meanwhile: str
+) -> None:
+    """FAILS IF a task is run by the role alone (staff who may call are refused in a task), or
+    goes on with an owner's rights after they were made staff, or after calling was switched
+    off."""
+    from collections.abc import AsyncIterator
+    from typing import Any
+
+    from apps.api.copilot import jobs, service
+    from apps.api.copilot.schemas import CopilotStepEvent
+    from apps.api.db.session import tenant_session
+    from apps.workers import copilot_jobs
+    from sqlalchemy import text
+    from tests.conftest import turn_pip_on_for_tests
+
+    tenant_id, _agent, _slug, owner = await _dialable_tenant()
+    user_id, _token = await _make_member(
+        tenant_id, "owner" if meanwhile == "made_staff" else "staff"
+    )
+    await turn_pip_on_for_tests(tenant_id)
+    await _switch(owner, may_place_calls=True)
+    async with tenant_session(tenant_id) as session:
+        job = await jobs.create_job(
+            session,
+            tenant_id=tenant_id,
+            user_id=user_id,
+            goal="call them back",
+            screen_route="/c/{slug}/calls",
+        )
+    went_on: list[bool] = []
+
+    async def run(*_args: Any, **kwargs: Any) -> AsyncIterator[service.CopilotEvent]:
+        assert holds(kwargs["principal"], "calls:place")
+        assert kwargs["tool_context"].granted == kwargs["principal"].granted
+        if meanwhile == "switched_off":
+            await _switch(owner, may_place_calls=False)
+        elif meanwhile == "made_staff":
+            async with tenant_session(tenant_id) as session:
+                await session.execute(
+                    text("UPDATE memberships SET role = 'staff' WHERE user_id = :u"),
+                    {"u": user_id},
+                )
+        yield service.CopilotEvent(
+            step=CopilotStepEvent(
+                id="1", tool="calls_recent", args="", label="Looked at calls", status="done"
+            )
+        )
+        went_on.append(True)
+        yield service.CopilotEvent(text="Done.")
+
+    monkeypatch.setattr(service, "run_copilot", run)
+    ended = await copilot_jobs.run_copilot_job(
+        {}, {"job_id": str(job.id), "tenant_id": str(tenant_id)}
+    )
+    assert ended == ("done" if meanwhile == "nothing" else "failed")
+    assert went_on == ([True] if meanwhile == "nothing" else [])
+    async with tenant_session(tenant_id) as session:
+        row = await jobs.read_job(session, job_id=job.id, user_id=user_id)
+    assert row is not None
+    assert row.error_code == (None if meanwhile == "nothing" else "copilot_access_changed")

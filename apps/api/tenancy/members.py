@@ -50,10 +50,11 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.api_keys.service import revoke_keys_made_by
+from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.ratelimit import LimitProfile, consume, too_many_requests
-from apps.api.core.rbac import ROLE_PERMISSIONS
+from apps.api.core.rbac import ROLE_PERMISSIONS, STAFF_SWITCHES, switched_on
 from apps.api.db.result import rowcount_of
 from apps.api.integrations.breaker import pause_made_by
 from apps.api.team_alerts.departed import stop_alerts_to_address, stop_alerts_to_person
@@ -72,6 +73,7 @@ log = get_logger(__name__)
 __all__ = [
     "MEMBER_ROLES",
     "PendingInvitation",
+    "acting_member",
     "acting_member_role",
     "assert_role_is_grantable",
     "assign_member_role",
@@ -253,8 +255,10 @@ async def account_is_open(session: AsyncSession, tenant_id: UUID) -> bool:
     return found.first() is not None
 
 
-async def acting_member_role(session: AsyncSession, user_id: UUID) -> str | None:
-    """The role work queued by this person runs with now, or None if it must not run.
+async def acting_member(session: AsyncSession, user_id: UUID) -> Principal | None:
+    """Who work queued by this person runs as now, or None if it must not run: their role, and
+    what the owner has switched on for staff (`rbac.STAFF_SWITCHES`), as their next press in
+    the console would be judged.
 
     For a background run acting as a client member (a Pip job, routine or approved plan):
     no membership of the session's tenant, a person deactivated platform-wide, or an account
@@ -262,18 +266,34 @@ async def acting_member_role(session: AsyncSession, user_id: UUID) -> str | None
     refuses a request on each of those; queued work never passes through it, so they are
     read here instead, with the same predicate on the account.
     """
-    role = (
+    switches = ", ".join(f"o.{column}" for column in STAFF_SWITCHES)
+    row = (
         await session.execute(
             text(
-                "SELECT m.role FROM memberships m JOIN users u ON u.id = m.user_id "
+                f"SELECT m.tenant_id, m.role, {switches} "
+                "FROM memberships m JOIN users u ON u.id = m.user_id "
                 "JOIN organizations o ON o.id = m.tenant_id "
                 "WHERE m.user_id = :uid AND u.deactivated_at IS NULL "
                 "AND o.deleted_at IS NULL AND o.status <> 'churned'"
             ),
             {"uid": user_id},
         )
-    ).scalar_one_or_none()
-    return None if role is None else str(role)
+    ).one_or_none()
+    if row is None:
+        return None
+    return Principal(
+        realm="client",
+        user_id=user_id,
+        tenant_id=row.tenant_id,
+        role=str(row.role),
+        granted=switched_on(str(row.role), row._mapping),
+    )
+
+
+async def acting_member_role(session: AsyncSession, user_id: UUID) -> str | None:
+    """The role alone of `acting_member`, for a caller that asks only who is still here."""
+    member = await acting_member(session, user_id)
+    return None if member is None else member.role
 
 
 async def _withdraw_invitations_from(session: AsyncSession, inviter: UUID) -> None:
