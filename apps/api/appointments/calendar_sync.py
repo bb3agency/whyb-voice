@@ -35,7 +35,6 @@ from apps.api.core.settings import get_settings, is_public_callback_base
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.integrations.egress_guard import EgressRefusedError, egress_client
-from apps.api.reliability.service import enqueue_outbox
 from apps.workers.google_sheets import asked_too_often
 
 log = get_logger(__name__)
@@ -603,11 +602,7 @@ async def _write_again(session: AsyncSession, row: service.Row, *, tenant_id: UU
     await session.execute(
         text("UPDATE appointments SET event_synced_version = NULL WHERE id = :id"), {"id": row.id}
     )
-    await enqueue_outbox(
-        session,
-        job=service.PUSH_JOB,
-        payload={"tenant_id": str(tenant_id), "appointment_id": str(row.id)},
-    )
+    await service.tell_calendar(session, row, tenant_id=tenant_id)
 
 
 # --- the channel ----------------------------------------------------------------------------

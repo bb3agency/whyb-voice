@@ -445,7 +445,7 @@ async def create(
     held = await _already(session, new)
     if held is not None:
         if new.event_id is not None and held.event_id == new.event_id:
-            await _tell_calendar(session, held, tenant_id=tenant_id)
+            await tell_calendar(session, held, tenant_id=tenant_id)
         return held, False
     calendar = new.calendar or settings.calendar
     lead_id = await _lead_for(
@@ -491,7 +491,7 @@ async def create(
     row = await get(session, appointment_id)
     await replan(session, row, settings, now=moment)
     if not in_step:
-        await _tell_calendar(session, row, tenant_id=tenant_id)
+        await tell_calendar(session, row, tenant_id=tenant_id)
     await _move_lead(session, lead_id, "booked", tenant_id=tenant_id)
     return await get(session, appointment_id), True
 
@@ -528,7 +528,8 @@ async def _lead_for(
     return made
 
 
-async def _tell_calendar(session: AsyncSession, row: Row, *, tenant_id: UUID) -> None:
+async def tell_calendar(session: AsyncSession, row: Row, *, tenant_id: UUID) -> None:
+    """Have the booking written to the calendar it is kept in, if it is kept in one."""
     if row.credential_id is None or row.calendar_id is None:
         return
     await enqueue_outbox(
@@ -633,7 +634,7 @@ async def _changed(
     if renumbered and fresh.state not in rules.OVER:
         await _move_lead(session, fresh.lead_id, "booked", tenant_id=tenant_id)
     if etag is None:
-        await _tell_calendar(session, fresh, tenant_id=tenant_id)
+        await tell_calendar(session, fresh, tenant_id=tenant_id)
     return await get(session, row.id)
 
 
@@ -919,6 +920,7 @@ __all__ = [
     "replan_stopped",
     "said_coming",
     "steps",
+    "tell_calendar",
     "today",
     "wants_time",
 ]
