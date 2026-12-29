@@ -81,7 +81,9 @@ if they are coming, and answers with the in-call tool `answer_appointment`
 A new time is taken on the spot when the client's calendar is connected, the time is inside its
 booking hours (else the business's own week), on no holiday callers are told it is shut, and free, counting bookings Google has not been given
 yet; otherwise it is kept as `wanted_at` and the owner decides. The same tool
-serves a caller who rings in about their booking, found by the number they ring from.
+serves a caller who rings in about their booking, found by the number they ring from. A number with
+several bookings ahead, a family's or a course of visits, is told their times and asked which one
+before any is changed.
 
 ## 5. HTTP (`/v1/appointments`, client realm)
 

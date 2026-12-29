@@ -189,26 +189,24 @@ async def per_day(session: AsyncSession, first: date, days: int) -> dict[date, t
     return {row[0]: (int(row[1]), int(row[2])) for row in rows}
 
 
-async def next_for_phone(
-    session: AsyncSession, phone_e164: str, *, now: datetime, lock: bool = False
-) -> Row | None:
-    """The booking somebody on the phone means: the next one ahead, or the one whose time passed
-    within the hour, for a person ringing to say they are late."""
-    found = (
-        (
-            await session.execute(
-                text(
-                    f"SELECT {_COLUMNS} FROM appointments WHERE phone_e164 = :phone "
-                    "AND starts_at > :since AND state NOT IN ('arrived', 'cancelled') "
-                    "ORDER BY starts_at, id LIMIT 1" + (" FOR UPDATE" if lock else "")
-                ),
-                {"phone": phone_e164, "since": now - timedelta(hours=1)},
-            )
+#: The most bookings of one number read out for somebody to say which they mean.
+_SAID_AT_MOST: Final = 4
+
+
+async def ahead_for_phone(session: AsyncSession, phone_e164: str, *, now: datetime) -> list[Row]:
+    """The bookings somebody on the phone may mean, held for the change they ask for: those ahead,
+    and one whose time passed within the hour, for a person ringing to say they are late."""
+    rows = (
+        await session.execute(
+            text(
+                f"SELECT {_COLUMNS} FROM appointments WHERE phone_e164 = :phone "
+                "AND starts_at > :since AND state NOT IN ('arrived', 'cancelled') "
+                "ORDER BY starts_at, id LIMIT :n FOR UPDATE"
+            ),
+            {"phone": phone_e164, "since": now - timedelta(hours=1), "n": _SAID_AT_MOST},
         )
-        .mappings()
-        .first()
-    )
-    return _row(found) if found is not None else None
+    ).mappings()
+    return [_row(row) for row in rows]
 
 
 # --- the history ---------------------------------------------------------------------------
@@ -971,6 +969,7 @@ __all__ = [
     "Actor",
     "New",
     "Row",
+    "ahead_for_phone",
     "call_at",
     "cancel",
     "counts_of",
@@ -981,7 +980,6 @@ __all__ = [
     "mark_arrived",
     "move",
     "names_with",
-    "next_for_phone",
     "next_version",
     "not_found",
     "note",

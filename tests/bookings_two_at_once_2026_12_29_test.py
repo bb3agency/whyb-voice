@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import uuid
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
@@ -375,3 +376,43 @@ async def test_one_slot_asked_for_by_several_callers_at_once_is_one_person_s(
         _agent_books(tenant_id, account, agent_id, at),
     )
     assert [moved.status, *booked].count("booked") + (moved.status == "moved") == 1
+
+
+async def test_one_phone_with_two_bookings_is_asked_which_before_either_is_changed() -> None:
+    """FAILS IF: the son cancels his own visit from the family's phone and his mother's, which
+    comes first, is the one cancelled; or asking twice cancels both."""
+    tenant_id, agent_id, _ = await clinic()
+    hers, his = await book(tenant_id, soon()), await book(tenant_id, soon(3), name="Kiran")
+    call = uuid.uuid4()
+    theirs = {"day": f"{soon(3):%Y-%m-%d}", "time": "4:30 PM"}
+
+    asked = await _says(tenant_id, agent_id, call_id=call, answer="cancel")
+    assert asked.status == "which_one"
+    assert all(f"{at:%Y-%m-%d}" in asked.say for at in (soon(), soon(3)))
+    assert "Ravi" not in asked.say and "Kiran" not in asked.say
+
+    done = await _says(tenant_id, agent_id, call_id=call, answer="cancel", **theirs)
+    assert done.status == "cancelled"
+    again = await _says(tenant_id, agent_id, call_id=call, answer="cancel", confirmed="yes")
+    assert again.status == "already_cancelled"
+    assert (await held(tenant_id, his.id)).state == "cancelled"
+    assert (await held(tenant_id, hers.id)).state == "booked"
+    # The other one, once they name it; and on another call there is only one to mean.
+    now = {"day": f"{soon():%Y-%m-%d}"}
+    assert (await _says(tenant_id, agent_id, call_id=call, answer="coming", **now)).status == (
+        "coming"
+    )
+    assert (await _says(tenant_id, agent_id, answer="ask")).status == "tell_time"
+
+
+async def test_a_new_time_is_for_the_booking_they_named() -> None:
+    tenant_id, agent_id, _ = await clinic()
+    first, second = await book(tenant_id, soon()), await book(tenant_id, soon(3))
+    call = uuid.uuid4()
+    wants = {"answer": "new_time", "day": f"{soon(5):%Y-%m-%d}", "time": "11:00 AM"}
+    assert (await _says(tenant_id, agent_id, call_id=call, **wants)).status == "which_one"
+    named = {"answer": "ask", "day": f"{soon(3):%Y-%m-%d}", "time": "4:30 PM"}
+    assert (await _says(tenant_id, agent_id, call_id=call, **named)).status == "tell_time"
+    assert (await _says(tenant_id, agent_id, call_id=call, **wants)).status == "asked"
+    assert (await held(tenant_id, second.id)).wanted_at == soon(5, "11:00")
+    assert (await held(tenant_id, first.id)).state == "booked"
