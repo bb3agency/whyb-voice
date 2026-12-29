@@ -111,6 +111,9 @@ describe("call-backs on a phone", () => {
     expect(chip?.classList.contains("shrink-0")).toBe(false);
     expect(chip?.classList.contains("min-w-0")).toBe(true);
     expect(chip?.querySelector(".truncate")?.textContent).toBe("Could not be placed");
+    // Nor cut while the note beside it still has words to give: at a smaller factor the chip gave up
+    // half a pixel with it, enough to draw "Overd…".
+    expect(screen.getByText("Wants the price").className).toContain("shrink-[99999]");
   });
 
   it("asks before it cancels, from the sheet too", async () => {
