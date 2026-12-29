@@ -135,3 +135,22 @@ async def test_the_agent_asks_for_the_person_the_booking_is_for(
     row = await book(tenant_id, soon(), phone=LAKSHMI, name="Ravi")
     context = await _dials(monkeypatch, tenant_id, row.id)
     assert context.lead_name == "Ravi"
+
+
+async def test_pip_counts_who_is_booked_and_not_who_cancelled() -> None:
+    tenant_id, _, _ = await clinic()
+    row = await book(tenant_id, soon())
+    await book(tenant_id, soon(clock="17:30"), phone=LAKSHMI, name="Lakshmi")
+    async with tenant_session(tenant_id) as session:
+        await service.cancel(
+            session,
+            await service.get(session, row.id, lock=True),
+            tenant_id=tenant_id,
+            by=PERSON,
+        )
+        told = await APPOINTMENTS_LIST.run(
+            session,
+            ToolContext(tenant_id=tenant_id, role="client_owner"),
+            {"day": f"{soon():%Y-%m-%d}"},
+        )
+    assert "1 booked" in told and "1 cancelled" in told
