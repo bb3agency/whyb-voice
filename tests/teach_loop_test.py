@@ -7,6 +7,7 @@ words, and a neighbour's rows.
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -297,21 +298,15 @@ async def test_a_voice_note_stops_with_its_words_for_the_teach_box(
 ) -> None:
     tenant_id, _ = await _tenant()
     asker = uuid.uuid4()
-    deleted: list[list[str]] = []
 
     async def _read(key: str) -> bytes:
         return b"voice"
-
-    async def _delete(keys: list[str]) -> int:
-        deleted.append(keys)
-        return len(keys)
 
     async def _stt(data: bytes, content_type: str) -> str:
         assert content_type == "audio/webm"
         return "Chilli 250 grams 120 rupees"
 
     monkeypatch.setattr(kb_teach, "read_kb_object", _read)
-    monkeypatch.setattr(kb_teach, "delete_objects", _delete)
     monkeypatch.setattr(kb_teach, "transcribe_voice", _stt)
     async with tenant_session(tenant_id) as session:
         started = await teaching.start_teaching(
@@ -326,7 +321,8 @@ async def test_a_voice_note_stops_with_its_words_for_the_teach_box(
         )
     payload = {"tenant_id": str(tenant_id), "teaching_id": str(started.id)}
     assert await kb_teach.run_kb_teaching({}, payload) == "heard"
-    assert deleted == [["kb-uploads/x/y/teach.webm"]]
+    # Its sound is deleted by the commit that keeps its words.
+    assert await _files_to_delete(tenant_id) == [str(started.id)]
     async with tenant_session(tenant_id) as session:
         heard = await teaching.get_teaching(session, started.id)
         assert heard.status == "heard" and heard.words == "Chilli 250 grams 120 rupees"
@@ -335,6 +331,47 @@ async def test_a_voice_note_stops_with_its_words_for_the_teach_box(
         # a heard note is not an open teaching for review.
         assert await teaching.open_teaching(session, requested_by=asker) is None
     assert await kb_teach.run_kb_teaching({}, payload) == "not_queued"
+
+
+async def test_a_voice_note_is_heard_again_when_its_words_could_not_be_kept(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A worker stopped between hearing it and keeping its words has deleted nothing."""
+    tenant_id, _ = await _tenant()
+    stored = {"kb-uploads/x/y/teach.webm": b"voice"}
+
+    async def _read(key: str) -> bytes | None:
+        return stored.get(key)
+
+    async def _stt(data: bytes, content_type: str) -> str:
+        return "Open till nine"
+
+    async def _stopped(*args: Any, **kwargs: Any) -> None:
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(kb_teach, "read_kb_object", _read)
+    monkeypatch.setattr(kb_teach, "transcribe_voice", _stt)
+    async with tenant_session(tenant_id) as session:
+        started = await teaching.start_teaching(
+            session,
+            tenant_id=tenant_id,
+            input_kind="voice",
+            words=None,
+            object_key="kb-uploads/x/y/teach.webm",
+            content_type="audio/webm",
+            filename="voice-note",
+            requested_by=None,
+        )
+    payload = {"tenant_id": str(tenant_id), "teaching_id": str(started.id)}
+    with monkeypatch.context() as killed:
+        killed.setattr(kb_teach, "drop_voice_note", _stopped)
+        with pytest.raises(asyncio.CancelledError):
+            await kb_teach.run_kb_teaching({"job_try": 1}, payload)
+    assert await _files_to_delete(tenant_id) == []
+    assert await kb_teach.run_kb_teaching({"job_try": 2}, payload) == "heard"
+    async with tenant_session(tenant_id) as session:
+        heard = await teaching.get_teaching(session, started.id)
+    assert heard.words == "Open till nine"
 
 
 async def _files_to_delete(tenant_id: uuid.UUID) -> list[str]:

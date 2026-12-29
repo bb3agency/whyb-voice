@@ -49,7 +49,7 @@ from apps.workers.extraction import (
 from apps.workers.script_assist import ask_json
 from apps.workers.speech_to_text import meter_clip
 from apps.workers.speech_to_text import transcribe as transcribe_voice
-from apps.workers.storage import delete_objects, read_kb_object
+from apps.workers.storage import read_kb_object
 
 log = get_logger(__name__)
 
@@ -259,11 +259,6 @@ class UnreadableError(Exception):
         self.code = code
 
 
-async def _set(tenant_id: UUID, teaching_id: UUID, sql: str, **params: Any) -> None:
-    async with tenant_session(tenant_id) as session:
-        await session.execute(text(sql), {"id": teaching_id, **params})
-
-
 async def _fail(tenant_id: UUID, teaching_id: UUID, code: str) -> None:
     """End it as failed. A failed one is recorded again and never replayed, so its sound goes."""
     async with tenant_session(tenant_id) as session:
@@ -325,21 +320,23 @@ async def run_kb_teaching(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
             except UnreadableError as unreadable:
                 await _fail(tenant_id, teaching_id, unreadable.code)
                 return "failed"
-            # The bytes have done their job; the words are what the owner reviews.
-            await delete_objects([str(object_key)])
             words = (words or "").strip()[:MAX_TEACH_WORDS]
             if not words:
                 await _fail(tenant_id, teaching_id, "nothing_heard")
                 return "failed"
             # A voice note STOPS here: its words go back into the teach box for the owner
-            # to check, and Pip sorts what they send it (D-821).
-            await _set(
-                tenant_id,
-                teaching_id,
-                "UPDATE kb_teachings SET status = 'heard', words = :words, object_key = NULL, "
-                "updated_at = now() WHERE id = :id AND status = 'reading'",
-                words=words,
-            )
+            # to check, and Pip sorts what they send it (D-821). Its sound goes with the commit
+            # that keeps them: deleted first, a worker stopped in between lost the note.
+            async with tenant_session(tenant_id) as session:
+                await session.execute(
+                    text(
+                        "UPDATE kb_teachings SET status = 'heard', words = :words, "
+                        "object_key = NULL, updated_at = now() "
+                        "WHERE id = :id AND status = 'reading'"
+                    ),
+                    {"id": teaching_id, "words": words},
+                )
+                await drop_voice_note(session, tenant_id=tenant_id, teaching_id=teaching_id)
             return "heard"
 
         async with tenant_session(tenant_id) as session:
