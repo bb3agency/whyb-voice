@@ -2302,6 +2302,14 @@ class FloorInputs:
     #: part (`own_stack_costs`).
     loop_hosted: bool = False
     loop_session_usd_min: Decimal | None = None
+    #: What a call is really costed at (D-1324), each None while there is nothing to read, when the
+    #: floor falls back to published prices and an assumed call: the attested minute of each rung as
+    #: `engine_minutes.engine_minute_cost` meters it now, the attested price of a thousand Studio
+    #: characters, and what our model cost a minute over the calls measured.
+    clear_minute_inr: Decimal | None = None
+    studio_minute_inr: Decimal | None = None
+    studio_voice_inr_per_kchar: Decimal | None = None
+    own_model_inr_per_min: Decimal | None = None
 
     @property
     def unattested(self) -> tuple[str, ...]:
@@ -2313,8 +2321,15 @@ class FloorInputs:
 
 
 def studio_tts_inr_per_min(inputs: FloorInputs) -> Decimal:
-    """Cartesia's synthesis per call-minute on a Studio call: the dearest plan's overage per
-    character, at the live dollar, times the fleet's speaking rate. EXACT."""
+    """Cartesia's synthesis per call-minute on a Studio call: the attested price per character,
+    which is what a call is metered at, times the fleet's speaking rate. With none attested, the
+    dearest plan's overage at the live dollar. EXACT."""
+    if inputs.studio_voice_inr_per_kchar is not None:
+        return (
+            inputs.studio_voice_inr_per_kchar
+            * inputs.speaking_rate.chars_per_call_minute
+            / Decimal(1000)
+        )
     per_char = max(plan.overage_inr_per_character(inputs.usd_inr) for plan in CARTESIA_PLANS)
     return per_char * inputs.speaking_rate.chars_per_call_minute
 
@@ -2358,6 +2373,18 @@ def _floor_own_model(engine: str | None) -> str | None:
     return get_settings().in_call_model_default if engine in OWN_KEY_ENGINES else None
 
 
+def _model_half(
+    engine: str | None, inputs: FloorInputs, *, own_model: str | None, prompt_tokens: int | None
+) -> Decimal:
+    """Our model's part of a floor: what it cost a minute on real calls, else the reference call at
+    our prompt size. A caller naming another model than the console default gets the reference call,
+    because the measurement is of the default. EXACT."""
+    default = str(_floor_own_model(engine))
+    if inputs.own_model_inr_per_min is not None and own_model in (None, default):
+        return inputs.own_model_inr_per_min
+    return own_model_floor_inr_per_min(own_model or default, prompt_tokens=prompt_tokens)
+
+
 def _struck_at(engine: str | None, inputs: FloorInputs | None) -> FloorInputs:
     if inputs is None:
         raise ValueError(f"a {engine} cost floor is struck at FloorInputs; none were passed")
@@ -2384,13 +2411,15 @@ def cost_floor_inr_per_min(
     cost-model input that no minute is metered at.
 
     An engine on our own keys is struck at `inputs` (D-840), which the caller resolves from the
-    store and the fleet: the published parts of its minute (`own_stack_costs.minute_parts`)
-    plus our model's cost per minute (`own_model`, or when omitted the console default), and on
-    Studio Cartesia's synthesis at the measured speaking rate and the live dollar. Without
-    `inputs` it raises: there is no frozen floor for it. The model's cost is struck at
-    `own_model_prompt_tokens`, which a caller holding the deployment's prompt basis passes;
-    omitted, it is the engine's prompt ceiling. The gateway's fee is a fraction of the SALE and
-    is added beside this floor (`gateway_fee_inr_per_min`), not inside it.
+    store and the fleet: the attested minute of the rung, our model's cost per minute on real
+    calls, and on Studio Cartesia's attested characters at the measured speaking rate, so a price
+    is judged by the arithmetic its calls are costed with (D-1324). What is not attested or
+    measured falls back to the published parts of the minute (`own_stack_costs.minute_parts`), the
+    reference call and the dearest overage. Without `inputs` it raises: there is no frozen floor
+    for it. The reference call is struck at `own_model_prompt_tokens`, which a caller holding the
+    deployment's prompt basis passes; omitted, it is the engine's prompt ceiling. The gateway's
+    fee is a fraction of the SALE and is added beside this floor (`gateway_fee_inr_per_min`),
+    not inside it.
     """
     if voice not in (VALUE_VOICE_TIER, PREMIUM_VOICE_TIER):
         raise ValueError(f"no cost floor for voice tier {voice!r}")
@@ -2409,10 +2438,13 @@ def cost_floor_inr_per_min(
             own_model_prompt_tokens=own_model_prompt_tokens,
         ) + studio_tts_inr_per_min(inputs)
         return floor.quantize(MONEY_Q, rounding=ROUNDING)
-    model = own_model or str(_floor_own_model(engine))
-    model_half = own_model_floor_inr_per_min(model, prompt_tokens=own_model_prompt_tokens)
-    parts = minute_parts(str(engine), clear=True, inputs=inputs)
-    return (parts_total(parts) + model_half).quantize(MONEY_Q, rounding=ROUNDING)
+    model_half = _model_half(
+        engine, inputs, own_model=own_model, prompt_tokens=own_model_prompt_tokens
+    )
+    minute = inputs.clear_minute_inr
+    if minute is None:
+        minute = parts_total(minute_parts(str(engine), clear=True, inputs=inputs))
+    return (minute + model_half).quantize(MONEY_Q, rounding=ROUNDING)
 
 
 def engine_clear_floor(
@@ -2447,17 +2479,19 @@ def studio_minute_inr_per_min(
     over the month's minutes (`studio_cost_inr_per_min_at_volume`). The gateway fee is left
     out because it is a fraction of the SALE (`gateway_fee_inr_per_min`).
 
-    On our own keys it is the published line, fee or hosting, and hearing, plus our model. Any
-    other engine is the base model's shared legs (`ex_tts_cost_inr_per_min_at`) at the inputs'
-    dollar.
+    On our own keys it is the attested minute, or while none is the published line, fee or
+    hosting, and hearing, plus our model. Any other engine is the base model's shared legs
+    (`ex_tts_cost_inr_per_min_at`) at the inputs' dollar.
     """
     if engine not in OWN_KEY_ENGINES:
         return ex_tts_cost_inr_per_min_at(PLANNING_USD_INR if inputs is None else inputs.usd_inr)
     inputs = _struck_at(engine, inputs)
-    answering = own_model or str(_floor_own_model(engine))
-    return parts_total(
-        minute_parts(str(engine), clear=False, inputs=inputs)
-    ) + own_model_floor_inr_per_min(answering, prompt_tokens=own_model_prompt_tokens)
+    minute = inputs.studio_minute_inr
+    if minute is None:
+        minute = parts_total(minute_parts(str(engine), clear=False, inputs=inputs))
+    return minute + _model_half(
+        engine, inputs, own_model=own_model, prompt_tokens=own_model_prompt_tokens
+    )
 
 
 def studio_month_cartesia_bill_inr(

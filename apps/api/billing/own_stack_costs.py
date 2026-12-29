@@ -4,7 +4,7 @@ On Bolna and on our own call loop nobody sells us a whole minute: a call is a ph
 platform or hosting fee, Sarvam's hearing, a voice, and our Gemini's tokens. The parts below are
 the vendors' published prices. They have two readers:
 
-* the cost floors (`rates.cost_floor_inr_per_min`), which judge a rate card before it is sold;
+* the cost floors (`rates.cost_floor_inr_per_min`), while no minute is attested to judge a card at;
 * the operator's price screen, which lists them beside the rate to attest.
 
 Neither is a price a call is metered at. `unit_cost_paid` comes only from the rate an operator

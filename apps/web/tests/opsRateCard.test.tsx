@@ -574,20 +574,15 @@ describe("the rate card an operator is about to date", () => {
       routes({ [OPS_RATE_CARD_PATH]: card(undefined, { own_model_prompt_basis: basis }) }),
     );
     await screen.findByText("17.60%");
-    expect(container.textContent).toContain(`adds the model's cost per minute at ${basis}.`);
+    expect(container.textContent).toContain(`adds its part (${basis}).`);
   });
 
-  it("leads the thin count with the honest one at this month's volume", async () => {
-    // BOTH COUNTS ARE SHOWN, the honest one first. The structural floor alone understates
-    // the problem: at a low monthly volume the subscription has not amortised, so more
-    // rungs are thin than it admits. The structural figure stays because it is what the
-    // WRITE refuses on — dropping it leaves an operator unable to tell what blocks a save.
+  it("says a plan the month has not covered yet as a bill, and judges each price on its own minute", async () => {
+    // The founder read the fee shared out over a quiet month as a loss on every minute sold.
     const { container } = renderOps(
       routes({
-        // TWO STUDIO RUNGS, chosen so the two counts DIVERGE — which is the whole point.
-        // `growth` at ₹7.00 clears the structural floor's 20% target (20.14%) and is thin
-        // at this month's volume; `max` at ₹6.00 is thin on both and under water at volume.
-        // So the structural count says 1 and the honest count says 2.
+        // `growth` at ₹7.00 clears the target on its own minute; `max` at ₹6.00 is thin on it,
+        // and this month's minutes do not cover the plan at that price.
         [OPS_RATE_CARD_PATH]: card([
           cell({
             pack_id: "growth",
@@ -620,21 +615,17 @@ describe("the rate card an operator is about to date", () => {
         ]),
       }),
     );
-    await screen.findByText(
-      /2 of 2 prices earn less than 20% at this month's pace/,
-    );
-    expect(container.textContent).toContain("(1 on each extra minute)");
-    // ...and the price that is actually under water at this volume is counted, and marked in its
-    // own column with the volume it needs. Amber, not red: the card is still recordable.
-    await screen.findByText(
-      /1 price loses money at this month's pace once the plan fee is shared out/,
+    await screen.findByText("1 of 2 prices earn less than 20%");
+    await screen.findByText("This month's Studio minutes do not cover the voice plan yet");
+    expect(container.textContent).toContain(
+      "126 Studio minutes a month cover it; this month is heading for 200.",
     );
     // Two Studio prices on one card, so each column says which pack it is.
     expect(cardFact("(Max)", "Price a minute")).toBe("₹6.00");
-    expect(cardFact("(Max)", "Average minute costs us")).toBe("₹6.9011at about 200 min a month");
+    expect(cardFact("(Max)", "With the monthly plan shared out")).toBe("₹6.9011at about 200 min a month");
     expect(cardFact("(Max)", "Breaks even at")).toBe("126Studio min a month");
-    expect(cardFact("(Max)", "Verdict")).toBe("Losing money at this month's pace");
-    expect(cardFact("(Growth)", "Verdict")).not.toContain("Losing money");
+    expect(cardFact("(Max)", "Verdict")).toBe("Thin margin");
+    expect(cardFact("(Growth)", "Verdict")).toBe("At or above target");
     expect(
       screen.queryByText("Some prices sell a minute for less than it costs"),
     ).toBeNull();
@@ -653,7 +644,7 @@ describe("the rate card an operator is about to date", () => {
     // Both fixture rungs are thin: the Studio cell is ₹6.00 against the honest ₹5.5899
     // floor (6.84%), where the retired ₹4.3639 best case read 27.27%.
     await screen.findByText(/2 of 2 prices earn less than 20%/);
-    expect(container.textContent).toContain("still covers what each extra minute costs");
+    expect(container.textContent).toContain("still sells above what a minute costs");
     expect(container.textContent).toContain("Nothing is blocked");
 
     // NOT A REFUSAL. None of the refusal sentences may appear anywhere on the screen for a
@@ -1183,11 +1174,7 @@ describe("what a margin verdict may say", () => {
     expect(healthy.tone).toBe("ok");
   });
 
-  it("says a rung is under water at this volume before it says anything about the target", () => {
-    // THE FOUNDER'S ACTUAL COMPLAINT, in one verdict. A rung can clear the structural floor
-    // — so the server records the card — and still have sold a minute for less than the
-    // month cost us. A badge reading "at or above target" over that state is the same lie
-    // the ₹4.3639 column was telling, in smaller type.
+  it("says a price no volume rescues before it says anything about the target", () => {
     const drowning = cellVerdict(
       cell({
         voice_tier: "studio",
@@ -1196,13 +1183,12 @@ describe("what a margin verdict may say", () => {
         below_floor: false,
         below_floor_at_volume: true,
         cost_inr_per_min_at_volume: "6.9011",
-        breakeven_call_minutes: "126",
+        breakeven_call_minutes: null,
       }),
       "20",
     );
-    expect(drowning.label).toBe("Losing money at this month's pace");
+    expect(drowning.label).toBe("Never covers the plan");
     expect(drowning.sentence).toContain("6.9011");
-    expect(drowning.sentence).toContain("126 Studio minutes a month");
     // Still a warning and never a refusal: the card IS recordable, and the remedy is
     // usually more minutes rather than a higher price.
     expect(drowning.tone).toBe("thin");
@@ -1337,9 +1323,9 @@ describe("a flat card (founder, 9 Nov 2026)", () => {
   it("says beside the average Studio minute which monthly volume it is for", async () => {
     const { container } = renderOps(routes());
     await screen.findByText("17.60%");
-    expect(cardFact("Studio", "Average minute costs us")).toBe("₹4.9299at about 200 min a month");
+    expect(cardFact("Studio", "With the monthly plan shared out")).toBe("₹4.9299at about 200 min a month");
     // Clear carries no monthly fee, so its cost names no volume.
-    expect(cardFact("Clear", "Average minute costs us")).toBe("₹4.1211");
+    expect(cardFact("Clear", "With the monthly plan shared out")).toBe("₹4.1211");
     expect(cardFact("Clear", "Breaks even at")).toBe("No monthly fee");
     expect(container.textContent).toContain("in 30 of 30 days");
     expect(container.textContent).toContain("is the list price, not this month's invoice");

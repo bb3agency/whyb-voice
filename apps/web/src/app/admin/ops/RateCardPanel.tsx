@@ -220,10 +220,9 @@ function RateCardTable({ card }: { card: RateCard }) {
     );
   }
   const thin = sold.filter(({ cell }) => cell.below_target);
-  // At this month's pace the voice's monthly plan fee counts too, so more prices can be thin.
-  const thinAtVolume = sold.filter(({ cell }) => cell.below_target_at_volume || cell.below_floor_at_volume);
   const under = sold.filter(({ cell }) => cell.below_floor);
-  const underAtVolume = sold.filter(({ cell }) => cell.below_floor_at_volume);
+  // The minute earns, and the month's minutes do not yet pay for the voice's monthly plan.
+  const planOpen = sold.find(({ cell }) => cell.below_floor_at_volume && !cell.below_floor)?.cell;
   const inputs = card.floor_inputs;
   const unrecorded = inputs?.unattested ?? [];
 
@@ -243,27 +242,23 @@ function RateCardTable({ card }: { card: RateCard }) {
       {thin.length > 0 && under.length === 0 && (
         <Finding
           tone="warn"
-          title={
-            thinAtVolume.length > thin.length
-              ? `${thinAtVolume.length} of ${sold.length} prices earn less than ` +
-                `${card.target_gross_margin_pct}% at this month's pace (${thin.length} on each extra minute)`
-              : `${thin.length} of ${sold.length} prices earn less than ${card.target_gross_margin_pct}%`
-          }
+          title={`${thin.length} of ${sold.length} prices earn less than ${card.target_gross_margin_pct}%`}
         >
-          Each still covers what each extra minute costs. Nothing is blocked.
+          Each still sells above what a minute costs. Nothing is blocked.
         </Finding>
       )}
-      {/* Each extra minute is covered, the month's plan fee is not yet: usually answered by more
-          minutes and not by a higher price, so a warning. */}
-      {underAtVolume.length > 0 && (
-        <Finding
-          tone="warn"
-          title={
-            `${underAtVolume.length} ${underAtVolume.length === 1 ? "price loses" : "prices lose"} money ` +
-            "at this month's pace once the plan fee is shared out"
-          }
-        >
-          Nothing is blocked. The table says how many Studio minutes a month cover it.
+      {/* A fixed bill that more minutes pay for, said as a bill: shared out over a quiet month it
+          read as a loss on every minute sold. */}
+      {planOpen && (
+        <Finding tone="warn" title="This month's Studio minutes do not cover the voice plan yet">
+          The plan is a fixed bill
+          {volume.plan_bill_inr === null ? "" : ` of ${formatINRExact(volume.plan_bill_inr)}`} a month.{" "}
+          {planOpen.breakeven_call_minutes === null
+            ? "At this price no number of minutes covers it."
+            : `${formatWholeCount(planOpen.breakeven_call_minutes)} Studio minutes a month cover it` +
+              (volume.projected_call_minutes === null
+                ? "."
+                : `; this month is heading for ${formatWholeCount(volume.projected_call_minutes)}.`)}
         </Finding>
       )}
       {unrecorded.length > 0 && (
@@ -314,7 +309,8 @@ function RateCardTable({ card }: { card: RateCard }) {
           {speakingRate !== null && <SpeakingRateNote rate={speakingRate} engine={card.engine} />}
           {inputs && (
             <p>
-              Cost floors count {inputs.chars_per_call_minute} characters a call minute
+              These costs are struck as calls are: the per-minute rates and voice prices recorded on
+              this screen, with {inputs.chars_per_call_minute} characters a call minute
               {speakingRate === null ? ` (${inputs.speaking_rate_basis})` : ""} and{" "}
               {rate(inputs.usd_inr)} to the dollar ({fxSourceCopy(inputs.usd_inr_source).label}), with
               the payment gateway&apos;s fee{" "}
@@ -325,8 +321,7 @@ function RateCardTable({ card }: { card: RateCard }) {
           )}
           {card.own_model_prompt_basis && (
             <p>
-              Calls answer on our own model, so every cost floor adds the model&apos;s cost per
-              minute at {card.own_model_prompt_basis}.
+              Calls answer on our own model, so each cost adds its part ({card.own_model_prompt_basis}).
             </p>
           )}
         </div>
@@ -344,18 +339,16 @@ const UNDER = "block text-meta font-normal text-ink-muted";
 function PriceTable({ card, sold, volume }: { card: RateCard; sold: Sold[]; volume: CartesiaVolume }) {
   const facts: [name: string, value: (cell: RateCardCell) => ReactNode][] = [
     ["Price a minute", (cell) => <span className="font-semibold">{rate(cell.inr_per_min)}</span>],
-    ["Each extra minute costs us", (cell) => rate(cell.cost_floor_inr_per_min)],
+    ["A minute costs us", (cell) => rate(cell.cost_floor_inr_per_min)],
     [
-      "Average minute costs us",
+      "With the monthly plan shared out",
       (cell) => (
         <>
           {/* Words when nothing was spoken: a zero would say this voice is free. */}
           {cell.cost_inr_per_min_at_volume === null ? (
             <span className="text-ink-muted">No minutes yet</span>
           ) : (
-            <span className={cell.below_floor_at_volume ? "font-semibold text-danger" : undefined}>
-              {rate(cell.cost_inr_per_min_at_volume)}
-            </span>
+            rate(cell.cost_inr_per_min_at_volume)
           )}
           {cell.voice_tier === "studio" && volume.projected_call_minutes !== null && (
             <span className={UNDER}>at about {formatWholeCount(volume.projected_call_minutes)} min a month</span>
@@ -371,9 +364,7 @@ function PriceTable({ card, sold, volume }: { card: RateCard; sold: Sold[]; volu
           {cell.gross_margin_pct === null ? "Not known" : `${cell.gross_margin_pct}%`}
           {cell.gross_margin_pct_at_volume !== null &&
             cell.gross_margin_pct_at_volume !== cell.gross_margin_pct && (
-              <span className={cell.below_floor_at_volume ? "block text-meta font-semibold text-danger" : UNDER}>
-                {cell.gross_margin_pct_at_volume}% after the plan fee
-              </span>
+              <span className={UNDER}>{cell.gross_margin_pct_at_volume}% after the plan fee</span>
             )}
         </>
       ),

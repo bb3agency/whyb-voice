@@ -171,7 +171,7 @@ def test_the_cost_floors_add_the_model_half_at_the_basis_passed() -> None:
 
 
 async def test_a_refreshed_basis_is_what_the_routes_read(monkeypatch: pytest.MonkeyPatch) -> None:
-    stored = omp.PromptBasis(6_150, "published", 3, 2, NOW)
+    stored = omp.PromptBasis(6_150, "published", 3, 2, NOW, Decimal("0.5432"), 44)
 
     async def computed(engine: Any) -> omp.PromptBasis:
         return stored
@@ -272,6 +272,72 @@ async def test_a_tenant_yields_its_live_agents_prompts_and_its_own_model_calls()
     assert sample.measured == [Decimal(prompt)]
     assert sample.published == [omp.prompt_tokens_of(compose_engine_prompt(cfg))]
     assert sample.published[0] > rates.REFERENCE_CALL["prompt_tokens"]
+
+
+async def test_what_our_model_cost_is_read_from_recent_priced_calls_on_the_default_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(get_settings(), "in_call_model_default", MODEL)
+    tenant_id, agent_id = await _agent_with_script("[BUSINESS]\nశ్రీ Organics\n\n[GOAL]\nBook.")
+    async with tenant_session(tenant_id) as session:
+        for model, days_ago, out_price in (
+            (MODEL, 1, "0.20"),
+            (MODEL, 1, None),  # a part with no price: the cost of this call is not known
+            ("gemini-2.5-flash", 1, "0.20"),
+            (MODEL, omp.COST_WINDOW_DAYS + 1, "0.20"),
+        ):
+            call_id = uuid7()
+            await session.execute(
+                text(
+                    "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, "
+                    "to_e164, status, created_at, updated_at) VALUES (:i, :t, :a, :e, "
+                    "'outbound', '+919876500002', 'completed', now(), now())"
+                ),
+                {"i": call_id, "t": tenant_id, "a": agent_id, "e": f"exec_{uuid.uuid4().hex}"},
+            )
+            meta = json.dumps({"own_model": model, "llm_input_tokens": 90_000})
+            for unit, qty, price in (
+                ("telephony_s", "120", "0"),
+                ("llm_ktok_in", "30", "0.03"),
+                ("llm_10ktok_cached_in", "6", "0.03"),
+                ("llm_ktok_out", "1", out_price),
+            ):
+                await session.execute(
+                    text(
+                        "INSERT INTO usage_events (id, tenant_id, call_id, unit_type, qty, "
+                        "unit_cost_paid, occurred_at, meta, created_at) VALUES (:i, :t, :c, "
+                        ":u, :q, CAST(:p AS numeric), now() - make_interval(days => :d), "
+                        "CAST(:m AS jsonb), now())"
+                    ),
+                    {
+                        "i": uuid7(),
+                        "t": tenant_id,
+                        "c": call_id,
+                        "u": unit,
+                        "q": Decimal(qty),
+                        "p": price,
+                        "d": days_ago,
+                        "m": meta,
+                    },
+                )
+        sample = await omp.sample_tenant(session, tenant_id=tenant_id, engine=FakeEngine())
+    # 30 x 0.03 + 6 x 0.03 + 1 x 0.20, over two minutes.
+    assert sample.costs == [(Decimal("1.28"), Decimal(120))]
+
+
+def test_the_cost_a_minute_is_all_the_money_over_all_the_time_and_needs_twenty_calls() -> None:
+    calls = [(Decimal("1.00"), Decimal(60))] * 19
+    assert omp.cost_per_min(calls) is None
+    calls.append((Decimal("1.00"), Decimal(660)))
+    assert omp.cost_per_min(calls) == Decimal("0.6667")  # 20 rupees over 30 minutes
+    assert omp.cost_per_min([(Decimal(0), Decimal(60))] * 20) is None
+    basis = omp.basis_from([Decimal(9_000)] * 20, [], computed_at=NOW, costs=calls)
+    assert (basis.prompt_tokens, basis.inr_per_min, basis.cost_calls) == (
+        9_000,
+        Decimal("0.6667"),
+        20,
+    )
+    assert basis.label == "₹0.6667, the average of 20 real calls"
 
 
 async def test_a_live_agent_with_no_script_is_left_out_of_the_published_sizes() -> None:

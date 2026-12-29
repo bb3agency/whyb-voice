@@ -24,6 +24,12 @@ module decides that prompt size, best source first:
    agent's prompt, so this is an operator's figure, not a ceiling. The source keeps its stored
    name, `ceiling`.
 
+WHAT THE MODEL COST. The same walk adds up what our default model was metered at on those calls and
+divides it by their minutes (`cost_per_min`), once `MIN_CALLS` of them exist, and a floor takes that
+instead of a prompt size (D-1324). Pooled and not the 95th percentile, because a price is charged on
+every call and not on the longest scripts alone; and a prompt size cannot say what Google charged,
+which is a tenth for the instructions it was already holding.
+
 CHARACTERS TO TOKENS. Google: "For Gemini models, a token is equivalent to about 4
 characters" (https://ai.google.dev/gemini-api/docs/tokens, read 13 Oct 2026; the page says
 nothing about other scripts). That ratio is applied to ASCII characters only. Google
@@ -44,8 +50,8 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
-from dataclasses import dataclass
-from datetime import UTC, datetime
+from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime, timedelta
 from decimal import ROUND_CEILING, Decimal
 from math import ceil
 from typing import Final, Literal
@@ -57,7 +63,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.config import OWN_KEY_ENGINES
 from whyb_shared.engine import VoiceEngine, compose_engine_prompt
 
-from apps.api.billing.rates import REFERENCE_CALL
+from apps.api.billing.models import LLM_CACHED_UNIT_TYPE
+from apps.api.billing.rates import MONEY_Q, REFERENCE_CALL, ROUNDING
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
@@ -87,6 +94,9 @@ PERCENTILE: Final = Decimal("0.95")
 #: A call shorter than a minute is not sampled: `REFERENCE_CALL` is defined from one minute,
 #: and in a few seconds the greeting and the first turn dominate whatever the prompt is.
 MIN_CALL_SECONDS: Final = 60
+
+#: The cost is of calls this recent, so a new price or a cheaper way to call the model shows in it.
+COST_WINDOW_DAYS: Final = 60
 
 #: How long a computed basis stands. The sweep is hourly; three hours survives two missed
 #: runs, after which the floor reverts to the ceiling rather than serving an old figure.
@@ -128,10 +138,15 @@ class PromptBasis:
     agents: int
     #: When the walk ran; None for the size a caller assumes with no basis at hand.
     computed_at: datetime | None
+    #: What our default model cost a minute over `cost_calls` real calls; None below `MIN_CALLS`.
+    inr_per_min: Decimal | None = None
+    cost_calls: int = 0
 
     @property
     def label(self) -> str:
         """One line an operator reads under the floor."""
+        if self.inr_per_min is not None:
+            return f"₹{self.inr_per_min}, the average of {self.cost_calls} real calls"
         tokens = f"{self.prompt_tokens:,} prompt tokens"
         if self.source == "measured":
             return f"{tokens}: p95 of {self.calls} own-model calls' measured input"
@@ -160,11 +175,32 @@ def assumed_basis() -> PromptBasis:
     )
 
 
+def cost_per_min(costs: Sequence[tuple[Decimal, Decimal]]) -> Decimal | None:
+    """Rupees a minute over calls of (rupees, seconds): all the money over all the time. None below
+    `MIN_CALLS`, or where nothing was charged."""
+    paid = sum((inr for inr, _ in costs), Decimal(0))
+    if len(costs) < MIN_CALLS or paid <= 0:
+        return None
+    minutes = sum((seconds for _, seconds in costs), Decimal(0)) / Decimal(60)
+    return (paid / minutes).quantize(MONEY_Q, rounding=ROUNDING)
+
+
 def basis_from(
-    measured: Sequence[Decimal], published: Sequence[int], *, computed_at: datetime
+    measured: Sequence[Decimal],
+    published: Sequence[int],
+    *,
+    computed_at: datetime,
+    costs: Sequence[tuple[Decimal, Decimal]] = (),
 ) -> PromptBasis:
     """The best source with a figure: measured calls past `MIN_CALLS`, else the largest
-    published prompt, else the assumed size. Pure."""
+    published prompt, else the assumed size; and beside it what the model cost. Pure."""
+    size = _size_from(measured, published, computed_at=computed_at)
+    return replace(size, inr_per_min=cost_per_min(costs), cost_calls=len(costs))
+
+
+def _size_from(
+    measured: Sequence[Decimal], published: Sequence[int], *, computed_at: datetime
+) -> PromptBasis:
     calls, agents = len(measured), len(published)
     if calls >= MIN_CALLS:
         ranked = sorted(measured)
@@ -185,7 +221,12 @@ def basis_from(
 #: the flag absent or null, from before the engine reported it, is kept. A call a person took
 #: (`line_minutes`) is left out: its seconds hold their talk, in which our model read nothing.
 _OWN_MODEL_CALLS: Final = (
-    "SELECT (m.meta->>'llm_input_tokens')::bigint AS input_tokens, t.qty AS seconds "
+    "SELECT (m.meta->>'llm_input_tokens')::bigint AS input_tokens, t.qty AS seconds, "
+    "m.meta->>'own_model' = :model AND m.occurred_at >= :since AS counted, "
+    # NULL, and so left out, when any part of it was metered with no price.
+    "(SELECT CASE WHEN bool_and(u.unit_cost_paid IS NOT NULL) "
+    "THEN sum(u.qty * u.unit_cost_paid) END FROM usage_events u "
+    "WHERE u.call_id = m.call_id AND u.unit_type = ANY(:model_units)) AS inr "
     "FROM usage_events m JOIN usage_events t "
     "ON t.call_id = m.call_id AND t.unit_type = 'telephony_s' "
     "WHERE m.unit_type = 'llm_ktok_in' AND m.call_id IS NOT NULL "
@@ -193,6 +234,7 @@ _OWN_MODEL_CALLS: Final = (
     "AND m.meta->>'llm_input_tokens_estimated' IS DISTINCT FROM 'true' "
     "AND m.meta->>'line_minutes' IS NULL AND t.qty >= :min_seconds"
 )
+_MODEL_UNITS: Final = ("llm_ktok_in", "llm_ktok_out", LLM_CACHED_UNIT_TYPE)
 _LIVE_AGENTS: Final = "SELECT id FROM agents WHERE status = 'live' AND deleted_at IS NULL"
 
 
@@ -200,6 +242,8 @@ _LIVE_AGENTS: Final = "SELECT id FROM agents WHERE status = 'live' AND deleted_a
 class TenantPrompts:
     measured: list[Decimal]
     published: list[int]
+    #: What our default model cost on each recent call, and its seconds.
+    costs: list[tuple[Decimal, Decimal]] = field(default_factory=list)
 
 
 async def sample_tenant(
@@ -209,8 +253,15 @@ async def sample_tenant(
     RLS is the filter."""
     from apps.api.agents.prompt_size import publish_config
 
-    rows = (await session.execute(text(_OWN_MODEL_CALLS), {"min_seconds": MIN_CALL_SECONDS})).all()
+    asked = {
+        "min_seconds": MIN_CALL_SECONDS,
+        "model": get_settings().in_call_model_default,
+        "since": datetime.now(UTC) - timedelta(days=COST_WINDOW_DAYS),
+        "model_units": list(_MODEL_UNITS),
+    }
+    rows = (await session.execute(text(_OWN_MODEL_CALLS), asked)).all()
     measured = [effective_prompt_tokens(int(r.input_tokens), Decimal(r.seconds)) for r in rows]
+    costs = [(Decimal(r.inr), Decimal(r.seconds)) for r in rows if r.counted and r.inr is not None]
     published: list[int] = []
     for (agent_id,) in (await session.execute(text(_LIVE_AGENTS))).all():
         try:
@@ -226,7 +277,7 @@ async def sample_tenant(
             )
             continue
         published.append(prompt_tokens_of(compose_engine_prompt(cfg)))
-    return TenantPrompts(measured=measured, published=published)
+    return TenantPrompts(measured=measured, published=published, costs=costs)
 
 
 # --- the walk and the cache -----------------------------------------------------------------
@@ -241,12 +292,14 @@ async def compute_prompt_basis(engine: VoiceEngine) -> PromptBasis:
         tenants = [UUID(str(r[0])) for r in (await directory.execute(text(_DIRECTORY))).all()]
     measured: list[Decimal] = []
     published: list[int] = []
+    costs: list[tuple[Decimal, Decimal]] = []
     for tenant_id in tenants:
         async with tenant_session(tenant_id) as session:
             sample = await sample_tenant(session, tenant_id=tenant_id, engine=engine)
         measured += sample.measured
         published += sample.published
-    return basis_from(measured, published, computed_at=datetime.now(UTC))
+        costs += sample.costs
+    return basis_from(measured, published, computed_at=datetime.now(UTC), costs=costs)
 
 
 async def refresh_prompt_basis(engine: VoiceEngine) -> PromptBasis:
@@ -258,6 +311,8 @@ async def refresh_prompt_basis(engine: VoiceEngine) -> PromptBasis:
         "calls": basis.calls,
         "agents": basis.agents,
         "computed_at": basis.computed_at.isoformat() if basis.computed_at else None,
+        "inr_per_min": None if basis.inr_per_min is None else str(basis.inr_per_min),
+        "cost_calls": basis.cost_calls,
     }
     await get_redis().set(_CACHE_KEY, json.dumps(payload), ex=CACHE_TTL_S)
     log.info(
@@ -278,12 +333,16 @@ async def current_prompt_basis() -> PromptBasis:
     if raw is None:
         return assumed_basis()
     stored = json.loads(raw)
+    # Absent from a basis stored by the release before this one, for up to `CACHE_TTL_S`.
+    cost = stored.get("inr_per_min")
     return PromptBasis(
         prompt_tokens=int(stored["prompt_tokens"]),
         source=stored["source"],
         calls=int(stored["calls"]),
         agents=int(stored["agents"]),
         computed_at=datetime.fromisoformat(stored["computed_at"]),
+        inr_per_min=None if cost is None else Decimal(cost),
+        cost_calls=int(stored.get("cost_calls", 0)),
     )
 
 
@@ -302,6 +361,7 @@ def tokens_of(basis: PromptBasis | None) -> int | None:
 
 __all__ = [
     "CACHE_TTL_S",
+    "COST_WINDOW_DAYS",
     "GEMINI_CHARS_PER_TOKEN",
     "MIN_CALLS",
     "MIN_CALL_SECONDS",
@@ -314,6 +374,7 @@ __all__ = [
     "assumed_prompt_tokens",
     "basis_from",
     "compute_prompt_basis",
+    "cost_per_min",
     "current_prompt_basis",
     "effective_prompt_tokens",
     "floor_prompt_basis",

@@ -209,25 +209,19 @@ export interface CellVerdict {
 }
 
 export function cellVerdict(cell: RateCardCell, targetPct: string): CellVerdict {
-  // AT-VOLUME FIRST, because it is the worse and truer fact. A rung that clears the
-  // structural floor and still sold a minute below what the month cost us is the state the
-  // founder found the console hiding on 9 Sep 2026; a badge reading "at or above target"
-  // over it would be the same lie in smaller type. Still `thin` and never `stop`: the
-  // server records the card, and the remedy is usually volume rather than price.
-  if (cell.below_floor_at_volume) {
+  // First, a price no volume rescues. One the month's minutes have not covered yet is judged on
+  // its own minute: the plan is a fixed bill that more minutes pay for, and the panel says it as a
+  // bill beside this verdict. Still `thin` and never `stop`: the server records the card.
+  if (cell.below_floor_at_volume && cell.breakeven_call_minutes === null) {
     return {
       tone: "thin",
-      label: "Losing money at this month's pace",
+      label: "Never covers the plan",
       sentence:
         `This price sells a ${rungLabel(cell.voice_tier)} minute at ${cell.inr_per_min}, but ` +
         `at this month's pace an average minute costs ` +
         `${cell.cost_inr_per_min_at_volume ?? "an unstated amount"} once the monthly plan fee ` +
         `is shared out. Each extra minute costs ${cell.cost_floor_inr_per_min}, so the card ` +
-        "can still be recorded" +
-        (cell.breakeven_call_minutes === null
-          ? ", but no volume makes this price profitable."
-          : `. It needs ${cell.breakeven_call_minutes} Studio minutes a month, across all ` +
-            "clients, to cover the plan fee."),
+        "can still be recorded, but no volume makes this price profitable.",
     };
   }
   if (cell.below_target) {
