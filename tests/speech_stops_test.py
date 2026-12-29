@@ -452,6 +452,19 @@ def test_the_model_is_told_of_a_mistake_this_turn_invites(
     assert watching(OFF).note(spoken) is None
 
 
+@pytest.mark.parametrize("placed", [False, True])
+@pytest.mark.parametrize(
+    "said", ["hello", "hello?", "are you there", "can you hear me", "హలో", "हैलो", "hold on", "bye"]
+)
+def test_a_caller_may_speak_before_the_agent_has_said_anything(said: str, placed: bool) -> None:
+    """How a typed chat begins, and a practice caller. The hello of one had no note to be given, so
+    "Try it" answered an owner's "hello" with an error and a whole run of tests was lost."""
+    watch = SpeechWatch(SpeechRules(), language="en-IN", can_listen=True, placed=placed)
+    note = watch.note([Spoken("caller", said)])
+    if said not in ("hold on", "bye"):
+        assert note is None
+
+
 def test_a_reply_that_got_through_is_followed_by_one_line_and_once() -> None:
     watch = watching(given="We sell rooms. Open the menu.", can_search=True)
     spoken = talk("tell me", "Okay.", "I am new here")

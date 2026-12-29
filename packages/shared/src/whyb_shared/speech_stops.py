@@ -949,11 +949,13 @@ class SpeechWatch:
 
     def moment(self, talk: _Talk) -> Moment | None:
         """What the caller's last words are about the call itself. Not the "hello" of somebody we
-        rang, who has just picked up and is owed the reason, nor a "yes, tell me" that answers the
-        agent: only after a wait does it say that they are back."""
-        picked_up = self._placed and not talk.previous and talk.moment in LINE_CHECKS
+        rang, who has just picked up and is owed the reason, nor one said before the agent has
+        spoken at all, as a typed chat begins, nor a "yes, tell me" that answers the agent: only
+        after a wait does it say that they are back."""
+        first = not talk.previous and (self._placed or not talk.lines)
+        greets = first and talk.moment in LINE_CHECKS
         answers = talk.moment == "back" and not talk.was_on_hold
-        return None if picked_up or answers or not self.rules.repeats else talk.moment
+        return None if greets or answers or not self.rules.repeats else talk.moment
 
     def only_answers(self, talk: _Talk) -> bool:
         """This turn holds the answer and nothing behind it. Not while a step is being done, where
