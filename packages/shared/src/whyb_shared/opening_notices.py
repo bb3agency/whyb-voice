@@ -40,9 +40,14 @@ from whyb_shared.invisible_text import plain_joins
 AI_WORDS: Final = _LivePattern(
     lambda: _extend(r"\bAI\b|\bA\.I\.|artificial", "opening_notices.AI_WORDS"), re.IGNORECASE
 )
-#: Words that say "recorded".
+#: Words that say "recorded". Not the records somebody keeps ("medical records", "it is on our
+#: records"), which are an ordinary subject of a hospital's or a land office's calls: "records" is
+#: heard only of a call, or as what is done to one.
 RECORDING_WORDS: Final = _LivePattern(
-    lambda: _extend("record", "opening_notices.RECORDING_WORDS"), re.IGNORECASE
+    lambda: _extend(
+        _say("opening_notices.RECORDING_WORDS.english"), "opening_notices.RECORDING_WORDS"
+    ),
+    re.IGNORECASE,
 )
 
 
