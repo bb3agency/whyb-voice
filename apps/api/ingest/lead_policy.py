@@ -596,8 +596,9 @@ async def release_held(
     row = (
         await session.execute(
             text(
-                "SELECT h.lead_id, h.agent_id, h.source, l.phone_e164 FROM lead_call_holds h "
-                "JOIN leads l ON l.id = h.lead_id "
+                "SELECT h.lead_id, h.agent_id, h.source, l.phone_e164, a.status = 'archived' "
+                "FROM lead_call_holds h JOIN leads l ON l.id = h.lead_id "
+                "JOIN agents a ON a.id = h.agent_id "
                 "WHERE h.id = :hid AND h.status = 'held' AND l.deleted_at IS NULL FOR UPDATE OF h"
             ),
             {"hid": hold_id},
@@ -607,6 +608,12 @@ async def release_held(
         raise await _hold_not_found(session, hold_id=hold_id, user_id=user_id)
     from apps.api.follow_ups import runner
 
+    agent_id = UUID(str(row[1]))
+    if row[4]:
+        # Retired while the lead waited: its call would be booked and then refused.
+        from apps.api.crm.swipe import contact_agent
+
+        agent_id = await contact_agent(session, UUID(str(row[0])), None)
     plan = await load_plan(session)
     # The client asked for it now: the plan's own hours still apply, and the platform
     # window is the gate's when the tick dials.
@@ -618,7 +625,7 @@ async def release_held(
         session,
         callback_id=uuid7(),
         tenant_id=tenant_id,
-        agent_id=UUID(str(row[1])),
+        agent_id=agent_id,
         source_call_id=None,
         source_execution_id=(
             runner.callback_key(run.id, run.step_id, 0)

@@ -29,6 +29,7 @@ from tests.ingest_deferred_window_test import (
     _utc_at_ist,
 )
 from tests.lead_ingest_test import _tenant_with_ingest
+from tests.swipe_actions_test import _outbound_agent
 
 
 async def _with_plan(plan: LeadCallPlan, **call: Any) -> tuple[uuid.UUID, Any]:
@@ -130,6 +131,29 @@ async def test_an_after_hours_lead_on_a_hold_plan_waits_for_the_client(
     assert dialled == []
     assert await _held(tenant_id) == 1
     assert await _callbacks(tenant_id, "+919876507721") == []
+
+
+async def test_a_held_lead_whose_agent_was_retired_is_called_by_another(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _pin_gate_clock(monkeypatch, _utc_at_ist(2026, 10, 13, 19, 30))
+    _no_dial(monkeypatch)
+    tenant_id, webhook_id = await _with_plan(
+        LeadCallPlan(hours_start=time(10), hours_end=time(18), after_hours="hold")
+    )
+    await _post(webhook_id, "9876507722")
+    works = await _outbound_agent(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        hold_id, retired = (
+            await session.execute(text("SELECT id, agent_id FROM lead_call_holds"))
+        ).one()
+        await session.execute(
+            text("UPDATE agents SET status = 'archived', archived_at = now() WHERE id = :a"),
+            {"a": retired},
+        )
+        await lead_policy.release_held(session, tenant_id=tenant_id, hold_id=hold_id, user_id=None)
+        booked = await session.scalar(text("SELECT agent_id FROM scheduled_callbacks"))
+    assert booked == works != retired
 
 
 async def test_a_plan_that_waits_books_the_call_for_after_the_wait(
