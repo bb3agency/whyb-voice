@@ -2,8 +2,9 @@
 
 One tool, `answer_booking`, on every call of an account that keeps bookings here: on a reminder or
 a late call it takes the answer; when a person rings in about their own booking it moves or cancels
-it. The booking is the one the call was placed for, else the next one held under the number they
-ring from, so nobody can ask about somebody else's.
+it. The booking is the one the call was placed for, else the one held under the number they ring
+from, so nobody can ask about somebody else's. One phone may hold several, a family's or a course
+of visits: which is meant is asked before any is changed.
 
 A new time is given on the call only where a calendar can say it is free. Everything the agent is
 told to say comes back as `say`, and never what the visit is for.
@@ -26,6 +27,7 @@ from apps.api.appointments import calls, openings, service
 from apps.api.appointments import settings as own
 from apps.api.appointments.settings import CalendarRef
 from apps.api.core.logging import get_logger
+from apps.api.core.redis import get_redis
 from apps.api.db.session import tenant_session
 
 log = get_logger(__name__)
@@ -34,6 +36,8 @@ log = get_logger(__name__)
 OFFERED: Final = 2
 #: How long a new time waits for another booking being made in the same calendar.
 TURN_WAIT_S: Final = 1.5
+#: How long the booking they named is kept: longer than a call lasts.
+_CHOSEN_S: Final = 3 * 3600
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,12 +83,68 @@ async def _moved_meanwhile(
 
 
 async def _booking(
-    session: AsyncSession, ref: calls.CallRef | None, *, phone_e164: str, now: datetime
-) -> service.Row | None:
+    session: AsyncSession,
+    ref: calls.CallRef | None,
+    *,
+    call_id: UUID,
+    phone_e164: str,
+    args: dict[str, str],
+    said: str,
+    now: datetime,
+) -> service.Row | list[service.Row]:
+    """The booking they speak of, or the ones it may be, of which there may be none.
+
+    One named on this call by its day and time is theirs until they name another, so a second
+    "cancel" after the first is not of the next booking under the same number."""
     if ref is not None:
         row = await service.get(session, ref.appointment_id, lock=True)
-        return None if row.state == "cancelled" else row
-    return await service.next_for_phone(session, phone_e164, now=now, lock=True)
+        return [] if row.state == "cancelled" else row
+    held = await service.ahead_for_phone(session, phone_e164, now=now)
+    # With a new time, the day and time are the ones they want and not the ones they have.
+    named = _named(held, args, now) if said != "new_time" else None
+    if named is not None:
+        await _remember(call_id, named.id)
+        return named
+    chosen = await _chosen(call_id)
+    if chosen is not None:
+        return await service.get(session, chosen, lock=True)
+    # Two at one time are one visit to whoever asks.
+    return held[0] if len({row.starts_at for row in held}) == 1 else held
+
+
+def _chosen_key(call_id: UUID) -> str:
+    return f"appointments:chosen:{call_id}"
+
+
+async def _remember(call_id: UUID, appointment_id: UUID) -> None:
+    try:
+        await get_redis().set(_chosen_key(call_id), str(appointment_id), ex=_CHOSEN_S)
+    except Exception as exc:
+        log.warning("booking_named_not_kept", extra={"error": type(exc).__name__})
+
+
+async def _chosen(call_id: UUID) -> UUID | None:
+    try:
+        found = await get_redis().get(_chosen_key(call_id))
+    except Exception as exc:
+        log.warning("booking_named_not_read", extra={"error": type(exc).__name__})
+        return None
+    return UUID(str(found)) if found else None
+
+
+def _named(held: list[service.Row], args: dict[str, str], now: datetime) -> service.Row | None:
+    """The one of these the day and time given are of, when they are of one."""
+    day, clock = parse_day(args.get("day") or "", now), parse_clock(args.get("time") or "")
+    if day is None and clock is None:
+        return None
+    found = [
+        row
+        for row in held
+        if (at := row.starts_at.astimezone(IST))
+        and (day is None or at.date() == day)
+        and (clock is None or at.time().replace(second=0, microsecond=0) == clock)
+    ]
+    return found[0] if len({row.starts_at for row in found}) == 1 else None
 
 
 def _unreadable(args: dict[str, str], now: datetime) -> bool:
@@ -120,9 +180,15 @@ async def answer(
             # Held until the change is committed, so the next caller's question sees it.
             async with tenant_session(tenant_id) as session:
                 found = await _booking(
-                    session, await _ref(session, call_id), phone_e164=phone_e164, now=now
+                    session,
+                    await _ref(session, call_id),
+                    call_id=call_id,
+                    phone_e164=phone_e164,
+                    args=args,
+                    said=said,
+                    now=now,
                 )
-            if found is not None and found.calendar_id is not None:
+            if isinstance(found, service.Row) and found.calendar_id is not None:
                 held = await turn.enter_async_context(
                     calendar_turn(tenant_id, found.calendar_id, wait_s=TURN_WAIT_S)
                 )
@@ -161,8 +227,12 @@ async def _answer(
     async with tenant_session(tenant_id) as session:
         language = await agent_language(session, agent_id)
         ref = await _ref(session, call_id)
-        row = await _booking(session, ref, phone_e164=phone_e164, now=now)
-        if row is None:
+        row = await _booking(
+            session, ref, call_id=call_id, phone_e164=phone_e164, args=args, said=said, now=now
+        )
+        if isinstance(row, list) and row:
+            return Answer("which_one", _which_one(row, language))
+        if isinstance(row, list):
             return Answer(
                 "none_found",
                 "There is no booking under the number they are calling from. Say so plainly, and "
@@ -173,6 +243,12 @@ async def _answer(
                 "here", "They are already marked as here. Thank them and end the call politely."
             )
         at = spoken_time(row.starts_at, language)
+        if row.state == "cancelled":
+            return Answer(
+                "already_cancelled",
+                f"Their booking for {at} is cancelled. Tell them so. If they mean another one, "
+                "call this again with the day and time of that one.",
+            )
         if (
             said == "coming"
             and not _agreed(args)
@@ -224,6 +300,20 @@ async def _answer(
             language=language,
             by=by,
         )
+
+
+def _which_one(held: list[service.Row], language: str | None) -> str:
+    each = "; ".join(
+        f"{spoken_time(row.starts_at, language)} (day {row.starts_at.astimezone(IST):%Y-%m-%d}, "
+        f"time {clock_words(row.starts_at.astimezone(IST))})"
+        for row in held
+    )
+    return (
+        f"Nothing has changed. There is more than one booking under this number: {each}. Tell them "
+        "the times and ask which one they mean. Then call this again with the day and time of that "
+        "one: with cancel or coming if that is what they want, and with ask if they want another "
+        "time for it, then with new_time and the day and time they want."
+    )
 
 
 async def _new_time(

@@ -61,7 +61,8 @@ calendar_id, channel_id, token_hash, resource_id, expires_at, last_pulled_at, la
    that marks nobody would have everyone in its waiting room rung.
 
 A booking made while no agent could call, or while calls were off, is planned within ten minutes of
-that changing (`bookings_catch_up`).
+that changing (`bookings_catch_up`). So is one nobody was rung about because the account's calls were
+stopped, such as for want of credit.
 
 The minute tick books a due call as a `scheduled_callbacks` row keyed
 `appointment:<id>:<version>:<kind>:<attempt>`, and the call-back tick dials it. There is no second
@@ -80,7 +81,9 @@ if they are coming, and answers with the in-call tool `answer_appointment`
 A new time is taken on the spot when the client's calendar is connected, the time is inside its
 booking hours (else the business's own week), on no holiday callers are told it is shut, and free, counting bookings Google has not been given
 yet; otherwise it is kept as `wanted_at` and the owner decides. The same tool
-serves a caller who rings in about their booking, found by the number they ring from.
+serves a caller who rings in about their booking, found by the number they ring from. A number with
+several bookings ahead, a family's or a course of visits, is told their times and asked which one
+before any is changed.
 
 ## 5. HTTP (`/v1/appointments`, client realm)
 

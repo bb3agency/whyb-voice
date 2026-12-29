@@ -53,7 +53,7 @@ _RENEW_BEFORE: Final = timedelta(days=1)
 
 
 class CalendarUnavailableError(Exception):
-    """Google could not answer now: tried again later."""
+    """Google could not answer now, or the calendar is being read: tried again later."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -195,17 +195,18 @@ async def _write(
 ) -> str:
     assert row.calendar_id is not None
     where = {"calendar_id": row.calendar_id, "access_token": token}
-    if row.state == "cancelled":
-        if row.event_id is None:
-            await _in_step(session, row, event_id=None, etag=None)
-            return "never_there"
-        response = await _ask(
-            gcal.build_delete_event(event_id=row.event_id, **where), client=client
-        )
+    if row.state == "cancelled" or (row.event_id is None and _was_erased(row)):
+        # With no event known it is asked for by the id it would have: Google may have made it and
+        # its answer been lost.
+        event_id = row.event_id or events.id_for(row)
+        response = await _ask(gcal.build_delete_event(event_id=event_id, **where), client=client)
         if response.status_code not in (200, 204, 404, 410):
             await _problem(session, row.id, _problem_of(response))
             return "refused"
-        await _in_step(session, row, event_id=row.event_id, etag=row.event_etag)
+        if row.event_id is None and response.status_code == 404:
+            await _in_step(session, row, event_id=None, etag=None)
+            return "never_there"
+        await _in_step(session, row, event_id=event_id, etag=row.event_etag)
         return "deleted"
     if row.event_id is not None:
         response = await _ask(gcal.build_get_event(event_id=row.event_id, **where), client=client)
@@ -250,11 +251,17 @@ async def _write(
 
 
 def _changed_there_since(row: service.Row, theirs: events.Event) -> bool:
-    """Changed on both sides since they were last the same, and there later."""
-    return (
-        row.event_etag is not None
-        and theirs.etag != row.event_etag
-        and theirs.updated > row.updated_at
+    """Changed on both sides since they were last the same, and there later.
+
+    With no version of theirs to go by (the calendar was disconnected, and is connected again) only
+    another time or a deletion is a change: our own last write of it is later than our row too."""
+    if theirs.updated <= row.updated_at:
+        return False
+    if row.event_etag is not None:
+        return theirs.etag != row.event_etag
+    return theirs.cancelled or (
+        theirs.starts_at is not None
+        and (theirs.starts_at, theirs.ends_at) != (row.starts_at, row.ends_at)
     )
 
 
@@ -323,6 +330,11 @@ async def pull(tenant_id: UUID, channel_row_id: UUID) -> Pulled:
             )
         ).first()
         if held is None:
+            if await session.scalar(
+                text("SELECT 1 FROM calendar_channels WHERE id = :id"), {"id": channel_row_id}
+            ):
+                # Another read is on, and its list may be older than the change we were told of.
+                raise CalendarUnavailableError
             return Pulled()
         calendar = CalendarRef(UUID(str(held[0])), str(held[1]))
         resolved = await own.resolve(session, tenant_id=tenant_id)
@@ -496,6 +508,10 @@ async def _meet(
 ) -> int:
     """One event we hold a booking for. Ours is left alone while it has a later word to send."""
     if event.etag and event.etag == row.event_etag:
+        return 0
+    if row.state == "cancelled" and row.event_id is None and not event.cancelled:
+        # Ours, and made after we had taken it for never made: it goes, and they stay cancelled.
+        await _write_again(session, row, tenant_id=tenant_id)
         return 0
     unsent = row.event_synced_version != row.version
     if unsent and row.updated_at >= event.updated:

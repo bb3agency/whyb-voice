@@ -8,7 +8,7 @@ Literal paths are declared before `/{appointment_id}`.
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any, Final, cast
 from uuid import UUID
@@ -22,7 +22,7 @@ from apps.api.actions.execution import agent_language
 from apps.api.appointments import calendar_sync, calls, lists, rules, service
 from apps.api.appointments import schemas as s
 from apps.api.appointments import settings as own
-from apps.api.appointments.models import CALL_KINDS
+from apps.api.appointments.models import CALL_KINDS, State
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
@@ -89,11 +89,15 @@ async def _audit(
 
 # --- shaping --------------------------------------------------------------------------------
 
+#: The last call about the booking as it stands: one made before it was moved asked about another
+#: time, and what they said then is no answer to this one.
 _LAST_CALLS: Final = text(
-    "SELECT DISTINCT ON (appointment_id) appointment_id, kind, at FROM appointment_steps "
-    "WHERE appointment_id = ANY(:ids) AND kind IN ('reminder_answered', 'reminder_missed', "
-    "'reminder_tried', 'late_answered', 'late_missed') "
-    "ORDER BY appointment_id, at DESC, id DESC"
+    "SELECT DISTINCT ON (s.appointment_id) s.appointment_id, s.kind, s.at "
+    "FROM appointment_steps s WHERE s.appointment_id = ANY(:ids) AND s.kind IN "
+    "('reminder_answered', 'reminder_missed', 'reminder_tried', 'late_answered', 'late_missed') "
+    "AND NOT EXISTS (SELECT 1 FROM appointment_steps m WHERE m.appointment_id = s.appointment_id "
+    "AND m.kind IN ('moved', 'new_number') AND m.at > s.at) "
+    "ORDER BY s.appointment_id, s.at DESC, s.id DESC"
 )
 
 
@@ -147,16 +151,16 @@ async def _one(session: AsyncSession, row: service.Row) -> s.AppointmentOut:
     return (await _shaped(session, [row], now=datetime.now(UTC)))[0]
 
 
-def _counts(rows: Sequence[service.Row]) -> s.BookingCountsOut:
+def _counts(held: Mapping[State, int]) -> s.BookingCountsOut:
     """Each counted once, in the order the page reads them."""
-    standing = [row for row in rows if row.state != "cancelled"]
+    cancelled = held.get("cancelled", 0)
     return s.BookingCountsOut(
-        total=len(standing),
-        arrived=sum(row.state == "arrived" for row in standing),
-        coming=sum(row.state == "coming" for row in standing),
-        needs_you=sum(row.state in rules.NEEDS_OWNER for row in standing),
-        not_asked=sum(row.state == "booked" for row in standing),
-        cancelled=len(rows) - len(standing),
+        total=sum(held.values()) - cancelled,
+        arrived=held.get("arrived", 0),
+        coming=held.get("coming", 0),
+        needs_you=sum(held.get(state, 0) for state in rules.NEEDS_OWNER),
+        not_asked=held.get("booked", 0),
+        cancelled=cancelled,
     )
 
 
@@ -193,7 +197,7 @@ async def read_day(
     return s.DayOut(
         day=wanted,
         today=service.today(),
-        counts=_counts(rows),
+        counts=_counts(await service.counts_of(session, wanted)),
         next=s.NextOut(
             id=ahead.id, name=ahead.name, phone_e164=ahead.phone_e164, starts_at=ahead.starts_at
         )
@@ -888,18 +892,29 @@ async def call_now(
     """Through the same tick as a planned one, so the gate decides it: within the minute."""
     row, now = await _held(session, appointment_id), datetime.now(UTC)
     resolved = await own.resolve(session, tenant_id=_tenant(principal))
-    if row.state in rules.OVER or row.phone_e164 is None or resolved.agent_id is None:
+    if resolved.agent_id is None:
         raise ProblemError.conflict(
             "appointment_cannot_be_called",
-            "This one cannot be called: it is over, has no phone number, or no agent makes calls.",
+            "None of your agents makes calls.",
+            remediation="Put an agent that makes calls live, then try again.",
+        )
+    if row.state in rules.OVER or row.phone_e164 is None:
+        raise ProblemError.conflict(
+            "appointment_cannot_be_called",
+            "This one cannot be called: it is over, or has no phone number.",
         )
     if row.call_booked_at is not None:
-        raise ProblemError.conflict("appointment_being_called", "They are being called already.")
+        raise ProblemError.conflict(
+            "appointment_being_called",
+            "They are being called already.",
+            remediation="Wait until that call has ended.",
+        )
     local = ist_wall_clock(now)
     if not within_window(local):
         raise ProblemError.conflict(
             "appointment_outside_calling_hours",
             calling_hours_reason(next_window_opening(local), now=now, verb="call"),
+            remediation="Press Call now again then.",
         )
     called = await service.call_at(session, row, now=now)
     await _audit(session, request, principal, "called_now", object_id=row.id)

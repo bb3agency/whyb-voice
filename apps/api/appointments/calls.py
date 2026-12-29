@@ -8,6 +8,7 @@ its call.
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal
@@ -198,6 +199,20 @@ async def still_wanted(session: AsyncSession, ref: CallRef, *, now: datetime | N
     if ref.kind == "reminder":
         return bool(found[1] == "booked" and moment < found[2])
     return bool(found[1] != "wants_time" and moment - found[3] <= LATE_CALL_LASTS)
+
+
+def link_if_wanted(
+    ref: CallRef, callback_id: UUID, link: Callable[[AsyncSession, UUID], Awaitable[None]]
+) -> Callable[[AsyncSession, UUID], Awaitable[None]]:
+    """`dispatch_call`'s last word before the phone can ring: the booking asked about once more, for
+    a change made while the gate was deciding."""
+
+    async def linked(session: AsyncSession, call_id: UUID) -> None:
+        if not await still_wanted(session, ref):
+            raise callbacks.CallbackNoLongerClaimedError(callback_id)
+        await link(session, call_id)
+
+    return linked
 
 
 async def what_for(
@@ -454,6 +469,7 @@ __all__ = [
     "brief",
     "key_of",
     "line_for",
+    "link_if_wanted",
     "parse_key",
     "settle",
     "still_wanted",

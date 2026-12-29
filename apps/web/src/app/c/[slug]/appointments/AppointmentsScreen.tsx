@@ -11,7 +11,7 @@ import { PageTop } from "@/components/console/pageTop";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { FootedDrawer } from "@/components/formFoot";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
-import { PRIMARY_BUTTON, ProblemNotice, RestrictionNote, SECONDARY_BUTTON, Skeleton } from "@/components/ui";
+import { PRIMARY_BUTTON, ProblemNotice, RestrictionNote, SECONDARY_BUTTON, Skeleton, formatCount } from "@/components/ui";
 import {
   useAppointmentDays,
   useAppointmentSettings,
@@ -82,6 +82,7 @@ export function AppointmentsScreen() {
   };
 
   const data = list.data;
+  const held = data ? data.counts.total + data.counts.cancelled : 0;
   useCopilotSurface({
     route: "/c/{slug}/appointments",
     title: words.bookings,
@@ -131,6 +132,12 @@ export function AppointmentsScreen() {
                 onOpen={(item) => setOpen({ what: "person", item })}
                 onArrived={onArrived}
               />
+              {data.items.length < held ? (
+                // Those still to come are the ones the server sends first.
+                <p className="px-0.5 text-body text-ink-muted">
+                  {say("Showing {part} of {total}{lens}", { part: formatCount(data.items.length), total: formatCount(held), lens: "" })}
+                </p>
+              ) : null}
             </>
           )}
         </>

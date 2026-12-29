@@ -129,6 +129,13 @@ describe("one day", () => {
     expect(rows[1]!.textContent).toContain("9:52\u00a0am");
   });
 
+  it("says when a very full day is not all on the page", async () => {
+    const full = dayOf([ravi, lakshmi]);
+    await show({ ...full, counts: { ...full.counts, total: 1000 } });
+    expect(await screen.findByRole("heading", { name: "1,000 site visits today" })).toBeTruthy();
+    expect(screen.getByText("Showing 2 of 1,000")).toBeTruthy();
+  });
+
   it("shows another day, with no arrivals to mark on one still to come", async () => {
     await show(dayOf([ravi]), {
       [DAYS]: days(1),
@@ -248,6 +255,20 @@ describe("one person", () => {
     );
   });
 
+  it("is not said to be called again for a change that leaves their time as it was", async () => {
+    const said = (time: string) => `GET ${ROOT}/next-call?starts_at=${encodeURIComponent(at(time))}`;
+    const plan = { at: at("17:00"), kind: "reminder", agent_name: "Asha", reason: null };
+    await show(dayOf([ravi]), { [`GET ${ROOT}/ap-1`]: detail(ravi), [said("16:30")]: plan, [said("18:30")]: plan });
+    await press("Ravi Kumar");
+    const drawer = await screen.findByRole("dialog", { name: "Ravi Kumar" });
+    await press("Change", drawer);
+    type("Name", "Ravi K");
+    await act(async () => {});
+    expect(screen.queryByText(/will remind them/)).toBeNull();
+    type("Time", "6:30 pm");
+    expect(await screen.findByText("Asha will remind them at 5:00 pm")).toBeTruthy();
+  });
+
   it("is cancelled only after a question that says what stops", async () => {
     const { calls } = await show(dayOf([ravi]), {
       [`GET ${ROOT}/ap-1`]: detail(ravi),
@@ -261,6 +282,17 @@ describe("one person", () => {
     await press("Yes, cancel it", question);
     expect(await screen.findByText("Site visit cancelled")).toBeTruthy();
     expect(sent(calls, "POST", `${ROOT}/ap-1/cancel`)).toHaveLength(1);
+  });
+
+  it("says beside the button why a call did not go out", async () => {
+    await show(dayOf([ravi]), {
+      [`GET ${ROOT}/ap-1`]: detail(ravi),
+      [`POST ${ROOT}/ap-1/call-now`]: problem(409, { detail: "Calls can only be placed between 9 am and 9 pm." }),
+    });
+    await press("Ravi Kumar");
+    const drawer = await screen.findByRole("dialog", { name: "Ravi Kumar" });
+    await press("Call now", drawer);
+    expect(await within(drawer).findByText(/between 9 am and 9 pm/)).toBeTruthy();
   });
 
   it("without a phone number says it cannot be called, and offers no call", async () => {

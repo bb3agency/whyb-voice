@@ -27,7 +27,7 @@ from apps.api.appointments.models import By, CallKind, Source, State
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.crm.one_call import make_lead
-from apps.api.crm.service import set_lead_status
+from apps.api.crm.service import emit_lead_updated, set_lead_status
 from apps.api.db.base import uuid7
 from apps.api.db.transition import _identifier
 from apps.api.reliability.service import enqueue_outbox
@@ -136,17 +136,39 @@ DAY_LIMIT: Final = 500
 
 
 async def of_day(session: AsyncSession, day: date) -> list[Row]:
+    """The day's bookings in time order. On one with more than `DAY_LIMIT`, who needs the owner
+    and who is still to come before those who came or cancelled; `counts_of` counts them all."""
     start, end = day_bounds(day)
     rows = (
         await session.execute(
             text(
-                f"SELECT {_COLUMNS} FROM appointments WHERE starts_at >= :start "
-                "AND starts_at < :end ORDER BY starts_at, id LIMIT :n"
+                f"SELECT * FROM (SELECT {_COLUMNS} FROM appointments WHERE starts_at >= :start "
+                "AND starts_at < :end ORDER BY state = ANY(:needs) DESC, state = ANY(:over), "
+                "starts_at < now(), starts_at, id LIMIT :n) shown ORDER BY starts_at, id"
             ),
-            {"start": start, "end": end, "n": DAY_LIMIT},
+            {
+                "start": start,
+                "end": end,
+                "needs": sorted(rules.NEEDS_OWNER),
+                "over": sorted(rules.OVER),
+                "n": DAY_LIMIT,
+            },
         )
     ).mappings()
     return [_row(row) for row in rows]
+
+
+async def counts_of(session: AsyncSession, day: date) -> dict[State, int]:
+    """How many of the day's bookings stand in each state, however many there are."""
+    start, end = day_bounds(day)
+    rows = await session.execute(
+        text(
+            "SELECT state, count(*) FROM appointments WHERE starts_at >= :start "
+            "AND starts_at < :end GROUP BY state"
+        ),
+        {"start": start, "end": end},
+    )
+    return {row[0]: int(row[1]) for row in rows}
 
 
 async def per_day(session: AsyncSession, first: date, days: int) -> dict[date, tuple[int, int]]:
@@ -167,26 +189,24 @@ async def per_day(session: AsyncSession, first: date, days: int) -> dict[date, t
     return {row[0]: (int(row[1]), int(row[2])) for row in rows}
 
 
-async def next_for_phone(
-    session: AsyncSession, phone_e164: str, *, now: datetime, lock: bool = False
-) -> Row | None:
-    """The booking somebody on the phone means: the next one ahead, or the one whose time passed
-    within the hour, for a person ringing to say they are late."""
-    found = (
-        (
-            await session.execute(
-                text(
-                    f"SELECT {_COLUMNS} FROM appointments WHERE phone_e164 = :phone "
-                    "AND starts_at > :since AND state NOT IN ('arrived', 'cancelled') "
-                    "ORDER BY starts_at, id LIMIT 1" + (" FOR UPDATE" if lock else "")
-                ),
-                {"phone": phone_e164, "since": now - timedelta(hours=1)},
-            )
+#: The most bookings of one number read out for somebody to say which they mean.
+_SAID_AT_MOST: Final = 4
+
+
+async def ahead_for_phone(session: AsyncSession, phone_e164: str, *, now: datetime) -> list[Row]:
+    """The bookings somebody on the phone may mean, held for the change they ask for: those ahead,
+    and one whose time passed within the hour, for a person ringing to say they are late."""
+    rows = (
+        await session.execute(
+            text(
+                f"SELECT {_COLUMNS} FROM appointments WHERE phone_e164 = :phone "
+                "AND starts_at > :since AND state NOT IN ('arrived', 'cancelled') "
+                "ORDER BY starts_at, id LIMIT :n FOR UPDATE"
+            ),
+            {"phone": phone_e164, "since": now - timedelta(hours=1), "n": _SAID_AT_MOST},
         )
-        .mappings()
-        .first()
-    )
-    return _row(found) if found is not None else None
+    ).mappings()
+    return [_row(row) for row in rows]
 
 
 # --- the history ---------------------------------------------------------------------------
@@ -244,6 +264,9 @@ async def replan(session: AsyncSession, row: Row, resolved: own.Resolved, *, now
     ).all()
     tried = next(((int(n), last) for kind, n, last in made if kind == "reminder_tried"), None)
     ended = {str(kind) for kind, _, _ in made} - {"reminder_tried"}
+    if row.no_call_reason == "account":
+        # The account's calls were stopped, so nobody was rung: that question is still to be asked.
+        ended -= {"reminder_refused", "late_refused"}
 
     def plan(*, reminded: bool) -> rules.Planned | rules.NoCall:
         return rules.plan(
@@ -320,15 +343,29 @@ async def replan_all(session: AsyncSession, *, tenant_id: UUID, now: datetime) -
 _STOPPED_AT_ONCE: Final = 500
 
 
+async def _calls_allowed(session: AsyncSession, tenant_id: UUID) -> bool:
+    """Whether the account's own calls go out now: open, verified and paid for."""
+    from apps.api.compliance.service import account_dial_blockers, account_stopped_blocker
+
+    if await account_stopped_blocker(session, tenant_id=tenant_id) is not None:
+        return False
+    return not await account_dial_blockers(session, tenant_id=tenant_id, trial_call=False)
+
+
 async def replan_stopped(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> int:
-    """Bookings ahead that no call was planned for because no agent could place one, or because
-    calls were off, where that is so no longer. How many now have a call."""
-    waiting = await session.scalar(
-        text(
-            "SELECT EXISTS (SELECT 1 FROM appointments WHERE starts_at > :now "
-            "AND no_call_reason IN ('no_agent', 'off'))"
-        ),
-        {"now": now},
+    """Bookings ahead that no call was planned for because no agent could place one, because calls
+    were off, or because the account's were stopped (its credit ran out), where that is so no
+    longer. How many now have a call."""
+    waiting = set(
+        (
+            await session.execute(
+                text(
+                    "SELECT DISTINCT no_call_reason FROM appointments WHERE starts_at > :now "
+                    "AND no_call_reason IN ('no_agent', 'off', 'account')"
+                ),
+                {"now": now},
+            )
+        ).scalars()
     )
     if not waiting:
         return 0
@@ -337,14 +374,16 @@ async def replan_stopped(session: AsyncSession, *, tenant_id: UUID, now: datetim
     calls_on = figures.reminder_on or figures.late_on
     if not (resolved.shown and calls_on) or resolved.agent_id is None:
         return 0
+    if "account" in waiting and not await _calls_allowed(session, tenant_id):
+        waiting.discard("account")
     rows = (
         await session.execute(
             text(
                 f"SELECT {_COLUMNS} FROM appointments WHERE starts_at > :now "
-                "AND no_call_reason IN ('no_agent', 'off') ORDER BY starts_at, id LIMIT :n "
+                "AND no_call_reason = ANY(:why) ORDER BY starts_at, id LIMIT :n "
                 "FOR UPDATE SKIP LOCKED"
             ),
-            {"now": now, "n": _STOPPED_AT_ONCE},
+            {"now": now, "why": sorted(waiting), "n": _STOPPED_AT_ONCE},
         )
     ).mappings()
     planned = 0
@@ -562,8 +601,36 @@ async def _move_lead(
         target = "won"
     else:
         return
-    if current != target:
-        await set_lead_status(session, lead_id, status=target, actor="appointments")
+    if current != target and await set_lead_status(
+        session, lead_id, status=target, actor="appointments"
+    ):
+        # Left to its callers by `set_lead_status`: the client's CRM hears the move.
+        await emit_lead_updated(session, [lead_id])
+
+
+async def _take_arrival_back(session: AsyncSession, lead_id: UUID | None) -> None:
+    """An arrival pressed by mistake: the stage it gave the person goes back to what it was, while
+    nothing has moved them since."""
+    if lead_id is None:
+        return
+    latest = (
+        await session.execute(
+            text(
+                "SELECT e.actor, e.payload->>'status', e.payload->'before'->>'status', "
+                "e.payload->'undone' IS NOT NULL FROM lead_events e "
+                "JOIN leads l ON l.id = e.lead_id AND l.deleted_at IS NULL AND l.status = 'won' "
+                "WHERE e.lead_id = :id AND e.type = 'status_change' "
+                "ORDER BY e.created_at DESC, e.id DESC LIMIT 1"
+            ),
+            {"id": lead_id},
+        )
+    ).first()
+    if latest is None or latest[2] is None or latest[3] or latest[:2] != ("appointments", "won"):
+        return
+    if await set_lead_status(
+        session, lead_id, status=str(latest[2]), expected_status="won", actor="appointments"
+    ):
+        await emit_lead_updated(session, [lead_id])
 
 
 #: What a call is about: a change of any of these is a new version, and a new question.
@@ -747,6 +814,8 @@ async def mark_arrived(
     )
     if arrived:
         await _move_lead(session, row.lead_id, "arrived", tenant_id=tenant_id)
+    else:
+        await _take_arrival_back(session, row.lead_id)
     return done
 
 
@@ -900,8 +969,10 @@ __all__ = [
     "Actor",
     "New",
     "Row",
+    "ahead_for_phone",
     "call_at",
     "cancel",
+    "counts_of",
     "create",
     "day_bounds",
     "edit",
@@ -909,7 +980,6 @@ __all__ = [
     "mark_arrived",
     "move",
     "names_with",
-    "next_for_phone",
     "next_version",
     "not_found",
     "note",
