@@ -54,7 +54,7 @@ from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.ratelimit import LimitProfile, consume, too_many_requests
-from apps.api.core.rbac import ROLE_PERMISSIONS, STAFF_SWITCHES, switched_on
+from apps.api.core.rbac import ROLE_PERMISSIONS, switched_on
 from apps.api.db.result import rowcount_of
 from apps.api.integrations.breaker import pause_made_by
 from apps.api.team_alerts.departed import stop_alerts_to_address, stop_alerts_to_person
@@ -266,11 +266,11 @@ async def acting_member(session: AsyncSession, user_id: UUID) -> Principal | Non
     refuses a request on each of those; queued work never passes through it, so they are
     read here instead, with the same predicate on the account.
     """
-    switches = ", ".join(f"o.{column}" for column in STAFF_SWITCHES)
     row = (
         await session.execute(
             text(
-                f"SELECT m.tenant_id, m.role, {switches} "
+                "SELECT m.tenant_id, m.role, o.staff_may_place_calls, "
+                "o.staff_may_play_recordings "
                 "FROM memberships m JOIN users u ON u.id = m.user_id "
                 "JOIN organizations o ON o.id = m.tenant_id "
                 "WHERE m.user_id = :uid AND u.deactivated_at IS NULL "
