@@ -22,8 +22,9 @@ from apps.api.actions.schema import CalendarConfig
 from apps.api.appointments.settings import CalendarRef
 from apps.api.integrations.egress_guard import EgressRefusedError, egress_client
 
-#: How long the question may take while somebody waits on the phone.
-BUDGET_S: Final = 5.0
+#: How long the question may take while somebody waits on the phone: with the wait for another
+#: booking of the same calendar (`in_call.TURN_WAIT_S`), an in-call action's six seconds.
+BUDGET_S: Final = 4.5
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,17 +45,16 @@ async def _hours(session: AsyncSession, calendar: CalendarRef, lasts: timedelta)
         ),
         {"cred": calendar.credential_id, "cal": calendar.calendar_id},
     )
-    config = (
-        CalendarConfig.model_validate(raw)
-        if isinstance(raw, dict)
-        else CalendarConfig(
-            operation="book",
-            calendar_id=calendar.calendar_id,
-            start_param="start",
-            duration_min=int(lasts.total_seconds() // 60),
-        )
+    week = await execution.opening_hours(session)
+    if isinstance(raw, dict):
+        return execution.inside_the_sittings(CalendarConfig.model_validate(raw), week)
+    config = CalendarConfig(
+        operation="book",
+        calendar_id=calendar.calendar_id,
+        start_param="start",
+        duration_min=int(lasts.total_seconds() // 60),
     )
-    return execution.inside_the_sittings(config, await execution.opening_hours(session))
+    return execution.within_the_week(config, week)
 
 
 async def look(
@@ -65,9 +65,10 @@ async def look(
     starts_at: datetime,
     lasts: timedelta,
     own: tuple[datetime, datetime] | None = None,
+    own_id: UUID | None = None,
 ) -> Openings | None:
-    """None when the calendar could not say. `own`: the slot of the booking being moved, which is
-    busy with itself."""
+    """None when the calendar could not say. `own` and `own_id`: the slot of the booking being
+    moved, which is busy with itself."""
     config = await _hours(session, calendar, lasts)
     try:
         cred = await resolve_credential(
@@ -78,6 +79,14 @@ async def look(
     if cred is None:
         return None
     day_ends = starts_at + timedelta(days=1)
+    kept = await execution.kept_here(
+        session,
+        credential_id=calendar.credential_id,
+        calendar_id=calendar.calendar_id,
+        start_at=starts_at,
+        end_at=day_ends,
+        but=own_id,
+    )
     try:
         async with (
             asyncio.timeout(BUDGET_S),
@@ -95,7 +104,7 @@ async def look(
         return None
     if isinstance(busy, execution.ExecutionResult):
         return None
-    taken = [block for block in busy if block != own]
+    taken = [block for block in busy if block != own] + kept
     slots = execution.free_slots(
         window_start=starts_at,
         window_end=day_ends,

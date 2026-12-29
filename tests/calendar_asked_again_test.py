@@ -154,6 +154,11 @@ async def _check(
         return None
 
     monkeypatch.setattr(execution, "opening_hours", _no_hours)
+
+    async def _none_waiting(session: Any, **_: Any) -> list[Any]:
+        return []
+
+    monkeypatch.setattr(execution, "kept_here", _none_waiting)
     monkeypatch.setattr(execution, "_send", _send)
     monkeypatch.setattr(execution, "datetime", _Now)
     async with httpx.AsyncClient() as client:
