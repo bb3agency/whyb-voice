@@ -1001,6 +1001,9 @@ class LeadLensIn(Strict):
     inbound_line_id: UUID | None = None
     #: Only the people who became a lead (`crm/lead_definition`): everybody called has a row.
     leads_only: bool = False
+    #: Only the people at the goal stage who still wait for the business, as the home screen
+    #: counts them: not those it booked itself.
+    waiting: bool = False
 
 
 class LeadSearchIn(LeadLensIn):
@@ -1282,6 +1285,11 @@ class SavedViewFilters(Strict):
     callback_open: bool | None = None
     follow_up: FollowUpFilter | None = None
     captured: list[CapturedFieldFilterIn] = Field(default_factory=list, max_length=5)
+    #: Not checked against the campaigns there are: one deleted since has no calls, so its view
+    #: shows nobody rather than everybody.
+    campaign_id: UUID | None = None
+    leads_only: bool = False
+    waiting: bool = False
 
     def lens(self, today: date) -> LeadLensIn:
         """The lead lens this view selects when read on `today` (search, question, owner and
@@ -1302,6 +1310,9 @@ class SavedViewFilters(Strict):
             callback_open=self.callback_open,
             follow_up=self.follow_up,
             captured=list(self.captured),
+            campaign_id=self.campaign_id,
+            leads_only=self.leads_only,
+            waiting=self.waiting,
         )
 
     @field_validator("fields")

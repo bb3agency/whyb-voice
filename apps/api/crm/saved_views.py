@@ -74,7 +74,7 @@ def _today() -> date:
 
 
 class _SchemaCache:
-    """Per-request memo of "what columns does agent X have".
+    """Per-request memo of "what columns does agent X, or campaign Y, have".
 
     Views on one account usually pin the same one or two agents, and resolving each view
     against a fresh `SELECT fields FROM extraction_schemas` would make a list of twenty
@@ -84,19 +84,26 @@ class _SchemaCache:
 
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
-        self._by_agent: dict[UUID | None, tuple[lead_column_registry.LeadColumn, ...]] = {}
+        self._held: dict[
+            tuple[UUID | None, UUID | None], tuple[lead_column_registry.LeadColumn, ...]
+        ] = {}
 
-    async def columns(self, agent_id: UUID | None) -> tuple[lead_column_registry.LeadColumn, ...]:
-        if agent_id not in self._by_agent:
-            fields = await lead_columns(self._session, agent_id)
-            self._by_agent[agent_id] = lead_column_registry.available(fields)
-        return self._by_agent[agent_id]
+    async def columns(
+        self, agent_id: UUID | None, campaign_id: UUID | None
+    ) -> tuple[lead_column_registry.LeadColumn, ...]:
+        """As the list under the same filters has them (`crm/routes._leads_page`), or a view would
+        put on a filter that list refuses."""
+        of = (agent_id, campaign_id)
+        if of not in self._held:
+            fields = await lead_columns(self._session, agent_id, campaign_id=campaign_id)
+            self._held[of] = lead_column_registry.available(fields)
+        return self._held[of]
 
 
 async def _resolve(row: Any, schemas: _SchemaCache) -> SavedViewOut:
     """One stored row → what the screen may act on, with the dead references named."""
     stored = SavedViewFilters.model_validate(row.filters or {})
-    available = await schemas.columns(stored.agent_id)
+    available = await schemas.columns(stored.agent_id, stored.campaign_id)
     facet_keys = {c.key for c in lead_column_registry.facetable(available)}
 
     live_fields = {k: v for k, v in stored.fields.items() if k in facet_keys}

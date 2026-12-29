@@ -49389,6 +49389,11 @@
             "default": true,
             "title": "Test Calls",
             "type": "boolean"
+          },
+          "waiting": {
+            "default": false,
+            "title": "Waiting",
+            "type": "boolean"
           }
         },
         "title": "LeadLensIn",
@@ -50069,6 +50074,11 @@
           "test_calls": {
             "default": true,
             "title": "Test Calls",
+            "type": "boolean"
+          },
+          "waiting": {
+            "default": false,
+            "title": "Waiting",
             "type": "boolean"
           }
         },
@@ -74560,6 +74570,18 @@
             ],
             "title": "Callback Open"
           },
+          "campaign_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Id"
+          },
           "captured": {
             "items": {
               "$ref": "#/components/schemas/CapturedFieldFilterIn"
@@ -74647,6 +74669,11 @@
             ],
             "title": "Last Outcome"
           },
+          "leads_only": {
+            "default": false,
+            "title": "Leads Only",
+            "type": "boolean"
+          },
           "status": {
             "anyOf": [
               {
@@ -74669,6 +74696,11 @@
           "test_calls": {
             "default": true,
             "title": "Test Calls",
+            "type": "boolean"
+          },
+          "waiting": {
+            "default": false,
+            "title": "Waiting",
             "type": "boolean"
           }
         },

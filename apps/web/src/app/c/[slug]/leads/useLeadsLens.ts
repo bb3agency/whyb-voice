@@ -42,6 +42,8 @@ interface LensMemory {
   callbackOpen?: boolean;
   captured: CapturedFilter[];
   campaignId?: string;
+  leadsOnly?: boolean;
+  waiting?: boolean;
   activeViewId?: string;
   offset: number;
 }
@@ -64,8 +66,13 @@ function strings(value: unknown): string[] | undefined {
  * What the screen held when it was left, each value checked for shape. A link that names
  * a stage or a campaign opens on that filter alone; a screen with no memory key keeps none.
  */
-function rememberedLens(initial: { campaignId?: string; status?: string; memoryKey?: string }): Partial<LensMemory> {
-  if (!initial.memoryKey || initial.campaignId || initial.status) return {};
+function rememberedLens(initial: {
+  campaignId?: string;
+  status?: string;
+  waiting?: boolean;
+  memoryKey?: string;
+}): Partial<LensMemory> {
+  if (!initial.memoryKey || initial.campaignId || initial.status || initial.waiting) return {};
   const kept = readScreenMemory<LensMemory>(initial.memoryKey);
   if (!kept) return {};
   const text = (value: unknown) => (typeof value === "string" && value ? value : undefined);
@@ -90,6 +97,8 @@ function rememberedLens(initial: { campaignId?: string; status?: string; memoryK
     callbackOpen: typeof kept.callbackOpen === "boolean" ? kept.callbackOpen : undefined,
     captured: Array.isArray(kept.captured) ? kept.captured : undefined,
     campaignId: text(kept.campaignId),
+    leadsOnly: kept.leadsOnly === true,
+    waiting: kept.waiting === true,
     activeViewId: text(kept.activeViewId),
     offset:
       typeof kept.offset === "number" && Number.isInteger(kept.offset) && kept.offset > 0 ? kept.offset : undefined,
@@ -114,6 +123,7 @@ export function useLeadsLens(
     campaignId?: string;
     status?: string;
     testCalls?: false;
+    waiting?: boolean;
     memoryKey?: string;
     /** The list on a campaign's own page: its people only, whatever is cleared. */
     ofCampaign?: string;
@@ -124,7 +134,7 @@ export function useLeadsLens(
   const [kept] = useState(() => rememberedLens(initial));
   // `?status=` comes from a link that opens this table on one stage (a Pip chart, D-934).
   const [status, setStatus] = useState<string | undefined>(initial.status ?? kept.status);
-  const linked = Boolean(initial.campaignId || initial.status);
+  const linked = Boolean(initial.campaignId || initial.status || initial.waiting);
   const searchKey = initial.memoryKey ? `${initial.memoryKey}:search` : null;
   const [search, setSearch] = useState(() => (searchKey && !linked ? (pageMemory.getItem(searchKey) ?? "") : ""));
   const [searchTerm, setSearchTerm] = useState(search);
@@ -170,7 +180,9 @@ export function useLeadsLens(
   const [linkedCampaign, setCampaignId] = useState<string | undefined>(initial.campaignId ?? kept.campaignId);
   const campaignId = initial.ofCampaign ?? linkedCampaign;
   /** Only the people who became a lead, which is how a campaign's own list opens. */
-  const [leadsOnly, setLeadsOnly] = useState(initial.ofCampaign !== undefined);
+  const [leadsOnly, setLeadsOnly] = useState(initial.ofCampaign !== undefined || kept.leadsOnly === true);
+  /** Only the people the home screen counts as waiting, set by its link. */
+  const [waiting, setWaiting] = useState(initial.waiting ?? kept.waiting ?? false);
   const [activeViewId, setActiveViewId] = useState<string | undefined>(kept.activeViewId);
   const [offset, setOffset] = useState(kept.offset ?? 0);
   useRememberScreen(initial.memoryKey ?? null, {
@@ -187,6 +199,8 @@ export function useLeadsLens(
     callbackOpen,
     captured,
     campaignId,
+    leadsOnly,
+    waiting,
     activeViewId,
     offset,
   } satisfies LensMemory);
@@ -216,6 +230,7 @@ export function useLeadsLens(
     captured: captured.length ? captured : undefined,
     campaign_id: campaignId,
     leads_only: leadsOnly || undefined,
+    waiting: waiting || undefined,
     columns: chosenColumns ?? DEFAULT_LEAD_COLUMNS.map((key) => (key === "need" ? needKey : key)),
   };
 
@@ -253,6 +268,7 @@ export function useLeadsLens(
     captured: () => setCaptured([]),
     campaign_id: () => setCampaignId(undefined),
     leads_only: () => setLeadsOnly(initial.ofCampaign !== undefined),
+    waiting: () => setWaiting(false),
   };
   const clearFilters = () => {
     for (const clear of Object.values(clearFilter)) clear();
@@ -280,6 +296,9 @@ export function useLeadsLens(
       follow_up: followUp ?? null,
       callback_open: callbackOpen ?? null,
       captured,
+      campaign_id: campaignId ?? null,
+      leads_only: leadsOnly,
+      waiting,
     };
   };
 
@@ -300,8 +319,10 @@ export function useLeadsLens(
     setFollowUp(filters?.follow_up ?? undefined);
     setCallbackOpen(filters?.callback_open ?? undefined);
     setCaptured(filters?.captured ?? []);
-    // A view does not hold a campaign: that filter arrives only by its link.
-    setCampaignId(undefined);
+    // On a campaign's own page the list stays held to that campaign.
+    setCampaignId(filters?.campaign_id ?? undefined);
+    setLeadsOnly(filters?.leads_only ?? initial.ofCampaign !== undefined);
+    setWaiting(filters?.waiting ?? false);
   };
 
   // A changed FILTER returns to page one — page 4 of "hot" is not page 4 of "won". Keyed
@@ -362,6 +383,8 @@ export function useLeadsLens(
     setChosenColumns,
     leadsOnly,
     setLeadsOnly,
+    waiting,
+    setWaiting,
     created,
     setCreated,
     lastCall,

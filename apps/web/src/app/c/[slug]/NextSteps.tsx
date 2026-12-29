@@ -367,7 +367,7 @@ export function NextSteps({
         </>
       ),
       // Only the people counted here, as Improve's own row opens them.
-      to: "/leads?status=hot&test_calls=false",
+      to: "/leads?status=hot&waiting=true",
       label: HOME.goalReachedAction,
     });
   }

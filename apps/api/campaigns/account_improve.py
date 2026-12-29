@@ -38,7 +38,7 @@ from apps.api.campaigns.learning import ANSWERED_SQL, PICKED_UP_SQL, chance_bett
 from apps.api.compliance.caller_ref import ANONYMIZED_PREFIX
 from apps.api.core.settings import get_settings
 from apps.api.crm.cut_short import cut_short_sql
-from apps.api.crm.lead_definition import BECAME_LEADS_SQL
+from apps.api.crm.lead_definition import WAITING_FOR_US_SQL
 from apps.api.crm.lens import CALLED_SINCE_SQL
 
 WINDOW_DAYS: Final = diagnose.WINDOW_DAYS
@@ -598,7 +598,7 @@ async def mistake_patterns(
 
 @dataclass(frozen=True, slots=True)
 class FollowUpCounts:
-    #: Leads standing at the goal-reached stage, as the dashboard counts them.
+    #: People at the goal-reached stage who wait for the business, as the dashboard counts them.
     hot_leads: int
     #: Call-backs booked and not yet made.
     callbacks_due: int
@@ -606,9 +606,7 @@ class FollowUpCounts:
 
 async def follow_up_counts(session: AsyncSession) -> FollowUpCounts:
     hot = (
-        await session.execute(
-            text(f"SELECT count(*) FROM {BECAME_LEADS_SQL} AS bl WHERE bl.status = 'hot'")
-        )
+        await session.execute(text(f"SELECT count(*) FROM {WAITING_FOR_US_SQL} AS waiting"))
     ).scalar_one()
     due = (
         await session.execute(
