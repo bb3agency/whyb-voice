@@ -1003,7 +1003,7 @@ describe("what each document must contain", () => {
     // property pinned here, because it is the one that cannot be softened back.
     for (const [slug, prose, cheaper] of [
       ["privacy", privacy, /The cheaper one is spoken by the Indian provider described above or, on some voices, by the phone carrier/],
-      ["dpa", dpa, /the cheaper is spoken by the Indian company that reads the transcript, under the terms described above, or on some voices by the phone carrier/],
+      ["dpa", dpa, /the cheaper is spoken by the Indian company that reads the transcript, or on some voices by the phone carrier/],
     ] as const) {
       expect(
         prose,
