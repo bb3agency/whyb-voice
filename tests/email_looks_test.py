@@ -13,6 +13,7 @@ from apps.api.core.email_layout import (
     LOOKS,
     NO_NAME,
     LookName,
+    figure,
     hidden_number,
     look_url,
     person,
@@ -108,3 +109,19 @@ def test_the_numbers_side_by_side_are_cells_of_one_row_so_they_share_a_height() 
 def test_a_hidden_number_is_said_in_words_and_never_shows_more_than_its_last_two_digits() -> None:
     assert hidden_number(redact("+919876543210").text) == "number ending 10"
     assert hidden_number("+[redacted]") == "number hidden"
+
+
+def test_a_word_longer_than_a_phone_breaks_instead_of_widening_the_mail() -> None:
+    """An email address or a name typed as one word made the whole mail scroll sideways."""
+    html = shell(look="paid", preheader="p", body="b", footer_html="f")
+    for cell in ('<td class="c" style="', '<td style="padding:20px 8px 0;'):
+        style = html.split(cell, 1)[1].split(">", 1)[0]
+        assert "word-break:break-word" in style and "overflow-wrap:anywhere" in style
+
+
+def test_a_large_amount_fits_a_phone_with_its_word_under_it() -> None:
+    """FAILS IF: "₹1,18,000" and "Added" stand side by side, which is wider than a 360px phone."""
+    assert figure("₹11,800", word="Added").count("<tr>") == 1
+    large = figure("₹1,18,000", word="Added")
+    assert large.count("<tr>") == 2 == large.count("</tr>")
+    assert "font-size:34px" in large and "white-space:nowrap" in large
