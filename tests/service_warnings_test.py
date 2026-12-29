@@ -838,10 +838,14 @@ async def test_send_to_meta_is_refused_until_set_up_and_while_meta_is_down(
 async def test_metas_reason_for_refusing_the_messages_reaches_the_operator(
     post: Post, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    meta(monkeypatch, {"service_low": None})
+    meta(monkeypatch, {"admin_code": None, "client_paid": None})
+    asked: list[str] = []
 
-    async def call(step: str, *_: Any, **__: Any) -> Any:
-        raise graph.GraphError(step, status=status, meta_code=200, user_message="No access.")
+    async def call(step: str, *_: Any, **kw: Any) -> Any:
+        asked.append(kw["body"]["category"])
+        if kw["body"]["category"] == "AUTHENTICATION":
+            raise graph.GraphError(step, status=status, meta_code=10, user_message="No access.")
+        return {"id": "9", "status": "PENDING"}
 
     monkeypatch.setattr(graph, "_call", call)
     token = await _make_admin()
@@ -851,7 +855,9 @@ async def test_metas_reason_for_refusing_the_messages_reaches_the_operator(
         status = 500
         down = await http.post("/v1/ops/warnings/templates", headers=_headers(token))
     assert refused.json()["type"].endswith("/own_whatsapp_templates_refused")
-    assert "(Meta code 200). Meta says: No access." in refused.text
+    assert "The code for your number: No access (Meta code 10)." in refused.text
+    # The one after the refused one went all the same; Meta being down stops the rest.
+    assert asked == ["AUTHENTICATION", "UTILITY", "AUTHENTICATION"]
     assert down.json()["type"].endswith("/own_whatsapp_unread")
 
 

@@ -253,43 +253,20 @@ async def submit_templates(actor: Principal, *, ip: str | None) -> OwnWhatsApp:
     token = (cfg.whatsapp_cloud_access_token or "").strip()
     account = (cfg.whatsapp_cloud_account_id or "").strip()
     sent: list[str] = []
+    refused: list[tuple[TemplateKey, graph.GraphError]] = []
     try:
         for key in TEMPLATE_KEYS:
             if now.status(key) is not None:
                 continue
-            draft = templates()[key]
-            name, language = template_name(key), cfg.whatsapp_template_locale
-            if draft["category"] == "AUTHENTICATION":
-                await graph.create_code_template(
-                    waba_id=account,
-                    token=token,
-                    name=name,
-                    language=language,
-                    minutes=int(draft["minutes"]),
-                )
-            else:
-                console = CONSOLE_BASE if draft.get("to") == "client" else ADMIN_CONSOLE_BASE
-                await graph.create_template(
-                    waba_id=account,
-                    token=token,
-                    name=name,
-                    language=language,
-                    category=str(draft["category"]),
-                    parts=graph.MessageParts(
-                        body=draft["body"],
-                        examples=tuple(draft["examples"]),
-                        header=draft["header"],
-                        footer=draft["footer"],
-                        button={
-                            "kind": "link",
-                            "text": draft["button"]["text"],
-                            "value": f"{console}{draft['button']['path']}",
-                        },
-                    ),
-                )
+            try:
+                await _submit(key, account=account, token=token)
+            except graph.GraphError as exc:
+                if not _is_refusal(exc):
+                    raise _meta_unreachable() from exc
+                # One message Meta will not take holds back none of the others.
+                refused.append((key, exc))
+                continue
             sent.append(key)
-    except graph.GraphError as exc:
-        raise _templates_refused(exc) from exc
     finally:
         # What did reach Meta is recorded even when a later one was refused.
         if sent:
@@ -303,23 +280,76 @@ async def submit_templates(actor: Principal, *, ip: str | None) -> OwnWhatsApp:
                     ip=ip,
                     summary={"templates": sent},
                 )
+    if refused:
+        raise _templates_refused(refused, others=bool(sent))
     return await own_whatsapp(fresh=True)
 
 
-def _templates_refused(exc: graph.GraphError) -> ProblemError:
+async def _submit(key: TemplateKey, *, account: str, token: str) -> None:
+    cfg = get_settings()
+    draft = templates()[key]
+    name, language = template_name(key), cfg.whatsapp_template_locale
+    if draft["category"] == "AUTHENTICATION":
+        await graph.create_code_template(
+            waba_id=account,
+            token=token,
+            name=name,
+            language=language,
+            minutes=int(draft["minutes"]),
+        )
+        return
+    console = CONSOLE_BASE if draft.get("to") == "client" else ADMIN_CONSOLE_BASE
+    await graph.create_template(
+        waba_id=account,
+        token=token,
+        name=name,
+        language=language,
+        category=str(draft["category"]),
+        parts=graph.MessageParts(
+            body=draft["body"],
+            examples=tuple(draft["examples"]),
+            header=draft["header"],
+            footer=draft["footer"],
+            button={
+                "kind": "link",
+                "text": draft["button"]["text"],
+                "value": f"{console}{draft['button']['path']}",
+            },
+        ),
+    )
+
+
+def _is_refusal(exc: graph.GraphError) -> bool:
+    """Meta read the message and said no, as against not answering."""
+    return 400 <= exc.meta_status < 500 and exc.meta_status != 429
+
+
+#: What each message is, as the Balances page calls it.
+_CALLED: Final[dict[TemplateKey, str]] = {
+    "service_low": "A service is running out",
+    "service_fine": "A service is fine again",
+    "admin_code": "The code for your number",
+    "client_paid": "A client has paid",
+    "payment_received": "Payment received",
+    "campaign_round": "Everyone called once",
+}
+
+
+def _templates_refused(
+    refused: list[tuple[TemplateKey, graph.GraphError]], *, others: bool
+) -> ProblemError:
     """Meta's own reason, for the operator who can act on it: these words are ours, so what Meta
     quotes back holds nobody's details."""
-    if not 400 <= exc.meta_status < 500 or exc.meta_status == 429:
-        return _meta_unreachable()
-    said = f" Meta says: {exc.user_message}" if exc.user_message else ""
-    code = f" (Meta code {exc.meta_code})" if exc.meta_code is not None else ""
+    said = " ".join(
+        f"{_CALLED[key]}: {(exc.user_message or 'no reason given').rstrip('.')}"
+        + (f" (Meta code {exc.meta_code})." if exc.meta_code is not None else ".")
+        for key, exc in refused
+    )
     return ProblemError.business_rule(
         "own_whatsapp_templates_refused",
-        f"Meta did not take the messages{code}.{said}",
-        remediation=(
-            "Fix what Meta names and send again. If it is about access, open System users in "
-            "Meta Business Settings and give ours full access to our WhatsApp account."
-        ),
+        f"Meta did not take {len(refused)} of the messages."
+        f"{' The others were sent.' if others else ''} {said}",
+        remediation="Fix what Meta names, then send again: only what it does not hold is sent.",
     )
 
 
