@@ -1,0 +1,50 @@
+"use client";
+
+import { CalendarCheck } from "lucide-react";
+
+import { useActionFeedback } from "@/components/arc/feedback";
+import { RowValue } from "@/components/console/rowValue";
+import { ProblemNotice, RestrictionNote, ToggleSwitch } from "@/components/ui";
+import { useAppointmentSettings, useSaveAppointmentSettings } from "@/lib/api/appointments";
+import { useWriteAccess } from "@/lib/api/hooks";
+import { useOwnWords } from "@/lib/api/ownWords";
+import { useClientSession } from "@/lib/api/session";
+import { say } from "@/lib/words/say";
+
+import { FoldSection } from "../campaigns/FoldSection";
+
+/**
+ * Whether the page of bookings is in this account's menu, as one row of Settings that opens in place.
+ * It starts as the business's details say, and any business may have it or be without it.
+ */
+export function BookingsPageRow() {
+  const session = useClientSession();
+  const words = useOwnWords();
+  const shown = useAppointmentSettings(session).data?.shown;
+  const save = useSaveAppointmentSettings(session);
+  const feedback = useActionFeedback(save, { errorDisplay: "inline" });
+  const write = useWriteAccess(session, "org:manage", say("turn this page on or off"));
+  if (shown === undefined) return null;
+  return (
+    <FoldSection
+      id="bookings-page"
+      title={say("{bookings} page", { bookings: words.Bookings })}
+      tone="settings"
+      icon={CalendarCheck}
+      value={<RowValue>{shown ? say("On") : say("Off")}</RowValue>}
+    >
+      <div className="space-y-3">
+        <ToggleSwitch
+          label={say("Show it in the menu")}
+          hint={say("Who is coming each day, with calls that remind them.")}
+          checked={shown}
+          disabled={!write.allowed}
+          status={feedback.status}
+          onChange={(next) => feedback.run({ shown: next })}
+        />
+        <RestrictionNote reason={write.reason} />
+        {save.error != null && <ProblemNotice error={save.error} />}
+      </div>
+    </FoldSection>
+  );
+}

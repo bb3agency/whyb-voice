@@ -118,6 +118,12 @@ const NOT_THE_CONSOLES = /^\/(hooks|api|healthz)(\/|$)|^\/v1\/worker\//;
 
 const key = (route: Route) => `${route.method} ${route.path}`;
 
+/**
+ * `/v1/appointments` (D-1332) is written on both sides at once, and this half came first: its calls
+ * are named here until the snapshot holds the routes, when the last test below asks for this to go.
+ */
+const SERVED_SOON = /^\/v1\/appointments(\/|\?|\{|$)/;
+
 describe("the app's requests against the routes the API serves", () => {
   let calls: ApiCall[] = [];
   let openTo: ReturnType<typeof openPaths>;
@@ -134,7 +140,8 @@ describe("the app's requests against the routes the API serves", () => {
 
   it("sends every request to a served route, with its method", () => {
     const lost = calls.filter(
-      (call) => routesOf(call).length === 0 && !hasKey(NOT_FOLLOWED, call.where.split(":")[0]!),
+      (call) =>
+        routesOf(call).length === 0 && !hasKey(NOT_FOLLOWED, call.where.split(":")[0]!) && !call.paths.every((path) => SERVED_SOON.test(path)),
     );
     expect(lost.map((call) => `${call.where} ${call.methods.join("|")} ${call.paths.join(" or ")}`)).toEqual([]);
   });
@@ -182,6 +189,10 @@ describe("the app's requests against the routes the API serves", () => {
     const reached = new Set(calls.flatMap(routesOf).map(key));
     const consoles = ROUTES.filter((route) => !NOT_THE_CONSOLES.test(route.path)).map(key);
     expect(consoles.filter((route) => !reached.has(route) && !hasKey(UNCALLED, route))).toEqual([]);
+  });
+
+  it("waits for no route that is served by now", () => {
+    expect(ROUTES.filter((route) => SERVED_SOON.test(route.path)).map(key)).toEqual([]);
   });
 
   it("keeps no reason for a route that is called, or gone", () => {

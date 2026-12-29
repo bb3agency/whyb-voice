@@ -11,6 +11,7 @@ import { PageColumns, Panel } from "@/components/console/panel";
 import { RouteLoading } from "@/components/console/routeLoading";
 import { useAgents } from "@/lib/api/agents";
 import { useCallbacks } from "@/lib/api/callbacks";
+import { useOwnWords } from "@/lib/api/ownWords";
 import { useClientRealm } from "@/lib/api/session";
 import { useTeachQuestions } from "@/lib/api/teachQuestions";
 import { leadNouns, useLeadNouns, type LeadNouns } from "@/lib/businessCapabilities";
@@ -31,7 +32,8 @@ import { PlaceTabs } from "./PlaceTabs";
 export function ClientPageTop({ slug, children }: { slug: string; children: ReactNode }) {
   const pathname = usePathname();
   const nouns = useLeadNouns();
-  const title = clientPageTitle(slug, pathname, nouns);
+  const bookings = useOwnWords().Bookings;
+  const title = clientPageTitle(slug, pathname, nouns, bookings);
   useTabTitle(recordTabTitle(addressWords(pathname).slice(3), nouns) ?? title);
   const look = useLook() !== undefined;
   const { href } = useClientRealm();
@@ -42,7 +44,7 @@ export function ClientPageTop({ slug, children }: { slug: string; children: Reac
     // The first agent's guide says its own name (`OnboardingStage`).
     <PageTopFrame
       on={look && !isFirstAgentGuide(pathname)}
-      title={clientPageHeading(slug, pathname, nouns)}
+      title={clientPageHeading(slug, pathname, nouns, bookings)}
       badge={clientPlace(slug, pathname)}
       back={place && !place.tabs && place.current !== place.home && atScreen ? { href: href(place.home), label: place.heading } : undefined}
       tabs={place?.tabs && !place.ownRow ? <PlaceRow place={place} slug={slug} /> : null}
@@ -116,7 +118,7 @@ const TWO_COLUMNS: ReadonlySet<string> = new Set([
   "alerts", "business", "call-notices", "lead-details", "line-protection", "team",
 ]);
 const LISTS: ReadonlySet<string> = new Set([
-  "agents", "attention", "callbacks", "calls", "campaigns", "follow-ups", "inbound", "integrations", "lead-sources", "leads",
+  "agents", "appointments", "attention", "callbacks", "calls", "campaigns", "follow-ups", "inbound", "integrations", "lead-sources", "leads",
 ]);
 
 type Shape = "list" | "columns" | "page";

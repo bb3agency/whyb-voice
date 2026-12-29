@@ -248,6 +248,8 @@ export type DatePickerProps = {
   max?: ISODate;
   isDisabled?: (day: ISODate) => boolean;
   placeholder?: string;
+  /** How the picked day is written, where "Today" says more than its date. */
+  face?: (value: ISODate) => string;
   /** Offer a clear button (the date is optional). */
   clearable?: boolean;
   clearLabel?: string;
@@ -266,6 +268,7 @@ export function DatePicker({
   max,
   isDisabled,
   placeholder = say("Choose a date"),
+  face = formatDateShort,
   clearable = false,
   clearLabel = say("Clear the date"),
   disabled = false,
@@ -287,7 +290,7 @@ export function DatePicker({
               <button type="button" {...pressedBox(control).box} disabled={disabled} className={clsx(FIELD_PRESS, clearable && value && "pr-9 touch:pr-12")}>
                 <CalendarDays aria-hidden className="h-4 w-4 shrink-0 text-ink-faint" />
                 <span id={pressedBox(control).valueId} className={clsx("min-w-0 flex-1 truncate", !value && "text-ink-muted")}>
-                  {value ? formatDateShort(value) : placeholder}
+                  {value ? face(value) : placeholder}
                 </span>
               </button>
             }

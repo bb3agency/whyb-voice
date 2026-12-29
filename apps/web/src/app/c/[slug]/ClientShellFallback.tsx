@@ -13,7 +13,7 @@ import {
   sidebarNavClass,
 } from "@/components/sidebarCollapse";
 import { MAIN_CONTENT_ID, SHELL_MAIN_CLASS, SHELL_RAIL_CLASS } from "@/components/ui";
-import { clientNavigation, sidebarEntries } from "@/lib/clientNav";
+import { clientNavigation, sidebarEntries, withBookings } from "@/lib/clientNav";
 import { clientPageHeading, clientPageTitle } from "@/lib/clientPageTitle";
 import { GUIDE_MAIN_CLASS, isFirstAgentGuide } from "@/lib/firstAgentGuide";
 import { useLook } from "@/lib/look";
@@ -48,7 +48,8 @@ export function ClientShellFallback({
 }) {
   const here = usePathname();
   const pathname = at ?? here;
-  const groups = clientNavigation(slug);
+  // Whether this business keeps bookings is not known before its session, and most do not.
+  const groups = withBookings(clientNavigation(slug), slug, false);
   const current = currentItem(groups, pathname);
   const look = useLook();
   const title = clientPageTitle(slug, pathname);

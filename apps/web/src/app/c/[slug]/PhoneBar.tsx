@@ -19,12 +19,14 @@
  */
 
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Logs, Menu as MenuIcon, Users } from "lucide-react";
+import { CalendarCheck, LayoutDashboard, Logs, Menu as MenuIcon, Users } from "lucide-react";
 import type { ComponentType } from "react";
 
 import { AheadLink } from "@/components/console/aheadLink";
 import { SHELL_BAR_ATTR } from "@/components/copilot/useSheetFit";
 import { PipIcon } from "@/components/illustration/pip";
+import { useAppointmentsShown } from "@/lib/api/appointments";
+import { useOwnWords } from "@/lib/api/ownWords";
 import { useClientRealm } from "@/lib/api/session";
 import { ACCOUNT_TOUR_ATTR, ACCOUNT_TOUR_MENU, type AccountTourId } from "@/lib/accountTour";
 import { useLeadNouns } from "@/lib/businessCapabilities";
@@ -74,12 +76,17 @@ export function phoneTabActive(pathname: string, slug: string, path: string): bo
 
 export function PhoneBar({ slug, onMore }: { slug: string; onMore: () => void }) {
   const pathname = usePathname();
-  const { href } = useClientRealm();
+  const { href, session } = useClientRealm();
   const nouns = useLeadNouns();
+  const bookings = useOwnWords().Bookings;
+  const shown = useAppointmentsShown(session);
   const pipOpen = useAssistantOpen();
   const tabs: Tab[] = [
     { path: "", label: say("Home"), icon: LayoutDashboard, tour: "dashboard" },
-    { path: "/leads", label: nouns.Leads, icon: Users, tour: "leads" },
+    // Who is coming today is what a desk opens many times a day; its people are then under More.
+    shown
+      ? { path: "/appointments", label: bookings, icon: CalendarCheck }
+      : { path: "/leads", label: nouns.Leads, icon: Users, tour: "leads" },
     { path: "/calls", label: say("Calls"), icon: Logs },
   ];
   const onPip = phoneTabActive(pathname, slug, "/assistant");
@@ -104,7 +111,7 @@ export function PhoneBar({ slug, onMore }: { slug: string; onMore: () => void })
             className={`${TAB} ${tabWord(open)}`}
           >
             <TabIcon icon={tab.icon} open={open} />
-            {tab.label}
+            <span className="max-w-[28vw] truncate py-px">{tab.label}</span>
             {/* Not `aria-current`: the sidebar's row is the page's one "you are here", and
                 two would contradict each other wherever both are in the tree. */}
             {active ? <span className="sr-only">{" "}{say("(this page)")}</span> : null}

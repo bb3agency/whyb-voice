@@ -1,0 +1,511 @@
+import { QueryClient } from "@tanstack/react-query";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import AppointmentsPage from "@/app/c/[slug]/appointments/page";
+import { hiddenPhone, minutesWords, standingOf, stepLines } from "@/app/c/[slug]/appointments/appointmentWords";
+import { readTime } from "@/app/c/[slug]/appointments/whenFields";
+import { PhoneBar } from "@/app/c/[slug]/PhoneBar";
+import { SettingsScreen } from "@/app/c/[slug]/settings/SettingsScreen";
+import { ToastProvider } from "@/components/arc/toast";
+import type { Appointment, AppointmentDay, ListRead } from "@/lib/api/appointments";
+import type { Me } from "@/lib/api/client";
+import { walletKey } from "@/lib/api/wallet";
+import { clientNavigation, inAccountWords, sidebarEntries, withBookings } from "@/lib/clientNav";
+import { leadNouns } from "@/lib/businessCapabilities";
+
+import { expectNoA11yViolations } from "./a11y";
+import { BOOKINGS_SETTINGS, DAY, NO_BOOKINGS_PAGE, at, booking, dayOf, detail, step } from "./fixtures/appointments";
+import { activeTrialBlock, prepaidWallet } from "./fixtures/sharedReads";
+import { allowUnansweredRoutes, ownWordsRead, problem, renderClientPage, stillLoading, type ApiCall, type Routes } from "./harness";
+
+/** Who is coming and when, and the calls that remind them (D-1332; docs/APPOINTMENTS.md). */
+
+const OWNER: Me = {
+  impersonating: false,
+  withheld_acts: [],
+  permissions: ["leads:read", "leads:dispatch", "org:manage", "org:read"],
+  realm: "client",
+  role: "owner",
+  user_id: "user_1",
+  organization: null,
+};
+const COLLEAGUE: Me = { ...OWNER, role: "staff", permissions: ["leads:read", "org:read"] };
+
+/** The words of a business that is no clinic: nothing on these screens may say a word of its own. */
+const VISITS = ownWordsRead({ booking: "site visit", bookings: "site visits" });
+
+const ROOT = "/v1/appointments";
+const TODAY = `GET ${ROOT}?day=${DAY}`;
+const DAYS = `GET ${ROOT}/days?from=${DAY}&days=5`;
+
+const ravi = booking({ state: "coming", answered_at: at("14:31"), calls_made: 1 });
+const lakshmi = booking({
+  id: "ap-2",
+  name: "Lakshmi Devi",
+  starts_at: at("17:15"),
+  state: "wants_time",
+  needs_you: true,
+  wanted_at: at("11:00", "2026-12-30"),
+  wanted_words: "after lunch is no good",
+  with_whom: "Dr Rao",
+  source: "call",
+});
+
+const days = (needs = 0) => ({ days: [{ day: DAY, total: 2, needs_you: 0 }, { day: "2026-12-30", total: 3, needs_you: needs }] });
+
+function show(list: AppointmentDay | unknown, routes: Routes = {}, client?: QueryClient) {
+  return renderClientPage(
+    <ToastProvider>
+      <AppointmentsPage />
+    </ToastProvider>,
+    {
+      "/v1/me": OWNER,
+      "/v1/own-words": VISITS,
+      [`${ROOT}/settings`]: BOOKINGS_SETTINGS,
+      [`${ROOT}/people`]: { with_whom: ["Dr Rao"] },
+      [DAYS]: days(),
+      [TODAY]: list,
+      ...routes,
+    },
+    "acme",
+    client,
+  );
+}
+
+const sent = (calls: ApiCall[], method: string, path: string) =>
+  calls.filter((call) => call.method === method && call.path === path).map((call) => (call.body ? JSON.parse(call.body) : null));
+/** An answer that takes a moment, as every real one does: the button is seen waiting. */
+const soon = (body: unknown) => async () => {
+  await new Promise((done) => setTimeout(done, 5));
+  return body;
+};
+const press = async (name: string | RegExp, inside: HTMLElement = document.body) => {
+  const button = await within(inside).findByRole("button", { name });
+  await act(async () => {
+    fireEvent.click(button);
+  });
+};
+const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+beforeEach(() => {
+  window.localStorage.clear();
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(at("16:15")) });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("one day", () => {
+  it("says how the day stands, who needs the owner and who is next, in the business's own word", async () => {
+    const { container } = await show(
+      dayOf([ravi, lakshmi, booking({ id: "ap-3", name: "Meena K", state: "cancelled" })], {
+        next: { id: "ap-1", name: "Ravi Kumar", phone_e164: null, starts_at: at("16:30") },
+      }),
+    );
+    expect(await screen.findByRole("heading", { name: "2 site visits today" })).toBeTruthy();
+    expect(screen.getByText("Next: Ravi Kumar at 4:30 pm")).toBeTruthy();
+    const legend = within(screen.getByRole("list", { name: "How the day stands" }));
+    expect(legend.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["1 coming", "1 needs you", "1 cancelled"]);
+    const needs = within(screen.getByRole("region", { name: "Need you" }));
+    expect(needs.getByRole("button", { name: "Lakshmi Devi" })).toBeTruthy();
+    expect(needs.getByText("Wants tomorrow, 11:00 am")).toBeTruthy();
+    const byTime = within(screen.getByRole("region", { name: "By time" }));
+    expect(byTime.getByText("Said yes at 2:31 pm")).toBeTruthy();
+    expect(container.textContent).not.toMatch(/appointment|patient/i);
+    await expectNoA11yViolations(container, "appointments");
+  });
+
+  it("puts those who came under those still expected", async () => {
+    await show(
+      dayOf([
+        booking({ id: "a", name: "Came early", starts_at: at("10:00"), state: "arrived", arrived_at: at("09:52") }),
+        booking({ id: "b", name: "Still coming", starts_at: at("16:30") }),
+      ]),
+    );
+    const rows = within(await screen.findByRole("region", { name: "By time" })).getAllByRole("listitem");
+    expect(rows.map((row) => within(row).getAllByRole("button")[0]!.textContent)).toEqual(["Still coming", "Came early"]);
+    expect(rows[1]!.textContent).toContain("9:52\u00a0am");
+  });
+
+  it("shows another day, with no arrivals to mark on one still to come", async () => {
+    await show(dayOf([ravi]), {
+      [DAYS]: days(1),
+      [`GET ${ROOT}?day=2026-12-30`]: dayOf([booking({ id: "x", name: "Anil Varma", starts_at: at("10:30", "2026-12-30") })], { day: "2026-12-30" }),
+    });
+    await press(/^Wed\s*30.*1 need you/);
+    expect(await screen.findByRole("heading", { name: "1 site visit tomorrow" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Arrived: Anil Varma" })).toBeNull();
+  });
+
+  it("is loading, then empty with the way to fill it", async () => {
+    const { unmount } = await show(stillLoading());
+    expect(await screen.findByText("Loading site visits")).toBeTruthy();
+    unmount();
+    await show(dayOf([]));
+    expect(await screen.findByText("No site visits today")).toBeTruthy();
+    await press("Add a site visit");
+    expect(await screen.findByRole("dialog", { name: "Add site visits" })).toBeTruthy();
+  });
+
+  it("says a day did not load, never that it is empty", async () => {
+    await show(problem(500, { title: "Down", detail: "We could not read this.", kind: "internal" }));
+    expect(await screen.findByText(/This day did not load/)).toBeTruthy();
+    expect(screen.queryByText(/No site visits/)).toBeNull();
+  });
+});
+
+describe("arriving", () => {
+  it("is one press, which the message takes back", async () => {
+    let now: Appointment = ravi;
+    const { calls } = await show(() => dayOf([now]), {
+      [`POST ${ROOT}/ap-1/arrived`]: (call: ApiCall) => {
+        const { arrived } = JSON.parse(call.body!) as { arrived: boolean };
+        now = arrived ? { ...ravi, state: "arrived", arrived_at: at("16:15") } : ravi;
+        return now;
+      },
+    });
+    await press("Arrived: Ravi Kumar");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Arrived: Ravi Kumar" }).getAttribute("aria-pressed")).toBe("true"));
+    expect(await screen.findByText("Ravi Kumar is here")).toBeTruthy();
+    await press("Undo");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Arrived: Ravi Kumar" }).getAttribute("aria-pressed")).toBe("false"));
+    expect(sent(calls, "POST", `${ROOT}/ap-1/arrived`)).toEqual([{ arrived: true }, { arrived: false }]);
+  });
+
+  it("goes back when it was refused, and says so", async () => {
+    await show(dayOf([ravi]), {
+      [`POST ${ROOT}/ap-1/arrived`]: problem(409, { title: "It changed", detail: "Somebody cancelled this.", kind: "conflict" }),
+    });
+    await press("Arrived: Ravi Kumar");
+    expect(await screen.findByText("Somebody cancelled this.")).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Arrived: Ravi Kumar" }).getAttribute("aria-pressed")).toBe("false"));
+  });
+});
+
+describe("one person", () => {
+  const steps = [
+    step({ kind: "asked_time", at: at("15:15"), by: "caller", call_id: "c1", to_at: at("11:00", "2026-12-30") }),
+    step({ kind: "reminder_answered", at: at("15:15"), call_id: "c1" }),
+    step(),
+  ];
+
+  it("is moved to the time they asked for, and the page follows to that day", async () => {
+    const moved = { ...lakshmi, state: "booked" as const, needs_you: false, starts_at: at("11:00", "2026-12-30"), wanted_at: null };
+    const { calls } = await show(dayOf([lakshmi]), {
+      [`GET ${ROOT}/ap-2`]: detail(lakshmi, steps),
+      [`POST ${ROOT}/ap-2/take-wanted-time`]: moved,
+      [`GET ${ROOT}?day=2026-12-30`]: dayOf([moved], { day: "2026-12-30" }),
+    });
+    await press("Lakshmi Devi");
+    const drawer = await screen.findByRole("dialog", { name: "Lakshmi Devi" });
+    expect(within(drawer).getByText("Wants tomorrow at 11:00 am")).toBeTruthy();
+    expect(within(drawer).getByText("They said: “after lunch is no good”")).toBeTruthy();
+    expect(await within(drawer).findByText("Dr Rao. Booked by Asha on a call")).toBeTruthy();
+    // What was said on a call stands with the call, not as a step of its own.
+    expect(within(drawer).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Reminder call, 3:15\u00a0pmAnswered. Asked for tomorrow.",
+      "Booked, 26 DecBy Asha, on a call",
+    ]);
+    await expectNoA11yViolations(drawer, "one appointment");
+    await press("Move it to then", drawer);
+    expect(await screen.findByRole("heading", { name: "1 site visit tomorrow" })).toBeTruthy();
+    expect(sent(calls, "POST", `${ROOT}/ap-2/take-wanted-time`)).toHaveLength(1);
+  });
+
+  it("is given another time, sent with what the change was made over", async () => {
+    const { calls } = await show(dayOf([lakshmi]), {
+      [`GET ${ROOT}/ap-2`]: detail(lakshmi, steps),
+      [`GET ${ROOT}/next-call?starts_at=${encodeURIComponent(at("17:15"))}`]: { at: at("16:20"), kind: "reminder", agent_name: "Asha", reason: null },
+      [`GET ${ROOT}/next-call?starts_at=${encodeURIComponent(at("18:45"))}`]: { at: null, kind: null, agent_name: "Asha", reason: "too_late" },
+      [`PATCH ${ROOT}/ap-2`]: { ...lakshmi, starts_at: at("18:45"), state: "booked", needs_you: false },
+    });
+    await press("Lakshmi Devi");
+    await press("Another time");
+    type("Time", "6:45 pm");
+    expect(await screen.findByText("Too close to the time to remind them")).toBeTruthy();
+    await press("Move it");
+    await waitFor(() =>
+      expect(sent(calls, "PATCH", `${ROOT}/ap-2`)).toEqual([{ expected_updated_at: lakshmi.updated_at, starts_at: at("18:45") }]),
+    );
+  });
+
+  it("is cancelled only after a question that says what stops", async () => {
+    const { calls } = await show(dayOf([ravi]), {
+      [`GET ${ROOT}/ap-1`]: detail(ravi),
+      [`POST ${ROOT}/ap-1/cancel`]: { ...ravi, state: "cancelled" },
+    });
+    await press("Ravi Kumar");
+    await press("Cancel it");
+    expect(sent(calls, "POST", `${ROOT}/ap-1/cancel`)).toEqual([]);
+    const question = await screen.findByRole("dialog", { name: "Cancel this site visit?" });
+    expect(question.textContent).toContain("Our calls to them stop. Nobody tells them");
+    await press("Yes, cancel it", question);
+    expect(await screen.findByText("Site visit cancelled")).toBeTruthy();
+    expect(sent(calls, "POST", `${ROOT}/ap-1/cancel`)).toHaveLength(1);
+  });
+
+  it("without a phone number says it cannot be called, and offers no call", async () => {
+    const event = booking({ name: "Pradeep V", phone_e164: null, lead_id: null, source: "calendar", no_call_reason: "no_number" });
+    await show(dayOf([event]), { [`GET ${ROOT}/ap-1`]: detail(event, [step({ by: "calendar", by_name: null })]) });
+    expect(await screen.findByText("Cannot be called")).toBeTruthy();
+    expect(screen.getByText("No phone number")).toBeTruthy();
+    await press("Pradeep V");
+    const drawer = await screen.findByRole("dialog", { name: "Pradeep V" });
+    expect(within(drawer).getByText("No phone number, so it cannot be called")).toBeTruthy();
+    expect(within(drawer).getByRole("button", { name: "Add a number" })).toBeTruthy();
+    expect(within(drawer).queryByRole("button", { name: "Call now" })).toBeNull();
+  });
+});
+
+describe("adding", () => {
+  it("one person says when they will be reminded, and asks for what is missing", async () => {
+    const { calls } = await show(dayOf([ravi]), {
+      [`GET ${ROOT}/next-call?starts_at=${encodeURIComponent(at("18:30"))}`]: { at: at("16:30"), kind: "reminder", agent_name: "Asha", reason: null },
+      [`POST ${ROOT}`]: soon(booking({ id: "new", name: "Sunita Rao", starts_at: at("18:30") })),
+    });
+    await press("Add");
+    const drawer = await screen.findByRole("dialog", { name: "Add site visits" });
+    await press("Add site visit", drawer);
+    expect(within(drawer).getByText("Give the number to call.")).toBeTruthy();
+    expect(within(drawer).getByText("Give the time, like 4:30 pm.")).toBeTruthy();
+    expect(sent(calls, "POST", ROOT)).toEqual([]);
+
+    type("Name", "Sunita Rao");
+    type("Phone number", "98000 00310");
+    type("Time", "630");
+    fireEvent.blur(screen.getByLabelText("Time"));
+    expect((screen.getByLabelText("Time") as HTMLInputElement).value).toBe("6:30\u00a0pm");
+    type(/^With/, "Dr Rao");
+    expect(await within(drawer).findByText("Asha will remind them at 4:30 pm")).toBeTruthy();
+    await expectNoA11yViolations(drawer, "add an appointment");
+    await press("Add site visit", drawer);
+    expect(await screen.findByText("Sunita Rao is down for today at 6:30 pm")).toBeTruthy();
+    expect(sent(calls, "POST", ROOT)).toEqual([{ name: "Sunita Rao", phone: "+919800000310", starts_at: at("18:30"), with_whom: "Dr Rao" }]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  const READ: ListRead = {
+    headers: ["Who", "Mobile", "Slot", "Date"],
+    columns: { name: 0, phone: 1, day: null, time: 2, with_whom: null },
+    rows: [
+      { row: 1, name: "Ravi Kumar", phone: "+919800000310", starts_at: at("10:30", "2026-12-30"), with_whom: null },
+      { row: 2, name: "Meena K", phone: "+919800000311", starts_at: at("11:00", "2026-12-30"), with_whom: null },
+    ],
+    left_out: [{ row: 3, why: "no_time", said: "Harish 98000 00312" }],
+  };
+
+  /** An upload is an XMLHttpRequest: this one keeps what it was given and answers with `READ`. */
+  const given: FormData[] = [];
+  class ReadsList {
+    status = 200;
+    responseText = JSON.stringify(READ);
+    withCredentials = false;
+    readonly upload = new EventTarget();
+    private readonly events = new EventTarget();
+    open(): void {}
+    setRequestHeader(): void {}
+    getResponseHeader = () => "application/json";
+    addEventListener = (name: string, listener: EventListener) => this.events.addEventListener(name, listener);
+    abort(): void {}
+    send(body: FormData): void {
+      given.push(body);
+      queueMicrotask(() => this.events.dispatchEvent(new Event("load")));
+    }
+  }
+
+  it("a list shows how it was read, takes a corrected column, says what is left out, and adds the rest", async () => {
+    vi.stubGlobal("XMLHttpRequest", ReadsList);
+    const { calls } = await show(dayOf([ravi]), {
+      [`POST ${ROOT}/list`]: soon({ added: 1, already_there: 1, left_out: 0 }),
+      [`GET ${ROOT}?day=2026-12-30`]: dayOf([], { day: "2026-12-30" }),
+    });
+    await press("Add a list");
+    await press("Paste it instead");
+    type("Paste the list, one person on each line", "Ravi, 98000 00310, 10:30");
+    await press("Read this list");
+    const drawer = await screen.findByRole("dialog", { name: "Add site visits" });
+    expect(await within(drawer).findByText("3 people found")).toBeTruthy();
+    expect(within(drawer).getByText("Ravi Kumar")).toBeTruthy();
+    expect(within(drawer).getByText("10:30 am")).toBeTruthy();
+    await press("See", drawer);
+    expect(within(drawer).getByText("Harish 98000 00312")).toBeTruthy();
+    await expectNoA11yViolations(drawer, "a list as it was read");
+
+    await act(async () => {
+      fireEvent.change(within(drawer).getByLabelText("Day is in which column"), { target: { value: "3" } });
+    });
+    expect(given.map((body) => body.get("columns"))).toEqual([null, JSON.stringify({ ...READ.columns, day: 3 })]);
+    expect(given[0]!.get("pasted")).toBe("Ravi, 98000 00310, 10:30");
+    expect(given[0]!.get("day")).toBe(DAY);
+
+    await press("Add 2 site visits", drawer);
+    expect(await screen.findByText("1 site visit added")).toBeTruthy();
+    expect(screen.getByText("1 was already there.")).toBeTruthy();
+    expect(sent(calls, "POST", `${ROOT}/list`)[0].rows).toHaveLength(2);
+    // Everybody on it comes on one day, so that is the day shown.
+    expect(await screen.findByText("No site visits tomorrow")).toBeTruthy();
+  });
+});
+
+describe("the calls", () => {
+  it("are sentences whose values the server offers, and only what changed is saved", async () => {
+    const { calls } = await show(dayOf([ravi]), {
+      [`PUT ${ROOT}/settings`]: { ...BOOKINGS_SETTINGS, reminder_minutes: 90, late_on: true, own: ["late_on", "reminder_minutes"] },
+    });
+    await press("The calls");
+    const drawer = await screen.findByRole("dialog", { name: "Calls" });
+    const before = await within(drawer).findByLabelText("How long before the time");
+    expect(within(before).getAllByRole("option").map((option) => option.textContent)).toEqual(["1 hour", "90 minutes", "2 hours"]);
+    expect(within(drawer).getByText(/You are booked at 4:30 today/)).toBeTruthy();
+    // What it says of somebody late is news only once that call is on.
+    expect(within(drawer).queryByText(/We expected you/)).toBeNull();
+    expect(within(drawer).getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true);
+    fireEvent.change(before, { target: { value: "90" } });
+    fireEvent.click(within(drawer).getByRole("switch", { name: "Late call" }));
+    expect(within(drawer).getByText(/We expected you/)).toBeTruthy();
+    // Put back to what is in force, it is no change.
+    fireEvent.change(within(drawer).getByLabelText("How many more times to call"), { target: { value: "2" } });
+    fireEvent.change(within(drawer).getByLabelText("How many more times to call"), { target: { value: "1" } });
+    await expectNoA11yViolations(drawer, "appointment calls");
+    await press("Save", drawer);
+    expect(sent(calls, "PUT", `${ROOT}/settings`)).toEqual([{ reminder_minutes: 90, late_on: true }]);
+  });
+
+  it("name the calendar, and lead to where a broken one is fixed", async () => {
+    await show(dayOf([ravi]), {
+      [`${ROOT}/settings`]: { ...BOOKINGS_SETTINGS, calendar: { ...BOOKINGS_SETTINGS.calendar, state: "problem", problem: "reconnect" } },
+    });
+    await press("The calls");
+    const drawer = await screen.findByRole("dialog", { name: "Calls" });
+    expect(await within(drawer).findByText("Google asks you to sign in again.")).toBeTruthy();
+    expect(within(drawer).getByRole("link", { name: "Fix it" }).getAttribute("href")).toBe("/c/acme/integrations");
+  });
+});
+
+describe("who may do what", () => {
+  it("shows a colleague the day, and why they cannot change it", async () => {
+    await show(dayOf([ravi]), { "/v1/me": COLLEAGUE, [`GET ${ROOT}/ap-1`]: detail(ravi) });
+    expect((await screen.findAllByText("Only an account owner can change these.")).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Arrived: Ravi Kumar" })).toBeNull();
+    await press("Ravi Kumar");
+    const drawer = await screen.findByRole("dialog", { name: "Ravi Kumar" });
+    expect(within(drawer).queryByRole("button", { name: "Cancel it" })).toBeNull();
+    fireEvent.click(within(drawer).getByRole("button", { name: "Close" }));
+    await press("The calls");
+    const settings = await screen.findByRole("dialog", { name: "Calls" });
+    expect((await within(settings).findByLabelText("How long before the time")).hasAttribute("disabled")).toBe(true);
+    expect(within(settings).queryByRole("button", { name: "Save" })).toBeNull();
+  });
+
+  it("tells a free trial that nobody is called yet, and lets it add people", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // The notice reads what the shell has read (`useShellWallet`) and asks for nothing itself.
+    client.setQueryData(walletKey("acme"), prepaidWallet({ trial: activeTrialBlock({ test_calls_only: true }) }));
+    await show(dayOf([ravi]), {}, client);
+    expect(await screen.findByText("Add people now. Nobody is called during the trial.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add" })).toBeTruthy();
+  });
+
+  it("is off for a business that takes none, until it is turned on here", async () => {
+    const { calls } = await show(dayOf([]), {
+      [`GET ${ROOT}/settings`]: NO_BOOKINGS_PAGE,
+      [`PUT ${ROOT}/settings`]: BOOKINGS_SETTINGS,
+    });
+    expect(await screen.findByText("This page is off")).toBeTruthy();
+    await press("Turn it on");
+    expect(await screen.findByText("No site visits today")).toBeTruthy();
+    expect(sent(calls, "PUT", `${ROOT}/settings`)).toEqual([{ shown: true }]);
+  });
+
+  it("is turned off in Settings", async () => {
+    // Settings reads what its other rows say; none of it is this test's.
+    allowUnansweredRoutes();
+    const { calls } = await renderClientPage(
+      <ToastProvider>
+        <SettingsScreen />
+      </ToastProvider>,
+      {
+        "/v1/me": OWNER,
+        "/v1/own-words": VISITS,
+        [`GET ${ROOT}/settings`]: BOOKINGS_SETTINGS,
+        [`PUT ${ROOT}/settings`]: NO_BOOKINGS_PAGE,
+      },
+    );
+    await press(/Site visits page/);
+    fireEvent.click(await screen.findByRole("switch", { name: /Show it in the menu/ }));
+    await waitFor(() => expect(sent(calls, "PUT", `${ROOT}/settings`)).toEqual([{ shown: false }]));
+  });
+});
+
+describe("the menu", () => {
+  const entries = (shown: boolean) => sidebarEntries(inAccountWords(withBookings(clientNavigation("acme"), "acme", shown), "acme", leadNouns(false), "Site visits"));
+
+  it("has the page over Calls for a business that takes bookings, and is unchanged for others", () => {
+    const with_ = entries(true);
+    const at_ = with_.findIndex((entry) => entry.label === "Site visits");
+    expect(with_[at_]!.divider).toBe(true);
+    expect(with_[at_ + 1]).toMatchObject({ label: "Calls", divider: false });
+    const without = entries(false);
+    expect(without.map((entry) => entry.href)).not.toContain("/c/acme/appointments");
+    expect(without.find((entry) => entry.label === "Calls")!.divider).toBe(true);
+  });
+
+  const bar = async (settings: unknown) => {
+    await renderClientPage(<PhoneBar slug="acme" onMore={() => {}} />, {
+      "/v1/own-words": VISITS,
+      [`${ROOT}/settings`]: settings,
+    });
+    return () => screen.getAllByRole("link").map((link) => link.getAttribute("href"));
+  };
+
+  it("puts the page in the phone's bar in place of the people", async () => {
+    const links = await bar(BOOKINGS_SETTINGS);
+    await waitFor(() => expect(links()).toEqual(["/c/acme", "/c/acme/appointments", "/c/acme/calls"]));
+    expect(screen.getByRole("link", { name: "Site visits" })).toBeTruthy();
+  });
+
+  it("leaves the bar as it was for everybody else", async () => {
+    const links = await bar(NO_BOOKINGS_PAGE);
+    expect(links()).toEqual(["/c/acme", "/c/acme/leads", "/c/acme/calls"]);
+  });
+
+  it("opens as this browser last saw it, before the server has said", async () => {
+    window.localStorage.setItem("whyb.bookings-shown.acme", "1");
+    const links = await bar(stillLoading());
+    expect(links()).toContain("/c/acme/appointments");
+  });
+});
+
+describe("the words", () => {
+  it("read a time as it is typed at a desk", () => {
+    expect(["4:30 pm", "430", "4.30", "16:30", "9", "12", "12 am", "7:15 a.m.", "౪:౩౦"].map(readTime)).toEqual([
+      "16:30", "16:30", "16:30", "16:30", "09:00", "12:00", "00:00", "07:15", "16:30",
+    ]);
+    expect(["", "soon", "25:00", "4:75", "14 pm"].map(readTime)).toEqual([null, null, null, null, null]);
+  });
+
+  it("hide the middle of a number that stands for a name", () => {
+    expect(hiddenPhone("+919800000210")).toBe("+91 98••• ••210");
+  });
+
+  it("say each standing in a few words", () => {
+    const said = (over: Partial<Appointment>) => {
+      const { chip, note } = standingOf(booking(over), DAY, DAY);
+      return [chip, note?.replace("\u00a0", " ") ?? null];
+    };
+    expect(said({ late: true, state: "coming", next_call: { kind: "late", at: at("16:40") } })).toEqual(["Not here yet", "Late call at 4:40 pm"]);
+    expect(said({ next_call: { kind: "reminder", at: at("14:30") } })).toEqual(["Not asked yet", "Reminder at 2:30 pm"]);
+    expect(said({ no_call_reason: "off" })).toEqual(["Not asked yet", "Reminders are off"]);
+    expect(said({ state: "no_answer", calls_made: 2, needs_you: true })).toEqual(["No answer, called 2 times", null]);
+    expect(said({ last_call: { kind: "reminder", at: at("14:30"), reached: true }, no_call_reason: "answered" })).toEqual(["No clear answer", null]);
+    expect(standingOf(booking({ next_call: { kind: "reminder", at: at("19:00") } }), "2026-12-30", DAY).note).toBe("Reminder today at 7:00\u00a0pm");
+    expect([minutesWords(90), minutesWords(120), minutesWords(1440)]).toEqual(["90 minutes", "2 hours", "24 hours"]);
+  });
+
+  it("keep a step this app does not know", () => {
+    expect(stepLines([step({ kind: "something_new", at: at("10:00") })], DAY)[0]).toMatchObject({ title: "Changed, 10:00\u00a0am" });
+  });
+});

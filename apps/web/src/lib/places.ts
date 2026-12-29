@@ -22,6 +22,7 @@ const CLIENT: Readonly<Record<string, Place>> = {
   inbound: "sea",
   "make-a-call": "sea",
   "phone-number": "sea",
+  appointments: "sea",
   calls: "sea",
   callbacks: "sea",
   "do-not-call": "sea",

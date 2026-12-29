@@ -27,6 +27,7 @@ export const SHELL_READS: readonly string[] = [
   "/v1/me",
   "/v1/agents",
   "/v1/announcements",
+  "/v1/appointments/settings",
   "/v1/billing/wallet",
   "/v1/calls?status=in_progress&limit=20",
   "/v1/help/contact",
