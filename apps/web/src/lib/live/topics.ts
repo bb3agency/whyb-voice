@@ -14,6 +14,7 @@ export const LIVE_TOPICS = [
   "account",
   "agents",
   "alerts",
+  "appointments",
   "assistant",
   "callbacks",
   "calls",
@@ -109,6 +110,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "my-call-lines",
   ],
   leads: [
+    // Erasing a person empties their bookings.
+    "appointments",
     // The last message to a person a campaign could not reach is on their timeline (D-1152).
     "whatsapp-callers",
     ...SUMMARY,
@@ -212,6 +215,13 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "caller-notice",
     "short-notice",
   ],
+  appointments: [
+    ...SUMMARY,
+    // One day's people, the strip of days, one person's history and the settings of their calls
+    // (D-1332): `appointments`, `appointment_steps` and `appointment_settings` announce it.
+    "appointments",
+    "appointment-settings",
+  ],
   callbacks: [
     ...SUMMARY,
     // The call-backs promised, on Improve.
@@ -311,6 +321,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
   ],
   agents: [
     ...SUMMARY,
+    // The agents that can place its calls.
+    "appointment-settings",
     // How many of a client's agents are live, and the board that lists agents gone wrong.
     "admin/tenant",
     "admin/tenants",
@@ -454,6 +466,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "admin/ops/dnc-global",
   ],
   account: [
+    // Whether the business takes bookings, judged from its details.
+    "appointment-settings",
     // The switches of the two messages to callers are on `organizations` (D-1152), and the
     // account that carries one names it among its uses.
     "whatsapp-callers",
@@ -557,6 +571,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "pins",
   ],
   integrations: [
+    // Which calendar the bookings are kept in, and whether it can be reached.
+    "appointment-settings",
     // Whether the messages to callers can go: the connection, the templates, a pasted key.
     "whatsapp-callers",
     // A webhook that keeps failing is on the board of clients at risk.

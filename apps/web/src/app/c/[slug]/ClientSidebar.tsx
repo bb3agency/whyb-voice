@@ -22,8 +22,10 @@ import {
 } from "@/components/sidebarCollapse";
 import { ACCOUNT_TOUR_ATTR, ACCOUNT_TOUR_MENU, accountTourIdOf } from "@/lib/accountTour";
 import { useAgreementsReadiness } from "@/lib/api/agreements";
+import { useAppointmentsShown } from "@/lib/api/appointments";
 import { useFirstRun } from "@/lib/api/firstRun";
 import { BELL_ROWS, useNotifications } from "@/lib/api/notifications";
+import { useOwnWords } from "@/lib/api/ownWords";
 import { useClientRealm } from "@/lib/api/session";
 import { useTrialPanel } from "@/lib/api/trialCalls";
 import { useLeadNouns } from "@/lib/businessCapabilities";
@@ -33,6 +35,7 @@ import {
   showsTrialNav,
   sidebarEntries,
   trialNavigation,
+  withBookings,
   type NavEntry,
   type NavGroup,
   type NavItem,
@@ -106,7 +109,8 @@ export function ClientSidebar({
   const trial = useTrialPanel(session);
   const trialView = showsTrialNav(trial.data);
   const firstRun = useFirstRun(session, trialView && !session.impersonateOrg);
-  const groups = inAccountWords(clientNavigation(slug), slug, useLeadNouns()).map((group) => ({
+  const menu = withBookings(clientNavigation(slug), slug, useAppointmentsShown(session));
+  const groups = inAccountWords(menu, slug, useLeadNouns(), useOwnWords().Bookings).map((group) => ({
     ...group,
     items: group.items.map((item): NavItem =>
       item.href === `/c/${slug}/settings`

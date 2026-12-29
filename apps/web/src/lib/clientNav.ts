@@ -32,6 +32,7 @@ import {
   BookOpen,
   Bot,
   BrainCircuit,
+  CalendarCheck,
   CalendarClock,
   ClipboardList,
   DoorOpen,
@@ -151,6 +152,15 @@ export function clientNavigation(slug: string): NavGroup[] {
         { href: `/c/${slug}/phone-number`, label: "Phone numbers", icon: Hash },
         // What happens to callers if an agent cannot take calls (D-701).
         { href: `/c/${slug}/settings/line-protection`, label: "If a line fails", icon: LifeBuoy },
+      ],
+    },
+    {
+      // D-1332: who is coming and when. In the menu of a business that takes bookings, under its own
+      // word for them (`withBookings`, `inAccountWords`).
+      heading: null,
+      divider: true,
+      items: [
+        { href: `/c/${slug}/appointments`, label: "Bookings", icon: CalendarCheck },
       ],
     },
     {
@@ -308,15 +318,30 @@ export function showsTrialNav(trial: { on_trial: boolean; minutes_used: number }
 }
 
 /**
- * The navigation in this account's words: the leads entry and its screen renamed with `nouns`, paths
- * kept. Applied by the readers that render a label (`ClientSidebar`, `clientPageTitle`), so the list
- * above stays the one literal `screens_test.py` parses.
+ * The navigation in this account's words: the leads entry and its screen renamed with `nouns`, the
+ * bookings entry with `bookings`, paths kept. Applied by the readers that render a label
+ * (`ClientSidebar`, `clientPageTitle`), so the list above stays the one literal `screens_test.py` parses.
  */
-export function inAccountWords(groups: NavGroup[], slug: string, nouns: LeadNouns): NavGroup[] {
+export function inAccountWords(groups: NavGroup[], slug: string, nouns: LeadNouns, bookings?: string): NavGroup[] {
   const leads = `/c/${slug}/leads`;
+  const page = bookingsHref(slug);
   return groups.map((group) =>
     group.items[0]?.href === leads
       ? { ...group, heading: nouns.Leads, items: group.items.map((item) => (item.href === leads ? { ...item, label: nouns.Leads } : item)) }
-      : group,
+      : bookings && group.items[0]?.href === page
+        ? { ...group, items: group.items.map((item) => ({ ...item, label: bookings })) }
+        : group,
   );
+}
+
+const bookingsHref = (slug: string) => `/c/${slug}/appointments`;
+
+/**
+ * The menu with the bookings page or without it. With it, the page leads the part Calls would begin,
+ * so the line over Calls moves up to it; without it, the menu is as it was before there was such a page.
+ */
+export function withBookings(groups: NavGroup[], slug: string, shown: boolean): NavGroup[] {
+  const at = groups.findIndex((group) => group.items[0]?.href === bookingsHref(slug));
+  if (!shown) return groups.filter((_, index) => index !== at);
+  return groups.map((group, index) => (index === at + 1 ? { ...group, divider: false } : group));
 }

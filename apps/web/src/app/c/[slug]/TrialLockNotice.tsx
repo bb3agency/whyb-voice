@@ -26,6 +26,11 @@ export const TRIAL_LOCK_COPY = {
     pledgeDueBody: "Accept the no-cold-calls promise below. Test calls work now.",
     info: "Verifying your business comes next, after you add credit.",
   },
+  bookings: {
+    title: "These calls start once you add credit",
+    body: "Add people now. Nobody is called during the trial.",
+    info: "Add credit and verify your business, and your agent calls to remind them.",
+  },
   agents: {
     title: "Your agents can place test calls during the trial",
     body: "Answering calls needs your own number, after the trial.",
