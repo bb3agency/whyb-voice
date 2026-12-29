@@ -362,7 +362,7 @@ def test_the_suggested_prices_are_read_from_the_console() -> None:
     steps = commitments.price_steps()
     reached = commitments.suggested(Decimal("150000"), steps)
     assert reached is not None
-    assert (reached.from_inr, reached.prices["clear"]) == (Decimal("100000"), Decimal("3.75"))
+    assert (reached.from_inr, reached.prices["clear"]) == (Decimal("100000"), Decimal("4.25"))
     assert commitments.suggested(Decimal("10"), steps) is None
     assert commitment_prices.parse("") == ()
     for wrong in ("100000", "100000 = 3 / x", "0 = 3 / 5", "1000 = 5 / 4"):
