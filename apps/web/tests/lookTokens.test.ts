@@ -86,8 +86,8 @@ describe("the whyb palette alone", () => {
   it("sets every colour the khata one sets, so no converted page is half cream", () => {
     const named = (text: string) => [...text.matchAll(/--([a-z0-9-]+):/g)].map((m) => m[1]);
     const set = new Set(named(whybBlock));
-    // Motion is the same in both looks; everything else in `:root` is a colour or a size.
-    const missing = named(khataBlock).filter((name) => !/^(ease|duration)-/.test(name) && !set.has(name));
+    // Motion and the phone's smaller type are the same in both looks; everything else in `:root` is a colour or a size.
+    const missing = named(khataBlock).filter((name) => !/^(?:ease-|duration-|type-trim$)/.test(name) && !set.has(name));
     expect(missing).toEqual([]);
   });
 
