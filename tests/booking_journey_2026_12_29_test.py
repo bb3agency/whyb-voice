@@ -206,6 +206,7 @@ async def test_nobody_is_said_to_be_rung_within_a_minute_at_night(
         ring = await http.post(f"{BASE}/{row.id}/call-now", headers=owner)
     assert ring.status_code == 409
     assert "between 9 am and 9 pm" in ring.json()["detail"]
+    assert "Reload" not in ring.json()["remediation"], "nothing has changed since they opened it"
     assert (await held(tenant_id, row.id)).next_call_at == row.next_call_at
 
 

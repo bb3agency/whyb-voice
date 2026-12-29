@@ -270,6 +270,17 @@ describe("one person", () => {
     expect(sent(calls, "POST", `${ROOT}/ap-1/cancel`)).toHaveLength(1);
   });
 
+  it("says beside the button why a call did not go out", async () => {
+    await show(dayOf([ravi]), {
+      [`GET ${ROOT}/ap-1`]: detail(ravi),
+      [`POST ${ROOT}/ap-1/call-now`]: problem(409, { detail: "Calls can only be placed between 9 am and 9 pm." }),
+    });
+    await press("Ravi Kumar");
+    const drawer = await screen.findByRole("dialog", { name: "Ravi Kumar" });
+    await press("Call now", drawer);
+    expect(await within(drawer).findByText(/between 9 am and 9 pm/)).toBeTruthy();
+  });
+
   it("without a phone number says it cannot be called, and offers no call", async () => {
     const event = booking({ name: "Pradeep V", phone_e164: null, lead_id: null, source: "calendar", no_call_reason: "no_number" });
     await show(dayOf([event]), { [`GET ${ROOT}/ap-1`]: detail(event, [step({ by: "calendar", by_name: null })]) });

@@ -892,18 +892,29 @@ async def call_now(
     """Through the same tick as a planned one, so the gate decides it: within the minute."""
     row, now = await _held(session, appointment_id), datetime.now(UTC)
     resolved = await own.resolve(session, tenant_id=_tenant(principal))
-    if row.state in rules.OVER or row.phone_e164 is None or resolved.agent_id is None:
+    if resolved.agent_id is None:
         raise ProblemError.conflict(
             "appointment_cannot_be_called",
-            "This one cannot be called: it is over, has no phone number, or no agent makes calls.",
+            "None of your agents makes calls.",
+            remediation="Put an agent that makes calls live, then try again.",
+        )
+    if row.state in rules.OVER or row.phone_e164 is None:
+        raise ProblemError.conflict(
+            "appointment_cannot_be_called",
+            "This one cannot be called: it is over, or has no phone number.",
         )
     if row.call_booked_at is not None:
-        raise ProblemError.conflict("appointment_being_called", "They are being called already.")
+        raise ProblemError.conflict(
+            "appointment_being_called",
+            "They are being called already.",
+            remediation="Wait until that call has ended.",
+        )
     local = ist_wall_clock(now)
     if not within_window(local):
         raise ProblemError.conflict(
             "appointment_outside_calling_hours",
             calling_hours_reason(next_window_opening(local), now=now, verb="call"),
+            remediation="Press Call now again then.",
         )
     called = await service.call_at(session, row, now=now)
     await _audit(session, request, principal, "called_now", object_id=row.id)

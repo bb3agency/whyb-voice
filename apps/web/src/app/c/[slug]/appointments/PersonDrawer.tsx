@@ -289,7 +289,8 @@ function Buttons({
   const who = whoOf(item);
   const call = useCallNow(session);
   const calling = useActionFeedback(call, {
-    errorTitle: say("The call did not go out"),
+    // Beside the buttons: a message over a phone's screen would lie on the question Cancel asks.
+    errorDisplay: "inline",
     successToast: say("{who} will be called within a minute", { who }),
   });
   const cancel = useCancelAppointment(session);
@@ -308,6 +309,11 @@ function Buttons({
     );
   return (
     <div className="flex flex-wrap gap-2">
+      {call.error ? (
+        <div className="basis-full">
+          <ProblemNotice what={say("The call did not go out")} error={call.error} />
+        </div>
+      ) : null}
       {item.phone_e164 ? (
         <ActionButton
           variant="secondary-sm"
