@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ContactResults } from "@/app/c/[slug]/campaigns/ContactResults";
@@ -85,5 +85,22 @@ describe("the campaign screens on a phone", () => {
     );
     expect((await screen.findByRole("button", { name: "What this campaign is for" })).className).toContain("touch:min-h-11");
     expect(screen.getByRole("button", { name: "Collapse all" }).className).toContain("touch:min-h-11");
+  });
+
+  // Name, status, (i) and arrow together need 323px: on 360 and 375px phones the arrow stood off the
+  // side and the whole page scrolled sideways.
+  it("keeps the arrow of an open row on the screen by leaving out the status its body shows", async () => {
+    await renderClientPage(
+      <FoldGroup rows>
+        <FoldSection title="What it knows" tone="materials" aside="15 questions" info="What your agent knows.">
+          <p>Body</p>
+        </FoldSection>
+      </FoldGroup>,
+      { "/v1/me": OWNER_ME },
+    );
+    const row = await screen.findByRole("button", { name: "What it knows" });
+    expect(screen.getByText("15 questions").className).not.toContain("max-sm:hidden");
+    fireEvent.click(row);
+    expect(screen.getByText("15 questions").className).toContain("max-sm:hidden");
   });
 });

@@ -374,10 +374,12 @@ export function FoldSection({
             </button>
           </h2>
           <div className={`pointer-events-none min-w-0 flex-1 truncate text-body text-ink-muted sm:has-[[data-chip]]:min-w-min ${aside && phoneAside ? "max-sm:invisible" : ""}`}>{value}</div>
+          {/* An open row on a phone has its (i) as well, and under 390px the arrow no longer fitted; what
+              waits is on screen under it by then. */}
           {aside ? (
             <span
               data-place="festival"
-              className={`pointer-events-none shrink-0 rounded-[7px] bg-(--place-tint) px-2 py-0.5 text-meta font-semibold text-(--place) ${phoneAside ? "" : "max-sm:hidden"}`}
+              className={`pointer-events-none shrink-0 rounded-[7px] bg-(--place-tint) px-2 py-0.5 text-meta font-semibold text-(--place) ${phoneAside && !(open && about) ? "" : "max-sm:hidden"}`}
             >
               {aside}
             </span>
