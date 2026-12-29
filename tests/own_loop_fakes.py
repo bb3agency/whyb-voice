@@ -102,12 +102,25 @@ class FakeCarrier(carriers.PlivoCarrier):
         return True
 
     async def dial(
-        self, *, to: str, caller_id: str, ref: str, time_limit_s: int, movable: bool
+        self,
+        *,
+        to: str,
+        caller_id: str,
+        ref: str,
+        time_limit_s: int,
+        movable: bool,
+        answer: carriers.AnswerDocument = "answer",
     ) -> str:
         if self.refuse is not None:
             raise self.refuse
         self.dials.append(
-            {"to": to, "caller_id": caller_id, "ref": ref, "time_limit_s": time_limit_s}
+            {
+                "to": to,
+                "caller_id": caller_id,
+                "ref": ref,
+                "time_limit_s": time_limit_s,
+                **({"answer": answer} if answer != "answer" else {}),
+            }
         )
         return f"plivo-{uuid.uuid4()}"
 

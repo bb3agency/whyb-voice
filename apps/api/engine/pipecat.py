@@ -56,6 +56,7 @@ from whyb_shared.engine import (
     ProvisionedNumber,
     RecallOutcome,
     WebhookVerdict,
+    tenant_of_pipecat_ref,
 )
 from whyb_shared.events import (
     TERMINAL_STATUSES,
