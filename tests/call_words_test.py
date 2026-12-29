@@ -13,6 +13,7 @@ from __future__ import annotations
 import ast
 import io
 import re
+import time
 import tokenize
 from collections.abc import Iterator
 from pathlib import Path
@@ -279,3 +280,14 @@ def test_an_edited_list_of_general_words_reaches_a_running_step_check() -> None:
         assert "ledger" not in step_truth._stems("Open the ledger")
     finally:
         call_words.install(None)
+
+
+@pytest.mark.parametrize("key", ["extraction._CLAUSE_SPLIT_RE", "step_truth._CLAUSE"])
+def test_a_long_gap_in_a_summary_is_read_at_once(key: str) -> None:
+    """A model that runs away writes spaces for as long as it may, and these two took time to
+    the cube of them: 1,500 held a worker for half a minute."""
+    parts = re.compile(str(call_words.shipped()[key]), re.IGNORECASE)
+    began = time.perf_counter()
+    assert len(parts.split("He agreed" + " " * 5000 + "today")) == 1
+    assert time.perf_counter() - began < 1
+    assert parts.split("He agreed , and  she; then paid , ; today")[:2] == ["He agreed", "she"]
