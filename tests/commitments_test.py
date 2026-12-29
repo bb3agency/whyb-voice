@@ -569,6 +569,50 @@ async def test_nobody_is_told_to_call_a_client_whose_account_is_closed(
     assert raised == []
 
 
+async def test_a_short_month_is_told_though_the_worker_was_down_that_day_and_only_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id = (await _running())[0]
+    today = datetime.now(IST).date()
+    ends = month_holding(today, today).last
+    raised = await _alarms(monkeypatch, tenant_id)
+    for days in (4, 5):
+        _at_noon(monkeypatch, ends + timedelta(days=days))
+        await worker.check_commitment_months({})
+        assert raised == ["commitment_month_short"]
+    following = month_holding(today, ends + timedelta(days=1)).last
+    _at_noon(monkeypatch, following + timedelta(days=1))
+    await worker.check_commitment_months({})
+    assert raised == ["commitment_month_short"] * 2, "the next month is told by itself"
+
+
+async def test_one_client_that_cannot_be_read_does_not_hide_the_others(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    broken, tenant_id = [(await _running())[0] for _ in range(2)]
+    today = datetime.now(IST).date()
+    raised: list[tuple[str, str | None]] = []
+    monkeypatch.setattr(
+        worker, "alert", lambda _stage, code, **more: raised.append((code, more.get("tenant_id")))
+    )
+    real = commitments.in_force
+
+    async def in_force(session: Any, *, tenant_id: UUID, at: datetime) -> Any:
+        if tenant_id == broken:
+            raise RuntimeError("unreadable")
+        return await real(session, tenant_id=tenant_id, at=at)
+
+    monkeypatch.setattr(commitments, "in_force", in_force)
+    _at_noon(monkeypatch, month_holding(today, today).last + timedelta(days=1))
+    await worker.check_commitment_months({})
+    assert ("commitment_month_short", str(tenant_id)) in raised
+    assert ("commitment_months_incomplete", None) in raised
+    monkeypatch.setattr(commitments, "in_force", real)
+    await worker.check_commitment_months({})
+    assert raised.count(("commitment_month_short", str(broken))) == 1, "made up the next time"
+    assert raised.count(("commitment_month_short", str(tenant_id))) == 1
+
+
 # --- the emails ----------------------------------------------------------------------------
 
 
