@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -219,3 +220,10 @@ def test_a_numbered_list_of_numbers_is_not_too_many_digits() -> None:
         "+919900000003",
         None,
     ]
+
+
+def test_awkward_text_is_read_in_the_time_its_length_takes() -> None:
+    began = time.perf_counter()
+    table = from_text("1" + " (" * 100_000 + "1" * 13)
+    assert time.perf_counter() - began < 5
+    assert len(table.rows) == 1

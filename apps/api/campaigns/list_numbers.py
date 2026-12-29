@@ -68,11 +68,15 @@ def _pieces(run: re.Match[str]) -> list[tuple[int, int]]:
         return [(run.start(), run.end())]
     found: list[tuple[int, int]] = []
     start: int | None = None
+    # Counted as it goes: counting from `start` again at each part takes minutes on a long line of
+    # brackets.
+    digits = 0
     for part in re.finditer(r"[^\s\-–]+", text):  # noqa: RUF001 -- a typed dash
         start = part.start() if start is None else start
-        if len(digits_of(text[start : part.end()])) >= _WHOLE:
+        digits += len(digits_of(part.group()))
+        if digits >= _WHOLE:
             found.append((base + start, base + part.end()))
-            start = None
+            start, digits = None, 0
     if start is not None:
         found.append((base + start, run.end()))
     return found

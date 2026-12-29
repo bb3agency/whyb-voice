@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime
 from typing import Annotated, Any, Final, Literal
 from uuid import UUID
@@ -308,7 +309,8 @@ async def paste_list(
         campaign_id,
         name=payload.name or "Pasted list",
         source="paste",
-        table=from_text(payload.text),
+        # Off the loop: a long paste takes a second, and everybody else's requests would wait.
+        table=await asyncio.to_thread(from_text, payload.text),
     )
 
 
@@ -318,14 +320,20 @@ _LAST_COLUMN: Final = chr(ord("A") + (MAX_COLUMNS - 1) // 26 - 1) + chr(
 )
 
 
+def _joined(grids: list[list[list[str]]]) -> PeopleTable:
+    table = PeopleTable()
+    for grid in grids:
+        table.add(from_grid(grid))
+    return table
+
+
 async def _sheet_people(spreadsheet_id: str, token: str) -> tuple[PeopleTable, str | None]:
     """The people on a spreadsheet's tabs, and what of it was not read."""
     tabs = gsheets.tabs_of(
         await ask_sheets(gsheets.read_tabs(spreadsheet_id=spreadsheet_id, token=token))
     )
-    table = PeopleTable()
     if not tabs:
-        return table, None
+        return PeopleTable(), None
     # One row past the most a list may have, so that a longer one is refused and not cut.
     ranges = [
         f"'{tab.replace(chr(39), chr(39) * 2)}'!A1:{_LAST_COLUMN}{MOST_ROWS_READ + 1}"
@@ -334,8 +342,7 @@ async def _sheet_people(spreadsheet_id: str, token: str) -> tuple[PeopleTable, s
     body = await ask_sheets(
         gsheets.read_ranges(spreadsheet_id=spreadsheet_id, ranges=ranges, token=token)
     )
-    for grid in gsheets.ranges_of(body):
-        table.add(from_grid(grid))
+    table = await asyncio.to_thread(_joined, gsheets.ranges_of(body))
     if len(tabs) <= _MAX_TABS:
         return table, None
     return (
