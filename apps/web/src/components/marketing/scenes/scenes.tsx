@@ -11,7 +11,7 @@ import {
   UserRound,
 } from "lucide-react";
 
-import { CALL_TURNS, type CallTurn } from "@/components/marketing/home/mockups/callCards";
+import type { SpokenLine } from "@/components/marketing/home/mockups/exampleCalls";
 import { StatusPill, Tag } from "@/components/marketing/home/mockups/kit";
 import { FIRST_CALL_MINUTES } from "@/lib/sampleCall";
 
@@ -20,15 +20,15 @@ import { Scene } from "./scene";
 
 /**
  * The site's scenes. Each shows one thing the product does, in the console's own states, on
- * made-up people. The spoken lines are the founder's (`demoCall.json`).
+ * made-up people. The spoken lines are the founder's (`heroCalls.json`).
  */
 
 /** Somebody rings, the agent answers, and what they wanted is written down. */
 export function AnswerScene({
   noted = [
-    ["Wants", "EAMCET long-term batch"],
-    ["When", "Saturday morning"],
-    ["Name", "Kavya"],
+    ["Wants", "Doctor visit"],
+    ["When", "Tomorrow, 11 am"],
+    ["Name", "Neha"],
   ],
 }: {
   /** What is written down; a name alone is shown as noted. */
@@ -77,7 +77,7 @@ export function LeadScene({ cost = null }: { cost?: string | null }) {
     <Scene label={`Someone fills in a form on your website. The agent calls them and asks your questions${cost ? `, in a ${length} that costs ${cost}` : ""}. A hot lead goes to your team. Somebody who is only looking stays on your list, and takes none of your team's time.`}>
       <span className="block rounded-2xl border border-line bg-surface p-4">
         <span className="block text-sm text-ink-muted">Your website form</span>
-        <span className={`mt-2 block rounded-lg bg-app px-3 py-2 text-base text-ink ${enters(1)}`}>Sneha Rao</span>
+        <span className={`mt-2 block rounded-lg bg-app px-3 py-2 text-base text-ink ${enters(1)}`}>Sneha Kapoor</span>
         <span className={`mt-1.5 block rounded-lg bg-app px-3 py-2 text-base text-ink ${enters(2)}`}>+91 98XXX XX456</span>
       </span>
       <Then beat={3} />
@@ -100,9 +100,9 @@ const PEOPLE = [
   { name: "Ravi Kumar", beat: 1, end: <Tag tone="emerald">Answered</Tag> },
   { name: "Lakshmi P", beat: 2, end: <Tag tone="amber">No answer</Tag> },
   { name: "Imran Shaik", beat: 3, end: <Tag tone="emerald">Answered</Tag> },
-  { name: "Manasa Rao", beat: 4, end: <Tag>Do not call</Tag> },
+  { name: "Imran Khan", beat: 4, end: <Tag>Do not call</Tag> },
   { name: "Sai Charan", beat: 5, end: <Tag tone="emerald">Answered</Tag> },
-  { name: "Anitha Naidu", beat: 6, end: <Tag tone="emerald">Answered</Tag> },
+  { name: "Anita Joshi", beat: 6, end: <Tag tone="emerald">Answered</Tag> },
 ] as const;
 
 /** A list, called from the top. */
@@ -154,8 +154,8 @@ export function ReminderScene() {
 export function SortScene() {
   const rows = [
     { name: "Priya Nair", said: "Asked the price", end: <StatusPill status="interested" />, beat: 2 },
-    { name: "Karthik Varma", said: "Wants to order now", end: <StatusPill status="hot" />, beat: 4 },
-    { name: "Fatima Begum", said: "Only comparing", end: <StatusPill status="contacted" />, beat: 6 },
+    { name: "Rohit Singh", said: "Wants to order now", end: <StatusPill status="hot" />, beat: 4 },
+    { name: "Fatima Khan", said: "Only comparing", end: <StatusPill status="contacted" />, beat: 6 },
   ] as const;
   return (
     <Scene label="Three callers, each marked by how interested they are, so your team knows who to call first.">
@@ -165,32 +165,32 @@ export function SortScene() {
         ))}
       </span>
       <Then beat={7} />
-      <Step icon={Phone} tone="go" title="Your team calls Karthik first" beat={8} />
+      <Step icon={Phone} tone="go" title="Your team calls Rohit first" beat={8} />
     </Scene>
   );
 }
 
-function Said({ turn, beat }: { turn: CallTurn; beat: Beat }) {
+function Said({ turn, beat }: { turn: SpokenLine; beat: Beat }) {
   const agent = turn.who === "Agent";
   return (
     <span className={`flex ${agent ? "justify-end" : "justify-start"} ${enters(beat)}`}>
       <span className={`max-w-[90%] rounded-2xl px-4 py-2.5 ${agent ? "rounded-br-sm bg-brand-soft" : "rounded-bl-sm border border-line bg-surface"}`}>
-        <span lang="te" className="block text-base leading-normal text-ink">
-          {turn.te}
+        <span lang={turn.lang} className="block text-base leading-normal text-ink">
+          {turn.says}
         </span>
-        <span className="mt-0.5 block text-sm leading-snug text-ink-muted">{turn.en}</span>
+        {turn.en ? <span className="mt-0.5 block text-sm leading-snug text-ink-muted">{turn.en}</span> : null}
       </span>
     </span>
   );
 }
 
-/** A Telugu conversation, line by line. */
-export function TalkScene({ turns = CALL_TURNS.slice(1) }: { turns?: readonly CallTurn[] }) {
+/** An example call, line by line. `label` says it to a reader who cannot see it. */
+export function TalkScene({ turns, label }: { turns: readonly SpokenLine[]; label: string }) {
   return (
-    <Scene label="A caller asks a question in Telugu, the AI agent answers in Telugu, and a visit is noted.">
+    <Scene label={label}>
       <span className="flex flex-col gap-2">
         {turns.map((turn, i) => (
-          <Said key={turn.en} turn={turn} beat={(i * 2) as Beat} />
+          <Said key={turn.says} turn={turn} beat={(i * 2) as Beat} />
         ))}
       </span>
     </Scene>
@@ -229,7 +229,7 @@ const PLACES = [
 export function ToolsScene({ places = PLACES }: { places?: readonly { name: string; mark: string }[] }) {
   return (
     <Scene label="One lead from a call arrives in your sheet, your CRM and on WhatsApp by itself.">
-      <Step icon={UserCheck} tone="go" title="Kavya, long-term batch" note="From a call" />
+      <Step icon={UserCheck} tone="go" title="Neha, doctor visit" note="From a call" />
       <Then beat={1} />
       <span className="flex flex-col gap-2">
         {places.map(({ name, mark }, i) => (
@@ -377,7 +377,7 @@ export function ServiceScene({
     <Scene label={`The call ends, and what the caller wanted arrives in ${name} by itself.`}>
       <Step title="The call ends" />
       <Then beat={1} />
-      <Step icon={UserCheck} tone="go" title="Kavya, long-term batch" note="What she wanted, written down" beat={2} />
+      <Step icon={UserCheck} tone="go" title="Neha, doctor visit" note="What she wanted, written down" beat={2} />
       <Then beat={3} />
       <Service name={name} mark={mark} beat={4} end={<span className={enters(6, "sc-pop")}><Tag tone="emerald">Arrived</Tag></span>} />
     </Scene>

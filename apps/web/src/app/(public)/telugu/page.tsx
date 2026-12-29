@@ -7,13 +7,12 @@ import { CALL_RULES } from "@/components/marketing/estate/callRules";
 import { ExampleCall } from "@/components/marketing/estate/contentPage";
 import { Band, Chapter, HOME } from "@/components/marketing/home/band";
 import { LightTray } from "@/components/marketing/lightStage";
-import { CALL_TURNS } from "@/components/marketing/home/mockups/callCards";
+import { PROPERTY_IN_TELUGU, TELUGU_THEN_HINDI } from "@/components/marketing/home/mockups/exampleCalls";
 import { ClosingCta, MarketingPage } from "@/components/marketing/pageShell";
 import { LanguageScene } from "@/components/marketing/scenes/referenceScenes";
 import { TalkScene } from "@/components/marketing/scenes/scenes";
 import { PageHero } from "@/components/marketing/why/pageHero";
 import { fetchPublicRateCard } from "@/lib/api/rateCard";
-import { founderLine } from "@/lib/founderLines";
 import { HUBS } from "@/lib/marketing/hubs";
 import { contentShareImage, publicPageMetadata } from "@/lib/seo/metadata";
 import { PLACE_PAGES } from "@/lib/site";
@@ -83,24 +82,8 @@ const CHANGING_LANGUAGE = [
   { who: "Agent", language: "Hindi", says: "I will ask for eleven. May I have your name, please?" },
 ] as const;
 
-/** The picture of it: a coaching centre's agent opens in Telugu, and a parent speaks Hindi. */
-const CHANGING_PICTURE = [
-  { who: "Agent", language: "Telugu", lang: "te", says: CALL_TURNS[0]!.te, en: CALL_TURNS[0]!.en },
-  {
-    who: "Caller",
-    language: "Hindi",
-    lang: "hi",
-    says: founderLine("marketing.industry_call.12"),
-    en: "My son wants to sit NEET again. He finished Class 12 this year.",
-  },
-  {
-    who: "Agent",
-    language: "Hindi",
-    lang: "hi",
-    says: founderLine("marketing.industry_call.13"),
-    en: "We have a repeater batch. Would he like to sit in on a demo class on Friday?",
-  },
-] as const;
+/** The picture of it: a clinic's agent opens in Telugu, and the caller speaks Hindi. */
+const CHANGING_PICTURE = TELUGU_THEN_HINDI.map(({ who, lang, says, en = "" }) => ({ who, lang, says, en, language: lang === "te" ? "Telugu" : "Hindi" }));
 
 const ROWS: readonly Detail[] = [
   {
@@ -143,7 +126,12 @@ export default async function TeluguPage() {
       <PageHero
         title={HUB.heading}
         lede="It switches to Hindi or English when the caller does."
-        scene={<TalkScene />}
+        scene={
+          <TalkScene
+            turns={PROPERTY_IN_TELUGU}
+            label="A caller asks a property office in Telugu for a flat. The AI agent agrees a visit for Sunday morning, and the caller gives a name."
+          />
+        }
         light="festival"
       />
 

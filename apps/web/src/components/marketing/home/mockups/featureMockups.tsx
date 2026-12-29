@@ -1,6 +1,5 @@
 import { Check } from "lucide-react";
 
-import { type CallTurn } from "./callCards";
 import { DrawnButton, Panel, Tag } from "./kit";
 import { founderLine } from "@/lib/founderLines";
 
@@ -11,6 +10,8 @@ import { founderLine } from "@/lib/founderLines";
  */
 
 /* ---------------------------------------------------------------- call detail */
+
+type CallTurn = { readonly who: "Agent" | "Caller"; readonly te: string; readonly en: string };
 
 /**
  * One call, opened — `app/c/[slug]/calls/[callId]`: the header (number, status, outcome,

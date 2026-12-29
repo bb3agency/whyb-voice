@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { CLINIC_IN_TELUGU } from "@/components/marketing/home/mockups/exampleCalls";
 import { TalkScene } from "@/components/marketing/scenes/scenes";
 import { ContentPage, contentMetadata } from "@/components/marketing/estate/contentPage";
 import { PLACES } from "@/lib/marketing/content";
@@ -21,5 +22,5 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function PlacePage({ params }: Props) {
-  return ContentPage({ kind: "places", page: await find(params), scene: <TalkScene /> });
+  return ContentPage({ kind: "places", page: await find(params), scene: <TalkScene turns={CLINIC_IN_TELUGU} label="A caller asks a clinic in Telugu for the doctor tomorrow. The AI agent offers 10:30 in the morning and asks the name." /> });
 }

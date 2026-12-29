@@ -3,15 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { beatAt, callClock, layOut, wordsOf } from "@/components/marketing/home/mockups/callTimeline";
 import { HeroCall } from "@/components/marketing/home/mockups/heroCall";
-import heroCalls from "@/components/marketing/home/mockups/heroCalls.json";
+import { EXAMPLE_CALLS, type SpokenLine } from "@/components/marketing/home/mockups/exampleCalls";
 
 const reader = vi.hoisted(() => ({ reduced: false }));
 vi.mock("@/components/marketing/motion", () => ({ useMotion: () => reader }));
 
-type Turn = { who: "Agent" | "Caller"; lang: string; says: string; heard?: readonly { from: number; to: number; value: string }[] };
-const CALLS = heroCalls.calls.map((call) => ({ ...call, turns: call.turns as readonly Turn[], time: layOut(call.turns as readonly Turn[]) }));
+const CALLS = EXAMPLE_CALLS.map((call) => ({ ...call, time: layOut(call.turns) }));
 const [FIRST, SECOND] = [CALLS[0]!, CALLS[1]!];
-const detailsOf = ({ turns }: { turns: readonly Turn[] }) => turns.flatMap(({ heard = [] }) => heard.map(({ value }) => value)).join(", ");
+const detailsOf = ({ turns }: { turns: readonly SpokenLine[] }) => turns.flatMap(({ heard = [] }) => heard.map(({ value }) => value)).join(", ");
 
 describe.each(CALLS)("the timeline of the $example's call", ({ turns: CALL_TURNS, time: CALL }) => {
   it("says every word once, in order, inside the call", () => {

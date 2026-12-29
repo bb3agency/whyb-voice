@@ -61,7 +61,7 @@ export function BookScene() {
           <span className="flex items-center gap-3">
             <span className="w-11 shrink-0 text-sm text-ink-muted tabular-nums">6 pm</span>
             <span className={`${slot} bg-brand-soft/60 text-ink`}>
-              <Swap beat={5} from={<span className="text-ink-muted">Free</span>} to="Kavya, a visit" />
+              <Swap beat={5} from={<span className="text-ink-muted">Free</span>} to="Neha, a visit" />
             </span>
           </span>
         </span>

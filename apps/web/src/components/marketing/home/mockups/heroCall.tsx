@@ -9,7 +9,7 @@ import type { LightName } from "@/lib/light/palettes";
 import { lookup } from "@/lib/lookup";
 
 import { BAR_MS, beatAt, callClock, layOut, wordsOf, type Beat, type Speaker, type Timeline } from "./callTimeline";
-import heroCalls from "./heroCalls.json";
+import { EXAMPLE_CALLS } from "./exampleCalls";
 
 /**
  * The hero's picture: a phone call happening, in one white card on our light. It rings, the agent
@@ -62,16 +62,12 @@ function bars({ sounds }: Timeline, of: Speaker | null): string {
   return d;
 }
 
-/** `heard`: a run of words, counted from 0 and both ends included, that puts a detail on the lead. */
-type Turn = { who: Speaker; lang: string; says: string; heard?: readonly { from: number; to: number; value: string }[] };
-
-const CALLS = heroCalls.calls.map(({ turns: spoken, ...call }) => {
-  const turns = spoken as readonly Turn[];
+const CALLS = EXAMPLE_CALLS.map((call) => {
+  const { turns } = call;
   const time = layOut(turns);
   return {
     ...call,
     ...lookup(LOOKS, call.trade)!,
-    turns,
     lines: turns.map((turn) => wordsOf(turn.says)),
     time,
     strip: { quiet: bars(time, null), agent: bars(time, "Agent"), caller: bars(time, "Caller") },
