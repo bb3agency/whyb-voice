@@ -92,7 +92,7 @@ KINDS: Final[tuple[AlertKind, ...]] = (
         "hot_lead", "A call flagged for you", ("bell", "computer", "phone", "email", "whatsapp")
     ),
     AlertKind("callback_asked", "Someone asked for a call-back", ("bell",)),
-    AlertKind("message_left", "Someone left you a message", ("bell",)),
+    AlertKind("message_left", "A call needs something from you", ("bell",)),
     AlertKind(
         "campaign_first_round",
         "Everyone on a campaign was called once",

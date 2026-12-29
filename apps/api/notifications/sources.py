@@ -11,8 +11,8 @@
   show one number for all its people.
 * `needs_you_split`: the queue's "needs you" calls, told apart into a call-back request and a
   message for the owner (W4.3). A call where the caller asked for a call back, or one was
-  booked, is a call-back; any other "needs you" call is a message: something the caller wants
-  the business to do.
+  booked, is a call-back; any other "needs you" call (`message_left`) is something the caller
+  wants the business to do.
 
 Names are shown whole and numbers never: the bell sits behind the login, and a reminder that
 does not say who is no use (the hot-lead email's rule, `workers/notifications._compose`).
