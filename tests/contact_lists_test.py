@@ -885,3 +885,40 @@ async def test_a_list_added_while_somebody_on_it_is_erased_leaves_them_out(
         )
         await asyncio.wait({adding}, timeout=2)
     assert (await adding).json()["added"] == 1
+
+
+async def test_somebody_erased_while_their_file_waits_to_be_read_is_not_on_the_list(
+    api: AsyncClient, bucket: dict[str, bytes], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FAILS IF: a file given before an erasure and read after it brings the person back. A person
+    erased before the file was given is the client's to add again."""
+    from apps.api.compliance.deletion import request_erasure
+    from apps.workers.retention import execute_deletion_request
+
+    monkeypatch.setattr(contact_lists, "read_apart", _read_here)
+    account = await _account()
+    campaign = await _campaign(account)
+
+    async def erase(phone: str) -> None:
+        async with tenant_session(account.tenant_id) as session:
+            record = await request_erasure(session, tenant_id=account.tenant_id, phone_e164=phone)
+        await execute_deletion_request(
+            {}, {"tenant_id": str(account.tenant_id), "request_id": str(record.id)}
+        )
+
+    await erase("+919900000004")
+    data = _workbook(
+        [
+            ["Name", "Phone"],
+            ["Suresh", "9900000001"],
+            ["Lakshmi", "9900000002 / 99000 00005"],
+            ["Padma", "9900000003"],
+            ["Ravi", "9900000004"],
+        ]
+    )
+    listed = (await _add_file(api, account, campaign, ("people.xlsx", data))).json()
+    await erase("+919900000001")
+    await erase("+919900000005")
+    assert (await _run_reading(account)).startswith("read:")
+    page = await _page(api, account, campaign, listed["id"])
+    assert [person["name"] for person in page["items"]] == ["Padma", "Ravi"]
