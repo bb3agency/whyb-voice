@@ -698,14 +698,14 @@ async def _looks_up_public(session: AsyncSession, engine: str, agent_id: UUID | 
 
 async def _keeps_bookings(session: AsyncSession, agent_id: UUID | None) -> bool:
     # Deferred: the bookings reach this module through the leads they keep.
-    from apps.api.appointments.in_call import offered_on as keeps_bookings
+    from apps.api.appointments.in_call import offered_on
 
     if agent_id is None:
         return False
     tenant_id = await session.scalar(
         text("SELECT tenant_id FROM agents WHERE id = :a"), {"a": agent_id}
     )
-    return tenant_id is not None and await keeps_bookings(session, UUID(str(tenant_id)))
+    return tenant_id is not None and await offered_on(session, UUID(str(tenant_id)))
 
 
 async def _searchable(session: AsyncSession) -> bool:
