@@ -210,21 +210,22 @@ async def ahead_for_phone(session: AsyncSession, phone_e164: str, *, now: dateti
     return [_row(row) for row in rows]
 
 
+async def on_do_not_call(session: AsyncSession, phones: Sequence[str]) -> set[str]:
+    if not phones:
+        return set()
+    held = await session.execute(
+        text("SELECT phone_e164 FROM dnc_list WHERE phone_e164 = ANY(:phones)"),
+        {"phones": list(phones)},
+    )
+    return {str(phone) for phone in held.scalars()}
+
+
 async def never_rung(session: AsyncSession, rows: Sequence[Row]) -> frozenset[UUID]:
     """Those of `rows` with a call planned to a number on the do-not-call list, which the gate
     will refuse. Asked when they are shown: numbers join and leave that list by many doors."""
-    phones = [row.phone_e164 for row in rows if row.next_call_at is not None]
-    if not phones:
-        return frozenset()
-    held = set(
-        (
-            await session.execute(
-                text("SELECT phone_e164 FROM dnc_list WHERE phone_e164 = ANY(:phones)"),
-                {"phones": phones},
-            )
-        ).scalars()
-    )
-    return frozenset(row.id for row in rows if row.next_call_at and row.phone_e164 in held)
+    planned = {row.id: row.phone_e164 for row in rows if row.next_call_at and row.phone_e164}
+    held = await on_do_not_call(session, list(planned.values()))
+    return frozenset(row_id for row_id, phone in planned.items() if phone in held)
 
 
 # --- the history ---------------------------------------------------------------------------
@@ -552,6 +553,13 @@ async def create(
         await tell_calendar(session, row, tenant_id=tenant_id)
     await _move_lead(session, lead_id, "booked", tenant_id=tenant_id)
     return await get(session, appointment_id), True
+
+
+def of_another(held: Row, name: str | None) -> bool:
+    """Whether `name` is somebody else than the one this booking is for: a second child put down
+    at the same time under the family's one number. "Ravi" and "Ravi Kumar" are one person."""
+    one, other = (frozenset(said.casefold().split()) for said in (held.name or "", name or ""))
+    return bool(one and other) and not (one <= other or other <= one)
 
 
 async def _lead_for(
@@ -1039,7 +1047,9 @@ __all__ = [
     "next_version",
     "not_found",
     "note",
+    "of_another",
     "of_day",
+    "on_do_not_call",
     "per_day",
     "replan",
     "replan_all",

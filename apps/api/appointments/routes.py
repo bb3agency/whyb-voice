@@ -695,6 +695,12 @@ async def add_one(
     )
     if new:
         await _audit(session, request, principal, "added", object_id=row.id)
+    elif service.of_another(row, body.name):
+        raise ProblemError.conflict(
+            "appointment_number_taken",
+            f"This number is booked for that time already, for {row.name}.",
+            remediation="To add them too, choose a time a few minutes later.",
+        )
     return await _one(session, row)
 
 
@@ -911,6 +917,12 @@ async def call_now(
             "appointment_being_called",
             "They are being called already.",
             remediation="Wait until that call has ended.",
+        )
+    if await service.on_do_not_call(session, [row.phone_e164]):
+        raise ProblemError.conflict(
+            "appointment_cannot_be_called",
+            "This number is on your do-not-call list.",
+            remediation="Take it off the list first, if they have agreed to be called.",
         )
     local = ist_wall_clock(now)
     if not within_window(local):

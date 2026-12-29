@@ -259,11 +259,14 @@ async def _answer(
                 f"The business has just moved it: their booking is now {at}. Tell them, and ask if "
                 "they are coming then. If yes, call this again with coming and confirmed yes.",
             )
+        visit = [row, *await _with(session, row, now)]
         if said == "coming":
-            await service.said_coming(session, row, tenant_id=tenant_id, by=by)
+            for one in visit:
+                await service.said_coming(session, one, tenant_id=tenant_id, by=by)
             return Answer("coming", "It is noted. Thank them and end the call politely.")
         if said == "cancel":
-            await service.cancel(session, row, tenant_id=tenant_id, by=by)
+            for one in visit:
+                await service.cancel(session, one, tenant_id=tenant_id, by=by)
             return Answer("cancelled", f"Their booking for {at} is cancelled. Tell them so once.")
         if said != "new_time":
             return Answer(
@@ -293,13 +296,22 @@ async def _answer(
             )
         return await _new_time(
             session,
-            row,
+            visit,
             starts_at,
             args,
             tenant_id=tenant_id,
             language=language,
             by=by,
         )
+
+
+async def _with(session: AsyncSession, row: service.Row, now: datetime) -> list[service.Row]:
+    """The other bookings of this number at the very same time: two children of one family are one
+    visit to whoever answers for them, and left standing they would be rung about it again."""
+    if row.phone_e164 is None:
+        return []
+    held = await service.ahead_for_phone(session, row.phone_e164, now=now)
+    return [one for one in held if one.id != row.id and one.starts_at == row.starts_at]
 
 
 def _which_one(held: list[service.Row], language: str | None) -> str:
@@ -318,7 +330,7 @@ def _which_one(held: list[service.Row], language: str | None) -> str:
 
 async def _new_time(
     session: AsyncSession,
-    row: service.Row,
+    visit: list[service.Row],
     starts_at: datetime,
     args: dict[str, str],
     *,
@@ -326,6 +338,7 @@ async def _new_time(
     language: str | None,
     by: service.Actor,
 ) -> Answer:
+    row = visit[0]
     lasts: timedelta = row.ends_at - row.starts_at
     calendar = (
         CalendarRef(row.credential_id, row.calendar_id)
@@ -347,14 +360,15 @@ async def _new_time(
     )
     at = spoken_time(starts_at, language)
     if found is None:
-        await service.wants_time(
-            session,
-            row,
-            wanted_at=starts_at,
-            words=args.get("said_when"),
-            tenant_id=tenant_id,
-            by=by,
-        )
+        for one in visit:
+            await service.wants_time(
+                session,
+                one,
+                wanted_at=starts_at,
+                words=args.get("said_when"),
+                tenant_id=tenant_id,
+                by=by,
+            )
         return Answer(
             "asked",
             f"It is noted that they want {at}. Nothing has moved yet: tell them the business will "
@@ -381,14 +395,15 @@ async def _new_time(
             f"{at} is free. Nothing has moved yet: say it once as a question, and when they agree "
             "call this again with the same day and time and confirmed yes.",
         )
-    await service.move(
-        session,
-        row,
-        starts_at=starts_at,
-        ends_at=starts_at + lasts,
-        tenant_id=tenant_id,
-        by=by,
-    )
+    for one in visit:
+        await service.move(
+            session,
+            one,
+            starts_at=starts_at,
+            ends_at=starts_at + (one.ends_at - one.starts_at),
+            tenant_id=tenant_id,
+            by=by,
+        )
     log.info("appointment_moved_on_a_call", extra={"appointment_id": str(row.id)})
     return Answer("moved", f"It is moved to {at}. Tell them once, thank them and say goodbye.")
 

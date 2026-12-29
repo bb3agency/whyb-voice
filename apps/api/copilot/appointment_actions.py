@@ -203,6 +203,8 @@ async def _execute_add(
         applied=new,
         detail=f"Added for {_when(row.starts_at)}."
         if new
+        else f"This number is already booked for {_when(row.starts_at)}, for {row.name}."
+        if service.of_another(row, parsed.name)
         else f"They were already booked for {_when(row.starts_at)}.",
         audit_summary={"appointment_id": str(row.id)},
     )

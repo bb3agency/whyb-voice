@@ -20,15 +20,17 @@ from apps.api.crm import attention
 from apps.api.crm.one_call import make_lead
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
+from apps.workers.callbacks import dispatch_due_callbacks
 from sqlalchemy import text
 from tests.appointments_calendar_test import PERSON, _channel, _in_google, _move, _push
-from tests.appointments_calls_test import _ring
+from tests.appointments_calls_test import _ends, _ring, _says
 from tests.appointments_routes_test import BASE
 from tests.appointments_support import (
     RAVI,
     Calendar,
     book,
     clinic,
+    due_now,
     google,
     held,
     soon,
@@ -317,3 +319,82 @@ async def test_somebody_who_booked_on_the_call_that_brought_them_came_by_that_ca
     async with tenant_session(tenant_id) as session:
         found = await session.execute(text("SELECT phone_e164, source FROM leads"))
     assert dict(found.tuples().all()) == {RAVI: "inbound_call", LAKSHMI: "manual"}
+
+
+async def _two_at_once(tenant_id: UUID) -> tuple[service.Row, service.Row]:
+    """Two children of one family, the second brought to the first one's time by the desk."""
+    first = await book(tenant_id, soon(), name="Rahul")
+    second = await book(tenant_id, soon(clock="17:30"), name="Priya")
+    await _move(tenant_id, second.id, soon())
+    return first, await held(tenant_id, second.id)
+
+
+@pytest.mark.parametrize(
+    ("answer", "state"), [("cancel", "cancelled"), ("coming", "coming"), ("new_time", "wants_time")]
+)
+async def test_a_family_booked_for_one_time_answers_once(answer: str, state: str) -> None:
+    """FAILS IF: a mother cancels her two children's visit, hears it is done, and is rung about
+    the second child."""
+    tenant_id, agent_id, _ = await clinic()
+    first, second = await _two_at_once(tenant_id)
+    more = {"day": f"{soon(3):%Y-%m-%d}", "time": "11:00 am"} if answer == "new_time" else {}
+    await _says(tenant_id, agent_id, answer=answer, **more)
+    for row in (first, second):
+        after = await held(tenant_id, row.id)
+        assert (after.state, after.next_call_at) == (state, None)
+
+
+async def test_a_family_booked_for_one_time_is_moved_together(google: Calendar) -> None:
+    tenant_id, agent_id, _ = await clinic(calendar=True)
+    first, second = await _two_at_once(tenant_id)
+    wants = {"day": f"{soon(3):%Y-%m-%d}", "time": "11:00 am", "confirmed": "yes"}
+    assert (await _says(tenant_id, agent_id, answer="new_time", **wants)).status == "moved"
+    for row in (first, second):
+        assert (await held(tenant_id, row.id)).starts_at == soon(3, "11:00")
+
+
+async def test_a_family_booked_for_one_time_is_rung_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id, agent_id, _ = await clinic()
+    first, second = await _two_at_once(tenant_id)
+    await due_now(tenant_id, first.id)
+    assert (await _ring(tenant_id, second.id))["dialled"] == 1
+    await _says(tenant_id, agent_id, answer="coming")
+    await _ends(tenant_id, spoke=True)
+    assert (await dispatch_due_callbacks(tenant_id, slots=5))["dialled"] == 0
+    for row in (first, second):
+        assert (await held(tenant_id, row.id)).state == "coming"
+
+
+async def test_a_second_child_at_the_same_time_is_not_said_to_be_added() -> None:
+    """FAILS IF: Priya is typed in for the time her brother has under the same number, the desk
+    reads that he is down for it, and she is on no list."""
+    tenant_id, _, _ = await clinic()
+    owner = await _owner(tenant_id)
+    body = {"name": "Rahul Rao", "phone": RAVI, "starts_at": soon().isoformat()}
+    async with _client() as http:
+        assert (await http.post(BASE, json=body, headers=owner)).status_code == 201
+        for same in ("Rahul Rao", "rahul", None):
+            again = await http.post(BASE, json={**body, "name": same}, headers=owner)
+            assert again.status_code == 201, "one press more, or fewer names, is the same booking"
+        other = await http.post(BASE, json={**body, "name": "Priya Rao"}, headers=owner)
+        assert (other.status_code, "Rahul Rao" in other.json()["detail"]) == (409, True)
+        later = {**body, "name": "Priya Rao", "starts_at": soon(clock="16:35").isoformat()}
+        assert (await http.post(BASE, json=later, headers=owner)).status_code == 201
+
+
+async def test_call_now_says_when_a_number_may_not_be_called() -> None:
+    """FAILS IF: the desk reads that they will be called within a minute, and nobody is rung."""
+    tenant_id, _, _ = await clinic()
+    row = await book(tenant_id, soon())
+    async with tenant_session(tenant_id) as session:
+        await dnc.add_numbers(
+            session, tenant_id=tenant_id, raw_numbers=[RAVI], source="customer_request"
+        )
+    async with _client() as http:
+        pressed = await http.post(f"{BASE}/{row.id}/call-now", headers=await _owner(tenant_id))
+    assert (pressed.status_code, pressed.json()["detail"]) == (
+        409,
+        "This number is on your do-not-call list.",
+    )
