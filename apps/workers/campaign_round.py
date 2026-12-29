@@ -21,6 +21,7 @@ from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.notifications import campaign_round, preferences
+from apps.api.notifications.campaign_round import HELD_SQL
 from apps.api.ops.admin_warnings import send_whatsapp
 from apps.api.tenancy.caller_words import caller_words_for
 from apps.api.tenancy.members import account_is_open
@@ -49,7 +50,7 @@ async def _read(session: AsyncSession, campaign_id: UUID) -> _Read | None:
                 "WHERE cc.campaign_id = c.id AND cc.included AND cc.attempts > 0 "
                 "AND cc.status IN ('pending', 'dialing')), "
                 "(SELECT count(*) FROM campaign_contacts cc WHERE cc.campaign_id = c.id "
-                f"AND cc.attempts = 0 AND {campaign_round.HELD_SQL}) "
+                f"AND cc.attempts = 0 AND {HELD_SQL}) "
                 "FROM campaigns c WHERE c.id = :cid"
             ),
             {"cid": campaign_id},
