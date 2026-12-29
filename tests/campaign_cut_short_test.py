@@ -18,6 +18,7 @@ from uuid import UUID
 import httpx
 import pytest
 from apps.api.campaigns import controls, cut_short, diagnose, results, weekly_summary
+from apps.api.compliance import pacing
 from apps.api.compliance.optout import DETECTED_BY_ENGINE, detect_opt_out, record_call_optout
 from apps.api.compliance.service import add_to_dnc
 from apps.api.crm import service as crm
@@ -305,6 +306,24 @@ async def _too_old(made: Cut) -> None:
     await made.run(
         f"UPDATE calls SET created_at = now() - interval '{days} days' WHERE id = :c", c=made.call
     )
+
+
+async def test_calling_everybody_not_reached_again_rings_them_now() -> None:
+    made = await _waiting(status="completed")
+    async with tenant_session(made.tenant) as session:
+        again, people = await controls.duplicate_campaign(
+            session,
+            tenant_id=made.tenant,
+            source_id=made.campaign,
+            name=None,
+            with_unreached=True,
+        )
+        assert people == 1
+        held = await pacing.recently_called_opens_at(
+            session, tenant_id=made.tenant, phone_e164=made.phone, campaign_id=again, days=7
+        )
+        assert held is None, "a call we broke off held them for a week"
+        assert await pacing.recently_called_waiting(session, campaign_id=again, days=7) == 0
 
 
 @pytest.mark.parametrize("goes", [_no_need, _do_not_call, _stopped, _archived, _too_old])

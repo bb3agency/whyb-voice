@@ -25,8 +25,10 @@ so it is not counted by either, as the daily test-call caps do not count one. In
 never counted. For the campaign skip, an attempt nobody answered (`no_answer`, `busy`,
 `voicemail`) is not "reached": otherwise a "call the people we did not reach" duplicate of a
 campaign would wait a week to call anyone, and unanswered rings are bounded by the 24-hour
-cap already. Test calls are not counted for the skip either: an owner who rang their own
-number to hear the agent is not then skipped by their own campaign.
+cap already. Nor is one a fault of ours cut short (`crm/cut_short`): its person is not reached
+either, and that copy is how the owner has them called. Test calls are not counted for the skip
+either: an owner who rang their own number to hear the agent is not then skipped by their own
+campaign.
 
 Not a limit but asked beside them: whether a call with the person is on now
 (`person_on_a_call`), on every path, because one person can be due from two at once.
@@ -41,10 +43,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from functools import cache
 from typing import Final
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import TextClause, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import DEFAULT_WINDOW, IST
 
@@ -80,23 +83,38 @@ _REACHED: Final = (
     "AND c.created_at > now() - make_interval(days => :days)"
 )
 
-_LAST_REACHED_SQL: Final = text(
-    "SELECT max(c.created_at) FROM calls c WHERE c.tenant_id = :tid AND c.to_e164 = :phone "
-    f"AND {_REACHED}"
-)
+
+@cache
+def _reached_sql() -> str:
+    # Imported here: `crm.cut_short` reaches the dial gate, which imports this module.
+    from apps.api.crm.cut_short import cut_short_sql
+
+    return f"{_REACHED} AND NOT {cut_short_sql('c')}"
+
+
+@cache
+def _last_reached_sql() -> TextClause:
+    return text(
+        "SELECT max(c.created_at) FROM calls c WHERE c.tenant_id = :tid AND c.to_e164 = :phone "
+        f"AND {_reached_sql()}"
+    )
+
 
 _LIVE: Final = (
     "status IN ('queued', 'ringing', 'in_progress') AND not_placed_reason IS NULL "
     "AND created_at > now() - make_interval(secs => :horizon)"
 )
 
-#: Contacts of one campaign still to be called whom the skip would hold now.
-_WAITING_SQL: Final = text(
-    "SELECT count(*) FROM campaign_contacts cc WHERE cc.campaign_id = :cid "
-    "AND cc.status = 'pending' AND cc.included AND EXISTS ("
-    "  SELECT 1 FROM calls c WHERE c.tenant_id = cc.tenant_id AND c.to_e164 = cc.phone_e164 "
-    f"  AND {_REACHED})"
-)
+
+@cache
+def _waiting_sql() -> TextClause:
+    """Contacts of one campaign still to be called whom the skip would hold now."""
+    return text(
+        "SELECT count(*) FROM campaign_contacts cc WHERE cc.campaign_id = :cid "
+        "AND cc.status = 'pending' AND cc.included AND EXISTS ("
+        "  SELECT 1 FROM calls c WHERE c.tenant_id = cc.tenant_id AND c.to_e164 = cc.phone_e164 "
+        f"  AND {_reached_sql()})"
+    )
 
 
 #: The account is on a call with the person now. Transient: it lifts when that call ends.
@@ -194,7 +212,7 @@ async def recently_called_opens_at(
     None when nothing outside the campaign reached them in that time."""
     last = (
         await session.execute(
-            _LAST_REACHED_SQL,
+            _last_reached_sql(),
             {"tid": tenant_id, "phone": phone_e164, "cid": campaign_id, "days": days},
         )
     ).scalar()
@@ -206,7 +224,7 @@ async def recently_called_opens_at(
 
 async def recently_called_waiting(session: AsyncSession, *, campaign_id: UUID, days: int) -> int:
     """How many of the campaign's people still to call the skip holds right now."""
-    count = (await session.execute(_WAITING_SQL, {"cid": campaign_id, "days": days})).scalar_one()
+    count = (await session.execute(_waiting_sql(), {"cid": campaign_id, "days": days})).scalar_one()
     return int(count)
 
 
