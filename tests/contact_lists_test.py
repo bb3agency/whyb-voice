@@ -13,7 +13,7 @@ from typing import Any
 
 import openpyxl
 import pytest
-from apps.api.campaigns import list_routes, list_table, lists
+from apps.api.campaigns import controls, list_routes, list_table, lists
 from apps.api.db.session import tenant_session
 from apps.workers import contact_lists, document_ocr, storage
 from httpx import ASGITransport, AsyncClient
@@ -561,6 +561,97 @@ async def test_people_are_corrected_moved_removed_and_taken_away_as_a_file(
     assert gone.json() == {"people": 1}, "Mohan was called, so he stays"
     left = (await api.get(contacts, headers=account.headers)).json()
     assert [(p["name"], p["list_id"]) for p in left["items"]] == [("Mohan", None)]
+
+
+async def test_somebody_left_out_is_not_called_by_the_campaign_they_are_moved_to(
+    api: AsyncClient,
+) -> None:
+    account = await _account()
+    campaign, other = await _campaign(account), await _campaign(account)
+    listed = (
+        await api.post(
+            f"/v1/campaigns/{campaign}/lists/paste",
+            headers=account.headers,
+            json={"text": "Ravi 9900000001\nPadma 9900000002\nAnitha 9900000003"},
+        )
+    ).json()
+    await api.post(f"/v1/campaigns/{campaign}/lists/{listed['id']}/add", headers=account.headers)
+    contacts = f"/v1/campaigns/{campaign}/contacts"
+    people = (await api.get(contacts, headers=account.headers)).json()["items"]
+    held = {p["name"]: p["id"] for p in people}
+    await api.post(
+        f"{contacts}/include",
+        headers=account.headers,
+        json={"all": False, "contact_ids": [held["Padma"]], "included": False},
+    )
+    # Anitha by her number, and somebody who was never on the list at all.
+    async with tenant_session(account.tenant_id) as session:
+        await controls.leave_out(
+            session,
+            tenant_id=account.tenant_id,
+            campaign_id=campaign,
+            phones=["9900000003", "9900000004"],
+        )
+    everybody = (await api.get(contacts, headers=account.headers)).json()["items"]
+    moved = await api.post(
+        f"{contacts}/move",
+        headers=account.headers,
+        json={"contact_ids": [p["id"] for p in everybody], "to_campaign_id": str(other)},
+    )
+    assert moved.json() == {"moved": 4, "stayed": 0}, moved.text
+    async with tenant_session(account.tenant_id) as session:
+        there = (
+            await session.execute(
+                text(
+                    "SELECT phone_e164, name, included, left_out FROM campaign_contacts "
+                    "WHERE campaign_id = :c ORDER BY phone_e164"
+                ),
+                {"c": other},
+            )
+        ).all()
+    assert [tuple(row) for row in there] == [
+        ("+919900000001", "Ravi", True, None),
+        ("+919900000002", "Padma", False, None),
+        ("+919900000003", "Anitha", False, "listed"),
+        ("+919900000004", None, False, "added"),
+    ]
+
+
+async def test_removing_a_list_keeps_whom_its_owner_left_out(api: AsyncClient) -> None:
+    account = await _account()
+    campaign = await _campaign(account)
+    lists_at = f"/v1/campaigns/{campaign}/lists"
+
+    async def add() -> str:
+        listed = await api.post(
+            f"{lists_at}/paste",
+            headers=account.headers,
+            json={"text": "Ravi 9900000001\nPadma 9900000002"},
+        )
+        await api.post(f"{lists_at}/{listed.json()['id']}/add", headers=account.headers)
+        return str(listed.json()["id"])
+
+    first = await add()
+    async with tenant_session(account.tenant_id) as session:
+        await controls.leave_out(
+            session, tenant_id=account.tenant_id, campaign_id=campaign, phones=["9900000001"]
+        )
+    gone = await api.delete(
+        f"{lists_at}/{first}", headers=account.headers, params={"people": "true"}
+    )
+    assert gone.json() == {"people": 1}
+    # The same file again: "never dialled by it, whatever is uploaded later".
+    await add()
+    async with tenant_session(account.tenant_id) as session:
+        to_call = (
+            await session.execute(
+                text(
+                    "SELECT phone_e164 FROM campaign_contacts WHERE campaign_id = :c AND included"
+                ),
+                {"c": campaign},
+            )
+        ).scalars()
+    assert list(to_call) == ["+919900000002"]
 
 
 async def _confirmed(account: Account) -> dict[str, str]:

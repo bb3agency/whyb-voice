@@ -18,6 +18,7 @@ from apps.api.campaigns.list_table import RESERVED
 from apps.api.campaigns.service import add_contacts, assert_takes_people
 from apps.api.compliance.service import INDIA_E164_PREFIX
 from apps.api.core.errors import ProblemError
+from apps.api.db.base import uuid7
 from apps.api.ingest.service import normalize_phone
 
 #: The most people one request may move or remove (`controls.MAX_CONTACTS_PER_REMOVE`).
@@ -110,7 +111,8 @@ async def move(
     contact_ids: list[UUID],
 ) -> dict[str, int]:
     """Take people nobody has called yet to another campaign. Whoever was called stays, because
-    that is this campaign's record; somebody already on the other one is only taken off this."""
+    that is this campaign's record; somebody already on the other one is only taken off this. One
+    their owner left out arrives left out: moving a whole list must not have them rung."""
     if to_campaign_id == campaign_id:
         raise ProblemError.business_rule("campaign_move_same", "They are on this campaign already.")
     await assert_takes_people(session, campaign_id=to_campaign_id)
@@ -118,18 +120,41 @@ async def move(
         await session.execute(
             text(
                 "DELETE FROM campaign_contacts WHERE campaign_id = :cid AND id = ANY(:ids) "
-                "AND attempts = 0 AND status = 'pending' RETURNING phone_e164, name, custom"
+                "AND attempts = 0 AND status = 'pending' "
+                "RETURNING phone_e164, name, custom, included, left_out"
             ),
             {"cid": campaign_id, "ids": contact_ids},
         )
     ).all()
-    if rows:
+    called, left_out = [r for r in rows if r.included], [r for r in rows if not r.included]
+    if left_out:
+        await session.execute(
+            text(
+                "INSERT INTO campaign_contacts (id, tenant_id, campaign_id, phone_e164, name, "
+                "custom, status, attempts, included, left_out, created_at, updated_at) "
+                "SELECT u.id, :tid, :cid, u.phone, u.name, CAST(u.custom AS jsonb), 'pending', 0, "
+                "false, u.left_out, now(), now() FROM unnest(CAST(:ids AS uuid[]), "
+                "CAST(:phones AS text[]), CAST(:names AS text[]), CAST(:customs AS text[]), "
+                "CAST(:left_out AS text[])) AS u(id, phone, name, custom, left_out) "
+                "ON CONFLICT (campaign_id, phone_e164) DO NOTHING"
+            ),
+            {
+                "tid": tenant_id,
+                "cid": to_campaign_id,
+                "ids": [uuid7() for _ in left_out],
+                "phones": [r.phone_e164 for r in left_out],
+                "names": [r.name for r in left_out],
+                "customs": [json.dumps(dict(r.custom or {})) for r in left_out],
+                "left_out": [r.left_out for r in left_out],
+            },
+        )
+    if called:
         await add_contacts(
             session,
             tenant_id=tenant_id,
             campaign_id=to_campaign_id,
             contacts=[
-                {**dict(custom or {}), "phone": phone, "name": name} for phone, name, custom in rows
+                {**dict(r.custom or {}), "phone": r.phone_e164, "name": r.name} for r in called
             ],
         )
     return {"moved": len(rows), "stayed": len(set(contact_ids)) - len(rows)}

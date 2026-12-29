@@ -785,8 +785,9 @@ async def remove(
     session: AsyncSession, *, campaign_id: UUID, list_id: UUID, with_people: bool
 ) -> int:
     """The list and the rows waiting in it. `with_people` takes off the campaign those of its
-    people nobody has tried yet; anybody called stays, as the record of the call. Returns how many
-    were taken off."""
+    people nobody has tried yet; anybody called stays, as the record of the call, and anybody left
+    out by number stays left out (`controls.leave_out`: whatever is uploaded later). Returns how
+    many were taken off."""
     await _summary_exists(session, campaign_id=campaign_id, list_id=list_id)
     taken_off = 0
     if with_people:
@@ -794,7 +795,7 @@ async def remove(
             await session.execute(
                 text(
                     "DELETE FROM campaign_contacts WHERE campaign_id = :cid AND list_id = :lid "
-                    "AND attempts = 0 AND status = 'pending'"
+                    "AND attempts = 0 AND status = 'pending' AND left_out IS NULL"
                 ),
                 {"cid": campaign_id, "lid": list_id},
             )
