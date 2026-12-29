@@ -103,7 +103,7 @@ export const FIELD_HINT = `mt-1 block ${FIELD_NOTE} text-ink-faint`;
 // `[&:not(:disabled)]:hover` rather than `enabled:hover`: `:enabled` never matches an `<a>`,
 // so these constants on a `<Link>` would have no hover state at all.
 export const PRIMARY_BUTTON =
-  "button-words inline-flex items-center justify-center gap-2 rounded-md border border-transparent shadow-(--button-primary-shadow) disabled:shadow-none [&:not(:disabled)]:active:shadow-none bg-action px-3 py-1.5 text-sm font-semibold text-on-action [&:not(:disabled)]:hover:bg-action-hover disabled:cursor-not-allowed disabled:border-line disabled:bg-ink/[0.04] disabled:text-ink-faint touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 press";
+  "button-words inline-flex items-center justify-center gap-2 rounded-md border border-transparent shadow-(--button-primary-shadow) disabled:shadow-none [&:not(:disabled)]:active:shadow-none bg-action px-3 py-1.5 text-sm font-semibold text-on-action [&:not(:disabled)]:hover:bg-action-hover disabled:cursor-not-allowed disabled:border-line disabled:bg-ink/[0.04] disabled:text-ink-faint touch:min-h-11 touch:min-w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 press";
 
 /**
  * The primary button at HERO size — the one action a screen exists for.
@@ -131,7 +131,7 @@ export const SECONDARY_BUTTON_SM =
   "button-words inline-flex items-center justify-center gap-1.5 rounded-md border border-(--button-line) shadow-(--button-shadow) disabled:shadow-none [&:not(:disabled)]:active:shadow-none [&:not(:disabled)]:hover:border-(--button-line-hover) bg-surface px-3 py-1.5 min-h-(--button-sm-height) text-(length:--button-sm) leading-4 font-(--button-weight) text-ink [&:not(:disabled)]:hover:bg-ink/[0.05] disabled:cursor-not-allowed disabled:border-line disabled:bg-ink/[0.04] disabled:text-ink-faint dark:[&:not(:disabled)]:hover:bg-white/5 touch:min-h-11 touch:min-w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 press";
 // Both sizes label in ink: a muted label reads as disabled beside a primary button (D-771).
 export const SECONDARY_BUTTON =
-  "button-words inline-flex items-center justify-center gap-2 rounded-md border border-(--button-line) shadow-(--button-shadow) disabled:shadow-none [&:not(:disabled)]:active:shadow-none [&:not(:disabled)]:hover:border-(--button-line-hover) bg-surface px-3 py-1.5 text-sm font-(--button-weight) text-ink [&:not(:disabled)]:hover:bg-ink/[0.05] disabled:cursor-not-allowed disabled:border-line disabled:bg-ink/[0.04] disabled:text-ink-faint dark:[&:not(:disabled)]:hover:bg-white/5 touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 press";
+  "button-words inline-flex items-center justify-center gap-2 rounded-md border border-(--button-line) shadow-(--button-shadow) disabled:shadow-none [&:not(:disabled)]:active:shadow-none [&:not(:disabled)]:hover:border-(--button-line-hover) bg-surface px-3 py-1.5 text-sm font-(--button-weight) text-ink [&:not(:disabled)]:hover:bg-ink/[0.05] disabled:cursor-not-allowed disabled:border-line disabled:bg-ink/[0.04] disabled:text-ink-faint dark:[&:not(:disabled)]:hover:bg-white/5 touch:min-h-11 touch:min-w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 press";
 /**
  * The button that does something a person cannot undo.
  *
