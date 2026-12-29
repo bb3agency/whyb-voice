@@ -547,8 +547,7 @@ def compose(
     elif kind == "statement_ready":
         subject = heading = f"Your statement for {month_words(reason or 'last month')} is ready"
         lines = [
-            "It lists your calls, other charges and what you paid. You can print it or save it as "
-            "a PDF.",
+            "It lists your calls and other charges. You can print it or save it as a PDF.",
         ]
         look = "statement"
         cta, path = "Open the statement", "/billing?tab=statements"
