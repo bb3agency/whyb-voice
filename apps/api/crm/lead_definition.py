@@ -110,6 +110,14 @@ FIRST_GOAL_SQL: Final = (
     + f" WHERE {_REAL_MOVE}"
 )
 
+#: For a lead `l` at the goal stage: the business itself put their booking down (typed, on a list
+#: or in its own calendar) since they reached it, which is what moved them there or what answered
+#: it. Nobody waits for a follow-up then. A booking made on a call is news, and stays.
+BOOKED_BY_THE_BUSINESS_SQL: Final = (
+    "EXISTS (SELECT 1 FROM appointments ap WHERE ap.lead_id = l.id AND ap.source <> 'call' "
+    "AND ap.updated_at >= COALESCE(l.status_set_at, l.updated_at))"
+)
+
 BECAME_LEADS_SQL: Final = (
     "(SELECT l.id, l.agent_id, l.first_call_id, l.status, "
     "COALESCE(r.reached_at, l.status_set_at, l.created_at) AS became_lead_at "
@@ -125,6 +133,7 @@ BECAME_LEADS_SQL: Final = (
 
 __all__ = [
     "BECAME_LEADS_SQL",
+    "BOOKED_BY_THE_BUSINESS_SQL",
     "FIRST_GOAL_SQL",
     "GOAL_BAND",
     "GOAL_STAGE_NAME",

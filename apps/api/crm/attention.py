@@ -86,7 +86,11 @@ from apps.api.core.logging import get_logger
 from apps.api.crm import cut_short_people
 from apps.api.crm.cut_short import party_sql
 from apps.api.crm.cut_short_people import WAITING_OTHERS_SQL
-from apps.api.crm.lead_definition import BECAME_LEADS_SQL, REAL_CALL_SQL
+from apps.api.crm.lead_definition import (
+    BECAME_LEADS_SQL,
+    BOOKED_BY_THE_BUSINESS_SQL,
+    REAL_CALL_SQL,
+)
 from apps.api.crm.note_language import shown_note
 from apps.api.crm.schemas import AttentionKind
 from apps.api.crm.stage_labels import stage_labels
@@ -1292,7 +1296,7 @@ async def hot_leads(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) -> Att
     matters. Named by the outcome of the lead's latest call that reached the goal, the
     business's own words. The title is the captured name only, never the number, because
     the same item becomes a desktop notification that can show on a locked screen."""
-    # Through `BECAME_LEADS_SQL`, the set the dashboard's `hot_leads_open` counts: a lead whose
+    # Through `BECAME_LEADS_SQL`, as the dashboard's `hot_leads_open` counts: a lead whose
     # only moves into the band were the owner's own test calls is not someone to follow up.
     # Dated by when the lead reached the stage (`status_set_at`), not `updated_at`: every call
     # touches the lead row, so a test call to a number that reached the goal weeks ago brought
@@ -1304,6 +1308,7 @@ async def hot_leads(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) -> Att
                 "count(*) OVER () AS matching "
                 f"FROM leads l JOIN {BECAME_LEADS_SQL} AS bl ON bl.id = l.id "
                 "WHERE l.status = 'hot' AND l.deleted_at IS NULL "
+                f"  AND NOT {BOOKED_BY_THE_BUSINESS_SQL} "
                 "  AND COALESCE(l.status_set_at, l.updated_at) "
                 "    > now() - make_interval(days => :window) "
                 "ORDER BY reached_at DESC, l.id LIMIT :limit"
