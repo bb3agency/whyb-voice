@@ -267,6 +267,8 @@ class _KycReviewArgs(BaseModel):
     document_ref: str | None = Field(default=None, max_length=64)
     reason: str | None = Field(default=None, max_length=500)
     pan_checked: bool
+    #: Set by the plan, never by the model: the submission the card was about.
+    submitted_at: datetime | None = None
 
 
 async def _plan_kyc_review(
@@ -309,6 +311,9 @@ async def _plan_kyc_review(
             "document_ref": parsed.document_ref,
             "reason": reason,
             "pan_checked": parsed.pan_checked,
+            "submitted_at": None
+            if record.submitted_at is None
+            else record.submitted_at.isoformat(),
         },
     )
 
@@ -330,6 +335,7 @@ async def _execute_kyc_review(
         reason=parsed.reason,
         pan_checked=parsed.pan_checked,
         admin_id=actor.admin_user_id,
+        submitted_at=parsed.submitted_at,
     )
     return Executed(
         applied=True,

@@ -36477,6 +36477,8 @@ export interface components {
             pan_checked: boolean;
             /** Reason */
             reason?: string | null;
+            /** Submitted At */
+            submitted_at?: string | null;
         };
         /** KycReviewItem */
         KycReviewItem: {

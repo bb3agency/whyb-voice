@@ -1104,6 +1104,45 @@ async def test_approving_a_document_review_needs_the_pan_check_and_records_who_a
     assert summary.pan_matched_at_income_tax is True  # type: ignore[attr-defined]
 
 
+async def test_a_decision_on_papers_sent_again_since_is_refused(s3: FakeS3) -> None:
+    """One reviewer turns the client down and new papers arrive while another still has the
+    first ones open. FAILS IF that page's Approve approves the papers nobody looked at."""
+    org = await _tenant()
+    tenant_id = UUID(str(org["id"]))
+    await _manual_submission(org, s3)
+    operator = f"Bearer dev:admin:{await _admin_id()}"
+    url = f"/v1/admin/tenants/{tenant_id}/kyc"
+    async with _client() as http:
+
+        async def decide(decision: str, seen: str) -> httpx.Response:
+            return await http.post(
+                f"{url}/review",
+                headers=confirmed(
+                    {"Authorization": operator}, f"kyc_review:{tenant_id}:{decision}"
+                ),
+                json={
+                    "decision": decision,
+                    "reason": "The certificate is unreadable.",
+                    "pan_checked": True,
+                    "submitted_at": seen,
+                },
+            )
+
+        async def sent_at() -> str:
+            read = await http.get(url, headers={"Authorization": operator})
+            return str(read.json()["submitted_at"])
+
+        first = await sent_at()
+        assert (await decide("reject", first)).status_code == 200
+        await _manual_submission(org, s3)
+        late = await decide("approve", first)
+        assert late.status_code == 409, late.text
+        assert late.json()["type"].endswith("kyc_submission_changed")
+        async with tenant_session(tenant_id) as session:
+            assert (await read_kyc(session, tenant_id=tenant_id)).status == "submitted"
+        assert (await decide("approve", await sent_at())).json()["is_verified"] is True
+
+
 async def test_a_new_submission_clears_an_earlier_pan_check(s3: FakeS3) -> None:
     org = await _tenant()
     tenant_id = UUID(str(org["id"]))

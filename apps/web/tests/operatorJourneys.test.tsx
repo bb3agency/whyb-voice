@@ -214,7 +214,7 @@ describe("an identity review", () => {
   });
 
   it("offers the next client in the queue once this one is decided, not before", async () => {
-    renderAdminPage(
+    const { calls } = renderAdminPage(
       <KycReviewPanel tenantId={TENANT} tenantName="Sri Traders" access={{ allowed: true, refused: false, reason: null }} />,
       {
         [ADMIN_ME_PATH]: ME,
@@ -227,6 +227,9 @@ describe("an identity review", () => {
     expect(screen.queryByRole("link", { name: /^Next/ })).toBeNull();
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Approve" }));
     const next = await screen.findByRole("link", { name: "Next: Godavari Motors" });
+    // The papers on the screen are named, so the server can refuse a decision on ones sent since.
+    const sent = calls.find((call) => call.method === "POST" && call.path.endsWith("/kyc/review"));
+    expect(sent?.body).toContain(`"submitted_at":"${kyc.submitted_at}"`);
     expect(next.getAttribute("href")).toBe(`/admin/tenants/${NEXT}/kyc`);
     expect(screen.getByText("1 more to review.")).toBeTruthy();
   });

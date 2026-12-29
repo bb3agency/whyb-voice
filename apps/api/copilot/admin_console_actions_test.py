@@ -19,6 +19,7 @@ from tests.api_security_test import _make_tenant
 from apps.api.copilot import action_log, admin_actions, admin_tools, service, tools
 from apps.api.copilot.actions import WriteRefusedError
 from apps.api.core.context import Principal
+from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session, untenanted_session
 
 
@@ -127,6 +128,37 @@ async def test_confirming_a_kyc_decision_through_the_assistant_takes_the_step_up
     async with tenant_session(tenant_id) as session:
         status = (await session.execute(text("SELECT status FROM kyc_records"))).scalar()
     assert status == "submitted", "a refused step-up must change nothing"
+
+
+async def test_a_card_about_papers_sent_again_since_decides_nothing() -> None:
+    token = await _make_admin(role="operator")
+    tenant_id, _slug, _client_token = await _make_tenant()
+    await _submitted_kyc(tenant_id)
+    proposal = await admin_actions.plan_admin_action(
+        "admin_kyc_review",
+        json.dumps(
+            {
+                "decision": "reject",
+                "document_ref": None,
+                "reason": "The certificate is unreadable.",
+                "pan_checked": False,
+            }
+        ),
+        principal=_admin(token, "operator"),
+        viewing_tenant_id=tenant_id,
+    )
+    async with tenant_session(tenant_id) as session:
+        await session.execute(text("UPDATE kyc_records SET submitted_at = now()"))
+    async with untenanted_session() as session:
+        with pytest.raises(ProblemError) as late:
+            await admin_actions.confirm_admin(
+                session,
+                proposal.token,
+                principal=_admin(token, "operator"),
+                require_step_up=lambda _action: None,
+                ip=None,
+            )
+    assert late.value.code == "kyc_submission_changed"
 
 
 async def test_a_per_client_action_needs_a_clients_page_open() -> None:
@@ -512,7 +544,6 @@ async def test_a_change_the_clients_session_committed_keeps_its_token_spent(
 ) -> None:
     """The raise commits in the client's own session before the platform's action-log row
     is written; a failure there must not hand the same card a second run."""
-    from apps.api.core.errors import ProblemError
     from apps.api.tenancy.call_lines import read_call_lines
 
     token = await _make_admin(role="operator")
