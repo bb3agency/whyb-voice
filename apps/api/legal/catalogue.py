@@ -615,8 +615,16 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 notified_on=date(2026, 12, 28),
                 summary=_LIST_PHOTOS,
             ),
+            Revision(
+                "40",
+                False,
+                "D-1322: we do not let our providers train their AI on personal data. "
+                "Section 3.2 says who handles Google information and that it is deleted on "
+                "request. "
+                "NOT MATERIAL: a client is promised more, and nobody receives anything new.",
+            ),
         ),
-        effective_date="2026-12-28",
+        effective_date="2026-12-29",
     ),
     LegalDocumentSpec(
         slug="terms",
@@ -1204,8 +1212,14 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 notified_on=date(2026, 12, 27),
                 summary=_AS_WE_WORK_TODAY,
             ),
+            Revision(
+                "26",
+                False,
+                "D-1322: we do not let our providers train their AI on personal data. "
+                "NOT MATERIAL: a client is promised more, and nobody receives anything new.",
+            ),
         ),
-        effective_date="2026-12-27",
+        effective_date="2026-12-29",
     ),
     LegalDocumentSpec(
         slug="subprocessors",
@@ -1532,8 +1546,14 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 notified_on=date(2026, 12, 28),
                 summary=_LIST_PHOTOS,
             ),
+            Revision(
+                "33",
+                False,
+                "D-1322: we do not let our providers train their AI on personal data. "
+                "NOT MATERIAL: a client is promised more, and nobody receives anything new.",
+            ),
         ),
-        effective_date="2026-12-28",
+        effective_date="2026-12-29",
     ),
     LegalDocumentSpec(
         slug="refunds",

@@ -34,10 +34,9 @@ interface CategoryRow {
  * ## What moving to categories must NOT do
  *
  * Remove a fact. Every disclosure the named rows made is still here, reworded about the
- * category: that call audio and transcripts may leave India; that the extraction
- * provider's own terms permit training on what it receives unless consent is declined; its
- * retention figures; that the "no vendor trains on your data" promise is narrowed to our own
- * conduct;
+ * category: that call audio and transcripts may leave India; the extraction
+ * provider's retention figures; that providers do not train on personal data (D-1322,
+ * `privacy.ts` point 3);
  * the call recording and our 90-day copy; the language model's United States region;
  * and every NOT VERIFIED location. Where one category holds companies in different states,
  * the cell says which state each is in without naming it. A category that merges two
@@ -197,7 +196,7 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
       "processed outside India on this leg.",
     status:
       "Core. Section 3.4 sets out what its own terms permit it to do with what it " +
-      "receives, including model training.",
+      "receives.",
   },
   {
     key: "text-to-speech",
@@ -819,32 +818,25 @@ export const SUBPROCESSORS: LegalDocument = {
         },
         {
           id: "speech-vendor-terms",
-          heading: "3.4 What the speech company's own terms allow, including model training",
+          heading: "3.4 What the speech company does with what it receives",
           blocks: [
             {
               kind: "callout",
               tone: "warning",
-              title: "Your calls and their transcripts may be processed outside India, and the company's terms permit it to train on what it receives",
+              title: "Your calls and their transcripts may be processed outside India",
               text:
                 "We chose an Indian company for post-call extraction, to speak most voices of the " +
                 "cheaper quality and to hear callers when the phone carrier cannot. It heard " +
-                "every caller until 27 December 2026, and it is still an Indian company. Two " +
-                "things in its own published documents are not what an Indian company implies, " +
-                "and this page stated both wrongly until 27 August 2026. First, its privacy " +
-                "policy says personal data may be transferred to and processed in countries " +
+                "every caller until 27 December 2026, and it is still an Indian company. Its " +
+                "privacy policy says personal data may be transferred to and processed in countries " +
                 "outside India, and names United States cloud infrastructure and analytics " +
                 "providers, European Union model and security vendors, and other jurisdictions as " +
                 "necessary to provide the service; the safeguards it names are EU Standard " +
                 "Contractual Clauses, adequacy decisions and data-processing agreements. Its " +
                 "India-storage commitments cover voice biometric data in its content-studio " +
                 "product and payment data, not the ordinary API traffic our service generates. " +
-                "Second, its terms of service (version 2.0, effective 29 July 2026) permit it, at " +
-                "their paragraph 17.5, to use inputs, outputs and usage data to train its " +
-                "machine-learning models — in accordance with its privacy policy and applicable " +
-                "law, and where required subject to a consent that may be declined or withdrawn, " +
-                "with access to certain of its offerings possibly restricted if it is declined. " +
-                "That clause does not vary by plan: free credits, pay-as-you-go and paid accounts " +
-                "are treated alike.",
+                "We do not let our providers train their AI on your personal data or your " +
+                "callers'.",
             },
             {
               kind: "para",
@@ -862,22 +854,13 @@ export const SUBPROCESSORS: LegalDocument = {
               text:
                 "Since December 2026 this company receives much more than it did. It hears callers, live, when the phone carrier cannot, and reads the words of " +
                 "most agents on the cheaper voice quality, as well as reading every transcript " +
-                "after the call. Its " +
-                "terms permit it to train on what it receives, on every plan it sells, " +
-                "unless a signed order form says otherwise, and a live voice cannot be " +
-                "masked on its way to it.",
+                "after the call. A live voice cannot be masked on its way to it.",
             },
             {
               kind: "para",
               text:
-                "We have not signed an order form or enterprise agreement with that " +
-                "company. Paragraph 6.2 of its terms gives a signed order form precedence " +
-                "over the terms, which is the only route by which we could promise you " +
-                "something stronger than the paragraph above — so until we have one we " +
-                "will not write the stronger sentence. Clause 2 of the Data Processing " +
-                "Addendum states what we do and do not promise about training as a " +
-                "result, and if a no-training commitment from this company is a condition of " +
-                "your signing, tell us before you sign rather than after.",
+                "We have not signed an order form or enterprise agreement with that company. If " +
+                "one is a condition of your signing, tell us before you sign rather than after.",
             },
             {
               kind: "para",
@@ -936,8 +919,8 @@ export const SUBPROCESSORS: LegalDocument = {
                 "assistant reads in the account to answer — leads and contacts with " +
                 "their phone numbers and contact details, and calls with their full " +
                 "transcripts and summaries. Every read of a full transcript writes an " +
-                "audit entry. The one exception is the standby, the post-call " +
-                "extraction company, whose own terms permit training: it is sent only " +
+                "audit entry. The one exception is the standby, the post-call extraction " +
+                "company: it is sent only " +
                 "the conversation's text with phone numbers, email addresses and " +
                 "identity numbers replaced by markers, never a file and never anything " +
                 "the assistant read — a property of the code rather than an " +
@@ -998,18 +981,14 @@ export const SUBPROCESSORS: LegalDocument = {
             {
               kind: "callout",
               tone: "warning",
-              title: "It permits training on what it receives and sells its no-retention option only on a plan we cannot buy",
+              title: "It sells its no-retention option only on a plan we cannot buy",
               text:
                 "The dearer of the two voice qualities is spoken by a separate " +
                 "voice-synthesis company, and a client choosing it should read what that " +
                 "company's own published documents say before they do. Our program sends " +
                 "the agent's words for the dearer quality to that company, on our own " +
-                "account with it. The three things below are all quoted from its documents rather " +
-                "than inferred from them. Its privacy policy says it may use information it " +
-                "receives to generate output and to train and enhance the models behind " +
-                "its services, and offers an opt-out form whose effect is forward-only — " +
-                "it stops future use for training and does not reach anything used " +
-                "before the day it is submitted. Its zero-retention option, under which " +
+                "account with it. We do not let our providers train their AI on your personal data " +
+                "or your callers'. What follows is quoted from its documents. Its zero-retention option, under which " +
                 "submitted text and generated audio are not kept at all, is available " +
                 "only on its enterprise plan; on the plans we could buy, what it keeps is " +
                 "governed by its published data-processing agreement instead, and that " +
@@ -1046,10 +1025,8 @@ export const SUBPROCESSORS: LegalDocument = {
                 "so the material above bears on what your agent says, which can include personal " +
                 "data a caller gave, such as a name or the details of an order, where the agent " +
                 "says it back, and not on the call as a whole. An agent on the cheaper quality " +
-                "sends nothing to this company: its voice is made by the speech company, whose " +
-                "own terms permit it to train on what it receives, or by the phone carrier, whose " +
-                "terms allow the use section 3.4 describes, so that is not a refuge either — only " +
-                "a different recipient.",
+                "sends nothing to this company: its voice is made by the speech company or by " +
+                "the phone carrier.",
             },
           ],
         },

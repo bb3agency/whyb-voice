@@ -468,8 +468,16 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: true,
         contentHash: "sha256:fc6e6c7306f955d9ca04601b515978f537b90db660f5e530585d9586e25d883f",
       },
+      // D-1322: we do not let our providers train their AI on personal data.
+      // Section 3.2 says who handles Google information and that it is deleted on request.
+      // NOT MATERIAL: a client is promised more, and nobody receives anything new.
+      {
+        revision: "40",
+        material: false,
+        contentHash: "sha256:86e3363e5772ea2a851e06a4fcb27bd1cab82b184183b37a3f27a7d92e90d723",
+      },
     ],
-    effectiveDate: "2026-12-28",
+    effectiveDate: "2026-12-29",
   },
   terms: {
     title: "Terms of Service",
@@ -998,8 +1006,15 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: true,
         contentHash: "sha256:c8d97d4bf3ea34969849de0df20013593ec7b0dcc21ce9a89aaa28fda59c2e48",
       },
+      // D-1322: we do not let our providers train their AI on personal data.
+      // NOT MATERIAL: a client is promised more, and nobody receives anything new.
+      {
+        revision: "26",
+        material: false,
+        contentHash: "sha256:841f8e83402ae6113877dcec5db989f0e52b13b7287cb852130094465e22b7af",
+      },
     ],
-    effectiveDate: "2026-12-27",
+    effectiveDate: "2026-12-29",
   },
   subprocessors: {
     title: "Sub-processors",
@@ -1316,8 +1331,15 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: true,
         contentHash: "sha256:340c0dc2641b07ddf0fcc3eb84e67657ef215b1a4ddc1bf61e0144fff47e34b0",
       },
+      // D-1322: we do not let our providers train their AI on personal data.
+      // NOT MATERIAL: a client is promised more, and nobody receives anything new.
+      {
+        revision: "33",
+        material: false,
+        contentHash: "sha256:7f662ce9de6a23054ed3065e05a56a479a6fc3d781f03b0e109c20d2d826524e",
+      },
     ],
-    effectiveDate: "2026-12-28",
+    effectiveDate: "2026-12-29",
   },
   refunds: {
     title: "Refunds & Cancellation",

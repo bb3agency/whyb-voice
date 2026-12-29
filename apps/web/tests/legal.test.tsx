@@ -929,11 +929,9 @@ describe("what each document must contain", () => {
     // commitment at all, and a plausible one on this page is the expensive kind of wrong.
     expect(synthesis?.[3] ?? "").toMatch(/not verified/);
 
-    // The vendor's own published training and retention position, which is the reason the
-    // section exists — stated as the vendor's, never as our finding.
+    // Our promise about training (D-1322), and the vendor's own retention position.
     const prose = textOf(register).replace(/\s+/g, " ");
-    expect(prose).toMatch(/train and enhance the models behind its services/);
-    expect(prose).toMatch(/opt-out form whose effect is forward-only/);
+    expect(prose).toMatch(/We do not let our providers train their AI on your personal data/);
     expect(prose).toMatch(/available only on its enterprise plan/);
     expect(prose).toMatch(
       /designed for users in the United States only and are not intended for users located outside the United States/,
@@ -975,11 +973,9 @@ describe("what each document must contain", () => {
       ["privacy", privacy],
       ["dpa", dpa],
     ] as const) {
-      // Its published training position, as the VENDOR'S and never as our finding.
-      expect(
-        prose,
-        `/legal/${slug} omits the vendor's training position`,
-      ).toMatch(/train and enhance the models behind its services/);
+      expect(prose, `/legal/${slug} omits the training promise`).toMatch(
+        /We do not let our providers train their AI on your personal data/,
+      );
       expect(
         prose,
         `/legal/${slug} omits that the opt-out is not retrospective`,

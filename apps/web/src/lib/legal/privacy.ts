@@ -34,16 +34,11 @@ import type { LegalDocument } from "./types";
  *    "a resource in the wrong region is a residency change no code here can detect", which
  *    is why OPERATIONS §2 gate 20 has a person read the resource's Location field. §8 must
  *    describe the setting and the person, never a guarantee neither of them gives.
- * 3. **The training promise is NARROWED to what we can keep, not softened.** "We do not
- *    use client or caller data to train or fine-tune any model — ours or a vendor's" was
- *    a promise about other companies' conduct that one of them does not make. Sarvam ToS
- *    v2.0 (effective 29 July 2026) s.17.5 permits it to use inputs, outputs and usage data
- *    for training, subject to its privacy policy, applicable law and, where required, a
- *    consent that may be declined or withdrawn (declining may restrict access to some
- *    offerings); it does not vary by tier, and s.6.2 makes a signed order form the only
- *    instrument that displaces it — we have none. So OUR undertaking stands unqualified
- *    and the VENDOR position is stated rather than promised away, in §6 here, clause 2 of
- *    the DPA and §3.4 of the sub-processor register.
+ * 3. **The training promise covers our providers too (founder, 29 Dec 2026, D-1322).** It rests on
+ *    a switch in our accounts with the speech and the voice-synthesis company (off since that day),
+ *    the language model provider's paid terms, and the phone carrier's own word. The carrier's
+ *    published addendum still lets it use anonymised data, which section 6 says, so the promise is
+ *    about personal data. Turning one of those switches on again makes this page untrue.
  * 4. **§1 IDENTIFIES the Data Fiduciary and does not NARRATE it.** A privacy notice's
  *    first job is to say WHO the reader is dealing with and where to reach them, and §1
  *    does that with the three items the
@@ -369,8 +364,11 @@ export const PRIVACY_POLICY: LegalDocument = {
                     "people here read it only with your permission, for security, or where " +
                     "the law requires. WHYB Voice's use and transfer of information received " +
                     "from Google APIs adheres to the Google API Services User Data Policy, " +
-                    "including the Limited Use requirements. You can disconnect Google at " +
-                    "any time from Integrations, or remove WHYB Voice in your Google account " +
+                    "including the Limited Use requirements. The service providers that run your " +
+                    "calls process this information for us, only to run your calls and bookings, " +
+                    "and may not train AI on it. It is encrypted. We delete your Google " +
+                    "connection when you disconnect, and anything else when you ask us. You can " +
+                    "disconnect Google at any time from Integrations, or remove WHYB Voice in your Google account " +
                     "settings.",
                 },
                 {
@@ -615,9 +613,8 @@ export const PRIVACY_POLICY: LegalDocument = {
               title: "What we do not do with it",
               text:
                 "A client's caller data is used to run that client's service and for " +
-                "nothing else. We do not use it to train models — and section 6 says " +
-                "exactly what two of our vendors' own terms permit, because a promise " +
-                "wider than we can keep is worse than the true sentence. It is not " +
+                "nothing else. We do not use it to train models. We do not let our providers " +
+                "train their AI on your personal data or your callers'. It is not " +
                 "pooled across " +
                 "clients, it is not sold, and it is not used to market to callers. The " +
                 "database enforces the separation on every single query, not the " +
@@ -878,27 +875,14 @@ export const PRIVACY_POLICY: LegalDocument = {
           kind: "para",
           text:
             "We do not sell personal data and we do not share it for anyone else's " +
-            "marketing. On training we are going to be exact, because this sentence used " +
-            "to be wider than we could keep: we do not use client or caller data to " +
-            "train, fine-tune or evaluate any model. What a vendor may do with what we " +
-            "send it is that vendor's own term, and one of them says something we have " +
-            "to pass on rather than promise away. The provider that reads every " +
-            "transcript first after the call publishes terms of service " +
-            "(version 2.0, effective 29 July 2026) which permit it, at their paragraph " +
-            "17.5, to " +
-            "use inputs, outputs and usage data to train its machine-learning models, in " +
-            "accordance with its privacy policy and applicable law and, where required, " +
-            "subject to a consent that may be declined or withdrawn, with access to some " +
-            "of its offerings possibly restricted if it is declined. That clause is the " +
-            "same on every plan it sells, and only a signed order form under paragraph 6.2 " +
-            "of those terms could displace it. We have not signed one. Section 3.4 of " +
-            "the sub-processor page carries the detail, and clause 2 of the Data " +
+            "marketing. We do not use client or caller data to train, fine-tune or evaluate any " +
+            "model. We do not let our providers train their AI on your personal data or your " +
+            "callers'. Clause 2 of the Data " +
             "Processing Addendum is the operative text.",
         },
         {
-          // THE CALL'S SPEECH LEG AND THE VOICE-SYNTHESIS VENDOR. The speech company is the one
-          // whose training term the paragraph above quotes; the dearer quality's vendor is
-          // VENDOR-PUBLISHED, RELAYED (`docs/evidence/cartesia-tts-verification-2026-09-06.md`
+          // THE CALL'S SPEECH LEG AND THE VOICE-SYNTHESIS VENDOR. What the dearer quality's vendor
+          // publishes is VENDOR-PUBLISHED, RELAYED (`docs/evidence/cartesia-tts-verification-2026-09-06.md`
           // §A5). None is NAMED here: the names belong in the sub-processor register.
           kind: "para",
           text:
@@ -910,18 +894,12 @@ export const PRIVACY_POLICY: LegalDocument = {
             "makes from it, to develop and improve those features once it has been anonymised " +
             "and combined with others'. We have not established how long it keeps it. The " +
             "Indian company whose terms are quoted above hears you when the carrier cannot " +
-            "and speaks for the other agents on the cheaper quality, so the training " +
-            "permission in its terms can reach your live voice as well as the transcript. A " +
-            "live voice cannot be masked on its way to either. The model that answers you is " +
+            "and speaks for the other agents on the cheaper quality, and a live voice cannot be masked on its way to either. The model that answers you is " +
             "run on our paid account with a language-model provider, whose terms for paid " +
             "accounts say it does not use what is sent to improve its products. The dearer " +
             "quality is synthesised by a separate company, on our own account with it, to " +
             "which our program sends the agent's words. That company is not the one that " +
-            "reads your transcript. Its published privacy policy says it may use the " +
-            "information it receives to generate output and to train and enhance the models " +
-            "behind its services, with an opt-out form whose effect is forward-only — it " +
-            "stops future use for training and does not reach anything used before the day it " +
-            "is submitted; its no-retention option, under which submitted text and generated " +
+            "reads your transcript. Its no-retention option, under which submitted text and generated " +
             "audio are not kept at all, is sold only on its enterprise plan, and on the plans " +
             "we could buy what it keeps is governed by its published data-processing " +
             "agreement instead, and we have not established what those periods are.",
@@ -937,9 +915,7 @@ export const PRIVACY_POLICY: LegalDocument = {
             "dashboard. Since 11 October 2026 the company that synthesises the dearer quality " +
             "receives those words on every call answered or made by an agent a client has put " +
             "on that quality. An agent on the cheaper quality is spoken by the Indian company " +
-            "described above, whose terms permit training, or by the phone carrier, whose " +
-            "terms allow the use described above, so no choice of voice keeps synthesis with " +
-            "a company whose terms rule training out. Section 3.6 of the sub-processor page " +
+            "described above or by the phone carrier. Section 3.6 of the sub-processor page " +
             "describes that company and carries the rest, including what nobody has " +
             "established about it.",
         },

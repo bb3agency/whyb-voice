@@ -141,25 +141,9 @@ export const DPA: LegalDocument = {
             "We do not use your callers' personal data for our own purposes.",
             "We do not use it to train, fine-tune or evaluate any model. That is our " +
               "own undertaking and it is unqualified.",
-            "What a vendor may do with what we send it is a different promise, and we will " +
-              "not make one we cannot keep. Until 27 August 2026 this clause said our vendor " +
-              "arrangements were selected so that submitted content is not used to improve a " +
-              "vendor's products. For the vendor that reads the transcript first after every " +
-              "call, speaks most voices of the cheaper quality and hears callers when the phone " +
-              "carrier cannot, that is not what the vendor's terms say. The terms of service " +
-              "governing its APIs (version 2.0, effective 29 July 2026) permit it, at their " +
-              "paragraph 17.5, to use inputs, outputs and usage data to train its " +
-              "machine-learning models, in accordance with its privacy policy and applicable " +
-              "law and, where required, subject to a consent that may be declined or withdrawn " +
-              "— and it states that declining may restrict access to certain of its offerings. " +
-              "That clause applies to every plan it sells, and their paragraph 6.2 gives a " +
-              "signed order form precedence over it, which is the only route to a stronger " +
-              "commitment. We have not signed one, and we would rather tell you that than " +
-              "repeat a sentence we cannot stand behind. Section 3.4 of the sub-processor page " +
-              "carries the detail; if a no-training commitment from it is a condition of your " +
-              "signing, tell us before you sign.",
-            // The SECOND vendor with a published training permission, added 7 September
-            // 2026 with the second voice quality. Sourced from
+            "We do not let our providers train their AI on your personal data or your callers'. " +
+            "If you need a signed commitment from one of them, tell us before you sign.",
+            // The second voice quality's vendor. Sourced from
             // `docs/evidence/cartesia-tts-verification-2026-09-06.md` §A5 — evidence
             // class VENDOR-PUBLISHED, RELAYED, because that vendor's pages are
             // egress-blocked from our build environment and nobody here has opened them.
@@ -167,15 +151,10 @@ export const DPA: LegalDocument = {
             // (what it receives, and that it has since 11 October 2026) come from this
             // repository's own code and production usage. No company is named: a voice quality is a product choice, and the
             // sub-processor register is where a name belongs.
-            "The same is true on the voice-synthesis leg, which is not that vendor's. An " +
-              "agent speaks in one of two voice qualities: the cheaper is spoken by the same " +
-              "Indian company that reads the transcript, under the terms described above, or on " +
-              "some voices by the phone carrier, and the dearer by a separate company on our " +
-              "own account, to which our call program sends the agent's words. That company has " +
-              "a published privacy policy that says it may use the information it receives to " +
-              "generate output and to train and enhance the models behind its services, with an " +
-              "opt-out form whose effect is forward-only — it does not reach anything used " +
-              "before the day it is submitted. Its no-retention option is sold only on its " +
+            "An agent speaks in one of two voice qualities: the cheaper is spoken by the Indian " +
+              "company that reads the transcript, or on some voices by the phone carrier, and the " +
+              "dearer by a separate company on our own account, to which our call program sends the " +
+              "agent's words. Its no-retention option is sold only on its " +
               "enterprise plan; on the plans we could buy, retention is governed by its " +
               "published data-processing agreement instead, and we have not established what " +
               "those periods are. What reaches it is the words your agent speaks, as text — " +
@@ -183,10 +162,7 @@ export const DPA: LegalDocument = {
               "details of an order, where the agent says it back — and never the caller's " +
               "audio, the transcript, the recording or anything from your dashboard. Since 11 " +
               "October 2026 it receives those words for every agent you put on the dearer " +
-              "quality. An agent on the cheaper quality is spoken by the company whose terms " +
-              "permit training, or by the phone carrier, whose terms the next item describes, " +
-              "so no voice quality is spoken by a company whose terms rule training out. " +
-              "Section 3.6 of the sub-processor page describes the dearer quality's company and " +
+              "quality. Section 3.6 of the sub-processor page describes the dearer quality's company and " +
               "carries the rest.",
             "The phone carrier turns what callers say into text, and speaks some voices of " +
               "the cheaper quality, since 27 December 2026. Its published addendum for its " +
@@ -225,8 +201,7 @@ export const DPA: LegalDocument = {
               "entry. The provider that answers first does so on a paid service whose " +
               "published terms say it does not use prompts, files or responses to " +
               "improve its products. The standby that answers only when no other " +
-              "provider can — the post-call extraction company, whose terms permit " +
-              "training (above) — is sent only the conversation's text with phone " +
+              "provider can — the post-call extraction company — is sent only the conversation's text with phone " +
               "numbers, email addresses and identity numbers replaced by markers, and " +
               "never a file or anything the assistant read in your account.",
             "Files your users attach to the in-app assistant are your instruction too. We " +
@@ -356,8 +331,7 @@ export const DPA: LegalDocument = {
             "have switched them to it; we do not represent to you that one is in place with " +
             "any of them. The speech company that reads every transcript, speaks most voices " +
             "of the cheaper quality and hears callers when the carrier cannot acts on its " +
-            "published terms, under which it may train on what it receives (clause 2), and no " +
-            "order form displacing them is signed. The hosted voice platform calls ran on " +
+            "published terms, and no order form with it is signed. The hosted voice platform calls ran on " +
             "until December 2026 told us in writing that it would sign a data-processing " +
             "agreement under Indian data-protection law; until it is signed we do not " +
             "represent to you that one is in place with it, and what it has told us about " +
