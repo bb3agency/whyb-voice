@@ -63,16 +63,14 @@ export function InfoTip({
     </Popover>
   );
   if (!afterWords) return tip;
-  // A line can break before a button whatever character stands there, so the button's own width is
-  // held as padding on a word joiner, which cannot leave the word before it. The button lies in it.
-  // Padding BEFORE the joiner: after it, the line did not wrap for it and the page scrolled sideways.
+  // The word joiner keeps the button's line from breaking off after the last word, and `nowrap` keeps it
+  // from breaking before the button. By touch the button's 44px reach 10px past the 24px it takes
+  // (`look.css`); the padding holds that reach inside the line, or the page scrolls sideways.
   // Text set so large that a word fills the line leaves no room for that: there the button may go under.
   return (
-    <>
-      <span aria-hidden className={`pl-7 touch:pl-12 max-[18rem]:pl-0! ${className}`}>
-        {"\u2060"}
-      </span>
-      <span className={`-ml-7 touch:-ml-12 max-[18rem]:ml-0! ${className}`}>{tip}</span>
-    </>
+    <span className={`whitespace-nowrap touch:pr-2.5 max-[18rem]:whitespace-normal max-[18rem]:pr-0! ${className}`}>
+      <span aria-hidden>{"\u2060"}</span>
+      {tip}
+    </span>
   );
 }

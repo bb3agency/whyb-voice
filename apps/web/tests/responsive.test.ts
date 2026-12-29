@@ -257,12 +257,13 @@ describe("tap targets", () => {
     expect(words).toHaveLength(2);
   });
 
-  // Measured in Chromium at every width from 140 to 420px: padding after the joiner did not make the
-  // line wrap, so the mark stood up to 24px outside its box and the whole page scrolled sideways.
-  it("holds the room of an info mark before its joiner, so a full line wraps for it", () => {
+  // Measured in Chromium at every half pixel from 140 to 420px: without the padding the mark's reach
+  // stood outside its box and the page scrolled sideways; held as padding before the joiner instead, a
+  // short title beside its mark broke into two lines.
+  it("keeps an info mark on the line of the last word, with its reach inside the line", () => {
     const tip = read(join(SRC, "components/console/infoTip.tsx"));
-    expect(tip).toContain("`pl-7 touch:pl-12 max-[18rem]:pl-0! ${className}`");
-    expect(tip).not.toMatch(/\bpr-(?:7|12)\b/);
+    expect(tip).toContain("`whitespace-nowrap touch:pr-2.5 max-[18rem]:whitespace-normal max-[18rem]:pr-0! ${className}`");
+    expect(tip).not.toMatch(/-ml-(?:7|12)\b/);
   });
 
   it("forces a small size on a box somebody types into only for a mouse", () => {
