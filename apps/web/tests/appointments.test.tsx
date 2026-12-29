@@ -255,6 +255,20 @@ describe("one person", () => {
     );
   });
 
+  it("is not said to be called again for a change that leaves their time as it was", async () => {
+    const said = (time: string) => `GET ${ROOT}/next-call?starts_at=${encodeURIComponent(at(time))}`;
+    const plan = { at: at("17:00"), kind: "reminder", agent_name: "Asha", reason: null };
+    await show(dayOf([ravi]), { [`GET ${ROOT}/ap-1`]: detail(ravi), [said("16:30")]: plan, [said("18:30")]: plan });
+    await press("Ravi Kumar");
+    const drawer = await screen.findByRole("dialog", { name: "Ravi Kumar" });
+    await press("Change", drawer);
+    type("Name", "Ravi K");
+    await act(async () => {});
+    expect(screen.queryByText(/will remind them/)).toBeNull();
+    type("Time", "6:30 pm");
+    expect(await screen.findByText("Asha will remind them at 5:00 pm")).toBeTruthy();
+  });
+
   it("is cancelled only after a question that says what stops", async () => {
     const { calls } = await show(dayOf([ravi]), {
       [`GET ${ROOT}/ap-1`]: detail(ravi),

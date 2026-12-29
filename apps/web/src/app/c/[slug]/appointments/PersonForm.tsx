@@ -103,6 +103,10 @@ export function PersonForm({
     time: startsAt === null ? say("Give the time, like 4:30 pm.") : null,
   };
 
+  // Left at its time and number, nobody is asked again, whatever that time alone would plan.
+  const asksAgain =
+    !change || startsAt === null || Date.parse(startsAt) !== Date.parse(change.starts_at) || (!only && phone !== null && phone !== change.phone_e164);
+
   const submit = () => {
     setAsked(true);
     if (problems.phone || problems.time || startsAt === null) {
@@ -171,7 +175,7 @@ export function PersonForm({
       )}
       <WhenFields value={now.when} today={today} timeError={asked ? problems.time : null} onChange={(when) => set({ when })} />
       {only ? null : <WithField value={now.withWhom} onChange={(withWhom) => set({ withWhom })} />}
-      {only || phone !== null ? <CallAhead startsAt={startsAt} today={today} /> : null}
+      {asksAgain && (only || phone !== null) ? <CallAhead startsAt={startsAt} today={today} /> : null}
       <FormFoot problem={error ? <ProblemNotice error={error} /> : null} busy={pending}>
         <ActionButton
           type="submit"
