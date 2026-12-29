@@ -20,6 +20,7 @@ from apps.api.crm import attention
 from apps.api.crm.one_call import make_lead
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
+from apps.workers.appointments import appointment_tick
 from apps.workers.callbacks import dispatch_due_callbacks
 from sqlalchemy import text
 from tests.appointments_calendar_test import PERSON, _channel, _in_google, _move, _push
@@ -470,3 +471,17 @@ async def test_the_booking_hours_follow_the_opening_hours_they_were_copied_from(
             call=CallFacts(call_ref=f"c-{uuid4()}", caller_e164=RAVI, direction="inbound"),
         )
     assert done.status == "outside_hours"
+
+
+async def test_a_call_waiting_to_go_out_is_not_counted_as_made() -> None:
+    """FAILS IF: "No answer, called 4 times" of somebody rung three times, while the fourth waits
+    for the day they may be rung again."""
+    tenant_id, _, _ = await clinic()
+    row = await book(tenant_id, soon())
+    await due_now(tenant_id, row.id)
+    await appointment_tick({})
+    waiting = await held(tenant_id, row.id)
+    assert waiting.call_booked_at is not None and waiting.calls_made == 0
+    assert (await dispatch_due_callbacks(tenant_id, slots=5))["dialled"] == 1
+    await _ends(tenant_id, spoke=False)
+    assert (await held(tenant_id, row.id)).calls_made == 1

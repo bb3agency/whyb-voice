@@ -126,8 +126,7 @@ async def book_due(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> 
             await _booked(session, row, tenant_id=tenant_id, agent_id=resolved.agent_id, now=now)
         await session.execute(
             text(
-                "UPDATE appointments SET next_call_at = NULL, call_booked_at = :now, "
-                "calls_made = calls_made + 1 WHERE id = :id"
+                "UPDATE appointments SET next_call_at = NULL, call_booked_at = :now WHERE id = :id"
             ),
             {"id": appointment_id, "now": now},
         )
@@ -383,7 +382,7 @@ async def _called_off(
     """Stopped before it was dialled. By what changed here: planned again as the booking stands
     now. By the person, who may not be called or told us on a call of theirs not to ring back:
     they are not planned again, and `said_no` is why."""
-    await _read_back(session, row, calls=-1)
+    await _read_back(session, row, rang=False)
     if said_no is not None:
         await service.note(
             session, row.id, f"{ref.kind}_refused", service.SYSTEM, tenant_id=tenant_id
@@ -393,13 +392,15 @@ async def _called_off(
     await service.replan(session, await service.get(session, row.id), resolved, now=now)
 
 
-async def _read_back(session: AsyncSession, row: service.Row, *, calls: int = 0) -> None:
+async def _read_back(session: AsyncSession, row: service.Row, *, rang: bool) -> None:
+    """The call is over. Counted here and not when it is booked: one the gate holds for hours, or
+    turns away, is no call they had."""
     await session.execute(
         text(
             "UPDATE appointments SET call_booked_at = NULL, "
-            "calls_made = greatest(calls_made + :calls, 0) WHERE id = :id"
+            "calls_made = calls_made + CAST(:rang AS int) WHERE id = :id"
         ),
-        {"id": row.id, "calls": calls},
+        {"id": row.id, "rang": int(rang)},
     )
 
 
@@ -417,7 +418,7 @@ async def _record(
 ) -> None:
     by = service.Actor("agent", call_id=call_id)
     rang = ended not in ("unplaced", "refused")
-    await _read_back(session, row, calls=0 if rang else -1)
+    await _read_back(session, row, rang=rang)
     if ended == "answered":
         await session.execute(
             text("UPDATE appointments SET asked_at = :now WHERE id = :id"),
