@@ -31,6 +31,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta
 from apps.api.core.upload_route import UploadRoute
 from apps.api.crm.one_call import normalised_phone
+from apps.api.db.session import tenant_session
 from apps.api.ingest.service import PUBLISHED_AGENT
 from apps.api.reliability.engine_actions import sync_client_actions_now
 from apps.api.teach.routes import read_bounded_upload
@@ -506,13 +507,14 @@ def _columns(raw: str | None) -> dict[lists.Part, int | None] | None:
     summary="Read a list of bookings from a file or pasted text. Nothing is saved.",
 )
 async def read_list(
-    session: Session,
     principal: Writer,
     file: Annotated[UploadFile | None, File()] = None,
     pasted: Annotated[str | None, Form(max_length=200_000)] = None,
     day: Annotated[date | None, Form()] = None,
     columns: Annotated[str | None, Form(max_length=400)] = None,
 ) -> s.ListReadOut:
+    # No `Session`: a file is read for up to `LIST_WAIT_S + LIST_READ_S`, and a connection held
+    # through that by each person waiting leaves the rest of the API without one.
     table = await _table(file, pasted)
     if len(table.rows) > lists.MAX_BOOKINGS:
         raise ProblemError(
@@ -522,11 +524,13 @@ async def read_list(
             detail=f"One list can hold up to {lists.MAX_BOOKINGS} rows.",
             remediation="Split it and add each part.",
         )
+    async with tenant_session(_tenant(principal)) as session:
+        person = (await words_for(session, _tenant(principal))).person
     found = lists.read(
         table,
         now=datetime.now(UTC),
         day=day,
-        person=(await words_for(session, _tenant(principal))).person,
+        person=person,
         columns=_columns(columns),
     )
     return s.ListReadOut(
@@ -570,7 +574,11 @@ async def _table(file: UploadFile | None, pasted: str | None) -> Any:
             title="We can't read that kind of file",
             detail="Add an Excel, CSV, Word or PDF file, or paste the list.",
         )
-    data = await read_bounded_upload(file, LIST_MAX_BYTES)
+    data = await read_bounded_upload(
+        file,
+        LIST_MAX_BYTES,
+        remediation="Split the list and add each part, or copy the rows and paste them.",
+    )
     try:
         table, _, _ = await read_apart(
             "people_list", data, ending, seconds=LIST_READ_S, wait_s=LIST_WAIT_S

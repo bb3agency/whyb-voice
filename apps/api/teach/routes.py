@@ -411,9 +411,15 @@ def _teaching_out(found: teaching.Teaching) -> TeachingOut:
 _READ_CHUNK_BYTES = 1024 * 1024
 
 
-async def read_bounded_upload(file: UploadFile, limit: int) -> bytes:
+async def read_bounded_upload(
+    file: UploadFile,
+    limit: int,
+    *,
+    remediation: str = "Record a shorter voice note, or type it.",
+) -> bytes:
     """The upload, read a chunk at a time and refused one byte past `limit`. Also the spoken
-    brief's reader (`first_run/routes.py`)."""
+    brief's reader (`first_run/routes.py`). `remediation`: what to do about one too large, for
+    an upload that is not a voice note."""
     chunks: list[bytes] = []
     total = 0
     while chunk := await file.read(_READ_CHUNK_BYTES):
@@ -424,7 +430,7 @@ async def read_bounded_upload(file: UploadFile, limit: int) -> bytes:
                 code="teach_upload_too_large",
                 title="That is too large",
                 detail=f"Send something under {limit // (1024 * 1024)} MB.",
-                remediation="Record a shorter voice note, or type it.",
+                remediation=remediation,
                 status=413,
             )
         chunks.append(chunk)
