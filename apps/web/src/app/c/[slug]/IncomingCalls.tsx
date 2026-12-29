@@ -59,65 +59,73 @@ export function IncomingCalls({ slug, noCredit = false }: { slug: string; /** No
 
   return (
     <Panel as="section" aria-labelledby="incoming-calls" className="overflow-hidden p-0!">
-      <div data-place="sea" className="flex items-center gap-3 bg-(--place-tint) px-4 py-3.5 sm:px-5">
-        <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-[11px] bg-(--place) text-surface">
-          <PhoneIncoming className="size-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 id="incoming-calls" className="text-heading text-ink">
+      {/* Two lines on a wide screen, three on a phone: today stands beside the heading where there is
+          room, and under the numbers where there is not. */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 sm:px-5">
+        <div className="flex min-w-0 flex-1 items-center gap-3 max-sm:basis-full">
+          <span aria-hidden data-place="sea" className="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-(--place) text-surface">
+            <PhoneIncoming className="size-4" />
+          </span>
+          <h2 id="incoming-calls" className="min-w-0 text-heading text-ink">
             {say("Incoming calls")}
           </h2>
-          <p className="text-body text-ink-muted">{say("When people ring you")}</p>
+          <span className="max-sm:ml-auto">
+            {noCredit ? (
+              <StatusPill tone="stop">Stopped: no credit</StatusPill>
+            ) : (
+              <StatusPill tone={answering.length > 0 ? "ok" : "warn"}>{answering.length > 0 ? say("Answering") : say("Not answering")}</StatusPill>
+            )}
+          </span>
         </div>
-        {noCredit ? (
-          <StatusPill tone="stop">Stopped: no credit</StatusPill>
-        ) : (
-          <StatusPill tone={answering.length > 0 ? "ok" : "warn"}>{answering.length > 0 ? say("Answering") : say("Not answering")}</StatusPill>
-        )}
-      </div>
-
-      <div className="space-y-4 px-4 py-4 sm:px-5">
-        {noCredit ? (
-          <p className="text-body text-ink">
-            Callers hear that you cannot take the call now.{" "}
-            <Link href={href(`/c/${slug}/billing?tab=credits`)} className={INLINE_LINK}>
-              Add credit
-            </Link>{" "}
-            and your agent answers again at once.
-          </p>
-        ) : null}
-        <ul className="space-y-3">
-          {shown.map((number) => (
-            <NumberRow key={number.id} e164={number.e164} line={lineOf(number.e164)} answering={number.answering} noCredit={noCredit} href={inbound} />
-          ))}
-        </ul>
-        {own.map((line) => (
-          <p key={line.id} className="text-body text-ink-muted">
-            {sayWith("Calls to your own number {part} come here too.", { part: <span className="whitespace-nowrap text-ink">{formatPhone(line.e164)}</span> })}
-          </p>
-        ))}
-        {numbers.length > shown.length ? (
-          <Link href={inbound} className={TEXT_ACTION}>
-            {say("All {n} numbers", { n: formatCount(numbers.length) })}
-          </Link>
-        ) : null}
-
         {today.isError && !today.data ? (
-          <ProblemNotice what={say("Today's incoming calls did not load.")} error={today.error} onRetry={() => void today.refetch()} />
+          <div className="basis-full max-sm:order-last">
+            <ProblemNotice what={say("Today's incoming calls did not load.")} error={today.error} onRetry={() => void today.refetch()} />
+          </div>
         ) : (
-          <dl className="grid grid-cols-3 gap-2 sm:gap-3">
-            <Today place="garden" icon={PhoneCall} label={say("Answered today")} value={totals?.answered} />
-            <Today place="sunrise" icon={PhoneMissed} label={say("Missed today")} value={totals?.missed} />
-            <Today place="festival" icon={PhoneIncoming} label={say("To call back")} value={totals?.waiting} />
-          </dl>
+          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-body text-ink-muted max-sm:order-last max-sm:basis-full max-sm:pb-0.5">
+            <span>{say("Today")}</span>
+            <dl className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
+              <Today place="garden" icon={PhoneCall} label={say("Answered")} value={totals?.answered} />
+              <Today place="sunrise" icon={PhoneMissed} label={say("Missed")} value={totals?.missed} />
+              <Today place="festival" icon={PhoneIncoming} label={say("To call back")} value={totals?.waiting} />
+            </dl>
+          </div>
         )}
+
+        <div className="basis-full space-y-1">
+          {noCredit ? (
+            <p className="text-body text-ink">
+              Callers hear that you cannot take the call now.{" "}
+              <Link href={href(`/c/${slug}/billing?tab=credits`)} className={INLINE_LINK}>
+                Add credit
+              </Link>{" "}
+              and your agent answers again at once.
+            </p>
+          ) : null}
+          <ul>
+            {shown.map((number) => (
+              <NumberRow key={number.id} e164={number.e164} line={lineOf(number.e164)} answering={number.answering} noCredit={noCredit} href={inbound} />
+            ))}
+          </ul>
+          {own.map((line) => (
+            <p key={line.id} className="text-body text-ink-muted">
+              {sayWith("Calls to your own number {part} come here too.", { part: <span className="whitespace-nowrap text-ink">{formatPhone(line.e164)}</span> })}
+            </p>
+          ))}
+          {numbers.length > shown.length ? (
+            <Link href={inbound} className={TEXT_ACTION}>
+              {say("All {n} numbers", { n: formatCount(numbers.length) })}
+            </Link>
+          ) : null}
+        </div>
       </div>
 
       {offer.shown && ownLines.length === 0 ? (
-        <div className="border-t border-line px-4 py-4 sm:px-5">
-          <p className="text-body font-semibold text-ink">{say("Already have a business number?")}</p>
-          <p className="text-body text-ink-muted">{say("Keep it. Your agent can answer its calls too.")}</p>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line px-4 py-3 sm:px-5">
+          <p className="min-w-0 text-body text-ink-muted">
+            <span className="font-semibold text-ink">{say("Already have a business number?")}</span> {say("Keep it. Your agent can answer its calls too.")}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
             <Link href={href(`/c/${slug}/phone-number/existing-number`)} className={SECONDARY_BUTTON_SM}>
               {say("Connect my number")}
             </Link>
@@ -145,13 +153,11 @@ function NumberRow({
   href: string;
 }) {
   return (
-    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-      <span className="min-w-0">
-        <span className="block text-meta text-ink-muted">{say("People ring")}</span>
-        <span className="flex items-center gap-1 text-heading tabular-nums text-ink">
-          <span className="whitespace-nowrap">{formatPhone(e164)}</span>
-          <CopyButton value={e164} label={say("Copy the number")} />
-        </span>
+    <li className="flex flex-wrap items-center justify-between">
+      <span className="flex min-w-0 items-center text-heading tabular-nums text-ink sm:gap-1">
+        <span className="sr-only">{say("People ring")}</span>
+        <span className="whitespace-nowrap">{formatPhone(e164)}</span>
+        <CopyButton value={e164} label={say("Copy the number")} />
       </span>
       <Link
         href={href}
@@ -173,13 +179,14 @@ function NumberRow({
   );
 }
 
-/** One of today's three figures, on its own colour. A dash until the day has been read. */
+/** One of today's three figures, in its own colour. Unsaid until the day has been read. */
 function Today({ place, icon: Icon, label, value }: { place: Place; icon: LucideIcon; label: string; value: number | undefined }) {
   return (
-    <div data-place={place} className="flex min-w-0 flex-col rounded-card bg-(--place-tint) px-3 py-2.5">
-      <dt className="order-2 text-meta text-ink-muted">{label}</dt>
-      <dd className="flex items-center gap-1.5 text-title tabular-nums text-(--place)">
-        <Icon aria-hidden className="size-4 shrink-0" />
+    <div data-place={place} className="flex items-center gap-1.5 whitespace-nowrap">
+      <dt className="order-2">{label}</dt>
+      <dd className="flex items-center gap-1.5 font-semibold tabular-nums text-(--place)">
+        {/* No room for it on a phone, where the three stand on one line. */}
+        <Icon aria-hidden className="size-4 shrink-0 max-sm:hidden" />
         {value === undefined ? <span className="sr-only">{say("Loading")}</span> : formatCount(value)}
       </dd>
     </div>

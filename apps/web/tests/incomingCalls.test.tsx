@@ -32,7 +32,7 @@ describe("the box of incoming calls on the home page", () => {
     expect(await screen.findByText("Asha")).toBeTruthy();
     expect(await screen.findByText("14")).toBeTruthy();
     expect(container.textContent).toContain("Answering");
-    expect(container.textContent).toContain("Missed today");
+    expect(container.textContent).toMatch(/Today14Answered|TodayAnswered14/);
   });
 
   it("does not say it is answering when there is no credit to answer with", async () => {
@@ -76,6 +76,6 @@ describe("the box of incoming calls on the home page", () => {
     none.unmount();
     await renderClientPage(<IncomingCalls slug="acme" />, routes({ today: problem(503, { title: "Service unavailable" }) }));
     expect(await screen.findByText(/Today's incoming calls did not load/)).toBeTruthy();
-    expect(screen.queryByText("Missed today")).toBeNull();
+    expect(screen.queryByText("Missed")).toBeNull();
   });
 });
