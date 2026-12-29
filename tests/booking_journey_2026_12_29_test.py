@@ -214,7 +214,11 @@ async def test_a_day_or_time_we_cannot_read_is_asked_for_again_and_never_guessed
     booking's own day at 5."""
     tenant_id, agent_id, _ = await clinic()
     row = await book(tenant_id, soon())
-    for args in ({"day": "Friday", "time": "5 pm"}, {"day": "tomorrow", "time": "evening"}):
+    asked: tuple[dict[str, Any], ...] = (
+        {"day": "Friday", "time": "5 pm"},
+        {"day": "tomorrow", "time": "evening"},
+    )
+    for args in asked:
         told = await _says(tenant_id, agent_id, answer="new_time", **args)
         assert told.status == "unreadable_time" and "YYYY-MM-DD" in told.say
         assert (await held(tenant_id, row.id)).state == "booked"
