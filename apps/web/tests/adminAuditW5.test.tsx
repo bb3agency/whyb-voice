@@ -67,6 +67,7 @@ const MARGIN: Margin = {
   calls: 6,
   revenue_inr: "0.00",
   rental_revenue_inr: "0.00",
+  ai_help_revenue_inr: "0.00",
   cost_inr: "17.98",
   margin_inr: "-17.98",
   margin_pct: null,

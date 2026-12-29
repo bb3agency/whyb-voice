@@ -36,6 +36,7 @@ const SPEND: TenantSpend = {
   retainer_inr: null,
   revenue_inr: "0.00",
   rental_revenue_inr: "0.00",
+  ai_help_revenue_inr: "0.00",
   cost_inr: "0.00",
   margin_inr: "0.00",
   margin_pct: null,

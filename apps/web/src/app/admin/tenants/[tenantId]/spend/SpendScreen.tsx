@@ -223,7 +223,7 @@ function SpendScreen({ tenantId, month, onMonth }: MonthProps) {
 
 /** Did this client buy the month's extra AI help? What it paid is in the revenue. */
 function boughtAiHelp(data: TenantSpend): boolean {
-  return !isZeroMoney(data.ai_help_revenue_inr ?? "0.00");
+  return !isZeroMoney(data.ai_help_revenue_inr);
 }
 
 function Figures({ data }: { data: TenantSpend }) {
@@ -241,7 +241,7 @@ function Figures({ data }: { data: TenantSpend }) {
         <Metric
           label="Revenue"
           value={formatINRExact(data.revenue_inr)}
-          hint={boughtAiHelp(data) ? `Includes ${formatINRExact(data.ai_help_revenue_inr ?? "0.00")} of extra AI help` : undefined}
+          hint={boughtAiHelp(data) ? `Includes ${formatINRExact(data.ai_help_revenue_inr)} of extra AI help` : undefined}
         />
         <Metric
           label={trialCost ? "Our cost of paid calls" : "Our cost"}
