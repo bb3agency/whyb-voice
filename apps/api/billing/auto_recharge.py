@@ -1071,6 +1071,25 @@ async def _drop_abandoned_claims(tenant_id: UUID, *, now: datetime) -> None:
         log.warning("auto_recharge_claim_abandoned", extra={"tenant_id": str(tenant_id)})
 
 
+async def _not_needed(session: AsyncSession, tenant_id: UUID, row: Any) -> str | None:
+    """Why nobody is charged now, or None when this wallet is to be topped up."""
+    if await _account_state(session, tenant_id) != "running":
+        return "account_stopped"
+    if await _approver_left(session, row.authorised_by):
+        return "approver_left"
+    balance = (await get_balance(session, tenant_id=tenant_id)).amount_inr
+    threshold = Decimal(str(row.threshold_inr))
+    if balance >= threshold:
+        return "above_threshold"
+    if balance + await _on_its_way_back(session, tenant_id) >= threshold:
+        # Below the level only because a payment is being given back
+        # (`stop_rather_than_charge_again`).
+        return "refund_on_its_way"
+    if await dispute_hold_active(session, tenant_id=tenant_id):
+        return "disputed"
+    return None
+
+
 async def maybe_start_recharge(tenant_id: UUID) -> str:
     """Start one recharge if this wallet is below its threshold. Returns the outcome.
 
@@ -1095,20 +1114,8 @@ async def maybe_start_recharge(tenant_id: UUID) -> str:
         row = await _settings_row(session, tenant_id, lock=True)
         if row is None or not row.enabled or row.token_id is None:
             return "off"
-        if await _account_state(session, tenant_id) != "running":
-            return "account_stopped"
-        if await _approver_left(session, row.authorised_by):
-            return "approver_left"
-        balance = (await get_balance(session, tenant_id=tenant_id)).amount_inr
-        threshold = Decimal(str(row.threshold_inr))
-        if balance >= threshold:
-            return "above_threshold"
-        if balance + await _on_its_way_back(session, tenant_id) >= threshold:
-            # Below the level only because a payment is being given back
-            # (`stop_rather_than_charge_again`).
-            return "refund_on_its_way"
-        if await dispute_hold_active(session, tenant_id=tenant_id):
-            return "disputed"
+        if (reason := await _not_needed(session, tenant_id, row)) is not None:
+            return reason
         amount = Decimal(str(row.amount_inr))
         if await _month_spent(session, tenant_id, at=now) + amount > Decimal(
             str(row.monthly_cap_inr)
@@ -1159,6 +1166,11 @@ async def maybe_start_recharge(tenant_id: UUID) -> str:
             ):
                 await _forget_claim(session, claim_id)
                 return "settings_changed"
+            if (reason := await _not_needed(session, tenant_id, asked)) is not None:
+                # Most often a top-up they made themselves meanwhile.
+                await _forget_claim(session, claim_id)
+                return reason
+            balance = (await get_balance(session, tenant_id=tenant_id)).amount_inr
             await record_route(
                 session,
                 tenant_id=tenant_id,

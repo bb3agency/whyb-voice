@@ -21,6 +21,7 @@ from psycopg import errors as pg_errors
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
+from tests.after_the_first_payment_test import _paid
 from tests.auto_recharge_flow_test import _configured, _mandate, _member, _notices, _tenant
 from tests.two_at_once import beside
 
@@ -53,6 +54,29 @@ async def test_nobody_is_charged_after_changing_their_mind(
 
     monkeypatch.setattr(auto_recharge, "razorpay_api", Api)
     assert await auto_recharge.maybe_start_recharge(tenant_id) == "settings_changed"
+    async with tenant_session(tenant_id) as session:
+        assert await session.scalar(text("SELECT count(*) FROM auto_recharge_charges")) == 0
+    assert await _notices(tenant_id, "recharge_started") == 0
+
+
+async def test_a_top_up_made_while_the_order_is_opened_is_enough(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The owner pays by hand in the seconds the order takes. Their credit is no longer low, and
+    they were charged a second time all the same."""
+    tenant_id = await _tenant()
+    await _mandate(tenant_id, enabled=True, payer=await _member(tenant_id))
+
+    class Api:
+        async def create_charge_order(self, **_: Any) -> str:
+            await _paid(tenant_id, "5000")
+            return f"order_{uuid.uuid4().hex[:14]}"
+
+        async def create_recurring_payment(self, **_: Any) -> str:
+            raise AssertionError("the bank is not asked")
+
+    monkeypatch.setattr(auto_recharge, "razorpay_api", Api)
+    assert await auto_recharge.maybe_start_recharge(tenant_id) == "above_threshold"
     async with tenant_session(tenant_id) as session:
         assert await session.scalar(text("SELECT count(*) FROM auto_recharge_charges")) == 0
     assert await _notices(tenant_id, "recharge_started") == 0
