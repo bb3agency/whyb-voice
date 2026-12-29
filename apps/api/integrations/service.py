@@ -136,8 +136,8 @@ EVENT_TYPES: tuple[str, ...] = (
 #: spreadsheet"). The web's twin is `EVENT_LABELS` in `apps/web/src/lib/api/integrations.ts`;
 #: `tests/owner_messages_guard_test.py` keeps this one covering `EVENT_TYPES`.
 EVENT_WORDS: Final[dict[str, str]] = {
-    "lead.created": "A new lead",
-    "lead.updated": "A lead's changed details",
+    "lead.created": "A new person",
+    "lead.updated": "A person's changed details",
     "call.completed": "A finished call",
     "call.updated": "A call's changed outcome",
     "call.recording_ready": "A call recording",
@@ -1206,9 +1206,9 @@ def assert_leadsquared_events(events: Sequence[str]) -> None:
             kind="validation",
             code="leadsquared_event_unsupported",
             title="LeadSquared cannot take that event",
-            detail="A LeadSquared destination takes leads and call results only: "
+            detail="A LeadSquared destination takes people and call results only: "
             + ", ".join(unsupported),
-            remediation="Choose new leads, lead changes or call results.",
+            remediation="Choose new people, changed details or call results.",
         )
 
 

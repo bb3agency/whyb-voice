@@ -22,6 +22,7 @@ import { DIRECTIONS, FOLLOW_UP, OUTCOMES } from "@/lib/callFilters";
 import { describeViewDays, endsToday } from "@/lib/viewDays";
 import { daysBetween } from "@/components/arc/ist-dates";
 import { say } from "@/lib/words/say";
+import { useOwnWords } from "@/lib/api/ownWords";
 
 import { FacetPanel } from "./FacetPanel";
 
@@ -98,7 +99,7 @@ export function MoreFilters({
               cannot match, because leads are owned by the client's own team. */}
           {impersonating && (
             <p className="text-meta text-ink-muted">
-              {"Operator view: no leads are yours."}
+              {"Operator view: nobody here is yours."}
             </p>
           )}
         </div>
@@ -159,7 +160,7 @@ function staleNotice(view: SavedView): string | null {
 export function describeLeadView(filters: SavedViewFilters): string | null {
   const parts: string[] = [];
   const created = describeViewDays(filters.created);
-  if (created) parts.push(say("leads that came in {when}", { when: created }));
+  if (created) parts.push(say("who came in {when}", { when: created }));
   const lastCall = describeViewDays(filters.last_call);
   if (lastCall) parts.push(say("last called {when}", { when: lastCall }));
   const outcome = OUTCOMES.find((o) => o.value === filters.last_outcome);
@@ -233,6 +234,7 @@ function CallFilters({
   onCaptured,
   capturedFields,
 }: LeadCallFilters) {
+  const own = useOwnWords();
   const today = istDateStamp();
   return (
     <div className="space-y-3">
@@ -243,7 +245,7 @@ function CallFilters({
           onChange={onCreated}
           max={today}
           placeholder={say("Any time")}
-          clearLabel={say("Show leads from any time")}
+          clearLabel={say("Show {people} from any time", { people: own.people })}
           className="min-w-0"
         />
         <DateRangePicker
@@ -252,7 +254,7 @@ function CallFilters({
           onChange={onLastCall}
           max={today}
           placeholder={say("Any time")}
-          clearLabel={say("Show leads called at any time")}
+          clearLabel={say("Show {people} called at any time", { people: own.people })}
           className="min-w-0"
         />
         <Choice

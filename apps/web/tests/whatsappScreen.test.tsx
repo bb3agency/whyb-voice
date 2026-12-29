@@ -341,7 +341,7 @@ describe("a connected number", () => {
     const drawer = await screen.findByRole("dialog", { name: "Messages we sent" });
     expect((await within(drawer).findByRole("link", { name: "Ravi" })).getAttribute("href")).toContain("/c/acme/leads/");
     expect(within(drawer).getByText("Number ending 7890")).toBeTruthy();
-    expect(within(drawer).getByText(/Payment link. To a lead./)).toBeTruthy();
+    expect(within(drawer).getByText(/Payment link. To one person./)).toBeTruthy();
     expect(within(drawer).getByText("Not delivered")).toBeTruthy();
   });
 

@@ -86,7 +86,7 @@ TRIAL_REFUSALS: Final[dict[TrialLocked, tuple[str, str]]] = {
         rule="trial_live_outbound_unavailable",
         reason=(
             "During your free trial, calls go out only as test calls from your dashboard. "
-            "Calling your leads opens once you add credit and verify your business."
+            "Calling people opens once you add credit and verify your business."
         ),
     ),
 }

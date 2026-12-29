@@ -301,7 +301,7 @@ describe("the needs-attention queue", () => {
       [NOTIFICATIONS_PATH]: EMPTY_NOTIFICATIONS,
     });
 
-    await screen.findByText(/You need access to leads/);
+    await screen.findByText(/You need access to this list/);
     expect(
       screen.queryByRole("alert"),
       "a permission is not a fault",

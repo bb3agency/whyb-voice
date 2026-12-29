@@ -29,6 +29,7 @@ import {
   useSaveLeadCalling,
 } from "@/lib/api/leadCalling";
 import { useClientRealm } from "@/lib/api/session";
+import { useOwnWords } from "@/lib/api/ownWords";
 
 import { FoldGroup, FoldSection, NOT_LOADED, openFold } from "../campaigns/FoldSection";
 import { AfterNotices, answered } from "../_ui/afterNotices";
@@ -68,6 +69,7 @@ function sourcesWords(items: LeadSource[]): string {
  * No `<h1>`: the shell prints "Sources and hours".
  */
 export function LeadSourcesScreen() {
+  const own = useOwnWords();
   const { session, href } = useClientRealm();
   const sources = useLeadSources(session);
   const activity = useIngestActivity(session);
@@ -80,7 +82,7 @@ export function LeadSourcesScreen() {
   const write = useWriteAccess(
     session,
     "org:manage",
-    "change how leads are called or set up a lead source",
+    "change how people are called or add a source",
   );
   const plan = useLeadCalling(session);
   const savePlan = useSaveLeadCalling(session);
@@ -103,9 +105,9 @@ export function LeadSourcesScreen() {
   // A refusal is toasted: the notice's place is far above the switch that was pressed.
   const setActiveFeedback = useActionFeedback(setActive, {
     errorTitle: "Could not switch this source",
-    successToast: (_out, vars) => (vars.active ? "Lead source switched on" : "Lead source switched off"),
+    successToast: (_out, vars) => (vars.active ? "Source switched on" : "Source switched off"),
     successDescription: (_out, vars) =>
-      vars.active ? "New leads from it are taken in again." : "New leads from it are turned away for now.",
+      vars.active ? "New people from it are taken in again." : "New people from it are turned away for now.",
     undo: (_out, vars) => setActive.mutate({ webhookId: vars.webhookId, active: !vars.active }),
   });
   const testFeedback = useActionFeedback(test, { errorDisplay: "inline" });
@@ -120,8 +122,8 @@ export function LeadSourcesScreen() {
   });
   const dropFeedback = useActionFeedback(drop, {
     errorDisplay: "inline",
-    successToast: "Not calling this lead",
-    successDescription: "It is off the waiting list and stays in Leads.",
+    successToast: "Not calling them",
+    successDescription: `They are off the waiting list and stay in ${own.People}.`,
   });
 
   const heldError = latestFailure(release, drop);
@@ -228,7 +230,7 @@ export function LeadSourcesScreen() {
         }
       />
       {/* What needs a decision stands open; everything else is a row that says what it holds. */}
-      <AfterNotices ready={panelsShown} label="Loading your lead sources">
+      <AfterNotices ready={panelsShown} label="Loading your sources">
         {/* A list with nobody in it draws nothing, and leaves no gap over the first row. */}
         <FoldGroup rows className="[&>:empty+*]:mt-0!">
           {write.reason ? <p className="text-meta text-ink-muted">{write.reason}</p> : null}
@@ -256,7 +258,7 @@ export function LeadSourcesScreen() {
 
           <FoldSection
             id={SOURCES_ID}
-            title="Where leads come from"
+            title={`Where ${own.people} come from`}
             tone="materials"
             icon={GitMerge}
             value={sources.data ? sourcesWords(items) : sources.error ? NOT_LOADED() : undefined}

@@ -1,18 +1,13 @@
-"""What one business calls the people on its calls, for owner-facing text a server writes.
+"""What one business calls a person who showed interest, for owner-facing text a server writes.
 
 The lead ladder (`new … hot … won`, D-21) is the same for every business, but its sales
 words are not: "a hot lead" is right for a shop and wrong for a free app that calls its
 registered users to help them (Rytu Khata, 5 Nov 2026). Emails, summaries and screens
-therefore say "lead" only for a business judged to sell, and otherwise name the caller as the
-business does (`GeneratedCopy.caller_noun`: user, farmer, member…), or "caller" until its
-copy names one.
+therefore say "lead" only for a business that calls its people leads (`tenancy/own_words`),
+and otherwise name the person as the business does ("interested patient"), or "caller" until
+its own word is known.
 
-UNKNOWN IS NEUTRAL (audit of 5 Nov 2026, G1-1): until the copy run has judged the business,
-`sells` is None and the words are the neutral ones ("interested caller"), true of every
-business. Only `sells is True` brings the sales words, and not for an account whose agents
-are all support agents (`agents.purpose`, founder 21 Nov 2026).
-
-The web twin is `callersWord` / `leadWords` in `apps/web/src/lib/businessCapabilities.ts`.
+The web twin is `leadWords` in `apps/web/src/lib/ownWords.ts`.
 """
 
 from __future__ import annotations
@@ -24,7 +19,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.tenancy.business_copy import SALES_NOUN, Capabilities, copy_for
+from apps.api.tenancy.business_copy import SALES_NOUN
 
 #: The noun for a business whose copy names none: neutral, true of every call.
 DEFAULT_CALLER: Final = "caller"
@@ -46,8 +41,10 @@ class CallerWords:
 
     #: Whether the business sells anything; None until judged.
     sells: bool | None = None
-    #: What the business calls its callers ("customer", "user"), or None when not written.
+    #: What the business calls its callers ("customer", "user"), or None when not known.
     caller_noun: str | None = None
+    #: The same for many, where the business has a word of its own for it.
+    caller_nouns: str | None = None
     #: Every working agent of the account is a support agent (`agents.purpose`): its callers
     #: are helped, not sold to, whatever the business sells elsewhere.
     all_support: bool = False
@@ -63,7 +60,7 @@ class CallerWords:
 
     @property
     def callers(self) -> str:
-        return plural(self.caller)
+        return self.caller_nouns or plural(self.caller)
 
     @property
     def lead(self) -> str:
@@ -107,15 +104,15 @@ async def all_support(session: AsyncSession, tenant_id: UUID) -> bool:
 
 
 async def caller_words_for(session: AsyncSession, tenant_id: UUID) -> CallerWords:
-    copy = await copy_for(session, tenant_id)
-    if copy is None:
+    # Imported here: the words are read through this module's own for an earlier copy.
+    from apps.api.tenancy.own_words import OwnWords, words_for
+
+    own = await words_for(session, tenant_id)
+    if own.person == SALES_NOUN:
+        return CallerWords(sells=True)
+    if own.person == OwnWords().person:
         return CallerWords()
-    caps = copy.capabilities or Capabilities.unknown()
-    return CallerWords(
-        sells=caps.sells.applies,
-        caller_noun=copy.caller_noun,
-        all_support=await all_support(session, tenant_id),
-    )
+    return CallerWords(caller_noun=own.person, caller_nouns=own.people)
 
 
 __all__ = ["DEFAULT_CALLER", "CallerWords", "all_support", "caller_words_for", "plural"]

@@ -10,7 +10,7 @@ import { JobNotes } from "@/app/c/[slug]/campaigns/CampaignNotes";
 import { AddToProfile } from "@/app/c/[slug]/knowledge/ProfileKnowledge";
 import { BusinessProfileScreen } from "@/app/c/[slug]/settings/business/BusinessProfileScreen";
 import { TeamList } from "@/app/c/[slug]/settings/alerts/TeamList";
-import { LeadDetailsScreen } from "@/app/c/[slug]/settings/lead-details/LeadDetailsScreen";
+import { YourWordsScreen } from "@/app/c/[slug]/settings/your-words/YourWordsScreen";
 import { QuestionsToAnswer } from "@/components/improvement/QuestionsToAnswer";
 import type { ActionSetup, ActionTool, ActionsSettings } from "@/lib/api/actions";
 import { useClientSession } from "@/lib/api/session";
@@ -20,8 +20,7 @@ import { TOPIC_FAMILIES } from "@/lib/live/topics";
 import { NEUTRAL_WORDING, profileDigests } from "./businessProfileFixture";
 import { noneReady, notShared, unusedSetup } from "./fixtures/actions";
 import { OWNER_ME } from "./fixtures/sharedReads";
-import { noReply, problem, renderClientPage, type Routes } from "./harness";
-import { openRows } from "./listTools";
+import { PLATFORM_LEAD_STAGES, noReply, problem, renderClientPage, type Routes } from "./harness";
 
 /**
  * Client screens audit, 20 Dec 2026. TanStack keeps `data` when a background read fails, so a
@@ -226,32 +225,13 @@ describe("settings that keep their forms through a failed read", () => {
     expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("desk@example.in");
   });
 
-  it("keeps a stage name being typed on Lead details", async () => {
-    const table: Record<string, unknown> = {
-      "/v1/me": OWNER,
-      "/v1/lead-fields": {
-        business_type: "custom",
-        business_type_label: "Something else",
-        core_fields: [],
-        core_default_labels: {},
-        need_key: "need",
-        standard_fields: [],
-        has_standard_set: false,
-        starting_fields: [],
-        draft: null,
-        can_draft: false,
-        jobs: [],
-      },
-    };
+  it("keeps a stage name being typed on Your words", async () => {
+    const table: Record<string, unknown> = { "/v1/me": OWNER, "/v1/lead-stages": PLATFORM_LEAD_STAGES };
     const client = oneClient();
-    await renderClientPage(<LeadDetailsScreen />, table as Routes, "acme", client);
-    await screen.findByRole("heading", { name: "Always captured" });
-    await openRows();
-    fireEvent.click(await screen.findByRole("button", { name: "Rename stages" }));
-    const box = (await screen.findAllByRole("textbox"))[0]!;
-    fireEvent.change(box, { target: { value: "Came to the shop" } });
-    table["/v1/lead-stages"] = DOWN;
-    await failLater(client, table, "/v1/lead-fields");
+    await renderClientPage(<YourWordsScreen />, table as Routes, "acme", client);
+    fireEvent.click(await screen.findByRole("button", { name: "Change: Shows interest" }));
+    fireEvent.change(screen.getByLabelText("Name of this stage"), { target: { value: "Came to the shop" } });
+    await failLater(client, table, "/v1/lead-stages");
     expect(screen.getByDisplayValue("Came to the shop")).toBeTruthy();
   });
 });

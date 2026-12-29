@@ -357,7 +357,7 @@ describe("what a click actually sends", () => {
     // Removing somebody does not unassign their work, so a screen that said nothing
     // would leave four leads quietly belonging to a person who can no longer sign in.
     await waitFor(() =>
-      expect(container.textContent).toContain("4 leads are still assigned"),
+      expect(container.textContent).toContain("4 leads still assigned"),
     );
     // Their address was on "Tell my team": the owner is told it hears of no more callers.
     expect(container.textContent).toContain("Alerts about callers no longer go to them.");
@@ -427,7 +427,7 @@ describe("what a click actually sends", () => {
       within(await screen.findByRole("dialog")).getByRole("button", { name: "Remove their access" }),
     );
     fireEvent.click(await screen.findByRole("button", { name: "Give their leads to me" }));
-    expect(await screen.findByText(/9 leads are still assigned/)).toBeTruthy();
+    expect(await screen.findByText(/9 leads still assigned/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Give their leads to me" }));
     await screen.findByText(/9 leads now with you/);
@@ -469,7 +469,7 @@ describe("what a click actually sends", () => {
     fireEvent.click(
       within(await screen.findByRole("dialog")).getByRole("button", { name: "Remove their access" }),
     );
-    await waitFor(() => expect(container.textContent).toContain("2 leads are still assigned"));
+    await waitFor(() => expect(container.textContent).toContain("2 leads still assigned"));
     expect(container.textContent).not.toContain("now with you");
     expect(screen.getByRole("button", { name: "Give their leads to me" })).toBeTruthy();
   });

@@ -60,7 +60,7 @@ BillingReader = Annotated[Principal, Depends(requires("billing:read", realm="any
 TIER_INCLUDES: Final[dict[VoiceTier, tuple[str, ...]]] = {
     "clear": (
         "Clear, natural voices for every call",
-        "Everything your agent does: answering, capturing leads, call-backs",
+        "Everything your agent does: answering, noting who called, call-backs",
         "The lowest price per minute",
     ),
     "studio": (

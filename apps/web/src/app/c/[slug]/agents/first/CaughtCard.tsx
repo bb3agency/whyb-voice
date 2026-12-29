@@ -10,7 +10,7 @@ import { lookup } from "@/lib/lookup";
 /** Where a detail came from when the caller did not say it (only a name is ever filled). */
 const SOURCE_WORDS: Record<string, string> = {
   list: "From your list",
-  lead: "From your leads",
+  lead: "From an earlier call",
 };
 
 /**

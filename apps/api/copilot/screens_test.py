@@ -157,7 +157,7 @@ def test_the_parser_still_finds_the_nav() -> None:
         "Knowledge",
         "Inbound",
         "Calls",
-        "Leads",
+        "People",
         "Performance",
         "Billing",
         "Settings",

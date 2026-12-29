@@ -105,7 +105,7 @@ async def _lead_is_open(session: AsyncSession, lead_id: UUID) -> None:
         )
     ).first()
     if found is None:
-        raise ProblemError.not_found("Lead")
+        raise ProblemError.not_found("Person")
 
 
 async def add_note(

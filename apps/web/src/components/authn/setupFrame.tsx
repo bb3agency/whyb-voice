@@ -25,7 +25,7 @@ export const NAME_QUESTION = {
 export const KIND_QUESTION = {
   label: "Kind of business",
   empty: "Choose one",
-  help: "Shapes your agent's questions and lead columns.",
+  help: "Shapes your agent's questions and what it notes.",
 };
 export const MORE_QUESTIONS = "Billing email or partner code";
 export const PROMISES_TITLE = "Before we set it up";

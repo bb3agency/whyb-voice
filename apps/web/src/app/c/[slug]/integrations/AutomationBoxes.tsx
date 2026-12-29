@@ -4,6 +4,7 @@ import { ActionButton } from "@/components/arc/feedback";
 import { StatusPill } from "@/components/console/statusPill";
 import { SECONDARY_BUTTON_SM } from "@/components/ui";
 import type { Endpoint } from "@/lib/api/integrations";
+import { useOwnWords } from "@/lib/api/ownWords";
 
 import { AUTOMATIONS, connectedTo, type AutomationKind } from "./automations";
 import { SEND_RESULTS } from "./anchors";
@@ -23,6 +24,7 @@ export function AutomationBoxes({
   disabled: boolean;
   onConnect: (kind: AutomationKind) => void;
 }) {
+  const own = useOwnWords();
   return AUTOMATIONS.map((app) => {
     const mine = connectedTo(app, endpoints);
     const paused = mine.length > 0 && mine.every((e) => e.paused_at);
@@ -33,7 +35,7 @@ export function AutomationBoxes({
         name={app.name}
         about={
           <>
-            <p>Sends your leads and call results on to any app you use.</p>
+            <p>Sends your {own.people} and call results on to any app you use.</p>
             {app.note ? <p>{app.note}</p> : null}
           </>
         }

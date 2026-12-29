@@ -144,7 +144,7 @@ async def require_copilot_fair_use(session: AsyncSession, *, tenant_id: UUID) ->
             title="AI help is paused",
             detail=(
                 "AI help is paused across WHYB Voice while we check unusually high usage. "
-                "Your calls, campaigns and leads are unaffected."
+                "Your calls and campaigns are unaffected."
             ),
             remediation="Try again later, or ask us for an update.",
         )
@@ -161,7 +161,7 @@ async def require_copilot_fair_use(session: AsyncSession, *, tenant_id: UUID) ->
                 "free, and the limit resets at midnight."
             ),
             remediation=(
-                "Your calls, campaigns and leads keep working as normal. You can still do "
+                "Your calls and campaigns keep working as normal. You can still do "
                 f"everything yourself from the screens, and {ASSISTANT_NAME} is back tomorrow."
             ),
         )

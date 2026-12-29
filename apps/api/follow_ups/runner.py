@@ -52,6 +52,7 @@ from apps.api.follow_ups import definition as d
 from apps.api.follow_ups.models import MISSED, MISSED_CALL_STARTER
 from apps.api.ingest import lead_policy
 from apps.api.reliability.service import enqueue_outbox_once
+from apps.api.tenancy.own_words import words_for
 
 log = get_logger(__name__)
 
@@ -239,18 +240,21 @@ async def ensure_call_new_leads(session: AsyncSession, *, tenant_id: UUID) -> bo
     True when this call made it. An account that turned it off keeps it off."""
     import json
 
+    from apps.api.follow_ups.starters import call_new_name
+
     follow_up_id = uuid7()
     made = (
         await session.execute(
             text(
                 "INSERT INTO follow_ups (id, tenant_id, name, status, trigger, settings, starter) "
-                "VALUES (:id, :tid, 'Call new leads', 'draft', CAST(:trigger AS jsonb), "
+                "VALUES (:id, :tid, :name, 'draft', CAST(:trigger AS jsonb), "
                 "CAST(:settings AS jsonb), 'call_new_leads') "
                 "ON CONFLICT (tenant_id) WHERE starter = 'call_new_leads' DO NOTHING RETURNING id"
             ),
             {
                 "id": follow_up_id,
                 "tid": tenant_id,
+                "name": call_new_name((await words_for(session, tenant_id)).people),
                 "trigger": json.dumps(d.dump_trigger(d.NewLeadTrigger(kind="new_lead"))),
                 "settings": json.dumps(d.dump_settings(d.Settings())),
             },

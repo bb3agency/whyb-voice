@@ -17,7 +17,7 @@
   ],
   "answer": "Improve shows what to fix and what works, across all your campaigns and lines. Open Performance, then Improve.",
   "steps": [
-    "[[People waiting on you]]: leads who reached the goal, and call-backs you promised.",
+    "[[People waiting on you]]: {people} who reached the goal, and call-backs you promised.",
     "[[Your week]]: a short summary, written every Monday about the week before.",
     "[[Number health]]: whether people pick up your number less often than before.",
     "[[Open questions]]: what callers asked and no agent could answer. Answer once for all of them.",

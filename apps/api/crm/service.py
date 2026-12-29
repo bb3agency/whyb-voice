@@ -1999,7 +1999,7 @@ async def get_lead(session: AsyncSession, lead_id: UUID) -> LeadOut:
         )
     ).first()
     if row is None:
-        raise ProblemError.not_found("Lead")
+        raise ProblemError.not_found("Person")
     return _lead_out(row)
 
 
@@ -2038,7 +2038,7 @@ async def lead_phone(session: AsyncSession, lead_id: UUID) -> tuple[str, str | N
         )
     ).first()
     if row is None:
-        raise ProblemError.not_found("Lead")
+        raise ProblemError.not_found("Person")
     return str(row[0]), row[1]
 
 
@@ -2126,10 +2126,10 @@ async def assert_assignable(session: AsyncSession, user_id: UUID) -> None:
     if row is None:
         raise ProblemError.business_rule(
             "lead_assignee_not_a_member",
-            "That person is not on this account's team, so this lead cannot be assigned to them.",
+            "That person is not on this account's team, so this person cannot be given to them.",
             remediation=(
                 "Pick someone from the team list, or invite them to the account first "
-                "and assign the lead once they have accepted."
+                "and choose them once they have accepted."
             ),
         )
 
@@ -2330,7 +2330,7 @@ async def set_lead_assignee(
             )
         ).first()
         if exists is None:
-            raise ProblemError.not_found("Lead")
+            raise ProblemError.not_found("Person")
         return False
     # UNASSIGNMENT IS AN EVENT TOO, and the `NULL` is the point: an owner who leaves is
     # exactly the case somebody asks the timeline about later, so it is recorded rather
@@ -2393,7 +2393,7 @@ async def set_lead_name(session: AsyncSession, lead_id: UUID, *, name: str) -> l
     ).all()
     this = next((row for row in leads if row[0] == lead_id), None)
     if this is None:
-        raise ProblemError.not_found("Lead")
+        raise ProblemError.not_found("Person")
     if this[1] == given:
         return []
     alike = [row[0] for row in leads if row[1] == this[1]]
@@ -2700,7 +2700,7 @@ async def apply_bulk_leads(
         BulkFailure(
             lead_id=lead_id,
             rule="not_found",
-            reason="This lead is no longer on this account, so it was left alone.",
+            reason="This person is no longer on this account, so nothing was changed.",
         )
         for lead_id in targets.missing
     ]
@@ -2931,11 +2931,8 @@ async def export_leads_csv(
     if len(rows) > most:
         raise ProblemError.business_rule(
             "lead_export_too_large",
-            f"This export is over the {display_count(most)}-lead limit for a single file.",
-            remediation=(
-                "Filter by status, search, or pick one agent on the Leads screen, then "
-                "export again."
-            ),
+            f"This export is over the limit of {display_count(most)} people in one file.",
+            remediation=("Filter by status, search, or pick one agent, then export again."),
         )
     # The ROW COUNT is reported alongside the bytes rather than recovered from them.
     # `crm.routes.export_leads` recorded `csv_body.count("\n") - 1` in the audit row,
@@ -3286,7 +3283,7 @@ def _project_event(
     if event_type == "assignment":
         owner = _timeline_uuid(payload, "assigned_to")
         if owner is None:
-            return ("Owner removed", "This lead is unassigned.", None)
+            return ("Owner removed", "Nobody looks after them now.", None)
         name = member_names.get(owner)
         return (
             f"Assigned to {name}" if name else "Assigned",
@@ -3415,7 +3412,7 @@ async def lead_timeline(
         )
     ).first()
     if exists is None:
-        raise ProblemError.not_found("Lead")
+        raise ProblemError.not_found("Person")
 
     rows = (
         await session.execute(
@@ -3917,7 +3914,7 @@ async def plan_callback(session: AsyncSession, call_id: UUID) -> CallbackPlan:
     if lead_id is None or phone is None:
         raise ProblemError.business_rule(
             "callback_no_lead",
-            "This call is not linked to a lead, so there is no one to call back.",
+            "Nobody was saved from this call, so there is no one to call back.",
         )
     if status not in CALLBACK_STATUSES:
         raise ProblemError.business_rule(
@@ -3956,7 +3953,7 @@ async def plan_callback(session: AsyncSession, call_id: UUID) -> CallbackPlan:
         raise ProblemError.business_rule(
             "callback_too_old",
             f"This call was {age_days} days ago; a call-back now would read as a cold call.",
-            remediation="Call the lead directly from the Leads table instead.",
+            remediation="Call them from their page instead.",
         )
 
     if cut and await _spoken_to_since(session, call_id):

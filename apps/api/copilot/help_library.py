@@ -5,7 +5,7 @@ Files and not a table: an article states what the screens of THIS release say, s
 and reviewed with them, and `help_library_test.py` can hold every button name, link and figure to
 the source in the same commit.
 
-Two marks inside an article's text:
+Three marks inside an article's text:
 
 * `[[Send invite]]` is a word the screen shows: a button, a tab, a screen or a field. It is read
   out in quotes, and the test looks for it in the files the article cites.
@@ -13,6 +13,8 @@ Two marks inside an article's text:
   live settings when the article is read; `{minutes:...}` gives one held in seconds as minutes.
   A line whose setting is empty is left out. A figure fixed in code may be typed, with the file
   that fixes it beside it in `fixed`.
+* `{people}`, `{person}` and `{a person}` are what this account calls its people (D-1334), with a
+  capital where the mark has one: `[[{People}]]` is the menu's entry for them.
 
 `sources` names the files each article was checked against. It is for us and is never shown.
 """
@@ -33,10 +35,12 @@ from apps.api.billing.display import display_decimal
 from apps.api.copilot.screens import CLIENT_SCREENS, Screen, where_is
 from apps.api.core.rbac import Permission
 from apps.api.core.settings import get_settings
+from apps.api.tenancy.own_words import OwnWords, capitalised, in_use, with_article
 
 LIBRARY_DIR: Final = Path(__file__).parent / "help_library"
 
 NAME: Final = re.compile(r"\[\[([^\[\]]+)\]\]")
+PERSON: Final = re.compile(r"\{([Aa] )?([Pp])(erson|eople)\}")
 FIGURE: Final = re.compile(r"\{(setting|minutes):([a-z_]+)\}")
 
 
@@ -98,6 +102,20 @@ def by_id() -> dict[str, Article]:
     return {article.id: article for article in articles()}
 
 
+def worded(line: str, words: OwnWords | None = None) -> str:
+    """The line with the account's own word for its people in it; `words` when they are not
+    those of the run being answered."""
+    own = words or in_use()
+
+    def fill(mark: re.Match[str]) -> str:
+        article, letter, rest = mark.groups()
+        word = own.person if rest == "erson" else own.people
+        said = with_article(word) if article else word
+        return capitalised(said) if article == "A " or letter == "P" else said
+
+    return PERSON.sub(fill, line)
+
+
 def _figure(kind: str, setting: str) -> str | None:
     value = getattr(get_settings(), setting)
     if value is None:
@@ -114,7 +132,7 @@ def _said(line: str) -> str | None:
         return None
     for mark, figure in figures.items():
         line = line.replace(mark, figure or "")
-    return NAME.sub(r'"\1"', line)
+    return NAME.sub(r'"\1"', worded(line))
 
 
 def said(lines: Iterable[str]) -> list[str]:
@@ -124,7 +142,7 @@ def said(lines: Iterable[str]) -> list[str]:
 def passage(article: Article, *, who: str | None = None, brief: bool = False) -> str:
     """The article as Pip reads it. `who` says who may do it, when this person may not; `brief`
     leaves the notes out, for an article that came second."""
-    parts = [f"## {article.title}", *said((article.answer,))]
+    parts = [f"## {worded(article.title)}", *said((article.answer,))]
     if needs := said(article.needs):
         parts.append("Needed first: " + " ".join(needs))
     steps = said(article.steps)

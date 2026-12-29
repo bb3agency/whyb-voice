@@ -415,7 +415,7 @@ describe("the CSV refusal is on the screen, not only in a tooltip", () => {
     const button = await pageMenuItem(/Export CSV/);
     expect(isOff(button)).toBe(true);
     expect(container.textContent).toContain(
-      "Only an account owner can export leads.",
+      "Only an account owner can export this list.",
     );
   });
 
@@ -430,7 +430,7 @@ describe("the CSV refusal is on the screen, not only in a tooltip", () => {
 
     await pageMenuItem(/Export CSV/);
     expect(container.textContent).not.toContain(
-      "Only an account owner can export leads.",
+      "Only an account owner can export this list.",
     );
     expect(container.textContent).toContain(
       "could not check whether you can export",
@@ -445,7 +445,7 @@ describe("the CSV refusal is on the screen, not only in a tooltip", () => {
       "A question cannot be exported",
     );
     expect(container.textContent).not.toContain(
-      "Only an account owner can export leads.",
+      "Only an account owner can export this list.",
     );
   });
 });
@@ -596,8 +596,8 @@ describe("the derivation is exhaustive over the lens, not over the filters we re
     // A question refuses the export even for an owner who holds the permission.
     expect(exportRefusal("3BHK", true, null)).toContain("cannot be exported");
     expect(
-      exportRefusal("", false, "Only an account owner can export leads."),
-    ).toBe("Only an account owner can export leads.");
+      exportRefusal("", false, "Only an account owner can export this list."),
+    ).toBe("Only an account owner can export this list.");
     // Not yet answered, and available: neither is a refusal.
     expect(exportRefusal("", false, null)).toBeNull();
     expect(exportRefusal("", true, null)).toBeNull();

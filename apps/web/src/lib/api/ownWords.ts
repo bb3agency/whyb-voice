@@ -14,7 +14,7 @@ import {
 } from "@tanstack/react-query";
 import { useMemo, useSyncExternalStore } from "react";
 
-import { OWN_WORD_KEYS, ownWordsOf, type OwnWords } from "@/lib/ownWords";
+import { OWN_WORD_KEYS, ownWordsOf, type OwnWordKey, type OwnWords } from "@/lib/ownWords";
 
 import { apiRequest, type Session } from "./client";
 import { useClientSession } from "./session";
@@ -50,14 +50,19 @@ function keep(slug: string, read: OwnWordsRead): void {
   }
 }
 
-function parsed(raw: string): Partial<OwnWordsRead> | undefined {
+type Kept = Pick<OwnWordsRead, OwnWordKey | "owner_set">;
+
+/** What a browser kept may be from an older release, or anything at all. */
+function isKept(value: unknown): value is Kept {
+  if (typeof value !== "object" || value === null) return false;
+  const held = new Map<string, unknown>(Object.entries(value));
+  return OWN_WORD_KEYS.every((key) => typeof held.get(key) === "string") && Array.isArray(held.get("owner_set"));
+}
+
+function parsed(raw: string): Kept | undefined {
   try {
     const value: unknown = raw ? JSON.parse(raw) : null;
-    if (typeof value !== "object" || value === null) return undefined;
-    const read = value as Partial<OwnWordsRead>;
-    return OWN_WORD_KEYS.every((key) => typeof read[key] === "string") && Array.isArray(read.owner_set)
-      ? read
-      : undefined;
+    return isKept(value) ? value : undefined;
   } catch {
     return undefined;
   }

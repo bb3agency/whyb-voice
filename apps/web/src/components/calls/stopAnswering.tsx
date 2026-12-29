@@ -61,7 +61,7 @@ export function useStopAnswering(
         onCancel={() => setAsking(false)}
         onConfirm={() => stop.mutate(phone, { onSuccess: () => setAsking(false) })}
       >
-        Their calls get a busy line on all your numbers. You pay nothing, and there is no lead and no missed call. You can
+        Their calls get a busy line on all your numbers. You pay nothing, and nobody is saved and there is no missed call. You can
         still call them: your do-not-call list is separate. To answer them again, come back here or open Phone numbers.
       </ConfirmDialog>
     ) : null,

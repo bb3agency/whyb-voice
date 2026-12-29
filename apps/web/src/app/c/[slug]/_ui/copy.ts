@@ -33,8 +33,7 @@ export const HOME = {
   get seeAll() { return say("See all"); },
   get groupNow() { return say("Needs you now"); },
   get groupBetter() { return say("Make your agents better"); },
-  // `one`/`many` are the business's own caller noun (`callersWord`); "hot lead" is a sales
-  // word a business that sells nothing does not have (founder, 5 Nov 2026).
+  // `one`/`many` are the business's own word for a person (`useOwnWords`).
   /** `reached` is `goalReachedWords`: "reached a goal", or "at App installed" once named. */
   goalReached: (n: number, one: string, many: string, reached = say("reached a goal")) => `${plural(n, one, many)} ${reached}`,
   /** Beside the stage's own chip, so it does not name the stage again. */
@@ -89,7 +88,6 @@ export const HOME = {
   } as Partial<Record<string, string>>,
   get quietCalls() { return say("No calls this week"); },
   quietLastWeek: (n: number, shown = String(n)) => sayCount(n, "{shown} call last week", "{shown} calls last week", { shown }),
-  quietLeads: (n: number, shown = String(n)) => sayCount(n, "{shown} new lead", "{shown} new leads", { shown }),
   get quietNoAgent() { return say("No agent yet"); },
   get readinessTitle() { return say("How well it is set up"); },
   readinessScore: (score: number) => `${score}%`,
@@ -167,7 +165,7 @@ export const ATTENTION = {
   get emptyHint() { return say("New things to do show up here."); },
   get nextSteps() { return say("See your next steps"); },
   more: (shown: string, total: string) => say("Showing newest {shown} of {total}", { shown, total }),
-  get refused() { return say("You need access to leads. Ask your owner."); },
+  get refused() { return say("You need access to this list. Ask your owner."); },
 } as const;
 
 export const GO_LIVE = {
@@ -240,7 +238,7 @@ export const FIRST = {
   hoursLater: "Different hours some days? Change later.",
   viewOnly: "Only the owner can do this step.",
   resultHint: (length: string | null) => `${length ? `${length} call. ` : ""}Here is what it heard.`,
-  leadForm: "Connect your lead form",
+  leadForm: "Connect your website form or ads",
   untilLive: "Until you go live, it only makes test calls to you.",
   trialMinutes: (n: number) => `${n} free ${plural(n, "minute", "minutes")}`,
   trialDays: (n: number) => `${n} ${plural(n, "day", "days")} left`,

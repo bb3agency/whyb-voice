@@ -266,7 +266,7 @@ describe("the event catalogue", () => {
       },
     });
     const dialog = await choose("webhook");
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: /A new lead arrives/ }));
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Somebody new is saved/ }));
     fireEvent.click(
       within(dialog).getByRole("checkbox", { name: /A call recording is ready/ }),
     );

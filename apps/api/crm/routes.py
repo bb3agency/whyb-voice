@@ -28,6 +28,7 @@ from apps.api.analytics.service import MAX_RANGE_DAYS, resolve_window
 from apps.api.billing import service as billing
 from apps.api.billing.rates import PREPAID_TIERS
 from apps.api.compliance.audit import write_audit
+from apps.api.copilot.screens import PEOPLE
 from apps.api.core.auth import assert_view_as_may, client_request_ip, requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import db
@@ -121,6 +122,7 @@ from apps.api.crm.schemas import (
     UsagePanelOut,
 )
 from apps.api.reliability.service import require_idempotency_key
+from apps.api.tenancy.own_words import capitalised, words_here
 
 router = APIRouter(prefix="/v1", tags=["crm"])
 
@@ -777,13 +779,13 @@ def _search_moved_to_post() -> ProblemError:
     return ProblemError(
         kind="validation",
         code="search_must_be_posted",
-        title="Please search from the Leads screen",
+        title="Please search from the list itself",
         detail=(
             "The search box matches phone numbers, so the search cannot be put in the web "
             "address — a web address is saved to logs and browser history, and a phone number "
             "must not be."
         ),
-        remediation="Run the search from the Leads screen, which sends it safely.",
+        remediation="Run the search on the list, which sends it safely.",
     )
 
 
@@ -812,12 +814,12 @@ def _ask_cannot_be_exported() -> ProblemError:
         code="ask_cannot_be_exported",
         title="Search results can't be exported yet",
         detail=(
-            "A question like 'leads who asked about a 3BHK' ranks the best matches rather "
-            "than selecting a complete set, so a CSV of it would look like every matching "
-            "lead when it is not."
+            "A question like 'who asked about a 3BHK' ranks the best matches rather "
+            "than selecting a complete set, so a CSV of it would look like everybody who "
+            "matches when it is not."
         ),
         remediation=(
-            "Clear the question and export by the filters instead, or open the leads you want "
+            "Clear the question and export by the filters instead, or open the people you want "
             "from the list."
         ),
     )
@@ -1389,7 +1391,7 @@ async def bulk_leads(
         # rows, which is the failure the researched confirmation rule is about.
         raise ProblemError.conflict(
             "lead_bulk_set_moved",
-            f"This now matches {total} leads rather than the {payload.expected_count} "
+            f"This now matches {total} people rather than the {payload.expected_count} "
             "you confirmed, so nothing was changed.",
             remediation="Check the table and run the action again.",
         )
@@ -1855,7 +1857,10 @@ async def find(
         if may_read_calls
         else []
     )
-    screens = find_module.find_screens(payload.q, role=principal.role, limit=payload.limit)
+    people_word = capitalised((await words_here(session)).people)
+    screens = find_module.find_screens(
+        payload.q, role=principal.role, limit=payload.limit, people=people_word
+    )
     return FindOut(
         people=[
             FindPersonOut(
@@ -1877,7 +1882,12 @@ async def find(
             )
             for c in calls
         ],
-        screens=[FindScreenOut(route=sc.route, name=sc.name, group=sc.group) for sc in screens],
+        screens=[
+            FindScreenOut(
+                route=sc.route, name=sc.name, group=people_word if sc.group == PEOPLE else sc.group
+            )
+            for sc in screens
+        ],
         calls_shown=may_read_calls,
     )
 

@@ -383,7 +383,7 @@ describe("deleting an agent from the roster", () => {
     const panel = await chooseDelete("Weekend line");
     // The sentence that makes the word "delete" honest, and it is the DETAIL screen's
     // sentence — `MOVE_COPY`, imported, not a second wording that could drift from it.
-    expect(panel.textContent).toContain("Its calls, recordings and leads are kept.");
+    expect(panel.textContent).toContain("Its calls, recordings and everyone it spoke to are kept.");
     expect(calls.some((call) => call.method === "POST")).toBe(false);
 
     await act(async () => {

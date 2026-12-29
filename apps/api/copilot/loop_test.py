@@ -1789,7 +1789,7 @@ async def test_one_answer_opens_at_most_one_screen(
     _scripted(
         monkeypatch,
         [
-            _tool_turn(("open_screen", '{"screen": "Leads"}')),
+            _tool_turn(("open_screen", '{"screen": "People"}')),
             _tool_turn(("open_screen", '{"screen": "Campaigns"}')),
             _turn(content="I've opened Leads."),
         ],
@@ -1797,7 +1797,7 @@ async def test_one_answer_opens_at_most_one_screen(
     events = await _drain_with_tools()
 
     moved = [event.navigate for event in events if event.navigate is not None]
-    assert [frame.screen for frame in moved] == ["Leads"]
+    assert [frame.screen for frame in moved] == ["People"]
     refused = [event.step for event in events if event.step and event.step.status == "refused"]
     assert [step.detail for step in refused] == [service.NAVIGATION_CAP_PLAIN]
 
@@ -1861,7 +1861,7 @@ async def test_a_turn_that_fills_a_field_and_opens_a_screen_does_neither(
                         }
                     ),
                 ),
-                ("open_screen", '{"screen": "Leads"}'),
+                ("open_screen", '{"screen": "People"}'),
             ),
             _turn(content="I've set the opening time."),
         ],
@@ -1885,7 +1885,7 @@ async def test_the_admin_realm_opens_only_its_own_screens(
     _fake_tools(monkeypatch, {})
     sent = _scripted(
         monkeypatch,
-        [_tool_turn(("open_screen", '{"screen": "Leads"}')), _turn(content="I cannot do that.")],
+        [_tool_turn(("open_screen", '{"screen": "People"}')), _turn(content="I cannot do that.")],
     )
     events = [
         event

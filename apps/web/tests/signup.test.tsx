@@ -627,9 +627,9 @@ describe("what a kind of business brings", () => {
     await mount();
     const kind = screen.getByLabelText("Kind of business");
     const said = () => document.getElementById(kind.getAttribute("aria-describedby") ?? "")?.textContent;
-    expect(said()).toBe("Shapes your agent's questions and lead columns.");
+    expect(said()).toBe("Shapes your agent's questions and what it notes.");
     fireEvent.change(kind, { target: { value: "clinic" } });
-    expect(said()).toMatch(/^Your leads will show: \S/);
+    expect(said()).toMatch(/^For each person you will see: \S/);
   });
 });
 

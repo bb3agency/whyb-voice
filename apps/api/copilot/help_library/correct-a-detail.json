@@ -3,11 +3,11 @@
   "title": "Correct what was noted, or add a note",
   "kind": "how",
   "questions": [
-    "How do I fix a wrong name on a lead?",
+    "How do I fix a wrong name on {a person}?",
     "The agent wrote the wrong detail",
     "How do I add a note for my team?",
     "Can I edit what a customer said?",
-    "How do I write a comment on a lead?"
+    "How do I write a comment on {a person}?"
   ],
   "also": [
     "name is spelled wrong",
@@ -15,9 +15,9 @@
     "write a remark",
     "details saved wrongly after the call"
   ],
-  "answer": "Open the lead. You can correct the name and any detail, and write a note for your team.",
+  "answer": "Open their page. You can correct the name and any detail, and write a note for your team.",
   "steps": [
-    "Open [[Leads]] and press the person.",
+    "Open [[{People}]] and press the person.",
     "To change the name, press it at the top, type and save.",
     "Under [[What they told you]], press the pencil beside a detail. Change it and press [[Save]].",
     "To remove a wrong answer, press the pencil, then [[Take it away]].",

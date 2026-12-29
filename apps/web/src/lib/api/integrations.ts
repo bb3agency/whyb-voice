@@ -42,8 +42,8 @@ export type NewSheetEndpoint = Schemas["CreateSheetEndpointIn"];
 export type OutboundEvent = NewSheetEndpoint["events"][number];
 
 export const EVENT_LABELS: Record<OutboundEvent, string> = {
-  "lead.created": "A new lead arrives",
-  "lead.updated": "A lead's details change",
+  "lead.created": "Somebody new is saved",
+  "lead.updated": "A person's details change",
   "call.completed": "A call finishes",
   "call.updated": "A finished call's outcome changes",
   "call.recording_ready": "A call recording is ready",
@@ -279,7 +279,7 @@ export function useCreateEndpoint(session: Session) {
     // where `include_raw_transcript` would silently stop being sent.
     mutationFn: (payload: NewEndpoint) => {
       const confirmAction = accountAction(session, "create_endpoint");
-      return withAccountCode(confirmAction, "Adding a place to send your leads.", () =>
+      return withAccountCode(confirmAction, "Adding a place to send people and calls.", () =>
         apiRequest<NewEndpointResult>(session, "/v1/integrations/endpoints", {
           method: "POST",
           body: payload,
@@ -336,7 +336,7 @@ export function useCreateLeadSquaredEndpoint(session: Session) {
   return useMutation({
     mutationFn: (payload: NewLeadSquaredEndpoint) => {
       const confirmAction = accountAction(session, "create_endpoint");
-      return withAccountCode(confirmAction, "Sending your leads to LeadSquared.", () =>
+      return withAccountCode(confirmAction, "Sending people and calls to LeadSquared.", () =>
         apiRequest<NewLeadSquaredEndpointResult>(session, "/v1/integrations/endpoints/leadsquared", {
           method: "POST",
           body: payload,
@@ -365,7 +365,7 @@ export function useCreateSheetsEndpoint(session: Session) {
   return useMutation({
     mutationFn: (payload: NewSheetEndpoint) => {
       const confirmAction = accountAction(session, "create_endpoint");
-      return withAccountCode(confirmAction, "Sending your leads to a Google Sheet.", () =>
+      return withAccountCode(confirmAction, "Sending people and calls to a Google Sheet.", () =>
         apiRequest<NewSheetEndpointResult>(session, "/v1/integrations/endpoints/sheets", {
           method: "POST",
           body: payload,

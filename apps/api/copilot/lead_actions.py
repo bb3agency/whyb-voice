@@ -59,6 +59,7 @@ from apps.api.crm.schemas import (
     ViewDaysIn,
 )
 from apps.api.crm.stage_labels import stage_labels
+from apps.api.tenancy.own_words import words_here
 
 
 def _today() -> date:
@@ -147,7 +148,7 @@ async def _plan_dnc_restore(
         object_id=str(entry_id),
         title="Allow calls to someone who opted out",
         summary=(
-            f"Take this lead's number off your do-not-call list because "
+            f"Take their number off your do-not-call list because "
             f"{_GROUND_WORDS[parsed.ground]}. {on_record} You are confirming this is true."
         ),
         current="Opted out",
@@ -296,7 +297,7 @@ async def _plan_view_save(session: AsyncSession, actor: ToolActor, args: Mapping
     stages = await stage_labels(session)
     return Plan(
         object_id="" if existing is None else str(existing.id),
-        title="Update a saved view" if existing else "Save a view of your leads",
+        title="Update a saved view" if existing else "Save a view of your list",
         summary=f"“{name}” shows {crm_lens.describe_lead_lens(lens, stages)}. Only you see it.",
         current=None if existing is None else "Saved earlier",
         proposed=name,
@@ -329,7 +330,7 @@ async def _execute_view_save(
         )
     return Executed(
         applied=True,
-        detail=f"Saved. Pick “{name}” under Saved view on the Leads screen.",
+        detail=f"Saved. Pick “{name}” under Saved view on the list.",
         audit_summary={"view_id": str(view.id), "created": existing is None},
         object_id=str(view.id),
     )
@@ -392,7 +393,7 @@ LEAD_VIEW_SAVE: Final = ActionTool(
     permission="leads:write",
     object_type="lead_saved_view",
     audit_action="leads.view_saved",
-    where="under Saved view on the Leads screen",
+    where="under Saved view on the list",
     schema=action_schema(
         "lead_view_save",
         "Save the leads `lens` as a named view only this person sees (same name: update it). "
@@ -448,9 +449,9 @@ async def _plan_leads_export(
     stages = await stage_labels(session)
     return Plan(
         object_id="",
-        title="Export leads",
+        title="Export the list",
         summary=(
-            f"A spreadsheet of {count} {'lead' if count == 1 else 'leads'} "
+            f"A spreadsheet of {(await words_here(session)).person_count(count)} "
             f"({crm_lens.describe_lead_lens(lens, stages)}), with full phone numbers. "
             "It is recorded in your activity log."
         ),
@@ -477,7 +478,7 @@ async def _execute_leads_export(
     return Executed(
         applied=True,
         detail=_READY,
-        recorded="Prepared a leads export.",
+        recorded="Prepared an export of the list.",
         audit_summary={"lens_filters": sorted(lens.model_fields_set) or None},
         download_ticket=ticket,
     )

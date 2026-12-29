@@ -53,7 +53,7 @@ export function useAttentionCopilot(
         key: "state",
         label: "What is on screen",
         value: refused
-          ? "a refusal — this session may not read leads, so the queue is not shown"
+          ? "a refusal — this session may not read this business's people, so the queue is not shown"
           : queue.data
             ? "the queue below has loaded, most urgent first"
             : queue.error

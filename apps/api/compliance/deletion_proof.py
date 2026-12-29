@@ -251,11 +251,11 @@ def _erased(
         )
     if leads:
         statements.append(
-            f"{_plural(leads, 'CRM lead')} — the number was replaced with a placeholder, "
+            f"{_plural(leads, 'CRM record')} — the number was replaced with a placeholder, "
             "and the name and captured fields were cleared."
         )
     else:
-        statements.append("No CRM lead held this number.")
+        statements.append("No CRM record held this number.")
     # THE COPY NOBODY CAN READ (D-503). `None` and not zero is the state of every proof
     # written before the vector store existed, and it prints nothing at all rather than a
     # claim — the `not_erased` register is where a silence gets explained, and this

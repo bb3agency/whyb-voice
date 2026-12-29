@@ -96,6 +96,7 @@ from typing import Final
 
 from apps.api.copilot.identity import ASSISTANT_NAME
 from apps.api.core.rbac import ROLE_PERMISSIONS, Permission
+from apps.api.tenancy.own_words import capitalised, in_use
 
 #: The sidebar entry a screen sits under, whose other screens are tabs or rows beside it (D-1205).
 #: `None` is a screen that is an entry of its own, described as "in the left sidebar" rather
@@ -105,7 +106,8 @@ Group = str | None
 KNOWLEDGE: Final = "Knowledge"
 INBOUND: Final = "Inbound"
 CALLS: Final = "Calls"
-LEADS: Final = "Leads"
+#: The one entry a business reads under its own word for its people (`called`).
+PEOPLE: Final = "People"
 PERFORMANCE: Final = "Performance"
 BILLING: Final = "Billing"
 SETTINGS: Final = "Settings"
@@ -144,6 +146,12 @@ class Screen:
     formerly: tuple[str, ...] = ()
 
 
+def called(name: str) -> str:
+    """A screen's or an entry's name as this account's menu shows it: the one that lists its
+    people goes by the business's own word (`clientNav.inAccountWords`)."""
+    return capitalised(in_use().people) if name == PEOPLE else name
+
+
 def spoken(name: str) -> str:
     """How two spellings of a screen's name are compared: "Credits & billing" is
     "credits and billing", whatever its case and spaces."""
@@ -167,7 +175,7 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         route="/c/{slug}/attention",
         name="Needs attention",
         group=None,
-        summary="The daily queue: leads and calls waiting for a person to do something.",
+        summary="The daily queue: people and calls waiting for a person to do something.",
         aliases=("to do", "queue", "pending", "inbox"),
         permission="leads:read",
     ),
@@ -291,27 +299,27 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         name="Make a call",
         group=CALLS,
         summary=(
-            "Have an agent call one person now or at a time you pick, by number or from a "
-            "lead or a call, and see the calls placed this way."
+            "Have an agent call one person now or at a time you pick, by number or from "
+            "their page or a call, and see the calls placed this way."
         ),
         aliases=("call one person", "single call", "one call", "call a number", "quick call"),
         permission="calls:place",
     ),
     Screen(
         route="/c/{slug}/leads",
-        name="Leads",
-        group=LEADS,
+        name=PEOPLE,
+        group=PEOPLE,
         summary="The people the agents talked to, and what was captured about each one.",
-        aliases=("contacts", "customers", "enquiries", "crm", "prospects"),
+        aliases=("leads", "contacts", "customers", "enquiries", "crm", "prospects"),
     ),
     Screen(
         route="/c/{slug}/follow-ups",
         name="Follow-ups",
-        group=LEADS,
+        group=PEOPLE,
         summary=(
-            "Steps each lead goes through on its own after it arrives or a call (calls, waits, "
-            "WhatsApp, handing to a teammate): turn one on, pause or adjust it, start it for "
-            "picked leads, see where each lead is."
+            "Steps each person goes through on their own after they arrive or a call (calls, "
+            "waits, WhatsApp, handing to a teammate): turn one on, pause or adjust it, start it "
+            "for picked people, see where each one is."
         ),
         aliases=(
             "follow ups",
@@ -328,10 +336,10 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
     Screen(
         route="/c/{slug}/lead-sources",
         name="Sources and hours",
-        group=LEADS,
+        group=PEOPLE,
         summary=(
-            "Where new leads come from and how they are called: agent, timing, hours, holidays, "
-            "held leads."
+            "Where new people come from and how they are called: agent, timing, hours, holidays, "
+            "who is waiting."
         ),
         aliases=(
             "lead sources",
@@ -349,8 +357,8 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
     Screen(
         route="/c/{slug}/settings/lead-details",
         name="What is noted",
-        group=LEADS,
-        summary="What every call writes down for a lead: the standard details and this "
+        group=PEOPLE,
+        summary="What every call writes down for a person: the standard details and this "
         "business's own, which the owner can add, rename or remove.",
         aliases=(
             "lead details",
@@ -470,6 +478,14 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
             "billing email",
             "invoice email",
         ),
+    ),
+    Screen(
+        route="/c/{slug}/settings/your-words",
+        name="Your words",
+        group=SETTINGS,
+        summary="What this business calls its people and its bookings, and its name for each "
+        "stage. The owner can change any of them.",
+        aliases=("rename leads", "stage names", "rename stages", "call them patients"),
     ),
     Screen(
         route="/c/{slug}/settings/team",
@@ -635,14 +651,15 @@ def where_is(screen: Screen) -> str:
     caller cannot each invent their own phrasing. No route, no identifier: the two things
     banned from client-facing text.
     """
+    name = called(screen.name)
     if screen.route == PIP_ROUTE:
         return f"{screen.name}'s page, from Ask {screen.name} at the top of every screen"
     if screen.route == OWN_ACCOUNT_ROUTE:
         return f"{screen.name}, from your own name at the top right of every screen"
     # The first screen of an entry has the entry's own name.
     if screen.group is None or screen.group == screen.name:
-        return f"{screen.name}, in the left sidebar"
-    return f"{screen.name}, under {screen.group} in the left sidebar"
+        return f"{name}, in the left sidebar"
+    return f"{name}, under {called(screen.group)} in the left sidebar"
 
 
 def match_route(route: str) -> Screen | None:

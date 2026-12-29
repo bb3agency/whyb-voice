@@ -237,7 +237,7 @@ async def test_no_sheet_connection_points_at_integrations() -> None:
     result = await _diagnose("delivery_diagnose", tenant_id, channel="sheet", call_id=None)
     cause = _cause(result)
     assert cause.key == "connected"
-    assert cause.detail == "Nothing sends leads to your Google Sheet yet."
+    assert cause.detail == "Nothing is sent to your Google Sheet yet."
     assert cause.fix is not None and cause.fix.screen == "Integrations"
     # No call named is an unknown, not a guess.
     this_call = next(c for c in _dx(result).checks if c.key == "this_call")

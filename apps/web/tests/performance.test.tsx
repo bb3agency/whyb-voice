@@ -419,7 +419,7 @@ describe("the period table and who called (D-893 L7)", () => {
     // The header, then the newest week first.
     expect(rows[1].textContent).toContain("₹310");
     expect(table.textContent).toContain("₹1,240.5");
-    expect(screen.getByText(/16 calls, 13 answered, 4 interested callers, ₹1,550.5 spent/)).toBeTruthy();
+    expect(screen.getByText(/16 calls, 13 answered, 4 new leads, ₹1,550.5 spent/)).toBeTruthy();
     await act(async () => fireEvent.click(screen.getByRole("radio", { name: "Month" })));
     await waitFor(() => expect(calls.some((call) => call.path === monthPath)).toBe(true));
   });

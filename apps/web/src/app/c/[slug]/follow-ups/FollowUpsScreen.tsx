@@ -18,6 +18,7 @@ import { lookup } from "@/lib/lookup";
 import { STATUS_TONES, STATUS_WORDS } from "./followUpCopy";
 import { NewFollowUpButton, Starters } from "./Starters";
 import { wordsFor } from "@/lib/plainWords";
+import { useOwnWords } from "@/lib/api/ownWords";
 
 /**
  * FOLLOW-UPS (D-940).
@@ -33,6 +34,7 @@ import { wordsFor } from "@/lib/plainWords";
  *   list the server sent.
  */
 export function FollowUpsScreen() {
+  const own = useOwnWords();
   const { session, href } = useClientRealm();
   const slug = session.orgSlug;
   const me = useMe(session);
@@ -72,7 +74,7 @@ export function FollowUpsScreen() {
   if (refused) {
     return (
       <Panel>
-        <RestrictionNote reason="Only people who can see leads can see Follow-ups." />
+        <RestrictionNote reason="Follow-ups are for those who may see the people you call. Ask your owner." />
       </Panel>
     );
   }
@@ -141,7 +143,7 @@ export function FollowUpsScreen() {
     <PageStack>
       <PageTop
         // Over a list the page shows what they do; with none yet, it has to be said.
-        summary={rows?.length === 0 ? "Automatic calls and messages for each lead." : undefined}
+        summary={rows?.length === 0 ? `Automatic calls and messages for each ${own.person}.` : undefined}
         // An empty list holds the button itself.
         actions={write.allowed && rows?.length !== 0 ? <NewFollowUpButton /> : undefined}
       />

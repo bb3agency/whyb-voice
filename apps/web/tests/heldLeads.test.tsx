@@ -26,7 +26,7 @@ describe("leads held after hours", () => {
     renderHeld({ isLoading: false, error: new Error("The held leads did not load."), refetch: NOOP }, false);
     expect(screen.getByText("Waiting for you")).toBeTruthy();
     expect(screen.getByText(/did not load/)).toBeTruthy();
-    expect(screen.queryByText(/No leads waiting/)).toBeNull();
+    expect(screen.queryByText(/Nobody is waiting/)).toBeNull();
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 

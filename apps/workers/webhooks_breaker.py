@@ -103,8 +103,8 @@ def compose(*, business: str, destination: str, since: datetime | None, slug: st
         heading=f"We paused sending to {destination}",
         lines=[
             f"Everything we sent there for {business} has failed{started}.",
-            "Nothing is lost. We keep every new lead and call result, and send them in order when "
-            "you resume.",
+            "Nothing is lost. We keep every new person and call result, and send them in order "
+            "when you resume.",
             "Fix the destination, send a test, then press Resume.",
         ],
         cta="Open Integrations",

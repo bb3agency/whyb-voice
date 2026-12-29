@@ -181,7 +181,7 @@ export const JOBS: readonly JobCard[] = [
   },
   {
     job: "call_new_leads",
-    title: "Call new leads instantly",
+    title: "Call new enquiries at once",
     line: "Rings each new enquiry within minutes, while they are still interested.",
     icon: Zap,
     callIntro: () => "It rings you as if you had just sent an enquiry.",
@@ -341,8 +341,8 @@ export function workHref(slug: string, work: FirstWork): string {
 /** The job, in the owner's words, from the agent's direction (for an agent made elsewhere). */
 export function jobOf(agent: Agent): string {
   if (agent.direction === "inbound") return "Answers your calls";
-  if (agent.direction === "outbound") return "Calls your leads";
-  return "Answers your calls and calls your leads";
+  if (agent.direction === "outbound") return "Calls your people";
+  return "Answers your calls and calls your people";
 }
 
 /**

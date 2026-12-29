@@ -199,7 +199,7 @@ CANCELLED_BY_CLIENT = swipe.CANCELLED_BY_CLIENT
 
 _NOT_STOPPABLE_REMEDIATION = (
     "It is either being placed right now, or it has already finished. The call itself will "
-    "show on this lead once it has."
+    "show on their page once it has."
 )
 
 

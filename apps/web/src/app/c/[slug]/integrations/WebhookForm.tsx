@@ -143,7 +143,7 @@ export function WebhookForm({
           </>
         ) : (
           <p className="flex flex-wrap items-center gap-x-3 text-body text-ink-muted">
-            <span>Sends every new lead and finished call.</span>
+            <span>Sends every new person and finished call.</span>
             <button type="button" className={TEXT_ACTION} onClick={() => setMore(true)}>
               Change
             </button>

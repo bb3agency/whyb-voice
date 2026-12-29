@@ -36,8 +36,9 @@ from functools import cache
 from pathlib import Path
 from typing import Final
 
-from apps.api.copilot.help_library import FIGURE, Article, articles
+from apps.api.copilot.help_library import FIGURE, Article, articles, worded
 from apps.api.retrieval.query_terms import content, words
+from apps.api.tenancy.own_words import OwnWords, in_use
 
 WORDS_FILE: Final = Path(__file__).parent / "help_words.json"
 
@@ -68,6 +69,21 @@ _NATIVE_PREFIX: Final = 3
 _WHY: Final = frozenset(("why", "not"))
 #: Words that ask, and say nothing about what is asked.
 _ASKING: Final = frozenset(("why", "how", "when", "wher", "not", "see", "many", "much"))
+
+
+#: What the articles call somebody on the account's list, for the search alone: the word most
+#: owners type, whatever their menu says. The account's own word is read as it (`_asked`).
+_INDEXED: Final = OwnWords(person="lead", people="leads")
+
+
+def _in_index_words(question: str) -> str:
+    """The question with the account's own word for its people as the articles' own."""
+    own = in_use()
+    if own.person == OwnWords().person:
+        return question
+    for word, indexed in ((own.people, _INDEXED.people), (own.person, _INDEXED.person)):
+        question = re.sub(rf"(?<!\w){re.escape(word)}(?!\w)", indexed, question, flags=re.I)
+    return question
 
 
 def _stem(word: str) -> str:
@@ -233,7 +249,7 @@ class _Index:
 
 
 def _article_words(text: str) -> list[str]:
-    plain = FIGURE.sub(" ", text.replace("-", " "))
+    plain = FIGURE.sub(" ", worded(text, _INDEXED).replace("-", " "))
     return [*(_stem(w) for w in words(plain) if w not in _stop()), *sorted(_joined(plain))]
 
 
@@ -243,7 +259,7 @@ def _by_bones() -> dict[str, tuple[str, ...]]:
     said: dict[str, set[str]] = {}
     for article in articles():
         for text in (article.title, *article.questions, *article.also, article.answer):
-            for word in words(text):
+            for word in words(worded(text, _INDEXED)):
                 if word not in _stop():
                     said.setdefault(_bones(word), set()).add(_stem(word))
     for meaning, written in _words_file()["en"].items():
@@ -289,7 +305,7 @@ def _index() -> _Index:
     return _Index(
         weights=tuple(weights),
         questions={
-            f" {' '.join(words(question))} ": article.id
+            f" {' '.join(words(worded(question, _INDEXED)))} ": article.id
             for article in articles()
             for question in article.questions
         },
@@ -370,6 +386,7 @@ def _whole(asked: dict[str, float], questions: tuple[frozenset[str], ...]) -> fl
 def search(question: str, *, limit: int = 3) -> list[tuple[float, Article]]:
     """The articles that answer the question, best first; empty when none is about it."""
     index = _index()
+    question = _in_index_words(question)
     asked, share = _asked(question)
     if share < _MIN_SHARE:
         return []

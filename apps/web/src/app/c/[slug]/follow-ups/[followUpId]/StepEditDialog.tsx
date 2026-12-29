@@ -306,7 +306,7 @@ function AgentField({
             onChange(event.target.value ? { step_id: step.id, remove: false, agent_id: event.target.value } : null);
           }}
         >
-          {current === null ? <option value="">The lead’s own agent</option> : missing && <option value="">Choose an agent</option>}
+          {current === null ? <option value="">Their own agent</option> : missing && <option value="">Choose an agent</option>}
           {callers.map((agent) => (
             <option key={agent.id} value={agent.id}>
               {agent.name}

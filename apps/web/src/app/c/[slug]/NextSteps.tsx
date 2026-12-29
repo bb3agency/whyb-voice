@@ -49,7 +49,7 @@ import type { useKnowledgeGaps } from "@/lib/api/knowledgeGaps";
 import type { AccountReadiness, ReadinessFix } from "@/lib/api/readiness";
 import { QUESTION_PARAM, QUESTIONS_TAB } from "@/lib/api/teachQuestions";
 import { activeTrial, walletState, type useWallet } from "@/lib/api/wallet";
-import { callersWord, useBusinessCapabilities } from "@/lib/businessCapabilities";
+import { useOwnWords } from "@/lib/api/ownWords";
 import { useStageLabels } from "@/lib/api/leadStages";
 import { goalReachedWords, stageLabel } from "@/lib/goalStage";
 import { lookup } from "@/lib/lookup";
@@ -206,7 +206,7 @@ export function NextSteps({
   folded?: boolean;
 }) {
   const [open, setOpen] = useState(true);
-  const caps = useBusinessCapabilities();
+  const own = useOwnWords();
   const stageLabels = useStageLabels();
   const steps: Step[] = [];
   const hide = useSetupAction(session);
@@ -359,11 +359,11 @@ export function NextSteps({
           {folded
             ? HOME.goalReached(
                 data.hot_leads_open,
-                caps.callerNoun ?? "person",
-                callersWord(caps, "people"),
+                own.person,
+                own.people,
                 goalReachedWords(stageLabels),
               )
-            : HOME.goalWaiting(data.hot_leads_open, caps.callerNoun ?? "person", callersWord(caps, "people"))}
+            : HOME.goalWaiting(data.hot_leads_open, own.person, own.people)}
         </>
       ),
       // Only the people counted here, as Improve's own row opens them.

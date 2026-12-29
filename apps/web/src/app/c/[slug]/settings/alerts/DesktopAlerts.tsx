@@ -1,7 +1,8 @@
 "use client";
 
 import { TEXT_ACTION } from "@/components/console/section";
-import { leadWords, useAccountCapabilities } from "@/lib/businessCapabilities";
+import { useOwnWords } from "@/lib/api/ownWords";
+import { capitalised, leadWords } from "@/lib/ownWords";
 import { turnOffDesktopAlerts, turnOnDesktopAlerts, useDesktopAlertState } from "@/lib/desktopAlerts";
 import { useClientSession } from "@/lib/api/session";
 import { useMediaQuery } from "@/lib/useMediaQuery";
@@ -39,7 +40,7 @@ export function DesktopAlertsLink({ open, onPress }: DeviceLinkProps) {
 export function DesktopAlerts() {
   const session = useClientSession();
   const state = useDesktopAlertState(session.orgSlug);
-  const top = leadWords(useAccountCapabilities()).hotLeads;
+  const top = leadWords(useOwnWords()).hotLeads;
   return (
     <DeviceRow
       label="On this computer, while this page is open"
@@ -48,7 +49,7 @@ export function DesktopAlerts() {
           ? "Blocked by your browser. Allow it in site settings."
           : state === "unsupported"
             ? "This browser cannot show them."
-            : `${top.charAt(0).toUpperCase()}${top.slice(1)}, failed calls, low credit.`
+            : `${capitalised(top)}, failed calls, low credit.`
       }
       state={state === "on" ? "On" : state === "off" ? "Off" : "Not available"}
     >

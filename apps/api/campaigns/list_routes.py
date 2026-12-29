@@ -392,7 +392,7 @@ async def leads_list(
     if len(ids) > MAX_ROWS:
         raise ProblemError.business_rule(
             "campaign_list_too_long",
-            f"That is {len(ids):,} leads. A list holds {MAX_ROWS:,}.",
+            f"That is {len(ids):,} people. A list holds {MAX_ROWS:,}.",
             remediation="Pick one stage at a time.",
         )
     rows = (

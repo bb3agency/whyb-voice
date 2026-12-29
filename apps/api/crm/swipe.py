@@ -258,7 +258,7 @@ async def contact_agent(session: AsyncSession, lead_id: UUID, requested: UUID | 
         )
     ).first()
     if own is None:
-        raise ProblemError.not_found("Lead")
+        raise ProblemError.not_found("Person")
     if own.direction != "inbound":
         return UUID(str(own.agent_id))
     other = (await session.execute(text(_OUTBOUND_AGENT))).scalar_one_or_none()
@@ -538,7 +538,7 @@ def _to_fill(choice: WhatsAppTemplateChoiceOut) -> WhatsAppTemplateChoiceOut:
 
 _NOT_CONNECTED: Final = (
     "whatsapp_not_connected",
-    "Connect your WhatsApp in Settings to send messages to leads.",
+    "Connect your WhatsApp in Settings to send messages.",
 )
 _NO_TEMPLATE: Final = (
     "whatsapp_no_approved_template",
@@ -778,7 +778,7 @@ async def record_whatsapp_on_timeline(
         },
     )
     if rowcount_of(result) == 0:
-        raise ProblemError.not_found("Lead")
+        raise ProblemError.not_found("Person")
 
 
 #: A WhatsApp message Meta accepted and later reported it could not deliver.

@@ -42,7 +42,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.copilot.screens import CLIENT_SCREENS, where_is
+from apps.api.copilot.screens import CLIENT_SCREENS, called, where_is
 from apps.api.copilot.tools import ReadTool, ToolContext, _clean, ist_stamp
 from apps.api.core.owner_text import counted
 
@@ -122,7 +122,7 @@ class DiagnosisText(str):
 def screen_fix(label: str, screen_name: str) -> Fix:
     """A fix that opens one of the console's own screens, read from the inventory."""
     screen = next(s for s in CLIENT_SCREENS if s.name == screen_name)
-    return Fix(label=label, screen=screen.name, route=screen.route, where=where_is(screen))
+    return Fix(label=label, screen=called(screen.name), route=screen.route, where=where_is(screen))
 
 
 def ask_fix(label: str, ask: str) -> Fix:
@@ -805,7 +805,7 @@ async def diagnose_campaign(session: AsyncSession, tenant_id: UUID, campaign_id:
                 label,
                 f"{name} has nobody on its list.",
                 evidence,
-                fix=ask_fix("Add people", f"Add leads to the campaign {name}"),
+                fix=ask_fix("Add people", f"Add people to the campaign {name}"),
             )
         return problem("contacts", label, "Everyone on the list has been called.", evidence)
 
@@ -883,7 +883,7 @@ async def diagnose_delivery(
             return problem(
                 "connected",
                 label,
-                f"Nothing sends leads to {where} yet.",
+                f"Nothing is sent to {where} yet.",
                 "outbound_webhooks",
                 fix=screen_fix("Connect it", "Integrations"),
             )
@@ -1080,7 +1080,7 @@ async def diagnose_delivery(
     if channel in ("whatsapp", "sheet"):
         steps.append(("actions", "In-call actions can run", actions))
     checks = await _run(session, steps)
-    return Diagnosis("delivery", f"Why the lead did not reach {where}", tuple(checks))
+    return Diagnosis("delivery", f"Why they did not reach {where}", tuple(checks))
 
 
 # --- family: why isn't my knowledge used? -----------------------------------------------------

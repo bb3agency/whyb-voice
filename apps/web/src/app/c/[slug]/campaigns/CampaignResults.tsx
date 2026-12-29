@@ -9,7 +9,8 @@ import { Panel } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { ProblemNotice, Skeleton, StatusBadge, formatCount, formatDuration, formatINR, shareText } from "@/components/ui";
 import type { CampaignResults as Results, ContactOutcome } from "@/lib/api/campaigns";
-import { useLeadNouns } from "@/lib/businessCapabilities";
+import { useOwnWords } from "@/lib/api/ownWords";
+import { capitalised, leadWords } from "@/lib/ownWords";
 import { useStageLabel, useStageLabels } from "@/lib/api/leadStages";
 import { goalReachedWords } from "@/lib/goalStage";
 import { hasKey, lookup } from "@/lib/lookup";
@@ -168,7 +169,7 @@ export function CampaignResults({
 }) {
   const { href } = useClientRealm();
   const from = useFromHere();
-  const nouns = useLeadNouns();
+  const words = leadWords(useOwnWords());
   const stageLabel = useStageLabel();
   const reached = goalReachedWords(useStageLabels());
   if (results.isLoading) return <Skeleton rows={3} />;
@@ -248,7 +249,7 @@ export function CampaignResults({
           )}
           <Answers results={r} />
           {r.recent_leads.length > 0 && (
-            <Section title={`${nouns.Leads} from this campaign`} headingLevel={3}>
+            <Section title={`${capitalised(words.leads)} from this campaign`} headingLevel={3}>
               <ul className="divide-y divide-line border-y border-line">
                 {r.recent_leads.map((lead) => (
                   <li key={lead.id} className="relative flex items-center justify-between gap-3 py-2.5 touch:py-3">
@@ -256,7 +257,7 @@ export function CampaignResults({
                       href={from(href(`/c/${slug}/leads/${lead.id}`))}
                       className="min-w-0 text-body font-emphasis text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand"
                     >
-                      {lead.name?.trim() || "Unnamed lead"}
+                      {lead.name?.trim() || "No name yet"}
                     </Link>
                     <StatusBadge value={lead.status} label={stageLabel(lead.status)} />
                   </li>
@@ -269,7 +270,7 @@ export function CampaignResults({
               )}
               <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
                 <button type="button" className={TEXT_ACTION} onClick={onSeeLeads}>
-                  All its {nouns.leads}
+                  All its {words.leads}
                 </button>
                 <Link href={href(`/c/${slug}/calls?campaign_id=${campaignId}`)} className={TEXT_ACTION}>
                   All its calls

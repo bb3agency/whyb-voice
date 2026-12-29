@@ -359,7 +359,7 @@ export function CallDetailScreen({
                   : "no",
           },
           { key: "has_recording", label: "Is there a recording?", value: call.data.has_recording ? "yes" : "no" },
-          { key: "lead_id", label: "Lead id this call belongs to", value: call.data.lead_id ?? "none" },
+          { key: "lead_id", label: "Id of the person this call belongs to (lead id)", value: call.data.lead_id ?? "none" },
           {
             key: "extraction_valid",
             label: "Did the captured details pass validation?",
@@ -464,7 +464,7 @@ export function CallDetailScreen({
 
   const leadHref = detail.lead_id ? href(`/c/${slug}/leads/${detail.lead_id}`) : null;
   const leadName = detail.lead_name?.trim();
-  const leadLabel = leadName ? say("Open {leadName}'s lead", { leadName }) : say("Open the lead");
+  const leadLabel = leadName ? say("Open {leadName}'s page", { leadName }) : say("Open their page");
 
   const live = isLive(detail);
   const viewing = Boolean(session.impersonateOrg);

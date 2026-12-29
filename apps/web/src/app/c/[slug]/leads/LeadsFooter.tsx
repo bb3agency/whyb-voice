@@ -62,7 +62,7 @@ export function LeadsFooter({
           count={Math.ceil(total / PAGE_SIZE)}
           page={Math.floor(page / PAGE_SIZE) + 1}
           onPageChange={(next) => onOffsetChange((next - 1) * PAGE_SIZE)}
-          label={say("Lead pages")}
+          label={say("Pages of the list")}
         />
       )}
     </div>

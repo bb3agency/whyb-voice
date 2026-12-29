@@ -44,7 +44,7 @@ import { usePerformance } from "@/lib/api/performance";
 import { useClientSession } from "@/lib/api/session";
 import { useAgents } from "@/lib/api/agents";
 import { useBusinessCopy } from "@/lib/api/businessCopy";
-import { useAccountCapabilities, useLeadNouns } from "@/lib/businessCapabilities";
+import { useOwnWords } from "@/lib/api/ownWords";
 import { endingLabel } from "@/lib/callReview";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
@@ -105,7 +105,7 @@ export function clampRange(next: DateRange): DateRange {
 export function PerformanceScreen() {
   const session = useClientSession();
   const me = useMe(session);
-  const caps = useAccountCapabilities();
+  const own = useOwnWords();
   // Found again on the way back from a person or a call this page opened.
   const kept = `performance:${session.orgSlug}`;
   // Null is the last 30 days. Worked out from today and not once as the page opens, or a page left
@@ -120,7 +120,6 @@ export function PerformanceScreen() {
   const [narrow, setNarrow] = useKeptState<Narrowing>(`${kept}:filters`, {});
   const narrowed = isNarrowed(narrow);
   const agentColour = useAgentColour();
-  const nouns = useLeadNouns();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filtersId = useId();
 
@@ -140,7 +139,7 @@ export function PerformanceScreen() {
   const rangeWords = formatDateRange(range.start, range.end);
   // `/v1/performance` takes the dates and the test-call switch, not the filters.
   const everyCall = narrowed ? `${rangeWords}. ${COPY.everyCall}` : rangeWords;
-  const leadsLabel = metricLabel("leads", caps);
+  const leadsLabel = metricLabel("leads", own);
   // The business's own words for its callers and leads. Until they are read, what they name waits
   // with them: general words that change a second later read as another figure.
   const copyRead = useBusinessCopy(session);
@@ -182,7 +181,7 @@ export function PerformanceScreen() {
       ...(stats.data
         ? stats.data.metrics.map((metric) => ({
             key: `stat_${metric.key}`,
-            label: `${metricLabel(metric.key, caps)} (this period, then the period before)`,
+            label: `${metricLabel(metric.key, own)} (this period, then the period before)`,
             value: `${metric.value ?? "nothing to measure"}; before: ${metric.previous ?? "nothing to measure"}`,
           }))
         : []),
@@ -190,7 +189,7 @@ export function PerformanceScreen() {
         ? [
             { key: "calls", label: "Calls in the period", value: String(perf.data.funnel.calls) },
             { key: "connected", label: "Of those, answered", value: String(perf.data.funnel.connected) },
-            { key: "qualified", label: "Leads interested (lead-level, not call-level)", value: String(perf.data.funnel.qualified) },
+            { key: "qualified", label: "People who showed interest (counted by person, not by call)", value: String(perf.data.funnel.qualified) },
             {
               key: "outcomes",
               label: "How calls ended",
@@ -231,10 +230,10 @@ export function PerformanceScreen() {
     ? statItems(
         stats.data,
         ["calls", "answer_rate_pct", "leads", "interested_rate_pct", "avg_duration_s", "spent_inr"],
-        { before: `the ${daysBefore(stats.data.window.days)}`, caps },
+        { before: `the ${daysBefore(stats.data.window.days)}`, own },
       )
     : [];
-  const calls = stats.data ? statItems(stats.data, ["calls"], { before: "", caps })[0] : undefined;
+  const calls = stats.data ? statItems(stats.data, ["calls"], { before: "", own })[0] : undefined;
   const noCalls = stats.data !== undefined && !testCalls && (glance.length === 0 || calls?.value === "0");
   const spendLeftOut = stats.data?.spend_withheld === "narrowed" || stats.data?.spend_withheld === "one_agent";
 
@@ -382,7 +381,7 @@ export function PerformanceScreen() {
         <FoldGroup rows className={`${EVEN_ROWS} ${OPEN_ROW_QUIET}`}>
           <FoldSection
             id="performance-funnel"
-            title={funnelTitle(nouns.leads)}
+            title={funnelTitle(own.people)}
             tone="compliance"
             icon={Filter}
             info={funnelNote(leadsLabel)}
@@ -394,7 +393,7 @@ export function PerformanceScreen() {
               </RowValue>
             }
           >
-            <Funnel title={funnelTitle(nouns.leads)} funnel={perf.data?.funnel} period={everyCall} error={perfError} />
+            <Funnel title={funnelTitle(own.people)} funnel={perf.data?.funnel} period={everyCall} error={perfError} />
             {perf.data && perf.data.funnel.calls > 0 ? (
               <p className="mt-3 border-t border-line pt-3 text-meta text-ink-muted">
                 {formatCount(perf.data.inbound)} incoming, {formatCount(perf.data.outbound)} outgoing
@@ -444,7 +443,7 @@ export function PerformanceScreen() {
                 onValueChange={(next) => setHeatmapMetric(next === "leads" ? "leads" : "calls")}
                 options={[
                   { value: "calls", label: COPY.busyCalls },
-                  { value: "leads", label: caps.sells === true ? leadsLabel : COPY.busyInterested },
+                  { value: "leads", label: own.sales ? leadsLabel : COPY.busyInterested },
                 ]}
               />
             </div>

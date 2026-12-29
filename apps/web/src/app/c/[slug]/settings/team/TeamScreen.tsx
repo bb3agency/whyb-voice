@@ -40,6 +40,8 @@ import { useBulkLeads, useLeadsUnderLens } from "@/lib/api/leads";
 import { useClientRealm } from "@/lib/api/session";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
+import { useOwnWords } from "@/lib/api/ownWords";
+import { counted } from "@/lib/ownWords";
 
 import { ROLES } from "./roles";
 import { InviteInline } from "./InviteForm";
@@ -77,6 +79,7 @@ import { InviteRow, PersonRow, type TeamContext } from "./teamRows";
  */
 
 export function TeamScreen() {
+  const own = useOwnWords();
   const { session, href } = useClientRealm();
   const me = useMe(session);
   const members = useMembers(session);
@@ -243,7 +246,7 @@ export function TeamScreen() {
           value,
           label: ROLE_COPY[value].label,
         })),
-        help: "Owner can change billing and settings; staff works the leads.",
+        help: "Owner can change billing and settings; staff works the list of people.",
       },
     ],
     facts: [
@@ -369,7 +372,7 @@ export function TeamScreen() {
                     })
                   }
                 >
-                  Give their leads to me
+                  Give their {own.people} to me
                 </ActionButton>
               )}
               {leadsLeft > 0 && (
@@ -384,9 +387,9 @@ export function TeamScreen() {
           }
         >
           {handover.isSuccess
-            ? `${formatCountOf(handover.data.changed + handover.data.unchanged, "lead")} now with you.`
+            ? `${counted(formatCount(handover.data.changed + handover.data.unchanged), handover.data.changed + handover.data.unchanged, own.person, own.people)} now with you.`
             : leadsLeft > 0
-              ? `${formatCount(leadsLeft)} ${leadsLeft === 1 ? "lead is" : "leads are"} still assigned to them.`
+              ? `${counted(formatCount(leadsLeft), leadsLeft, own.person, own.people)} still assigned to them.`
               : null}
           {removed.alerts > 0 && <span className="block">Alerts about callers no longer go to them.</span>}
           {removed.webhooks > 0 && (
@@ -510,7 +513,7 @@ export function TeamScreen() {
           <p>They are signed out at once. You can invite them back later.</p>
           {/* Said BEFORE the click; the "Access removed" notice reports it afterwards,
               which is the wrong moment to learn it. */}
-          <p>Their leads stay assigned to them. Invites they sent that nobody used stop working.</p>
+          <p>Their {own.people} stay assigned to them. Invites they sent that nobody used stop working.</p>
           {stillTakesCalls ? (
             <p>
               Their phone stays on your list of people who take calls, as {stillTakesCalls}. Take it

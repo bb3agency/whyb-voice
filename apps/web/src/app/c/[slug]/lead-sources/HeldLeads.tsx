@@ -102,7 +102,7 @@ export function HeldLeads({
     <Section
       panel
       title="Waiting for you"
-      info="Leads held after hours. Nobody is called until you choose."
+      info="They came after hours. Nobody is called until you choose."
       action={
         items.length > 0 ? (
           <StatusPill tone="warn">{`${formatCount(items.length)} to decide`}</StatusPill>
@@ -112,7 +112,7 @@ export function HeldLeads({
       <div className="space-y-3">
         {held.error ? (
           <ProblemNotice
-            what={held.data ? undefined : "The leads waiting for you did not load."}
+            what={held.data ? undefined : "Who is waiting for you did not load."}
             error={held.error}
             onRetry={() => void held.refetch()}
           />
@@ -120,7 +120,7 @@ export function HeldLeads({
         {held.isLoading ? (
           <Skeleton rows={2} />
         ) : held.error && !held.data ? null : answered.rows.length === 0 ? (
-          <p className="text-body text-ink-muted">No leads waiting.</p>
+          <p className="text-body text-ink-muted">Nobody is waiting.</p>
         ) : (
           <ActionRows>
             {answered.rows.map(({ item, gone, error }) => (

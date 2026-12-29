@@ -358,7 +358,7 @@ def parse_field_filters(raw: Sequence[str], allowed: frozenset[str]) -> FieldFil
                 code="lead_filter_malformed",
                 title="Unreadable filter",
                 detail=f"{entry!r} is not a filter. Filters are written `f=field:value`.",
-                remediation="Re-apply the filter from the Leads screen.",
+                remediation="Set the filter again on the list.",
             )
         if key not in allowed:
             raise ProblemError(
@@ -400,8 +400,8 @@ async def resolve_lead_scope(session: AsyncSession, lens: LeadLensIn) -> LeadSco
         raise ProblemError(
             kind="validation",
             code="lens_ask_not_a_set",
-            title="A question can't choose a set of leads",
-            detail="A question ranks the best matches rather than selecting every lead.",
+            title="A question can't choose a set of people",
+            detail="A question ranks the best matches rather than selecting everybody.",
             remediation="Use the filters (stage, dates, outcome, captured details) instead.",
         )
     available = lead_column_registry.available(
@@ -465,7 +465,7 @@ def describe_lead_lens(lens: LeadLensIn, stages: Mapping[str, str] | None = None
         parts.append("reached by one Inbound line")
     parts += [f"{c.key.replace('_', ' ')} {c.op} “{c.value}”" for c in lens.captured]
     parts += [f"{entry.partition(':')[0].replace('_', ' ')} filter" for entry in lens.f]
-    return "every lead" if not parts else "leads " + ", ".join(parts)
+    return "everybody" if not parts else "people " + ", ".join(parts)
 
 
 def _day(day: date) -> str:

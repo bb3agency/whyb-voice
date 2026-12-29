@@ -29,7 +29,7 @@ export function PublishPanel({
   const feedback = useActionFeedback(move, {
     errorDisplay: "inline",
     successToast: "Published",
-    successDescription: "Leads that start now get these steps. Leads already in it keep theirs.",
+    successDescription: "Anybody who starts now gets these steps. Those already in it keep theirs.",
   });
   const problems = followUp.problems;
   const refused = move.error && !isFollowUpConflict(move.error) && !(problems.length && isInvalid(move.error));
@@ -48,7 +48,7 @@ export function PublishPanel({
                 ? `${formatCount(problems.length)} to fix first`
                 : followUp.status === "draft"
                   ? "Nobody is in it until you publish."
-                  : "Leads keep the old steps until you publish."}
+                  : "Everyone keeps the old steps until you publish."}
             </p>
           </div>
           <ActionButton

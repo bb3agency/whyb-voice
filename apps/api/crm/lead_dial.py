@@ -226,7 +226,7 @@ async def place_lead_call(
                 "The voice platform did not answer us, and it may have started the call anyway."
             ),
             remediation=(
-                "Check this lead's call log in a minute before trying again — calling "
+                "Check this person's calls in a minute before trying again — calling "
                 "again could ring them twice."
             ),
         ) from unconfirmed

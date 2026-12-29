@@ -163,7 +163,7 @@ def _reopened(
     lines = [
         f"The account for {business} is back: your team can sign in, and your agents can be "
         "published and take calls.",
-        "Nothing was erased. Your calls, transcripts and leads are all here.",
+        "Nothing was erased. Your calls, transcripts and people are all here.",
     ]
     if suspended:
         lines.append(
@@ -381,7 +381,7 @@ def _compose(
     if erase_now:
         lines = [
             closed,
-            "Your calls, transcripts and leads are being erased today. This cannot be undone.",
+            "Your calls, transcripts and people are being erased today. This cannot be undone.",
         ]
         preheader = "Your data is being erased today."
         numbers = (
@@ -391,7 +391,7 @@ def _compose(
     elif erase_on:
         lines = [
             closed,
-            f"Your calls, transcripts and leads are erased on {erase_on} unless the account is "
+            f"Your calls, transcripts and people are erased on {erase_on} unless the account is "
             "reopened before then. That cannot be undone.",
             "To reopen it, or to get a copy of your data, reply to this email before that date.",
         ]

@@ -415,7 +415,7 @@ async def _start_as_plan(
 
     actor = actor_for(principal)
     if actor is None:
-        raise ProblemError.forbidden("Starting leads belongs to a signed-in user of this account.")
+        raise ProblemError.forbidden("Starting one belongs to a signed-in user of this account.")
     args: dict[str, object] = {"follow_up_id": str(follow_up_id)}
     if payload.lens is not None:
         args["lens"] = payload.lens.model_dump(mode="json", exclude_defaults=True)
@@ -432,8 +432,8 @@ async def _start_as_plan(
         raise ProblemError(
             kind="validation",
             code="follow_up_start_unclear",
-            title="Choose the leads",
-            detail="Those leads could not be read. Check the filter and start again.",
+            title="Choose who starts",
+            detail="Those people could not be read. Check the filter and start again.",
         ) from refused
     approved = await plans.approve(session, actor, plan_id=built.id, expected_hash=built.plan_hash)
     await write_audit(
@@ -474,8 +474,8 @@ async def start_follow_up(
         raise ProblemError(
             kind="validation",
             code="follow_up_start_unclear",
-            title="Choose the leads",
-            detail="Send either the lead ids or a filter, not both.",
+            title="Choose who starts",
+            detail="Send either their ids or a filter, not both.",
         )
     if payload.lead_ids is not None:
         lead_ids = list(dict.fromkeys(payload.lead_ids))
@@ -487,9 +487,9 @@ async def start_follow_up(
     if payload.expected_count is not None and payload.expected_count != len(lead_ids):
         raise ProblemError.conflict(
             "follow_up_start_set_moved",
-            f"This now matches {len(lead_ids)} leads rather than the {payload.expected_count} "
+            f"This now matches {len(lead_ids)} people rather than the {payload.expected_count} "
             "you confirmed, so nobody was started.",
-            remediation="Check the leads and start again.",
+            remediation="Check them and start again.",
         )
     if len(lead_ids) > service.MAX_START_LEADS:
         return await _start_as_plan(session, request, principal, follow_up_id, payload)

@@ -54,7 +54,7 @@ describe("the CSV download", () => {
   });
 
   it("prefixes a UTF-8 byte-order mark so Excel does not mangle a Telugu name", async () => {
-    const { result } = renderHook(() => useExportLeads(session), { wrapper });
+    const { result } = renderHook(() => useExportLeads(session, "patients"), { wrapper });
     result.current.mutate({});
 
     await waitFor(() => expect(captured).not.toBeNull());

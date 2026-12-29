@@ -1,13 +1,13 @@
 {
   "id": "connect-a-lead-source",
-  "title": "Get leads in from your website, ads or portals",
+  "title": "Get {people} in from your website, ads or portals",
   "kind": "how",
   "questions": [
     "How do I connect my website form?",
-    "How do I get Facebook leads in here?",
-    "Can IndiaMART leads come in by themselves?",
-    "How do I connect my lead ads?",
-    "How do I add a lead source?"
+    "How do I get Facebook {people} in here?",
+    "Can IndiaMART {people} come in by themselves?",
+    "How do I connect my Meta ads?",
+    "How do I add a source?"
   ],
   "also": [
     "website form enquiries are not coming",
@@ -15,18 +15,18 @@
     "IndiaMART, Justdial, 99acres",
     "webhook for leads"
   ],
-  "answer": "Add a lead source. You get an address or a secret to give to the form, portal or ad account, and new leads then arrive by themselves.",
+  "answer": "Add a source. You get an address or a secret to give to the form, portal or ad account, and new {people} then arrive by themselves.",
   "steps": [
-    "Open [[Leads]], then [[Sources and hours]], and press [[Add source]].",
+    "Open [[{People}]], then [[Sources and hours]], and press [[Add source]].",
     "Pick [[Website or app form]], [[Meta Lead Ads]] or [[Portal or CRM]].",
     "For a portal, choose which one. For Meta, paste your app's App Secret and name the consent question in your form.",
-    "Press [[Add lead source]]. Copy what is shown now, because it is not shown again.",
+    "Press [[Save source]]. Copy what is shown now, because it is not shown again.",
     "Paste it where the screen tells you, or send it to whoever looks after your website.",
-    "Press [[Send test lead]] on its row to check it."
+    "Press [[Send a test]] on its row to check it."
   ],
   "notes": [
     "A test saves nothing and calls nobody.",
-    "A Meta lead with no consent question is saved, but never called.",
+    "Somebody from a Meta form with no consent question is saved, but never called.",
     "Everything that arrived, or was turned away, is under [[Recent deliveries]].",
     "Only an owner can add a source."
   ],

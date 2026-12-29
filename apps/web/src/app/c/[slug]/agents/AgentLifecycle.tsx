@@ -109,7 +109,7 @@ export const MOVE_COPY: Record<LifecycleMove, MoveCopy> = {
     confirm: [
       "It leaves your list and your campaigns.",
       "Its numbers stop ringing it.",
-      "Its calls, recordings and leads are kept.",
+      "Its calls, recordings and everyone it spoke to are kept.",
       "Bring it back any time. It returns switched off.",
     ],
   },

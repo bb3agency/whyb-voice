@@ -35,7 +35,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { usePhoneServiceDown } from "@/lib/api/phoneService";
 import { placeOf } from "@/lib/places";
 import { useClientRealm } from "@/lib/api/session";
-import { useLeadNouns } from "@/lib/businessCapabilities";
+import { useOwnWords } from "@/lib/api/ownWords";
 
 import { AnswersOnlyNotice } from "../CallingOutNotice";
 import { RecordLoading } from "../ClientPageTop";
@@ -187,7 +187,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
   const status = data?.status ?? null;
   const launched = status !== null && !["draft", "scheduled"].includes(status);
   const live = status === "running" || status === "paused";
-  const nouns = useLeadNouns();
+  const own = useOwnWords();
   const results = useCampaignResults(session, campaignId, live, launched);
   // The Improve tab counts them; a draft has no Improve tab, so it asks for none.
   const questions = useCampaignQuestions(session, campaignId, launched);
@@ -533,7 +533,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
   };
   const items: TabItem[] = shownTabs.map((tab) => ({
     value: tab,
-    label: tabLabel(tab, nouns.Leads),
+    label: tabLabel(tab, own.sales ? own.People : "Interested"),
     accent: TAB_ACCENT,
     after: counts[tab] ? <TabCount value={counts[tab]} /> : undefined,
   }));

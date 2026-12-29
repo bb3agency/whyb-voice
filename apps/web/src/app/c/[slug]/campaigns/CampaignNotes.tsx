@@ -205,8 +205,8 @@ export function JobNotes(props: JobProps) {
       hint={props.hint ?? "The details its calls write down."}
       info={
         <>
-          <p>{`The agent asks for these on this ${noun}'s calls and writes them on the lead.`}</p>
-          {notes.data ? <p>{`Saved changes: ${lowerFirst(props.takeEffect(notes.data.applied_now))} Old leads keep their values.`}</p> : null}
+          <p>{`The agent asks for these on this ${noun}'s calls and writes them down for each person.`}</p>
+          {notes.data ? <p>{`Saved changes: ${lowerFirst(props.takeEffect(notes.data.applied_now))} What is already written down stays.`}</p> : null}
         </>
       }
     >
@@ -540,7 +540,7 @@ function NotesEditor({
               ) : null}
               {savedFrom === "save" && saveRefusal}
             </div>
-            <p className="text-meta text-ink-muted">{takeEffect(data.applied_now)} Old leads keep their values.</p>
+            <p className="text-meta text-ink-muted">{takeEffect(data.applied_now)} What is already written down stays.</p>
           </div>
         ) : null}
       </Panel>

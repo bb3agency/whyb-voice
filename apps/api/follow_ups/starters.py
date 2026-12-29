@@ -30,6 +30,7 @@ from apps.api.campaigns.notes import account_fields
 from apps.api.db.session import session_tenant
 from apps.api.follow_ups import definition as d
 from apps.api.follow_ups.models import MAX_NAME_CHARS, MISSED, MISSED_CALL_STARTER
+from apps.api.tenancy.own_words import OwnWords, words_for
 from apps.api.whatsapp import template_users, templates
 
 NIL: Final = UUID(int=0)
@@ -68,6 +69,8 @@ class _Account:
     template: UUID | None
     owner: UUID | None
     has_call_new_leads: bool
+    #: What the business calls its people (`tenancy.own_words`).
+    people: str = OwnWords().people
     #: What a call the starters place can come to (`dial_through.direct_call_outcomes_sql`).
     outcomes: tuple[BusinessOutcome, ...] = ()
     #: The date details the account's agents capture, in agent order.
@@ -141,6 +144,24 @@ async def _first(session: AsyncSession, sql: str) -> UUID | None:
     return UUID(str(value)) if value is not None else None
 
 
+def call_new_name(people: str) -> str:
+    """The name the platform gives the one Follow-up every account has."""
+    return f"Call new {people}"
+
+
+async def rename_call_new(session: AsyncSession, *, before: str, after: str) -> None:
+    """Carry a changed word for people into that name, where the account still has the one it
+    was given. "Call new leads" is what every account was given before the word was its own."""
+    await session.execute(
+        text(
+            "UPDATE follow_ups SET name = :name, updated_at = now() "
+            "WHERE starter = 'call_new_leads' AND name IN (:given, 'Call new leads') "
+            "AND name <> :name"
+        ),
+        {"name": call_new_name(after), "given": call_new_name(before)},
+    )
+
+
 async def _account(session: AsyncSession) -> _Account:
     from apps.api.agents.dial_through import direct_call_outcomes_sql, holder_resolves_sql
 
@@ -180,6 +201,7 @@ async def _account(session: AsyncSession) -> _Account:
             "SELECT m.user_id FROM memberships m JOIN users u ON u.id = m.user_id "
             "WHERE m.role = 'owner' AND u.deactivated_at IS NULL ORDER BY m.created_at LIMIT 1",
         ),
+        people=(await words_for(session, await session_tenant(session))).people,
         has_call_new_leads=(
             await session.execute(
                 text("SELECT 1 FROM follow_ups WHERE starter = 'call_new_leads' LIMIT 1")
@@ -216,8 +238,8 @@ def _lead_starters(account: _Account) -> list[Starter]:
     return [
         Starter(
             key="call_new_leads",
-            name="Call new leads",
-            description="Call every new lead as soon as it arrives.",
+            name=call_new_name(account.people),
+            description="Call everybody new as soon as they arrive.",
             trigger=d.NewLeadTrigger(kind="new_lead"),
             steps=_steps([{"id": "s1", "kind": "call", "agent_id": agent}]),
             settings=d.Settings(),
@@ -226,9 +248,9 @@ def _lead_starters(account: _Account) -> list[Starter]:
         ),
         Starter(
             key="qualify_new_leads",
-            name="Qualify new leads",
+            name=f"Ask new {account.people} your questions",
             description=(
-                "Call new leads, hand the interested ones to your team, call back those who "
+                "Call them, hand the interested ones to your team, call back those who "
                 "ask, and send a WhatsApp to those we could not reach."
             ),
             trigger=d.NewLeadTrigger(kind="new_lead"),
@@ -242,7 +264,7 @@ def _lead_starters(account: _Account) -> list[Starter]:
                     },
                     {"id": "s2", "kind": "decide", "on": decide},
                     {"id": "s3", "kind": "assign", "user_id": owner, "next": "s4"},
-                    {"id": "s4", "kind": "tell_team", "why": "An interested lead", "next": "s9"},
+                    {"id": "s4", "kind": "tell_team", "why": "They are interested", "next": "s9"},
                     {"id": "s5", "kind": "wait", "days": 1, "next": "s6"},
                     {"id": "s6", "kind": "call", "agent_id": agent},
                     {"id": "s7", "kind": "set_status", "status": "lost"},

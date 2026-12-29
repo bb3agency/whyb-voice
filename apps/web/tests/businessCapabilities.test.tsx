@@ -12,11 +12,11 @@ import {
   UNKNOWN_CAPABILITIES,
   callersWord,
   capabilitiesOf,
-  leadWords,
   quotesPrices,
 } from "@/lib/businessCapabilities";
 import { suggestedQuestions } from "@/lib/copilot/suggestions";
 import { jobStarters } from "@/lib/jobStarters";
+import { leadWords, ownWordsOf } from "@/lib/ownWords";
 
 import { NO_BUSINESS_COPY, renderClientPage } from "./harness";
 import { OWNER_ME } from "./fixtures/sharedReads";
@@ -59,6 +59,8 @@ const SHOP: BusinessCopy = {
 
 const UNKNOWN: BusinessCopy = NO_BUSINESS_COPY;
 
+const LEADS = ownWordsOf({ person: "lead", people: "leads" });
+
 describe("the capability profile, read", () => {
   it("is unknown before any copy, and keeps every question then", () => {
     expect(capabilitiesOf(undefined)).toEqual(UNKNOWN_CAPABILITIES);
@@ -84,20 +86,21 @@ describe("the capability profile, read", () => {
 });
 
 describe("the lead ladder's words (G1-1)", () => {
-  it("says lead and hot lead only for a business judged to sell", () => {
-    expect(leadWords(capabilitiesOf(SHOP)).hotLead).toBe("hot lead");
-    expect(leadWords(capabilitiesOf(SHOP)).leads).toBe("leads");
+  it("says lead and hot lead only for a business that calls its people leads", () => {
+    expect(leadWords(LEADS).hotLead).toBe("hot lead");
+    expect(leadWords(LEADS).leads).toBe("leads");
   });
 
-  it("names the callers neutrally for one that sells nothing, and for one not judged yet", () => {
-    expect(leadWords(capabilitiesOf(HELPS_USERS))).toEqual({
+  it("names the person in the business's own word otherwise, and neutrally until it has one", () => {
+    expect(leadWords(ownWordsOf({ person: "user", people: "users" }))).toEqual({
       lead: "interested user",
       leads: "interested users",
       newLead: "interested user",
+      newLeads: "interested users",
       hotLead: "most interested user",
       hotLeads: "most interested users",
     });
-    expect(leadWords(capabilitiesOf(UNKNOWN)).hotLeads).toBe("most interested callers");
+    expect(leadWords(ownWordsOf()).hotLeads).toBe("most interested callers");
   });
 });
 
@@ -140,14 +143,17 @@ describe("the home screen's cost figure", () => {
 
   it("prices a business that sells nothing by its goal, or by answered call, never by lead", () => {
     const users = capabilitiesOf(HELPS_USERS);
-    expect(costFigure(WEEK, ["Setup finished"], users).label).toBe("Cost per Setup finished, 7 days");
-    expect(costFigure(WEEK, [], users).label).toBe("Cost per answered call, 7 days");
-    expect(costFigure(WEEK, [], users).count).toBe("8 answered calls");
+    const own = ownWordsOf({ person: "user", people: "users" });
+    expect(costFigure(WEEK, ["Setup finished"], users, own).label).toBe("Cost per Setup finished, 7 days");
+    expect(costFigure(WEEK, [], users, own).label).toBe("Cost per answered call, 7 days");
+    expect(costFigure(WEEK, [], users, own).count).toBe("8 answered calls");
   });
 
-  it("keeps cost per lead for a shop and for a business not judged yet", () => {
-    expect(costFigure(WEEK, ["Visit booked"], capabilitiesOf(SHOP)).label).toBe("Cost per lead, 7 days");
-    expect(costFigure(WEEK, [], capabilitiesOf(UNKNOWN)).count).toBe("4 leads");
+  it("prices one that sells, or is not judged yet, by who showed interest, in its own word", () => {
+    expect(costFigure(WEEK, ["Visit booked"], capabilitiesOf(SHOP), LEADS).label).toBe("Cost per lead, 7 days");
+    const clinic = ownWordsOf({ person: "patient", people: "patients" });
+    expect(costFigure(WEEK, [], capabilitiesOf(SHOP), clinic).label).toBe("Cost per interested patient, 7 days");
+    expect(costFigure(WEEK, [], capabilitiesOf(UNKNOWN), ownWordsOf()).count).toBe("4 interested callers");
   });
 });
 /* ---------------------------------------------------------------- the actions catalogue */

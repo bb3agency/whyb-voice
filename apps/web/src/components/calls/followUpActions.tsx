@@ -281,7 +281,7 @@ export function useFollowUpActions(
   const closeFor = (target: FollowUpTarget) =>
     setDialog((open) => (open?.kind === "mark" && open.target.key === target.key ? null : open));
 
-  const mayWrite = useWriteAccess(session, "leads:write", say("mark calls and leads"));
+  const mayWrite = useWriteAccess(session, "leads:write", say("mark calls and people"));
   // One permission, three acts: each says its own when it is held.
   const mayDispatch = useWriteAccess(session, "calls:place", say("call people"));
   const mayBook = useWriteAccess(session, "calls:place", say("book a call-back"));
@@ -380,7 +380,7 @@ export function useFollowUpActions(
     const vars = { leadId, status };
     void markLead
       .mutateAsync(vars)
-      .catch((error: unknown) => conflict(error, say("Could not mark this lead"), () => chooseLeadMark(target, status)))
+      .catch((error: unknown) => conflict(error, say("Could not mark this person"), () => chooseLeadMark(target, status)))
       .finally(() => {
         closeFor(target);
         refreshLead(leadId);
@@ -410,7 +410,7 @@ export function useFollowUpActions(
   const [bookHeld, bookWhy] = [!mayBook.allowed, mayBook.reason ?? undefined];
   const [sendHeld, sendWhy] = [!maySend.allowed, maySend.reason ?? undefined];
   const rows = useMemo<RowActions>(() => {
-    const leadless = say("No lead from this call, so no one to contact.");
+    const leadless = say("Nobody was saved from this call to contact.");
     const forTarget = (target: FollowUpTarget, marking: FeedbackStatus | undefined) => {
       const dialer = dialerFor(target);
       const callDisabledHint = !target.leadId ? leadless : callHeld ? callWhy : !dialer ? noDialerReason : undefined;
@@ -550,7 +550,7 @@ function inFull(
 ): SwipeAction[] {
   return [
     a.callNow,
-    { ...a.mark, label: target.callId ? say("Mark this call") : say("Mark this lead") },
+    { ...a.mark, label: target.callId ? say("Mark this call") : say("Mark this person") },
     { ...a.laterAction, label: say("Call back later") },
     a.whatsapp,
   ];
@@ -596,13 +596,13 @@ function MarkDialog({
       }));
   return (
     <ModalDialog
-      title={isCall ? say("Mark this call") : say("Mark this lead")}
+      title={isCall ? say("Mark this call") : say("Mark this person")}
       description={
         <>
           <span className="block break-words font-semibold text-ink">{target.name}</span>
           {isCall
             ? say("For your team. It doesn't change how the call ended.")
-            : say("Where does this lead stand? You can undo it.")}
+            : say("Where do they stand? You can undo it.")}
         </>
       }
       onClose={onClose}

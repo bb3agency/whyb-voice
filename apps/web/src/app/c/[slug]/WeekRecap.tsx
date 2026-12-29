@@ -13,7 +13,8 @@ import type { Stats } from "@/lib/api/analytics";
 import type { CampaignSummary } from "@/lib/api/campaigns";
 import type { Dashboard } from "@/lib/api/client";
 import { activeTrial, walletState, type Wallet } from "@/lib/api/wallet";
-import { useAccountCapabilities } from "@/lib/businessCapabilities";
+import { useOwnWords } from "@/lib/api/ownWords";
+import { counted, leadWords } from "@/lib/ownWords";
 import { canDialOut, isAnsweringNow, isDeleted } from "@/lib/agentState";
 import { say, wordsInForce } from "@/lib/words/say";
 
@@ -188,16 +189,16 @@ const SHORT_LABEL: Partial<Record<(typeof WEEK_KEYS)[number], string>> = {
 };
 
 function WeekBand({ stats }: { stats: Stats }) {
-  const caps = useAccountCapabilities();
+  const own = useOwnWords();
   const items: StatItem[] = WEEK_KEYS.flatMap((key) =>
-    statItems(stats, [key], { before: say("the 7 days before"), caps }).map((item) => ({
+    statItems(stats, [key], { before: say("the 7 days before"), own }).map((item) => ({
       ...item,
       label: SHORT_LABEL[key] ?? item.label,
       // What a figure counts is behind the ⓘ; with no change to show, its line says why.
       hint: item.delta ? undefined : item.hint,
     })),
   );
-  const [leads] = statItems(stats, ["leads"], { before: "", caps });
+  const [leads] = statItems(stats, ["leads"], { before: "", own });
   return (
     <div className="@container relative">
       <StatsBand
@@ -220,10 +221,11 @@ function WeekBand({ stats }: { stats: Stats }) {
 
 /** No calls: a few chips instead of a row of zeroes; last week and new leads only if any. */
 function QuietWeek({ data, noAgent }: { data: Dashboard; noAgent: boolean }) {
+  const words = leadWords(useOwnWords());
   const chips = [
     HOME.quietCalls,
     data.calls_prev_7d > 0 ? HOME.quietLastWeek(data.calls_prev_7d, formatCount(data.calls_prev_7d)) : null,
-    data.leads_new_7d > 0 ? HOME.quietLeads(data.leads_new_7d, formatCount(data.leads_new_7d)) : null,
+    data.leads_new_7d > 0 ? counted(formatCount(data.leads_new_7d), data.leads_new_7d, words.newLead, words.newLeads) : null,
     noAgent ? HOME.quietNoAgent : null,
   ].filter((chip): chip is string => chip !== null);
   return (

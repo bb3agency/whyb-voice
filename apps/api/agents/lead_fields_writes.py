@@ -60,7 +60,7 @@ async def replacement_fields(
         raise ProblemError.business_rule(
             "lead_fields_nothing_to_replace_with",
             (
-                "This business has no standard set of lead details, and none have been "
+                "This business has no standard set of details to note, and none have been "
                 "drafted from its details and kept yet."
             ),
             remediation="Draft the details and keep them first, or edit each campaign's or "

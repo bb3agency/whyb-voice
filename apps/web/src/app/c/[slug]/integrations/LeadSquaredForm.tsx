@@ -115,7 +115,7 @@ export function LeadSquaredForm({
               onAdded({
                 id: made.id,
                 title: "LeadSquared connected",
-                now: `${sendsCalls ? "New leads and call results" : "New leads"} now go to ${made.api_host}.`,
+                now: `${sendsCalls ? "New people and call results" : "New people"} now go to ${made.api_host}.`,
               }),
           },
         ),
@@ -180,7 +180,7 @@ export function LeadSquaredForm({
         variant="inline"
         headingLevel={3}
         title="Send call results too"
-        subtitle={sendsCalls ? "On" : "Off. Only new leads are sent."}
+        subtitle={sendsCalls ? "On" : "Off. Only new people are sent."}
       >
       <div className="space-y-3">
       <label className="block">

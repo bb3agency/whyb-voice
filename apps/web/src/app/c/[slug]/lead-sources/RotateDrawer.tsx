@@ -144,8 +144,8 @@ export function RotateDrawer({
               </select>
               <span id={`${formId}-grace`} className={FIELD_HINT}>
                 {grace === "0"
-                  ? `Leads stop arriving until you paste the new ${what}.`
-                  : `Paste the new ${what} before then, or leads stop arriving.`}
+                  ? `Nobody new arrives until you paste the new ${what}.`
+                  : `Paste the new ${what} before then, or nobody new arrives.`}
               </span>
             </label>
           </form>

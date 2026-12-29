@@ -16,11 +16,11 @@
     "today's work",
     "the number beside Needs attention"
   ],
-  "answer": "It is one list of what needs a person: leads to call, calls to look at, and things that stopped working. The most urgent is first.",
+  "answer": "It is one list of what needs a person: {people} to call, calls to look at, and things that stopped working. The most urgent is first.",
   "steps": [
     "[[Calls not being answered]] and [[Credit low]]: add credit.",
-    "[[Goal reached]] and [[Needs you]]: open the lead or the call and act on it.",
-    "[[Call blocked]]: a lead was not called, and the row says why.",
+    "[[Goal reached]] and [[Needs you]]: open their page or the call and act on it.",
+    "[[Call blocked]]: somebody was not called, and the row says why.",
     "[[Call failed]] or [[Cut short by us]]: open the call, or press [[Call again]].",
     "[[Not working on calls]], [[WhatsApp stopped]] or [[Delivery failed]]: an app you connected needs fixing.",
     "[[Papers not accepted]]: send your papers again.",

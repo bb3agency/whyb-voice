@@ -1630,7 +1630,7 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
       fireEvent.click(await pressable(panel, /^Delete this agent$/));
     });
     const dialog = await screen.findByRole("dialog", { name: "Delete Reception?" });
-    expect(dialog.textContent).toContain("Its calls, recordings and leads are kept.");
+    expect(dialog.textContent).toContain("Its calls, recordings and everyone it spoke to are kept.");
     expect(dialog.textContent).toContain("It leaves your list and your campaigns.");
     expect(calls.some((call) => call.method === "POST")).toBe(false);
 
@@ -1711,7 +1711,7 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
 
     const dialog = await screen.findByRole("dialog", { name: "Delete Reception?" });
     const described = document.getElementById(dialog.getAttribute("aria-describedby") ?? "");
-    expect(described?.textContent).toContain("Its calls, recordings and leads are kept.");
+    expect(described?.textContent).toContain("Its calls, recordings and everyone it spoke to are kept.");
     expect(dialog.contains(document.activeElement)).toBe(true);
 
     await act(async () => {

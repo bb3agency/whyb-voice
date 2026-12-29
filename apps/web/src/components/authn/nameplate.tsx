@@ -65,7 +65,7 @@ export function PlateCard({ plate }: { plate: Plate }) {
       status={address ? businessAddress(address) : "Its web address is made from the name."}
       live={address !== ""}
       foot={
-        <CardFoot icon={<User />} title="A lead from a call">
+        <CardFoot icon={<User />} title="From a call">
           Your agent asks and fills these in.
         </CardFoot>
       }

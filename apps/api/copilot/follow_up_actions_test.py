@@ -93,7 +93,7 @@ async def test_the_list_names_starters_what_steps_may_use_and_the_format() -> No
     assert follow_up_format() in listed
     follow_up_id = await _draft(t)
     listed = await _read(t, FOLLOW_UPS_LIST, {})
-    assert f"[{follow_up_id}] Warm up · Draft · You start it for chosen leads" in listed
+    assert f"[{follow_up_id}] Warm up · Draft · You start it for people you choose" in listed
 
     one = await _read(t, FOLLOW_UP_READ, {"follow_up_id": str(follow_up_id)})
     assert "- Wait 2 hours · " in one and '"kind":"set_status"' in one
@@ -110,7 +110,7 @@ async def test_a_draft_card_lists_the_step_summaries_and_confirm_saves_a_draft()
         t, "follow_up_draft", {"name": "Warm up", "trigger": {"kind": "manual"}, "steps": STEPS}
     )
     assert proposal.title == "Make a Follow-up"
-    assert proposal.proposed == "1. Wait 2 hours\n2. Mark the lead hot\n3. Finish (goal reached)"
+    assert proposal.proposed == "1. Wait 2 hours\n2. Mark them hot\n3. Finish (goal reached)"
     assert "nothing runs until it is published" in proposal.summary
     async with tenant_session(t.tenant_id) as session:
         assert await service.list_all(session) == [], "a proposal changes nothing"

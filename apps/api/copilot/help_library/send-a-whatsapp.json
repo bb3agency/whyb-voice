@@ -1,9 +1,9 @@
 {
   "id": "send-a-whatsapp",
-  "title": "Send a lead a WhatsApp message",
+  "title": "Send {a person} a WhatsApp message",
   "kind": "how",
   "questions": [
-    "How do I WhatsApp a lead?",
+    "How do I WhatsApp {a person}?",
     "How do I message a customer?",
     "Why can't I send this person a WhatsApp?",
     "Can I send a follow-up message?"
@@ -12,9 +12,9 @@
     "message one customer",
     "send details on WhatsApp"
   ],
-  "answer": "Open the lead and choose Send WhatsApp. It sends one of your approved messages from your own WhatsApp number.",
+  "answer": "Open their page and choose Send WhatsApp. It sends one of your approved messages from your own WhatsApp number.",
   "steps": [
-    "Open [[Leads]] and press the person.",
+    "Open [[{People}]] and press the person.",
     "Open the other actions at the top and press [[Send WhatsApp]].",
     "If you have more than one message, pick one.",
     "Fill in any blanks and check it under [[What they receive]].",

@@ -656,7 +656,7 @@ async def recompile_collect(
         tenant_id=tenant_id,
         agent_id=agent_id,
         script=None,
-        notes="Lead details changed: what the agent collects was updated",
+        notes="What is noted changed: what the agent collects was updated",
     )
 
 

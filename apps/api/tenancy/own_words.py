@@ -25,6 +25,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Mapping
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from typing import Any, Final, Literal, get_args
 from uuid import UUID
@@ -33,6 +34,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.draft_checks import carries_personal_data
+from apps.api.db.session import session_tenant
 from apps.api.tenancy.business_copy import (
     SALES_NOUN,
     GeneratedCopy,
@@ -185,6 +187,21 @@ async def words_for(session: AsyncSession, tenant_id: UUID) -> OwnWords:
     return (await words_and_suggested(session, tenant_id))[0]
 
 
+async def words_here(session: AsyncSession) -> OwnWords:
+    """The words of the account this session is scoped to."""
+    return await words_for(session, await session_tenant(session))
+
+
+#: The words of the account a Pip run answers for: what its screens are called there and what
+#: it says of its people, for the sentences composed with no session at hand. Set once as the
+#: run starts (`copilot/context.live_state_block`); neutral anywhere else.
+IN_USE: ContextVar[OwnWords | None] = ContextVar("own_words_in_use", default=None)
+
+
+def in_use() -> OwnWords:
+    return IN_USE.get() or OwnWords()
+
+
 # --- the writers ------------------------------------------------------------------------------
 
 
@@ -195,6 +212,7 @@ async def save_own_words(
     suggested one back. A key left out is untouched, so two people changing two words both
     keep theirs. The caller has checked each word (`word_problem`)."""
     typed = {key: in_sentence(value or "") for key, value in words.items() if key in WORD_KEYS}
+    before = await words_for(session, tenant_id)
     await session.execute(
         text(
             "UPDATE organizations SET own_words = (own_words - CAST(:cleared AS text[])) "
@@ -206,6 +224,17 @@ async def save_own_words(
             "words": json.dumps({key: word for key, word in typed.items() if word}),
         },
     )
+    await _carry(session, tenant_id=tenant_id, before=before)
+
+
+async def _carry(session: AsyncSession, *, tenant_id: UUID, before: OwnWords) -> None:
+    """Put a changed word where a name of ours holds the old one."""
+    # Imported here: the follow-ups read this module's words.
+    from apps.api.follow_ups.starters import rename_call_new
+
+    after = await words_for(session, tenant_id)
+    if after.people != before.people:
+        await rename_call_new(session, before=before.people, after=after.people)
 
 
 #: The two words for one thing are kept together, so "patients" never stands beside "member".
@@ -241,6 +270,7 @@ async def keep_suggested(
     if row is None:
         return False
     stored: dict[str, Any] = dict(row[0])
+    before = await words_for(session, tenant_id)
     support_only = await all_support(session, tenant_id)
     drafted = clean_words(copy.own_words.model_dump() if copy.own_words is not None else {})
     if drafted.get("person") == SALES_NOUN and support_only and copy.caller_noun:
@@ -270,10 +300,12 @@ async def keep_suggested(
         ),
         {"tid": tenant_id, "words": json.dumps(added)},
     )
+    await _carry(session, tenant_id=tenant_id, before=before)
     return True
 
 
 __all__ = [
+    "IN_USE",
     "OWN_WORD_MAX_CHARS",
     "WORD_KEYS",
     "OwnWords",
@@ -281,10 +313,12 @@ __all__ = [
     "capitalised",
     "clean_words",
     "in_sentence",
+    "in_use",
     "keep_suggested",
     "save_own_words",
     "with_article",
     "word_problem",
     "words_and_suggested",
     "words_for",
+    "words_here",
 ]

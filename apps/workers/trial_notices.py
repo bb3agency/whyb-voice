@@ -126,11 +126,10 @@ def _go_live(*, prepaid: bool) -> str:
     """How an account that has not paid yet goes live, as `TRIAL_REFUSALS` words it."""
     if prepaid:
         return (
-            "To answer your business's calls and call your leads, add credit and verify your "
-            "business."
+            "To answer your business's calls and call people, add credit and verify your business."
         )
     return (
-        "To answer your business's calls and call your leads, your account needs billing. Reply "
+        "To answer your business's calls and call people, your account needs billing. Reply "
         "when you are ready."
     )
 

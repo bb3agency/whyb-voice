@@ -38,6 +38,8 @@ import type { Place } from "@/lib/places";
 import { formatISTDayShort } from "@/lib/istTime";
 import { isPhoto } from "@/lib/shrinkPhoto";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+import { useOwnWords } from "@/lib/api/ownWords";
+import { counted } from "@/lib/ownWords";
 
 import { STATUSES } from "../leads/StatusSelect";
 
@@ -57,20 +59,21 @@ export function asLists(files: File[]): NewList[] {
 }
 
 type Way = "paste" | "sheet" | "leads" | "one";
-const WAYS: readonly { way: Way; label: string; icon: LucideIcon }[] = [
+const ways = (people: string): { way: Way; label: string; icon: LucideIcon }[] => [
   { way: "paste", label: "Paste", icon: ClipboardPaste },
   { way: "sheet", label: "Google Sheet", icon: Sheet },
-  { way: "leads", label: "From my leads", icon: Users },
+  { way: "leads", label: `From my ${people}`, icon: Users },
   { way: "one", label: "One person", icon: UserPlus },
 ];
 const OPEN_WAY = `${SECONDARY_BUTTON_SM} border-brand-strong! bg-brand-soft! text-brand-strong!`;
 
 /**
  * ADD LISTS OF PEOPLE to a campaign, however they were kept (founder, 28 Dec 2026): files dropped
- * several at once, a paste, a Google Sheet, the account's own leads, or one person. Each becomes a
+ * several at once, a paste, a Google Sheet, the account's own people, or one person. Each becomes a
  * list under this, kept on the server, to be checked and added.
  */
 export function AddLists({ campaignId, canWrite, refusal }: { campaignId: string; canWrite: boolean; refusal: string | undefined }) {
+  const own = useOwnWords();
   const { session } = useClientRealm();
   const add = useAddList(session, campaignId);
   const [way, setWay] = useState<Way | null>(null);
@@ -122,7 +125,7 @@ export function AddLists({ campaignId, canWrite, refusal }: { campaignId: string
         <ProblemNotice key={index} error={error} />
       ))}
       <div className="flex flex-wrap gap-2" role="group" aria-label="Other ways to add people">
-        {WAYS.map(({ way: one, label, icon: Icon }) => (
+        {ways(own.people).map(({ way: one, label, icon: Icon }) => (
           <button
             key={one}
             type="button"
@@ -218,6 +221,7 @@ function LeadsList({ add, onDone }: { add: AddsList; onDone: () => void }) {
   const way = useThisWay(add, onDone);
   const stageLabel = useStageLabel();
   const [stage, setStage] = useState("");
+  const own = useOwnWords();
   const found = useLeadsUnderLens(session, stage ? { status: stage } : {}, { limit: 1, offset: 0 });
   const total = found.data?.total;
   const settled = total !== undefined && !found.isPlaceholderData;
@@ -225,7 +229,7 @@ function LeadsList({ add, onDone }: { add: AddsList; onDone: () => void }) {
     <WayBox>
       <div className="flex flex-wrap items-end gap-3">
         <label className="block min-w-0 flex-1 basis-48 sm:max-w-64">
-          <span className={FIELD_LABEL}>Which leads</span>
+          <span className={FIELD_LABEL}>Which {own.people}</span>
           <select className={FIELD} value={stage} onChange={(event) => setStage(event.target.value)}>
             <option value="">Everybody</option>
             {STATUSES.map((one) => (
@@ -240,12 +244,12 @@ function LeadsList({ add, onDone }: { add: AddsList; onDone: () => void }) {
           disabled={!settled || total === 0}
           status={way.busy ? "pending" : "idle"}
           pendingLabel="Adding"
-          onClick={() => way.run({ from: "leads", status: stage || null, name: stage ? `${stageLabel(stage)} leads` : "My leads" })}
+          onClick={() => way.run({ from: "leads", status: stage || null, name: stage ? `${stageLabel(stage)}: ${own.people}` : `My ${own.people}` })}
         >
-          {settled ? (total === 1 ? "Use 1 lead" : `Use ${formatCount(total)} leads`) : "Counting"}
+          {settled ? (`Use ${counted(formatCount(total), total, own.person, own.people)}`) : "Counting"}
         </ActionButton>
       </div>
-      {found.error && <ProblemNotice what="Your leads did not load." error={found.error} onRetry={() => void found.refetch()} />}
+      {found.error && <ProblemNotice what={`Your ${own.people} did not load.`} error={found.error} onRetry={() => void found.refetch()} />}
       {way.error && <ProblemNotice error={way.error} />}
     </WayBox>
   );

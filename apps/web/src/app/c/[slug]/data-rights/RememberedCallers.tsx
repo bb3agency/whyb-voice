@@ -34,7 +34,7 @@ export const REMEMBER_COPY = {
   forget: "Forget",
   confirmTitle: (who: string) => `Forget ${who}?`,
   confirmBody:
-    "This erases this person's calls, recordings past the legal hold and lead from your account. It cannot be undone.",
+    "This erases this person's calls, recordings past the legal hold and details from your account. It cannot be undone.",
   confirm: "Forget this caller",
   pending: "Filing…",
   done: "Erasure filed",

@@ -29,7 +29,7 @@ export function PushSetup({ source, address }: { source: string; address: string
         steps={[
           "In LeadSquared, open Settings → API and Webhooks → Webhooks.",
           "Add a Lead Creation webhook (JSON) with the address above.",
-          "New LeadSquared leads now reach your agent.",
+          "New ones in LeadSquared now reach your agent.",
         ]}
       />
     );
@@ -47,7 +47,7 @@ export function PushSetup({ source, address }: { source: string; address: string
         <Steps
           steps={[
             `Send this address to your ${portal} account manager.`,
-            "Then send a test lead and check Recent deliveries here.",
+            "Then send a test and check Recent deliveries here.",
           ]}
         />
         <CopyButton variant="text" value={message} label="Copy message for account manager" />

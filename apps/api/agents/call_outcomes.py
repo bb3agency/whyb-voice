@@ -125,7 +125,7 @@ def _invalid(code: str, detail: str) -> ProblemError:
         title="These outcomes cannot be saved",
         detail=detail,
         remediation=(
-            "Give each outcome a short, different name and choose how far it moves the lead."
+            "Give each outcome a short, different name and choose how far it moves the person."
         ),
     )
 

@@ -14,7 +14,7 @@ import { useInboundLines } from "@/lib/api/inboundLines";
 import { useFind } from "@/lib/api/leadNotes";
 import { useStageLabel } from "@/lib/api/leadStages";
 import { useClientRealm } from "@/lib/api/session";
-import { useLeadNouns } from "@/lib/businessCapabilities";
+import { useOwnWords } from "@/lib/api/ownWords";
 import { outcomeWords } from "@/lib/callReview";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { openAssistant } from "@/lib/copilot/launcher";
@@ -39,7 +39,7 @@ export function FindBody({ slug, onClose }: { slug: string; onClose: () => void 
   const router = useRouter();
   const { toast } = useToast();
   const { session, href } = useClientRealm();
-  const nouns = useLeadNouns();
+  const own = useOwnWords();
   const [query, setQuery] = useState("");
   const [term, setTerm] = useState("");
 
@@ -52,7 +52,7 @@ export function FindBody({ slug, onClose }: { slug: string; onClose: () => void 
   const agents = useAgents(session);
   const campaigns = useCampaigns(session);
   const lines = useInboundLines(session);
-  const people = nouns.Leads;
+  const people = own.People;
 
   const items = useMemo<Destination[]>(() => {
     const out: Destination[] = [];

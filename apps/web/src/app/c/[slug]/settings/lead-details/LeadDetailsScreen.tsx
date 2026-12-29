@@ -4,12 +4,10 @@ import { useActionFeedback } from "@/components/arc/feedback";
 import { CallOutcomesView } from "@/components/leadFields/CallOutcomesView";
 import { PageStack, Panel } from "@/components/console/panel";
 import { LeadDetailsView, type JobLinks } from "@/components/leadFields/LeadDetailsView";
-import { StageNamesView } from "@/components/leadFields/StageNamesView";
 import { ProblemNotice, Skeleton } from "@/components/ui";
 import { useCallOutcomes, useDraftCallOutcomes, useSaveCallOutcomes } from "@/lib/api/callOutcomes";
 import { useWriteAccess } from "@/lib/api/hooks";
-import { useLeadStages, useSaveLeadStages, useStageSuggestions } from "@/lib/api/leadStages";
-import { useLeadNouns } from "@/lib/businessCapabilities";
+import { useOwnWords } from "@/lib/api/ownWords";
 import {
   useReviewLeadFieldsDraft,
   useLeadFields,
@@ -33,19 +31,15 @@ export function LeadDetailsScreen() {
   const { session, href } = useClientRealm();
   const slug = session.orgSlug;
   const fields = useLeadFields(session);
-  const write = useWriteAccess(session, "org:manage", "change the lead details");
+  const write = useWriteAccess(session, "org:manage", "change what is noted");
   const eg = useVerticalExamples();
-  const nouns = useLeadNouns();
+  const own = useOwnWords();
   const outcomes = useCallOutcomes(session);
   const saveOutcomes = useSaveCallOutcomes(session);
   const draftOutcomes = useDraftCallOutcomes(session);
   const reviewDraft = useReviewLeadFieldsDraft(session);
   const replaceFields = useReplaceLeadFields(session);
   const nameCore = useNameCoreDetails(session);
-  const stages = useLeadStages(session);
-  const saveStages = useSaveLeadStages(session);
-  // Offered only to someone who may rename; the read is `org:manage`.
-  const stageSuggestions = useStageSuggestions(session, write.allowed);
   // The views draw each write's busy face, saved tick and refusal beside its own button, so a
   // failure stays inline rather than being said twice in a toast.
   useActionFeedback(saveOutcomes, { errorDisplay: "inline" });
@@ -53,7 +47,6 @@ export function LeadDetailsScreen() {
   useActionFeedback(reviewDraft, { errorDisplay: "inline" });
   useActionFeedback(replaceFields, { errorDisplay: "inline" });
   useActionFeedback(nameCore, { errorDisplay: "inline" });
-  useActionFeedback(saveStages, { errorDisplay: "inline" });
   const writes = {
     review: reviewDraft,
     replace: replaceFields,
@@ -100,15 +93,6 @@ export function LeadDetailsScreen() {
                 ? "drafted; waiting for the owner to keep the ones that fit, on this screen"
                 : (fields.data.draft?.status ?? (fields.data.can_draft ? "not yet" : "not needed")),
           },
-          {
-            key: "stage_names",
-            label: "Lead stages, by the names the business reads (stage key: name)",
-            value: stages.data
-              ? stages.data.stages.map((s) => `${s.key}: ${s.label}`).join(", ")
-              : stages.error
-                ? "failed to load"
-                : "still loading",
-          },
           ...(outcomes.data
             ? outcomes.data.jobs.map((job) => ({
                 key: `outcomes_${job.id}`,
@@ -134,21 +118,21 @@ export function LeadDetailsScreen() {
         {fields.error ? (
           <Panel>
             <ProblemNotice
-              what={`Your ${nouns.lead} details did not load.`}
+              what={`Your ${own.person} details did not load.`}
               error={fields.error}
               onRetry={() => void fields.refetch()}
             />
           </Panel>
         ) : (
           <Panel>
-            <Skeleton rows={8} label={`Loading the ${nouns.lead} details`} />
+            <Skeleton rows={8} label={`Loading the ${own.person} details`} />
           </Panel>
         )}
       </PageStack>
     );
   return (
     <PageStack>
-      {fields.error ? <ProblemNotice what={`Your ${nouns.lead} details did not load.`} error={fields.error} onRetry={() => void fields.refetch()} /> : null}
+      {fields.error ? <ProblemNotice what={`Your ${own.person} details did not load.`} error={fields.error} onRetry={() => void fields.refetch()} /> : null}
       <LeadDetailsView
         data={fields.data}
         audience="client"
@@ -159,26 +143,6 @@ export function LeadDetailsScreen() {
         links={links}
         after={
           <>
-            {!stages.data ? (
-              <FoldSection id="stage-names" title="Stage names" tone="people" value={stages.error ? NOT_LOADED() : undefined}>
-                {stages.error ? (
-                  <ProblemNotice what="Your stage names did not load." error={stages.error} onRetry={() => void stages.refetch()} />
-                ) : (
-                  <Skeleton rows={3} label="Loading the stage names" />
-                )}
-              </FoldSection>
-            ) : (
-              <StageNamesView
-                data={stages.data}
-                suggestions={stageSuggestions}
-                canWrite={write.allowed}
-                save={saveStages}
-                reload={async () => {
-                  const read = await stages.refetch({ throwOnError: true });
-                  return read.data ?? stages.data;
-                }}
-              />
-            )}
             {!outcomes.data ? (
               <FoldSection id="how-calls-end" title="How calls end" tone="results" value={outcomes.error ? NOT_LOADED() : undefined}>
                 {outcomes.error ? (

@@ -197,7 +197,7 @@ async def correct(
         )
     ).first()
     if row is None:
-        raise ProblemError.not_found("Lead")
+        raise ProblemError.not_found("Person")
     held = (row[0] or {}).get(field.key)
     if held != expected:
         raise ProblemError.conflict(

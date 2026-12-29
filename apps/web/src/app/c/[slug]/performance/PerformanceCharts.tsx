@@ -22,8 +22,8 @@ import { PERFORMANCE_COPY as COPY } from "./copy";
 /** What each row's figures mean, behind its ⓘ. */
 export const funnelNote = (leadsLabel: string) =>
   "Answered means someone picked up, even if they hung up early — not voicemail or a missed call. " +
-  "Showed interest counts people reached in these dates who are now leads, once each. " +
-  `${leadsLabel} above counts people who became a lead in these dates, so the two can differ.`;
+  "Showed interest counts people reached in these dates who have now shown it, once each. " +
+  `${leadsLabel} above counts people who first showed interest in these dates, so the two can differ.`;
 export const OUTCOMES_NOTE =
   "The tag your agent recorded, or how the call ended when it recorded none.";
 export const HEATMAP_NOTE =

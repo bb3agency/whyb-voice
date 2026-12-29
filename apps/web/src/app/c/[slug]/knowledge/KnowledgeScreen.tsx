@@ -16,7 +16,7 @@ import { useClientRealm } from "@/lib/api/session";
 import { useKbNotes } from "@/lib/api/kb";
 import { isTeachingBusy, useOpenTeaching } from "@/lib/api/teach";
 import { QUESTION_PARAM, useTeachQuestions } from "@/lib/api/teachQuestions";
-import { useLeadNouns } from "@/lib/businessCapabilities";
+import { useOwnWords } from "@/lib/api/ownWords";
 import { clientNavigation, inAccountWords } from "@/lib/clientNav";
 import { placeLinks } from "@/lib/placeTabs";
 import { UnsavedRegistry } from "@/lib/useUnsavedGuard";
@@ -175,7 +175,7 @@ export function KnowledgeScreen() {
   const open =
     questions.isSuccess && questions.data.open_count > 0 ? questions.data.open_count : null;
 
-  const groups = inAccountWords(clientNavigation(session.orgSlug), session.orgSlug, useLeadNouns());
+  const groups = inAccountWords(clientNavigation(session.orgSlug), session.orgSlug, useOwnWords());
   const neighbours = placeLinks(groups, `/c/${session.orgSlug}/knowledge`).map((link) => ({ ...link, href: href(link.href) }));
 
   return (

@@ -234,7 +234,7 @@ describe("at the ceiling", () => {
     // The way on that the button under it sells, and the one that costs nothing.
     expect(screen.getByText(/^Add more, or wait for 1 /)).toBeTruthy();
     expect(
-      screen.getByText(/Calls, campaigns and leads carry on as before/),
+      screen.getByText(/Calls and campaigns carry on as before/),
     ).toBeTruthy();
     expect(
       screen.getByRole("button", { name: /what more AI help costs/i }),

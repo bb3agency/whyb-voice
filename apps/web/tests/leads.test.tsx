@@ -254,7 +254,7 @@ describe("the CSV export offers itself only to a session that may use it", () =>
 
     const button = await pageMenuItem(/Export CSV/);
     expect(isOff(button)).toBe(true);
-    expect(screen.getByText(/Only an account owner can export leads/)).toBeTruthy();
+    expect(screen.getByText(/Only an account owner can export this list/)).toBeTruthy();
   });
 
   it("enables it for a session the server would accept", async () => {
@@ -740,7 +740,7 @@ describe("the way past row 100 (ux-audit L1)", () => {
     await screen.findByText("Lead 0");
     // The footer names the RANGE, and the pager exists — row 101 used to be unreachable.
     expect(container.textContent).toContain("Showing 1–100 of 150");
-    const pager = await screen.findByRole("navigation", { name: "Lead pages" });
+    const pager = await screen.findByRole("navigation", { name: "Pages of the list" });
     fireEvent.click(within(pager).getByRole("button", { name: /page 2/i }));
 
     await screen.findByText("Lead 149");
@@ -760,7 +760,7 @@ describe("the way past row 100 (ux-audit L1)", () => {
       routes({ "POST /v1/leads/search": leadList([lead()]) }),
     );
     await screen.findByText("Ramesh Kumar");
-    expect(screen.queryByRole("navigation", { name: "Lead pages" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Pages of the list" })).toBeNull();
   });
 });
 
@@ -912,12 +912,12 @@ describe("who owns a lead", () => {
     // The reason is ON the control, and also said once above the table — a refusal a
     // screenful away from the dead control is the defect §52 records.
     expect(select.title).toContain("account owner");
-    // "edit a lead", not "change who owns a lead": ONE `leads:write` gate now covers the
+    // "edit a person", not "change who looks after a person": ONE `leads:write` gate now covers the
     // owner select and the status select. The second one used to be gated on a separate
     // `Boolean(me.data?.impersonating)`, which read a failed `/v1/me` as "not read-only"
     // and left it open to a 403 — and two gates on one permission is where the drift was.
     expect(container.textContent).toContain(
-      "Only an account owner can edit a lead",
+      "Only an account owner can edit a person",
     );
     // The status select is dead for the same reason and under the same sentence.
     expect(
@@ -1031,7 +1031,7 @@ describe("who owns a lead", () => {
     );
 
     await filterButton("Assigned to me");
-    expect(container.textContent).toContain("Operator view: no leads are yours.");
+    expect(container.textContent).toContain("Operator view: nobody here is yours.");
   });
 
   it("links each lead to its own screen by id, never by number", async () => {
@@ -1155,7 +1155,7 @@ describe("dispatching a call from the table, when a read did not answer", () => 
     )) as HTMLSelectElement;
     expect(select.disabled).toBe(true);
     expect(
-      screen.getByText(/We could not check whether you can edit a lead/),
+      screen.getByText(/We could not check whether you can edit a person/),
     ).toBeDefined();
   });
 });

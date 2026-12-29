@@ -14,15 +14,15 @@
     "spam caller",
     "nuisance calls"
   ],
-  "answer": "Open a call or lead from that number and press Stop answering this number. The caller then hears a busy line on all your numbers.",
+  "answer": "Open a call or the page of that number and press Stop answering this number. The caller then hears a busy line on all your numbers.",
   "steps": [
-    "Open [[Calls]] or [[Leads]] and press the call or the person.",
+    "Open [[Calls]] or [[{People}]] and press the call or the person.",
     "Open the other actions at the top.",
     "Press [[Stop answering this number]], then [[Stop answering]].",
     "To undo it, press [[Answer again]] in the same place."
   ],
   "notes": [
-    "You pay nothing for those calls. They make no lead and no missed call.",
+    "You pay nothing for those calls. Nobody is saved and there is no missed call.",
     "You can still call this person. To stop your own calls to them, use [[Do not call]].",
     "All the numbers you stopped are listed under [[Inbound]], [[Phone numbers]].",
     "It does not work for a caller who hides their number."

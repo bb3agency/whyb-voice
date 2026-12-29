@@ -271,7 +271,7 @@ export function YourAccount({
 }
 
 const SOURCES: Record<WhatsAppSent["source"], string> = {
-  lead: "To a lead",
+  lead: "To one person",
   caller: "To a caller",
   call: "From a call",
   team: "To your team",

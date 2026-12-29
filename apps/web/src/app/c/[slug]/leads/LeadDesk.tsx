@@ -9,7 +9,7 @@ import { ResultChip } from "@/components/console/resultChip";
 import { TEXT_ACTION } from "@/components/console/section";
 import type { Session } from "@/lib/api/client";
 import { useLeadsUnderLens, type Lead, type LeadLens, type LeadStatus, type RowEditing } from "@/lib/api/leads";
-import { useLeadNouns } from "@/lib/businessCapabilities";
+import { useOwnWords } from "@/lib/api/ownWords";
 import { outcomeWords } from "@/lib/callReview";
 import { leadNextStep } from "@/lib/leadLabels";
 import { stageResult } from "@/lib/resultTone";
@@ -61,12 +61,12 @@ export type DeskProps = {
  */
 export function LeadDesk(props: DeskProps) {
   const phone = useMediaQuery(PHONE);
-  const nouns = useLeadNouns();
+  const own = useOwnWords();
 
   if (phone) return <DeskColumn {...props} stage={props.phoneStage} />;
 
   return (
-    <ScrollRegion label={say("{Leads} by stage", { Leads: nouns.Leads })} className="relative overscroll-x-contain pb-2">
+    <ScrollRegion label={say("{People} by stage", { People: own.People })} className="relative overscroll-x-contain pb-2">
       <div className="grid min-w-[70rem] auto-cols-[minmax(0,1fr)] grid-flow-col gap-3">
         {STATUSES.map((s) => (
           <DeskColumn key={s} {...props} stage={s} />

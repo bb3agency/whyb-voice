@@ -3,6 +3,7 @@
 import { startLanguageOf, useAgentLanguages } from "@/lib/api/agentLanguages";
 import { useAgents, type Agent, type AgentLanguage } from "@/lib/api/agents";
 import { useBusinessCopy, type BusinessCopy } from "@/lib/api/businessCopy";
+import { useOwnWords } from "@/lib/api/ownWords";
 import { useClientSession } from "@/lib/api/session";
 
 /**
@@ -15,9 +16,10 @@ import { useClientSession } from "@/lib/api/session";
  * - OFFERED: every switch, chip and job stays on offer until a judged `false` hides it, so a
  *   business is never shown less than it may do because a read was slow (`quotesPrices`,
  *   `goAheadLabel`).
- * - ASSUMED: words that take something for granted ("hot lead", "booking", "prices") only
- *   for a judged `true`; unknown reads neutral (`leadWords`, `callersWord`).
- * The server twins are `Capabilities.offered` / `assumed` and `tenancy/caller_words.py`.
+ * - ASSUMED: words that take something for granted ("booking", "prices") only for a judged
+ *   `true`; unknown reads neutral (`callersWord`).
+ * The server twins are `Capabilities.offered` / `assumed`. What the account calls its people is
+ * `useOwnWords`.
  */
 
 export type Applies = boolean | null;
@@ -31,6 +33,8 @@ export interface BusinessCapabilities {
   readonly healthBusiness: Applies;
   /** What its callers are called, singular and lower case ("user", "farmer"), or null. */
   readonly callerNoun: string | null;
+  /** The same word for many, where the account keeps one; a plural is made of `callerNoun` otherwise. */
+  readonly callerNouns?: string;
   readonly objections: BusinessCopy["objections"];
   readonly pipQuestions: readonly string[];
   /** The booking job's name from the copy, when it wrote one. */
@@ -74,9 +78,13 @@ export function capabilitiesOf(copy: BusinessCopy | null | undefined): BusinessC
   };
 }
 
+/** With the word the account keeps for its people (D-1334) over the one its copy wrote, unless that
+ *  is "lead": what a business calls its list is then no word for somebody it already serves. */
 export function useBusinessCapabilities(): BusinessCapabilities {
   const copy = useBusinessCopy(useClientSession());
-  return capabilitiesOf(copy.data);
+  const own = useOwnWords();
+  const caps = capabilitiesOf(copy.data);
+  return own.sales || !own.known ? caps : { ...caps, callerNoun: own.caller, callerNouns: own.callers };
 }
 
 /**
@@ -105,7 +113,7 @@ export function pluralNoun(noun: string): string {
 
 /** What the owner calls the people on its calls, plural: the copy's noun, or `fallback`. */
 export function callersWord(caps: BusinessCapabilities, fallback = "callers"): string {
-  return caps.callerNoun ? pluralNoun(caps.callerNoun) : fallback;
+  return caps.callerNouns ?? (caps.callerNoun ? pluralNoun(caps.callerNoun) : fallback);
 }
 
 /**
@@ -120,39 +128,9 @@ export function offerNoun(caps: BusinessCapabilities): string | null {
   return null;
 }
 
-/** The lead ladder's words for this business, lower case, for a sentence. */
-export interface LeadWords {
-  readonly lead: string;
-  readonly leads: string;
-  readonly newLead: string;
-  readonly hotLead: string;
-  readonly hotLeads: string;
-}
-
-/**
- * "lead" and "hot lead" only for a business judged to sell; otherwise the caller as the
- * business names them ("interested user", "most interested users"), or "caller" until its copy
- * names one. The web twin of `tenancy/caller_words.CallerWords`, word for word: pass
- * `useAccountCapabilities()` so an account whose agents all help customers reads callers.
- */
-export function leadWords(caps: BusinessCapabilities): LeadWords {
-  if (caps.sells === true) {
-    return { lead: "lead", leads: "leads", newLead: "new lead", hotLead: "hot lead", hotLeads: "hot leads" };
-  }
-  const one = caps.callerNoun ?? "caller";
-  const many = pluralNoun(one);
-  return {
-    lead: `interested ${one}`,
-    leads: `interested ${many}`,
-    newLead: `interested ${one}`,
-    hotLead: `most interested ${one}`,
-    hotLeads: `most interested ${many}`,
-  };
-}
-
 /**
  * Whether every working agent is a support agent (`purpose: "support"`, founder 21 Nov 2026):
- * the account then reads "Callers" where it read "Leads". Archived agents are not on the
+ * nothing is sold on its calls. Archived agents are not on the
  * roster and take no calls. An empty or unread roster is `false`, so the screens keep the
  * words they had. The server twin is `tenancy/caller_words.ALL_SUPPORT_SQL`.
  */
@@ -165,9 +143,9 @@ export function useAllSupport(): boolean {
 }
 
 /**
- * The capabilities the console's sales words read: `sells` reads false when every working
- * agent helps customers, because nothing is sold on this account's calls. The server twin is
- * `CallerWords.sales_words`. Not for what an agent may offer: that is the business's own.
+ * The capabilities a figure about selling reads (what a result cost): `sells` is false when every
+ * working agent helps customers, because nothing is sold on this account's calls. Not for what an
+ * agent may offer: that is the business's own.
  */
 export function accountCapabilities(caps: BusinessCapabilities, allSupport: boolean): BusinessCapabilities {
   return allSupport && caps.sells === true ? { ...caps, sells: false } : caps;
@@ -175,31 +153,4 @@ export function accountCapabilities(caps: BusinessCapabilities, allSupport: bool
 
 export function useAccountCapabilities(): BusinessCapabilities {
   return accountCapabilities(useBusinessCapabilities(), useAllSupport());
-}
-
-/**
- * The names of the leads screens and things, for headings and labels: "Leads" unless every
- * working agent helps customers. Routes and API fields keep the word "lead" either way.
- */
-export interface LeadNouns {
-  readonly Leads: string;
-  readonly Lead: string;
-  readonly leads: string;
-  readonly lead: string;
-}
-
-const LEAD_NOUNS: LeadNouns = { Leads: "Leads", Lead: "Lead", leads: "leads", lead: "lead" };
-const CALLER_NOUNS: LeadNouns = {
-  Leads: "Callers",
-  Lead: "Caller",
-  leads: "callers",
-  lead: "caller",
-};
-
-export function leadNouns(allSupport: boolean): LeadNouns {
-  return allSupport ? CALLER_NOUNS : LEAD_NOUNS;
-}
-
-export function useLeadNouns(): LeadNouns {
-  return leadNouns(useAllSupport());
 }

@@ -36,6 +36,7 @@ from apps.api.crm.lead_definition import BECAME_LEADS_SQL, FIRST_GOAL_SQL, GOAL_
 from apps.api.crm.performance import CONNECTED_SQL
 from apps.api.reliability.blocked_callers import OWN_PHONES_SQL
 from apps.api.tenancy.caller_words import CallerWords
+from apps.api.tenancy.own_words import capitalised, with_article
 
 #: How long a milestone stays on the bell.
 MILESTONE_DAYS: Final = 30
@@ -193,7 +194,7 @@ async def reminders(session: AsyncSession, *, words: CallerWords) -> list[BellIt
     ).all()
     items: list[BellItem] = []
     for lead_id, name, reached_at in rows:
-        who = " ".join((name or "").split()) or f"A {words.caller}"
+        who = " ".join((name or "").split()) or capitalised(with_article(words.caller))
         items.append(
             BellItem(
                 id=f"reminder:{lead_id}:{reached_at.isoformat()}",

@@ -51,6 +51,15 @@ organizations(id, name, slug UNIQUE CHECK (slug ~ '^[a-z0-9-]{3,40}$') IMMUTABLE
     -- paid with no payment behind it (`POST /v1/admin/tenants/{id}/paid`, `billing:comp`);
     -- `first_paid_reason` keeps their words, because `audit_log` records who and what only.
     -- Written once by `billing/first_payment._claim` (`WHERE first_paid_at IS NULL`).
+  lead_stage_labels JSONB, suggested_words JSONB, own_words JSONB,  -- all NOT NULL DEFAULT '{}', objects
+    -- D-1334, migration a6c4e1d8b273. What the business calls its people, its bookings and
+    -- their stages. `suggested_words` {person, people, booking, bookings, stages: {stage key:
+    -- name}, arrived_is_won: bool} is written by the business copy run, each key once and never
+    -- changed after (`tenancy/own_words.keep_suggested`); `own_words` (the four words) and
+    -- `lead_stage_labels` (stage key: name, D-1067) are the owner's and win. Read through
+    -- `tenancy/own_words.words_for` and `crm/stage_labels.stage_labels`. Display only, except
+    -- `arrived_is_won`: whether an appointment marked arrived moves the person to `won`.
+    -- Emptied when the account is erased (`workers/account_words`).
   billing_email, created_by, deleted_at,
   closed_at, erase_after, closure_reason, closed_by FK admin_users ON DELETE SET NULL)
     -- D-538, migration e6c1a49d2f70. THE GRACE WINDOW between "closed" and "erased":

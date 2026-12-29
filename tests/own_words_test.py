@@ -15,6 +15,7 @@ What is under test:
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from typing import Any, get_args
 
@@ -432,7 +433,7 @@ def test_the_web_keeps_the_same_words_and_length() -> None:
     assert f"OWN_WORD_MAX = {OWN_WORD_MAX_CHARS};" in web
     neutral = OwnWords()
     for key in WORD_KEYS:
-        assert f'{key}: "{getattr(neutral, key)}"' in web
+        assert re.search(rf'get {key}\(\) .*"{getattr(neutral, key)}"', web), key
 
 
 def test_every_word_key_is_a_field() -> None:

@@ -16,7 +16,7 @@ export const TRIAL_LOCK_COPY = {
   campaigns: {
     title: "Campaigns open once you add credit",
     body: "Try your agents with test calls for now.",
-    info: "Add credit and verify your business to call your leads.",
+    info: "Add credit and verify your business to call people.",
   },
   kyc: {
     title: "Business verification opens once you add credit",

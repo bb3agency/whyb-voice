@@ -58,6 +58,10 @@ def _source(path: str) -> str:
 
 def _shown_in(name: str, path: str) -> bool:
     wanted = re.escape(name.replace("\u2019", "'"))
+    # The account's own word is a blank on the screen too: `Choose {people}` in a worded sentence,
+    # `${own.people}` in a template.
+    for mark, field in ((r"\{People\}", "[Pp]eople"), (r"\{people\}", "people")):
+        wanted = wanted.replace(mark, rf"\$?\{{(?:own\.)?{field}\}}")
     return re.search(rf"(?<![A-Za-z0-9]){wanted}(?![A-Za-z0-9])", _source(path)) is not None
 
 
@@ -107,7 +111,9 @@ def test_the_library_is_there_and_every_id_is_its_files_name() -> None:
 def test_every_word_it_quotes_is_on_a_screen_it_cites(article: Article) -> None:
     web = [path for path in article.sources if path.startswith("apps/web/src/")]
     assert web, "cites no screen"
-    missing = [name for name in article.names() if not any(_shown_in(name, p) for p in web)]
+    # The menu's entry for its people is held to the menu by `screens_test`.
+    names = [name for name in article.names() if name != "{People}"]
+    missing = [name for name in names if not any(_shown_in(name, p) for p in web)]
     assert not missing, f"no longer in the files it cites: {missing}"
 
 

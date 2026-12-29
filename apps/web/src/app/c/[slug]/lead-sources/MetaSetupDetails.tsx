@@ -48,13 +48,13 @@ export function MetaSetupDetails({ setup }: { setup: MetaSetup }) {
     <div className="space-y-4">
       {setup.lead_retrieval_available ? (
         <div className={`${NOTICE_BASE} ${NOTICE_BAR.ok}`}>
-          <p className="font-semibold">Lead answers will be collected.</p>
-          <p className="mt-1">Each verified delivery becomes a lead.</p>
+          <p className="font-semibold">Their answers will be collected.</p>
+          <p className="mt-1">Everyone who fills in the form is saved.</p>
         </div>
       ) : (
         <div className={`${NOTICE_BASE} ${NOTICE_BAR.warn}`}>
           <p className="font-semibold">
-            Lead answers are not collected yet.
+            Their answers are not collected yet.
           </p>
           <p className="mt-1 flex items-center gap-1">
             <span>
@@ -107,7 +107,7 @@ export function MetaSetupDetails({ setup }: { setup: MetaSetup }) {
 
         <SetupRow
           label="Name of the header"
-          hint="For your Meta app's set-up. We check it on every lead."
+          hint="For your Meta app's set-up. We check it every time."
         >
           <code className={CODE}>{setup.signature_header}</code>
         </SetupRow>

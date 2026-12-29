@@ -14,6 +14,7 @@ import {
   useSetLeadSourceMapping,
   type LeadSource,
 } from "@/lib/api/leadSources";
+import { useOwnWords } from "@/lib/api/ownWords";
 
 import { rowName } from "./SourcesList";
 import { META_SOURCE, hasFixedFields } from "./sourceKinds";
@@ -70,6 +71,7 @@ export function FieldsDrawer({
   session: Session;
   onClose: () => void;
 }) {
+  const own = useOwnWords();
   const ids = useId();
   const exampleKey = ownDetailKey(useLeadFields(session).data);
   const save = useSetLeadSourceMapping(session);
@@ -144,7 +146,7 @@ export function FieldsDrawer({
       open
       onClose={onClose}
       busy={both.status === "pending"}
-      title={fixed ? "What these leads are" : "Fields your form sends"}
+      title={fixed ? `Who these ${own.people} are` : "Fields your form sends"}
       description={rowName(source)}
       footer={
         <>
@@ -176,7 +178,7 @@ export function FieldsDrawer({
             {field("Phone", phone, setPhone, "Needed whenever you name any field here.", "phone_number")}
             {missingPhone && (
               <p role="alert" className="-mt-2 text-meta text-danger">
-                Name the phone field too, or leads are turned away.
+                Name the phone field too, or everyone is turned away.
               </p>
             )}
             {field("Name", name, setName, "The person's name.", "full_name")}
@@ -185,8 +187,8 @@ export function FieldsDrawer({
               consent,
               setConsent,
               source.source === META_SOURCE
-                ? "Without it, leads are saved but never called."
-                : "Optional. Leads who don't agree aren't called.",
+                ? "Without it, people are saved but never called."
+                : "Optional. People who don't agree aren't called.",
               "consent_to_call",
             )}
           </>

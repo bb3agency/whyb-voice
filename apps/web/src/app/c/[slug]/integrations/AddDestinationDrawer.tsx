@@ -20,9 +20,9 @@ import { SheetsForm, SheetsUnavailable } from "./SheetsForm";
 import { WebhookForm } from "./WebhookForm";
 
 const KINDS = [
-  { value: "sheet", label: "A Google Sheet", hint: "A row per call or lead.", logo: "google_sheets" },
+  { value: "sheet", label: "A Google Sheet", hint: "A row per call or person.", logo: "google_sheets" },
   ...AUTOMATIONS.map((app) => ({ value: app.kind, label: app.name, hint: "On to any app you use there.", logo: app.kind })),
-  { value: "leadsquared", label: "LeadSquared", hint: "New leads and call results.", logo: null },
+  { value: "leadsquared", label: "LeadSquared", hint: "New people and call results.", logo: null },
   { value: "webhook", label: "Your own system", hint: "Your CRM or any web address.", logo: null },
 ] as const;
 

@@ -56,20 +56,20 @@ export function useLeadSourcesCopilot({
 }) {
   useCopilotSurface({
     route: "/c/{slug}/lead-sources",
-    title: "Where your leads come from",
+    title: "Where people come from",
     realm: "client",
     saves: "view",
     fields: [
       {
         id: "lead-source-test-source",
-        label: "Which lead source the rehearsal runs against",
+        label: "Which source the test runs against",
         type: "select",
         value: testSourceId,
         options: (sources.data?.items ?? []).map((row) => ({ value: row.id, label: row.source })),
       },
       {
         id: "lead-source-meta-source",
-        label: "Which lead source the Meta setup is for",
+        label: "Which source the Meta setup is for",
         type: "select",
         value: metaSourceId,
         options: (sources.data?.items ?? [])
@@ -91,14 +91,14 @@ export function useLeadSourcesCopilot({
         key: "state",
         label: "What is on screen",
         value: sources.data
-          ? "the lead sources below have loaded"
+          ? "the sources below have loaded"
           : sources.error
-            ? "the lead sources failed to load, so none is listed"
+            ? "the sources failed to load, so none is listed"
             : "still loading",
       },
       ...(sources.data
         ? [
-            { key: "sources_total", label: "Lead sources configured", value: String(sources.data.items.length) },
+            { key: "sources_total", label: "Sources configured", value: String(sources.data.items.length) },
             {
               key: "sources_active",
               label: "Of those, switched on",

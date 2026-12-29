@@ -15,6 +15,7 @@ import { UNKNOWN_CAPABILITIES } from "@/lib/businessCapabilities";
 import { OUTCOME_KIND_WORDS } from "@/lib/callReview";
 import { clockRange, clockWords, hourWords, minuteOfDayWords } from "@/lib/clock";
 import { stageLabel } from "@/lib/goalStage";
+import { ownWordsOf } from "@/lib/ownWords";
 
 const metric = (key: StatsMetric["key"], value: string): StatsMetric => ({
   key,
@@ -48,17 +49,17 @@ describe("the business's own words (E-HOT, founder 5 Nov 2026)", () => {
     expect(words.toLowerCase()).not.toContain("hot");
   });
 
-  it("calls a non-selling business's leads by its own caller noun", () => {
-    const app = { ...UNKNOWN_CAPABILITIES, sells: false, callerNoun: "user" };
+  it("counts people who showed interest by the business's own word (D-1334)", () => {
+    const app = ownWordsOf({ person: "user", people: "users" });
     expect(businessLabels(app)).toEqual({ leads: "Interested users" });
-    expect(statItems(STATS, ["leads"], { before: "the week before", caps: app })[0]!.label).toBe("Interested users");
-    // Unknown is neutral (lane D, `leadWords`): only a business judged to sell reads "New leads".
-    expect(businessLabels(UNKNOWN_CAPABILITIES)).toEqual({ leads: "Interested callers" });
-    expect(businessLabels({ ...UNKNOWN_CAPABILITIES, sells: true })).toEqual({});
+    expect(statItems(STATS, ["leads"], { before: "the week before", own: app })[0]!.label).toBe("Interested users");
+    // Unknown is neutral: only a business that calls its people leads reads "New leads".
+    expect(businessLabels(ownWordsOf())).toEqual({ leads: "Interested callers" });
+    expect(businessLabels(ownWordsOf({ person: "lead", people: "leads" }))).toEqual({});
   });
 
   it("tells Pip a figure by the label the band shows, never its key (E-04, 8 Nov 2026)", () => {
-    const app = { ...UNKNOWN_CAPABILITIES, sells: false, callerNoun: "user" };
+    const app = ownWordsOf({ person: "user", people: "users" });
     expect(metricLabel("hot_leads", app)).toBe("Reached a goal");
     expect(metricLabel("leads", app)).toBe("Interested users");
     expect(metricLabel("answer_rate_pct")).toBe("Answer rate");

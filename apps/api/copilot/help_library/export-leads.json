@@ -1,13 +1,13 @@
 {
   "id": "export-leads",
-  "title": "Download your leads or calls",
+  "title": "Download your {people} or calls",
   "kind": "how",
   "questions": [
-    "How do I download my leads?",
-    "How do I export leads to Excel?",
+    "How do I download my {people}?",
+    "How do I export {people} to Excel?",
     "Can I download my call list?",
     "How do I get a CSV of my customers?",
-    "Why can't I export my leads?"
+    "Why can't I export my {people}?"
   ],
   "also": [
     "excel of all customers",
@@ -15,15 +15,15 @@
     "CSV download",
     "download calls"
   ],
-  "answer": "Use Export CSV on Leads or on Calls. The file opens in Excel or Google Sheets. Only an account owner can do this.",
+  "answer": "Use Export CSV on {People} or on Calls. The file opens in Excel or Google Sheets. Only an account owner can do this.",
   "steps": [
-    "Open [[Leads]], or [[Calls]] for a list of calls.",
+    "Open [[{People}]], or [[Calls]] for a list of calls.",
     "Set the filters you want. The file holds only what matches them.",
     "Open the dots menu at the top right.",
     "Press [[Export CSV]] and type the code we email you."
   ],
   "notes": [
-    "The leads file has each name and full phone number, then the columns on your screen. Change them with [[Choose columns]].",
+    "The file has each name and full phone number, then the columns on your screen. Change them with [[Choose columns]].",
     "If you asked a question in the search, clear it first. The export waits until you do.",
     "A very large file is refused. Use fewer dates or one stage, or press [[Or ask us for bigger files]]."
   ],

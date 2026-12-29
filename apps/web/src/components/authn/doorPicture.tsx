@@ -12,7 +12,7 @@ import { LightField } from "@/components/light/lightField";
  */
 const JOBS: readonly { icon: LucideIcon; name: string; words: string }[] = [
   { icon: PhoneIncoming, name: "Answers your phone", words: "Day and night, in three languages." },
-  { icon: PhoneOutgoing, name: "Calls new leads", words: "Asks your questions, marks who is hot." },
+  { icon: PhoneOutgoing, name: "Calls new enquiries", words: "Asks your questions, marks who is hot." },
   { icon: CalendarCheck, name: "Books a time", words: "In your Google Calendar, during the call." },
   { icon: PhoneForwarded, name: "Passes calls to you", words: "When a caller asks for a person." },
 ];

@@ -12,7 +12,7 @@ import { copyText } from "@/components/interior/copy-button";
 import { DataTable, sortRows, type DataColumn, type SortState } from "@/components/console/dataTable";
 import { IN_CARD, LIST_TABLE, LIST_TABLE_NAMED, ROW_MENU } from "@/components/console/listTools";
 import type { Lead, LeadColumn } from "@/lib/api/leads";
-import { useLeadNouns } from "@/lib/businessCapabilities";
+import { useOwnWords } from "@/lib/api/ownWords";
 import { useStageLabels } from "@/lib/api/leadStages";
 import { goalReachedWords } from "@/lib/goalStage";
 import { shortWhen } from "@/lib/shortWhen";
@@ -85,7 +85,7 @@ export const LeadTable = memo(function LeadTable({
   order?: string;
 }) {
   const reached = goalReachedWords(useStageLabels());
-  const nouns = useLeadNouns();
+  const own = useOwnWords();
   const {
     items, columns, canCall, maySelect, ticked, setTicked,
     renderCell, rowFailure, callCell, callIcon, stageChip, lastLine, failure,
@@ -103,7 +103,7 @@ export const LeadTable = memo(function LeadTable({
         className={className}
         items={() => [
           ...actions.menuItems(targetOf(lead), mark.current(targetOf(lead))).filter((item) => !(canCall && item.id === "call")),
-          { id: "open", label: say("Open the lead"), icon: <UserRound className="h-4 w-4" />, href: hrefFor(lead), separated: true },
+          { id: "open", label: say("Open their page"), icon: <UserRound className="h-4 w-4" />, href: hrefFor(lead), separated: true },
           ...(lead.last_call_id
             ? [
                 {
@@ -241,7 +241,7 @@ export const LeadTable = memo(function LeadTable({
           columns={oneLine ? lineColumns : tableColumns}
           getRowId={idOf}
           rowState={(lead) => editOf(edits, lead.id)}
-          label={nouns.Leads}
+          label={own.People}
           partialNote={partialNote}
           className={oneLine ? (choosing ? LIST_TABLE_NAMED : LIST_TABLE) : "border-0! rounded-none!"}
           // THE HEADER CHECKBOX IS PAGE-SCOPED; extending to the whole filtered query is a
@@ -283,7 +283,7 @@ export const LeadTable = memo(function LeadTable({
             // People, not leads: a lead is only someone who showed interest
             // (crm/lead_definition.py), so "every answered call becomes a lead" was untrue.
             message={say("Nobody here yet.")}
-            hint={say("Each answered call adds the caller here. Or send in leads from your forms and ads.")}
+            hint={say("Each answered call adds the caller here. Or send people in from your forms and ads.")}
             action={addSource}
           />
         </Panel>

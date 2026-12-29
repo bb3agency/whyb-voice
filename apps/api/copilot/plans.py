@@ -54,9 +54,11 @@ from apps.api.copilot.plan_models import MAX_TARGET_REASON, PlanOrigin, TargetTy
 from apps.api.copilot.sanitize import strip_invisible
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import counted
 from apps.api.core.rbac import Permission
 from apps.api.db.base import uuid7
 from apps.api.reliability.service import enqueue_outbox
+from apps.api.tenancy.own_words import in_use
 from apps.workers.redaction import redact
 
 log = get_logger(__name__)
@@ -710,6 +712,12 @@ def _money(inr: Decimal | None, note: str) -> str:
     return f"About {display_inr(inr)}. {note}"
 
 
+def _how_many(n: int, target_type: str) -> str:
+    if target_type == "lead":
+        return in_use().person_count(n)
+    return counted(n, "call" if target_type == "call" else "call-back")
+
+
 def plan_card(plan: PlanRow) -> Plan:
     """The proposal card's words for a plan; `args` carry only the id and the hash, which
     is what the confirm token signs."""
@@ -731,7 +739,7 @@ def plan_card(plan: PlanRow) -> Plan:
         title=plan.title,
         summary=f"{plan.why}: {going} of {plan.lens_text}, {when}.{left_out}",
         current=None,
-        proposed=f"{going} {plan.target_type}(s)",
+        proposed=_how_many(going, plan.target_type),
         cost=_money(plan.estimate_inr, plan.estimate_note),
         reversal=(
             "You can stop it while it runs; what has already been done stays done and "

@@ -20,13 +20,13 @@ export const PRESETS: readonly Preset[] = [
   {
     id: "read",
     label: "Read results",
-    hint: "Calls, leads and agents. Changes nothing.",
+    hint: "Calls, people and agents. Changes nothing.",
     scopes: READ,
   },
   {
     id: "call",
     label: "Place calls",
-    hint: "Read results, call people, run campaigns, send leads in.",
+    hint: "Read results, call people, run campaigns, send people in.",
     scopes: [...READ, "leads:dispatch", "wallet:read"],
   },
   {
@@ -55,7 +55,7 @@ export const SCOPE_WORDS: Record<string, string> = {
   "agents:read": "agents",
   "calls:read": "calls",
   "leads:read": "leads",
-  "leads:write": "edit leads",
+  "leads:write": "edit people",
   "leads:dispatch": "place calls and run campaigns",
   "wallet:read": "balance",
   "org:manage": "webhooks",

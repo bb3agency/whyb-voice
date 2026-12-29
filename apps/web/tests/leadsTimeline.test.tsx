@@ -448,7 +448,7 @@ describe("the owner control on the lead's own screen", () => {
     )) as HTMLSelectElement;
     expect(select.disabled).toBe(true);
     expect(container.textContent).toContain(
-      "Only an account owner can change who owns a lead",
+      "Only an account owner can change who looks after a person",
     );
   });
 });
@@ -601,8 +601,8 @@ describe("taking back a Won or a Lost", () => {
       }),
     );
     fireEvent.click((await screen.findAllByRole("button", { name: /^More actions for Ramesh Kumar/ }))[0]);
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Mark this lead" }));
-    fireEvent.click(within(await screen.findByRole("dialog", { name: "Mark this lead" })).getByRole("button", { name: /^Won/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Mark this person" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Mark this person" })).getByRole("button", { name: /^Won/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
     expect((await screen.findAllByText(/A Follow-up it stopped stays stopped/)).length).toBeGreaterThan(0);
     expect(JSON.parse(calls.filter((call) => call.method === "PATCH")[1]?.body ?? "null")).toEqual({

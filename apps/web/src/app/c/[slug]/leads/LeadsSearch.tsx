@@ -5,6 +5,7 @@ import type { RefObject } from "react";
 import { SearchField } from "@/components/arc/search-field";
 import { isImeComposing } from "@/lib/imeEnter";
 import { say } from "@/lib/words/say";
+import { useOwnWords } from "@/lib/api/ownWords";
 
 /**
  * THE TWO WAYS TO FIND SOMEBODY, behind the search button over the list: by name or last digits, and by
@@ -26,6 +27,7 @@ export function LeadsSearch({
   /** The first box, for the keyboard to land in when the search opens. */
   box: RefObject<HTMLInputElement | null>;
 }) {
+  const own = useOwnWords();
   return (
     <div className="flex flex-wrap items-center gap-2">
       <div className="w-full min-w-0 sm:w-56">
@@ -33,7 +35,7 @@ export function LeadsSearch({
               goes to it. The API caps `search` at 60 characters and 422s beyond it. */}
         <SearchField
           ref={box}
-          label={say("Search leads")}
+          label={say("Search {people}", { people: own.people })}
           hideLabel
           value={search}
           onValueChange={onSearch}
@@ -57,7 +59,7 @@ export function LeadsSearch({
         }}
       >
         <SearchField
-          label={say("Find leads by what they asked for")}
+          label={say("Find {people} by what they asked for", { people: own.people })}
           hideLabel
           value={ask}
           onValueChange={onAsk}

@@ -759,7 +759,7 @@ async def create_sheets_endpoint(
             kind="business_rule",
             code="sheets_delivery_unavailable",
             title="Google Sheets delivery is not available",
-            detail="This account cannot deliver leads to Google Sheets yet.",
+            detail="This account cannot write to Google Sheets yet.",
             remediation=(
                 "Register a webhook endpoint instead, or contact support to have "
                 "Google Sheets enabled for your account."
@@ -823,7 +823,7 @@ async def create_sheets_endpoint(
             kind="validation",
             code="sheets_connection_required",
             title="Connect Google Sheets first",
-            detail="Leads are written by your own Google account, which is not connected.",
+            detail="Rows are written by your own Google account, which is not connected.",
             remediation="Connect Google Sheets on the Integrations page, then pick the sheet.",
             fields=[{"field": "credential_id", "rule": "connection", "message": "Not connected"}],
         )
@@ -1057,9 +1057,9 @@ async def create_leadsquared_endpoint(
         raise ProblemError(
             kind="validation",
             code="leadsquared_field_reserved",
-            title="That one is how we match leads",
+            title="That one is how we match people",
             detail=(
-                "Phone, SearchBy and ProspectID pick which lead is updated. Choose another field."
+                "Phone, SearchBy and ProspectID pick which record is updated. Choose another field."
             ),
             fields=[
                 {"field": "fields", "rule": "match_attribute", "message": name}
@@ -1073,7 +1073,7 @@ async def create_leadsquared_endpoint(
             code="leadsquared_call_needs_a_field",
             title="Choose where call results go",
             detail="A call result needs a LeadSquared field to be written into.",
-            remediation="Name a field such as mx_Call_Outcome, or send new leads only.",
+            remediation="Name a field such as mx_Call_Outcome, or send new people only.",
             fields=[{"field": "fields", "rule": "required_for_calls", "message": "none"}],
         )
     service.assert_leadsquared_events(list(payload.events))
@@ -1534,7 +1534,7 @@ async def get_delivery_payload(
             title="No copy of this delivery is kept",
             detail=(
                 "We no longer hold a copy of what was sent for this delivery. Bodies are "
-                "kept for as long as your lead-retention policy allows, and an erasure "
+                "kept for as long as your settings allow, and an erasure "
                 "request destroys them."
             ),
             remediation=(

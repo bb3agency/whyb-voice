@@ -5,19 +5,26 @@
  * own are known. The server's twin is `tenancy/own_words.py`.
  */
 
-import { sayGiven, wordsInForce } from "@/lib/words/say";
+import { say, sayGiven, wordsInForce } from "@/lib/words/say";
 
 export type OwnWordKey = "person" | "people" | "booking" | "bookings";
 export const OWN_WORD_KEYS: readonly OwnWordKey[] = ["person", "people", "booking", "bookings"];
 /** `own_words.OWN_WORD_MAX_CHARS`. */
 export const OWN_WORD_MAX = 24;
 
+/** What stands until a business's own words are known. */
 export const NEUTRAL_WORDS: Readonly<Record<OwnWordKey, string>> = {
-  person: "person",
-  people: "people",
-  booking: "booking",
-  bookings: "bookings",
+  get person() { return say("person"); },
+  // Telugu counts people with one word and speaks of them with another; this is the second.
+  get people() { return wordsInForce() ? sayGiven("the people") : "people"; },
+  get booking() { return say("booking"); },
+  get bookings() { return say("bookings"); },
 };
+/** The server answers the neutral words like any others, so a word is known by not being this one. */
+const UNKNOWN_PERSON = "person";
+
+/** The sales word for a person (`business_copy.SALES_NOUN`), kept for a business that sells. */
+const SALES_WORD = "lead";
 
 export interface OwnWords {
   /** Inside a sentence: "patient", "people", "OPD visit". */
@@ -33,6 +40,13 @@ export interface OwnWords {
   /** With its article: "a patient", "an appointment". In Telugu, the word alone. */
   readonly aPerson: string;
   readonly aBooking: string;
+  /** Whether it has a word of its own for a person, rather than the neutral one. */
+  readonly known: boolean;
+  /** Whether it calls its people leads: only then do the sales words ("hot lead") read right. */
+  readonly sales: boolean;
+  /** Somebody on a call, one and many: its own word, or "caller" while it has none. */
+  readonly caller: string;
+  readonly callers: string;
   /** Whether the words are this business's as last read, rather than the neutral ones standing in. */
   readonly ready: boolean;
   /** Whether its callers book a time; null until judged or read. */
@@ -55,9 +69,48 @@ export function withArticle(word: string): string {
   return `${vowel || SILENT_H.test(word) ? "an" : "a"} ${word}`;
 }
 
-/** One or many: `counted(1, words.person, words.people)` is "1 patient". */
-export function counted(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`;
+/** The words for a counted lead: a person who showed interest (`crm/lead_definition`), lower case. */
+export interface LeadWords {
+  readonly lead: string;
+  readonly leads: string;
+  readonly newLead: string;
+  readonly newLeads: string;
+  readonly hotLead: string;
+  readonly hotLeads: string;
+}
+
+/**
+ * "lead" and "hot lead" only for a business that calls its people leads; otherwise the person as it
+ * names them ("interested patient", "most interested patients"), or "caller" until its word is known.
+ * The web twin of `tenancy/caller_words.CallerWords`, word for word.
+ */
+export function leadWords(own: OwnWords): LeadWords {
+  if (own.sales) {
+    return {
+      lead: own.person,
+      leads: own.people,
+      newLead: say("new {person}", { person: own.person }),
+      newLeads: say("new {person}", { person: own.people }),
+      hotLead: say("hot {person}", { person: own.person }),
+      hotLeads: say("hot {person}", { person: own.people }),
+    };
+  }
+  const interested = (person: string) => say("interested {person}", { person });
+  const most = (person: string) => say("most interested {person}", { person });
+  return {
+    lead: interested(own.caller),
+    leads: interested(own.callers),
+    newLead: interested(own.caller),
+    newLeads: interested(own.callers),
+    hotLead: most(own.caller),
+    hotLeads: most(own.callers),
+  };
+}
+
+/** One or many: `counted("12", 12, own.person, own.people)` is "12 patients". `shown` is the figure
+ *  as the screen writes it. */
+export function counted(shown: string | number, n: number, one: string, many: string): string {
+  return `${shown} ${n === 1 ? one : many}`;
 }
 
 /** What the owner typed, as it reads inside a sentence: "Site Visit" is "site visit", and a word
@@ -79,11 +132,17 @@ export function ownWordsOf(
 ): OwnWords {
   // The owner's own word shows as they wrote it; the others have a Telugu word where the list has one.
   const word = (key: OwnWordKey): string => {
-    const given = words[key] || NEUTRAL_WORDS[key];
+    const given = words[key];
+    if (!given || given === key) return NEUTRAL_WORDS[key];
     return words.owner_set?.includes(key) ? given : sayGiven(given);
   };
   const [person, people, booking, bookings] = [word("person"), word("people"), word("booking"), word("bookings")];
+  const known = Boolean(words.person) && words.person !== UNKNOWN_PERSON;
   return {
+    known,
+    sales: words.person?.toLowerCase() === SALES_WORD,
+    caller: known ? person : say("caller"),
+    callers: known ? people : say("callers"),
     person,
     people,
     booking,

@@ -54,6 +54,7 @@ from apps.api.copilot.chart_spec import (
     ChartSpec,
 )
 from apps.api.copilot.data_answer import answer_spec
+from apps.api.copilot.screens import PEOPLE
 from apps.api.copilot.tools import ReadTool, ToolContext, _clean
 from apps.api.core.rbac import Permission, role_has
 from apps.api.core.shares import percent_words
@@ -64,6 +65,7 @@ from apps.api.crm.schemas import LeadLensIn
 from apps.api.crm.stage_labels import stage_labels
 from apps.api.db.session import tenant_session
 from apps.api.teach import questions as teach_questions
+from apps.api.tenancy.own_words import capitalised, words_for
 
 ChartRealm = Literal["client", "admin"]
 
@@ -320,18 +322,20 @@ async def _leads_by_day(session: AsyncSession, ctx: ToolContext, args: ChartArgs
         chart="leads_by_day",
         args=args,
         kind="line",
-        title="New leads each day",
+        title="People who showed interest each day",
         unit="leads",
         x=ChartAxis(label="Day", bucket="day", labels=[_ist(d.ist_date) for d in line.days]),
         series=[
-            ChartSeries(key="leads", label="New leads", values=[_n(d.leads) for d in line.days])
+            ChartSeries(
+                key="leads", label="Showed interest", values=[_n(d.leads) for d in line.days]
+            )
         ],
         total=_n(line.leads),
-        counted=f"People who became a lead ({_LEAD_STAGES}) {_span(window)}, by the "
+        counted=f"People who first showed interest ({_LEAD_STAGES}) {_span(window)}, by the "
         "IST day they did; each person once.",
         window_from=window.start,
         window_to=window.end,
-        open=ChartOpen(screen="Leads", path="/leads"),
+        open=ChartOpen(screen=PEOPLE, path="/leads"),
     )
 
 
@@ -358,10 +362,10 @@ async def _leads_by_status(session: AsyncSession, ctx: ToolContext, args: ChartA
         ],
         total=_n(sum(page.status_counts.values())),
         counted=f"Everyone called or calling first recorded {_span(window)}, by their status "
-        f"now. {_LEAD_STAGES} are leads.",
+        f"now. {_LEAD_STAGES} showed interest.",
         window_from=window.start,
         window_to=window.end,
-        open=ChartOpen(screen="Leads", path="/leads"),
+        open=ChartOpen(screen=PEOPLE, path="/leads"),
     )
 
 
@@ -394,7 +398,7 @@ async def _leads_grouped(
         counted=f"Everyone called or calling first recorded {_span(window)}, counted per {by}.",
         window_from=window.start,
         window_to=window.end,
-        open=ChartOpen(screen="Leads", path="/leads"),
+        open=ChartOpen(screen=PEOPLE, path="/leads"),
         shown=_shown(len(shown), found.groups_total),
         of=_of(len(shown), found.groups_total),
     )
@@ -438,16 +442,16 @@ async def _hot_leads(session: AsyncSession, ctx: ToolContext, args: ChartArgs) -
         title=goal_stage,
         unit="leads",
         columns=[
-            ChartColumn(key="lead", label="Lead"),
+            ChartColumn(key="lead", label="Name"),
             ChartColumn(key="calls", label="Calls", numeric=True),
             ChartColumn(key="owner", label="Owner"),
             ChartColumn(key="updated", label="Last change (IST)"),
         ],
         rows=rows,
         total=_n(page.total),
-        counted=f"Every lead at {goal_stage} now, most recently changed first.",
+        counted=f"Everybody at {goal_stage} now, most recently changed first.",
         open=ChartOpen(
-            screen="Leads", path="/leads", query={"status": "hot", "test_calls": "false"}
+            screen=PEOPLE, path="/leads", query={"status": "hot", "test_calls": "false"}
         ),
         shown=_shown(len(rows), page.total),
         of=_of(len(rows), page.total),
@@ -578,7 +582,7 @@ async def _cost_per_result(session: AsyncSession, ctx: ToolContext, args: ChartA
     labels = await proof.account_goal_labels(session)
     rows = [
         ["Answered call", _n(cost.answered_calls), _or_dash(cost.per_answered_call_inr)],
-        ["Lead", _n(cost.leads), _or_dash(cost.per_lead_inr)],
+        ["Person who showed interest", _n(cost.leads), _or_dash(cost.per_lead_inr)],
     ]
     if labels:
         goal = labels[0] if len(labels) == 1 else "Goal reached"
@@ -605,8 +609,8 @@ async def _cost_per_result(session: AsyncSession, ctx: ToolContext, args: ChartA
         ],
         rows=rows,
         total=_n(cost.spent_inr),
-        counted=f"What left your credit {_span(window)}, divided by each count. A lead is a "
-        f"person who reached {_LEAD_STAGES}, counted once." + goal_note + " '-' means "
+        counted=f"What left your credit {_span(window)}, divided by each count. Somebody who "
+        f"reached {_LEAD_STAGES} showed interest, counted once." + goal_note + " '-' means "
         "none to divide by.",
         window_from=window.start,
         window_to=window.end,
@@ -902,7 +906,13 @@ async def build_in(
     if refused is not None:
         raise ChartRefusedError(refused)
     try:
-        return await found.build(session, context, chart_args(raw))
+        spec = await found.build(session, context, chart_args(raw))
+        if spec.open is not None and spec.open.screen == PEOPLE and context.tenant_id is not None:
+            people = (await words_for(session, context.tenant_id)).people
+            spec = spec.model_copy(
+                update={"open": spec.open.model_copy(update={"screen": capitalised(people)})}
+            )
+        return spec
     except ValidationError as exc:  # a lens the account's data cannot satisfy
         raise ChartRefusedError("This chart could not be built from your data.") from exc
 

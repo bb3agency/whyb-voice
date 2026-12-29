@@ -832,7 +832,7 @@ async def _plan_keep(session: AsyncSession, actor: ToolActor, args: Mapping[str,
     kept = ", ".join(labels[key] for key in keep)
     return Plan(
         object_id=str(actor.tenant_id),
-        title="Keep the drafted lead details" if keep else "Discard the drafted lead details",
+        title="Keep the drafted details" if keep else "Discard the drafted details",
         summary=(
             f"Keep {kept}. New campaigns and lines start with them, and "
             + (_jobs_words(jobs) if jobs else "no campaign or line yet")
@@ -878,7 +878,7 @@ LEAD_FIELDS_KEEP_DRAFT: Final = ActionTool(
     permission="org:manage",
     object_type="organization",
     audit_action="lead_fields.draft_reviewed",
-    where="on What is noted, under Leads",
+    where="on What is noted",
     schema=action_schema(
         "lead_fields_keep_draft",
         "Propose keeping some of the lead details `lead_fields_draft` drafted (by key; an "
@@ -924,10 +924,10 @@ async def _plan_reset(session: AsyncSession, actor: ToolActor, args: Mapping[str
     labels = ", ".join(field.label for field in fields)
     return Plan(
         object_id=str(actor.tenant_id),
-        title="Start lead details again from the standard set",
+        title="Start what is noted again from the standard set",
         summary=(
-            f"Give {_jobs_words(jobs)} these lead details: {labels}. Details already captured "
-            "stay on their leads. Each asks for them from its next call."
+            f"Give {_jobs_words(jobs)} these details to note: {labels}. Details already captured "
+            "stay where they are. Each asks for them from its next call."
         ),
         current="each campaign's or line's own list",
         proposed=labels,
@@ -949,7 +949,7 @@ async def _execute_reset(
         applied=changed > 0,
         detail=(
             f"{counted(changed, 'campaign or line now notes', 'campaigns and lines now note')} "
-            "the standard lead details."
+            "the standard details."
         ),
         audit_summary={
             "jobs": [f"{w.kind}:{w.job_id}" for w in done.written],
@@ -966,7 +966,7 @@ LEAD_FIELDS_RESET: Final = ActionTool(
     permission="org:manage",
     object_type="organization",
     audit_action="lead_fields.replaced",
-    where="on What is noted, under Leads",
+    where="on What is noted",
     schema=action_schema(
         "lead_fields_reset",
         "Propose replacing what campaigns and lines note with the business's standard set (or "
@@ -1031,9 +1031,9 @@ async def _plan_answer(session: AsyncSession, actor: ToolActor, args: Mapping[st
     )
     return Plan(
         object_id=str(parsed.job_id),
-        title="Accept a suggested lead detail" if parsed.accept else "Turn down a suggestion",
+        title="Accept a suggested detail" if parsed.accept else "Turn down a suggestion",
         summary=(
-            f"On this {noun}: {what}. Leads captured earlier keep their details. It asks for "
+            f"On this {noun}: {what}. People from earlier keep their details. It asks for "
             "it from its next call."
             if parsed.accept
             else f"Turn down “{what}” for this {noun}. It is not offered again."
@@ -1088,7 +1088,7 @@ LEAD_SUGGESTION_ANSWER: Final = ActionTool(
     permission="org:manage",
     object_type="campaign",
     audit_action="lead_suggestions.answered",
-    where="on What is noted, under Leads, or the job's own notes",
+    where="on What is noted, or the job's own notes",
     schema=action_schema(
         "lead_suggestion_answer",
         "Propose accepting or turning down one suggested change to what a campaign or line "

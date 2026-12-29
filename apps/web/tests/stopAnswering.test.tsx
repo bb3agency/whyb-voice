@@ -120,7 +120,7 @@ describe("the numbers you stopped answering", () => {
 
   it("says so when there is none, and when the list did not load", async () => {
     const { unmount } = await show(<List />, {});
-    expect(await screen.findByText(/None\. You can stop one from its call or its lead/)).toBeTruthy();
+    expect(await screen.findByText(/None\. You can stop one from its call or its page/)).toBeTruthy();
     unmount();
     await show(<List />, { [`GET ${PATH}`]: problem(503, { detail: "Try again in a minute." }) });
     expect(await screen.findByText(/did not load/)).toBeTruthy();

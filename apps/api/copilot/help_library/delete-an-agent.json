@@ -21,7 +21,7 @@
   ],
   "notes": [
     "It cannot be deleted while a running or planned campaign, or a live inbound line, uses it. Choose another agent there first.",
-    "Its calls, recordings and leads are kept.",
+    "Its calls, recordings and everyone it spoke to are kept.",
     "It comes back switched off."
   ],
   "screen": "/c/{slug}/agents",

@@ -83,7 +83,7 @@ function CalledBy({ source, onFields }: { source: LeadSource; onFields?: (source
       </div>
     );
   }
-  const line = source.active ? "Leads arrive but nobody calls them" : "Leads turned away";
+  const line = source.active ? "People arrive but nobody calls them" : "People turned away";
   const action = !caller.called ? "Switch on calling" : caller.agent_name ? "Change" : "Choose an agent";
   return (
     <div className="min-w-0">
@@ -101,7 +101,7 @@ function CalledBy({ source, onFields }: { source: LeadSource; onFields?: (source
       <Link
         href={href(target)}
         className={`${TEXT_ACTION_SM} -mx-2`}
-        aria-label={`${action}: who calls leads from ${rowName(source)}`}
+        aria-label={`${action}: who calls people from ${rowName(source)}`}
       >
         {action}
       </Link>
@@ -161,8 +161,8 @@ export function SourcesList({
   if (!items) {
     return (
       <ProblemNotice
-        what="Your lead sources did not load."
-        error={sources.error ?? new Error("Your lead sources did not load.")}
+        what="Your sources did not load."
+        error={sources.error ?? new Error("Your sources did not load.")}
         onRetry={() => sources.refetch()}
       />
     );
@@ -171,7 +171,7 @@ export function SourcesList({
     return (
       <EmptyState
         illustration={<EmptySketch kind="deliveries" />}
-        message="No lead sources yet."
+        message="No sources yet."
         action={
           onAdd ? (
             <button type="button" className={SECONDARY_BUTTON_SM} onClick={onAdd}>
@@ -221,7 +221,7 @@ export function SourcesList({
           )}
           {row.source === META_SOURCE && waiting(row.id) > 0 && (
             <p className="mt-0.5 text-meta text-warn">
-              {waiting(row.id)} unread {waiting(row.id) === 1 ? "lead" : "leads"} to recover
+              {waiting(row.id)} waiting to be read
             </p>
           )}
           {/* The "Called by" column is hidden on a phone; the same answer sits here. */}
@@ -286,11 +286,11 @@ export function SourcesList({
               type="button"
               disabled={!canWrite}
               onClick={() => onTest(row)}
-              aria-label={`Send test lead to ${rowName(row)}`}
+              aria-label={`Send a test to ${rowName(row)}`}
               className={`${SECONDARY_BUTTON_SM} whitespace-nowrap`}
             >
               <FlaskConical aria-hidden className="h-3.5 w-3.5 max-xl:hidden" />
-              Send test lead
+              Send a test
             </button>
             {/* A pushed sender's address carries its secret and is shown once; the bare
                 path would be refused, so there is nothing to copy here. */}
@@ -307,5 +307,5 @@ export function SourcesList({
     },
   ];
 
-  return <DataTable label="Your lead sources" rows={items} columns={columns} getRowId={(row) => row.id} rowClassName={(row) => (row.id === lit ? "bg-brand-soft" : "")} />;
+  return <DataTable label="Your sources" rows={items} columns={columns} getRowId={(row) => row.id} rowClassName={(row) => (row.id === lit ? "bg-brand-soft" : "")} />;
 }

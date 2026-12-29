@@ -17,6 +17,7 @@ import {
 } from "@/lib/api/analytics";
 import type { Session } from "@/lib/api/client";
 import { saveCsv, tableCsv } from "@/lib/csvDownload";
+import { useOwnWords } from "@/lib/api/ownWords";
 
 import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
 
@@ -32,11 +33,11 @@ const PERIODS: { value: SpeedPeriod; label: string }[] = [
 export const SPEED_COPY = {
   title: "How fast we called",
   info:
-    "From the moment a lead reached us to our first call to them. A lead that came in outside your calling hours is timed from when you released it, or from when your hours opened. India time.",
+    "From the moment somebody reached us to our first call to them. Somebody who came outside your calling hours is timed from when you released them, or from when your hours opened. India time.",
   period: "Period",
-  loading: "Timing your leads",
-  error: "How fast your leads were called did not load.",
-  empty: "No new leads from your sources in this period yet.",
+  loading: "Timing your first calls",
+  error: "How fast people were called did not load.",
+  empty: "Nobody new from your sources in this period yet.",
   wait: "Typical wait",
   waitHint: "Half were called within this",
   minute: "Called within a minute",
@@ -76,7 +77,7 @@ export function speedItems(total: SpeedFigures): StatItem[] {
 export function compareLines(data: SpeedToLeadData): string[] {
   const c = data.compare;
   if (c === null) {
-    return [`Shown from ${formatCount(data.compare_min_leads)} called leads. ${formatCount(data.total.called)} so far.`];
+    return [`Shown from ${formatCount(data.compare_min_leads)} people called. ${formatCount(data.total.called)} so far.`];
   }
   return [
     `Within a minute: ${formatCount(c.fast_interested)} of ${formatCount(c.fast_called)} interested (${share(c.fast_interested, c.fast_called)})`,
@@ -88,7 +89,7 @@ function sourceName(row: SpeedSource): string {
   return row.source ? sourceLabel(row.source) : "A source since removed";
 }
 
-const HEADERS = ["Source", "Leads", "Reached", "Interested", "Typical wait"] as const;
+const HEADERS = ["Source", "People", "Reached", "Interested", "Typical wait"] as const;
 
 function sourceCells(row: SpeedSource, added: string | null): string[] {
   return [
@@ -102,7 +103,7 @@ function sourceCells(row: SpeedSource, added: string | null): string[] {
 
 /** The answer in a few words, for the folded row: of the period chosen inside it. */
 export function speedWords(total: SpeedFigures, period: string): string {
-  if (total.leads === 0) return `No new leads in ${period}`;
+  if (total.leads === 0) return `Nobody new in ${period}`;
   const wait = total.median_s === null ? "None called yet" : `Half called within ${waitWords(total.median_s)} in ${period}`;
   return total.waiting > 0 ? `${wait}, ${formatCount(total.waiting)} waiting` : wait;
 }
@@ -120,6 +121,7 @@ export function SpeedToLead({
   /** "added 12 Dec" for a source of a kind there are two of (`addedWords`). */
   added?: (sourceId: string) => string | null;
 }) {
+  const own = useOwnWords();
   const [period, setPeriod] = useState<SpeedPeriod>("7d");
   const speed = useSpeedToLead(session, period);
   const data = speed.data;
@@ -176,7 +178,7 @@ export function SpeedToLead({
               <button
                 type="button"
                 className={SECONDARY_BUTTON_SM}
-                onClick={() => saveCsv(tableCsv(HEADERS, data.sources.map((row) => sourceCells(row, added(row.source_id)))), `lead-speed-${period}`)}
+                onClick={() => saveCsv(tableCsv(HEADERS, data.sources.map((row) => sourceCells(row, added(row.source_id)))), `first-call-speed-${period}`)}
               >
                 <Download aria-hidden className="h-3.5 w-3.5" />
                 {SPEED_COPY.download}
@@ -186,10 +188,10 @@ export function SpeedToLead({
               rows={data.sources}
               columns={columns}
               getRowId={(row) => row.source_id}
-              label="How fast each source's leads were called"
+              label={`How fast ${own.people} from each source were called`}
               partialNote={
                 data.other_sources > 0
-                  ? `${formatCount(data.other_sources)} more ${data.other_sources === 1 ? "lead" : "leads"} came from other sources.`
+                  ? `${formatCount(data.other_sources)} more came from other sources.`
                   : undefined
               }
             />

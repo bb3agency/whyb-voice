@@ -27,7 +27,7 @@ import { SHELL_BAR_ATTR } from "@/components/copilot/useSheetFit";
 import { PipIcon } from "@/components/illustration/pip";
 import { useClientRealm } from "@/lib/api/session";
 import { ACCOUNT_TOUR_ATTR, ACCOUNT_TOUR_MENU, type AccountTourId } from "@/lib/accountTour";
-import { useLeadNouns } from "@/lib/businessCapabilities";
+import { useOwnWords } from "@/lib/api/ownWords";
 import { clientNavigation } from "@/lib/clientNav";
 import { currentNavItem } from "@/lib/nav";
 import { placeOf } from "@/lib/places";
@@ -75,11 +75,11 @@ export function phoneTabActive(pathname: string, slug: string, path: string): bo
 export function PhoneBar({ slug, onMore }: { slug: string; onMore: () => void }) {
   const pathname = usePathname();
   const { href } = useClientRealm();
-  const nouns = useLeadNouns();
+  const own = useOwnWords();
   const pipOpen = useAssistantOpen();
   const tabs: Tab[] = [
     { path: "", label: say("Home"), icon: LayoutDashboard, tour: "dashboard" },
-    { path: "/leads", label: nouns.Leads, icon: Users, tour: "leads" },
+    { path: "/leads", label: own.People, icon: Users, tour: "leads" },
     { path: "/calls", label: say("Calls"), icon: Logs },
   ];
   const onPip = phoneTabActive(pathname, slug, "/assistant");

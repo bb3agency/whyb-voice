@@ -5,6 +5,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { selectionFact } from "@/lib/copilot/selection";
 import { asText } from "@/lib/copilot/types";
 import { type LeadColumn, type LeadStatus } from "@/lib/api/leads";
+import { useOwnWords } from "@/lib/api/ownWords";
 
 import { STATUSES } from "./StatusSelect";
 import { PAGE_SIZE } from "./leadsTable";
@@ -54,6 +55,7 @@ export function useLeadsCopilotSurface({
   readOnly: boolean;
   activeViewId: string | undefined;
 }): void {
+  const own = useOwnWords();
   /*
    * THE LEADS TABLE, DECLARED TO THE ASSISTANT (`lib/copilot/registry.ts`).
    *
@@ -80,13 +82,13 @@ export function useLeadsCopilotSurface({
    */
   useCopilotSurface(!declared ? null : {
     route: "/c/{slug}/leads",
-    title: "Leads",
+    title: own.People,
     realm: "client",
     saves: "view",
     fields: [
       {
         id: "leads-status",
-        label: "Show only leads at this stage",
+        label: "Show only people at this stage",
         type: "select",
         value: status ?? "",
         options: [
@@ -112,20 +114,20 @@ export function useLeadsCopilotSurface({
         value: leads.data
           ? "the table below has loaded"
           : leads.error
-            ? "the leads failed to load, so no row is listed"
+            ? "the list failed to load, so no row is listed"
             : "still loading",
       },
-      { key: "rows_on_page", label: "Lead rows on this page", value: String(items.length) },
+      { key: "rows_on_page", label: "Rows on this page", value: String(items.length) },
       { key: "page_size", label: "Rows per page", value: String(PAGE_SIZE) },
       { key: "page_offset", label: "Rows skipped before this page", value: String(offset) },
       {
         key: "total_matching",
-        label: "Leads the current filters match, across every page",
+        label: "People the current filters match, across every page",
         value: exportTotal === null ? "not known yet" : String(exportTotal),
       },
       {
         key: "stage_counts",
-        label: "Leads per stage, matching the search (not the stage chip)",
+        label: "People per stage, matching the search (not the stage chip)",
         value:
           STATUSES.map((stage) => `${stage}: ${stageCount(stage) ?? "not stated"}`).join(", "),
       },
@@ -141,10 +143,10 @@ export function useLeadsCopilotSurface({
         value: assignedTo === undefined ? "no" : "yes, to one team member",
       },
       // The ticked rows' IDS, so "summarise these" and "mark these contacted" act on them.
-      selectionFact("Leads ticked (lead ids)", selection.ids, selection.wholeQuery),
+      selectionFact("People ticked (lead ids)", selection.ids, selection.wholeQuery),
       {
         key: "editable",
-        label: "May this session change a lead?",
+        label: "May this session change a person?",
         value: readOnly ? "no — the stage and owner controls are disabled" : "yes",
       },
       {

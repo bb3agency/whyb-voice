@@ -90,7 +90,7 @@ export function DeliveryLog({
           {item.recoverable && (
             <p className="flex items-center gap-1 text-meta text-ink-muted">
               <RotateCcw className="h-3 w-3 shrink-0" aria-hidden />
-              Can be fetched. Use “Recover unread leads” in Meta setup.
+              Can be fetched. Use “Get them now” in Meta setup.
             </p>
           )}
         </div>
@@ -156,7 +156,7 @@ export function DeliveryLog({
           getRowId={(row) => row.key}
         />
       ) : (
-        <EmptyState illustration={<EmptySketch kind="deliveries" />} message="No deliveries yet. Every lead sent shows here." />
+        <EmptyState illustration={<EmptySketch kind="deliveries" />} message="No deliveries yet. Every one sent shows here." />
       )}
     </FoldSection>
   );

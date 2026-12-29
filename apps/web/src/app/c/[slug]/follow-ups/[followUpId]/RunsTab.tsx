@@ -17,15 +17,17 @@ import {
   type FollowUpRunOut,
 } from "@/lib/api/followUps";
 import { useClientRealm } from "@/lib/api/session";
+import { useOwnWords } from "@/lib/api/ownWords";
 
 import { resultWords, runStatusWords } from "../followUpCopy";
 import { RunSteps } from "./RunSteps";
 
 /**
- * The leads going through this Follow-up, newest first, a page at a time. A lead still in
+ * The people going through this Follow-up, newest first, a page at a time. Somebody still in
  * it can be stopped; stopping is confirmed because the next step will not happen.
  */
 export function RunsTab({ followUp, canStop }: { followUp: FollowUpOut; canStop: boolean }) {
+  const own = useOwnWords();
   const { session, href } = useClientRealm();
   const slug = session.orgSlug;
   const runs = useFollowUpRuns(session, followUp.id);
@@ -33,7 +35,7 @@ export function RunsTab({ followUp, canStop }: { followUp: FollowUpOut; canStop:
   const feedback = useActionFeedback(stop, {
     errorDisplay: "inline",
     successToast: "Stopped",
-    successDescription: "Nothing more happens for this lead here.",
+    successDescription: "Nothing more happens for them here.",
   });
   const [stopping, setStopping] = useState<FollowUpRunOut | null>(null);
   const [reading, setReading] = useState<FollowUpRunOut | null>(null);
@@ -43,12 +45,12 @@ export function RunsTab({ followUp, canStop }: { followUp: FollowUpOut; canStop:
   // `lead_name` is the lead's own name, which most callers never give: a lead on file with
   // no name is unnamed, not still being added (that is a run with no lead yet).
   const leadName = (run: FollowUpRunOut) =>
-    run.lead_name?.trim() || (run.lead_id ? "Unnamed lead" : "Lead being added");
+    run.lead_name?.trim() || (run.lead_id ? "No name yet" : "Being added");
 
   const columns: DataColumn<FollowUpRunOut>[] = [
     {
       id: "lead",
-      header: "Lead",
+      header: own.Person,
       cell: (run) =>
         run.lead_id ? (
           <Link
@@ -145,21 +147,21 @@ export function RunsTab({ followUp, canStop }: { followUp: FollowUpOut; canStop:
       : []),
   ];
 
-  if (runs.isLoading) return <Skeleton rows={4} label="Loading the leads in this Follow-up" />;
-  if (!rows) return <ProblemNotice what="The leads in this Follow-up did not load." error={runs.error} onRetry={() => void runs.refetch()} />;
+  if (runs.isLoading) return <Skeleton rows={4} label="Loading who is in this Follow-up" />;
+  if (!rows) return <ProblemNotice what="Who is in this Follow-up did not load." error={runs.error} onRetry={() => void runs.refetch()} />;
 
   return (
     <div className="space-y-3">
       {rows.length === 0 ? (
-        <EmptyState message="No leads in it yet." align="start" />
+        <EmptyState message="Nobody is in it yet." align="start" />
       ) : (
         <div>
           <DataTable
-            label="Leads in this Follow-up"
+            label={`${own.People} in this Follow-up`}
             rows={rows}
             columns={columns}
             getRowId={(run) => run.id}
-            partialNote={runs.hasNextPage ? "Sorting the leads loaded so far." : undefined}
+            partialNote={runs.hasNextPage ? "Sorting only those loaded so far." : undefined}
           />
           {runs.hasNextPage && (
             <LoadMore
@@ -200,7 +202,7 @@ export function RunsTab({ followUp, canStop }: { followUp: FollowUpOut; canStop:
           }}
           onConfirm={() => stop.mutate(stopping.id, { onSuccess: () => setStopping(null) })}
         >
-          <p>The next step will not happen for this lead.</p>
+          <p>The next step will not happen for them.</p>
         </ConfirmDialog>
       )}
     </div>

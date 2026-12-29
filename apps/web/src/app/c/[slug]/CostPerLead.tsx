@@ -8,11 +8,11 @@ import type { Session } from "@/lib/api/client";
 import { useMe } from "@/lib/api/hooks";
 import { useCostPerResult, type CostWindow } from "@/lib/api/proof";
 import { useAccountCapabilities, type BusinessCapabilities } from "@/lib/businessCapabilities";
+import { useOwnWords } from "@/lib/api/ownWords";
+import { leadWords, type OwnWords } from "@/lib/ownWords";
 import { say } from "@/lib/words/say";
 
 import { FoldSection, NOT_LOADED } from "./campaigns/FoldSection";
-
-const LEAD_LABEL = () => say("Cost per lead, 7 days");
 
 /** One figure from the 7-day window: its label, value and the count line under it. */
 interface Figure {
@@ -29,12 +29,13 @@ interface Figure {
  * Which result the home screen prices. A business that sells nothing has no leads to buy
  * (its callers are users being helped), so it is priced by its own goal (`goal_labels`, the
  * outcomes the owner chose, as on Billing) or, with none chosen, by answered call. Every
- * other business, and one not yet judged, keeps cost per lead (D-944).
+ * other business, and one not yet judged, keeps the cost of a person who showed interest (D-944).
  */
 export function costFigure(
   week: CostWindow,
   goalLabels: readonly string[],
   caps: Pick<BusinessCapabilities, "sells">,
+  own: OwnWords,
 ): Figure {
   const count = (n: number, one: string, many: string) => `${formatCount(n)} ${n === 1 ? one : many}`;
   if (caps.sells === false && goalLabels.length > 0) {
@@ -55,11 +56,12 @@ export function costFigure(
       priced: week.per_answered_call_inr != null,
     };
   }
+  const { lead, leads } = leadWords(own);
   return {
-    label: LEAD_LABEL(),
-    value: week.per_lead_inr == null ? say("No leads yet") : formatINR(week.per_lead_inr),
-    count: count(week.leads, "lead", "leads"),
-    each: say("per lead"),
+    label: say("Cost per {goalLabels}, 7 days", { goalLabels: lead }),
+    value: week.per_lead_inr == null ? say("None yet") : formatINR(week.per_lead_inr),
+    count: count(week.leads, lead, leads),
+    each: say("per {goalLabels}", { goalLabels: lead }),
     priced: week.per_lead_inr != null,
   };
 }
@@ -79,6 +81,7 @@ export function CostPerLead({ session, href }: { session: Session; href: string 
   const allowed = me.data?.permissions.includes("billing:read") === true;
   const cost = useCostPerResult(session, { enabled: allowed });
   const caps = useAccountCapabilities();
+  const own = useOwnWords();
   if (!allowed) return null;
   // Only with nothing to show: a failed refresh keeps the figure it had, under the notice.
   if (cost.error && !cost.data) {
@@ -98,7 +101,7 @@ export function CostPerLead({ session, href }: { session: Session; href: string 
   // An answer without the 7-day window has nothing to show here; a skeleton would spin forever.
   const week = cost.data.windows.find((w) => w.days === 7);
   if (!week) return null;
-  const figure = costFigure(week, cost.data.goal_labels, caps);
+  const figure = costFigure(week, cost.data.goal_labels, caps, own);
   const said = figure.priced ? `${figure.value} ${figure.each}` : figure.value;
   return (
     // The notice is inside, so the folded row says there is one.

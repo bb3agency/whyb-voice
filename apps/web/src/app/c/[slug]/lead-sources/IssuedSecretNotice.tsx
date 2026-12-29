@@ -139,7 +139,7 @@ function Issued({ issued }: { issued: IssuedSecret }) {
           label="Address"
           value={`${API_BASE}${issued.path}`}
           copyLabel="Copy address"
-          hint="Send leads here."
+          hint="Send people here."
         />
       )}
       {issued.expiresAt && (

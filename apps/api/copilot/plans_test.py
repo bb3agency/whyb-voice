@@ -134,7 +134,7 @@ async def test_a_plan_freezes_its_targets_and_says_who_is_left_out_and_why() -> 
     assert plan.target_count == 4 and plan.excluded_count == 1
     assert plan.exclusions == {"Already Goal reached.": 1}
     assert plan.estimate_inr == 0 and plan.estimate_note == plans.NO_COST.note
-    assert plan.lens_text == "the 4 leads you chose"
+    assert plan.lens_text == "the 4 people you chose"
     assert len(plan.plan_hash) == 64
     async with tenant_session(tenant_id) as session:
         rows, total = await plans.targets_page(session, plan, limit=10, offset=0)
@@ -153,7 +153,7 @@ async def test_a_lens_chooses_the_set_and_an_empty_set_is_refused() -> None:
         {"lens": {"status": "hot"}, "action": "status", "status": "won"},
     )
     assert plan.target_count == 2
-    assert plan.lens_text == "leads at “Goal reached”"
+    assert plan.lens_text == "people at “Goal reached”"
     async with tenant_session(tenant_id) as session:
         rows, _ = await plans.targets_page(session, plan, limit=10, offset=0)
     assert {r.target_id for r in rows} == set(hot)
@@ -210,7 +210,7 @@ async def test_confirm_approves_exactly_the_plan_and_queues_its_run_once() -> No
         actor=_actor(tenant_id, user_id),
     )
     assert proposal.plan_id is not None
-    assert proposal.proposed == "2 lead(s)"
+    assert proposal.proposed == "2 people"
     plan_id = UUID(proposal.plan_id)
     assert await _statuses(tenant_id, ids) == ["new", "new"], "a proposal changes nothing"
     done = await _confirm(tenant_id, user_id, proposal.token)
@@ -402,7 +402,7 @@ async def test_a_finished_plan_reaches_the_bell() -> None:
         bell = await notifications.feed(session, tenant_id=tenant_id, user_id=user_id, limit=20)
     item = next(n for n in bell.items if n.id == f"plan:{plan.id}")
     assert item.source == "plan" and item.tone == "success"
-    assert item.title == "Change 1 lead: finished"
+    assert item.title == "Change 1 person: finished"
     assert item.unread
 
 
@@ -708,7 +708,7 @@ async def test_the_routes_read_approve_and_cancel_a_plan_for_its_owner_only() ->
         assert read.status_code == 200, read.text
         body = read.json()
         assert body["status"] == "proposed" and body["can_approve"] is True
-        assert body["who"] == "the 2 leads you chose"
+        assert body["who"] == "the 2 people you chose"
         page = await http.get(
             f"/v1/copilot/plans/{plan.id}/targets",
             params={"limit": 1},

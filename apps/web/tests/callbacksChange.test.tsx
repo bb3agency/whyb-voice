@@ -289,7 +289,7 @@ describe("a call-back row", () => {
 
     // The waiting row has neither, so there is one menu.
     fireEvent.click(await screen.findByRole("button", { name: /More actions for the call-back to/ }));
-    expect((await screen.findByRole("menuitem", { name: "Open the lead" })).getAttribute("href")).toBe(
+    expect((await screen.findByRole("menuitem", { name: "Open their page" })).getAttribute("href")).toBe(
       `/c/acme/leads/${linked.lead_id}`,
     );
     expect(screen.getByRole("menuitem", { name: "Open the call" }).getAttribute("href")).toBe(
@@ -309,7 +309,7 @@ describe("a call-back row", () => {
     );
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     fireEvent.click(second);
-    await screen.findByRole("menuitem", { name: "Open the lead" });
+    await screen.findByRole("menuitem", { name: "Open their page" });
     expect(screen.queryByRole("menuitem", { name: "Call now" })).toBeNull();
   });
 });

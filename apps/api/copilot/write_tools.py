@@ -335,14 +335,14 @@ async def _plan_lead_status(
     proposed = _LEAD_STATUS_LABELS[parsed.status]
     return Plan(
         object_id=str(parsed.lead_id),
-        title="Change this lead's status",
-        summary=(f"Mark this lead as {proposed}. It was {current}."),
+        title="Change their stage",
+        summary=(f"Mark them as {proposed}. They were at {current}."),
         current=current,
         proposed=proposed,
         # A CRM label move: nothing is dialled, nothing is billed, and the prior status is
         # captured before the move, which is what makes the Undo exact (D-694).
         cost=None,
-        reversal=f"Undo puts it back to {current}; you can also change it on the lead's screen.",
+        reversal=f"Undo puts it back to {current}; you can also change it on their page.",
         args={"lead_id": str(parsed.lead_id), "status": parsed.status},
     )
 
@@ -372,9 +372,9 @@ async def _execute_lead_status(
     return Executed(
         applied=applied,
         detail=(
-            f"The lead is now marked {_LEAD_STATUS_LABELS[after.status]}."
+            f"They are now marked {_LEAD_STATUS_LABELS[after.status]}."
             if applied
-            else f"The lead was already marked {_LEAD_STATUS_LABELS[after.status]}, "
+            else f"They were already marked {_LEAD_STATUS_LABELS[after.status]}, "
             "so nothing changed."
         ),
         audit_summary={"to_status": parsed.status, "moved": applied},
@@ -405,16 +405,14 @@ async def _invert_lead_status(session: AsyncSession, actor: ToolActor, record: U
         )
     ).first()
     if row is None:
-        raise UndoRefusedError("that lead has been deleted, so there is nothing to put back")
+        raise UndoRefusedError("that person has been deleted, so there is nothing to put back")
     if str(row[0]) != record.result_state.get("status"):
-        raise UndoRefusedError(
-            "that lead's status has been changed since, so it was left as it is now"
-        )
+        raise UndoRefusedError("their stage has been changed since, so it was left as it is now")
     prior = str(record.prior_state["status"])
     await crm_service.update_lead(
         session, lead_id, status=prior, name=None, actor=str(actor.user_id)
     )
-    return f"The lead is back to {_LEAD_STATUS_LABELS.get(prior, prior)}."
+    return f"They are back to {_LEAD_STATUS_LABELS.get(prior, prior)}."
 
 
 # --- tool 2: dnc_add --------------------------------------------------------------------
@@ -451,9 +449,9 @@ async def _plan_dnc_add(session: AsyncSession, actor: ToolActor, args: Mapping[s
     current = "Already on your do-not-call list" if check.suppressed else "Not suppressed"
     return Plan(
         object_id=str(parsed.lead_id),
-        title="Stop calling this lead",
+        title="Stop calling them",
         summary=(
-            "Add this lead's number to your do-not-call list. "
+            "Add their number to your do-not-call list. "
             f"{current} right now. Calls already queued to it are pulled back as well. "
             "Nothing changes until you confirm."
         ),
@@ -821,7 +819,7 @@ LEAD_SET_STATUS: Final = WriteTool(
     # /v1/leads/{id}` writes NO audit row at all — a gap this path does not inherit,
     # because an action a machine proposed needs a record naming the person who agreed.
     audit_action="lead.status_set",
-    where="on the lead's own screen",
+    where="on their own page",
     schema=action_schema(
         "lead_set_status",
         "Change one lead's status (new, contacted, interested, hot, won, lost). For many "

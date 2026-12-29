@@ -1002,6 +1002,15 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "PUT /v1/lead-stages": BoundedByConstruction(
         by="the same render as `GET /v1/lead-stages`, after the business names its stages."
     ),
+    "GET /v1/own-words": BoundedByConstruction(
+        by=(
+            "the four words and which of them the owner chose, at most one entry per "
+            "`tenancy.own_words.WORD_KEYS`, in the response model's `max_length`."
+        )
+    ),
+    "PUT /v1/own-words": BoundedByConstruction(
+        by="the same render as `GET /v1/own-words`, after the owner changes a word."
+    ),
     "GET /v1/lead-stages/suggestions": BoundedByConstruction(
         by=(
             "at most one entry per stage key (`STAGE_KEYS`), each holding at most "

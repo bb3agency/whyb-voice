@@ -67,7 +67,7 @@ export const JOBS: readonly Job[] = [
     id: "crm",
     kind: "crm",
     title: "Save callers to Zoho or HubSpot",
-    line: "Saves the caller as a lead while on the call.",
+    line: "Saves the caller there while on the call.",
   },
   {
     id: "sheets",

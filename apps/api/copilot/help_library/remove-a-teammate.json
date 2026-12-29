@@ -5,7 +5,7 @@
   "questions": [
     "How do I remove a teammate?",
     "Someone left, how do I stop their login?",
-    "What happens to their leads?",
+    "What happens to their {people}?",
     "How do I cancel an invite?",
     "How do I delete a staff login?"
   ],
@@ -19,7 +19,7 @@
     "Open [[Settings]], then [[Team]].",
     "Open the menu beside their name and press [[Remove]].",
     "Press [[Remove their access]].",
-    "If they had leads, press [[Give their leads to me]] or [[Choose who gets them]]."
+    "If they had {people}, press [[Give their {people} to me]] or [[Choose who gets them]]."
   ],
   "notes": [
     "You can invite them back later.",

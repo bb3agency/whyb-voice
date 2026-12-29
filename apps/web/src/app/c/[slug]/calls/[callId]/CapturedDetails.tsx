@@ -66,7 +66,7 @@ export function CapturedDetails({ detail }: { detail: CallDetail }) {
                   )}
                   {field.correction && (
                     <span className="block text-meta font-normal text-ink-faint">
-                      Corrected on the lead to: {capturedValue({ ...field, value: field.correction.value }) ?? "nothing"}
+                      Corrected on their page to: {capturedValue({ ...field, value: field.correction.value }) ?? "nothing"}
                     </span>
                   )}
                   {from && <span className="block text-meta font-normal text-ink-faint">{from}</span>}
@@ -95,7 +95,7 @@ export function CapturedDetails({ detail }: { detail: CallDetail }) {
 /** Where a detail came from when the caller did not say it (only a name is ever filled). */
 const SOURCE_WORDS: Record<string, string> = {
   get list() { return say("From your list"); },
-  get lead() { return say("From your leads"); },
+  get lead() { return say("From an earlier call"); },
 };
 
 /**

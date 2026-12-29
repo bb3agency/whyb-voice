@@ -36,6 +36,7 @@ import { useClientRealm } from "@/lib/api/session";
 import { useWhatsApp } from "@/lib/api/whatsapp";
 
 import { RowValue } from "@/components/console/rowValue";
+import { useOwnWords } from "@/lib/api/ownWords";
 import { FoldSection, NOT_LOADED, openFold } from "../campaigns/FoldSection";
 import { CopyRow } from "../lead-sources/IssuedSecretNotice";
 import { AddDestinationDrawer, type DestinationKind } from "./AddDestinationDrawer";
@@ -72,6 +73,7 @@ import { destinationName } from "./destinationName";
  * No `<h1>`: the shell prints "Integrations".
  */
 export function IntegrationsScreen() {
+  const own = useOwnWords();
   const { session, href } = useClientRealm();
   const endpoints = useEndpoints(session);
   const deliveries = useDeliveries(session);
@@ -229,7 +231,7 @@ export function IntegrationsScreen() {
           title="Results go to"
           tone="details"
           icon={Send}
-          hint="Leads and call results, to a sheet or your CRM."
+          hint={`${own.People} and call results, to a sheet or your CRM.`}
           info={<p>Each destination gets them as they happen, signed so your system knows they came from us.</p>}
           value={
             <RowValue
@@ -371,7 +373,7 @@ export function IntegrationsScreen() {
         >
           <p>
             <span className="font-semibold text-ink [overflow-wrap:anywhere]">{stopping.kind === "webhook" && !automationOf(stopping.url) ? stopping.url : destinationName(stopping)}</span> will stop
-            receiving leads and call results immediately.
+            receiving {own.people} and call results immediately.
           </p>
           <p>
             <strong className="font-semibold text-ink">This cannot be undone here.</strong>

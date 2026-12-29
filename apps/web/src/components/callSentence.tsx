@@ -15,7 +15,7 @@
  * (`OpenUnder`).
  */
 
-import { ChevronDown, Info, type LucideIcon } from "lucide-react";
+import { ChevronDown, Info, Pencil, type LucideIcon } from "lucide-react";
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
@@ -369,6 +369,7 @@ export function ValueChip({
   ref,
   name,
   verb = "Change",
+  mark = "list",
   open,
   saved = false,
   onPress,
@@ -379,6 +380,8 @@ export function ValueChip({
   name: string;
   /** What pressing it does, where that is not changing it. */
   verb?: "Change" | "Open";
+  /** A pencil says a word is typed; the arrow, that there is something to choose or read. */
+  mark?: "list" | "edit";
   open: boolean;
   /** It was just saved. */
   saved?: boolean;
@@ -401,7 +404,11 @@ export function ValueChip({
         }`}
       >
         <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
-        <ChevronDown aria-hidden className={`h-3 w-3 shrink-0 opacity-70 ${open ? "rotate-180" : ""}`} strokeWidth={3} />
+        {mark === "edit" && !open ? (
+          <Pencil aria-hidden className="h-3 w-3 shrink-0 opacity-70" />
+        ) : (
+          <ChevronDown aria-hidden className={`h-3 w-3 shrink-0 opacity-70 ${open ? "rotate-180" : ""}`} strokeWidth={3} />
+        )}
       </button>
       <span role="status" className="sr-only">
         {saved ? say("Saved") : ""}

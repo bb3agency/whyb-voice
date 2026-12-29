@@ -20,7 +20,7 @@ from typing import Final
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from apps.api.copilot.schemas import CopilotCheckFix, CopilotStepEvent
-from apps.api.copilot.screens import CLIENT_SCREENS, Screen, where_is
+from apps.api.copilot.screens import CLIENT_SCREENS, Screen, called, where_is
 from apps.api.core.context import Principal
 from apps.api.core.rbac import Permission, holds
 
@@ -58,7 +58,10 @@ def ask(question: str) -> CopilotCheckFix:
 
 def open_screen(screen: Screen) -> CopilotCheckFix:
     return CopilotCheckFix(
-        label=f"Open {screen.name}", screen=screen.name, route=screen.route, where=where_is(screen)
+        label=f"Open {called(screen.name)}",
+        screen=called(screen.name),
+        route=screen.route,
+        where=where_is(screen),
     )
 
 

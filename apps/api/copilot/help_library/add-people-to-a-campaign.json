@@ -6,7 +6,7 @@
     "How do I add people to a campaign?",
     "How do I upload my contacts?",
     "How do I import numbers from Excel?",
-    "Can I use my leads or a Google Sheet as the list?",
+    "Can I use my {people} or a Google Sheet as the list?",
     "Can I add more people after it has started?"
   ],
   "also": [
@@ -19,7 +19,7 @@
   "answer": "Open the campaign's [[People]] tab, add your list, check it, and add the people who are ready.",
   "steps": [
     "Open [[Campaigns]], open the campaign, then [[People]].",
-    "Drop your files on [[Drop your lists here]]. Or choose [[Paste]], [[Google Sheet]], [[From my leads]] or [[One person]].",
+    "Drop your files on [[Drop your lists here]]. Or choose [[Paste]], [[Google Sheet]], [[From my {people}]] or [[One person]].",
     "When the list has been read, press [[Check list]].",
     "Open [[To fix]] and correct those numbers, or press [[Leave out]].",
     "Look at [[Ready]], then press the button at the bottom that adds them. It shows how many."

@@ -18,11 +18,12 @@ import {
 } from "@/lib/api/followUps";
 import { openAssistant } from "@/lib/copilot/launcher";
 import { lookup } from "@/lib/lookup";
+import { useOwnWords } from "@/lib/api/ownWords";
 
 import { NEED_FIXES } from "./followUpCopy";
 
 /** What "New Follow-up" puts in Pip's ask box. Prefilled, never sent. */
-export const NEW_FOLLOW_UP_PROMPT = "Make a new Follow-up. Describe what should happen to a lead: ";
+export const newFollowUpPrompt = (aPerson: string) => `Make a new Follow-up. Describe what should happen to ${aPerson}: `;
 
 function withoutSummary(
   step: FollowUpStarterOut["steps"][number],
@@ -34,11 +35,12 @@ function withoutSummary(
 
 /** Opens Pip with the request written; the owner finishes the sentence and presses Ask. */
 export function NewFollowUpButton() {
+  const own = useOwnWords();
   return (
     <button
       type="button"
       className={`${PRIMARY_BUTTON} inline-flex items-center gap-1.5`}
-      onClick={() => openAssistant({ prompt: NEW_FOLLOW_UP_PROMPT })}
+      onClick={() => openAssistant({ prompt: newFollowUpPrompt(own.aPerson) })}
     >
       <PipMark plain size={16} className="shrink-0" />
       New Follow-up

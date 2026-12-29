@@ -1353,7 +1353,7 @@ describe("a proposal", () => {
         tool: "lead_set_status",
         title: "Change this lead's status",
         summary:
-          "Mark this lead as Hot. It is currently Contacted. Nothing changes until you confirm.",
+          "Mark this person as Hot. It is currently Contacted. Nothing changes until you confirm.",
         object_type: "lead",
         current: "Contacted",
         proposed: "Hot",

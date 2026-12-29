@@ -101,14 +101,14 @@ def _not_live(detail: str, *, remediation: str | None = None) -> ProblemError:
 def start_leads_when_off() -> ProblemError:
     return _not_live(
         "This follow-up is off, so nobody can start in it.",
-        remediation="Turn it on, then start leads.",
+        remediation="Turn it on, then start people in it.",
     )
 
 
 def _overlap_problem() -> ProblemError:
     return ProblemError.conflict(
         "follow_up_trigger_overlap",
-        "Another follow-up already starts for new leads from these sources.",
+        "Another follow-up already starts for new people from these sources.",
         remediation="Pause or turn off the other one first, or choose different sources.",
     )
 
@@ -345,7 +345,7 @@ async def problems_of(
             if not await _exists(
                 session, "SELECT 1 FROM inbound_webhooks WHERE id = :id", {"id": source_id}
             ):
-                problems.append(Problem(None, "source_unknown", "A lead source was not found."))
+                problems.append(Problem(None, "source_unknown", "A source was not found."))
     if isinstance(trigger, d.CallEndedTrigger) and trigger.agent_ids:
         for agent_id in trigger.agent_ids:
             if not await _exists(
@@ -430,7 +430,7 @@ async def create(
     else:
         exists = ProblemError.conflict(
             "follow_up_starter_exists",
-            "This account already has Call new leads.",
+            "This account already has a follow-up that calls new people.",
             remediation="Open it from the list instead.",
         )
         conflict = "ON CONFLICT (tenant_id) WHERE starter = 'call_new_leads' DO NOTHING"
@@ -981,7 +981,7 @@ async def stop_run(session: AsyncSession, follow_up_id: UUID, run_id: UUID) -> N
         raise ProblemError.not_found("Run")
     if not await runner.end_run(session, run_id, reason="stopped_by_client"):
         raise ProblemError.conflict(
-            "follow_up_run_not_running", "This lead is no longer going through this follow-up."
+            "follow_up_run_not_running", "They are no longer going through this follow-up."
         )
 
 

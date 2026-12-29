@@ -207,11 +207,11 @@ async def ingest(webhook_id: UUID, request: Request) -> IngestAckOut:
         # bearer-header door — and a Meta lead arrives only signed, at `/ingest/meta/`.
         # A pushed sender's body needs unwrapping and per-lead dedupe that this path does
         # not do, so it has one receiver, `/ingest/push/`.
-        raise ProblemError.not_found("Lead source")
+        raise ProblemError.not_found("Source")
 
     if not verify_ingest_secret(config, request.headers.get(SECRET_HEADER)):
         log.warning("ingest_bad_secret", extra={"webhook_id": str(webhook_id)})
-        raise ProblemError.unauthorized("This lead source rejected the credentials.")
+        raise ProblemError.unauthorized("This source rejected the credentials.")
 
     try:
         payload = await request.json()
@@ -323,7 +323,7 @@ async def ingest_push(webhook_id: UUID, request: Request) -> PushAckOut:
     async with ingest_config_session(webhook_id) as session:
         config = await load_config(session, webhook_id)
     if config is None or not portals.is_push_source(config.source):
-        raise ProblemError.not_found("Lead source")
+        raise ProblemError.not_found("Source")
 
     presented = request.query_params.get(portals.TOKEN_PARAM) or request.headers.get(SECRET_HEADER)
     if not presented:
@@ -333,7 +333,7 @@ async def ingest_push(webhook_id: UUID, request: Request) -> PushAckOut:
         # client rotated the secret and the portal still holds the old address, and every
         # lead until they re-paste it is being refused.
         alert("ROUTE_HANDLER", "lead_push_bad_token", webhook_id=str(webhook_id))
-        raise ProblemError.unauthorized("This lead source rejected the credentials.")
+        raise ProblemError.unauthorized("This source rejected the credentials.")
 
     raw = await meta.read_bounded_body(request)
     if raw is None:
@@ -527,7 +527,7 @@ async def _meta_config(webhook_id: UUID) -> IngestConfig:
     async with ingest_config_session(webhook_id) as session:
         config = await load_config(session, webhook_id)
     if config is None or config.source != META_SOURCE:
-        raise ProblemError.not_found("Lead source")
+        raise ProblemError.not_found("Source")
     return config
 
 
@@ -967,14 +967,14 @@ class LeadSourceDryRunStepOut(BaseModel):
 #: What the dry run says about each pushed-lead refusal (`ingest/portals.py`).
 _PORTAL_RULE_DETAIL: Final[dict[str, str]] = {
     portals.CRM_DO_NOT_CALL_RULE: (
-        "Your CRM marks this person do-not-call — the lead would be saved but never dialled."
+        "Your CRM marks this person do-not-call — they would be saved but never called."
     ),
     portals.NOT_AN_ENQUIRY_RULE: (
-        "This is not an enquiry sent to you (a bought lead or a catalogue view) — the lead "
+        "This is not an enquiry sent to you (a bought contact or a catalogue view) — the lead "
         "would be saved but never dialled."
     ),
     portals.ENQUIRY_WINDOW_RULE: (
-        "This enquiry is more than seven days old — the lead would be saved but not dialled."
+        "This enquiry is more than seven days old — they would be saved but not called."
     ),
 }
 
@@ -1313,7 +1313,7 @@ async def meta_setup(
     assert principal.tenant_id is not None
     config = await load_config(session, webhook_id)
     if config is None or config.source != META_SOURCE:
-        raise ProblemError.not_found("Lead source")
+        raise ProblemError.not_found("Source")
     # PER LEAD SOURCE, not per deployment. A deployment with the Graph adapter selected
     # and no token attached for THIS source can no more fetch this client's answers than
     # one with no adapter at all, and the reason code says which of the two it is.
@@ -1420,7 +1420,7 @@ async def meta_redrive(
         # A 404 for another tenant's id, indistinguishable from an unknown one.
         config = await load_config(session, webhook_id)
         if config is None or config.source != META_SOURCE:
-            raise ProblemError.not_found("Lead source")
+            raise ProblemError.not_found("Source")
         rows = (
             await session.execute(
                 text(
@@ -1555,7 +1555,7 @@ async def test_webhook(
     assert principal.tenant_id is not None
     config = await load_config(session, webhook_id)
     if config is None:
-        raise ProblemError.not_found("Lead source")
+        raise ProblemError.not_found("Source")
 
     # A pushed sender's sample is tried as the sender sends it (IndiaMART's envelope,
     # LeadSquared's `Current`), and as the bare lead when that is what was pasted.
@@ -1602,7 +1602,7 @@ async def test_webhook(
                 LeadSourceDryRunStepOut(
                     step="agent",
                     ok=False,
-                    detail="No live agent calls new leads. Choose one in Call new leads.",
+                    detail="No live agent calls new people. Choose one under Follow-ups.",
                 )
             )
         return LeadSourceDryRunOut(would_call=False, steps=steps)
@@ -1692,10 +1692,10 @@ async def test_webhook(
                 step="agent",
                 ok=False,
                 detail=(
-                    "No live Follow-up calls new leads from this source — the lead would be "
+                    "No live Follow-up calls new people from this source — the lead would be "
                     "saved but not dialled."
                     if off
-                    else "Your Follow-up for new leads does not start with a call, so nobody is "
+                    else "Your Follow-up for new people does not start with a call, so nobody is "
                     "dialled at once."
                 ),
                 rule=service.NO_FOLLOW_UP_RULE if off else None,

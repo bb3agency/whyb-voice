@@ -366,7 +366,7 @@ def sample_data(event: str) -> dict[str, Any]:
         "lead.created": {
             "lead_id": lead,
             "phone": "[redacted]",
-            "name": "Test Lead",
+            "name": "Test Person",
             "source": "webhook",
             "status": "new",
         },
@@ -455,7 +455,7 @@ async def queue_test_delivery(
         raise ProblemError.business_rule(
             "endpoint_test_webhook_only",
             "A test is sent to a webhook address. A spreadsheet or LeadSquared would keep "
-            "the made-up lead as a real one.",
+            "the made-up person as a real one.",
             remediation="Use a webhook destination to try a delivery.",
         )
     chosen = event or (choices.events[0] if choices.events else "lead.created")

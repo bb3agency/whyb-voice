@@ -444,7 +444,7 @@ function Drafting({ audience }: { audience: "client" | "operator" }) {
 }
 
 /** What the client asks Pip; the operator's screen keeps its own button. */
-export const DRAFT_REQUEST = "Draft the lead details for my business from its business profile.";
+export const DRAFT_REQUEST = "Draft what my calls should note, from my business profile.";
 
 function DraftOffer({
   data,
@@ -715,7 +715,7 @@ function StartAgainPanel({
               <li key={field.key}>{field.label}</li>
             ))}
           </ul>
-          <p>Past answers stay on their leads and calls.</p>
+          <p>Past answers stay where they are.</p>
         </ConfirmDialog>
       )}
     </div>
@@ -916,7 +916,7 @@ function JobRow({
       value={fields.map((field) => field.label).join(", ") || "Name and number only"}
       aside={waiting > 0 ? (waiting === 1 ? "1 suggestion" : `${waiting} suggestions`) : undefined}
       hint={LIST_COPY[job.kind].hint}
-      info={`The agent asks for these on this ${job.kind}'s calls and writes them on the lead.`}
+      info={`The agent asks for these on this ${job.kind}'s calls and writes them down for each person.`}
     >
       <RowCards>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink-muted">

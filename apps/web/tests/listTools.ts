@@ -37,7 +37,7 @@ export async function quickFilter(name: RegExp, more: RegExp): Promise<void> {
 
 /** The lines' tick boxes, which are asked for. */
 export async function choosePeople(): Promise<void> {
-  fireEvent.click(await screen.findByRole("button", { name: "Choose people" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Choose leads" }));
 }
 
 /** Turns the lines into the table, with every column the server offers. */
@@ -49,8 +49,8 @@ export async function showTheTable(): Promise<void> {
 
 /** One of those tick boxes, asking for them first where they are not shown. */
 export async function tickBox(label: string): Promise<HTMLElement> {
-  const choose = await screen.findByRole("button", { name: /^(Choose people|Done)$/ });
-  if (choose.textContent === "Choose people") fireEvent.click(choose);
+  const choose = await screen.findByRole("button", { name: /^(Choose leads|Done)$/ });
+  if (choose.textContent === "Choose leads") fireEvent.click(choose);
   return screen.findByLabelText(label);
 }
 

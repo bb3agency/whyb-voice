@@ -62,7 +62,7 @@ function stop(id: AccountTourId, title: string, body: string): AnyTourStep {
 }
 
 export const ACCOUNT_TOUR_STEPS: readonly AnyTourStep[] = [
-  stop("dashboard", "How today went", "Calls, new leads and credit, at a glance."),
+  stop("dashboard", "How today went", "Calls, results and credit, at a glance."),
   stop("agents", "Who works for you", "Each agent's words, voice and calls."),
   stop("leads", "Who to call back", "Everyone your agents spoke to, newest first."),
   stop("credits", "Credits", "What is left, and where to add more."),

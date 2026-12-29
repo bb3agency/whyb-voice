@@ -1495,7 +1495,7 @@ async def require_ai_assist(session: AsyncSession, *, tenant_id: UUID) -> AiQuot
             title="AI help is paused",
             detail=(
                 "AI help is paused across WHYB Voice while we check unusually high usage. "
-                "Your calls, campaigns and leads are unaffected."
+                "Your calls and campaigns are unaffected."
             ),
             remediation="Try again later, or ask us for an update.",
         )
@@ -1511,7 +1511,7 @@ async def require_ai_assist(session: AsyncSession, *, tenant_id: UUID) -> AiQuot
                 "midnight."
             ),
             remediation=(
-                "Your calls, campaigns and leads are unaffected. If you need AI help before "
+                "Your calls and campaigns are unaffected. If you need AI help before "
                 "then, talk to us."
             ),
         )
@@ -1550,7 +1550,7 @@ async def require_ai_assist(session: AsyncSession, *, tenant_id: UUID) -> AiQuot
                 "at the start of next month."
             ),
             remediation=(
-                "Your calls, campaigns and leads are unaffected. If you need AI help "
+                "Your calls and campaigns are unaffected. If you need AI help "
                 "before the reset, talk to us."
             ),
         )

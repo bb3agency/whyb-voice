@@ -1,22 +1,22 @@
 {
   "id": "call-a-lead",
-  "title": "Have your agent call one lead",
+  "title": "Have your agent call one {person}",
   "kind": "how",
   "questions": [
-    "How do I call one lead?",
+    "How do I call one {person}?",
     "Can my agent call this person now?",
     "How do I call a customer back?",
-    "Can I pick a time to call a lead?",
-    "Why is the call button missing on a lead?"
+    "Can I pick a time to call {a person}?",
+    "Why is the call button missing on {a person}?"
   ],
   "also": [
     "call from the lead page",
     "call this customer now",
     "ring an enquiry"
   ],
-  "answer": "Press Call now on the lead. You say why you are calling, and your agent makes the call. Staff can do it when the owner allows it.",
+  "answer": "Press Call now on their page. You say why you are calling, and your agent makes the call. Staff can do it when the owner allows it.",
   "steps": [
-    "Open [[Leads]] and press the phone icon beside the person, or open them and press [[Call now]].",
+    "Open [[{People}]] and press the phone icon beside the person, or open them and press [[Call now]].",
     "Check the agent, then write why you are calling, in one line.",
     "Choose [[Now]] or [[At a time]].",
     "Press [[Call now]], or [[Book the call]] for a later time."

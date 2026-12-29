@@ -20,7 +20,8 @@ import {
   type SummaryRow,
 } from "@/lib/api/analytics";
 import { useClientRealm } from "@/lib/api/session";
-import { leadWords, useAccountCapabilities } from "@/lib/businessCapabilities";
+import { useOwnWords } from "@/lib/api/ownWords";
+import { leadWords } from "@/lib/ownWords";
 import { saveCsv, tableCsv } from "@/lib/csvDownload";
 import { useKeptState } from "@/lib/keptState";
 import { OUTCOME_ORDER, callOutcome, endingLabel } from "@/lib/callReview";
@@ -86,8 +87,8 @@ export function PeriodTable({ range }: { range: AnalyticsRange }) {
   const data = summary.data;
   const showSpend = data !== undefined && data.spend_withheld === null;
 
-  const caps = useAccountCapabilities();
-  const leadsLabel = metricLabel("leads", caps);
+  const own = useOwnWords();
+  const leadsLabel = metricLabel("leads", own);
 
   const columns: DataColumn<SummaryRow>[] = [
     { id: "period", header: bucket === "day" ? "Day" : bucket === "week" ? "Week" : "Month", cell: (row) => rowLabel(row, bucket) },
@@ -143,7 +144,7 @@ export function PeriodTable({ range }: { range: AnalyticsRange }) {
             <p className="text-meta text-ink-muted">
               {formatCount(data.calls)} {data.calls === 1 ? "call" : "calls"}, {formatCount(data.answered)} answered,{" "}
               {formatCount(data.leads)}{" "}
-              {data.leads === 1 ? leadWords(caps).newLead : leadsLabel.toLowerCase()}
+              {data.leads === 1 ? leadWords(own).newLead : leadsLabel.toLowerCase()}
               {data.spent_inr !== null ? `, ${formatINR(data.spent_inr)} spent` : ""}.
             </p>
             <button

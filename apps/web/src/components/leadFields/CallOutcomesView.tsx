@@ -237,7 +237,7 @@ export function canAskForDraft(job: Pick<CallOutcomesJob, "starting" | "draft">)
 
 /** What an ending is not, said once wherever they are edited. */
 const ENDINGS_INFO =
-  "Missed, Hung up early, Call-back booked, Transferred and Needs you come from what happened on the call. Your own endings move the lead to the stage you pick, never to won or lost.";
+  "Missed, Hung up early, Call-back booked, Transferred and Needs you come from what happened on the call. Your own endings move the person to the stage you pick, never to won or lost.";
 
 const JOB_NOUN = { campaign: "Campaign", line: "Inbound line" } as const;
 
@@ -320,7 +320,7 @@ export function JobCallOutcomes({ kind, jobId, canWrite }: { kind: CallOutcomesJ
       tone="results"
       icon={PhoneOff}
       info={ENDINGS_INFO}
-      hint="How its calls can end, and what each does to the lead."
+      hint="How its calls can end, and where each puts the person."
       value={job ? endingsInWords(job) : outcomes.error ? NOT_LOADED() : undefined}
       done={job !== undefined && !job.starting}
     >
@@ -567,7 +567,7 @@ function OutcomesEditor({
                     ) : null}
                   </div>
                   <label className="block">
-                    <span className={FIELD_LABEL}>Moves the lead to</span>
+                    <span className={FIELD_LABEL}>Moves them to</span>
                     <select
                       value={row.lead_status}
                       disabled={disabled}

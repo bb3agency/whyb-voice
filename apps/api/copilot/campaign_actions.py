@@ -773,7 +773,7 @@ async def _plan_archive(session: AsyncSession, actor: ToolActor, args: Mapping[s
         object_id=str(parsed.campaign_id),
         title="Archive this campaign",
         summary=(
-            f"Put “{name}” away under Archived.{first}{off} Its calls, leads and charges are kept."
+            f"Put “{name}” away under Archived.{first}{off} Its calls, people and charges are kept."
         ),
         current=status,
         proposed="archived",
@@ -793,7 +793,7 @@ async def _execute_archive(
     )
     return Executed(
         applied=result.changed,
-        detail="Archived; its calls, leads and charges are kept."
+        detail="Archived; its calls, people and charges are kept."
         if result.changed
         else "Already archived.",
         audit_summary={
@@ -1118,7 +1118,7 @@ async def _plan_remove(session: AsyncSession, actor: ToolActor, args: Mapping[st
         current=None,
         proposed="Taken off:\n" + "\n".join(on_card(r[1], r[2]) for r in rows),
         cost=None,
-        reversal="Add them again from the list or the leads.",
+        reversal="Add them again from the list.",
         args={"campaign_id": str(parsed.campaign_id), "contact_ids": [str(r[0]) for r in rows]},
     )
 

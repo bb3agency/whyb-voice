@@ -72,7 +72,7 @@ async def lead_agent(session: AsyncSession) -> UUID:
     if agent_id is None:
         raise ProblemError.business_rule(
             "add_lead_no_agent",
-            "A lead belongs to an agent, and you have none yet.",
+            "Each person belongs to an agent, and you have none yet.",
             remediation="Make your first agent, then add this person.",
         )
     return UUID(str(agent_id))

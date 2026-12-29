@@ -99,7 +99,7 @@ export function KindOfBusiness({
           <FieldMessage id={errorId}>{error}</FieldMessage>
         ) : chosen && chosen.value !== types.data?.custom ? (
           // The server's own words for what this kind keeps about every caller.
-          <>Your leads will show: {chosen.hint}</>
+          <>For each person you will see: {chosen.hint}</>
         ) : (
           KIND_QUESTION.help
         )}

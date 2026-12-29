@@ -4,7 +4,7 @@
   "kind": "how",
   "questions": [
     "What is a Follow-up?",
-    "How do I follow up leads by itself?",
+    "How do I follow up with {people} by itself?",
     "How do I call missed callers back?",
     "Can it send a WhatsApp if nobody answers?",
     "How do I stop a Follow-up?"
@@ -15,9 +15,9 @@
     "automatic reminders",
     "call again later by itself"
   ],
-  "answer": "A Follow-up runs its steps by itself for each lead. A step can be a call, a wait, a WhatsApp, or passing the lead to your team.",
+  "answer": "A Follow-up runs its steps by itself for each {person}. A step can be a call, a wait, a WhatsApp, or passing them to your team.",
   "steps": [
-    "Open [[Leads]], then [[Follow-ups]].",
+    "Open [[{People}]], then [[Follow-ups]].",
     "Under [[Ready-made]], press the one you want, such as the one that calls back missed calls. Or press [[New Follow-up]] and tell Pip what should happen.",
     "Check each step. Use the menu beside a step to change the wait, the message or who calls.",
     "Fix anything listed, then press [[Publish]]."
@@ -27,8 +27,8 @@
   ],
   "notes": [
     "Nobody is in it until you publish. Calls keep to your calling hours.",
-    "To hold it, open it and press [[Pause]]. To end it, press [[Switch off]]. Every lead in it then stops.",
-    "After a change, publish again. Leads already in it keep the old steps.",
+    "To hold it, open it and press [[Pause]]. To end it, press [[Switch off]]. Everybody in it then stops.",
+    "After a change, publish again. {People} already in it keep the old steps.",
     "Only an owner can change Follow-ups."
   ],
   "screen": "/c/{slug}/follow-ups",

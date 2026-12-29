@@ -36,7 +36,7 @@ const CRM: ActionTool = {
   kind: "crm",
   provider: "zoho",
   trigger: "during_call",
-  description: "Saves the caller as a lead in the CRM.",
+  description: "Saves the caller there in the CRM.",
   enabled: true,
   params: [],
   config: { module: "Leads", fields: [] },

@@ -15,6 +15,7 @@ import {
   formatCount,
 } from "@/components/ui";
 import type { useIngestActivity, useMetaRedrive } from "@/lib/api/leadSources";
+import { useOwnWords } from "@/lib/api/ownWords";
 
 /**
  * The other half of the re-drive: an affordance for it.
@@ -46,6 +47,7 @@ export function MetaRecovery({
   canWrite: boolean;
   onDeliveries: () => void;
 }) {
+  const own = useOwnWords();
   const answer = useRef<HTMLDivElement>(null);
   const answered = redrive.data;
   // On a phone the answer lands under the foot of the drawer.
@@ -66,14 +68,14 @@ export function MetaRecovery({
 
   return (
     <div className="mt-4 border-t border-line pt-4">
-      <p className="text-body font-semibold text-ink">Leads we recorded but could not read</p>
+      <p className="text-body font-semibold text-ink">People we recorded but could not read</p>
       <p className="mt-1 flex items-center gap-1 text-body text-ink-muted">
         <span>Fetch them now, before Meta stops resending.</span>
-        <InfoTip label="recovering leads">
+        <InfoTip label="getting them back">
           <p>
-            Leads that arrived before the Page access token was in place. Meta stops
+            People who arrived before the Page access token was in place. Meta stops
             resending after about a day and a half. Each gets the same checks as a live
-            lead, including whether you may call them. One sent too long ago is saved and not
+            one, including whether you may call them. One sent too long ago is saved and not
             called.
           </p>
         </InfoTip>
@@ -81,7 +83,7 @@ export function MetaRecovery({
 
       {activity.error != null ? (
         <div className="mt-3">
-          <ProblemNotice what="The leads waiting did not load." error={activity.error} onRetry={() => activity.refetch()} />
+          <ProblemNotice what="Who is waiting did not load." error={activity.error} onRetry={() => activity.refetch()} />
         </div>
       ) : activity.isLoading || !waiting ? (
         <div className="mt-3">
@@ -99,12 +101,12 @@ export function MetaRecovery({
             onClick={() => redrive.mutate(sourceId)}
           >
             <RotateCcw aria-hidden className="h-3.5 w-3.5" />
-            Recover unread leads
+            Get them now
           </ActionButton>
           <span className="text-meta text-ink-faint">
             {waiting.length === 0
               ? "Nothing is waiting for this source."
-              : `${formatCount(waiting.length)} ${waiting.length === 1 ? "lead is" : "leads are"} waiting.`}
+              : `${formatCount(waiting.length)} waiting.`}
           </span>
         </div>
       )}
@@ -143,7 +145,7 @@ export function MetaRecovery({
             {result.deferred > 0
               ? `${formatCount(result.deferred)} could not be fetched just now. Try again soon.`
               : result.accepted > 0
-                ? "Recovered leads are in Leads."
+                ? `They are in ${own.People}.`
                 : null}
           </p>
         </div>

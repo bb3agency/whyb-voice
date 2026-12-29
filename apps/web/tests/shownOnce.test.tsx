@@ -106,7 +106,7 @@ describe("what is shown once is never lost", () => {
       ...LEAD_CALLING_ROUTES,
     });
     fireEvent.click(await screen.findByRole("button", { name: "Add source" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Add lead source" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save source" }));
     await tryToLeave();
     await make.answer({
       id: "s1",

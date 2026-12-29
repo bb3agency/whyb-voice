@@ -66,7 +66,7 @@ export function TestLeadDrawer({
     <Drawer
       open={source !== null}
       onClose={onClose}
-      title="Test lead"
+      title="Send a test"
       description={source ? `${rowName(source)} · nothing is saved and no call is placed` : undefined}
       initialFocus="container"
       dirty={false}
@@ -106,9 +106,9 @@ export function TestLeadDrawer({
               className={`${NOTICE_BASE} ${NOTICE_BAR[result.would_call ? "ok" : "warn"]}`}
             >
               <p className="font-semibold">
-                {result.would_call ? "This lead would be called right now." : "This lead would not be called right now."}
+                {result.would_call ? "They would be called right now." : "They would not be called right now."}
               </p>
-              <p className="mt-1">Real leads are checked again.</p>
+              <p className="mt-1">A real one is checked again.</p>
             </div>
             <ul className="divide-y divide-line">
               {result.steps.map((step) => (

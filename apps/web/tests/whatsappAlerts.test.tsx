@@ -18,6 +18,7 @@ import {
   renderClientPage,
   stillLoading,
   type Routes,
+  ownWordsRead,
 } from "./harness";
 
 /** Opens one part of Alerts, as a link that names it does. */
@@ -334,7 +335,7 @@ describe("the client's own WhatsApp alert opt-in", () => {
     // than posting a request the API would refuse.
     const { container } = await renderClientPage(
       <AlertsPage />,
-      clientRoutes(optIn(), STAFF),
+      { ...clientRoutes(optIn(), STAFF), "/v1/own-words": ownWordsRead({ person: "person", people: "people" }) },
     );
 
     // The owner's row, named as theirs: "You" and an agreement here would be the staff member's own.

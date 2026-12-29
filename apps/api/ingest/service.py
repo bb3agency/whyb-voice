@@ -671,7 +671,7 @@ async def ingest_lead(
             kind="validation",
             code="ingest_no_phone",
             title="No usable phone number",
-            detail="This lead did not include a phone number we could dial.",
+            detail="They came without a phone number we could dial.",
             fields=[{"field": "phone", "rule": "required", "message": "missing or malformed"}],
         )
     submitted = submission_instant(mapped, payload) or submitted_at
@@ -700,8 +700,8 @@ async def ingest_lead(
     if caller.agent_id is None and not caller.named:
         raise ProblemError.business_rule(
             "ingest_no_agent",
-            "No agent calls new leads yet.",
-            remediation="Choose an agent in Call new leads, under Follow-ups.",
+            "No agent calls new people yet.",
+            remediation="Choose an agent under Follow-ups.",
         )
 
     # THE SAME REFUSAL `dispatch_call` ALREADY MAKES, MOVED IN FRONT OF THE INSERT.
@@ -735,7 +735,7 @@ async def ingest_lead(
         raise ProblemError.business_rule(
             "agent_not_published",
             "This agent is not set up to make calls yet.",
-            remediation="Switch the agent on, then send the lead again.",
+            remediation="Switch the agent on, then send them again.",
         )
 
     if agent_allowed is not None:
@@ -1576,7 +1576,7 @@ def validate_mapping(mapping: dict[str, str]) -> dict[str, str]:
             kind="validation",
             code="mapping_too_large",
             title="Too many details",
-            detail=f"A lead source can have at most {MAX_MAPPING_ENTRIES} details.",
+            detail=f"A source can have at most {MAX_MAPPING_ENTRIES} details.",
             fields=[{"field": "mapping", "rule": "max_entries", "message": "too many"}],
         )
     for key, value in cleaned.items():
@@ -1602,7 +1602,7 @@ def validate_mapping(mapping: dict[str, str]) -> dict[str, str]:
             code="mapping_has_no_phone",
             title="Name the phone number too",
             detail=(
-                "Every lead would be turned away: nothing here says what your form calls the "
+                "Everybody would be turned away: nothing here says what your form calls the "
                 "phone number."
             ),
             remediation=(
@@ -1641,7 +1641,7 @@ def _secret_to_mint(source: str, supplied_secret: str | None) -> str | None:
             kind="validation",
             code="app_secret_not_accepted",
             title="This source does not take a secret you supply",
-            detail="We generate the secret for this kind of lead source and show it once.",
+            detail="We generate the secret for this kind of source and show it once.",
             remediation="Leave the secret out and copy the one we return.",
             fields=[{"field": "app_secret", "rule": "not_accepted", "message": source}],
         )
@@ -1791,7 +1791,7 @@ async def rotate_secret(
         )
     ).first()
     if locked is None:
-        raise ProblemError.not_found("Lead source")
+        raise ProblemError.not_found("Source")
     tenant_id, source = locked[0], str(locked[1])
     minted = _secret_to_mint(source, supplied_secret)
     sealed = seal_source_secret(
@@ -1829,7 +1829,7 @@ async def set_source_consent_basis(
         )
     ).first()
     if row is None:
-        raise ProblemError.not_found("Lead source")
+        raise ProblemError.not_found("Source")
     await session.execute(
         text(
             "UPDATE inbound_webhooks SET consent_basis = :basis, updated_at = now() WHERE id = :id"
@@ -1856,7 +1856,7 @@ async def set_source_mapping(
         )
     ).first()
     if row is None:
-        raise ProblemError.not_found("Lead source")
+        raise ProblemError.not_found("Source")
     cleaned = validate_mapping(mapping or portals.preset_mapping(str(row[1])))
     await session.execute(
         text(
@@ -1899,7 +1899,7 @@ async def set_active(session: AsyncSession, *, webhook_id: UUID, active: bool) -
         )
     ).first()
     if exists is None:
-        raise ProblemError.not_found("Lead source")
+        raise ProblemError.not_found("Source")
     return False
 
 

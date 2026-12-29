@@ -23,7 +23,8 @@ import {
 } from "@/lib/api/alertPreferences";
 import { useClientSession } from "@/lib/api/session";
 import { hourWords } from "@/lib/clock";
-import { leadWords, useAccountCapabilities } from "@/lib/businessCapabilities";
+import { useOwnWords } from "@/lib/api/ownWords";
+import { capitalised, leadWords } from "@/lib/ownWords";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { withSaved } from "@/lib/withSaved";
 
@@ -129,7 +130,7 @@ function Places({
   settings: AlertSettings;
   whatsAppWaits: WhatsAppWaits | null;
 }) {
-  const words = leadWords(useAccountCapabilities());
+  const words = leadWords(useOwnWords());
   const [off, setOff] = useState<Set<string>>(() => new Set(offCells(prefs)));
   const account = prefs.account_editable;
   const saved = offCells(prefs);
@@ -149,7 +150,7 @@ function Places({
   }, [changed]);
 
   const label = (row: AlertKindRow) =>
-    row.key === "hot_lead" ? `${words.hotLead.charAt(0).toUpperCase()}${words.hotLead.slice(1)}` : row.label;
+    row.key === "hot_lead" ? capitalised(words.hotLead) : row.label;
   const toggle = (cell: string, on: boolean) =>
     setOff((was) => {
       const next = new Set(was);

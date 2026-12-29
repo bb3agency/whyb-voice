@@ -23,7 +23,7 @@ describe("the forms of a business's own words (D-1334)", () => {
   it("keeps a capital of its own and lowers the rest", () => {
     expect([inSentence("  Site   Visit "), inSentence("OPD Visit")]).toEqual(["site visit", "OPD visit"]);
     expect(capitalised("site visits")).toBe("Site visits");
-    expect([counted(1, "patient", "patients"), counted(12, "patient", "patients")]).toEqual(["1 patient", "12 patients"]);
+    expect([counted(1, 1, "patient", "patients"), counted("12", 12, "patient", "patients")]).toEqual(["1 patient", "12 patients"]);
   });
 
   it("reads the neutral words until the business's are known", () => {
@@ -32,7 +32,7 @@ describe("the forms of a business's own words (D-1334)", () => {
   });
 
   it("shows the owner's word as written in a Telugu console, and has no article there", () => {
-    putWords({ said: {}, given: { patients: "పేషెంట్లు", people: "వాళ్ళు" } });
+    putWords({ said: {}, given: { patients: "పేషెంట్లు", "the people": "వాళ్ళు" } });
     expect(ownWordsOf({ people: "patients", person: "patient", owner_set: ["people"] }).people).toBe("patients");
     expect(ownWordsOf({ person: "patient" }).aPerson).toBe("patient");
     expect(ownWordsOf().people).toBe("వాళ్ళు");

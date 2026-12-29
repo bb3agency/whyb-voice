@@ -13,7 +13,8 @@ import { useAgents } from "@/lib/api/agents";
 import { useCallbacks } from "@/lib/api/callbacks";
 import { useClientRealm } from "@/lib/api/session";
 import { useTeachQuestions } from "@/lib/api/teachQuestions";
-import { leadNouns, useLeadNouns, type LeadNouns } from "@/lib/businessCapabilities";
+import { useOwnWords } from "@/lib/api/ownWords";
+import { ownWordsOf, type OwnWords } from "@/lib/ownWords";
 import { clientNavigation, inAccountWords, type NavItem } from "@/lib/clientNav";
 import { clientPageHeading, clientPageTitle } from "@/lib/clientPageTitle";
 import { isFirstAgentGuide } from "@/lib/firstAgentGuide";
@@ -30,19 +31,19 @@ import { PlaceTabs } from "./PlaceTabs";
 /** The page top over every screen of the console, and the account's agents for their marks. */
 export function ClientPageTop({ slug, children }: { slug: string; children: ReactNode }) {
   const pathname = usePathname();
-  const nouns = useLeadNouns();
-  const title = clientPageTitle(slug, pathname, nouns);
-  useTabTitle(recordTabTitle(addressWords(pathname).slice(3), nouns) ?? title);
+  const own = useOwnWords();
+  const title = clientPageTitle(slug, pathname, own);
+  useTabTitle(recordTabTitle(addressWords(pathname).slice(3), own) ?? title);
   const look = useLook() !== undefined;
   const { href } = useClientRealm();
-  const place = placeOnScreen(inAccountWords(clientNavigation(slug), slug, nouns), pathname);
+  const place = placeOnScreen(inAccountWords(clientNavigation(slug), slug, own), pathname);
   // A page under a screen (one call) leads back to its own list, which it says itself.
   const atScreen = place?.current === pathname.replace(/\/$/, "");
   return (
     // The first agent's guide says its own name (`OnboardingStage`).
     <PageTopFrame
       on={look && !isFirstAgentGuide(pathname)}
-      title={clientPageHeading(slug, pathname, nouns)}
+      title={clientPageHeading(slug, pathname, own)}
       badge={clientPlace(slug, pathname)}
       back={place && !place.tabs && place.current !== place.home && atScreen ? { href: href(place.home), label: place.heading } : undefined}
       tabs={place?.tabs && !place.ownRow ? <PlaceRow place={place} slug={slug} /> : null}
@@ -90,10 +91,10 @@ function CallsRow({ place, slug }: { place: PlaceOnScreen; slug: string }) {
  * page opens: with the list's own name, opening a call from the list sounded as if nothing happened.
  * Never the person's name, which the browser would keep in its history (`useTabTitle`).
  */
-export function recordTabTitle(words: readonly string[], nouns: LeadNouns): string | null {
+export function recordTabTitle(words: readonly string[], own: OwnWords): string | null {
   const [list = "", id] = words;
   if (id === undefined || NOT_A_RECORD.has(id)) return null;
-  if (list === "leads") return say("One {lead}", { lead: nouns.lead });
+  if (list === "leads") return say("One {person}", { person: own.person });
   return lookup(RECORD_TITLES, list) ?? null;
 }
 
@@ -171,7 +172,7 @@ export function PageLoading({ label = say("Opening…"), at }: { label?: string;
   const here = usePathname();
   const [, , slug = "", ...words] = addressWords(at ?? here);
   const list = recordList(words);
-  if (list) return <RecordOpening list={list} slug={slug} nouns={leadNouns(false)} href={(path) => path} />;
+  if (list) return <RecordOpening list={list} slug={slug} own={ownWordsOf(undefined, false)} href={(path) => path} />;
   return <Opening label={label} shape={shapeOf(words)} />;
 }
 
@@ -182,23 +183,23 @@ export function PageLoading({ label = say("Opening…"), at }: { label?: string;
  */
 export function RecordLoading({ list }: { list: RecordList }) {
   const { session, href } = useClientRealm();
-  return <RecordOpening list={list} slug={session.orgSlug} nouns={useLeadNouns()} href={href} />;
+  return <RecordOpening list={list} slug={session.orgSlug} own={useOwnWords()} href={href} />;
 }
 
 function RecordOpening({
   list,
   slug,
-  nouns,
+  own,
   href,
 }: {
   list: RecordList;
   slug: string;
-  nouns: LeadNouns;
+  own: OwnWords;
   href: (path: string) => string;
 }) {
   const { back, opening, shape } =
     list === "leads"
-      ? { back: say("All {leads}", { leads: nouns.leads }), opening: say("Opening the {lead}…", { lead: nouns.lead }), shape: "columns" as const }
+      ? { back: say("All {people}", { people: own.people }), opening: say("Opening the {person}…", { person: own.person }), shape: "columns" as const }
       : RECORDS[list];
   return (
     <>

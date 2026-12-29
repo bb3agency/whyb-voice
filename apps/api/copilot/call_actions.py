@@ -391,7 +391,7 @@ async def _plan_whatsapp(session: AsyncSession, actor: ToolActor, args: Mapping[
     return Plan(
         object_id=str(parsed.lead_id),
         title="Send a WhatsApp message",
-        summary=f"Send “{strip_invisible(chosen.name)}” to this lead: {strip_invisible(filled)}",
+        summary=f"Send “{strip_invisible(chosen.name)}” to them: {strip_invisible(filled)}",
         current=None,
         proposed=f"One WhatsApp message to {on_card(lead_name, phone)}",
         cost="WhatsApp may charge your connected WhatsApp account for the message.",
@@ -433,7 +433,7 @@ async def _execute_whatsapp(
         )
     return Executed(
         applied=True,
-        detail="The WhatsApp message is sent. It shows on the lead's timeline.",
+        detail="The WhatsApp message is sent. It shows on their page.",
         audit_summary={"status": "sent"},
     )
 
@@ -448,7 +448,7 @@ LEAD_WHATSAPP_SEND: Final = ActionTool(
     # `send_lead_whatsapp` writes `lead.whatsapp_follow_up` itself; this row records the
     # person's confirmation.
     audit_action="lead.whatsapp_requested",
-    where="on the lead's timeline",
+    where="on their page",
     schema=action_schema(
         "lead_whatsapp_send",
         "Send one approved WhatsApp message to a lead who agreed to receive them. Without "

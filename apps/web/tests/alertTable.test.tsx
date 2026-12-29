@@ -50,15 +50,15 @@ function routes(over: Routes = {}): Routes {
 }
 
 describe("the business's own words", () => {
-  it("draws no general word for a hot lead while its copy is on the way, and keeps it when the copy fails", async () => {
+  it("draws no general word for a hot lead while its words are on the way, and keeps a neutral one when they fail", async () => {
     at("who-hears");
-    const waiting = await renderClientPage(<AlertsPage />, routes({ "/v1/business-copy": stillLoading() }));
+    const waiting = await renderClientPage(<AlertsPage />, routes({ "/v1/own-words": stillLoading() }));
     await screen.findByText("Loading your alerts");
     // Mounted out of sight, so their own reads do not wait for the words.
     expect((await screen.findByRole("heading", { name: /Who hears about/, hidden: true })).closest(".hidden")).not.toBeNull();
     waiting.unmount();
 
-    await renderClientPage(<AlertsPage />, routes({ "/v1/business-copy": problem(500, { title: "Down" }) }));
+    await renderClientPage(<AlertsPage />, routes({ "/v1/own-words": problem(500, { title: "Down" }) }));
     const heading = await screen.findByRole("heading", { name: "Who hears about most interested callers" });
     await waitFor(() => expect(heading.closest(".hidden")).toBeNull());
   });

@@ -247,7 +247,7 @@ describe("an inbound line's What it notes", () => {
     expect(await screen.findByText("Visit day")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Add a detail" }));
     // Said beside Save, which shows once there is something to save.
-    expect(screen.getByText("Starts from its next call. Old leads keep their values.")).toBeTruthy();
+    expect(screen.getByText("Starts from its next call. What is already written down stays.")).toBeTruthy();
     fireEvent.change(screen.getAllByLabelText(/^Name/).at(-1)!, { target: { value: "Budget" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT" && c.path === linePath)).toBe(true));

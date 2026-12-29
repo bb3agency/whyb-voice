@@ -33,6 +33,7 @@ import {
   Bot,
   BrainCircuit,
   CalendarClock,
+  CaseSensitive,
   ClipboardList,
   DoorOpen,
   FileSignature,
@@ -62,7 +63,7 @@ import {
 } from "lucide-react";
 
 import { PipIcon } from "@/components/illustration/pip";
-import type { LeadNouns } from "@/lib/businessCapabilities";
+import type { OwnWords } from "@/lib/ownWords";
 import { sayGiven } from "@/lib/words/say";
 
 export interface NavItem {
@@ -165,9 +166,9 @@ export function clientNavigation(slug: string): NavGroup[] {
       ],
     },
     {
-      heading: "Leads",
+      heading: "People",
       items: [
-        { href: `/c/${slug}/leads`, label: "Leads", icon: Users },
+        { href: `/c/${slug}/leads`, label: "People", icon: Users },
         // D-940: the steps each lead goes through after it arrives or after a call.
         { href: `/c/${slug}/follow-ups`, label: "Follow-ups", icon: Workflow },
         // One screen per client (D-716): how new leads are called, the after-hours queue
@@ -209,6 +210,8 @@ export function clientNavigation(slug: string): NavGroup[] {
       heading: "Settings",
       items: [
         { href: `/c/${slug}/settings`, label: "Settings", icon: Settings },
+        // What the business calls its people, its bookings and their stages (D-1334).
+        { href: `/c/${slug}/settings/your-words`, label: "Your words", icon: CaseSensitive },
         { href: `/c/${slug}/settings/team`, label: "Team", icon: UserCog },
         // What we send the OWNER.
         { href: `/c/${slug}/settings/alerts`, label: "Alerts", icon: BellRing },
@@ -308,15 +311,20 @@ export function showsTrialNav(trial: { on_trial: boolean; minutes_used: number }
 }
 
 /**
- * The navigation in this account's words: the leads entry and its screen renamed with `nouns`, paths
- * kept. Applied by the readers that render a label (`ClientSidebar`, `clientPageTitle`), so the list
- * above stays the one literal `screens_test.py` parses.
+ * The navigation in this account's words: the list of its people and the page of its bookings under
+ * what it calls them (`useOwnWords`), paths kept. Applied by the readers that render a label
+ * (`ClientSidebar`, `clientPageTitle`), so the list above stays the one literal `screens_test.py`
+ * parses.
  */
-export function inAccountWords(groups: NavGroup[], slug: string, nouns: LeadNouns): NavGroup[] {
-  const leads = `/c/${slug}/leads`;
-  return groups.map((group) =>
-    group.items[0]?.href === leads
-      ? { ...group, heading: nouns.Leads, items: group.items.map((item) => (item.href === leads ? { ...item, label: nouns.Leads } : item)) }
-      : group,
-  );
+export function inAccountWords(groups: NavGroup[], slug: string, own: OwnWords): NavGroup[] {
+  const words = new Map([
+    [`/c/${slug}/leads`, own.People],
+    [`/c/${slug}/appointments`, own.Bookings],
+  ]);
+  return groups.map((group) => {
+    const word = words.get(group.items[0]?.href ?? "");
+    if (word === undefined) return group;
+    const [first, ...others] = group.items;
+    return { ...group, heading: group.heading === null ? null : word, items: [{ ...first!, label: word }, ...others] };
+  });
 }

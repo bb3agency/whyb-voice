@@ -375,7 +375,7 @@ async def test_a_leads_export_asks_for_the_code_and_downloads_once() -> None:
     tenant_id, slug, token = await _make_tenant()
     proposal = await _propose(tenant_id, token, "leads_export", {"lens": {"status": "new"}})
     assert proposal.confirm_action == "export_leads:{org}"
-    assert "1 lead" in json.dumps(proposal.model_dump(mode="json"))
+    assert "1 person" in json.dumps(proposal.model_dump(mode="json"))
     done, checked = await _confirm_with_code(tenant_id, token, proposal.token)
     assert checked == ["export_leads:{org}"]
     assert done.download_ticket

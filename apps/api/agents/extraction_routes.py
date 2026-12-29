@@ -101,7 +101,7 @@ def _validate_fields(fields: list[ExtractionField]) -> None:
                 title="One name is too long",
                 detail=(
                     f"“{field.label[:_NAMED_CHARS]}…” has {len(field.label)} letters, and a "
-                    f"name can have {MAX_LABEL_LEN}. It heads a column on Leads."
+                    f"name can have {MAX_LABEL_LEN}. It heads a column on your list."
                 ),
                 fields=[{"name": "fields", "reason": f"label too long: {field.key}"}],
             )

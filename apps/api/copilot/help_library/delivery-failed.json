@@ -4,9 +4,9 @@
   "kind": "why",
   "questions": [
     "Why did my sheet stop updating?",
-    "Why did a lead not reach my CRM?",
+    "Why did {a person} not reach my CRM?",
     "What does delivery failed mean?",
-    "How do I send a lead again?",
+    "How do I send {a person} again?",
     "My Google Sheet is not getting new calls"
   ],
   "also": [
@@ -26,7 +26,7 @@
   "notes": [
     "When the other side is down, we try again by ourselves for about a day.",
     "After you fix it, press [[Send again]] beside the row.",
-    "Nothing is lost here. The lead and the call stay in your account."
+    "Nothing is lost here. The person and the call stay in your account."
   ],
   "screen": "/c/{slug}/integrations",
   "permission": "org:manage",

@@ -1,9 +1,9 @@
 {
   "id": "add-a-lead",
-  "title": "Add people to your leads",
+  "title": "Add {people} yourself",
   "kind": "how",
   "questions": [
-    "How do I add a lead myself?",
+    "How do I add {a person} myself?",
     "How do I upload my customer list?",
     "Can I add one person by hand?",
     "How do I import my contacts?",
@@ -17,13 +17,13 @@
   ],
   "answer": "Add one person by hand, or bring in a file of the customers you already have. Nobody is called when you do this.",
   "steps": [
-    "Open [[Leads]].",
+    "Open [[{People}]].",
     "Open the dots menu at the top right.",
-    "For one person, choose the line that adds a lead. Fill in [[Phone number]] and the name, then press [[Add]].",
-    "For many people, choose [[Bring in your customers]], add your file, check it, then press the button at the bottom."
+    "For one person, choose the line that adds {a person}. Fill in [[Phone number]] and the name, then press [[Add]].",
+    "For many people, choose [[Bring in your {people}]], add your file, check it, then press the button at the bottom."
   ],
   "needs": [
-    "At least one agent. Every lead is kept under an agent."
+    "At least one agent. Every {person} is kept under an agent."
   ],
   "notes": [
     "Your agents can then greet these people by name when they call.",

@@ -1066,7 +1066,7 @@ async def person_level_refusal(
                 allowed=False,
                 rule="no_consent",
                 reason=(
-                    "This person has not agreed to be called. The lead was captured without "
+                    "This person has not agreed to be called. They were saved without "
                     "an opt-in, or the permission was withdrawn."
                 ),
             )

@@ -231,7 +231,7 @@ describe("the leads list by width", () => {
   it("is a list on a phone, and choosing people offers the same changes as the table", async () => {
     restore = atWidth(375);
     const { container } = await renderClientPage(<LeadsPage />, routes([lead({ name: "Lakshmi" }), lead({ id: "lead-b", name: "Ravi" })]));
-    fireEvent.click(await screen.findByRole("button", { name: "Choose people" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Choose leads" }));
     expect(container.querySelector("table")).toBeNull();
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Lakshmi" }));
     expect(await screen.findByRole("button", { name: "Change stage" })).toBeTruthy();

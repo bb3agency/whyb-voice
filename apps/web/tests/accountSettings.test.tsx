@@ -67,7 +67,7 @@ describe("changing what a destination is sent", () => {
         "PATCH /v1/integrations/endpoints/e1": { ...ENDPOINT, events: ["lead.created", "call.completed"] },
       },
     );
-    expect((screen.getByRole("checkbox", { name: "A new lead arrives" }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole("checkbox", { name: "Somebody new is saved" }) as HTMLInputElement).checked).toBe(true);
     await act(async () => {
       fireEvent.click(screen.getByRole("checkbox", { name: "A call finishes" }));
     });

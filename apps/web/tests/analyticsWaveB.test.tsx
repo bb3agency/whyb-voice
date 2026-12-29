@@ -65,7 +65,7 @@ describe("How fast we called", () => {
   });
 
   it("offers the comparison only past the server's floor, and always with both counts", () => {
-    expect(compareLines(SPEED)).toEqual(["Shown from 30 called leads. 10 so far."]);
+    expect(compareLines(SPEED)).toEqual(["Shown from 30 people called. 10 so far."]);
     const lines = compareLines({
       ...SPEED,
       compare: { fast_called: 20, fast_interested: 10, later_called: 10, later_interested: 1 },

@@ -81,7 +81,14 @@ from typing import Any, Final
 
 from apps.api.copilot.prompt import function_tool
 from apps.api.copilot.schemas import CopilotNavigateEvent
-from apps.api.copilot.screens import CLIENT_SCREENS, Screen, match_route, spoken, where_is
+from apps.api.copilot.screens import (
+    CLIENT_SCREENS,
+    Screen,
+    called,
+    match_route,
+    spoken,
+    where_is,
+)
 from apps.api.core.rbac import ROLE_PERMISSIONS, role_has
 
 #: The name the tool travels under. One tool, and it is the whole navigation surface.
@@ -175,7 +182,7 @@ def find_screen(named: str) -> Screen | None:
     if key == "":
         return None
     for screen in CLIENT_SCREENS:
-        if spoken(screen.name) == key:
+        if key in (spoken(screen.name), spoken(called(screen.name))):
             return screen
     for screen in CLIENT_SCREENS:
         if any(spoken(one) == key for one in (*screen.aliases, *screen.formerly)):
@@ -232,21 +239,21 @@ def resolve_destination(
         )
     if not _may_open(screen, role, granted):
         raise NavigationRefusedError(
-            f"{screen.name} can only be opened by the account owner, so do not open it. Tell "
-            "them the screen exists, that it is the owner's, and what they can ask the owner "
+            f"{called(screen.name)} can only be opened by the account owner, so do not open it. "
+            "Tell them the screen exists, that it is the owner's, and what they can ask the owner "
             "to do",
-            plain=f"Only the account owner can open {screen.name}.",
+            plain=f"Only the account owner can open {called(screen.name)}.",
         )
     if match_route(current_route) is screen:
         raise NavigationRefusedError(
-            f"they are already on {screen.name}, so there is nowhere to take them. Tell them "
-            "they are already there and what to do on it",
-            plain=f"You are already on {screen.name}.",
+            f"they are already on {called(screen.name)}, so there is nowhere to take them. "
+            "Tell them they are already there and what to do on it",
+            plain=f"You are already on {called(screen.name)}.",
         )
 
     return CopilotNavigateEvent(
         tool=OPEN_SCREEN_TOOL_NAME,
-        screen=screen.name,
+        screen=called(screen.name),
         # THE INVENTORY'S OWN CONSTANT, by reference and never by construction. This is the
         # sentence of this module: a route the model influenced is an open redirect, and a
         # route read out of a frozen tuple cannot be one.

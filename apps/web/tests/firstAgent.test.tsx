@@ -1111,7 +1111,7 @@ describe("meet your agent", () => {
       expect.stringContaining("Put it live"),
     ]);
     expect(screen.getByText("Until you go live, it only makes test calls to you.")).toBeTruthy();
-    const leads = screen.getByRole("region", { name: "Connect your lead form" });
+    const leads = screen.getByRole("region", { name: "Connect your website form or ads" });
     expect(within(leads).getByRole("link", { name: "Connect" }).getAttribute("href")).toBe("/c/acme/lead-sources");
     // What its work says first, read only: the words are changed on the work's own page.
     expect(within(screen.getByRole("complementary", { name: "Your agent" })).getByText(OPENING)).toBeTruthy();

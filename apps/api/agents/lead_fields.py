@@ -152,7 +152,7 @@ async def request_draft(
     if existing is not None and existing.status == "done":
         raise ProblemError.conflict(
             "lead_fields_already_drafted",
-            "The lead details for this business were already drafted once.",
+            "What to note for this business was already drafted once.",
             remediation="Change them on this screen: they are never drafted again.",
         )
     row = (

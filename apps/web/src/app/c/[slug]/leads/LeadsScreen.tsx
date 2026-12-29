@@ -38,7 +38,8 @@ import { openAssistant } from "@/lib/copilot/launcher";
 import { canDialOut } from "@/lib/agentState";
 import { useAgents } from "@/lib/api/agents";
 import { useFollowUps } from "@/lib/api/followUps";
-import { useLeadNouns } from "@/lib/businessCapabilities";
+import { useOwnWords } from "@/lib/api/ownWords";
+import { capitalised, leadWords } from "@/lib/ownWords";
 import { useClientRealm } from "@/lib/api/session";
 import { useActAccess, useMe, useWriteAccess } from "@/lib/api/hooks";
 import {
@@ -101,10 +102,9 @@ const NO_PARAMS = new URLSearchParams();
 /** The lens without what a campaign's page holds it to, which nobody set as a filter. */
 const unheld = (lens: LeadLens): LeadLens => ({ ...lens, campaign_id: undefined, leads_only: undefined });
 
-/** "Diwali offer" is `diwali-offer-leads`; letters of any script stay. */
-function fileNameOf(campaign: string): string {
-  const name = campaign.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
-  return name ? `${name}-leads` : "leads";
+/** "Diwali offer" is `diwali-offer-patients`; letters of any script stay. */
+function fileNameOf(campaign: string, people: string): string {
+  return `${campaign} ${people}`.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
 }
 
 /** Before the first answer: the same two empty lists each time, or every draw would be a new table. */
@@ -232,12 +232,14 @@ export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
   const leads = useLeadsUnderLens(session, lens, { limit: PAGE_SIZE, offset: f.offset || undefined });
   const facets = useLeadFacets(session, lens);
   const savedViews = useSavedViews(session);
-  const exportLeads = useExportLeads(session, campaign ? fileNameOf(campaign.name) : undefined);
-  const nouns = useLeadNouns();
+  const own = useOwnWords();
+  const interested = leadWords(own);
+  const bringIn = `Bring in your ${own.people}`;
+  const exportLeads = useExportLeads(session, fileNameOf(campaign?.name ?? "", own.people));
   // Pressed in a menu, which has closed by the time the file is ready: a toast says it arrived.
   const exporting = useActionFeedback(exportLeads, {
-    errorTitle: say("Could not export these {leads}", { leads: nouns.leads }),
-    successToast: say("Your {leads} are downloaded", { leads: nouns.leads }),
+    errorTitle: say("Could not export these {people}", { people: own.people }),
+    successToast: say("Your {people} are downloaded", { people: own.people }),
   });
   const members = useMembers(session);
   /** One mutation for every inline edit, with each failure kept against its lead. */
@@ -245,9 +247,9 @@ export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
   const bulk = useBulkLeads(session);
   // The batch's answer is the summary the bar keeps; a refused request shows in the dialog.
   const bulkRun = useActionFeedback(bulk, { errorDisplay: "inline" });
-  const mayEditLead = useWriteAccess(session, "leads:write", say("edit a lead"));
-  const mayDispatch = useWriteAccess(session, "leads:dispatch", say("call a lead from this table"));
-  const mayCall = useWriteAccess(session, "calls:place", say("call a lead from this table"));
+  const mayEditLead = useWriteAccess(session, "leads:write", say("edit a person"));
+  const mayDispatch = useWriteAccess(session, "leads:dispatch", say("call somebody from this table"));
+  const mayCall = useWriteAccess(session, "calls:place", say("call somebody from this table"));
   const me = useMe(session);
   /**
    * Saving a view asks TWO questions since D-587: `leads:write` is writable in a view-as
@@ -255,7 +257,7 @@ export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
    * owned by a `users.id`, which a view-as session does not have.
    */
   const mayApplyView = useActAccess(session, "leads:write", "leads.saved_view", say("save a view"));
-  const exportAccess = useWriteAccess(session, "calls:read_raw", say("export leads"));
+  const exportAccess = useWriteAccess(session, "calls:read_raw", say("export this list"));
   const mayExport = exportAccess.allowed;
   /** On the button; what a question refuses is also said beside the question. */
   const exportRefused = exportRefusal(f.askTerm, mayExport, exportAccess.reason);
@@ -444,12 +446,12 @@ export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
         ) : null}
         {mayDispatch.allowed ? (
           <button type="button" className={TEXT_ACTION} onClick={() => setBringing(true)}>
-            Bring in your customers
+            {bringIn}
           </button>
         ) : null}
       </div>
     ),
-    [href, orgSlug, mayEditLead.allowed, mayDispatch.allowed],
+    [href, orgSlug, mayEditLead.allowed, mayDispatch.allowed, bringIn],
   );
 
   const plan = (planId: string, onDismiss: () => void) => (
@@ -508,7 +510,7 @@ export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
     options.find((each) => each.value === value)?.label ?? value;
   const narrowedBeyondStage = campaign !== undefined && narrowedBeyondStatus(unheld(lens));
   const active: ActiveFilter[] = [
-    ...(f.campaignId && !campaign ? [{ id: "campaign", label: say("One campaign's {leads}", { leads: nouns.leads }), onRemove: () => f.setCampaignId(undefined) }] : []),
+    ...(f.campaignId && !campaign ? [{ id: "campaign", label: say("One campaign's {people}", { people: own.people }), onRemove: () => f.setCampaignId(undefined) }] : []),
     ...(f.assignedTo ? [{ id: "mine", label: say("Assigned to me"), onRemove: () => f.setAssignedTo(undefined) }] : []),
     ...(f.created ? [{ id: "created", label: say("Came in {start}", { start: formatDateRange(f.created.start, f.created.end) }), onRemove: () => f.setCreated(null) }] : []),
     ...(f.lastCall ? [{ id: "last-call", label: say("Last called {start}", { start: formatDateRange(f.lastCall.start, f.lastCall.end) }), onRemove: () => f.setLastCall(null) }] : []),
@@ -554,7 +556,7 @@ export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
             setChoosing(!choosing);
           }}
         >
-          {choosing ? say("Done") : say("Choose people")}
+          {choosing ? say("Done") : say("Choose {people}", { people: own.people })}
         </button>
       </>
     ) : null;
@@ -585,10 +587,10 @@ export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
 
   const more: MenuItem[] = [
     ...(mayEditLead.allowed
-      ? [{ id: "add", label: `Add a ${nouns.lead}`, icon: <UserPlus className="h-4 w-4" />, onSelect: () => setAdding(true) }]
+      ? [{ id: "add", label: `Add ${own.aPerson}`, icon: <UserPlus className="h-4 w-4" />, onSelect: () => setAdding(true) }]
       : []),
     ...(mayDispatch.allowed
-      ? [{ id: "bring", label: "Bring in your customers", icon: <FileUp className="h-4 w-4" />, onSelect: () => setBringing(true) }]
+      ? [{ id: "bring", label: bringIn, icon: <FileUp className="h-4 w-4" />, onSelect: () => setBringing(true) }]
       : []),
     {
       id: "export",
@@ -623,7 +625,7 @@ export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
             onSelect: () => setColumnsOpen(true),
           },
           ...(chooser && !choosing
-            ? [{ id: "choose", label: say("Choose people"), icon: <ListChecks className="h-4 w-4" />, onSelect: () => setChoosing(true) }]
+            ? [{ id: "choose", label: say("Choose {people}", { people: own.people }), icon: <ListChecks className="h-4 w-4" />, onSelect: () => setChoosing(true) }]
             : []),
         ]),
     {
@@ -658,7 +660,7 @@ export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
   const itsCount = (n: number | undefined) => (n === undefined || narrowedBeyondStage ? undefined : formatCount(n));
   const itsChoices = campaign
     ? [
-        { value: ITS_LEADS, label: nouns.Leads, count: itsCount(campaign.leads) },
+        { value: ITS_LEADS, label: capitalised(interested.leads), count: itsCount(campaign.leads) },
         ...LEAD_STAGES.map((s) => ({ value: s, label: stageLabel(s), count: leads.data ? formatCount(stageCount(s)) : undefined })),
         { value: EVERYONE, label: "Everyone called", count: itsCount(campaign.called) },
       ]
@@ -682,15 +684,15 @@ export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
               onClick={() =>
                 openAssistant({
                   prompt: picking
-                    ? `Summarise the ${nouns.leads} I've ticked and tell me who to call first.`
-                    : `Summarise the ${nouns.leads} on this screen and tell me who to call first.`,
+                    ? `Summarise the ${own.people} I've ticked and tell me who to call first.`
+                    : `Summarise the ${own.people} on this screen and tell me who to call first.`,
                 })
               }
             >
               <PipMark size={16} className="shrink-0" />
               <span className="max-sm:sr-only">{say("Who to call first")}</span>
             </button>
-            <PageMenu label={say("More for your {leads}", { leads: nouns.leads })} busy={exporting.status === "pending"} items={more} />
+            <PageMenu label={say("More for your {people}", { people: own.people })} busy={exporting.status === "pending"} items={more} />
           </>
         )}
       />}
@@ -722,7 +724,7 @@ export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
                 <Download aria-hidden className="h-4 w-4" />
                 Download CSV
               </ActionButton>
-              <PageMenu label={say("More for your {leads}", { leads: nouns.leads })} busy={false} items={itsMenu} />
+              <PageMenu label={say("More for your {people}", { people: own.people })} busy={false} items={itsMenu} />
             </span>
           ) : null}
         </div>
@@ -848,7 +850,7 @@ export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
                 />
               ) : null}
               {ordered && leads.data && leads.data.total > items.length ? (
-                <p className="text-meta text-ink-muted">{say("Sorted within this page's {n} {leads}.", { n: formatCount(items.length), leads: nouns.leads })}</p>
+                <p className="text-meta text-ink-muted">{say("Sorted within this page's {n} {people}.", { n: formatCount(items.length), people: own.people })}</p>
               ) : null}
 
               {/* WHAT THE ROWS ARE when a question is in force: a ranked table looks exactly like
@@ -862,7 +864,7 @@ export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
                     {mayExport && exportRefused ? ` ${exportRefused}` : ""}
                   </p>
                   <InfoTip label={say("this ranking")} align="start">
-                    <p>{say("Ranked by how closely each lead’s answers match.")}</p>
+                    <p>{say("Ranked by how closely each person’s answers match.")}</p>
                     <p>{say("Names, numbers and dates aren’t searched here.")}</p>
                     <p>{say("Use the search box and filters for those.")}</p>
                   </InfoTip>
@@ -888,7 +890,7 @@ export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
               </NoticeBox>
             ) : null}
 
-            {leads.error && <ProblemNotice what={leads.data ? undefined : say("Your {leads} did not load.", { leads: nouns.leads })} error={leads.error} onRetry={() => leads.refetch()} />}
+            {leads.error && <ProblemNotice what={leads.data ? undefined : say("Your {people} did not load.", { people: own.people })} error={leads.error} onRetry={() => leads.refetch()} />}
             {/* The team list failing leaves the rows fine and only the owner picker dead. */}
             {members.error != null && <ProblemNotice error={members.error} onRetry={() => void members.refetch()} />}
           </div>
@@ -897,7 +899,7 @@ export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
             failed REFETCH and those rows are real, so the guard is on data, not on error. */}
           {desk ? null : leads.isLoading || (leads.isPlaceholderData && items.length === 0) ? (
             <div className="border-t border-line px-(--panel-x) py-(--panel-y) first:border-0">
-              <Skeleton rows={6} label={say("Loading your {leads}", { leads: nouns.leads })} />
+              <Skeleton rows={6} label={say("Loading your {people}", { people: own.people })} />
             </div>
           ) : !leads.data ? null : (
             // The page before stands in while the next one is read; it is dimmed, never passed off as it.
@@ -911,7 +913,7 @@ export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
               <Panel className={IN_CARD}>
               <EmptyState
                 illustration={<EmptySketch kind="leads" />}
-                message={f.leadsOnly ? `No ${nouns.leads} from this campaign yet.` : "It has called nobody yet."}
+                message={f.leadsOnly ? `No ${interested.leads} from this campaign yet.` : "It has called nobody yet."}
                 hint={f.leadsOnly ? "Anyone who shows interest on a call appears here." : undefined}
                 action={
                   f.leadsOnly && campaign.called ? (
@@ -930,7 +932,7 @@ export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
               addSource={addSource}
               partialNote={
                 leads.data.total > items.length
-                  ? `Sorted within this page's ${formatCount(items.length)} leads.`
+                  ? `Sorted within this page's ${formatCount(items.length)} ${own.people}.`
                   : undefined
               }
             />}
@@ -1059,7 +1061,7 @@ export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
                   <p>
                     {narrowedBeyondStatus(shown.lens)
                       ? say("Stage counts follow your other filters.")
-                      : say("Stage counts cover every {lead}.", { lead: nouns.lead })}
+                      : say("Stage counts cover every {person}.", { person: own.person })}
                   </p>
                   <p>{say("Columns follow what your agent captures.")}</p>
                 </InfoTip>

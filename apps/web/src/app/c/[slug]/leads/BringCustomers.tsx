@@ -4,9 +4,11 @@ import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
-import { ProblemNotice, formatCount, formatCountOf } from "@/components/ui";
+import { ProblemNotice, formatCount } from "@/components/ui";
 import { useBringCustomers, type CustomersAdded } from "@/lib/api/leads";
 import { useClientRealm } from "@/lib/api/session";
+import { useOwnWords } from "@/lib/api/ownWords";
+import { counted } from "@/lib/ownWords";
 
 import { ContactEditor } from "../campaigns/ContactEditor";
 import { checkContacts, type ContactEntry } from "../campaigns/contactList";
@@ -18,6 +20,7 @@ import { checkContacts, type ContactEntry } from "../campaigns/contactList";
  */
 export function BringCustomers({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { session } = useClientRealm();
+  const own = useOwnWords();
   const [people, setPeople] = useState<ContactEntry[]>([]);
   const [total, setTotal] = useState<CustomersAdded | null>(null);
   const bring = useBringCustomers(session);
@@ -45,7 +48,7 @@ export function BringCustomers({ open, onClose }: { open: boolean; onClose: () =
       open={open}
       onClose={onClose}
       width="lg"
-      title="Bring in your customers"
+      title={`Bring in your ${own.people}`}
       description="Your agents then greet them by name when they call. Nobody is called."
       footer={
         ready.length > 0 ? (
@@ -56,19 +59,19 @@ export function BringCustomers({ open, onClose }: { open: boolean; onClose: () =
             successLabel="Done"
             onClick={send}
           >
-            {left > 0 ? `Bring in the first ${formatCount(batch.contacts.length)}` : `Bring in ${formatCountOf(ready.length, "customer")}`}
+            {left > 0 ? `Bring in the first ${formatCount(batch.contacts.length)}` : `Bring in ${counted(formatCount(ready.length), ready.length, own.person, own.people)}`}
           </ActionButton>
         ) : undefined
       }
     >
       <div className="space-y-4">
-        <ContactEditor entries={people} onChange={setPeople} label="Your customers" use="customers" />
+        <ContactEditor entries={people} onChange={setPeople} label={`Your ${own.people}`} use="customers" />
         {left > 0 ? (
           <p className="text-meta text-ink-muted">One upload takes no more. The other {formatCount(left)} stay here for your next press.</p>
         ) : null}
         {total ? (
           <p role="status" className="text-body text-ink">
-            {`${formatCountOf(total.added, "customer")} brought in.`}
+            {`${counted(formatCount(total.added), total.added, own.person, own.people)} brought in.`}
             {total.named > 0 ? ` ${formatCount(total.named)} on file got a name.` : ""}
             {total.already > 0 ? ` ${formatCount(total.already)} already on file.` : ""}
             {total.unreadable > 0 ? ` ${formatCount(total.unreadable)} had no number we can read.` : ""}

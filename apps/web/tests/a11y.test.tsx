@@ -171,6 +171,7 @@ import CallNoticesPage from "@/app/c/[slug]/settings/call-notices/page";
 import ExistingNumberPage from "@/app/c/[slug]/phone-number/existing-number/page";
 import BusinessProfilePage from "@/app/c/[slug]/settings/business/page";
 import LeadDetailsPage from "@/app/c/[slug]/settings/lead-details/page";
+import YourWordsPage from "@/app/c/[slug]/settings/your-words/page";
 import SettingsPage from "@/app/c/[slug]/settings/page";
 import ClientLlmModelPage from "@/app/c/[slug]/settings/models/page";
 import CloseAccountPage from "@/app/c/[slug]/settings/close-account/page";
@@ -3854,7 +3855,7 @@ const CLIENT_SCREENS: Screen[] = [
     routes: {
       "/v1/me": ME,
       "/v1/follow-ups": {
-        items: [{ id: "fu-1", name: "Qualify new leads", status: "live", starter: "qualify_new_leads", starts_when: "A new lead arrives, from any source", trigger: { kind: "new_lead", source_ids: null }, has_unpublished_changes: true, counts: { running: 2, waiting: 1, done_30d: 9, goal_30d: 4 }, updated_at: "2026-10-30T05:00:00Z" }],
+        items: [{ id: "fu-1", name: "Qualify new leads", status: "live", starter: "qualify_new_leads", starts_when: "Somebody new is saved, from any source", trigger: { kind: "new_lead", source_ids: null }, has_unpublished_changes: true, counts: { running: 2, waiting: 1, done_30d: 9, goal_30d: 4 }, updated_at: "2026-10-30T05:00:00Z" }],
       } satisfies FollowUpListOut,
       // One the account can make and one it cannot yet: both card shapes are scanned.
       "/v1/follow-ups/starters": {
@@ -3889,7 +3890,7 @@ const CLIENT_SCREENS: Screen[] = [
         live_version: { number: 1, published_at: "2026-10-29T05:00:00Z" },
         counts: { running: 2, waiting: 1, done_30d: 9, goal_30d: 4 },
         problems: [{ step_id: "s4", code: "template_not_approved", message: "This message is not approved yet." }],
-        starts_when: "A new lead arrives",
+        starts_when: "Somebody new is saved",
         rules: ["It goes on when they reply"],
         updated_at: "2026-10-30T05:00:00Z",
         day_limit: 30,
@@ -4196,6 +4197,12 @@ const CLIENT_SCREENS: Screen[] = [
       "/v1/compliance/outbound-pledge": PLEDGE,
       "/v1/compliance/rights-requests?limit=100": { items: [], open: 2, due_soon: 0, overdue: 1, reminder_days: 7, response_days: 90 },
     },
+  },
+  {
+    file: "c/[slug]/settings/your-words/page.tsx",
+    realm: "client",
+    element: () => <YourWordsPage />,
+    routes: { "/v1/me": ME },
   },
   {
     file: "c/[slug]/settings/lead-details/page.tsx",

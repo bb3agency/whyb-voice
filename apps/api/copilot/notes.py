@@ -56,6 +56,7 @@ from apps.api.billing.service import get_balance, low_balance_line, plan_tier_of
 from apps.api.billing.trials import read_trial
 from apps.api.billing.wallet import read_runway
 from apps.api.copilot.navigation import _may_open, find_screen
+from apps.api.copilot.screens import PEOPLE
 from apps.api.core.owner_text import counted
 from apps.api.core.settings import get_settings
 from apps.api.crm import attention
@@ -467,7 +468,7 @@ def _compose(
 ) -> tuple[str, Button, Literal["info", "success", "warning", "critical"]] | None:
     if kind == "hot_lead_waiting":
         n, hours = int(payload.get("count", 0)), int(payload.get("hours", 0))
-        button = _open("Leads", "Open leads", role)
+        button = _open(PEOPLE, "Open the list", role)
         line = (
             f"{counted(n, f'{words.hot_lead} has', f'{words.hot_leads} have')} waited over "
             f"{counted(hours, 'hour', 'hours')} for a call back."
@@ -517,7 +518,7 @@ _LINKED_ATTENTION: Final[dict[str, tuple[Callable[[int], str], str, str]]] = {
         "See why",
     ),
     "delivery_failed": (
-        lambda n: f"{counted(n, 'lead did', 'leads did')} not reach where you send them.",
+        lambda n: f"{counted(n, 'person did', 'people did')} not reach where you send them.",
         "Needs attention",
         "See which",
     ),

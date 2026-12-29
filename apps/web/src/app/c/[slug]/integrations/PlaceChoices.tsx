@@ -3,6 +3,7 @@
 import { Plus } from "lucide-react";
 
 import { AUTOMATIONS } from "./automations";
+import { useOwnWords } from "@/lib/api/ownWords";
 import type { DestinationKind } from "./AddDestinationDrawer";
 
 const PLACES: readonly { kind: DestinationKind; name: string }[] = [
@@ -23,9 +24,10 @@ export function PlaceChoices({
   disabled: boolean;
   onChoose: (kind: DestinationKind) => void;
 }) {
+  const own = useOwnWords();
   return (
     <div className="py-3">
-      <p className={first ? "mb-2 text-body text-ink" : "sr-only"}>{first ? "Send your leads and call results to:" : "Add another:"}</p>
+      <p className={first ? "mb-2 text-body text-ink" : "sr-only"}>{first ? `Send your ${own.people} and call results to:` : "Add another:"}</p>
       <ul className="flex flex-wrap gap-2">
         {PLACES.map((place) => (
           <li key={place.kind}>

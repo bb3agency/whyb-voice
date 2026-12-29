@@ -719,7 +719,7 @@ function Problems({
       <Trouble
         key="failed"
         title="Last message not delivered"
-        why={`Meta reported it${account.last_send_error_at ? ` on ${formatIST(account.last_send_error_at)}` : ""}. The caller's lead shows which message it was.`}
+        why={`Meta reported it${account.last_send_error_at ? ` on ${formatIST(account.last_send_error_at)}` : ""}. The caller's page shows which message it was.`}
       >
         {sendErrorWords(account.last_send_error)}
       </Trouble>,

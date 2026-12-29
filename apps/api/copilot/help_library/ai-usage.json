@@ -18,7 +18,7 @@
   "steps": [
     "Open [[Billing]], then [[AI usage]], to see what is used and what is left.",
     "It counts asking Pip, writing scripts, questions about calls, and preparing files and facts for your agents.",
-    "When it is used up, this help waits for the next month. Calls, campaigns and leads go on.",
+    "When it is used up, this help waits for the next month. Calls and campaigns go on.",
     "To get more this month, press [[See what more AI help costs]]. Nothing is taken from your credit until you accept.",
     "If it says [[AI help is paused right now]], it is paused for everyone and comes back by itself."
   ],

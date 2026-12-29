@@ -8,16 +8,19 @@ import { istShortDay } from "@/components/arc/chart-core";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { formatCount, istDateStamp, istDateToInstant } from "@/components/ui";
 import { useCampaignTimelines } from "@/lib/api/analytics";
+import { useOwnWords } from "@/lib/api/ownWords";
 import { useClientSession } from "@/lib/api/session";
+import { capitalised, leadWords, type OwnWords } from "@/lib/ownWords";
 
 import { FoldSection, NOT_LOADED } from "./FoldSection";
 
 type Measure = "dials" | "connected" | "leads";
 
-const MEASURES: { value: Measure; label: string; series: string }[] = [
+const measures = (own: OwnWords): { value: Measure; label: string; series: string }[] => [
   { value: "dials", label: "Calls made", series: "Calls made" },
   { value: "connected", label: "Answered", series: "Answered calls" },
-  { value: "leads", label: "Leads", series: "New leads" },
+  // The switch is narrow on a phone, so only the chart's heading says who is interested.
+  { value: "leads", label: own.sales ? own.People : "Interested", series: capitalised(leadWords(own).newLeads) },
 ];
 
 /** The server keeps at most a year of daily buckets per read. */
@@ -40,7 +43,7 @@ export function sinceLaunch<T extends { ist_date: string }>(days: T[], launchedA
 }
 
 /**
- * DAY BY DAY: calls made, answered and the leads they produced, per IST day since the
+ * DAY BY DAY: calls made, answered and the people who showed interest, per IST day since the
  * campaign launched (`GET /v1/analytics/campaigns?campaign_id=`, zero-filled by the server).
  *
  * The brush chart draws one series, so the measure is chosen above it and the other two are
@@ -48,9 +51,11 @@ export function sinceLaunch<T extends { ist_date: string }>(days: T[], launchedA
  * failed read is said in words, never drawn as a flat line of zeros.
  */
 export function CampaignTimeline({ campaignId, launchedAt }: { campaignId: string; launchedAt: string | null | undefined }) {
+  const own = useOwnWords();
   const session = useClientSession();
   const timelines = useCampaignTimelines(session, { campaignId, days: MAX_DAYS });
   const [measure, setMeasure] = useState<Measure>("dials");
+  const choices = measures(own);
 
   const series = timelines.data?.campaigns.find((c) => c.campaign_id === campaignId) ?? null;
   const buckets = sinceLaunch(series?.days ?? [], launchedAt);
@@ -61,7 +66,7 @@ export function CampaignTimeline({ campaignId, launchedAt }: { campaignId: strin
   const shownDays = buckets.slice(from, to + 1);
   const sum = (key: Measure) => shownDays.reduce((total, day) => total + day[key], 0);
 
-  const chosen = MEASURES.find((m) => m.value === measure) ?? MEASURES[0];
+  const chosen = choices.find((m) => m.value === measure) ?? choices[0];
   const labels = buckets.map((day) => istShortDay(istDateToInstant(day.ist_date) ?? day.ist_date));
   const values = buckets.map((day) => day[measure]);
   const allZero = buckets.every((day) => day.dials === 0 && day.connected === 0 && day.leads === 0);
@@ -77,7 +82,7 @@ export function CampaignTimeline({ campaignId, launchedAt }: { campaignId: strin
         label="Show per day"
         value={measure}
         onValueChange={(next) => setMeasure(next as Measure)}
-        options={MEASURES.map((m) => ({ value: m.value, label: m.label }))}
+        options={choices.map((m) => ({ value: m.value, label: m.label }))}
       />
       <BrushChart
         // In the campaigns' own colour, as Performance is in its own.
@@ -106,7 +111,7 @@ export function CampaignTimeline({ campaignId, launchedAt }: { campaignId: strin
           In the days shown: <span className="tabular-nums text-ink">{formatCount(sum("dials"))}</span> calls made,{" "}
           <span className="tabular-nums text-ink">{formatCount(sum("connected"))}</span> answered,{" "}
           <span className="tabular-nums text-ink">{formatCount(sum("leads"))}</span>{" "}
-          {sum("leads") === 1 ? "new lead" : "new leads"}.
+          {sum("leads") === 1 ? leadWords(own).newLead : leadWords(own).newLeads}.
         </p>
       ) : null}
     </div>

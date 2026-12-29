@@ -1942,7 +1942,7 @@ async def _add_leads_as_plan(
 
     actor = actor_for(principal)
     if actor is None:
-        raise ProblemError.forbidden("Adding leads belongs to a signed-in user of this account.")
+        raise ProblemError.forbidden("Adding people belongs to a signed-in user of this account.")
     built = await plans.build_plan(
         session,
         actor,
@@ -1995,8 +1995,8 @@ async def add_contacts_from_leads(
         raise ProblemError(
             kind="validation",
             code="campaign_leads_selection_invalid",
-            title="Choose leads one way",
-            detail="Send the leads you picked or the filters that choose them: exactly one.",
+            title="Choose people one way",
+            detail="Send the people you picked or the filters that choose them: exactly one.",
         )
     lead_ids = payload.lead_ids
     if payload.lens is not None:
@@ -2008,17 +2008,17 @@ async def add_contacts_from_leads(
             raise ProblemError(
                 kind="validation",
                 code="campaign_leads_count_required",
-                title="Confirm how many leads",
-                detail="Send the number of leads you saw match, so a changed set is not added.",
+                title="Confirm how many people",
+                detail="Send the number of people you saw match, so a changed set is not added.",
             )
         scope = await crm_lens.resolve_lead_scope(session, payload.lens)
         lead_ids = await crm_lens.lead_ids(session, scope)
         if payload.expected_count != len(lead_ids):
             raise ProblemError.conflict(
                 "campaign_leads_set_moved",
-                f"This now matches {len(lead_ids)} leads rather than the "
+                f"This now matches {len(lead_ids)} people rather than the "
                 f"{payload.expected_count} you confirmed, so nobody was added.",
-                remediation="Check the leads and add them again.",
+                remediation="Check them and add them again.",
             )
         if not lead_ids:
             return AddLeadsOut(added=0, malformed=0, duplicate=0)

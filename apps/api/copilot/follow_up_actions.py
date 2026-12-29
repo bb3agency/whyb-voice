@@ -56,6 +56,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.owner_text import counted
 from apps.api.follow_ups import definition as d
 from apps.api.follow_ups import runner, service, starters
+from apps.api.tenancy.own_words import words_here
 from apps.api.whatsapp.templates import TEMPLATE_PERMISSION
 
 _WHERE: Final = "on the Follow-ups screen"
@@ -297,12 +298,12 @@ async def _follow_up_read(
     )
     steps = await service.run_steps(session, [v.id for v in views])
     if views:
-        lines.append("Latest leads in it:")
+        lines.append("Latest people in it:")
     for view in views:
         step = d.step_by_id(steps.get(view.id, []), view.step_id)
         at = d.summary(step, names) if step is not None else view.step_id
         lines.append(
-            f"- {_clean(view.lead_name or 'A lead')} · {view.status} · at: {at}"
+            f"- {_clean(view.lead_name or 'No name')} · {view.status} · at: {at}"
             + (f" · last: {view.last_result}" if view.last_result else "")
             + (f" · ended: {view.end_reason}" if view.end_reason else "")
         )
@@ -419,7 +420,7 @@ def _settings_words(settings: d.Settings) -> dict[str, str]:
         "stop_on_reply": f"stops when they reply: {'yes' if settings.stop_on_reply else 'no'}",
         "stop_on_won_lost": "stops when won or lost: "
         + ("yes" if settings.stop_on_won_lost else "no"),
-        "again": f"the same lead can start {_AGAIN_WORDS[settings.again]}",
+        "again": f"the same person can start {_AGAIN_WORDS[settings.again]}",
         "max_days": f"ends after {settings.max_days} days",
         "starts_per_hour": f"starts an hour: {'no limit' if rate is None else rate}",
     }
@@ -608,7 +609,7 @@ async def _plan_publish(session: AsyncSession, actor: ToolActor, args: Mapping[s
         )
     if row.status != "paused" and await service.overlaps(session, row, row.trigger):
         raise WriteRefusedError(
-            "another Follow-up that is on already starts for new leads from these sources; "
+            "another Follow-up that is on already starts for new people from these sources; "
             "it must be paused or turned off first (follow_up_pause, follow_up_turn_off)"
         )
     names = await service.names(session)
@@ -617,7 +618,7 @@ async def _plan_publish(session: AsyncSession, actor: ToolActor, args: Mapping[s
         object_id=str(row.id),
         title="Publish a Follow-up",
         summary=(
-            f"Publish “{row.name}” and it {becomes}: {d.starts_when(row.trigger)}. Leads "
+            f"Publish “{row.name}” and it {becomes}: {d.starts_when(row.trigger)}. Those "
             "already in it keep the version they started on."
         ),
         current=_STATUS_WORDS.get(row.status, row.status),
@@ -643,7 +644,7 @@ async def _execute_publish(
         expected_updated_at=expected,
         user_id=actor.user_id,
     )
-    state = "It is paused; resume it to start leads." if row.status == "paused" else "It is on."
+    state = "It is paused; resume it to start people." if row.status == "paused" else "It is on."
     return Executed(
         applied=True,
         detail=f"Published as version {row.live_number}. {state}",
@@ -689,7 +690,7 @@ async def _invert_status(session: AsyncSession, actor: ToolActor, record: UndoRe
     prior = record.prior_state.get("status")
     if prior == "live":
         await service.resume(session, follow_up_id, tenant_id=actor.tenant_id)
-        return "It is on again; leads waiting in it carry on."
+        return "It is on again; people waiting in it carry on."
     if prior == "off":
         await service.turn_off(session, follow_up_id)
         return "It is off again."
@@ -714,8 +715,8 @@ async def _plan_pause(session: AsyncSession, actor: ToolActor, args: Mapping[str
         object_id=str(row.id),
         title="Pause a Follow-up",
         summary=(
-            f"Pause “{row.name}”: no new leads start, "
-            f"{counted(going, 'lead in it waits where it is', 'leads in it wait where they are')}, "
+            f"Pause “{row.name}”: nobody new starts, "
+            f"{counted(going, 'person in it waits there', 'people in it wait there')}, "
             "and calls it booked are called off until it is resumed."
         ),
         current="On",
@@ -765,19 +766,19 @@ async def _plan_resume(session: AsyncSession, actor: ToolActor, args: Mapping[st
     live = await runner.version(session, row.live_version_id)
     if await service.overlaps(session, row, live.trigger):
         raise WriteRefusedError(
-            "another Follow-up that is on already starts for new leads from these sources; "
+            "another Follow-up that is on already starts for new people from these sources; "
             "it must be paused or turned off first"
         )
     if row.status == "paused":
         going = await _going(session, row)
         summary = (
-            f"Resume “{row.name}”: new leads start again and "
-            f"{counted(going, 'lead waiting in it carries on', 'leads waiting in it carry on')}, "
+            f"Resume “{row.name}”: new people start again and "
+            f"{counted(going, 'person in it carries on', 'people in it carry on')}, "
             "with their calls booked again at once."
         )
     else:
         summary = (
-            f"Turn “{row.name}” back on: new leads start again. Leads it stopped when it was "
+            f"Turn “{row.name}” back on: new people start again. Those it stopped when it was "
             "turned off do not restart."
         )
     return Plan(
@@ -829,13 +830,13 @@ async def _plan_turn_off(session: AsyncSession, actor: ToolActor, args: Mapping[
         object_id=str(row.id),
         title="Turn off a Follow-up",
         summary=(
-            f"Turn off “{row.name}”: no new leads start, and "
-            f"{counted(going, 'lead in it stops', 'leads in it stop')}."
+            f"Turn off “{row.name}”: nobody new starts, and "
+            f"{counted(going, 'person in it stops', 'people in it stop')}."
         ),
         current=_STATUS_WORDS[row.status],
         proposed="Off",
         cost=None,
-        reversal="It can be turned back on, but the leads it stops do not restart.",
+        reversal="It can be turned back on, but those it stops do not restart.",
         args={"follow_up_id": str(row.id)},
     )
 
@@ -874,7 +875,7 @@ class _StartChange(BaseModel):
 async def _live(session: AsyncSession, row: service.Row) -> runner.LiveFollowUp:
     if row.status != "live" or row.live_version_id is None:
         raise WriteRefusedError(
-            f"it must be on before leads can start; it is {_status(row)} "
+            f"it must be on before anybody can start; it is {_status(row)} "
             "(follow_up_publish or follow_up_resume)"
         )
     return await runner.version(session, row.live_version_id)
@@ -890,7 +891,7 @@ async def _prepare_start(
     return plans.Prepared(
         targets=targets,
         lens_text=lens_text,
-        title=f"Start {counted(len(targets), 'lead')} on a Follow-up",
+        title=f"Start {(await words_here(session)).person_count(len(targets))} on a Follow-up",
         why=f"Start them on “{row.name}”",
         change={"follow_up_id": str(row.id)},
     )
@@ -934,7 +935,7 @@ async def _run_start(
     )
     if outcome.started:
         return plans.TargetOutcome("done")
-    return plans.TargetOutcome("skipped", "Already in it, or its rules leave this lead out.")
+    return plans.TargetOutcome("skipped", "Already in it, or its rules leave them out.")
 
 
 START_LEADS: Final = plans.SetAction(

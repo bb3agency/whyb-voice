@@ -156,7 +156,7 @@ def _stage_key(asked: str, names: Mapping[str, str]) -> str:
     found = known.get(_fold(asked))
     if found is None:
         words = ", ".join(stage_name(key, names) for key in STAGE_KEYS)
-        raise DataQueryError(f"No lead stage is called “{asked}”. They are {words}.")
+        raise DataQueryError(f"No stage is called “{asked}”. They are {words}.")
     return found
 
 

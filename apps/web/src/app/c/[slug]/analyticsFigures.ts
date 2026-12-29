@@ -3,7 +3,7 @@ import type { MetricDelta } from "@/components/console/metric";
 import { formatDateShort } from "@/components/arc/ist-dates";
 import { formatCount, formatDecimal, formatDuration, formatINR, formatPercent } from "@/components/ui";
 import type { Stats, StatsMetric } from "@/lib/api/analytics";
-import { leadWords, type BusinessCapabilities } from "@/lib/businessCapabilities";
+import { capitalised, leadWords, type OwnWords } from "@/lib/ownWords";
 import { say, sayCount } from "@/lib/words/say";
 
 type MetricKey = StatsMetric["key"];
@@ -21,21 +21,19 @@ const LABELS: Record<MetricKey, string> = {
 };
 
 /**
- * The labels a business's own words change: "New leads" only for a business judged to sell,
- * else its interested callers (`leadWords`, the twin of `tenancy/caller_words`).
+ * The labels a business's own words change: "New leads" only for a business that calls its people
+ * leads, else its interested patients or callers (`leadWords`).
  */
-export function businessLabels(caps: BusinessCapabilities): Partial<Record<MetricKey, string>> {
-  if (caps.sells === true) return {};
-  const words = leadWords(caps).leads;
-  return { leads: words.charAt(0).toUpperCase() + words.slice(1) };
+export function businessLabels(own: OwnWords): Partial<Record<MetricKey, string>> {
+  return own.sales ? {} : { leads: capitalised(leadWords(own).leads) };
 }
 
 /**
  * A figure's label as the stats band shows it, for every other reader of the same figure
  * (Pip's view of the screen), so nobody is told "hot leads" where the band says "Reached a goal".
  */
-export function metricLabel(key: MetricKey, caps?: BusinessCapabilities): string {
-  return (caps ? businessLabels(caps)[key] : undefined) ?? LABELS[key];
+export function metricLabel(key: MetricKey, own?: OwnWords): string {
+  return (own ? businessLabels(own)[key] : undefined) ?? LABELS[key];
 }
 
 /** Hints that say what a figure counts, where the label alone could be misread. */
@@ -113,10 +111,10 @@ export function statItems(
   {
     before,
     trends = {},
-    caps,
-  }: { before: string; trends?: Partial<Record<MetricKey, number[]>>; caps?: BusinessCapabilities },
+    own,
+  }: { before: string; trends?: Partial<Record<MetricKey, number[]>>; own?: OwnWords },
 ): StatItem[] {
-  const labels = { ...LABELS, ...(caps ? businessLabels(caps) : {}) };
+  const labels = { ...LABELS, ...(own ? businessLabels(own) : {}) };
   const byKey = new Map(stats.metrics.map((metric) => [metric.key, metric]));
   return keys.flatMap((key) => {
     const metric = byKey.get(key);

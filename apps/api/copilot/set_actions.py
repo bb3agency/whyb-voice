@@ -45,6 +45,7 @@ from apps.api.crm import service as crm_service
 from apps.api.crm.lead_definition import stage_name
 from apps.api.crm.schemas import LeadStatus
 from apps.api.crm.stage_labels import stage_labels
+from apps.api.tenancy.own_words import words_here
 
 #: The leads a selection may name explicitly; anything larger is a lens.
 MAX_NAMED_LEADS: Final = 500
@@ -88,9 +89,11 @@ async def chosen_leads(session: AsyncSession, args: Mapping[str, Any]) -> tuple[
                 f"{len(targets.missing)} of the {len(ids)} `lead_ids` are not leads of this "
                 f"account. Of the first: {first} Send lead ids only, leaving out any that "
                 "are not leads",
-                plain="Some of those aren't leads in this account, so nothing changed.",
+                plain="Some of those are not on this account's list, so nothing changed.",
             )
-        return list(targets.ids), f"the {counted(len(targets.ids), 'lead')} you chose"
+        return list(targets.ids), (
+            f"the {(await words_here(session)).person_count(len(targets.ids))} you chose"
+        )
     if raw_lens is None:
         raise WriteRefusedError(
             "say which leads: pass `lens` (the filters from leads_find) or `lead_ids`"
@@ -126,7 +129,7 @@ async def person_exclusions(
     for lead_id in lead_ids:
         found = phones.get(lead_id)
         if found is None:
-            left_out[lead_id] = "This lead is no longer on the account."
+            left_out[lead_id] = "They are no longer on the account."
             continue
         refused = await person_level_refusal(
             session, tenant_id=actor.tenant_id, phone_e164=found[0]
@@ -241,7 +244,7 @@ async def _prepare_bulk(
     return plans.Prepared(
         targets=targets,
         lens_text=lens_text,
-        title=f"Change {counted(len(targets), 'lead')}",
+        title=f"Change {(await words_here(session)).person_count(len(targets))}",
         why=why,
         change={
             "action": change.action,
@@ -319,7 +322,7 @@ LEADS_BULK_UPDATE: Final = plans.set_action_tool(
     permission="leads:write",
     object_type="lead",
     audit_action="lead.bulk_action",
-    where="on the Leads screen",
+    where="on the list",
     description=(
         "Change the status or the owner of many leads, chosen by `lens` (the filters from "
         "`leads_search`) or the `lead_ids` ticked on screen; for one lead use "
@@ -390,7 +393,7 @@ async def _prepare_add(
     return plans.Prepared(
         targets=targets,
         lens_text=lens_text,
-        title=f"Add {counted(len(targets), 'lead')} to “{name}”",
+        title=f"Add {(await words_here(session)).person_count(len(targets))} to “{name}”",
         why=f"Add them to the call list of “{name}”{calling}",
         change={"campaign_id": str(change.campaign_id)},
     )
@@ -450,7 +453,7 @@ def _added(result: Mapping[str, int]) -> plans.TargetOutcome:
     if result["added"]:
         return plans.TargetOutcome("done")
     if not result.get("leads"):
-        return plans.TargetOutcome("skipped", "This lead is no longer on the account.")
+        return plans.TargetOutcome("skipped", "They are no longer on the account.")
     if result["duplicate"]:
         return plans.TargetOutcome("skipped", "Already on this campaign.")
     return plans.TargetOutcome("skipped", "This number cannot be called from a campaign.")
@@ -533,7 +536,7 @@ async def _prepare_callbacks(
     return plans.Prepared(
         targets=targets,
         lens_text=lens_text,
-        title=f"Call back {counted(len(targets), 'lead')}",
+        title=f"Call back {(await words_here(session)).person_count(len(targets))}",
         why="Book an automatic call-back for each",
         change={
             "at": when.isoformat(),
@@ -692,7 +695,7 @@ async def _prepare_dial(
     return plans.Prepared(
         targets=targets,
         lens_text=lens_text,
-        title=f"Call {counted(len(targets), 'lead')}",
+        title=f"Call {(await words_here(session)).person_count(len(targets))}",
         why=f"“{agent_name}” calls each one, as a campaign, inside calling hours",
         change={
             "agent_id": str(change.agent_id),

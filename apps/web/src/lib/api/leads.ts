@@ -688,14 +688,14 @@ export function rereadMovedLeads(client: QueryClient, org: string, error: unknow
  * leaders in `core/spreadsheet_safety.py`.
  */
 
-export function useExportLeads(session: Session, fileName = "leads") {
+export function useExportLeads(session: Session, fileName: string) {
   return useMutation({
     // POST to the SAME path as the GET — one route with two request shapes, not a second
     // export — because the lens carries the search term and a search term is a phone
     // number (see `lensBody`). The gate is unchanged: `calls:read_raw`, and audited.
     mutationFn: (lens: LeadLens) => {
       const confirmAction = accountAction(session, "export_leads");
-      return withAccountCode(confirmAction, say("Exporting your leads."), () =>
+      return withAccountCode(confirmAction, say("Downloading your list."), () =>
         apiRequest<string>(session, "/v1/leads/export.csv", {
           method: "POST",
           body: lensBody(lens),

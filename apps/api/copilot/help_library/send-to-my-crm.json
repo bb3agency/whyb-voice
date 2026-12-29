@@ -1,9 +1,9 @@
 {
   "id": "send-to-my-crm",
-  "title": "Send leads to your CRM",
+  "title": "Send {people} to your CRM",
   "kind": "how",
   "questions": [
-    "How do I send leads to my CRM?",
+    "How do I send {people} to my CRM?",
     "How do I connect Zoho CRM?",
     "Does it work with HubSpot?",
     "Can I connect LeadSquared or Zapier?",

@@ -13,6 +13,7 @@ import { activeTrialBlock, agentRow } from "./fixtures/sharedReads";
 import {
   NO_BUSINESS_COPY,
   PLATFORM_LEAD_STAGES,
+  ownWordsRead,
   browserOffline,
   problem,
   renderClientPage,
@@ -332,6 +333,7 @@ function routes(over: Record<string, unknown> = {}) {
     "/v1/calls?status=in_progress&limit=20": [],
     "/v1/agents": [],
     "/v1/lead-stages": PLATFORM_LEAD_STAGES,
+    "/v1/own-words": ownWordsRead({ person: "person", people: "people" }),
     "/v1/agents/stats": [],
     "/v1/campaigns": [],
     "/v1/campaigns/numbers": [],
@@ -1591,11 +1593,11 @@ describe("proof on the home screen (D-944)", () => {
   it("shows the owner the rupees per lead from the server's string", async () => {
     await renderClientPage(page, routes({ "/v1/me": OWNER_WITH_BILLING }));
     // The closed row says the answer; the rest of it is inside.
-    expect(await screen.findByText("₹30 per lead")).toBeTruthy();
+    expect(await screen.findByText("₹30 per interested caller")).toBeTruthy();
     const row = await openRow("Cost per result");
-    expect(within(row).getByText("Cost per lead, 7 days")).toBeTruthy();
+    expect(within(row).getByText("Cost per interested caller, 7 days")).toBeTruthy();
     expect(within(row).getByText("₹30")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /4 leads for ₹120/ }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: /4 interested callers for ₹120/ }).getAttribute("href")).toBe(
       "/c/acme/billing?tab=usage#cost-per-result",
     );
   });
@@ -1614,7 +1616,7 @@ describe("proof on the home screen (D-944)", () => {
     await screen.findByText("Captured after hours");
     await waitFor(() => expect(calls.some((c) => c.path === "/v1/analytics/cost-per-result")).toBe(true));
     await waitFor(() => expect(screen.queryByText("Working out what each result cost")).toBeNull());
-    expect(screen.queryByText("Cost per lead, 7 days")).toBeNull();
+    expect(screen.queryByText("Cost per interested caller, 7 days")).toBeNull();
   });
 
   it("never asks for spend figures without billing:read", async () => {
@@ -1624,7 +1626,7 @@ describe("proof on the home screen (D-944)", () => {
     );
     await screen.findByText("Captured after hours");
     expect(calls.some((c) => c.path === "/v1/analytics/cost-per-result")).toBe(false);
-    expect(screen.queryByText("Cost per lead, 7 days")).toBeNull();
+    expect(screen.queryByText("Cost per interested caller, 7 days")).toBeNull();
   });
 
   it("offers the daily summary to an owner who has it off, with one button that turns it on", async () => {
@@ -1971,7 +1973,7 @@ describe("a refresh of this week's figures or the cost per lead that fails", () 
     expect(screen.getByText("₹30")).toBeTruthy();
     expect(screen.getByText("Picked up")).toBeTruthy();
     // The cost is in a closed row, which says there is something to see inside.
-    expect(screen.getByText("Did not refresh. ₹30 per lead")).toBeTruthy();
+    expect(screen.getByText("Did not refresh. ₹30 per interested caller")).toBeTruthy();
   });
 });
 

@@ -114,7 +114,7 @@ describe("client screens on a phone", () => {
 
   it("a row disclosure's status stands under the title on a phone, and in its share beside it above that", () => {
     render(
-      <Disclosure variant="row" title="Leads that arrive after hours" status="Call when you open">
+      <Disclosure variant="row" title="Leads who come after hours" status="Call when you open">
         <p>body</p>
       </Disclosure>,
     );

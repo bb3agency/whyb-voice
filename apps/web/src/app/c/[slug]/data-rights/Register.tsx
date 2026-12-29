@@ -312,7 +312,7 @@ function Certificate({ proof, requestId }: { proof: ErasureProof; requestId: str
 
       <dl className="mt-3 grid grid-cols-1 gap-2 text-meta sm:grid-cols-2">
         <Fact label="Calls covered" value={formatCount(proof.scope.calls.length)} />
-        <Fact label="Leads covered" value={formatCount(proof.scope.leads.length)} />
+        <Fact label="People covered" value={formatCount(proof.scope.leads.length)} />
         <Fact
           label="Lines of talk erased"
           value={formatCount(proof.scope.transcript_turns_erased)}

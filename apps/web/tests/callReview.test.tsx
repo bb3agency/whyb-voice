@@ -227,7 +227,7 @@ describe("the verdict", () => {
     // It opens Make a call, the one form, with this call filled in.
     expect(action.getAttribute("href")).toBe("/c/acme/make-a-call?call=c1");
     expect(action.className).toContain("bg-action");
-    expect(screen.getByRole("link", { name: "Open Lakshmi's lead" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open Lakshmi's page" })).toBeTruthy();
     // The verdict comes before the conversation.
     const conversation = screen.getByRole("heading", { name: "Conversation" });
     expect(verdict.compareDocumentPosition(conversation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

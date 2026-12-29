@@ -172,7 +172,7 @@ def _offer(context: ToolContext, found: list[Article]) -> None:
     step_results.offer(
         [
             step_results.ResultRow(
-                title=article.title,
+                title=help_library.worded(article.title),
                 subtitle=where_is(article.on_screen()),
                 href=article.href() if _may(context, article.on_screen().permission) else None,
             )
@@ -187,7 +187,7 @@ def _offer(context: ToolContext, found: list[Article]) -> None:
         [
             *([next_steps.open_screen(screen)] if _may(context, screen.permission) else []),
             *(
-                next_steps.ask(article.questions[0])
+                next_steps.ask(help_library.worded(article.questions[0]))
                 for article in related
                 if _may(context, article.permission)
             ),

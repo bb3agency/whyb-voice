@@ -182,23 +182,23 @@ async def _plan_lead_fields(
     if draft is not None and draft.status in ("queued", "running"):
         raise WriteRefusedError(
             "the lead details are already being drafted, so tell the person they will "
-            "appear on What is noted, under Leads"
+            "appear on What is noted"
         )
     if draft is not None and draft.status == "done":
         raise WriteRefusedError(
             "the lead details were already drafted once and are never drafted again"
-            + ("" if draft.reviewed else "; the draft waits on What is noted, under Leads")
+            + ("" if draft.reviewed else "; the draft waits on What is noted")
         )
     return Plan(
         object_id=str(actor.tenant_id),
-        title="Draft your lead details",
+        title="Draft what to note",
         summary=(
             f"{ASSISTANT_NAME} drafts the details your agents write down about each caller, "
-            "from your business details. They wait on What is noted, under Leads, for you to "
+            "from your business details. They wait on What is noted for you to "
             "keep the ones you want; no agent gets them before that."
         ),
         current=None,
-        proposed="Lead details drafted from your business details",
+        proposed="Details to note, drafted from your business details",
         cost=None,
         reversal=(
             "They are drafted once and never again. Keep none of them if you do not want "
@@ -220,7 +220,7 @@ async def _execute_lead_fields(
         applied=True,
         detail=(
             f"{ASSISTANT_NAME} is drafting them; it usually takes under a minute. Keep the "
-            "ones you want on What is noted, under Leads."
+            "ones you want on What is noted."
         ),
         audit_summary={"status": draft.status},
     )
@@ -233,7 +233,7 @@ LEAD_FIELDS_DRAFT: Final = ActionTool(
     permission="org:manage",
     object_type="organization",
     audit_action="lead_fields.draft_requested",
-    where="on What is noted, under Leads",
+    where="on What is noted",
     schema=action_schema(
         "lead_fields_draft",
         "Draft, once, the details a custom business's agents write down about each caller, "

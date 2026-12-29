@@ -564,7 +564,7 @@ async def _hold_not_found(
     ).first()
     if row is None:
         # Never this account's (RLS) or never existed: the same answer, deliberately.
-        return ProblemError.not_found("Held lead")
+        return ProblemError.not_found("Person waiting")
     detail = "It was already released or dropped."
     if str(row[0]) in _SETTLED_VERB:
         who = (
@@ -576,7 +576,7 @@ async def _hold_not_found(
     return ProblemError(
         kind="not_found",
         code="lead_hold_not_found",
-        title="This lead is no longer waiting",
+        title="They are no longer waiting",
         detail=detail,
         remediation="Refresh the list.",
     )

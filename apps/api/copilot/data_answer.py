@@ -42,6 +42,7 @@ from apps.api.copilot.chart_spec import (
     ChartUnit,
 )
 from apps.api.copilot.pin_models import MAX_PIN_TITLE
+from apps.api.copilot.screens import PEOPLE
 from apps.api.core.owner_text import group_indian
 from apps.api.core.settings import get_settings
 
@@ -67,8 +68,8 @@ _COLUMN_UNIT: Final[dict[Unit, str]] = {
 }
 OPENS: Final[dict[str, ChartOpen]] = {
     "calls": ChartOpen(screen="Performance", path="/performance"),
-    "leads": ChartOpen(screen="Leads", path="/leads"),
-    "contacts": ChartOpen(screen="Leads", path="/leads"),
+    "leads": ChartOpen(screen=PEOPLE, path="/leads"),
+    "contacts": ChartOpen(screen=PEOPLE, path="/leads"),
     "callbacks": ChartOpen(screen="Call-backs", path="/callbacks"),
     "spend": ChartOpen(screen="Billing", path="/billing", query={"tab": "usage"}),
 }

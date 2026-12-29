@@ -32,7 +32,7 @@ const SHARED: readonly (readonly [string, string, readonly string[]])[] = [
     ],
   ],
   ["roi/consoleMockups.tsx", `${CLIENT}/billing`, ["Billing", "Minutes used", "Billed this month", "Pay as you go", "This month's charges", "Total so far"]],
-  ["security/mockups.tsx", "lib/api/members.ts", ["Everything: billing, campaigns, team, exports.", "Leads, calls, agents. No billing, campaigns, team, exports."]],
+  ["security/mockups.tsx", "lib/api/members.ts", ["Everything: billing, campaigns, team, exports.", "People, calls, agents. No billing, campaigns, team, exports."]],
   ["industries/industryCall.tsx", `${CLIENT}/calls`, ["What they told you"]],
 ];
 

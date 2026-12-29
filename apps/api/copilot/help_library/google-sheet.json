@@ -1,11 +1,11 @@
 {
   "id": "google-sheet",
-  "title": "Send calls and leads to a Google Sheet",
+  "title": "Send calls and {people} to a Google Sheet",
   "kind": "how",
   "questions": [
     "How do I connect a Google Sheet?",
     "Can calls go to my spreadsheet?",
-    "How do I save leads in Google Sheets?",
+    "How do I save {people} in Google Sheets?",
     "How do I get every call in Excel?",
     "Can I choose which sheet to use?"
   ],
@@ -14,19 +14,19 @@
     "spreadsheet",
     "write calls into Excel online"
   ],
-  "answer": "Add a Google Sheet as a place your results go. Each new lead or finished call can then add a row by itself.",
+  "answer": "Add a Google Sheet as a place your results go. Each new {person} or finished call can then add a row by itself.",
   "steps": [
     "Open [[Integrations]] and press [[Send results somewhere]].",
     "Choose [[A Google Sheet]] and connect your Google account.",
     "Pick [[Make a new one]] or [[Use one I have]].",
-    "Under [[Send when…]], tick what should add a row, such as [[A new lead arrives]] or [[A call finishes]].",
-    "Choose [[Every call and lead]] or [[Only what I choose]].",
+    "Under [[Send when…]], tick what should add a row, such as [[Somebody new is saved]] or [[A call finishes]].",
+    "Choose [[Every call and person]] or [[Only what I choose]].",
     "Press [[Add sheet]] and type the code we email you."
   ],
   "notes": [
     "We open only the sheets you pick.",
     "To change or stop it, open [[Results go to]] and press [[Change]] or [[Stop]].",
-    "For a one-time copy, use Export CSV on Leads or Calls.",
+    "For a one-time copy, use Export CSV on {People} or Calls.",
     "Only an owner can add a sheet."
   ],
   "screen": "/c/{slug}/integrations",

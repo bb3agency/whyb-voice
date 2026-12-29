@@ -46,7 +46,7 @@ export const HELP_PAGES: readonly HelpPage[] = [
       "Add the people to call.",
       "Choose the agent and what it says.",
       "It calls them one after another, only in calling hours.",
-      "What each person said lands in Leads and Calls.",
+      "What each person said lands on their page and in Calls.",
     ],
     next: { path: "/campaigns", label: "Open Campaigns" },
     updated: CHECKED,
@@ -66,14 +66,14 @@ export const HELP_PAGES: readonly HelpPage[] = [
   },
   {
     id: "leads",
-    title: "Leads",
+    title: "People",
     line: "Everyone your agents spoke to.",
     points: [
-      "Each lead shows what the person asked for.",
+      "Each page shows what the person asked for.",
       "Open one to see its calls and what to do next.",
       "Promised call-backs are listed under Call-backs.",
     ],
-    next: { path: "/leads", label: "Open Leads" },
+    next: { path: "/leads", label: "Open the list" },
     updated: CHECKED,
   },
   {

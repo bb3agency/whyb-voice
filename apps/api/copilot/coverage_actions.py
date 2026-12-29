@@ -469,7 +469,7 @@ async def _plan_contact(session: AsyncSession, actor: ToolActor, args: Mapping[s
             plain="That address is already confirmed. No code is needed.",
         )
     summaries = {
-        "remove": f"{shown} stops getting lead alerts.",
+        "remove": f"{shown} stops getting these alerts.",
         "resend_code": f"A new code is sent to {shown}.",
     }
     return Plan(
@@ -815,7 +815,7 @@ _SWITCH_WORDS: Final[dict[str, tuple[str, str, str, str]]] = {
     "daily_summary": (
         "Daily summary for the owner",
         "on the Alerts screen",
-        "Each evening the day's calls, leads, spend and waiting call-backs go to the owner.",
+        "Each evening the day's calls, results, spend and waiting call-backs go to the owner.",
         "No daily summary is sent.",
     ),
     # D-1021: one pair for every call of the account, answered and placed.

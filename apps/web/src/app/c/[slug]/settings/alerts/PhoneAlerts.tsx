@@ -15,7 +15,8 @@ import {
   type PushStatus,
 } from "@/lib/api/pushAlerts";
 import { useClientSession } from "@/lib/api/session";
-import { leadWords, useAccountCapabilities } from "@/lib/businessCapabilities";
+import { useOwnWords } from "@/lib/api/ownWords";
+import { capitalised, leadWords } from "@/lib/ownWords";
 import {
   askNotificationPermission,
   notificationPermission,
@@ -89,8 +90,8 @@ export function PhoneAlertsLink({ open, onPress }: DeviceLinkProps) {
 
 function PhoneAlertRows({ status }: { status: PushStatus }) {
   const session = useClientSession();
-  const top = leadWords(useAccountCapabilities()).hotLeads;
-  const kinds = `${top.charAt(0).toUpperCase()}${top.slice(1)}, failed calls, low credit.`;
+  const top = leadWords(useOwnWords()).hotLeads;
+  const kinds = `${capitalised(top)}, failed calls, low credit.`;
   // Read once per render from the browser; none of these change without a reload or a tap.
   const support = phoneAlertSupport();
   const permission = notificationPermission();

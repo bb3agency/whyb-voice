@@ -2,8 +2,8 @@
  * The words this screen writes itself, one short line each (`tests/simpleCopyLegal.test.ts`).
  * What each chart's figures mean stays behind its ⓘ (`PerformanceCharts.tsx`).
  */
-/** The funnel's row, in the account's own word for its leads. */
-export const funnelTitle = (leads: string) => `Calls to ${leads}`;
+/** The funnel's row, in the account's own word for its people. */
+export const funnelTitle = (people: string) => `Calls to ${people}`;
 
 export const PERFORMANCE_COPY = {
   refused: "You need access to call records. Ask the account owner.",

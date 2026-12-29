@@ -5,7 +5,7 @@
  * headed "Dashboard" (e2e audit OB-9).
  */
 
-import type { LeadNouns } from "./businessCapabilities";
+import type { OwnWords } from "@/lib/ownWords";
 import { clientNavigation, inAccountWords } from "./clientNav";
 import { lookup } from "./lookup";
 import { currentNavItem } from "./nav";
@@ -25,19 +25,19 @@ const UNLISTED: Readonly<Record<string, string>> = {
  * The heading over a page: the menu's word for it, so a tab of Calls is headed "Calls". A row of Settings
  * and a page behind a button keep their own names. The browser's own tab keeps `clientPageTitle`.
  */
-export function clientPageHeading(slug: string, pathname: string, nouns?: LeadNouns): string {
+export function clientPageHeading(slug: string, pathname: string, own?: OwnWords): string {
   const groups = clientNavigation(slug);
-  const place = placeOnScreen(nouns ? inAccountWords(groups, slug, nouns) : groups, pathname);
-  return place?.tabs ? place.heading : clientPageTitle(slug, pathname, nouns);
+  const place = placeOnScreen(own ? inAccountWords(groups, slug, own) : groups, pathname);
+  return place?.tabs ? place.heading : clientPageTitle(slug, pathname, own);
 }
 
-/** `nouns` names the leads screens in the account's words (`useLeadNouns`); omitted: "Leads". */
-export function clientPageTitle(slug: string, pathname: string, nouns?: LeadNouns): string {
+/** `own` names its people and its bookings in the account's words (`useOwnWords`); omitted: "People". */
+export function clientPageTitle(slug: string, pathname: string, own?: OwnWords): string {
   const segment = pathname.slice(`/c/${slug}/`.length).split("/")[0] ?? "";
   const unlisted = pathname.startsWith(`/c/${slug}/`) ? lookup(UNLISTED, segment) : undefined;
   if (unlisted !== undefined) return unlisted;
   const groups = clientNavigation(slug);
-  const items = (nouns ? inAccountWords(groups, slug, nouns) : groups).flatMap((group) => group.items);
+  const items = (own ? inAccountWords(groups, slug, own) : groups).flatMap((group) => group.items);
   const item = currentNavItem(items, pathname);
   // Every path starts with the dashboard's, so an address no screen has would be called by its name.
   if (item?.href === `/c/${slug}` && pathname.startsWith(`/c/${slug}/`)) return say("Page not found");

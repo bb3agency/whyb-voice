@@ -40,7 +40,7 @@ import {
   type OneCallResult,
 } from "@/lib/api/oneCall";
 import { useClientRealm } from "@/lib/api/session";
-import { useLeadNouns } from "@/lib/businessCapabilities";
+import { useOwnWords } from "@/lib/api/ownWords";
 import { useFromHere } from "@/lib/useWayBack";
 import { pageMemory } from "@/lib/pageMemory";
 import { normalizePhone } from "@/lib/phoneNumber";
@@ -91,7 +91,7 @@ export function MakeCallScreen({
 }) {
   const { session, href } = useClientRealm();
   const agents = useAgents(session);
-  const nouns = useLeadNouns();
+  const own = useOwnWords();
   const lead = useLead(session, callId ? "" : (leadId ?? ""));
   const call = useCall(session, callId ?? "");
   const eligibility = useCallbackEligibility(session, callId ?? "");
@@ -258,7 +258,7 @@ export function MakeCallScreen({
           fromCall
             ? { href: href(`/c/${session.orgSlug}/calls/${callId}`), label: "Back to the call" }
             : fromLead
-              ? { href: href(`/c/${session.orgSlug}/leads/${leadId}`), label: `Back to the ${nouns.lead}` }
+              ? { href: href(`/c/${session.orgSlug}/leads/${leadId}`), label: `Back to the ${own.person}` }
               : undefined
         }
       />

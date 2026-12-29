@@ -79,7 +79,7 @@ export const DATA_RIGHTS_COPY = {
   saveFailed: "Could not save the file",
   calls: "Calls",
   turns: "Lines of talk",
-  leads: "Leads",
+  leads: "People",
   consents: "Consent records",
 } as const;
 

@@ -203,7 +203,7 @@ class EgressRefusedError(ProblemError):
         super().__init__(
             kind="validation",
             code=code,
-            title="That destination cannot receive your leads",
+            title="That destination cannot receive anything from here",
             detail=detail,
             remediation=remediation,
             fields=[{"field": field, "rule": rule, "message": detail}],
@@ -458,7 +458,7 @@ async def assert_public_http_url(raw_url: str, *, field: str = "url") -> VettedD
         raise EgressRefusedError(
             code="webhook_url_scheme_not_allowed",
             detail=(
-                "Only http:// and https:// destinations can receive leads; "
+                "Only http:// and https:// destinations can be used; "
                 f"'{scheme or 'no scheme'}' cannot."
             ),
             remediation="Use the https:// URL of your endpoint.",
@@ -578,7 +578,7 @@ async def assert_public_http_url(raw_url: str, *, field: str = "url") -> VettedD
         # they would "fix" by moving it to 443 and being refused again.
         raise EgressRefusedError(
             code="webhook_url_port_not_allowed",
-            detail=f"Port {port} cannot be used; leads are delivered to 80 or 443 only.",
+            detail=f"Port {port} cannot be used; we send to 80 or 443 only.",
             remediation=(
                 "Publish your endpoint on the standard http or https port, behind the "
                 "reverse proxy or load balancer you already use."

@@ -96,6 +96,7 @@ from apps.api.ingest.service import (
 from apps.api.integrations.service import DELIVERY_TIMEOUT_S, EVENT_WORDS
 from apps.api.legal.service import AGREEMENTS_REASON, AGREEMENTS_RULE
 from apps.api.tenancy.caller_words import CallerWords, caller_words_for
+from apps.api.tenancy.own_words import capitalised, with_article
 from apps.workers.redaction import redact
 
 log = get_logger(__name__)
@@ -176,7 +177,7 @@ BLOCK_REMEDIES: dict[str, str] = {
     # Pushed lead sources (D-942, `ingest/portals.py`).
     "marked_do_not_call": "Your CRM marks this person do-not-call, so we did not ring them.",
     "not_a_direct_enquiry": (
-        "This was a bought lead or a catalogue view, not an enquiry sent to you, so we do "
+        "This was a bought contact or a catalogue view, not an enquiry sent to you, so we do "
         "not call it. Call them yourself if you have their permission."
     ),
     "enquiry_window_closed": (
@@ -205,8 +206,8 @@ BLOCK_REMEDIES: dict[str, str] = {
     "account_suspended": ACCOUNT_SUSPENDED_REASON,
     "account_closed": ACCOUNT_CLOSED_REASON,
     TRUTHFUL_ANSWER_DRIFT_RULE: TRUTHFUL_ANSWER_DRIFT_REASON,
-    "agent_inbound_only": "The agent chosen for new leads only answers calls. Choose one that "
-    "places calls in Call new leads, under Follow-ups.",
+    "agent_inbound_only": "The agent chosen for new people only answers calls. Choose one that "
+    "places calls, under Follow-ups.",
     CLIENT_NUMBER_UNAVAILABLE_RULE: "You have no phone number this call can be made from. Get "
     "one on Phone numbers.",
     # About the person, or how the enquiry reached us.
@@ -220,7 +221,7 @@ BLOCK_REMEDIES: dict[str, str] = {
     "the form, or call them yourself.",
     STALE_SUBMISSION_RULE: "This enquiry reached us too long after it was sent to call about "
     "it. Call them yourself if they still expect it.",
-    NO_FOLLOW_UP_RULE: "Calling new leads is switched off. Switch it on under Follow-ups, or "
+    NO_FOLLOW_UP_RULE: "Calling new people is switched off. Switch it on under Follow-ups, or "
     "call them yourself.",
     # A Follow-up's own settings, as the owner left them.
     "follow_up_not_matched": "This person does not match who your follow-up calls.",
@@ -417,10 +418,10 @@ LEADSQUARED_FAILURE_REMEDIES: dict[str, str] = {
         "LeadSquared again on the Integrations page."
     ),
     "leadsquared_rejected": (
-        "LeadSquared would not save this lead. Check that the field names you gave match "
+        "LeadSquared would not save this person. Check that the field names you gave match "
         "fields in your LeadSquared account."
     ),
-    "leadsquared_no_phone": "This lead has no phone number, so LeadSquared had nothing to match.",
+    "leadsquared_no_phone": "This person has no phone number, so LeadSquared had nothing to match.",
     "leadsquared_nothing_to_write": (
         "No LeadSquared field was chosen for call results, so there was nothing to write. "
         "Choose one on the Integrations page."
@@ -517,7 +518,7 @@ def delivery_failure_detail(
     if kind == "leadsquared":
         return LEADSQUARED_FAILURE_REMEDIES.get(
             str(reason),
-            "LeadSquared did not accept it after several tries. We keep the lead here; "
+            "LeadSquared did not accept it after several tries. We keep them here; "
             "check that LeadSquared is up, then send it again from the delivery log.",
         )
     return _webhook_failure_detail(source, reason, attempts)
@@ -531,7 +532,7 @@ DELIVERY_NOT_SENT_WORDS: dict[str, str] = {
         "This call did not capture any of the details you chose to send to LeadSquared."
     ),
     "leadsquared_newer_sent": (
-        "Newer details of this lead already reached LeadSquared, so these were not written over "
+        "Newer details of this person already reached LeadSquared, so these were not written over "
         "them."
     ),
     "endpoint_paused": (
@@ -1226,7 +1227,7 @@ FAILED_CALL_DAYS = 2
 
 #: What a goal-reached row asks of the owner. Neutral on purpose: what the goal was is the
 #: business's own outcome label, in the title.
-GOAL_REACHED_DETAIL = "Open the lead to follow up while it is fresh."
+GOAL_REACHED_DETAIL = "Follow up while it is fresh."
 
 
 def goal_title(
@@ -1239,7 +1240,7 @@ def goal_title(
     the call on ("Ravi: App installed successfully"), else the business's own name for the
     goal stage, else the neutral "reached a goal". Never "hot lead": `hot` is the platform's
     key, and a business that sells nothing has none."""
-    who = " ".join((name or "").split()) or f"A {words.caller}"
+    who = " ".join((name or "").split()) or capitalised(with_article(words.caller))
     label = " ".join((outcome_label or "").split()) or (stages or {}).get("hot", "")
     if label:
         return f"{who}: {label}"

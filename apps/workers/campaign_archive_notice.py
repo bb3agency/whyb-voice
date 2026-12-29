@@ -104,7 +104,7 @@ def compose(
         heading = "We archived your campaign"
         lines = [
             f"“{campaign}” no longer calls anyone.",
-            "Its calls, leads and charges are all kept. It is under Archived on your Campaigns "
+            "Its calls, people and charges are all kept. It is under Archived on your Campaigns "
             "page, and Restore brings it back.",
         ]
         if call_backs:
@@ -116,7 +116,7 @@ def compose(
         heading = "We deleted your campaign"
         lines = [
             f"“{campaign}” had finished. It is gone, with its list of people.",
-            "Its calls, leads and charges are all kept.",
+            "Its calls, people and charges are all kept.",
         ]
     else:
         heading = "We deleted your draft campaign"

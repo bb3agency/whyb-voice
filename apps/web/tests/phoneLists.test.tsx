@@ -95,7 +95,7 @@ describe("call-backs on a phone", () => {
     for (const words of ["Waiting", "+91 98000 00001", "Booked for the time the caller asked for.", "Wants the price"])
       expect(sheet.textContent).toContain(words);
     expect(within(sheet).getByRole("button", { name: "Call now" })).toBeTruthy();
-    expect(within(sheet).getByRole("link", { name: "Open the lead" })).toBeTruthy();
+    expect(within(sheet).getByRole("link", { name: "Open their page" })).toBeTruthy();
     await expectNoA11yViolations(sheet, "A call-back's sheet");
     fireEvent.click(within(sheet).getByRole("button", { name: "Move" }));
     expect(await screen.findByRole("dialog", { name: "Move this call-back" })).toBeTruthy();
@@ -122,7 +122,7 @@ describe("call-backs on a phone", () => {
   it("leaves a finished one its ways on, and nothing to move", async () => {
     await show([row(1, { status: "completed", last_call_id: "c1" })]);
     fireEvent.click(await screen.findByRole("button", { name: "More actions for the call-back to Person 1" }));
-    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual(["Open the lead", "Open the call"]);
+    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual(["Open their page", "Open the call"]);
     expect(screen.queryByRole("button", { name: "Call now: the call-back to Person 1" })).toBeNull();
   });
 

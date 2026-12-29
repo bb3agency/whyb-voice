@@ -26,7 +26,7 @@ import { useFirstRun } from "@/lib/api/firstRun";
 import { BELL_ROWS, useNotifications } from "@/lib/api/notifications";
 import { useClientRealm } from "@/lib/api/session";
 import { useTrialPanel } from "@/lib/api/trialCalls";
-import { useLeadNouns } from "@/lib/businessCapabilities";
+import { useOwnWords } from "@/lib/api/ownWords";
 import {
   clientNavigation,
   inAccountWords,
@@ -106,7 +106,7 @@ export function ClientSidebar({
   const trial = useTrialPanel(session);
   const trialView = showsTrialNav(trial.data);
   const firstRun = useFirstRun(session, trialView && !session.impersonateOrg);
-  const groups = inAccountWords(clientNavigation(slug), slug, useLeadNouns()).map((group) => ({
+  const groups = inAccountWords(clientNavigation(slug), slug, useOwnWords()).map((group) => ({
     ...group,
     items: group.items.map((item): NavItem =>
       item.href === `/c/${slug}/settings`

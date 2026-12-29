@@ -15,6 +15,7 @@ import { useKycRecord } from "@/lib/api/kyc";
 import { useOrganizationLlmDefaults } from "@/lib/api/llmModels";
 import { useMembers, usePendingInvitations } from "@/lib/api/members";
 import { notesLanguageName, useNotesLanguage } from "@/lib/api/notesLanguage";
+import { useOwnWords } from "@/lib/api/ownWords";
 import { useClientRealm } from "@/lib/api/session";
 import { useTeamContacts } from "@/lib/api/teamAlerts";
 import { useOutboundPledge } from "@/lib/api/verifyBusiness";
@@ -33,7 +34,7 @@ type Now = { value?: string; chip?: string; done?: boolean };
 
 /** The rows, by the last word of their address, in the menu's own order under each heading. */
 const PARTS: readonly { heading: string; fold?: ReactNode; rows: readonly string[] }[] = [
-  { heading: "Business", rows: ["business", "team", "alerts"] },
+  { heading: "Business", rows: ["business", "your-words", "team", "alerts"] },
   { heading: "Calls", fold: <NotesLanguageRow />, rows: ["call-notices", "models", "do-not-call", "messaging-consent"] },
   { heading: "Papers", rows: ["agreements", "verify-business", "data-rights", "caller-notice", "breach-playbook"] },
   { heading: "Account", fold: <><AppLanguageRow /><BillingAddressRow /></>, rows: ["close-account"] },
@@ -107,6 +108,7 @@ export function SettingsScreen() {
 
 function useNow(): Record<string, Now> {
   const { session } = useClientRealm();
+  const words = useOwnWords();
   const profile = useBusinessProfile(session).data?.setup.steps;
   const members = useMembers(session).data;
   const invited = usePendingInvitations(session).data;
@@ -127,6 +129,7 @@ function useNow(): Record<string, Now> {
     business: profile
       ? { value: `${formatCount(answered ?? 0)} of ${formatCount(profile.length)} answers given`, done: answered === profile.length }
       : {},
+    "your-words": words.ready ? { value: `${words.People}, ${words.bookings}` } : {},
     team: members
       ? {
           value: `${formatCountOf(members.length, "person", "people")}${Array.isArray(invited) && invited.length > 0 ? `, ${formatCount(invited.length)} invited` : ""}`,

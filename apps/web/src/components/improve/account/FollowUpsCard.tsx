@@ -9,7 +9,7 @@
 import { ActionRow, ActionRows, RowActionFace } from "@/components/console/actionRow";
 import { formatCount } from "@/components/ui";
 import { useClientRealm } from "@/lib/api/session";
-import { useLeadNouns } from "@/lib/businessCapabilities";
+import { useOwnWords } from "@/lib/api/ownWords";
 
 import { ImproveCard } from "../ImproveCard";
 import { Quiet, WithAccountImprove, type AccountCardProps } from "./shared";
@@ -18,7 +18,7 @@ export const FOLLOW_UPS_TITLE = "People waiting on you";
 
 export function FollowUpsCard({ slug }: AccountCardProps) {
   const { href } = useClientRealm();
-  const nouns = useLeadNouns();
+  const own = useOwnWords();
   return (
     <ImproveCard headingLevel={2} title={FOLLOW_UPS_TITLE} hint="Reach them while it still matters.">
       <WithAccountImprove label="Counting who is waiting">
@@ -31,7 +31,7 @@ export function FollowUpsCard({ slug }: AccountCardProps) {
                 value={f.hot_leads}
                 words="reached the goal"
                 href={href(`/c/${slug}/leads?status=hot&test_calls=false`)}
-                action={`Open these ${nouns.leads}`}
+                action={`Open these ${own.people}`}
               />
               <Count
                 value={f.callbacks_due}

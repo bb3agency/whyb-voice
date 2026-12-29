@@ -21,7 +21,7 @@
     "Bookings: checks your Google Calendar and books callers in.",
     "[[Send a WhatsApp message]]: sends your approved messages.",
     "[[Send a payment link]]: sends the link on WhatsApp. The money is paid to you.",
-    "[[Save callers to Zoho or HubSpot]]: saves the caller as a lead.",
+    "[[Save callers to Zoho or HubSpot]]: saves the caller there.",
     "[[Write callers into a Google Sheet]]: adds a row for each call.",
     "To set one up, open [[Integrations]], then [[Used on calls]], and press [[Add an integration]].",
     "Then allow it under [[Actions]] on the agent's page, and switch it on under [[Integrations]] on the line or campaign."

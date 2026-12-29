@@ -16,9 +16,9 @@
     "questions the agent should ask",
     "fields"
   ],
-  "answer": "Every campaign and inbound line has its own list of details. The agent asks for them and writes them on the lead.",
+  "answer": "Every campaign and inbound line has its own list of details. The agent asks for them and writes them down for each person.",
   "steps": [
-    "Open [[Leads]], then [[What is noted]].",
+    "Open [[{People}]], then [[What is noted]].",
     "Open the campaign or line you want to change.",
     "Change or remove a detail, or press [[Add a detail]]. Then press [[Save]].",
     "To name the details every call takes, open [[Always captured]] and press [[Rename]].",
@@ -26,7 +26,7 @@
   ],
   "notes": [
     "Name, what they want, a good time, another number, language and notes are always taken.",
-    "A live campaign or line uses the new list from its next call. Old leads keep their answers.",
+    "A live campaign or line uses the new list from its next call. Answers already written down stay.",
     "Staff can look, but only an owner can change the list."
   ],
   "screen": "/c/{slug}/settings/lead-details",

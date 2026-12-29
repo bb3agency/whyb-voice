@@ -164,7 +164,7 @@ function CloseForm({
             </li>
           ) : null}
           <li>
-            Everything is erased on <b className="font-semibold">{eraseOn}</b>: calls, recordings, transcripts and leads.
+            Everything is erased on <b className="font-semibold">{eraseOn}</b>: calls, recordings, transcripts and everyone on your list.
           </li>
         </ul>
         <NoticeBox tone={credit ? "warn" : "neutral"}>

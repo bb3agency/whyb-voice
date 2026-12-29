@@ -1,12 +1,12 @@
 {
   "id": "leads-on-hold",
-  "title": "Leads that wait for you after hours",
+  "title": "{People} who wait for you after hours",
   "kind": "how",
   "questions": [
-    "What are the leads waiting for me?",
-    "How do I release a lead on hold?",
-    "What happens to leads at night?",
-    "Can leads be called when I open?",
+    "What are the {people} waiting for me?",
+    "How do I release {a person} on hold?",
+    "What happens to {people} at night?",
+    "Can {people} be called when I open?",
     "How do I set my calling hours?"
   ],
   "also": [
@@ -14,17 +14,17 @@
     "release held leads",
     "night enquiries"
   ],
-  "answer": "You choose what happens to a lead that comes in after hours. If you chose to hold them, each one waits until you press Call now.",
+  "answer": "You choose what happens to {a person} who comes in after hours. If you chose to hold them, each one waits until you press Call now.",
   "steps": [
-    "Open [[Leads]], then [[Sources and hours]].",
-    "Under [[Waiting for you]], press [[Call now]] or [[Don't call]] beside each lead.",
-    "To change what happens next time, open [[How new leads are called]].",
-    "Open [[Leads that arrive after hours]] and pick one, such as [[Call when you open]] or [[Hold them for me]].",
+    "Open [[{People}]], then [[Sources and hours]].",
+    "Under [[Waiting for you]], press [[Call now]] or [[Don't call]] beside each {person}.",
+    "To change what happens next time, open [[How new {people} are called]].",
+    "Open [[{People} who come after hours]] and pick one, such as [[Call when you open]] or [[Hold them for me]].",
     "Press [[Save]]."
   ],
   "notes": [
-    "If you release a lead while you are closed, the call goes out when you next open.",
-    "A lead you do not call stays in Leads.",
+    "If you release {a person} while you are closed, the call goes out when you next open.",
+    "Anybody you do not call stays on the list.",
     "Your hours are in the same place, under [[When to call]]. Calls go out only between 9 am and 9 pm, whatever you set.",
     "Only an owner can do this."
   ],

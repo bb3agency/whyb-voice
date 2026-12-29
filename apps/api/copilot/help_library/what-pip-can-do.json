@@ -16,11 +16,11 @@
   ],
   "answer": "Pip answers questions about your account and does jobs when you ask. It can do only what your own role allows.",
   "steps": [
-    "It finds things: leads, calls, what callers said, campaigns, credit and what needs attention.",
+    "It finds things: {people}, calls, what callers said, campaigns, credit and what needs attention.",
     "It counts and compares your numbers, by hour, day, campaign or agent, and shows a chart.",
     "It explains why something is not working, and opens the right screen for you.",
     "It writes and changes: agents, scripts, campaigns, Follow-ups and what your agents know.",
-    "It does jobs on your leads: change a stage, give a lead to a teammate, book a call-back.",
+    "It does jobs on your {people}: change a stage, give {a person} to a teammate, book a call-back.",
     "It reads files you attach: pictures, PDFs, text, CSV, Word, Excel and PowerPoint.",
     "It cannot pay or add credit for you."
   ],

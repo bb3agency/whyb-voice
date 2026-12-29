@@ -229,8 +229,8 @@ export function DashboardScreen({ slug }: { slug: string }) {
               label: "Average completed call length, last 7 days (seconds)",
               value: dashboard.data.avg_duration_s_7d == null ? "not measurable yet" : String(dashboard.data.avg_duration_s_7d),
             },
-            { key: "leads_new_7d", label: "New leads in the last 7 days", value: String(dashboard.data.leads_new_7d) },
-            { key: "leads_new_prev_7d", label: "New leads in the 7 days before that", value: String(dashboard.data.leads_new_prev_7d) },
+            { key: "leads_new_7d", label: "People who showed interest in the last 7 days", value: String(dashboard.data.leads_new_7d) },
+            { key: "leads_new_prev_7d", label: "People who showed interest in the 7 days before that", value: String(dashboard.data.leads_new_prev_7d) },
             { key: "hot_leads_open", label: "People at Goal reached, waiting for a follow-up", value: String(dashboard.data.hot_leads_open) },
             {
               key: "after_hours_captured_7d",

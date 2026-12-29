@@ -29,7 +29,7 @@ import { Section } from "@/components/console/section";
 import { canDialOut } from "@/lib/agentState";
 import { useLeadCallPermission } from "@/lib/api/callConsent";
 import { useAgents } from "@/lib/api/agents";
-import { useLeadNouns } from "@/lib/businessCapabilities";
+import { useOwnWords } from "@/lib/api/ownWords";
 import { useMe, useWriteAccess } from "@/lib/api/hooks";
 import { useEditLead, useLead, useLeadTimeline, useMembers } from "@/lib/api/leads";
 import { useStageLabels } from "@/lib/api/leadStages";
@@ -113,7 +113,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
   const renaming = useActionFeedback(rename, { errorDisplay: "inline" });
   const me = useMe(session);
   const agents = useAgents(session);
-  const nouns = useLeadNouns();
+  const own = useOwnWords();
   const wayBack = useWayBack();
   const dialer = agents.data?.find(canDialOut);
   const followUp = useFollowUpActions(session, {
@@ -126,7 +126,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
           : undefined,
   });
   const stopAnswering = useStopAnswering(session, { phone: lead.data?.phone_e164 });
-  const mayAssign = useWriteAccess(session, "leads:write", "change who owns a lead");
+  const mayAssign = useWriteAccess(session, "leads:write", "change who looks after a person");
 
   // The history, flattened across the loaded pages. Deduped by id: newest-first plus
   // offset paging means an event landing mid-read shifts rows across a page boundary,
@@ -161,7 +161,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
    */
   useCopilotSurface({
     route: "/c/{slug}/leads/{leadId}",
-    title: nouns.Lead,
+    title: own.Person,
     realm: "client",
     saves: "immediate",
     fields: [
@@ -180,17 +180,17 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
         key: "state",
         label: "What is on screen",
         value: lead.data
-          ? "the lead below has loaded"
+          ? "the person below has loaded"
           : lead.error
-            ? "the lead failed to load"
+            ? "the person failed to load"
             : "still loading",
       },
       { key: "lead_id", label: "Lead id", value: leadId },
       ...(lead.data
         ? [
           { key: "status", label: "Stage", value: lead.data.status },
-          { key: "source", label: "Where the lead came from", value: lead.data.source },
-          { key: "call_count", label: "Calls with this lead", value: String(lead.data.call_count) },
+          { key: "source", label: "Where they came from", value: lead.data.source },
+          { key: "call_count", label: "Calls with them", value: String(lead.data.call_count) },
           {
             key: "is_repeat_caller",
             label: "Has this person called before?",
@@ -205,7 +205,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
           },
           {
             key: "assigned",
-            label: "Does this lead have an owner?",
+            label: "Does somebody look after them?",
             value: lead.data.assigned_to == null ? "no" : "yes, one team member",
           },
           {
@@ -277,8 +277,8 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
   return (
     <PageStack>
       <PageTop
-        back={wayBack ?? { href: href(`/c/${slug}/leads`), label: `All ${nouns.leads}` }}
-        title={person ? leadTitle(person) : nouns.Lead}
+        back={wayBack ?? { href: href(`/c/${slug}/leads`), label: `All ${own.people}` }}
+        title={person ? leadTitle(person) : own.Person}
         titleControl={
           person ? (
             <InlineEdit
@@ -332,7 +332,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
                 <CopyButton value={person.phone_e164} label="Copy phone number" />
                 <RingButton phone={person.phone_e164} />
               </span>
-              <span role="list" aria-label="About this lead" className="flex flex-wrap gap-1.5">
+              <span role="list" aria-label={`About this ${own.person}`} className="flex flex-wrap gap-1.5">
                 {[
                   sourceLabel(person.source),
                   calledTimes(person.call_count) ??
@@ -392,7 +392,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
       <Panel className="space-y-3 empty:hidden">
         {lead.error ? (
           <ProblemNotice
-            what={person ? undefined : `This ${nouns.lead} did not load.`}
+            what={person ? undefined : `This ${own.person} did not load.`}
             error={lead.error}
             onRetry={() => {
               void lead.refetch();
@@ -413,14 +413,14 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
           // having none.
           <NoticeBox
             tone="neutral"
-            title="This lead did not load"
+            title={`This ${own.person} did not load`}
             action={
               <span className="flex flex-wrap gap-2">
                 <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => void lead.refetch()}>
                   Try again
                 </button>
                 <Link href={href(`/c/${slug}/leads`)} className={SECONDARY_BUTTON_SM}>
-                  Back to leads
+                  Back to {own.people}
                 </Link>
               </span>
             }
@@ -429,7 +429,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
       </Panel>
 
       {person ? (
-        <section aria-label={nouns.Lead}>
+        <section aria-label={own.Person}>
           <PageColumns
             sideFirst
             side={

@@ -25,7 +25,7 @@
   ],
   "notes": [
     "To go back to your usual hours, press [[Use business hours]], then [[Save]].",
-    "Your usual hours are in [[Leads]], then [[Sources and hours]], under [[How new leads are called]].",
+    "Your usual hours are in [[{People}]], then [[Sources and hours]], under [[How new {people} are called]].",
     "Holidays are set there too, in [[Holidays (no calls)]]. No campaign calls anybody on a holiday."
   ],
   "screen": "/c/{slug}/campaigns",

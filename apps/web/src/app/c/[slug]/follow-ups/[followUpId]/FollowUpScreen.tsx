@@ -34,26 +34,28 @@ import { ResultsTab } from "./ResultsTab";
 import { RunsTab } from "./RunsTab";
 import { StepsTab, focusStep } from "./StepsTab";
 import { wordsFor } from "@/lib/plainWords";
+import { useOwnWords } from "@/lib/api/ownWords";
 
-const TABS = [
+const tabs = (people: string) => [
   { value: "steps", label: "Steps" },
-  { value: "runs", label: "Leads" },
+  { value: "runs", label: people },
   { value: "results", label: "Results" },
 ];
 
 /**
  * ONE FOLLOW-UP (D-940).
  *
- * PRIMARY JOB: see what happens to a lead, step by step, and make a small change to it.
+ * PRIMARY JOB: see what happens to a person, step by step, and make a small change to it.
  *
  * - Small edits go to the draft (founder decision 4); "Publish" is the one large button
  *   and appears only when the draft differs from what runs. Its problems are buttons that
  *   open the step they are about.
  * - Anything bigger is "Ask Pip to change it", which prefills and never sends.
- * - Steps / Leads / Results are peer views of one Follow-up (D-655): each is complete
+ * - Steps / People / Results are peer views of one Follow-up (D-655): each is complete
  *   on its own and a reader picks one.
  */
 export function FollowUpScreen({ followUpId }: { followUpId: string }) {
+  const own = useOwnWords();
   const { session, href } = useClientRealm();
   const slug = session.orgSlug;
   const me = useMe(session);
@@ -89,7 +91,7 @@ export function FollowUpScreen({ followUpId }: { followUpId: string }) {
   if (refused) {
     return (
       <Panel>
-        <RestrictionNote reason="Only people who can see leads can see Follow-ups." />
+        <RestrictionNote reason="Follow-ups are for those who may see the people you call. Ask your owner." />
       </Panel>
     );
   }
@@ -159,7 +161,7 @@ export function FollowUpScreen({ followUpId }: { followUpId: string }) {
                   // Publish is the page's filled button while there is something to publish.
                   className={toPublish ? SECONDARY_BUTTON : PRIMARY_BUTTON}
                 >
-                  Start for leads
+                  Start for {own.people}
                 </Link>
               )}
             </>
@@ -182,7 +184,7 @@ export function FollowUpScreen({ followUpId }: { followUpId: string }) {
       <Panel>
         <Tabs
           label="This Follow-up"
-          items={TABS}
+          items={tabs(own.People)}
           value={tab}
           onValueChange={setTab}
           className="-mt-2"
@@ -284,12 +286,12 @@ function StatusActions({ followUp }: { followUp: FollowUpOut }) {
           }
         >
           <p>
-            <strong className="font-semibold text-ink">Every lead in it now stops.</strong>
+            <strong className="font-semibold text-ink">It stops for everyone in it now.</strong>
           </p>
           <p>
             {followUp.starter === "call_new_leads"
-              ? "New leads are still saved, but nobody calls them."
-              : "No new lead starts it."}
+              ? "Anybody new is still saved, but nobody calls them."
+              : "Nobody new starts it."}
           </p>
         </ConfirmDialog>
       )}

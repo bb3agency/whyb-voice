@@ -506,7 +506,7 @@ async def _summary_text(
 
     def figures(calls: int, answered: int, leads: int, spent: str | None) -> str:
         money = "" if spent is None else f", ₹{spent} spent"
-        return f"{calls} calls, {answered} answered, {leads} new leads{money}"
+        return f"{calls} calls, {answered} answered, {leads} showed interest{money}"
 
     head = (
         f"{_span(window.start, window.end)} (IST) by {bucket}, test calls left out: "
@@ -556,7 +556,7 @@ async def _groups_text(session: AsyncSession, *, days: int, by: CallGroupBy) -> 
     lines = [head]
     for group in result.groups:
         if by == "caller":
-            who = group.label or "No lead filed"
+            who = group.label or "Nobody saved"
             if group.number_tail:
                 who += f" (number ending {group.number_tail})"
         elif by == "outcome":
@@ -787,7 +787,7 @@ async def _leads_search(
                 "leads",
                 next_step=(
                     "A lead is created automatically when a caller reaches an agent, and "
-                    "one can be added by hand on the Leads screen."
+                    "one can be added by hand on the People screen."
                 ),
             )
         )
@@ -1190,7 +1190,7 @@ _NOTHING_PUBLISHED = (
 _NO_LEADS_MATCHED = (
     "No lead's captured answers match that. Say so rather than guessing, and note that "
     "this search covers what callers asked for — not names, phone numbers or dates, which "
-    "are found with leads_search and the filters on the Leads screen."
+    "are found with leads_search and the filters on the People screen."
 )
 
 #: Prepended when the port answered from a LOWER tier than the router asked for.

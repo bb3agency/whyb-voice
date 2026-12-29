@@ -8,7 +8,7 @@ import { SwipeActions } from "@/components/arc/swipe-actions";
 import { PERSON_NAME, PersonList, PersonRow } from "@/components/console/personRow";
 import { ResultChip } from "@/components/console/resultChip";
 import { istDateStamp } from "@/components/ui";
-import { useLeadNouns } from "@/lib/businessCapabilities";
+import { useOwnWords } from "@/lib/api/ownWords";
 import { useStageLabel } from "@/lib/api/leadStages";
 import type { Lead } from "@/lib/api/leads";
 import { stageResult } from "@/lib/resultTone";
@@ -41,7 +41,7 @@ export function LeadsPhoneList({
   detailed: boolean;
 }) {
   const { hrefFor, readAhead, actions, marking, targetOf, ticked, toggleRow, stageChip, lastLine, failure } = kit;
-  const nouns = useLeadNouns();
+  const own = useOwnWords();
   const captured = useMemo(
     () => (detailed ? kit.columns.filter((column) => column.kind !== "fixed") : []),
     [detailed, kit.columns],
@@ -52,7 +52,7 @@ export function LeadsPhoneList({
   );
   const today = istDateStamp();
   return (
-    <PersonList label={nouns.Leads} hint={say("Swipe right to call, left for more.")}>
+    <PersonList label={own.People} hint={say("Swipe right to call, left for more.")}>
       {items.map((lead) => {
         const [saving, refused, error] = editOf(kit.edits, lead.id);
         return (

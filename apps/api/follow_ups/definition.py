@@ -471,7 +471,7 @@ def shape_problems(trigger: AnyTrigger, steps: list[AnyStep], settings: Settings
                     Problem(
                         step.id,
                         "wait_unclear",
-                        "Say how long to wait, or which date on the lead to wait for.",
+                        "Say how long to wait, or which of their dates to wait for.",
                     )
                 )
             if step.until_field is None and step.at is not None:
@@ -482,14 +482,14 @@ def shape_problems(trigger: AnyTrigger, steps: list[AnyStep], settings: Settings
             for value in step.values:
                 if value.source == "lead_field" and value.key is None:
                     problems.append(
-                        Problem(step.id, "value_unclear", "Choose which lead detail fills a blank.")
+                        Problem(step.id, "value_unclear", "Choose which detail fills a blank.")
                     )
                 if value.source == "text" and not (value.text or "").strip():
                     problems.append(
                         Problem(step.id, "value_unclear", "Write the text for a blank.")
                     )
         if isinstance(step, DecideStep) and not step.on:
-            problems.append(Problem(step.id, "decide_empty", "Say which call outcomes lead where."))
+            problems.append(Problem(step.id, "decide_empty", "Say where each call result goes."))
     # Asked only of steps that read as a path, and not twice of a wait already too long.
     unread = {"step_missing", "step_goes_back", "step_id_repeated", "too_many_days"}
     if not any(p.code in unread for p in problems):
@@ -511,7 +511,8 @@ def shape_problems(trigger: AnyTrigger, steps: list[AnyStep], settings: Settings
             Problem(
                 None,
                 "source_needs_new_lead",
-                "Only a follow-up that starts when a new lead arrives can check the lead source.",
+                "Only a follow-up that starts when somebody new arrives can check where they "
+                "came from.",
             )
         )
     return problems
@@ -577,15 +578,15 @@ def summary(step: AnyStep, names: Names) -> str:
             side = "before" if step.offset_days < 0 else "after"
             days = counted(abs(step.offset_days), "day")
             when = "" if step.offset_days == 0 else f"{days} {side} "
-            return f"Wait until {when}the lead's {step.until_field.replace('_', ' ')}"
+            return f"Wait until {when}their {step.until_field.replace('_', ' ')}"
         minutes = (step.minutes or 0) + (step.hours or 0) * 60 + (step.days or 0) * 1440
         return f"Wait {_span(minutes)}"
     if isinstance(step, WhatsAppStep):
         return f'Send the WhatsApp "{names.templates.get(step.template_id, "message")}"'
     if isinstance(step, AssignStep):
-        return f"Give the lead to {names.users.get(step.user_id, 'a teammate')}"
+        return f"Give them to {names.users.get(step.user_id, 'a teammate')}"
     if isinstance(step, SetStatusStep):
-        return f"Mark the lead {_STATUS_WORDS[step.status]}"
+        return f"Mark them {_STATUS_WORDS[step.status]}"
     if isinstance(step, TellTeamStep):
         return f"Tell the team: {step.why}"
     if isinstance(step, ActionStep):
@@ -601,7 +602,8 @@ def starts_when(trigger: AnyTrigger) -> str:
 
 def _event(trigger: AnyTrigger) -> str:
     if isinstance(trigger, NewLeadTrigger):
-        return "A new lead arrives" + ("" if trigger.source_ids is None else " from chosen sources")
+        chosen = "" if trigger.source_ids is None else " from chosen sources"
+        return f"Somebody new arrives{chosen}"
     if isinstance(trigger, CallEndedTrigger):
         which = {"inbound": "An incoming call", "outbound": "A call we made", "both": "A call"}
         call = which[trigger.calls]
@@ -619,10 +621,10 @@ def _event(trigger: AnyTrigger) -> str:
     if isinstance(trigger, LeadDateTrigger):
         field = trigger.field.replace("_", " ")
         if trigger.offset_days == 0:
-            return f"On the lead's {field}"
+            return f"On their {field}"
         side = "before" if trigger.offset_days < 0 else "after"
-        return f"{counted(abs(trigger.offset_days), 'day')} {side} the lead's {field}"
-    return "You start it for chosen leads"
+        return f"{counted(abs(trigger.offset_days), 'day')} {side} their {field}"
+    return "You start it for people you choose"
 
 
 def _narrowed(only_if: OnlyIf | None) -> str:
@@ -630,11 +632,11 @@ def _narrowed(only_if: OnlyIf | None) -> str:
         return ""
     held = []
     if only_if.lead_status is not None:
-        held.append("the lead is at a chosen stage")
+        held.append("they are at a chosen stage")
     if only_if.source_ids is not None:
-        held.append("the lead came from a chosen source")
+        held.append("they came from a chosen source")
     if only_if.field is not None:
-        held.append(f"the lead's {only_if.field.key.replace('_', ' ')} is {only_if.field.equals}")
+        held.append(f"their {only_if.field.key.replace('_', ' ')} is {only_if.field.equals}")
     return f", only when {' and '.join(held)}" if held else ""
 
 
@@ -646,11 +648,11 @@ def rules(settings: Settings) -> list[str]:
     if not settings.stop_on_reply:
         said.append("It goes on when they reply")
     if not settings.stop_on_won_lost:
-        said.append("It goes on when the lead is won or lost")
+        said.append("It goes on when they are marked won or lost")
     if settings.again == "never":
-        said.append("Each lead goes through it once")
+        said.append("Each person goes through it once")
     elif settings.again == "after_30_days":
-        said.append("The same lead can start again after 30 days")
+        said.append("The same person can start again after 30 days")
     if settings.max_days != usual.max_days:
         said.append(f"It ends after {_span(settings.max_days * 1440)} at the latest")
     if settings.starts_per_hour is not None:

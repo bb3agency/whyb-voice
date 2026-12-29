@@ -4,11 +4,11 @@ import {
   UNKNOWN_CAPABILITIES,
   accountCapabilities,
   allSupportAgents,
-  leadNouns,
-  leadWords,
 } from "@/lib/businessCapabilities";
-import { clientNavigation, inAccountWords } from "@/lib/clientNav";
+import { clientNavigation, inAccountWords, sidebarEntries } from "@/lib/clientNav";
 import { clientPageTitle } from "@/lib/clientPageTitle";
+import { ownWordsOf } from "@/lib/ownWords";
+import { placeOnScreen } from "@/lib/placeTabs";
 
 /** E2E audit OB-9: the Go live guide was headed "Dashboard". */
 describe("the client shell's page title", () => {
@@ -32,27 +32,36 @@ describe("the client shell's page title", () => {
 describe("an account whose agents all help customers", () => {
   const roster = (...purposes: ("sales" | "support")[]) => purposes.map((purpose) => ({ purpose }));
 
-  it("reads Callers only when every working agent is a support agent", () => {
+  it("is one only when every working agent is a support agent", () => {
     expect(allSupportAgents(roster("support", "support"))).toBe(true);
     expect(allSupportAgents(roster("support", "sales"))).toBe(false);
     expect(allSupportAgents([])).toBe(false);
     expect(allSupportAgents(undefined)).toBe(false);
   });
 
-  it("names the leads screens in the account's words and keeps their paths", () => {
-    const callers = leadNouns(true);
-    expect(clientPageTitle("acme", "/c/acme/leads", callers)).toBe("Callers");
-    expect(clientPageTitle("acme", "/c/acme/leads/lead-1", callers)).toBe("Callers");
-    expect(clientPageTitle("acme", "/c/acme/settings/lead-details", callers)).toBe("What is noted");
-    expect(clientPageTitle("acme", "/c/acme/leads", leadNouns(false))).toBe("Leads");
-    const items = inAccountWords(clientNavigation("acme"), "acme", callers).flatMap((group) => group.items);
-    expect(items.find((item) => item.href === "/c/acme/leads")?.label).toBe("Callers");
+  it("sells nothing on its calls, whatever the business sells elsewhere", () => {
+    const sells = { ...UNKNOWN_CAPABILITIES, sells: true };
+    expect(accountCapabilities(sells, true).sells).toBe(false);
+    expect(accountCapabilities(sells, false).sells).toBe(true);
+  });
+});
+
+describe("the menu and the page names in the business's own words (D-1334)", () => {
+  const clinic = ownWordsOf({ person: "patient", people: "patients" });
+
+  it("names the list and one record's page, and keeps their paths", () => {
+    expect(clientPageTitle("acme", "/c/acme/leads", clinic)).toBe("Patients");
+    expect(clientPageTitle("acme", "/c/acme/leads/lead-1", clinic)).toBe("Patients");
+    expect(clientPageTitle("acme", "/c/acme/settings/lead-details", clinic)).toBe("What is noted");
+    expect(clientPageTitle("acme", "/c/acme/leads", ownWordsOf())).toBe("People");
+    const groups = inAccountWords(clientNavigation("acme"), "acme", clinic);
+    expect(sidebarEntries(groups).find((entry) => entry.href === "/c/acme/leads")?.label).toBe("Patients");
+    const items = groups.flatMap((group) => group.items);
     expect(items.find((item) => item.href === "/c/acme/lead-sources")?.label).toBe("Sources and hours");
   });
 
-  it("drops the sales words even for a business judged to sell", () => {
-    const sells = { ...UNKNOWN_CAPABILITIES, sells: true };
-    expect(leadWords(accountCapabilities(sells, true)).leads).toBe("interested callers");
-    expect(leadWords(accountCapabilities(sells, false)).leads).toBe("leads");
+  it("heads the page with the word, over a first tab that says People", () => {
+    const place = placeOnScreen(inAccountWords(clientNavigation("acme"), "acme", clinic), "/c/acme/leads");
+    expect([place?.heading, place?.tabs?.[0]?.label]).toEqual(["Patients", "People"]);
   });
 });

@@ -29,12 +29,11 @@ import {
   formatIST,
   formatISTStamp,
 } from "@/components/ui";
-import { useAgents } from "@/lib/api/agents";
-import { useBusinessCopy } from "@/lib/api/businessCopy";
 import { ApiProblem } from "@/lib/api/client";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { addMobileNumberPath } from "@/lib/authn/mobileNumber";
-import { leadWords, useAccountCapabilities } from "@/lib/businessCapabilities";
+import { useOwnWords, useOwnWordsRead } from "@/lib/api/ownWords";
+import { leadWords } from "@/lib/ownWords";
 import { useClientRealm } from "@/lib/api/session";
 import { useTeamContacts } from "@/lib/api/teamAlerts";
 import { useEmailHealth } from "@/lib/api/emailHealth";
@@ -75,11 +74,9 @@ function needsANumber(error: unknown): boolean {
  */
 export function AlertsScreen() {
   const { session, href } = useClientRealm();
-  // "hot leads" only for a business that sells; otherwise its own words (G6).
-  const words = leadWords(useAccountCapabilities());
-  // What `words` is made of.
-  const copy = useBusinessCopy(session);
-  const roster = useAgents(session);
+  // "hot leads" only for a business that calls its people leads; otherwise its own words (G6).
+  const words = leadWords(useOwnWords());
+  const named = useOwnWordsRead(session);
   const settings = useAlertSettings();
   const [whoOpen, setWhoOpen, whoRow] = useOpenRow("who-hears");
   const heading = `Who hears about ${words.hotLeads}`;
@@ -181,7 +178,7 @@ export function AlertsScreen() {
 
       {/* The business's own word for a hot lead is in the heading, the table and the devices, so
           none of them is drawn with a general one that changes a moment later. */}
-      <AfterNotices ready={answered(health) && answered(copy) && answered(roster)} label="Loading your alerts">
+      <AfterNotices ready={answered(health) && answered(named)} label="Loading your alerts">
         <RestrictionNote
           reason={write.reason ?? (viewing ? "Each person sets their own alerts in their own sign-in." : null)}
         />

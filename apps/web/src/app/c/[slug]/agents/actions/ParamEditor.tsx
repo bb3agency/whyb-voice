@@ -25,7 +25,7 @@ const SOURCES: { value: DraftParam["source"]; label: string; hint: string }[] = 
   },
   {
     value: "lead_var",
-    label: "From the lead",
+    label: "From their details",
     hint: "From this call, or what was captured before.",
   },
   { value: "static", label: "A fixed value", hint: "The same value is sent every time." },
@@ -111,7 +111,7 @@ export function ParamEditor({
                       <select
                         className={FIELD}
                         value={p.lead_var}
-                        aria-label={`Value ${i + 1} lead detail`}
+                        aria-label={`Value ${i + 1} detail`}
                         onChange={(e) => patch(i, { lead_var: e.target.value })}
                       >
                         {leadVarOptions(fields, p.lead_var).map((v) => (

@@ -45,7 +45,7 @@ export function useIntegrationsCopilot({
 }) {
   useCopilotSurface({
     route: "/c/{slug}/integrations",
-    title: "Where your leads are sent",
+    title: "Where people and calls are sent",
     realm: "client",
     fields: [],
     facts: [

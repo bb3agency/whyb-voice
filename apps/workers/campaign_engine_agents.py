@@ -68,7 +68,7 @@ TEST_HOLDER_IDLE: Final = timedelta(hours=1)
 CAMPAIGN_VERSION_PREFIX: Final = "Campaign: "
 #: Versions the platform writes over whatever script is live, which say nothing about whose
 #: script it is: the woven notices (D-971) and a change to what the agent collects.
-_AUTOMATIC_NOTES: Final = (WEAVE_NOTE, "Lead details changed: what the agent collects was updated")
+_AUTOMATIC_NOTES: Final = (WEAVE_NOTE, "What is noted changed: what the agent collects was updated")
 
 #: Accounts that have ever had an engine agent routed, read untenanted (`campaigns` is
 #: invisible here). Not only those with a campaign route: a campaign that held its agent and

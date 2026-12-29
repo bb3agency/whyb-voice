@@ -24,7 +24,7 @@ export function EveryCallChoice({
         onChange={(next) => onChange(next === "every")}
         columns="sm:grid-cols-2"
         options={[
-          { value: "every", label: "Every call and lead", hint: "Any campaign or line can still stop its own." },
+          { value: "every", label: "Every call and person", hint: "Any campaign or line can still stop its own." },
           { value: "chosen", label: "Only what I choose", hint: "Switch it on from a campaign's or line's page." },
         ]}
       />

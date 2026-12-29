@@ -517,8 +517,8 @@ describe("a person added by hand", () => {
         "POST /v1/leads/customer-list": { added: 1, named: 1, already: 0, unreadable: 0 },
       }),
     );
-    fireEvent.click(await pageMenuItem("Bring in your customers"));
-    const sheet = await screen.findByRole("dialog", { name: "Bring in your customers" });
+    fireEvent.click(await pageMenuItem("Bring in your leads"));
+    const sheet = await screen.findByRole("dialog", { name: "Bring in your leads" });
     expect(await within(sheet).findByText("Only names and numbers are kept.")).toBeTruthy();
     fireEvent.click(within(sheet).getByRole("button", { name: /Paste/ }));
     fireEvent.change(within(sheet).getByRole("textbox", { name: /Paste/ }), {
@@ -527,9 +527,9 @@ describe("a person added by hand", () => {
     fireEvent.click(within(sheet).getByRole("button", { name: "Add these rows" }));
     // What each column is, then the rows are in the list.
     fireEvent.click(await within(sheet).findByRole("button", { name: "Add 2 rows" }));
-    const go = await within(sheet).findByRole("button", { name: "Bring in 2 customers" });
+    const go = await within(sheet).findByRole("button", { name: "Bring in 2 leads" });
     fireEvent.click(go);
-    expect(await within(sheet).findByText("1 customer brought in. 1 on file got a name.")).toBeTruthy();
+    expect(await within(sheet).findByText("1 lead brought in. 1 on file got a name.")).toBeTruthy();
     const sent = calls.find((call) => call.method === "POST" && call.path === "/v1/leads/customer-list");
     expect(JSON.parse(sent!.body!)).toEqual({
       customers: [

@@ -25,7 +25,7 @@ export const QUALITY_COPY = {
 
   testedTitle: "What we tested",
   trickyTip:
-    "Callers trying to skip the recording notice, get another customer's details, ignore an opt-out, or plant false leads.",
+    "Callers trying to skip the recording notice, get another customer's details, ignore an opt-out, or give false details.",
   colTests: "What it tests",
   colCount: "Tests",
   colMeaning: "What a pass means",

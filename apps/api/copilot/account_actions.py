@@ -863,8 +863,8 @@ async def _execute_member_remove(
             f"{done.takes_calls_as}. An owner takes it off on Business details."
         )
     if done.leads_still_assigned:
-        named = counted(done.leads_still_assigned, "lead still names", "leads still name")
-        detail += f" {named} them. Give them to someone else on Leads."
+        named = counted(done.leads_still_assigned, "person is still with", "people are still with")
+        detail += f" {named} them. Give them to someone else on the list."
     return Executed(
         applied=True,
         detail=detail,
@@ -1143,10 +1143,10 @@ async def _plan_source_create(
     parsed = parse_args(_SourceCreateArgs, args)
     return Plan(
         object_id="",
-        title="Add a lead source",
+        title="Add a source",
         summary=(
-            f"Make an address your {parsed.source.replace('_', ' ')} can send new leads to; "
-            "the agent in Call new leads calls them. Its secret is shown once, on the "
+            f"Make an address your {parsed.source.replace('_', ' ')} can send new people to; "
+            "the agent your Follow-up names calls them. Its secret is shown once, on the "
             "confirmation."
         ),
         current=None,
@@ -1178,13 +1178,13 @@ async def _execute_source_create(
         f"Added. Paste this address into {parsed.source}: {push_path}. Copy it now; it is "
         "not shown again."
         if push_path
-        else f"Added. Send leads to {_ingest_path(webhook_id, parsed.source)} with the header "
+        else f"Added. Send people to {_ingest_path(webhook_id, parsed.source)} with the header "
         f"{SECRET_HEADER}: {minted}. Copy it now; it is not shown again."
     )
     return Executed(
         applied=True,
         detail=detail,
-        recorded="Added a lead source; its secret was shown once.",
+        recorded="Added a source; its secret was shown once.",
         audit_summary={"source": parsed.source},
         object_id=str(webhook_id),
     )
@@ -1202,7 +1202,7 @@ LEAD_SOURCE_CREATE: Final = ActionTool(
         "lead_source_create",
         "Propose a new lead source address (portals and LeadSquared get one with the secret "
         "in it). Meta Lead Ads is set up on the Sources and hours screen. Who calls its leads "
-        "is the agent in the 'Call new leads' Follow-up." + PROPOSES_ONLY,
+        "is the agent in the Follow-up that calls new people." + PROPOSES_ONLY,
         {"source": {"type": "string", "enum": _SOURCE_KINDS}},
     ),
     plan=_plan_source_create,
@@ -1218,7 +1218,7 @@ async def _source_row(session: AsyncSession, source_id: UUID) -> tuple[str, bool
         )
     ).first()
     if row is None:
-        raise ProblemError.not_found("Lead source")
+        raise ProblemError.not_found("Source")
     return str(row[0]), bool(row[1])
 
 
@@ -1268,7 +1268,7 @@ async def _source_mapping(session: AsyncSession, source_id: UUID, *, lock: bool 
         )
     ).first()
     if row is None:
-        raise ProblemError.not_found("Lead source")
+        raise ProblemError.not_found("Source")
     return str(row[0]), readable_mapping(row[1])
 
 
@@ -1290,10 +1290,10 @@ async def _plan_source_mapping(
         raise WriteRefusedError("that lead source already reads those fields")
     return Plan(
         object_id=str(parsed.lead_source_id),
-        title="Change the fields a lead source reads",
+        title="Change the fields a source reads",
         summary=(
-            f"Leads from {source.replace('_', ' ')} are read with these fields from now on. "
-            "Leads already received keep what they were saved with."
+            f"People from {source.replace('_', ' ')} are read with these fields from now on. "
+            "Those already received keep what they were saved with."
         ),
         current=_mapping_words(current),
         proposed=_mapping_words(proposed),
@@ -1316,7 +1316,7 @@ async def _execute_source_mapping(
     )
     return Executed(
         applied=before != after,
-        detail="Saved. New leads from it are read with these fields.",
+        detail="Saved. New people from it are read with these fields.",
         # Our field keys only, as the route records them.
         audit_summary={"fields": sorted(after), "was": sorted(before)},
     )
@@ -1340,13 +1340,13 @@ async def _invert_source_mapping(
     try:
         _source, live = await _source_mapping(session, source_id, lock=True)
     except ProblemError as exc:
-        raise UndoRefusedError("that lead source no longer exists") from exc
+        raise UndoRefusedError("that source no longer exists") from exc
     if live != record.result_state.get("mapping"):
         raise UndoRefusedError("that lead source's fields were changed since, so they were kept")
     await set_source_mapping(
         session, webhook_id=source_id, mapping=dict(record.prior_state.get("mapping") or {})
     )
-    return "The lead source reads its previous fields again."
+    return "The source reads its previous fields again."
 
 
 LEAD_SOURCE_MAPPING: Final = ActionTool(
@@ -1401,17 +1401,17 @@ async def _plan_source_switch(
         raise WriteRefusedError(f"that lead source is already {'on' if active else 'paused'}")
     return Plan(
         object_id=str(parsed.lead_source_id),
-        title="Resume a lead source" if parsed.on else "Pause a lead source",
+        title="Resume a source" if parsed.on else "Pause a source",
         summary=(
-            f"Leads from {source.replace('_', ' ')} are accepted again, with the same secret."
+            f"People from {source.replace('_', ' ')} are accepted again, with the same secret."
             if parsed.on
-            else f"Leads sent from {source.replace('_', ' ')} are refused until it is resumed."
+            else f"People sent from {source.replace('_', ' ')} are refused until it is resumed."
         ),
         current="on" if active else "paused",
         proposed="on" if parsed.on else "paused",
         cost=None,
         reversal=(
-            "Pause it again at any time. Leads that arrive meanwhile may already have been rung."
+            "Pause it again at any time. People who arrive meanwhile may already have been rung."
             if parsed.on
             else "Resume it at any time."
         ),
@@ -1480,7 +1480,7 @@ async def _plan_source_rotate(
         )
     return Plan(
         object_id=str(parsed.lead_source_id),
-        title="Issue a new secret for a lead source",
+        title="Issue a new secret for a source",
         summary=(
             "A new secret is shown once on the confirmation. "
             + (
@@ -1524,7 +1524,7 @@ async def _execute_source_rotate(
             else f"New secret for the {SECRET_HEADER} header: {rotation.secret}. Copy it now; "
             "it is not shown again."
         ),
-        recorded="Issued a new lead source secret; it was shown once.",
+        recorded="Issued a new source secret; it was shown once.",
         audit_summary={"grace_minutes": grace},
     )
 
@@ -1714,7 +1714,7 @@ async def _plan_held(session: AsyncSession, actor: ToolActor, args: Mapping[str,
         raise WriteRefusedError(
             "that lead is waiting for more than one agent; take the `[hold_id …]` of the "
             "one the person means from `integrations_status` and call again",
-            plain="That lead is waiting in more than one place. Say which agent should call.",
+            plain="They are waiting in more than one place. Say which agent should call.",
         )
     if not rows:
         settled = (
@@ -1727,25 +1727,25 @@ async def _plan_held(session: AsyncSession, actor: ToolActor, args: Mapping[str,
             raise WriteRefusedError(
                 f"that held lead was already settled ({settled}); it is no longer waiting, "
                 "so tell the person and do not propose it again",
-                plain="That lead was already decided and is no longer waiting.",
+                plain="That was already decided and they are no longer waiting.",
             )
-        raise ProblemError.not_found("Held lead")
+        raise ProblemError.not_found("Person")
     hold_id, agent = rows[0][0], strip_invisible(str(rows[0][1] or "its agent"))
     call = parsed.decision == "call"
     return Plan(
         object_id=str(hold_id),
-        title="Call a held lead" if call else "Do not call a held lead",
+        title="Call somebody who is waiting" if call else "Do not call somebody who is waiting",
         summary=(
-            f"“{agent}” calls this lead as soon as your hours and 9 AM-9 PM allow."
+            f"“{agent}” calls them as soon as your hours and 9 AM-9 PM allow."
             if call
-            else "This lead leaves the waiting list and is not called; the lead is kept."
+            else "They leave the waiting list and are not called; they stay on your list."
         ),
         current=f"{on_card(rows[0][2], str(rows[0][3]))}, waiting",
         proposed="to be called" if call else "not called",
         cost="Calls are billed per minute at your plan's rate." if call else None,
         reversal="A call cannot be taken back once it has started ringing."
         if call
-        else "Call it from its lead page later if you change your mind.",
+        else "Call them from their page later if you change your mind.",
         args={"hold_id": str(hold_id), "decision": parsed.decision},
     )
 
@@ -1861,7 +1861,7 @@ async def _plan_endpoint_create(
         object_id="",
         title="Send events to your system",
         summary=(
-            f"Send {_what_it_carries(parsed)} to {_host(url)}. Lead details leave WHYB Voice "
+            f"Send {_what_it_carries(parsed)} to {_host(url)}. Their details leave WHYB Voice "
             "for that address. Its signing secret is shown once, on the confirmation."
         ),
         current=None,

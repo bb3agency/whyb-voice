@@ -2,7 +2,7 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { recordTabTitle } from "@/app/c/[slug]/ClientPageTop";
-import { leadNouns } from "@/lib/businessCapabilities";
+import { ownWordsOf } from "@/lib/ownWords";
 import { useTabTitle } from "@/lib/tabTitle";
 
 /** The browser tab says which screen it holds, so two tabs and the history can be told apart. */
@@ -33,10 +33,10 @@ describe("the browser tab's name", () => {
   });
 
   it("tells one record from its list, and never by a person's name", () => {
-    const nouns = leadNouns(false);
-    expect(recordTabTitle(["calls", "0190"], nouns)).toBe("One call");
-    expect(recordTabTitle(["leads", "0190"], nouns)).toBe("One lead");
-    expect(recordTabTitle(["calls"], nouns)).toBeNull();
-    expect(recordTabTitle(["agents", "new"], nouns)).toBeNull();
+    const own = ownWordsOf({ person: "patient", people: "patients" });
+    expect(recordTabTitle(["calls", "0190"], own)).toBe("One call");
+    expect(recordTabTitle(["leads", "0190"], own)).toBe("One patient");
+    expect(recordTabTitle(["calls"], own)).toBeNull();
+    expect(recordTabTitle(["agents", "new"], own)).toBeNull();
   });
 });

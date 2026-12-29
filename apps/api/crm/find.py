@@ -28,7 +28,7 @@ to stop.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any, Final, cast
 from uuid import UUID
@@ -37,7 +37,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.extraction import OutcomeTag, ascii_digits
 
-from apps.api.copilot.screens import CLIENT_SCREENS, Screen, spoken
+from apps.api.copilot.screens import CLIENT_SCREENS, PEOPLE, Screen, spoken
 from apps.api.core.rbac import ROLE_PERMISSIONS
 from apps.api.crm.note_language import shown_note
 from apps.api.crm.outcomes import normalise as normalise_outcome
@@ -256,17 +256,19 @@ def _named(called: str, words: str) -> bool:
     return words in heard or all(any(p.startswith(w) for p in parts) for w in words.split())
 
 
-def find_screens(term: str, *, role: str | None, limit: int) -> list[Screen]:
-    """The console screens this role may open whose name or a client word for it matches."""
+def find_screens(term: str, *, role: str | None, limit: int, people: str = PEOPLE) -> list[Screen]:
+    """The console screens this role may open whose name or a client word for it matches.
+    `people` is what the account's menu calls the list of its people."""
     words = spoken(term)
     if not words:
         return []
     held = ROLE_PERMISSIONS.get(role or "", frozenset())
     open_to_role = [s for s in CLIENT_SCREENS if s.permission is None or s.permission in held]
-    named = [s for s in open_to_role if _named(s.name, words)]
+    shown = [replace(s, name=people) if s.name == PEOPLE else s for s in open_to_role]
+    named = [s for s in shown if _named(s.name, words)]
     aliased = [
         s
-        for s in open_to_role
+        for s in shown
         if s not in named and any(_named(one, words) for one in (*s.aliases, *s.formerly))
     ]
     return [*named, *aliased][:limit]

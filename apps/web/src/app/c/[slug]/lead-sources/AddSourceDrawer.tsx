@@ -21,6 +21,7 @@ import { useClientRealm } from "@/lib/api/session";
 import type { useCreateLeadSource } from "@/lib/api/leadSources";
 
 import { ChoiceCards } from "@/components/console/choiceCards";
+import { useOwnWords } from "@/lib/api/ownWords";
 import { IssuedSecretNotice, SecretNeverSeen, useIssuedClose, type IssuedSecret } from "./IssuedSecretNotice";
 import {
   META_SOURCE,
@@ -77,6 +78,7 @@ export function AddSourceDrawer({
   /** Opens the new Meta source's set-up: its address is only the first of the things to paste. */
   onFinishMeta: (sourceId: string) => void;
 }) {
+  const own = useOwnWords();
   const formId = useId();
   const { session, href } = useClientRealm();
   const [kind, setKind] = useState<Kind>("webhook");
@@ -154,7 +156,7 @@ export function AddSourceDrawer({
       onClose={issuedClose.close}
       // The secret is in the answer and is shown once, so this waits for it.
       busy={create.isPending}
-      title={issued ? "Lead source added" : "Add a lead source"}
+      title={issued ? "Source added" : "Add a source"}
       footer={
         issued ? (
           issuedClose.footer
@@ -181,7 +183,7 @@ export function AddSourceDrawer({
               // A refusal for who they are is not cured by pressing again.
               disabled={!canWrite || (create.error instanceof ApiProblem && create.error.status === 403)}
             >
-              Add lead source
+              Save source
             </ActionButton>
           </>
         )
@@ -193,7 +195,7 @@ export function AddSourceDrawer({
         <form id={formId} noValidate onSubmit={valid.onSubmit(submit)}>
           <fieldset disabled={!canWrite} className="m-0 space-y-5 border-0 p-0">
             <ChoiceCards
-              legend="Where leads come from"
+              legend={`Where ${own.people} come from`}
               legendClassName={FIELD_LABEL}
               name={`${formId}-kind`}
               value={kind}
@@ -234,7 +236,7 @@ export function AddSourceDrawer({
                 <span className="mt-1 flex items-center gap-2">
                   {sourceLogo(webhookKind) ? <ServiceLogo service={sourceLogo(webhookKind)} className="h-5 w-5" /> : null}
                   <select
-                    aria-label="Lead source kind"
+                    aria-label="Kind of source"
                     value={webhookKind}
                     onChange={(e) => setWebhookKind(e.target.value as WebhookKind)}
                     className={`${FIELD} mt-0 block`}
@@ -287,7 +289,7 @@ export function AddSourceDrawer({
                   spellCheck={false}
                   className={`${FIELD} block font-mono`}
                 />
-                <span className={FIELD_HINT}>Without it, leads are saved but never called.</span>
+                <span className={FIELD_HINT}>Without it, people are saved but never called.</span>
               </label>
             )}
 
@@ -297,17 +299,17 @@ export function AddSourceDrawer({
               <p>
                 Your{" "}
                 <Link href={href(`/c/${session.orgSlug}/follow-ups`)} className="font-emphasis text-brand-strong hover:underline">
-                  Call new leads
+                  Call new {own.people}
                 </Link>{" "}
                 Follow-up calls them.
               </p>
               {isPush ? (
                 <>
                   <p>Enquiries sent to you are called within seven days.</p>
-                  <p>Bought leads are saved, not called.</p>
+                  <p>People from a bought list are saved, not called.</p>
                 </>
               ) : (
-                <p>Leads who don&apos;t agree to calls are never called.</p>
+                <p>People who don&apos;t agree to calls are never called.</p>
               )}
             </div>
             {isPush ? null : (

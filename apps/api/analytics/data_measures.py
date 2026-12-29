@@ -57,25 +57,26 @@ MEASURE_DEFS: Final[Mapping[Measure, MeasureDef]] = {
         "seconds, over calls that were completed",
     ),
     "leads": MeasureDef(
-        "Leads",
+        "Showed interest",
         "count",
         ("leads",),
         "leads:read",
-        "people who became a lead in these days (interested, goal reached or won), each once",
+        "people who first showed interest in these days (interested, goal reached or won), "
+        "each once",
     ),
     "reached_goal": MeasureDef(
-        "Leads that reached a goal",
+        "People who reached a goal",
         "count",
         ("leads",),
         "leads:read",
-        "of the people who became a lead in these days, those now at goal reached or won",
+        "of the people who first showed interest in these days, those now at goal reached or won",
     ),
     "conversion_rate": MeasureDef(
         "Interested rate",
         "percent",
         ("calls",),
         "calls:read",
-        "of the people who answered, those who are a lead by the end of these days",
+        "of the people who answered, those who showed interest by the end of these days",
     ),
     "goal_calls": MeasureDef(
         "Calls that reached a goal",
@@ -145,7 +146,11 @@ MEASURE_DEFS: Final[Mapping[Measure, MeasureDef]] = {
         "credit spent divided by answered calls",
     ),
     "cost_per_lead": MeasureDef(
-        "Cost per lead", "inr", ("spend", "leads"), "billing:read", "credit spent divided by leads"
+        "Cost per person who showed interest",
+        "inr",
+        ("spend", "leads"),
+        "billing:read",
+        "credit spent divided by people who showed interest",
     ),
     "cost_per_goal": MeasureDef(
         "Cost per goal",
@@ -167,7 +172,7 @@ DIMENSION_LABELS: Final[Mapping[Dimension, str]] = {
     "agent": "Agent",
     "direction": "Direction",
     "outcome": "How the call ended",
-    "stage": "Lead stage now",
+    "stage": "Stage now",
     "list": "List",
     "language": "Language",
     "mood": "Mood",

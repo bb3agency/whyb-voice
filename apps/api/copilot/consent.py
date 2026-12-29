@@ -67,7 +67,7 @@ DISCLOSURE: Final = LegalDocumentSpec(
 DISCLOSURE_TEXT: Final = (
     f"When {ASSISTANT_NAME} is on, what anyone on your team types to {ASSISTANT_NAME}, the "
     f"files they attach, and what {ASSISTANT_NAME} reads for them in this account, "
-    "including leads' phone numbers, contact details and call transcripts, are sent to "
+    "including people's phone numbers, contact details and call transcripts, are sent to "
     f"the AI models that answer {ASSISTANT_NAME}, without masking personal details."
     "\n\n"
     f"By turning {ASSISTANT_NAME} on for everyone on this account, you confirm that your "

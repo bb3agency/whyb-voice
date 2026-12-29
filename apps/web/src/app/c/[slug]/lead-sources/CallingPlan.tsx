@@ -28,6 +28,7 @@ import { clockRange, clockWords } from "@/lib/clock";
 import { fieldsOntoLatest, rowsOntoLatest } from "@/lib/ontoLatest";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { withSaved } from "@/lib/withSaved";
+import { useOwnWords } from "@/lib/api/ownWords";
 
 import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
 
@@ -62,7 +63,7 @@ function holidayLabel(day: string): string {
 
 const AFTER_HOURS: { value: AfterHours; label: string; hint: string }[] = [
   { value: "next_open", label: "Call when you open", hint: "The first minute of your next calling hours." },
-  { value: "open_plus_3h", label: "Call 3 hours after you open", hint: "Mornings stay free for new leads." },
+  { value: "open_plus_3h", label: "Call 3 hours after you open", hint: "Mornings stay free for new people." },
   { value: "next_day", label: "Call the next day", hint: "At opening on your next calling day." },
   { value: "hold", label: "Hold them for me", hint: "They wait for you to choose." },
 ];
@@ -183,7 +184,8 @@ function Group({
   );
 }
 
-const ROW = { id: CALLING_PLAN_ID, title: "How new leads are called", tone: "test", icon: PhoneOutgoing } as const;
+const ROW = { id: CALLING_PLAN_ID, tone: "test", icon: PhoneOutgoing } as const;
+const rowTitle = (people: string) => `How new ${people} are called`;
 
 /**
  * The account's calling hours, for the whole business (founder decision 10, D-716). New
@@ -219,6 +221,7 @@ export function CallingPlan({
    *  Rejects when it cannot be read. */
   onReload: () => Promise<LeadCalling>;
 }) {
+  const own = useOwnWords();
   const { session, href } = useClientRealm();
   const [draft, setDraft] = useState<Plan | null>(null);
   // The saved plan the draft began from. A save names its digest, so it moves only when the draft
@@ -250,14 +253,14 @@ export function CallingPlan({
 
   if (plan.isLoading || (!draft && !plan.error)) {
     return (
-      <FoldSection {...ROW}>
+      <FoldSection {...ROW} title={rowTitle(own.people)}>
         <Skeleton rows={8} />
       </FoldSection>
     );
   }
   if (!plan.data || !draft) {
     return (
-      <FoldSection {...ROW} value={NOT_LOADED()}>
+      <FoldSection {...ROW} title={rowTitle(own.people)} value={NOT_LOADED()}>
         <ProblemNotice what="Your calling plan did not load." error={plan.error} onRetry={() => void plan.refetch()} />
       </FoldSection>
     );
@@ -293,13 +296,13 @@ export function CallingPlan({
     : dirty
       ? "Not saved"
       : newLeads && newLeads.status !== "live"
-        ? "New leads not called"
+        ? `New ${own.people} not called`
         : plan.data.trial_notice
           ? "Test calls only"
           : undefined;
 
   return (
-    <FoldSection {...ROW} value={`${whenWords(draft)}, ${afterHoursLabel.toLowerCase()}`} aside={waits}>
+    <FoldSection {...ROW} title={rowTitle(own.people)} value={`${whenWords(draft)}, ${afterHoursLabel.toLowerCase()}`} aside={waits}>
       <form
         className="space-y-5"
         noValidate
@@ -324,7 +327,7 @@ export function CallingPlan({
               </Link>
             }
           >
-            New leads are saved but not called.
+            New {own.people} are saved but not called.
           </NoticeBox>
         )}
 
@@ -476,9 +479,9 @@ export function CallingPlan({
           </div>
         </Group>
 
-        <Group title="Leads that arrive after hours" status={afterHoursLabel}>
+        <Group title={`${own.People} who come after hours`} status={afterHoursLabel}>
           <RadioGroup
-            label={<span className="sr-only">Leads that arrive after hours</span>}
+            label={<span className="sr-only">{`${own.People} who come after hours`}</span>}
             name="after-hours"
             options={AFTER_HOURS}
             value={draft.after_hours ?? null}

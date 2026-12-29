@@ -54,7 +54,7 @@ export const hasFixedFields = (source: string): boolean => FIXED_FIELD_SOURCES.i
 
 /** The row menu's words for the drawer that holds the field names (and what the form is). */
 export function fieldsMenuLabel(source: string): string {
-  if (hasFixedFields(source)) return "What these leads are";
+  if (hasFixedFields(source)) return "Who they are";
   if (ACCOUNT_MANAGER_PORTALS.includes(source)) {
     return "Adjust field names (if your manager sends others)";
   }

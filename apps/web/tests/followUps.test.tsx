@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import FollowUpPage from "@/app/c/[slug]/follow-ups/[followUpId]/page";
 import FollowUpsPage from "@/app/c/[slug]/follow-ups/page";
-import { NEW_FOLLOW_UP_PROMPT } from "@/app/c/[slug]/follow-ups/Starters";
+import { newFollowUpPrompt } from "@/app/c/[slug]/follow-ups/Starters";
 import { resultWords, stepLines } from "@/app/c/[slug]/follow-ups/followUpCopy";
 import type { BulkSelection } from "@/app/c/[slug]/leads/BulkActionBar";
 import {
@@ -96,7 +96,7 @@ function followUp(overrides: Partial<FollowUpOut> = {}): FollowUpOut {
     status: "live",
     starter: "qualify_new_leads",
     trigger: { kind: "new_lead", source_ids: null },
-    starts_when: "A new lead arrives",
+    starts_when: "Somebody new is saved",
     settings: SETTINGS,
     rules: [],
     steps: STEPS,
@@ -117,7 +117,7 @@ const LIST: FollowUpListOut = {
       name: "Qualify new leads",
       status: "live",
       starter: "qualify_new_leads",
-      starts_when: "A new lead arrives from any source",
+      starts_when: "Somebody new is saved from any source",
       trigger: { kind: "new_lead", source_ids: null },
       has_unpublished_changes: false,
       counts: { running: 2, waiting: 3, done_30d: 10, goal_30d: 4 },
@@ -143,7 +143,7 @@ const STARTERS: FollowUpStartersOut = {
       key: "qualify_new_leads",
       name: "Qualify new leads",
       description: "Call each new lead and pass the interested ones on.",
-      starts_when: "A new lead arrives",
+      starts_when: "Somebody new is saved",
       trigger: { kind: "new_lead", source_ids: null },
       steps: STEPS,
       settings: SETTINGS,
@@ -284,10 +284,10 @@ describe("the step tree", () => {
     expect(resultWords("refused:engine_rejected")).toBe("Call not allowed");
     expect(resultWords("do_not_call")).toBe("On do-not-call");
     expect(resultWords("replied")).toBe("They replied on WhatsApp");
-    expect(resultWords("lead_won")).toBe("Lead marked won");
+    expect(resultWords("lead_won")).toBe("Marked won");
     expect(resultWords("max_days")).toBe("Ran out of days");
     expect(resultWords("stopped_by_client")).toBe("Stopped by you");
-    expect(resultWords("delivery")).toBe("Started: a new lead");
+    expect(resultWords("delivery")).toBe("Started: somebody new");
     expect(resultWords("manual")).toBe("Started by hand");
   });
 
@@ -300,8 +300,8 @@ describe("the step tree", () => {
     expect(resultWords("failed:unconfirmed")).toBe("Not repeated: it may already be done");
     expect(resultWords("not_sent:no_call")).toBe("Not sent: no call yet");
     expect(resultWords("not_sent:no_address")).toBe("Not sent: nobody to tell");
-    expect(resultWords("not_sent:no_lead")).toBe("Not sent: no lead yet");
-    expect(resultWords("skipped:no_lead")).toBe("Skipped: no lead yet");
+    expect(resultWords("not_sent:no_lead")).toBe("Not sent: nobody saved yet");
+    expect(resultWords("skipped:no_lead")).toBe("Skipped: nobody saved yet");
     // A refusal names a compliance rule; the owner reads that the call was not allowed.
     expect(resultWords("blocked:no_consent_record")).toBe("Call not allowed");
     expect(resultWords("blocked:trial_ended")).toBe("Call not allowed");
@@ -318,7 +318,7 @@ describe("the Follow-ups list", () => {
     const table = await screen.findByRole("table", { name: "Your Follow-ups" });
     const first = within(table).getByRole("link", { name: "Qualify new leads" }).closest("tr");
     // The server's own line, not one this screen composes.
-    expect(first?.textContent).toContain("A new lead arrives from any source");
+    expect(first?.textContent).toContain("Somebody new is saved from any source");
     expect(first?.textContent).toContain("On");
     expect(first?.textContent).toContain("5");
     const second = within(table).getByRole("link", { name: "Win back" }).closest("tr");
@@ -359,7 +359,7 @@ describe("the Follow-ups list", () => {
       "/v1/follow-ups/starters": STARTERS,
     });
     fireEvent.click(await screen.findByRole("button", { name: "New Follow-up" }));
-    expect(asked).toEqual([{ prompt: NEW_FOLLOW_UP_PROMPT }]);
+    expect(asked).toEqual([{ prompt: newFollowUpPrompt("a lead") }]);
     expect(calls.some((call) => call.method === "POST")).toBe(false);
   });
 
@@ -679,7 +679,7 @@ describe("the status controls", () => {
     const { calls } = await detail({ [`POST ${PATH}/turn-off`]: followUp({ status: "off" }) });
     fireEvent.click(await screen.findByRole("button", { name: "Switch off" }));
     const dialog = await screen.findByRole("dialog", { name: "Switch off “Qualify new leads”?" });
-    expect(dialog.textContent).toContain("Every lead in it now stops.");
+    expect(dialog.textContent).toContain("It stops for everyone in it now.");
     expect(calls.some((call) => call.method === "POST")).toBe(false);
     await act(async () => {
       fireEvent.click(within(dialog).getByRole("button", { name: "Switch it off" }));
@@ -795,8 +795,8 @@ describe("the leads in it", () => {
     });
     fireEvent.click(await screen.findByRole("tab", { name: "Leads" }));
     const table = await screen.findByRole("table", { name: "Leads in this Follow-up" });
-    expect(within(table).getByRole("link", { name: "Unnamed lead" }).getAttribute("href")).toBe("/c/acme/leads/lead-3");
-    expect(within(table).getAllByText("Lead being added")).toHaveLength(1);
+    expect(within(table).getByRole("link", { name: "No name yet" }).getAttribute("href")).toBe("/c/acme/leads/lead-3");
+    expect(within(table).getAllByText("Being added")).toHaveLength(1);
   });
 
   it("pages with the server's cursor", async () => {

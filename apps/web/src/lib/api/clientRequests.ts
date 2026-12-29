@@ -48,12 +48,12 @@ export const REQUEST_WORDS: Record<RequestKind, RequestWords> = {
   },
   bigger_downloads: {
     title: "Ask us for bigger files?",
-    body: "One file can then hold more of your leads and calls.",
+    body: "One file can then hold more people and calls.",
     once: true,
   },
   all_lead_filters: {
     title: "Ask us for every filter?",
-    body: "Leads then has a filter for each detail your agents note. The page may open a little slower.",
+    body: "Your list then has a filter for each detail your agents note. The page may open a little slower.",
     once: true,
   },
   full_numbers: {
@@ -98,7 +98,7 @@ export const REQUEST_WORDS: Record<RequestKind, RequestWords> = {
     body: "We file it or find out what the registrar needs, and tell you here.",
   },
   lead_ads_answers: {
-    title: "Ask us to collect your lead ads' answers?",
+    title: "Ask us to collect your Meta ads' answers?",
     body: "We connect your Page. Answers kept until then are read too.",
   },
   identity_check: {

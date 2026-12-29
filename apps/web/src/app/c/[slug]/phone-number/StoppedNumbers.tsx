@@ -12,7 +12,7 @@ import { useWriteAccess } from "@/lib/api/hooks";
 
 const TITLE = "Numbers you stopped answering";
 
-/** Whose calls the account no longer answers (D-1288). A number is stopped from its call or its lead. */
+/** Whose calls the account no longer answers (D-1288). A number is stopped from its call or its page. */
 export function StoppedNumbersRow({ session }: { session: Session }) {
   const list = useBlockedCallers(session);
   const write = useWriteAccess(session, "leads:write", "answer a number again");
@@ -37,7 +37,7 @@ export function StoppedNumbersRow({ session }: { session: Session }) {
       end={rows.length > 0 || open ? <RowOpener label="See them" about={TITLE} open={open} onPress={() => setOpen(!open)} /> : undefined}
     >
       <b className="font-semibold">{TITLE}</b>{" "}
-      <span className="text-ink-muted tabular-nums">{rows.length > 0 ? rows.length : "None. You can stop one from its call or its lead."}</span>
+      <span className="text-ink-muted tabular-nums">{rows.length > 0 ? rows.length : "None. You can stop one from its call or its page."}</span>
       <OpenUnder open={open}>
         <div className="text-body text-ink">
           <RestrictionNote reason={write.reason} />

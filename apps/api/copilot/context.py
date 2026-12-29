@@ -91,6 +91,8 @@ from apps.api.crm.performance import IST_TODAY_SQL, IST_WEEK_START_SQL, IST_ZONE
 from apps.api.crm.schemas import LeadStatus
 from apps.api.db.session import tenant_session
 from apps.api.legal.readiness import readiness_rows
+from apps.api.tenancy import own_words
+from apps.api.tenancy.own_words import WORD_KEYS, OwnWords, words_for
 
 log = get_logger(__name__)
 
@@ -299,6 +301,8 @@ class LiveState:
     #: state by hand) — `account_unreadable` marks a read that was attempted and failed.
     account: LiveAccount | None = None
     account_unreadable: bool = False
+    #: What the business calls its people and its bookings, or `None` when not read.
+    words: OwnWords | None = None
 
     @property
     def partial(self) -> bool:
@@ -443,12 +447,23 @@ async def read_live_state(session: AsyncSession, *, tenant_id: UUID) -> LiveStat
             extra={"tenant_id": str(tenant_id), "error": type(failure).__name__},
         )
 
+    words: OwnWords | None = None
+    try:
+        async with session.begin_nested():
+            words = await words_for(session, tenant_id)
+    except (SQLAlchemyError, OSError) as failure:
+        log.warning(
+            "copilot_own_words_unavailable",
+            extra={"tenant_id": str(tenant_id), "error": type(failure).__name__},
+        )
+
     return LiveState(
         now_ist=datetime.now(IST),
         counts=counts,
         blocker_rules=blockers,
         account=account,
         account_unreadable=account is None,
+        words=words,
     )
 
 
@@ -530,6 +545,9 @@ def render_live(state: LiveState) -> str:
             f"business_profile_missing={xml_attr(' '.join(account.profile_missing) or 'nothing')}",
         ]
         parts.append(f"<account {' '.join(attributes)}/>")
+    if state.words is not None:
+        words = " ".join(f"{key}={xml_attr(getattr(state.words, key))}" for key in WORD_KEYS)
+        parts.append(f"<words {words}/>")
     if state.viewer is not None:
         viewer = state.viewer
         # NAMES, NOT ROUTES, AND NEVER AN EMPTY ATTRIBUTE. `screens_you_cannot_open` is
@@ -619,6 +637,7 @@ async def live_state_block(tenant_id: UUID, viewer: Viewer | None = None) -> str
                 viewer=viewer,
             )
         )
+    own_words.IN_USE.set(state.words)
     return render_live(replace(state, viewer=viewer))
 
 

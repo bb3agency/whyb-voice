@@ -10,7 +10,7 @@ import { FIELD, ProblemNotice } from "@/components/ui";
 import { ApiProblem } from "@/lib/api/client";
 import { useAddLead } from "@/lib/api/leads";
 import { useClientRealm } from "@/lib/api/session";
-import { useLeadNouns } from "@/lib/businessCapabilities";
+import { useOwnWords } from "@/lib/api/ownWords";
 
 /** `AddLeadIn.name`'s limit. */
 const NAME_MAX = 120;
@@ -23,7 +23,7 @@ const NAME_MAX = 120;
 export function AddLead({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { session, href } = useClientRealm();
   const router = useRouter();
-  const nouns = useLeadNouns();
+  const own = useOwnWords();
   const form = useId();
   const [phone, setPhone] = useState("");
   const [name, setName] = useState("");
@@ -38,7 +38,7 @@ export function AddLead({ open, onClose }: { open: boolean; onClose: () => void 
     <Drawer
       open={open}
       onClose={onClose}
-      title={`Add a ${nouns.lead}`}
+      title={`Add ${own.aPerson}`}
       description="Nobody is called."
       footer={
         <ActionButton type="submit" form={form} status={adding.status} retryable={adding.retryable} successLabel="Added">

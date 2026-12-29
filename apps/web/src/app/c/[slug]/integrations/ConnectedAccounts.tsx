@@ -93,10 +93,10 @@ const SIGN_IN: { kind: OAuthKind; label: string; what: string; why?: string | st
   {
     kind: "google_sheets",
     label: "Google Sheets",
-    what: "Write calls and leads into your sheets.",
+    what: "Write calls and people into your sheets.",
     why: "We open only the sheets you pick in Google's file picker, nothing else in your Drive.",
   },
-  { kind: "zoho_crm", label: "Zoho CRM", what: "Find callers and save them as leads.", why: CRM_WHY },
+  { kind: "zoho_crm", label: "Zoho CRM", what: "Find callers and save them there.", why: CRM_WHY },
   { kind: "hubspot", label: "HubSpot", what: "Find callers and save them as contacts.", why: CRM_WHY },
 ];
 /** Beside a service's name there is room for a button, and for "Asked on 26 Dec…" on a few short lines. */

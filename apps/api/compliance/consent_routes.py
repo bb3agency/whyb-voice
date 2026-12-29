@@ -268,7 +268,7 @@ async def lead_call_permission(lead_id: UUID, session: Session, _: Reader) -> Le
     """By the lead and not the number, so no phone number is in an address."""
     row = (await session.execute(_LEAD_CALL_PERMISSION, {"lead": lead_id})).first()
     if row is None:
-        raise ProblemError.not_found("Lead")
+        raise ProblemError.not_found("Person")
     return LeadCallPermissionOut(
         status=row.status or "none",
         captured_at=row.captured_at,

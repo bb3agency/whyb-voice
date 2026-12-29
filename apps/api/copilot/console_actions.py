@@ -206,8 +206,8 @@ async def _plan_lead_assign(
     proposed = await _member_name(session, parsed.user_id)
     return Plan(
         object_id=str(parsed.lead_id),
-        title="Change who owns this lead",
-        summary=f"Give this lead to {proposed}. It belonged to {current}.",
+        title="Change who looks after them",
+        summary=f"Give them to {proposed}. Before: {current}.",
         current=current,
         proposed=proposed,
         cost=None,
@@ -236,7 +236,7 @@ async def _execute_lead_assign(
     applied = before.assigned_to != after.assigned_to
     return Executed(
         applied=applied,
-        detail="The lead's owner has changed." if applied else "It already had that owner.",
+        detail="Changed who looks after them." if applied else "That was already so.",
         audit_summary={
             "assigned_to": None if parsed.user_id is None else str(parsed.user_id),
             "moved": applied,
@@ -264,10 +264,10 @@ async def _invert_lead_assign(session: AsyncSession, actor: ToolActor, record: U
         )
     ).first()
     if row is None:
-        raise UndoRefusedError("that lead has been deleted, so there is nothing to give back")
+        raise UndoRefusedError("that person has been deleted, so there is nothing to give back")
     now = None if row[0] is None else str(row[0])
     if now != record.result_state.get("assigned_to"):
-        raise UndoRefusedError("that lead has changed hands again since, so it was left alone")
+        raise UndoRefusedError("they have changed hands again since, so nothing was changed")
     prior = record.prior_state.get("assigned_to")
     await crm_service.update_lead(
         session,
@@ -277,7 +277,7 @@ async def _invert_lead_assign(session: AsyncSession, actor: ToolActor, record: U
         assignee=crm_service.AssigneeChange(user_id=None if prior is None else UUID(str(prior))),
         actor=str(actor.user_id),
     )
-    return "The lead is back with its previous owner."
+    return "They are back with who had them before."
 
 
 LEAD_ASSIGN: Final = ActionTool(
@@ -289,7 +289,7 @@ LEAD_ASSIGN: Final = ActionTool(
     # The PATCH route writes no audit row (the lead's own timeline records it); an act a
     # machine performed needs one naming the person who asked.
     audit_action="lead.assigned",
-    where="on the lead's own screen",
+    where="on their own page",
     schema=action_schema(
         "lead_assign",
         "Give one lead to a team member, or take it away from its owner. Find the person's "
@@ -320,16 +320,16 @@ async def _plan_lead_rename(
     """The OLD name is not quoted: it is a caller's name, and this card is also a log line."""
     del actor
     parsed = parse_args(_LeadRenameArgs, args)
-    name = _clean_name(parsed.name, what="lead's")
+    name = _clean_name(parsed.name, what="person's")
     await crm_service.get_lead(session, parsed.lead_id)
     return Plan(
         object_id=str(parsed.lead_id),
-        title="Rename this lead",
-        summary=f"Change this lead's name to “{name}”.",
+        title="Change their name",
+        summary=f"Change their name to “{name}”.",
         current=None,
         proposed=name,
         cost=None,
-        reversal="You can change the name again on the lead's screen; the old name is not kept.",
+        reversal="You can change the name again on their page; the old name is not kept.",
         args={"lead_id": str(parsed.lead_id), "name": name},
     )
 
@@ -345,7 +345,7 @@ async def _execute_lead_rename(
     applied = before.name != parsed.name
     return Executed(
         applied=applied,
-        detail="The lead has its new name." if applied else "It already had that name.",
+        detail="Their name is changed." if applied else "They already had that name.",
         # The name is a caller's personal data and `audit_log` is append-only.
         audit_summary={"renamed": applied},
     )
@@ -358,7 +358,7 @@ LEAD_RENAME: Final = ActionTool(
     permission="leads:write",
     object_type="lead",
     audit_action="lead.renamed",
-    where="on the lead's own screen",
+    where="on their own page",
     schema=action_schema(
         "lead_rename",
         "Propose changing the name on one lead, for example to correct a misheard name."
@@ -418,9 +418,9 @@ async def _plan_dnc_remove(
     entry_id, who = await _dnc_entry_for(session, actor, parsed.lead_id)
     return Plan(
         object_id=str(entry_id),
-        title="Allow calls to this lead again",
+        title="Allow calls to them again",
         summary=(
-            "Take this lead's number off your do-not-call list, where it was added by hand. "
+            "Take their number off your do-not-call list, where it was added by hand. "
             "Campaigns and call-backs may call it again afterwards."
         ),
         current="On your do-not-call list",
@@ -506,7 +506,7 @@ async def _plan_call_place(
     agent_name, _status = await _agent_name_status(session, parsed.agent_id)
     if parsed.lead_id is not None:
         phone, name = await crm_service.lead_phone(session, parsed.lead_id)
-        who, reached = "this lead", on_card(name, phone)
+        who, reached = "them", on_card(name, phone)
     else:
         assert parsed.phone is not None
         try:
@@ -706,9 +706,9 @@ async def _plan_callback_book(
     )
     return Plan(
         object_id=str(parsed.lead_id),
-        title="Move this lead's call-back" if waiting else "Book a call-back",
+        title="Move their call-back" if waiting else "Book a call-back",
         summary=(
-            f"“{agent_name}” calls this lead back at {_ist_words(when)}. The call is placed "
+            f"“{agent_name}” calls them back at {_ist_words(when)}. The call is placed "
             "automatically then, inside calling hours and only if every calling rule still "
             f"allows it.{moves}"
         ),
@@ -2582,7 +2582,7 @@ async def _plan_agent_delete(
         title="Delete this agent",
         summary=(
             f"Delete “{name}”. Its numbers are released from it and it no longer uses your "
-            "knowledge. Its calls and leads stay."
+            "knowledge. Its calls and people stay."
         ),
         current=status,
         proposed="deleted",
@@ -3316,9 +3316,7 @@ async def _plan_test_call(session: AsyncSession, actor: ToolActor, args: Mapping
     return Plan(
         object_id=str(parsed.agent_id),
         title="Place a test call",
-        summary=(
-            f"“{agent_name}” calls this lead now as a test call from WHYB Voice's trial number."
-        ),
+        summary=(f"“{agent_name}” calls them now as a test call from WHYB Voice's trial number."),
         current=None,
         proposed=f"A test call to {on_card(name, phone)} now",
         cost="It uses your trial's free minutes.",

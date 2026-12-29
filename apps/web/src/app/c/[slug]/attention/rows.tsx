@@ -33,7 +33,7 @@ export const KIND_COPY: Record<AttentionKind, { label: string; tone: NoticeTone;
   action_broken: { get label() { return say("Not working on calls"); }, tone: "stop", get action() { return say("Reconnect"); }, rank: 2 },
   // The `hot` stage is the platform's key; owners read the business's own name for it
   // (`kindLabel`) and, in the title, its own outcome (`crm/attention.goal_title`).
-  lead_hot: { get label() { return say("Goal reached"); }, tone: "ok", get action() { return say("Open the lead"); }, rank: 3 },
+  lead_hot: { get label() { return say("Goal reached"); }, tone: "ok", get action() { return say("Open their page"); }, rank: 3 },
   // L3-03: a call that ended asking the business to act, not yet marked handled.
   call_needs_you: { get label() { return say("Needs you"); }, tone: "warn", get action() { return say("Open the call"); }, rank: 3 },
   // D-1149: a campaign call we cut short. The row has its own buttons (`CutShortRow`).
@@ -41,7 +41,7 @@ export const KIND_COPY: Record<AttentionKind, { label: string; tone: NoticeTone;
   call_failed: { get label() { return say("Call failed"); }, tone: "stop", get action() { return say("Open the call"); }, rank: 4 },
   delivery_failed: { get label() { return say("Delivery failed"); }, tone: "stop", get action() { return say("Check the connection"); }, rank: 5 },
   campaign_stalled: { get label() { return say("Campaign stalled"); }, tone: "warn", get action() { return say("Open Campaigns"); }, rank: 6 },
-  lead_blocked: { get label() { return say("Call blocked"); }, tone: "warn", get action() { return say("Open the lead"); }, rank: 7 },
+  lead_blocked: { get label() { return say("Call blocked"); }, tone: "warn", get action() { return say("Open their page"); }, rank: 7 },
   kb_rejected: { get label() { return say("Upload not accepted"); }, tone: "neutral", get action() { return say("See the upload"); }, rank: 8 },
   // D-746: a forwarded number that normally brings calls has had none for three days.
   forwarded_line_quiet: { get label() { return say("No calls on your number"); }, tone: "warn", get action() { return say("Test forwarding"); }, rank: 1 },
