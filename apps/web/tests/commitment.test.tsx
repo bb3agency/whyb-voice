@@ -91,6 +91,17 @@ describe("the client's Billing page", () => {
     expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
   });
 
+  it("reads the price of a minute again once an offer is accepted, for the next top-up", async () => {
+    const { calls } = await hub({ [MINE]: MY_OFFER, [`POST ${MINE}/${OFFER.id}/accept`]: MY_COMMITMENT, "/v1/billing/topups/packs": { packs: [] } });
+    fireEvent.click(await screen.findByRole("tab", { name: /Commitment.*offer to answer/ }));
+    fireEvent.click(await screen.findByLabelText("I accept this commitment for Sri Clinic."));
+    const priced = () => calls.filter((call) => call.path === "/v1/billing/topups/packs").length;
+    const before = priced();
+    fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+    expect(await screen.findByText("Active")).toBeTruthy();
+    await waitFor(() => expect(priced()).toBe(before + 1));
+  });
+
   it("keeps the offer and says why when it was answered elsewhere", async () => {
     await hub({ [MINE]: MY_OFFER, [`POST ${MINE}/${OFFER.id}/decline`]: problem(409, { title: "This offer has already been answered." }) });
     fireEvent.click(await screen.findByRole("tab", { name: /Commitment/ }));
