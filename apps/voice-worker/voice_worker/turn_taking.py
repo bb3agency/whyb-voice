@@ -28,6 +28,7 @@ from pipecat.frames.frames import (
 from pipecat.turns.user_stop import BaseUserTurnStopStrategy, NormalizedMatch
 from whyb_shared.devanagari import one_spelling
 from whyb_shared.indian_mobile import MOBILE_LEADING_DIGITS
+from whyb_shared.opening_notices import may_ask_about_us
 from whyb_shared.turn_checks import (
     asks_question,
     courtesies,
@@ -128,9 +129,10 @@ class CallerWords:
         return self._listening_or_polite.cover(words) and self._listening.within(words)
 
     def wants_answer(self, text: str, agent: str) -> bool:
-        """However short: a no or a question, in no words of the agent's own line, which may be its
-        echo."""
-        return (asks_question(text) or says_no(text)) and not self.repeats(text, agent)
+        """However short: a no, a question, or words that may ask what the agent is, in no words of
+        the agent's own line, which may be its echo."""
+        asks = asks_question(text) or says_no(text) or may_ask_about_us(text)
+        return asks and not self.repeats(text, agent)
 
     def asks_to_stop(self, text: str) -> bool:
         words = plain_words(without_courtesies(in_english(text)))

@@ -1547,6 +1547,23 @@ async def test_a_caller_whose_line_breaks_twice_goes_on_both_times_with_everythi
     assert await _calls_of(place) == [("completed", "caller_hung_up", snapshot.duration_s)]
 
 
+async def test_words_kept_late_never_take_the_place_of_later_ones(
+    place: Place, loop: httpx.AsyncClient, hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The loop gives a keeping up after five seconds and sends the next one, so the two may reach
+    us the other way round. The caller whose line then breaks goes on from the later one."""
+    monkeypatch.setattr(service, "PART_REPORT_WAIT_S", -2.0)
+    opened = await _has(loop, place)
+    handle, call = opened["engine_call_id"], opened["_carrier_call_id"]
+    now = datetime.now(UTC)
+    said = [_turn("agent", "Namaskaram.", 0), _turn("caller", "Book Friday.", 1200)]
+    await _so_far(loop, handle, turns=said, ended_at=now)
+    await _so_far(loop, handle, turns=said[:1], ended_at=now - timedelta(seconds=6))
+    live = {**_comes_in(place, call), "CallStatus": "in-progress"}
+    _, back = await _drops(hooks, loop, _asks("plivo/stream-over"), live)
+    assert [turn["text"] for turn in back["came_back"]["turns"]] == ["Namaskaram.", "Book Friday."]
+
+
 async def test_a_stream_that_dies_before_any_loop_opens_it_is_tried_no_more_than_allowed(
     place: Place, loop: httpx.AsyncClient, hooks: httpx.AsyncClient
 ) -> None:

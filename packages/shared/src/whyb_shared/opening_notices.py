@@ -59,6 +59,26 @@ AI_DENIAL_WORDS: Final = _LivePattern(
 )
 
 
+#: What a caller calls the agent when they ask what it is ("are you a robot?", "is this a real
+#: person?"), beside `AI_WORDS`.
+_WHAT_WE_ARE: Final = _LivePattern(
+    lambda: _extend(
+        r"\b(?:ro|chat)?bots?\b|\brobo\b|\bmachine\b|\bcomputer\b|\bautomated\b"
+        r"|\bhuman\b|\b(?:real|actual|live)\s+(?:person|man|woman)\b",
+        "opening_notices.ASKS_WHAT_WE_ARE",
+    ),
+    re.IGNORECASE,
+)
+
+
+def may_ask_about_us(text: str) -> bool:
+    """May a caller's `text` ask whether they speak with an AI, or are recorded? Such words are
+    answered truthfully and in full (hard rule 5), so nothing that answers in the agent's place or
+    lets a turn go unanswered may take them. Wrong in the cheap direction: a caller who speaks of
+    their washing machine is answered by the model as any other."""
+    return says_ai(text) or says_recorded(text) or bool(_WHAT_WE_ARE.search(text))
+
+
 def says_ai(text: str) -> bool:
     """Does `text` tell the caller they are speaking with an AI?"""
     return bool(AI_WORDS.search(text))

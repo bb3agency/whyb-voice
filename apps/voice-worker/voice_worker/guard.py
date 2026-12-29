@@ -51,8 +51,8 @@ from whyb_shared.turn_checks import tells_the_time
 from whyb_shared.voice_session import END_CALL
 
 from voice_worker.ledger import CallLedger
-from voice_worker.providers import NEXT_WORDS_S, Sentence
-from voice_worker.second_answer import SecondAnswer, Sentences
+from voice_worker.providers import NEXT_WORDS_S, Sentence, broke_off
+from voice_worker.second_answer import SecondAnswer, Sentences, is_whole
 from voice_worker.turn_taking import plain_words
 
 #: Consecutive words in common with the platform's rules that make a sentence a recital.
@@ -221,8 +221,12 @@ class SpokenGuard(FrameProcessor):
             if self._gate is not None:
                 await self._say_all(self._gate.tool_called())
         elif isinstance(frame, LLMFullResponseEndFrame) and self._reply is not None:
+            how = broke_off(frame)
             for sentence in await self._sentences.rest():
-                await self._release(sentence)
+                # Half a sentence tells the caller nothing, and with nothing said the model is asked
+                # again. One cut at its longest would only be cut again, so it is said as it is.
+                if not how or is_whole(sentence) or (how == "cut" and not self._spoke):
+                    await self._release(sentence)
             gate = await self._settle()
             self._settle_hang_up()
             reply, self._reply, self._gate = self._reply, None, None

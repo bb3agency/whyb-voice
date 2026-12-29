@@ -78,7 +78,7 @@ from whyb_shared.call_moments import (
     wants_more,
 )
 from whyb_shared.letters import LATIN, script_of
-from whyb_shared.opening_notices import says_ai, says_recorded
+from whyb_shared.opening_notices import may_ask_about_us, says_ai, says_recorded
 from whyb_shared.spoken_guard import opens_with_greeting, without_greeting
 from whyb_shared.spoken_marks import BRACKETED
 from whyb_shared.spoken_moves import (
@@ -570,6 +570,8 @@ class _Talk:
     #: closes, or anything else.
     wants_call: bool = False
     wish: bool = False
+    #: They may ask what the agent is or whether they are recorded, which the model answers.
+    about_us: bool = False
     #: A tool has answered on this call.
     looked_up: bool = False
 
@@ -673,14 +675,15 @@ def _talk(spoken: Sequence[Spoken]) -> _Talk:
         talk.left_before = gone is not None and not _wants_our_call(asked)
     talk.said, talk.pieces, talk.tool_answered = " ".join(said), said, tool
     talk.turns.append(("caller", talk.said))
-    talk.moment = _moment_of(talk.said, talk.previous)
+    talk.about_us = may_ask_about_us(talk.said)
+    talk.moment = None if talk.about_us else _moment_of(talk.said, talk.previous)
     if opened:
         talk.deaf = talk.deaf or _is_deaf(talk.said, talk.previous)
         last = talk.previous or talk.opening
         how = leaving(talk.said, previous=last, replies=len(talk.lines) - 1)
         talk.leaving = how
         talk.wants_call = how is not None and _wants_our_call(talk.said)
-        talk.wish = how is not None and wants_more(talk.said, how)
+        talk.wish = how is not None and (talk.about_us or wants_more(talk.said, how))
     return talk
 
 
@@ -807,7 +810,7 @@ class SpeechWatch:
             if self.time_of_that(talk, self._speaks):
                 return Note(f'{_NOTE_LEAD} {_A_TIME} "{told}"', ())
             return Note(f'{_NOTE_LEAD} They ask what time it is now. Say it so: "{told}"', ())
-        if self.rules.guesses and is_joking(talk.said):
+        if self.rules.guesses and is_joking(talk.said) and not talk.about_us:
             return Note(f"{_NOTE_LEAD} {_JOKING}", ())
         if self.only_answers(talk):
             why = f" {_WHY_WE_RANG}" if self._placed else ""
@@ -862,7 +865,7 @@ class SpeechWatch:
         is about something else. Each stage once: on the call of 27 Dec 2026 "go ahead", "I am here"
         and "can you hear me?" went round for fifty seconds. Somebody who says they do not hear has
         no use for "go ahead", so they begin a stage further."""
-        if not self.rules.repeats or not talk.lines:
+        if not self.rules.repeats or not talk.lines or talk.about_us:
             return None
         if self.moment(talk) not in LINE_CHECKS and not _is_deaf(talk.said, talk.previous):
             return None
@@ -880,7 +883,7 @@ class SpeechWatch:
             return "lost"
         if not self.rules.guesses:
             return None
-        over = talk.left_before or checks.says_goodbye(talk.previous)
+        over = not talk.about_us and (talk.left_before or checks.says_goodbye(talk.previous))
         if over and (talk.going is not None or checks.bare_line(talk.said)):
             return "said"
         return "goodbye" if talk.going is not None else None
@@ -906,7 +909,7 @@ class SpeechWatch:
     def _time_told(self, talk: _Talk, language: str) -> str:
         """The answer to a caller who asks the time and nothing else; empty for any other."""
         said = talk.said
-        if not self.rules.guesses or talk.going is not None:
+        if not self.rules.guesses or talk.going is not None or talk.about_us:
             return ""
         english = (
             _since_time_asked(talk.turns[:-1]) < _TIME_LINES
@@ -993,6 +996,7 @@ class SpeechWatch:
             not (self._can_listen and self.rules.guesses and talk.previous)
             or self._kept_listening
             or self.open_step(talk) is not None
+            or talk.about_us
         ):
             return False
         return not (

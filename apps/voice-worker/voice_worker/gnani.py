@@ -19,7 +19,6 @@ leaves the request behind (`VoiceLink._leave`).
 from __future__ import annotations
 
 import asyncio
-import re
 from collections.abc import AsyncGenerator
 from contextlib import aclosing
 from typing import Any, Final
@@ -39,7 +38,7 @@ from pipecat.services.settings import TTSSettings
 from pipecat.services.tts_service import TTSService
 from pipecat.utils.errors import ErrorCategory
 
-from voice_worker.ledger import STAND_IN_VOICE, CallLedger
+from voice_worker.ledger import STAND_IN_VOICE, CallLedger, left_to_say
 from voice_worker.providers import _Accounted, _without_lead_in
 from voice_worker.settings import BYTES_PER_SECOND, SAMPLE_RATE
 from voice_worker.voice_links import (
@@ -59,7 +58,6 @@ _STAND_IN_S: Final = 2.5
 _STAND_IN_LEAD_S: Final = 0.5
 #: The silence a later sentence of a reply keeps of what its sound begins with, as a breath.
 _BREATH_BYTES: Final = BYTES_PER_SECOND * 150 // 1000
-_WORD: Final = re.compile(r"\S+")
 #: Pipecat's word for each, which the call's report carries (`CallReport.failure_category`).
 _CATEGORIES: Final[dict[Why, ErrorCategory]] = {
     "key": ErrorCategory.AUTHENTICATION,
@@ -71,19 +69,6 @@ _CATEGORIES: Final[dict[Why, ErrorCategory]] = {
     "credit": ErrorCategory.QUOTA,
     "language": ErrorCategory.INVALID_REQUEST,
 }
-
-
-def left_to_say(text: str, heard_s: float, chars_per_s: float) -> str:
-    """What to say again of `text` when its sound broke off after `heard_s`: from the word before
-    the one it had got to, because the place is an estimate and a word said twice costs less than
-    one never said. Digits read out one by one are begun again: half of a phone number is none."""
-    words = list(_WORD.finditer(text))
-    reached = heard_s * chars_per_s
-    at = sum(1 for word in words if word.end() <= reached)
-    at = max(0, min(at, len(words) - 1) - 1)
-    while at > 0 and all(words[i][0].strip(".,;:").isdigit() for i in (at - 1, at)):
-        at -= 1
-    return text[words[at].start() :] if words else ""
 
 
 class LinkedVoice(_Accounted, TTSService):

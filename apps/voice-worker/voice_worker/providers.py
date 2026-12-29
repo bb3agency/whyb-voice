@@ -19,14 +19,14 @@ from contextlib import aclosing, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import cache
-from typing import Any, Final
+from typing import Any, Final, Literal
 
 import aiohttp
 import google.genai as genai
 import httpx
 import numpy as np
 from google.genai.errors import ClientError
-from google.genai.types import GenerateContentConfig, HttpOptions
+from google.genai.types import FinishReason, GenerateContentConfig, HttpOptions
 from loguru import logger
 from pipecat.frames.frames import (
     AggregatedTextFrame,
@@ -35,6 +35,7 @@ from pipecat.frames.frames import (
     InputAudioRawFrame,
     InterimTranscriptionFrame,
     InterruptionFrame,
+    LLMFullResponseEndFrame,
     LLMTextFrame,
     ProposedUserStartedSpeakingFrame,
     ProposedUserStoppedSpeakingFrame,
@@ -515,6 +516,17 @@ def _log_spent(asked: int, cached: int, answered: int, kind: str) -> None:
     ).info("model_spent")
 
 
+#: Why an answer ends before the model meant it to: its stream failed or stalled, or it was cut at
+#: its longest. Carried by the frame that ends it, because an answer asked for early is held back.
+BrokeOff = Literal["", "lost", "cut"]
+_BROKE_OFF: Final = "broke_off"
+
+
+def broke_off(frame: LLMFullResponseEndFrame) -> BrokeOff:
+    how: BrokeOff = frame.metadata.get(_BROKE_OFF, "")
+    return how
+
+
 class Thinking(GoogleLLMService):
     adapter_class = GeminiTurns
 
@@ -543,6 +555,7 @@ class Thinking(GoogleLLMService):
         self._store: PromptStore | None = None
         #: The first request for the answer in hand named what the store holds.
         self._named_store = False
+        self._broke_off: BrokeOff = ""
 
     async def store_prompt(self, context: LLMContext) -> None:
         """Has Google hold the instructions and the tools of `context` for this call, where the
@@ -587,7 +600,14 @@ class Thinking(GoogleLLMService):
             # Here and not further on, because an answer asked for early waits in this service
             # until its turn is over.
             self._ledger.first_token()
+        elif isinstance(frame, LLMFullResponseEndFrame) and self._broke_off:
+            frame.metadata[_BROKE_OFF] = self._broke_off
         await super().push_frame(frame, direction)
+
+    def _handle_finish_reason(self, finish_reason: FinishReason) -> None:
+        super()._handle_finish_reason(finish_reason)
+        if finish_reason not in (FinishReason.STOP, FinishReason.FINISH_REASON_UNSPECIFIED):
+            self._broke_off = "cut"
 
     async def start_llm_usage_metrics(self, tokens: LLMTokenUsage) -> None:
         """Called at the end of every request, an interrupted one too, with what Google had
@@ -625,6 +645,7 @@ class Thinking(GoogleLLMService):
         self.asked_at = time.monotonic()
         self._answered_by = self._plan.model
         self._named_store, asked = False, 0
+        self._broke_off = ""
 
         async def ask(model: str) -> Any:
             nonlocal asked
@@ -637,6 +658,9 @@ class Thinking(GoogleLLMService):
                 if asking.speaks is not None:
                     self._answered_by = asking.speaks.model
                 yield chunk
+        except Exception:
+            self._broke_off = "lost"
+            raise
         finally:
             self._count_given_up(asking)
             if self._store is not None and self._named_store and asking.second_speaks:
@@ -895,6 +919,9 @@ class _Accounted(TTSService):
     _websocket: Any
     _receive_task: Any
     _reconnect_in_progress: bool
+    _disconnecting: bool
+    #: A piece of a reply waits for the socket.
+    _reply_waits = False
 
     async def push_error_frame(
         self, error: ErrorFrame, force_treat_as_permanent: bool = False
@@ -905,6 +932,8 @@ class _Accounted(TTSService):
         status = extract_http_status_code(error.exception) if error.exception else None
         if out_of_credit(status, str(error.error)):
             error.category = ErrorCategory.QUOTA
+        if await self._break_off(self._failed_with(str(error.error))):
+            await self._leave_the_rest()
         await super().push_error_frame(
             error,
             force_treat_as_permanent or error.category is ErrorCategory.QUOTA,
@@ -925,6 +954,51 @@ class _Accounted(TTSService):
             elif self._receive_task is None or self._receive_task.done():
                 return
             await asyncio.sleep(0.05)
+
+    async def _maybe_try_reconnect(
+        self, error_message: str, report_error: Any, error: Exception | None = None
+    ) -> bool:
+        """Pipecat's, which opens another socket and forgets what the lost one was saying: the
+        caller heard an answer, or the opening and the notices in it, stop in the middle."""
+        if not self._disconnecting:
+            await self._broke_off()
+        again: bool = await super()._maybe_try_reconnect(  # type: ignore[misc]
+            error_message, report_error, error
+        )
+        return again
+
+    def _failed_with(self, error: str) -> list[str]:
+        """The speech the provider has given up with this answer of its."""
+        return []
+
+    async def _leave_the_rest(self) -> None:
+        """What the provider still makes of a piece it has failed must not be heard as the next."""
+
+    async def _break_off(self, context_ids: list[str]) -> bool:
+        owed = self._ledger.break_off(context_ids)
+        for context_id in context_ids:
+            await self.remove_audio_context(context_id)
+        return owed
+
+    async def _broke_off(self) -> None:
+        speaking = [each for each in self.get_audio_contexts() if self._ledger.known(each)]
+        if await self._break_off(speaking) and not self._reply_waits:
+            # The conductor says it again, through whichever voice can.
+            await self.push_error("the voice lost its socket", category=ErrorCategory.CONNECTIVITY)
+
+    async def _on_the_socket(self, text: str, context_id: str) -> str:
+        """Waits for the socket, and gives back what to say on it: in front of the next piece of a
+        reply, what was lost of it with the socket before."""
+        self._reply_waits = self._line is None
+        try:
+            await self._socket_settled()
+        finally:
+            self._reply_waits = False
+        if self._line is None and (rest := self._ledger.take_rest()):
+            text = f"{rest} {text}"
+        if not self.audio_context_available(context_id):
+            await self.create_audio_context(context_id)
+        return text
 
     async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
         if not isinstance(frame, InterruptionFrame):
@@ -1047,6 +1121,8 @@ class SarvamVoice(_OwnSocket, _Accounted, SarvamTTSService):  # type: ignore[mis
         self._languages, self._spoken_in, self._sounding = languages, {}, set()
         self._told_language = languages[0]
         self._reopening: asyncio.Task[None] | None = None
+        #: The speech being written, and the characters of it sent so far.
+        self._gathering = ("", 0)
 
     async def _send_config(self) -> None:
         """Sarvam's documented `config` fields (`sarvam/text-to-speech_web-socket.md`).
@@ -1068,7 +1144,7 @@ class SarvamVoice(_OwnSocket, _Accounted, SarvamTTSService):  # type: ignore[mis
         if self._reopening is not None:
             with suppress(asyncio.CancelledError):
                 await asyncio.wait({self._reopening})
-        await self._socket_settled()
+        text = await self._on_the_socket(text, context_id)
         language = self._language_for(text, context_id)
         if language != self._told_language:
             # "You can send a new config later in the session" (`text-to-speech_web-socket.md`).
@@ -1076,8 +1152,39 @@ class SarvamVoice(_OwnSocket, _Accounted, SarvamTTSService):  # type: ignore[mis
             if self._websocket is not None and self._websocket.state is State.OPEN:
                 await self._send_config()
         self._account(text, context_id)
+        before = self._gathering[1] if self._gathering[0] == context_id else 0
+        self._gathering = (context_id, before + len(text))
         async for frame in super().run_tts(text, context_id):
             yield frame
+
+    def _failed_with(self, error: str) -> list[str]:
+        # Its errors name no piece of speech: it makes one at a time.
+        speaking = self.get_active_audio_context_id()
+        failed = error.startswith("TTS Error") and speaking in self.get_audio_contexts()
+        return [speaking] if failed and speaking is not None else []
+
+    async def _leave_the_rest(self) -> None:
+        # Its sound carries no name. Pipecat opens another socket when this one closes.
+        if self._websocket is not None:
+            await self._websocket.close()
+
+    async def _next_audio_context_item(self, context_id: str) -> Any:
+        """Sarvam says nothing of a short first sentence until more comes or the reply ends
+        (`_SARVAM_MIN_BUFFER`). Pipecat takes that quiet for a voice that failed, and the sentence
+        was then sent again and heard twice."""
+        while True:
+            try:
+                return await self._audio_context_manager.get(
+                    context_id, timeout=self._stop_frame_timeout_s
+                )
+            except TimeoutError:
+                speech, sent = self._gathering
+                unspoken = speech == context_id and sent < _SARVAM_MIN_BUFFER
+                still_written = context_id == self._turn_context_id
+                if context_id not in self._synthesizing_context_ids and not (
+                    unspoken and still_written
+                ):
+                    return None
 
     async def _handle_interruption(
         self, frame: InterruptionFrame, direction: FrameDirection
@@ -1134,6 +1241,16 @@ class CartesiaVoice(_OwnSocket, _Accounted, CartesiaTTSService):  # type: ignore
         self._ledger, self._gain_db = ledger, gain_db
         self._languages, self._spoken_in, self._sounding = languages, {}, set()
 
+    def _failed_with(self, error: str) -> list[str]:
+        if not error.startswith("Error: "):
+            return []
+        return [each for each in self.get_audio_contexts() if each in error]
+
+    async def _process_messages(self) -> None:
+        await super()._process_messages()
+        # The socket was closed with no error, which Pipecat answers with another by itself.
+        await self._broke_off()
+
     def _build_msg(
         self,
         text: str = "",
@@ -1161,7 +1278,7 @@ class CartesiaVoice(_OwnSocket, _Accounted, CartesiaTTSService):  # type: ignore
         return json.dumps(whole)
 
     async def run_tts(self, text: str, context_id: str) -> AsyncGenerator[Frame | None, None]:
-        await self._socket_settled()
+        text = await self._on_the_socket(text, context_id)
         self._language_for(text, context_id)
         self._account(text, context_id)
         async for frame in super().run_tts(text, context_id):
@@ -1571,6 +1688,7 @@ __all__ = [
     "Thinking",
     "Voice",
     "asked_of_mayna",
+    "broke_off",
     "build_ears",
     "build_hearing",
     "build_thinking",
