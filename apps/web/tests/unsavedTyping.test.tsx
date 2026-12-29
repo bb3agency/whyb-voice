@@ -204,6 +204,27 @@ describe("a failed read", () => {
   });
 });
 
+describe("a refusal that names one field", () => {
+  const refused = (...messages: string[]) =>
+    new ApiProblem(422, {
+      kind: "validation",
+      title: "Check what you entered",
+      detail: messages.join(" "),
+      retryable: false,
+      fields: messages.map((message, at) => ({ field: `f${at}`, rule: "value", message })),
+    });
+
+  it("says its sentence once", () => {
+    render(<ProblemNotice error={refused("Name can be at most 120 characters.")} />);
+    expect(screen.getAllByText("Name can be at most 120 characters.")).toHaveLength(1);
+  });
+
+  it("still lists each one where there are several", () => {
+    render(<ProblemNotice error={refused("Give a name.", "Give a number.")} />);
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Give a name.", "Give a number."]);
+  });
+});
+
 describe("a link pressed while the browser is offline", () => {
   it("stays on the page and says why, instead of the browser's own error screen", async () => {
     const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);

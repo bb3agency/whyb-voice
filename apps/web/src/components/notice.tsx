@@ -137,6 +137,8 @@ export function ProblemNotice({
     ? say("Fix what is marked, then try again.")
     : problem?.message?.trim() ||
       (problem === null ? say("Something went wrong.") : say("We could not finish that."));
+  // One wrong field makes the sentence and the list the same words, one under the other.
+  const list = listed.length === 1 && sameSentence(listed[0].message, title) ? [] : listed;
   // Anything that is not an ApiProblem never reached the API — a dropped connection,
   // a DNS failure, a laptop that slept. The API's `retryable` cannot speak for those,
   // and they are the most retryable failures there are, so the button must not depend
@@ -186,11 +188,11 @@ export function ProblemNotice({
           <WithContactLink text={say("If it keeps happening, contact us.")} />
         </p>
       )}
-      {listed.length ? (
+      {list.length ? (
         /* The noun is the server's `label` or nothing: `f.field` is a wire path, and
            printing it put our schema's word in front of the person's own. */
         <ul className="mt-1 list-inside list-disc text-ink-muted">
-          {listed.map((f) => (
+          {list.map((f) => (
             <li key={f.field} className="break-words">
               {f.label ? <span className="break-words font-semibold text-ink">{sayGiven(f.label)}: </span> : null}
               {sayGiven(f.message)}
