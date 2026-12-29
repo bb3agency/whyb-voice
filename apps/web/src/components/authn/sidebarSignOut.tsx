@@ -80,7 +80,7 @@ export function useSignOut({ authn, signInPath, asToast }: Pick<SidebarSignOutPr
           kind: "error",
           title: NOT_SIGNED_OUT.title,
           description: NOT_SIGNED_OUT.detail,
-          action: { label: "Try again", onClick: () => feedback.run() },
+          action: { label: say("Try again"), onClick: () => feedback.run() },
         });
       }
     },

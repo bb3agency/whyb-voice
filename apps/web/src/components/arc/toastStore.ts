@@ -25,7 +25,7 @@ export type ToastOptions = {
   /** The machine code of a failure (`ApiProblem.code`), shown small so support can find it. */
   code?: string;
   action?: ToastAction;
-  /** Milliseconds before it leaves. Default 5000; errors and `loading` stay until replaced or closed. */
+  /** Milliseconds before it leaves. Default `timeToRead`; errors and `loading` stay (`toast.tsx`). */
   duration?: number;
 };
 
@@ -51,12 +51,23 @@ export type Store = ToastApi & {
   snapshot: () => ToastRecord[];
 };
 
-const DEFAULT_DURATION = 5000;
+const SHORTEST = 5000;
+/** A chance to press Undo, and not only to read that there is one. */
+const WITH_ACTION = 10000;
+/** A slow reader's pace: about 12 letters a second, after finding the message. */
+const TO_FIND = 1500;
+const PER_LETTER = 80;
 const QUEUE_LIMIT = 12;
 
-function durationFor(kind: ToastKind, requested: number | undefined): number {
+type Said = Pick<ToastOptions, "title" | "description" | "action">;
+
+export function timeToRead({ title, description = "", action }: Said): number {
+  return Math.max(action ? WITH_ACTION : SHORTEST, TO_FIND + PER_LETTER * (title.length + description.length));
+}
+
+function durationFor(kind: ToastKind, requested: number | undefined, said: Said): number {
   if (requested !== undefined) return requested;
-  return kind === "error" || kind === "loading" ? Infinity : DEFAULT_DURATION;
+  return kind === "error" || kind === "loading" ? Infinity : timeToRead(said);
 }
 
 export function createStore(): Store {
@@ -76,7 +87,7 @@ export function createStore(): Store {
       ...patch,
       kind,
       // A changed kind takes its own default lifetime unless the patch names one.
-      duration: patch.duration ?? (patch.kind ? durationFor(kind, undefined) : found.duration),
+      duration: patch.duration ?? (patch.kind ? durationFor(kind, undefined, { ...found, ...patch }) : found.duration),
       version: found.version + 1,
       raisedAt: Date.now(),
     };
@@ -87,7 +98,7 @@ export function createStore(): Store {
     if (found) {
       // A whole new statement in the same place, not a patch (`update` is the patch): a
       // success replacing a failure must not keep the failure's code, sentence or Try again.
-      const next: ToastRecord = { ...rest, id: found.id, kind, duration: durationFor(kind, duration), version: found.version + 1, raisedAt: Date.now() };
+      const next: ToastRecord = { ...rest, id: found.id, kind, duration: durationFor(kind, duration, rest), version: found.version + 1, raisedAt: Date.now() };
       commit(toasts.map((t) => (t.id === found.id ? next : t)));
       return found.id;
     }
@@ -96,7 +107,7 @@ export function createStore(): Store {
       ...rest,
       id: id ?? `toast-${seq}`,
       kind,
-      duration: durationFor(kind, duration),
+      duration: durationFor(kind, duration, rest),
       version: 0,
       raisedAt: Date.now(),
     };
