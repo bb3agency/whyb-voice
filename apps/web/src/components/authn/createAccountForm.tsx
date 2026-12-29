@@ -185,7 +185,7 @@ export function CreateAccountForm({ onCreated }: { onCreated: () => void }) {
         }
       />
       <p className="-mt-3 text-meta text-ink-muted">
-        Already have an account? We emailed a sign-in link instead.
+        Already have an account? Our email says how to get in.
       </p>
       <div className="-mb-2 space-y-2">
         <CodeField entry={entry} checking={finish.isPending} />
