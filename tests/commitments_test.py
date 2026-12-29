@@ -15,7 +15,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from apps.api.billing import commitments, payments
+from apps.api.billing import commitment_routes, commitments, payments
 from apps.api.billing.client_price import client_price_at
 from apps.api.billing.client_price_routes import end_price_confirmation, set_price_confirmation
 from apps.api.billing.commitment_routes import end_confirmation, offer_confirmation
@@ -304,6 +304,53 @@ async def test_the_price_moves_only_through_the_commitment_while_it_runs() -> No
         )
     assert (_code(set_), _code(end)) == ("client_price_is_committed", "client_price_is_committed")
     assert await _price(tenant_id) == (CLEAR, STUDIO)
+
+
+async def test_a_yes_never_raises_what_a_client_pays() -> None:
+    """A lower price of their own, given while the offer waited, is not replaced by the offer's."""
+    operator = await _operator()
+    tenant_id, owner = await _prepaid()
+    offer = (await _offer(operator, tenant_id)).json()["current"]["id"]
+    clear, studio = Decimal("3.60"), Decimal("5.00")
+
+    async def lower() -> Any:
+        async with _client() as http:
+            return await http.post(
+                f"/v1/admin/tenants/{tenant_id}/client-price",
+                headers={
+                    **operator,
+                    "X-Confirm-Action": set_price_confirmation(tenant_id, clear, studio),
+                },
+                json={
+                    "clear_inr_per_min": str(clear),
+                    "studio_inr_per_min": str(studio),
+                    "reason": "agreed on the phone",
+                    "include_held_credit": False,
+                    "accept_below_cost": True,
+                },
+            )
+
+    assert _code(await lower()) == "client_price_offer_waiting"
+    assert (await _answer(owner, offer, "decline")).status_code == 200
+    assert (await lower()).status_code == 200
+    assert await _price(tenant_id) == (clear, studio)
+
+
+async def test_the_prices_kept_are_the_ones_on_the_screen(monkeypatch: pytest.MonkeyPatch) -> None:
+    operator = await _operator()
+    tenant_id, owner = await _prepaid()
+    offer = (await _offer(operator, tenant_id)).json()["current"]["id"]
+
+    async def fallen(*_a: Any, **_k: Any) -> dict[str, Decimal]:
+        return {"clear": Decimal("3.70"), "studio": Decimal("6.00")}
+
+    monkeypatch.setattr(commitment_routes, "standard_prices", fallen)
+    async with _client() as http:
+        seen = (await http.get(MINE, headers=owner)).json()["current"]["voices"]
+        await http.post(f"{MINE}/{offer}/accept", headers=owner)
+        steps = (await http.get(_path(tenant_id), headers=operator)).json()["steps"]
+    assert [Decimal(voice["price_inr_per_min"]) for voice in seen] == [Decimal("3.70"), STUDIO]
+    assert steps[0]["shown"].split("\n")[1:3] == ["Clear: ₹3.70 a minute", "Studio: ₹5.25 a minute"]
 
 
 # --- what an offer may say -----------------------------------------------------------------

@@ -21,6 +21,7 @@ the last three days of a calendar one. Falling short changes nothing by itself: 
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -197,6 +198,18 @@ async def assert_price_is_free(session: AsyncSession, *, tenant_id: UUID, at: da
         )
 
 
+async def assert_no_offer_waits(session: AsyncSession, *, tenant_id: UUID, at: datetime) -> None:
+    """Refuse a new price of the client's own while an offer waits: a yes to it would put the
+    offered price in place of a lower one given since, and so raise what they pay."""
+    state, _ = await in_force(session, tenant_id=tenant_id, at=at)
+    if state == "offered":
+        raise ProblemError.business_rule(
+            "client_price_offer_waiting",
+            "This client has an offer waiting, with prices of its own.",
+            remediation="Take that offer back first, under Committed usage.",
+        )
+
+
 # --- the words -----------------------------------------------------------------------------
 
 
@@ -219,11 +232,12 @@ def accept_line(business: str) -> str:
     return f"I accept this commitment for {business}."
 
 
-def shown_text(found: Commitment, *, business: str) -> str:
-    """The offer as the owner saw it, kept with their yes."""
+def shown_text(found: Commitment, *, business: str, standard: Mapping[VoiceTier, Decimal]) -> str:
+    """The offer as the owner saw it, kept with their yes: where the standard price has fallen below
+    an offered one since, the screen says the standard."""
     figures = [f"You add every month: {exact_inr(found.monthly_inr)}"]
     figures += [
-        f"{voice_tier_label(voice)}: {exact_inr(price)} a minute"
+        f"{voice_tier_label(voice)}: {exact_inr(min(price, standard[voice]))} a minute"
         for voice, price in found.prices.items()
     ]
     return "\n".join([*figures, *offer_words(), accept_line(business)])
@@ -368,6 +382,7 @@ async def accept(
     tenant_id: UUID,
     commitment_id: UUID,
     business: str,
+    standard: Mapping[VoiceTier, Decimal],
     at: datetime,
     by_user: UUID,
 ) -> Commitment:
@@ -379,7 +394,7 @@ async def accept(
         commitment_id=commitment_id,
         event="accepted",
         at=at,
-        shown=shown_text(found, business=business),
+        shown=shown_text(found, business=business, standard=standard),
         by_user=by_user,
     )
     await owe_notice(session, tenant_id=tenant_id, commitment_id=commitment_id, event="accepted")
@@ -518,6 +533,7 @@ __all__ = [
     "accept",
     "accept_line",
     "added_in",
+    "assert_no_offer_waits",
     "assert_none",
     "assert_price_is_free",
     "decline",

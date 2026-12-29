@@ -644,6 +644,7 @@ async def accept_commitment(
             tenant_id=tenant_id,
             commitment_id=commitment_id,
             business=await _business(scoped, tenant_id),
+            standard=await standard_prices(scoped, at=at),
             at=at,
             by_user=person,
         )
