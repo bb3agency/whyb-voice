@@ -889,6 +889,9 @@ _MULTIPART_ROUTES: dict[str, dict[str, tuple[str, bytes, str]]] = {
     "POST /v1/campaigns/{campaign_id}/sources/upload": {
         "file": ("idor-sweep.txt", b"idor sweep", "text/plain"),
     },
+    "POST /v1/campaigns/{campaign_id}/message/recording": {
+        "file": ("idor.wav", b"RIFF", "audio/wav")
+    },
     "POST /v1/campaigns/{campaign_id}/lists/files": {
         "files": ("idor-sweep.txt", b"Ravi 9000000005", "text/plain"),
     },
@@ -1247,6 +1250,10 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
         {},
     ),
     ("PUT", "/v1/campaigns/{campaign_id}/opening-b", {"opening_b": None}, {}),
+    ("GET", "/v1/campaigns/{campaign_id}/message", {}, {}),
+    ("PUT", "/v1/campaigns/{campaign_id}/plays", {"plays_message": True}, {}),
+    ("POST", "/v1/campaigns/{campaign_id}/message", {"words": "Hello", "voice_id": "x"}, {}),
+    ("POST", "/v1/campaigns/{campaign_id}/message/recording", {}, {}),
     ("GET", "/v1/campaigns/{campaign_id}/insights", {}, {}),
     ("POST", "/v1/campaigns/{campaign_id}/best-hours/apply", {}, {}),
     ("POST", "/v1/campaigns/{campaign_id}/best-hours/undo", {}, {}),

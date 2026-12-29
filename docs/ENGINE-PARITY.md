@@ -107,5 +107,6 @@ Every `runtime_checkable` protocol that either adapter answers.
 | `HostsVoices` | yes | yes | |
 | `NamesPlacedCalls` | yes | yes | |
 | `PlacesForwardingTests` | yes | yes | |
+| `PlaysMessages` | no | yes | a campaign that plays a message does not start, and says so (D-1335) |
 | `ReadsDeliveries` | no | yes | the call is read by its id instead |
 | `ReconcilesAgentSettings` | yes | yes | |

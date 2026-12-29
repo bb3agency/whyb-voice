@@ -152,8 +152,10 @@ class PlayedCallOut(Strict):
     seconds: float
     #: Did they stay to the end of it? Null for a call nobody answered.
     heard_all: bool | None
-    #: The message, for a short while; on the call's own page only.
+    #: The message, for a short while, and its loudness along its length, 0 to 100; on the call's
+    #: own page only.
     audio_url: str | None
+    bars: list[int]
 
 
 class CallSummaryOut(Strict):

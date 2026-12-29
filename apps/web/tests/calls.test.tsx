@@ -381,8 +381,8 @@ describe("a call row", () => {
     await renderClientPage(
       page,
       routes([
-        call({ id: "c1", lead_name: "Lakshmi", outcome_tag: null, summary: null, headline: null, played: { seconds: 24, heard_all: true, audio_url: null } }),
-        call({ id: "c2", lead_name: "Ravi", outcome_tag: null, summary: null, headline: null, played: { seconds: 24, heard_all: false, audio_url: null } }),
+        call({ id: "c1", lead_name: "Lakshmi", outcome_tag: null, summary: null, headline: null, played: { seconds: 24, heard_all: true, audio_url: null, bars: [] } }),
+        call({ id: "c2", lead_name: "Ravi", outcome_tag: null, summary: null, headline: null, played: { seconds: 24, heard_all: false, audio_url: null, bars: [] } }),
       ], { "/v1/calls/c1": noReply(), "/v1/calls/c2": noReply() }),
     );
     const row = async (name: string) => (await screen.findByRole("link", { name })).closest("tr, li")!;

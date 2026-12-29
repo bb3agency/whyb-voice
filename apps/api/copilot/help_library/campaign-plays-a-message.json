@@ -41,6 +41,7 @@
     "apps/web/src/app/c/[slug]/campaigns/OnTheCall.tsx",
     "apps/web/src/app/c/[slug]/campaigns/MessageSection.tsx",
     "apps/web/src/app/c/[slug]/campaigns/StartCampaign.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignBoosters.tsx",
     "apps/web/src/app/c/[slug]/campaigns/CampaignRun.tsx",
     "apps/api/campaigns/played_message.py",
     "apps/web/src/lib/clientNav.ts"

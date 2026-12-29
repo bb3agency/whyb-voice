@@ -1622,6 +1622,8 @@ _SHARED_PAYLOAD_KEYS = frozenset(
         "has_more",
         "headers",
         "initiated_at",
+        # What our own test engine keeps of a call that played a message (D-1335).
+        "played",
         "input",
         "input_tokens",
         "is_deleted",

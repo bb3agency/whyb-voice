@@ -41852,6 +41852,8 @@ export interface components {
         PlayedCallOut: {
             /** Audio Url */
             audio_url: string | null;
+            /** Bars */
+            bars: number[];
             /** Heard All */
             heard_all: boolean | null;
             /** Seconds */

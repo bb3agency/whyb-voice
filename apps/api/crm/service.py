@@ -403,7 +403,12 @@ async def list_calls(
 
 
 def _played_out(
-    played_s: Decimal | None, *, status: str, duration_s: int | None, audio_key: str | None = None
+    played_s: Decimal | None,
+    *,
+    status: str,
+    duration_s: int | None,
+    audio_key: str | None = None,
+    bars: Sequence[int] | None = None,
 ) -> PlayedCallOut | None:
     if played_s is None:
         return None
@@ -416,6 +421,7 @@ def _played_out(
         if status == "completed"
         else None,
         audio_url=presigned_url(audio_key, disposition="inline") if audio_key else None,
+        bars=list(bars or ()),
     )
 
 
@@ -848,10 +854,10 @@ async def get_call(
                 "(SELECT g.goal FROM campaigns g WHERE g.id = c.campaign_id), "
                 f"{_LIST_NAME_COLUMN}, c.tenant_id, {_HOLDER_COLUMNS}, {_LIST_COLUMNS_COLUMN}, "
                 f"{local_notes_sql('c')}, c.played_s, "
-                "(SELECT m.audio_key FROM campaign_messages m WHERE m.id = c.played_message_id), "
+                "pm.audio_key, pm.bars, "
                 "c.campaign_id IS NOT NULL "
                 f"FROM calls c JOIN agents a ON a.id = c.agent_id {_CALLBACK_JOIN} "
-                f"{_HOLDER_JOIN} "
+                f"{_HOLDER_JOIN} LEFT JOIN campaign_messages pm ON pm.id = c.played_message_id "
                 "WHERE c.id = :cid"
             ),
             {"cid": call_id},
@@ -1012,7 +1018,9 @@ async def get_call(
         timeline=_timeline_out(row[41]) if operator else None,
         ending=await read_ending(session, call_id) if operator else None,
         cut_short=await was_cut_short(session, call_id),
-        played=_played_out(row[58], status=row[4], duration_s=row[8], audio_key=row[59]),
+        played=_played_out(
+            row[58], status=row[4], duration_s=row[8], audio_key=row[59], bars=row[60]
+        ),
         signals=_signals_out(signals, row[31]),
         transcript=[
             TranscriptTurnOut(

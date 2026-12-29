@@ -907,7 +907,7 @@ describe("a call that played a message (D-1335)", () => {
       captured: [],
       extraction: {},
       duration_s: 9,
-      played: { seconds: 24, heard_all: false, audio_url: "https://sound.example/one.wav" },
+      played: { seconds: 24, heard_all: false, audio_url: "https://sound.example/one.wav", bars: [] },
       ...over,
     });
 
@@ -922,7 +922,7 @@ describe("a call that played a message (D-1335)", () => {
   });
 
   it("says so when the message is no longer kept", async () => {
-    await renderClientPage(page, routes(played({ played: { seconds: 24, heard_all: true, audio_url: null } })));
+    await renderClientPage(page, routes(played({ played: { seconds: 24, heard_all: true, audio_url: null, bars: [] } })));
     expect(await screen.findByText("This message is no longer kept.")).toBeTruthy();
   });
 });

@@ -307,7 +307,7 @@ function messageOf(scenario, origin) {
 // The reads that change once a message plays.
 function asPlayed(url, body, origin) {
   const p = url.pathname;
-  const played = (i) => ({ seconds: 24, heard_all: i % 4 !== 1, audio_url: null });
+  const played = (i) => ({ seconds: 24, heard_all: i % 4 !== 1, audio_url: null, bars: [] });
   if (/^\/v1\/campaigns\/[^/]+$/.test(p) && body?.retry_policy) {
     const running = body.status === "running";
     return { ...body, plays_message: true, total: 240, to_call: 240, concurrency: 2, effective_concurrency: 2, speed: { ...body.speed, now: 2, up_to: 2, floor: 2, limited_by: "campaign_setting" }, contacts: running ? { pending: 92, dialing: 2, connected: 109, no_answer: 37 } : body.contacts };

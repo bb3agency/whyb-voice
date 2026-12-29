@@ -480,6 +480,8 @@ AREAS: tuple[Area, ...] = (
             "apps/api/follow_ups/models.py",
             # `appointment_steps` (D-1332): the append-only history of a booking.
             "apps/api/appointments/models.py",
+            # How long a campaign's message is, which decides what each of its calls costs (D-1335).
+            "apps/api/campaigns/models.py",
         ),
         why=(
             "metering, credits, caps, rating and invoicing. Money arithmetic fails "

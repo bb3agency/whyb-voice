@@ -825,7 +825,7 @@ function PlayedMessagePanel({
     <Section panel title={say("Message")} headingLevel={2} action={words ? <span className="text-body text-ink-muted">{words}</span> : undefined}>
       <div className="space-y-3">
         {played.audio_url ? (
-          <MessagePlayer src={played.audio_url} seconds={played.seconds} onExpired={onExpired} />
+          <MessagePlayer src={played.audio_url} bars={played.bars} seconds={played.seconds} onExpired={onExpired} />
         ) : (
           <p className="text-body text-ink-muted">{say("This message is no longer kept.")}</p>
         )}

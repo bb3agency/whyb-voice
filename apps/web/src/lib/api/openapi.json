@@ -63575,6 +63575,13 @@
             ],
             "title": "Audio Url"
           },
+          "bars": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Bars",
+            "type": "array"
+          },
           "heard_all": {
             "anyOf": [
               {
@@ -63594,7 +63601,8 @@
         "required": [
           "seconds",
           "heard_all",
-          "audio_url"
+          "audio_url",
+          "bars"
         ],
         "title": "PlayedCallOut",
         "type": "object"
