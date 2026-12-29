@@ -256,6 +256,11 @@ AFTER_CALL_DEFAULT_PREFIX: Final = "after-call-default:"
 CallbackBookedBy = Literal["in_call", "after_call", "person"]
 
 
+#: The call-back aliased `s` is not one a booking placed (`appointments/calls`): those are moved and
+#: stopped on the booking, which plans one called off anywhere else again.
+NOT_A_BOOKINGS_SQL: Final = "left(s.source_execution_id, 12) <> 'appointment:'"
+
+
 def booked_by(source_execution_id: str | None) -> CallbackBookedBy:
     """Who booked a call-back, from its `source_execution_id`."""
     key = source_execution_id or ""
@@ -1347,8 +1352,7 @@ async def list_callbacks(
     `booked_by_person` keeps the calls a person booked for a time (Make a call, a lead's
     "Call later"), which is what the Make a call screen lists as waiting.
     """
-    # An appointment's own calls are on the appointment, which is where they are moved or stopped.
-    clauses = ["left(s.source_execution_id, 12) <> 'appointment:'"]
+    clauses = [NOT_A_BOOKINGS_SQL]
     clauses += (["s.status = 'scheduled'"] if open_only else []) + (
         ["s.source_execution_id LIKE :person"] if booked_by_person else []
     )
@@ -1392,6 +1396,7 @@ __all__ = [
     "LINES_BUSY_REASON",
     "LIVE_STATUSES",
     "MAX_NOTE",
+    "NOT_A_BOOKINGS_SQL",
     "REPLACED_BY_CALLER_REASON",
     "RETRY_AFTER",
     "STUCK_DIALING_AFTER",

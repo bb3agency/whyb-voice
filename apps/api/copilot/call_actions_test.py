@@ -346,9 +346,16 @@ async def test_a_move_whose_time_has_passed_by_approval_leaves_the_call_back_alo
 
 
 async def test_waiting_call_backs_of_a_lens_are_called_off() -> None:
+    """A booking's own reminder waiting for its turn is not among them: it is moved or stopped on
+    the booking, which would only plan the call again."""
     tenant_id, _slug, token = await _make_tenant()
     actor = _actor(tenant_id, _user_of(token))
-    ids = await _waiting_callbacks(tenant_id, 2)
+    *ids, reminder = await _waiting_callbacks(tenant_id, 3)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE scheduled_callbacks SET source_execution_id = :key WHERE id = :id"),
+            {"key": f"appointment:{uuid7()}:1:reminder:1", "id": reminder},
+        )
     async with tenant_session(tenant_id) as session:
         plan = await plans.build_plan(
             session,
@@ -362,6 +369,7 @@ async def test_waiting_call_backs_of_a_lens_are_called_off() -> None:
         await plans.approve(session, actor, plan_id=plan.id, expected_hash=plan.plan_hash)
     await run_copilot_plan({}, {"tenant_id": str(tenant_id), "plan_id": str(plan.id)})
     assert [status for status, _at in await _statuses(tenant_id, ids)] == ["cancelled"] * 2
+    assert [status for status, _at in await _statuses(tenant_id, [reminder])] == ["scheduled"]
 
 
 # --- a screen's door to a plan -----------------------------------------------------------

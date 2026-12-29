@@ -30,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.ai_quota import require_ai_assist
 from apps.api.billing.plans import IST
+from apps.api.callbacks.service import NOT_A_BOOKINGS_SQL
 from apps.api.copilot import lens_args, plans
 from apps.api.copilot.actions import (
     DOES_IT,
@@ -559,8 +560,8 @@ async def _chosen_callbacks(
     lead_ids = await crm_lens.lead_ids(session, scope)
     rows = await session.execute(
         text(
-            "SELECT id FROM scheduled_callbacks WHERE lead_id = ANY(:ids) "
-            "AND status = 'scheduled' ORDER BY requested_at, id"
+            "SELECT s.id FROM scheduled_callbacks s WHERE s.lead_id = ANY(:ids) "
+            f"AND s.status = 'scheduled' AND {NOT_A_BOOKINGS_SQL} ORDER BY s.requested_at, s.id"
         ),
         {"ids": lead_ids},
     )
