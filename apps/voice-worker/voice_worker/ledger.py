@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -48,6 +49,23 @@ _SAME_TURN_MS: Final = 1500
 STAND_IN_VOICE: Final = "StandInVoice"
 
 Kind = Literal["reply", "line", "filler"]
+#: Between the name of a piece of speech and the number of an earlier piece that had it.
+_EARLIER: Final = "#"
+
+_WORD: Final = re.compile(r"\S+")
+
+
+def left_to_say(text: str, heard_s: float, chars_per_s: float) -> str:
+    """What to say again of `text` when its sound broke off after `heard_s`: from the word before
+    the one it had got to, because the place is an estimate and a word said twice costs less than
+    one never said. Digits read out one by one are begun again: half of a phone number is none."""
+    words = list(_WORD.finditer(text))
+    reached = heard_s * chars_per_s
+    at = sum(1 for word in words if word.end() <= reached)
+    at = max(0, min(at, len(words) - 1) - 1)
+    while at > 0 and all(words[i][0].strip(".,;:").isdigit() for i in (at - 1, at)):
+        at -= 1
+    return text[words[at].start() :] if words else ""
 
 
 @dataclass(slots=True)
@@ -66,6 +84,10 @@ class Utterance:
     #: The voice has sent all the sound it is going to send.
     complete: bool = False
     over: bool = False
+    #: The caller took the turn from it, so nothing more of it is coming.
+    stopped: bool = False
+    #: Its voice lost its socket, so no more sound is coming for the text it has.
+    broken: bool = False
     #: The caller spoke over it, and part of it was never heard.
     cut: bool = False
     #: Cut, and what was written said something about being an AI or being recorded.
@@ -98,6 +120,8 @@ class CallLedger:
     _began: float = field(default_factory=time.monotonic)
     _speech: dict[str, Utterance] = field(default_factory=dict)
     _playing: str = ""
+    #: What a lost socket left unsaid, with its kind and place, until it is said again.
+    _rests: list[tuple[str, Kind, int]] = field(default_factory=list)
     _heard: list[_Heard] = field(default_factory=list)
     _speech_began_ms: int | None = None
     #: The language the voice speaks now; empty until it has spoken.
@@ -268,6 +292,17 @@ class CallLedger:
         if charged:
             self.charged(len(text), stand_in=stand_in, side=side)
         said = self._speech.get(key)
+        if said is not None and (said.broken or (said.over and not said.stopped)):
+            # A model that paused in the middle of its reply, or a voice that lost its socket: what
+            # there was has been heard, and the rest is a piece of its own, which the caller can
+            # still cut.
+            before = f"{key}{_EARLIER}{len(self._speech)}"
+            self._speech = {
+                before if name == key else name: each for name, each in self._speech.items()
+            }
+            if self._playing == key:
+                self._playing = before
+            said = None
         if said is None:
             said = Utterance(kind=kind, interruptible=interruptible, anchor=anchor)
             self._speech[key] = said
@@ -279,9 +314,22 @@ class CallLedger:
         if said.message is None:
             said.message = {"role": "assistant", "content": said.text}
             messages: list[Any] = self.context.messages
-            messages.insert(min(anchor, len(messages)), said.message)
+            messages.insert(self._place(anchor), said.message)
         else:
             said.message["content"] = said.text
+
+    def _place(self, anchor: int) -> int:
+        """`anchor`, or after what the agent has said there already."""
+        messages: list[Any] = self.context.messages
+        ours = {id(said.message) for said in self._speech.values() if said.message is not None}
+        at = min(anchor, len(messages))
+        while at < len(messages) and id(messages[at]) in ours:
+            at += 1
+        return at
+
+    def known(self, key: str) -> bool:
+        """`key` was handed to a voice."""
+        return key in self._speech
 
     def charged(self, characters: int, *, stand_in: bool, side: bool = False) -> None:
         """A provider was sent this much to say. The stand-in's characters are counted apart: they
@@ -324,6 +372,9 @@ class CallLedger:
 
     def finished(self, key: str | None) -> None:
         """Playback of this speech reached its end."""
+        if key and self._playing.startswith(f"{key}{_EARLIER}"):
+            # The voice knows the earlier piece by the name the later one has here.
+            key = self._playing
         said = self._speech.get(key or "")
         if said is None or said.over or not said.played:
             return
@@ -395,10 +446,11 @@ class CallLedger:
     def cut(self) -> None:
         """The caller took the turn: keep only what they had heard of everything unfinished."""
         self._answer_owed = False
+        self._rests.clear()
         for said in self._speech.values():
             if said.over or not said.interruptible:
                 continue
-            said.over = True
+            said.over = said.stopped = True
             whole = said.text
             self._trim(said)
             if said.text and said.text != whole:
@@ -428,15 +480,46 @@ class CallLedger:
                 said.over = True
                 self._trim(said)
 
+    def break_off(self, keys: Sequence[str]) -> bool:
+        """The voice lost its socket while it was making the speech of these names. What has come
+        of each is still played; what has not is kept to be said again (`take_unsaid`). Whether
+        there is any."""
+        for key in keys:
+            said = self._speech.get(key)
+            if said is None or said.over or said.complete or not said.text:
+                continue
+            if not said.received:
+                self._rests.append((said.text, said.kind, said.anchor))
+                said.over = said.broken = True
+                self._trim(said)
+                continue
+            if self._reached(said, said.received) < len(said.text):
+                heard_s = said.received / BYTES_PER_SECOND
+                rest = left_to_say(said.text, heard_s, self.pace())
+                said.text = said.text[: len(said.text) - len(rest)].strip()
+                if said.message is not None:
+                    said.message["content"] = said.text
+                self._rests.append((rest, said.kind, said.anchor))
+            said.complete = said.broken = True
+        return bool(self._rests)
+
+    def take_rest(self) -> str:
+        """What a lost socket left of the reply that is still being written, to be said in front of
+        what comes next of it."""
+        rests, self._rests = self._rests, []
+        self._rests = [rest for rest in rests if rest[1] == "line"]
+        return " ".join(text for text, kind, _ in rests if kind == "reply")
+
     def take_unsaid(self) -> list[tuple[str, Kind, int]]:
         """Speech the voice made no sound for (its text, kind and place), taken out of the
         conversation so it can be said again."""
+        rests, self._rests = self._rests, []
         lost = [s for s in self._speech.values() if not s.over and not s.received]
         words = [(s.text, s.kind, s.anchor) for s in lost]
         for said in lost:
             said.over = True
             self._trim(said)
-        return words
+        return rests + words
 
     def _trim(self, said: Utterance) -> None:
         said.text = self._heard_part(said)
@@ -512,4 +595,4 @@ class CallLedger:
         return turns[:2000]
 
 
-__all__ = ["CallLedger", "Kind", "Utterance"]
+__all__ = ["CallLedger", "Kind", "Utterance", "left_to_say"]

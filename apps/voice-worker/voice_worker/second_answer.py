@@ -19,6 +19,10 @@ from whyb_shared.spoken_numbers import goes_on
 _ENDS: Final = ("?", "!", "।", "॥")
 
 
+def is_whole(sentence: str) -> bool:
+    return sentence.rstrip("\"')\N{RIGHT DOUBLE QUOTATION MARK} ").endswith((*_ENDS, "."))
+
+
 class Sentences:
     """The model's text as whole sentences."""
 
@@ -82,4 +86,4 @@ class SecondAnswer:
         self._task.cancel()
 
 
-__all__ = ["SecondAnswer", "Sentences"]
+__all__ = ["SecondAnswer", "Sentences", "is_whole"]
