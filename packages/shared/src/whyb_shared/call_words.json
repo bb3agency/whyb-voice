@@ -2886,7 +2886,7 @@
       "your"
     ],
     "detection._ASKED_FOR_A_PERSON_RE": "(?<!\\w)(?:call\\s+(?:me|back)|callback|ring\\s+me|talk\\s+to\\s+(?:a|someone|the|your))(?!\\w)",
-    "detection.dont_know.english": "i\\s+(?:don'?t|do\\s+not)\\s+know|i'?m\\s+not\\s+sure|i\\s+am\\s+not\\s+sure|i\\s+don'?t\\s+have\\s+(?:that|the|any)|we\\s+don'?t\\s+have\\s+that\\s+(?:info|information)|not\\s+sure\\s+about\\s+(?:that|this)",
+    "detection.dont_know.english": "i\\s+(?:don'?t|do\\s+not)\\s+know|i'?m\\s+not\\s+sure|i\\s+am\\s+not\\s+sure|i\\s+(?:don'?t|do\\s+not)\\s+have\\s+(?:that|the|any)|we\\s+(?:don'?t|do\\s+not)\\s+have\\s+that\\s+(?:info|information)|not\\s+sure\\s+about\\s+(?:that|this)",
     "detection.later_by_a_person.english": "(?:the\\s+)?team\\s+will\\s+(?:call|get\\s+back|reach|contact|send|whats\\s?app|share|explain|answer|tell\\s+you|let\\s+you\\s+know)|(?:have|get)\\s+(?:someone|the\\s+team|our\\s+team)\\s+(?:to\\s+)?(?:call|contact|whats\\s?app)|someone\\s+will\\s+(?:call|contact|get\\s+back)|call\\s+you\\s+back|get\\s+back\\s+to\\s+you|(?:send|share|whats\\s?app)\\s+(?:you\\s+)?(?:the\\s+|our\\s+|all\\s+the\\s+)?(?:prices?|pricing|rates?|cost|details|information|info)\\b|(?:message|whats\\s?app|call|contact|email|reach)\\s+us\\b|(?:visit|check)\\s+(?:our|the)\\s+(?:website|page|office|shop)",
     "extraction._MORE_TO_COME_RE": "back|again|later|another|tomorrow",
     "extraction._ENDS_CALL_LABEL_RE": "\\b(?:end|cut|disconnect|drop|stop|close|finish|terminat)\\w*\\b[^.]{0,15}\\b(?:call|phone|line)\\b|\\bhang\\w*\\b[^.]{0,10}\\bup\\b",

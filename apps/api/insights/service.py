@@ -218,29 +218,52 @@ class Raised:
 
     #: Caller lines the first reading marked as a complaint or doubt.
     doubts: frozenset[int]
-    #: What the step reading says was left without an answer.
+    #: What was left without an answer: the step reading's word, else the first reading's.
     unanswered: tuple[Unanswered, ...]
 
 
+#: A caller's line and the agent's reply to it, for a line of either marked as not answered.
+_ASKED_AND_ANSWERED_SQL: Final = (
+    "SELECT asked.idx, reply.idx FROM unnest(CAST(:marked AS int[])) AS m(idx) "
+    "CROSS JOIN LATERAL (SELECT t.idx FROM transcript_turns t WHERE t.call_id = :c "
+    "  AND t.speaker = 'caller' AND t.idx <= m.idx ORDER BY t.idx DESC LIMIT 1) asked "
+    "LEFT JOIN LATERAL (SELECT t.idx FROM transcript_turns t WHERE t.call_id = :c "
+    "  AND t.speaker = 'agent' AND t.idx > asked.idx ORDER BY t.idx LIMIT 1) reply ON true "
+    "ORDER BY asked.idx"
+)
+
+
 async def raised_on_call(session: AsyncSession, call_id: UUID) -> Raised:
-    """Both readings of one call. A doubt said as a statement is heard no other way (D-1154)."""
+    """Both readings of one call. A doubt said as a statement is heard no other way (D-1154).
+
+    A call with no step reading (its owner has not turned Pip on, or no model answered) is asked
+    of the first reading's own marks, which the call's page shows as "Agent could not answer":
+    left out, the page said so and the owner was never asked."""
     stored = (
         await session.execute(
             text("SELECT moments FROM call_extractions WHERE call_id = :c"), {"c": call_id}
         )
     ).scalar()
-    moments = [m for m in stored if isinstance(m, dict)] if isinstance(stored, list) else []
+    marked: dict[str, list[int]] = {"complaint": [], "could_not_answer": []}
+    for moment in stored if isinstance(stored, list) else []:
+        if (
+            isinstance(moment, dict)
+            and moment.get("source") == "model"
+            and moment.get("kind") in marked
+            and isinstance(moment.get("turn_idx"), int)
+        ):
+            marked[moment["kind"]].append(moment["turn_idx"])
     progress = await stored_progress(session, call_id)
-    return Raised(
-        doubts=frozenset(
-            m["turn_idx"]
-            for m in moments
-            if m.get("source") == "model"
-            and m.get("kind") == "complaint"
-            and isinstance(m.get("turn_idx"), int)
-        ),
-        unanswered=progress.unanswered if progress is not None else (),
-    )
+    unanswered = progress.unanswered if progress is not None else ()
+    if progress is None and marked["could_not_answer"]:
+        rows = await session.execute(
+            text(_ASKED_AND_ANSWERED_SQL), {"c": call_id, "marked": marked["could_not_answer"]}
+        )
+        unanswered = tuple(
+            Unanswered(turn_idx=int(asked), reply_idx=None if reply is None else int(reply))
+            for asked, reply in dict.fromkeys((row[0], row[1]) for row in rows)
+        )
+    return Raised(doubts=frozenset(marked["complaint"]), unanswered=unanswered)
 
 
 async def ask_what_was_guessed(*, tenant_id: UUID, agent_id: UUID, call_id: UUID, at: int) -> bool:
