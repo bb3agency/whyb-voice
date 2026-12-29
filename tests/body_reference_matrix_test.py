@@ -116,6 +116,12 @@ _ROWS: Final[tuple[tuple[str, str, Any], ...]] = (
         for field, key in (("agent_id", "agent_id"), ("assigned_to", "user_id"))
     ),
     ("POST", "/v1/first-run/documents", {"upload_id": "{their:upload_id}"}),
+    ("PUT", "/v1/appointments/settings", {"agent_id": "{their:agent_id}"}),
+    (
+        "PUT",
+        "/v1/appointments/settings",
+        {"calendar": {"credential_id": "{their:credential_id}", "calendar_id": "primary"}},
+    ),
     (
         "POST",
         "/v1/team-alerts/contacts",

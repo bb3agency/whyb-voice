@@ -127,6 +127,9 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "copilot_answers_under_way": "record",
     "contact_sheet_being_read": "record",
     "contact_sheet_readers_busy": "record",
+    "appointment_list_readers_busy": "record",
+    # Google sends its notice again, and every calendar is read on a timer besides.
+    "calendar_notice_not_queued": "record",
     "too_many_attempts": "record",
     "resend_too_soon": "record",
     "invitations_too_fast": "record",

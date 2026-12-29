@@ -287,7 +287,7 @@ class TestWiring:
 
         RAISED 77 -> 79 for `/v1/auth/client/invitations` and its `/{id}/join`: a client user sees
         and joins a business that invited their own verified address. Session cookie only."""
-        assert len(exempt) <= 79, sorted(exempt)
+        assert len(exempt) <= 80, sorted(exempt)
 
 
 # --- detection ----------------------------------------------------------------

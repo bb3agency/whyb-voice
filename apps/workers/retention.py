@@ -405,6 +405,9 @@ DERIVED_COPIES: Mapping[str, tuple[str, ...]] = {
         # lead's clock, from when the run started. Settled runs only; an open one ends
         # within its own `max_days` (at most `FOLLOW_UP_DAYS_CEILING`) and is taken next sweep.
         "follow_up_runs.phone_e164",
+        # Who a booking was for (D-1332), from the day it was for: `starts_at`, which only a
+        # person moving the booking moves.
+        "appointments.phone_e164+name+wanted_words",
         # What told the owner or their team about the person, and a job about them that never
         # went through.
         "notification_deliveries.title+detail",
@@ -516,6 +519,8 @@ _EMPTY_TOTALS: Mapping[str, int] = {
     "campaign_contacts": 0,
     # Follow-up runs whose number was anonymized on the CRM clock (`DERIVED_COPIES`).
     "follow_up_runs": 0,
+    # Bookings whose person was forgotten on the CRM clock (`DERIVED_COPIES`).
+    "appointments": 0,
     # Handover briefs cleared on the TRANSCRIPT clock (`DERIVED_COPIES`). Counted in ROWS
     # rather than in columns, unlike `knowledge_gap_quotes`: both columns of one attempt
     # are one model's account of one conversation, and clearing them is one act.
@@ -949,6 +954,10 @@ SELECT r.data_category, r.ttl_days, r.action,
       WHERE fr.status IN ('done', 'stopped')
         AND fr.started_at < now() - make_interval(days => r.ttl_days)
         AND left(fr.phone_e164, length(:anon)) <> :anon)
+      OR EXISTS (
+      SELECT 1 FROM appointments ap
+      WHERE ap.starts_at < now() - make_interval(days => r.ttl_days)
+        AND coalesce(ap.phone_e164, ap.name, ap.wanted_words) IS NOT NULL)
     WHEN 'engine_payload' THEN EXISTS (
       SELECT 1 FROM calls c
       WHERE c.engine_payload_ref IS NOT NULL
@@ -1899,6 +1908,15 @@ WHERE id IN (
   ORDER BY started_at LIMIT :batch)
 """
 
+#: A booking whose day passed a whole period ago keeps its day, its state and whom it was with.
+_APPOINTMENT_EXPIRE_SQL = """
+UPDATE appointments SET phone_e164 = NULL, name = NULL, wanted_words = NULL, updated_at = now()
+WHERE id IN (
+  SELECT id FROM appointments
+  WHERE starts_at < :cutoff AND coalesce(phone_e164, name, wanted_words) IS NOT NULL
+  ORDER BY starts_at LIMIT :batch)
+"""
+
 _CALLBACK_EXPIRE_SQL = """
 WITH picked AS MATERIALIZED (
   SELECT id FROM scheduled_callbacks
@@ -2477,6 +2495,10 @@ async def _apply_one(
             session, _FOLLOW_UP_RUN_EXPIRE_SQL, {"cutoff": cutoff, "anon": ANONYMIZED_PHONE[:9]}
         )
         counts["deferred"] += int(deferred)
+        counts["appointments"], deferred = await _sweep_in_batches(
+            session, _APPOINTMENT_EXPIRE_SQL, {"cutoff": cutoff}
+        )
+        counts["deferred"] += int(deferred)
         counts["call_numbers"], deferred = await _sweep_in_batches(
             session, _CALL_NUMBER_SQL, {"anon": ANONYMIZED_PHONE[:9]}
         )
@@ -2987,6 +3009,57 @@ async def _erase_follow_up_runs(session: AsyncSession, *, phone: str | None = No
         text(_FOLLOW_UP_RUN_ERASE_SQL.format(predicate=predicate)), params
     )
     return int(rowcount_of(result) or 0)
+
+
+#: A booking still ahead is called off, so neither of its calls goes out; one that has been stays
+#: as it was. An event WE wrote is given the new version by `_erase_appointments`; one the client
+#: typed in their own calendar is theirs, and is marked as in step so that it is left alone.
+_APPOINTMENT_ERASE_SQL = """
+UPDATE appointments
+SET phone_e164 = NULL,
+    name = NULL,
+    wanted_words = NULL,
+    wanted_at = NULL,
+    state = CASE WHEN state IN ('arrived', 'cancelled') THEN state ELSE 'cancelled' END,
+    cancelled_at = CASE WHEN state IN ('arrived', 'cancelled') THEN cancelled_at
+      ELSE coalesce(cancelled_at, now()) END,
+    call_kind = NULL,
+    next_call_at = NULL,
+    call_booked_at = NULL,
+    no_call_reason = 'over',
+    version = version + 1,
+    event_synced_version = CASE WHEN source = 'calendar' THEN version + 1
+      ELSE event_synced_version END,
+    updated_at = now()
+WHERE {predicate}
+  AND coalesce(phone_e164, name, wanted_words) IS NOT NULL
+RETURNING id, event_id IS NOT NULL AND source <> 'calendar' AS ours
+"""
+
+
+async def _erase_appointments(
+    session: AsyncSession, *, tenant_id: UUID, phone: str | None = None
+) -> int:
+    """Stop and forget this person's bookings, or every one in the tenant (D-1332).
+
+    Keyed on the number for `_erase_scheduled_callbacks`' reason. With one person's go the events
+    we wrote in the client's calendar; a closed account's calendar is its owner's, and is left."""
+    predicate = "TRUE" if phone is None else "phone_e164 = :phone"
+    rows = (
+        await session.execute(
+            text(_APPOINTMENT_ERASE_SQL.format(predicate=predicate)),
+            {} if phone is None else {"phone": phone},
+        )
+    ).all()
+    if phone is not None:
+        for row in rows:
+            if row[1]:
+                await enqueue_outbox(
+                    session,
+                    job="push_appointment",
+                    payload={"tenant_id": str(tenant_id), "appointment_id": str(row[0])},
+                )
+    return len(rows)
 
 
 # THE KNOWLEDGE-BASE SEARCH — what an erasure can honestly do about a client's own
@@ -3899,6 +3972,7 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
         # Their Follow-up runs (D-940): the run's own copy of the number, and any run still
         # going, which would otherwise call or message them after the certificate.
         await _erase_follow_up_runs(session, phone=phone)
+        await _erase_appointments(session, tenant_id=tenant_id, phone=phone)
 
         # The "save our number" claim for this caller (D-746): keyed on a keyed hash of the
         # number, so the hash is derived here and the row deleted. A later booking would
@@ -4660,6 +4734,7 @@ async def _erase_late_records(session: AsyncSession, *, tenant_id: UUID) -> int:
     leads, _bodies = await _erase_tenant_leads(session, tenant_id=tenant_id)
     await _erase_scheduled_callbacks(session)
     await _erase_follow_up_runs(session)
+    await _erase_appointments(session, tenant_id=tenant_id)
     await _erase_integration_events(session)
     await session.execute(text("DELETE FROM notification_deliveries"))
     return leads + counts["transcript_turns_erased"] + counts["call_extractions_erased"]
@@ -4816,6 +4891,9 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         counts["scheduled_callbacks"] = await _erase_scheduled_callbacks(session)
         # Follow-up runs (D-940): stopped, and their copy of each number anonymized.
         await _erase_follow_up_runs(session)
+        # Its bookings, and the channels on which Google told us of its calendars.
+        await _erase_appointments(session, tenant_id=tenant_id)
+        await session.execute(text("DELETE FROM calendar_channels"))
         await session.execute(
             text(
                 "UPDATE follow_ups SET status = 'off', pause_reason = NULL, updated_at = now() "

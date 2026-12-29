@@ -29,6 +29,7 @@ from apps.api.core.logging import get_logger
 from apps.api.crm.one_call import make_lead
 from apps.api.crm.service import set_lead_status
 from apps.api.db.base import uuid7
+from apps.api.db.transition import _identifier
 from apps.api.reliability.service import enqueue_outbox
 
 log = get_logger(__name__)
@@ -483,7 +484,8 @@ async def _changed(
     `etag`: the change came FROM the calendar, which therefore holds this version already."""
     moved = "starts_at" in sets and sets["starts_at"] != row.starts_at
     named = {**sets, **({"event_etag": etag, "calendar_problem": None} if etag else {})}
-    assignments = ", ".join(f"{column} = :{column}" for column in named)
+    columns = [_identifier(key, "column") for key in named]
+    assignments = ", ".join(f"{column} = :{column}" for column in columns)
     synced = ", event_synced_version = version + 1" if etag else ""
     await session.execute(
         text(
@@ -576,7 +578,14 @@ async def mark_arrived(
     now = datetime.now(UTC)
     if arrived == (row.state == "arrived"):
         return row
-    back: State = "coming" if row.answered_at is not None else "booked"
+    # The time they asked for is kept, so that undoing a wrong press leaves it still to be decided.
+    back: State = (
+        "wants_time"
+        if row.wanted_at is not None or row.wanted_words is not None
+        else "coming"
+        if row.answered_at is not None
+        else "booked"
+    )
     done = await _changed(
         session,
         row,
@@ -587,8 +596,6 @@ async def mark_arrived(
         sets={
             "state": "arrived" if arrived else back,
             "arrived_at": now if arrived else None,
-            "wanted_at": None,
-            "wanted_words": None,
         },
     )
     if arrived:

@@ -208,6 +208,7 @@ NUMBER_A = UUID("aaaaaaaa-0000-4000-8000-0000000000a1")
 FOLLOW_UP_A = UUID("aaaaaaaa-0000-4000-8000-0000000000f1")
 FOLLOW_UP_VERSION_A = UUID("aaaaaaaa-0000-4000-8000-0000000000f2")
 FOLLOW_UP_RUN_A = UUID("aaaaaaaa-0000-4000-8000-0000000000f3")
+APPOINTMENT_A = UUID("aaaaaaaa-0000-4000-8000-0000000000f4")
 ADMIN_ID = UUID("cccccccc-0000-4000-8000-0000000000ad")
 LEADS_PER_TENANT = 7
 AUDIT_ENTRIES = 6
@@ -823,6 +824,11 @@ class RestoreDrill:
             "INSERT INTO follow_up_run_events (id, tenant_id, run_id, step_id, kind, result) "
             f"VALUES (gen_random_uuid(), '{TENANT_A}', '{FOLLOW_UP_RUN_A}', 's1', 'drill', "
             "'fixture')",
+            # A booking and its one line of history (D-1332).
+            "INSERT INTO appointments (id, tenant_id, starts_at, ends_at, source) VALUES "
+            f"('{APPOINTMENT_A}', '{TENANT_A}', now(), now() + interval '30 minutes', 'typed')",
+            "INSERT INTO appointment_steps (id, tenant_id, appointment_id, kind, by_kind) VALUES "
+            f"(gen_random_uuid(), '{TENANT_A}', '{APPOINTMENT_A}', 'booked', 'person')",
             "INSERT INTO a2p_number_filings (id, tenant_id, filed_clis, filed_on, "
             f"filing_reference, recorded_by_admin_id) VALUES (gen_random_uuid(), '{TENANT_A}', "
             f"ARRAY['+918000000001'], CURRENT_DATE, 'restore-drill fixture', '{ADMIN_ID}')",

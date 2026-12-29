@@ -11,6 +11,8 @@ from apps.api.appointments import calendar_sync, events, hook_routes, service
 from apps.api.appointments import settings as own
 from apps.api.db.session import tenant_session
 from apps.api.main import app
+from apps.workers.appointments import _tenant_calendars
+from apps.workers.retention import _erase_appointments
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.appointments_support import (
@@ -18,6 +20,7 @@ from tests.appointments_support import (
     Calendar,
     book,
     clinic,
+    clinic_calendar,
     google,
     held,
     history,
@@ -237,3 +240,39 @@ def test_an_event_as_google_sends_it() -> None:
     )
     assert noted is not None and events.is_booking(noted)
     assert (noted.name, noted.phone_e164) == ("Ravi", RAVI)
+
+
+async def test_a_calendar_connected_later_takes_the_bookings_already_made(
+    google: Calendar,
+) -> None:
+    tenant_id, _, _ = await clinic()
+    row = await book(tenant_id, soon())
+    assert row.credential_id is None
+    made = await clinic_calendar(tenant_id)
+    assert await _tenant_calendars(tenant_id, datetime.now(UTC)) == 1
+    assert (await held(tenant_id, row.id)).credential_id == made
+    assert await _push(tenant_id, row.id) == "written"
+    assert len(google.events) == 1
+
+
+async def test_an_erasure_calls_it_off_and_empties_the_event(google: Calendar) -> None:
+    tenant_id, _, _ = await clinic(calendar=True)
+    row, event_id = await _in_google(tenant_id, google)
+    google.by_hand("typed", summary="Ravi 98765 43210", **times(soon(4)))
+    channel = await _channel(tenant_id)
+    assert (await calendar_sync.pull(tenant_id, channel)).added == 1
+    async with tenant_session(tenant_id) as session:
+        assert await _erase_appointments(session, tenant_id=tenant_id, phone=RAVI) == 2
+    after = await held(tenant_id, row.id)
+    assert (after.state, after.phone_e164, after.name, after.next_call_at) == (
+        "cancelled",
+        None,
+        None,
+        None,
+    )
+    assert await _push(tenant_id, row.id) == "deleted"
+    assert google.events[event_id]["status"] == "cancelled"
+    # The client's own event is theirs, and is not brought in again.
+    assert google.events["typed"]["status"] == "confirmed"
+    pulled = await calendar_sync.pull(tenant_id, channel)
+    assert (pulled.added, pulled.changed) == (0, 0)

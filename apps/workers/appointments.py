@@ -21,6 +21,7 @@ from sqlalchemy import text
 from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.appointments import calendar_sync, calls, service
+from apps.api.appointments import settings as own
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.core.settings import get_settings
@@ -137,6 +138,18 @@ async def _tenant_calendars(tenant_id: UUID, now: datetime) -> int:
                 )
             ).scalars()
         }
+        chosen = (await own.resolve(session, tenant_id=tenant_id)).calendar
+        if chosen is not None:
+            # Bookings made before a calendar was connected, or kept in one since disconnected.
+            await session.execute(
+                text(
+                    "UPDATE appointments SET credential_id = :cred, calendar_id = :cal, "
+                    "event_id = CASE WHEN calendar_id = :cal THEN event_id END, "
+                    "event_etag = NULL, event_synced_version = NULL WHERE credential_id IS NULL "
+                    "AND starts_at > now() AND state <> 'cancelled'"
+                ),
+                {"cred": chosen.credential_id, "cal": chosen.calendar_id},
+            )
         unsent = (
             await session.execute(
                 text(

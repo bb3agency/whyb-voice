@@ -26,8 +26,11 @@ from apps.api.reliability.hook_health import note_received, note_refused
 
 log = get_logger(__name__)
 
+assert calendar_sync.PULL_JOB == "pull_calendar"
+
 router = APIRouter(prefix="/hooks/v1/google", tags=["appointments"])
 
+PULL_JOB: Final = "pull_calendar"
 #: Google's word for "this channel now exists", sent once and carrying no change.
 _CHANNEL_MADE: Final = "sync"
 #: Notices of one calendar inside this many seconds are read once: moving an event sends several.
@@ -60,9 +63,9 @@ async def calendar_changed(
     window = int(time.time() // _TOGETHER_S)
     try:
         queued = await enqueue(
-            calendar_sync.PULL_JOB,
+            PULL_JOB,
             {"tenant_id": str(tenant_id), "channel_row_id": str(row_id)},
-            job_id=job_id_for(calendar_sync.PULL_JOB, str(row_id), str(window)),
+            job_id=job_id_for(PULL_JOB, str(row_id), str(window)),
             # Read once the window has closed, so a change made later in it is in the read.
             _defer_by=_TOGETHER_S,
         )

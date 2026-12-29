@@ -126,24 +126,31 @@ def times(starts_at: datetime, minutes: int = 30) -> dict[str, Any]:
     }
 
 
+async def clinic_calendar(tenant_id: UUID) -> UUID:
+    """Connect a Google Calendar and keep bookings in it."""
+    async with tenant_session(tenant_id) as session:
+        made = await creds.create_credential(
+            session,
+            tenant_id=tenant_id,
+            kind="google_calendar",
+            label="desk@example.in",
+            secret="refresh",
+        )
+        execution._ACCESS[(str(made.id), made.version)] = ("at", time.monotonic() + 3000, {})
+        await own.save(
+            session,
+            tenant_id=tenant_id,
+            changes={"credential_id": made.id, "calendar_id": "primary"},
+        )
+    return made.id
+
+
 async def clinic(*, calendar: bool = False, **settings: Any) -> tuple[UUID, UUID, UUID | None]:
     """An account that keeps bookings, its calling agent, and its calendar connection."""
     tenant_id, agent_id = await _dialable_tenant()
-    account: UUID | None = None
     async with tenant_session(tenant_id) as session:
-        if calendar:
-            made = await creds.create_credential(
-                session,
-                tenant_id=tenant_id,
-                kind="google_calendar",
-                label="desk@example.in",
-                secret="refresh",
-            )
-            account = made.id
-            execution._ACCESS[(str(made.id), made.version)] = ("at", time.monotonic() + 3000, {})
-            settings |= {"credential_id": made.id, "calendar_id": "primary"}
         await own.save(session, tenant_id=tenant_id, changes={"shown": True, **settings})
-    return tenant_id, agent_id, account
+    return tenant_id, agent_id, await clinic_calendar(tenant_id) if calendar else None
 
 
 async def book(

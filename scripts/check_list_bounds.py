@@ -151,6 +151,14 @@ _TEAM_JOB = BoundedByConstruction(
     )
 )
 
+#: Bookings (D-1332).
+_BOOKING_SETTINGS = BoundedByConstruction(
+    by=(
+        "ONE account's settings: the values offered (`appointment_choices.json`), its published "
+        "calling agents by LIMIT 100 and its calendar connections by LIMIT 50."
+    )
+)
+
 #: Follow-ups (D-940): one Follow-up's steps and the problems found in them.
 _FOLLOW_UP = BoundedByConstruction(
     by=(
@@ -483,6 +491,20 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     # W6.4: `workspace.copy_sources` keeps at most `COPY_SOURCES_MAX`.
     "GET /v1/campaigns/{campaign_id}/script/copy-sources": BoundedByConstruction(
         by="at most `campaigns/workspace.COPY_SOURCES_MAX` scripts, cut in `copy_sources`."
+    ),
+    "GET /v1/appointments": BoundedByConstruction(
+        by="ONE day's bookings, cut at `appointments/service.DAY_LIMIT` (500) in its query."
+    ),
+    "GET /v1/appointments/people": BoundedByConstruction(
+        by="the names bookings were most often with, thirty by the LIMIT in `names_with`."
+    ),
+    "GET /v1/appointments/settings": _BOOKING_SETTINGS,
+    "PUT /v1/appointments/settings": _BOOKING_SETTINGS,
+    "GET /v1/appointments/{appointment_id}": BoundedByConstruction(
+        by="ONE booking's history, fifty steps by the LIMIT in `appointments/service.steps`."
+    ),
+    "POST /v1/appointments/list/read": BoundedByConstruction(
+        by="one file's rows; more than `appointments/lists.MAX_BOOKINGS` are refused."
     ),
     "POST /v1/follow-ups": _FOLLOW_UP,
     "GET /v1/follow-ups/{follow_up_id}": _FOLLOW_UP,

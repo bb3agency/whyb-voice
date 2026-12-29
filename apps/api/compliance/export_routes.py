@@ -345,6 +345,18 @@ class SubjectExportFollowUpOut(Strict):
     end_reason: str | None
 
 
+class SubjectExportBookingOut(Strict):
+    """A booking under this number (`appointments`), which §12 stops and forgets."""
+
+    name: str | None
+    starts_at: str | None
+    with_whom: str | None
+    state: str
+    #: What they said of another time they wanted, masked like the call summary.
+    wanted_words: str | None
+    made_at: str | None
+
+
 class SubjectExportCountsOut(Strict):
     """What the document contains, stated in the document.
 
@@ -364,6 +376,7 @@ class SubjectExportCountsOut(Strict):
     callbacks: int
     handoffs: int
     follow_ups: int
+    bookings: int
 
 
 class SubjectExportOut(Strict):
@@ -393,6 +406,7 @@ class SubjectExportOut(Strict):
     callbacks: list[SubjectExportCallbackOut]
     handoffs: list[SubjectExportHandoffOut]
     follow_ups: list[SubjectExportFollowUpOut]
+    bookings: list[SubjectExportBookingOut]
     counts: SubjectExportCountsOut
 
 
