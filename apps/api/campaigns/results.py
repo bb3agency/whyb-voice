@@ -663,24 +663,30 @@ async def answered_call_ids(
     return list(rows)
 
 
+_ASKED_LAST_SQL: Final = (
+    "coalesce((array_agg(k.callback_requested ORDER BY k.created_at DESC) "
+    "FILTER (WHERE k.callback_requested IS NOT NULL))[1], false)"
+)
+
+
 async def follow_up_leads(
     session: AsyncSession, *, campaign_id: UUID, limit: int = MAX_FOLLOW_UPS
 ) -> list[dict[str, Any]]:
-    """The people this campaign reached who are leads (`LEAD_BAND`), or asked for a call
-    back, furthest along first. Only the campaign's own calls count, so a test call
-    (which has no campaign) never puts somebody here; `test_source` marks a lead the owner
-    first made by testing their own agent."""
+    """The people this campaign reached who are leads (`LEAD_BAND`), or asked for a call back on
+    the last call read (one called back since has had it), furthest along first. Only the
+    campaign's own calls count, so a test call (which has no campaign) never puts somebody here;
+    `test_source` marks a lead the owner first made by testing their own agent."""
     rows = (
         await session.execute(
             text(
                 "SELECT l.id, l.name, l.status, l.source, "
-                "  bool_or(coalesce(k.callback_requested, false)) AS asked_back, "
+                f"  {_ASKED_LAST_SQL} AS asked_back, "
                 "  count(k.id) AS calls "
                 "FROM calls k JOIN leads l ON l.id = k.lead_id "
                 "WHERE k.campaign_id = :cid AND l.deleted_at IS NULL "
                 "GROUP BY l.id, l.name, l.status, l.source "
                 "HAVING l.status = ANY(:band) "
-                "  OR bool_or(coalesce(k.callback_requested, false)) "
+                f"  OR {_ASKED_LAST_SQL} "
                 "ORDER BY array_position(CAST(:order AS text[]), l.status), "
                 "  max(l.updated_at) DESC, l.id DESC LIMIT :limit"
             ),

@@ -16,7 +16,10 @@ from uuid import UUID
 import pytest
 from apps.api.agents import lifecycle as agents
 from apps.api.callbacks import service as callbacks
+from apps.api.campaigns import results
 from apps.api.compliance import service as compliance
+from apps.api.copilot.console_reads import _campaign_detail
+from apps.api.copilot.tools import ToolContext
 from apps.api.crm import service as crm
 from apps.api.crm import swipe
 from apps.api.crm.attention import block_remedy, blocked_leads
@@ -335,3 +338,46 @@ async def test_somebody_who_enquired_twice_is_not_said_not_to_be_called() -> Non
             if e.title.startswith("Got in")
         ]
         assert [e.detail for e in told] == [block_remedy("follow_up_already_in")]
+
+
+async def test_what_is_said_of_a_campaign_and_its_people_is_what_happened() -> None:
+    """The next try is booked before the last one's end is known; somebody called back since they
+    asked is not still asking; and Pip reads the goal the campaign's page shows."""
+    tenant, agent = await _dialable_tenant()
+    campaign = await _campaign(tenant, agent, status="running")
+    lead, phone = await _lead(tenant, agent)
+    async with tenant_session(tenant) as session:
+        await session.execute(
+            text("UPDATE campaigns SET main_task = :g WHERE id = :c"),
+            {"g": "Ask who still wants a flat.", "c": campaign},
+        )
+
+    async def asked(back: bool, ago: str) -> bool:
+        call = await _call(tenant, agent, lead_id=lead, phone=phone, direction="outbound")
+        async with tenant_session(tenant) as session:
+            await session.execute(
+                text(
+                    "UPDATE calls SET campaign_id = :c, callback_requested = :b, "
+                    "created_at = now() - CAST(:ago AS interval) WHERE id = :i"
+                ),
+                {"c": campaign, "b": back, "ago": ago, "i": call},
+            )
+            found = await results.follow_up_leads(session, campaign_id=campaign)
+        return any(person["asked_back"] for person in found)
+
+    assert await asked(True, "3 hours") and not await asked(False, "1 hour")
+    async with tenant_session(tenant) as session:
+        said = await _campaign_detail(
+            session, ToolContext(tenant, "owner"), {"campaign_id": str(campaign)}
+        )
+    assert "Goal the agent was given: Ask who still wants a flat." in said
+    follow_up = await _call_follow_up(tenant, agent, retries=1, retry_minutes=30)
+    other, _ = await _lead(tenant, agent)
+    run = await _start(tenant, follow_up, other)
+    await runner.drive(tenant, run)
+    assert (await _tick(tenant))["dialled"] == 1
+    async with tenant_session(tenant) as session:
+        note = await session.scalar(
+            text("SELECT note FROM scheduled_callbacks WHERE status = 'scheduled'")
+        )
+    assert note == "The next try, if they do not answer"

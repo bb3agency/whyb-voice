@@ -1006,7 +1006,11 @@ async def _campaign_detail(
         lines.extend(await _campaign_message(session, context.tenant_id, campaign_id))
     else:
         lines.append(f"Why it calls: {progress['purpose'] or 'not said'}.")
-        lines.append(f"Goal: {progress['goal'] or 'not said'}.")
+        task = await session.scalar(
+            text("SELECT main_task FROM campaigns WHERE id = :cid"), {"cid": campaign_id}
+        )
+        lines.append(_clean(f"Goal the agent was given: {(task or '').strip() or 'not said'}"))
+        lines.append(f"The ending that counts as reaching it: {progress['goal'] or 'not said'}.")
     if progress["scheduled_start_at"]:
         lines.append(f"Scheduled to start {ist_stamp(progress['scheduled_start_at'])}.")
     if progress["recurrence"]:
