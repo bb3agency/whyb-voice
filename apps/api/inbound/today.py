@@ -16,7 +16,8 @@ caller's number, or the call-back number a hidden-caller forward gave, D-746) wh
 call to the line in the last `OWED_WINDOW_DAYS` was missed, a hang-up (`hung_up_early`) or
 a request, unless a later call with that number, either way, connected to a conversation,
 or the call was marked handled. A message a campaign played to them, or a call a fault of ours
-ended before the agent spoke, is no conversation. Somebody who said no is owed nothing, however short the call.
+ended before the agent spoke, is no conversation. Somebody who said no is owed nothing, however
+short the call.
 
 WHAT "MISSED" CANNOT SEE. Whether the engine reports a caller who rang off before the agent
 answered as a call at all is not documented, so such a caller may be absent; the screen says
