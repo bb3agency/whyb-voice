@@ -11,6 +11,7 @@ import pytest
 from apps.api.compliance.consent import read_messaging_consent, record_messaging_consent
 from apps.api.db.session import tenant_session
 from apps.api.whatsapp.webhooks import extract_events, message_ref
+from apps.workers import whatsapp_meta
 from sqlalchemy import text
 from tests.whatsapp_client_screen_test import (
     _client,
@@ -136,3 +137,37 @@ def test_a_message_that_names_nobody_at_all_is_left() -> None:
     value = _message(datetime.now(UTC), **STOPS[0])
     del value["messages"][0]["from"]
     assert [e.kind for e in extract_events(_entry("messages", value))] == ["activity"]
+
+
+@pytest.mark.usefixtures("meta_app", "fake_graph")
+async def test_a_stop_that_could_not_be_written_is_tried_until_it_is(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: three tries that failed end it, and the business goes on messaging them."""
+    tenant_id, waba = await _opted_in()
+    at = datetime.now(UTC) + timedelta(seconds=5)
+    [event] = extract_events(
+        _entry("messages", _message(at, **STOPS[0]), waba=waba, at=int(at.timestamp()))
+    )
+    kept: list[tuple[dict[str, Any], timedelta]] = []
+
+    async def queue(_job: str, payload: dict[str, Any], **more: Any) -> str:
+        kept.append((payload, more["_defer_by"]))
+        return "kept"
+
+    async def down(*_args: Any, **_more: Any) -> None:
+        raise ConnectionError
+
+    monkeypatch.setattr(whatsapp_meta, "enqueue", queue)
+    last = {"job_try": whatsapp_meta.WORKER_MAX_TRIES}
+    with monkeypatch.context() as broken:
+        broken.setattr(whatsapp_meta, "_withdraw_messages", down)
+        assert await whatsapp_meta.ingest_whatsapp_event(last, {"event": event.payload()}) == "kept"
+        [(payload, wait)] = kept
+        assert wait == timedelta(minutes=30)
+        over = {**payload, "round": 48}
+        assert await whatsapp_meta.ingest_whatsapp_event(last, over) == "abandoned"
+    await whatsapp_meta.ingest_whatsapp_event({"job_try": 1}, payload)
+    async with tenant_session(tenant_id) as session:
+        held = await read_messaging_consent(session, tenant_id=tenant_id, raw_phone=PHONE)
+    assert not held.messageable

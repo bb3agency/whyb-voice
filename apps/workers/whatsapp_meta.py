@@ -441,6 +441,28 @@ async def _apply(
     return "activity"
 
 
+#: A person's answer that could not be applied is tried again this often, and this many times. Only
+#: Meta knew of it and it is told once: dropped, somebody who wrote STOP went on being messaged.
+_REPLY_AGAIN: Final = timedelta(minutes=30)
+_REPLY_ROUNDS: Final = 48
+_INGEST_JOB: Final = "ingest_whatsapp_event"
+
+
+async def _reply_kept(event: WabaEvent, payload: dict[str, Any]) -> bool:
+    """Put a reply that ran out of tries back for later. False when it is no reply, when its
+    rounds are over, or when the queue does not answer: it is then given up as any event is."""
+    round_ = int(payload.get("round") or 0) + 1
+    if event.kind != "reply" or round_ > _REPLY_ROUNDS:
+        return False
+    try:
+        await enqueue(_INGEST_JOB, {**payload, "round": round_}, _defer_by=_REPLY_AGAIN)
+    except Exception:
+        log.exception("whatsapp_reply_not_kept")
+        return False
+    log.warning("whatsapp_reply_kept_for_later", extra={"round": round_})
+    return True
+
+
 async def ingest_whatsapp_event(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     raw = payload.get("event")
     if not isinstance(raw, dict):
@@ -480,6 +502,8 @@ async def ingest_whatsapp_event(ctx: dict[str, Any], payload: dict[str, Any]) ->
         if attempt < WORKER_MAX_TRIES:
             raise Retry(defer=ladder_delay_s(_RETRY_AFTER_S, attempt)) from exc
         await _fail_inbox(inbox_id, error=type(exc).__name__)
+        if await _reply_kept(event, payload):
+            return "kept"
         alert(
             "WORKER_TERMINAL",
             "whatsapp_event_not_applied",
