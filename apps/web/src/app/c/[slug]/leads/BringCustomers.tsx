@@ -38,6 +38,7 @@ export function BringCustomers({ open, onClose }: { open: boolean; onClose: () =
             added: (before?.added ?? 0) + added.added,
             named: (before?.named ?? 0) + added.named,
             already: (before?.already ?? 0) + added.already,
+            deleted: (before?.deleted ?? 0) + added.deleted,
             unreadable: (before?.unreadable ?? 0) + added.unreadable,
           }));
         },
@@ -74,6 +75,7 @@ export function BringCustomers({ open, onClose }: { open: boolean; onClose: () =
             {`${counted(formatCount(total.added), total.added, own.person, own.people)} brought in.`}
             {total.named > 0 ? ` ${formatCount(total.named)} on file got a name.` : ""}
             {total.already > 0 ? ` ${formatCount(total.already)} already on file.` : ""}
+            {total.deleted > 0 ? ` ${formatCount(total.deleted)} deleted from here before, so left out.` : ""}
             {total.unreadable > 0 ? ` ${formatCount(total.unreadable)} had no number we can read.` : ""}
           </p>
         ) : null}
