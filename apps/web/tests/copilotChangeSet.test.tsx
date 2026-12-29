@@ -62,9 +62,13 @@ function stubConfirm(answers: { status: number; body: unknown }[]) {
   return sent;
 }
 
-function show(proposal = CARD, handlers: { onDismiss?: () => void; onDecided?: () => void } = {}) {
+function show(
+  proposal = CARD,
+  handlers: { onDismiss?: () => void; onDecided?: () => void } = {},
+  client = new QueryClient(),
+) {
   return render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <ProposalCard
         session={SESSION}
         proposal={proposal}
@@ -151,6 +155,36 @@ describe("a card that lists several changes", () => {
     });
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(sent[1]).toEqual(sent[0]);
+  });
+
+  it("keeps the ticks it sent when nobody knows what was made, and reads the pages again after", async () => {
+    const already = { status: "already", detail: "This was already done.", outcome: null };
+    const answers: { status: number; body: unknown }[] = [];
+    const sent = stubConfirm(answers);
+    const client = new QueryClient();
+    const refresh = vi.spyOn(client, "invalidateQueries");
+    show(CARD, {}, client);
+    await press("Make 3 changes");
+    await screen.findByText("Suggestion. Some of it may have gone through.");
+    // Unticked now, one that was made would be shown as left out.
+    for (const box of screen.getAllByRole("checkbox")) expect(box.hasAttribute("disabled")).toBe(true);
+    expect(refresh).not.toHaveBeenCalled();
+
+    answers.push({ status: 200, body: { results: [already, already, already] } });
+    await press("Try again: Make 3 changes");
+    expect(await screen.findByRole("group", { name: "3 changes made" })).toBeTruthy();
+    expect(sent[1]).toEqual(sent[0]);
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("does not say nothing was changed when it runs out after a lost answer", async () => {
+    stubConfirm([]);
+    const soon = new Date(Date.now() + 1500).toISOString();
+    show({ ...CARD, expires_at: soon });
+    await press("Make 3 changes");
+    await screen.findByText("Suggestion. Some of it may have gone through.");
+    expect(await screen.findByText(/^These suggestions have expired\. Check which were made/, {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.queryByText(/nothing was changed/)).toBeNull();
   });
 
   it("goes when the first of its changes can no longer be confirmed", () => {

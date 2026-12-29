@@ -235,7 +235,7 @@ export type CopilotSetResult = Schemas["CopilotSetResult"];
  * only when nothing was tried or nobody knows; sending it again is safe, because a token is
  * taken once and a spent one comes back as `already`.
  */
-export function useConfirmChanges(session: Session) {
+export function useConfirmChanges(session: Session, changes: readonly { token: string; tool: string }[]) {
   const client = useQueryClient();
   return useMutation<CopilotSetResult[], unknown, string[]>({
     mutationFn: async (tokens) => {
@@ -246,10 +246,14 @@ export function useConfirmChanges(session: Session) {
       });
       return out.results;
     },
-    onSuccess: (results) => {
-      for (const { outcome } of results) {
-        if (outcome?.applied) refreshAfterConfirm(client, session.orgSlug, outcome.tool);
-      }
+    onSuccess: (results, tokens) => {
+      results.forEach(({ status, outcome }, at) => {
+        // One made by the press whose answer was lost moved something nobody has read since.
+        const tool = status === "already" ? changes.find((one) => one.token === tokens[at])?.tool : outcome?.tool;
+        if (tool !== undefined && (status === "already" || outcome?.applied)) {
+          refreshAfterConfirm(client, session.orgSlug, tool);
+        }
+      });
     },
   });
 }
