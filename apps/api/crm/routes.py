@@ -1559,7 +1559,7 @@ async def _lead_captured(session: AsyncSession, lead_id: UUID) -> CapturedFields
 
 
 @router.put(
-    "/leads/{lead_id}/captured/{key}",
+    "/leads/{lead_id}/captured/{key:path}",  # a form may name one "Area/City"
     response_model=CapturedFieldsOut,
     openapi_extra=permission_meta("leads:write"),
     summary="Correct one captured detail of a lead",
@@ -1858,7 +1858,9 @@ async def find(
         else []
     )
     own = await words_here(session)
-    screens = find_module.find_screens(payload.q, role=principal.role, limit=payload.limit, own=own)
+    screens = find_module.find_screens(
+        payload.q, role=principal.role, limit=payload.limit, own=own, granted=principal.granted
+    )
     return FindOut(
         people=[
             FindPersonOut(
