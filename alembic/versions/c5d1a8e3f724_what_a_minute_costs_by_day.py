@@ -1,7 +1,7 @@
 """what a minute of call costs us, by day and voice
 
 Revision ID: c5d1a8e3f724
-Revises: d6b2f8a4c913
+Revises: b4e9d2c7a615
 Create Date: 2026-12-29
 
 D-1325. `platform_call_costs` holds, for each IST day and voice, how many calls every account made,
@@ -17,7 +17,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "c5d1a8e3f724"
-down_revision: str | Sequence[str] | None = "d6b2f8a4c913"
+down_revision: str | Sequence[str] | None = "b4e9d2c7a615"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

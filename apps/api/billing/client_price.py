@@ -25,6 +25,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.rates import PREMIUM_VOICE_TIER, VALUE_VOICE_TIER, VoiceTier
+from apps.api.db.base import uuid7
 
 #: How many past prices the admin screen lists.
 HISTORY_LIMIT: Final = 20
@@ -83,6 +84,36 @@ async def client_price_at(
     return latest[0]
 
 
+async def record_price(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    prices: dict[VoiceTier, Decimal] | None,
+    reason: str,
+    operator_id: UUID,
+    at: datetime,
+) -> UUID:
+    """A new price from `at`, or with no prices the return to the standard one. The caller holds the
+    client's credit lock and has judged the prices."""
+    row_id = uuid7()
+    await session.execute(
+        text(
+            "INSERT INTO client_prices (id, tenant_id, clear_inr_per_min, studio_inr_per_min, "
+            "reason, set_by, set_at) VALUES (:id, :tid, :clear, :studio, :reason, :by, :at)"
+        ),
+        {
+            "id": row_id,
+            "tid": tenant_id,
+            "clear": None if prices is None else prices[VALUE_VOICE_TIER],
+            "studio": None if prices is None else prices[PREMIUM_VOICE_TIER],
+            "reason": reason,
+            "by": operator_id,
+            "at": at,
+        },
+    )
+    return row_id
+
+
 def cells_for_client(
     cells: Mapping[str, Mapping[VoiceTier, Decimal]], price: ClientPrice | None
 ) -> Mapping[str, Mapping[VoiceTier, Decimal]]:
@@ -101,4 +132,5 @@ __all__ = [
     "cells_for_client",
     "client_price_at",
     "price_history",
+    "record_price",
 ]

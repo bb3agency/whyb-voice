@@ -23,6 +23,7 @@ from pydantic_settings.sources import DotEnvSettingsSource
 # what an Azure resource name may look like are facts about the leg an engine runs, and a
 # second spelling of either in this file is the drift that lets the console accept a value
 # the endpoint builder then refuses.
+from whyb_shared import commitment_prices as commitment_price_list
 from whyb_shared.calling_window import DEFAULT_PARTS_OF_DAY, DEFAULT_WINDOW, parts_of_day
 from whyb_shared.engine import (
     AZURE_OPENAI_DEFAULT_MODEL,
@@ -315,6 +316,11 @@ CAMPAIGN_RETRY_ATTEMPTS_CEILING: Final = 10
 #: The longest gap between two tries, in minutes: one week. A longer gap no longer belongs
 #: to one campaign run.
 CAMPAIGN_RETRY_GAP_CEILING_MINUTES: Final = 7 * 24 * 60
+
+
+def _commitment_prices(value: str) -> str:
+    commitment_price_list.parse(value)
+    return value
 
 
 class Settings(BaseSettings):
@@ -1231,6 +1237,18 @@ class Settings(BaseSettings):
     )
     wallet_topup_max_inr: Decimal = Field(
         default=Decimal("100000.00"), ge=Decimal("1"), le=Decimal("1000000"), decimal_places=2
+    )
+    #: A client that commits to a monthly amount pays less for a minute (D-1326). From how much a
+    #: month the console and the pricing page offer to talk about it; how many days an offer stays
+    #: open; and the prices we suggest an operator, "amount = Clear / Studio", smallest first.
+    commitment_from_inr: Decimal = Field(
+        default=Decimal("100000"), ge=Decimal("1000"), le=Decimal("100000000"), decimal_places=2
+    )
+    commitment_offer_days: int = Field(default=14, ge=1, le=90)
+    commitment_prices: Annotated[str, AfterValidator(_commitment_prices)] = Field(
+        default="25000 = 4.25 / 5.75, 50000 = 4.00 / 5.50, 100000 = 3.75 / 5.25, "
+        "200000 = 3.50 / 5.00",
+        max_length=600,
     )
     #: The wallet balance below which a client is warned, for every client that has not
     #: chosen its own line (`organizations.low_balance_alert_inr`, which 0 switches off).

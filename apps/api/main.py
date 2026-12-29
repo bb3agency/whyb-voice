@@ -212,6 +212,8 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.billing.call_cost_routes import router as call_cost_router
     from apps.api.billing.cap_routes import router as caps_router
     from apps.api.billing.client_price_routes import router as client_price_router
+    from apps.api.billing.commitment_routes import client_router as my_commitment_router
+    from apps.api.billing.commitment_routes import router as commitment_router
     from apps.api.billing.comp_routes import router as comp_admin_router
     from apps.api.billing.credit_routes import router as credits_admin_router
     from apps.api.billing.history_routes import router as billing_history_router
@@ -446,6 +448,9 @@ def _mount_routers(application: FastAPI) -> None:
     # D-890: a super admin makes a client account paid without a payment.
     application.include_router(comp_admin_router)
     application.include_router(client_price_router)
+    # D-1326: what a client and we agreed about a monthly amount, in both realms.
+    application.include_router(commitment_router)
+    application.include_router(my_commitment_router)
     # Beside the wallet it deliberately does not touch (D-536): a trial bypasses the credit
     # gate rather than granting credit, so these two routers share a tenant path prefix and
     # nothing else.

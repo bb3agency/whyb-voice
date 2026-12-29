@@ -332,7 +332,7 @@ def test_the_cost_a_minute_is_all_the_money_over_all_the_time_and_needs_twenty_c
     assert omp.cost_per_min(calls) == Decimal("0.6667")  # 20 rupees over 30 minutes
     assert omp.cost_per_min([(Decimal(0), Decimal(60))] * 20) is None
     basis = omp.basis_from([Decimal(9_000)] * 20, [], computed_at=NOW, costs=calls)
-    assert (basis.prompt_tokens, basis.inr_per_min, basis.cost_calls) == (
+    assert (basis.prompt_tokens, basis.inr_per_min, basis.calls_counted) == (
         9_000,
         Decimal("0.6667"),
         20,

@@ -45,6 +45,7 @@ RequestKind = Literal[
     "identity_check",
     "ai_notice_check",
     "change_email",
+    "commitment",
 ]
 How = Literal["opens", "applies", "work"]
 NoteRule = Literal["none", "optional", "required"]
@@ -361,6 +362,17 @@ KINDS: Final[dict[RequestKind, Kind]] = {
         "We could not change that email address.",
         "/settings/alerts",
         admin_path="/members",
+        note="required",
+    ),
+    "commitment": Kind(
+        "work",
+        "A lower price for a monthly amount",
+        "Call them. Then send an offer under Committed usage on their Money page, which marks "
+        "this done.",
+        "Your offer is ready in Billing.",
+        "We could not offer a lower price for now.",
+        "/billing?tab=commitment",
+        admin_path="/credits?focus=committed-usage",
         note="required",
     ),
 }

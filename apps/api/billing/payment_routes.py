@@ -542,6 +542,8 @@ class CreditPacksOut(Strict):
     #: A month of calling priced all-in from this card; null only when no voice is
     #: on offer.
     worked_month: WorkedMonthOut | None = None
+    #: From this much a month we talk about a lower price for a minute (D-1326).
+    commitment_from_inr: Decimal | None = None
 
 
 class WebhookAck(Strict):
@@ -889,6 +891,7 @@ async def rate_card_out(session: AsyncSession, *, own: ClientPrice | None = None
         packs=packs,
         platform_fee_inr_per_month=platform_fee,
         number_inr_per_month=number_inr,
+        commitment_from_inr=get_settings().commitment_from_inr,
         worked_month=worked_month_out(
             tuple(in_force),
             offered=tuple(tier for tier in VOICE_TIERS if tier != held),

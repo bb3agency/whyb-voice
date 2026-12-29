@@ -20,6 +20,7 @@ function asked(over: Partial<ClientRequest> = {}): ClientRequest {
     kind: "older_credit_history",
     subject: "",
     status: "open",
+    note: null,
     created_at: "2026-12-26T06:30:00Z",
     resolved_at: null,
     answer: null,

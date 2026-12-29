@@ -1208,6 +1208,26 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     **{
         route: BoundedByConstruction(
             by=(
+                "voices are one row per voice tier (`rates.VOICE_TIERS`); `steps` is "
+                "`commitments.HISTORY_LIMIT` (40) passed as the SQL LIMIT; `suggestions` are the "
+                "parts of one console setting of at most 600 characters; `words` are the three "
+                "sentences of `commitments.offer_words`."
+            )
+        )
+        for route in (
+            "GET /v1/admin/tenants/{tenant_id}/commitment",
+            "GET /v1/admin/tenants/{tenant_id}/commitment/check",
+            "POST /v1/admin/tenants/{tenant_id}/commitment/offer",
+            "POST /v1/admin/tenants/{tenant_id}/commitment/withdraw",
+            "POST /v1/admin/tenants/{tenant_id}/commitment/end",
+            "GET /v1/billing/commitment",
+            "POST /v1/billing/commitment/{commitment_id}/accept",
+            "POST /v1/billing/commitment/{commitment_id}/decline",
+        )
+    },
+    **{
+        route: BoundedByConstruction(
+            by=(
                 "`entries` is one row per key of `whyb_shared/call_words.json`, a file "
                 "shipped with the code; one entry holds at most "
                 "`call_words_routes.MAX_LIST_ITEMS` (500) words, refused beyond it on save; "
@@ -2043,8 +2063,8 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         "`billing/spend_routes.py`, the same trade `GET /v1/admin/client-health` makes."
     ),
     "GET /v1/admin/spend/cost-per-minute": BoundedByConstruction(
-        by="`billing/call_costs.PERIODS_SHOWN` weeks or months, each with the five parts of `PARTS`: "
-        "both constants, whatever the clients' calls come to."
+        by="`billing/call_costs.PERIODS_SHOWN` weeks or months, each with the five parts of "
+        "`PARTS`: both constants, whatever the clients' calls come to."
     ),
     "GET /v1/admin/spend/cost-per-minute/calls": BoundedByConstruction(
         by="`billing/call_cost_routes.DEAREST_SHOWN` calls, taken from at most that many of each "

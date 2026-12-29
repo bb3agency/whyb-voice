@@ -3314,6 +3314,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/tenants/{tenant_id}/commitment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** This client's commitment to a monthly amount, and every step of it */
+        get: operations["read_commitment_v1_admin_tenants__tenant_id__commitment_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/tenants/{tenant_id}/commitment/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What we would keep of a minute at these two prices
+         * @description A price left out is the one the client pays now.
+         */
+        get: operations["check_commitment_prices_v1_admin_tenants__tenant_id__commitment_check_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/tenants/{tenant_id}/commitment/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End this client's commitment (step-up confirmed, audited)
+         * @description New credit is at the standard price from now on. Credit already bought keeps its price. The account's owner is emailed. Requires `X-Confirm-Action: end_commitment:<tenant_id>`.
+         */
+        post: operations["end_commitment_v1_admin_tenants__tenant_id__commitment_end_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/tenants/{tenant_id}/commitment/offer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Offer this client a lower price for a monthly amount (step-up confirmed, audited)
+         * @description The account's owner is emailed and accepts or declines it on their Billing page. Nothing changes until they accept. Both prices are at or below what the client pays now, and above what a minute costs us. Requires `X-Confirm-Action: offer_commitment:<tenant_id>:<monthly>:<clear>:<studio>`.
+         */
+        post: operations["offer_commitment_v1_admin_tenants__tenant_id__commitment_offer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/tenants/{tenant_id}/commitment/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take back an offer the client has not answered (audited) */
+        post: operations["withdraw_commitment_v1_admin_tenants__tenant_id__commitment_withdraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/tenants/{tenant_id}/credits": {
         parameters: {
             query?: never;
@@ -7156,6 +7250,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/billing/commitment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your commitment to a monthly amount, or the offer waiting for you */
+        get: operations["my_commitment_v1_billing_commitment_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/commitment/{commitment_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept the offer (the account's owner)
+         * @description Credit you buy from now on is at the offered prices. What you saw is kept with your answer. Only WHYB Voice can end a commitment.
+         */
+        post: operations["accept_commitment_v1_billing_commitment__commitment_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/commitment/{commitment_id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Say no to the offer (the account's owner) */
+        post: operations["decline_commitment_v1_billing_commitment__commitment_id__decline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/billing/credit-usage": {
         parameters: {
             query?: never;
@@ -10051,6 +10199,26 @@ export interface paths {
          * @description Opens a request and tells WHYB Voice's operators. One request is open at a time for each kind and subject: asking again while it waits answers with that one (200) and tells nobody twice. Refused for a day after a no (`client_request_too_soon`).
          */
         post: operations["ask_for_something_v1_client_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/client-requests/{request_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take back something you asked us for
+         * @description Only while it waits. It may be asked again at once.
+         */
+        post: operations["take_back_a_request_v1_client_requests__request_id__withdraw_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -20146,6 +20314,29 @@ export interface components {
             updated_at: string | null;
             wording: components["schemas"]["ProfileWording"];
         };
+        /** AdminCommitmentOut */
+        AdminCommitmentOut: {
+            /** Asked At */
+            asked_at: string | null;
+            /** Asked Note */
+            asked_note: string | null;
+            current: components["schemas"]["CommitmentOut"] | null;
+            /** Not Available */
+            not_available: string | null;
+            /** Offer Days */
+            offer_days: number;
+            /** Pays */
+            pays: components["schemas"]["CommittedVoiceOut"][];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "none" | "offered" | "active";
+            /** Steps */
+            steps: components["schemas"]["CommitmentStepOut"][];
+            /** Suggestions */
+            suggestions: components["schemas"]["SuggestedPriceOut"][];
+        };
         /** AdminComplaintDetailOut */
         AdminComplaintDetailOut: {
             complaint: components["schemas"]["AdminComplaintOut"];
@@ -22120,7 +22311,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "open" | "done" | "declined";
+            status: "open" | "done" | "declined" | "withdrawn";
         };
         /**
          * AnswersIn
@@ -26546,6 +26737,24 @@ export interface components {
             self_serve_up_to: number;
         };
         /**
+         * ClientCommitmentOut
+         * @description What a client may do about a monthly amount: ask, answer an offer, or see the one it has.
+         */
+        ClientCommitmentOut: {
+            /** Accept Line */
+            accept_line: string | null;
+            current: components["schemas"]["CommitmentOut"] | null;
+            /** From Inr */
+            from_inr: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "none" | "offered" | "active";
+            /** Words */
+            words: string[];
+        };
+        /**
          * ClientFilingOut
          * @description One client's authorised numbers and our filing of each.
          */
@@ -26839,7 +27048,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "older_credit_history" | "bigger_downloads" | "all_lead_filters" | "full_numbers" | "not_finance" | "email_block" | "connect_service" | "model_tier" | "phone_number" | "business_details" | "gst_details" | "dlt_registration" | "lead_ads_answers" | "identity_check" | "ai_notice_check" | "change_email";
+            kind: "older_credit_history" | "bigger_downloads" | "all_lead_filters" | "full_numbers" | "not_finance" | "email_block" | "connect_service" | "model_tier" | "phone_number" | "business_details" | "gst_details" | "dlt_registration" | "lead_ads_answers" | "identity_check" | "ai_notice_check" | "change_email" | "commitment";
             /** Note */
             note?: string | null;
             /**
@@ -26869,14 +27078,16 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "older_credit_history" | "bigger_downloads" | "all_lead_filters" | "full_numbers" | "not_finance" | "email_block" | "connect_service" | "model_tier" | "phone_number" | "business_details" | "gst_details" | "dlt_registration" | "lead_ads_answers" | "identity_check" | "ai_notice_check" | "change_email";
+            kind: "older_credit_history" | "bigger_downloads" | "all_lead_filters" | "full_numbers" | "not_finance" | "email_block" | "connect_service" | "model_tier" | "phone_number" | "business_details" | "gst_details" | "dlt_registration" | "lead_ads_answers" | "identity_check" | "ai_notice_check" | "change_email" | "commitment";
+            /** Note */
+            note: string | null;
             /** Resolved At */
             resolved_at: string | null;
             /**
              * Status
              * @enum {string}
              */
-            status: "open" | "done" | "declined";
+            status: "open" | "done" | "declined" | "withdrawn";
             /** Subject */
             subject: string;
         };
@@ -27163,6 +27374,84 @@ export interface components {
              * Format: uuid
              */
             tenant_id: string;
+        };
+        /** CommitmentCheckOut */
+        CommitmentCheckOut: {
+            /** Voices */
+            voices: components["schemas"]["VoiceCheckOut"][];
+        };
+        /**
+         * CommitmentOut
+         * @description One agreement, offered or running, as both consoles read it.
+         */
+        CommitmentOut: {
+            /** Accepted At */
+            accepted_at: string | null;
+            /** Accepted By Name */
+            accepted_by_name: string | null;
+            /** Added Inr */
+            added_inr: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Month First */
+            month_first: string | null;
+            /** Month Last */
+            month_last: string | null;
+            /** Monthly Inr */
+            monthly_inr: string;
+            /**
+             * Offered At
+             * Format: date-time
+             */
+            offered_at: string;
+            /**
+             * Open Until
+             * Format: date
+             */
+            open_until: string;
+            /** Voices */
+            voices: components["schemas"]["CommittedVoiceOut"][];
+        };
+        /** CommitmentStepOut */
+        CommitmentStepOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** By Name */
+            by_name: string | null;
+            /**
+             * Commitment Id
+             * Format: uuid
+             */
+            commitment_id: string;
+            /**
+             * Event
+             * @enum {string}
+             */
+            event: "offered" | "accepted" | "declined" | "withdrawn" | "ended";
+            /** Reason */
+            reason: string | null;
+            /** Shown */
+            shown: string | null;
+        };
+        /** CommittedVoiceOut */
+        CommittedVoiceOut: {
+            /** Label */
+            label: string;
+            /** Price Inr Per Min */
+            price_inr_per_min: string;
+            /** Standard Inr Per Min */
+            standard_inr_per_min: string;
+            /**
+             * Voice
+             * @enum {string}
+             */
+            voice: "clear" | "studio";
         };
         /** CompanyTrainingOut */
         CompanyTrainingOut: {
@@ -29441,6 +29730,8 @@ export interface components {
             billing_step_seconds: number;
             /** Clear Tier Label */
             clear_tier_label: string;
+            /** Commitment From Inr */
+            commitment_from_inr?: string | null;
             /** Credit Expiry Months */
             credit_expiry_months?: number | null;
             /** Credit Lapses On If Bought Now */
@@ -30881,6 +31172,11 @@ export interface components {
         };
         /** EndClientPriceIn */
         EndClientPriceIn: {
+            /** Reason */
+            reason: string;
+        };
+        /** EndCommitmentIn */
+        EndCommitmentIn: {
             /** Reason */
             reason: string;
         };
@@ -38721,6 +39017,15 @@ export interface components {
             objection: string;
             /** Response */
             response: string;
+        };
+        /** OfferIn */
+        OfferIn: {
+            /** Clear Inr Per Min */
+            clear_inr_per_min: number | string;
+            /** Monthly Inr */
+            monthly_inr: number | string;
+            /** Studio Inr Per Min */
+            studio_inr_per_min: number | string;
         };
         /**
          * OneCallIn
@@ -47118,6 +47423,15 @@ export interface components {
             /** Kind */
             kind: ("register" | "swap" | "filler" | "number_rule" | "punctuation" | "example" | "opening") | "line";
         };
+        /** SuggestedPriceOut */
+        SuggestedPriceOut: {
+            /** Clear Inr Per Min */
+            clear_inr_per_min: string;
+            /** From Inr */
+            from_inr: string;
+            /** Studio Inr Per Min */
+            studio_inr_per_min: string;
+        };
         /** SuggestionsOut */
         SuggestionsOut: {
             /** Cost Inr */
@@ -50574,6 +50888,29 @@ export interface components {
             seen: number;
             /** Written */
             written: number;
+        };
+        /** VoiceCheckOut */
+        VoiceCheckOut: {
+            /** Cost Inr Per Min */
+            cost_inr_per_min: string;
+            /** Keep Inr Per Min */
+            keep_inr_per_min: string;
+            /** Label */
+            label: string;
+            /** Margin Pct */
+            margin_pct: string | null;
+            /** Price Inr Per Min */
+            price_inr_per_min: string;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "good" | "thin" | "below_cost";
+            /**
+             * Voice
+             * @enum {string}
+             */
+            voice: "clear" | "studio";
         };
         /**
          * VoiceComparisonBlindTrialOut
@@ -58777,6 +59114,176 @@ export interface operations {
             };
         };
     };
+    read_commitment_v1_admin_tenants__tenant_id__commitment_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCommitmentOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    check_commitment_prices_v1_admin_tenants__tenant_id__commitment_check_get: {
+        parameters: {
+            query?: {
+                clear?: number | string | null;
+                studio?: number | string | null;
+            };
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommitmentCheckOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    end_commitment_v1_admin_tenants__tenant_id__commitment_end_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndCommitmentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCommitmentOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    offer_commitment_v1_admin_tenants__tenant_id__commitment_offer_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfferIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCommitmentOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    withdraw_commitment_v1_admin_tenants__tenant_id__commitment_withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCommitmentOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     read_credits_v1_admin_tenants__tenant_id__credits_get: {
         parameters: {
             query?: {
@@ -65731,6 +66238,97 @@ export interface operations {
             };
         };
     };
+    my_commitment_v1_billing_commitment_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientCommitmentOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    accept_commitment_v1_billing_commitment__commitment_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commitment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientCommitmentOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    decline_commitment_v1_billing_commitment__commitment_id__decline_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commitment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientCommitmentOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     credit_usage_v1_billing_credit_usage_get: {
         parameters: {
             query?: never;
@@ -71355,6 +71953,37 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientRequestOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    take_back_a_request_v1_client_requests__request_id__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

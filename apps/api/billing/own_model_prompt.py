@@ -138,15 +138,15 @@ class PromptBasis:
     agents: int
     #: When the walk ran; None for the size a caller assumes with no basis at hand.
     computed_at: datetime | None
-    #: What our default model cost a minute over `cost_calls` real calls; None below `MIN_CALLS`.
+    #: What our default model cost a minute over `calls_counted` real calls; None below `MIN_CALLS`.
     inr_per_min: Decimal | None = None
-    cost_calls: int = 0
+    calls_counted: int = 0
 
     @property
     def label(self) -> str:
         """One line an operator reads under the floor."""
         if self.inr_per_min is not None:
-            return f"₹{self.inr_per_min}, the average of {self.cost_calls} real calls"
+            return f"₹{self.inr_per_min}, the average of {self.calls_counted} real calls"
         tokens = f"{self.prompt_tokens:,} prompt tokens"
         if self.source == "measured":
             return f"{tokens}: p95 of {self.calls} own-model calls' measured input"
@@ -195,7 +195,7 @@ def basis_from(
     """The best source with a figure: measured calls past `MIN_CALLS`, else the largest
     published prompt, else the assumed size; and beside it what the model cost. Pure."""
     size = _size_from(measured, published, computed_at=computed_at)
-    return replace(size, inr_per_min=cost_per_min(costs), cost_calls=len(costs))
+    return replace(size, inr_per_min=cost_per_min(costs), calls_counted=len(costs))
 
 
 def _size_from(
@@ -312,7 +312,7 @@ async def refresh_prompt_basis(engine: VoiceEngine) -> PromptBasis:
         "agents": basis.agents,
         "computed_at": basis.computed_at.isoformat() if basis.computed_at else None,
         "inr_per_min": None if basis.inr_per_min is None else str(basis.inr_per_min),
-        "cost_calls": basis.cost_calls,
+        "calls_counted": basis.calls_counted,
     }
     await get_redis().set(_CACHE_KEY, json.dumps(payload), ex=CACHE_TTL_S)
     log.info(
@@ -342,7 +342,7 @@ async def current_prompt_basis() -> PromptBasis:
         agents=int(stored["agents"]),
         computed_at=datetime.fromisoformat(stored["computed_at"]),
         inr_per_min=None if cost is None else Decimal(cost),
-        cost_calls=int(stored.get("cost_calls", 0)),
+        calls_counted=int(stored.get("calls_counted", 0)),
     )
 
 

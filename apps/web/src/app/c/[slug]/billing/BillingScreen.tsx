@@ -6,6 +6,7 @@ import { Plus } from "lucide-react";
 
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
+import { TabCount } from "@/components/console/tabCount";
 import { PLACE_TAB_ON, Tabs } from "@/components/interior/tabs";
 import {
   PRIMARY_BUTTON,
@@ -18,6 +19,7 @@ import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { useCreditPacks, useTopUpCapability } from "@/lib/api/billing";
 import { formatINRExact } from "@/lib/numberDisplay";
 import type { Session } from "@/lib/api/client";
+import { useMyCommitment } from "@/lib/api/commitment";
 import { useMe, useUsage } from "@/lib/api/hooks";
 import { oldestUnpaid, usePlatformFee } from "@/lib/api/platformFee";
 import { currentISTMonth } from "@/lib/api/invoice";
@@ -66,7 +68,9 @@ import { CappedNotice } from "./UsageTab";
 import { UsageView } from "./UsageView";
 import { useTopUpPayment } from "./useTopUpPayment";
 import { WalletHero, WalletNotice } from "./WalletHero";
-import { BILLING_VIEWS, isBillingView, resolveBillingTab, type BillingView } from "./tabs";
+import { CommitmentAsk } from "./CommitmentAsk";
+import { CommitmentTab } from "./CommitmentTab";
+import { BILLING_VIEWS, COMMITMENT_VIEW, DEFAULT_BILLING_VIEW, isBillingView, resolveBillingTab, type BillingView } from "./tabs";
 
 /**
  * BILLING — one hub (D-525): the calling credit over three views.
@@ -161,7 +165,7 @@ export function BillingScreen({ slug }: { slug: string }) {
      state that follows a changing input. */
   const tabParam = searchParams.get("tab");
   const [initial] = useState(() => resolveBillingTab(tabParam));
-  const [view, setView] = useState<BillingView>(initial.view);
+  const [asked, setView] = useState<BillingView>(initial.view);
   const payment = useTopUpPayment(session);
   const fee = usePlatformFee(session);
   // Once owed, its card keeps the place it had: paying moves it nowhere while the page is open.
@@ -185,6 +189,10 @@ export function BillingScreen({ slug }: { slug: string }) {
   const maySpending = me.data !== undefined && !billingRefused;
   const usage = useUsage(session, maySpending).data;
   const spent = maySpending ? usage : undefined;
+  const commitment = useMyCommitment(session, maySpending && prepaid);
+  const committed = commitment.data && commitment.data.state !== "none" ? commitment.data : undefined;
+  // A link to an offer that has gone lands on the Overview, not on an empty tab.
+  const view = asked === COMMITMENT_VIEW.value && !committed && !commitment.isFetching ? DEFAULT_BILLING_VIEW : asked;
   const [overviewSeen, setOverviewSeen] = useState(view === "usage");
   if (view === "usage" && !overviewSeen) setOverviewSeen(true);
   /* A link to one row (`#spending-limit`) opens it as it mounts, which is before the views are
@@ -247,7 +255,7 @@ export function BillingScreen({ slug }: { slug: string }) {
         label: "Which part of billing is open",
         type: "text",
         value: view,
-        help: "One of: usage, transactions, statements.",
+        help: "One of: usage, transactions, statements, commitment (only while there is an offer or one is running).",
       },
       {
         id: "billing-month",
@@ -475,6 +483,14 @@ export function BillingScreen({ slug }: { slug: string }) {
         return <TransactionsTab session={session} labels={labels} />;
       case "statements":
         return <StatementsView session={session} allowed={billingAllowed} />;
+      case COMMITMENT_VIEW.value:
+        return committed ? (
+          <CommitmentTab session={session} commitment={committed} onAddCredit={() => setAddingCredit(true)} />
+        ) : (
+          <Panel>
+            <Skeleton rows={6} />
+          </Panel>
+        );
       default:
         return (
           <UsageView
@@ -500,6 +516,12 @@ export function BillingScreen({ slug }: { slug: string }) {
         );
     }
   };
+  const tabs = [
+    ...BILLING_VIEWS,
+    ...(committed || view === COMMITMENT_VIEW.value
+      ? [{ ...COMMITMENT_VIEW, after: committed?.state === "offered" ? <OneToAnswer /> : undefined }]
+      : []),
+  ].map((item) => ({ ...item, accent: PLACE_TAB_ON }));
   const neighbours = placeLinks(clientNavigation(slug), `/c/${slug}/billing`).map((link) => ({ ...link, href: href(link.href) }));
 
   return (
@@ -559,8 +581,8 @@ export function BillingScreen({ slug }: { slug: string }) {
           variant="pills"
           value={view}
           onValueChange={selectView}
-          items={BILLING_VIEWS.map((item) => ({ ...item, accent: PLACE_TAB_ON }))}
-          links={{ at: BILLING_VIEWS.length, items: neighbours }}
+          items={tabs}
+          links={{ at: tabs.length, items: neighbours }}
           // A payment being approved and an amount half typed stay as they are behind another view.
           keepMounted={overviewSeen ? ["usage"] : []}
           panelClassName="pt-3.5"
@@ -569,6 +591,9 @@ export function BillingScreen({ slug }: { slug: string }) {
           renderPanel={(tab) => view_(tab)}
         />
       </div>
+      {view === "usage" && !arriving && commitment.data?.state === "none" ? (
+        <CommitmentAsk session={session} fromInr={commitment.data.from_inr} />
+      ) : null}
       <AddCreditDrawer
         session={session}
         payment={payment}
@@ -577,6 +602,16 @@ export function BillingScreen({ slug }: { slug: string }) {
         billingRefused={billingRefused}
       />
     </PageStack>
+  );
+}
+
+/** Beside the tab's name while its offer waits for an answer. */
+function OneToAnswer() {
+  return (
+    <>
+      <TabCount value={1} />
+      <span className="sr-only"> offer to answer</span>
+    </>
   );
 }
 

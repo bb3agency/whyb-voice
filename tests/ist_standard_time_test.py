@@ -180,6 +180,7 @@ def test_the_worker_reads_every_cron_field_as_ist() -> None:
 BORN_IST_SLOTS: dict[str, tuple[int, int, str]] = {
     "cron:sweep_business_copies": (10, 44, "D-827"),
     "cron:check_call_costs": (9, 13, "D-1325"),
+    "cron:check_commitment_months": (9, 4, "D-1326"),
     "cron:send_owner_digests": (20, 58, "D-944"),
     "cron:send_morning_digests": (8, 2, "D-1048"),
     "cron:check_carrier_accounts": (4, 31, "D-1126"),

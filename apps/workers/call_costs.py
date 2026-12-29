@@ -27,7 +27,7 @@ from apps.api.db.session import admin_session, tenant_session, untenanted_sessio
 log = get_logger(__name__)
 
 #: A minute no other walk over every client fires in (`tests/job_registration_test.py`).
-REFRESH_MINUTE: Final = 4
+REFRESH_MINUTE: Final = 0
 #: After the hour's own refresh, so the week judged ends last night.
 CHECK_HOUR_IST: Final = 9
 CHECK_MINUTE: Final = 13

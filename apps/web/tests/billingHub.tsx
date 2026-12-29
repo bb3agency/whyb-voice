@@ -68,6 +68,8 @@ export function hubUsageIdle(): Routes {
     [VOICE_TIERS_PATH]: stillLoading(),
     // The monthly platform fee card (D-707), switched off: it renders nothing.
     "/v1/billing/platform-fee": PLATFORM_FEE_OFF,
+    // The commitment to a monthly amount (D-1326); its own suite answers it.
+    "/v1/billing/commitment": stillLoading(),
     // What each result cost (D-944); its own suites answer it.
     [COST_PER_RESULT_ROUTE]: stillLoading(),
   };

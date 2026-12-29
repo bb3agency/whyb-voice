@@ -5,6 +5,7 @@
  *
  *   GET  /v1/client-requests                  what the account asked, and our answers
  *   POST /v1/client-requests                  ask
+ *   POST /v1/client-requests/{id}/withdraw    take one back while it waits
  *   GET  /v1/admin/client-requests            every client's open requests
  *   POST /v1/admin/.../{id}/approve|decline   our answer
  */
@@ -113,6 +114,11 @@ export const REQUEST_WORDS: Record<RequestKind, RequestWords> = {
     body: "We email the new address an invitation. The old one works until they accept it.",
     note: { label: "Which address, and what should it be?", required: true },
   },
+  commitment: {
+    title: "Talk to us about a lower price?",
+    body: "We call you, then send an offer to your Billing page.",
+    note: { label: "About how much will you spend a month?", hint: "A guess is fine.", required: true },
+  },
 };
 
 const clientRequestsKey = (session: Session) => ["client-requests", session.orgSlug] as const;
@@ -141,6 +147,16 @@ export function useAskUs(session: Session): UseMutationResult<ClientRequest, Err
       }));
       void client.invalidateQueries({ queryKey: clientRequestsKey(session) });
     },
+  });
+}
+
+/** Taken back, it leaves the list, and may be asked again at once. */
+export function useTakeBackRequest(session: Session): UseMutationResult<ClientRequest, Error, string> {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiRequest<ClientRequest>(session, `/v1/client-requests/${id}/withdraw`, { method: "POST" }),
+    // Answered meanwhile is refused, and the place that asked then shows our answer.
+    onSettled: () => client.invalidateQueries({ queryKey: clientRequestsKey(session) }),
   });
 }
 

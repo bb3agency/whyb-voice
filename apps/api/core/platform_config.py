@@ -1003,6 +1003,9 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # (`billing/topup_band`); a payment already opened keeps its amount.
     "wallet_topup_min_inr": AppliesRule(LIVE),
     "wallet_topup_max_inr": AppliesRule(LIVE),
+    "commitment_from_inr": AppliesRule(LIVE),
+    "commitment_offer_days": AppliesRule(LIVE),
+    "commitment_prices": AppliesRule(LIVE),
     # Read on every wallet movement and wallet read (`billing/service.low_balance_line`).
     "wallet_low_balance_default_inr": AppliesRule(LIVE),
     # Read by the weekly QA draw (`quality/sampling`); a week already drawn keeps its sample.

@@ -23,7 +23,13 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.admin.service import tenant_exists
-from apps.api.billing.client_price import ClientPrice, client_price_at, price_history
+from apps.api.billing.client_price import (
+    ClientPrice,
+    client_price_at,
+    price_history,
+    record_price,
+)
+from apps.api.billing.commitments import assert_price_is_free
 from apps.api.billing.credit_packs import card_margins, deployment_engine, one_price_card
 from apps.api.billing.display import exact_inr
 from apps.api.billing.floor_inputs import floor_inputs
@@ -53,7 +59,6 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
 from apps.api.core.stepup import StepUpGate
-from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 
 router = APIRouter(prefix="/v1/admin/tenants/{tenant_id}/client-price", tags=["admin"])
@@ -139,13 +144,13 @@ def _reason(value: str) -> str:
     return trimmed
 
 
-async def _standard(session: AsyncSession, *, at: datetime) -> dict[VoiceTier, Decimal]:
+async def standard_prices(session: AsyncSession, *, at: datetime) -> dict[VoiceTier, Decimal]:
     """The standard price of a minute on each voice: every pack has the same (D-1182)."""
     first = card_with_rates(await card_at(session, at=at))[0]
     return {voice: first.inr_per_min(voice) for voice in VOICE_TIERS}
 
 
-async def _verdicts(
+async def price_verdicts(
     session: AsyncSession, prices: dict[VoiceTier, Decimal], *, at: datetime
 ) -> dict[VoiceTier, RateMargin]:
     """Each price against what a minute costs us, by the arithmetic the card is judged with."""
@@ -163,14 +168,14 @@ async def _verdicts(
 
 
 async def _out(session: AsyncSession, *, tenant_id: UUID, at: datetime) -> ClientPriceOut:
-    standard = await _standard(session, at=at)
+    standard = await standard_prices(session, at=at)
     own = await client_price_at(session, tenant_id=tenant_id, at=at)
     pays = {v: rate if own is None else own.cap(v, rate) for v, rate in standard.items()}
     special = {
         VALUE_VOICE_TIER: own.clear_inr_per_min if own else None,
         PREMIUM_VOICE_TIER: own.studio_inr_per_min if own else None,
     }
-    costs = await _verdicts(session, pays, at=at)
+    costs = await price_verdicts(session, pays, at=at)
     history = await price_history(session, tenant_id=tenant_id, at=at)
     names = {
         UUID(str(row[0])): str(row[1])
@@ -263,34 +268,6 @@ def _refuse_price(
             "This client already has those prices.",
             remediation="Nothing was changed.",
         )
-
-
-async def _record(
-    session: AsyncSession,
-    *,
-    tenant_id: UUID,
-    prices: dict[VoiceTier, Decimal] | None,
-    reason: str,
-    operator_id: UUID,
-    at: datetime,
-) -> UUID:
-    row_id = uuid7()
-    await session.execute(
-        text(
-            "INSERT INTO client_prices (id, tenant_id, clear_inr_per_min, studio_inr_per_min, "
-            "reason, set_by, set_at) VALUES (:id, :tid, :clear, :studio, :reason, :by, :at)"
-        ),
-        {
-            "id": row_id,
-            "tid": tenant_id,
-            "clear": None if prices is None else prices[VALUE_VOICE_TIER],
-            "studio": None if prices is None else prices[PREMIUM_VOICE_TIER],
-            "reason": reason,
-            "by": operator_id,
-            "at": at,
-        },
-    )
-    return row_id
 
 
 async def _lower_held_credit(
@@ -401,16 +378,17 @@ async def set_client_price(
                 "This account is invoiced on its own terms, not from credit.",
                 remediation="Change its terms under Money, Terms instead.",
             )
+        await assert_price_is_free(scoped, tenant_id=tenant_id, at=at)
         before = await client_price_at(scoped, tenant_id=tenant_id, at=at)
         _refuse_price(
             prices,
-            standard=await _standard(scoped, at=at),
+            standard=await standard_prices(scoped, at=at),
             current=before,
             include_held_credit=payload.include_held_credit,
         )
         below = [
             f"{voice_tier_label(voice)} costs us about {exact_inr(verdict.cost)} a minute"
-            for voice, verdict in (await _verdicts(scoped, prices, at=at)).items()
+            for voice, verdict in (await price_verdicts(scoped, prices, at=at)).items()
             if verdict.below_cost
         ]
         if below and not payload.accept_below_cost:
@@ -419,7 +397,7 @@ async def set_client_price(
                 "That is less than a minute costs us: " + ", and ".join(below) + ".",
                 remediation="Raise the price, or confirm that you mean to sell below cost.",
             )
-        row_id = await _record(
+        row_id = await record_price(
             scoped,
             tenant_id=tenant_id,
             prices=prices,
@@ -484,6 +462,7 @@ async def end_client_price(
         await _assert_exists(scoped, tenant_id)
         await lock_tenant_credits(scoped, tenant_id)
         at = datetime.now(UTC)
+        await assert_price_is_free(scoped, tenant_id=tenant_id, at=at)
         before = await client_price_at(scoped, tenant_id=tenant_id, at=at)
         if before is None:
             raise ProblemError.business_rule(
@@ -491,7 +470,7 @@ async def end_client_price(
                 "This client already pays the standard price.",
                 remediation="Nothing was changed.",
             )
-        row_id = await _record(
+        row_id = await record_price(
             scoped,
             tenant_id=tenant_id,
             prices=None,

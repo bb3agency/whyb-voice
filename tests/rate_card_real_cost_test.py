@@ -138,7 +138,7 @@ async def test_the_inputs_are_read_from_what_is_recorded(monkeypatch: pytest.Mon
         await session.execute(
             text(
                 "INSERT INTO admin_users (id, name, role, created_at, updated_at) "
-                "VALUES (:id, 'Costs', 'super_admin', now(), now())"
+                "VALUES (:id, 'Costs', 'operator', now(), now())"
             ),
             {"id": operator},
         )

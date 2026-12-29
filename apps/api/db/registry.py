@@ -242,6 +242,9 @@ TENANT_TABLES = [
     "credit_lots",
     # D-1183: one client's own price per minute (migration c2f7a91d4e63). Append-only.
     "client_prices",
+    # D-1326: what a client and we agreed about a monthly amount (migration b4e9d2c7a615).
+    # Append-only.
+    "commitment_events",
     # One-time charges (the onboarding setup fee, migration c7e1a4b90d63). Tenant money:
     # what this client was billed once, read by the invoice.
     "one_time_charges",
@@ -1540,6 +1543,8 @@ APPEND_ONLY_TABLES = [
     "platform_list_rate_cancellations",
     # One client's own price (D-1183): an edited row would re-price a month already paid for.
     "client_prices",
+    # What was offered, and the owner's yes with the words they saw (D-1326).
+    "commitment_events",
     "legal_acceptances",
     # The no-cold-calls pledge (D-692): who accepted which version, when, over which text.
     # A consent record for `legal_acceptances`' reason — an edited acceptance proves nothing.
