@@ -111,10 +111,14 @@ def is_booking(event: Event) -> bool:
 
 def id_for(row: Row, *, again: bool = False) -> str:
     """The id our event is made under: letters a to v and digits only, the same every time it is
-    asked for, so a repeat finds the event it already made. `again`: the first was deleted in the
-    calendar, and Google never gives a deleted id back."""
+    asked for, so a repeat finds the event it already made. `again`: the one we hold was deleted
+    in the calendar, and Google never gives a deleted id back. The id after that one, and not one
+    of the booking's version: an answer lost and a change made here since still name one event."""
     base = f"ap{row.id.hex}"
-    return f"{base}v{row.version}" if again else base
+    if not again:
+        return base
+    _, _, earlier = (row.event_id or "").partition(f"{base}v")
+    return f"{base}v{int(earlier) + 1 if earlier.isdigit() else 1}"
 
 
 def body_for(row: Row, *, title: str, there: Any = None) -> dict[str, object]:

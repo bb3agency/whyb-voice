@@ -206,6 +206,14 @@ async def _write(
         if row.event_id is None and response.status_code == 404:
             await _in_step(session, row, event_id=None, etag=None)
             return "never_there"
+        if row.event_id is not None and response.status_code in (404, 410):
+            # Deleted there before: we may have written it again and that answer been lost.
+            second = events.id_for(row, again=True)
+            response = await _ask(gcal.build_delete_event(event_id=second, **where), client=client)
+            if response.status_code not in (200, 204, 404, 410):
+                await _problem(session, row.id, _problem_of(response))
+                return "refused"
+            event_id = second if response.status_code != 404 else event_id
         await _in_step(session, row, event_id=event_id, etag=row.event_etag)
         return "deleted"
     if row.event_id is not None:
@@ -453,7 +461,17 @@ async def _row_of(
         ),
         {"cal": calendar.calendar_id, "event": event.id, "booking": event.booking_id},
     )
-    return await service.get(session, UUID(str(found)), lock=True) if found is not None else None
+    if found is not None:
+        return await service.get(session, UUID(str(found)), lock=True)
+    if event.booking_id is None:
+        return None
+    # Ours, written again after the desk deleted the first, with Google's answer lost.
+    held = await session.scalar(
+        text("SELECT id FROM appointments WHERE id = :id AND calendar_id = :cal"),
+        {"id": event.booking_id, "cal": calendar.calendar_id},
+    )
+    row = await service.get(session, UUID(str(held)), lock=True) if held is not None else None
+    return row if row is not None and events.id_for(row, again=True) == event.id else None
 
 
 async def _erased_since(session: AsyncSession, event: events.Event) -> bool:
