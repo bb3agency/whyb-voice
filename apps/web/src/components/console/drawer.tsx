@@ -111,6 +111,7 @@ export function Drawer({
   closeLabel = say("Close"),
   dirty,
   busy,
+  fit,
 }: {
   open: boolean;
   onClose: () => void;
@@ -127,6 +128,8 @@ export function Drawer({
   dirty?: boolean;
   /** Its save is being sent: it cannot be closed until the answer is in. */
   busy?: boolean;
+  /** On a phone, only as tall as what it holds: for a short job, whose button then stands near it. */
+  fit?: boolean;
 }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -142,6 +145,7 @@ export function Drawer({
       closeLabel={closeLabel}
       dirty={dirty}
       busy={busy}
+      fit={fit}
     >
       {children}
     </DrawerPanel>,
@@ -160,6 +164,7 @@ function DrawerPanel({
   closeLabel,
   dirty,
   busy: told = false,
+  fit = false,
 }: {
   onClose: () => void;
   title: string;
@@ -171,6 +176,7 @@ function DrawerPanel({
   closeLabel: string;
   dirty?: boolean;
   busy?: boolean;
+  fit?: boolean;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -274,7 +280,7 @@ function DrawerPanel({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
-        className={`sheet-enter absolute inset-x-0 bottom-0 top-3 flex flex-col overflow-hidden rounded-t-2xl bg-surface shadow-overlay outline-none [@media(max-height:32rem)]:overflow-y-auto sm:inset-y-0 sm:left-auto sm:right-0 sm:top-0 sm:rounded-none sm:border-l sm:border-line ${WIDTHS[width]}`}
+        className={`sheet-enter absolute inset-x-0 bottom-0 ${fit ? "max-h-[calc(100%-0.75rem)] sm:max-h-none" : "top-3"} flex flex-col overflow-hidden rounded-t-2xl bg-surface shadow-overlay outline-none [@media(max-height:32rem)]:overflow-y-auto sm:inset-y-0 sm:left-auto sm:right-0 sm:top-0 sm:rounded-none sm:border-l sm:border-line ${WIDTHS[width]}`}
       >
         <div className="pt-2 sm:hidden">
           <SheetHandle {...drag} />

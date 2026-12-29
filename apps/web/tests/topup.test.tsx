@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Me } from "@/lib/api/client";
 import { CREDIT_POLL_MS, CREDIT_WAIT_MS, type Wallet } from "@/lib/api/wallet";
+import { wholeMinutes } from "@/lib/money";
 import { RAZORPAY_CHECKOUT_SRC } from "@/lib/razorpayCheckout";
 
 import { expectNoA11yViolations } from "./a11y";
@@ -366,17 +367,20 @@ afterEach(() => {
   document.head.querySelectorAll("script[src]").forEach((tag) => tag.remove());
 });
 
-/** Choose "Other amount" in the picker, so its money field renders. */
-async function chooseOtherAmount(): Promise<HTMLElement> {
-  fireEvent.click(await screen.findByRole("radio", { name: /^Other amount/ }));
-  return screen.findByLabelText("Amount");
+/** The figure at the top of the drawer, which is the box for any amount. */
+const amountBox = () => screen.findByLabelText("You add");
+
+/** What the shown amount buys, voice by voice, as a reader sees it. */
+function buys(): string {
+  const list = screen.getByText("Clear", { selector: "[role=dialog] dt" }).closest("dl");
+  return [...(list?.children ?? [])].map((voice) => [...voice.children].map((line) => line.textContent).join(", ")).join("; ");
 }
 
 /** Start a ₹2,500.10 top-up from the custom amount and wait for the intent to land. */
 async function payCustomAmount(): Promise<void> {
-  const field = await chooseOtherAmount();
+  const field = await amountBox();
   fireEvent.change(field, { target: { value: "2500.10" } });
-  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  fireEvent.click(screen.getByRole("button", { name: "Pay ₹2,500.10" }));
 }
 
 describe("the top-up panel", () => {
@@ -402,7 +406,7 @@ describe("the top-up panel", () => {
     await screen.findByText("Pay by bank transfer");
     // The picker still answers "what does it buy", but nothing can start a payment.
     expect(screen.queryByRole("button", { name: "Get payment details" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Pay/ })).toBeNull();
     // Not an error either: this deployment is configured, not broken.
     expect(screen.queryByRole("alert")).toBeNull();
 
@@ -423,19 +427,17 @@ describe("the top-up panel", () => {
     // (D-547). A pack is no longer one price: what a minute costs depends on the voice the
     // agent that takes the call speaks with, and a card that showed one number would be
     // showing the cheaper one to somebody who may choose the dearer voice.
-    expect(container.textContent).toContain("11,111 min Clear · 8,333 min Studio");
-    expect(container.textContent).toContain("444 min Clear · 333 min Studio");
+    expect(buys()).toBe("Clear, 444 min, ₹4.50 a min; Studio, 333 min, ₹6.00 a min");
     // THE "EXTRA CREDIT" COLUMN IS GONE, not emptied. `bonus_pct` and `bonus_credits` are
     // still on the wire at zero for one release, and a card that went on rendering them
     // would keep a retired idea on the screen a client buys from.
     expect(container.textContent).not.toContain("credits free");
     expect(container.textContent?.toLowerCase()).not.toContain("bonus");
     // Each pack is a radio named by its own amount, so a screen reader can tell them
-    // apart; choosing one still offers no way to start a payment. The price of a minute
-    // stands once, whatever is chosen.
-    expect(container.textContent?.split("₹4.50 a minute on Clear, ₹6.00 on Studio")).toHaveLength(2);
+    // apart; choosing one still offers no way to start a payment.
     fireEvent.click(screen.getByRole("radio", { name: /^₹50,000/ }));
-    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+    expect(buys()).toBe("Clear, 11,111 min, ₹4.50 a min; Studio, 8,333 min, ₹6.00 a min");
+    expect(screen.queryByRole("button", { name: /^Pay/ })).toBeNull();
   });
 
   it("gives the bank-transfer path a button that asks us for the bank details", async () => {
@@ -497,7 +499,7 @@ describe("the top-up panel", () => {
     );
 
     expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(screen.queryByRole("radio", { name: /^Other amount/ })).toBeNull();
+    expect(screen.queryByLabelText("You add")).toBeNull();
     expect(container.textContent).not.toContain("Pay by bank transfer");
   });
 
@@ -522,7 +524,7 @@ describe("the top-up panel", () => {
       "Credits",
     );
 
-    const field = await chooseOtherAmount();
+    const field = await amountBox();
     fireEvent.change(field, { target: { value: "2500.10" } });
     fireEvent.click(screen.getByRole("button", { name: "Get payment details" }));
 
@@ -586,25 +588,21 @@ describe("the top-up panel", () => {
       "Credits",
     );
 
-    // The rate card renders every pack with its server-priced figures — two rates, two
-    // talk times, none of them computed in the browser.
-    await screen.findByRole("radio", { name: /^₹50,000/ });
-    expect(container.textContent).toContain("11,111 min Clear · 8,333 min Studio"); // max
-    expect(container.textContent).toContain("444 min Clear · 333 min Studio"); // entry rung
-    // THE PRICE OF A MINUTE IS STATED ONCE, before anything is chosen, and never on a card.
-    expect(container.textContent?.split("₹4.50 a minute on Clear, ₹6.00 on Studio")).toHaveLength(2);
-    expect(container.textContent).not.toContain("/min ·");
     // WHATEVER THE SERVER SENDS, however many: six rungs arrive and six radios render,
-    // each named by its own amount, plus "Other amount". Nothing here knows what a pack
-    // costs, and the ₹15,000 rung D-547 added needed no change here to appear.
+    // each named by its own amount.
+    await screen.findByRole("radio", { name: /^₹50,000/ });
     expect(screen.getAllByRole("radio", { name: /^₹/ })).toHaveLength(6);
-    expect(screen.getByRole("radio", { name: /^₹15,000/ })).toBeTruthy();
-    // Nothing is chosen yet, so the one button waits.
-    expect((screen.getByRole("button", { name: "Continue" }) as HTMLButtonElement).disabled).toBe(true);
+    // The smallest stands there first, so the one button works from the start.
+    expect((screen.getByRole("radio", { name: /^₹2,000/ }) as HTMLInputElement).checked).toBe(true);
+    expect(buys()).toBe("Clear, 444 min, ₹4.50 a min; Studio, 333 min, ₹6.00 a min");
+    expect((screen.getByRole("button", { name: "Pay ₹2,000" }) as HTMLButtonElement).disabled).toBe(false);
 
     // Selecting a pack posts its id — never an amount — so the catalogue is the price.
     fireEvent.click(screen.getByRole("radio", { name: /^₹50,000/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect((screen.getByLabelText("You add") as HTMLInputElement).value).toBe("50,000");
+    expect(buys()).toBe("Clear, 11,111 min, ₹4.50 a min; Studio, 8,333 min, ₹6.00 a min");
+    expect(container.ownerDocument.body.textContent).toContain("Balance after₹51,200");
+    fireEvent.click(screen.getByRole("button", { name: "Pay ₹50,000" }));
 
     await screen.findByText(/^Finish in the payment window|^Opening the payment window/);
     const sent = calls.find((c) => c.path === "/v1/billing/topups/intent");
@@ -650,77 +648,54 @@ describe("the top-up panel", () => {
     await screen.findByText(/Your credit works on both voices/);
     // Per-agent is the load-bearing half and survives the correction.
     expect(container.textContent).toMatch(/you choose the voice on each agent/i);
-    expect(container.textContent).not.toMatch(/tell us/i);
+    expect(container.textContent).not.toMatch(/(tell|ask) us (which|what|the) voice/i);
   });
 
-  it("lands the reader on a pack from the minutes they call, without doing money arithmetic", async () => {
-    // THE QUESTION THE OLD TABLE MADE THE READER ANSWER THEMSELVES. Six columns of
-    // arithmetic on a phone is not how somebody decides how much to put on their phone
-    // system; "I call about this much" is. The recommendation is a comparison between two
-    // figures the SERVER sent, and it prices nothing.
-    //
-    // IT MATCHES ON THE DEARER QUALITY, which is the property this test now pins and the
-    // only direction that cannot mislead: a pack covering a month of Studio calling covers
-    // it on Clear too, while the reverse would recommend a pack that falls short for
-    // anybody who picks the dearer voice afterwards — on a different screen, later.
-    const { container } = await renderBillingHub(routes(), "Credits");
-    const suggestion = () =>
-      screen.getByRole("status", { name: "Which pack covers your month" })
-        .textContent ?? "";
+  it("lands the reader on a pack from the minutes they call, and starts no order", async () => {
+    // Matched on the DEARER voice, the only direction that cannot mislead: a pack covering a
+    // month of Studio calling covers it on Clear too.
+    const { calls } = await renderBillingHub(routes(), "Credits");
+    fireEvent.click(await screen.findByRole("button", { name: "Not sure? Tell us your minutes" }));
+    const suggestion = () => screen.getByRole("status", { name: "Which pack covers your month" }).textContent ?? "";
+    const field = screen.getByLabelText("Minutes you call in a month") as HTMLInputElement;
+    // It opens on what the shown amount buys, to the lower 50.
+    expect(field.value).toBe("300");
+    expect(suggestion()).toContain("This covers it₹2,000");
 
-    const field = await screen.findByLabelText("Minutes you call in a month");
-
-    // 200 minutes fits inside the entry pack on BOTH voices (333 on Studio) — the SMALLEST
-    // that covers it, not the biggest that exists, which is the difference between a
-    // recommendation and an upsell.
-    fireEvent.change(field, { target: { value: "200" } });
-    await waitFor(() => expect(suggestion()).toContain("₹2,000 covers 200 min a month"));
-    // The matched card says so where the reader is looking, and is selected, so the one
-    // button is ready for it; its card shows both voices' minutes.
-    expect(container.textContent).toContain("Fits your month");
-    expect((screen.getByRole("radio", { name: /^₹2,000/ }) as HTMLInputElement).checked).toBe(true);
-
-    // 400 minutes still fits the entry pack on the CHEAPER voice (444) and does not on the
-    // dearer one (333), so the answer moves up a rung. Reading the deprecated single
-    // `talk_time_minutes` — which holds the cheaper figure — would have kept the ₹2,000
-    // pack here and quietly under-bought for a Studio agent.
+    // 400 minutes fits the entry pack on the cheaper voice (444) and not on the dearer (333).
     fireEvent.change(field, { target: { value: "400" } });
-    await waitFor(() => expect(suggestion()).toContain("₹5,000 covers 400 min"));
-    expect((screen.getByRole("radio", { name: /^₹5,000/ }) as HTMLInputElement).checked).toBe(true);
+    expect(suggestion()).toContain("This covers it₹5,000");
+    expect(suggestion()).toContain("833 min on Studio");
+    fireEvent.click(screen.getByRole("button", { name: "Fewer minutes" }));
+    expect(field.value).toBe("350");
+    fireEvent.click(screen.getByRole("button", { name: "More minutes" }));
+    expect(field.value).toBe("400");
 
-    // More than the whole catalogue can hold is answered honestly rather than by
-    // recommending a pack that does not cover it.
+    // More than the largest pack holds is said, and names something that exists (D-707).
     fireEvent.change(field, { target: { value: "40000" } });
-    await waitFor(() => expect(suggestion()).toContain("Over our largest pack"));
-    // AND IT NAMES SOMETHING THAT EXISTS. There is one pricing model since D-707, so the
-    // answer to "more than the largest pack" is more credit, never an invoiced plan.
+    expect(suggestion()).toContain("Our largest amount₹50,000");
     expect(suggestion()).toContain("auto top-up");
-    expect(suggestion()).not.toMatch(/invoice/);
 
-    // Not a number: a sentence they can act on, and no recommendation invented from it.
+    // Emptied to type afresh: it stays empty, and there is nothing to use.
     fireEvent.change(field, { target: { value: "lots" } });
-    await waitFor(() =>
-      expect(suggestion()).toContain("Digits only"),
-    );
-    expect(container.textContent).not.toContain("Fits your month");
+    expect(field.value).toBe("");
+    expect(suggestion()).toBe("");
+    expect((screen.getByRole("button", { name: "Use this amount" }) as HTMLButtonElement).disabled).toBe(true);
 
-    // NOTHING WAS BOUGHT AND NOTHING WAS ASKED OF THE SERVER. The matcher reads the
-    // catalogue already on screen; a click on a pack is still the only thing that prices
-    // anything.
-    expect(
-      screen.queryByRole("button", { name: /^Pay ₹2,500.10 now$/ }),
-      "the matcher must not start an order",
-    ).toBeNull();
+    fireEvent.change(field, { target: { value: "1,200" } });
+    fireEvent.click(screen.getByRole("button", { name: "Use ₹10,000" }));
+    expect((screen.getByRole("radio", { name: /^₹10,000/ }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByRole("button", { name: "Pay ₹10,000" })).toBeTruthy();
+    expect(calls.some((call) => call.path === "/v1/billing/topups/intent")).toBe(false);
   });
 
-  it("says why Continue is unavailable for an amount outside the range, while still typing (Y5-04)", async () => {
+  it("says why paying is unavailable for an amount outside the range, while still typing (Y5-04)", async () => {
     await renderBillingHub(routes(), "Credits");
-    const field = await chooseOtherAmount();
+    const field = await amountBox();
     fireEvent.focus(field);
     fireEvent.change(field, { target: { value: "50" } });
-    // The owner has chosen an amount; "Choose an amount" beside a grey button was wrong.
     expect(await screen.findByText("Enter ₹100 to ₹1,00,000")).toBeTruthy();
-    expect(screen.queryByText("Choose an amount")).toBeNull();
+    expect((screen.getByRole("button", { name: "Pay" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(field, { target: { value: "500" } });
     await waitFor(() => expect(screen.queryByText("Enter ₹100 to ₹1,00,000")).toBeNull());
   });
@@ -737,23 +712,30 @@ describe("the top-up panel", () => {
       }),
       "Credits",
     );
-    const field = await chooseOtherAmount();
-    expect(screen.getByText("₹500 to ₹20,000")).toBeTruthy();
+    const field = await amountBox();
     fireEvent.focus(field);
     fireEvent.change(field, { target: { value: "300" } });
     expect(await screen.findByText("Enter ₹500 to ₹20,000")).toBeTruthy();
   });
 
-  it("shows the price of a minute beside a free amount, and names no pack for it", async () => {
-    // The price a purchase freezes is frozen the moment it lands (D-547), so it is on screen
-    // before the payment button; it is the same for every amount (D-1182).
-    const { container } = await renderBillingHub(routes(), "Credits");
-    const field = await chooseOtherAmount();
-    for (const value of ["500", "3400.00", "16000"]) {
-      fireEvent.change(field, { target: { value } });
-      expect(container.textContent?.split("₹4.50 a minute on Clear, ₹6.00 on Studio")).toHaveLength(2);
-      expect(container.textContent).not.toMatch(/pack.s rates/);
+  it("prices the minutes of a typed amount as the server does, and takes a pack's own sum as that pack", async () => {
+    const { calls } = await renderBillingHub(routes({ [INTENT]: ORDER_INTENT }), "Credits");
+    const field = await amountBox();
+    fireEvent.change(field, { target: { value: "7500" } });
+    expect(buys()).toBe("Clear, 1,666 min, ₹4.50 a min; Studio, 1,250 min, ₹6.00 a min");
+    expect(screen.queryByRole("radio", { checked: true })).toBeNull();
+    // Every pack typed by hand buys what its own button says.
+    for (const pack of PACK_CARD.packs) {
+      expect([wholeMinutes(pack.amount_inr, pack.clear_inr_per_min), wholeMinutes(pack.amount_inr, pack.studio_inr_per_min)]).toEqual([
+        pack.clear_minutes,
+        pack.studio_minutes,
+      ]);
     }
+    stubRazorpay();
+    fireEvent.change(field, { target: { value: "5000" } });
+    expect((screen.getByRole("radio", { name: /^₹5,000/ }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Pay ₹5,000" }));
+    await waitFor(() => expect(calls.find((c) => c.path === "/v1/billing/topups/intent")?.body).toBe(JSON.stringify({ pack_id: "growth" })));
   });
 
   it("prints no rate and no vendor name when the card carries no tier names", async () => {
@@ -770,8 +752,8 @@ describe("the top-up panel", () => {
     await screen.findByRole("radio", { name: /^₹50,000/ });
     // The packs still render — a client can still buy — and every amount is still there.
     expect(screen.getAllByRole("radio", { name: /^₹/ })).toHaveLength(6);
-    expect(container.textContent).toContain("50,000 credits of calling");
     fireEvent.click(screen.getByRole("radio", { name: /^₹50,000/ }));
+    expect(container.ownerDocument.body.textContent).toContain("50,000 credits of calling");
     // What is gone is every per-minute figure, on the cards and in the explainer. The lot
     // panel's rates are excluded: they are frozen on the client's own purchases and arrive
     // on a different read, labelled by it.
@@ -1094,7 +1076,7 @@ describe("the payment window", () => {
     expect(opened).toHaveLength(0);
     // Asked for again, the picker is there with the choice still made.
     fireEvent.click(screen.getAllByRole("button", { name: "Add credit" })[0]!);
-    expect(await screen.findByRole("button", { name: "Continue" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /^Pay ₹/ })).toBeTruthy();
   });
 
   it("does not say to try again under 'Do not pay again' when the check got no answer", async () => {
@@ -1141,8 +1123,9 @@ describe("the payment window", () => {
     // The order takes the packs' place; going back drops it, with the amount still typed.
     fireEvent.click(screen.getByRole("button", { name: "Change amount" }));
     expect(screen.queryByRole("button", { name: /^Pay .* now$/ })).toBeNull();
-    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "5000" } });
-    expect((screen.getByRole("button", { name: "Continue" }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByLabelText("You add") as HTMLInputElement).value).toBe("2,500.10");
+    fireEvent.change(screen.getByLabelText("You add"), { target: { value: "6000" } });
+    expect((screen.getByRole("button", { name: "Pay ₹6,000" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("reports a failed payment in our words, never the provider's string", async () => {
@@ -1240,7 +1223,7 @@ describe("the payment window", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Add credit" })[0]!);
     expect(await screen.findByText("Do not pay again")).toBeTruthy();
     expect(screen.getByText(ORDER_INTENT.receipt)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Pay ₹/ })).toBeNull();
   });
 
   it("lists the payment on the page once the window has answered, even when the check is refused", async () => {
@@ -1290,9 +1273,9 @@ describe("the payment window", () => {
     });
     await screen.findByText("Payment approved");
     expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Pay ₹/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Add more" }));
-    expect(await screen.findByText("Choose an amount")).toBeTruthy();
+    expect(((await amountBox()) as HTMLInputElement).value).toBe("2,000");
     expect(screen.queryByText("Payment approved")).toBeNull();
   });
 

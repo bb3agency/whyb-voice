@@ -12,7 +12,7 @@ import type { TopUpPayment } from "./useTopUpPayment";
 export const OWNER_ADDS_CREDIT = () => say("Only an account owner can add credit.");
 
 /**
- * Adding credit, in a drawer over the summary card: the pack picker and the payment outcome
+ * Adding credit, in a drawer over the summary card: the amount and the payment outcome
  * (`TopUp`). A drawer rather than a view because it is a short job done from the balance,
  * and the balance should still be there, updated, when it closes.
  */
@@ -40,8 +40,12 @@ export function AddCreditDrawer({
       open={open}
       onClose={close}
       title={say("Add credit")}
-      description={payment.order ? say("1 credit = ₹1.") : say("1 credit = ₹1. Pick a pack.")}
+      description={payment.order ? say("1 credit = ₹1.") : undefined}
       width="lg"
+      fit
+      // The amount is the first control: focused on opening, it would bring a phone's keyboard up
+      // over the amounts to tap.
+      initialFocus="container"
     >
       {billingRefused ? (
         <RestrictionNote reason={OWNER_ADDS_CREDIT()} />

@@ -49,3 +49,30 @@ export const MONEY_STRING = /^\d+(\.\d{1,4})?$/;
 export function isMoneyString(value: unknown): value is string {
   return typeof value === "string" && MONEY_STRING.test(value);
 }
+
+/** Ten-thousandths of a rupee, the scale of `NUMERIC(12,4)`; null for text that is not an amount. */
+function tenThousandths(value: string): bigint | null {
+  const match = /^(-?)(\d+)(?:\.(\d{1,4}))?$/.exec(value);
+  if (!match) return null;
+  const [, sign, whole, fraction = ""] = match;
+  const units = BigInt(whole) * BigInt(10_000) + BigInt(fraction.padEnd(4, "0"));
+  return sign === "-" ? -units : units;
+}
+
+/** Two amounts added exactly, as a decimal string; null when either is not an amount. */
+export function addMoney(a: string, b: string): string | null {
+  const left = tenThousandths(a);
+  const right = tenThousandths(b);
+  if (left === null || right === null) return null;
+  const total = left + right;
+  const digits = (total < BigInt(0) ? -total : total).toString().padStart(5, "0");
+  return `${total < BigInt(0) ? "-" : ""}${digits.slice(0, -4)}.${digits.slice(-4)}`;
+}
+
+/** Whole minutes an amount buys at a rate, floored as the server floors a pack's; null when unpriced. */
+export function wholeMinutes(amount: string, rate: string): number | null {
+  const paid = tenThousandths(amount);
+  const each = tenThousandths(rate);
+  if (paid === null || each === null || paid < BigInt(0) || each <= BigInt(0)) return null;
+  return Number(paid / each);
+}

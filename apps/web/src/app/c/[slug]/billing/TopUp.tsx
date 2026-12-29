@@ -1,18 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { ChevronRight, Clock, Minus, Plus } from "lucide-react";
 
 import { ActionButton } from "@/components/arc/feedback";
 import { MoneyInput, compareMoney } from "@/components/arc/money-input";
-import { ChoiceCard } from "@/components/console/choiceCards";
 import { TEXT_ACTION } from "@/components/console/section";
 import { CopyButton } from "@/components/interior/copy-button";
 import { FormFoot } from "@/components/formFoot";
 import {
-  FIELD_GROUP,
-  FIELD_GROUP_INPUT,
-  FIELD_LABEL,
   MonoValue,
   NoticeBox,
   PRIMARY_BUTTON,
@@ -35,6 +32,8 @@ import { goLiveOffered, useGoLive } from "@/lib/api/goLive";
 import { useOwnAccess } from "@/lib/api/hooks";
 import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 import { GST_STATUS_SENTENCE } from "@/lib/gstStatus";
+import { lightGround } from "@/lib/light/palettes";
+import { addMoney, wholeMinutes } from "@/lib/money";
 import { formatINRExact, formatPayableINR } from "@/lib/numberDisplay";
 import { useWallet, type CreditLanding } from "@/lib/api/wallet";
 import { paymentFailedProblem } from "@/lib/razorpayCheckout";
@@ -57,19 +56,18 @@ import { PaymentStep, type PaymentMoment } from "./PaymentStep";
 import { CUSTOM, type TopUpPayment } from "./useTopUpPayment";
 
 /**
- * Adding credit — a picker, then a completed payment.
+ * Adding credit — an amount, then a completed payment.
  *
- * ## The picker
+ * ## The amount
  *
- * One optional question first ("minutes you call in a month"), which selects the smallest
- * pack that covers it; then the packs as radio cards (one tab stop, arrow keys, "selected"
- * read aloud), each showing its amount and what it buys on each voice in one line; then
- * ONE button. Every pack sells a minute at the same price (D-1182), so the price stands once,
- * over the packs.
+ * The amount is the screen's one figure (`AmountPicker`): tap one of the packs under it or type
+ * your own into it, and the minutes it buys on each voice stand beneath. The smallest pack stands
+ * there first, so the button works from the start and nobody is steered to spend more. A reader who
+ * thinks in minutes opens `MinutesHelper`, which picks the pack for them.
  *
- * Nothing is computed about money here: every amount, rate and minute count is the
- * server's, formatted by the shared formatters. The server prices the intent and remains
- * the authority.
+ * What is charged is never computed here: the server prices the intent and remains the
+ * authority. The two sums shown (the minutes a typed amount buys, and the balance after it) are
+ * exact decimal arithmetic on the server's own rates and balance (`lib/money`).
  *
  * ## The payment
  *
@@ -117,6 +115,8 @@ export function TopUp({
   /* The new balance, as the server says it: shown once the read after the landing has moved it. */
   const balance = useWallet(session).data?.balance_inr ?? null;
   const [balanceBefore, setBalanceBefore] = useState(balance);
+  /** "Tell us your minutes" is open in place of the amounts. */
+  const [helping, setHelping] = useState(false);
   if (landing !== "landed" && balance !== balanceBefore) setBalanceBefore(balance);
   const onward = useWayBack(landing === "landed" && goLiveOffered(guide.data) ? "go-live" : null);
 
@@ -216,7 +216,9 @@ export function TopUp({
     );
   }
 
-  const selected = card ? selection(card.packs, choice, amount, band) : null;
+  const chosen = choice || (card?.packs[0]?.pack_id ?? "");
+  const selected = card ? selection(card.packs, chosen, amount, band) : null;
+  const after = selected && balance !== null ? addMoney(balance, selected.amount) : null;
   const asking = payment.intentStatus === "pending";
   /** The amount a bank transfer would be for, so the email we get already says it. */
   const wanted = selected ? ` of ${formatPayableINR(selected.amount)}` : "";
@@ -256,43 +258,65 @@ export function TopUp({
         {packs.error && (
           <ProblemNotice error={packs.error} what={say("The credit packs did not load.")} onRetry={() => void packs.refetch()} />
         )}
-        {card && (
-          <PackPicker
-            card={card}
-            labels={labels}
-            choice={choice}
-            onChoose={payment.setChoice}
-            amount={amount}
-            onAmount={payment.setAmount}
-            monthly={payment.monthly}
-            onMonthly={payment.setMonthly}
-            band={band}
-            disabled={!write.allowed || asking}
-          />
-        )}
+        {card &&
+          (helping ? (
+            <MinutesHelper
+              card={card}
+              labels={labels}
+              typed={payment.monthly}
+              onTyped={payment.setMonthly}
+            />
+          ) : (
+            <AmountPicker
+              card={card}
+              labels={labels}
+              chosen={chosen}
+              amount={amount}
+              onChoose={payment.setChoice}
+              onAmount={payment.setAmount}
+              onHelp={() => {
+                if (payment.monthly === "") payment.setMonthly(String(helperStart(card.packs, selected?.amount ?? "")));
+                setHelping(true);
+              }}
+              band={band}
+              disabled={!write.allowed || asking}
+            />
+          ))}
       </div>
 
+      {card && helping ? (
+        <HelperFoot
+          pack={suggestedFor(card.packs, payment.monthly)}
+          onUse={(pack) => {
+            payment.setChoice(pack.pack_id);
+            setHelping(false);
+          }}
+          onBack={() => setHelping(false)}
+        />
+      ) : null}
+
       {/* Not offered where card and UPI are off: the bank transfer needs no order from us. */}
-      {card && !bankOnly && (
+      {card && !bankOnly && !helping && (
         <FormFoot>
-          <div className="mr-auto min-w-0 text-body text-ink-muted max-sm:basis-full" aria-live="polite">
-            {selected ? (
+          <div
+            className="mr-auto flex min-w-0 justify-between gap-3 text-body text-ink-muted max-sm:basis-full sm:block"
+            aria-live="polite"
+          >
+            {after !== null ? (
               <>
-                {sayWith("You pay {bold}, no GST added", { bold: <strong className="font-semibold tabular-nums text-ink">
-                  {formatPayableINR(selected.amount)}
-                </strong> })}
+                <span>{say("Balance after")}</span>
+                <strong className="block font-semibold tabular-nums text-ink">{formatPayableINR(after)}</strong>
               </>
-            ) : choice === CUSTOM ? (
+            ) : selected === null ? (
               /* Nothing typed yet, or a sum the server would refuse: the range, while the field
                  still has focus and before its own message shows on blur. */
               say("Enter {min} to {max}", { min: formatINR(band.min), max: formatINR(band.max) })
-            ) : (
-              say("Choose an amount")
-            )}
+            ) : null}
           </div>
           <ActionButton
             className="max-sm:w-full"
             status={payment.intentStatus}
+            pendingLabel={payable ? say("Opening the payment window") : undefined}
             disabled={!write.allowed || selected === null}
             onClick={() => {
               if (!selected || asking) return;
@@ -302,7 +326,11 @@ export function TopUp({
               );
             }}
           >
-            {payable ? say("Continue") : say("Get payment details")}
+            {!payable
+              ? say("Get payment details")
+              : selected
+                ? say("Pay {amount}", { amount: formatPayableINR(selected.amount) })
+                : say("Pay")}
           </ActionButton>
         </FormFoot>
       )}
@@ -417,52 +445,50 @@ function BankOrder({ order }: { order: TopUpIntent }) {
   );
 }
 
+/** The white card on our light that the amount and the minutes both stand in, as the balance does. */
+function Tray({ children }: { children: ReactNode }) {
+  return (
+    <div className="rounded-[22px] p-2.5" style={lightGround("green")}>
+      <div className="rounded-[14px] bg-surface px-4 pb-4 pt-3.5 sm:px-5">{children}</div>
+    </div>
+  );
+}
+
 /**
- * THE PACK PICKER — "how much calling do I need?", answered in that order.
+ * THE AMOUNT, its packs and what it buys.
  *
- * - **A minutes field instead of a compare table.** What a reader can answer is roughly
- *   how many minutes a month they call; the pack follows. Rejected: a slider (invents
- *   precision, poor touch target) and a per-card hover (unreachable on a phone). The field
- *   is optional and the picker is complete without it. **It matches on the DEARER
- *   quality's minutes**, the one direction that cannot mislead: a pack that covers a month
- *   of Studio calling covers it on Clear too, and the voice is chosen per agent, later.
- * - **Radio cards, not a button per card.** One selection and one button at the bottom: a
- *   grid of six "Pay" buttons was six competing primary actions.
- * - **The price of a minute is stated once, over the packs**, because it is the same whatever
- *   is chosen (D-1182). The card carries what a reader compares: the amount and the minutes.
+ * - **One figure, two ways to set it.** The packs are radios (one tab stop, arrow keys, "selected"
+ *   read aloud) and the figure itself is the box for any other sum. A typed sum that is a pack's
+ *   own is that pack.
+ * - **Minutes on both voices**, each under its name with its price: what a minute costs depends on
+ *   the voice the agent speaks with, chosen on the agent.
  *
  * The catalogue is rendered as sent: no pack count or price is assumed here.
  */
-function PackPicker({
+function AmountPicker({
   card,
   labels,
-  choice,
-  onChoose,
+  chosen,
   amount,
+  onChoose,
   onAmount,
-  monthly,
-  onMonthly,
+  onHelp,
   band,
   disabled,
 }: {
   card: CreditPacks;
   labels: TierLabels | undefined;
-  choice: string;
-  onChoose: (choice: string) => void;
+  chosen: string;
   amount: string;
+  onChoose: (choice: string) => void;
   onAmount: (amount: string) => void;
-  monthly: string;
-  onMonthly: (minutes: string) => void;
+  onHelp: () => void;
   band: TopUpBand;
   disabled: boolean;
 }) {
-  const fieldId = useId();
-  const answerId = useId();
-  /** "Other amount" was pressed, not reached with the arrow keys, which stay on the choices. */
-  const [typeAmount, setTypeAmount] = useState(false);
   const name = useId();
-  const wanted = wantedMinutes(monthly);
-  const match = wanted === null ? null : suggestPack(card.packs, wanted);
+  const pack = card.packs.find((candidate) => candidate.pack_id === chosen) ?? null;
+  const shown = pack ? pack.amount_inr : amount;
   // The server's own IST date when it sent one (Terms 6.1); else counted here from the term.
   const lapse = card.credit_expiry_months
     ? (formatISTDate(card.credit_lapses_on_if_bought_now) ?? lapseDateFromToday(card.credit_expiry_months))
@@ -475,183 +501,266 @@ function PackPicker({
     now !== undefined && next !== undefined && VOICE_TIERS.every((tier) => packRate(now, tier) === packRate(next, tier));
 
   return (
-    <div className="space-y-5">
-      {/* Not a `<form>`: nothing is submitted. The answer is a rendering of the catalogue
-          already on screen. */}
-      <div>
-        <label htmlFor={fieldId} className={FIELD_LABEL}>
-          {say("Minutes you call in a month")}
-        </label>
-        <div className={`${FIELD_GROUP} mt-1 w-full max-w-56`}>
-          <input
-            id={fieldId}
-            aria-describedby={answerId}
-            inputMode="numeric"
-            autoComplete="off"
-            value={monthly}
-            placeholder="600"
-            onChange={(event) => {
-              const next = event.target.value;
-              onMonthly(next);
-              const minutes = wantedMinutes(next);
-              const found = minutes === null ? null : suggestPack(card.packs, minutes);
-              if (found) onChoose(found.pack.pack_id);
-            }}
-            className={`${FIELD_GROUP_INPUT} pl-3 tabular-nums`}
-          />
-          <span aria-hidden className="flex shrink-0 items-center pr-3 text-meta text-ink-muted">
-            {say("min a month")}
-          </span>
-        </div>
-        {/* The live region EXISTS before it has anything to say: one inserted at the moment
-            of the update is not reliably announced. */}
-        <p
-          id={answerId}
-          role="status"
-          aria-label={say("Which pack covers your month")}
-          className={`answer-reveal mt-1.5 min-h-5 text-meta ${match ? "text-brand-strong dark:text-brand-bright" : "text-ink-muted"}`}
-          key={match ? `${match.pack.pack_id}-${match.short}` : monthly.trim() === "" ? "empty" : "bad"}
-        >
-          {monthly.trim() !== "" && wanted === null
-            ? say("Digits only, like 600.")
-            : match && wanted !== null
-              ? matchSentence(match, wanted)
-              : say("Optional. We’ll pick a pack for you.")}
-        </p>
-      </div>
+    <div className="space-y-4">
+      <Tray>
+        <MoneyInput
+          figure
+          label={say("You add")}
+          value={shown}
+          onChange={(typed) => {
+            const same = typed === "" ? undefined : card.packs.find((candidate) => compareMoney(candidate.amount_inr, typed) === 0);
+            onAmount(typed);
+            onChoose(same ? same.pack_id : CUSTOM);
+          }}
+          min={band.min}
+          max={band.max}
+          disabled={disabled}
+        />
+        <Buys card={card} labels={labels} pack={pack} amount={shown} />
+      </Tray>
 
       <fieldset className="min-w-0" disabled={disabled}>
-        <legend className="text-body font-semibold text-ink">{say("Amount to add")}</legend>
-        {/* Named for both qualities or not printed at all. Said over the choices, because the
-            price a purchase freezes is fixed the moment it lands (D-547). */}
-        {now && labels ? (
-          <p className="mt-1 text-body text-ink-muted">
-            <MinutePrice pack={now} labels={labels} />
-          </p>
-        ) : null}
-        {changesOn && !sameNext ? (
-          /* A scheduled card (D-550): said before the button, since what is bought today keeps
-             today's price and what is bought after the day does not. */
-          <p className="mt-1 text-body text-ink-muted">
-            {next && labels ? (
-              <>
-                {say("From {changesOn}:", { changesOn })}{" "}<MinutePrice pack={next} labels={labels} />
-              </>
-            ) : (
-              <>{say("The price of a minute changes on {changesOn}.", { changesOn })}</>
-            )}
-          </p>
-        ) : null}
-        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {card.packs.map((pack) => {
-            const fits = match !== null && match.pack.pack_id === pack.pack_id;
-            return (
-              <ChoiceCard
-                key={pack.pack_id}
+        <legend className="sr-only">{say("Common amounts")}</legend>
+        <div className="grid grid-cols-3 gap-2">
+          {card.packs.map((candidate) => (
+            <label
+              key={candidate.pack_id}
+              className={`press relative flex h-13 min-w-0 cursor-pointer items-center justify-center rounded-[12px] border px-1 text-body font-semibold tabular-nums transition-[border-color,background-color] duration-(--duration-fast) has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-strong has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-app has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 ${
+                chosen === candidate.pack_id
+                  ? "border-brand-strong bg-brand-soft text-brand-deep ring-1 ring-brand-strong dark:text-brand-bright"
+                  : "border-line bg-surface text-ink hover:border-ink-faint"
+              }`}
+            >
+              <input
+                type="radio"
+                className="sr-only"
                 name={name}
-                value={pack.pack_id}
-                checked={choice === pack.pack_id}
-                disabled={disabled}
-                onChange={(on) => {
-                  if (!on) return;
-                  setTypeAmount(false);
-                  onChoose(pack.pack_id);
-                }}
-              >
-                <span className="flex items-baseline justify-between gap-2">
-                  <span className="text-heading tabular-nums text-ink">
-                    {formatINR(pack.amount_inr)}
-                  </span>
-                  {fits ? (
-                    <span className="text-meta font-semibold text-brand-strong dark:text-brand-bright">
-                      {say("Fits your month")}
-                    </span>
-                  ) : null}
-                </span>
-                <span className="mt-0.5 block text-meta tabular-nums text-ink-muted">
-                  {labels
-                    ? VOICE_TIERS.map(
-                        (tier) => say("{pack} min {labels}", { pack: formatCount(packMinutes(pack, tier)), labels: labels[tier] }),
-                      ).join(" · ")
-                    : say("{totalCredits} credits of calling", { totalCredits: formatWhole(pack.total_credits) })}
-                </span>
-              </ChoiceCard>
-            );
-          })}
-          <div className="contents" onPointerDownCapture={() => setTypeAmount(true)}>
-            <ChoiceCard
-              name={name}
-              value={CUSTOM}
-              checked={choice === CUSTOM}
-              disabled={disabled}
-              onChange={(on) => on && onChoose(CUSTOM)}
-              label={say("Other amount")}
-              hint={say("{min} to {max}", { min: formatINR(band.min), max: formatINR(band.max) })}
-            />
-          </div>
+                value={candidate.pack_id}
+                checked={chosen === candidate.pack_id}
+                onChange={() => onChoose(candidate.pack_id)}
+              />
+              {formatINR(candidate.amount_inr)}
+            </label>
+          ))}
         </div>
       </fieldset>
 
-      {choice === CUSTOM && (
-        <OwnAmount amount={amount} onAmount={onAmount} band={band} disabled={disabled} takeFocus={typeAmount} />
-      )}
+      {changesOn && !sameNext ? (
+        /* A scheduled card (D-550): said before the button, since what is bought today keeps
+           today's price and what is bought after the day does not. */
+        <p className="text-body text-ink-muted">
+          {next && labels ? (
+            <>
+              {say("From {changesOn}:", { changesOn })}{" "}<MinutePrice pack={next} labels={labels} />
+            </>
+          ) : (
+            <>{say("The price of a minute changes on {changesOn}.", { changesOn })}</>
+          )}
+        </p>
+      ) : null}
 
-      <div className="space-y-1.5 text-body text-ink-muted">
-        {lapse && (
-          /* D-900: the term and its date are on screen before the button; what it does not
-             change (credit already held) is one tap away. */
-          <p>
-            {say("Lasts {creditExpiryMonths} months, until {lapse}", { creditExpiryMonths: card.credit_expiry_months, lapse })}
-          </p>
-        )}
-        {(labels || lapse) && (
-          <Why label={say("Details")}>
-            {labels && <p>{say("This credit keeps today’s price until it is spent.")}</p>}
-            {labels && (
-              /* The client sets the voice themselves (D-586): `PATCH /v1/agents/{id}/voice`
-                 is on `owner` and `staff`, with the picker on their own agent screen. */
-              <p>
-                {say("Your credit works on both voices. You choose the voice on each agent’s own screen, and its calls use that voice’s price.")}
-              </p>
-            )}
-            {lapse && <p>{say("Credit you already hold keeps the terms it was bought on.")}</p>}
-          </Why>
-        )}
+      <button
+        type="button"
+        onClick={onHelp}
+        className="press flex min-h-16 w-full items-center gap-3 border-y border-line text-left text-body font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-strong"
+      >
+        <span aria-hidden data-place="evening" className="grid h-9 w-9 shrink-0 place-items-center rounded-[12px] bg-(--place-tint) text-(--place)">
+          <Clock className="h-5 w-5" />
+        </span>
+        <span className="min-w-0 flex-1">{say("Not sure? Tell us your minutes")}</span>
+        <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-ink-muted" />
+      </button>
+
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-body text-ink-muted">
+        {/* D-900: the day it lapses is on screen before the button; what it does not change
+            (credit already held) is one tap away. */}
+        <p>
+          {lapse ? `${say("Lasts until {lapse}", { lapse })}. ` : null}
+          {say("No GST added")}
+        </p>
+        <Why label={say("Details")} className="open:basis-full">
+          <p>{say("1 credit = ₹1.")}</p>
+          {labels && <p>{say("This credit keeps today’s price until it is spent.")}</p>}
+          {labels && (
+            /* The client sets the voice themselves (D-586): `PATCH /v1/agents/{id}/voice`
+               is on `owner` and `staff`, with the picker on their own agent screen. */
+            <p>
+              {say("Your credit works on both voices. You choose the voice on each agent’s own screen, and its calls use that voice’s price.")}
+            </p>
+          )}
+          {lapse && (
+            <p>
+              {say("Lasts {creditExpiryMonths} months, until {lapse}", { creditExpiryMonths: card.credit_expiry_months, lapse })}
+            </p>
+          )}
+          {lapse && <p>{say("Credit you already hold keeps the terms it was bought on.")}</p>}
+        </Why>
       </div>
     </div>
   );
 }
 
-/** The box for a free amount, with the cursor in it when "Other amount" was just pressed. */
-function OwnAmount({
+/** What the amount buys: a column for each voice, or the credits alone when the card names none. */
+function Buys({
+  card,
+  labels,
+  pack,
   amount,
-  onAmount,
-  band,
-  disabled,
-  takeFocus,
 }: {
+  card: CreditPacks;
+  labels: TierLabels | undefined;
+  pack: CreditPack | null;
   amount: string;
-  onAmount: (amount: string) => void;
-  band: TopUpBand;
-  disabled: boolean;
-  takeFocus: boolean;
 }) {
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (takeFocus) box.current?.querySelector("input")?.focus();
-  }, [takeFocus]);
+  if (!labels) {
+    return pack ? (
+      <p className="mt-3 border-t border-line pt-3 text-body text-ink-muted">
+        {say("{totalCredits} credits of calling", { totalCredits: formatWhole(pack.total_credits) })}
+      </p>
+    ) : null;
+  }
+  const priced = pack ?? packReached(card.packs, amount);
+  if (!priced) return null;
   return (
-    <div ref={box} className="settings-enter">
-      <MoneyInput
-        label={say("Amount")}
-        value={amount}
-        onChange={onAmount}
-        min={band.min}
-        max={band.max}
-        disabled={disabled}
-      />
+    <dl className="mt-3 grid grid-cols-2 border-t border-line pt-3">
+      {VOICE_TIERS.map((tier, index) => {
+        const rate = packRate(priced, tier);
+        const minutes = pack ? packMinutes(pack, tier) : wholeMinutes(amount || "0", rate);
+        return (
+          <div key={tier} className={index > 0 ? "border-l border-line pl-4" : "pr-3"}>
+            <dt className="text-meta text-ink-muted">{labels[tier]}</dt>
+            <dd className="text-heading tabular-nums text-ink">{say("{n} min", { n: formatCount(minutes ?? 0) })}</dd>
+            <dd className="text-meta tabular-nums text-ink-muted">{say("{rate} a min", { rate: formatINRExact(rate) })}</dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
+
+/** Rides the server's rule for a free amount (`RateCard.for_amount`): the largest pack it reaches,
+ *  and the smallest pack's rates under the first one. */
+function packReached(packs: CreditPack[], amount: string): CreditPack | null {
+  const ascending = [...packs].sort((a, b) => compareMoney(a.amount_inr, b.amount_inr));
+  if (amount === "") return ascending[0] ?? null;
+  return ascending.reduce<CreditPack | null>(
+    (best, pack) => (compareMoney(pack.amount_inr, amount) <= 0 ? pack : best),
+    ascending[0] ?? null,
+  );
+}
+
+/**
+ * "How many minutes?", for a reader who thinks in minutes: the pack follows. **It matches on the
+ * DEARER voice's minutes**, the one direction that cannot mislead: a pack that covers a month of
+ * Studio calling covers it on Clear too, and the voice is chosen per agent, later.
+ */
+function MinutesHelper({
+  card,
+  labels,
+  typed,
+  onTyped,
+}: {
+  card: CreditPacks;
+  labels: TierLabels | undefined;
+  typed: string;
+  onTyped: (minutes: string) => void;
+}) {
+  const fieldId = useId();
+  const minutes = wantedMinutes(typed);
+  const match = minutes === null ? null : suggestPack(card.packs, minutes);
+  const move = (by: 1 | -1) => {
+    const from = minutes ?? 0;
+    const step = from + (by < 0 ? -1 : 0) < 1000 ? 50 : 500;
+    onTyped(String(Math.max(step, (by > 0 ? Math.floor(from / step) : Math.ceil(from / step)) * step + by * step)));
+  };
+  return (
+    <div className="settings-enter space-y-4">
+      <div>
+        <label htmlFor={fieldId} className="block pb-2 text-body text-ink-muted">
+          {say("Minutes you call in a month")}
+        </label>
+        <Tray>
+          <div className="flex items-center gap-3">
+            <StepButton label={say("Fewer minutes")} onClick={() => move(-1)}>
+              <Minus aria-hidden className="h-5 w-5" />
+            </StepButton>
+            <input
+              id={fieldId}
+              inputMode="numeric"
+              autoComplete="off"
+              value={typed}
+              onChange={(event) => onTyped(event.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 7))}
+              className="w-full min-w-0 flex-1 rounded-[12px] border-0 bg-transparent p-0 text-center text-[3rem]! font-semibold leading-tight tracking-tight tabular-nums text-ink caret-brand outline-none"
+            />
+            <StepButton label={say("More minutes")} onClick={() => move(1)}>
+              <Plus aria-hidden className="h-5 w-5" />
+            </StepButton>
+          </div>
+          <p className="min-h-6 text-center text-body text-ink-muted">
+            {minutes !== null && minutes >= 30 ? say("about {n} a day", { n: formatCount(Math.round(minutes / 30)) }) : null}
+          </p>
+        </Tray>
+      </div>
+      {/* The live region stands before it has anything to say: one inserted at the moment of the
+          update is not reliably announced. */}
+      <div role="status" aria-label={say("Which pack covers your month")}>
+        {match ? (
+          <div className="flex items-center justify-between gap-3 rounded-[14px] bg-brand-soft px-4 py-3.5 text-body text-brand-deep dark:text-brand-bright">
+            <div className="min-w-0">
+              <p>{match.short ? say("Our largest amount") : say("This covers it")}</p>
+              <p className="text-title font-semibold tabular-nums">{formatINR(match.pack.amount_inr)}</p>
+              {match.short ? <p>{say("Try auto top-up for the rest.")}</p> : null}
+            </div>
+            {labels ? (
+              <div className="shrink-0 text-right tabular-nums">
+                {VOICE_TIERS.map((tier) => (
+                  <p key={tier}>{say("{n} min on {voice}", { n: formatCount(packMinutes(match.pack, tier)), voice: labels[tier] })}</p>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
+}
+
+function StepButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      className="press grid h-12 w-12 shrink-0 place-items-center rounded-[14px] border border-line bg-surface text-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong dark:text-brand-bright"
+    >
+      {children}
+    </button>
+  );
+}
+
+function HelperFoot({ pack, onUse, onBack }: { pack: CreditPack | null; onUse: (pack: CreditPack) => void; onBack: () => void }) {
+  return (
+    <FormFoot>
+      <button type="button" className={`${TEXT_ACTION} mr-auto max-sm:order-last max-sm:w-full max-sm:justify-center max-sm:text-center`} onClick={onBack}>
+        {say("Back to amounts")}
+      </button>
+      <button type="button" className={`${PRIMARY_BUTTON} max-sm:w-full`} disabled={pack === null} onClick={() => pack && onUse(pack)}>
+        {pack ? say("Use {amount}", { amount: formatINR(pack.amount_inr) }) : say("Use this amount")}
+      </button>
+    </FormFoot>
+  );
+}
+
+/** Where the minutes open: what the amount on screen buys on the dearer voice, to the lower 50. */
+function helperStart(packs: CreditPack[], amount: string): number {
+  const pack = packReached(packs, amount);
+  const minutes = pack ? wholeMinutes(amount || pack.amount_inr, packRate(pack, "studio")) : null;
+  return Math.max(50, Math.floor((minutes ?? 0) / 50) * 50);
+}
+
+function suggestedFor(packs: CreditPack[], typed: string): CreditPack | null {
+  const minutes = wantedMinutes(typed);
+  return minutes === null ? null : (suggestPack(packs, minutes)?.pack ?? null);
 }
 
 /** What a minute costs on each voice, to the paisa: "₹4.50 a minute on Clear, ₹6.00 on Studio". */
@@ -674,14 +783,15 @@ function MinutePrice({ pack, labels }: { pack: CreditPack; labels: TierLabels })
   ));
 }
 
-/** Skeleton in the picker's own shape: a field, then a grid of cards. */
+/** Skeleton in the picker's own shape: the figure, then the amounts. */
 function PickerSkeleton() {
   return (
     <div className="space-y-4" aria-busy="true">
       <Skeleton rows={1} label={say("Loading credit packs")} />
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-hidden>
+      <div aria-hidden className="h-48 animate-pulse rounded-[22px] bg-ink/[0.05] motion-reduce:animate-none" />
+      <div className="grid grid-cols-3 gap-2" aria-hidden>
         {Array.from({ length: 6 }, (_, index) => (
-          <div key={index} className="h-[4.25rem] animate-pulse rounded-card bg-ink/[0.05] motion-reduce:animate-none" />
+          <div key={index} className="h-13 animate-pulse rounded-[12px] bg-ink/[0.05] motion-reduce:animate-none" />
         ))}
       </div>
     </div>
@@ -701,18 +811,9 @@ function wantedMinutes(raw: string): number | null {
   return minutes > 0 ? minutes : null;
 }
 
-/** The sentence the matcher speaks. The card it selected shows the minutes themselves. */
-function matchSentence(match: { pack: CreditPack; short: boolean }, wanted: number): string {
-  const amount = formatINR(match.pack.amount_inr);
-  if (match.short) {
-    return say("Over our largest pack, {amount}. Try auto top-up.", { amount });
-  }
-  return say("{amount} covers {wanted} min a month.", { amount, wanted: formatCount(wanted) });
-}
-
 /**
  * The smallest pack whose talk time covers a month — or, when nothing does, the largest
- * and a flag saying so. Matched on the DEARER quality (see `PackPicker`); sorted here
+ * and a flag saying so. Matched on the DEARER quality (see `MinutesHelper`); sorted here
  * because nothing in `CreditPacksOut` promises an order. Both figures are the server's own
  * floor of its own division, so this compares two numbers it sent and prices nothing.
  */

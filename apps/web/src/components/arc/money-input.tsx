@@ -102,6 +102,8 @@ export type MoneyInputProps = {
   disabled?: boolean;
   required?: boolean;
   name?: string;
+  /** Drawn as the screen's main figure instead of a box, with "Edit" beside it until it is typed in. */
+  figure?: boolean;
   className?: string;
 };
 
@@ -122,6 +124,7 @@ export function MoneyInput({
   disabled = false,
   required,
   name,
+  figure = false,
   className,
 }: MoneyInputProps) {
   const input = useRef<HTMLInputElement>(null);
@@ -176,8 +179,18 @@ export function MoneyInput({
     <Field label={label} hideLabel={hideLabel} hint={hint} error={shownError} className={className}>
       {(control) => (
         <div className="mt-1 space-y-2">
-          <div className={clsx(FIELD_GROUP, "w-full sm:max-w-64", disabled && "bg-surface-muted")}>
-            <span aria-hidden className={FIELD_GROUP_AFFIX}>
+          <div
+            className={
+              figure
+                ? clsx(
+                    "flex cursor-text items-baseline font-semibold leading-tight tracking-tight text-ink",
+                    draft.length > 8 ? "text-[2.125rem]" : "text-[3.25rem]",
+                  )
+                : clsx(FIELD_GROUP, "w-full sm:max-w-64", disabled && "bg-surface-muted")
+            }
+            onClick={figure ? () => input.current?.focus() : undefined}
+          >
+            <span aria-hidden className={figure ? "mr-0.5 shrink-0 text-brand" : FIELD_GROUP_AFFIX}>
               ₹
             </span>
             <input
@@ -196,8 +209,17 @@ export function MoneyInput({
                 setFocused(false);
                 setRangeProblem(rangeCheck(value));
               }}
-              className={clsx(FIELD_GROUP_INPUT, "pl-10 tabular-nums disabled:text-ink-faint")}
+              className={
+                figure
+                  ? "w-full min-w-0 flex-1 rounded-[12px] border-0 bg-transparent p-0 text-[length:inherit]! tracking-[inherit] tabular-nums caret-brand outline-none disabled:text-ink-faint"
+                  : clsx(FIELD_GROUP_INPUT, "pl-10 tabular-nums disabled:text-ink-faint")
+              }
             />
+            {figure && !focused && !disabled ? (
+              <span aria-hidden className="shrink-0 self-center pl-3 text-body font-semibold tracking-normal text-brand-strong dark:text-brand-bright">
+                {say("Edit")}
+              </span>
+            ) : null}
           </div>
           {quickAmounts && quickAmounts.length > 0 ? (
             <div role="group" aria-label={quickAmountsLabel} className="flex flex-wrap gap-2">
