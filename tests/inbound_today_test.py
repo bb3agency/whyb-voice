@@ -187,6 +187,22 @@ async def test_the_owed_list_is_one_row_per_person_still_waiting() -> None:
         direction="outbound",
         at=now - timedelta(hours=2),
     )
+    # A campaign played its message to them since: nobody talked with them.
+    heard = _phone()
+    await _call(
+        tenant_id, agent_id, line_id, phone=heard, status="no_answer", at=now - timedelta(hours=3)
+    )
+    played = await _call(
+        tenant_id,
+        agent_id,
+        None,
+        phone=heard,
+        status="completed",
+        direction="outbound",
+        at=now - timedelta(hours=2),
+    )
+    async with tenant_session(tenant_id) as session:
+        await session.execute(text("UPDATE calls SET played_s = 20 WHERE id = :c"), {"c": played})
     handled = _phone()
     await _call(tenant_id, agent_id, line_id, phone=handled, status="no_answer", handled=True)
     answered = _phone()
@@ -216,7 +232,7 @@ async def test_the_owed_list_is_one_row_per_person_still_waiting() -> None:
         got = await http.get(f"/v1/inbound-lines/{line_id}/callers", headers=_as(token))
     assert got.status_code == 200, got.text
     rows = {r["phone_e164"]: r for r in got.json()["callers"]}
-    assert set(rows) == {twice, asked}
+    assert set(rows) == {twice, asked, heard}
     assert rows[twice]["call_id"] == str(latest)
     assert rows[twice]["reason"] == "not_answered"
     assert rows[twice]["tries"] == 2

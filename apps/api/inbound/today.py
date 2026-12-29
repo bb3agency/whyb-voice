@@ -99,6 +99,8 @@ WHERE o.follow_up_state IS DISTINCT FROM 'resolved'
       SELECT 1 FROM calls k
       WHERE k.created_at >= :since AND COALESCE(k.started_at, k.created_at) > o.called_at
         AND k.status = 'completed'
+        -- A campaign's message played to them is nobody talking with them.
+        AND k.played_s IS NULL
         AND (k.outcome_tag IS DISTINCT FROM '{HUNG_UP}' OR {said_no_sql("k")})
         AND NOT k.trial_call AND NOT k.paid_test_call
         AND ((k.direction = 'inbound' AND k.from_e164 = o.phone)

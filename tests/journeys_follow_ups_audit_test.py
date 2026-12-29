@@ -135,10 +135,11 @@ async def test_a_call_read_late_still_starts_the_follow_up_its_reading_names() -
     assert {row[0]: row[1] for row in per} == {every: 1, keen: 1}
 
 
-@pytest.mark.parametrize("spoken", [True, False])
-async def test_a_missed_caller_we_have_spoken_with_since_is_not_rung(spoken: bool) -> None:
+@pytest.mark.parametrize("since", ["answered", "hung_up_early", "heard_a_message"])
+async def test_a_missed_caller_we_have_spoken_with_since_is_not_rung(since: str) -> None:
     """Missed at night, answered when they rang again: the morning's call back would tell
-    them we missed a call we took."""
+    them we missed a call we took. A campaign's message played to them is nobody talking."""
+    spoken = since == "answered"
     tenant_id, agent_id = await _dialable_tenant()
     follow_up_id = await _account_call_back(tenant_id)
     lead_id, phone = await _lead(tenant_id, agent_id)
@@ -151,13 +152,19 @@ async def test_a_missed_caller_we_have_spoken_with_since_is_not_rung(spoken: boo
     await runner.drive(tenant_id, run_id)
     await _due_now(tenant_id, run_id)
     await runner.drive(tenant_id, run_id)
-    await _call(
+    later = await _call(
         tenant_id,
         agent_id,
         lead_id=lead_id,
         phone=phone,
-        outcome="answered" if spoken else "hung_up_early",
+        outcome="hung_up_early" if since == "hung_up_early" else "answered",
     )
+    if since == "heard_a_message":
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text("UPDATE calls SET direction = 'outbound', played_s = 20 WHERE id = :c"),
+                {"c": later},
+            )
     outcome = await _tick(tenant_id)
     assert outcome["dialled"] == (0 if spoken else 1), outcome
     assert (await _callbacks_of(tenant_id, run_id))[0][1] == ("cancelled" if spoken else "dialing")

@@ -971,7 +971,8 @@ async def _spoken_since_missed(session: AsyncSession, run_id: UUID) -> bool:
                 "AND (k.lead_id = r.lead_id OR k.from_e164 = r.phone_e164 "
                 "  OR k.to_e164 = r.phone_e164) "
                 "WHERE r.id = :rid AND m.direction = 'inbound' AND m.outcome_tag = :missed "
-                "AND k.status = 'completed' AND NOT k.trial_call AND NOT k.paid_test_call "
+                "AND k.status = 'completed' AND k.played_s IS NULL "
+                "AND NOT k.trial_call AND NOT k.paid_test_call "
                 f"AND k.outcome_tag IS DISTINCT FROM :missed AND NOT {unserved_sql('k')} "
                 f"AND (k.outcome_tag IS DISTINCT FROM 'hung_up_early' OR {said_no_sql('k')}))"
             ),
