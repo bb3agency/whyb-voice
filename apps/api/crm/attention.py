@@ -67,7 +67,10 @@ from apps.api.compliance.regulated_caller import REGULATED_NUMBER_REASON, REGULA
 from apps.api.compliance.service import (
     ACCOUNT_CLOSED_REASON,
     ACCOUNT_SUSPENDED_REASON,
+    DESTINATION_ERASED_REASON,
+    DESTINATION_ERASED_RULE,
     DESTINATION_NOT_INDIA_REASON,
+    DISCLOSURE_NOT_SAID_RULE,
     NO_CONSENT_RECORD_RULE,
     TRUTHFUL_ANSWER_DRIFT_REASON,
     TRUTHFUL_ANSWER_DRIFT_RULE,
@@ -189,6 +192,11 @@ BLOCK_REMEDIES: dict[str, str] = {
     "big_red_switch": "Outgoing calls are paused for everyone. We are on it.",
     "disclosure_missing": "The agent is missing the line that says it is an AI, so it may not "
     "call. Ask us to put it back.",
+    DISCLOSURE_NOT_SAID_RULE: "The agent's first words do not say the notices you switched on. "
+    "Put its script live again; if this stays, tell us.",
+    "agent_missing": "The agent chosen for new people is no longer on this account. Choose "
+    "another under Follow-ups.",
+    DESTINATION_ERASED_RULE: DESTINATION_ERASED_REASON,
     # What the account must do first, in the gate's own words.
     "kyc_missing": "Your business is not verified yet. Verify it to start calling; until then, "
     "call them yourself.",
@@ -1400,7 +1408,7 @@ async def calls_cut_short(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) 
         return AttentionItem(
             kind="call_cut_short",
             id=str(call_id),
-            title=f"Call {name or f'a {(words or CallerWords()).caller}'} again",
+            title=f"Call {name or with_article((words or CallerWords()).caller)} again",
             detail=detail,
             rule=None,
             occurred_at=at,

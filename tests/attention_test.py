@@ -15,13 +15,18 @@ than merely to pass on the new ones.
 
 from __future__ import annotations
 
+import inspect
 import json
+import re
 import uuid
 
 import pytest
+from apps.api.compliance import service as gate
+from apps.api.compliance.service import PERSON_CONTACT_PACING_RULE
 from apps.api.crm.attention import BLOCK_REMEDIES, _webhook_failure_detail, attention_queue
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
+from apps.api.ingest.service import WINDOW_REFUSALS
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
 
@@ -644,3 +649,13 @@ def test_a_failed_webhook_says_what_happened_at_the_endpoint(
     assert says in detail, detail
     assert "http_" not in detail and "attempts." not in detail
     assert reason not in detail or reason.startswith("HTTP"), "a wire code reached the client"
+
+
+def test_every_refusal_of_the_gate_tells_the_owner_what_to_do() -> None:
+    """A rule with no remedy reads "nothing for you to do", which is untrue of an agent whose
+    script has to go live again. Refusals that only wait are booked as a call for later."""
+    source = inspect.getsource(gate)
+    named = {m.strip('"') for m in re.findall(r'\brule=("[a-z_]+"|[A-Z_]+_RULE)', source)}
+    rules = {getattr(gate, name, name) for name in named}
+    waits = {*WINDOW_REFUSALS, PERSON_CONTACT_PACING_RULE}
+    assert sorted(rules - waits - BLOCK_REMEDIES.keys()) == []
