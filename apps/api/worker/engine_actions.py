@@ -513,6 +513,14 @@ CALLBACK_FAMILY: Final = Family(
 )
 
 
+#: The answers that changed a person's own booking. Each stands only until the next change of it, as
+#: `CALLBACK_FAMILY`'s do; what was only read (the time, a slot free or taken) is read again.
+_BOOKING_DONE: Final = frozenset({"coming", "cancelled", "moved", "asked"})
+BOOKING_FAMILY: Final = Family(
+    name="booking", changed=lambda answer: answer.get("status") in _BOOKING_DONE
+)
+
+
 def _client_of(engine: str) -> InCallClient:
     # A route row exists only for an engine `in_call_client` answers for.
     return in_call_client(cast("EngineName", engine))
@@ -696,7 +704,10 @@ async def engine_action(
         action=tool,
         args=_once_args(tool, args),
         run=_run,
-        family=CALLBACK_FAMILY,
+        family=BOOKING_FAMILY if tool == BOOKING else CALLBACK_FAMILY,
+        keep=(lambda told: told.get("status") in _BOOKING_DONE)
+        if tool == BOOKING
+        else (lambda _: True),
     )
     return JSONResponse(answer)
 
