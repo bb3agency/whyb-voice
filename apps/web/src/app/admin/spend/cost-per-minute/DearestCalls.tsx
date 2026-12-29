@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/console/emptyState";
 import { Section } from "@/components/console/section";
 import { withMonth } from "@/components/monthField";
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatDecimal, formatIST } from "@/components/ui";
+import { currentISTMonth } from "@/lib/api/invoice";
 import { useDearestCalls, type CallSpan, type DearCall } from "@/lib/api/costPerMinute";
 
 import { KIND_NAME, rupees, shortDay } from "./costWords";
@@ -21,7 +22,7 @@ const COLUMNS: DataColumn<DearCall>[] = [
     width: "grow",
     cell: (call) => (
       <Link
-        href={withMonth(`/admin/tenants/${call.tenant_id}/spend`, call.ended_at.slice(0, 7))}
+        href={withMonth(`/admin/tenants/${call.tenant_id}/spend`, currentISTMonth(new Date(call.ended_at)))}
         className="rounded-sm font-semibold text-ink underline-offset-2 after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
       >
         {call.client}

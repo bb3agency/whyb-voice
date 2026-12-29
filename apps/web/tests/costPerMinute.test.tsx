@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH } from "@/app/admin/access";
 import CostPerMinutePage from "@/app/admin/spend/cost-per-minute/page";
+import { withMonth } from "@/components/monthField";
 import { COST_PER_MINUTE_PATH } from "@/lib/api/costPerMinute";
 
 import { renderAdminRoute } from "./adminRoute";
@@ -116,7 +117,8 @@ describe("the warning", () => {
   it("says what rose and opens the calls behind it", async () => {
     const calls = {
       calls: [
-        { call_id: "c1", tenant_id: "t1", client: "Rytu", ended_at: "2026-12-24T06:00:00Z", voice: "studio", minutes: "2", inr: "15.0000", inr_per_min: "7.5000" },
+        // 1 December, 1:30 in the morning in India.
+        { call_id: "c1", tenant_id: "t1", client: "Rytu", ended_at: "2026-11-30T20:00:00Z", voice: "studio", minutes: "2", inr: "15.0000", inr_per_min: "7.5000" },
       ],
     };
     await show(undefined, {
@@ -126,7 +128,7 @@ describe("the warning", () => {
     expect(screen.getByText(/The price is the same: agents spoke more in each minute/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "See those calls" }));
     const link = await screen.findByRole("link", { name: "Rytu" });
-    expect(link.getAttribute("href")).toContain("/admin/tenants/t1/spend");
+    expect(link.getAttribute("href")).toBe(withMonth("/admin/tenants/t1/spend", "2026-12"));
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("link", { name: "Rytu" })).toBeNull();
   });
