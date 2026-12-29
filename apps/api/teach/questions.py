@@ -199,14 +199,16 @@ _LIKELY_SQL: Final = (
 )
 
 #: What a draft is written from, as change markers: any edit to the facts, the profile, the
-#: live knowledge or the earlier answers moves it, and nothing else does.
+#: live knowledge or the earlier answers moves it, and nothing else does. The document the facts
+#: are published as is not counted beside them: it follows each fact by seconds, and every open
+#: question was drafted twice, on the client's AI allowance, for one fact typed.
 _INPUTS_SQL: Final = (
     "SELECT concat_ws('|', "
     "(SELECT COALESCE(max(updated_at)::text, '-') || ':' || count(*) FROM kb_facts "
     " WHERE removed_at IS NULL), "
     "(SELECT COALESCE(max(updated_at)::text, '-') FROM business_profiles), "
     "(SELECT COALESCE(max(updated_at)::text, '-') || ':' || count(*) FROM kb_sources "
-    " WHERE is_active), "
+    " WHERE is_active AND name <> :facts), "
     "(SELECT COALESCE(max(resolved_at)::text, '-') || ':' || count(*) FROM knowledge_gaps "
     " WHERE status = 'taught'))"
 )
@@ -545,7 +547,8 @@ async def _settled_keys(session: AsyncSession, keys: list[str]) -> set[str]:
 
 
 async def inputs_marker(session: AsyncSession) -> str:
-    return str((await session.execute(text(_INPUTS_SQL))).scalar_one())
+    marker = await session.execute(text(_INPUTS_SQL), {"facts": fact_store.FACTS_SOURCE_NAME})
+    return str(marker.scalar_one())
 
 
 def inputs_hash(marker: str, question: Question) -> str:

@@ -362,6 +362,34 @@ async def test_the_company_training_reads_the_chosen_type_but_not_the_agents_nam
     assert with_agents.count("\n") >= described.count("\n")
 
 
+async def test_a_document_is_described_once_however_often_it_was_changed() -> None:
+    """Every fact taught is a new version of one document. Thirty of them were the whole list, so
+    the writers were told of none of the owner's files, and of files since removed."""
+    tenant_id, _slug, _token = await make_tenant_with_pip()
+    async with tenant_session(tenant_id) as session:
+        for n, (name, status) in enumerate(
+            [
+                ("Price list", "approved"),
+                ("Last year's price list", "archived"),
+                *[("Facts you taught", "archived")] * 31,
+                ("Facts you taught", "approved"),
+            ]
+        ):
+            await session.execute(
+                text(
+                    "INSERT INTO kb_sources (id, tenant_id, name, kind, version, status, "
+                    "is_active, created_at, updated_at) VALUES (gen_random_uuid(), :t, :name, "
+                    "'text', :v, :status, :on, now() + make_interval(secs => :v), now())"
+                ),
+                {"t": tenant_id, "name": name, "v": n + 1, "status": status, "on": False},
+            )
+    described, _ = await lead_fields_draft.business_context(tenant_id)
+    assert [line for line in described.splitlines() if line.startswith("Knowledge on file")] == [
+        "Knowledge on file: Facts you taught",
+        "Knowledge on file: Price list",
+    ]
+
+
 def test_a_business_that_says_nothing_but_its_name_is_not_asked_its_type() -> None:
     assert not type_worker.has_material("Business name: Sri Sai Hospital")
     assert not type_worker.has_material("Business name: Sri Sai Hospital\n")

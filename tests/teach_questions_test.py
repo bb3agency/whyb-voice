@@ -25,6 +25,7 @@ from apps.api.main import app
 from apps.api.teach import facts as fact_store
 from apps.api.teach import questions
 from apps.workers import teach_questions as draft_worker
+from apps.workers.kb_ingest import publish_kb_source
 from apps.workers.script_assist import JsonAnswer, UnusableAnswerError
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
@@ -542,6 +543,22 @@ async def test_a_read_queues_one_draft_per_inputs_and_none_without_a_change() ->
             created_by=None,
             auto_approve=True,
         )
+    await _list(tenant_id, queue_drafts=True)
+    assert await _queued(tenant_id) == 2 * len(first.items)
+
+    # Nor do the seconds it takes that fact to reach the agents' knowledge.
+    async with tenant_session(tenant_id) as session:
+        published = (
+            await session.execute(
+                text(
+                    "SELECT payload FROM outbox_messages WHERE job = 'publish_kb_source' "
+                    "AND payload->>'tenant_id' = :t"
+                ),
+                {"t": str(tenant_id)},
+            )
+        ).scalars()
+    for payload in published.all():
+        await publish_kb_source({}, dict(payload))
     await _list(tenant_id, queue_drafts=True)
     assert await _queued(tenant_id) == 2 * len(first.items)
 
