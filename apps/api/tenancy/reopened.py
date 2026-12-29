@@ -11,7 +11,9 @@ transaction that reopens it (`closure.restore_account`):
   reason: only a person can resume it;
 * a campaign waiting for its day, or for its next repeat, goes back to a draft. Paused would be
   wrong for it: Resume starts a campaign that was already checked, and this one never was;
-* a live Follow-up comes back paused, its booked calls called off as any pause does.
+* a live Follow-up comes back paused, its booked calls called off as any pause does;
+* the calls about bookings are switched off, where the account keeps any. Its calendar was not read
+  while it was closed, so a booking cancelled there would still be rung.
 
 `auto_pause_reason` and `follow_ups.pause_reason` say why, and the ordinary Resume clears them.
 Incoming calls are answered at once: those people are calling the business.
@@ -20,6 +22,7 @@ Incoming calls are answered at once: those people are calling the business.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Final
 from uuid import UUID
 
@@ -27,6 +30,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance.audit import write_audit
+from apps.api.db.result import rowcount_of
 
 REASON: Final = "account_reopened"
 
@@ -37,6 +41,30 @@ class Quieted:
     #: Campaigns that were waiting for a start or a repeat, now drafts.
     starts: int = 0
     follow_ups: int = 0
+    #: The calls about bookings were on, and are off now.
+    booking_calls: bool = False
+
+
+async def _quiet_bookings(session: AsyncSession, *, tenant_id: UUID) -> bool:
+    from apps.api.appointments import service
+    from apps.api.appointments import settings as own
+
+    kept = await session.scalar(
+        text(
+            "SELECT EXISTS (SELECT 1 FROM appointments WHERE starts_at > now()) "
+            "OR EXISTS (SELECT 1 FROM calendar_channels)"
+        )
+    )
+    if not kept:
+        return False
+    figures = (await own.resolve(session, tenant_id=tenant_id)).figures
+    # A call somebody pressed for before the closing is weeks old too.
+    asked = await session.execute(
+        text("UPDATE appointments SET call_by_person = false WHERE call_by_person")
+    )
+    await own.save(session, tenant_id=tenant_id, changes={"reminder_on": False, "late_on": False})
+    await service.replan_all(session, tenant_id=tenant_id, now=datetime.now(UTC))
+    return figures.reminder_on or figures.late_on or bool(rowcount_of(asked))
 
 
 async def keep_quiet(session: AsyncSession, *, tenant_id: UUID) -> Quieted:
@@ -85,11 +113,13 @@ async def keep_quiet(session: AsyncSession, *, tenant_id: UUID) -> Quieted:
     )
     for follow_up_id in live:
         await pause(session, follow_up_id, reason=REASON)
+    booking_calls = await _quiet_bookings(session, tenant_id=tenant_id)
 
     changes = [
         *(("campaign.paused", "campaign", row[0]) for row in rows),
         *(("campaign.schedule_cancelled", "campaign", each) for each in waiting),
         *(("follow_up.paused", "follow_up", each) for each in live),
+        *([("appointment.settings_changed", "organization", tenant_id)] if booking_calls else ()),
     ]
     for action, object_type, object_id in changes:
         await write_audit(
@@ -101,7 +131,12 @@ async def keep_quiet(session: AsyncSession, *, tenant_id: UUID) -> Quieted:
             object_id=str(object_id),
             summary={"reason": REASON},
         )
-    return Quieted(campaigns=len(rows), starts=len(waiting), follow_ups=len(live))
+    return Quieted(
+        campaigns=len(rows),
+        starts=len(waiting),
+        follow_ups=len(live),
+        booking_calls=booking_calls,
+    )
 
 
 __all__ = ["REASON", "Quieted", "keep_quiet"]
