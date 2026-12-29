@@ -48995,7 +48995,7 @@
       },
       "LeadStagesIn": {
         "additionalProperties": false,
-        "description": "The business's names for its stages, every one at once. A blank or omitted stage\nreads by the platform's name.",
+        "description": "The owner's names for the stages, every one at once. A blank or omitted stage reads by\nits `default_label`.",
         "properties": {
           "expected_digest": {
             "anyOf": [
@@ -57588,6 +57588,152 @@
           "messages"
         ],
         "title": "OwnWhatsAppOut",
+        "type": "object"
+      },
+      "OwnWordsIn": {
+        "additionalProperties": false,
+        "description": "The words to change. One left out stays as it is; null or a blank puts the suggested\none back.",
+        "properties": {
+          "booking": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Booking"
+          },
+          "bookings": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bookings"
+          },
+          "people": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "People"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person"
+          }
+        },
+        "title": "OwnWordsIn",
+        "type": "object"
+      },
+      "OwnWordsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "arrived_is_won": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arrived Is Won"
+          },
+          "booking": {
+            "title": "Booking",
+            "type": "string"
+          },
+          "bookings": {
+            "title": "Bookings",
+            "type": "string"
+          },
+          "owner_set": {
+            "items": {
+              "enum": [
+                "person",
+                "people",
+                "booking",
+                "bookings"
+              ],
+              "type": "string"
+            },
+            "maxItems": 4,
+            "title": "Owner Set",
+            "type": "array"
+          },
+          "people": {
+            "title": "People",
+            "type": "string"
+          },
+          "person": {
+            "title": "Person",
+            "type": "string"
+          },
+          "stages": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "enum": [
+                "new",
+                "contacted",
+                "interested",
+                "hot",
+                "won",
+                "lost"
+              ]
+            },
+            "title": "Stages",
+            "type": "object"
+          },
+          "suggested": {
+            "$ref": "#/components/schemas/WordsOut"
+          },
+          "takes_bookings": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Takes Bookings"
+          }
+        },
+        "required": [
+          "person",
+          "people",
+          "booking",
+          "bookings",
+          "owner_set",
+          "suggested",
+          "takes_bookings",
+          "arrived_is_won",
+          "stages"
+        ],
+        "title": "OwnWordsOut",
         "type": "object"
       },
       "OwnerIn": {
@@ -77131,13 +77277,18 @@
           "named": {
             "title": "Named",
             "type": "boolean"
+          },
+          "suggested": {
+            "title": "Suggested",
+            "type": "boolean"
           }
         },
         "required": [
           "key",
           "label",
           "default_label",
-          "named"
+          "named",
+          "suggested"
         ],
         "title": "StageOut",
         "type": "object"
@@ -93269,6 +93420,36 @@
           "state"
         ],
         "title": "WordingOut",
+        "type": "object"
+      },
+      "WordsOut": {
+        "additionalProperties": false,
+        "description": "Four words, each as it reads inside a sentence.",
+        "properties": {
+          "booking": {
+            "title": "Booking",
+            "type": "string"
+          },
+          "bookings": {
+            "title": "Bookings",
+            "type": "string"
+          },
+          "people": {
+            "title": "People",
+            "type": "string"
+          },
+          "person": {
+            "title": "Person",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person",
+          "people",
+          "booking",
+          "bookings"
+        ],
+        "title": "WordsOut",
         "type": "object"
       },
       "WorkIn": {
@@ -134903,7 +135084,7 @@
         "x-whyb-permission": "leads:read"
       },
       "put": {
-        "description": "Only the name shown on this business's screens, alerts, summaries and exports changes; the stage key every rule, count and filter reads stays the platform's. A blank name shows the platform's again. Two stages may not share a name.",
+        "description": "Only the name shown on this business's screens, alerts, summaries and exports changes; the stage key every rule, count and filter reads stays the platform's. A blank name shows the suggested one again. Two stages may not share a name.",
         "operationId": "put_stages_v1_lead_stages_put",
         "requestBody": {
           "content": {
@@ -145309,6 +145490,71 @@
         "summary": "Let staff call one person, or play recordings",
         "tags": [
           "tenancy"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/own-words": {
+      "get": {
+        "operationId": "get_own_words_v1_own_words_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnWordsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "What this business calls its people, its bookings and their stages",
+        "tags": [
+          "account"
+        ],
+        "x-whyb-permission": "org:read"
+      },
+      "put": {
+        "description": "Only the word people read changes, on every screen, alert, email and download; paths and field names stay the same. A word left out is not touched, and null puts back the one suggested from the business's details.",
+        "operationId": "put_own_words_v1_own_words_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnWordsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnWordsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Change what this business calls its people and its bookings",
+        "tags": [
+          "account"
         ],
         "x-whyb-permission": "org:manage"
       }

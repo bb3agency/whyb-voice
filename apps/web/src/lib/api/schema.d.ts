@@ -14935,7 +14935,7 @@ export interface paths {
         get: operations["get_stages_v1_lead_stages_get"];
         /**
          * Name the lead stages in the business's own words
-         * @description Only the name shown on this business's screens, alerts, summaries and exports changes; the stage key every rule, count and filter reads stays the platform's. A blank name shows the platform's again. Two stages may not share a name.
+         * @description Only the name shown on this business's screens, alerts, summaries and exports changes; the stage key every rule, count and filter reads stays the platform's. A blank name shows the suggested one again. Two stages may not share a name.
          */
         put: operations["put_stages_v1_lead_stages_put"];
         post?: never;
@@ -18969,6 +18969,27 @@ export interface paths {
         get: operations["read_staff_switches_v1_organization_staff_switches_get"];
         /** Let staff call one person, or play recordings */
         put: operations["set_staff_switches_v1_organization_staff_switches_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/own-words": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What this business calls its people, its bookings and their stages */
+        get: operations["get_own_words_v1_own_words_get"];
+        /**
+         * Change what this business calls its people and its bookings
+         * @description Only the word people read changes, on every screen, alert, email and download; paths and field names stay the same. A word left out is not touched, and null puts back the one suggested from the business's details.
+         */
+        put: operations["put_own_words_v1_own_words_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -36809,8 +36830,8 @@ export interface components {
         };
         /**
          * LeadStagesIn
-         * @description The business's names for its stages, every one at once. A blank or omitted stage
-         *     reads by the platform's name.
+         * @description The owner's names for the stages, every one at once. A blank or omitted stage reads by
+         *     its `default_label`.
          */
         LeadStagesIn: {
             /** Expected Digest */
@@ -39772,6 +39793,43 @@ export interface components {
             state: "not_set_up" | "number_waiting" | "not_sent" | "waiting" | "refused" | "ready";
             /** Unread */
             unread: boolean;
+        };
+        /**
+         * OwnWordsIn
+         * @description The words to change. One left out stays as it is; null or a blank puts the suggested
+         *     one back.
+         */
+        OwnWordsIn: {
+            /** Booking */
+            booking?: string | null;
+            /** Bookings */
+            bookings?: string | null;
+            /** People */
+            people?: string | null;
+            /** Person */
+            person?: string | null;
+        };
+        /** OwnWordsOut */
+        OwnWordsOut: {
+            /** Arrived Is Won */
+            arrived_is_won: boolean | null;
+            /** Booking */
+            booking: string;
+            /** Bookings */
+            bookings: string;
+            /** Owner Set */
+            owner_set: ("person" | "people" | "booking" | "bookings")[];
+            /** People */
+            people: string;
+            /** Person */
+            person: string;
+            /** Stages */
+            stages: {
+                [key: string]: string;
+            };
+            suggested: components["schemas"]["WordsOut"];
+            /** Takes Bookings */
+            takes_bookings: boolean | null;
         };
         /**
          * OwnerIn
@@ -46721,6 +46779,8 @@ export interface components {
             label: string;
             /** Named */
             named: boolean;
+            /** Suggested */
+            suggested: boolean;
         };
         /** StageSuggestionOut */
         StageSuggestionOut: {
@@ -52516,6 +52576,20 @@ export interface components {
             state: "writing" | "ready" | "failed";
             /** Title */
             title?: string | null;
+        };
+        /**
+         * WordsOut
+         * @description Four words, each as it reads inside a sentence.
+         */
+        WordsOut: {
+            /** Booking */
+            booking: string;
+            /** Bookings */
+            bookings: string;
+            /** People */
+            people: string;
+            /** Person */
+            person: string;
         };
         /**
          * WorkIn
@@ -88191,6 +88265,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffSwitches"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_own_words_v1_own_words_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnWordsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    put_own_words_v1_own_words_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnWordsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnWordsOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

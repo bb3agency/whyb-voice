@@ -355,6 +355,9 @@ class StarterWords(_Strict):
 STARTER_WORD_KEYS: Final[tuple[str, ...]] = tuple(StarterWords.model_fields)
 
 
+#: What a business that works enquiries towards a sale calls each of them.
+SALES_NOUN: Final = "lead"
+
 #: What the business calls the people on its calls, English and singular: one to three plain
 #: words, lowercased so a screen can put it inside a sentence.
 CallerNoun = Annotated[
@@ -367,6 +370,40 @@ CallerNoun = Annotated[
         pattern=r"^[A-Za-z]+(?:[ -][A-Za-z]+){0,2}$",
     ),
 ]
+
+
+#: One stage's name: a tab, a badge and a cell of a download
+#: (`crm.lead_definition.STAGE_LABEL_MAX_CHARS`).
+StageName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
+
+
+class OwnWordsDraft(_Strict):
+    """What the business calls its people and its bookings (D-1334), English, lower case, one
+    and many. A pair is None where the description does not say enough to tell, and the
+    screens then keep their neutral word. Kept once per account (`tenancy/own_words`)."""
+
+    person: CallerNoun | None = None
+    people: CallerNoun | None = None
+    booking: CallerNoun | None = None
+    bookings: CallerNoun | None = None
+
+
+OWN_WORD_DRAFT_KEYS: Final[tuple[str, ...]] = tuple(OwnWordsDraft.model_fields)
+
+
+class StageNamesDraft(_Strict):
+    """A name for each stage a person passes through, in this business's words. The keys are
+    `crm.lead_definition.STAGE_KEYS`."""
+
+    new: StageName
+    contacted: StageName
+    interested: StageName
+    hot: StageName
+    won: StageName
+    lost: StageName
+
+
+STAGE_NAME_KEYS: Final[tuple[str, ...]] = tuple(StageNamesDraft.model_fields)
 
 
 class GeneratedCopy(_Strict):
@@ -394,6 +431,12 @@ class GeneratedCopy(_Strict):
     #: Added with prompt version 8 (W3.8), optional for the same reason: None is "not judged",
     #: an empty list is "none of them".
     sensitive: list[SensitiveKind] | None = Field(default=None, max_length=len(SENSITIVE_KINDS))
+    # Added with prompt version 11 (D-1334), optional for the same reason.
+    own_words: OwnWordsDraft | None = None
+    stage_names: StageNamesDraft | None = None
+    #: Whether a person who came to their booking has reached the `won` stage. None within it
+    #: is "nothing the business says shows it", as for a capability.
+    arrived_is_won: Capability | None = None
 
 
 # --- the text rules -------------------------------------------------------------------------
@@ -511,6 +554,15 @@ def _strings(copy: GeneratedCopy) -> list[tuple[str, str, bool]]:
             (f"starter_words.{key}", str(value), False)
             for key, value in copy.starter_words.model_dump().items()
         ]
+    for part in ("own_words", "stage_names"):
+        if (words := getattr(copy, part)) is not None:
+            out += [
+                (f"{part}.{key}", str(value), False)
+                for key, value in words.model_dump().items()
+                if value is not None
+            ]
+    if copy.arrived_is_won is not None and copy.arrived_is_won.reason:
+        out.append(("arrived_is_won.reason", copy.arrived_is_won.reason, False))
     return out
 
 
@@ -540,6 +592,32 @@ def capability_problems(copy: GeneratedCopy) -> list[str]:
     ]
 
 
+def own_words_problems(copy: GeneratedCopy) -> list[str]:
+    """The words, the stage names and the arrival verdict a new answer must carry (D-1334).
+    A word comes as one and many or not at all, and "lead" only for a business judged to sell:
+    anywhere else it calls a member or a user a sale."""
+    problems = [
+        f"{key}: missing"
+        for key in ("own_words", "stage_names", "arrived_is_won")
+        if getattr(copy, key) is None
+    ]
+    if (words := copy.own_words) is not None:
+        for one, many in (("person", "people"), ("booking", "bookings")):
+            if (getattr(words, one) is None) != (getattr(words, many) is None):
+                problems.append(f"own_words.{one}: give {one} and {many}, or neither")
+        sells = copy.capabilities is not None and copy.capabilities.sells.applies is True
+        if words.person == SALES_NOUN and not sells:
+            problems.append("own_words.person: not a lead, nothing shows this business sells")
+    if (stages := copy.stage_names) is not None:
+        names = [name.casefold() for name in stages.model_dump().values()]
+        if len(set(names)) != len(names):
+            problems.append("stage_names: six different names")
+    arrived = copy.arrived_is_won
+    if arrived is not None and arrived.applies is not None and not arrived.reason:
+        problems.append("arrived_is_won.reason: one short line")
+    return problems
+
+
 def booking_job_problems(copy: GeneratedCopy) -> list[str]:
     """The booking job's title and line are both given when callers book or order, and both
     empty when they do neither, so a screen never offers a job the business does not do."""
@@ -564,7 +642,7 @@ def profile_problems(copy: GeneratedCopy) -> list[str]:
     for key in ("objections", "caller_noun", "pip_questions", "starter_words"):
         if getattr(copy, key) is None:
             problems.append(f"{key}: missing")
-    return problems + booking_job_problems(copy)
+    return problems + own_words_problems(copy) + booking_job_problems(copy)
 
 
 def health_allowed(copy: GeneratedCopy) -> bool:
@@ -732,6 +810,9 @@ _PART_NAMES: Final[dict[str, str]] = {
     "caller_noun": "what it calls its callers",
     "pip_questions": "question for Pip",
     "starter_words": "ready-made agents' words",
+    "own_words": "what it calls people and bookings",
+    "stage_names": "stage name",
+    "arrived_is_won": "whether coming is the whole aim",
     "answer": "the answer",
 }
 _SET_NAMES: Final[dict[str, str]] = {
@@ -778,6 +859,8 @@ def _unknown_capability(problem: str) -> str | None:
     parts = problem.removeprefix(LEFT_OUT).partition(": ")[0].split(".")
     if len(parts) == 3 and parts[0] == "capabilities" and parts[2] == "applies":
         return _capability_word(parts[1])
+    if parts == ["arrived_is_won", "applies"]:
+        return _PART_NAMES["arrived_is_won"]
     return None
 
 
@@ -985,10 +1068,13 @@ __all__ = [
     "MAX_PROBLEMS",
     "MESSAGE_BLANK",
     "NOT_KNOWN_YET",
+    "OWN_WORD_DRAFT_KEYS",
     "PLACEHOLDER_KEYS",
     "REFRESH_EVERY",
     "RETIRED_PLACEHOLDERS",
+    "SALES_NOUN",
     "SENSITIVE_KINDS",
+    "STAGE_NAME_KEYS",
     "STARTER_WORD_KEYS",
     "STOP_MESSAGES",
     "VENDOR_WORDS",
@@ -997,9 +1083,11 @@ __all__ = [
     "Capability",
     "CopyState",
     "GeneratedCopy",
+    "OwnWordsDraft",
     "Placeholders",
     "ScreenGuide",
     "SensitiveKind",
+    "StageNamesDraft",
     "StarterLines",
     "StarterWords",
     "StepSuggestion",
@@ -1021,6 +1109,7 @@ __all__ = [
     "health_words_problem",
     "is_health_business",
     "missing_placeholders",
+    "own_words_problems",
     "parse_stored",
     "profile_problems",
     "provider_problem",

@@ -28,7 +28,7 @@ from apps.api.crm.lead_definition import (
     STAGE_KEYS,
     STAGE_LABEL_MAX_CHARS,
     clean_stage_labels,
-    default_stage_name,
+    stage_name,
 )
 
 #: The audit action a save writes.
@@ -46,10 +46,13 @@ class StageOut(BaseModel):
     key: StageKey
     #: The name this business reads the stage by.
     label: str
-    #: The platform's name, shown when the business has none of its own.
+    #: What a cleared name goes back to: the name suggested for this business, or the
+    #: platform's.
     default_label: str
-    #: Whether `label` is the business's own.
+    #: Whether the owner named it.
     named: bool
+    #: Whether `default_label` was written for this business rather than being the platform's.
+    suggested: bool
 
 
 class LeadStagesOut(BaseModel):
@@ -63,8 +66,8 @@ class LeadStagesOut(BaseModel):
 
 
 class LeadStagesIn(BaseModel):
-    """The business's names for its stages, every one at once. A blank or omitted stage
-    reads by the platform's name."""
+    """The owner's names for the stages, every one at once. A blank or omitted stage reads by
+    its `default_label`."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -87,27 +90,30 @@ class StageSuggestionsOut(BaseModel):
     suggestions: list[StageSuggestionOut] = Field(max_length=len(STAGE_KEYS))
 
 
-def stages_out(labels: dict[str, str]) -> LeadStagesOut:
+def stages_out(names: service.StageNames) -> LeadStagesOut:
     return LeadStagesOut(
-        digest=digest_of(labels),
+        digest=digest_of(names.owner),
         stages=[
             StageOut(
                 key=key,  # type: ignore[arg-type]
-                label=labels.get(key) or default_stage_name(key),
-                default_label=default_stage_name(key),
-                named=key in labels,
+                label=stage_name(key, names.in_use),
+                default_label=stage_name(key, names.suggested),
+                named=key in names.owner,
+                suggested=key in names.suggested,
             )
             for key in STAGE_KEYS
         ],
     )
 
 
-def checked_labels(labels: dict[str, str]) -> dict[str, str]:
-    """Refuse two stages under one name rather than quietly keeping the platform's."""
-    named = clean_stage_labels(labels)
+def checked_labels(
+    labels: dict[str, str], suggested: dict[str, str] | None = None
+) -> dict[str, str]:
+    """Refuse two stages under one name rather than quietly dropping one."""
+    named = clean_stage_labels(labels, suggested)
     for key, raw in labels.items():
         wanted = " ".join(raw.split())
-        if wanted and wanted != default_stage_name(key) and key not in named:
+        if wanted and wanted != stage_name(key, suggested) and key not in named:
             raise ProblemError.business_rule(
                 "stage_label_taken",
                 f"“{wanted}” is already the name of another stage.",
@@ -129,7 +135,7 @@ async def get_stages(
     """In a view-as session too: every screen names a stage by these, and refused, an operator
     read "Goal reached" where the client on the phone reads their own word."""
     assert principal.tenant_id is not None
-    return stages_out(await service.stage_labels(session, tenant_id=principal.tenant_id))
+    return stages_out(await service.stage_names(session, tenant_id=principal.tenant_id))
 
 
 @router.put(
@@ -140,7 +146,7 @@ async def get_stages(
     description=(
         "Only the name shown on this business's screens, alerts, summaries and exports "
         "changes; the stage key every rule, count and filter reads stays the platform's. A "
-        "blank name shows the platform's again. Two stages may not share a name."
+        "blank name shows the suggested one again. Two stages may not share a name."
     ),
 )
 async def put_stages(
@@ -150,10 +156,11 @@ async def put_stages(
     principal: Annotated[Principal, Depends(requires("org:manage", realm="any"))],
 ) -> LeadStagesOut:
     assert principal.tenant_id is not None
+    suggested = (await service.stage_names(session, tenant_id=principal.tenant_id)).suggested
     named = await service.save_stage_labels(
         session,
         tenant_id=principal.tenant_id,
-        labels=checked_labels({str(k): v for k, v in payload.labels.items()}),
+        labels=checked_labels({str(k): v for k, v in payload.labels.items()}, suggested),
         expected_digest=payload.expected_digest,
     )
     await write_audit(
@@ -167,7 +174,7 @@ async def put_stages(
         # Which stages carry a name of the business's own; the names are its own words.
         summary={"named": sorted(named)},
     )
-    return stages_out(named)
+    return stages_out(service.StageNames(owner=named, suggested=suggested))
 
 
 @router.get(

@@ -33,6 +33,7 @@ export const SHELL_READS: readonly string[] = [
   "/v1/legal/readiness",
   "/v1/maintenance",
   "/v1/notifications?limit=20",
+  "/v1/own-words",
   "/v1/phone-service",
   "/v1/trial",
 ];

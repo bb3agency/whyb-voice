@@ -13,6 +13,7 @@ import { ClientRealmProvider } from "@/lib/api/session";
 import { adminAuthn } from "@/lib/authn/adminAuthn";
 import { clientAuthn } from "@/lib/authn/clientAuthn";
 import { BUSINESS_TYPES_PATH } from "@/lib/businessTypes";
+import type { OwnWordsRead } from "@/lib/api/ownWords";
 import { SIGNUP_TERMS_PATH } from "@/lib/api/signup";
 
 import { BUSINESS_TYPES_FIXTURE } from "./businessTypesFixture";
@@ -381,6 +382,9 @@ export function stubApi(routes: Routes): ApiCall[] {
         // default: every screen with a stage on it reads the names, and the contact editor reads
         // the columns. A test about either names the route itself.
         if (scoped === "GET /v1/lead-stages") return jsonResponse(PLATFORM_LEAD_STAGES);
+        // WHAT THE BUSINESS CALLS ITS PEOPLE AND ITS BOOKINGS (D-1334), answered "leads" by default.
+        // A test about the words names the route itself (`ownWordsRead`).
+        if (scoped === "GET /v1/own-words") return jsonResponse(ownWordsRead());
         // WHAT THE ACCOUNT ASKED US FOR (D-1225), answered "nothing" by default: every "Ask us" reads
         // it. The operators' list of the same is empty. A test about one names the route.
         if (scoped === "GET /v1/client-requests") return jsonResponse({ requests: [] });
@@ -764,9 +768,23 @@ export const PLATFORM_LEAD_STAGES = {
   digest: "stages-1",
   stages: (["new", "contacted", "interested", "hot", "won", "lost"] as const).map((key) => {
     const label = key === "hot" ? "Goal reached" : key.charAt(0).toUpperCase() + key.slice(1);
-    return { key, label, default_label: label, named: false };
+    return { key, label, default_label: label, named: false, suggested: false };
   }),
 };
+
+/** `GET /v1/own-words`: a business that calls its people leads, unless a test says otherwise. */
+export function ownWordsRead(over: Partial<OwnWordsRead> = {}): OwnWordsRead {
+  const words = { person: "lead", people: "leads", booking: "booking", bookings: "bookings" };
+  return {
+    ...words,
+    owner_set: [],
+    suggested: words,
+    takes_bookings: null,
+    arrived_is_won: null,
+    stages: Object.fromEntries(PLATFORM_LEAD_STAGES.stages.map((s) => [s.key, s.label])),
+    ...over,
+  };
+}
 
 /** `GET /v1/business-copy` before the first copy lands. See the fallback in `stubApi`. */
 export const NO_BUSINESS_COPY = {
