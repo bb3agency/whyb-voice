@@ -368,8 +368,14 @@ async def test_a_family_booked_for_one_time_is_rung_once(
     await due_now(tenant_id, first.id)
     assert (await _ring(tenant_id, second.id))["dialled"] == 1
     await _says(tenant_id, agent_id, answer="coming")
-    await _ends(tenant_id, spoke=True)
-    assert (await dispatch_due_callbacks(tenant_id, slots=5))["dialled"] == 0
+    async with tenant_session(tenant_id) as session:
+        # Not `_ends`, which takes the newest: both calls were booked at the one moment.
+        await session.execute(
+            text("UPDATE calls SET status = 'completed', ended_at = now(), duration_s = 40")
+        )
+    for _ in range(2):
+        assert (await dispatch_due_callbacks(tenant_id, slots=5))["dialled"] == 0
+        await appointment_tick({})
     for row in (first, second):
         assert (await held(tenant_id, row.id)).state == "coming"
 
