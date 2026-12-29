@@ -21,6 +21,7 @@ from apps.api.campaigns.list_table import (
     MAX_COLUMNS,
     MAX_DETAILS,
     MAX_ROWS,
+    MOST_ROWS_READ,
     PeopleTable,
     from_grid,
     from_text,
@@ -251,6 +252,7 @@ async def _read_here(
     name: str,
     source: lists.Source,
     table: PeopleTable,
+    note: str | None = None,
 ) -> ListOut:
     """A list whose words came with the request, read at once."""
     assert principal.tenant_id is not None
@@ -265,7 +267,9 @@ async def _read_here(
         name=name,
         source=source,
     )
-    await lists.store_table(session, tenant_id=principal.tenant_id, list_id=list_id, table=table)
+    await lists.store_table(
+        session, tenant_id=principal.tenant_id, list_id=list_id, table=table, note=note
+    )
     await _audited(
         session,
         request,
@@ -308,6 +312,38 @@ async def paste_list(
     )
 
 
+#: `MAX_COLUMNS` in a sheet's own letters.
+_LAST_COLUMN: Final = chr(ord("A") + (MAX_COLUMNS - 1) // 26 - 1) + chr(
+    ord("A") + (MAX_COLUMNS - 1) % 26
+)
+
+
+async def _sheet_people(spreadsheet_id: str, token: str) -> tuple[PeopleTable, str | None]:
+    """The people on a spreadsheet's tabs, and what of it was not read."""
+    tabs = gsheets.tabs_of(
+        await ask_sheets(gsheets.read_tabs(spreadsheet_id=spreadsheet_id, token=token))
+    )
+    table = PeopleTable()
+    if not tabs:
+        return table, None
+    # One row past the most a list may have, so that a longer one is refused and not cut.
+    ranges = [
+        f"'{tab.replace(chr(39), chr(39) * 2)}'!A1:{_LAST_COLUMN}{MOST_ROWS_READ + 1}"
+        for tab in tabs[:_MAX_TABS]
+    ]
+    body = await ask_sheets(
+        gsheets.read_ranges(spreadsheet_id=spreadsheet_id, ranges=ranges, token=token)
+    )
+    for grid in gsheets.ranges_of(body):
+        table.add(from_grid(grid))
+    if len(tabs) <= _MAX_TABS:
+        return table, None
+    return (
+        table,
+        f"We read the first {_MAX_TABS} tabs of {len(tabs)}. Put the rest in another file.",
+    )
+
+
 class SheetListIn(Strict):
     credential_id: UUID
     spreadsheet_id: str = Field(pattern=r"^[A-Za-z0-9_-]{20,200}$")
@@ -332,21 +368,7 @@ async def sheet_list(
     owner's own, which is why this asks for more than the other ways in."""
     await assert_takes_people(session, campaign_id=campaign_id)
     token = await sheets_token(session, principal, payload.credential_id)
-    tabs = gsheets.tabs_of(
-        await ask_sheets(gsheets.read_tabs(spreadsheet_id=payload.spreadsheet_id, token=token))
-    )
-    table = PeopleTable()
-    if tabs:
-        # One row past the most a list may have, so that a longer one is refused and not cut.
-        ranges = [
-            f"'{tab.replace(chr(39), chr(39) * 2)}'!A1:{_LAST_COLUMN}{MAX_ROWS + 1}"
-            for tab in tabs[:_MAX_TABS]
-        ]
-        body = await ask_sheets(
-            gsheets.read_ranges(spreadsheet_id=payload.spreadsheet_id, ranges=ranges, token=token)
-        )
-        for grid in gsheets.ranges_of(body):
-            table.add(from_grid(grid))
+    table, note = await _sheet_people(payload.spreadsheet_id, token)
     return await _read_here(
         session,
         request,
@@ -355,13 +377,8 @@ async def sheet_list(
         name=payload.name,
         source="sheet",
         table=table,
+        note=note,
     )
-
-
-#: `MAX_COLUMNS` in a sheet's own letters.
-_LAST_COLUMN: Final = chr(ord("A") + (MAX_COLUMNS - 1) // 26 - 1) + chr(
-    ord("A") + (MAX_COLUMNS - 1) % 26
-)
 
 
 class LeadsListIn(Strict):

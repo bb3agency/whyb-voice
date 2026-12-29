@@ -32,7 +32,13 @@ from whyb_shared.document_ingest import (
 )
 
 from apps.api.campaigns import lists
-from apps.api.campaigns.list_table import MAX_ROWS, PeopleTable, from_grid, from_lines, from_text
+from apps.api.campaigns.list_table import (
+    MOST_ROWS_READ,
+    PeopleTable,
+    from_grid,
+    from_lines,
+    from_text,
+)
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
@@ -92,7 +98,7 @@ def _workbook(data: bytes) -> PeopleTable:
     from apps.workers.document_text import workbook_grids
 
     book = PeopleTable()
-    for grid in workbook_grids(data, max_rows=MAX_ROWS):
+    for grid in workbook_grids(data, max_rows=MOST_ROWS_READ):
         book.add(from_grid(grid))
     return book
 

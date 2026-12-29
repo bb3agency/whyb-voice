@@ -9,6 +9,7 @@ import pytest
 from apps.api.campaigns import list_table
 from apps.api.campaigns.list_check import judge, tidy_name
 from apps.api.campaigns.list_numbers import read_phone
+from apps.api.campaigns.list_table import from_text, guess_roles
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -182,3 +183,39 @@ def test_the_server_knows_every_heading_the_browser_knows() -> None:
     assert set(browser["name"]) <= set(server["name"])
     assert set(browser["person"]) <= set(server["person"])
     assert set(browser["notThePerson"]) <= set(server["not_the_person"])
+
+
+@pytest.mark.parametrize("between", [", ", ";", "\t"])
+def test_numbers_alone_on_one_line_are_a_person_each(between: str) -> None:
+    table = from_text(between.join(["9900000001", "+91 99000 00002", "09900000003"]))
+    assert [judge(row, table.columns, guess_roles(table)).phone_e164 for row in table.rows] == [
+        "+919900000001",
+        "+919900000002",
+        "+919900000003",
+    ]
+
+
+def test_people_on_one_line_keep_their_own_names() -> None:
+    table = from_text("Ravi 9900000001, Padma 9900000002, Anitha 9900000003")
+    people = [judge(row, table.columns, guess_roles(table)) for row in table.rows]
+    assert [(p.name, p.phone_e164) for p in people] == [
+        ("Ravi", "+919900000001"),
+        ("Padma", "+919900000002"),
+        ("Anitha", "+919900000003"),
+    ]
+
+
+def test_a_person_with_two_numbers_and_a_name_stays_one_person() -> None:
+    table = from_text("Ravi,9900000001,9900000002\nPadma,9900000003,9900000004")
+    assert [row[table.columns.index("Name")] for row in table.rows] == ["Ravi", "Padma"]
+
+
+def test_a_numbered_list_of_numbers_is_not_too_many_digits() -> None:
+    table = from_text("1. 9900000001\n2) 99000 00002\n#3. +91 99000 00003\n4. 99000 000")
+    people = [judge(row, table.columns, guess_roles(table)) for row in table.rows]
+    assert [p.phone_e164 for p in people] == [
+        "+919900000001",
+        "+919900000002",
+        "+919900000003",
+        None,
+    ]

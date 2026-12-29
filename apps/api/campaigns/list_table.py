@@ -33,7 +33,10 @@ MAX_COLUMNS: Final = 60
 #: The people one list may hold; a longer file is refused with this in the sentence.
 MAX_ROWS: Final = 20_000
 #: How far down a sheet its column names may start, under a title, a date or an empty line.
-_TOP_ROWS: Final = 10
+TOP_ROWS: Final = 10
+#: The rows of a sheet to stop reading after. Those over its people are not people, so a sheet cut
+#: at `MAX_ROWS` would look like a list that just fits, with its last people gone.
+MOST_ROWS_READ: Final = MAX_ROWS + TOP_ROWS
 
 PHONE, NAME, DETAILS = "Phone", "Name", "Details"
 #: A column header that would overwrite the row's own phone or name when it is dialled.
@@ -118,7 +121,7 @@ def _is_header(cells: Sequence[str]) -> bool:
 def _header_at(grid: Sequence[Sequence[str]]) -> int | None:
     """The row that names the columns: of those in the first rows that could, the fullest."""
     best: int | None = None
-    for index, cells in enumerate(grid[:_TOP_ROWS]):
+    for index, cells in enumerate(grid[:TOP_ROWS]):
         if any(whole_numbers(cell) for cell in cells):
             break
         if _is_header(cells) and (
@@ -216,7 +219,7 @@ def from_lines(lines: Iterable[str]) -> PeopleTable:
     Lines that keep the columns of the header over them are a table. Otherwise each line is
     taken apart on its own round its number, because in text a blank cell leaves nothing behind
     and the values after it would land under the wrong heading."""
-    kept = [line.rstrip("\r\n") for line in lines]
+    kept = [_without_its_place(line.rstrip("\r\n")) for line in lines]
     kept = [line for line in kept if line.strip()]
     cells = [[_one_line(part) for part in _GAP.split(line)] for line in kept]
     at = _header_at(cells)
@@ -257,6 +260,16 @@ _BROKEN: Final = re.compile(r"\+?\d[\d\s?.\-]{6,}\d")
 _DATE: Final = re.compile(r"\d{1,4}\s*[-/.]\s*\d{1,2}\s*[-/.]\s*\d{1,4}")
 
 
+#: The row's own number right in front of a phone number: "12. 98480 01212".
+_COUNTED: Final = re.compile(r"^\s*#?\d{1,4}\s*[.)\]:]+\s*(?=[+(]?\d)")
+
+
+def _without_its_place(line: str) -> str:
+    """The line without its own number where that would be read as part of the phone number."""
+    rest = _COUNTED.sub("", line)
+    return rest if rest != line and not numbers_in(line) and numbers_in(rest) else line
+
+
 def _broken_number(line: str) -> list[tuple[int, int]]:
     for found in _BROKEN.finditer(line):
         if not _DATE.fullmatch(found.group().strip()) and len(digits_of(found.group())) >= 7:
@@ -288,7 +301,7 @@ def _drop_blank_details(rows: list[list[str]]) -> PeopleTable:
 def from_text(text: str) -> PeopleTable:
     """Pasted text, or a .txt or .csv file: a table when it is delimited, else lines."""
     lines = text.lstrip("\ufeff").splitlines()
-    first = next((line for line in lines[:_TOP_ROWS] if re.search(r"[,;\t]", line)), "")
+    first = next((line for line in lines[:TOP_ROWS] if re.search(r"[,;\t]", line)), "")
     counts = {mark: first.count(mark) for mark in ("\t", ",", ";")}
     mark = max(counts, key=lambda key: counts[key])
     if counts[mark]:
@@ -301,12 +314,17 @@ def from_text(text: str) -> PeopleTable:
             csv.field_size_limit(with_limit)
         # Commas in a message are its own; in a list they stand between the same columns.
         filled = [row for row in grid if any(cell.strip() for cell in row)]
+        cells = [cell for row in filled for cell in row if cell.strip()]
+        if len(cells) > len(filled) and all(whole_numbers(_one_line(cell)) for cell in cells):
+            # "98480 01212, 98480 01213" or "Ravi 98480 01212, Padma 98480 01213": each its own
+            # person, and not one with a column of somebody else's number.
+            return from_lines(cells)
         wide = sum(1 for row in filled if len(row) > 1)
         if (
             filled
             and 5 * wide >= 4 * len(filled)
             and (
-                _header_at([[_one_line(c) for c in row] for row in filled[:_TOP_ROWS]]) is not None
+                _header_at([[_one_line(c) for c in row] for row in filled[:TOP_ROWS]]) is not None
                 or _column_of_numbers(filled, max(map(len, filled))) is not None
             )
         ):
@@ -409,6 +427,7 @@ __all__ = [
     "MAX_COLUMNS",
     "MAX_DETAILS",
     "MAX_ROWS",
+    "MOST_ROWS_READ",
     "RESERVED",
     "PeopleTable",
     "also_phones",

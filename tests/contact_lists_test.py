@@ -13,7 +13,7 @@ from typing import Any
 
 import openpyxl
 import pytest
-from apps.api.campaigns import lists
+from apps.api.campaigns import list_routes, list_table, lists
 from apps.api.db.session import tenant_session
 from apps.workers import contact_lists, document_ocr, storage
 from httpx import ASGITransport, AsyncClient
@@ -74,6 +74,10 @@ def _workbook(*sheets: list[list[object]]) -> bytes:
     out = io.BytesIO()
     book.save(out)
     return out.getvalue()
+
+
+async def _read_here(_job: str, data: bytes, extension: str, **_: Any) -> Any:
+    return contact_lists.read_people(data, extension)
 
 
 def _cell(words: str) -> str:
@@ -252,6 +256,52 @@ async def test_choosing_another_column_checks_every_row_again_and_is_remembered(
         json={"roles": ["name", "phone", "phone"]},
     )
     assert "one column with the phone numbers" in refused.text
+
+
+async def test_a_workbook_longer_than_a_list_is_refused_and_never_cut(
+    api: AsyncClient, bucket: dict[str, bytes], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(contact_lists, "MOST_ROWS_READ", 5 + list_table.TOP_ROWS)
+    monkeypatch.setattr(list_table, "MAX_ROWS", 5)
+    monkeypatch.setattr(contact_lists, "read_apart", _read_here)
+    account = await _account()
+    campaign = await _campaign(account)
+
+    async def read(people: int) -> dict[str, Any]:
+        rows = [[f"P{n}", 9900000000 + n] for n in range(people)]
+        book = _workbook([["Expo visitors"], ["Name", "Mobile"], *rows])
+        added = (await _add_file(api, account, campaign, ("a.xlsx", book))).json()
+        await _run_reading(account)
+        page = await _page(api, account, campaign, added["id"])
+        return dict(page["about"])
+
+    whole = await read(5)
+    assert (whole["state"], whole["ready"]) == ("ready", 5)
+    longer = await read(6)
+    assert longer["state"] == "failed" and "Split it" in longer["detail"]
+
+
+async def test_a_google_sheet_is_asked_for_past_its_title_and_says_which_tabs_were_not_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert list_table.MOST_ROWS_READ >= list_table.MAX_ROWS + list_table.TOP_ROWS
+    asked: list[Any] = []
+
+    async def answers(request: Any) -> Any:
+        asked.append(request.url)
+        if len(asked) % 2:
+            return {"sheets": [{"properties": {"title": f"T{n}"}} for n in range(tabs)]}
+        return {"valueRanges": [{"values": [["Name", "Mobile"], ["Ravi", "9900000001"]]}]}
+
+    monkeypatch.setattr(list_routes, "ask_sheets", answers)
+    tabs = 20
+    table, note = await list_routes._sheet_people("a" * 20, "token")
+    assert (len(table.rows), note) == (1, None)
+    # A title and the column names stand over the people, and a longer sheet must be seen to be one.
+    assert f"{list_table.MOST_ROWS_READ + 1}" in asked[1]
+    tabs = 23
+    _, note = await list_routes._sheet_people("a" * 20, "token")
+    assert note is not None and "20 tabs of 23" in note
 
 
 async def test_word_text_and_a_misnamed_workbook_are_read(
