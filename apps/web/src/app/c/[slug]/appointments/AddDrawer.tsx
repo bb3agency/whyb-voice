@@ -52,6 +52,7 @@ export function AddDrawer({
           />
         ) : (
           <ListForm
+            day={typed.when.day}
             today={today}
             words={words}
             source={source}

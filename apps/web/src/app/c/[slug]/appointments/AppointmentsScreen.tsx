@@ -25,6 +25,7 @@ import { useOwnWords } from "@/lib/api/ownWords";
 import { useClientRealm } from "@/lib/api/session";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
+import { usePageMark } from "@/lib/pageMark";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { say } from "@/lib/words/say";
 
@@ -64,6 +65,8 @@ export function AppointmentsScreen() {
   const [open, setOpen] = useState<Open | null>(null);
   const [justMarked, setJustMarked] = useState<ReadonlySet<string>>(new Set());
   const wide = useMediaQuery(WIDE);
+  // A long word for a booking keeps its two buttons beside it on a phone (`places.css`).
+  const tightTop = usePageMark("data-tight-top", "");
 
   const mark = useMarkArrived(session);
   const marking = useActionFeedback(mark, {
@@ -145,6 +148,7 @@ export function AppointmentsScreen() {
   return (
     <PageStack>
       <CampaignTop list />
+      <span ref={tightTop} hidden />
       <PageTop
         actions={
           <>
@@ -161,7 +165,8 @@ export function AppointmentsScreen() {
                 </button>
                 <button type="button" onClick={() => setOpen({ what: "add", tab: "one" })} className={PRIMARY_BUTTON}>
                   <Plus aria-hidden className="size-4" />
-                  {say("Add")}
+                  {/* On a phone of 344 to 384px the word would push both buttons under the name. */}
+                  <span className="min-[21.5rem]:max-[24rem]:sr-only">{say("Add")}</span>
                 </button>
               </>
             ) : null}

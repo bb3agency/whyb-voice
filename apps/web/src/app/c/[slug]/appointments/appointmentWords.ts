@@ -1,10 +1,10 @@
 import { addDays, type ISODate } from "@/components/arc/ist-dates";
 import { formatPhone, istDateStamp, type NoticeTone } from "@/components/ui";
-import type { Appointment, AppointmentCallKind, AppointmentStep } from "@/lib/api/appointments";
+import type { Appointment, AppointmentCallKind, AppointmentStep, ListRead, NoCall } from "@/lib/api/appointments";
 import { formatISTDayShort, formatISTInput } from "@/lib/istTime";
 import { clockAsInstant } from "@/lib/clock";
 import { lookup } from "@/lib/lookup";
-import { say, sayCount, sayGiven } from "@/lib/words/say";
+import { say, sayCount } from "@/lib/words/say";
 
 /** The day in India an instant falls on. */
 export const dayOf = (at: string): ISODate => istDateStamp(new Date(at));
@@ -58,7 +58,7 @@ function callLine(kind: AppointmentCallKind, at: string, listed: ISODate, today:
 }
 
 /** Why nobody will be called, where that is news. Answered or over, it says nothing. */
-export function noCallWords(reason: string | null): string | null {
+export function noCallWords(reason: NoCall | null): string | null {
   return (reason && lookup(NO_CALL, reason)) || null;
 }
 
@@ -74,11 +74,10 @@ const NO_CALL: Readonly<Record<string, string>> = {
 /** Where one stands, as the chip of its row and the few words after it. */
 export function standingOf(item: Appointment, listed: ISODate, today: ISODate): { tone: NoticeTone; chip: string; note: string | null } {
   const next = item.next_call ? callLine(item.next_call.kind, item.next_call.at, listed, today) : null;
-  // One without a number says so whatever else is known: the desk has to ring them itself.
-  const uncalled = item.phone_e164 === null ? say("No phone number, so it cannot be called") : noCallWords(item.no_call_reason);
+  const uncalled = noCallWords(item.no_call_reason);
   switch (item.state) {
     case "arrived":
-      return { tone: "ok", chip: say("Arrived"), note: item.arrived_at ? timeOf(item.arrived_at) : null };
+      return { tone: "ok", chip: say("Arrived"), note: item.arrived_at && dayOf(item.arrived_at) === listed ? timeOf(item.arrived_at) : null };
     case "cancelled":
       return { tone: "neutral", chip: say("Cancelled"), note: null };
     case "wants_time":
@@ -93,9 +92,10 @@ export function standingOf(item: Appointment, listed: ISODate, today: ISODate): 
   }
   if (item.late) return { tone: "warn", chip: say("Not here yet"), note: next };
   if (item.state === "coming") {
-    const said = item.last_call?.reached && dayOf(item.last_call.at) === listed;
-    return { tone: "info", chip: say("Coming"), note: said ? say("Said yes at {time}", { time: timeOf(item.last_call!.at) }) : null };
+    const said = item.answered_at;
+    return { tone: "info", chip: say("Coming"), note: said && dayOf(said) === listed ? say("Said yes at {time}", { time: timeOf(said) }) : null };
   }
+  if (item.phone_e164 === null) return { tone: "neutral", chip: say("Cannot be called"), note: say("No phone number") };
   if (item.last_call?.reached) return { tone: "warn", chip: say("No clear answer"), note: next };
   if (item.last_call) return { tone: "neutral", chip: say("No answer yet"), note: next ?? uncalled };
   return { tone: "neutral", chip: say("Not asked yet"), note: next ?? uncalled };
@@ -107,8 +107,8 @@ function wantedChip(item: Appointment, today: ISODate): string {
 }
 
 /** Who booked it, or how it came to be here. */
-export function bookedLine(item: Appointment): string {
-  const who = item.booked_by;
+export function bookedLine(item: Appointment, steps: readonly AppointmentStep[] | undefined): string {
+  const who = steps?.find((step) => step.kind === "booked")?.by_name ?? null;
   switch (item.source) {
     case "call":
       return who ? say("Booked by {who} on a call", { who }) : say("Booked on a call");
@@ -168,6 +168,7 @@ function stepWords(step: AppointmentStep, sameCall: readonly AppointmentStep[], 
       return { title: titled(callTitle(step.kind)), line: said.line, tone: said.tone };
     }
     case "reminder_missed":
+    case "reminder_tried":
     case "late_missed":
       return { title: titled(callTitle(step.kind)), line: say("Nobody answered"), tone: "stop" };
     case "reminder_refused":
@@ -227,5 +228,34 @@ export function timesWords(n: number): string {
   return n === 2 ? say("twice") : say("{n} times", { n });
 }
 
-/** What the server said of a row it left out, in the account's language. */
-export const whyWords = (why: string): string => sayGiven(why);
+/** Why a row of a list was left out. */
+export function whyWords(why: ListRead["left_out"][number]["why"]): string {
+  switch (why) {
+    case "no_phone":
+      return say("It has no phone number.");
+    case "no_time":
+      return say("It has no time.");
+    case "no_day":
+      return say("It has no day.");
+    case "past":
+      return say("Its time has passed.");
+    case "twice":
+      return say("It is in the list twice.");
+  }
+}
+
+/** What is wrong with the calendar, from the server's code. */
+export function calendarProblem(code: string): string {
+  switch (code) {
+    case "reconnect":
+      return say("Google asks you to sign in again.");
+    case "disconnected":
+      return say("The Google account was disconnected.");
+    case "read_only":
+      return say("We may read this calendar but not write in it.");
+    case "not_found":
+      return say("This calendar is no longer there.");
+    default:
+      return say("Google did not let us in.");
+  }
+}

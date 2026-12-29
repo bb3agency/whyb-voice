@@ -60,7 +60,7 @@ export function DayStrip({
                 {waiting ? `, ${say("{n} need you", { n: formatCount(held.needs_you) })}` : ""}
               </span>
             ) : null}
-            {waiting ? <span aria-hidden className="absolute top-1.5 right-1.5 size-2 rounded-full bg-chart-warn" /> : null}
+            {waiting ? <span aria-hidden className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-chart-warn ring-2 ring-app" /> : null}
           </button>
         );
       })}

@@ -17,6 +17,7 @@ import type { OwnWordsRead } from "@/lib/api/ownWords";
 import { SIGNUP_TERMS_PATH } from "@/lib/api/signup";
 
 import { BUSINESS_TYPES_FIXTURE } from "./businessTypesFixture";
+import { NO_BOOKINGS_PAGE } from "./fixtures/appointments";
 import { SIGNUP_TERMS_FIXTURE } from "./signupTermsFixture";
 import { requestOf } from "./requestPath";
 import { recordUnanswered } from "./unansweredRoutes";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { clientNavigation, sidebarEntries } from "@/lib/clientNav";
+import { clientNavigation, sidebarEntries, withBookings } from "@/lib/clientNav";
 
 import shown from "./fixtures/homePicturesMenu.json";
 
@@ -12,7 +12,8 @@ import shown from "./fixtures/homePicturesMenu.json";
 describe("the home page's pictures of the console", () => {
   it("show the menu the console has now", () => {
     expect(shown, "Take the pictures again: scripts/home-pictures.mjs").toEqual(
-      sidebarEntries(clientNavigation("sri-clinic")).map((entry) => entry.label),
+      // They show a business that keeps no bookings here, as most do.
+      sidebarEntries(withBookings(clientNavigation("sri-clinic"), "sri-clinic", false)).map((entry) => entry.label),
     );
   });
 });

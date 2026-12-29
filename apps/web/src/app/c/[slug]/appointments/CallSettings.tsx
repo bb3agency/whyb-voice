@@ -24,15 +24,32 @@ import { useClientRealm } from "@/lib/api/session";
 import { clockAsInstant } from "@/lib/clock";
 import { openAssistant } from "@/lib/copilot/launcher";
 import type { Place } from "@/lib/places";
-import { say, sayGiven, sayWith } from "@/lib/words/say";
+import { say, sayWith } from "@/lib/words/say";
 
-import { minutesWords, timesWords } from "./appointmentWords";
+import { calendarProblem, minutesWords, timesWords } from "./appointmentWords";
 
 /** A value stands in its line; the finger's 44px round it are the chip's own (`PickChip`). */
 const LINE = "leading-9 text-body text-ink touch:leading-9.5";
 
 /** The values in force with what this person has changed on top, until it is saved. */
 type Draft = { now: AppointmentSettings; set: (change: SettingsChange) => void; locked: boolean };
+
+/** What was changed, without what was put back to the value in force: that is no change. */
+function changesOf(read: AppointmentSettings, change: SettingsChange): SettingsChange {
+  const same = (key: string) =>
+    key === "calendar"
+      ? (change.calendar?.credential_id ?? null) === read.calendar.credential_id && (change.calendar?.calendar_id ?? null) === read.calendar.calendar_id
+      : change[key as keyof AppointmentChoices] === read[key as keyof AppointmentChoices];
+  return Object.fromEntries(Object.entries(change).filter(([key]) => !same(key))) as SettingsChange;
+}
+
+/** The settings as they will stand once `change` is saved. */
+function withChange(read: AppointmentSettings, { calendar, ...values }: SettingsChange): AppointmentSettings {
+  const now = { ...read, ...(values as Partial<AppointmentChoices>) };
+  // How the calendar picked stands is not known until Google has been asked.
+  if (calendar !== undefined) now.calendar = { ...read.calendar, credential_id: null, calendar_id: null, ...calendar, state: null, problem: null };
+  return now;
+}
 
 /** The two calls a booking places, in sentences whose values are pressed (D-1332). */
 export function CallSettings({ words, onLeave }: { words: OwnWords; onLeave?: () => void }) {
@@ -56,14 +73,9 @@ function Settings({ read, words, again, onLeave }: { read: AppointmentSettings; 
   const pending = saving.status === "pending";
   const changed = Object.keys(change).length > 0;
   const draft: Draft = {
-    now: { ...read, ...(change as Partial<AppointmentChoices>) },
+    now: withChange(read, change),
     locked: !write.allowed || pending,
-    set: (next) =>
-      setChange((was) => {
-        // One put back to what is in force is no change.
-        const all = Object.entries({ ...was, ...next }).filter(([key, value]) => read[key as keyof AppointmentChoices] !== value);
-        return Object.fromEntries(all) as SettingsChange;
-      }),
+    set: (next) => setChange((was) => changesOf(read, { ...was, ...next })),
   };
   return (
     <form
@@ -169,8 +181,8 @@ function ReminderCall({ draft: { now, set, locked } }: { draft: Draft }) {
               label={say("When on the evening before")}
               value={hourMinute(now.evening_at)}
               disabled={held}
-              options={withOwn(choices.evening_at.map(hourMinute), hourMinute(now.evening_at)).map((value) => ({ value, label: clockAsInstant(value) }))}
-              onChange={(value) => set({ evening_at: value })}
+              options={choices.evening_at.map(hourMinute).map((value) => ({ value, label: clockAsInstant(value) }))}
+              onChange={(value) => set({ evening_at: choices.evening_at.find((each) => hourMinute(each) === value) })}
             />
           ),
         })}
@@ -270,21 +282,21 @@ function WhoCalls({ draft: { now, set, locked }, words, onLeave }: { draft: Draf
 
 const CALENDAR_STATE = {
   in_step: { tone: "ok", says: () => say("In step") },
-  waiting: { tone: "neutral", says: () => say("Catching up") },
+  checking: { tone: "neutral", says: () => say("Checking") },
   problem: { tone: "stop", says: () => say("Needs fixing") },
 } as const;
 
 /** The calendar these are kept in, and how long each takes in it. */
 function CalendarLine({ draft: { now, set, locked }, words }: { draft: Draft; words: OwnWords }) {
   const { session, href } = useClientRealm();
-  const { state, problem } = now.calendar;
+  const { state, problem, credential_id: credential, calendar_id: calendar } = now.calendar;
   const link = (label: string) => (
     <Link href={href(`/c/${session.orgSlug}/integrations`)} className={`${TEXT_ACTION} mx-0 -mr-2`}>
       {label}
     </Link>
   );
   const standing = state === null ? null : CALENDAR_STATE[state];
-  const key = (credential: string, calendar: string) => `${credential} ${calendar}`;
+  const keyOf = (one: { credential_id: string; calendar_id: string }) => `${one.credential_id} ${one.calendar_id}`;
   return (
     <div className="border-t border-line px-0.5 pt-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -293,15 +305,15 @@ function CalendarLine({ draft: { now, set, locked }, words }: { draft: Draft; wo
           {now.calendars.length > 0 ? (
             <PickChip
               label={say("Which calendar")}
-              value={now.credential_id && now.calendar_id ? key(now.credential_id, now.calendar_id) : ""}
+              value={credential && calendar ? keyOf({ credential_id: credential, calendar_id: calendar }) : ""}
               disabled={locked}
               options={[
                 { value: "", label: say("None") },
-                ...now.calendars.map((each) => ({ value: key(each.credential_id, each.calendar_id), label: each.name })),
+                ...now.calendars.map((each) => ({ value: keyOf(each), label: each.label })),
               ]}
               onChange={(value) => {
-                const picked = now.calendars.find((each) => key(each.credential_id, each.calendar_id) === value);
-                set({ credential_id: picked?.credential_id ?? null, calendar_id: picked?.calendar_id ?? null });
+                const picked = now.calendars.find((each) => keyOf(each) === value);
+                set({ calendar: picked ? { credential_id: picked.credential_id, calendar_id: picked.calendar_id } : null });
               }}
             />
           ) : null}
@@ -309,7 +321,7 @@ function CalendarLine({ draft: { now, set, locked }, words }: { draft: Draft; wo
         </p>
         {now.calendars.length === 0 ? link(say("Connect it")) : state === "problem" ? link(say("Fix it")) : null}
       </div>
-      {problem ? <p className="mt-1 text-meta text-danger">{sayGiven(problem)}</p> : null}
+      {problem ? <p className="mt-1 text-meta text-danger">{calendarProblem(problem)}</p> : null}
       <p className={LINE}>
         {sayWith("One {booking} takes {time}", {
           booking: words.booking,
@@ -350,16 +362,10 @@ function Pick({
       label={label}
       value={String(value)}
       disabled={disabled}
-      options={withOwn(values, value).map((each) => ({ value: String(each), label: words(each) }))}
+      options={values.map((each) => ({ value: String(each), label: words(each) }))}
       onChange={(next) => onChange(Number(next))}
     />
   );
-}
-
-/** The value in force is listed even where it is not one of those offered (the platform's own can be
- *  anything), or the sentence would have a hole in it. */
-function withOwn<T extends number | string>(values: readonly T[], own: T): T[] {
-  return values.includes(own) ? [...values] : [...values, own].sort((a, b) => (a < b ? -1 : 1));
 }
 
 /** "19:00" of "19:00:00". */

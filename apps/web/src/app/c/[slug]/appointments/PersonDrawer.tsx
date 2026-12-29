@@ -23,9 +23,9 @@ import { useClientRealm } from "@/lib/api/session";
 import { say, sayWith } from "@/lib/words/say";
 
 import { bookedLine, dayFirst, dayInside, dayOf, noCallWords, stepLines, timeOf, whoOf, type StepLine } from "./appointmentWords";
-import { PersonForm } from "./PersonForm";
+import { PersonForm, typedOf } from "./PersonForm";
 
-type Editing = "time" | "all" | null;
+type Editing = "time" | "all" | "again" | null;
 
 /** One person's booking: what they asked for, what has happened, and everything that can be done. */
 export function PersonDrawer({
@@ -50,7 +50,8 @@ export function PersonDrawer({
   onClose: () => void;
 }) {
   const [editing, setEditing] = useState<Editing>(null);
-  const title = editing === "time" ? say("Choose a time") : editing === "all" ? say("Change {booking}", { booking: words.booking }) : whoOf(item);
+  const [again, setAgain] = useState(() => typedOf(item, today));
+  const title = editing === "time" ? say("Choose a time") : editing === "again" ? say("Book it again") : editing === "all" ? say("Change {booking}", { booking: words.booking }) : whoOf(item);
   return (
     <FootedDrawer open onClose={editing ? () => setEditing(null) : onClose} title={title} fit>
       {editing ? (
@@ -58,8 +59,8 @@ export function PersonDrawer({
           key={editing}
           today={today}
           words={words}
-          change={item}
-          only={editing === "time" ? "time" : undefined}
+          // A cancelled one stays so, and the same person is put down anew.
+          {...(editing === "again" ? { typed: again, onTyped: setAgain } : { change: item, only: editing === "time" ? "time" : undefined })}
           onDone={(saved) => {
             setEditing(null);
             onMoved(dayOf(saved.starts_at));
@@ -82,7 +83,7 @@ function Person({
   onMoved,
   onClose,
   onEdit,
-}: Parameters<typeof PersonDrawer>[0] & { onEdit: (what: "time" | "all") => void }) {
+}: Parameters<typeof PersonDrawer>[0] & { onEdit: (what: NonNullable<Editing>) => void }) {
   const { session, href } = useClientRealm();
   const read = useAppointment(session, listed.id);
   const item: Appointment = read.data ?? listed;
@@ -99,7 +100,7 @@ function Person({
         <div className="min-w-0 flex-1">
           <p className="text-heading text-ink tabular-nums">{say("{day}, {time}", { day: dayFirst(day, today), time: timeOf(item.starts_at) })}</p>
           <p className="text-body text-ink-muted [overflow-wrap:anywhere]">
-            {[item.with_whom, bookedLine(item)].filter(Boolean).join(". ")}
+            {[item.with_whom, bookedLine(item, read.data?.steps)].filter(Boolean).join(". ")}
           </p>
           <p className="text-body text-ink-muted">
             {item.phone_e164 === null ? (
@@ -281,7 +282,7 @@ function Buttons({
   due: boolean;
   today: ISODate;
   onArrived: (arrived: boolean) => void;
-  onEdit: (what: "time") => void;
+  onEdit: (what: "again") => void;
 }) {
   const { session } = useClientRealm();
   const [asking, setAsking] = useState(false);
@@ -289,13 +290,13 @@ function Buttons({
   const call = useCallNow(session);
   const calling = useActionFeedback(call, {
     errorTitle: say("The call did not go out"),
-    successToast: say("Calling {who}", { who }),
+    successToast: say("{who} will be called within a minute", { who }),
   });
   const cancel = useCancelAppointment(session);
   const cancelling = useActionFeedback(cancel, { errorDisplay: "inline", successToast: say("{booking} cancelled", { booking: words.Booking }) });
   if (item.state === "cancelled")
     return (
-      <ActionButton variant="secondary-sm" onClick={() => onEdit("time")}>
+      <ActionButton variant="secondary-sm" onClick={() => onEdit("again")}>
         {say("Book it again")}
       </ActionButton>
     );
@@ -313,8 +314,8 @@ function Buttons({
           className="flex-auto"
           status={calling.status}
           retryable={calling.retryable}
-          pendingLabel={say("Calling…")}
-          successLabel={say("Calling")}
+          pendingLabel={say("Asking…")}
+          successLabel={say("Asked")}
           onClick={() => calling.run(item.id)}
         >
           <PhoneCall aria-hidden className="size-3.5" />

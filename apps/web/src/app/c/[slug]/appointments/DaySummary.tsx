@@ -9,7 +9,7 @@ import type { OwnWords } from "@/lib/api/ownWords";
 import { LIGHTS, lightGround } from "@/lib/light/palettes";
 import { say, sayCount } from "@/lib/words/say";
 
-import { dayInside, timeOf } from "./appointmentWords";
+import { dayInside, timeOf, whoOf } from "./appointmentWords";
 
 /** The day's own light, thinned: green beside the full place colour read as one bar. */
 const COMING = `color-mix(in srgb, ${LIGHTS.sea[2]} 62%, var(--surface))`;
@@ -17,13 +17,10 @@ const COMING = `color-mix(in srgb, ${LIGHTS.sea[2]} 62%, var(--surface))`;
 /** How the day stands: how many, who is next, and everyone's answer as one bar. */
 export function DaySummary({ list, today, words }: { list: AppointmentDay; today: ISODate; words: OwnWords }) {
   const { counts, next } = list;
-  const waiting = counts.total - counts.arrived - counts.coming - counts.needs_you - counts.not_asked;
   const parts = [
     { key: "arrived", n: counts.arrived, says: say("arrived"), colour: "bg-brand" },
     { key: "coming", n: counts.coming, says: say("coming"), colour: "bg-(--coming)" },
     { key: "needs", n: counts.needs_you, says: sayCount(counts.needs_you, "needs you", "need you"), colour: "bg-chart-warn" },
-    // Asked, and no answer taken down yet: a call that will be tried again.
-    { key: "waiting", n: waiting, says: say("no answer yet"), colour: "bg-ink-faint/50" },
     { key: "unasked", n: counts.not_asked, says: say("not asked yet"), colour: "bg-chart-neutral" },
   ].filter((part) => part.n > 0);
   const what = counts.total === 1 ? words.booking : words.bookings;
@@ -46,7 +43,7 @@ export function DaySummary({ list, today, words }: { list: AppointmentDay; today
             </h2>
             {next ? (
               <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">
-                {next.name ? say("Next: {who} at {time}", { who: next.name, time: timeOf(next.starts_at) }) : say("Next at {time}", { time: timeOf(next.starts_at) })}
+                {say("Next: {who} at {time}", { who: whoOf(next), time: timeOf(next.starts_at) })}
               </p>
             ) : null}
           </div>

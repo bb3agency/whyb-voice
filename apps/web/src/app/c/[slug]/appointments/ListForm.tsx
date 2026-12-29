@@ -14,12 +14,13 @@ import { FIELD, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCount, forma
 import { useAddList, useReadList, type ListColumn, type ListRead, type ListSource } from "@/lib/api/appointments";
 import type { OwnWords } from "@/lib/api/ownWords";
 import { useClientRealm } from "@/lib/api/session";
-import { say, sayCount, sayGiven } from "@/lib/words/say";
+import { say, sayCount } from "@/lib/words/say";
 
-import { dayFirst, dayOf, timeOf } from "./appointmentWords";
+import { dayFirst, dayOf, timeOf, whyWords } from "./appointmentWords";
 
-/** What the server reads (`contacts` files take the same). */
-const ACCEPT = ".xlsx,.csv,.tsv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+/** What `POST …/list/read` reads. */
+const ACCEPT =
+  ".xlsx,.csv,.tsv,.txt,.docx,.pdf,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 const COLUMNS: readonly { column: ListColumn; label: () => string }[] = [
   { column: "name", label: () => say("Name") },
@@ -31,12 +32,15 @@ const COLUMNS: readonly { column: ListColumn; label: () => string }[] = [
 
 /** A whole list: given, shown back as it was read, put right where a column was taken wrong, added. */
 export function ListForm({
+  day,
   today,
   words,
   source,
   onSource,
   onDone,
 }: {
+  /** The day it is for, where its rows name none. */
+  day: ISODate;
   today: ISODate;
   words: OwnWords;
   /** Held by the drawer, so a look at the other tab does not lose the file. */
@@ -66,7 +70,7 @@ export function ListForm({
     readAgain({ source });
   }, [source, readAgain]);
 
-  if (source === null) return <Give onGive={onSource} />;
+  if (source === null) return <Give onGive={(given) => onSource({ ...given, day })} />;
   // While a corrected column is being read, the list as it was stays under the finger.
   const list = read.data ?? null;
   const rows = list?.rows ?? [];
@@ -83,7 +87,7 @@ export function ListForm({
             list={list}
             today={today}
             busy={read.isPending || pending}
-            onColumn={(column, header) => read.mutate({ source, columns: { ...list.columns, [column]: header } })}
+            onColumn={(column, at) => read.mutate({ source, columns: { ...list.columns, [column]: at } })}
           />
           <LeftOut list={list} />
           <FormFoot problem={add.error ? <ProblemNotice error={add.error} /> : null} busy={pending}>
@@ -96,7 +100,7 @@ export function ListForm({
               disabled={rows.length === 0 || read.isPending}
               onClick={() =>
                 add.mutate(
-                  rows.map(({ name, phone, starts_at, with_whom }) => ({ name, phone, starts_at, with_whom: with_whom ?? null })),
+                  rows.map(({ name, phone, starts_at, with_whom }) => ({ name, phone, starts_at, with_whom })),
                   { onSuccess: () => onDone([...new Set(rows.map((row) => dayOf(row.starts_at)))]) },
                 )
               }
@@ -113,17 +117,22 @@ export function ListForm({
 }
 
 /** A file, or what was copied from anywhere. */
-function Give({ onGive }: { onGive: (source: ListSource) => void }) {
+function Give({ onGive }: { onGive: (given: { file: File } | { text: string }) => void }) {
   const [pasting, setPasting] = useState(false);
   const [text, setText] = useState("");
   const formId = useId();
+  // The press that opens the box takes its own button away, and the keyboard goes on in the box.
+  const box = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (pasting) box.current?.focus();
+  }, [pasting]);
   return (
     <div className="space-y-3">
       <FileDrop
         label={say("Drop your list here")}
         touchLabel={say("Choose your list")}
         lead
-        hint={say("Excel or CSV, with a phone number, a day and a time on each row.")}
+        hint={say("Excel, CSV, Word or PDF, with a phone number and a time on each row.")}
         accept={ACCEPT}
         onFiles={([file]) => file && onGive({ file })}
       />
@@ -141,7 +150,7 @@ function Give({ onGive }: { onGive: (source: ListSource) => void }) {
               <textarea
                 {...control}
                 rows={6}
-                autoFocus
+                ref={box}
                 value={text}
                 onChange={(event) => setText(event.target.value)}
                 placeholder={say("Name, phone number, day, time")}
@@ -196,7 +205,7 @@ function ReadLikeThis({
   list: ListRead;
   today: ISODate;
   busy: boolean;
-  onColumn: (column: ListColumn, header: string | null) => void;
+  onColumn: (column: ListColumn, at: number | null) => void;
 }) {
   const first = list.rows[0];
   const read: Record<ListColumn, string | null> = {
@@ -224,10 +233,10 @@ function ReadLikeThis({
                   {list.headers.length > 0 ? (
                     <PickChip
                       label={say("{part} is in which column", { part: label() })}
-                      value={from ?? ""}
+                      value={from === null ? "" : String(from)}
                       disabled={busy}
-                      options={[{ value: "", label: say("Choose a column") }, ...list.headers.map((header) => ({ value: header, label: header }))]}
-                      onChange={(header) => onColumn(column, header || null)}
+                      options={[{ value: "", label: say("Choose a column") }, ...list.headers.map((header, at) => ({ value: String(at), label: header || say("Column {n}", { n: at + 1 }) }))]}
+                      onChange={(at) => onColumn(column, at === "" ? null : Number(at))}
                     />
                   ) : null}
                   {read[column] ? <Check aria-hidden className="size-4 shrink-0 text-brand" strokeWidth={2.5} /> : null}
@@ -246,7 +255,7 @@ function LeftOut({ list }: { list: ListRead }) {
   const rowsId = useId();
   const { left_out: rows } = list;
   if (rows.length === 0) return null;
-  const only = rows.every((row) => row.why === rows[0]!.why) ? sayGiven(rows[0]!.why) : null;
+  const only = rows.every((row) => row.why === rows[0]!.why) ? whyWords(rows[0]!.why) : null;
   return (
     <div data-place="festival" className="rounded-card bg-(--place-tint) px-3.5 py-2.5 text-body text-warn">
       <div className="flex items-center gap-3">
@@ -266,7 +275,7 @@ function LeftOut({ list }: { list: ListRead }) {
       <ul id={rowsId} hidden={!open} className="mt-1.5 space-y-1 border-t border-warn/20 pt-2 text-meta">
         {rows.map((row) => (
           <li key={row.row} className="[overflow-wrap:anywhere]">
-            {say("Row {n}: {why}", { n: formatCount(row.row), why: sayGiven(row.why) })}
+            <span className="font-semibold">{row.said || say("Row {n}", { n: formatCount(row.row) })}</span> {whyWords(row.why)}
           </li>
         ))}
       </ul>

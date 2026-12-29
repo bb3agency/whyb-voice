@@ -15,6 +15,7 @@ import {
   useNextCall,
   type Appointment,
   type AppointmentPatch,
+  type NextCall,
 } from "@/lib/api/appointments";
 import type { OwnWords } from "@/lib/api/ownWords";
 import { useClientRealm } from "@/lib/api/session";
@@ -35,7 +36,7 @@ export interface Typed {
 
 export const emptyTyped = (day: ISODate): Typed => ({ name: "", phone: "", when: { day, time: "" }, withWhom: "" });
 
-function typedOf(item: Appointment, today: ISODate): Typed {
+export function typedOf(item: Appointment, today: ISODate): Typed {
   const [day = today, time = ""] = formatISTInput(item.starts_at).split("T");
   // A time that has passed is no time to move it to, so its day starts at today.
   return {
@@ -117,9 +118,9 @@ export function PersonForm({
     const patch: AppointmentPatch = { expected_updated_at: change.updated_at };
     if (Date.parse(startsAt) !== Date.parse(change.starts_at)) patch.starts_at = startsAt;
     if (!only) {
-      if (name !== change.name) patch.name = name;
+      if (name !== change.name) patch.name = name ?? "";
       if (phone && phone !== change.phone_e164) patch.phone = phone;
-      if (withWhom !== change.with_whom) patch.with_whom = withWhom;
+      if (withWhom !== change.with_whom) patch.with_whom = withWhom ?? "";
     }
     save.mutate({ id: change.id, change: patch }, { onSuccess: onDone });
   };
@@ -229,7 +230,7 @@ function WithField({ value, onChange }: { value: string; onChange: (value: strin
 function CallAhead({ startsAt, today }: { startsAt: string | null; today: ISODate }) {
   const { session } = useClientRealm();
   const next = useNextCall(session, startsAt).data;
-  const said = !startsAt || !next ? null : next.at === null ? noCallWords(next.reason) : aheadWords(next.agent_name, next.at, dayOf(startsAt), today);
+  const said = !startsAt || !next ? null : next.at === null ? noCallWords(next.reason) : aheadWords(next, next.at, dayOf(startsAt), today);
   const Icon = next?.at ? PhoneCall : PhoneOff;
   return (
     <div role="status">
@@ -246,10 +247,11 @@ function CallAhead({ startsAt, today }: { startsAt: string | null; today: ISODat
   );
 }
 
-function aheadWords(agent: string | null, at: string, booked: ISODate, today: ISODate): string {
+function aheadWords(next: NextCall, at: string, booked: ISODate, today: ISODate): string {
   const day = dayOf(at);
   const time = timeOf(at);
-  const who = agent ?? say("Your agent");
+  const who = next.agent_name ?? say("Your agent");
+  if (next.kind === "late") return say("{who} will call at {time} if they are not here", { who, time });
   return day === booked
     ? say("{who} will remind them at {time}", { who, time })
     : say("{who} will remind them {day} at {time}", { who, day: dayInside(day, today), time });

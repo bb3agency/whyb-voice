@@ -25,6 +25,9 @@ import { untilRefused } from "./queryRetry";
 export type AppointmentState = "booked" | "coming" | "wants_time" | "no_answer" | "arrived" | "cancelled";
 export type AppointmentCallKind = "reminder" | "late";
 
+/** `appointments/rules.NoCall`, worded by the page. */
+export type NoCall = "off" | "too_late" | "no_number" | "answered" | "over" | "no_agent" | "refused" | "account";
+
 export interface Appointment {
   id: string;
   starts_at: string;
@@ -40,16 +43,16 @@ export interface Appointment {
   wanted_at: string | null;
   wanted_words: string | null;
   next_call: { kind: AppointmentCallKind; at: string } | null;
-  /** A code (`appointments/rules.NoCall`), worded by the page. */
-  no_call_reason: string | null;
+  /** Why no call is planned, when none is. */
+  no_call_reason: NoCall | null;
   last_call: { kind: AppointmentCallKind; at: string; reached: boolean } | null;
   calls_made: number;
+  /** When they last told the agent something about it. */
+  answered_at: string | null;
+  arrived_at: string | null;
   source: "call" | "typed" | "list" | "calendar";
-  booked_by: string | null;
   calendar: "in_step" | "waiting" | "problem" | null;
   updated_at: string;
-  /** Not in §5: when they came, for the line beside "Arrived". */
-  arrived_at?: string | null;
 }
 
 export interface AppointmentStep {
@@ -75,7 +78,7 @@ export interface AppointmentDay {
     not_asked: number;
     cancelled: number;
   };
-  next: { id: string; name: string | null; starts_at: string } | null;
+  next: { id: string; name: string | null; phone_e164: string | null; starts_at: string } | null;
   items: Appointment[];
 }
 
@@ -87,7 +90,7 @@ export interface NextCall {
   at: string | null;
   kind: AppointmentCallKind | null;
   agent_name: string | null;
-  reason: string | null;
+  reason: NoCall | null;
 }
 
 export interface AppointmentIn {
@@ -100,20 +103,23 @@ export interface AppointmentIn {
 
 export interface AppointmentPatch {
   expected_updated_at: string;
-  name?: string | null;
+  /** Empty takes the name away; left out, it stays. */
+  name?: string;
   phone?: string;
   starts_at?: string;
   duration_minutes?: number;
-  with_whom?: string | null;
+  /** As `name`. */
+  with_whom?: string;
 }
 
 export type ListColumn = "name" | "phone" | "day" | "time" | "with_whom";
-/** The header each part was read from; null where the list has none. */
-export type ListColumns = Record<ListColumn, string | null>;
+/** Which of `headers` each part was read from, by its place; null where the list has none. */
+export type ListColumns = Record<ListColumn, number | null>;
 
 export interface ListRead {
-  rows: { row: number; name: string | null; phone: string; starts_at: string; with_whom?: string | null }[];
-  left_out: { row: number; why: string }[];
+  rows: { row: number; name: string | null; phone: string; starts_at: string; with_whom: string | null }[];
+  /** `said`: the row's own words, for its owner to find it in the file. */
+  left_out: { row: number; why: "no_phone" | "no_time" | "no_day" | "past" | "twice"; said: string }[];
   columns: ListColumns;
   headers: string[];
 }
@@ -137,12 +143,15 @@ export interface AppointmentChoices {
   late_on: boolean;
   late_minutes: number;
   duration_minutes: number;
-  credential_id: string | null;
-  calendar_id: string | null;
-  take_new_events: boolean;
+}
+
+interface CalendarRef {
+  credential_id: string;
+  calendar_id: string;
 }
 
 export interface AppointmentSettings extends AppointmentChoices {
+  agent_name: string | null;
   /** The names of the values the client chose; the rest follow the platform. */
   own: string[];
   choices: {
@@ -154,9 +163,18 @@ export interface AppointmentSettings extends AppointmentChoices {
     duration_minutes: number[];
   };
   agents: { id: string; name: string }[];
-  calendars: { credential_id: string; calendar_id: string; name: string }[];
+  calendars: (CalendarRef & { label: string })[];
   says: { reminder: string | null; late: string | null };
-  calendar: { state: "in_step" | "waiting" | "problem" | null; problem: string | null };
+  /** The one they are kept in; `state` is null while none is chosen. `problem` is a code
+   *  (`calendar_sync._Gone`), worded by the page. */
+  calendar: {
+    credential_id: string | null;
+    calendar_id: string | null;
+    state: "in_step" | "checking" | "problem" | null;
+    problem: string | null;
+    last_checked_at: string | null;
+    take_new_events: boolean;
+  };
 }
 
 /* ---- end of the types written by hand ---- */
@@ -325,9 +343,9 @@ export function useCallNow(session: Session): UseMutationResult<Appointment, Err
   });
 }
 
-/** A list as it was given: a file, or what was pasted. Sent again whole when a column is corrected,
- *  because nothing of it is kept until it is added. */
-export type ListSource = { file: File } | { text: string };
+/** A list as it was given: a file, or what was pasted, and the day it is for where its rows name none.
+ *  Sent again whole when a column is corrected, because nothing of it is kept until it is added. */
+export type ListSource = ({ file: File } | { text: string }) & { day: string };
 
 export function useReadList(
   session: Session,
@@ -336,7 +354,8 @@ export function useReadList(
     mutationFn: ({ source, columns }) => {
       const form = new FormData();
       if ("file" in source) form.append("file", source.file);
-      else form.append("text", source.text);
+      else form.append("pasted", source.text);
+      form.append("day", source.day);
       if (columns) form.append("columns", JSON.stringify(columns));
       return apiUpload<ListRead>(session, `${ROOT}/list/read`, form);
     },
@@ -352,7 +371,7 @@ export function useAddList(session: Session): UseMutationResult<ListAdded, Error
 }
 
 /** Only what changed is sent; a null goes back to the platform's value. */
-export type SettingsChange = { [K in keyof AppointmentChoices]?: AppointmentChoices[K] | null };
+export type SettingsChange = { [K in keyof AppointmentChoices]?: AppointmentChoices[K] | null } & { calendar?: CalendarRef | null };
 
 export function useSaveAppointmentSettings(
   session: Session,
