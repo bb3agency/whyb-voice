@@ -67,9 +67,9 @@ export const COMPLIANCE_INVARIANTS: readonly {
   },
 ];
 
-/** The ones the home page names. What an agent says about itself when asked stays on the trust page and
+/** The ones the home page and the selling pages name (D-1322). What an agent says about itself when asked stays on the trust page and
  *  in the legal pages, for whoever comes looking for it. */
-export const HOME_RULES = COMPLIANCE_INVARIANTS.filter(({ icon }) => icon !== BadgeCheck);
+export const SHOWN_RULES = COMPLIANCE_INVARIANTS.filter(({ icon }) => icon !== BadgeCheck);
 
 /**
  * WHERE EACH PART OF A CALL RUNS. VERBATIM, AND PINNED IN BOTH DIRECTIONS.

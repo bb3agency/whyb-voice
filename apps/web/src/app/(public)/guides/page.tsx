@@ -27,7 +27,7 @@ export default function GuidesPage() {
         label="Guides"
         title={HUB.heading}
         lede="Calling rules, costs and scripts for India."
-        scene={<RulesScene />}
+        scene={<RulesScene asked={false} />}
         light="evening"
       />
       {GUIDE_GROUPS.map((group) => (

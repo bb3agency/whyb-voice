@@ -9,7 +9,7 @@ import { INLINE_LINK, PILL_LINK } from "@/components/marketing/classes";
 import { RulesScene } from "@/components/marketing/scenes/scenes";
 import { tierLabel, headlineVoice, type PublicRateCard } from "@/lib/api/rateCard";
 import { lookup } from "@/lib/lookup";
-import { COMPLIANCE_INVARIANTS } from "@/lib/marketing/compliance";
+import { SHOWN_RULES } from "@/lib/marketing/compliance";
 import { WORKED_MONTH_CAVEAT, WORKED_MONTH_TITLE, workedMonthRows } from "@/lib/workedMonth";
 
 /**
@@ -76,21 +76,20 @@ export function WorkedMonthBand({
 const RULE_SOURCES: Record<string, { href: string; label: string }> = {
   "Outgoing calls, 9am to 9pm": { href: "/legal/acceptable-use#hours", label: "Calling hours" },
   "Do-not-call checked first": { href: "/legal/acceptable-use#dnd", label: "Do-not-call" },
-  "Says it is an AI when asked": { href: "/legal/acceptable-use#disclosure", label: "Disclosure" },
   "Recordings kept at least 90 days": { href: "/legal/privacy#retention", label: "Retention" },
 };
 
-/** The four rules every call keeps, each linked to the document that states it. */
+/** The rules every call keeps, each linked to the document that states it. */
 export function DialRulesBand({ id = "rules" }: { id?: string }) {
   return (
     <Chapter>
       <Band id={id} title="Rules on every call">
         <div className={`${HOME.contentGap} grid gap-x-10 gap-y-6 lg:grid-cols-2 lg:items-start`}>
           <LightTray light="green" part={2} className="flex justify-center px-4 pt-8 pb-14 lg:order-last">
-            <RulesScene />
+            <RulesScene asked={false} />
           </LightTray>
           <Details
-            items={COMPLIANCE_INVARIANTS.map(({ title, body }) => {
+            items={SHOWN_RULES.map(({ title, body }) => {
               const source = lookup(RULE_SOURCES, title);
               return {
                 key: title,

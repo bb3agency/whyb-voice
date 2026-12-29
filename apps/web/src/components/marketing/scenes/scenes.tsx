@@ -269,11 +269,14 @@ export function PrivateScene() {
   );
 }
 
-/** The four rules every call keeps, as four small pictures. */
-export function RulesScene() {
+/** The rules every call keeps, as small pictures. `asked`: with the one about what an agent says of itself,
+ *  which only the pages about the rules show (D-1322). */
+export function RulesScene({ asked = true }: { asked?: boolean } = {}) {
   const tile = "flex min-w-0 flex-col items-center gap-3 rounded-2xl border border-line bg-surface px-2 py-5 text-center";
   return (
-    <Scene label="Four rules on every call: calls only between 9 in the morning and 9 at night, the do-not-call list is checked first, the agent says it is an AI when asked, and recordings are kept at least 90 days.">
+    <Scene
+      label={`Rules on every call: calls only between 9 in the morning and 9 at night, the do-not-call list is checked first, ${asked ? "the agent says it is an AI when asked, " : ""}and recordings are kept at least 90 days.`}
+    >
       <span className="grid grid-cols-1 gap-2 min-[21rem]:grid-cols-2">
         <span className={tile}>
           <svg viewBox="0 0 64 64" className="size-16 -rotate-90">
@@ -293,14 +296,16 @@ export function RulesScene() {
           </span>
           <span className="text-base leading-5 text-ink">Do-not-call first</span>
         </span>
-        <span className={tile}>
-          <span className="flex h-16 w-full flex-col justify-center gap-1.5 text-sm whitespace-nowrap">
-            <span className="self-start rounded-xl rounded-bl-sm border border-line px-2 py-1 text-ink">Are you an AI?</span>
-            <span className={`self-end rounded-xl rounded-br-sm bg-brand-soft px-2.5 py-1 text-ink ${enters(5)}`}>Yes, I am.</span>
+        {asked ? (
+          <span className={tile}>
+            <span className="flex h-16 w-full flex-col justify-center gap-1.5 text-sm whitespace-nowrap">
+              <span className="self-start rounded-xl rounded-bl-sm border border-line px-2 py-1 text-ink">Are you an AI?</span>
+              <span className={`self-end rounded-xl rounded-br-sm bg-brand-soft px-2.5 py-1 text-ink ${enters(5)}`}>Yes, I am.</span>
+            </span>
+            <span className="text-base leading-5 text-ink">Says so when asked</span>
           </span>
-          <span className="text-base leading-5 text-ink">Says so when asked</span>
-        </span>
-        <span className={tile}>
+        ) : null}
+        <span className={asked ? tile : `${tile} min-[21rem]:col-span-2`}>
           <span className={`flex h-16 items-center text-4xl tracking-tight tabular-nums text-ink ${enters(7, "sc-pop")}`}>90</span>
           <span className="text-base leading-5 text-ink">Days a recording is kept, at least</span>
         </span>
