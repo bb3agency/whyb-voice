@@ -1211,21 +1211,31 @@ async def record_preview(
 
 
 async def record_sample(
-    session: AsyncSession, *, voice_id: str, language: str, object_key: str, content_type: str
+    session: AsyncSession,
+    *,
+    voice_id: str,
+    language: str,
+    object_key: str,
+    content_type: str,
+    replaces: bool = True,
 ) -> None:
-    """Keep this clip as what the voice sounds like in `language` (D-1330)."""
+    """Keep this clip as what the voice sounds like in `language` (D-1330), in the place of the one
+    held unless `replaces` is off."""
     made = insert(PlatformVoiceSample).values(
         voice_id=voice_id, language=language, object_key=object_key, content_type=content_type
     )
+    key = ["voice_id", "language"]
     await session.execute(
         made.on_conflict_do_update(
-            index_elements=["voice_id", "language"],
+            index_elements=key,
             set_={
                 "object_key": made.excluded.object_key,
                 "content_type": made.excluded.content_type,
                 "made_at": func.now(),
             },
         )
+        if replaces
+        else made.on_conflict_do_nothing(index_elements=key)
     )
 
 
@@ -1263,9 +1273,12 @@ async def preview_object(
         or (offered_only and not row_of(entry).offered_to(tenant_id))
     ):
         raise ProblemError.not_found("Voice preview")
+    # An operator's own upload is what the voice sounds like in its own language, whatever was made
+    # for that language before or since.
+    uploaded = entry.preview_source == "upload" and language == row_of(entry).own_language
     sample = (
         await session.get(PlatformVoiceSample, (voice_id, language))
-        if language is not None
+        if language is not None and not uploaded
         else None
     )
     if sample is not None:
