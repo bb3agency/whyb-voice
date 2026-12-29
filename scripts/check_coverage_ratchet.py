@@ -363,6 +363,8 @@ AREAS: tuple[Area, ...] = (
             # cancels a stranger's call-back, or restores the entry GUC to the wrong
             # value and hands the next read somebody else's rows.
             "apps/api/callbacks/service.py",
+            # Reads the business's own words by the tenant GUC for what the agent says of a booking.
+            "apps/api/appointments/calls.py",
             # Finds the owner names in a data answer through the account's own membership rows,
             # by the GUC (`NAMES_SQL`, D-1317), because `users` itself has no tenant policy.
             "apps/api/analytics/data_sql.py",
