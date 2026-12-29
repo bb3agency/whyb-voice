@@ -44,4 +44,9 @@ describe("text on a phone (D-1328)", () => {
     );
     expect(short).toEqual([]);
   });
+
+  // The reach is measured from inside the button's 1px border: 34px and 5px each way.
+  it("lets the header's button be pressed over 44px", () => {
+    expect(readFileSync(path.join(WEB, "src/components/authn/marketingAccountNav.tsx"), "utf8")).toMatch(/h-\[min\(2\.25rem,44px\)\][^"]*before:-inset-y-\[5px\]/);
+  });
 });
