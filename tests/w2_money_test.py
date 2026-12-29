@@ -1,0 +1,83 @@
+"""Money that comes back, comes late or comes twice."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+from uuid import UUID
+
+import pytest
+from apps.api.billing import payments, reconciliation
+from apps.api.billing.first_payment import has_paid
+from apps.api.billing.razorpay_api import ProviderRefundRow
+from apps.api.billing.service import get_balance
+from apps.api.billing.topup_band import topup_min_inr
+from apps.api.db.session import tenant_session
+from tests.auto_recharge_flow_test import _notices
+from tests.payment_operations_test import FakeApi, _id, _provider_payment, _tenant
+
+pytestmark = [pytest.mark.rls]
+
+
+async def _paid_account(tenant_id: UUID) -> bool:
+    async with tenant_session(tenant_id) as session:
+        return await has_paid(session, tenant_id=tenant_id)
+
+
+async def _balance(tenant_id: UUID) -> Decimal:
+    async with tenant_session(tenant_id) as session:
+        return (await get_balance(session, tenant_id=tenant_id)).amount_inr
+
+
+@pytest.mark.parametrize(
+    ("payment_status", "refund_status", "share", "paid"),
+    [
+        ("refunded", "processed", "1", False),
+        ("refunded", "pending", "1", False),
+        ("captured", "processed", "0.5", False),
+        ("captured", "failed", "1", True),
+        ("captured", None, "0", True),
+    ],
+)
+async def test_a_payment_found_late_counts_only_what_of_it_we_still_hold(
+    monkeypatch: pytest.MonkeyPatch,
+    payment_status: str,
+    refund_status: str | None,
+    share: str,
+    paid: bool,
+) -> None:
+    """No report of the payment or of its refund reached us. The daily check credited all of it
+    before it read the refund, and that made the account a paid one, which is never undone."""
+    tenant_id, pid = await _tenant(), _id("pay")
+    amount = topup_min_inr()
+    payment = _provider_payment(
+        pid,
+        status=payment_status,
+        amount=payments.inr_to_paise(amount),
+        notes={payments.NOTES_TENANT_KEY: str(tenant_id)},
+    )
+    back = amount * Decimal(share)
+    refunds = (
+        []
+        if refund_status is None
+        else [
+            ProviderRefundRow(
+                refund_id=_id("rfnd"),
+                payment_id=pid,
+                amount_paise=payments.inr_to_paise(back),
+                currency="INR",
+                status=refund_status,
+                notes={},
+            )
+        ]
+    )
+    monkeypatch.setattr(
+        reconciliation, "razorpay_api", lambda: FakeApi(payments=[payment], refunds=refunds)
+    )
+
+    for _ in range(2):
+        report = await reconciliation.reconcile()
+        assert report.unexplained == []
+        assert await _paid_account(tenant_id) is paid
+        assert await _balance(tenant_id) == (amount if refund_status == "failed" else amount - back)
+    # "Payment received" is said of money we hold, not of money that has gone back.
+    assert await _notices(tenant_id, "payment_received") == int(share != "1" or paid)

@@ -1401,6 +1401,7 @@ async def _credit_late_capture(tenant_id: UUID, payment: ProviderPayment, *, ord
     )
 
     route = await route_for(order_id)
+    amount_inr = paise_to_inr(payment.amount_paise)
     await apply_captured(
         None,
         event="auto_recharge_reconcile",
@@ -1408,7 +1409,7 @@ async def _credit_late_capture(tenant_id: UUID, payment: ProviderPayment, *, ord
         payment=CapturedPayment(
             payment_id=payment.payment_id,
             tenant_id=tenant_id,
-            amount_inr=paise_to_inr(payment.amount_paise),
+            amount_inr=amount_inr,
             currency=SUPPORTED_CURRENCY,
             pack_id=None,
             order_id=order_id,
@@ -1416,6 +1417,7 @@ async def _credit_late_capture(tenant_id: UUID, payment: ProviderPayment, *, ord
             token_id=payment.token_id,
             paid_at=paid_at_of(payment.created_at),
             method=payment.method,
+            returned_inr=amount_inr if payment.status == "refunded" else Decimal("0"),
         ),
         route=route,
     )

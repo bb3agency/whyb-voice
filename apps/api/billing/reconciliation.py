@@ -33,6 +33,7 @@ session, found through `razorpay_object_routes` or the payment's notes.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -251,14 +252,16 @@ async def reconcile(*, now: datetime | None = None) -> ReconciliationReport:
     payments = await api.list_payments(since=since, until=until)
     report.payments_seen = len(payments)
     by_id = {p.payment_id: p for p in payments}
+    # Read before a payment is credited: one refunded meanwhile must not make the account a paid
+    # one, which nothing undoes.
+    refunds = await api.list_refunds(since=since, until=until)
+    report.refunds_seen = len(refunds)
     for payment in payments:
         try:
-            await _check_payment(payment, report, at=at)
+            await _check_payment(payment, report, at=at, refunds=refunds)
         except Exception as exc:
             _unread(report, "payment", payment.payment_id, exc)
 
-    refunds = await api.list_refunds(since=since, until=until)
-    report.refunds_seen = len(refunds)
     for refund in refunds:
         try:
             await _place_refund(refund, report, api=api, by_id=by_id)
@@ -451,8 +454,29 @@ async def settle_open_refunds(
     return report
 
 
+def _returned_inr(payment: ProviderPayment, refunds: Sequence[ProviderRefundRow]) -> Decimal:
+    """What of this payment went back or is on its way back. All of one that says `refunded`,
+    whether or not its refunds are in the listing."""
+    if payment.status == "refunded":
+        return paise_to_inr(payment.amount_paise)
+    return sum(
+        (
+            paise_to_inr(refund.amount_paise)
+            for refund in refunds
+            if refund.payment_id == payment.payment_id
+            and refund.currency == SUPPORTED_CURRENCY
+            and refund.status in ("processed", "pending")
+        ),
+        Decimal("0"),
+    )
+
+
 async def _check_payment(
-    payment: ProviderPayment, report: ReconciliationReport, *, at: datetime
+    payment: ProviderPayment,
+    report: ReconciliationReport,
+    *,
+    at: datetime,
+    refunds: Sequence[ProviderRefundRow] = (),
 ) -> None:
     if payment.currency != SUPPORTED_CURRENCY:
         return
@@ -490,6 +514,7 @@ async def _check_payment(
         token_id=payment.token_id,
         paid_at=paid_at_of(payment.created_at),
         method=payment.method,
+        returned_inr=_returned_inr(payment, refunds),
     )
     try:
         result = await apply_captured(
