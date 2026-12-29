@@ -7,7 +7,7 @@ import { Bot, Phone, Sprout, Target } from "lucide-react";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
 import { CallLine, CardBox, CardFoot } from "@/components/onboarding/callCard";
-import { useOwnNumberTick } from "@/components/ownNumberTick";
+import { PHONE_CODE_WAIT, useOwnNumberTick } from "@/components/ownNumberTick";
 import { PhoneCode } from "@/components/phoneCode";
 import { useTestCallsPaused } from "@/components/phoneService";
 import { PART, STAGE_ROWS } from "@/components/onboarding/stage";
@@ -218,7 +218,8 @@ function CallYou({
   // The agreements are one tick (W1.5); each is still accepted on its own at the press, one
   // ledger row per document and version. The pledge and "this number is mine" stay their own.
   const outstanding = [...(docs.length > 0 ? [AGREEMENTS_TICK] : []), ...(pledgeOutstanding ? ["pledge"] : [])];
-  const allTicked = own.mine && outstanding.every((key) => ticked.has(key));
+  const boxesTicked = own.ticked && outstanding.every((key) => ticked.has(key));
+  const allTicked = boxesTicked && own.mine;
   const busy = acceptAgreement.isPending || acceptPledge.isPending || place.isPending;
   const loading = readiness.isPending || pledge.isPending;
   const voice = href(`/c/${session.orgSlug}/agents/${agent.id}?section=voice`);
@@ -244,8 +245,10 @@ function CallYou({
             )
         : number.trim().length < 8
           ? "Enter your mobile number."
-          : !allTicked
+          : !boxesTicked
             ? "Tick each box above."
+          : !allTicked
+            ? PHONE_CODE_WAIT
             : null;
   const failure = acceptAgreement.error ?? acceptPledge.error ?? place.error;
   // The agreements or the pledge were republished while this screen was open: both are read

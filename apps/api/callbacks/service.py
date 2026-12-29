@@ -170,6 +170,12 @@ UNATTEMPTED_REASON: Final[str] = (
 )
 
 
+#: What the client is told of a call that was waiting when their account closed (D-1208).
+ACCOUNT_REOPENED_REASON: Final = (
+    "Your account was closed, so we did not make this call. Call them if they still want it."
+)
+
+
 #: A CAMPAIGN'S CALL-BACKS FOLLOW THE CAMPAIGN (D-914, founder 28 Oct 2026). A call-back
 #: belongs to the campaign of the call it was promised on (D-905, `_CAMPAIGN_OF`); one
 #: promised on a call outside any campaign is unaffected by all of this.
@@ -569,6 +575,37 @@ async def expire_stale(session: AsyncSession, *, now: datetime | None = None) ->
     missed = result.scalars().all()
     await on_call.restate(session, missed)
     return len(missed)
+
+
+async def end_for_reopened_account(session: AsyncSession) -> int:
+    """End every call still waiting when a closed account opens again (D-1208). Returns how many.
+
+    Ended as not made, so each is on the business's list with Call now beside it: the person was
+    promised it, and only the owner can say whether they still want it. One a paused campaign holds
+    stays held, because Resume is that owner's word; run this after the campaigns are paused. One
+    claimed as the account closed, whose dial rang nobody, would go back to waiting
+    (`settle_dialled`), so it ends here too.
+    """
+    ended = (
+        (
+            await session.execute(
+                text(
+                    "UPDATE scheduled_callbacks s SET status = 'missed', settled_at = now(), "
+                    "  last_refusal_rule = NULL, last_refusal_reason = :reason, "
+                    "  updated_at = now() "
+                    f"WHERE NOT {_HELD} AND (s.status = 'scheduled' OR (s.status = 'dialing' "
+                    "  AND (s.last_call_id IS NULL OR EXISTS (SELECT 1 FROM calls c "
+                    "    WHERE c.id = s.last_call_id AND c.status = 'failed' "
+                    "    AND c.not_placed_reason IS NOT NULL)))) RETURNING s.id"
+                ),
+                {"reason": ACCOUNT_REOPENED_REASON},
+            )
+        )
+        .scalars()
+        .all()
+    )
+    await on_call.restate(session, ended)
+    return len(ended)
 
 
 async def hold_for_paused_campaigns(session: AsyncSession) -> int:
@@ -1382,6 +1419,7 @@ async def get_callback(session: AsyncSession, callback_id: UUID) -> dict[str, An
 
 
 __all__ = [
+    "ACCOUNT_REOPENED_REASON",
     "AFTER_CALL_DEFAULT_PREFIX",
     "AFTER_CALL_PREFIX",
     "CAMPAIGN_ARCHIVED_REASON",
@@ -1419,6 +1457,7 @@ __all__ = [
     "defer",
     "defer_recalled",
     "defer_to_window",
+    "end_for_reopened_account",
     "expire_stale",
     "get_callback",
     "hold_for_paused_campaigns",

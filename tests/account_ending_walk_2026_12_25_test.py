@@ -385,3 +385,56 @@ async def test_reopening_switches_the_calls_about_bookings_off(mailbox: Mailbox)
     await _read_mail(other, mailbox)
     await _reopen(token, other)
     assert not any("bookings" in m["body"] for m in await _read_mail(other, mailbox))
+
+
+async def test_reopening_rings_nobody_promised_a_call_back_before_the_closing(
+    mailbox: Mailbox,
+) -> None:
+    """FAILS IF: a call back booked before the account closed still rings after it reopens, or its
+    owner is not told that somebody waits for a call they now make themselves."""
+    from datetime import timedelta
+
+    from apps.api.callbacks import service as callbacks
+    from tests.callback_on_call_test import AT, _booked_call, _says
+
+    token = await _admin()
+    tenant_id, _, call_id, ahead = await _booked_call("cb_reopen")
+    await _colleague(tenant_id, role="owner")
+    now = datetime.now(UTC)
+    async with tenant_session(tenant_id) as session:
+        agent_id = await session.scalar(
+            text("SELECT agent_id FROM calls WHERE id = :c"), {"c": call_id}
+        )
+        for key, at in (("lead-ingest:one", now), ("client-schedule:two", now + timedelta(days=9))):
+            assert await callbacks.book(
+                session,
+                callback_id=uuid.uuid4(),
+                tenant_id=tenant_id,
+                agent_id=UUID(str(agent_id)),
+                source_call_id=None,
+                source_execution_id=key,
+                lead_id=None,
+                phone_e164="+919800000002",
+                requested_at=at,
+                booked_at=now,
+                note=None,
+                language=None,
+            )
+    await _close(token, tenant_id)
+    await _read_mail(tenant_id, mailbox)
+    await _reopen(token, tenant_id)
+
+    async with tenant_session(tenant_id) as session:
+        assert await callbacks.claim_due(session, now=AT + timedelta(days=1), limit=9) == []
+        rows = await callbacks.list_callbacks(session, limit=9)
+    assert {row["status"] for row in rows} == {"missed"}
+    assert {row["last_refusal_reason"] for row in rows} == {callbacks.ACCOUNT_REOPENED_REASON}
+    # The call that promised one says that the business owes it, and not that its day has gone by.
+    assert ahead in {row["id"] for row in rows}
+    assert await _says(tenant_id, call_id) == (
+        "needs_you",
+        "Call them back (due Fri 5 Dec, 1:33 pm).",
+        "business",
+    )
+    told = await _read_mail(tenant_id, mailbox)
+    assert told and all("3 calls that were waiting were not made" in m["body"] for m in told)

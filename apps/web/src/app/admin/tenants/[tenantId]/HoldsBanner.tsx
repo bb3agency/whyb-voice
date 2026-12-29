@@ -3,6 +3,7 @@
 import { ChecklistRows, type ChecklistRow } from "@/components/console/checklist";
 import { Panel } from "@/components/console/panel";
 import { holdRule } from "@/lib/api/holds";
+import { useTenantHealth } from "@/lib/api/admin";
 import { plainWords } from "@/lib/plainWords";
 
 /**
@@ -14,10 +15,15 @@ import { plainWords } from "@/lib/plainWords";
  * below all read as "nearly ready", and a refused account should not have to be inferred
  * from a screen full of green.
  *
+ * The heading says what is held and not whose turn it is: some holds wait for the client's
+ * papers and some for our check, and each row says which. A free trial has no number of its own,
+ * so nothing is said of its incoming calls.
+ *
  * Renders nothing when nothing holds them. A rule this build cannot name is still shown,
  * as itself, routed to the account: an unrecognised hold is still a hold.
  */
 export function HoldsBanner({ tenantId, holds }: { tenantId: string; holds: string[] }) {
+  const onTrial = useTenantHealth(tenantId).data?.on_trial;
   if (holds.length === 0) return null;
   const rows: ChecklistRow[] = holds.map((rule) => {
     const copy = holdRule(rule);
@@ -48,10 +54,10 @@ export function HoldsBanner({ tenantId, holds }: { tenantId: string; holds: stri
   return (
     <Panel>
     <ChecklistRows
-      heading={holds.length === 1 ? "Waiting on us" : `Waiting on us: ${holds.length} holds`}
+      heading="Outgoing calls are held"
       headingLevel={3}
       tone="warn"
-      summary="Incoming calls are still answered."
+      summary={onTrial === false ? "Incoming calls are still answered." : undefined}
       rows={rows}
     />
     </Panel>

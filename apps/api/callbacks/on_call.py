@@ -59,7 +59,11 @@ _BROKEN: Final = (
 )
 _OF_THIS_CALL: Final = "(s.source_call_id = c.id OR s.source_execution_id = c.engine_call_id)"
 _WHEN: Final = "to_char({at} AT TIME ZONE 'Asia/Kolkata', 'Dy FMDD Mon, FMHH12:MI am')"
-_NOT_MADE: Final = f"'Call them back (we missed ' || {_WHEN.format(at='b.broken_at')} || ')'"
+#: One ended before its time came, because the account had closed, was never missed.
+_NOT_MADE: Final = (
+    "'Call them back (' || CASE WHEN b.ahead THEN 'due ' ELSE 'we missed ' END || "
+    f"{_WHEN.format(at='b.broken_at')} || ')'"
+)
 
 #: `to_char` writes the time as `reading_truth.slot_words` does: "Fri 4 Dec, 1:33 pm".
 _RESTATE: Final = (
@@ -69,12 +73,14 @@ _RESTATE: Final = (
     "      AND s.status IN ('scheduled', 'dialing', 'completed')) AS at, "
     f"    (SELECT max(s.requested_at) FROM scheduled_callbacks s WHERE {_OF_THIS_CALL} "
     f"      AND {_BROKEN}) AS broken_at, "
+    f"    EXISTS (SELECT 1 FROM scheduled_callbacks s WHERE {_OF_THIS_CALL} "
+    "      AND s.status = 'missed' AND s.requested_at > now()) AS ahead, "
     "    COALESCE(c.next_step ~ :pattern, false) AS says_booked, "
     "    EXISTS (SELECT 1 FROM handoff_attempts h WHERE h.source_call_id = c.id "
     "      AND h.outcome = 'connected') AS handed_over "
     "  FROM calls c WHERE c.id = ANY(:ids)"
     "), now_booked AS ("
-    "  SELECT id, at, says_booked, handed_over, "
+    "  SELECT id, at, ahead, says_booked, handed_over, "
     "    CASE WHEN at IS NULL AND NOT handed_over THEN broken_at END AS broken_at FROM facts"
     ") "
     "UPDATE calls c SET "

@@ -451,6 +451,23 @@ describe("the client's new number", () => {
     expect((await screen.findByRole("link", { name: "Choose who answers" })).getAttribute("href")).toBe("/c/acme/inbound");
   });
 
+  it("asks to switch the agent on where the number's line is live and its agent is not", async () => {
+    const e164 = "+918662215445";
+    await renderClientPage(
+      <PhoneNumberPage />,
+      phone(newNumber("line", { e164 }), {
+        "/v1/campaigns/numbers": [
+          { id: "num-1", e164, series: "standard", dlt_status: "pending", supplied_by_us: true, answerable: false, inbound_line_id: "line-1" },
+        ],
+        "/v1/inbound-lines": { lines: [{ id: "line-1", name: "Calls to your number", agent_id: "a1", live: true, numbers: [{ id: "num-1", e164 }] }] },
+        "/v1/agents": [{ id: "a1", name: "Anjali", status: "paused", direction: "inbound" }],
+      }),
+    );
+    expect(await screen.findByText("Anjali is not switched on, so callers hear nothing.")).toBeTruthy();
+    expect(screen.queryByText("Nobody answers it until its line is live.")).toBeNull();
+    expect(screen.getByRole("link", { name: "Switch it on" }).getAttribute("href")).toMatch(/^\/c\/acme\/go-live/);
+  });
+
   it("moves an existing number first, and only then takes the client's word", async () => {
     const line = WITH_LINE.lines[0]!;
     const fresh = { id: "new-1", e164: "+918047110001", answering: true };

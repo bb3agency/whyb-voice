@@ -157,6 +157,7 @@ def _reopened(
     cancelled_starts: int,
     paused_follow_ups: int,
     booking_calls_off: bool,
+    calls_not_made: int,
 ) -> Email:
     """The email that says the account is open again, what the closing ended for good and what
     waits for the owner (`tenancy/reopened`). Without it an owner looks for a number that is
@@ -210,6 +211,16 @@ def _reopened(
                 "Reminder calls",
                 "Calls about bookings are switched off. Check the bookings you have, then switch "
                 "the calls on again on that page.",
+            )
+        )
+    if calls_not_made:
+        several = calls_not_made > 1
+        changed.append(
+            (
+                "Call-backs",
+                (f"{calls_not_made} calls that were" if several else "One call that was")
+                + (" waiting were" if several else " waiting was")
+                + " not made. Call the people who still want one from the Call-backs page.",
             )
         )
     if numbers_lost:
@@ -320,6 +331,7 @@ def _compose(
     cancelled_starts: int = 0,
     paused_follow_ups: int = 0,
     booking_calls_off: bool = False,
+    calls_not_made: int = 0,
     out_of_credit: bool = False,
     also_stopped: str | None = None,
     switch_off: str | None = None,
@@ -350,6 +362,7 @@ def _compose(
             cancelled_starts=cancelled_starts,
             paused_follow_ups=paused_follow_ups,
             booking_calls_off=booking_calls_off,
+            calls_not_made=calls_not_made,
         )
     if event == NOTICE_SUSPENDED:
         return _suspension(business=business, slug=slug, reason=reason, out_of_credit=out_of_credit)
@@ -590,6 +603,7 @@ async def notify_account_closed(ctx: dict[str, Any], payload: dict[str, Any]) ->
             cancelled_starts=int(payload.get("cancelled_starts") or 0),
             paused_follow_ups=int(payload.get("paused_follow_ups") or 0),
             booking_calls_off=bool(payload.get("booking_calls_off")),
+            calls_not_made=int(payload.get("calls_not_made") or 0),
             out_of_credit=event == NOTICE_SUSPENDED
             and await credits_exhausted(session, tenant_id=tenant_id),
             also_stopped=await _also_stopped(session, tenant_id=tenant_id)
@@ -812,6 +826,7 @@ async def enqueue_closure_notice(
     cancelled_starts: int = 0,
     paused_follow_ups: int = 0,
     booking_calls_off: bool = False,
+    calls_not_made: int = 0,
 ) -> None:
     """Promise the client's notice, in the caller's transaction.
 
@@ -851,6 +866,7 @@ async def enqueue_closure_notice(
             "cancelled_starts": cancelled_starts,
             "paused_follow_ups": paused_follow_ups,
             "booking_calls_off": booking_calls_off,
+            "calls_not_made": calls_not_made,
         },
     )
 

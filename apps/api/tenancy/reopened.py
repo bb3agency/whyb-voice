@@ -13,7 +13,9 @@ transaction that reopens it (`closure.restore_account`):
   wrong for it: Resume starts a campaign that was already checked, and this one never was;
 * a live Follow-up comes back paused, its booked calls called off as any pause does;
 * the calls about bookings are switched off, where the account keeps any. Its calendar was not read
-  while it was closed, so a booking cancelled there would still be rung.
+  while it was closed, so a booking cancelled there would still be rung;
+* every other call that was waiting (a call back, a new person's first call, one a person set for a
+  time) is ended as not made, for the owner to make or leave.
 
 `auto_pause_reason` and `follow_ups.pause_reason` say why, and the ordinary Resume clears them.
 Incoming calls are answered at once: those people are calling the business.
@@ -43,6 +45,8 @@ class Quieted:
     follow_ups: int = 0
     #: The calls about bookings were on, and are off now.
     booking_calls: bool = False
+    #: Calls that were waiting for their time, ended as not made.
+    waiting_calls: int = 0
 
 
 async def _quiet_bookings(session: AsyncSession, *, tenant_id: UUID) -> bool:
@@ -69,6 +73,7 @@ async def _quiet_bookings(session: AsyncSession, *, tenant_id: UUID) -> bool:
 
 async def keep_quiet(session: AsyncSession, *, tenant_id: UUID) -> Quieted:
     """On the tenant's own session, in the reopening's transaction. Does not commit."""
+    from apps.api.callbacks.service import end_for_reopened_account
     from apps.api.campaigns.scheduling import unschedule_campaign
     from apps.api.follow_ups.service import pause
     from apps.api.integrations.events import emit_campaign_status_changed
@@ -114,12 +119,16 @@ async def keep_quiet(session: AsyncSession, *, tenant_id: UUID) -> Quieted:
     for follow_up_id in live:
         await pause(session, follow_up_id, reason=REASON)
     booking_calls = await _quiet_bookings(session, tenant_id=tenant_id)
+    # Last: a Follow-up's and a booking's calls were called off by their own doors above, and a
+    # campaign's are held by its pause.
+    waiting_calls = await end_for_reopened_account(session)
 
     changes = [
         *(("campaign.paused", "campaign", row[0]) for row in rows),
         *(("campaign.schedule_cancelled", "campaign", each) for each in waiting),
         *(("follow_up.paused", "follow_up", each) for each in live),
         *([("appointment.settings_changed", "organization", tenant_id)] if booking_calls else ()),
+        *([("callbacks.called_off", "organization", tenant_id)] if waiting_calls else ()),
     ]
     for action, object_type, object_id in changes:
         await write_audit(
@@ -136,6 +145,7 @@ async def keep_quiet(session: AsyncSession, *, tenant_id: UUID) -> Quieted:
         starts=len(waiting),
         follow_ups=len(live),
         booking_calls=booking_calls,
+        waiting_calls=waiting_calls,
     )
 
 

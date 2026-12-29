@@ -4,6 +4,7 @@ of ours removed, others reported, and a closed client's papers withdrawn once it
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import uuid
@@ -578,6 +579,40 @@ async def test_a_closed_clients_papers_go_once_its_last_number_is_released(
     # Withdrawn once: the next pass finds nothing to do.
     assert await papers_withdrawal.withdraw_closed_account_papers(tenant) == "nothing"
     assert len(plivo.deleted()) == 1
+
+
+async def test_papers_are_withdrawn_beside_an_erasure_without_a_deadlock(
+    plivo: PlivoAccount,
+) -> None:
+    """FAILS IF: an account closed with no wait has its erasure ended by Postgres, because its
+    papers are withdrawn at the same moment with the same two rows locked the other way round."""
+    tenant, _agent = await _client()
+    ref = str(uuid.uuid4())
+    plivo.papers.add(ref)
+    await _papers(tenant, ref)
+    await _close(tenant)
+
+    # The erasure's order (`retention.execute_tenant_erasure`): the account, then its papers.
+    async with tenant_session(tenant) as erasing:
+        await erasing.execute(
+            text("SELECT 1 FROM organizations WHERE id = :t FOR NO KEY UPDATE"), {"t": tenant}
+        )
+        withdrawal = asyncio.create_task(papers_withdrawal.withdraw_closed_account_papers(tenant))
+        for _ in range(100):
+            waits = await erasing.scalar(
+                text(
+                    "SELECT count(*) FROM pg_locks WHERE NOT granted "
+                    "AND pg_backend_pid() = ANY(pg_blocking_pids(pid))"
+                )
+            )
+            if waits:
+                break
+            await asyncio.sleep(0.05)
+        assert waits, "the withdrawal never waited for the erasure"
+        await erasing.execute(
+            text("DELETE FROM number_applications WHERE tenant_id = :t"), {"t": tenant}
+        )
+    assert await withdrawal == "nothing"
 
 
 async def test_an_account_opened_again_after_its_papers_were_withdrawn_has_them_filed_again(

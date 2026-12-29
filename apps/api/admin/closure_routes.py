@@ -335,6 +335,7 @@ async def restore(tenant_id: UUID, request: Request, principal: Closer) -> Closu
                 cancelled_starts=restored.quieted.starts,
                 paused_follow_ups=restored.quieted.follow_ups,
                 booking_calls_off=restored.quieted.booking_calls,
+                calls_not_made=restored.quieted.waiting_calls,
             )
             numbers = await restore_account_numbers(scoped)
             # Nothing is published for a closed account, so its agents may hold older settings,
@@ -368,6 +369,7 @@ async def restore(tenant_id: UUID, request: Request, principal: Closer) -> Closu
                     "campaign_starts_cancelled": restored.quieted.starts,
                     "follow_ups_paused": restored.quieted.follow_ups,
                     "booking_calls_off": restored.quieted.booking_calls,
+                    "calls_not_made": restored.quieted.waiting_calls,
                     "numbers_reattached": numbers.moved,
                     "numbers_not_reattached": numbers.failed + numbers.unsupported,
                 },

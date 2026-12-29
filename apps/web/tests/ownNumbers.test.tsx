@@ -543,6 +543,21 @@ describe("buying a number", () => {
     expect(screen.getByRole("button", { name: "Put it live" })).toBeTruthy();
   });
 
+  it.each([
+    ["paused", "Anjali is not switched on, so callers hear nothing.", "Calls to your number answers it."],
+    ["live", "Calls to your number answers it.", "Anjali is not switched on, so callers hear nothing."],
+  ])("says who answers the new number on a live line whose agent is %s", async (status, says, never) => {
+    await buyAnswering(
+      { attachment: "unchanged", replayed: false, first_period: "charged", inbound_line_id: "l1" },
+      {
+        "/v1/inbound-lines/l1": { id: "l1", name: "Calls to your number", agent_id: "a1", live: true, numbers: [] },
+        "/v1/agents": [{ id: "a1", name: "Anjali", status, direction: "inbound" }],
+      },
+    );
+    expect(await screen.findByText(says)).toBeTruthy();
+    expect(screen.queryByText(never)).toBeNull();
+  });
+
   it("says an earlier request already bought it, and claims no charge, on a replay", async () => {
     await buyAnswering({ attachment: "unchanged", replayed: true, first_period: "replayed" });
     expect(screen.getByText("Your earlier try already bought this number.")).toBeTruthy();
