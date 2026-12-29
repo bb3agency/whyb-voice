@@ -32,8 +32,8 @@ import { createContext, useContext, useEffect, useId, useRef } from "react";
  *  - **It does not fire for an in-app route change.** Next's App Router navigates on the
  *    client and the document is never unloaded. `LeaveGuard` (`components/leaveGuard.tsx`),
  *    mounted once in each console's frame, holds a press on a link while any form here is
- *    dirty and asks; the screen assistant asks for its own moves (`lib/copilot/unsaved.ts`).
- *    The browser's Back button is not held: the App Router offers no way to refuse it.
+ *    dirty and asks, and does the same for the browser's Back; the screen assistant asks for its own
+ *    moves (`lib/copilot/unsaved.ts`).
  *
  * ## Why a hook rather than a component
  *
