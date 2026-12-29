@@ -15,8 +15,11 @@ import ReceptionistPage from "@/app/(public)/jobs/receptionist/page";
 import RemindersPage from "@/app/(public)/jobs/reminders/page";
 import TeluguPage from "@/app/(public)/telugu/page";
 import TrustPage from "@/app/(public)/trust/page";
+import IndustriesPage from "@/app/industries/page";
+import Home from "@/app/page";
 import PartnersPage from "@/app/partners/page";
 import sitemap from "@/app/sitemap";
+import SolutionsPage from "@/app/solutions/page";
 import { API_GROUPS, WEBHOOK_EVENTS } from "@/lib/developers/operations";
 import { BUSINESS_TYPE_COPY } from "@/lib/marketing/businessTypes";
 import { COMPARE_COPY } from "@/lib/marketing/compare";
@@ -67,6 +70,21 @@ describe("the lane C5 public pages", () => {
     expect(container.querySelector("header")).not.toBeNull();
     expect(container.querySelector("footer")).not.toBeNull();
     expect(mainText(container).length).toBeGreaterThan(900);
+  });
+
+  // Visitors came for what the product does for them (D-1322). The trust page keeps the subject.
+  it.each([
+    ...PAGES.filter(({ name }) => name !== "/trust"),
+    { name: "/", element: () => Home() },
+    { name: "/solutions", element: () => SolutionsPage() },
+    { name: "/industries", element: () => IndustriesPage() },
+  ])("$name has nobody say they are an AI or that the call is recorded", async ({ element }) => {
+    stubApi({ ...RATE_CARD_ROUTES, ...TERMS_UNSET });
+    const { container } = render(await element());
+    const drawn = [...container.querySelectorAll("[aria-label]")].map((part) => part.getAttribute("aria-label")).join(" ");
+    expect(`${mainText(container)} ${drawn}`).not.toMatch(
+      /\b(is|am|are you) an AI\b(?! (agent|receptionist))|call is (being )?recorded|says so when asked/i,
+    );
   });
 
   it.each(PAGES)("$name names no competitor, no workspace and no proof we do not have", async ({ element }) => {

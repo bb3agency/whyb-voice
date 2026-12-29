@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { HOME_RULES } from "@/lib/marketing/compliance";
+import { SHOWN_RULES } from "@/lib/marketing/compliance";
 import { INLINE_LINK, LONE_LINK } from "@/components/marketing/classes";
 
 import { Section } from "./frame";
@@ -16,7 +16,7 @@ export function Rules() {
         </Link>
       </div>
       <ul className="mt-5 grid gap-x-6 gap-y-3 min-[34rem]:grid-cols-2 lg:grid-cols-3">
-        {HOME_RULES.map(({ icon: Icon, title }) => (
+        {SHOWN_RULES.map(({ icon: Icon, title }) => (
           <li key={title} className="flex items-start gap-2.5 text-base leading-6 text-balance text-ink-muted">
             <Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-brand-strong" strokeWidth={1.75} />
             {title}
