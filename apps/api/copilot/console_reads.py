@@ -702,9 +702,9 @@ async def _billing_overview(
     else:
         lines.append("This account is invoiced; it has no prepaid credit balance.")
     lines.append(
-        "Outbound calling is STOPPED for lack of credit."
+        "Incoming and outgoing calls are STOPPED for lack of credit, until credit is added."
         if wallet.outbound_stopped
-        else "Outbound calling is not stopped by credit."
+        else "Calls are not stopped for lack of credit."
     )
     if context.role is not None and role_has(context.role, "billing:read"):
         from apps.api.billing.history import statement_page

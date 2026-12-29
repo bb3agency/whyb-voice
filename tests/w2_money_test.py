@@ -11,8 +11,11 @@ from apps.api.billing.first_payment import has_paid
 from apps.api.billing.razorpay_api import ProviderRefundRow
 from apps.api.billing.service import get_balance, record_entry
 from apps.api.billing.topup_band import topup_min_inr
+from apps.api.copilot import console_reads
+from apps.api.copilot.tools import ToolContext
 from apps.api.db.session import tenant_session
 from apps.workers import wallet_alerts
+from tests.after_the_first_payment_test import _paid, _spent
 from tests.auto_recharge_flow_test import _notices
 from tests.payment_operations_test import FakeApi, _id, _provider_payment, _tenant
 
@@ -116,3 +119,16 @@ async def test_nobody_is_told_their_calls_stopped_after_they_added_credit(
         {"job_try": 2}, {"tenant_id": str(tenant_id), "level": level, "balance_inr": str(held)}
     )
     assert (outcome == "sent", len(sent)) == (said, int(said)), outcome
+
+
+async def test_pip_says_that_incoming_calls_stop_too_when_the_credit_is_gone() -> None:
+    """It answered "Outbound calling is STOPPED for lack of credit", so an owner who asked was
+    left thinking that callers are still answered."""
+    tenant_id = await _tenant()
+    context = ToolContext(tenant_id=tenant_id, role="owner")
+    await _paid(tenant_id, "5000")
+    for used, stopped in (("4000", False), ("1000", True)):
+        await _spent(tenant_id, used)
+        async with tenant_session(tenant_id) as session:
+            told = await console_reads._billing_overview(session, context, {})
+        assert ("Incoming and outgoing calls are STOPPED" in told) is stopped, told
