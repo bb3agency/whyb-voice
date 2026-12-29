@@ -1760,7 +1760,11 @@ async def upload_source(
     being refused as a duplicate, because the campaign only needs to pick it."""
     await workspace.read_workspace(session, campaign_id)
     # Read whole before the campaign is locked: a slow upload would hold the lock.
-    data = await read_bounded_upload(file, kb_uploads.MAX_UPLOAD_BYTES)
+    data = await read_bounded_upload(
+        file,
+        kb_uploads.MAX_UPLOAD_BYTES,
+        remediation="Split it into smaller files, or paste the part that matters.",
+    )
     await file_into_knowledge(
         session,
         principal,
@@ -2039,7 +2043,12 @@ async def contacts_from_excel(
         )
     _sheets_being_read.add(principal.tenant_id)
     try:
-        return await _sheet_read(await read_bounded_upload(file, CONTACT_SHEET_MAX_BYTES))
+        data = await read_bounded_upload(
+            file,
+            CONTACT_SHEET_MAX_BYTES,
+            remediation="Split the list and add each part, or copy the rows and paste them.",
+        )
+        return await _sheet_read(data)
     finally:
         _sheets_being_read.discard(principal.tenant_id)
 

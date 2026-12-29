@@ -491,7 +491,11 @@ async def upload_source(
 ) -> InboundLineOut:
     await lines.read_line(session, line_id)
     # Read whole before the line is locked: a slow upload would hold the lock.
-    data = await read_bounded_upload(file, kb_uploads.MAX_UPLOAD_BYTES)
+    data = await read_bounded_upload(
+        file,
+        kb_uploads.MAX_UPLOAD_BYTES,
+        remediation="Split it into smaller files, or paste the part that matters.",
+    )
     await file_into_knowledge(
         session,
         principal,

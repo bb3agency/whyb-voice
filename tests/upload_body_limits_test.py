@@ -6,7 +6,9 @@ scan or voice note before the route that promises to take it was reached.
 
 from __future__ import annotations
 
+import ast
 import uuid
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -131,3 +133,20 @@ async def test_a_body_over_the_routes_wall_is_still_refused() -> None:
             headers={"Authorization": f"Bearer {token}", "X-Org-Slug": slug},
         )
     assert response.status_code == 413, response.text
+
+
+def test_only_an_upload_that_is_a_voice_note_is_told_to_record_a_shorter_one() -> None:
+    """`read_bounded_upload`'s own words suit the teach box and the spoken brief. Any other upload
+    says what to do about ITS file."""
+    voice_notes = {"teach/routes.py", "first_run/routes.py"}
+    api = Path(__file__).resolve().parents[1] / "apps" / "api"
+    silent = [
+        f"{path.relative_to(api)}:{call.lineno}"
+        for path in sorted(api.rglob("*.py"))
+        if str(path.relative_to(api)) not in voice_notes and not path.name.endswith("_test.py")
+        for call in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(call, ast.Call)
+        and getattr(call.func, "id", None) == "read_bounded_upload"
+        and not any(word.arg == "remediation" for word in call.keywords)
+    ]
+    assert silent == []

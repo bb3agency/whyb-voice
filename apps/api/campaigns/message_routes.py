@@ -238,7 +238,11 @@ async def upload_message(
     assert principal.tenant_id is not None
     # Asked first, so nothing of a campaign that is not theirs is read or stored.
     await played_message.read_view(session, tenant_id=principal.tenant_id, campaign_id=campaign_id)
-    sound = await read_bounded_upload(file, played_message.most_upload_bytes())
+    sound = await read_bounded_upload(
+        file,
+        played_message.most_upload_bytes(),
+        remediation="Record a shorter message, or type the words for one of our voices to say.",
+    )
     played_message.refuse_unplayable(sound)
     message_id = uuid7()
     await store_campaign_message(
