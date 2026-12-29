@@ -218,6 +218,16 @@ BODIES: dict[str, dict[str, Any] | None] = {
         "accept_below_cost": True,
     },
     "POST /v1/admin/tenants/{tenant_id}/client-price/end": {"reason": "census"},
+    # D-1326. Two prices the route can read, so nothing is refused before the tenant is looked at.
+    "GET /v1/admin/tenants/{tenant_id}/commitment": None,
+    "GET /v1/admin/tenants/{tenant_id}/commitment/check": None,
+    "POST /v1/admin/tenants/{tenant_id}/commitment/offer": {
+        "monthly_inr": "100000",
+        "clear_inr_per_min": "4.00",
+        "studio_inr_per_min": "5.00",
+    },
+    "POST /v1/admin/tenants/{tenant_id}/commitment/withdraw": None,
+    "POST /v1/admin/tenants/{tenant_id}/commitment/end": {"reason": "census"},
     # D-535. Grant, trial start and trial end all demand an operator's own words, so an
     # empty body would 422 and this census would stop measuring the 404 it is about. The
     # amount is inside `MIN_GRANT_INR..MAX_GRANT_INR` for the same reason the adjustment's
@@ -370,6 +380,10 @@ def _confirmation_for(key: str, ids: dict[str, str]) -> str | None:
             f"set_client_price:{subject}:4.00:5.00"
         ),
         "POST /v1/admin/tenants/{tenant_id}/client-price/end": f"end_client_price:{subject}",
+        "POST /v1/admin/tenants/{tenant_id}/commitment/offer": (
+            f"offer_commitment:{subject}:100000.00:4.00:5.00"
+        ),
+        "POST /v1/admin/tenants/{tenant_id}/commitment/end": f"end_commitment:{subject}",
         "POST /v1/admin/tenants/{tenant_id}/credits/restatements": (
             "restate_topup:UTR-CENSUS-1:900.00"
         ),

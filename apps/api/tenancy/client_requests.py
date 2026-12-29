@@ -5,7 +5,8 @@ Every "Ask us" in the client console that a yes can answer is one of these. It i
 for them carries numbers and is closed by the raise itself, and the console shows both the same way.
 
     open ──(an operator says yes)──▶ done
-         └─(an operator says no, with a reason the client reads)──▶ declined
+         ├─(an operator says no, with a reason the client reads)──▶ declined
+         └─(the client takes it back)──▶ withdrawn
 
 What a yes does is the kind's (`client_request_kinds.KINDS`): it opens something the feature reads
 from here (`is_open`), makes a change in the transaction that answers the request, or records that
@@ -52,7 +53,7 @@ ASK_AGAIN_AFTER: Final = timedelta(days=1)
 #: Requests one client may have waiting at once.
 MAX_OPEN: Final = 20
 
-RequestStatus = Literal["open", "done", "declined"]
+RequestStatus = Literal["open", "done", "declined", "withdrawn"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,7 +113,7 @@ async def current(session: AsyncSession, *, tenant_id: UUID) -> list[ClientAsk]:
     rows = await session.execute(
         text(
             f"SELECT DISTINCT ON (kind, subject) {_COLUMNS} FROM client_requests "
-            "WHERE tenant_id = :tid AND (status = 'open' "
+            "WHERE tenant_id = :tid AND status <> 'withdrawn' AND (status = 'open' "
             "OR resolved_at > now() - make_interval(days => :days) "
             "OR (status = 'done' AND kind = ANY(:opens))) "
             "ORDER BY kind, subject, (status = 'open') DESC, created_at DESC LIMIT 200"
@@ -126,7 +127,7 @@ async def answered_recently(session: AsyncSession, *, limit: int) -> list[Client
     """The answers the client's bell carries, newest first. Tenant session."""
     rows = await session.execute(
         text(
-            f"SELECT {_COLUMNS} FROM client_requests WHERE status <> 'open' "
+            f"SELECT {_COLUMNS} FROM client_requests WHERE status IN ('done', 'declined') "
             "AND resolved_at > now() - make_interval(days => :days) "
             "ORDER BY resolved_at DESC LIMIT :lim"
         ),
@@ -163,6 +164,39 @@ async def _open_for(
         )
     ).first()
     return _ask(row) if row is not None else None
+
+
+async def waiting_since(
+    session: AsyncSession, *, tenant_id: UUID, kind: RequestKind
+) -> ClientAsk | None:
+    """The open request of a kind that is about the whole account, where the screen that does the
+    work shows it."""
+    return await _open_for(session, tenant_id=tenant_id, kind=kind, subject="")
+
+
+async def settle_with_offer(session: AsyncSession, *, tenant_id: UUID, admin_id: UUID) -> None:
+    """An offer of a lower price answers the request for one (D-1326). Sent without being asked, it
+    leaves an answered request of its own, which is what puts "Your offer is ready" on the client's
+    bell."""
+    waiting = await _open_for(session, tenant_id=tenant_id, kind="commitment", subject="")
+    if waiting is not None:
+        await _close(
+            session,
+            tenant_id=tenant_id,
+            request_id=waiting.id,
+            admin_id=admin_id,
+            status="done",
+            answer=None,
+        )
+        return
+    await session.execute(
+        text(
+            "INSERT INTO client_requests (id, tenant_id, kind, subject, status, resolved_at, "
+            "resolved_by, created_at, updated_at) VALUES (:id, :tid, 'commitment', '', 'done', "
+            "now(), :admin, now(), now())"
+        ),
+        {"id": uuid7(), "tid": tenant_id, "admin": admin_id},
+    )
 
 
 def _note(kind: RequestKind, value: str | None) -> str | None:
@@ -296,7 +330,7 @@ async def _close(
     tenant_id: UUID,
     request_id: UUID,
     admin_id: UUID | None,
-    status: Literal["done", "declined"],
+    status: Literal["done", "declined", "withdrawn"],
     answer: str | None,
 ) -> ClientAsk:
     """A conditional UPDATE: of two operators answering at once, one closes it."""
@@ -368,6 +402,18 @@ async def approve(
     return closed
 
 
+async def take_back(session: AsyncSession, *, tenant_id: UUID, request_id: UUID) -> ClientAsk:
+    """The client no longer wants it: it leaves our list, and may be asked again at once."""
+    return await _close(
+        session,
+        tenant_id=tenant_id,
+        request_id=request_id,
+        admin_id=None,
+        status="withdrawn",
+        answer=None,
+    )
+
+
 async def decline(
     session: AsyncSession,
     *,
@@ -400,4 +446,7 @@ __all__ = [
     "decline",
     "is_open",
     "read_open",
+    "settle_with_offer",
+    "take_back",
+    "waiting_since",
 ]

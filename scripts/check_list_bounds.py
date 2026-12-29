@@ -1208,6 +1208,26 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     **{
         route: BoundedByConstruction(
             by=(
+                "voices are one row per voice tier (`rates.VOICE_TIERS`); `steps` is "
+                "`commitments.HISTORY_LIMIT` (40) passed as the SQL LIMIT; `suggestions` are the "
+                "parts of one console setting of at most 600 characters; `words` are the three "
+                "sentences of `commitments.offer_words`."
+            )
+        )
+        for route in (
+            "GET /v1/admin/tenants/{tenant_id}/commitment",
+            "GET /v1/admin/tenants/{tenant_id}/commitment/check",
+            "POST /v1/admin/tenants/{tenant_id}/commitment/offer",
+            "POST /v1/admin/tenants/{tenant_id}/commitment/withdraw",
+            "POST /v1/admin/tenants/{tenant_id}/commitment/end",
+            "GET /v1/billing/commitment",
+            "POST /v1/billing/commitment/{commitment_id}/accept",
+            "POST /v1/billing/commitment/{commitment_id}/decline",
+        )
+    },
+    **{
+        route: BoundedByConstruction(
+            by=(
                 "`entries` is one row per key of `whyb_shared/call_words.json`, a file "
                 "shipped with the code; one entry holds at most "
                 "`call_words_routes.MAX_LIST_ITEMS` (500) words, refused beyond it on save; "

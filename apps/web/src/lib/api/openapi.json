@@ -1432,6 +1432,102 @@
         "title": "AdminBusinessProfileOut",
         "type": "object"
       },
+      "AdminCommitmentOut": {
+        "additionalProperties": false,
+        "properties": {
+          "asked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked At"
+          },
+          "asked_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked Note"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CommitmentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "not_available": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Available"
+          },
+          "offer_days": {
+            "title": "Offer Days",
+            "type": "integer"
+          },
+          "pays": {
+            "items": {
+              "$ref": "#/components/schemas/CommittedVoiceOut"
+            },
+            "title": "Pays",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "none",
+              "offered",
+              "active"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/CommitmentStepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestedPriceOut"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "state",
+          "current",
+          "asked_at",
+          "asked_note",
+          "pays",
+          "suggestions",
+          "offer_days",
+          "steps",
+          "not_available"
+        ],
+        "title": "AdminCommitmentOut",
+        "type": "object"
+      },
       "AdminComplaintDetailOut": {
         "additionalProperties": false,
         "properties": {
@@ -7516,7 +7612,8 @@
             "enum": [
               "open",
               "done",
-              "declined"
+              "declined",
+              "withdrawn"
             ],
             "title": "Status",
             "type": "string"
@@ -20732,6 +20829,63 @@
         "title": "ClientCallLinesOut",
         "type": "object"
       },
+      "ClientCommitmentOut": {
+        "additionalProperties": false,
+        "description": "What a client may do about a monthly amount: ask, answer an offer, or see the one it has.",
+        "properties": {
+          "accept_line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accept Line"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CommitmentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "from_inr": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "From Inr",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "none",
+              "offered",
+              "active"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "words": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Words",
+            "type": "array"
+          }
+        },
+        "required": [
+          "state",
+          "current",
+          "from_inr",
+          "words",
+          "accept_line"
+        ],
+        "title": "ClientCommitmentOut",
+        "type": "object"
+      },
       "ClientFilingOut": {
         "additionalProperties": false,
         "description": "One client's authorised numbers and our filing of each.",
@@ -21548,7 +21702,8 @@
               "lead_ads_answers",
               "identity_check",
               "ai_notice_check",
-              "change_email"
+              "change_email",
+              "commitment"
             ],
             "title": "Kind",
             "type": "string"
@@ -21620,10 +21775,22 @@
               "lead_ads_answers",
               "identity_check",
               "ai_notice_check",
-              "change_email"
+              "change_email",
+              "commitment"
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
           },
           "resolved_at": {
             "anyOf": [
@@ -21641,7 +21808,8 @@
             "enum": [
               "open",
               "done",
-              "declined"
+              "declined",
+              "withdrawn"
             ],
             "title": "Status",
             "type": "string"
@@ -21656,6 +21824,7 @@
           "kind",
           "subject",
           "status",
+          "note",
           "created_at",
           "resolved_at",
           "answer"
@@ -22541,6 +22710,233 @@
           "loosening_confirmation"
         ],
         "title": "CommercialTermsOut",
+        "type": "object"
+      },
+      "CommitmentCheckOut": {
+        "additionalProperties": false,
+        "properties": {
+          "voices": {
+            "items": {
+              "$ref": "#/components/schemas/VoiceCheckOut"
+            },
+            "title": "Voices",
+            "type": "array"
+          }
+        },
+        "required": [
+          "voices"
+        ],
+        "title": "CommitmentCheckOut",
+        "type": "object"
+      },
+      "CommitmentOut": {
+        "additionalProperties": false,
+        "description": "One agreement, offered or running, as both consoles read it.",
+        "properties": {
+          "accepted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "accepted_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted By Name"
+          },
+          "added_inr": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added Inr"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "month_first": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Month First"
+          },
+          "month_last": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Month Last"
+          },
+          "monthly_inr": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Monthly Inr",
+            "type": "string"
+          },
+          "offered_at": {
+            "format": "date-time",
+            "title": "Offered At",
+            "type": "string"
+          },
+          "open_until": {
+            "format": "date",
+            "title": "Open Until",
+            "type": "string"
+          },
+          "voices": {
+            "items": {
+              "$ref": "#/components/schemas/CommittedVoiceOut"
+            },
+            "title": "Voices",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "monthly_inr",
+          "voices",
+          "offered_at",
+          "open_until",
+          "accepted_at",
+          "accepted_by_name",
+          "month_first",
+          "month_last",
+          "added_inr"
+        ],
+        "title": "CommitmentOut",
+        "type": "object"
+      },
+      "CommitmentStepOut": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By Name"
+          },
+          "commitment_id": {
+            "format": "uuid",
+            "title": "Commitment Id",
+            "type": "string"
+          },
+          "event": {
+            "enum": [
+              "offered",
+              "accepted",
+              "declined",
+              "withdrawn",
+              "ended"
+            ],
+            "title": "Event",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "shown": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shown"
+          }
+        },
+        "required": [
+          "commitment_id",
+          "event",
+          "at",
+          "by_name",
+          "reason",
+          "shown"
+        ],
+        "title": "CommitmentStepOut",
+        "type": "object"
+      },
+      "CommittedVoiceOut": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "price_inr_per_min": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Price Inr Per Min",
+            "type": "string"
+          },
+          "standard_inr_per_min": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Standard Inr Per Min",
+            "type": "string"
+          },
+          "voice": {
+            "enum": [
+              "clear",
+              "studio"
+            ],
+            "title": "Voice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "voice",
+          "label",
+          "standard_inr_per_min",
+          "price_inr_per_min"
+        ],
+        "title": "CommittedVoiceOut",
         "type": "object"
       },
       "CompanyTrainingOut": {
@@ -28533,6 +28929,18 @@
             "title": "Clear Tier Label",
             "type": "string"
           },
+          "commitment_from_inr": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commitment From Inr"
+          },
           "credit_expiry_months": {
             "anyOf": [
               {
@@ -32400,6 +32808,22 @@
           "reason"
         ],
         "title": "EndClientPriceIn",
+        "type": "object"
+      },
+      "EndCommitmentIn": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "EndCommitmentIn",
         "type": "object"
       },
       "EndStep": {
@@ -54418,6 +54842,56 @@
           "response"
         ],
         "title": "Objection",
+        "type": "object"
+      },
+      "OfferIn": {
+        "additionalProperties": false,
+        "properties": {
+          "clear_inr_per_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "title": "Clear Inr Per Min"
+          },
+          "monthly_inr": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100000000.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d{0,2}0*$",
+                "type": "string"
+              }
+            ],
+            "title": "Monthly Inr"
+          },
+          "studio_inr_per_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "title": "Studio Inr Per Min"
+          }
+        },
+        "required": [
+          "monthly_inr",
+          "clear_inr_per_min",
+          "studio_inr_per_min"
+        ],
+        "title": "OfferIn",
         "type": "object"
       },
       "OneCallIn": {
@@ -78136,6 +78610,33 @@
         "title": "SuggestIn",
         "type": "object"
       },
+      "SuggestedPriceOut": {
+        "additionalProperties": false,
+        "properties": {
+          "clear_inr_per_min": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Clear Inr Per Min",
+            "type": "string"
+          },
+          "from_inr": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "From Inr",
+            "type": "string"
+          },
+          "studio_inr_per_min": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Studio Inr Per Min",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_inr",
+          "clear_inr_per_min",
+          "studio_inr_per_min"
+        ],
+        "title": "SuggestedPriceOut",
+        "type": "object"
+      },
       "SuggestionsOut": {
         "additionalProperties": false,
         "properties": {
@@ -87347,6 +87848,69 @@
           "note"
         ],
         "title": "VoiceCatalogueRefreshOut",
+        "type": "object"
+      },
+      "VoiceCheckOut": {
+        "additionalProperties": false,
+        "properties": {
+          "cost_inr_per_min": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cost Inr Per Min",
+            "type": "string"
+          },
+          "keep_inr_per_min": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Keep Inr Per Min",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "margin_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin Pct"
+          },
+          "price_inr_per_min": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Price Inr Per Min",
+            "type": "string"
+          },
+          "verdict": {
+            "enum": [
+              "good",
+              "thin",
+              "below_cost"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          },
+          "voice": {
+            "enum": [
+              "clear",
+              "studio"
+            ],
+            "title": "Voice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "voice",
+          "label",
+          "price_inr_per_min",
+          "cost_inr_per_min",
+          "keep_inr_per_min",
+          "margin_pct",
+          "verdict"
+        ],
+        "title": "VoiceCheckOut",
         "type": "object"
       },
       "VoiceComparisonBlindTrialOut": {
@@ -102903,6 +103467,305 @@
         "x-whyb-permission": "admin:tenants"
       }
     },
+    "/v1/admin/tenants/{tenant_id}/commitment": {
+      "get": {
+        "operationId": "read_commitment_v1_admin_tenants__tenant_id__commitment_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCommitmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "This client's commitment to a monthly amount, and every step of it",
+        "tags": [
+          "admin"
+        ],
+        "x-whyb-permission": "billing:read"
+      }
+    },
+    "/v1/admin/tenants/{tenant_id}/commitment/check": {
+      "get": {
+        "description": "A price left out is the one the client pays now.",
+        "operationId": "check_commitment_prices_v1_admin_tenants__tenant_id__commitment_check_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "clear",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0.0,
+                  "maximum": 1000.0,
+                  "type": "number"
+                },
+                {
+                  "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d{0,2}0*$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Clear"
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0.0,
+                  "maximum": 1000.0,
+                  "type": "number"
+                },
+                {
+                  "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d{0,2}0*$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Studio"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommitmentCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "What we would keep of a minute at these two prices",
+        "tags": [
+          "admin"
+        ],
+        "x-whyb-permission": "billing:read"
+      }
+    },
+    "/v1/admin/tenants/{tenant_id}/commitment/end": {
+      "post": {
+        "description": "New credit is at the standard price from now on. Credit already bought keeps its price. The account's owner is emailed. Requires `X-Confirm-Action: end_commitment:<tenant_id>`.",
+        "operationId": "end_commitment_v1_admin_tenants__tenant_id__commitment_end_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndCommitmentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCommitmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "End this client's commitment (step-up confirmed, audited)",
+        "tags": [
+          "admin"
+        ],
+        "x-whyb-permission": "admin:tenants"
+      }
+    },
+    "/v1/admin/tenants/{tenant_id}/commitment/offer": {
+      "post": {
+        "description": "The account's owner is emailed and accepts or declines it on their Billing page. Nothing changes until they accept. Both prices are at or below what the client pays now, and above what a minute costs us. Requires `X-Confirm-Action: offer_commitment:<tenant_id>:<monthly>:<clear>:<studio>`.",
+        "operationId": "offer_commitment_v1_admin_tenants__tenant_id__commitment_offer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCommitmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Offer this client a lower price for a monthly amount (step-up confirmed, audited)",
+        "tags": [
+          "admin"
+        ],
+        "x-whyb-permission": "admin:tenants"
+      }
+    },
+    "/v1/admin/tenants/{tenant_id}/commitment/withdraw": {
+      "post": {
+        "operationId": "withdraw_commitment_v1_admin_tenants__tenant_id__commitment_withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCommitmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Take back an offer the client has not answered (audited)",
+        "tags": [
+          "admin"
+        ],
+        "x-whyb-permission": "admin:tenants"
+      }
+    },
     "/v1/admin/tenants/{tenant_id}/credits": {
       "get": {
         "description": "`entries` holds the newest `limit` entries of the wallet, then the older ones among the newest `limit` that are not calls. `payments` are the payments behind them.",
@@ -113352,6 +114215,117 @@
         "x-whyb-realm": "client"
       }
     },
+    "/v1/billing/commitment": {
+      "get": {
+        "operationId": "my_commitment_v1_billing_commitment_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientCommitmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Your commitment to a monthly amount, or the offer waiting for you",
+        "tags": [
+          "billing"
+        ],
+        "x-whyb-permission": "billing:read"
+      }
+    },
+    "/v1/billing/commitment/{commitment_id}/accept": {
+      "post": {
+        "description": "Credit you buy from now on is at the offered prices. What you saw is kept with your answer. Only WHYB Voice can end a commitment.",
+        "operationId": "accept_commitment_v1_billing_commitment__commitment_id__accept_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "commitment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Commitment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientCommitmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Accept the offer (the account's owner)",
+        "tags": [
+          "billing"
+        ],
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
+      }
+    },
+    "/v1/billing/commitment/{commitment_id}/decline": {
+      "post": {
+        "operationId": "decline_commitment_v1_billing_commitment__commitment_id__decline_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "commitment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Commitment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientCommitmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Say no to the offer (the account's owner)",
+        "tags": [
+          "billing"
+        ],
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
+      }
+    },
     "/v1/billing/credit-usage": {
       "get": {
         "operationId": "credit_usage_v1_billing_credit_usage_get",
@@ -121591,6 +122565,48 @@
           }
         },
         "summary": "Ask WHYB Voice for something only we can open or do",
+        "tags": [
+          "account"
+        ],
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
+      }
+    },
+    "/v1/client-requests/{request_id}/withdraw": {
+      "post": {
+        "description": "Only while it waits. It may be asked again at once.",
+        "operationId": "take_back_a_request_v1_client_requests__request_id__withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Take back something you asked us for",
         "tags": [
           "account"
         ],

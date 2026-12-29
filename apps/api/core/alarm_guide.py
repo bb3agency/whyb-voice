@@ -618,6 +618,10 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "A refund has not arrived and its credit is still held",
         "One client can neither spend the amount nor has it back in their bank.",
     ),
+    "commitment_month_short": _s(
+        "A client added less than the monthly amount they committed to",
+        "One client. Their price has not changed: call them first.",
+    ),
     "razorpay_reconciliation_unexplained": _s(
         "The payment provider holds payments our ledger cannot explain",
         "Client wallets may be missing money, or hold money that does not match.",

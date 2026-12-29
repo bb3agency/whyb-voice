@@ -46,7 +46,7 @@ export function neighbourRows(routes: Routes): Routes {
   const month = currentISTMonth();
   const paths = [
     `tenants/${tenant}`,
-    ...["platform-fee", "margin", "commercial-terms", "client-price", "paid", "trial", "wallet"].map((part) => `tenants/${tenant}/${part}`),
+    ...["platform-fee", "margin", "commercial-terms", "client-price", "commitment", "paid", "trial", "wallet"].map((part) => `tenants/${tenant}/${part}`),
     ...[`invoice?month=${month}`, `spend?month=${month}`, "credits?limit=50"].map((part) => `tenants/${tenant}/${part}`),
     ...["lead-fields", "kyc", "regulated-caller", "readiness"].map((part) => `tenants/${tenant}/${part}`),
     ...["business-profile", "profile", "members", "invitations", "activity?limit=25&offset=0", "feature-flags", "closure", "whatsapp-alerts"].map((part) => `tenants/${tenant}/${part}`),

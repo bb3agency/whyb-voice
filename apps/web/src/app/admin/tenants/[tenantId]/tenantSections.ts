@@ -37,6 +37,7 @@ export const ROW = {
   model: "ai-model",
   history: "wallet-history",
   price: "price-a-minute",
+  committed: "committed-usage",
   paid: "paid-account",
   fee: "monthly-fee",
   terms: "terms",

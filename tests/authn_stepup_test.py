@@ -559,7 +559,9 @@ def test_every_dangerous_mutation_takes_the_composed_gate_rather_than_half_of_it
     # `admin/regulated_caller_routes.py`, `lift_confirmation`, bound to the client).
     # ONE MORE says yes to what a client asked for where the yes lifts a guard (D-1225,
     # `tenancy/client_request_routes.py`, `answer_confirmation`, bound to the request).
-    assert sites == 104, f"found {sites} step-up call sites, expected 104; the census went stale"
+    # TWO MORE are a client's commitment to a monthly amount (`billing/commitment_routes.py`,
+    # D-1326): sending the offer, bound to the client and every figure, and ending one.
+    assert sites == 106, f"found {sites} step-up call sites, expected 106; the census went stale"
 
 
 #: Mutating handlers under `apps/api/ops/` that deliberately take NO step-up, and why.

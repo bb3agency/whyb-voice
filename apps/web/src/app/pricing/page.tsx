@@ -5,7 +5,7 @@ import { Details, type Detail } from "@/components/marketing/details";
 import { Band, Chapter, HOME } from "@/components/marketing/home/band";
 import { LightTray } from "@/components/marketing/lightStage";
 import { MockStage } from "@/components/marketing/home/mockups/stage";
-import { INLINE_LINK, PILL_LINK } from "@/components/marketing/classes";
+import { CTA_SECONDARY, INLINE_LINK, PILL_LINK } from "@/components/marketing/classes";
 import { ClosingCta, MarketingPage } from "@/components/marketing/pageShell";
 import { LowCreditNoticeMock, SpendingLimitMock } from "@/components/marketing/pricing/billingMockups";
 import { RateCard } from "@/components/marketing/rateCard";
@@ -23,6 +23,7 @@ import {
   type VoiceTier,
 } from "@/lib/api/rateCard";
 import { stepExample, stepPhrase } from "@/lib/billingStep";
+import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 import { GST_STATUS_SENTENCE } from "@/lib/gstStatus";
 import { formatINRExact, formatPayableINR } from "@/lib/numberDisplay";
 import { callCost } from "@/lib/sampleCall";
@@ -40,8 +41,9 @@ import { WORKED_MONTH_CAVEAT, WORKED_MONTH_TITLE, wholeRupees, workedMonthRows }
  *   fails the build if one is not.
  * - **An optional monthly platform fee**, the same for every client, switched on or off in
  *   the ops console. The page quotes it only from `platform_fee_inr_per_month` on the same
- *   response, and says there is none while that is null. There is no setup fee and no
- *   negotiated plan.
+ *   response, and says there is none while that is null. There is no setup fee.
+ * - **A lower price for a monthly amount** (D-1326), by agreement: the page names the amount we
+ *   talk from, off the same response, and never a price.
  *
  * There are two prices of a minute, one for each voice an agent can speak with, and they are
  * the same with every pack (D-1182): a pack changes how many minutes there are, never what one
@@ -285,6 +287,20 @@ export default async function PricingPage() {
             <RateCard card={rateCard} />
           )}
         </Band>
+        {rateCard?.commitment_from_inr ? (
+          <Band
+            id="commitment"
+            title={`Spending ${formatPayableINR(rateCard.commitment_from_inr)} or more a month?`}
+            lede="Commit to a monthly amount and pay less for each minute."
+          >
+            <a
+              href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("A lower price for a monthly amount")}`}
+              className={`${CTA_SECONDARY} mt-6 w-fit print:hidden`}
+            >
+              Talk to us
+            </a>
+          </Band>
+        ) : null}
         <Band id="metered" title="Other charges">
           <Details className="mt-6 max-w-4xl" items={otherCharges(rateCard)} />
         </Band>

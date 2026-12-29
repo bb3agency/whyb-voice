@@ -3,6 +3,7 @@
 GET  /v1/client-requests                           what the account asked and our answers
 POST /v1/client-requests                           ask for one of `client_request_kinds.KINDS`
 GET  /v1/admin/client-requests                     every client's open requests
+POST /v1/client-requests/{request_id}/withdraw      take one back while it waits
 POST /v1/admin/organizations/{org_id}/client-requests/{request_id}/approve
 POST /v1/admin/organizations/{org_id}/client-requests/{request_id}/decline
 """
@@ -50,6 +51,8 @@ class ClientRequestOut(BaseModel):
     #: Which one of a kind; empty for a kind that is about the whole account.
     subject: str
     status: RequestStatus
+    #: What they wrote when they asked.
+    note: str | None
     created_at: datetime
     resolved_at: datetime | None
     #: What we wrote back: why not, or a word about what was done.
@@ -70,6 +73,7 @@ def _out(found: ClientAsk, kind: RequestKind) -> ClientRequestOut:
         kind=kind,
         subject=found.subject,
         status=found.status,
+        note=found.note,
         created_at=found.created_at,
         resolved_at=found.resolved_at,
         answer=None if ours else found.answer,
@@ -150,6 +154,39 @@ async def ask_for_something(
     if not created:
         response.status_code = 200
     return _out(found, payload.kind)
+
+
+@router.post(
+    "/v1/client-requests/{request_id}/withdraw",
+    response_model=ClientRequestOut,
+    openapi_extra=permission_meta("org:manage"),
+    summary="Take back something you asked us for",
+    description="Only while it waits. It may be asked again at once.",
+    tags=["account"],
+)
+async def take_back_a_request(
+    request_id: UUID, request: Request, principal: ClientOwner
+) -> ClientRequestOut:
+    assert principal.tenant_id is not None
+    if principal.client_user_id is None:
+        raise ProblemError.forbidden("Only the account's own people can take this back.")
+    async with tenant_session(principal.tenant_id) as scoped:
+        found = await requests_.take_back(
+            scoped, tenant_id=principal.tenant_id, request_id=request_id
+        )
+        await write_audit(
+            scoped,
+            action="client_request.withdrawn",
+            actor=principal,
+            tenant_id=principal.tenant_id,
+            object_type="client_request",
+            object_id=str(found.id),
+            ip=client_request_ip(request),
+            summary={"kind": found.kind},
+        )
+    known = kind_of(found.kind)
+    assert known is not None, "a waiting request is of a kind this build offers"
+    return _out(found, known[0])
 
 
 class OpenClientRequestOut(BaseModel):

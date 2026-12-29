@@ -48,6 +48,7 @@ import { SpendCapRow } from "../SpendCapPanel";
 import { SpendRow } from "../spend/SpendScreen";
 import { ROW } from "../tenantSections";
 import { ACT_TITLE, type Act } from "./acts";
+import { CommitmentRow } from "./CommitmentPanel";
 import { CorrectionForm } from "./CorrectionForm";
 import { GrantPanel } from "./GrantPanel";
 import { PaidStatusRow } from "./PaidStatusPanel";
@@ -220,6 +221,7 @@ export function MoneyTab({ tenantId, at }: { tenantId: string; at: string }) {
               heldInr={wallet && wallet.lots.length > 0 ? wallet.balance_inr : null}
               ready={wallet !== null}
             />
+            <CommitmentRow tenantId={tenantId} clientName={clientName} />
             <PaidStatusRow tenantId={tenantId} clientName={clientName} />
           </>
         )}

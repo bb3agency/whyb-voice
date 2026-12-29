@@ -266,6 +266,9 @@ from apps.workers.carrier_signing import keep_carrier_signing
 from apps.workers.client_actions import run_after_call_actions, run_client_action
 from apps.workers.client_health import refresh_client_health
 from apps.workers.client_requests import notify_client_request
+from apps.workers.commitments import CHECK_HOUR as COMMITMENT_HOUR
+from apps.workers.commitments import CHECK_MINUTE as COMMITMENT_MINUTE
+from apps.workers.commitments import check_commitment_months, tell_about_commitment
 from apps.workers.comp_notices import notify_comp
 from apps.workers.company_training_draft import draft_company_training
 from apps.workers.contact_lists import read_contact_list
@@ -902,6 +905,9 @@ FUNCTIONS: list[Any] = [
         # D-890. The client's notice and email and every super admin's alert after a grant
         # or a complimentary conversion, from the outbox (`billing/comp_notices`).
         notify_comp,
+        # D-1326. An offer of a lower price and what became of it, from the outbox
+        # (`billing/commitments`).
+        tell_about_commitment,
         # D-1168. An outside service is running out, has run out or answers again, from the outbox
         # (`ops/service_changes.settle`).
         send_service_warning,
@@ -1853,6 +1859,15 @@ CRON_JOBS = [
         ),
         minute={51},
         second={25},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # D-1326: a commitment whose month ended yesterday short of its amount.
+    _cron(
+        traced_job(check_commitment_months),
+        walk=fleet_wide("one tenant_session per organization, two small reads"),
+        hour={COMMITMENT_HOUR},
+        minute={COMMITMENT_MINUTE},
+        second={10},
         max_tries=WORKER_MAX_TRIES,
     ),
     _cron(

@@ -350,6 +350,12 @@ ERASURE_EXEMPT: dict[str, str] = {
         "caller. It prices months already paid for, so removing a row would change what a past "
         "statement says; hard rule 4 forbids the DELETE in any case."
     ),
+    "commitment_events": (
+        "Append-only record of what a CLIENT and we agreed about a monthly amount: the offer, and "
+        "the owner's yes with the words they saw. It holds amounts, prices, an operator's reason "
+        "and who on the account answered, never a caller. It is the proof of an agreement, and "
+        "hard rule 4 forbids the DELETE in any case."
+    ),
     "credit_ledger": (
         "Append-only money (hard rules 4 and 7). Its `reason` is an authored code or an "
         "operator's note about a top-up or an adjustment — the client's commercial record, "

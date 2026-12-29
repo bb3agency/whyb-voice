@@ -1036,6 +1036,10 @@ class RestoreDrill:
                 "INSERT INTO client_prices (id, tenant_id, clear_inr_per_min, "
                 "studio_inr_per_min, reason, set_by) VALUES "
                 f"('{_uuid7()}', '{tenant}', 4.2500, 5.9000, 'drill', '{ADMIN_ID}')",
+                "INSERT INTO commitment_events (id, tenant_id, commitment_id, event, monthly_inr, "
+                "clear_inr_per_min, studio_inr_per_min, open_until, by_admin) VALUES "
+                f"('{_uuid7()}', '{tenant}', '{_uuid7()}', 'offered', 100000, 3.7500, 5.2500, "
+                f"current_date + 14, '{ADMIN_ID}')",
                 # `campaign_id` is left NULL deliberately: the ONE update its trigger
                 # permits is the `ON DELETE SET NULL` that clears a non-null campaign, so
                 # a NULL here means the probe's `SET tenant_id = tenant_id` meets the

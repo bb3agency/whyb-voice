@@ -20,12 +20,15 @@ export const BILLING_VIEWS = [
   { value: "statements", get label() { return say("Statements"); } },
 ] as const;
 
-export type BillingView = (typeof BILLING_VIEWS)[number]["value"];
+/** A lower price for a monthly amount (D-1326). A tab only while there is an offer or one is running. */
+export const COMMITMENT_VIEW = { value: "commitment", label: "Commitment" } as const;
+
+export type BillingView = (typeof BILLING_VIEWS)[number]["value"] | typeof COMMITMENT_VIEW.value;
 
 export const DEFAULT_BILLING_VIEW: BillingView = "usage";
 
 export function isBillingView(value: string | null | undefined): value is BillingView {
-  return BILLING_VIEWS.some((view) => view.value === value);
+  return value === COMMITMENT_VIEW.value || BILLING_VIEWS.some((view) => view.value === value);
 }
 
 /** What a `?tab=` value asks for: a view, and whether the Add credit drawer opens. */

@@ -2397,6 +2397,28 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "The most a client may add in one top-up.",
         details="A typo guard, not a spending cap. Must not be below the smallest top-up.",
     ),
+    "commitment_from_inr": _m(
+        "billing",
+        "prices",
+        "Lower price from, a month",
+        "Clients who spend this much a month are offered a talk about a lower price.",
+        details="Shown on their Billing page and on the pricing page. You can offer a commitment "
+        "for any amount.",
+    ),
+    "commitment_offer_days": _m(
+        "billing",
+        "prices",
+        "Days a commitment offer stays open",
+        "Then the client can no longer accept it.",
+    ),
+    "commitment_prices": _m(
+        "billing",
+        "prices",
+        "Prices we suggest for a monthly amount",
+        "Amount = Clear / Studio, with commas between.",
+        details="Only a suggestion on the offer form, beside what a minute costs us. Example: "
+        "100000 = 3.75 / 5.25, 200000 = 3.50 / 5.00.",
+    ),
     "wallet_low_balance_default_inr": _m(
         "billing",
         "payments",
@@ -3667,6 +3689,8 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "credit_pack_expiry_months": ControlHint(unit="months"),
     "wallet_topup_min_inr": ControlHint(unit="rupees"),
     "wallet_topup_max_inr": ControlHint(unit="rupees"),
+    "commitment_from_inr": ControlHint(unit="rupees"),
+    "commitment_offer_days": ControlHint(unit="days"),
     "wallet_low_balance_default_inr": ControlHint(unit="rupees"),
     "qa_sample_percent": ControlHint(unit="percent", help="1 to 100."),
     "agent_call_cap_default_seconds": ControlHint(

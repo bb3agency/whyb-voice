@@ -299,7 +299,7 @@ export function isRateCard(body: unknown): body is PublicRateCard {
   )
     return false;
   if (!isWords(card.clear_tier_label) || !isWords(card.studio_tier_label)) return false;
-  if (!isMoneyOrNone(card.platform_fee_inr_per_month) || !isMoneyOrNone(card.number_inr_per_month)) return false;
+  if (![card.platform_fee_inr_per_month, card.number_inr_per_month, card.commitment_from_inr].every(isMoneyOrNone)) return false;
   for (const count of [card.billing_step_seconds, card.credit_expiry_months]) {
     if (count !== null && count !== undefined && !isCount(count)) return false;
   }

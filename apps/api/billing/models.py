@@ -975,6 +975,58 @@ class ClientPrice(PKMixin, Base):
     set_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
 
 
+class CommitmentEvent(PKMixin, Base):
+    """One step of what a client and we agreed about a monthly amount (D-1326, migration
+    `b4e9d2c7a615`). Append-only: rows of one `commitment_id` are one agreement, and the accepted
+    one holds the exact words its owner saw. Read only through `billing/commitments`."""
+
+    __tablename__ = "commitment_events"
+    __table_args__ = (
+        CheckConstraint(
+            "event IN ('offered', 'accepted', 'declined', 'withdrawn', 'ended')", name="event_enum"
+        ),
+        CheckConstraint(
+            "(event = 'offered') = (monthly_inr IS NOT NULL AND clear_inr_per_min IS NOT NULL "
+            "AND studio_inr_per_min IS NOT NULL AND open_until IS NOT NULL)",
+            name="terms_on_the_offer",
+        ),
+        CheckConstraint("monthly_inr > 0", name="amount_positive"),
+        CheckConstraint("clear_inr_per_min > 0", name="clear_positive"),
+        CheckConstraint("studio_inr_per_min >= clear_inr_per_min", name="studio_not_below"),
+        CheckConstraint(
+            "event <> 'accepted' OR (shown IS NOT NULL AND by_user IS NOT NULL)",
+            name="accepted_with_words",
+        ),
+        CheckConstraint(
+            "event <> 'ended' OR btrim(coalesce(reason, '')) <> ''", name="ended_with_reason"
+        ),
+        Index("ux_commitment_events_once", "commitment_id", "event", unique=True),
+        Index(
+            "ux_commitment_events_one_answer",
+            "commitment_id",
+            unique=True,
+            postgresql_where=text("event IN ('accepted', 'declined', 'withdrawn')"),
+        ),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
+    )
+    commitment_id: Mapped[UUID] = mapped_column(nullable=False)
+    event: Mapped[str] = mapped_column(Text, nullable=False)
+    monthly_inr: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    clear_inr_per_min: Mapped[Decimal | None] = mapped_column(MONEY)
+    studio_inr_per_min: Mapped[Decimal | None] = mapped_column(MONEY)
+    #: The last IST day the offer can be accepted.
+    open_until: Mapped[date | None] = mapped_column()
+    shown: Mapped[str | None] = mapped_column(Text)
+    reason: Mapped[str | None] = mapped_column(Text)
+    by_admin: Mapped[UUID | None] = mapped_column(ForeignKey("admin_users.id", ondelete="RESTRICT"))
+    #: A client's person. No foreign key: the record outlives an account's people.
+    by_user: Mapped[UUID | None] = mapped_column()
+    at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
+
+
 class PlatformAiSpend(Base):
     """WHAT THE DASHBOARD-AI KEY HAS COST **US** THIS MONTH, across every tenant.
 

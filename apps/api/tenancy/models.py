@@ -1075,8 +1075,9 @@ class CallLineRequest(PKMixin, TimestampMixin, Base):
 
 
 #: What a client asked us for and our answer (`tenancy/client_requests`, migration
-#: d2f6b9a4c815): open until an operator says yes (`done`) or no (`declined`).
-CLIENT_REQUEST_STATUSES = ("open", "done", "declined")
+#: d2f6b9a4c815): open until an operator says yes (`done`) or no (`declined`), or the client takes
+#: it back (`withdrawn`, migration b4e9d2c7a615).
+CLIENT_REQUEST_STATUSES = ("open", "done", "declined", "withdrawn")
 #: The client's note and our answer are a short sentence or two each.
 CLIENT_REQUEST_TEXT_MAX = 280
 CLIENT_REQUEST_SUBJECT_MAX = 320
