@@ -126,6 +126,29 @@ def test_the_closed_account_email_asks_for_a_reopening_not_a_top_up() -> None:
     assert "A number with no agent: Saturday 7 November 2026" in body
 
 
+def test_the_closed_account_email_offers_no_reopening_that_cannot_happen() -> None:
+    """FAILS IF: an owner told that their account is erased today and cannot come back is told in
+    the next email to reply within the month and have it opened again."""
+
+    def said(erase_after: datetime) -> str:
+        email = jobs.compose(
+            event=holds.NOTICE_HELD,
+            business="Sri Clinic",
+            slug="sri-clinic",
+            rows=[("account_closed", _ist(2026, 11, 30), "Anjali")],
+            erase_after=erase_after,
+            now=_ist(2026, 11, 2),
+        )
+        return " ".join(email.text.split())
+
+    at_once = said(_ist(2026, 11, 2))
+    assert "Your account is being erased, so the number cannot be kept." in at_once
+    assert "reopen" not in at_once and "still keep" not in at_once
+    # Erased before the number goes: the earlier day is the one to reply by.
+    assert "reply to this email before 12 Nov 2026 and we reopen" in said(_ist(2026, 11, 12))
+    assert "reply to this email before that date and we reopen" in said(_ist(2026, 12, 2))
+
+
 # --- the flow, end to end ----------------------------------------------------------------
 
 

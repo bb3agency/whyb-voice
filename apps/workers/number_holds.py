@@ -364,10 +364,13 @@ def compose(
     slug: str,
     rows: list[tuple[str, datetime | None, str | None]],
     switch_off: str | None = None,
+    erase_after: datetime | None = None,
+    now: datetime | None = None,
 ) -> Email:
     """One hold email, in a business owner's words. `rows` is each number's `(reason, date,
     agent name)`: the release date, or for `released` the day it was released. `switch_off` is how
-    an owner whose own number forwards here ends that. No provider name (D-679) and no phone
+    an owner whose own number forwards here ends that. `erase_after` is when a closed account is
+    erased: it can be opened again until then and no later. No provider name (D-679) and no phone
     number."""
     reason = rows[0][0]
     closed = reason == "account_closed"
@@ -423,25 +426,34 @@ def compose(
         lead = f"A reminder. {lead}"
     else:
         subject = heading = f"Calls to your {numbers} have stopped"
+    gone = closed and erase_after is not None and erase_after <= (now or datetime.now(UTC))
+    if gone:
+        keep = f"Your account is being erased, so the {numbers} cannot be kept."
+    elif closed:
+        first = erase_after is not None and dates and erase_after < min(dates)
+        by = owner_text.ist_day(erase_after) if first and erase_after else "that date"
+        keep = (
+            f"To keep a number, reply to this email before {by} and we reopen your "
+            "account, with each number on the agent it was on."
+        )
+    else:
+        keep = (
+            "To keep a number, add credit so your balance is zero or more before that date. "
+            "Calls start again straight away."
+        )
     return product_email(
         look="stopped",
         tag=("Not answering", "danger"),
         subject=subject,
-        preheader=f"You can still keep your {numbers}. Here is how, and by when.",
+        preheader=f"Nobody answers your {numbers} now, and this cannot be undone."
+        if gone
+        else f"You can still keep your {numbers}. Here is how, and by when.",
         heading=heading,
         lines=[
             lead,
             f"We give up {'each number' if plural else 'the number'} on the date below. Anyone can "
             "take it then, and we cannot get it back.",
-            (
-                "To keep a number, reply to this email before that date and we reopen your "
-                "account, with each number on the agent it was on."
-            )
-            if closed
-            else (
-                "To keep a number, add credit so your balance is zero or more before that date. "
-                "Calls start again straight away."
-            ),
+            keep,
         ],
         facts=facts,
         cta=None if closed else "Add credit",
@@ -468,7 +480,12 @@ async def notify_number_hold(ctx: dict[str, Any], payload: dict[str, Any]) -> st
     async with tenant_session(tenant_id) as session:
         org = (
             await session.execute(
-                text("SELECT name, slug FROM organizations WHERE id = :tid"), {"tid": tenant_id}
+                text(
+                    # An erased account keeps no date, only that it happened.
+                    "SELECT name, slug, COALESCE(deleted_at, erase_after) "
+                    "FROM organizations WHERE id = :tid"
+                ),
+                {"tid": tenant_id},
             )
         ).first()
         rows = (await session.execute(text(_NOTICE_ROWS), {"ids": hold_ids})).all()
@@ -490,7 +507,12 @@ async def notify_number_hold(ctx: dict[str, Any], payload: dict[str, Any]) -> st
         return "no_channel"
     dates = [(str(r[0]), r[2] if event == NOTICE_RELEASED else r[1], r[3]) for r in rows]
     email = compose(
-        event=event, business=str(org[0]), slug=str(org[1]), rows=dates, switch_off=switch_off
+        event=event,
+        business=str(org[0]),
+        slug=str(org[1]),
+        rows=dates,
+        switch_off=switch_off,
+        erase_after=org[2],
     )
     transport = get_transport(EmailPurpose.NOTIFICATIONS)
     delivered = 0
