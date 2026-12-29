@@ -136,17 +136,39 @@ DAY_LIMIT: Final = 500
 
 
 async def of_day(session: AsyncSession, day: date) -> list[Row]:
+    """The day's bookings in time order. On one with more than `DAY_LIMIT`, who needs the owner
+    and who is still to come before those who came or cancelled; `counts_of` counts them all."""
     start, end = day_bounds(day)
     rows = (
         await session.execute(
             text(
-                f"SELECT {_COLUMNS} FROM appointments WHERE starts_at >= :start "
-                "AND starts_at < :end ORDER BY starts_at, id LIMIT :n"
+                f"SELECT * FROM (SELECT {_COLUMNS} FROM appointments WHERE starts_at >= :start "
+                "AND starts_at < :end ORDER BY state = ANY(:needs) DESC, state = ANY(:over), "
+                "starts_at < now(), starts_at, id LIMIT :n) shown ORDER BY starts_at, id"
             ),
-            {"start": start, "end": end, "n": DAY_LIMIT},
+            {
+                "start": start,
+                "end": end,
+                "needs": sorted(rules.NEEDS_OWNER),
+                "over": sorted(rules.OVER),
+                "n": DAY_LIMIT,
+            },
         )
     ).mappings()
     return [_row(row) for row in rows]
+
+
+async def counts_of(session: AsyncSession, day: date) -> dict[State, int]:
+    """How many of the day's bookings stand in each state, however many there are."""
+    start, end = day_bounds(day)
+    rows = await session.execute(
+        text(
+            "SELECT state, count(*) FROM appointments WHERE starts_at >= :start "
+            "AND starts_at < :end GROUP BY state"
+        ),
+        {"start": start, "end": end},
+    )
+    return {row[0]: int(row[1]) for row in rows}
 
 
 async def per_day(session: AsyncSession, first: date, days: int) -> dict[date, tuple[int, int]]:
@@ -951,6 +973,7 @@ __all__ = [
     "Row",
     "call_at",
     "cancel",
+    "counts_of",
     "create",
     "day_bounds",
     "edit",

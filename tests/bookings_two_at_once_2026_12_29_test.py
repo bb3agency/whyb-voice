@@ -11,6 +11,8 @@ import pytest
 from apps.api.actions import credentials as creds
 from apps.api.appointments import calendar_sync, service
 from apps.api.compliance import service as compliance
+from apps.api.copilot.appointment_actions import APPOINTMENTS_LIST
+from apps.api.copilot.tools import ToolContext
 from apps.api.db.session import tenant_session
 from apps.api.tenancy import own_words
 from apps.api.tenancy.own_words import OwnWords
@@ -26,6 +28,7 @@ from arq import Retry
 from sqlalchemy import text
 from tests.appointments_calendar_test import PERSON, _channel, _in_google, _push
 from tests.appointments_calls_test import _ring
+from tests.appointments_routes_test import BASE
 from tests.appointments_support import (
     RAVI,
     Calendar,
@@ -37,7 +40,9 @@ from tests.appointments_support import (
     soon,
     times,
 )
+from tests.business_profile_test import _owner
 from tests.callback_dispatch_test import _daytime
+from tests.lead_columns_test import _client
 
 __all__ = ["_daytime", "google"]
 
@@ -241,3 +246,32 @@ async def test_reminders_stopped_with_the_credit_go_out_once_it_is_topped_up(
     again = await held(tenant_id, row.id)
     assert (again.no_call_reason, again.next_call_at) == (None, row.next_call_at)
     assert (await _ring(tenant_id, row.id))["dialled"] == 1
+
+
+async def test_a_day_with_more_bookings_than_the_page_shows_counts_them_all(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: a day of 1,000 says 500, and the ones left out are the ones still to come."""
+    monkeypatch.setattr(service, "DAY_LIMIT", 2)
+    tenant_id, _, _ = await clinic()
+    owner = await _owner(tenant_id)
+    first, *later = [
+        await book(tenant_id, soon(clock=f"{12 + n}:00"), phone=f"+91987654321{n}")
+        for n in range(3)
+    ]
+    async with tenant_session(tenant_id) as session:
+        await service.mark_arrived(
+            session,
+            await service.get(session, first.id, lock=True),
+            arrived=True,
+            tenant_id=tenant_id,
+            by=PERSON,
+        )
+        context = ToolContext(tenant_id=tenant_id, role="client_owner")
+        said = await APPOINTMENTS_LIST.run(session, context, {"day": f"{soon():%Y-%m-%d}"})
+    assert "3 booked" in said
+    async with _client() as http:
+        shown = await http.get(BASE, params={"day": f"{soon():%Y-%m-%d}"}, headers=owner)
+    body = shown.json()
+    assert (body["counts"]["total"], body["counts"]["arrived"]) == (3, 1)
+    assert [item["id"] for item in body["items"]] == [str(row.id) for row in later]

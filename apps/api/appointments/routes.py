@@ -8,7 +8,7 @@ Literal paths are declared before `/{appointment_id}`.
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any, Final, cast
 from uuid import UUID
@@ -22,7 +22,7 @@ from apps.api.actions.execution import agent_language
 from apps.api.appointments import calendar_sync, calls, lists, rules, service
 from apps.api.appointments import schemas as s
 from apps.api.appointments import settings as own
-from apps.api.appointments.models import CALL_KINDS
+from apps.api.appointments.models import CALL_KINDS, State
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
@@ -147,16 +147,16 @@ async def _one(session: AsyncSession, row: service.Row) -> s.AppointmentOut:
     return (await _shaped(session, [row], now=datetime.now(UTC)))[0]
 
 
-def _counts(rows: Sequence[service.Row]) -> s.BookingCountsOut:
+def _counts(held: Mapping[State, int]) -> s.BookingCountsOut:
     """Each counted once, in the order the page reads them."""
-    standing = [row for row in rows if row.state != "cancelled"]
+    cancelled = held.get("cancelled", 0)
     return s.BookingCountsOut(
-        total=len(standing),
-        arrived=sum(row.state == "arrived" for row in standing),
-        coming=sum(row.state == "coming" for row in standing),
-        needs_you=sum(row.state in rules.NEEDS_OWNER for row in standing),
-        not_asked=sum(row.state == "booked" for row in standing),
-        cancelled=len(rows) - len(standing),
+        total=sum(held.values()) - cancelled,
+        arrived=held.get("arrived", 0),
+        coming=held.get("coming", 0),
+        needs_you=sum(held.get(state, 0) for state in rules.NEEDS_OWNER),
+        not_asked=held.get("booked", 0),
+        cancelled=cancelled,
     )
 
 
@@ -193,7 +193,7 @@ async def read_day(
     return s.DayOut(
         day=wanted,
         today=service.today(),
-        counts=_counts(rows),
+        counts=_counts(await service.counts_of(session, wanted)),
         next=s.NextOut(
             id=ahead.id, name=ahead.name, phone_e164=ahead.phone_e164, starts_at=ahead.starts_at
         )

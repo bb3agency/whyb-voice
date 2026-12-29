@@ -129,6 +129,13 @@ describe("one day", () => {
     expect(rows[1]!.textContent).toContain("9:52\u00a0am");
   });
 
+  it("says when a very full day is not all on the page", async () => {
+    const full = dayOf([ravi, lakshmi]);
+    await show({ ...full, counts: { ...full.counts, total: 1000 } });
+    expect(await screen.findByRole("heading", { name: "1,000 site visits today" })).toBeTruthy();
+    expect(screen.getByText("Showing 2 of 1,000")).toBeTruthy();
+  });
+
   it("shows another day, with no arrivals to mark on one still to come", async () => {
     await show(dayOf([ravi]), {
       [DAYS]: days(1),

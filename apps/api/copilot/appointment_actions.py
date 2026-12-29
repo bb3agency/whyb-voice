@@ -89,10 +89,11 @@ async def _appointments_list(
     rows = await service.of_day(session, day)
     if not rows:
         return f"Nobody is booked on {day:%a} {day.day} {day:%b}."
-    needs = sum(row.state in rules.NEEDS_OWNER for row in rows)
-    off = sum(row.state == "cancelled" for row in rows)
+    counts = await service.counts_of(session, day)
+    needs = sum(counts.get(state, 0) for state in rules.NEEDS_OWNER)
+    off, booked = counts.get("cancelled", 0), sum(counts.values())
     lines = [
-        f"{day:%a} {day.day} {day:%b}: {len(rows) - off} booked"
+        f"{day:%a} {day.day} {day:%b}: {booked - off} booked"
         + (f", {off} cancelled" if off else "")
         + f", {needs} waiting on the owner.",
         *(
@@ -109,7 +110,7 @@ async def _appointments_list(
         ),
     ]
     if len(rows) > _SHOWN:
-        lines.append(f"The first {_SHOWN} are listed; the page has them all.")
+        lines.append(f"The first {_SHOWN} are listed; the rest are on the page.")
     return "\n".join(lines)
 
 
