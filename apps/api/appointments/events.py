@@ -29,6 +29,8 @@ class Event:
     id: str
     etag: str
     updated: datetime
+    #: When it was written down; one Google gives no such time for counts from its last change.
+    created: datetime
     cancelled: bool
     #: None for a cancelled event Google sends without its times, and for one lasting whole days.
     starts_at: datetime | None
@@ -48,6 +50,14 @@ def _moment(raw: Any) -> datetime | None:
     except ValueError:
         return None
     return at.astimezone(UTC) if at.tzinfo is not None else None
+
+
+def _stamp(raw: Any) -> datetime | None:
+    try:
+        at = datetime.fromisoformat(str(raw or ""))
+    except ValueError:
+        return None
+    return at if at.tzinfo is not None else at.replace(tzinfo=UTC)
 
 
 def _number_in(text: str) -> tuple[str | None, str]:
@@ -76,17 +86,15 @@ def read(raw: Any) -> Event | None:
     except ValueError:
         booking = None
     name = " ".join(left.split()).strip(_EDGES)[:NAME_MAX]
-    try:
-        updated = datetime.fromisoformat(str(raw.get("updated") or ""))
-    except ValueError:
-        updated = datetime.now(UTC)
+    updated = _stamp(raw.get("updated")) or datetime.now(UTC)
     starts_at, ends_at = _moment(raw.get("start")), _moment(raw.get("end"))
     if starts_at is not None and (ends_at is None or ends_at <= starts_at):
         ends_at = starts_at + timedelta(minutes=1)
     return Event(
         id=str(raw["id"]),
         etag=str(raw.get("etag") or ""),
-        updated=updated if updated.tzinfo else updated.replace(tzinfo=UTC),
+        updated=updated,
+        created=_stamp(raw.get("created")) or updated,
         cancelled=raw.get("status") == "cancelled",
         starts_at=starts_at,
         ends_at=ends_at,
