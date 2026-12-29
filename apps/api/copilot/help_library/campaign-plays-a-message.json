@@ -25,7 +25,8 @@
   ],
   "notes": [
     "Your goal, files and script stay as they are. Choose [[Agent talks]] to use them again.",
-    "These calls have no transcript or leads. [[Progress]] shows who heard it all.",
+    "These calls have no transcript, and nobody is saved under {People}. [[Progress]] shows who heard it all.",
+    "If you call one of these people back from the call, they hear the message again.",
     "Messages about offers or selling are not allowed."
   ],
   "screen": "/c/{slug}/campaigns",

@@ -23,10 +23,11 @@
   "notes": [
     "Your agent rings a missed caller back once, in calling hours. It never rings a number on your do-not-call list.",
     "The list covers the last 7 days. Anyone reached since then drops off.",
-    "A caller who hangs up before it answers may be missing from the list."
+    "A caller who hangs up before it answers may be missing from the list.",
+    "Staff can press [[Call back]] when the owner lets staff make calls. Only an owner can switch on [[Call back missed callers]]."
   ],
   "screen": "/c/{slug}/inbound",
-  "permission": "leads:dispatch",
+  "permission": "calls:place",
   "related": [
     "call-backs",
     "make-a-call",

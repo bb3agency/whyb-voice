@@ -210,3 +210,18 @@ def test_what_the_articles_say_about_gst_is_what_every_screen_says() -> None:
     ]
     assert set(told) >= {"bills-and-receipts", "what-a-call-costs"}
     assert "not registered for GST" in GST_STATUS_SENTENCE
+
+
+def test_no_article_calls_a_business_its_people_leads() -> None:
+    """A clinic reads these too. The names of a screen or a service are not our word for them."""
+    said = [
+        f"{article.id}: {line}"
+        for article in articles()
+        for line in article.lines()
+        if re.search(r"\bleads?\b", NAME.sub("", line), re.IGNORECASE)
+    ]
+    assert said == []
+
+
+def test_staff_who_may_call_are_told_they_may_call_a_missed_caller_back() -> None:
+    assert by_id()["missed-callers"].permission == "calls:place"
