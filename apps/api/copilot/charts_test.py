@@ -104,7 +104,7 @@ async def test_the_proof_charts_read_the_screens_figures() -> None:
     # Two answered calls; three people on record, one of them a lead (Ravi, hot). No agent
     # has a goal outcome, so there is no goal row, and the note says where to choose one.
     assert rows["Answered call"] == ["2", "6.25"]
-    assert rows["Person who showed interest"] == ["1", "12.50"]
+    assert rows["Interested person"] == ["1", "12.50"]
     assert len(rows) == 2
     assert "What is noted" in cost.counted
     speed = await _build(tenant_id, "reply_speed", days=14)

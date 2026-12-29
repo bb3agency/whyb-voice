@@ -41,7 +41,7 @@ async def test_create_edit_publish_and_the_lifecycle() -> None:
         assert made["live_version"] is None and made["problems"] == []
         assert [s["summary"] for s in made["steps"]] == [
             "Wait 2 hours",
-            "Mark the lead hot",
+            "Mark them hot",
             "Finish (goal reached)",
         ]
         assert made["counts"] == {"running": 0, "waiting": 0, "done_30d": 0, "goal_30d": 0}
@@ -73,7 +73,7 @@ async def test_create_edit_publish_and_the_lifecycle() -> None:
         body = edited.json()
         assert body["name"] == "Warm up v2" and body["has_unpublished_changes"] is True
         assert body["steps"][0]["summary"] == "Wait 30 minutes"
-        assert body["starts_when"] == "You start it for chosen leads"
+        assert body["starts_when"] == "You start it for people you choose"
         assert body["rules"] == ["It ends after 5 days at the latest"]
 
         changed = await http.post(
@@ -103,7 +103,7 @@ async def test_create_edit_publish_and_the_lifecycle() -> None:
         listed = await http.get("/v1/follow-ups", headers=t.headers)
         assert listed.status_code == 200
         [row] = [i for i in listed.json()["items"] if i["id"] == made["id"]]
-        assert row["starts_when"] == "You start it for chosen leads"
+        assert row["starts_when"] == "You start it for people you choose"
 
 
 async def test_a_draft_with_problems_lists_them_and_will_not_publish() -> None:

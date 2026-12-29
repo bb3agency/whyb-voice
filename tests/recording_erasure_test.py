@@ -750,6 +750,7 @@ async def test_after_an_erasure_the_subject_is_absent_from_every_store_that_may_
         "callbacks": 0,
         "handoffs": 0,
         "follow_ups": 0,
+        "bookings": 0,
     }
 
 

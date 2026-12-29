@@ -370,7 +370,7 @@ async def test_a_test_delivery_is_signed_marked_and_tried_once(
     assert outcome == "test failed"
     (envelope,) = sent
     assert envelope["test"] is True and envelope["event"] == "lead.created"
-    assert envelope["data"]["name"] == "Test Lead"
+    assert envelope["data"]["name"] == "Test Person"
 
     async with tenant_session(tenant_id) as session:
         rows = await list_deliveries(

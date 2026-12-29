@@ -409,7 +409,7 @@ _MUST_STAY_CLEAN = (
     "That card was not accepted by your bank.",
     "Email has to look like name@example.com.",
     "Tags needs at least 1 item.",
-    "We could not find that lead.",
+    "We could not find that person.",
     "Request a new password reset link and use the newest email.",
     "Check the most recent email, or request a new code.",
     "Send an `Idempotency-Key` header — one fresh value per attempt.",

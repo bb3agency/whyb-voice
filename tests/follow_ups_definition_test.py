@@ -125,13 +125,13 @@ def test_untyped_steps_come_back_as_problems_named_by_step() -> None:
         ({"id": "s1", "kind": "wait", "minutes": 7}, "Wait 7 minutes"),
         (
             {"id": "s1", "kind": "wait", "until_field": "visit_date", "offset_days": -1},
-            "Wait until 1 day before the lead's visit date",
+            "Wait until 1 day before their visit date",
         ),
         (
             {"id": "s1", "kind": "wait", "until_field": "visit_date"},
-            "Wait until the lead's visit date",
+            "Wait until their visit date",
         ),
-        ({"id": "s1", "kind": "set_status", "status": "won"}, "Mark the lead won"),
+        ({"id": "s1", "kind": "set_status", "status": "won"}, "Mark them won"),
         ({"id": "s1", "kind": "tell_team", "why": "Hot one"}, "Tell the team: Hot one"),
         ({"id": "s1", "kind": "end", "goal": True}, "Finish (goal reached)"),
         ({"id": "s1", "kind": "end"}, "Finish"),
@@ -167,7 +167,7 @@ def test_names_fill_the_summaries() -> None:
     assert [d.summary(s, names) for s in steps] == [
         "Call with Riya straight away",
         'Send the WhatsApp "Reminder"',
-        "Give the lead to Asha",
+        "Give them to Asha",
         'Run "CRM"',
     ]
 
@@ -256,7 +256,7 @@ def test_the_ceiling_is_code_and_a_lowered_limit_still_loads_what_was_saved(
 @pytest.mark.parametrize(
     ("trigger", "words"),
     [
-        ({"kind": "new_lead"}, "A new lead arrives"),
+        ({"kind": "new_lead"}, "Somebody new arrives"),
         (
             {"kind": "call_ended", "calls": "inbound", "outcomes": ["missed"]},
             "An incoming call is missed",
@@ -275,7 +275,7 @@ def test_the_ceiling_is_code_and_a_lowered_limit_still_loads_what_was_saved(
         ),
         (
             {"kind": "lead_date", "field": "visit_date", "offset_days": -1},
-            "1 day before the lead's visit date",
+            "1 day before their visit date",
         ),
         (
             {
@@ -285,8 +285,7 @@ def test_the_ceiling_is_code_and_a_lowered_limit_still_loads_what_was_saved(
                     "field": {"key": "area", "equals": "Miyapur"},
                 },
             },
-            "A new lead arrives, only when the lead is at a chosen stage and the lead's area is "
-            "Miyapur",
+            "Somebody new arrives, only when they are at a chosen stage and their area is Miyapur",
         ),
     ],
 )
@@ -309,8 +308,8 @@ def test_its_page_says_where_it_is_not_as_usual() -> None:
         )
     ) == [
         "It goes on when they reply",
-        "It goes on when the lead is won or lost",
-        "Each lead goes through it once",
+        "It goes on when they are marked won or lost",
+        "Each person goes through it once",
         "It ends after 3 days at the latest",
         "At most 20 start in an hour",
     ]
@@ -318,6 +317,6 @@ def test_its_page_says_where_it_is_not_as_usual() -> None:
 
 def test_a_day_is_a_day_and_two_are_days() -> None:
     trigger = d.LeadDateTrigger(kind="lead_date", field="visit_date", offset_days=-1)
-    assert d.starts_when(trigger) == "1 day before the lead's visit date"
+    assert d.starts_when(trigger) == "1 day before their visit date"
     later = trigger.model_copy(update={"offset_days": 2})
-    assert d.starts_when(later) == "2 days after the lead's visit date"
+    assert d.starts_when(later) == "2 days after their visit date"

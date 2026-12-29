@@ -191,7 +191,7 @@ def test_an_erasure_that_matched_nothing_still_states_its_limitations() -> None:
     )
     assert document["erased"] == [
         "No call record held this number.",
-        "No CRM lead held this number.",
+        "No CRM record held this number.",
     ]
     assert len(document["not_erased"]) == len(ERASURE_EXCEPTIONS)
 
@@ -305,7 +305,7 @@ def test_a_proof_with_no_counts_at_all_claims_only_what_it_can() -> None:
     assert document["scope"]["transcript_turns_erased"] == 0
     assert document["erased"] == [
         "No call record held this number.",
-        "No CRM lead held this number.",
+        "No CRM record held this number.",
     ]
     assert document["scope"][FLOOR_COUNT_KEY] is None
     assert "does not state how many" in _recording_entry(document)["why"]

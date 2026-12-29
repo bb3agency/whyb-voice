@@ -57,7 +57,7 @@ MEASURE_DEFS: Final[Mapping[Measure, MeasureDef]] = {
         "seconds, over calls that were completed",
     ),
     "leads": MeasureDef(
-        "Showed interest",
+        "Interested people",
         "count",
         ("leads",),
         "leads:read",
@@ -146,7 +146,7 @@ MEASURE_DEFS: Final[Mapping[Measure, MeasureDef]] = {
         "credit spent divided by answered calls",
     ),
     "cost_per_lead": MeasureDef(
-        "Cost per person who showed interest",
+        "Cost per interested person",
         "inr",
         ("spend", "leads"),
         "billing:read",

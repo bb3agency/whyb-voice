@@ -545,10 +545,10 @@ async def _tool(account: Account, role: str = "owner", **args: Any) -> str:
 
 async def test_staff_are_told_who_to_ask_about_money_and_get_the_rest(shop: Account) -> None:
     refused = await _tool(shop, "staff", measures=["cost_per_lead"], dates="last_month")
-    assert "do not have permission" in refused and "Cost per person who showed interest" in refused
+    assert "do not have permission" in refused and "Cost per interested person" in refused
     assert "₹" not in refused
     allowed = await _tool(shop, "staff", measures=["calls", "leads"], dates="last_60_days")
-    assert allowed.startswith("Calls and leads.")
+    assert allowed.startswith("Calls and interested people.")
     with pytest.raises(charts.ChartRefusedError, match="permission"):
         async with tenant_session(shop.id) as session:
             await charts.build_in(

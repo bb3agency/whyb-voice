@@ -322,12 +322,12 @@ async def _leads_by_day(session: AsyncSession, ctx: ToolContext, args: ChartArgs
         chart="leads_by_day",
         args=args,
         kind="line",
-        title="People who showed interest each day",
+        title="Interested people each day",
         unit="leads",
         x=ChartAxis(label="Day", bucket="day", labels=[_ist(d.ist_date) for d in line.days]),
         series=[
             ChartSeries(
-                key="leads", label="Showed interest", values=[_n(d.leads) for d in line.days]
+                key="leads", label="Interested people", values=[_n(d.leads) for d in line.days]
             )
         ],
         total=_n(line.leads),
@@ -582,7 +582,7 @@ async def _cost_per_result(session: AsyncSession, ctx: ToolContext, args: ChartA
     labels = await proof.account_goal_labels(session)
     rows = [
         ["Answered call", _n(cost.answered_calls), _or_dash(cost.per_answered_call_inr)],
-        ["Person who showed interest", _n(cost.leads), _or_dash(cost.per_lead_inr)],
+        ["Interested person", _n(cost.leads), _or_dash(cost.per_lead_inr)],
     ]
     if labels:
         goal = labels[0] if len(labels) == 1 else "Goal reached"

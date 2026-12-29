@@ -576,7 +576,7 @@ async def test_a_number_we_hold_nothing_about_still_gets_a_request_and_a_certifi
     assert proof["scope"]["leads"] == []
     assert proof["erased"] == [
         "No call record held this number.",
-        "No CRM lead held this number.",
+        "No CRM record held this number.",
     ]
 
     # "We found nothing" is the answer most likely to be filed as "nothing about you

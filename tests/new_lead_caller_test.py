@@ -85,7 +85,7 @@ async def test_the_follow_up_agent_wins_then_the_source_then_the_account() -> No
     nobody = await _caller(tenant_id, source_id)
     assert nobody.caller.agent_id is None
     assert nobody.called is True
-    assert nobody.follow_up_name == "Call new leads"
+    assert nobody.follow_up_name == "Call new people"
 
     # The step says "the lead's own agent": the account's oldest calling agent calls.
     await _publish(tenant_id, receptionist)
