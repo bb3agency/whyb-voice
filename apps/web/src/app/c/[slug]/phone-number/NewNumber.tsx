@@ -26,6 +26,7 @@ import {
 import { useCampaignNumbers } from "@/lib/api/campaigns";
 import { useForwarding, useChangeLine, type ForwardedLine } from "@/lib/api/forwarding";
 import { useActAccess, useWriteAccess } from "@/lib/api/hooks";
+import { useInboundLines } from "@/lib/api/inboundLines";
 import {
   useAskForNumber,
   useCallersTold,
@@ -41,6 +42,8 @@ import {
   useUploadKycDocument,
 } from "@/lib/api/verifyBusiness";
 import { EXISTING_SECTION } from "@/lib/phoneNumbersSection";
+
+import { useVoiceOff } from "../inbound/lineStatus";
 
 const FULL = "w-full justify-center sm:w-auto";
 
@@ -160,13 +163,29 @@ function Body({ task }: { task: NewNumber }) {
 /**
  * A number bought in the first run already has the line that run drafted, with its agent and its
  * script: what is left is to put that line live, and "choose who answers" sent the owner to a list
- * to look for something chosen already.
+ * to look for something chosen already. With the line live and its agent not yet switched on, the
+ * switch is what is left.
  */
 function NobodyAnswers({ number }: { number: string | null }) {
   const { session, href } = useClientRealm();
   const from = useFromHere();
   const rows = useCampaignNumbers(session).data;
   const lineId = rows?.find((row) => row.e164 === number)?.inbound_line_id;
+  const lines = useInboundLines(session).data;
+  const off = useVoiceOff(lines?.find((line) => line.id === lineId));
+  if (off) {
+    return (
+      <Says
+        number={number}
+        lead={`${off.name} is not switched on, so callers hear nothing.`}
+        action={
+          <Link href={from(href(`/c/${session.orgSlug}/go-live`))} className={`${PRIMARY_BUTTON} ${FULL}`}>
+            Switch it on
+          </Link>
+        }
+      />
+    );
+  }
   return (
     <Says
       number={number}

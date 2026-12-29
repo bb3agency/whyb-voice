@@ -69,6 +69,7 @@ import { lookup } from "@/lib/lookup";
 
 import { StatusPill } from "@/components/console/statusPill";
 import { ASK_OWNER, useCanAddCredit } from "../HeldNumberNotice";
+import { useVoiceOff } from "../inbound/lineStatus";
 import { PutLineLive } from "../inbound/PutLineLive";
 import { PurchaseCallingNumberTick } from "./CallingNumberConfirm";
 import type { NoticeTone } from "@/components/ui";
@@ -745,11 +746,13 @@ function BuyPrice({ inrPerMonth }: { inrPerMonth: string }) {
 /**
  * Which line answers the number just bought (founder, 16 Nov 2026: the account's first
  * inbound line). A draft line answers nobody until it is put live, so that is said with its
- * button; an account with no line yet is asked to make one.
+ * button; an account with no line yet is asked to make one. So does a live line whose agent is not
+ * switched on, which is how a first agent stands when its number is bought.
  */
 function BoughtNumberLine({ lineId }: { lineId: string | null }) {
   const { session, href } = useClientRealm();
   const line = useInboundLine(session, lineId ?? "", lineId !== null);
+  const off = useVoiceOff(line.data);
   if (lineId === null) {
     return (
       <div className="mt-2 space-y-2">
@@ -761,6 +764,16 @@ function BoughtNumberLine({ lineId }: { lineId: string | null }) {
     );
   }
   if (!line.data) return null;
+  if (off) {
+    return (
+      <div className="mt-2 space-y-2">
+        <p>{off.name} is not switched on, so callers hear nothing.</p>
+        <Link href={href(`/c/${session.orgSlug}/go-live`)} className={SECONDARY_BUTTON_SM}>
+          Switch it on
+        </Link>
+      </div>
+    );
+  }
   if (line.data.live) return <p className="mt-1">{line.data.name} answers it.</p>;
   return (
     <div className="mt-2">

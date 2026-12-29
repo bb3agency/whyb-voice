@@ -1,7 +1,7 @@
 "use client";
 
 import { STATE_DOT, StatusPill } from "@/components/console/statusPill";
-import { useAgents } from "@/lib/api/agents";
+import { useAgents, type Agent } from "@/lib/api/agents";
 import type { InboundLine } from "@/lib/api/inboundLines";
 import { usePhoneServiceDown } from "@/lib/api/phoneService";
 import { useClientRealm } from "@/lib/api/session";
@@ -14,6 +14,15 @@ import { useClientRealm } from "@/lib/api/session";
 export function lineState(line: Pick<InboundLine, "live" | "script">): "live" | "not_live" | "draft" {
   if (line.live) return "live";
   return line.script ? "not_live" : "draft";
+}
+
+/** The agent of a live line that is switched off, or was never on: the line's numbers ring nobody
+ * until it is (`agents/service.route_line_numbers`). Undefined while it answers, or is not known. */
+export function useVoiceOff(line: Pick<InboundLine, "live" | "agent_id"> | undefined): Agent | undefined {
+  const { session } = useClientRealm();
+  const agents = useAgents(session).data;
+  if (!line?.live) return undefined;
+  return agents?.find((one) => one.id === line.agent_id && one.status !== "live");
 }
 
 export function LineStatusPill({ line }: { line: Pick<InboundLine, "live" | "script" | "awaits_put_live" | "agent_id"> }) {
