@@ -107,6 +107,20 @@ def test_how_long_a_caller_is_waited_for(said: str, agent: str, wait: int) -> No
     assert rules(mode="timer").wait_ms(said, agent) == 0
 
 
+def test_a_hindi_word_is_known_in_each_way_it_is_written() -> None:
+    known = rules(
+        listening=["ज़रूर", "समझ गई"],
+        stop=["सुनिए", "होल्ड कीजिए"],
+        more_to_come=["और", "कि मैं"],
+        digits=["पाँच"],
+        digit_pairs={"अड़सठ": "68", "पैंतीस": "35"},
+    )
+    assert all(map(known.only_listening, ("ज़रूर", "जरूर", "समझ गयी")))
+    assert all(map(known.asks_to_stop, ("सुनिये", "होल्ड कीजिये")))
+    asked = "आपका फोन नंबर बताइए"
+    assert known.wait_ms("अडसठ पैंतीस पांच", asked) == known.wait_ms("अड़सठ पैंतीस पाँच", asked) > 0
+
+
 def test_the_agents_own_voice_is_told_from_the_caller_choosing() -> None:
     line = "Shall I book you for Saturday morning or for Sunday evening?"
     words = rules()
