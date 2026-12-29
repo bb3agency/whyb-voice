@@ -294,9 +294,10 @@ async def _open_questions(
     # The setup questions ask only for what this business has: no price list from one that
     # quotes none, no address from one callers never visit (`Capabilities`, False only).
     extra: list[Question] = await _likely_questions(session)
-    quotes_prices = (await fact_words(session, tenant_id=tenant_id)).quotes_prices
+    words = await fact_words(session, tenant_id=tenant_id)
     if (
-        quotes_prices
+        words.quotes_prices
+        and words.on_request
         and "prices" in await missing_facts(session)
         and not await said_in_knowledge(session, PRICE_PATTERN(), scripts=True)
     ):
