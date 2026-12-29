@@ -88,6 +88,16 @@ describe("form controls do not trigger the iOS zoom", () => {
     expect(layered, "the coarse-pointer rule was moved inside an @layer, which silently disables it").toBe(false);
   });
 
+  it("no typing box of the admin console forces a smaller size past that rule", () => {
+    // An important utility beats the base rule, so only one kept to a mouse may shrink a box.
+    const forced = FILES.filter((file) => rel(file).startsWith("src/app/admin/")).filter((file) =>
+      [...read(file).matchAll(/<(?:input|textarea|select)\b[\s\S]*?\/?>\n/g)].some(([tag]) =>
+        /(?<![\w:-])text-[\w[\]]+!/.test(tag),
+      ),
+    );
+    expect(forced.map(rel)).toEqual([]);
+  });
+
   it("gives checkbox and radio a 24px box instead", () => {
     const block = /@media \(pointer: coarse\) \{[\s\S]*?\n\}/.exec(css)?.[0] ?? "";
     expect(block).toMatch(/input\[type="checkbox"\]/);

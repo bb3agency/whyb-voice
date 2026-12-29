@@ -222,11 +222,12 @@ function RegistrationForm({
         </label>
         <label className="block">
           <span className={FIELD_LABEL}>TM id from the registrar</span>
-          {/* Smaller than other boxes: the registrar's 19 digits must fit a phone whole. */}
+          {/* Smaller than other boxes with a mouse: the registrar's 19 digits must fit half a panel.
+              Never by touch, where an iPhone zooms into anything under 16px. */}
           <input
             value={tmId}
             onChange={(e) => setTmId(e.target.value)}
-            className={`${FIELD} px-2.5! font-mono text-meta! tracking-tight`}
+            className={`${FIELD} px-2.5! font-mono tracking-tight pointer-fine:text-meta!`}
           />
         </label>
       </div>
