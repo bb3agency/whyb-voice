@@ -942,7 +942,7 @@ function JobHint({ job, links }: { job: LeadFieldsJob; links: JobLinks | null })
     <span className="flex flex-wrap items-center gap-x-2">
       <span>In {job.agent_name}&apos;s voice.</span>
       {links && (
-        <Link href={links.open(job.kind, job.id)} className="font-emphasis text-brand-strong hover:underline">
+        <Link href={links.open(job.kind, job.id)} className="relative font-emphasis text-brand-strong hover:underline touch:after:absolute touch:after:-inset-x-1 touch:after:-inset-y-3 touch:after:content-['']">
           {job.kind === "campaign" ? "Open the campaign" : "Open the line"}
         </Link>
       )}
