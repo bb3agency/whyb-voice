@@ -2279,7 +2279,8 @@ async def _played_call_stages(
     tenant_id: UUID, call_id: UUID, execution_id: str, snapshot: ExecutionSnapshot
 ) -> str:
     """All that a call which played a message leaves (D-1335): its record, its cost and charge, and
-    the person on the campaign's list. Nobody spoke, so there is nothing to read, note or tell."""
+    the person on the campaign's list. Nobody spoke, so there is nothing to read or note, and
+    nothing to tell unless nobody picked up."""
     assert snapshot.played is not None
     await _archive_engine_document(tenant_id, call_id, execution_id, snapshot)
     from apps.workers.campaign_dispatch import resolve_campaign_contact
@@ -2335,6 +2336,19 @@ async def _played_call_stages(
             call_id=call_id,
             call_status=snapshot.status,
             not_placed=snapshot.not_placed_reason,
+        )
+        # Whoever a campaign could not reach, the client's systems hear of, whatever the call
+        # would have said to them.
+        await integration_events.emit_call_ended_unreached(
+            session, tenant_id=tenant_id, call_id=call_id, lead_id=None
+        )
+        # The document archived above names their number, so an erasure completed while the
+        # message played is owed again, as for any call (`refile_erasure_for_late_records`).
+        await refile_erasure_for_late_records(
+            session,
+            tenant_id=tenant_id,
+            call_id=call_id,
+            phones=(snapshot.from_e164, snapshot.to_e164),
         )
     log.info("pipeline_complete", extra={"call_id": str(call_id), "played": True})
     return "ok"
