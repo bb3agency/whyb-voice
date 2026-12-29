@@ -85,15 +85,15 @@ export const page: ContentPageCopy = {
           head: ["They say", "At your desk", "What our agent does"],
           rows: [
             ["Yes", "Mark it confirmed and end the call", "Writes the result on the customer's record with a short summary of the call"],
-            ["No", "Thank them, ask once if they want another day, free the slot", "Asks if they want another day and records that they are not coming. Your team frees the old slot."],
-            ["Another time", "Offer two times and repeat the one they choose", "With your Google Calendar connected, looks for a free time and books it. If it is not connected, it notes the time they want and says your team will confirm."],
+            ["No", "Thank them, ask once if they want another day, free the slot", "Records that they are not coming. A booking kept in WHYB Voice is cancelled, so the slot is free again."],
+            ["Another time", "Offer two times and repeat the one they choose", "With your Google Calendar connected, looks for a free time and moves the booking to it. If it is not connected, it notes the time they want and says your team will confirm."],
             ["No answer", "Try once more at another hour, then send a message", "For a reminder, tries again as often as you set, up to three more times, only between 9 am and 9 pm"],
           ],
         },
         {
           kind: "note",
-          title: "Remove the old booking yourself",
-          text: "Our agent can check your calendar and add a booking. It cannot move or delete an event that is already there. When a customer picks a new time, someone on your side removes the old one.",
+          title: "Your calendar follows",
+          text: "A booking the agent moves or cancels is moved or removed in your Google Calendar too. An event with no phone number in it is not a booking to us, so someone on your side changes that one.",
         },
         {
           kind: "p",
@@ -126,7 +126,7 @@ export const page: ContentPageCopy = {
   ],
   sources: [],
   published: "2026-12-23",
-  updated: "2026-12-24",
+  updated: "2026-12-29",
   related: ["/jobs/reminders", "/guides/payment-reminder-call-script", "/business-types", "/trust"],
   closing: "Try it on your own phone",
 };

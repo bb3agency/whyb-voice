@@ -5,6 +5,8 @@ import { ContentPage, contentMetadata } from "@/components/marketing/estate/cont
 import { STARTING_FIELDS, StartingFields } from "@/components/marketing/estate/contentParts";
 import type { PublicRateCard } from "@/lib/api/rateCard";
 import { BUSINESS_TYPE_COPY } from "@/lib/marketing/businessTypes";
+import SolutionsPage from "@/app/solutions/page";
+import TrustPage from "@/app/(public)/trust/page";
 import { CONTENT_KINDS, contentPath, GUIDES, INTEGRATIONS, PLACES, TRADES, type ContentKind } from "@/lib/marketing/content";
 import { fillTokens, GUIDE_MONTH_MINUTES, inlineParts, keptTogether, plainText } from "@/lib/marketing/content/fill";
 import { GUIDE_GROUPS } from "@/lib/marketing/content/guides";
@@ -321,5 +323,18 @@ describe("a rendered page", () => {
       expect(node.dateModified).toBe(page.updated);
       expect(JSON.stringify(graph)).not.toMatch(/aggregateRating|review|offers/);
     }
+  });
+
+  // Bookings are the same here and in the client's Google Calendar (D-1333), as the privacy notice says.
+  it("no page says a booking in the calendar cannot be moved or cancelled", async () => {
+    stubApi(RATE_CARD_ROUTES);
+    const DENIES = /(?:cannot|does not|can't) (?:move|cancel|delete)[^.]*(?:calendar|them|booking|event)|removes the old one/i;
+    for (const { page, name } of PAGES) expect(JSON.stringify(page), name).not.toMatch(DENIES);
+    expect(render(await SolutionsPage()).container.textContent).not.toMatch(DENIES);
+  });
+
+  // The privacy notice and the DPA promise it (D-1323); this page said the opposite.
+  it("the trust page does not take back the promise about training", () => {
+    expect(render(<TrustPage />).container.textContent).not.toMatch(/trains? on what it receives/i);
   });
 });

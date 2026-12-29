@@ -11,7 +11,7 @@ export const page: IntegrationPageCopy = {
     "A phone agent can check your Google Calendar for free time and book the caller during the call. How to connect it, what Google asks, and what it will not do.",
   heading: "Book callers into Google Calendar",
   answer:
-    "The agent offers up to three free times and books the one the caller picks, inside the hours you set. It does not move, edit or cancel anything already in your calendar.",
+    "The agent offers up to three free times and books the one the caller picks, inside the hours you set. A booking changed in WHYB Voice or in your calendar is changed in both.",
   sections: [
     {
       id: "on-a-call",
@@ -61,14 +61,14 @@ export const page: IntegrationPageCopy = {
         },
         {
           kind: "table",
-          caption: "What the agent does in your calendar",
+          caption: "What WHYB Voice does in your calendar",
           head: ["Action", "Does it happen"],
           rows: [
             ["See when you are busy", "Yes, to find free times"],
-            ["Add an event", "Yes, when a caller books"],
-            ["Read the event it just added", "Yes, to be sure it was saved"],
-            ["Read the titles of your other events", "No"],
-            ["Change or delete your events", "No"],
+            ["Add an event", "Yes, for each booking"],
+            ["Read your events", "Yes, to find bookings. We keep only those made with WHYB Voice and events with a time and a phone number"],
+            ["Change or delete a booking", "Yes, when it is changed or cancelled in WHYB Voice or by the person on a call"],
+            ["Change or delete your other events", "No"],
           ],
         },
         {
@@ -94,7 +94,7 @@ export const page: IntegrationPageCopy = {
         {
           kind: "list",
           items: [
-            "Cancel or move a booking. It notes the request and your team makes the change.",
+            "Move or cancel a booking for somebody else. It finds the booking by the phone number of the call.",
             "Send a Google invitation or email. The time is confirmed aloud, and a written confirmation needs [WhatsApp](/integrations/whatsapp).",
             "Put two people in one slot. A slot with anything in it counts as full, so give each doctor a calendar.",
             "Book a time that has passed or is outside your hours.",
@@ -124,7 +124,7 @@ export const page: IntegrationPageCopy = {
     { label: "Google Account Help, Manage connections with third parties", href: "https://support.google.com/accounts/answer/13533235?hl=en", read: "2026-12-23" },
   ],
   published: "2026-12-23",
-  updated: "2026-12-24",
+  updated: "2026-12-29",
   related: ["/jobs/receptionist", "/jobs/reminders", "/integrations/whatsapp", "/integrations/property-portals"],
   closing: "Connect Google Calendar",
 };

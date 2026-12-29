@@ -184,12 +184,9 @@ const solutions = (cost: string | null): readonly Solution[] => [
       "Which times can be booked.",
     ],
     never: [
-      // The calendar leg asks for two scopes only — `calendar.freebusy` and
-      // `calendar.events` — and the code behind them builds exactly two requests: a
-      // free/busy query and an event insert (`apps/api/actions/calendar.py:43,168,180`).
-      // The full `calendar` scope was refused deliberately, in that file's own words,
-      // because it "would let us delete anything".
-      "It does not move or cancel an appointment in your calendar. It checks what is free and adds an event.",
+      // A booking is one of ours or an event with a time and a phone number
+      // (`appointments/events.is_booking`); nothing else in the calendar is written to (D-1333).
+      "It changes nothing in your calendar except bookings.",
     ],
   },
   {

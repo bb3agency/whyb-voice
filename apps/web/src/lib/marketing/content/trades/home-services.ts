@@ -79,7 +79,7 @@ export const page: TradePageCopy = {
         },
         {
           kind: "p",
-          text: "The agent tells you when a customer wants another day. It does not move a booking already in the calendar.",
+          text: "When a customer wants another day, the agent offers a free time in your calendar and moves the booking to it.",
         },
       ],
     },
@@ -119,7 +119,7 @@ export const page: TradePageCopy = {
   ],
   sources: [],
   published: "2026-12-23",
-  updated: "2026-12-24",
+  updated: "2026-12-29",
   related: ["/jobs/missed-call-call-back", "/jobs/receptionist", "/pricing"],
   closing: "Try it for your repair business",
 };
