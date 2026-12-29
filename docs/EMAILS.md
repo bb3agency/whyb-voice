@@ -109,6 +109,7 @@ company's support desk.
 | B6 | Complimentary credit / made a paid account | a super admin grants credit or converts a trial | billing address | `workers/comp_notices.py` |
 | B7 | Calling rates changing | the rate card changes for this client | billing address | `workers/rate_card_notice.py` |
 | B8 | Dispute decided (won / lost / closed) | the first won, lost or closed outcome of a payment dispute (D-932) | billing address + active owners | `workers/razorpay_jobs.py` |
+| B10 | Offer for a committed amount / commitment ended (D-1326) | an operator makes an offer, or ends a commitment | the account's alert address | `workers/commitments.py` |
 
 ### Call, lead and team alerts (`ALR`)
 
@@ -138,6 +139,7 @@ company's support desk.
 | O10 | A client signed up (D-1301) | a person opens a business on the sign-up page; at most 20 in an India day | every super admin and admin | `workers/team_news.py` |
 | O11 | A payment dispute ended: won, lost or closed (D-1301) | the outcome the client is told of in B8 | every super admin and admin | `workers/team_news.py` |
 | O12 | A client paid, for credit or a monthly fee (D-1308) | a payment online is credited, once for each; not a bank transfer one of us recorded | every super admin and admin, and by WhatsApp (credit only) to those who switched it on under Warn me | `workers/team_news.py` |
+| O13 | A client accepted or refused an offer (D-1326) | the client answers in Billing | every super admin and admin | `workers/commitments.py` |
 | O6 | A client asks for more calls at once | a client asks from its Numbers page | every super admin and admin | `workers/call_line_requests.py` |
 
 ### Not sent
@@ -277,6 +279,7 @@ Footer reason lines:
 | B6b | Your {Product} account is now a paid account | You are on a paid account | No payment was taken; trial limits are lifted; any credit given with it. | Open your dashboard |
 | B7 | Your calling rates change on {date} | Your rates are changing | Credit already bought is NOT affected; the new rate of every pack on each voice; today's rates until then. | See your credit |
 | B8 | Your payment dispute is resolved (or closed) | same | The bank's decision, what happened to the held credit, the balance, whether outbound calls are back. | See your credit |
+| B10 | Your offer from {Product} is ready / Your commitment has ended | Your offer is ready / Your commitment has ended | Offer: the monthly amount, the price of a minute on each voice, the day it closes. Ended: what credit costs from now on. | See your offer / Open Billing |
 
 ### Call and lead alerts
 
