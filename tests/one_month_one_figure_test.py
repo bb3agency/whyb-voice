@@ -158,8 +158,13 @@ async def test_every_surface_counts_the_same_calls() -> None:
     owner = await _make_member(tenant_id)
     async with _client() as http:
         mine = await http.get("/v1/billing/spend", headers={"Authorization": f"Bearer {owner}"})
+        ours = await http.get(
+            f"/v1/admin/tenants/{tenant_id}/spend",
+            headers={"Authorization": f"Bearer {await _make_admin()}"},
+        )
 
     assert usage["calls"] == invoice["usage"]["calls"] == spend.calls == 2
     assert [agent.calls for agent in spend.by_agent] == [2]
+    assert ours.json()["calls"] == ours.json()["cost_all_in"]["calls"] == 2
     assert mine.json()["calls"] == len(mine.json()["top_calls"]) == 2
     assert Decimal(mine.json()["itemised_charge_inr"]) == usage["month_charges_inr"]
