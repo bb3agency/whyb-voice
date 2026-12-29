@@ -22,8 +22,8 @@ and the notification's tag makes a second copy replace the first without a secon
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from dataclasses import dataclass, replace
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Final
 from uuid import UUID
 
@@ -100,30 +100,42 @@ _ONE_DEVICE = text(
 )
 
 
+def _credit_day(now: datetime) -> date:
+    """The day a low-credit alert belongs to: it turns at `CREDIT_LOW_AGAIN_AT`, IST."""
+    return (now.astimezone(IST) - timedelta(hours=CREDIT_LOW_AGAIN_AT.hour)).date()
+
+
+def _due_at(item: AttentionItem, *, now: datetime) -> datetime:
+    """When the item became news. Low credit is dated by the last ledger entry, which stands
+    still once calls stop, while the state is news again at each day's `CREDIT_LOW_AGAIN_AT`.
+    A phone added in the middle of a day hears from the next morning, like any backlog."""
+    if item.kind != "credit_low":
+        return item.occurred_at
+    return max(item.occurred_at, datetime.combine(_credit_day(now), CREDIT_LOW_AGAIN_AT, IST))
+
+
 def dedupe_key(item: AttentionItem, *, now: datetime) -> str:
     """One key per thing worth hearing about once. Low credit is a live state with no id of
     its own, so it is heard about once a day while it lasts, each day from
     `CREDIT_LOW_AGAIN_AT`; a line that stopped answering is one episode per silence."""
     if item.kind == "credit_low":
-        since_midnight = timedelta(hours=CREDIT_LOW_AGAIN_AT.hour)
-        day = (now.astimezone(IST) - since_midnight).date()
-        return f"phone:credit_low:{day.isoformat()}"
+        return f"phone:credit_low:{_credit_day(now).isoformat()}"
     if item.kind == "inbound_stopped":
         return f"phone:inbound_stopped:{item.id}:{int(item.occurred_at.timestamp())}"
     return f"phone:{item.kind}:{item.id}"
 
 
-async def candidates(session: AsyncSession, *, since: datetime) -> list[AttentionItem]:
+async def candidates(
+    session: AsyncSession, *, since: datetime, now: datetime
+) -> list[AttentionItem]:
     sources = [
         await attention.hot_leads(session, limit=SOURCE_LIMIT),
         await attention.failed_calls(session, limit=SOURCE_LIMIT),
         await attention.inbound_stopped(session, limit=SOURCE_LIMIT),
         await attention.low_credit(session),
     ]
-    return sorted(
-        (i for s in sources for i in s.items if i.occurred_at >= since),
-        key=lambda i: i.occurred_at,
-    )
+    due = [replace(i, occurred_at=_due_at(i, now=now)) for s in sources for i in s.items]
+    return sorted((i for i in due if i.occurred_at >= since), key=lambda i: i.occurred_at)
 
 
 async def sweep_one(tenant_id: UUID, *, first_subscribed_at: datetime, now: datetime) -> int:
@@ -132,7 +144,7 @@ async def sweep_one(tenant_id: UUID, *, first_subscribed_at: datetime, now: date
     async with tenant_session(tenant_id) as session:
         if not await account_is_open(session, tenant_id):
             return 0
-        items = await candidates(session, since=since)
+        items = await candidates(session, since=since, now=now)
         if not items:
             return 0
         keyed = {dedupe_key(i, now=now): i for i in items}

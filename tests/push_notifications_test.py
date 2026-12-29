@@ -381,7 +381,7 @@ async def test_a_new_alert_is_gated_once_and_sent_in_the_bells_words(
     await _subscribe(tenant_id, browser)
     item = _item()
 
-    async def found(_session: Any, *, since: datetime) -> list[AttentionItem]:
+    async def found(_session: Any, *, since: datetime, now: datetime) -> list[AttentionItem]:
         return [item] if item.occurred_at >= since else []
 
     monkeypatch.setattr(push_alerts, "candidates", found)
@@ -504,7 +504,7 @@ async def test_one_device_with_broken_keys_does_not_stop_the_others(
     await _subscribe(tenant_id, good)
     item = _item(at=datetime.now(UTC) + timedelta(seconds=1))
 
-    async def found(_session: Any, *, since: datetime) -> list[AttentionItem]:
+    async def found(_session: Any, *, since: datetime, now: datetime) -> list[AttentionItem]:
         return [item]
 
     monkeypatch.setattr(push_alerts, "candidates", found)
@@ -548,7 +548,7 @@ async def test_a_switched_off_phone_cell_stops_that_persons_device(
 
     item = _item()
 
-    async def found(_session: Any, *, since: datetime) -> list[AttentionItem]:
+    async def found(_session: Any, *, since: datetime, now: datetime) -> list[AttentionItem]:
         return [item]
 
     monkeypatch.setattr(push_alerts, "candidates", found)
@@ -600,7 +600,7 @@ async def test_quiet_hours_hold_a_hot_lead_and_the_release_sends_one_message(
         )
     items = [_item(at=night), _item(at=night + timedelta(minutes=5))]
 
-    async def found(_session: Any, *, since: datetime) -> list[AttentionItem]:
+    async def found(_session: Any, *, since: datetime, now: datetime) -> list[AttentionItem]:
         return items
 
     monkeypatch.setattr(push_alerts, "candidates", found)

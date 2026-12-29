@@ -235,7 +235,7 @@ async def test_nobody_at_a_closed_account_is_alerted_or_written_to(
     async def _lots(_session: Any, *, now: datetime) -> list[Any]:
         return [lot]
 
-    async def _found(_session: Any, *, since: datetime) -> list[Any]:
+    async def _found(_session: Any, *, since: datetime, now: datetime) -> list[Any]:
         raise AssertionError("a closed account's alerts are not looked for")
 
     monkeypatch.setattr(credit_expiry, "lapsing_lots", _lots)
