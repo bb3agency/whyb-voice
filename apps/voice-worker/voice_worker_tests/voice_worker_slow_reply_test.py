@@ -96,21 +96,22 @@ LONG = (
 
 
 @pytest.mark.parametrize("voice", ["sarvam", "cartesia"])
+@pytest.mark.parametrize("how", ["speech_drops", "speech_errors"])
 @pytest.mark.parametrize("opening", [True, False])
-async def test_what_a_lost_socket_left_unsaid_is_said(
-    stand: Stand, voice: str, opening: bool
+async def test_what_a_failing_voice_left_unsaid_is_said(
+    stand: Stand, voice: str, opening: bool, how: str
 ) -> None:
     """The caller heard a second and a half of it and then nothing, and the record and the model
     were told that they had heard it all, the notices of an opening included."""
     if opening:
         key, call = stand.call(voice=voice, first_words=LONG)
-        call.speech_drops.append(1.6)
+        getattr(call, how).append(1.6)
         phone, before = await stand.phone(key), 0.0
     else:
         key, call = stand.call(LONG, words=("till when",), voice=voice)
         phone = await stand.phone(key)
         await phone.until_agent_stops()
-        call.speech_drops.append(1.6)
+        getattr(call, how).append(1.6)
         before = phone.heard_seconds
         phone.say(0.6)
     await phone.until_agent_stops(quiet_s=2.5)

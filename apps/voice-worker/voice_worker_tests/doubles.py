@@ -127,6 +127,8 @@ class CallWorld:
     drop_speech: int = 0
     #: The Sarvam or Cartesia voice socket closes after so many seconds of a reply's sound.
     speech_drops: deque[float] = field(default_factory=deque)
+    #: The same, but it answers with an error and stays open.
+    speech_errors: deque[float] = field(default_factory=deque)
     refuse_speech: bool = False
     refuse_speech_http: bool = False
     #: Cartesia alone refuses, so a Sarvam voice still speaks.
@@ -731,10 +733,15 @@ def build(world: World) -> FastAPI:
                     sound, pending = _said(pending), ""
                     await asyncio.sleep(call.voice_wait_s)
                     drop = call.speech_drops.popleft() if call.speech_drops else None
+                    fails = call.speech_errors.popleft() if call.speech_errors else None
                     for at in range(0, len(sound), RATE // 5 * 2):
                         if drop is not None and at >= drop * RATE * 2:
                             await ws.close(code=1011)
                             return
+                        if fails is not None and at >= fails * RATE * 2:
+                            await ws.send_json({"type": "error", "data": {"message": "failed"}})
+                            kind = ""
+                            break
                         piece = base64.b64encode(sound[at : at + RATE // 5 * 2]).decode()
                         data = {"audio": piece, "content_type": "audio/pcm"}
                         await ws.send_json({"type": "audio", "data": data})
@@ -1099,8 +1106,14 @@ def build(world: World) -> FastAPI:
                     sound = _said(text)
                     await asyncio.sleep(call.voice_wait_s)
                     drop = call.speech_drops.popleft() if call.speech_drops else None
+                    fails = call.speech_errors.popleft() if call.speech_errors else None
                     for at in range(0, len(sound), RATE // 5 * 2):
                         if key in stopped:
+                            return
+                        if fails is not None and at >= fails * RATE * 2:
+                            stopped.add(key)
+                            error = {"type": "error", "context_id": key, "error": "failed"}
+                            await ws.send_json(error)
                             return
                         if drop is not None and at >= drop * RATE * 2:
                             await ws.close(code=1011)

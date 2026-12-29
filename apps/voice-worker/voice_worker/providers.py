@@ -932,6 +932,8 @@ class _Accounted(TTSService):
         status = extract_http_status_code(error.exception) if error.exception else None
         if out_of_credit(status, str(error.error)):
             error.category = ErrorCategory.QUOTA
+        if await self._break_off(self._failed_with(str(error.error))):
+            await self._leave_the_rest()
         await super().push_error_frame(
             error,
             force_treat_as_permanent or error.category is ErrorCategory.QUOTA,
@@ -965,12 +967,22 @@ class _Accounted(TTSService):
         )
         return again
 
+    def _failed_with(self, error: str) -> list[str]:
+        """The speech the provider has given up with this answer of its."""
+        return []
+
+    async def _leave_the_rest(self) -> None:
+        """What the provider still makes of a piece it has failed must not be heard as the next."""
+
+    async def _break_off(self, context_ids: list[str]) -> bool:
+        owed = self._ledger.break_off(context_ids)
+        for context_id in context_ids:
+            await self.remove_audio_context(context_id)
+        return owed
+
     async def _broke_off(self) -> None:
         speaking = [each for each in self.get_audio_contexts() if self._ledger.known(each)]
-        owed = self._ledger.break_off(speaking)
-        for context_id in speaking:
-            await self.remove_audio_context(context_id)
-        if owed and not self._reply_waits:
+        if await self._break_off(speaking) and not self._reply_waits:
             # The conductor says it again, through whichever voice can.
             await self.push_error("the voice lost its socket", category=ErrorCategory.CONNECTIVITY)
 
@@ -1145,6 +1157,17 @@ class SarvamVoice(_OwnSocket, _Accounted, SarvamTTSService):  # type: ignore[mis
         async for frame in super().run_tts(text, context_id):
             yield frame
 
+    def _failed_with(self, error: str) -> list[str]:
+        # Its errors name no piece of speech: it makes one at a time.
+        speaking = self.get_active_audio_context_id()
+        failed = error.startswith("TTS Error") and speaking in self.get_audio_contexts()
+        return [speaking] if failed and speaking is not None else []
+
+    async def _leave_the_rest(self) -> None:
+        # Its sound carries no name. Pipecat opens another socket when this one closes.
+        if self._websocket is not None:
+            await self._websocket.close()
+
     async def _next_audio_context_item(self, context_id: str) -> Any:
         """Sarvam says nothing of a short first sentence until more comes or the reply ends
         (`_SARVAM_MIN_BUFFER`). Pipecat takes that quiet for a voice that failed, and the sentence
@@ -1217,6 +1240,11 @@ class CartesiaVoice(_OwnSocket, _Accounted, CartesiaTTSService):  # type: ignore
         super().__init__(**kwargs)
         self._ledger, self._gain_db = ledger, gain_db
         self._languages, self._spoken_in, self._sounding = languages, {}, set()
+
+    def _failed_with(self, error: str) -> list[str]:
+        if not error.startswith("Error: "):
+            return []
+        return [each for each in self.get_audio_contexts() if each in error]
 
     async def _process_messages(self) -> None:
         await super()._process_messages()
