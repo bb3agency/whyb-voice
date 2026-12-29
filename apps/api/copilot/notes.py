@@ -60,7 +60,11 @@ from apps.api.copilot.screens import PEOPLE
 from apps.api.core.owner_text import counted
 from apps.api.core.settings import get_settings
 from apps.api.crm import attention
-from apps.api.crm.lead_definition import BECAME_LEADS_SQL, REAL_CALL_SQL
+from apps.api.crm.lead_definition import (
+    BECAME_LEADS_SQL,
+    BOOKED_BY_THE_BUSINESS_SQL,
+    REAL_CALL_SQL,
+)
 from apps.api.crm.service import dashboard
 from apps.api.db.base import uuid7
 from apps.api.healer.notices import line_notice
@@ -137,8 +141,12 @@ _HOT_WAITING_SQL: Final = (
     "WHERE l.status = 'hot' AND l.deleted_at IS NULL "
     "  AND COALESCE(l.status_set_at, l.updated_at) < :cutoff "
     "  AND COALESCE(l.status_set_at, l.updated_at) > :since "
+    # A dial nobody was rung by follows nobody up.
     "  AND NOT EXISTS (SELECT 1 FROM calls c WHERE c.lead_id = l.id "
+    "                  AND c.not_placed_reason IS NULL "
     "                  AND c.created_at > COALESCE(l.status_set_at, l.updated_at)) "
+    f"  AND NOT {BOOKED_BY_THE_BUSINESS_SQL} "
+    "  AND NOT EXISTS (SELECT 1 FROM dnc_list d WHERE d.phone_e164 = l.phone_e164) "
     # A call-back the agent promised is the Call-backs screen's, and is not "left".
     "  AND NOT EXISTS (SELECT 1 FROM scheduled_callbacks s WHERE s.lead_id = l.id "
     "                  AND s.status IN ('scheduled', 'dialing')) "
