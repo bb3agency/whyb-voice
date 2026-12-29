@@ -28,7 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript
 
 from apps.api.actions.jobs import follow_agent
-from apps.api.agents import call_outcomes, caller_help
+from apps.api.agents import call_outcomes, caller_help, script_on_calls
 from apps.api.agents.field_suggestions import queue_job
 from apps.api.campaigns import agent_move, script_history, step_outcomes
 from apps.api.campaigns.job_ref import Job
@@ -326,6 +326,16 @@ async def update_line(
                 script, old_name=was.name, new_name=new_voice.name, business=was.business
             )
             moved_reason = agent_move.moved_reason(new_voice.name)
+            await script_on_calls.names_follow(
+                session,
+                "line",
+                line_id,
+                tenant_id=UUID(str(row.tenant_id)),
+                old_name=was.name,
+                new_name=new_voice.name,
+                business=was.business,
+                reason=moved_reason,
+            )
         sets.append("agent_id = :a")
         params["a"] = agent_id
         # The numbers follow the line's voice: the rest of the product reads a number's

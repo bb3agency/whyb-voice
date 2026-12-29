@@ -1715,6 +1715,13 @@ async def _update_settings(
             await controls.put_back_opening_test(
                 own, campaign_id=campaign_id, opening_b=row[2], started_at=row[3]
             )
+            await controls.script_on_calls_goes_back(
+                own,
+                campaign_id=campaign_id,
+                refused_agent=changes["agent_id"],
+                agent_id=row[0],
+                reason=AGENT_KEPT_REASON,
+            )
         raise
     return written
 

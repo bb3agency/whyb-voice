@@ -10,7 +10,9 @@ check finds something, with the lines named, because those faults are wrong on e
 that hears them.
 
 A test call is not refused: it is how an owner hears what a line does, and it reaches only
-them.
+them. On a line or campaign already on calls it rings what its callers hear, so a refused script
+is not in it (`agents/script_on_calls`, which keeps such a script off calls whatever else is put
+live).
 """
 
 from __future__ import annotations
@@ -163,7 +165,7 @@ def checks_out(
 
 
 async def _measured(
-    session: AsyncSession, kind: HolderKind, holder_id: UUID, tenant_id: UUID
+    session: AsyncSession, kind: HolderKind, holder_id: UUID, tenant_id: UUID, script: CallScript
 ) -> PromptSize | None:
     """The saved script measured as Put it live or Start would send it. A config the publish
     path refuses for another reason leaves the size unknown: the findings are still worth
@@ -171,7 +173,9 @@ async def _measured(
     from apps.api.agents.script_builder import job_size
 
     try:
-        return await job_size(session, kind=kind, tenant_id=tenant_id, job_id=holder_id)
+        return await job_size(
+            session, kind=kind, tenant_id=tenant_id, job_id=holder_id, script=script
+        )
     except ProblemError as exc:
         log.info("script_size_unmeasured", extra={"holder_id": str(holder_id), "code": exc.code})
         return None
@@ -186,7 +190,7 @@ async def holder_checks(
     if script is None:
         return checks_out([])
     lint = await holder_lint_context(session, kind, holder_id, agent_id)
-    size = await _measured(session, kind, holder_id, tenant_id)
+    size = await _measured(session, kind, holder_id, tenant_id, script)
     return checks_out(script_checks.run(script, lint), script, size)
 
 

@@ -188,6 +188,7 @@ async def follow_rename(
     would bring the old name back. In the rename's transaction, before it puts them live
     again."""
     from apps.api.agents.opening_notices import HolderKind, queue_holder_opening_notices
+    from apps.api.agents.script_on_calls import names_follow
     from apps.api.campaigns import workspace
     from apps.api.inbound import lines
 
@@ -234,10 +235,20 @@ async def follow_rename(
                 ),
                 {"p": json.dumps(drafted), "h": holder_id},
             )
+        reason = f"The script now gives the agent's new name, {new_name.strip()}."
+        await names_follow(
+            session,
+            kind,
+            holder_id,
+            tenant_id=tenant_id,
+            old_name=old_name,
+            new_name=new_name,
+            business=business,
+            reason=reason,
+        )
         script = named_anew(row.script)
         if script is None:
             continue
-        reason = f"The script now gives the agent's new name, {new_name.strip()}."
         if kind == "campaign":
             await workspace.save_script(session, holder_id, script, author="system", reason=reason)
         else:
