@@ -221,6 +221,11 @@ function SpendScreen({ tenantId, month, onMonth }: MonthProps) {
   );
 }
 
+/** Did this client buy the month's extra AI help? What it paid is in the revenue. */
+function boughtAiHelp(data: TenantSpend): boolean {
+  return !isZeroMoney(data.ai_help_revenue_inr ?? "0.00");
+}
+
 function Figures({ data }: { data: TenantSpend }) {
   // The margin on PAID calling: a free trial's calls are an acquisition cost shown on their
   // own line, never a loss (the server's subtraction, not the browser's).
@@ -233,7 +238,11 @@ function Figures({ data }: { data: TenantSpend }) {
       {/* Three to a line: a lakh with its paise does not fit a quarter of this column. */}
       <div>
       <MetricRow className="sm:[--figure-min:12rem]">
-        <Metric label="Revenue" value={formatINRExact(data.revenue_inr)} />
+        <Metric
+          label="Revenue"
+          value={formatINRExact(data.revenue_inr)}
+          hint={boughtAiHelp(data) ? `Includes ${formatINRExact(data.ai_help_revenue_inr ?? "0.00")} of extra AI help` : undefined}
+        />
         <Metric
           label={trialCost ? "Our cost of paid calls" : "Our cost"}
           value={formatINRExact(data.paid_cost_inr)}
@@ -346,8 +355,8 @@ function HowMade({ data }: { data: TenantSpend }) {
 
 /**
  * ABSORBED DASHBOARD-AI COST (D-127 G-3), deliberately NOT in the margin above: it is
- * metered per tenant but not billed, so folding it in would add cost with no matching
- * revenue. Knowledge preparation is split out (D-608) because it is a different
+ * metered per tenant and only a bought block of extra help is billed (in the revenue), so
+ * folding it in would add cost with no matching revenue. Knowledge preparation is split out (D-608) because it is a different
  * curve — a burst on the day they onboard, not a steady copilot spend.
  */
 function Absorbed({ data }: { data: TenantSpend }) {
@@ -356,14 +365,18 @@ function Absorbed({ data }: { data: TenantSpend }) {
     <Section
       headingLevel={3}
       title={ASSISTANT_NAME}
-      description="A cost we absorb, not billed to the client."
+      description={
+        boughtAiHelp(data)
+          ? "What it cost us. The extra help they bought is in Revenue."
+          : "A cost we absorb, not billed to the client."
+      }
       descriptionOnPhone
       action={<p className="text-heading tabular-nums text-ink">{formatINRExact(data.ai_assist.used_inr)}</p>}
     >
           <p className="text-meta text-ink-muted">
             {formatCount(data.ai_assist.requests)}{" "}
             {data.ai_assist.requests === 1 ? "assist" : "assists"} this month, not part of the
-            revenue, cost or margin above.{" "}
+            cost or margin above.{" "}
             <InfoTip label="AI we absorb">
               Copilot, re-summarise and script drafting. WHYB Voice absorbs this cost; the
               client sees it on their AI usage page, against a monthly allowance.

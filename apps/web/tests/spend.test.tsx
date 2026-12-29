@@ -712,6 +712,18 @@ describe("the client's spend screen", () => {
     expect(screen.queryByText("Calls that played a message")).toBeNull();
   });
 
+  it("calls a month on credit what calls took, for rent and extra AI help are not in it", async () => {
+    const routes = { "/v1/me": ME, [CLIENT_ROUTE]: CLIENT_SPEND };
+    const month = { ...HUB_USAGE, month_charges_inr: "67.50" };
+    const credit = await renderBillingHub(clientRoutes({ ...routes, "/v1/usage": { ...month, plan_tier: "prepaid" } }), "Overview");
+    await screen.findByText("Total so far ₹67.5");
+    expect(credit.container.textContent).not.toContain("This month's charges");
+    credit.unmount();
+    const plan = await renderBillingHub(clientRoutes({ ...routes, "/v1/usage": { ...month, plan_tier: "managed" } }), "Overview");
+    await screen.findByText("Total so far ₹67.5");
+    expect(plan.container.textContent).toContain("This month's charges");
+  });
+
   it("quotes 'minutes left this month' only where it means a cap, never a prepaid wallet", async () => {
     // ONE FIELD, TWO MEANINGS (`billing/service.py::usage_summary`): what is left of a
     // monthly CAP for a plan that has one, and — for a prepaid wallet —
@@ -863,6 +875,15 @@ describe("the operator's half", () => {
     expect(text).toContain("₹412.50");
     expect(text).toContain("87 assists");
     expect(text).toContain("not billed to the client");
+  });
+
+  it("says the extra AI help a client bought is in the revenue", async () => {
+    const { container } = await renderAdminRoute(tenantPage, {
+      ...TENANT_PAGE_READS,
+      [TENANT_ROUTE]: { ...TENANT_SPEND, ai_help_revenue_inr: "500.00" },
+    });
+    await screen.findByText("Includes ₹500.00 of extra AI help");
+    expect(container.textContent).not.toContain("not billed to the client");
   });
 
   it("says nothing about AI when the month generated none", async () => {

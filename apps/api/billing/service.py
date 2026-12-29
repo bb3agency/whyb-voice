@@ -4579,6 +4579,12 @@ async def margin_for_tenant(
 
     rental = await rental_revenue_inr(session, tenant_id=tenant_id, month=str(usage["month"]))
     revenue += rental
+    # THE EXTRA AI HELP BLOCK, which the statement bills and the wallet paid. The assistant's own
+    # cost stays outside `cost_inr`: it is published beside the margin, for every client.
+    from apps.api.billing.ai_quota import ai_help_revenue_inr
+
+    ai_help = await ai_help_revenue_inr(session, tenant_id=tenant_id, month=str(usage["month"]))
+    revenue += ai_help
     margin = to_paise(revenue - cost_inr)
     pct = margin_pct(margin_inr=margin, revenue_inr=revenue)
     unpriced = await unpriced_usage_rows(session, tenant_id=tenant_id, month=str(usage["month"]))
@@ -4591,6 +4597,7 @@ async def margin_for_tenant(
         "calls": totals.calls,
         "revenue_inr": to_paise(revenue),
         "rental_revenue_inr": to_paise(rental),
+        "ai_help_revenue_inr": to_paise(ai_help),
         "cost_inr": cost_inr,
         "margin_inr": margin,
         "margin_pct": pct,
