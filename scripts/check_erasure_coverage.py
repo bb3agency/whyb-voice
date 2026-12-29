@@ -112,9 +112,10 @@ MIN_EXEMPTION_REASON = 40
 #: whose data ends with the ENGAGEMENT and not with one caller's §12 request. That is the
 #: same distinction `_erase_handoff_briefs` makes about `destination_e164`.
 #: `test_numbers` (`organizations`) is a list of E.164 numbers a test call rang, which can be
-#: anybody's phone.
+#: anybody's phone. `phone_ref` (`phone_proofs`) is a keyed hash of one.
 _SUBJECT_HANDLE_COLUMNS = (
     "phone",
+    "phone_ref",
     "subject_ref",
     "erased_subject_ref",
     "caller_ref",

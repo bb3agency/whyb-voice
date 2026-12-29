@@ -3976,6 +3976,13 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
             text("DELETE FROM save_number_messages WHERE caller_ref = :ref"),
             {"ref": caller_ref(tenant_id, phone)},
         )
+        # That this phone was proved for test calls (D-1304), keyed on a keyed hash of it too.
+        from apps.api.agents.trial_calls import own_number_ref
+
+        await session.execute(
+            text("DELETE FROM phone_proofs WHERE phone_ref = :ref"),
+            {"ref": own_number_ref(tenant_id, phone)},
+        )
         # Their WhatsApp id, matched to this number (D-1246).
         await session.execute(
             text("DELETE FROM whatsapp_people WHERE phone_e164 = :phone"), {"phone": phone}
@@ -5005,6 +5012,8 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
             text("DELETE FROM forwarding_test_legs WHERE tenant_id = :tid"), {"tid": tenant_id}
         )
         await session.execute(text("DELETE FROM save_number_messages"))
+        # The phones it proved were its own for test calls: a keyed hash of each number.
+        await session.execute(text("DELETE FROM phone_proofs"))
         await session.execute(text("DELETE FROM caller_message_providers"))
         await session.execute(text("DELETE FROM whatsapp_people"))
         stopped = await session.scalars(text("DELETE FROM blocked_callers RETURNING phone_e164"))
